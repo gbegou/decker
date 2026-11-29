@@ -110,6 +110,27 @@ class Typing(EditorTest):
         self.assertEqual(e.s.js(footer), before, "the footer keeps its variables filled in")
         e.escape()
 
+    def test_word_keys_and_select_all(self):
+        e = self.e
+        e.goto(0)
+        e.click_slide(480, 215, clicks=2)  # the title, "Waves in a tank"
+        e.settle(0.5)
+        text = lambda: self.view()["elements"][0]["text"]
+        e.keys("\ue010")  # End
+        e.chord(decker_app.CTRL, decker_app.SHIFT, "\ue012")  # Ctrl+Shift+Left: selects "tank"
+        for ch in "pool":
+            e.keys(ch)
+        self.assertEqual(text(), "Waves in a pool")
+        e.chord(decker_app.CTRL, "\ue003")  # Ctrl+Backspace: the word before
+        self.assertEqual(text(), "Waves in a ")
+        e.chord(decker_app.CTRL, "\ue011")  # Ctrl+Home
+        e.chord(decker_app.CTRL, "\ue014")  # Ctrl+Right: to the next word
+        e.chord(decker_app.CTRL, "\ue017")  # Ctrl+Delete: the word after
+        self.assertEqual(text(), "Waves a ")
+        e.chord(decker_app.CTRL, "a")
+        e.keys("x")
+        self.assertEqual(text(), "x", "Ctrl+A selects all the text")
+
     def test_alt_equals_types_an_inline_formula(self):
         e = self.e
         e.goto(2)

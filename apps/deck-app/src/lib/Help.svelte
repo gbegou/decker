@@ -37,6 +37,7 @@
       ["Drop a file · + Video…", "Drop image, video or GIF files on the canvas where they should go, or pick a clip"],
       ["Playback (panel)", "A video or GIF plays when it appears or on its play button, looping or once; sound off by default"],
       ["Double-click a text", "Edit in place: type, Backspace/Delete, arrows, Home/End, Shift+arrows to select, Ctrl+A"],
+      ["Ctrl+Left/Right · Ctrl+Home/End · Ctrl+Backspace/Delete (editing)", "By word: move (Shift selects); to the start or end of the text; delete the word before or after"],
       ["Mouse in a text being edited", "Click places the caret, drag selects, double-click selects a word, triple-click a paragraph"],
       ["Enter · Escape (or a click outside)", "New paragraph · finish editing"],
       ["Alt+=", "Inline formula: types $$ with the caret inside (while editing text)"],

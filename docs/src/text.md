@@ -12,7 +12,10 @@ DejaVu Sans at 18 pt when none is set.
 caret inside the typeset text:
 
 - type, Backspace and Delete, Enter for a new paragraph;
-- arrows, Home and End; Shift with any of those for a selection; Ctrl+A;
+- arrows, Home and End; Shift with any of those for a selection; Ctrl+A selects all the text;
+- with Ctrl, by word: Ctrl+Left and Ctrl+Right jump to the start of the previous or next word
+  (Ctrl+Shift selects as it goes), Ctrl+Backspace and Ctrl+Delete delete the word before or
+  after the caret, Ctrl+Home and Ctrl+End go to the start or end of the text;
 - with the mouse: click places the caret, dragging selects, a double click selects the word
   and a triple click the paragraph, Shift+click extends;
 - Escape, or a click anywhere outside the box being edited, to finish; that click then acts

@@ -934,6 +934,28 @@
     return handled !== null;
   }
 
+  // Word moves, as on Windows: Ctrl+Right goes to the start of the next
+  // word (past the spaces after this one), Ctrl+Left to the start of this
+  // word or the one before. A paragraph break is a stop of its own.
+  const wordChar = (c: string | undefined) => c !== undefined && /[\p{L}\p{N}_]/u.test(c);
+  const blank = (c: string | undefined) => c === " " || c === "\t";
+  function wordAfter(text: string, i: number): number {
+    if (i >= text.length) return text.length;
+    if (text[i] === "\n") return i + 1;
+    if (wordChar(text[i])) while (i < text.length && wordChar(text[i])) i++;
+    else if (!blank(text[i])) while (i < text.length && !wordChar(text[i]) && !blank(text[i]) && text[i] !== "\n") i++;
+    while (i < text.length && blank(text[i])) i++;
+    return i;
+  }
+  function wordBefore(text: string, i: number): number {
+    if (i <= 0) return 0;
+    if (text[i - 1] === "\n") return i - 1;
+    while (i > 0 && blank(text[i - 1])) i--;
+    if (i > 0 && wordChar(text[i - 1])) while (i > 0 && wordChar(text[i - 1])) i--;
+    else while (i > 0 && !wordChar(text[i - 1]) && !blank(text[i - 1]) && text[i - 1] !== "\n") i--;
+    return i;
+  }
+
   function keyAction(key: string, shift: boolean, ctrl: boolean, alt: boolean): (() => void | Promise<void>) | null {
     const withState = (f: (st: { caret: number; anchor: number; layout: TextLayout; lo: number; hi: number; last: number }) => void | Promise<void>) => () => {
       if (!editing) return;
@@ -949,19 +971,20 @@
     switch (key) {
       case "Escape": return () => { editing = null; };
       case "Tab": return editingCell ? () => nextCell(shift) : null;
-      case "ArrowLeft": return withState(({ caret, lo, hi }) => setCaret(lo !== hi && !shift ? lo : caret - 1, shift));
-      case "ArrowRight": return withState(({ caret, lo, hi }) => setCaret(lo !== hi && !shift ? hi : caret + 1, shift));
+      // Ctrl: by word, as in every editor.
+      case "ArrowLeft": return withState(({ caret, lo, hi, layout }) => setCaret(ctrl ? wordBefore(layout.text, caret) : lo !== hi && !shift ? lo : caret - 1, shift));
+      case "ArrowRight": return withState(({ caret, lo, hi, layout }) => setCaret(ctrl ? wordAfter(layout.text, caret) : lo !== hi && !shift ? hi : caret + 1, shift));
       case "ArrowUp": return () => setCaret(moveVertical(-1), shift);
       case "ArrowDown": return () => setCaret(moveVertical(1), shift);
-      case "Home": return withState(({ caret, layout }) => { const l = lineOf(layout, caret); let i = caret; while (i > 0 && Math.abs(layout.chars[i - 1].top - l.top) < 0.5) i--; setCaret(i, shift); });
-      case "End": return withState(({ caret, layout, last }) => { const l = lineOf(layout, caret); let i = caret; while (i < last && Math.abs(layout.chars[i + 1].top - l.top) < 0.5 && layout.text[i] !== "\n") i++; setCaret(i, shift); });
-      case "Backspace": return withState(({ caret, lo, hi }) => (lo !== hi ? applyEdit(lo, hi, "") : caret > 0 ? applyEdit(caret - 1, caret, "") : undefined));
-      case "Delete": return withState(({ caret, lo, hi, last }) => (lo !== hi ? applyEdit(lo, hi, "") : caret < last ? applyEdit(caret, caret + 1, "") : undefined));
+      case "Home": return withState(({ caret, layout }) => { if (ctrl) return setCaret(0, shift); const l = lineOf(layout, caret); let i = caret; while (i > 0 && Math.abs(layout.chars[i - 1].top - l.top) < 0.5) i--; setCaret(i, shift); });
+      case "End": return withState(({ caret, layout, last }) => { if (ctrl) return setCaret(last, shift); const l = lineOf(layout, caret); let i = caret; while (i < last && Math.abs(layout.chars[i + 1].top - l.top) < 0.5 && layout.text[i] !== "\n") i++; setCaret(i, shift); });
+      case "Backspace": return withState(({ caret, lo, hi, layout }) => (lo !== hi ? applyEdit(lo, hi, "") : caret > 0 ? applyEdit(ctrl ? wordBefore(layout.text, caret) : caret - 1, caret, "") : undefined));
+      case "Delete": return withState(({ caret, lo, hi, last, layout }) => (lo !== hi ? applyEdit(lo, hi, "") : caret < last ? applyEdit(caret, ctrl ? wordAfter(layout.text, caret) : caret + 1, "") : undefined));
       case "Enter": return withState(({ lo, hi }) => applyEdit(lo, hi, "\n"));
     }
     // Alt+= : an inline formula, the caret between its dollars.
     if (key === "=" && alt && !ctrl) return withState(async ({ lo, hi }) => { await applyEdit(lo, hi, "$$"); if (editing) { editing.caret = editing.anchor = lo + 1; } });
-    if (key === "a" && ctrl) return withState(({ last }) => { if (editing) { editing.anchor = 0; editing.caret = last; } });
+    if (key.toLowerCase() === "a" && ctrl) return withState(({ last }) => { if (editing) { editing.anchor = 0; editing.caret = last; } });
     if (key.length === 1 && !ctrl && !alt) return withState(({ lo, hi }) => applyEdit(lo, hi, key));
     return null;
   }
