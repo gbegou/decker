@@ -658,7 +658,27 @@
   // through the rendered width.
   // A drag moves every selected element together (or resizes the one
   // whose handle is held); `rects` are their boxes when it started.
-  let drag: { index: number; startX: number; startY: number; rects: Map<number, Rect>; mode: "move" | "resize" | "rotate" } | null = null;
+  let drag: {
+    index: number; startX: number; startY: number; rects: Map<number, Rect>; mode: "move" | "resize" | "rotate";
+    /** Resizing: the edges that move (-1 left or top, 1 right or bottom, 0 neither), and the box they belong to. */
+    handle: Handle; box: Rect;
+  } | null = null;
+
+  /** A resize handle: which edges it moves, horizontally and vertically. */
+  type Handle = [number, number];
+  const HANDLES: Handle[] = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
+  const handleCursor = (h: Handle) => (h[0] === 0 ? "ns-resize" : h[1] === 0 ? "ew-resize" : h[0] === h[1] ? "nwse-resize" : "nesw-resize");
+  const handleAt = (r: Rect, h: Handle) => ({ x: r.x + ((h[0] + 1) / 2) * r.w, y: r.y + ((h[1] + 1) / 2) * r.h });
+  function boundsOf(rects: Rect[]): Rect {
+    const x = Math.min(...rects.map((r) => r.x)), y = Math.min(...rects.map((r) => r.y));
+    return { x, y, w: Math.max(...rects.map((r) => r.x + r.w)) - x, h: Math.max(...rects.map((r) => r.y + r.h)) - y };
+  }
+  /** Several elements selected: their outer box, which resizes them together. */
+  const groupBox = $derived.by(() => {
+    if (!view || selection.length < 2) return null;
+    const rects = selection.map((i) => view!.elements[i]?.rect).filter((r): r is Rect => !!r);
+    return rects.length > 1 ? boundsOf(rects) : null;
+  });
   /** The rubber band dragged over the empty canvas, in slide coordinates. */
   let band = $state<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   /** A band was just dragged: the click that ends it must not clear the selection. */
@@ -1060,7 +1080,7 @@
     return view && canvas ? canvas.clientWidth / view.width : 1;
   }
 
-  function startDrag(e: PointerEvent, index: number, mode: "move" | "resize" | "rotate") {
+  function startDrag(e: PointerEvent, index: number, mode: "move" | "resize" | "rotate", handle: Handle = [1, 1]) {
     // Only the main button drags: a right-click opens the menu.
     if (!view || e.button !== 0) return;
     if (e.shiftKey && mode === "move") {
@@ -1072,10 +1092,13 @@
       e.stopPropagation();
       return;
     }
-    // Dragging an element of the multi-selection moves them all; any other element becomes the selection.
-    const moving = mode === "move" && selection.includes(index) ? selection : [index];
+    // Dragging an element of the multi-selection moves them all, and its
+    // outer box's handles resize them all; any other element becomes the selection.
+    const together = (mode === "move" || mode === "resize") && selection.includes(index) && selection.length > 1;
+    const moving = together ? selection : [index];
     if (moving.length === 1) { also = []; selected = index; }
-    drag = { index, startX: e.clientX, startY: e.clientY, rects: new Map(moving.map((i) => [i, { ...view!.elements[i].rect }])), mode };
+    const rects = new Map(moving.map((i) => [i, { ...view!.elements[i].rect }]));
+    drag = { index, startX: e.clientX, startY: e.clientY, rects, mode, handle, box: boundsOf([...rects.values()]) };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     e.stopPropagation();
   }
@@ -1140,7 +1163,35 @@
       dx += sx.by; dy += sy.by;
       guides = { v: sx.at === null ? [] : [sx.at], h: sy.at === null ? [] : [sy.at] };
       for (const [i, r] of moving) view.elements[i].rect = { ...r, x: r.x + dx, y: r.y + dy };
+    } else if (moving.size > 1 || !view.elements[drag.index].rotation) {
+      // The box's moving edges follow the pointer; the opposite ones stay.
+      const b = drag.box, [hx, hy] = drag.handle;
+      let nx0 = b.x, nx1 = b.x + b.w, ny0 = b.y, ny1 = b.y + b.h;
+      if (hx < 0) nx0 += dx; else if (hx > 0) nx1 += dx;
+      if (hy < 0) ny0 += dy; else if (hy > 0) ny1 += dy;
+      const sx = hx ? snap([hx < 0 ? nx0 : nx1], xs, reach) : { by: 0, at: null };
+      const sy = hy ? snap([hy < 0 ? ny0 : ny1], ys, reach) : { by: 0, at: null };
+      if (hx < 0) nx0 += sx.by; else nx1 += sx.by;
+      if (hy < 0) ny0 += sy.by; else ny1 += sy.by;
+      guides = { v: sx.at === null ? [] : [sx.at], h: sy.at === null ? [] : [sy.at] };
+      // Shift on a corner keeps the proportions.
+      if (e.shiftKey && hx && hy && b.w > 0 && b.h > 0) {
+        const s = Math.max((nx1 - nx0) / b.w, (ny1 - ny0) / b.h);
+        if (hx < 0) nx0 = nx1 - b.w * s; else nx1 = nx0 + b.w * s;
+        if (hy < 0) ny0 = ny1 - b.h * s; else ny1 = ny0 + b.h * s;
+      }
+      // Lines may be flat: a rectangle keeps a minimum size; no edge crosses the other.
+      const one = moving.size === 1 ? view.elements[drag.index] : null;
+      const min = one && (one.shape === "line" || one.shape === "arrow") ? 0 : 10;
+      const minW = b.w > 0 ? min : 0, minH = b.h > 0 ? min : 0;
+      if (nx1 - nx0 < minW) { if (hx < 0) nx0 = nx1 - minW; else nx1 = nx0 + minW; }
+      if (ny1 - ny0 < minH) { if (hy < 0) ny0 = ny1 - minH; else ny1 = ny0 + minH; }
+      const fx = b.w > 0 ? (nx1 - nx0) / b.w : 1, fy = b.h > 0 ? (ny1 - ny0) / b.h : 1;
+      for (const [i, r] of moving) {
+        view.elements[i].rect = { x: nx0 + (r.x - b.x) * fx, y: ny0 + (r.y - b.y) * fy, w: r.w * fx, h: r.h * fy };
+      }
     } else {
+      // A turned element resizes from its bottom-right corner, in its own frame.
       const r = moving.get(drag.index)!;
       const turned = (view.elements[drag.index].rotation * Math.PI) / 180;
       if (turned) [dx, dy] = [dx * Math.cos(turned) + dy * Math.sin(turned), -dx * Math.sin(turned) + dy * Math.cos(turned)];
@@ -1183,11 +1234,12 @@
       const a = drag!.rects.get(i)!, b = view!.elements[i].rect;
       return a.x !== b.x || a.y !== b.y || a.w !== b.w || a.h !== b.h;
     });
+    const verb = drag.mode === "resize" ? "Resized" : "Moved";
     drag = null;
     guides = { v: [], h: [] };
     if (!moved) return;
-    if (indices.length === 1) await run("Moved", () => api.setRect(indices[0], view!.elements[indices[0]].rect));
-    else await run(`Moved ${indices.length} elements`, () => api.setRects(indices.map((i) => [i, view!.elements[i].rect] as [number, Rect])));
+    if (indices.length === 1) await run(verb, () => api.setRect(indices[0], view!.elements[indices[0]].rect));
+    else await run(`${verb} ${indices.length} elements`, () => api.setRects(indices.map((i) => [i, view!.elements[i].rect] as [number, Rect])));
   }
 
   function onKey(e: KeyboardEvent) {
@@ -1529,10 +1581,14 @@
                       onpointerdown={(e) => startDrag(e, el.index, "move")} oncontextmenu={(e) => openElementMenu(e, el.index)}
                       ondblclick={(e) => { e.stopPropagation(); startEdit(el.index, slidePoint(e)); }} />
               {/if}
-              {#if el.index === selected}
-                <!-- svelte-ignore a11y_no_static_element_interactions -->
-                <rect class="handle" x={el.rect.x + el.rect.w - 6} y={el.rect.y + el.rect.h - 6} width="12" height="12" transform={turn}
-                      onpointerdown={(e) => startDrag(e, el.index, "resize")} />
+              {#if el.index === selected && !groupBox}
+                <!-- Corners and sides; a turned element keeps its bottom-right corner only. -->
+                {#each el.rotation ? [[1, 1] as Handle] : HANDLES as h}
+                  {@const p = handleAt(el.rect, h)}
+                  <!-- svelte-ignore a11y_no_static_element_interactions -->
+                  <rect class="handle" x={p.x - 5} y={p.y - 5} width="10" height="10" transform={turn} style="cursor: {handleCursor(h)}"
+                        onpointerdown={(e) => startDrag(e, el.index, "resize", h)} />
+                {/each}
                 {#if el.kind !== "placeholder" && also.length === 0}
                   <g transform={turn}>
                     <line class="rotate-stem" x1={el.rect.x + el.rect.w / 2} y1={el.rect.y} x2={el.rect.x + el.rect.w / 2} y2={el.rect.y - 22} />
@@ -1546,6 +1602,16 @@
                 {/if}
               {/if}
             {/each}
+ {#if groupBox && selected !== null}
+              <!-- The selection's outer box: its handles resize every selected element together. -->
+              <rect class="group-box" x={groupBox.x} y={groupBox.y} width={groupBox.w} height={groupBox.h} />
+              {#each HANDLES as h}
+                {@const p = handleAt(groupBox, h)}
+                <!-- svelte-ignore a11y_no_static_element_interactions -->
+                <rect class="handle" x={p.x - 5} y={p.y - 5} width="10" height="10" style="cursor: {handleCursor(h)}"
+                      onpointerdown={(e) => startDrag(e, selected!, "resize", h)} />
+              {/each}
+            {/if}
             {#if band}
               <rect class="band" x={Math.min(band.x0, band.x1)} y={Math.min(band.y0, band.y1)} width={Math.abs(band.x1 - band.x0)} height={Math.abs(band.y1 - band.y0)} />
             {/if}
@@ -2218,7 +2284,8 @@
   .hit.selected { stroke: var(--accent); stroke-width: 2; }
   .hit.thin { stroke: transparent; stroke-width: 14px; vector-effect: non-scaling-stroke; pointer-events: stroke; stroke-linecap: round; }
   .hit.thin:hover, .hit.thin.selected { stroke: var(--accent); stroke-opacity: 0.35; stroke-dasharray: none; }
-  .handle { fill: var(--accent); cursor: nwse-resize; }
+  .handle { fill: var(--accent); stroke: white; stroke-width: 1; cursor: nwse-resize; }
+  .group-box { fill: none; stroke: var(--accent); stroke-width: 1; stroke-dasharray: 6 3; pointer-events: none; }
   .rotate { fill: white; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: grab; pointer-events: all; }
   .rotate-stem { stroke: var(--accent); stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
   .band { fill: rgba(79, 140, 255, 0.12); stroke: var(--accent); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 4 3; pointer-events: none; }

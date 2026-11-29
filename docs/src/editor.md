@@ -59,7 +59,8 @@ decker remembers the panel, the thumbnail pane and the notes as you left them.
 
 Click an element to select it, Shift+click to add to the selection, drag on an empty spot of
 the slide to select everything the rubber band touches. Drag to move (edges and centers snap,
-Alt moves freely), drag the corner handle to resize, the round handle above to rotate. See
+Alt moves freely), drag a corner or side handle to resize (several selected elements resize together, from their
+outer box), the round handle above to rotate. See
 [Arranging](arranging.md).
 
 Double-click a text box, a shape or a table cell to type in it; Escape, or a click outside

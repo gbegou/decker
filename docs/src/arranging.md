@@ -21,7 +21,12 @@ appear in the Selection Pane; the names PowerPoint makes up ("TextBox 3") are no
 - Drag to move the whole selection. Its edges and center snap to the slide's edges and center
   and to those of the other elements, with a dashed guide where it snapped; hold Alt to move
   freely.
-- Drag the corner handle to resize.
+- Drag a handle to resize: the corners move two edges, the sides one, the opposite edges stay
+  put; Shift on a corner keeps the proportions, and the moving edges snap like a move. A
+  rotated element resizes from its bottom-right corner only.
+- With several elements selected, a dashed box surrounds them all, with its own handles:
+  dragging one resizes every selected element together, each keeping its place and its
+  share of the box (text sizes do not change). One undo step takes it back.
 - The round handle above a selected element rotates it (Shift for steps of 15°; it catches at
   right angles; double-click to reset).
 - The side panel edits position and size as numbers.

@@ -518,6 +518,29 @@ class Editing(EditorTest):
         self.assertEqual((v["all"], v["step"]), (False, 0))
         self.assertIn('opacity="0"', v["svg"], "the slide as it opens")
 
+    def test_resizing_a_multi_selection_scales_it_all(self):
+        e = self.e
+        e.goto(0)
+        e.click_slide(480, 215)  # the title
+        e.click_slide(480, 290, keys=(decker_app.SHIFT,))  # and the subtitle
+        e.settle(0.5)
+        self.assertEqual(e.s.js("return document.querySelectorAll('.hit.selected').length"), 2)
+        before = {x["text"]: dict(x["rect"]) for x in self.view()["elements"][:2]}
+        box = e.s.js("const r = document.querySelector('.group-box'); return [r.x.baseVal.value, r.y.baseVal.value, r.width.baseVal.value, r.height.baseVal.value]")
+        x0, y0, w, h = box
+        # The right side's handle, dragged 80 points left.
+        mid = y0 + h / 2
+        e.drag_slide([(x0 + w, mid), (x0 + w - 40, mid), (x0 + w - 80, mid)])
+        e.settle(1.0)
+        after = {x["text"]: x["rect"] for x in self.view()["elements"][:2]}
+        f = (w - 80) / w
+        for text, r in before.items():
+            self.assertAlmostEqual(after[text]["w"], r["w"] * f, delta=2, msg=f"{text} narrower by the box's ratio")
+            self.assertAlmostEqual(after[text]["x"], x0 + (r["x"] - x0) * f, delta=2, msg=f"{text} keeps its place in the box")
+            self.assertAlmostEqual(after[text]["h"], r["h"], delta=0.5, msg="a side handle keeps the height")
+        e.chord(decker_app.CTRL, "z")
+        self.assertEqual({x["text"]: x["rect"] for x in self.view()["elements"][:2]}, before, "one undo step")
+
     def test_keys_unsaved_mark_and_right_click(self):
         e = self.e
         e.goto(4, 1)
