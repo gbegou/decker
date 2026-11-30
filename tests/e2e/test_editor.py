@@ -110,6 +110,25 @@ class Typing(EditorTest):
         self.assertEqual(e.s.js(footer), before, "the footer keeps its variables filled in")
         e.escape()
 
+    def test_shrink_text_on_overflow(self):
+        e = self.e
+        e.goto(0)
+        e.click_slide(480, 215)  # the title
+        e.settle(0.5)
+        title = self.view()["elements"][0]
+        r = dict(title["rect"], h=30.0)  # far too low for the text
+        e.s.call("set_rect", {"element": 0, "rect": r})
+        e.settle(1.0)
+        drawn = lambda: e.s.js("return +document.querySelector('.canvas .slide-svg g[id$=\"e0\"] svg[data-text]').getAttribute('height')")
+        self.assertGreater(drawn(), 30, "it overflows")
+        e.s.js("""const c = [...document.querySelectorAll('.props label.check')].find(l => l.textContent.includes('shrink text')).querySelector('input');
+                  c.click(); return true""")
+        e.settle(1.5)
+        self.assertTrue(self.view()["elements"][0]["autofit"])
+        self.assertLessEqual(drawn(), 30 - 8 + 0.5, "drawn smaller, inside the box")
+        layout = e.s.call("text_layout", {"element": 0})
+        self.assertLessEqual(layout["chars"][-1]["bottom"], r["y"] + r["h"] + 0.5, "the caret follows the shrunk text")
+
     def test_word_keys_and_select_all(self):
         e = self.e
         e.goto(0)

@@ -413,6 +413,8 @@ impl Placeholder {
         TextBox {
             rect: self.rect,
             valign: self.valign,
+            // Bodies shrink on overflow, as PowerPoint's body placeholders do.
+            autofit: self.bullets || crate::themes::kind_of(&self.name) == "body",
             paragraphs: vec![Paragraph {
                 runs: vec![run],
                 align: self.align,
@@ -1137,6 +1139,10 @@ pub struct TextBox {
     /// Where the text sits in the box, top to bottom.
     #[serde(default, skip_serializing_if = "is_default")]
     pub valign: VAlign,
+    /// Shrink the text when it overflows the box (PowerPoint's
+    /// `normAutofit`): drawn smaller, its sizes unchanged.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub autofit: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill: Option<Color>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1656,6 +1662,9 @@ pub struct Shape {
     /// Where the text sits in the shape, top to bottom.
     #[serde(default, skip_serializing_if = "is_default")]
     pub valign: VAlign,
+    /// Shrink the text when it overflows the shape.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub autofit: bool,
     /// Lines and arrows: run from the bottom-left to the top-right.
     #[serde(default, skip_serializing_if = "is_default")]
     pub flip: bool,

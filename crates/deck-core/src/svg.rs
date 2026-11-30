@@ -231,7 +231,7 @@ pub fn render_layout(deck: &Deck, layout: &Layout, math: &dyn MathRenderer) -> S
             fmt(r.h)
         );
         let sample = ph.sample_box();
-        text_body_at(&mut out, r, &sample.paragraphs, &deck.math_preamble, math, defaults, sample.valign);
+        text_body_at(&mut out, r, &sample.paragraphs, &deck.math_preamble, math, defaults, sample.valign, false);
         out.push_str("</g>");
     }
     out.push_str("</svg>\n");
@@ -299,19 +299,22 @@ fn element_body(out: &mut String, ctx: &Ctx, element: &Element, step: u32, index
                         math,
                         defaults,
                         t.valign,
+                        t.autofit,
                     ),
-                    None => text_body_at(out, r, &t.paragraphs, &deck.math_preamble, math, defaults, t.valign),
+                    None => {
+                        text_body_at(out, r, &t.paragraphs, &deck.math_preamble, math, defaults, t.valign, t.autofit)
+                    }
                 }
             }
             Element::Image(i) => image_body(out, r, i, index),
             Element::Media(m) => media_body(out, r, m, ctx.live),
             Element::Shape(s) if s.kind == ShapeKind::Path => {
                 path_body(out, r, s, st.fill.or(s.fill));
-                text_body_at(out, r, &s.paragraphs, &deck.math_preamble, math, defaults, s.valign);
+                text_body_at(out, r, &s.paragraphs, &deck.math_preamble, math, defaults, s.valign, s.autofit);
             }
             Element::Shape(s) => {
                 shape_body_flipped(out, r, s.kind, st.fill.or(s.fill), s.stroke, s.flip, s.reverse);
-                text_body_at(out, r, &s.paragraphs, &deck.math_preamble, math, defaults, s.valign);
+                text_body_at(out, r, &s.paragraphs, &deck.math_preamble, math, defaults, s.valign, s.autofit);
             }
             Element::Math(m) => math_body(out, r, m, &deck.math_preamble, math, defaults),
             Element::Figure(f) => figure_body(out, r, f, &deck.math_preamble, math, defaults),
@@ -783,7 +786,78 @@ fn text_body(
     math: &dyn MathRenderer,
     defaults: &TextDefaults,
 ) {
-    text_body_at(out, r, paragraphs, preamble, math, defaults, VAlign::Top)
+    text_body_at(out, r, paragraphs, preamble, math, defaults, VAlign::Top, false)
+}
+
+/// The height text takes in a column `width` wide: typeset, else estimated.
+fn text_height(
+    paragraphs: &[Paragraph],
+    width: f64,
+    preamble: &str,
+    math: &dyn MathRenderer,
+    defaults: &TextDefaults,
+) -> f64 {
+    if let Some(img) = math.render_text(preamble, paragraphs, width, defaults) {
+        if img.height > 0.0 {
+            return img.height;
+        }
+    }
+    let r = Rect::new(0.0, 0.0, width + 2.0 * PADDING, 0.0);
+    text_estimate(&mut String::new(), &r, paragraphs, defaults)
+}
+
+/// Paragraphs and defaults with every text size times `s`.
+pub fn scaled_text(paragraphs: &[Paragraph], defaults: &TextDefaults, s: f64) -> (Vec<Paragraph>, TextDefaults) {
+    let base = defaults.size.unwrap_or(DEFAULT_FONT_SIZE);
+    let mut out = paragraphs.to_vec();
+    for run in out.iter_mut().flat_map(|p| p.runs.iter_mut()) {
+        run.size = Some(run.size.unwrap_or(base) * s);
+    }
+    (out, TextDefaults { size: Some(base * s), ..defaults.clone() })
+}
+
+/// The scale (at most 1) at which text fits box `r` (PowerPoint's "shrink
+/// text on overflow"): 1 when it fits as it is, else the largest of a few
+/// tries that fits, down to a quarter.
+pub fn fit_scale(
+    r: &Rect,
+    paragraphs: &[Paragraph],
+    preamble: &str,
+    math: &dyn MathRenderer,
+    defaults: &TextDefaults,
+) -> f64 {
+    if paragraphs.iter().all(|p| p.text().is_empty()) {
+        return 1.0;
+    }
+    let width = (r.w - 2.0 * PADDING).max(1.0);
+    let room = (r.h - 2.0 * PADDING).max(1.0);
+    let height = |s: f64| {
+        let (p, d) = scaled_text(paragraphs, defaults, s);
+        text_height(&p, width, preamble, math, &d)
+    };
+    let full = height(1.0);
+    if full <= room {
+        return 1.0;
+    }
+    // Wrapped text shrinks about with the square of the scale: start there,
+    // then halve the interval between a fitting and a too large scale.
+    let (mut lo, mut hi) = (0.25, 1.0);
+    let guess = (room / full).sqrt().clamp(lo, hi);
+    if height(guess) <= room {
+        lo = guess
+    } else {
+        hi = guess
+    }
+    for _ in 0..4 {
+        let mid = (lo + hi) / 2.0;
+        if height(mid) <= room {
+            lo = mid
+        } else {
+            hi = mid
+        }
+    }
+    // Whole percents, as PowerPoint stores them.
+    (lo * 100.0).floor() / 100.0
 }
 
 /// How far below the box's top inset text `height` tall starts, for
@@ -797,6 +871,7 @@ pub fn valign_offset(r: &Rect, height: f64, valign: VAlign) -> f64 {
 /// Text in a box: typeset by the renderer when it can, nested as an inner
 /// `<svg>` at the box's left inset and at the height `valign` gives; else
 /// the estimate below.
+#[allow(clippy::too_many_arguments)]
 fn text_body_at(
     out: &mut String,
     r: &Rect,
@@ -805,10 +880,20 @@ fn text_body_at(
     math: &dyn MathRenderer,
     defaults: &TextDefaults,
     valign: VAlign,
+    autofit: bool,
 ) {
     if paragraphs.iter().all(|p| p.text().is_empty()) {
         return;
     }
+    // Shrunk to fit, when the box asks for it and the text overflows.
+    let shrunk;
+    let (paragraphs, defaults) = match autofit.then(|| fit_scale(r, paragraphs, preamble, math, defaults)) {
+        Some(s) if s < 1.0 => {
+            shrunk = scaled_text(paragraphs, defaults, s);
+            (&shrunk.0[..], &shrunk.1)
+        }
+        _ => (paragraphs, defaults),
+    };
     let width = (r.w - 2.0 * PADDING).max(1.0);
     if let Some(img) = math.render_text(preamble, paragraphs, width, defaults) {
         if img.width > 0.0 && img.height > 0.0 {
@@ -1183,6 +1268,43 @@ mod tests {
         assert!(svg.contains(r#"<svg x="104" y="54" width="392" height="30" viewBox="0 0 392 30" overflow="visible" data-text="typeset"><path d="Hello"/></svg>"#), "{svg}");
         let plain = render_step(&deck, &deck.slides[0], 0);
         assert!(plain.contains("<text "), "fallback without a typesetter");
+    }
+
+    /// Text 10 times as tall as its first run's size, as wide as asked.
+    struct TallMath;
+    impl MathRenderer for TallMath {
+        fn render_math(&self, _: &str, _: &str, _: f64, _: Color) -> Option<MathImage> {
+            None
+        }
+        fn render_text(&self, _: &str, paragraphs: &[Paragraph], width: f64, d: &TextDefaults) -> Option<MathImage> {
+            let size = paragraphs[0].runs[0].size.or(d.size).unwrap_or(18.0);
+            Some(MathImage { content: format!("<path d=\"{size}\"/>"), width, height: size * 10.0 })
+        }
+    }
+
+    #[test]
+    fn overflowing_text_shrinks_to_fit_when_asked() {
+        let mut deck = Deck::new("t");
+        let mut tb = TextBox::plain(Rect::new(0.0, 0.0, 400.0, 200.0), "Hello");
+        tb.paragraphs[0].runs[0].size = Some(24.0);
+        deck.slides.push(Slide { elements: vec![Element::Text(tb.clone())], ..Default::default() });
+        let svg = render_step_with(&deck, &deck.slides[0], 0, &TallMath);
+        assert!(svg.contains(r#"height="240""#), "without autofit, it overflows: {svg}");
+        tb.autofit = true;
+        deck.slides[0].elements[0] = Element::Text(tb.clone());
+        let svg = render_step_with(&deck, &deck.slides[0], 0, &TallMath);
+        // 192 of room: 24 × s × 10 ≤ 192, so s ≤ 0.8.
+        let s = fit_scale(&tb.rect, &tb.paragraphs, "", &TallMath, &TextDefaults::default());
+        assert!(s <= 0.8 && s > 0.75, "{s}");
+        assert!(svg.contains(&format!(r#"<path d="{}"/>"#, 24.0 * s)), "drawn at the fitting size: {svg}");
+        let Element::Text(kept) = &deck.slides[0].elements[0] else { panic!() };
+        assert_eq!(kept.paragraphs[0].runs[0].size, Some(24.0), "its own size unchanged");
+        tb.rect.h = 400.0;
+        assert_eq!(
+            fit_scale(&tb.rect, &tb.paragraphs, "", &TallMath, &TextDefaults::default()),
+            1.0,
+            "text that fits stays"
+        );
     }
 
     #[test]

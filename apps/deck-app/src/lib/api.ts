@@ -33,6 +33,8 @@ export interface ElementInfo {
   flip: boolean;
   /** Text boxes and shapes: where their text sits, top to bottom. */
   valign: VAlign;
+  /** Text boxes and shapes: the text shrinks when it overflows. */
+  autofit: boolean;
   /** Placeholders: their default text style. */
   placeholder?: PlaceholderStyle & { name: string; own?: string[] };
   /** Tables: the cells' texts and fills by row, and the settings. */
@@ -89,6 +91,8 @@ export interface ElementStyle {
   flip?: boolean;
   /** Text boxes and shapes: where their text sits, top to bottom. */
   valign?: VAlign;
+  /** Text boxes and shapes: shrink the text on overflow. */
+  autofit?: boolean;
 }
 export type VAlign = "top" | "middle" | "bottom";
 export interface MediaInfo { play: "on_appear" | "button"; looping: boolean; sound: boolean; duration: number | null; poster: string | null }

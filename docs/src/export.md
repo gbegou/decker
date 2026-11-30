@@ -37,7 +37,8 @@ accents) and
 the speaker notes. On the slides:
 
 - text boxes, bound to their layout placeholders when they fill one, with their vertical
-  alignment (PowerPoint's anchor), as for the text of shapes;
+  alignment (PowerPoint's anchor) and, for text that shrinks on overflow, the scale it is
+  drawn at (`normAutofit fontScale`), as for the text of shapes;
 - pictures with their crop, crop-to-shape and mirroring; shapes and arrows; tables as real
   tables; groups; rotation;
 - formulas and figures as pictures of decker's rendering (PNG at three pixels per point,

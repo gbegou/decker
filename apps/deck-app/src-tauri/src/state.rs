@@ -109,6 +109,9 @@ pub struct ElementStyle {
     /// Text boxes and shapes: `top`, `middle` or `bottom`.
     #[serde(default)]
     pub valign: Option<VAlign>,
+    /// Text boxes and shapes: shrink the text on overflow.
+    #[serde(default)]
+    pub autofit: Option<bool>,
 }
 
 /// A theme edit (see [`AppState::set_theme`]): `Some("")` clears a field.
@@ -328,6 +331,8 @@ pub struct ElementInfo {
     pub flip: bool,
     /// Text boxes and shapes: where their text sits, top to bottom.
     pub valign: VAlign,
+    /// Text boxes and shapes: their text shrinks on overflow.
+    pub autofit: bool,
     /// Placeholders: their default text style.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub placeholder: Option<Placeholder>,
@@ -1004,6 +1009,11 @@ impl AppState {
                     shape: shape_info(e).0,
                     flip: shape_info(e).1,
                     valign: valign_of(e),
+                    autofit: matches!(
+                        e,
+                        Element::Text(TextBox { autofit: true, .. })
+                            | Element::Shape(deck_core::Shape { autofit: true, .. })
+                    ),
                     placeholder: None,
                     table: table_info(e, &e.state_at(self.step).rect),
                     path: path_info(e, &e.state_at(self.step).rect),
@@ -1139,6 +1149,11 @@ impl AppState {
                 shape: shape_info(e).0,
                 flip: shape_info(e).1,
                 valign: valign_of(e),
+                autofit: matches!(
+                    e,
+                    Element::Text(TextBox { autofit: true, .. })
+                        | Element::Shape(deck_core::Shape { autofit: true, .. })
+                ),
                 placeholder: None,
                 table: table_info(e, e.rect()),
                 path: path_info(e, e.rect()),
@@ -1170,6 +1185,7 @@ impl AppState {
                 shape: None,
                 flip: false,
                 valign: VAlign::Top,
+                autofit: false,
                 placeholder: Some(ph.clone()),
                 table: None,
                 path: None,
@@ -2017,14 +2033,14 @@ impl AppState {
         let shown = |e: &Element| if self.editing_template() { *e.rect() } else { e.state_at(self.step).rect };
         let mut size = None;
         let cell_paragraphs;
-        let mut valign = VAlign::Top;
+        let (mut valign, mut autofit) = (VAlign::Top, false);
         let (rect, paragraphs): (Rect, &[Paragraph]) = match elements.get(element) {
             Some(e @ Element::Text(t)) => {
-                valign = t.valign;
+                (valign, autofit) = (t.valign, t.autofit);
                 (shown(e), &t.paragraphs)
             }
             Some(e @ Element::Shape(s)) => {
-                valign = s.valign;
+                (valign, autofit) = (s.valign, s.autofit);
                 (shown(e), &s.paragraphs)
             }
             Some(e @ Element::Table(t)) => match self.cell {
@@ -2075,6 +2091,15 @@ impl AppState {
             }
             None => (paragraphs, 0),
         };
+        // Shrunk to fit as the slide draws it, when the box asks for it.
+        let mut laid_out = laid_out.to_vec();
+        if autofit {
+            let s = svg::fit_scale(&rect, &laid_out, &deck.math_preamble, &*self.math.0, &defaults);
+            if s < 1.0 {
+                (laid_out, defaults) = svg::scaled_text(&laid_out, &defaults, s);
+            }
+        }
+        let laid_out = &laid_out[..];
         let Some(mut boxes) = self.math.layout(&deck.math_preamble, laid_out, width, &defaults) else {
             return Ok(None);
         };
@@ -2627,6 +2652,9 @@ impl AppState {
                 if let Some(v) = change.valign {
                     t.valign = v;
                 }
+                if let Some(a) = change.autofit {
+                    t.autofit = a;
+                }
             }
             Element::Shape(sh) => {
                 if let Some(f) = fill {
@@ -2635,6 +2663,9 @@ impl AppState {
                 apply_stroke(&mut sh.stroke);
                 if let Some(v) = change.valign {
                     sh.valign = v;
+                }
+                if let Some(a) = change.autofit {
+                    sh.autofit = a;
                 }
                 if let Some(f) = change.flip {
                     sh.flip = f;

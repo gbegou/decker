@@ -15,8 +15,11 @@ opening of the same file opens that folder. The command line does the same with
   an explicit position inherit it from the layout, then the master. The master's theme fonts
   and colors become the theme's fonts and colors.
 - Text: paragraphs with alignment and bullet level, runs with bold, italic, size, color and
-  font; the vertical alignment (anchor) of text boxes and shapes, a placeholder's coming from
-  its layout or master when the slide does not set it.
+  font; the vertical alignment (anchor) of text boxes and shapes, and whether their text
+  shrinks on overflow (`normAutofit`), a placeholder's coming from its layout or master when
+  the slide does not set them. Characters typed in a symbol font (Wingdings arrows, bullets
+  and check marks; Symbol's Greek letters and signs) become their Unicode equivalents, so
+  that they show with the run's ordinary font.
 - Pictures (PNG, JPEG, GIF, BMP, SVG, WebP), copied into `assets/`, with their crop, their
   crop-to-shape (ellipse, rounded rectangle) and their mirroring.
 - Shapes: rectangles and rounded variants, ellipses, lines, connectors and arrows, with solid

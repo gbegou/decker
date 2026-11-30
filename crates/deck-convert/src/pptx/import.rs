@@ -223,7 +223,7 @@ fn import_layout(pkg: &Package, part: &str, images: &mut ImageStore, report: &mu
         }
     }
 
-    let no_inherit = |_: Node| -> (Option<Rect>, Option<VAlign>) { (None, None) };
+    let no_inherit = |_: Node| -> (Option<Rect>, Option<VAlign>, Option<bool>) { (None, None, None) };
     let mut ids = vec![];
     if let (Some(master), Some(master_part)) = (&master, &master_part) {
         if let Some(tree) = child(master.root_element(), NS_P, "cSld").and_then(|c| child(c, NS_P, "spTree")) {
@@ -307,7 +307,20 @@ fn import_layout(pkg: &Package, part: &str, images: &mut ImageStore, report: &mu
 
 /// What a slide shape takes from its layout's or master's placeholder when
 /// it does not set it: its position and its text anchor.
-type Inherit<'x> = dyn Fn(Node) -> (Option<Rect>, Option<VAlign>) + 'x;
+type Inherit<'x> = dyn Fn(Node) -> (Option<Rect>, Option<VAlign>, Option<bool>) + 'x;
+
+/// Whether a text body shrinks on overflow, if it says: `normAutofit`
+/// yes, `noAutofit` or `spAutoFit` (the shape grows instead) no.
+fn explicit_autofit(tx_body: Node) -> Option<bool> {
+    let body = child(tx_body, NS_A, "bodyPr")?;
+    if child(body, NS_A, "normAutofit").is_some() {
+        Some(true)
+    } else if child(body, NS_A, "noAutofit").is_some() || child(body, NS_A, "spAutoFit").is_some() {
+        Some(false)
+    } else {
+        None
+    }
+}
 
 /// The `bodyPr anchor` a text body sets, if it sets one.
 fn explicit_anchor(tx_body: Node) -> Option<VAlign> {
@@ -460,14 +473,17 @@ fn import_slide(
         slide.background = Some(bg);
     }
     let tree = child(csld, NS_P, "spTree").ok_or_else(|| anyhow!("no spTree"))?;
-    let inherit = |node: Node| -> (Option<Rect>, Option<VAlign>) {
-        let Some(ph) = placeholder(node) else { return (None, None) };
+    let inherit = |node: Node| -> (Option<Rect>, Option<VAlign>, Option<bool>) {
+        let Some(ph) = placeholder(node) else { return (None, None, None) };
         let docs = || [layout.as_ref(), master.as_ref()].into_iter().flatten();
         let rect = docs().find_map(|d| placeholder_rect(d.root_element(), &ph));
         let valign = docs().find_map(|d| {
             placeholder_node(d.root_element(), &ph).and_then(|n| child(n, NS_P, "txBody")).and_then(explicit_anchor)
         });
-        (rect, valign)
+        let autofit = docs().find_map(|d| {
+            placeholder_node(d.root_element(), &ph).and_then(|n| child(n, NS_P, "txBody")).and_then(explicit_autofit)
+        });
+        (rect, valign, autofit)
     };
     let mut shape_ids = vec![];
     import_tree(
@@ -969,6 +985,8 @@ fn import_shape(node: Node, inherit: &Inherit, offset: Rect, report: &mut Import
     }
     // Its own anchor, else its layout's or master's placeholder's.
     let valign = child(node, NS_P, "txBody").and_then(explicit_anchor).or(inherited.1).unwrap_or_default();
+    // Shrinks on overflow when it says so, else as its layout's or master's placeholder.
+    let autofit = child(node, NS_P, "txBody").and_then(explicit_autofit).or(inherited.2).unwrap_or(false);
     let is_text_box = child(node, NS_P, "nvSpPr")
         .and_then(|n| child(n, NS_P, "cNvSpPr"))
         .and_then(|n| n.attribute("txBox"))
@@ -981,6 +999,7 @@ fn import_shape(node: Node, inherit: &Inherit, offset: Rect, report: &mut Import
             rect,
             paragraphs,
             valign,
+            autofit,
             fill,
             stroke,
             placeholder,
@@ -1000,6 +1019,7 @@ fn import_shape(node: Node, inherit: &Inherit, offset: Rect, report: &mut Import
                 stroke,
                 paragraphs,
                 valign,
+                autofit,
                 path,
                 closed,
                 ..Default::default()
@@ -1020,7 +1040,18 @@ fn import_shape(node: Node, inherit: &Inherit, offset: Rect, report: &mut Import
         return None;
     }
     let (kind, flip, reverse) = line_ends(node, kind);
-    Some(Element::Shape(Shape { rect, kind, fill, stroke, paragraphs, valign, flip, reverse, ..Default::default() }))
+    Some(Element::Shape(Shape {
+        rect,
+        kind,
+        fill,
+        stroke,
+        paragraphs,
+        valign,
+        autofit,
+        flip,
+        reverse,
+        ..Default::default()
+    }))
 }
 
 /// The first path of custom geometry as nodes in fractions of the box,
@@ -1694,19 +1725,27 @@ fn paragraph(p: Node) -> (Paragraph, bool) {
     let mut runs = vec![];
     for n in p.children() {
         if n.has_tag_name((NS_A, "r")) {
-            let text = child(n, NS_A, "t").and_then(|t| t.text()).unwrap_or("").to_string();
+            let mut text = child(n, NS_A, "t").and_then(|t| t.text()).unwrap_or("").to_string();
             let r_pr = child(n, NS_A, "rPr");
             let flag = |a: &str| r_pr.and_then(|r| r.attribute(a)).map(|v| v == "1" || v == "true").unwrap_or(false);
+            let mut font =
+                r_pr.and_then(|r| child(r, NS_A, "latin")).and_then(|l| l.attribute("typeface")).map(str::to_string);
+            // Characters of a symbol font (an arrow typed in Wingdings): their
+            // Unicode equivalents, in the run's ordinary font.
+            let sym = r_pr.and_then(|r| child(r, NS_A, "sym")).and_then(|s| s.attribute("typeface"));
+            if let Some(mapped) = sym.or(font.as_deref()).and_then(|f| from_symbol_font(&text, f)) {
+                text = mapped;
+                if font.as_deref().is_some_and(is_symbol_font) {
+                    font = None;
+                }
+            }
             runs.push(Run {
                 text,
                 bold: flag("b"),
                 italic: flag("i"),
                 size: r_pr.and_then(|r| r.attribute("sz")).and_then(|s| s.parse::<f64>().ok()).map(|s| s / 100.0),
                 color: r_pr.and_then(solid_fill),
-                font: r_pr
-                    .and_then(|r| child(r, NS_A, "latin"))
-                    .and_then(|l| l.attribute("typeface"))
-                    .map(str::to_string),
+                font,
                 math: false,
             });
         } else if n.has_tag_name((NS_A, "br")) {
@@ -1721,6 +1760,90 @@ fn paragraph(p: Node) -> (Paragraph, bool) {
         }
     }
     (Paragraph { runs, align, bullet }, no_bullet)
+}
+
+fn is_symbol_font(font: &str) -> bool {
+    matches!(font.to_ascii_lowercase().as_str(), "wingdings" | "symbol")
+}
+
+/// `text` written in symbol font `font` (Wingdings or Symbol), as Unicode:
+/// the common arrows, bullets and signs; `None` for another font. Office
+/// stores such characters either as themselves or in the private use area
+/// (U+F020 to U+F0FF).
+fn from_symbol_font(text: &str, font: &str) -> Option<String> {
+    let wingdings = match font.to_ascii_lowercase().as_str() {
+        "wingdings" => true,
+        "symbol" => false,
+        _ => return None,
+    };
+    let map = |code: u32| -> Option<char> {
+        Some(if wingdings {
+            match code {
+                0x6C => '●',
+                0x6E => '■',
+                0x71 => '❑',
+                0x75 => '◆',
+                0x76 => '❖',
+                0x77 => '◆',
+                0x9F => '•',
+                0xA7 => '▪',
+                0xA8 => '□',
+                0xD8 => '➢',
+                0xDF | 0xE7 | 0xEF => '←',
+                0xE0 | 0xE8 | 0xF0 => '→',
+                0xE1 | 0xE9 | 0xF1 => '↑',
+                0xE2 | 0xEA | 0xF2 => '↓',
+                0xF3 => '↔',
+                0xFB => '✗',
+                0xFC => '✓',
+                0xFD => '☒',
+                0xFE => '☑',
+                _ => return None,
+            }
+        } else {
+            match code {
+                0x41..=0x5A | 0x61..=0x7A => {
+                    // Greek letters on the Latin keys.
+                    let greek = "ΑΒΧΔΕΦΓΗΙϑΚΛΜΝΟΠΘΡΣΤΥςΩΞΨΖαβχδεφγηιϕκλμνοπθρστυϖωξψζ";
+                    let i = if code <= 0x5A { code - 0x41 } else { code - 0x61 + 26 };
+                    greek.chars().nth(i as usize)?
+                }
+                0xA3 => '≤',
+                0xA5 => '∞',
+                0xAC => '←',
+                0xAD => '↑',
+                0xAE => '→',
+                0xAF => '↓',
+                0xB0 => '°',
+                0xB1 => '±',
+                0xB3 => '≥',
+                0xB4 => '×',
+                0xB6 => '∂',
+                0xB7 => '•',
+                0xB8 => '÷',
+                0xB9 => '≠',
+                0xBA => '≡',
+                0xBB => '≈',
+                0xD6 => '√',
+                0xDB => '⇔',
+                0xDC => '⇐',
+                0xDE => '⇒',
+                0xE5 => '∑',
+                0xF2 => '∫',
+                _ => return None,
+            }
+        })
+    };
+    Some(
+        text.chars()
+            .map(|c| {
+                let code = c as u32;
+                let code = if (0xF020..=0xF0FF).contains(&code) { code - 0xF000 } else { code };
+                // Unmapped private-use characters cannot be drawn: kept as they are.
+                map(code).unwrap_or(c)
+            })
+            .collect(),
+    )
 }
 
 fn paragraph_text(p: Node) -> String {
@@ -1738,6 +1861,20 @@ fn emu_attr(node: Node, attr: &str) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn symbol_font_characters_become_unicode() {
+        assert_eq!(from_symbol_font("\u{F0E0}OK", "Wingdings").as_deref(), Some("→OK"));
+        assert_eq!(from_symbol_font("à", "Wingdings").as_deref(), Some("→"));
+        assert_eq!(from_symbol_font("a \u{F0AE} b", "Symbol").as_deref(), Some("α → β"));
+        assert_eq!(from_symbol_font("x", "Calibri"), None);
+        let xml = format!(
+            r#"<a:p xmlns:a="{NS_A}"><a:r><a:t>sortir </a:t></a:r><a:r><a:rPr><a:sym typeface="Wingdings" pitchFamily="2" charset="2"/></a:rPr><a:t>{pua}</a:t></a:r><a:r><a:t>OK</a:t></a:r></a:p>"#,
+            pua = '\u{F0E0}'
+        );
+        let doc = Document::parse(&xml).unwrap();
+        assert_eq!(paragraph_text(doc.root_element()), "sortir →OK");
+    }
 
     fn color_in(xml: &str) -> Option<Color> {
         let text = format!(r#"<f xmlns:a="{NS_A}">{xml}</f>"#);

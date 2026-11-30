@@ -1794,6 +1794,14 @@
           <label>{sel.kind === "math" ? "formula" : sel.kind === "figure" ? "Typst source" : "text"}
             <textarea rows={sel.kind === "figure" ? 12 : 6} class:code={sel.kind === "figure" || sel.kind === "math"} value={sel.text} onchange={(e) => api.setText(sel!.index, e.currentTarget.value)}></textarea>
           </label>
+          {#if sel.kind === "text" || sel.kind === "shape"}
+            <!-- Applies to every selected text box and shape. -->
+            <label class="check" title="Draw the text smaller when it does not fit the box, as PowerPoint's 'Shrink text on overflow'; the sizes stay as set">
+              <input type="checkbox" checked={sel.autofit}
+                     onchange={(e) => { const on = e.currentTarget.checked; const targets = selection.filter((i) => ["text", "shape"].includes(view!.elements[i]?.kind));
+                       enqueue(async () => { await run(on ? "Shrink on overflow" : "No shrinking", async () => { for (const i of targets) await api.styleElement(i, { autofit: on }); }); }); }} />
+              shrink text on overflow</label>
+          {/if}
           {#if sel.kind === "figure"}
             <p class="muted" title="Bundled: @preview/cetz:0.5.2 and @preview/cetz-plot:0.1.4 (plot.add(points), plot.add-bar, draw.line…). The page is as wide as the box and scaled to fit it; a Python macro can generate it from data.">Typst markup; CeTZ plots and drawings are bundled.</p>
           {/if}

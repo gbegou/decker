@@ -34,7 +34,13 @@ font, alignment and bullet level: of the selection while editing, else of the wh
 - **Vertical alignment** (top, middle, bottom) belongs to the box, a text box or a shape: it
   places the whole text at the top, the middle or the bottom of the box. Text taller than a
   middle-aligned box overflows above and below; a bottom-aligned one, above. PowerPoint calls
-  it the text anchor, and it is kept on import and export. A layout's placeholders have one
+  it the text anchor, and it is kept on import and export.
+- **Shrink text on overflow** (a check box in the side panel, for every selected text box and
+  shape): when the text is taller than the box, it is drawn smaller, all its sizes by the
+  same factor, until it fits, as PowerPoint's option of the same name. The sizes you set do
+  not change, so the text grows back when it fits again. Boxes made from a body placeholder
+  shrink by default; imported PowerPoint text keeps its setting (`normAutofit`), and the
+  export writes the scale decker draws it at, so PowerPoint shows it the same size. A layout's placeholders have one
   too (see [Themes and layouts](layouts.md)): boxes made from them start with it.
 
 Ctrl+B and Ctrl+I work too. The round swatches are the theme's palette; the ⌀ buttons return

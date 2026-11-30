@@ -23,6 +23,7 @@
       ["Ctrl+D · T · R", "Duplicate the selection; add a text box; add a rectangle"],
       ["Click · Shift+click", "Select; add to the selection; drag to move; corner or side handles to resize (Shift: keep proportions); Delete to remove"],
       ["Handles of a multi-selection's dashed box", "Resize all the selected elements together"],
+      ["Shrink text on overflow (side panel)", "Text too tall for its box is drawn smaller until it fits; its sizes stay as set"],
       ["Drag on the empty slide", "A rubber band: selects every element it touches"],
       ["Round handle above the selection", "Rotates the element (Shift: steps of 15°; it catches at 0, 90, 180, 270); double-click to reset. At a later click it makes a rotation step"],
       ["Drag", "Moves the whole selection; edges and centers snap to the slide and to other elements, with a guide line (hold Alt to move freely)"],

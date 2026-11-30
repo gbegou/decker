@@ -637,6 +637,14 @@ fn write_element_plain(
     warnings: &mut Vec<String>,
     math: &dyn MathRenderer,
 ) -> Result<()> {
+    // Text that shrinks on overflow: the scale decker draws it at.
+    let defaults = match slide_index.and_then(|i| deck.slides.get(i)) {
+        Some(slide) => deck.theme_of(slide).defaults(),
+        None => deck.first_style().over(&deck.theme).defaults(),
+    };
+    let shrink = |r: &Rect, paragraphs: &[Paragraph], autofit: bool| {
+        autofit.then(|| deck_core::svg::fit_scale(r, paragraphs, &deck.math_preamble, math, &defaults))
+    };
     match element {
         Element::Text(t) => {
             let xml = &mut part.xml;
@@ -652,7 +660,7 @@ fn write_element_plain(
                 xfrm(&t.rect),
                 fill(t.fill),
                 line(t.stroke),
-                tx_body_at(&t.paragraphs, t.valign)
+                tx_body_at(&t.paragraphs, t.valign, shrink(&t.rect, &t.paragraphs, t.autofit))
             );
         }
         Element::Shape(s) => {
@@ -684,7 +692,7 @@ fn write_element_plain(
             let _ = write!(
                 xml,
                 r#"<p:sp><p:nvSpPr><p:cNvPr id="{id}" name="Shape {id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{frame}{geometry}{shape_fill}{outline}</p:spPr>{}</p:sp>"#,
-                tx_body_at(&s.paragraphs, s.valign)
+                tx_body_at(&s.paragraphs, s.valign, shrink(&s.rect, &s.paragraphs, s.autofit))
             );
         }
         Element::Group(g) => {
@@ -1049,19 +1057,25 @@ fn line(s: Option<Stroke>) -> String {
 }
 
 fn tx_body(paragraphs: &[Paragraph]) -> String {
-    tx_body_at(paragraphs, VAlign::Top)
+    tx_body_at(paragraphs, VAlign::Top, None)
 }
 
-/// A text body anchored at `valign` (PowerPoint's `bodyPr anchor`).
-fn tx_body_at(paragraphs: &[Paragraph], valign: VAlign) -> String {
+/// A text body anchored at `valign` (PowerPoint's `bodyPr anchor`);
+/// `shrink`, for text that shrinks on overflow, is the scale it is drawn at
+/// (`normAutofit fontScale`, so that PowerPoint shows it as decker does).
+fn tx_body_at(paragraphs: &[Paragraph], valign: VAlign, shrink: Option<f64>) -> String {
     let anchor = match valign {
         VAlign::Top => "t",
         VAlign::Middle => "ctr",
         VAlign::Bottom => "b",
     };
-    let mut out = format!(
-        r#"<p:txBody><a:bodyPr wrap="square" rtlCol="0" anchor="{anchor}"><a:normAutofit/></a:bodyPr><a:lstStyle/>"#
-    );
+    let fit = match shrink {
+        Some(s) if s < 1.0 => format!(r#"<a:normAutofit fontScale="{}"/>"#, (s * 100_000.0).round() as i64),
+        Some(_) => "<a:normAutofit/>".to_string(),
+        None => String::new(),
+    };
+    let mut out =
+        format!(r#"<p:txBody><a:bodyPr wrap="square" rtlCol="0" anchor="{anchor}">{fit}</a:bodyPr><a:lstStyle/>"#);
     if paragraphs.is_empty() {
         out.push_str("<a:p/>");
     }
@@ -1485,6 +1499,28 @@ mod tests {
         let title = theme.placeholders.iter().find(|p| p.name == "title").expect("its title");
         assert!(title.is_slot());
         assert_eq!(theme.background, Some(Color::rgb(0xEE, 0xEE, 0xFF)));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn shrinking_text_round_trips_with_its_scale() {
+        let dir = std::env::temp_dir().join(format!("decker-autofit-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut deck = Deck::new("fit");
+        let long = "A line of text that wraps over the box many times. ".repeat(12);
+        let mut tb = TextBox::plain(Rect::new(10.0, 10.0, 300.0, 80.0), long.trim());
+        tb.autofit = true;
+        let plain = TextBox::plain(Rect::new(10.0, 200.0, 300.0, 80.0), "short");
+        deck.slides.push(Slide { elements: vec![Element::Text(tb), Element::Text(plain)], ..Default::default() });
+        let pptx = dir.join("f.pptx");
+        export(&deck, &dir, &pptx).unwrap();
+        let xml = super::super::package::Package::open(&pptx).unwrap().xml("ppt/slides/slide1.xml").unwrap();
+        assert!(xml.contains(r#"<a:normAutofit fontScale=""#), "PowerPoint gets the scale: {xml}");
+        let (back, _) = super::super::import(&pptx, &dir.join("back.deck")).unwrap();
+        let fits: Vec<bool> =
+            back.slides[0].elements.iter().map(|e| matches!(e, Element::Text(TextBox { autofit: true, .. }))).collect();
+        assert_eq!(fits, [true, false]);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
