@@ -703,6 +703,13 @@ class TypstSetup(EditorTest):
         e.s.js("const b = document.querySelectorAll('.tabs button')[1]; if (!b.classList.contains('on')) b.click(); return true")
         e.settle(0.6)
         self.assertTrue(e.s.js("return [...document.querySelectorAll('.props h3')].some(h => h.textContent.trim() === 'Typst')"))
+        # The deck as a Typst project, citations and notations included.
+        out = src / "talk-typst"
+        self.assertEqual(e.s.call("export_typst", {"path": str(out)}), [], "no warnings: it compiles")
+        main = (out / "main.typ").read_text()
+        self.assertIn('#cite(label("knuth"))', main)
+        self.assertIn('#import "vec.typ": *', main)
+        self.assertTrue((out / "refs.bib").exists() and (out / "vec.typ").exists())
         e.s.call("set_citation_style", {"style": "apa"})
         self.assertEqual(e.s.call("typst_info")["bibliography"]["style"], "apa")
 

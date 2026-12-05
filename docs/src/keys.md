@@ -36,6 +36,7 @@ The same list as the editor's help (**F1** or **?**). Generated from the editor'
 | Ctrl+D · T · R | Duplicate the selection; add a text box; add a rectangle |
 | Click · Shift+click | Select; add to the selection; drag to move; corner or side handles to resize (Shift: keep proportions); Delete to remove |
 | Handles of a multi-selection's dashed box | Resize all the selected elements together |
+| File ▸ Export Typst… | The deck as a Typst project: a folder with main.typ (one page per slide), images, fonts, notations |
 | Typst (Slide tab) | Notations every formula starts with; import a .typ module of yours; import a .bib bibliography, its citation style, + References |
 | @key in a text | Cites the bibliography's entry key (numbered in order of first citation across the deck) |
 | Shrink text on overflow (side panel) | Text too tall for its box is drawn smaller until it fits; its sizes stay as set |

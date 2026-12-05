@@ -441,6 +441,16 @@
     });
   }
 
+  /** The deck as a Typst project: a folder with main.typ, to edit and compile with Typst. */
+  async function exportTypst() {
+    const picked = await saveDialog({ defaultPath: "talk-typst", title: "Folder for the Typst project (main.typ, images, fonts)" });
+    if (!picked) return;
+    await run(`Exported ${picked}/main.typ`, async () => {
+      const warnings = await api.exportTypst(picked);
+      if (warnings.length) status = `Exported with ${warnings.length} warnings: ${warnings.join("; ")}`;
+    });
+  }
+
   async function pickDeck() {
     const picked = await openDialog({
       multiple: false,
@@ -1428,6 +1438,7 @@
           <hr />
           <button role="menuitem" disabled={!view?.slide_count} onclick={() => fileAction(exportPptx)}>Export PowerPoint…</button>
           <button role="menuitem" disabled={!view?.slide_count} onclick={() => fileAction(() => (pdfDialog = true))}>Export PDF…</button>
+          <button role="menuitem" disabled={!view?.slide_count} title="A folder with main.typ: the slides as editable Typst" onclick={() => fileAction(exportTypst)}>Export Typst…</button>
         </div>
       {/if}
     </div>

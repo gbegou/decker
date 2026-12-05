@@ -296,6 +296,11 @@ fn export_pptx(state: Shared, path: String) -> Result<Vec<String>, String> {
 }
 
 #[tauri::command]
+fn export_typst(state: Shared, path: String) -> Result<Vec<String>, String> {
+    state.lock().map_err(err)?.export_typst(&PathBuf::from(path))
+}
+
+#[tauri::command]
 fn export_pdf(state: Shared, path: String, mode: Option<String>) -> Result<(), String> {
     let mut s = state.lock().map_err(err)?;
     s.export_pdf(&PathBuf::from(path), mode.as_deref().unwrap_or("slides"))
@@ -1298,6 +1303,7 @@ pub fn run() {
             save,
             export_pptx,
             export_pdf,
+            export_typst,
             set_section,
             set_section_of,
             move_slide,

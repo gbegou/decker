@@ -174,6 +174,7 @@ export const api = {
   save: (path?: string) => invoke<string>("save", { path: path ?? null }),
   exportPptx: (path: string) => invoke<string[]>("export_pptx", { path }),
   /** `slides`: a page per slide; `steps`: a page per build step; `notes`: the handout with notes. */
+  exportTypst: (path: string) => invoke<string[]>("export_typst", { path }),
   exportPdf: (path: string, mode: "slides" | "steps" | "notes" = "slides") => invoke<void>("export_pdf", { path, mode }),
   setSection: (section: string | null, subsection: string | null) => invoke<View>("set_section", { section, subsection }),
   setSectionOf: (slide: number, section: string | null, subsection: string | null) =>

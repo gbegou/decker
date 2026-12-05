@@ -1820,6 +1820,20 @@ impl AppState {
     /// `mode`: `slides` (one page per slide), `steps` (one per build step;
     /// both write the notes next to the PDF as `<name>.notes.md` for
     /// decker-viewer) or `notes` (the handout: slide and notes per page).
+    /// Writes the deck as a Typst project (a folder with `main.typ`, see
+    /// `deck_typst::export`); returns what could not be written as drawn.
+    #[cfg(feature = "typst")]
+    pub fn export_typst(&self, out: &Path) -> Result<Vec<String>, String> {
+        let deck = self.deck.as_ref().ok_or("no deck open")?;
+        let engine = deck_typst::Engine::for_deck(&self.dir);
+        engine.export_typst(deck, &self.dir, out).map(|r| r.warnings).map_err(|e| e.to_string())
+    }
+
+    #[cfg(not(feature = "typst"))]
+    pub fn export_typst(&self, _out: &Path) -> Result<Vec<String>, String> {
+        Err("this build has no Typst engine".into())
+    }
+
     pub fn export_pdf(&mut self, out: &Path, mode: &str) -> Result<(), String> {
         let Some(deck) = self.deck.take() else { return Err("no deck open".into()) };
         for slide in &deck.slides {

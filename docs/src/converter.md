@@ -12,6 +12,7 @@ cargo build --release -p deck-convert --features typst
 | `deck-convert import talk.pptx [-o talk.deck]` | PowerPoint to a deck folder (see [Importing](import.md)) |
 | `deck-convert export talk.deck [-o talk.pptx]` | A deck to PowerPoint (see [Exporting](export.md)) |
 | `deck-convert pdf talk.deck [-o talk.pdf] [--steps \| --notes]` | A deck to PDF, per slide, per build step or as a handout |
+| `deck-convert typst talk.deck [-o talk-typst]` | A deck to a Typst project: `main.typ`, images, fonts, notations |
 | `deck-convert render talk.deck [-o dir]` | Each slide to an SVG file (`talk.deck/svg/` by default) |
 | `deck-convert info talk.deck` | A summary: size, slides, sections |
 | `deck-convert layouts talk.deck` | The layouts and their placeholders |

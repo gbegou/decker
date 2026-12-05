@@ -59,6 +59,14 @@ enum Command {
         #[arg(long, conflicts_with = "steps")]
         notes: bool,
     },
+    /// Write a deck as a Typst project: a folder with `main.typ` (one page
+    /// per slide), its images, fonts, notations and bibliography.
+    Typst {
+        deck: PathBuf,
+        /// Output folder (default: the deck name with a -typst suffix).
+        #[arg(short, long)]
+        out: Option<PathBuf>,
+    },
     /// Pack a deck folder into a single `.deckz` file, to send it.
     Pack {
         deck: PathBuf,
@@ -135,6 +143,30 @@ fn main() -> Result<()> {
                 std::fs::write(&path, text).with_context(|| format!("writing {}", path.display()))?;
             }
             println!("{} slides rendered to {}", d.slides.len(), out.display());
+        }
+        Command::Typst { deck, out } => {
+            #[cfg(not(feature = "typst"))]
+            {
+                let _ = (deck, out);
+                bail!("Typst export needs deck-convert built with the typst feature: cargo build -p deck-convert --features typst");
+            }
+            #[cfg(feature = "typst")]
+            {
+                let stem = deck.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "deck".into());
+                let out = out.unwrap_or_else(|| deck.with_file_name(format!("{stem}-typst")));
+                let d = native::load(&deck)?;
+                let report = deck_typst::Engine::for_deck(&deck)
+                    .export_typst(&d, &deck, &out)
+                    .map_err(|e| anyhow::anyhow!("{e}"))?;
+                for w in &report.warnings {
+                    eprintln!("warning: {w}");
+                }
+                println!(
+                    "{} files written to {} (typst compile --font-path fonts main.typ)",
+                    report.files.len(),
+                    out.display()
+                );
+            }
         }
         Command::Pdf { deck, out, steps, notes } => {
             #[cfg(not(feature = "typst"))]

@@ -53,3 +53,33 @@ the speaker notes. On the slides:
   and Font Color emphasis effects; sections.
 
 What cannot be expressed is listed as warnings after the export: plan slides (exported as their current text). Without the Typst engine, formulas and figures go out as their source text.
+
+## Typst
+
+**File ▸ Export Typst…** writes the deck as a Typst project, a folder to edit and compile
+with [Typst](https://typst.app) itself:
+
+```text
+talk-typst/
+  main.typ        # one page per slide
+  assets/         # the images the slides use
+  fonts/          # DejaVu Sans and the deck's own fonts
+  notation.typ    # the deck's typst/ files: notations, bibliography
+  refs.bib
+```
+
+```bash
+typst compile --font-path fonts main.typ
+```
+
+Each slide is a `#page` on which every element is placed where the slide draws it at its
+last click: texts as Typst markup with their styles (and `@key` citations as `#cite`),
+formulas as formulas, figures with their source, tables as `#table`, shapes, lines and
+arrows as Typst shapes, pictures with their crop and mask. The layout's and theme's elements
+come first, their variables filled in; sections, subsections and slide titles are headings,
+for the PDF outline; speaker notes are comments. The deck's notations are at the top of the
+file, so its formulas compile as they are.
+
+Not carried: build steps (each slide is at its last click), videos (their poster, or a grey
+box) and freehand paths, embedded as SVG. decker compiles the result once and reports a
+warning if Typst rejects it. From the command line: `deck-convert typst talk.deck`.
