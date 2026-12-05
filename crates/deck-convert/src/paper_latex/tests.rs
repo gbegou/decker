@@ -1,0 +1,457 @@
+//! The export on the sample document and on a document with every kind
+//! of block and awkward text, for each class. Nothing here depends on how
+//! a formula is converted or on the layout's lines of the preamble.
+
+use std::path::{Path, PathBuf};
+
+use deck_core::cite::Bibliography;
+use deck_core::model::{Align, Color, Paragraph, Run};
+use deck_core::paper::{Author, BlockKind, LatexClass, Meta, Paper};
+
+use super::text::{equation_rows, escape, inline_math};
+use super::*;
+
+/// A 4 × 2 PNG picture.
+const PNG: [u8; 73] = [
+    137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 4, 0, 0, 0, 2, 8, 2, 0, 0, 0, 240, 202, 234,
+    52, 0, 0, 0, 16, 73, 68, 65, 84, 120, 156, 99, 56, 97, 99, 3, 71, 12, 200, 28, 0, 134, 122, 10, 1, 175, 98, 139,
+    57, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+];
+
+const BIB: &str = "@article{smith2020,\n  author = {Smith, Jane},\n  title = {Waves},\n  journal = {J. Fluid Mech.},\n  year = {2020},\n  volume = {1},\n  pages = {1--2},\n}\n@book{doe:book-1,\n  author = {Doe, John},\n  title = {Tanks},\n  publisher = {Press},\n  year = {1999},\n}\n";
+
+const NOTATIONS: &str = "[notations.velocity]\nsymbol = 'u'\n[acronyms.cfd]\nshort = 'CFD'\nlong = 'computational fluid dynamics'\n[acronyms.blq.bl]\nshort = 'BL'\nlong = 'boundary layer'\n";
+
+const AWKWARD: &str = r"Specials: 100% of A&B, a_b, #1, $5, {braces}, ~tilde, ^hat, back\slash, <x>.";
+const AWKWARD_LATEX: &str = r"Specials: 100\% of A\&B, a\_b, \#1, \$5, \{braces\}, \textasciitilde{}tilde, \textasciicircum{}hat, back\textbackslash{}slash, \textless{}x\textgreater{}.";
+
+fn with_class(mut paper: Paper, class: &str) -> Paper {
+    if !class.is_empty() {
+        paper.layout.latex_class = Some(LatexClass { name: class.into(), ..Default::default() });
+    }
+    paper
+}
+
+/// A document with every kind of block, styled and awkward text,
+/// references of every kind and figures of every kind of file.
+fn everything(class: &str) -> Paper {
+    let meta = Meta {
+        title: "Costs & benefits of 100% wave_tanks".into(),
+        authors: vec![
+            Author {
+                name: "Jean-Pierre O'Neil".into(),
+                affiliations: vec![0, 1],
+                email: "jp_oneil@example.org".into(),
+                corresponding: true,
+            },
+            Author { name: "Ada Lovelace".into(), affiliations: vec![1], ..Default::default() },
+            Author { name: "Joseph Fourier".into(), affiliations: vec![7], ..Default::default() },
+        ],
+        affiliations: vec!["Waves & Tanks Lab, Somewhere".into(), "Institute #2".into()],
+        abstract_text: "We test everything, with $x^2$ and @smith2020, at 50% cost.".into(),
+        keywords: vec!["waves".into(), "R&D".into()],
+        date: "June 2026".into(),
+        language: "en".into(),
+    };
+    let mut p = with_class(Paper { meta, ..Default::default() }, class);
+    p.bibliography = Some(Bibliography { file: "refs.bib".into(), style: "ieee".into() });
+    let run = |text: &str| Run::plain(text);
+    p.push(BlockKind::Heading { level: 1, runs: vec![run("Introduction")], numbered: true, label: "sec:intro".into() });
+    p.paragraph(AWKWARD);
+    p.push(BlockKind::Paragraph(Paragraph {
+        runs: vec![
+            run("Plain, "),
+            Run { bold: true, ..run("bold") },
+            Run { italic: true, ..run(" italic") },
+            Run { color: Some(Color::rgb(0xCC, 0, 0)), ..run("red") },
+            Run { size: Some(8.0), ..run("small") },
+            Run { font: Some("Comic Sans MS".into()), ..run("odd") },
+            Run { font: Some("DejaVu Sans Mono".into()), ..run("code_1") },
+            Run { math: true, ..run("a + b") },
+            run("\n"),
+            run("next line"),
+        ],
+        ..Default::default()
+    }));
+    p.paragraph(
+        "See @sec:intro, @eq:energy, @fig:tank and @tab:data; cited in @smith2020 @doe:book-1. A @cfd run with @blq.bl and @{velocity}; mail me@smith2020.org or @unknown.",
+    );
+    p.push(BlockKind::Paragraph(Paragraph { align: Align::Center, ..Paragraph::plain("Centred.") }));
+    p.push(BlockKind::Heading { level: 2, runs: vec![run("Lists & more")], numbered: true, label: String::new() });
+    let item = |level: u8, ordered: bool, text: &str| BlockKind::ListItem { level, ordered, runs: vec![run(text)] };
+    p.push(item(0, false, "first"));
+    p.push(item(1, true, "sub one"));
+    p.push(item(1, true, "sub two"));
+    p.push(item(0, false, "second"));
+    p.push(item(0, true, "numbered"));
+    p.push(item(2, false, "deep"));
+    p.equation("E = m c^2", "eq:energy");
+    p.push(BlockKind::Equation { source: "a &= b + c \\\n  &= d".into(), numbered: false, label: String::new() });
+    let figure = |src: &str, label: &str| BlockKind::Figure {
+        src: src.into(),
+        caption: vec![Run::plain("The tank, 50% full.")],
+        label: label.into(),
+        width: Some(0.8),
+    };
+    p.push(figure("assets/tank.png", "fig:tank"));
+    p.push(figure("assets/plot.svg", ""));
+    p.push(figure("figures/sketch.typ", ""));
+    p.push(figure("figures/drawing.fig.json", ""));
+    p.push(figure("assets/missing.png", ""));
+    p.push(figure("assets/anim.gif", ""));
+    p.push(BlockKind::Table {
+        rows: vec![
+            vec![vec![run("Name_1")], vec![run("Share")]],
+            vec![vec![run("A&B")], vec![run("50%")]],
+            vec![vec![run("alone")]],
+        ],
+        header: true,
+        caption: vec![run("Data & more.")],
+        label: "tab:data".into(),
+    });
+    p.push(BlockKind::Raw { typst: "#pagebreak()".into(), latex: "\\clearpage".into() });
+    p.push(BlockKind::Raw { typst: "#circle(radius: 1cm)".into(), latex: String::new() });
+    p.push(BlockKind::Heading { level: 1, runs: vec![run("Acknowledgements")], numbered: false, label: String::new() });
+    p.paragraph("Thanks.");
+    p
+}
+
+/// A folder for the document of [`everything`], and one to export to.
+fn folders(name: &str) -> (PathBuf, PathBuf) {
+    let base = std::env::temp_dir().join(format!("decker-paper-latex-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let dir = base.join("paper");
+    for sub in ["typst", "assets", "figures"] {
+        std::fs::create_dir_all(dir.join(sub)).unwrap();
+    }
+    std::fs::write(dir.join("typst/refs.bib"), BIB).unwrap();
+    std::fs::write(dir.join("notations.toml"), NOTATIONS).unwrap();
+    std::fs::write(dir.join("assets/tank.png"), PNG).unwrap();
+    std::fs::write(dir.join("assets/anim.gif"), b"GIF89a").unwrap();
+    std::fs::write(
+        dir.join("assets/plot.svg"),
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" viewBox="0 0 40 20"><rect width="40" height="20" fill="red"/></svg>"#,
+    )
+    .unwrap();
+    std::fs::write(dir.join("figures/sketch.typ"), "#rect(width: 2cm, height: 1cm)\n").unwrap();
+    std::fs::write(dir.join("figures/drawing.fig.json"), "{}").unwrap();
+    (dir, base.join("latex"))
+}
+
+/// Asserts that `needles` are in `text`, in this order.
+#[track_caller]
+fn in_order(text: &str, needles: &[&str]) {
+    let mut from = 0;
+    for needle in needles {
+        match text[from..].find(needle) {
+            Some(i) => from += i + needle.len(),
+            None => panic!("`{needle}` is missing or out of order in:\n{text}"),
+        }
+    }
+}
+
+#[test]
+fn escapes_text() {
+    assert_eq!(escape(AWKWARD), AWKWARD_LATEX);
+    assert_eq!(escape("5 °C ≤ T, 3 µm"), "5 \\textdegree{}C $\\leq$ T, 3 \\textmu{}m");
+    assert_eq!(inline_math("a $x$ b $ c"), [(false, "a "), (true, "x"), (false, " b $ c")]);
+}
+
+#[test]
+fn cuts_display_formulas_into_lines_and_cells() {
+    assert_eq!(equation_rows("E = m c^2"), [["E = m c^2"]]);
+    assert_eq!(equation_rows("a &= b \\\n &= c \\"), [["a", "= b"], ["", "= c"]]);
+    // Line breaks and alignment points of a nested structure stay in their cell.
+    assert_eq!(
+        equation_rows("f(x) = cases(1 &\"if\" x > 0, 0 &\"else\")"),
+        [["f(x) = cases(1 &\"if\" x > 0, 0 &\"else\")"]]
+    );
+    assert_eq!(equation_rows("a \\& b"), [["a \\& b"]]);
+}
+
+#[test]
+fn the_sample_as_an_article() {
+    let (tex, warnings) = main_tex(&Paper::sample(2), &Sources::default());
+    in_order(
+        &tex,
+        &[
+            "\\documentclass",
+            "\\title{Waves in a tank}",
+            "\\author[1]{Ada Lovelace\\thanks{Corresponding author: \\texttt{ada@example.org}}}",
+            "\\author[1,2]{Joseph Fourier}",
+            "\\affil[1]{Department of Waves, University of Somewhere}",
+            "\\affil[2]{Institute of Heat}",
+            "\\date{}",
+            "\\begin{document}",
+            "\\maketitle",
+            "\\begin{abstract}\nWe measure how fast waves travel",
+            "\\end{abstract}",
+            "\\noindent\\textbf{Keywords:} surface waves, dispersion",
+            "\\section{Section 1}",
+            "In shallow water the speed depends on depth only, $",
+            "\\subsection{Method}",
+            "\\begin{itemize}\n  \\item a wavemaker at one end;\n  \\item probes every metre, see \\eqref{eq:dispersion}.\n\\end{itemize}",
+            "\\begin{equation}\n",
+            "  \\label{eq:dispersion}\n\\end{equation}",
+            "\\begin{table}[htbp]\n  \\centering\n  \\caption{Measured speeds.}\n  \\label{tab:speeds}\n  \\begin{tabular}{ll}\n    \\toprule\n    Depth (cm) & Speed (m/s) \\\\\n    \\midrule\n    2 & 0.44 \\\\\n    10 & 0.99 \\\\\n    \\bottomrule\n  \\end{tabular}\n\\end{table}",
+            "\\section{Section 2}",
+            "\\end{document}",
+        ],
+    );
+    assert!(tex.contains("{authblk}") && tex.contains("{booktabs}") && tex.contains("{amsmath}"), "{tex}");
+    assert_eq!(tex.matches("\\begin{equation}").count(), 2);
+    assert_eq!(tex.matches("\\label{").count(), 2);
+    assert!(!tex.contains("\\bibliography"), "no bibliography, no list of references");
+    // Formulas that cannot be converted are the only thing to report.
+    assert!(warnings.iter().all(|w| w.contains("formula")), "{warnings:?}");
+}
+
+#[test]
+fn the_sample_for_jfm() {
+    let (tex, warnings) = main_tex(&with_class(Paper::sample(2), "jfm"), &Sources::default());
+    in_order(
+        &tex,
+        &[
+            "\\documentclass",
+            "\\shorttitle{Waves in a tank}",
+            "\\shortauthor{A. Lovelace and J. Fourier}",
+            "\\title{Waves in a tank}",
+            "\\author{Ada Lovelace\\aff{1}\n  \\corresp{\\email{ada@example.org}}\n  \\and Joseph Fourier\\aff{1,2}}",
+            "\\affiliation{\\aff{1}Department of Waves, University of Somewhere\n\\aff{2}Institute of Heat}",
+            "\\begin{document}",
+            "\\maketitle",
+            "\\begin{abstract}",
+            "\\end{abstract}",
+            "\\begin{keywords}\nsurface waves, dispersion\n\\end{keywords}",
+            "\\section{Section 1}",
+            "\\subsection{Method}",
+            "\\item probes every metre, see \\eqref{eq:dispersion}.",
+            "\\begin{table}\n  \\centering\n  \\begin{tabular}{ll}",
+            "\\end{tabular}\n  \\caption{Measured speeds.}\n  \\label{tab:speeds}\n\\end{table}",
+            "\\end{document}",
+        ],
+    );
+    assert!(tex.lines().any(|l| l.starts_with("\\documentclass") && l.ends_with("{jfm}")), "{tex}");
+    assert!(!tex.contains("authblk") && !tex.contains("\\date{"), "{tex}");
+    assert!(warnings.iter().all(|w| w.contains("formula")), "{warnings:?}");
+}
+
+#[test]
+fn an_unknown_class_is_written_like_article() {
+    let (tex, _) = main_tex(&with_class(Paper::sample(1), "elsarticle"), &Sources::default());
+    assert!(tex.lines().any(|l| l.starts_with("\\documentclass") && l.ends_with("{elsarticle}")), "{tex}");
+    in_order(&tex, &["\\author[1]{Ada Lovelace", "\\affil[1]{", "\\begin{document}", "\\maketitle"]);
+}
+
+/// What the export of [`everything`] holds whatever the class.
+fn check_everything(class: &str) -> (String, LatexExport, PathBuf) {
+    let (dir, out) = folders(if class.is_empty() { "default" } else { class });
+    let paper = everything(class);
+    let export = export_latex(&paper, &dir, &out).unwrap();
+    let tex = std::fs::read_to_string(out.join(MAIN_FILE)).unwrap();
+    let typst = cfg!(feature = "typst");
+
+    for file in &export.files {
+        assert!(out.join(file).is_file(), "{file} is listed and not written");
+    }
+    let mut expected = vec!["main.tex", "refs.bib", "notations.tex", "assets/tank.png"];
+    if typst {
+        expected.extend(["assets/plot-svg.pdf", "figures/sketch-typ.pdf"]);
+    }
+    assert_eq!(export.files, expected);
+    assert_eq!(std::fs::read(out.join("assets/tank.png")).unwrap(), PNG);
+    let notations = std::fs::read_to_string(out.join("notations.tex")).unwrap();
+    assert!(notations.contains("\\velocity") && notations.contains("\\DeclareAcronym{blqbl}"), "{notations}");
+
+    let warned = |what: &str| export.warnings.iter().filter(|w| w.contains(what)).count();
+    for what in
+        ["drawing.fig.json", "missing.png", "anim.gif", "Comic Sans MS", "#circle(radius: 1cm)", "Joseph Fourier"]
+    {
+        assert_eq!(warned(what), 1, "one warning about {what}: {:#?}", export.warnings);
+    }
+    assert_eq!(warned("plot.svg") + warned("sketch.typ"), if typst { 0 } else { 2 }, "{:#?}", export.warnings);
+    assert_eq!(warned("font"), 1, "the monospace font is carried: {:#?}", export.warnings);
+
+    let cite = if class == "jfm" { "citep" } else { "cite" };
+    in_order(
+        &tex,
+        &[
+            "\\input{notations}",
+            "\\title{Costs \\& benefits of 100\\% wave\\_tanks}",
+            "jp\\_oneil@example.org",
+            "Waves \\& Tanks Lab, Somewhere",
+            "Institute \\#2",
+            "\\begin{document}",
+            "\\maketitle",
+            "\\begin{abstract}\nWe test everything, with $",
+            &format!("$ and \\{cite}{{smith2020}}, at 50\\% cost.\n\\end{{abstract}}"),
+            "waves, R\\&D",
+            "\\section{Introduction}\\label{sec:intro}",
+            AWKWARD_LATEX,
+            "Plain, \\textbf{bold}\\textit{ italic}\\textcolor[HTML]{CC0000}{red}{\\scriptsize small}odd\\texttt{code\\_1}$",
+            "$\\\\\nnext line\n",
+            &format!(
+                "See \\ref{{sec:intro}}, \\eqref{{eq:energy}}, \\ref{{fig:tank}} and \\ref{{tab:data}}; cited in \\{cite}{{smith2020,doe:book-1}}. A \\ac{{cfd}} run with \\ac{{blqbl}} and {{\\velocity}}; mail me@smith2020.org or @unknown."
+            ),
+            "\\begin{center}\nCentred.\n\\end{center}",
+            "\\subsection{Lists \\& more}",
+            "\\begin{itemize}\n  \\item first\n  \\begin{enumerate}\n    \\item sub one\n    \\item sub two\n  \\end{enumerate}\n  \\item second\n\\end{itemize}\n\n\\begin{enumerate}\n  \\item numbered\n  \\begin{itemize}\n    \\item[]\n    \\begin{itemize}\n      \\item deep\n    \\end{itemize}\n  \\end{itemize}\n\\end{enumerate}",
+            "\\begin{equation}\n",
+            "  \\label{eq:energy}\n\\end{equation}",
+            "\\begin{equation*}\n  \\begin{aligned}\n",
+            " \\\\\n",
+            "\n  \\end{aligned}\n\\end{equation*}",
+            "\\includegraphics[width=0.80\\linewidth]{assets/tank.png}\n  \\caption{The tank, 50\\% full.}\n  \\label{fig:tank}\n\\end{figure}",
+            if typst { "{assets/plot-svg.pdf}" } else { "\\fbox{\\parbox{0.80\\linewidth}{\\centering\\texttt{assets/plot.svg}}}" },
+            if typst { "{figures/sketch-typ.pdf}" } else { "\\texttt{figures/sketch.typ}" },
+            "\\texttt{figures/drawing.fig.json}",
+            "\\texttt{assets/missing.png}",
+            "\\texttt{assets/anim.gif}",
+            "\\begin{tabular}{ll}\n    \\toprule\n    Name\\_1 & Share \\\\\n    \\midrule\n    A\\&B & 50\\% \\\\\n    alone &  \\\\\n    \\bottomrule\n  \\end{tabular}",
+            "\\clearpage\n",
+            "% #circle(radius: 1cm)\n",
+            "\\section*{Acknowledgements}",
+            "Thanks.",
+            "\\bibliographystyle{",
+            "\\bibliography{refs}",
+            "\\end{document}",
+        ],
+    );
+    assert_eq!(tex.matches("\\caption{Data \\& more.}\n  \\label{tab:data}").count(), 1, "{tex}");
+    assert_eq!(tex.matches("\\begin{figure}").count(), 6);
+    for package in ["{graphicx}", "{booktabs}", "{xcolor}", "{acro}", "{amsmath}"] {
+        assert!(tex.contains(package), "{package} is not loaded:\n{tex}");
+    }
+    (tex, export, out)
+}
+
+#[test]
+fn everything_as_an_article() {
+    let (tex, _, out) = check_everything("article");
+    in_order(
+        &tex,
+        &[
+            "\\author[1,2]{Jean-Pierre O'Neil\\thanks{Corresponding author: \\texttt{jp\\_oneil@example.org}}}",
+            "\\author[2]{Ada Lovelace}",
+            "\\author{Joseph Fourier}",
+            "\\affil[2]{Institute \\#2}",
+            "\\date{June 2026}",
+            "\\begin{figure}[htbp]",
+            "\\bibliographystyle{ieeetr}",
+        ],
+    );
+    assert!(!tex.contains("natbib"), "a numbered style cites with \\cite");
+    std::fs::remove_dir_all(out.parent().unwrap()).unwrap();
+    // No class given is `article`.
+    let (default, _, out) = check_everything("");
+    assert_eq!(default, tex);
+    std::fs::remove_dir_all(out.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn everything_for_jfm() {
+    let (tex, _, out) = check_everything("jfm");
+    in_order(
+        &tex,
+        &[
+            "{natbib}",
+            "\\shorttitle{Costs \\& benefits of 100\\% wave\\_tanks}",
+            "\\shortauthor{J.-P. O'Neil, A. Lovelace and J. Fourier}",
+            "\\author{Jean-Pierre O'Neil\\aff{1,2}\n  \\corresp{\\email{jp\\_oneil@example.org}},\n  Ada Lovelace\\aff{2}\n  \\and Joseph Fourier}",
+            "\\affiliation{\\aff{1}Waves \\& Tanks Lab, Somewhere\n\\aff{2}Institute \\#2}",
+            "\\begin{keywords}\nwaves, R\\&D\n\\end{keywords}",
+            "\\begin{figure}\n",
+            "\\bibliographystyle{jfm}",
+        ],
+    );
+    std::fs::remove_dir_all(out.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn an_author_date_style_cites_with_natbib() {
+    let bibliography = Some(Bibliography { file: "refs.bib".into(), style: "apa".into() });
+    let mut paper = Paper { bibliography, ..Default::default() };
+    paper.paragraph("As @smith2020 shows.");
+    let sources =
+        Sources { bib_keys: vec!["smith2020".into()], bibliography: Some("refs".into()), ..Default::default() };
+    let (tex, warnings) = main_tex(&paper, &sources);
+    in_order(
+        &tex,
+        &["{natbib}", "As \\citep{smith2020} shows.", "\\bibliographystyle{apalike}", "\\bibliography{refs}"],
+    );
+    assert!(warnings.is_empty(), "{warnings:?}");
+    // Without the file's keys, the text stays as typed.
+    let (tex, _) = main_tex(&paper, &Sources::default());
+    assert!(tex.contains("As @smith2020 shows.") && !tex.contains("\\bibliography"), "{tex}");
+}
+
+#[test]
+fn a_missing_folder_is_reported_not_fatal() {
+    let base = std::env::temp_dir().join(format!("decker-paper-latex-empty-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let export = export_latex(&everything("article"), &base.join("nothing"), &base.join("out")).unwrap();
+    assert_eq!(export.files, ["main.tex"]);
+    assert!(export.warnings.iter().any(|w| w.contains("refs.bib")), "{:#?}", export.warnings);
+    let tex = std::fs::read_to_string(base.join("out/main.tex")).unwrap();
+    assert!(tex.contains("cited in @smith2020 @doe:book-1. A @cfd run") && !tex.contains("\\input{"), "{tex}");
+    std::fs::remove_dir_all(&base).unwrap();
+}
+
+#[test]
+fn brackets_are_not_read_as_arguments() {
+    let mut paper = Paper::default();
+    paper.push(BlockKind::ListItem { level: 0, ordered: false, runs: vec![Run::plain("[draft] item")] });
+    paper.paragraph("a\n[b]");
+    paper.push(BlockKind::Table {
+        rows: vec![vec![vec![Run::plain("h")]], vec![vec![Run::plain("[x]")]]],
+        header: true,
+        caption: vec![],
+        label: String::new(),
+    });
+    paper.push(BlockKind::Equation { source: "x".into(), numbered: false, label: "eq:x".into() });
+    let (tex, warnings) = main_tex(&paper, &Sources::default());
+    in_order(
+        &tex,
+        &["\\item {}[draft] item", "a\\\\\n{}[b]", "\\begin{center}\n  \\begin{tabular}{l}", "    {}[x] \\\\\n"],
+    );
+    assert!(!tex.contains("\\label") && warnings.iter().any(|w| w.contains("eq:x")), "{warnings:?}");
+}
+
+/// Runs a TeX program in `dir`; its output when it fails.
+fn run(program: &str, arguments: &[&str], dir: &Path) -> Result<(), String> {
+    let output = std::process::Command::new(program).args(arguments).current_dir(dir).output().unwrap();
+    if output.status.success() {
+        Ok(())
+    } else {
+        let text = String::from_utf8_lossy(&output.stdout);
+        let lines: Vec<&str> = text.lines().collect();
+        Err(lines[lines.len().saturating_sub(40)..].join("\n"))
+    }
+}
+
+/// The `article` exports compile with pdfLaTeX, where there is one.
+#[test]
+fn the_article_compiles_with_pdflatex() {
+    let found = |program: &str| std::process::Command::new(program).arg("--version").output().is_ok();
+    if !found("pdflatex") {
+        eprintln!("pdflatex is not installed: the compilation is not checked");
+        return;
+    }
+    let latex = ["-interaction=nonstopmode", "-halt-on-error", "main.tex"];
+    let (dir, out) = folders("compile");
+    export_latex(&everything("article"), &dir, &out).unwrap();
+    run("pdflatex", &latex, &out).unwrap_or_else(|log| panic!("pdflatex fails:\n{log}"));
+    if found("bibtex") {
+        run("bibtex", &["main"], &out).unwrap_or_else(|log| panic!("bibtex fails:\n{log}"));
+        run("pdflatex", &latex, &out).unwrap_or_else(|log| panic!("pdflatex fails after bibtex:\n{log}"));
+        run("pdflatex", &latex, &out).unwrap_or_else(|log| panic!("pdflatex fails on the last run:\n{log}"));
+        let log = std::fs::read_to_string(out.join("main.log")).unwrap();
+        assert!(!log.contains("undefined"), "references and citations resolve:\n{log}");
+    }
+    assert!(out.join("main.pdf").is_file());
+
+    let sample = out.with_file_name("sample");
+    export_latex(&Paper::sample(2), &dir, &sample).unwrap();
+    run("pdflatex", &latex, &sample).unwrap_or_else(|log| panic!("pdflatex fails on the sample:\n{log}"));
+    std::fs::remove_dir_all(out.parent().unwrap()).unwrap();
+}

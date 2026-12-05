@@ -5,6 +5,7 @@
 //! deck-convert export talk.deck -o talk.pptx     # native folder → PPTX
 //! deck-convert render talk.deck -o svg/          # one SVG per slide
 //! deck-convert info talk.deck                    # slide titles and counts
+//! deck-convert paper-latex report/ -o latex/     # a written document → LaTeX
 //! ```
 
 use std::path::PathBuf;
@@ -121,6 +122,15 @@ enum Command {
     Unpack {
         archive: PathBuf,
         /// Output folder (default: the archive name with a .deck suffix).
+        #[arg(short, long)]
+        out: Option<PathBuf>,
+    },
+    /// Write a written document (a folder with `paper.md`) as a LaTeX
+    /// project: `main.tex` with the class of its layout, its bibliography,
+    /// notations and figures.
+    PaperLatex {
+        paper: PathBuf,
+        /// Output folder (default: the document's name with a -latex suffix).
         #[arg(short, long)]
         out: Option<PathBuf>,
     },
@@ -325,6 +335,20 @@ fn main() -> Result<()> {
             let out = out.unwrap_or_else(|| archive.with_extension("deck"));
             let n = deck_convert::archive::unpack(&archive, &out)?;
             println!("{}: {n} files unpacked into {}", archive.display(), out.display());
+        }
+        Command::PaperLatex { paper, out } => {
+            let stem = paper.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "paper".into());
+            let out = out.unwrap_or_else(|| paper.with_file_name(format!("{stem}-latex")));
+            let file = paper.join(deck_core::paper::PAPER_FILE);
+            let text = std::fs::read_to_string(&file).with_context(|| file.display().to_string())?;
+            let document = deck_core::paper::markdown::from_markdown(&text)
+                .map_err(|e| anyhow::anyhow!("{}: {e}", file.display()))?;
+            let report =
+                deck_convert::paper_latex::export_latex(&document, &paper, &out).map_err(|e| anyhow::anyhow!("{e}"))?;
+            for w in &report.warnings {
+                eprintln!("warning: {w}");
+            }
+            println!("{} files written to {} (pdflatex main, bibtex main)", report.files.len(), out.display());
         }
         Command::Info { deck } => {
             let d = native::load(&deck)?;
