@@ -1,14 +1,1958 @@
 //! A written document (`deck_core::paper`) typeset by Typst: its markup,
 //! its pages for the screen, its PDF.
+//!
+//! [`source`] writes the whole document as one Typst source, remembering
+//! where each block and each of its characters went. After Typst has
+//! typeset it, every glyph of the pages says which piece of source it
+//! comes from (its span): that gives the box of every character of every
+//! block ([`BlockGeometry`]), the geometry a caret and a selection need,
+//! across paragraphs and pages.
+//!
+//! Typing retypesets the whole document, fast: the engine keeps the
+//! source between two calls and edits it in place, so that Typst reuses
+//! what it computed for everything the edit did not touch, and a page
+//! whose content did not change is not drawn again.
 
 pub mod layout;
 
-use deck_core::paper::Paper;
+use std::collections::{HashMap, HashSet};
+use std::ops::Range;
+use std::time::SystemTime;
+
+use serde::{Deserialize, Serialize};
+use typst::foundations::Bytes;
+use typst::layout::{Frame, FrameItem, PagedDocument, Point};
+use typst::syntax::{FileId, Source, Span, SyntaxNode, VirtualPath};
+
+use deck_core::paper::{Block, BlockKind, Paper};
+use deck_core::{Align, Run};
+
+use crate::{Binaries, Engine, Error, Sandbox};
+
+/// What `@name` may stand for in a document's text, besides the labels of
+/// its own blocks.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Names {
+    /// The keys of the bibliography file.
+    pub bib_keys: Vec<String>,
+    /// The acronyms of the notation file.
+    pub acronyms: Vec<String>,
+}
 
 /// The document as Typst markup: the layout's setup, the title block,
-/// then the blocks.
+/// then the blocks. `@name` resolves to the document's labels only: see
+/// [`source_with`] and [`Engine::paper_source`] for citations and acronyms.
 pub fn source(paper: &Paper) -> String {
-    let mut out = layout::setup(&paper.layout);
-    out.push_str(&format!("// {} blocks: typesetting is not written yet\n", paper.blocks.len()));
-    out
+    source_with(paper, &Names::default())
+}
+
+/// [`source`] with the bibliography keys and the acronyms `@name` may
+/// stand for. The bibliography is printed at the end when a key is cited.
+pub fn source_with(paper: &Paper, names: &Names) -> String {
+    build(paper, names, paper.notations.is_some(), &HashMap::new()).text
+}
+
+/// The label a figure's or a table's body carries in the typeset pages,
+/// so that its box is found there.
+const BODY_LABEL: &str = "dkb-";
+/// The label of the box a reference is in, followed by its block and its
+/// offset there: what a reference prints does not say where it comes from.
+const REF_LABEL: &str = "dkr-";
+/// The color of a block shown as its source because it does not compile.
+const ERROR_COLOR: &str = "#b3261e";
+
+/// How the glyphs of a piece of source map to characters of a block.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Piece {
+    /// The source is the block's text, character for character.
+    Text { ascii: bool },
+    /// Whatever the source draws stands at the piece's first character
+    /// (an escaped character, a citation, a converted formula).
+    Unit,
+    /// Drawn for a block without text: where its caret goes.
+    Anchor,
+}
+
+/// A piece of the source that draws characters of a block's text.
+#[derive(Debug, Clone)]
+struct Segment {
+    src: Range<usize>,
+    /// The index of the block in [`Built::blocks`].
+    block: usize,
+    /// The offset in the block's text of the piece's first character.
+    char0: usize,
+    chars: usize,
+    piece: Piece,
+}
+
+/// Where a block went in the source.
+#[derive(Debug, Clone)]
+struct BlockSpan {
+    id: u64,
+    src: Range<usize>,
+    /// The number of characters of `Block::text()`.
+    chars: usize,
+}
+
+/// The document's source and the map from it back to the blocks.
+struct Built {
+    text: String,
+    /// In the order of the document, their ranges disjoint and ascending.
+    blocks: Vec<BlockSpan>,
+    /// Ascending by range.
+    segments: Vec<Segment>,
+}
+
+/// A string as a Typst string literal.
+fn string(s: &str) -> String {
+    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n"))
+}
+
+/// Whether `label` can be written `<label>` in Typst markup.
+fn valid_label(label: &str) -> bool {
+    !label.is_empty() && label.chars().all(|c| c.is_alphanumeric() || "_-:.".contains(c))
+}
+
+/// The words the title block prints, in the document's language.
+fn words(language: &str) -> (&'static str, &'static str) {
+    match language.split(['-', '_']).next().unwrap_or("") {
+        "fr" => ("Résumé", "Mots-clés :"),
+        "de" => ("Zusammenfassung", "Schlagwörter:"),
+        "es" => ("Resumen", "Palabras clave:"),
+        _ => ("Abstract", "Keywords:"),
+    }
+}
+
+/// What a known `@name` is.
+#[derive(Clone, Copy)]
+enum Name {
+    Label,
+    Cite,
+    Acronym,
+}
+
+struct Writer<'a> {
+    out: String,
+    blocks: Vec<BlockSpan>,
+    segments: Vec<Segment>,
+    names: &'a Names,
+    /// The labels `@label` can refer to: numbered things.
+    labels: HashSet<&'a str>,
+    /// The blocks that do not compile, with what Typst said.
+    failed: &'a HashMap<u64, String>,
+    /// Whether what is written belongs to the text of the last block.
+    track: bool,
+    /// The offset in the block's text of what is written next.
+    pos: usize,
+    /// 1 at the start of a line, 2 when only digits were written since (a
+    /// dot would start a numbered list), 0 further on.
+    lead: u8,
+    cited: bool,
+    /// The blocks whose label another block before them has: written
+    /// without it.
+    duplicates: HashSet<u64>,
+    /// Whether the block being written is one of them.
+    unlabelled: bool,
+}
+
+impl<'a> Writer<'a> {
+    fn name(&self, key: &str) -> Option<Name> {
+        if self.names.bib_keys.iter().any(|k| k == key) {
+            Some(Name::Cite)
+        } else if self.labels.contains(key) {
+            Some(Name::Label)
+        } else if self.names.acronyms.iter().any(|k| k == key) {
+            Some(Name::Acronym)
+        } else {
+            None
+        }
+    }
+
+    /// Starts a block: what follows, while tracked, is its text.
+    fn begin(&mut self, id: u64) {
+        self.blocks.push(BlockSpan { id, src: self.out.len()..self.out.len(), chars: 0 });
+        self.track = true;
+        self.pos = 0;
+    }
+
+    fn end(&mut self, chars: usize) {
+        self.track = false;
+        if let Some(b) = self.blocks.last_mut() {
+            b.src.end = self.out.len();
+            b.chars = chars;
+        }
+    }
+
+    /// Writes `code`, which draws `chars` characters of the block's text.
+    fn piece(&mut self, code: &str, chars: usize, piece: Piece) {
+        let start = self.out.len();
+        self.out.push_str(code);
+        if self.track {
+            let block = self.blocks.len() - 1;
+            self.segments.push(Segment { src: start..self.out.len(), block, char0: self.pos, chars, piece });
+            self.pos += chars;
+        }
+    }
+
+    /// Writes a character that is itself in Typst markup.
+    fn plain(&mut self, c: char) {
+        let at = self.out.len();
+        self.out.push(c);
+        if !self.track {
+            return;
+        }
+        let block = self.blocks.len() - 1;
+        match self.segments.last_mut() {
+            Some(Segment { src, block: b, char0, chars, piece: Piece::Text { ascii } })
+                if src.end == at && *b == block && *char0 + *chars == self.pos =>
+            {
+                src.end = self.out.len();
+                *chars += 1;
+                *ascii &= c.is_ascii();
+            }
+            _ => self.segments.push(Segment {
+                src: at..self.out.len(),
+                block,
+                char0: self.pos,
+                chars: 1,
+                piece: Piece::Text { ascii: c.is_ascii() },
+            }),
+        }
+        self.pos += 1;
+    }
+
+    /// Writes one character of text, escaped when markup gives it a meaning.
+    fn character(&mut self, c: char) {
+        let digit = c.is_ascii_digit();
+        if c == deck_core::text::RAW_DOLLAR {
+            self.piece("\\$", 1, Piece::Unit);
+        } else if c == '\n' {
+            self.piece("\\\n", 1, Piece::Unit);
+        } else if crate::MARKUP_SPECIALS.contains(c) || (c == '.' && self.lead == 2) {
+            self.piece(&format!("\\{c}"), 1, Piece::Unit);
+        } else {
+            self.plain(c);
+        }
+        self.lead = match (self.lead, c) {
+            (_, '\n') | (1, ' ') => 1,
+            (1 | 2, _) if digit => 2,
+            _ => 0,
+        };
+    }
+
+    /// Writes text as it is, with no meaning given to `$` and `@`.
+    fn verbatim(&mut self, text: &str) {
+        self.lead = 1;
+        text.chars().for_each(|c| self.character(c));
+    }
+
+    /// Writes text, its known `@name` made references, citations, acronyms.
+    fn text(&mut self, part: &str) {
+        let cites = deck_core::cite::citations(part, &|k| self.name(k).is_some());
+        let mut cites = cites.into_iter().peekable();
+        let mut chars = part.char_indices().peekable();
+        while let Some((at, c)) = chars.next() {
+            let Some((_, end, key)) = cites.next_if(|(start, _, _)| *start == at) else {
+                self.character(c);
+                continue;
+            };
+            let code = match self.name(key) {
+                Some(Name::Label) if self.track => format!(
+                    "#box[#ref(label({}))] <{REF_LABEL}{}-{}>",
+                    string(key),
+                    self.blocks.last().map(|b| b.id).unwrap_or(0),
+                    self.pos
+                ),
+                Some(Name::Label) => format!("#ref(label({}));", string(key)),
+                Some(Name::Acronym) => format!("#{key};"),
+                _ => {
+                    self.cited = true;
+                    format!("#cite(label({}));", string(key))
+                }
+            };
+            self.piece(&code, part[at..end].chars().count(), Piece::Unit);
+            while chars.next_if(|(b, _)| *b < end).is_some() {}
+            self.lead = 0;
+        }
+    }
+
+    /// Writes an inline formula, between dollars.
+    fn math(&mut self, formula: &str) {
+        self.out.push('$');
+        let typst = crate::latex_names(formula);
+        let piece = if typst == formula { Piece::Text { ascii: formula.is_ascii() } } else { Piece::Unit };
+        self.piece(&typst, formula.chars().count(), piece);
+        self.out.push('$');
+        self.lead = 0;
+    }
+
+    /// Writes styled text: runs with their style, `$…$` as formulas.
+    fn runs(&mut self, runs: &[Run]) {
+        for run in runs {
+            let style = crate::run_style(run);
+            if !style.is_empty() {
+                self.out.push_str(&format!("#text({})[", style.join(", ")));
+            }
+            self.lead = 1;
+            if run.math {
+                self.math(&run.text);
+            } else {
+                for (math, part) in crate::inline_math(&run.text) {
+                    if math {
+                        // The dollars are characters of the text, drawn by nothing.
+                        self.pos += usize::from(self.track);
+                        self.math(part);
+                        self.pos += usize::from(self.track);
+                    } else {
+                        self.text(part);
+                    }
+                }
+            }
+            if !style.is_empty() {
+                self.out.push_str("];");
+            }
+        }
+    }
+
+    /// Writes the text of a heading, a paragraph or a list item as block
+    /// `block`: something is drawn even without text, for the caret.
+    fn body(&mut self, block: &Block, runs: &[Run]) {
+        let text = block.text();
+        let failed = self.failed.contains_key(&block.id);
+        if failed {
+            self.out.push_str(&format!("#text(fill: rgb(\"{ERROR_COLOR}\"))["));
+        }
+        self.begin(block.id);
+        if text.trim().is_empty() {
+            self.piece("~", 0, Piece::Anchor);
+        } else if failed {
+            self.verbatim(&text);
+        } else {
+            self.runs(runs);
+        }
+        self.end(text.chars().count());
+        if failed {
+            self.out.push_str("];");
+        }
+    }
+
+    /// A block that does not compile, as a note and its text.
+    fn failure(&mut self, block: &Block, what: &str) {
+        let message = self.failed.get(&block.id).cloned().unwrap_or_default();
+        self.out.push_str(&format!("#text(fill: rgb(\"{ERROR_COLOR}\"))["));
+        self.verbatim(&format!("[{what}: {message}] "));
+        let text = block.text();
+        self.begin(block.id);
+        self.verbatim(&text);
+        self.end(text.chars().count());
+        self.out.push_str("]\n\n");
+    }
+
+    fn label(&mut self, label: &str) {
+        if self.labels.contains(label) && !self.unlabelled {
+            self.out.push_str(&format!(" <{label}>"));
+        }
+    }
+
+    /// The caption and the end of a figure started with `#figure(`.
+    fn caption(&mut self, block: &Block, caption: &[Run], label: &str) {
+        let text = block.text();
+        if !text.trim().is_empty() {
+            self.out.push_str(", caption: [");
+            self.track = true;
+            self.runs(caption);
+            self.out.push(']');
+        }
+        self.out.push(')');
+        self.end(text.chars().count());
+        self.label(label);
+        self.out.push_str("\n\n");
+    }
+
+    /// Consecutive list items from `i` on, at `level`, as Typst lists;
+    /// returns the index after the last one written.
+    fn list(&mut self, items: &[(&Block, u8)], mut i: usize, level: u8) -> usize {
+        while i < items.len() && items[i].1 == level {
+            let BlockKind::ListItem { ordered, .. } = items[i].0.kind else { break };
+            self.out.push_str(if ordered { "#enum(\n" } else { "#list(\n" });
+            while i < items.len() && items[i].1 == level {
+                let BlockKind::ListItem { ordered: o, runs, .. } = &items[i].0.kind else { break };
+                if *o != ordered {
+                    break;
+                }
+                self.out.push('[');
+                self.body(items[i].0, runs);
+                i += 1;
+                if i < items.len() && items[i].1 > level {
+                    self.out.push('\n');
+                    i = self.list(items, i, level + 1);
+                }
+                self.out.push_str("],\n");
+            }
+            self.out.push_str(")\n");
+        }
+        i
+    }
+
+    fn block(&mut self, block: &Block) {
+        let failed = self.failed.contains_key(&block.id);
+        self.unlabelled = self.duplicates.contains(&block.id);
+        match &block.kind {
+            BlockKind::Heading { level, runs, numbered, label } => {
+                let numbering = if *numbered { "" } else { ", numbering: none" };
+                self.out.push_str(&format!("#heading(level: {}{numbering})[", (*level).clamp(1, 6)));
+                self.body(block, runs);
+                self.out.push(']');
+                self.label(label);
+                self.out.push_str("\n\n");
+            }
+            BlockKind::Paragraph(p) => {
+                let (open, close) = match p.align {
+                    Align::Left => ("", ""),
+                    Align::Center => ("#align(center)[", "]"),
+                    Align::Right => ("#align(right)[", "]"),
+                    Align::Justify => ("#par(justify: true)[", "]"),
+                };
+                self.out.push_str(open);
+                self.body(block, &p.runs);
+                self.out.push_str(close);
+                self.out.push_str("\n\n");
+            }
+            // Lists are written by `list`, from the first of their items.
+            BlockKind::ListItem { .. } => {}
+            BlockKind::Equation { .. } if failed => self.failure(block, "equation"),
+            BlockKind::Equation { source, numbered, label } => {
+                if !numbered {
+                    self.out.push_str("#[#set math.equation(numbering: none); ");
+                }
+                self.begin(block.id);
+                self.out.push_str("$ ");
+                self.piece(source, source.chars().count(), Piece::Text { ascii: source.is_ascii() });
+                self.out.push_str(" $");
+                self.end(source.chars().count());
+                if *numbered {
+                    self.label(label);
+                } else {
+                    self.out.push(']');
+                }
+                self.out.push_str("\n\n");
+            }
+            BlockKind::Figure { src, .. } if failed => self.failure(block, src),
+            BlockKind::Figure { src, caption, label, width } => {
+                let path = string(&format!("/{}", src.trim_start_matches("./").trim_start_matches('/')));
+                let width = width.map(|w| format!("{}%", (w.clamp(0.01, 1.0) * 100.0).round()));
+                let mark = format!("<{BODY_LABEL}{}>", block.id);
+                self.begin(block.id);
+                self.track = false;
+                self.out.push_str("#figure(kind: image, ");
+                if src.ends_with(".fig.json") {
+                    // A decker drawing: drawn by the slide renderer, to come.
+                    self.out.push_str(&format!(
+                        "[#block(width: {}, height: 9em, stroke: 0.5pt + luma(150), inset: 1em)[#align(center + horizon)[#text(fill: luma(100))[",
+                        width.as_deref().unwrap_or("60%")
+                    ));
+                    self.verbatim(src);
+                    self.out.push_str(&format!("]]] {mark}]"));
+                } else if src.ends_with(".typ") {
+                    let width = width.map(|w| format!("width: {w}")).unwrap_or_default();
+                    self.out.push_str(&format!("[#block({width})[#include {path}] {mark}]"));
+                } else {
+                    let width = width.map(|w| format!(", width: {w}")).unwrap_or_default();
+                    self.out.push_str(&format!("[#block[#image({path}{width})] {mark}]"));
+                }
+                self.caption(block, caption, label);
+            }
+            BlockKind::Table { .. } if failed => self.failure(block, "table"),
+            BlockKind::Table { rows, header, caption, label } => {
+                let columns = rows.iter().map(Vec::len).max().unwrap_or(0).max(1);
+                self.begin(block.id);
+                self.track = false;
+                self.out.push_str(&format!(
+                    "#figure(kind: table, [#block[#table(columns: {columns}, stroke: none, table.hline(),\n"
+                ));
+                for (r, row) in rows.iter().enumerate() {
+                    let is_header = *header && r == 0;
+                    if is_header {
+                        self.out.push_str("table.header(");
+                    }
+                    for c in 0..columns {
+                        self.out.push('[');
+                        if let Some(cell) = row.get(c) {
+                            self.runs(cell);
+                        }
+                        self.out.push_str("], ");
+                    }
+                    self.out.push_str(if is_header { "), table.hline(stroke: 0.5pt),\n" } else { "\n" });
+                }
+                self.out.push_str(&format!("table.hline())] <{BODY_LABEL}{}>]", block.id));
+                self.caption(block, caption, label);
+            }
+            BlockKind::Raw { .. } if failed => self.failure(block, "Typst"),
+            BlockKind::Raw { typst, .. } => {
+                self.begin(block.id);
+                self.piece(typst, typst.chars().count(), Piece::Text { ascii: typst.is_ascii() });
+                self.end(typst.chars().count());
+                self.out.push_str("\n\n");
+            }
+        }
+    }
+
+    /// The title, the authors with the marks of their affiliations, the
+    /// affiliations, the date, the abstract and the keywords.
+    fn title_block(&mut self, paper: &Paper) {
+        let meta = &paper.meta;
+        let mut head = String::new();
+        let mut part = |w: &mut Writer, open: &str, write: &dyn Fn(&mut Writer)| {
+            let start = w.out.len();
+            w.out.push_str(open);
+            write(w);
+            w.out.push_str("]\n\n");
+            head.push_str(&w.out.split_off(start));
+        };
+        if !meta.title.trim().is_empty() {
+            part(self, "#text(size: 1.6em, weight: \"bold\")[", &|w| w.runs(&[Run::plain(&meta.title)]));
+        }
+        let marked = meta.affiliations.len() > 1;
+        if !meta.authors.is_empty() {
+            part(self, "#text(size: 1.1em)[", &|w| {
+                for (i, a) in meta.authors.iter().enumerate() {
+                    if i > 0 {
+                        w.out.push_str(", ");
+                    }
+                    w.verbatim(&a.name);
+                    let mut marks: Vec<String> = if marked {
+                        a.affiliations
+                            .iter()
+                            .filter(|k| **k < meta.affiliations.len())
+                            .map(|k| (k + 1).to_string())
+                            .collect()
+                    } else {
+                        vec![]
+                    };
+                    if a.corresponding && !a.email.is_empty() {
+                        marks.push("\\*".into());
+                    }
+                    if !marks.is_empty() {
+                        w.out.push_str(&format!("#super[{}]", marks.join(",")));
+                    }
+                }
+            });
+        }
+        let emails: Vec<&str> =
+            meta.authors.iter().filter(|a| a.corresponding && !a.email.is_empty()).map(|a| a.email.as_str()).collect();
+        if !meta.affiliations.is_empty() || !emails.is_empty() {
+            part(self, "#text(size: 0.9em)[", &|w| {
+                for (k, affiliation) in meta.affiliations.iter().enumerate() {
+                    if marked {
+                        w.out.push_str(&format!("#super[{}]", k + 1));
+                    }
+                    w.verbatim(affiliation);
+                    w.out.push_str(" \\\n");
+                }
+                for email in &emails {
+                    w.out.push_str(&format!("#super[\\*]#link({})[", string(&format!("mailto:{email}"))));
+                    w.verbatim(email);
+                    w.out.push_str("] ");
+                }
+            });
+        }
+        if !meta.date.trim().is_empty() {
+            part(self, "#[", &|w| w.verbatim(&meta.date));
+        }
+        let (abstract_word, keywords_word) = words(&meta.language);
+        let mut summary = String::new();
+        if !meta.abstract_text.trim().is_empty() {
+            let start = self.out.len();
+            self.out.push_str(&format!("#strong[{abstract_word}.] "));
+            self.runs(&[Run::plain(&meta.abstract_text)]);
+            self.out.push_str("\n\n");
+            summary.push_str(&self.out.split_off(start));
+        }
+        if !meta.keywords.is_empty() {
+            let start = self.out.len();
+            self.out.push_str(&format!("#strong[{keywords_word}] "));
+            self.verbatim(&meta.keywords.join(", "));
+            self.out.push_str("\n\n");
+            summary.push_str(&self.out.split_off(start));
+        }
+        if head.is_empty() && summary.is_empty() {
+            return;
+        }
+        let mut block = String::new();
+        if !head.is_empty() {
+            block.push_str(&format!("#align(center)[\n{head}]\n"));
+        }
+        if !summary.is_empty() {
+            block.push_str(&format!("#pad(x: 2em)[#set text(size: 0.92em)\n{summary}]\n"));
+        }
+        if paper.layout.columns > 1 {
+            // Across the columns, at the top of the first page.
+            self.out.push_str(&format!(
+                "#place(top + center, float: true, scope: \"parent\", clearance: 2em)[#set align(left)\n{block}]\n"
+            ));
+        } else {
+            self.out.push_str(&block);
+            self.out.push_str("#v(1em)\n");
+        }
+    }
+}
+
+/// Writes the document. `notations`: the notation module can be imported.
+/// `failed`: the blocks to show as their source, with the reason.
+fn build(paper: &Paper, names: &Names, notations: bool, failed: &HashMap<u64, String>) -> Built {
+    // What `@label` can refer to: a numbered thing, the first with that
+    // label. A key of the bibliography keeps its name.
+    let mut labels: HashSet<&str> = HashSet::new();
+    for b in &paper.blocks {
+        let numbered = match &b.kind {
+            BlockKind::Heading { numbered, .. } => *numbered && paper.layout.heading_numbers,
+            BlockKind::Equation { numbered, .. } => *numbered,
+            BlockKind::Figure { .. } | BlockKind::Table { .. } => true,
+            _ => false,
+        };
+        let label = b.label();
+        if numbered && valid_label(label) && !failed.contains_key(&b.id) && !names.bib_keys.iter().any(|k| k == label) {
+            labels.insert(label);
+        }
+    }
+    // Only the first block with a label carries it.
+    let mut seen: HashSet<&str> = HashSet::new();
+    let duplicates: HashSet<u64> =
+        paper.blocks.iter().filter(|b| labels.contains(b.label()) && !seen.insert(b.label())).map(|b| b.id).collect();
+
+    let mut w = Writer {
+        out: layout::setup(&paper.layout),
+        blocks: Vec::with_capacity(paper.blocks.len()),
+        segments: vec![],
+        names,
+        labels,
+        failed,
+        track: false,
+        pos: 0,
+        lead: 1,
+        cited: false,
+        duplicates,
+        unlabelled: false,
+    };
+    let meta = &paper.meta;
+    let authors: String = meta.authors.iter().map(|a| format!("{}, ", string(&a.name))).collect();
+    w.out.push_str(&format!("#set document(title: {}, author: ({authors}))\n", string(&meta.title)));
+    let language = meta.language.trim();
+    if !language.is_empty() && language.chars().all(|c| c.is_ascii_alphabetic()) {
+        w.out.push_str(&format!("#set text(lang: {})\n", string(&language.to_ascii_lowercase())));
+    }
+    w.out.push_str(
+        "#set math.equation(numbering: \"(1)\")\n#show figure.where(kind: table): set figure.caption(position: top)\n",
+    );
+    if notations {
+        w.out.push_str(&format!("#import \"/{}\": *\n", deck_core::notations::NOTATIONS_MODULE));
+    }
+    if !paper.math_preamble.trim().is_empty() {
+        w.out.push_str(&paper.math_preamble);
+        w.out.push('\n');
+    }
+    w.title_block(paper);
+
+    let mut i = 0;
+    while i < paper.blocks.len() {
+        let block = &paper.blocks[i];
+        if matches!(block.kind, BlockKind::ListItem { .. }) {
+            // The items that follow, their levels made to nest.
+            let mut items: Vec<(&Block, u8)> = vec![];
+            for b in &paper.blocks[i..] {
+                let BlockKind::ListItem { level, .. } = b.kind else { break };
+                let deepest = items.last().map(|(_, l)| l + 1).unwrap_or(0);
+                items.push((b, level.min(deepest)));
+            }
+            w.list(&items, 0, 0);
+            w.out.push('\n');
+            i += items.len();
+        } else {
+            w.block(block);
+            i += 1;
+        }
+    }
+    if w.cited {
+        if let Some(bib) = &paper.bibliography {
+            w.out.push_str(&format!(
+                "#bibliography({}, style: {})\n",
+                string(&format!("/{}", bib.file)),
+                string(&bib.style)
+            ));
+        }
+    }
+    Built { text: w.out, blocks: w.blocks, segments: w.segments }
+}
+
+/// The pages of a typeset document and the geometry of its blocks.
+/// Lengths are in points, positions from the top left corner of a page.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct PaperPages {
+    pub pages: Vec<PaperPage>,
+    /// The blocks, in the order of the document.
+    pub blocks: Vec<BlockGeometry>,
+    /// The blocks Typst could not typeset, shown as their source.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub errors: Vec<BlockError>,
+}
+
+/// One page.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct PaperPage {
+    pub width: f64,
+    pub height: f64,
+    /// A fingerprint of what the page shows: the same as before an edit
+    /// when the edit did not change the page.
+    pub hash: String,
+    /// The left and right edges of its columns of text.
+    pub columns: Vec<[f32; 2]>,
+    /// The page as the content of an `<svg>` element whose view box is
+    /// `0 0 width height` (as `MathImage::content`); `None` for a page
+    /// the caller said it has (see [`Engine::typeset_paper_since`]).
+    pub svg: Option<String>,
+}
+
+/// A block Typst could not typeset.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BlockError {
+    pub id: u64,
+    pub message: String,
+}
+
+/// A rectangle of a page.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct PageRect {
+    pub page: usize,
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+
+/// Consecutive characters of a block's text on one line (or part of a
+/// line: a change of font starts another one).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CharLine {
+    pub page: usize,
+    /// The offset, in characters of `Block::text()`, of the first one.
+    pub start: usize,
+    /// The top of the line box.
+    pub y: f32,
+    pub height: f32,
+    /// The left edge of each character, then the right edge of the last:
+    /// character `start + k` spans `xs[k]..xs[k + 1]`, and a caret at
+    /// offset `start + k` stands at `xs[k]`. Never decreasing.
+    pub xs: Vec<f32>,
+}
+
+impl CharLine {
+    /// The number of characters on the line.
+    pub fn len(&self) -> usize {
+        self.xs.len().saturating_sub(1)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
+/// Where a block is on the pages.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BlockGeometry {
+    /// `Block::id`.
+    pub id: u64,
+    /// The page it starts on.
+    pub page: usize,
+    /// Its bounding box on each page it is on; empty for a block that
+    /// draws nothing.
+    pub rects: Vec<PageRect>,
+    /// The number of characters of `Block::text()`.
+    pub chars: usize,
+    /// The characters of its text, in order: every offset from 0 to
+    /// `chars` (the caret after the last character) is on one line.
+    /// Characters that draw nothing (a space a line break ate, the name
+    /// of a citation) stand where the one before ends.
+    pub lines: Vec<CharLine>,
+}
+
+/// Where a caret stands.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Caret {
+    pub page: usize,
+    pub x: f32,
+    pub y: f32,
+    pub height: f32,
+}
+
+/// A place in the text: a block and an offset in characters of its text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TextPosition {
+    pub block: u64,
+    pub offset: usize,
+}
+
+impl BlockGeometry {
+    /// Where the caret stands at `offset` (clamped to the text): at the
+    /// start of a line rather than at the end of the one before.
+    pub fn caret(&self, offset: usize) -> Option<Caret> {
+        let offset = offset.min(self.chars);
+        let at = |l: &CharLine, k: usize| Caret { page: l.page, x: l.xs[k], y: l.y, height: l.height };
+        let inside = self.lines.iter().find(|l| l.start <= offset && offset < l.start + l.len());
+        let ending = || self.lines.iter().rev().find(|l| l.start <= offset && offset == l.start + l.len());
+        inside.or_else(ending).map(|l| at(l, offset - l.start))
+    }
+}
+
+impl PaperPages {
+    pub fn block(&self, id: u64) -> Option<&BlockGeometry> {
+        self.blocks.iter().find(|b| b.id == id)
+    }
+
+    /// Where the caret stands at `position`.
+    pub fn caret(&self, position: TextPosition) -> Option<Caret> {
+        self.block(position.block)?.caret(position.offset)
+    }
+
+    /// The place in the text nearest to point `(x, y)` of page `page`:
+    /// where a click puts the caret. The line at that height (the nearest
+    /// one otherwise) in the column under the point, then the nearest gap
+    /// between two characters. `None` on a page without text.
+    pub fn hit(&self, page: usize, x: f64, y: f64) -> Option<TextPosition> {
+        let (x, y) = (x as f32, y as f32);
+        // The column under the point, or the nearest one.
+        let columns = self.pages.get(page).map(|p| p.columns.as_slice()).unwrap_or_default();
+        let away = |c: &&[f32; 2]| (c[0] - x).max(x - c[1]).max(0.0);
+        let column = columns.iter().min_by(|a, b| away(a).total_cmp(&away(b)));
+        // (not in the column, vertical distance, horizontal distance)
+        let mut best: Option<((bool, f32, f32), &BlockGeometry, &CharLine)> = None;
+        for block in &self.blocks {
+            for line in block.lines.iter().filter(|l| l.page == page && !l.xs.is_empty()) {
+                let outside = column.is_some_and(|c| line.xs[0] < c[0] - 1.0 || line.xs[0] > c[1] + 1.0);
+                let dy = (line.y - y).max(y - (line.y + line.height)).max(0.0);
+                let dx = (line.xs[0] - x).max(x - line.xs[line.xs.len() - 1]).max(0.0);
+                let score = (outside, dy, dx);
+                if best.as_ref().is_none_or(|(s, _, _)| score < *s) {
+                    best = Some((score, block, line));
+                }
+            }
+        }
+        let (_, block, line) = best?;
+        // The gap nearest to x: after a character when past its middle.
+        let mut k = 0;
+        while k < line.len() && x > (line.xs[k] + line.xs[k + 1]) / 2.0 {
+            k += 1;
+        }
+        // The end of a line that continues is before the space that broke it.
+        let continues = block.lines.iter().any(|l| l.start == line.start + line.len());
+        if k == line.len() && k > 0 && continues && line.xs[k - 1] == line.xs[k] {
+            k -= 1;
+        }
+        Some(TextPosition { block: block.id, offset: line.start + k })
+    }
+}
+
+/// A character's box while the pages are read.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Spot {
+    page: usize,
+    x: f64,
+    right: f64,
+    top: f64,
+    bottom: f64,
+    /// The box of a reference, not of a glyph: its line is the one of the
+    /// glyphs around it.
+    boxed: bool,
+}
+
+/// A bounding box while the pages are read.
+#[derive(Debug, Clone, Copy)]
+struct Bounds {
+    page: usize,
+    x0: f64,
+    y0: f64,
+    x1: f64,
+    y1: f64,
+}
+
+/// Reads the pages: which block, and which character of it, each thing
+/// drawn comes from.
+struct Reader<'a> {
+    main: FileId,
+    text: &'a str,
+    built: &'a Built,
+    /// The start in the source of every syntax node, by span number,
+    /// ascending.
+    nodes: Vec<(u64, usize)>,
+    by_id: HashMap<u64, usize>,
+    spots: Vec<Vec<Option<Spot>>>,
+    bounds: Vec<Vec<Bounds>>,
+    /// The last span looked up and where it starts.
+    last: (u64, Option<usize>),
+}
+
+fn node_starts(node: &SyntaxNode, offset: usize, out: &mut Vec<(u64, usize)>) {
+    out.push((node.span().into_raw().get(), offset));
+    let mut at = offset;
+    for child in node.children() {
+        node_starts(child, at, out);
+        at += child.len();
+    }
+}
+
+fn round(v: f64) -> f32 {
+    ((v * 100.0).round() / 100.0) as f32
+}
+
+impl<'a> Reader<'a> {
+    fn new(source: &'a Source, built: &'a Built) -> Self {
+        let mut nodes = Vec::with_capacity(source.text().len() / 4);
+        node_starts(source.root(), 0, &mut nodes);
+        // Span numbers follow the order of the source; were they not to,
+        // looking them up would still work.
+        if !nodes.is_sorted_by_key(|n| n.0) {
+            nodes.sort_unstable_by_key(|n| n.0);
+        }
+        Reader {
+            main: source.id(),
+            text: source.text(),
+            built,
+            nodes,
+            by_id: built.blocks.iter().enumerate().map(|(i, b)| (b.id, i)).collect(),
+            spots: built.blocks.iter().map(|b| vec![None; b.chars + 1]).collect(),
+            bounds: vec![vec![]; built.blocks.len()],
+            last: (0, None),
+        }
+    }
+
+    /// Where in the source the node of `span` starts.
+    fn start(&mut self, span: Span) -> Option<usize> {
+        if span.id() != Some(self.main) {
+            return None;
+        }
+        if let Some(range) = span.range() {
+            return Some(range.start);
+        }
+        let raw = span.into_raw().get();
+        if self.last.0 != raw {
+            let found = self.nodes.binary_search_by_key(&raw, |n| n.0).ok().map(|i| self.nodes[i].1);
+            self.last = (raw, found);
+        }
+        self.last.1
+    }
+
+    /// The block whose source holds byte `at`.
+    fn block_at(&self, at: usize) -> Option<usize> {
+        let blocks = &self.built.blocks;
+        let i = blocks.partition_point(|b| b.src.end <= at);
+        (i < blocks.len() && blocks[i].src.start <= at).then_some(i)
+    }
+
+    fn segment_at(&self, at: usize) -> Option<&'a Segment> {
+        let segments = &self.built.segments;
+        let i = segments.partition_point(|s| s.src.end <= at);
+        segments.get(i).filter(|s| s.src.start <= at)
+    }
+
+    fn extend(&mut self, block: usize, b: Bounds) {
+        match self.bounds[block].iter_mut().find(|x| x.page == b.page) {
+            Some(x) => {
+                x.x0 = x.x0.min(b.x0);
+                x.y0 = x.y0.min(b.y0);
+                x.x1 = x.x1.max(b.x1);
+                x.y1 = x.y1.max(b.y1);
+            }
+            None => self.bounds[block].push(b),
+        }
+    }
+
+    /// Something drawn from `span` in the box given.
+    fn drawn(&mut self, span: Span, b: Bounds) {
+        if let Some(block) = self.start(span).and_then(|at| self.block_at(at)) {
+            self.extend(block, b);
+        }
+    }
+
+    fn frame(&mut self, frame: &Frame, offset: Point, page: usize) {
+        for (pos, item) in frame.items() {
+            let p = Point::new(offset.x + pos.x, offset.y + pos.y);
+            let (x, y) = (p.x.to_pt(), p.y.to_pt());
+            match item {
+                FrameItem::Group(g) => {
+                    // Only the translation of the transform matters here.
+                    let p = Point::new(p.x + g.transform.tx, p.y + g.transform.ty);
+                    let marked =
+                        g.label.and_then(|l| l.resolve().as_str().strip_prefix(BODY_LABEL)?.parse::<u64>().ok());
+                    if let Some(block) = marked.and_then(|id| self.by_id.get(&id).copied()) {
+                        let (w, h) = (g.frame.width().to_pt(), g.frame.height().to_pt());
+                        self.extend(
+                            block,
+                            Bounds { page, x0: p.x.to_pt(), y0: p.y.to_pt(), x1: p.x.to_pt() + w, y1: p.y.to_pt() + h },
+                        );
+                    }
+                    self.reference(g, p, page);
+                    self.frame(&g.frame, p, page);
+                }
+                FrameItem::Text(t) => {
+                    let m = t.font.metrics();
+                    let top = y - m.ascender.at(t.size).to_pt();
+                    let bottom = y - m.descender.at(t.size).to_pt();
+                    let mut x = x;
+                    for g in &t.glyphs {
+                        let right = x + g.x_advance.at(t.size).to_pt();
+                        let covered = t.text.get(g.range()).map(|s| s.chars().count()).unwrap_or(1).max(1);
+                        self.glyph(g.span, covered, Spot { page, x, right, top, bottom, boxed: false });
+                        x = right;
+                    }
+                }
+                FrameItem::Shape(shape, span) => {
+                    let size = shape.geometry.bbox_size();
+                    let (w, h) = (size.x.to_pt(), size.y.to_pt());
+                    self.drawn(
+                        *span,
+                        Bounds { page, x0: x.min(x + w), y0: y.min(y + h), x1: x.max(x + w), y1: y.max(y + h) },
+                    );
+                }
+                FrameItem::Image(_, size, span) => {
+                    self.drawn(*span, Bounds { page, x0: x, y0: y, x1: x + size.x.to_pt(), y1: y + size.y.to_pt() });
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// The box of a reference, if `group` is one: it stands at the `@` of
+    /// the reference in its block's text.
+    fn reference(&mut self, group: &typst::layout::GroupItem, p: Point, page: usize) {
+        let Some(label) = group.label else { return };
+        let name = label.resolve();
+        let Some((id, offset)) = name.as_str().strip_prefix(REF_LABEL).and_then(|rest| rest.split_once('-')) else {
+            return;
+        };
+        let (Ok(id), Ok(offset)) = (id.parse::<u64>(), offset.parse::<usize>()) else { return };
+        let Some(&block) = self.by_id.get(&id) else { return };
+        let (x, y) = (p.x.to_pt(), p.y.to_pt());
+        let (right, bottom) = (x + group.frame.width().to_pt(), y + group.frame.height().to_pt());
+        self.extend(block, Bounds { page, x0: x, y0: y, x1: right, y1: bottom });
+        if let Some(slot) = self.spots[block].get_mut(offset) {
+            *slot = Some(Spot { page, x, right, top: y, bottom, boxed: true });
+        }
+    }
+
+    /// A glyph drawn from `span` that shows `covered` characters.
+    fn glyph(&mut self, span: (Span, u16), covered: usize, spot: Spot) {
+        let Some(at) = self.start(span.0).map(|s| s + usize::from(span.1)) else { return };
+        let Some(block) = self.block_at(at) else { return };
+        self.extend(block, Bounds { page: spot.page, x0: spot.x, y0: spot.top, x1: spot.right, y1: spot.bottom });
+        let Some(segment) = self.segment_at(at).filter(|s| s.block == block) else { return };
+        let spots = &mut self.spots[block];
+        match segment.piece {
+            Piece::Text { ascii } => {
+                let within = at - segment.src.start;
+                let k = if ascii { within } else { self.text[segment.src.start..at].chars().count() };
+                // A glyph may show several characters (a ligature): its
+                // width is split. The first glyph of a character wins: a
+                // hyphen added at a line break repeats the letter before it.
+                let n = covered.min(segment.chars.saturating_sub(k)).max(1);
+                let step = (spot.right - spot.x) / n as f64;
+                for j in 0..n {
+                    if let Some(slot @ None) = spots.get_mut(segment.char0 + k + j) {
+                        let x = spot.x + step * j as f64;
+                        *slot = Some(Spot { x, right: x + step, ..spot });
+                    }
+                }
+            }
+            Piece::Unit => match spots.get_mut(segment.char0) {
+                Some(Some(s)) if s.page == spot.page && s.top == spot.top => {
+                    s.x = s.x.min(spot.x);
+                    s.right = s.right.max(spot.right);
+                }
+                Some(slot @ None) => *slot = Some(spot),
+                _ => {}
+            },
+            Piece::Anchor => {
+                if let Some(slot @ None) = spots.get_mut(segment.char0) {
+                    *slot = Some(Spot { right: spot.x, ..spot });
+                }
+            }
+        }
+    }
+
+    fn finish(self) -> Vec<BlockGeometry> {
+        let mut out = Vec::with_capacity(self.built.blocks.len());
+        for ((block, mut spots), bounds) in self.built.blocks.iter().zip(self.spots).zip(self.bounds) {
+            let mut rects: Vec<PageRect> = bounds
+                .iter()
+                .map(|b| PageRect {
+                    page: b.page,
+                    x: round(b.x0),
+                    y: round(b.y0),
+                    width: round(b.x1 - b.x0),
+                    height: round(b.y1 - b.y0),
+                })
+                .collect();
+            rects.sort_by_key(|r| r.page);
+            // A block that draws no text: the caret at the left of its box.
+            if spots.iter().all(Option::is_none) {
+                if let Some(b) = bounds.iter().min_by_key(|b| b.page) {
+                    spots[0] = Some(Spot { page: b.page, x: b.x0, right: b.x0, top: b.y0, bottom: b.y1, boxed: false });
+                }
+            }
+            // Characters that draw nothing stand where the one before
+            // ends; those before the first drawn one, where it starts.
+            let first = spots.iter().flatten().next().copied();
+            let mut previous = first.map(|s| Spot { right: s.x, ..s });
+            for slot in spots.iter_mut() {
+                match (*slot, previous) {
+                    (Some(mut s), _) => {
+                        if let Some(p) =
+                            previous.filter(|p| s.boxed && p.page == s.page && p.top < s.bottom && s.top < p.bottom)
+                        {
+                            (s.top, s.bottom) = (p.top, p.bottom);
+                            *slot = Some(s);
+                        }
+                        previous = Some(s);
+                    }
+                    (None, Some(p)) => *slot = Some(Spot { x: p.right, ..p }),
+                    (None, None) => {}
+                }
+            }
+            let mut lines: Vec<CharLine> = vec![];
+            // The right edge of the last character of the line being made.
+            let mut edge: Option<f64> = None;
+            let close = |lines: &mut Vec<CharLine>, edge: Option<f64>| {
+                if let (Some(line), Some(edge)) = (lines.last_mut(), edge) {
+                    line.xs.push(round(edge).max(*line.xs.last().unwrap_or(&0.0)));
+                }
+            };
+            let open = |s: &Spot, start: usize| CharLine {
+                page: s.page,
+                start,
+                y: round(s.top),
+                height: round(s.bottom - s.top),
+                xs: vec![round(s.x)],
+            };
+            for (i, s) in spots.iter().flatten().enumerate() {
+                let fits = lines.last().is_some_and(|l| {
+                    l.page == s.page
+                        && l.y == round(s.top)
+                        && l.height == round(s.bottom - s.top)
+                        && round(s.x) >= *l.xs.last().unwrap_or(&0.0)
+                });
+                if i == block.chars {
+                    // The caret after the text: the end of its line, or a
+                    // line without characters.
+                    if fits {
+                        edge = Some(edge.unwrap_or(s.x).max(s.x));
+                    } else {
+                        close(&mut lines, edge.take());
+                        lines.push(open(s, i));
+                    }
+                    break;
+                }
+                if fits {
+                    lines.last_mut().unwrap().xs.push(round(s.x));
+                } else {
+                    close(&mut lines, edge.take());
+                    lines.push(open(s, i));
+                }
+                edge = Some(s.right);
+            }
+            close(&mut lines, edge);
+            let page = lines.first().map(|l| l.page).or(rects.first().map(|r| r.page)).unwrap_or(0);
+            out.push(BlockGeometry { id: block.id, page, rects, chars: block.chars, lines });
+        }
+        out
+    }
+}
+
+/// The geometry of the blocks in the typeset document.
+fn geometry(document: &PagedDocument, source: &Source, built: &Built) -> Vec<BlockGeometry> {
+    let mut reader = Reader::new(source, built);
+    for (i, page) in document.pages.iter().enumerate() {
+        reader.frame(&page.frame, Point::zero(), i);
+    }
+    reader.finish()
+}
+
+/// The left and right edges of the columns of text of a layout's pages.
+fn columns(l: &deck_core::paper::Layout) -> Vec<[f32; 2]> {
+    let n = l.columns.max(1);
+    let width = (l.width - l.margins.left - l.margins.right - l.gutter * f64::from(n - 1)) / f64::from(n);
+    (0..n)
+        .map(|i| {
+            let x = l.margins.left + f64::from(i) * (width + l.gutter);
+            [round(x), round(x + width)]
+        })
+        .collect()
+}
+
+/// A file of the document's folder, as last read.
+struct Loaded {
+    modified: Option<SystemTime>,
+    len: u64,
+    bytes: Bytes,
+}
+
+/// What typesetting a written document keeps between two calls, so that
+/// the next one is fast.
+#[derive(Default)]
+pub(crate) struct Session {
+    /// The source last compiled: edited in place, so that Typst sees what
+    /// did not change as unchanged.
+    source: Option<Source>,
+    /// The pages drawn, by fingerprint.
+    svgs: HashMap<u128, String>,
+    /// The files of the document's folder its figures may read.
+    files: HashMap<String, Loaded>,
+    /// The keys of the bibliography file, by its name.
+    bib_keys: Option<(String, Vec<String>)>,
+    /// The acronyms of the notation module.
+    acronyms: Option<Vec<String>>,
+}
+
+/// The folders of a document whose files its figures may read.
+const FIGURE_DIRS: [&str; 2] = ["assets", "figures"];
+
+impl Session {
+    /// Reads again the files of the figure folders that changed.
+    fn refresh_files(&mut self, root: &std::path::Path) {
+        fn walk(
+            dir: &std::path::Path,
+            name: &str,
+            depth: u8,
+            seen: &mut HashSet<String>,
+            files: &mut HashMap<String, Loaded>,
+        ) {
+            let Ok(entries) = std::fs::read_dir(dir) else { return };
+            for e in entries.flatten() {
+                let path = format!("{name}/{}", e.file_name().to_string_lossy());
+                let Ok(meta) = e.metadata() else { continue };
+                if meta.is_dir() {
+                    if depth < 4 {
+                        walk(&e.path(), &path, depth + 1, seen, files);
+                    }
+                    continue;
+                }
+                let modified = meta.modified().ok();
+                let fresh = files.get(&path).is_some_and(|l| l.modified == modified && l.len == meta.len());
+                if !fresh {
+                    let Ok(bytes) = std::fs::read(e.path()) else { continue };
+                    files.insert(path.clone(), Loaded { modified, len: meta.len(), bytes: Bytes::new(bytes) });
+                }
+                seen.insert(path);
+            }
+        }
+        let mut seen = HashSet::new();
+        for dir in FIGURE_DIRS {
+            walk(&root.join(dir), &format!("/{dir}"), 0, &mut seen, &mut self.files);
+        }
+        self.files.retain(|path, _| seen.contains(path));
+    }
+}
+
+/// How long the steps of typesetting a document took.
+#[derive(Debug, Clone, Copy, Default)]
+struct Timings {
+    /// Writing the source and compiling it.
+    compile: std::time::Duration,
+    geometry: std::time::Duration,
+    svg: std::time::Duration,
+}
+
+/// A compiled document.
+struct Compiled {
+    document: PagedDocument,
+    source: Source,
+    built: Built,
+    errors: Vec<BlockError>,
+}
+
+/// How many compilations a memoized result lives unused before it is
+/// dropped.
+const MEMO_AGE: usize = 30;
+
+impl Engine {
+    /// What `@name` may stand for in `paper`: the keys of its bibliography
+    /// file and the acronyms of the notation module, as the engine serves
+    /// them.
+    pub fn paper_names(&self, paper: &Paper) -> Names {
+        let mut session = self.inner.paper.lock().unwrap_or_else(|e| e.into_inner());
+        self.names(paper, &mut session).0
+    }
+
+    /// The names, and whether the notation module can be imported.
+    fn names(&self, paper: &Paper, session: &mut Session) -> (Names, bool) {
+        let shared = &self.inner;
+        let mut names = Names::default();
+        if let Some(bib) = &paper.bibliography {
+            if session.bib_keys.as_ref().is_none_or(|(file, _)| *file != bib.file) {
+                let id = FileId::new(None, VirtualPath::new(format!("/{}", bib.file)));
+                let keys = shared
+                    .data
+                    .get(&id)
+                    .and_then(|bytes| std::str::from_utf8(bytes.as_slice()).ok().map(deck_core::cite::bib_keys))
+                    .unwrap_or_default();
+                session.bib_keys = Some((bib.file.clone(), keys));
+            }
+            names.bib_keys = session.bib_keys.as_ref().map(|(_, keys)| keys.clone()).unwrap_or_default();
+        }
+        let module = FileId::new(None, VirtualPath::new(format!("/{}", deck_core::notations::NOTATIONS_MODULE)));
+        let notations = paper.notations.is_some() && shared.files.contains_key(&module);
+        if notations {
+            // The module defines each acronym as `notation-acronym("name", …)`.
+            let acronyms = session.acronyms.get_or_insert_with(|| {
+                let mut found = vec![];
+                for source in shared.files.values() {
+                    for line in source.text().lines().filter(|l| l.starts_with("#let ")) {
+                        if let Some((_, rest)) = line.split_once("= notation-acronym(\"") {
+                            if let Some((name, _)) = rest.split_once('"') {
+                                found.push(name.to_string());
+                            }
+                        }
+                    }
+                }
+                found.sort();
+                found
+            });
+            names.acronyms = acronyms.clone();
+        }
+        (names, notations)
+    }
+
+    /// The document as Typst markup (see [`source`]), `@name` resolved
+    /// with the engine's bibliography and notation files.
+    pub fn paper_source(&self, paper: &Paper) -> String {
+        let mut session = self.inner.paper.lock().unwrap_or_else(|e| e.into_inner());
+        let (names, notations) = self.names(paper, &mut session);
+        build(paper, &names, notations, &HashMap::new()).text
+    }
+
+    /// Compiles the document. A block Typst refuses (a formula being
+    /// typed, a figure whose file is missing) is shown as its source and
+    /// reported, and the rest is typeset; an error that belongs to no
+    /// block fails.
+    fn compile_paper(&self, paper: &Paper, session: &mut Session) -> Result<Compiled, Error> {
+        let (names, notations) = self.names(paper, session);
+        if let Some(root) = &self.inner.root {
+            session.refresh_files(root);
+        }
+        let binaries: Binaries = session
+            .files
+            .iter()
+            .map(|(path, l)| (FileId::new(None, VirtualPath::new(path)), l.bytes.clone()))
+            .collect();
+        let mut failed: HashMap<u64, String> = HashMap::new();
+        loop {
+            let built = build(paper, &names, notations, &failed);
+            let source = match &mut session.source {
+                Some(source) => {
+                    source.replace(&built.text);
+                    source.clone()
+                }
+                None => {
+                    let source = Source::new(FileId::new(None, VirtualPath::new("/main.typ")), built.text.clone());
+                    session.source = Some(source.clone());
+                    source
+                }
+            };
+            let world = Sandbox { shared: &self.inner, main: source.clone(), binaries: &binaries };
+            let result = typst::compile::<PagedDocument>(&world).output;
+            typst::comemo::evict(MEMO_AGE);
+            let errors = match result {
+                Ok(document) => {
+                    let mut errors: Vec<BlockError> =
+                        failed.into_iter().map(|(id, message)| BlockError { id, message }).collect();
+                    errors.sort_by_key(|e| paper.blocks.iter().position(|b| b.id == e.id));
+                    return Ok(Compiled { document, source, built, errors });
+                }
+                Err(errors) => errors,
+            };
+            // The blocks the errors are in: by the error's place, or the
+            // place of what called the code it is in.
+            let mut found = false;
+            for e in &errors {
+                let spans = std::iter::once(e.span).chain(e.trace.iter().map(|t| t.span));
+                let block = spans
+                    .filter(|s| s.id() == Some(source.id()))
+                    .filter_map(|s| source.range(s))
+                    .find_map(|r| built.blocks.iter().find(|b| b.src.start <= r.start && r.start < b.src.end));
+                if let Some(block) = block {
+                    found |= failed.insert(block.id, e.message.to_string()).is_none();
+                }
+            }
+            if !found {
+                return Err(Error::Typst(crate::describe(&errors)));
+            }
+        }
+    }
+
+    /// Typesets a document: its pages, drawn, and the geometry of its
+    /// blocks. The engine remembers the last document typeset: after a
+    /// small edit, only what the edit changed is computed again. A
+    /// layout's `typst_template` is not applied yet.
+    pub fn typeset_paper(&self, paper: &Paper) -> Result<PaperPages, Error> {
+        self.typeset_paper_since(paper, &[])
+    }
+
+    /// [`Self::typeset_paper`] for a caller that already has the pages
+    /// whose fingerprints (`PaperPage::hash`) are in `known`: these come
+    /// back without their drawing.
+    pub fn typeset_paper_since(&self, paper: &Paper, known: &[String]) -> Result<PaperPages, Error> {
+        self.typeset_paper_timed(paper, known).map(|(pages, _)| pages)
+    }
+
+    fn typeset_paper_timed(&self, paper: &Paper, known: &[String]) -> Result<(PaperPages, Timings), Error> {
+        let mut session = self.inner.paper.lock().unwrap_or_else(|e| e.into_inner());
+        let mut timings = Timings::default();
+        let start = std::time::Instant::now();
+        let compiled = self.compile_paper(paper, &mut session)?;
+        timings.compile = start.elapsed();
+
+        let start = std::time::Instant::now();
+        let blocks = geometry(&compiled.document, &compiled.source, &compiled.built);
+        timings.geometry = start.elapsed();
+
+        let start = std::time::Instant::now();
+        let mut pages = Vec::with_capacity(compiled.document.pages.len());
+        let columns = columns(&paper.layout);
+        let mut shown = HashSet::new();
+        for page in &compiled.document.pages {
+            let fingerprint = typst::utils::hash128(&page.frame);
+            let hash = format!("{fingerprint:032x}");
+            shown.insert(fingerprint);
+            let svg = if known.contains(&hash) {
+                None
+            } else {
+                let svg = session.svgs.entry(fingerprint).or_insert_with(|| crate::svg_children(&typst_svg::svg(page)));
+                Some(svg.clone())
+            };
+            pages.push(PaperPage {
+                width: page.frame.width().to_pt(),
+                height: page.frame.height().to_pt(),
+                hash,
+                columns: columns.clone(),
+                svg,
+            });
+        }
+        session.svgs.retain(|fingerprint, _| shown.contains(fingerprint));
+        timings.svg = start.elapsed();
+        Ok((PaperPages { pages, blocks, errors: compiled.errors }, timings))
+    }
+
+    /// The document as a PDF file's bytes.
+    pub fn paper_pdf(&self, paper: &Paper) -> Result<Vec<u8>, Error> {
+        let mut session = self.inner.paper.lock().unwrap_or_else(|e| e.into_inner());
+        let compiled = self.compile_paper(paper, &mut session)?;
+        typst_pdf::pdf(&compiled.document, &typst_pdf::PdfOptions::default())
+            .map_err(|errors| Error::Typst(crate::describe(&errors)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use deck_core::paper::Layout;
+    use deck_core::Paragraph;
+
+    /// The text the typeset document shows, page after page.
+    fn printed(engine: &Engine, paper: &Paper) -> String {
+        fn collect(frame: &Frame, out: &mut String) {
+            for (_, item) in frame.items() {
+                match item {
+                    FrameItem::Group(g) => collect(&g.frame, out),
+                    FrameItem::Text(t) => out.push_str(&t.text),
+                    _ => {}
+                }
+            }
+            out.push(' ');
+        }
+        let mut session = engine.inner.paper.lock().unwrap();
+        let compiled = engine.compile_paper(paper, &mut session).unwrap();
+        let mut out = String::new();
+        compiled.document.pages.iter().for_each(|p| collect(&p.frame, &mut out));
+        out.replace('\u{a0}', " ")
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .replace(" ,", ",")
+            .replace(" .", ".")
+    }
+
+    /// A folder for a test's document, emptied.
+    fn folder(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("decker-paper-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for sub in ["typst", "assets", "figures"] {
+            std::fs::create_dir_all(dir.join(sub)).unwrap();
+        }
+        dir
+    }
+
+    /// Checks that the lines of every block hold each of its characters
+    /// once, in order, left to right.
+    fn check_lines(pages: &PaperPages) {
+        for b in &pages.blocks {
+            let mut next = 0;
+            for (i, l) in b.lines.iter().enumerate() {
+                assert_eq!(l.start, next, "block {} line {i}", b.id);
+                assert!(l.page < pages.pages.len() && l.height > 0.0 && !l.xs.is_empty());
+                assert!(l.xs.windows(2).all(|w| w[0] <= w[1]), "block {}: {:?}", b.id, l.xs);
+                next += l.len();
+            }
+            if !b.lines.is_empty() {
+                assert_eq!(next, b.chars, "block {}", b.id);
+                assert!((0..=b.chars).all(|o| b.caret(o).is_some()));
+            }
+        }
+    }
+
+    #[test]
+    fn the_sample_is_typeset_with_its_geometry() {
+        let paper = Paper::sample(4);
+        let pages = Engine::new().typeset_paper(&paper).unwrap();
+        assert!((2..=5).contains(&pages.pages.len()), "{} pages", pages.pages.len());
+        assert!(pages.errors.is_empty(), "{:?}", pages.errors);
+        for page in &pages.pages {
+            assert_eq!((page.width, page.height), (paper.layout.width, paper.layout.height));
+            let svg = page.svg.as_ref().unwrap();
+            assert!(svg.contains("<path") && !svg.starts_with("<svg"), "the content of an svg element");
+            assert_eq!(page.columns, [[70.87, 524.41]]);
+        }
+        // Every block, in order, with all its characters.
+        assert_eq!(
+            pages.blocks.iter().map(|b| b.id).collect::<Vec<_>>(),
+            paper.blocks.iter().map(|b| b.id).collect::<Vec<_>>()
+        );
+        for (b, block) in pages.blocks.iter().zip(&paper.blocks) {
+            assert_eq!(b.chars, block.text().chars().count());
+            assert!(!b.lines.is_empty() && !b.rects.is_empty(), "block {}", b.id);
+            assert_eq!(b.page, b.lines[0].page);
+        }
+        check_lines(&pages);
+        assert!(pages.blocks.windows(2).all(|w| w[0].page <= w[1].page));
+        assert_eq!(pages.blocks.last().unwrap().lines.last().unwrap().page, pages.pages.len() - 1);
+        // The words of a paragraph follow one another on a line.
+        let first = &pages.block(2).unwrap().lines[0];
+        assert!(first.len() > 40 && first.xs[1] > first.xs[0] && first.xs[0] == 70.87, "{first:?}");
+        // What the application sends to the interface.
+        let json = serde_json::to_string(&pages).unwrap();
+        assert_eq!(serde_json::from_str::<PaperPages>(&json).unwrap(), pages);
+    }
+
+    #[test]
+    fn every_kind_of_block_is_written() {
+        let mut paper = Paper::default();
+        paper.meta.title = "A *title*".into();
+        paper.math_preamble = "#let vb(x) = math.bold(x)".into();
+        paper.push(BlockKind::Heading {
+            level: 1,
+            runs: vec![Run::plain("Method")],
+            numbered: true,
+            label: "sec:method".into(),
+        });
+        paper.push(BlockKind::Heading {
+            level: 2,
+            runs: vec![Run::plain("Thanks")],
+            numbered: false,
+            label: "sec:thanks".into(),
+        });
+        paper.push(BlockKind::Paragraph(Paragraph {
+            runs: vec![
+                Run::plain("1. Not a list, $vb(x)$ and "),
+                Run { text: "bold".into(), bold: true, ..Default::default() },
+                Run {
+                    text: "it".into(),
+                    italic: true,
+                    size: Some(9.0),
+                    color: Some(deck_core::Color::rgb(0xCC, 0, 0)),
+                    ..Default::default()
+                },
+                Run { text: "x^2".into(), math: true, ..Default::default() },
+                Run::plain(".end #hash, see @sec:method, @sec:thanks and @eq:one"),
+            ],
+            align: Align::Center,
+            bullet: None,
+        }));
+        for (level, ordered, text) in [(0, false, "a"), (1, true, "b"), (1, true, "c"), (0, false, "d"), (0, true, "e")]
+        {
+            paper.push(BlockKind::ListItem { level, ordered, runs: vec![Run::plain(text)] });
+        }
+        paper.equation("a = b", "eq:one");
+        paper.push(BlockKind::Equation { source: "c = d".into(), numbered: false, label: "eq:two".into() });
+        paper.push(BlockKind::Raw { typst: "#rect(width: 2cm, height: 1cm)".into(), latex: String::new() });
+        let text = source(&paper);
+        for expected in [
+            "#set document(title: \"A *title*\", author: ())",
+            "#let vb(x) = math.bold(x)\n",
+            "[A \\*title\\*]",
+            "#heading(level: 1)[Method] <sec:method>",
+            // An unnumbered heading cannot be referred to: no label.
+            "#heading(level: 2, numbering: none)[Thanks]\n",
+            "#align(center)[1\\. Not a list, $vb(x)$ and #text(weight: \"bold\")[bold];",
+            "[it];$x^2$.end \\#hash, see #box[#ref(label(\"sec:method\"))] <dkr-3-52>, \\@sec:thanks and #box[#ref(label(\"eq:one\"))] <dkr-3-81>]",
+            "#list(\n[a\n#enum(\n[b],\n[c],\n)\n],\n[d],\n)\n#enum(\n[e],\n)\n",
+            "$ a = b $ <eq:one>",
+            "#[#set math.equation(numbering: none); $ c = d $]",
+            "\n#rect(width: 2cm, height: 1cm)\n",
+        ] {
+            assert!(text.contains(expected), "{expected:?} is not in:\n{text}");
+        }
+        assert!(text.starts_with(&layout::setup(&Layout::default())));
+        let engine = Engine::new();
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert!(pages.errors.is_empty(), "{:?}", pages.errors);
+        check_lines(&pages);
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("1Method") && shown.contains("see Section 1, @sec:thanks and Equation 1"), "{shown}");
+        assert!(shown.contains("(1)") && !shown.contains("(2)"), "one numbered equation: {shown}");
+        // The raw block draws a rectangle: that is its box.
+        let raw = pages.blocks.last().unwrap();
+        assert!((raw.rects[0].width - 56.69).abs() < 0.1 && (raw.rects[0].height - 28.35).abs() < 0.1, "{raw:?}");
+        // The characters of a formula stand along it; a reference stands
+        // as one piece at its `@`.
+        let p = pages.block(3).unwrap();
+        let text = paper.blocks[2].text();
+        let at = text.find("@sec:method").unwrap();
+        let (a, b) = (p.caret(at).unwrap(), p.caret(at + 1).unwrap());
+        assert!(b.x - a.x > 30.0, "Section 1 is wide: {a:?} {b:?}");
+        assert_eq!(p.caret(at + 5).unwrap().x, b.x);
+        let formula = text.find("vb(x)").unwrap();
+        assert!(p.caret(formula + 3).unwrap().x > p.caret(formula - 2).unwrap().x);
+    }
+
+    #[test]
+    fn references_resolve_and_unknown_names_are_text() {
+        let mut paper = Paper::sample(1);
+        paper.paragraph("See @eq:dispersion and @tab:speeds, not @nowhere nor me@example.org, @eq:dispersion.");
+        let engine = Engine::new();
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("See Equation 1 and Table 1, not @nowhere nor me@example.org, Equation 1."), "{shown}");
+        assert!(shown.contains("Table 1: Measured speeds."), "{shown}");
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert!(pages.errors.is_empty());
+        check_lines(&pages);
+        // A label two blocks have is the first one's; a citation without a
+        // bibliography file is text.
+        paper.equation("x = 1", "eq:dispersion");
+        paper.bibliography = Some(deck_core::cite::Bibliography { file: "none.bib".into(), style: "ieee".into() });
+        paper.paragraph("As @smith2020 says.");
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("As @smith2020 says.") && shown.contains("(2)"), "{shown}");
+        assert!(engine.typeset_paper(&paper).unwrap().errors.is_empty());
+    }
+
+    #[test]
+    fn citations_acronyms_and_the_bibliography() {
+        let dir = folder("cite");
+        std::fs::write(
+            dir.join("typst/refs.bib"),
+            "@article{smith2020, title={Waves}, author={Smith, Ann}, journal={J. Fluid}, year={2020}}\n@book{doe, title={Tanks}, author={Doe, Jo}, year={1999}}\n",
+        )
+        .unwrap();
+        let set = deck_core::notations::NotationSet::from_toml(
+            "[notations.speed]\nsymbol = 'c_0'\n[acronyms.cfd]\nshort = 'CFD'\nlong = 'computational fluid dynamics'\n",
+        )
+        .unwrap();
+        let engine = Engine::for_deck_with(&dir, Some(set.to_typst_files("en")));
+        let mut paper = Paper {
+            bibliography: Some(deck_core::cite::Bibliography { file: "refs.bib".into(), style: "ieee".into() }),
+            notations: Some(Default::default()),
+            ..Default::default()
+        };
+        paper.heading(1, "Intro");
+        let id = paper.paragraph("With @cfd, as @smith2020 says of $speed$; @cfd again, @doe not.");
+        assert_eq!(
+            engine.paper_names(&paper),
+            Names { bib_keys: vec!["smith2020".into(), "doe".into()], acronyms: vec!["cfd".into()] }
+        );
+        let text = engine.paper_source(&paper);
+        assert!(text.contains("#import \"/notations.typ\": *"), "{text}");
+        assert!(text.contains("With #cfd;, as #cite(label(\"smith2020\")); says"), "{text}");
+        assert!(text.ends_with("#bibliography(\"/refs.bib\", style: \"ieee\")\n"), "{text}");
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("With computational fluid dynamics (CFD), as [1] says of"), "{shown}");
+        assert!(shown.contains("; CFD again, [2] not."), "{shown}");
+        assert!(shown.contains("Bibliography") && shown.contains("Smith") && shown.contains("Tanks"), "{shown}");
+        let pages = engine.typeset_paper(&paper).unwrap();
+        check_lines(&pages);
+        // The citation stands at its `@`, as wide as `[1]`.
+        let b = pages.block(id).unwrap();
+        let at = paper.blocks[1].text().find("@smith2020").unwrap();
+        let width = b.caret(at + 1).unwrap().x - b.caret(at).unwrap().x;
+        assert!((10.0..25.0).contains(&width), "{width}");
+        // Nothing cited: no bibliography. No notation module: no import.
+        paper.blocks.pop();
+        assert!(!engine.paper_source(&paper).contains("#bibliography("));
+        assert!(!Engine::new().paper_source(&paper).contains("#import"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn figures_from_files_with_captions_and_labels() {
+        let dir = folder("figures");
+        std::fs::write(
+            dir.join("assets/tank.svg"),
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\"><rect width=\"200\" height=\"100\" fill=\"#336699\"/></svg>",
+        )
+        .unwrap();
+        std::fs::write(dir.join("figures/plot.typ"), "#rect(width: 3cm, height: 2cm)[drawn by Typst]\n").unwrap();
+        let engine = Engine::for_deck(&dir);
+        let mut paper = Paper::default();
+        let figure = |src: &str, caption: &str, label: &str, width| BlockKind::Figure {
+            src: src.into(),
+            caption: vec![Run::plain(caption)],
+            label: label.into(),
+            width,
+        };
+        paper.paragraph("See @fig:tank, @fig:plot and @fig:drawing.");
+        let tank = paper.push(figure("assets/tank.svg", "The tank.", "fig:tank", Some(0.5)));
+        let plot = paper.push(figure("figures/plot.typ", "A plot of $c$.", "fig:plot", None));
+        let drawing = paper.push(figure("figures/setup.fig.json", "", "fig:drawing", None));
+        let missing = paper.push(figure("assets/missing.png", "Lost.", "fig:lost", None));
+        paper.paragraph("After, see @fig:lost.");
+        let text = source(&paper);
+        assert!(
+            text.contains(
+                "#figure(kind: image, [#block[#image(\"/assets/tank.svg\", width: 50%)] <dkb-2>], caption: [The tank.]) <fig:tank>"
+            ),
+            "{text}"
+        );
+        assert!(
+            text.contains("[#block()[#include \"/figures/plot.typ\"] <dkb-3>], caption: [A plot of $c$.]) <fig:plot>"),
+            "{text}"
+        );
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("See Figure 1, Figure 2 and Figure 3."), "{shown}");
+        assert!(shown.contains("Figure 1: The tank.") && shown.contains("drawn by Typst"), "{shown}");
+        assert!(shown.contains("figures/setup.fig.json"), "a drawing is a box with its name for now: {shown}");
+        // The missing picture is reported; the rest is typeset.
+        assert!(shown.contains("After, see @fig:lost."), "{shown}");
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert_eq!(pages.errors.len(), 1, "{:?}", pages.errors);
+        assert_eq!(pages.errors[0].id, missing);
+        assert!(pages.errors[0].message.contains("not found"), "{:?}", pages.errors);
+        check_lines(&pages);
+        // The picture is half the text wide; the box of the figure holds
+        // it and its caption, the caret is in the caption.
+        let b = pages.block(tank).unwrap();
+        let text_width = 524.41 - 70.87;
+        assert!((b.rects[0].width - text_width / 2.0).abs() < 1.0 && b.rects[0].height > 113.0 + 10.0, "{b:?}");
+        assert!(b.lines[0].y > b.rects[0].y + 113.0 && b.chars == 9, "{b:?}");
+        let b = pages.block(plot).unwrap();
+        assert!(b.rects[0].height > 56.0, "{b:?}");
+        // Without a caption, the caret is at the figure.
+        let b = pages.block(drawing).unwrap();
+        assert!(b.chars == 0 && b.caret(0).is_some() && b.rects[0].height > 90.0, "{b:?}");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_block_that_does_not_compile_is_shown_as_its_source() {
+        let mut paper = Paper::sample(1);
+        let equation = paper.equation("sqrt(a + ", "eq:broken");
+        let paragraph = paper.paragraph("An unknown $nosuchname + 1$ here, see @eq:broken and @eq:dispersion.");
+        let raw = paper.push(BlockKind::Raw { typst: "#nosuchfunction()".into(), latex: String::new() });
+        let engine = Engine::new();
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert_eq!(
+            pages.errors.iter().map(|e| e.id).collect::<Vec<_>>(),
+            [equation, paragraph, raw],
+            "{:?}",
+            pages.errors
+        );
+        assert!(pages.errors[1].message.contains("unknown variable"), "{:?}", pages.errors);
+        check_lines(&pages);
+        let shown = printed(&engine, &paper);
+        assert!(
+            shown.contains("sqrt(a +") && shown.contains("An unknown $nosuchname + 1$ here, see @eq:broken"),
+            "{shown}"
+        );
+        assert!(shown.contains("#nosuchfunction()") && shown.contains("Table 1: Measured speeds."), "{shown}");
+        // Its text is still where the caret goes.
+        let b = pages.block(paragraph).unwrap();
+        assert!(b.caret(12).unwrap().x > b.caret(11).unwrap().x);
+        // An error in no block fails.
+        paper.math_preamble = "#let x = ".into();
+        assert!(engine.typeset_paper(&paper).is_err());
+    }
+
+    #[test]
+    fn a_click_finds_its_character_across_a_page_break() {
+        let mut paper = Paper::default();
+        let sentence = "Long waves feel the bottom first, and a tank of finite depth shows both regimes. ";
+        let ids: Vec<u64> = (0..3).map(|_| paper.paragraph(&sentence.repeat(22))).collect();
+        let empty = paper.paragraph("");
+        let last = paper.paragraph("The end.");
+        let pages = Engine::new().typeset_paper(&paper).unwrap();
+        assert_eq!(pages.pages.len(), 2);
+        check_lines(&pages);
+        // The paragraph cut by the page break: its box is in two parts.
+        let cut = pages.blocks.iter().find(|b| b.rects.len() == 2).expect("a paragraph on two pages");
+        assert!(ids.contains(&cut.id) && cut.page == 0 && cut.rects[1].page == 1);
+        assert!((cut.rects[1].y - 70.87).abs() < 3.0, "at the top of the second page: {cut:?}");
+        let before = cut.lines.iter().rfind(|l| l.page == 0).unwrap();
+        let after = cut.lines.iter().find(|l| l.page == 1).unwrap();
+        assert_eq!(after.start, before.start + before.len());
+        for line in [before, after] {
+            for k in [0, 7, line.len() - 2] {
+                let position = TextPosition { block: cut.id, offset: line.start + k };
+                let caret = pages.caret(position).unwrap();
+                assert_eq!((caret.page, caret.x, caret.y), (line.page, line.xs[k], line.y));
+                let (x, y) = (f64::from(caret.x), f64::from(caret.y + caret.height / 2.0));
+                assert_eq!(pages.hit(caret.page, x + 0.5, y), Some(position));
+                // Past the middle of a character: after it.
+                let next = f64::from(line.xs[k + 1]);
+                assert_eq!(pages.hit(caret.page, next - 0.5, y).unwrap().offset, position.offset + 1);
+            }
+        }
+        // Right of a line: its end, before the space the break ate; left
+        // of it and in the margin: its start.
+        let y = f64::from(before.y + 2.0);
+        assert_eq!(pages.hit(0, 590.0, y), Some(TextPosition { block: cut.id, offset: after.start - 1 }));
+        assert_eq!(pages.hit(0, 3.0, y), Some(TextPosition { block: cut.id, offset: before.start }));
+        // Below the last line of a page: that line; above the first: it.
+        assert_eq!(pages.hit(0, 3.0, 840.0), Some(TextPosition { block: cut.id, offset: before.start }));
+        assert_eq!(pages.hit(1, 3.0, 1.0), Some(TextPosition { block: cut.id, offset: after.start }));
+        // A paragraph without text has a line for the caret; the end of
+        // the text is the end of the last block.
+        let b = pages.block(empty).unwrap();
+        assert_eq!((b.chars, b.lines.len(), b.lines[0].xs.len()), (0, 1, 1), "{b:?}");
+        let caret = b.caret(0).unwrap();
+        assert_eq!(caret.x, 70.87);
+        assert_eq!(pages.hit(1, 200.0, f64::from(caret.y) + 3.0), Some(TextPosition { block: empty, offset: 0 }));
+        assert_eq!(pages.hit(1, 400.0, 800.0), Some(TextPosition { block: last, offset: 8 }));
+        assert_eq!(pages.hit(7, 1.0, 1.0), None);
+        // Every caret position of every block is found again by a click.
+        for b in &pages.blocks {
+            for offset in 0..=b.chars {
+                let caret = b.caret(offset).unwrap();
+                let found = pages.hit(caret.page, f64::from(caret.x) + 0.01, f64::from(caret.y + caret.height / 2.0));
+                let again = pages.caret(found.unwrap()).unwrap();
+                assert_eq!(
+                    (again.page, again.x, again.y),
+                    (caret.page, caret.x, caret.y),
+                    "block {} at {offset}",
+                    b.id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn two_columns_and_a_click_in_each() {
+        let mut paper = Paper::sample(3);
+        paper.layout.columns = 2;
+        let pages = Engine::new().typeset_paper(&paper).unwrap();
+        assert!(pages.errors.is_empty(), "{:?}", pages.errors);
+        check_lines(&pages);
+        let columns = &pages.pages[0].columns;
+        assert_eq!(columns.len(), 2);
+        // A line of the second column: a click on it, and one in the gap
+        // left of it, stay in that column.
+        let (block, line) = pages
+            .blocks
+            .iter()
+            .flat_map(|b| b.lines.iter().map(move |l| (b, l)))
+            .find(|(_, l)| l.page == 0 && l.xs[0] >= columns[1][0] - 0.5 && l.len() > 30)
+            .expect("text in the second column");
+        let y = f64::from(line.y + line.height / 2.0);
+        let start = Some(TextPosition { block: block.id, offset: line.start });
+        assert_eq!(pages.hit(0, f64::from(line.xs[0]) + 0.2, y), start);
+        assert_eq!(pages.hit(0, f64::from(columns[1][0]) - 3.0, y), start);
+        let left = pages.hit(0, f64::from(columns[0][0]) + 50.0, y).unwrap();
+        assert!(pages.caret(left).unwrap().x < columns[0][1], "{left:?}");
+    }
+
+    #[test]
+    fn the_pdf_of_a_document() {
+        let paper = Paper::sample(2);
+        let pdf = Engine::new().paper_pdf(&paper).unwrap();
+        assert!(pdf.starts_with(b"%PDF-") && pdf.len() > 10_000, "{} bytes", pdf.len());
+        assert!(Engine::new().paper_pdf(&Paper::default()).unwrap().starts_with(b"%PDF-"));
+    }
+
+    #[test]
+    fn only_the_pages_an_edit_changes_are_drawn_again() {
+        let mut paper = Paper::sample(6);
+        let engine = Engine::new();
+        let before = engine.typeset_paper(&paper).unwrap();
+        assert!(before.pages.len() >= 4 && before.pages.iter().all(|p| p.svg.is_some()));
+        let known: Vec<String> = before.pages.iter().map(|p| p.hash.clone()).collect();
+        let id = type_in_the_middle(&mut paper, 'x');
+        let after = engine.typeset_paper_since(&paper, &known).unwrap();
+        let page = after.block(id).unwrap().page;
+        assert_eq!(after.pages.len(), before.pages.len());
+        for (i, (a, b)) in after.pages.iter().zip(&before.pages).enumerate() {
+            assert_eq!(a.hash == b.hash, i != page, "page {i}");
+            assert_eq!(a.svg.is_some(), i == page, "page {i}");
+        }
+        assert_eq!(after.block(id).unwrap().chars, before.block(id).unwrap().chars + 1);
+        // The same again: nothing to draw. Without `known`: everything.
+        let known: Vec<String> = after.pages.iter().map(|p| p.hash.clone()).collect();
+        assert!(engine.typeset_paper_since(&paper, &known).unwrap().pages.iter().all(|p| p.svg.is_none()));
+        assert_eq!(engine.typeset_paper(&paper).unwrap().pages.iter().filter(|p| p.svg.is_some()).count(), known.len());
+        // An engine that starts from the edited document draws the same.
+        assert_eq!(Engine::new().typeset_paper(&paper).unwrap().blocks, after.blocks);
+    }
+
+    /// Changes one character of the paragraph in the middle of the document.
+    fn type_in_the_middle(paper: &mut Paper, c: char) -> u64 {
+        let paragraphs: Vec<usize> =
+            (0..paper.blocks.len()).filter(|i| matches!(paper.blocks[*i].kind, BlockKind::Paragraph(_))).collect();
+        let block = &mut paper.blocks[paragraphs[paragraphs.len() / 2]];
+        if let BlockKind::Paragraph(p) = &mut block.kind {
+            p.runs[0].text.insert(40, c);
+        }
+        block.id
+    }
+
+    /// Typesets `Paper::sample(sections)`, then again after each of a few
+    /// keystrokes; prints the timings and returns the slowest retypeset.
+    fn timings(sections: usize) -> std::time::Duration {
+        let mut paper = Paper::sample(sections);
+        let engine = Engine::new();
+        let start = std::time::Instant::now();
+        let (pages, t) = engine.typeset_paper_timed(&paper, &[]).unwrap();
+        println!(
+            "{sections} sections, {} pages, {} blocks: first typesetting {:?} (compile {:?}, geometry {:?}, svg {:?})",
+            pages.pages.len(),
+            pages.blocks.len(),
+            start.elapsed(),
+            t.compile,
+            t.geometry,
+            t.svg
+        );
+        let mut known: Vec<String> = pages.pages.iter().map(|p| p.hash.clone()).collect();
+        let mut slowest = std::time::Duration::ZERO;
+        for c in ['x', 'y', ' ', 'z', 'w'] {
+            type_in_the_middle(&mut paper, c);
+            let start = std::time::Instant::now();
+            let (pages, t) = engine.typeset_paper_timed(&paper, &known).unwrap();
+            let all = start.elapsed();
+            let drawn = pages.pages.iter().filter(|p| p.svg.is_some()).count();
+            println!(
+                "  one character typed: {all:?} (compile {:?}, geometry {:?}, svg {:?} for {drawn} pages)",
+                t.compile, t.geometry, t.svg
+            );
+            known = pages.pages.iter().map(|p| p.hash.clone()).collect();
+            slowest = slowest.max(all);
+        }
+        slowest
+    }
+
+    #[test]
+    fn typing_in_a_short_document_is_fast() {
+        timings(4);
+    }
+
+    /// The main risk of the written documents: run with
+    /// `cargo test --release -p deck-typst thirty_pages -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "slow without optimizations"]
+    fn typing_in_thirty_pages_is_fast() {
+        let slowest = timings(45);
+        if !cfg!(debug_assertions) {
+            assert!(slowest < std::time::Duration::from_millis(150), "{slowest:?}");
+        }
+    }
 }

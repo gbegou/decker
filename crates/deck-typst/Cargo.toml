@@ -15,3 +15,6 @@ typst-assets = { version = "0.14", features = ["fonts"] }
 thiserror.workspace = true
 serde.workspace = true
 typst-render = "0.14"
+
+[dev-dependencies]
+serde_json.workspace = true

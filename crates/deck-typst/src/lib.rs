@@ -8,7 +8,7 @@
 //! Text layout through Typst is the next step; see the roadmap.
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use typst::diag::{FileError, FileResult, SourceDiagnostic};
@@ -89,6 +89,11 @@ struct Shared {
     data: HashMap<FileId, Bytes>,
     /// Typeset results by source text, so that a slide re-renders fast.
     cache: Mutex<HashMap<String, MathImage>>,
+    /// The folder the files were read from, if any: a written document
+    /// reads its figures there.
+    root: Option<PathBuf>,
+    /// What typesetting a written document keeps between two calls.
+    paper: Mutex<paper::Session>,
 }
 
 /// Binary files (slide images) a document can read, by virtual path.
@@ -143,6 +148,8 @@ impl Engine {
                 files,
                 data: HashMap::new(),
                 cache: Mutex::new(HashMap::new()),
+                root: None,
+                paper: Mutex::new(paper::Session::default()),
             }),
         }
     }
@@ -166,6 +173,7 @@ impl Engine {
         }
         let mut engine = Self::with_files_and_fonts(files, deck_fonts(deck_dir));
         if let Some(shared) = Arc::get_mut(&mut engine.inner) {
+            shared.root = Some(deck_dir.to_path_buf());
             shared.data = deck_data_files(deck_dir)
                 .into_iter()
                 .map(|(path, bytes)| (FileId::new(None, VirtualPath::new(path)), Bytes::new(bytes)))
@@ -1025,11 +1033,9 @@ fn font_list(family: Option<&str>) -> String {
     }
 }
 
-/// A run as Typst markup: `#text(...)[...]` with its style, or math.
-fn run_markup(run: &Run) -> String {
-    if run.text == "\n" {
-        return "#linebreak()".into();
-    }
+/// The arguments of `#text(...)` that give a run its style; none for a
+/// run of plain text.
+fn run_style(run: &Run) -> Vec<String> {
     let mut args = vec![];
     if run.bold {
         args.push("weight: \"bold\"".to_string());
@@ -1046,6 +1052,15 @@ fn run_markup(run: &Run) -> String {
     if let Some(f) = &run.font {
         args.push(format!("font: {}", font_list(Some(f))));
     }
+    args
+}
+
+/// A run as Typst markup: `#text(...)[...]` with its style, or math.
+fn run_markup(run: &Run) -> String {
+    if run.text == "\n" {
+        return "#linebreak()".into();
+    }
+    let args = run_style(run);
     let body = if run.math {
         format!("${}$", run.text)
     } else {
@@ -1204,6 +1219,9 @@ impl World for Sandbox<'_> {
     }
 }
 
+/// The characters Typst markup gives a meaning to: escaped in plain text.
+const MARKUP_SPECIALS: &str = "\\#*_`$<>@[]~-+/=";
+
 /// Plain text as Typst markup content: special characters escaped.
 fn typst_markup(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
@@ -1212,7 +1230,7 @@ fn typst_markup(s: &str) -> String {
             out.push_str("\\$");
             continue;
         }
-        if "\\#*_`$<>@[]~-+/=".contains(c) {
+        if MARKUP_SPECIALS.contains(c) {
             out.push('\\');
         }
         out.push(c);
