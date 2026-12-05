@@ -46,6 +46,26 @@ short = "w.r.t."
 long = "with respect to"
 ```
 
+### Prefixes
+
+A name may carry one prefix: `blq.thickness` and `jet.thickness` are two notations, used as
+`$blq.thickness$` and `$jet.thickness$` (and `@blq.bl` for an acronym). Short names can then
+be reused from one family of notations to another. In the file they are written under their
+prefix:
+
+```toml
+[notations.blq.thickness]
+symbol = { latex = '\delta', typst = 'delta' }
+
+[notations.jet.thickness]
+symbol = 'b'
+```
+
+Other entries refer to them as `@{blq.thickness}`. A prefix is not a group: groups order the
+lists, prefixes name the notations. LaTeX has no prefixes, so there the command is the name
+in one word, `\blqthickness` (and `\ac{blqbl}`); two names that give the same word are
+refused. In Typst, `blqthickness` works too.
+
 A field written per format (`symbol`, `units`, `template`) is a string, the same for Typst
 and LaTeX, or a table with one string each. A field written per language (`description`,
 `title`, `short`, `long`) is such a value in the default language, or a table with one per
@@ -60,7 +80,7 @@ selected entry's form on the right. A deck without notations starts empty there
 (**New notations**) or imports a file.
 
 - **+ Notation**, **+ Acronym**, **+ Abbreviation**, **+ Style** create an entry, to rename
-  and fill in the form. Names are letters only.
+  and fill in the form. Names are letters only, with an optional prefix (`blq.thickness`).
 - A **notation**'s form has its symbol and units, each written for Typst and for LaTeX (the
   LaTeX side follows what you type for Typst until you give it its own), its style, its
   number of arguments (`#1`, `#2`… in the symbol make it a function), its description in

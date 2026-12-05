@@ -4,3 +4,41 @@ What is not there yet, roughly in order of usefulness:
 
 1. Python: `decker-slides` on PyPI: the workflow is ready; the project owner's one-time
    PyPI setup (see [Contributing](development.md#releases)) and a first tag remain.
+2. Notations: the Word export of the nomenclature and acronym lists (with the word
+   processor below).
+
+## Written documents
+
+The next large piece: a word processor beside the slide editor, in the same application, for
+papers and reports that must also leave as **LaTeX with a journal class**. Agreed so far:
+
+- **The document is structure**: headings, paragraphs, lists, equations, figures, tables,
+  citations, cross-references. Typst typesets it into pages for the screen and the PDF; a
+  LaTeX writer reads the same structure. Typing uses the text engine of the slides.
+- **Saved as readable Markdown**: a folder with `paper.md` (a title block, the text, `@key`
+  citations, labels as `{#eq:name}`), `assets/`, `notations.toml` and the bibliography. It
+  is decker's save format in Markdown's clothes, not rule-abiding Markdown: maths is in
+  **Typst** syntax, which other Markdown tools will not render.
+- **Figures and drawings are separate files**, referenced from the text like images: a
+  picture, a decker drawing (`.fig.json`: shapes, arrows, text, formulas, as on a slide,
+  drawn with the slide editor and reusable in decks), or a Typst/CeTZ source. They sit in
+  the flow of the text with a caption and a label; shapes placed freely on a page are not
+  planned at first. Simple tables are Markdown tables, others a decker table in a file.
+- **Notations, acronyms and the bibliography** work as in decks, with the same managers.
+- **LaTeX export**: `main.tex` for a journal class (`article` and `jfm` first), the notations
+  as commands, the `.bib`, figures as files; maths converted from Typst.
+
+Stages, each merged when it works:
+
+1. A prototype answering the main risk: a 30-page document retypeset fast enough to type
+   in, with the caret placed across paragraphs and pages.
+2. The core editor: page view, headings, lists, styles, undo, outline, the Markdown file,
+   PDF export.
+3. Scientific content: numbered equations, figures and tables with captions,
+   cross-references, citations, notations.
+4. LaTeX export, checked by compiling it.
+5. Page templates, two columns, footnotes, appendices, more journal classes.
+6. Word export, then imports.
+
+Not planned at first: tracked changes and comments, collaborative editing, a full Word
+import, free page layout.

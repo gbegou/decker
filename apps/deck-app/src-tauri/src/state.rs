@@ -190,13 +190,13 @@ impl Math {
 
     /// The engine of a deck folder, with the Typst module of its notations.
     #[cfg(feature = "typst")]
-    pub fn for_deck_with(dir: &Path, notations: Option<String>) -> Self {
+    pub fn for_deck_with(dir: &Path, notations: Option<Vec<(String, String)>>) -> Self {
         let engine = deck_typst::Engine::for_deck_with(dir, notations);
         Math(Box::new(engine.clone()), Some(engine))
     }
 
     #[cfg(not(feature = "typst"))]
-    pub fn for_deck_with(_dir: &Path, _notations: Option<String>) -> Self {
+    pub fn for_deck_with(_dir: &Path, _notations: Option<Vec<(String, String)>>) -> Self {
         Math(Box::new(deck_core::NoMath), None)
     }
 
@@ -3387,10 +3387,10 @@ impl AppState {
         Some(self.notations.as_ref()?.subset(&usage.tags))
     }
 
-    /// The Typst module of the deck's notations, in its language.
-    fn notations_module(&self) -> Option<String> {
+    /// The Typst files of the deck's notations, in its language.
+    fn notations_module(&self) -> Option<Vec<(String, String)>> {
         let language = self.deck.as_ref()?.notations.as_ref().map(|u| u.language.clone()).unwrap_or_default();
-        Some(self.used_notations()?.to_typst(&language))
+        Some(self.used_notations()?.to_typst_files(&language))
     }
 
     /// After the notations or their use changed: the deck knows its
@@ -3528,12 +3528,20 @@ impl AppState {
         let language =
             self.deck.as_ref().and_then(|d| d.notations.as_ref()).map(|u| u.language.clone()).unwrap_or_default();
         let used = || self.used_notations().unwrap_or_else(|| set.clone());
-        let text = match path.extension().and_then(|e| e.to_str()).map(str::to_lowercase).as_deref() {
-            Some("tex") | Some("sty") => used().to_latex(&language, target, "")?,
-            Some("typ") => used().to_typst(&language),
-            _ => set.to_toml(),
-        };
-        std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
+        let write =
+            |path: &Path, text: String| std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()));
+        match path.extension().and_then(|e| e.to_str()).map(str::to_lowercase).as_deref() {
+            Some("tex") | Some("sty") => write(path, used().to_latex(&language, target, "")?),
+            Some("typ") => {
+                // The module to import under the chosen name; with prefixed
+                // names, the files it imports next to it.
+                let mut files = used().to_typst_files(&language).into_iter();
+                let (_, main) = files.next().ok_or("nothing to write")?;
+                write(path, main)?;
+                files.try_for_each(|(name, text)| write(&path.with_file_name(name), text))
+            }
+            _ => write(path, set.to_toml()),
+        }
     }
 
     /// Imports the commands, nomenclature entries and acronyms of a LaTeX
@@ -3603,10 +3611,21 @@ impl AppState {
     /// Imports a Typst module of notations (a `.typ` file): copied into the
     /// deck's `typst/` folder and imported by the preamble (all its
     /// definitions), so that formulas and texts can use them.
-    pub fn import_typst_module(&mut self, path: &Path) -> Result<String, String> {
+    pub fn import_typst_module(&mut self, path: &Path, namespace: bool) -> Result<String, String> {
         let name = self.copy_into_typst(path)?;
-        let line = format!("#import \"{name}\": *");
+        let stem = name.trim_end_matches(".typ");
+        if namespace
+            && !(stem.starts_with(|c: char| c.is_alphabetic())
+                && stem.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_'))
+        {
+            return Err(format!("{stem} cannot be a prefix: rename the file with letters, digits, - or _ only"));
+        }
+        // Directly: every definition by its name. As a namespace: `stem.name`.
+        let (line, other) = (format!("#import \"{name}\": *"), format!("#import \"{name}\""));
+        let (line, other) = if namespace { (other, line) } else { (line, other) };
         let deck = self.deck.as_mut().ok_or("no deck")?;
+        // The other way of importing the same file gives way to this one.
+        deck.math_preamble = deck.math_preamble.lines().filter(|l| l.trim() != other).collect::<Vec<_>>().join("\n");
         if !deck.math_preamble.lines().any(|l| l.trim() == line) {
             if !deck.math_preamble.is_empty() && !deck.math_preamble.ends_with('\n') {
                 deck.math_preamble.push('\n');

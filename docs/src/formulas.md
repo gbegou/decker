@@ -28,7 +28,9 @@ A deck carries its notations, so it renders identically on every machine:
 - The `.typ` files in the deck folder's `typst/` directory are importable by name.
   **Import notations (.typ)…** in that section copies a Typst module of yours into
   `typst/` and adds `#import "name.typ": *` to the notations, so its definitions work in
-  every formula at once (the deck must have been saved once).
+  every formula at once (the deck must have been saved once). With **as a prefix** checked,
+  the module is imported behind its file name instead (`#import "blq.typ"`): its `thickness`
+  is then `blq.thickness`, which keeps short names from clashing between modules.
 
 ```text
 talk.deck/

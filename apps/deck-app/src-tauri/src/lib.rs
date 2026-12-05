@@ -968,8 +968,10 @@ fn typst_info(state: Shared) -> Result<state::TypstInfo, String> {
 }
 
 #[tauri::command]
-fn import_typst_module(app: AppHandle, state: Shared, path: String) -> Result<View, String> {
-    template_edit(&app, &state, "import_typst_module", |s| s.import_typst_module(Path::new(&path)).map(|_| ()))
+fn import_typst_module(app: AppHandle, state: Shared, path: String, namespace: Option<bool>) -> Result<View, String> {
+    template_edit(&app, &state, "import_typst_module", |s| {
+        s.import_typst_module(Path::new(&path), namespace.unwrap_or(false)).map(|_| ())
+    })
 }
 
 #[tauri::command]

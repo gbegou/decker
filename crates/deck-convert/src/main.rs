@@ -201,7 +201,7 @@ fn main() -> Result<()> {
                 .map_err(|e| anyhow::anyhow!("{e}"))?;
             #[cfg(feature = "typst")]
             {
-                let engine = deck_typst::Engine::for_deck_with(std::path::Path::new(""), Some(set.to_typst("")));
+                let engine = deck_typst::Engine::for_deck_with(std::path::Path::new(""), Some(set.to_typst_files("")));
                 let preamble = format!("#import \"/{}\": *", deck_core::notations::NOTATIONS_MODULE);
                 deck_convert::latex_notations::review_typst(&set, &mut result, &|source| {
                     engine.render_math(&preamble, source, 12.0, deck_core::Color::BLACK).is_ok()
@@ -242,7 +242,14 @@ fn main() -> Result<()> {
                     };
                     used.to_latex(&language, target, &definition).map_err(|e| anyhow::anyhow!("{e}"))?
                 } else {
-                    used.to_typst(&language)
+                    // With prefixed names, the files the module imports go next to it.
+                    let mut files = used.to_typst_files(&language).into_iter();
+                    let main = files.next().map(|(_, text)| text).unwrap_or_default();
+                    for (name, text) in files {
+                        std::fs::write(out.with_file_name(&name), text)?;
+                        println!("written to {}", out.with_file_name(&name).display());
+                    }
+                    main
                 };
                 std::fs::write(&out, text)?;
                 println!("written to {}", out.display());

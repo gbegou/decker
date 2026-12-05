@@ -71,16 +71,13 @@ impl Engine {
             }
         }
         // The deck's notations: their file, and the module generated from it.
-        if let Some(module) = deck_core::native::notations_module(deck_dir) {
-            for (name, bytes) in [
-                (deck_core::notations::NOTATIONS_MODULE, module.into_bytes()),
-                (
-                    deck_core::notations::NOTATIONS_FILE,
-                    std::fs::read(deck_dir.join(deck_core::notations::NOTATIONS_FILE)).unwrap_or_default(),
-                ),
-            ] {
-                std::fs::write(out_dir.join(name), bytes).map_err(io)?;
-                report.files.push(name.to_string());
+        if let Some(mut files) = deck_core::native::notations_module(deck_dir) {
+            let source =
+                std::fs::read_to_string(deck_dir.join(deck_core::notations::NOTATIONS_FILE)).unwrap_or_default();
+            files.push((deck_core::notations::NOTATIONS_FILE.to_string(), source));
+            for (name, text) in files {
+                std::fs::write(out_dir.join(&name), text).map_err(io)?;
+                report.files.push(name);
             }
         }
         // Fonts: DejaVu Sans (slides' default) and the deck's own.

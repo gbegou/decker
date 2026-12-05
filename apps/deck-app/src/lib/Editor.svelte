@@ -183,9 +183,11 @@
     enqueue(async () => { await run("Notation tags", () => api.setNotationUse(null, tags)); });
   }
 
+  /** Imports a .typ module: its definitions by their names, or behind the file's name (blq.thickness). */
+  let moduleNamespace = $state(false);
   async function importModule() {
     const picked = await openDialog({ multiple: false, filters: [{ name: "Typst module", extensions: ["typ"] }] });
-    if (typeof picked === "string") enqueue(async () => { await run("Notations imported", () => api.importTypstModule(picked)); });
+    if (typeof picked === "string") enqueue(async () => { await run("Notations imported", () => api.importTypstModule(picked, moduleNamespace)); });
   }
   async function importBib() {
     const picked = await openDialog({ multiple: false, filters: [{ name: "Bibliography", extensions: ["bib", "yml", "yaml"] }] });
@@ -2051,6 +2053,7 @@
       {#if typst.modules.length}<p class="muted">Modules in <code>typst/</code>: {typst.modules.join(", ")}</p>{/if}
       <div class="row">
         <button disabled={!typst.saved} title={typst.saved ? "Copy a .typ file of definitions into the deck and import it" : "Save the deck first"} onclick={importModule}>Import notations (.typ)…</button>
+        <label class="check" title="Use the module's definitions behind its file name: blq.thickness for thickness in blq.typ, instead of thickness alone"><input type="checkbox" bind:checked={moduleNamespace} /> as a prefix</label>
       </div>
       <h4>Bibliography</h4>
       <div class="row">

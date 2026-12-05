@@ -316,7 +316,7 @@ export const api = {
   setNotationUse: (language: string | null, tags: string[] | null) => invoke<View>("set_notation_use", { language, tags }),
   dropNotations: () => invoke<View>("remove_notations"),
   addNotationList: (kind: "nomenclature" | "acronyms") => invoke<View>("add_notation_list", { kind }),
-  importTypstModule: (path: string) => invoke<View>("import_typst_module", { path }),
+  importTypstModule: (path: string, namespace = false) => invoke<View>("import_typst_module", { path, namespace }),
   setPreamble: (text: string) => invoke<View>("set_preamble", { text }),
   importBibliography: (path: string) => invoke<View>("import_bibliography", { path }),
   setCitationStyle: (style: string) => invoke<View>("set_citation_style", { style }),

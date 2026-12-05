@@ -210,7 +210,7 @@ pub fn references(text: &str) -> Vec<String> {
     while let Some(i) = rest.find("@{") {
         let after = &rest[i + 2..];
         match after.find('}') {
-            Some(j) if j > 0 && after[..j].chars().all(|c| c.is_ascii_alphabetic()) => {
+            Some(j) if j > 0 && after[..j].chars().all(|c| c.is_ascii_alphabetic() || c == '.') => {
                 out.push(after[..j].to_string());
                 rest = &after[j + 1..];
             }
@@ -222,7 +222,23 @@ pub fn references(text: &str) -> Vec<String> {
 
 /// A valid entry or style name: two ASCII letters or more.
 pub fn valid_name(name: &str) -> bool {
-    name.len() >= 2 && name.chars().all(|c| c.is_ascii_alphabetic())
+    let part = |p: &str| p.len() >= 2 && p.chars().all(|c| c.is_ascii_alphabetic());
+    match name.split_once('.') {
+        Some((prefix, rest)) => part(prefix) && part(rest),
+        None => part(name),
+    }
+}
+
+/// The name in one word, its prefix joined to it (`blqthickness` for
+/// `blq.thickness`): the LaTeX command, and what the Typst definitions are
+/// called behind their namespace.
+pub fn flat_name(name: &str) -> String {
+    name.replace('.', "")
+}
+
+/// The prefix of a name (`blq` for `blq.thickness`), if it has one.
+pub fn namespace_of(name: &str) -> Option<&str> {
+    name.split_once('.').map(|(prefix, _)| prefix)
 }
 
 /// Reads a field written per language: (owner, key, value, problems).
@@ -296,14 +312,19 @@ impl NotationSet {
         if self.languages.is_empty() {
             out.push("languages: at least one language is needed".to_string());
         }
-        let mut seen = HashSet::new();
+        let (mut seen, mut flat) = (HashSet::new(), HashSet::new());
         for item in self.items() {
             let name = item.name();
             if !valid_name(name) {
-                out.push(format!("{name:?}: a name is two letters or more, without digits or signs"));
+                out.push(format!(
+                    "{name:?}: a name is two letters or more, without digits or signs, with at most one prefix (blq.thickness)"
+                ));
             }
             if !seen.insert(name.to_string()) {
                 out.push(format!("{name:?}: the name is used twice"));
+            } else if !flat.insert(flat_name(name)) {
+                // LaTeX has no prefixes: \blqthickness must be one command.
+                out.push(format!("{name:?}: written in one word ({}), it is another entry's name", flat_name(name)));
             }
         }
         let group_keys: HashSet<&str> = self.groups.iter().map(|g| g.key.as_str()).collect();
@@ -441,7 +462,8 @@ impl NotationSet {
         let mut rest = text;
         while let Some(i) = rest.find("@{") {
             let after = &rest[i + 2..];
-            let end = after.find('}').filter(|&j| j > 0 && after[..j].chars().all(|c| c.is_ascii_alphabetic()));
+            let end =
+                after.find('}').filter(|&j| j > 0 && after[..j].chars().all(|c| c.is_ascii_alphabetic() || c == '.'));
             let Some(j) = end else {
                 out.push_str(&rest[..i + 2]);
                 rest = after;
@@ -450,11 +472,12 @@ impl NotationSet {
             out.push_str(&rest[..i]);
             let name = &after[..j];
             rest = &after[j + 1..];
+            let flat = flat_name(name);
             if math && self.item(name).is_some_and(|it| it.takes_arguments()) {
-                out.push_str(name);
+                out.push_str(&flat);
             } else {
                 out.push('#');
-                out.push_str(name);
+                out.push_str(&flat);
                 // What would continue the identifier or its expression.
                 if rest.chars().next().is_some_and(|c| c.is_ascii_alphanumeric() || "_.([-".contains(c)) {
                     out.push(';');
@@ -470,11 +493,58 @@ impl NotationSet {
         if n.style.is_empty() {
             text
         } else {
-            format!("{}({text})", n.style)
+            format!("{}({text})", flat_name(&n.style))
         }
     }
 
-    /// The Typst module of the set, in `language` (the default one when
+    /// The Typst files of the set, as (file name, text), the module to
+    /// import first ([`NOTATIONS_MODULE`]). Without prefixed names there is
+    /// that one file. With some, the definitions go to `notations-defs.typ`
+    /// under their one-word names, each prefix gets a module
+    /// (`notations-blq.typ`) giving them their short names, and the module
+    /// to import brings both: `blq.thickness` is then the notation
+    /// `blq.thickness`.
+    pub fn to_typst_files(&self, language: &str) -> Vec<(String, String)> {
+        let definitions = self.to_typst(language);
+        let mut prefixes: Vec<String> = vec![];
+        for item in self.items() {
+            if let Some(p) = namespace_of(item.name()) {
+                if !prefixes.iter().any(|x| x == p) {
+                    prefixes.push(p.to_string());
+                }
+            }
+        }
+        if prefixes.is_empty() {
+            return vec![(NOTATIONS_MODULE.to_string(), definitions)];
+        }
+        let stem = NOTATIONS_MODULE.trim_end_matches(".typ");
+        let defs = format!("{stem}-defs.typ");
+        let mut main = format!(
+            "// Notations, generated by decker from {NOTATIONS_FILE}. Use: #import \"{NOTATIONS_MODULE}\": *\n// then $velocity$, or $blq.thickness$ for a notation with a prefix.\n#import \"{defs}\": *\n"
+        );
+        let mut files = vec![];
+        for prefix in prefixes {
+            let names: Vec<String> = self
+                .items()
+                .iter()
+                .filter(|i| namespace_of(i.name()) == Some(prefix.as_str()))
+                .map(|i| {
+                    format!("{} as {}", flat_name(i.name()), i.name().split_once('.').map(|(_, n)| n).unwrap_or(""))
+                })
+                .collect();
+            let file = format!("{stem}-{prefix}.typ");
+            files.push((
+                file.clone(),
+                format!("// The notations of prefix {prefix}.\n#import \"{defs}\": {}\n", names.join(", ")),
+            ));
+            let _ = writeln!(main, "#import \"{file}\" as {prefix}");
+        }
+        let mut out = vec![(NOTATIONS_MODULE.to_string(), main), (defs, definitions)];
+        out.extend(files);
+        out
+    }
+
+    /// The Typst definitions of the set, in `language` (the default one when
     /// empty or unknown; a missing translation falls back on the default).
     pub fn to_typst(&self, language: &str) -> String {
         let default = self.default_language();
@@ -507,12 +577,12 @@ impl NotationSet {
         );
         for item in self.ordered() {
             let line = match item {
-                Item::Style(s) => function(&s.name, 1, &self.expand(&s.template.typst, true)),
-                Item::Notation(n) if n.arguments > 0 => function(&n.name, n.arguments, &self.symbol(n)),
-                Item::Notation(n) => format!("#let {} = ${}$", n.name, self.symbol(n)),
+                Item::Style(s) => function(&flat_name(&s.name), 1, &self.expand(&s.template.typst, true)),
+                Item::Notation(n) if n.arguments > 0 => function(&flat_name(&n.name), n.arguments, &self.symbol(n)),
+                Item::Notation(n) => format!("#let {} = ${}$", flat_name(&n.name), self.symbol(n)),
                 Item::Acronym(a) => format!(
                     "#let {} = notation-acronym({}, {}, {}, expand: {})",
-                    a.name,
+                    flat_name(&a.name),
                     string(&a.name),
                     content(&a.short),
                     content(&a.long),
@@ -554,7 +624,7 @@ impl NotationSet {
         let mut entries: Vec<((String, String), String)> = vec![];
         if notations {
             for n in self.notations.iter().filter(|n| n.group == key) {
-                let mut call = n.name.clone();
+                let mut call = flat_name(&n.name);
                 if n.arguments > 0 {
                     call = format!("{call}({})", vec!["std.sym.dot.c"; n.arguments as usize].join(", "));
                 }
@@ -679,8 +749,24 @@ impl NotationSet {
                 None => toml::Table::new(),
             }
         };
+        // `[notations.blq.thickness]`: a table without the entry's own field
+        // (`symbol`, `short`, `template`) whose values are all tables holds
+        // the entries of prefix `blq`.
+        let entries =
+            |top: &toml::Table, key: &str, field: &str, problems: &mut Vec<String>| -> Vec<(String, toml::Value)> {
+                let mut out = vec![];
+                for (name, v) in table(top, key, problems) {
+                    match v.as_table() {
+                        Some(t) if !t.is_empty() && !t.contains_key(field) && t.values().all(|x| x.is_table()) => {
+                            out.extend(t.iter().map(|(child, cv)| (format!("{name}.{child}"), cv.clone())));
+                        }
+                        _ => out.push((name, v)),
+                    }
+                }
+                out
+            };
         let mut set = NotationSet { languages, styles: vec![], groups: vec![], notations: vec![], acronyms: vec![] };
-        for (name, v) in table(&top, "styles", &mut problems) {
+        for (name, v) in entries(&top, "styles", "template", &mut problems) {
             let owner = format!("style {name:?}");
             let Some(t) = v.as_table() else {
                 problems.push(format!("{owner}: must be a table"));
@@ -713,7 +799,7 @@ impl NotationSet {
             }
         }
         groups(&table(&top, "groups", &mut problems), "", &mut set.groups, &mut problems, &translated);
-        for (name, v) in table(&top, "notations", &mut problems) {
+        for (name, v) in entries(&top, "notations", "symbol", &mut problems) {
             let owner = format!("notation {name:?}");
             let Some(t) = v.as_table() else {
                 problems.push(format!("{owner}: must be a table"));
@@ -732,7 +818,7 @@ impl NotationSet {
             });
         }
         for (key, abbreviation) in [("acronyms", false), ("abbreviations", true)] {
-            for (name, v) in table(&top, key, &mut problems) {
+            for (name, v) in entries(&top, key, "short", &mut problems) {
                 let owner = format!("{} {name:?}", if abbreviation { "abbreviation" } else { "acronym" });
                 let Some(t) = v.as_table() else {
                     problems.push(format!("{owner}: must be a table"));
@@ -1005,6 +1091,40 @@ long = "with respect to"
         );
         assert!(typ.contains("symbol: norm(std.sym.dot.c)"));
         assert!(set.to_typst("").contains("description: [Velocity]"));
+    }
+
+    #[test]
+    fn prefixed_names_are_namespaces() {
+        let toml = "[styles.vect]\ntemplate = 'bold(#1)'\n[notations.speed]\nstyle = 'vect'\nsymbol = 'u'\n[notations.blq.thickness]\nsymbol = { latex = '\\delta', typst = 'delta' }\ndescription = 'Thickness'\n[notations.blq.re]\narguments = 1\nsymbol = 'R_(#1)'\n[notations.jet.thickness]\nsymbol = 'b'\n[notations.ratio]\nsymbol = '@{blq.thickness} / @{jet.thickness} + @{blq.re}(x)'\n[acronyms.blq.bl]\nshort = 'BL'\nlong = 'boundary layer'\n";
+        let set = NotationSet::from_toml(toml).unwrap();
+        let names: Vec<&str> = set.notations.iter().map(|n| n.name.as_str()).collect();
+        assert_eq!(names, ["speed", "blq.thickness", "blq.re", "jet.thickness", "ratio"]);
+        assert_eq!(set.acronyms[0].name, "blq.bl");
+        assert_eq!(NotationSet::from_toml(&set.to_toml()).unwrap(), set, "{}", set.to_toml());
+        assert!(set.to_toml().contains("[notations.blq.thickness]"));
+
+        let files = set.to_typst_files("");
+        let get = |name: &str| {
+            files.iter().find(|(n, _)| n == name).map(|(_, t)| t.as_str()).unwrap_or_else(|| panic!("{name}"))
+        };
+        assert_eq!(files[0].0, NOTATIONS_MODULE);
+        assert!(get("notations.typ").contains("#import \"notations-defs.typ\": *\n#import \"notations-blq.typ\" as blq\n#import \"notations-jet.typ\" as jet"));
+        assert!(get("notations-blq.typ").contains("blqthickness as thickness, blqre as re, blqbl as bl"));
+        let defs = get("notations-defs.typ");
+        assert!(defs.contains("#let blqthickness = $delta$") && defs.contains("#let blqre = (arg1) => $R_(#(arg1))$"));
+        assert!(defs.contains("#let ratio = $#blqthickness / #jetthickness + blqre(x)$"), "{defs}");
+
+        let tex = set.to_latex("", LatexTarget::NomenclAcro, "").unwrap();
+        assert!(tex.contains(r"\newcommand{\blqthickness}{\ensuremath{\delta}}"), "{tex}");
+        assert!(tex.contains(r"\newcommand{\ratio}{\ensuremath{{\blqthickness} / {\jetthickness} + \blqre(x)}}"));
+        assert!(tex.contains(r"\DeclareAcronym{blqbl}"));
+
+        // Without prefixes: one file, as before.
+        assert_eq!(NotationSet::from_toml("[notations.speed]\nsymbol = 'u'\n").unwrap().to_typst_files("").len(), 1);
+        // In one word the names must still differ.
+        let clash =
+            NotationSet::from_toml("[notations.blqre]\nsymbol = 'x'\n[notations.blq.re]\nsymbol = 'y'\n").unwrap_err();
+        assert!(clash.to_string().contains("written in one word (blqre)"), "{clash}");
     }
 
     #[test]
@@ -1438,7 +1558,8 @@ impl NotationSet {
         let mut rest = text;
         while let Some(i) = rest.find("@{") {
             let after = &rest[i + 2..];
-            let end = after.find('}').filter(|&j| j > 0 && after[..j].chars().all(|c| c.is_ascii_alphabetic()));
+            let end =
+                after.find('}').filter(|&j| j > 0 && after[..j].chars().all(|c| c.is_ascii_alphabetic() || c == '.'));
             let Some(j) = end else {
                 out.push_str(&rest[..i + 2]);
                 rest = after;
@@ -1449,14 +1570,14 @@ impl NotationSet {
             rest = &after[j + 1..];
             match self.item(name) {
                 Some(Item::Acronym(_)) => {
-                    let _ = write!(out, "\\{acronym_command}{{{name}}}");
+                    let _ = write!(out, "\\{acronym_command}{{{}}}", flat_name(name));
                 }
                 // Arguments follow a command that takes some; braces keep the spaces after the others.
                 Some(item) if item.takes_arguments() => {
-                    let _ = write!(out, "\\{name}");
+                    let _ = write!(out, "\\{}", flat_name(name));
                 }
                 _ => {
-                    let _ = write!(out, "{{\\{name}}}");
+                    let _ = write!(out, "{{\\{}}}", flat_name(name));
                 }
             }
         }
@@ -1481,7 +1602,7 @@ impl NotationSet {
         let text =
             |t: &Translated| t.resolve(language, default).map(|r| self.expand_latex(&r.latex, ac)).unwrap_or_default();
         let title = |s: &Section| s.group.map(|g| text(&g.title)).unwrap_or_default();
-        let call = |n: &Notation| format!("\\{}{}", n.name, "{\\cdot}".repeat(n.arguments as usize));
+        let call = |n: &Notation| format!("\\{}{}", flat_name(&n.name), "{\\cdot}".repeat(n.arguments as usize));
         let definition = if definition.is_empty() { "newcommand" } else { definition };
 
         let mut lines: Vec<String> = vec![format!(
@@ -1514,14 +1635,17 @@ impl NotationSet {
             match item {
                 Item::Style(s) => lines.push(format!(
                     "\\{definition}{{\\{}}}[1]{{\\ensuremath{{{}}}}}",
-                    s.name,
+                    flat_name(&s.name),
                     self.expand_latex(&s.template.latex, ac)
                 )),
                 Item::Notation(n) => {
                     let body = self.expand_latex(&n.symbol.latex, ac);
-                    let body = if n.style.is_empty() { body } else { format!("\\{}{{{body}}}", n.style) };
+                    let body = if n.style.is_empty() { body } else { format!("\\{}{{{body}}}", flat_name(&n.style)) };
                     let arguments = if n.arguments > 0 { format!("[{}]", n.arguments) } else { String::new() };
-                    lines.push(format!("\\{definition}{{\\{}}}{arguments}{{\\ensuremath{{{body}}}}}", n.name));
+                    lines.push(format!(
+                        "\\{definition}{{\\{}}}{arguments}{{\\ensuremath{{{body}}}}}",
+                        flat_name(&n.name)
+                    ));
                 }
                 Item::Acronym(_) => {}
             }
@@ -1627,7 +1751,7 @@ impl NotationSet {
                 if !description.is_empty() {
                     properties.push(format!("extra = {{{description}}}"));
                 }
-                lines.push(format!("\\DeclareAcronym{{{}}}{{{}}}", a.name, properties.join(", ")));
+                lines.push(format!("\\DeclareAcronym{{{}}}{{{}}}", flat_name(&a.name), properties.join(", ")));
             }
             lines.push(r"\newcommand{\notationacronyms}{%".into());
             let sections = self.sections(false, true);
@@ -1676,7 +1800,11 @@ impl NotationSet {
                             if !n.units.latex.is_empty() {
                                 fields.push(format!("symbol={{{}}}", self.expand_latex(&n.units.latex, ac)));
                             }
-                            lines.push(format!("\\newglossaryentry{{{}}}{{{}}}", n.name, fields.join(", ")));
+                            lines.push(format!(
+                                "\\newglossaryentry{{{}}}{{{}}}",
+                                flat_name(&n.name),
+                                fields.join(", ")
+                            ));
                         }
                         Listed::Acronym(a) => {
                             let command = if a.abbreviation { "newabbreviation" } else { "newacronym" };
@@ -1691,7 +1819,7 @@ impl NotationSet {
                             lines.push(format!(
                                 "\\{command}[{}]{{{}}}{{{}}}{{{}}}",
                                 options.join(", "),
-                                a.name,
+                                flat_name(&a.name),
                                 text(&a.short),
                                 text(&a.long)
                             ));

@@ -50,9 +50,10 @@ pub fn read_notations(deck: &mut Deck, dir: &Path) -> Option<crate::notations::N
     used
 }
 
-/// The Typst module of the notation file of a deck folder, in the language
-/// and for the tags its `deck.json` asks for; `None` without one.
-pub fn notations_module(dir: &Path) -> Option<String> {
+/// The Typst files of the notation file of a deck folder (see
+/// `NotationSet::to_typst_files`), in the language and for the tags its
+/// `deck.json` asks for; `None` without one.
+pub fn notations_module(dir: &Path) -> Option<Vec<(String, String)>> {
     let set = crate::notations::NotationSet::load(dir).ok().flatten()?;
     let usage: crate::notations::NotationUse = fs::read_to_string(dir.join(DECK_FILE))
         .ok()
@@ -60,7 +61,7 @@ pub fn notations_module(dir: &Path) -> Option<String> {
         .and_then(|v| v.get("notations").cloned())
         .and_then(|v| serde_json::from_value(v).ok())
         .unwrap_or_default();
-    Some(set.subset(&usage.tags).to_typst(&usage.language))
+    Some(set.subset(&usage.tags).to_typst_files(&usage.language))
 }
 
 /// Reads the keys of the deck's bibliography file (in `typst/`), if any.

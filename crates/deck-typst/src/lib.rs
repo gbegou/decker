@@ -152,13 +152,14 @@ impl Engine {
         Self::for_deck_with(deck_dir, deck_core::native::notations_module(deck_dir))
     }
 
-    /// [`Self::for_deck`] with the notation module given (the Typst text of
-    /// the deck's notations, importable as `/notations.typ`) instead of
-    /// read from the deck folder: for notations edited and not saved yet.
-    pub fn for_deck_with(deck_dir: &Path, notations: Option<String>) -> Self {
+    /// [`Self::for_deck`] with the notation files given (the Typst files of
+    /// the deck's notations, as (name, text): `/notations.typ` is the one
+    /// to import) instead of read from the deck folder: for notations
+    /// edited and not saved yet.
+    pub fn for_deck_with(deck_dir: &Path, notations: Option<Vec<(String, String)>>) -> Self {
         let mut files = deck_files(deck_dir);
-        if let Some(text) = notations {
-            let path = format!("/{}", deck_core::notations::NOTATIONS_MODULE);
+        for (name, text) in notations.unwrap_or_default() {
+            let path = format!("/{name}");
             files.retain(|(p, _)| *p != path);
             files.push((path, text));
         }
@@ -1258,7 +1259,7 @@ mod tests {
     fn notations_and_acronyms_from_the_notation_file() {
         let toml = "[styles.vect]\ntemplate = { latex = '\\\\vec{#1}', typst = 'bold(#1)' }\n[notations.velocity]\nstyle = 'vect'\nsymbol = 'u'\ndescription = 'Velocity'\n[acronyms.cfd]\nshort = 'CFD'\nlong = 'computational fluid dynamics'\n";
         let set = deck_core::notations::NotationSet::from_toml(toml).unwrap();
-        let e = Engine::for_deck_with(Path::new(""), Some(set.to_typst("")));
+        let e = Engine::for_deck_with(Path::new(""), Some(set.to_typst_files("")));
         let mut deck = Deck::new("t");
         deck.notations = Some(Default::default());
         deck.acronym_names = set.acronym_names();
@@ -1278,6 +1279,25 @@ mod tests {
         assert!(e.render_math(&first, "velocity", 20.0, Color::BLACK).is_ok(), "a notation in a formula");
         assert!(e.render_text(&first, &para("speed $velocity$ of @cfd."), 400.0, &d).is_ok());
         assert!(e.render_figure(&first, "#notation-nomenclature()\n#notation-acronyms()", 400.0, &d).is_ok());
+    }
+
+    #[test]
+    fn prefixed_notations_are_typst_namespaces() {
+        let toml = "[styles.vect]\ntemplate = 'bold(#1)'\n[notations.blq.thickness]\nsymbol = 'delta'\n[notations.blq.re]\narguments = 1\nsymbol = 'R_(#1)'\n[notations.blq.speed]\nstyle = 'vect'\nsymbol = 'u'\n[notations.ratio]\nsymbol = '@{blq.thickness} / @{blq.re}(x)'\n[acronyms.blq.bl]\nshort = 'BL'\nlong = 'boundary layer'\n";
+        let set = deck_core::notations::NotationSet::from_toml(toml).unwrap();
+        let e = Engine::for_deck_with(Path::new(""), Some(set.to_typst_files("")));
+        let mut deck = Deck::new("t");
+        deck.notations = Some(Default::default());
+        deck.acronym_names = set.acronym_names();
+        let preamble = deck.typst_preamble();
+        for source in ["blq.thickness", "blq.re(x) + blq.speed", "ratio", "blqthickness"] {
+            assert!(e.render_math(&preamble, source, 20.0, Color::BLACK).is_ok(), "{source}");
+        }
+        assert!(e.render_math(&preamble, "blq.nothing", 20.0, Color::BLACK).is_err());
+        let d = TextDefaults::default();
+        let long = e.render_text(&preamble, &[Paragraph::plain("In the @blq.bl.")], 2000.0, &d).unwrap();
+        assert!(long.content.matches("<use").count() > 15, "the acronym of a prefix expands");
+        assert!(e.render_figure(&preamble, "#notation-nomenclature()", 400.0, &d).is_ok());
     }
 
     #[test]

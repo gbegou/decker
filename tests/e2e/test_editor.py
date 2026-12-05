@@ -692,6 +692,11 @@ class TypstSetup(EditorTest):
         e.goto(0)
         e.s.call("import_bibliography", {"path": str(src / "refs.bib")})
         e.s.call("import_typst_module", {"path": str(src / "vec.typ")})
+        # The same module behind its name: vec.vv, instead of vv.
+        e.s.call("import_typst_module", {"path": str(src / "vec.typ"), "namespace": True})
+        self.assertEqual(e.s.call("typst_info")["preamble"].strip(), '#import "vec.typ"')
+        self.assertTrue(e.s.call("preview_math", {"source": "vec.vv(x)"}).startswith("<svg"))
+        e.s.call("import_typst_module", {"path": str(src / "vec.typ")})
         info = e.s.call("typst_info")
         self.assertEqual(info["bibliography"], {"file": "refs.bib", "style": "ieee"})
         self.assertEqual(info["keys"], ["knuth"])
@@ -864,11 +869,20 @@ class NotationManager(EditorTest):
         self.wait(lambda: data()["languages"] == ["en", "fr"], "two languages")
         e.out = Path(os.environ.get("DECKER_SHOTS", self.tmp.name))
         e.shot("notations")
+        # A name with a prefix is used behind it: blq.thickness.
+        click("+ Notation")
+        self.wait(lambda: len(data()["notations"]) == 2, "a second notation")
+        e.s.js(field, "name", "blq.thickness")
+        self.wait(lambda: data()["notations"][1]["name"] == "blq.thickness", "a prefixed name")
+        e.s.call("set_text", {"element": 1, "text": "Thickness $blq.thickness$ and $velocity$"})
+        e.settle(1.5)
+        self.assertNotIn("data-math=\"source\"", self.canvas_svg(), "the prefixed notation typesets")
         # Saved with the deck as its notation file, readable again.
         e.chord(decker_app.CTRL, "s")
         self.wait(lambda: (Path(self.deck) / "notations.toml").exists(), "saved")
         saved = (Path(self.deck) / "notations.toml").read_text()
         self.assertIn("[notations.velocity]", saved)
+        self.assertIn("[notations.blq.thickness]", saved)
         self.assertIn("[styles.vect]", saved)
         self.assertNotIn("data-figure=\"error\"", self.canvas_svg())
 
