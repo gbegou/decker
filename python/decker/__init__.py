@@ -164,6 +164,16 @@ class Element:
         self.steps.sort(key=lambda s: s.get("at", 0))
         return self
 
+    def color_at(self, at: int, color: str) -> "Element":
+        """All the element's text takes ``color`` (``"#RRGGBB"``) at click ``at``."""
+        step = next((s for s in self.steps if s.get("at") == at), None)
+        if step is None:
+            step = {"at": at, "set": {}}
+            self.steps.append(step)
+            self.steps.sort(key=lambda s: s.get("at", 0))
+        step.setdefault("set", {})["color"] = color
+        return self
+
     def remove(self) -> None:
         """Removes the element from its slide."""
         if self._owner is None:

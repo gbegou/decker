@@ -1,7 +1,7 @@
 # Build steps
 
 A slide can reveal itself click by click. An element has a base state, and at any click it
-may change: appear, disappear, move, grow or shrink, rotate, change color. During the show,
+may change: appear, disappear, move, grow or shrink, rotate, change its fill or its text color. During the show,
 each press of a key plays the next click; a slide consumes as many clicks as its highest step
 before the next slide comes.
 
@@ -14,7 +14,8 @@ before the next slide comes.
 | Fly in | position, from off the slide to its place |
 | Grow, shrink | size |
 | Spin | rotation |
-| Color change | fill |
+| Fill color | fill (a box's or a shape's background) |
+| Font color | text color: all the text of a text box, a shape or a formula |
 | Move | position |
 
 A group's steps apply to the group as a whole: its children fade, move, grow or spin
@@ -63,9 +64,10 @@ Slides with animation carry a ★ next to their number in the thumbnail pane.
 ### Steps of an element
 
 Select an element: the **Animations** tab lists its steps, one line each ("Click 1 · appears
-· 0.3 s"), and offers **Appear on click** and **Disappear on click**. Open a line for its
-details: when it starts, its visibility, position, size, rotation, fill, duration, delay and
-easing; **view** shows that click. The hide at the start that "appear" implies is not listed.
+· 0.3 s"), and offers **Appear on click**, **Disappear on click** and, for an element with text,
+**+ Text color** (pick the color in the new step). Open a line for its
+details: when it starts, its visibility, position, size, rotation, fill, text color,
+duration, delay and easing; **view** shows that click. The hide at the start that "appear" implies is not listed.
 Viewing a click (not **All**), dragging, resizing or rotating an element sets where it is at
 that click, creating a step if there is none (**+ Move step** does the same from the panel).
 
@@ -78,9 +80,9 @@ its step's duration and starts at the time these give.
 
 - **PDF** can carry one page per click (see [Exporting](export.md)).
 - **PowerPoint** gets appear and disappear steps as fade entrances and exits, moves as motion
-  paths, size changes as Grow/Shrink and turns as Spin, with their on click / with previous /
-  after previous starts, delays and order; color changes are reported as
-  warnings. Importing reads these effects back as steps.
+  paths, size changes as Grow/Shrink, turns as Spin, fill and text colors as the Fill Color
+  and Font Color emphasis effects, with their on click / with previous / after previous
+  starts, delays and order. Importing reads these effects back as steps.
 
 Not covered, by design: curved motion paths (use intermediate steps), per-character text
 effects, looping animations.

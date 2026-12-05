@@ -37,12 +37,13 @@ opening of the same file opens that folder. The command line does the same with
 - Animations: entrance and exit effects of the main sequence become build steps, with
   their start (on click, with previous, after previous), delay and order; effects that
   PowerPoint starts with the slide play by themselves when the slide is shown; motion
-  paths become moves (to the path's end point), Spin a turn, Grow/Shrink a size change.
+  paths become moves (to the path's end point), Spin a turn, Grow/Shrink a size change,
+  Fill Color and Font Color a fill or text color change.
 - Formulas and figures exported by decker come back editable.
 
 ## What does not
 
-Skipped, with a warning: charts, SmartArt, embedded objects, gradients, other emphasis effects (color, pulse...),
+Skipped, with a warning: charts, SmartArt, embedded objects, gradients, other emphasis effects (pulse, line color...),
 transitions. The old binary `.ppt` format is not read; convert it first:
 
 ```bash

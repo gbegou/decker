@@ -994,6 +994,10 @@ pub struct Overrides {
     pub opacity: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill: Option<Color>,
+    /// The color of all the element's text (PowerPoint's "Font Color"
+    /// emphasis): text boxes, shapes, formulas.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -1013,11 +1017,13 @@ pub struct State {
     pub rotation: f64,
     pub opacity: f64,
     pub fill: Option<Color>,
+    /// The color of all the text, when a step changed it.
+    pub color: Option<Color>,
 }
 
 impl Default for State {
     fn default() -> Self {
-        Self { rect: Rect::default(), rotation: 0.0, opacity: 1.0, fill: None }
+        Self { rect: Rect::default(), rotation: 0.0, opacity: 1.0, fill: None, color: None }
     }
 }
 
@@ -1040,6 +1046,9 @@ impl State {
         }
         if let Some(a) = o.opacity {
             self.opacity = a;
+        }
+        if o.color.is_some() {
+            self.color = o.color;
         }
         if o.fill.is_some() {
             self.fill = o.fill;

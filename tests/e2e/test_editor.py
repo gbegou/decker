@@ -581,6 +581,25 @@ class Editing(EditorTest):
         self.assertEqual(e.s.js("return document.querySelectorAll('line.guide').length"), 0, "a right-click drags nothing")
         self.assertTrue(e.s.js("return !!document.querySelector('.context-menu')"))
 
+    def test_text_color_at_a_click(self):
+        e = self.e
+        e.goto(0)
+        e.click_slide(480, 215)  # the title
+        e.settle(0.5)
+        e.s.js("[...document.querySelectorAll('.tabs button')].find(b => b.textContent.trim() === 'Animations').click(); return true")
+        e.settle(0.6)
+        e.s.js("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '+ Text color').click(); return true")
+        e.settle(1.0)
+        steps = self.view()["elements"][0]["steps"]
+        self.assertEqual([(s["at"], s["set"]) for s in steps], [(1, {"color": "#C0392B"})])
+        red = lambda: "#c0392b" in self.canvas_svg().lower()
+        e.goto(0, 0)
+        e.settle(0.8)
+        self.assertFalse(red(), "not yet before the click")
+        e.goto(0, 1)
+        e.settle(0.8)
+        self.assertTrue(red(), "the title turns red at click 1")
+
     def test_on_click_with_and_after_previous(self):
         e = self.e
         e.goto(4, 1)

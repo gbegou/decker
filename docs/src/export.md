@@ -49,7 +49,7 @@ the speaker notes. On the slides:
   the others on click. Animated GIFs as pictures, which PowerPoint
   animates;
 - build steps: appear and disappear as fade entrances and exits, moves as motion paths,
-  size changes as Grow/Shrink, turns as Spin; sections.
+  size changes as Grow/Shrink, turns as Spin, fill and text color changes as the Fill Color
+  and Font Color emphasis effects; sections.
 
-What cannot be expressed is listed as warnings after the export: color changes in build
-steps, plan slides (exported as their current text). Without the Typst engine, formulas and figures go out as their source text.
+What cannot be expressed is listed as warnings after the export: plan slides (exported as their current text). Without the Typst engine, formulas and figures go out as their source text.

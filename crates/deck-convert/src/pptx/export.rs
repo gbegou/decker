@@ -222,7 +222,7 @@ pub fn export_with(deck: &Deck, deck_dir: &Path, pptx: &Path, math: &dyn MathRen
             )?;
         }
         part.xml.push_str("</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>");
-        part.xml.push_str(&timing_xml(slide, i, (deck.width, deck.height), &mut warnings));
+        part.xml.push_str(&timing_xml(slide, (deck.width, deck.height)));
         part.xml.push_str("</p:sld>");
         if !slide.notes.is_empty() {
             let rel = part.next_rel();
@@ -243,7 +243,7 @@ pub fn export_with(deck: &Deck, deck_dir: &Path, pptx: &Path, math: &dyn MathRen
 
 /// Build steps as a PowerPoint timing tree: one click per step, a fade
 /// entrance for opacity going to 1, a fade exit for opacity going to 0.
-fn timing_xml(slide: &Slide, slide_no: usize, size: (f64, f64), warnings: &mut Vec<String>) -> String {
+fn timing_xml(slide: &Slide, size: (f64, f64)) -> String {
     let last = slide.last_step();
     let mut id = 1u32;
     let mut next = || {
@@ -356,18 +356,41 @@ fn timing_xml(slide: &Slide, slide_no: usize, size: (f64, f64), warnings: &mut V
                         ),
                     ));
                 }
+                // Colors: PowerPoint's "Fill Color" and "Font Color" emphasis effects.
+                let to = |c: Color| format!(r#"<p:to><a:srgbClr val="{}"/></p:to>"#, hex(c));
+                if let Some(c) = o.fill {
+                    behaviours.push((
+                        "1",
+                        "emph",
+                        format!(
+                            r#"<p:animClr clrSpc="rgb" dir="cw"><p:cBhvr><p:cTn id="{{id}}" dur="{dur}" fill="hold"/>{target}<p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst></p:cBhvr>{}</p:animClr><p:set><p:cBhvr><p:cTn id="{{id2}}" dur="{dur}" fill="hold"/>{target}<p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="solid"/></p:to></p:set><p:set><p:cBhvr><p:cTn id="{{id3}}" dur="{dur}" fill="hold"/>{target}<p:attrNameLst><p:attrName>fill.on</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="true"/></p:to></p:set>"#,
+                            to(c)
+                        ),
+                    ));
+                }
+                if let Some(c) = o.color {
+                    behaviours.push((
+                        "3",
+                        "emph",
+                        format!(
+                            r#"<p:animClr clrSpc="rgb" dir="cw"><p:cBhvr override="childStyle"><p:cTn id="{{id}}" dur="{dur}" fill="hold"/>{target}<p:attrNameLst><p:attrName>style.color</p:attrName></p:attrNameLst></p:cBhvr>{}</p:animClr>"#,
+                            to(c)
+                        ),
+                    ));
+                }
                 for (preset_id, class, body) in behaviours {
                     let node_type = node_type_for();
                     let outer = next();
-                    let body = body.replace("{id}", &next().to_string());
+                    let mut body = body.replace("{id}", &next().to_string());
+                    for extra in ["{id2}", "{id3}"] {
+                        if body.contains(extra) {
+                            body = body.replace(extra, &next().to_string());
+                        }
+                    }
                     let _ = write!(
                         effects,
                         r#"<p:par><p:cTn id="{outer}" presetID="{preset_id}" presetClass="{class}" presetSubtype="0" fill="hold" nodeType="{node_type}"><p:stCondLst><p:cond delay="{delay}"/></p:stCondLst><p:childTnLst>{body}</p:childTnLst></p:cTn></p:par>"#
                     );
-                }
-                if o.fill.is_some() {
-                    warnings
-                        .push(format!("slide {slide_no}: step {step} of element {k} changes its color, not exported"));
                 }
                 let (class, preset, to) = match o.opacity {
                     Some(a) if a >= 1.0 => ("entr", "entr", "visible"),
@@ -1521,6 +1544,38 @@ mod tests {
         let fits: Vec<bool> =
             back.slides[0].elements.iter().map(|e| matches!(e, Element::Text(TextBox { autofit: true, .. }))).collect();
         assert_eq!(fits, [true, false]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn color_steps_round_trip() {
+        let dir = std::env::temp_dir().join(format!("decker-colorsteps-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (red, green) = (Color::rgb(0xFF, 0, 0), Color::rgb(0, 0x80, 0));
+        let mut deck = Deck::new("colors");
+        let mut tb = TextBox::plain(Rect::new(10.0, 10.0, 300.0, 60.0), "Look");
+        tb.steps.push(Step { at: 1, set: Overrides { color: Some(red), ..Default::default() }, ..Default::default() });
+        let shape = Shape {
+            rect: Rect::new(10.0, 200.0, 100.0, 50.0),
+            fill: Some(Color::BLACK),
+            steps: vec![Step {
+                at: 2,
+                set: Overrides { fill: Some(green), ..Default::default() },
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        deck.slides.push(Slide { elements: vec![Element::Text(tb), Element::Shape(shape)], ..Default::default() });
+        let pptx = dir.join("c.pptx");
+        let warnings = export(&deck, &dir, &pptx).unwrap();
+        assert!(warnings.is_empty(), "{warnings:?}");
+        let (back, report) = super::super::import(&pptx, &dir.join("back.deck")).unwrap();
+        assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+        let set =
+            |i: usize| back.slides[0].elements[i].steps().iter().map(|s| (s.at, s.set.clone())).collect::<Vec<_>>();
+        assert_eq!(set(0), [(1, Overrides { color: Some(red), ..Default::default() })], "Font Color");
+        assert_eq!(set(1), [(2, Overrides { fill: Some(green), ..Default::default() })], "Fill Color");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

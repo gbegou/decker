@@ -64,7 +64,7 @@ export type Align = "left" | "center" | "right" | "justify";
 /** A build step: what changes at click `at`, played over `duration` seconds after `delay`. */
 export interface Step {
   at: number;
-  set: { x?: number; y?: number; w?: number; h?: number; rotation?: number; opacity?: number; fill?: string };
+  set: { x?: number; y?: number; w?: number; h?: number; rotation?: number; opacity?: number; fill?: string; color?: string };
   duration?: number;
   delay?: number;
   easing?: "ease_in_out" | "linear" | "ease_in" | "ease_out";

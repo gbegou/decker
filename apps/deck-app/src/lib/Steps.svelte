@@ -24,7 +24,8 @@
     if (o.x !== undefined || o.y !== undefined) parts.push("moves");
     if (o.w !== undefined || o.h !== undefined) parts.push("resizes");
     if (o.rotation !== undefined) parts.push("turns");
-    if (o.fill !== undefined) parts.push("changes color");
+    if (o.fill !== undefined) parts.push("changes fill");
+    if (o.color !== undefined) parts.push("changes text color");
     return parts.join(", ") || "no change";
   }
 
@@ -52,6 +53,13 @@
     save([...steps, { at, set: { opacity: 0 }, duration: 0.3 }], `Disappears at click ${at}`);
     ongoto(at);
   }
+  /** Elements with text: their text can change color at a click. */
+  const hasText = $derived(element.kind === "text" || element.kind === "shape" || element.kind === "math");
+  function colorStep() {
+    const at = Math.max(1, current || last + 1);
+    save([...steps, { at, set: { color: "#C0392B" } }], `Text color at click ${at}: pick it in the step`);
+    ongoto(at);
+  }
   function moveStep() {
     const at = Math.max(1, current || last + 1);
     const r = element.rect;
@@ -69,6 +77,7 @@
     <button onclick={appear} title="Hidden at first, shown at the current click (or the next new one)">Appear on click</button>
     <button onclick={disappear}>Disappear on click</button>
     <button onclick={moveStep} title="A step whose target box you then drag on the canvas">+ Move step</button>
+    {#if hasText}<button onclick={colorStep} title="All the element's text takes another color at a click (PowerPoint's Font Color emphasis); pick the color in the step">+ Text color</button>{/if}
   </div>
   {#if steps.length === 0}
     <p class="muted" title="Steps play on each click of the presentation. Viewing a click (▶ under the slide), dragging the element makes a move step.">No animation: shown as is.</p>
@@ -117,6 +126,12 @@
             <input type="color" value={s.set.fill ?? "#000000"} onchange={(e) => patch(i, (st) => (st.set.fill = e.currentTarget.value))} />
             {#if s.set.fill}<button class="link" onclick={() => patch(i, (st) => delete st.set.fill)}>unset</button>{/if}
           </label>
+          {#if hasText}
+            <label title="The color all the element's text takes at this click">text color
+              <input type="color" value={s.set.color ?? "#000000"} onchange={(e) => patch(i, (st) => (st.set.color = e.currentTarget.value))} />
+              {#if s.set.color}<button class="link" onclick={() => patch(i, (st) => delete st.set.color)}>unset</button>{/if}
+            </label>
+          {/if}
           <label>duration s <input type="number" min="0" step="0.1" value={s.duration ?? 0} onchange={(e) => patch(i, (st) => (st.duration = Math.max(0, +e.currentTarget.value)))} /></label>
           <label>delay s <input type="number" min="0" step="0.1" value={s.delay ?? 0} onchange={(e) => patch(i, (st) => (st.delay = Math.max(0, +e.currentTarget.value)))} /></label>
           <label class="wide">easing

@@ -23,6 +23,13 @@ class DeckTests(unittest.TestCase):
         slide = deck.add_slide(layout="L")
         self.assertEqual(slide.data["elements"][0]["paragraphs"][0].get("bullet"), 0, "bullets from the theme")
 
+    def test_text_color_at_a_click(self):
+        deck = decker.new("Demo")
+        s = deck.add_slide()
+        t = s.add_text("Look", 0, 0, 100, 20).appear(1).color_at(1, "#FF0000").color_at(2, "#0000FF")
+        self.assertEqual([(x["at"], x["set"]) for x in t.steps],
+                         [(0, {"opacity": 0.0}), (1, {"opacity": 1.0, "color": "#FF0000"}), (2, {"color": "#0000FF"})])
+
     def test_a_theme_is_a_layout(self):
         deck = decker.new("Demo")
         s = deck.add_slide(layout="Theme")

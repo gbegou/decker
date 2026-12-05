@@ -284,6 +284,16 @@ fn element_body(out: &mut String, ctx: &Ctx, element: &Element, step: u32, index
             );
         }
         out.push('>');
+        // A step that changes the text color: every run takes it.
+        let recolor = |paragraphs: &[Paragraph]| -> Vec<Paragraph> {
+            let mut out = paragraphs.to_vec();
+            if let Some(c) = st.color {
+                for run in out.iter_mut().flat_map(|p| p.runs.iter_mut()) {
+                    run.color = Some(c);
+                }
+            }
+            out
+        };
         match element {
             Element::Text(t) => {
                 shape_body(out, r, ShapeKind::Rectangle, st.fill.or(t.fill), t.stroke);
@@ -294,29 +304,42 @@ fn element_body(out: &mut String, ctx: &Ctx, element: &Element, step: u32, index
                     Some(p) => text_body_at(
                         out,
                         r,
-                        &crate::text::with_prefix(&t.paragraphs, &p),
+                        &recolor(&crate::text::with_prefix(&t.paragraphs, &p)),
                         &deck.math_preamble,
                         math,
                         defaults,
                         t.valign,
                         t.autofit,
                     ),
-                    None => {
-                        text_body_at(out, r, &t.paragraphs, &deck.math_preamble, math, defaults, t.valign, t.autofit)
-                    }
+                    None => text_body_at(
+                        out,
+                        r,
+                        &recolor(&t.paragraphs),
+                        &deck.math_preamble,
+                        math,
+                        defaults,
+                        t.valign,
+                        t.autofit,
+                    ),
                 }
             }
             Element::Image(i) => image_body(out, r, i, index),
             Element::Media(m) => media_body(out, r, m, ctx.live),
             Element::Shape(s) if s.kind == ShapeKind::Path => {
                 path_body(out, r, s, st.fill.or(s.fill));
-                text_body_at(out, r, &s.paragraphs, &deck.math_preamble, math, defaults, s.valign, s.autofit);
+                text_body_at(out, r, &recolor(&s.paragraphs), &deck.math_preamble, math, defaults, s.valign, s.autofit);
             }
             Element::Shape(s) => {
                 shape_body_flipped(out, r, s.kind, st.fill.or(s.fill), s.stroke, s.flip, s.reverse);
-                text_body_at(out, r, &s.paragraphs, &deck.math_preamble, math, defaults, s.valign, s.autofit);
+                text_body_at(out, r, &recolor(&s.paragraphs), &deck.math_preamble, math, defaults, s.valign, s.autofit);
             }
-            Element::Math(m) => math_body(out, r, m, &deck.math_preamble, math, defaults),
+            Element::Math(m) => match st.color {
+                // A formula's color is its own `color`.
+                Some(c) => {
+                    math_body(out, r, &MathBlock { color: Some(c), ..m.clone() }, &deck.math_preamble, math, defaults)
+                }
+                None => math_body(out, r, m, &deck.math_preamble, math, defaults),
+            },
             Element::Figure(f) => figure_body(out, r, f, &deck.math_preamble, math, defaults),
             Element::Table(t) => table_body(out, r, t, deck, ctx),
             Element::Group(g) => {
@@ -1280,6 +1303,22 @@ mod tests {
             let size = paragraphs[0].runs[0].size.or(d.size).unwrap_or(18.0);
             Some(MathImage { content: format!("<path d=\"{size}\"/>"), width, height: size * 10.0 })
         }
+    }
+
+    #[test]
+    fn a_step_changes_the_text_color() {
+        let mut deck = Deck::new("t");
+        let red = Color::rgb(0xFF, 0, 0);
+        let mut tb = TextBox::plain(Rect::new(0.0, 0.0, 400.0, 100.0), "Look");
+        tb.paragraphs[0].runs[0].color = Some(Color::rgb(0, 0, 0xFF));
+        tb.steps.push(Step { at: 1, set: Overrides { color: Some(red), ..Default::default() }, ..Default::default() });
+        deck.slides.push(Slide { elements: vec![Element::Text(tb)], ..Default::default() });
+        let s0 = render_step(&deck, &deck.slides[0], 0);
+        let s1 = render_step(&deck, &deck.slides[0], 1);
+        assert!(s0.contains(r##"fill="#0000FF""##) && !s0.contains(r##"fill="#FF0000""##), "{s0}");
+        assert!(s1.contains(r##"fill="#FF0000""##) && !s1.contains(r##"fill="#0000FF""##), "every run takes it: {s1}");
+        let Element::Text(kept) = &deck.slides[0].elements[0] else { panic!() };
+        assert_eq!(kept.paragraphs[0].runs[0].color, Some(Color::rgb(0, 0, 0xFF)), "the text itself is unchanged");
     }
 
     #[test]

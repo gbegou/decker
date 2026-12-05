@@ -877,6 +877,19 @@ fn import_timing(
                     } else if let Some(rot) = behaviour("animRot") {
                         let by = rot.attribute("by").and_then(|b| b.parse::<f64>().ok()).unwrap_or(0.0) / 60000.0;
                         set.rotation = Some(elements[index].state_at(step).rotation + by);
+                    } else if let Some(clr) = behaviour("animClr") {
+                        // "Font Color" (style.color) or "Fill Color" (fillcolor).
+                        let attr =
+                            clr.descendants().find(|n| n.has_tag_name((NS_P, "attrName"))).and_then(|n| n.text());
+                        let Some(c) = child(clr, NS_P, "to").and_then(srgb) else { continue };
+                        match attr.map(str::trim) {
+                            Some("style.color") => set.color = Some(c),
+                            Some("fillcolor") => set.fill = Some(c),
+                            _ => {
+                                report.warnings.push(format!("{part}: color animation on shape {target} skipped"));
+                                continue;
+                            }
+                        }
                     } else if let Some(by) = behaviour("animScale").and_then(|a| child(a, NS_P, "by")) {
                         let factor = |k: &str| {
                             by.attribute(k).and_then(|v| v.parse::<f64>().ok()).map(|v| v / 100_000.0).unwrap_or(1.0)

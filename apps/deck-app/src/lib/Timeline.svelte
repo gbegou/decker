@@ -35,7 +35,8 @@
     if (o.x != null || o.y != null) parts.push("moves");
     if (o.w != null || o.h != null) parts.push("resizes");
     if (o.rotation != null) parts.push("turns");
-    if (o.fill != null) parts.push("changes color");
+    if (o.fill != null) parts.push("changes fill");
+    if (o.color != null) parts.push("changes text color");
     return parts.join(", ") || "changes";
   }
 
