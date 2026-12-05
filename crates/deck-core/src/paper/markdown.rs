@@ -289,9 +289,8 @@ fn guard_line(mut line: String) -> String {
     let bytes = line.as_bytes();
     let ends_word = |i: usize| bytes.get(i).is_none_or(|b| *b == b' ');
     let digits = bytes.iter().take_while(|b| b.is_ascii_digit()).count();
-    let at = if ["#", "|", "![", "```", FRONT].iter().any(|p| line.starts_with(p)) {
-        Some(0)
-    } else if (line.starts_with('-') || line.starts_with('+')) && ends_word(1) {
+    let bullet = (line.starts_with('-') || line.starts_with('+')) && ends_word(1);
+    let at = if bullet || ["#", "|", "![", "```", FRONT].iter().any(|p| line.starts_with(p)) {
         Some(0)
     } else if line.starts_with("* ") {
         Some(1)
@@ -1228,8 +1227,7 @@ mod tests {
 
     #[test]
     fn the_format_is_pinned() {
-        let mut paper = Paper::default();
-        paper.meta = Meta {
+        let meta = Meta {
             title: "Waves in a tank".into(),
             authors: vec![
                 Author {
@@ -1246,6 +1244,7 @@ mod tests {
             date: "May 2026".into(),
             language: "en".into(),
         };
+        let mut paper = Paper { meta, ..Default::default() };
         paper.layout.columns = 2;
         paper.layout.margins.top = 50.0;
         paper.math_preamble = "#let vb(x) = $bold(#x)$\n#let dd = $upright(d)$".into();
@@ -1696,6 +1695,71 @@ Table: Measured speeds. {#tab:speeds}
                 paragraph(vec![Run::plain(single)]),
             ]);
             round_trip(&paper);
+        }
+    }
+
+    /// Whatever a file holds, it is read without a failure, and what was
+    /// read is written and read back the same.
+    #[test]
+    fn random_files_are_read() {
+        let pieces = [
+            "a",
+            "b ",
+            " ",
+            "  ",
+            "\n",
+            "\n\n",
+            "# ",
+            "## ",
+            "- ",
+            "* ",
+            "+ ",
+            "1. ",
+            "2) ",
+            "$$",
+            "$",
+            "|",
+            "---",
+            ":-:",
+            "```",
+            "```typst",
+            "```latex",
+            "![",
+            "](",
+            ")",
+            "[",
+            "]",
+            "{",
+            "}",
+            "{-}",
+            "{#a:b}",
+            "{align=center}",
+            "Table:",
+            "**",
+            "*",
+            "\\",
+            "=",
+            "\"",
+            "+++",
+            "\t",
+            "é",
+            "width=50%",
+            "\r\n",
+            "{math}",
+            "{size=x color=y}",
+        ];
+        let mut seed: u64 = 0x9e37_79b9_7f4a_7c15;
+        let mut next = |n: usize| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed % n as u64) as usize
+        };
+        for _ in 0..3000 {
+            let md: String = (0..next(40)).map(|_| pieces[next(pieces.len())]).collect();
+            if let Ok(paper) = from_markdown(&md) {
+                round_trip(&paper);
+            }
         }
     }
 
