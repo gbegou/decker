@@ -5,8 +5,48 @@
 //! current slide and build step, renders SVG, and emits `view-changed`
 //! after every change. Every window then calls `get_view`.
 
+#[cfg(feature = "typst")]
+mod paper;
 mod scripts;
 mod state;
+
+/// Without the Typst engine there is nothing to typeset a written
+/// document with: its commands say so.
+#[cfg(not(feature = "typst"))]
+mod paper {
+    #[derive(Default)]
+    pub struct PaperState {
+        pub dirty: bool,
+    }
+    impl PaperState {
+        pub fn open(&mut self, _: &std::path::Path) -> Result<(), String> {
+            Err("written documents need the Typst engine".into())
+        }
+    }
+    macro_rules! stubs {
+        ($($name:ident),*) => {
+            $(#[tauri::command]
+            pub fn $name() -> Result<(), String> {
+                Err("written documents need the Typst engine".into())
+            })*
+        };
+    }
+    stubs!(
+        paper_new,
+        paper_open,
+        paper_save,
+        paper_close,
+        paper_view,
+        paper_edit,
+        paper_undo,
+        paper_move,
+        paper_hit,
+        paper_word,
+        paper_style_info,
+        paper_text,
+        paper_export
+    );
+}
 
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -48,6 +88,34 @@ fn changed(app: &AppHandle) {
 fn edited(app: &AppHandle) {
     let _ = app.emit("view-changed", ());
     let _ = app.emit("deck-changed", ());
+}
+
+/// Puts text on the system clipboard (a written document's selection).
+#[tauri::command]
+fn copy_text(clipboard: State<SystemClipboard>, text: String) -> Result<(), String> {
+    clipboard.with(|c| c.set_text(text).map_err(err))
+}
+
+/// The text on the system clipboard; empty when it holds none.
+#[tauri::command]
+fn clipboard_text(clipboard: State<SystemClipboard>) -> Result<String, String> {
+    clipboard.with(|c| Ok(c.get_text().unwrap_or_default()))
+}
+
+/// Whether a path is a written document: a folder with `paper.md`, or a
+/// Markdown file.
+fn is_paper(path: &Path) -> bool {
+    path.join(deck_core::paper::PAPER_FILE).is_file() || path.extension().is_some_and(|e| e.eq_ignore_ascii_case("md"))
+}
+
+/// What a path opens as: `paper` or `deck`.
+#[tauri::command]
+fn kind_of(path: String) -> &'static str {
+    if is_paper(Path::new(&path)) {
+        "paper"
+    } else {
+        "deck"
+    }
 }
 
 #[tauri::command]
@@ -749,8 +817,11 @@ fn set_trigger(app: AppHandle, state: Shared, element: usize, step: usize, mode:
 
 /// Closes the application, unsaved changes or not (the editor asked).
 #[tauri::command]
-fn quit(app: AppHandle, state: Shared) {
+fn quit(app: AppHandle, state: Shared, written: State<Mutex<paper::PaperState>>) {
     if let Ok(mut s) = state.lock() {
+        s.dirty = false;
+    }
+    if let Ok(mut s) = written.lock() {
         s.dirty = false;
     }
     app.exit(0);
@@ -1358,9 +1429,14 @@ pub fn run() {
     // `DECKER_OPEN=<path>` opens a deck or pptx at startup (also used by the
     // smoke test under a virtual display).
     let mut initial = AppState::default();
+    let mut written = paper::PaperState::default();
     if let Ok(path) = std::env::var("DECKER_OPEN") {
         let path = PathBuf::from(path);
-        if deck_convert::archive::is_archive(&path) {
+        if is_paper(&path) {
+            if let Err(e) = written.open(&path) {
+                eprintln!("cannot open {}: {e}", path.display());
+            }
+        } else if deck_convert::archive::is_archive(&path) {
             if let Ok((deck, dir)) = open_archive(&path) {
                 initial.load(deck, dir);
                 initial.archive = Some(path);
@@ -1381,12 +1457,14 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Mutex::new(initial))
+        .manage(Mutex::new(written))
         .manage(SystemClipboard(Mutex::new(None)))
         .on_window_event(|window, event| {
             // Closing the editor with unsaved changes: the editor asks first.
             if window.label() == "editor" {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                    let dirty = window.state::<Mutex<AppState>>().lock().map(|s| s.dirty).unwrap_or(false);
+                    let dirty = window.state::<Mutex<AppState>>().lock().map(|s| s.dirty).unwrap_or(false)
+                        || window.state::<Mutex<paper::PaperState>>().lock().map(|s| s.dirty).unwrap_or(false);
                     if dirty {
                         api.prevent_close();
                         let _ = window.emit("close-requested", ());
@@ -1513,7 +1591,23 @@ pub fn run() {
             delete_element,
             start_presentation,
             stop_presentation,
-            monitors
+            monitors,
+            copy_text,
+            clipboard_text,
+            kind_of,
+            paper::paper_new,
+            paper::paper_open,
+            paper::paper_save,
+            paper::paper_close,
+            paper::paper_view,
+            paper::paper_edit,
+            paper::paper_undo,
+            paper::paper_move,
+            paper::paper_hit,
+            paper::paper_word,
+            paper::paper_style_info,
+            paper::paper_text,
+            paper::paper_export
         ])
         .run(tauri::generate_context!())
         .expect("error while running decker");

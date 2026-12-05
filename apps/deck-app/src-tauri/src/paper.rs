@@ -1,0 +1,925 @@
+//! Written documents in the app: the open document, its typeset pages,
+//! and the commands of its editor. A document is a folder with `paper.md`
+//! (see `deck_core::paper`); the pages are typeset by Typst after every
+//! edit, and their geometry places the caret.
+
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Emitter, State};
+
+use deck_core::paper::edit::{Kind, Pos};
+use deck_core::paper::{markdown, presets, Block, BlockKind, Layout, Meta, Paper, PAPER_FILE};
+use deck_core::text::{StyleChange, StyleInfo};
+use deck_core::{Paragraph, Run};
+use deck_typst::paper::{BlockError, BlockGeometry, PaperPage, PaperPages, TextPosition};
+
+const UNDO_LIMIT: usize = 200;
+
+type Shared<'a> = State<'a, Mutex<PaperState>>;
+
+fn err(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+
+#[derive(Default)]
+pub struct PaperState {
+    paper: Option<Paper>,
+    /// The document's file; in a working folder of the temporary
+    /// directory until it is saved somewhere.
+    file: PathBuf,
+    /// The user chose where the document is.
+    placed: bool,
+    pub dirty: bool,
+    engine: Option<deck_typst::Engine>,
+    /// The pages as last typeset: what the caret moves on, and what the
+    /// window has.
+    pages: Option<PaperPages>,
+    /// Why the document did not typeset, when it did not.
+    error: String,
+    undo: Vec<Paper>,
+    redo: Vec<Paper>,
+    last_edit: Option<String>,
+    warnings: Vec<String>,
+}
+
+/// What the window shows of a block besides its drawing.
+#[derive(Debug, Clone, Serialize, Default)]
+pub struct BlockInfo {
+    id: u64,
+    /// `heading`, `paragraph`, `list_item`, `equation`, `figure`, `table`, `raw`.
+    kind: &'static str,
+    /// The caret moves in its text on the page.
+    text: bool,
+    level: u8,
+    ordered: bool,
+    numbered: bool,
+    label: String,
+    /// The source of an equation or of raw Typst.
+    source: String,
+    /// What the LaTeX export writes for raw markup.
+    latex: String,
+    /// A figure's file and width (a fraction of the text width, 0 for the layout's).
+    src: String,
+    width: f64,
+    /// A table's cells, and whether its first row is a header.
+    rows: Vec<Vec<String>>,
+    header: bool,
+    /// The caption of a figure or a table.
+    caption: String,
+    /// Where it is on the pages; `None` when unchanged since the last view.
+    geometry: Option<BlockGeometry>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct OutlineItem {
+    id: u64,
+    level: u8,
+    text: String,
+    page: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Default)]
+pub struct PaperView {
+    open: bool,
+    /// The document's name (its folder's), and where it is ("" until saved).
+    name: String,
+    path: String,
+    dirty: bool,
+    can_undo: bool,
+    can_redo: bool,
+    /// The pages; a page the window has comes without its drawing.
+    pages: Vec<PaperPage>,
+    blocks: Vec<BlockInfo>,
+    errors: Vec<BlockError>,
+    /// Why nothing could be typeset (the pages are the last good ones).
+    error: String,
+    outline: Vec<OutlineItem>,
+    meta: Meta,
+    layout: Layout,
+    presets: Vec<String>,
+    /// What `@` can refer to: the labels of the blocks, the keys of the bibliography.
+    labels: Vec<String>,
+    keys: Vec<String>,
+    words: usize,
+    warnings: Vec<String>,
+    /// Where the caret goes after an edit, and the other end of the
+    /// selection when it keeps one.
+    caret: Option<Pos>,
+    anchor: Option<Pos>,
+    /// The block to select after an edit (a new equation, a figure).
+    select: Option<u64>,
+}
+
+/// After an edit: the caret, the other end of the selection, the block to select.
+pub type After = (Option<Pos>, Option<Pos>, Option<u64>);
+
+/// One edit of the document.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+#[allow(clippy::large_enum_variant)]
+pub enum Op {
+    /// Typing or pasting over the selection (`from` = `to` for none); an
+    /// empty text deletes it.
+    Type {
+        from: Pos,
+        to: Pos,
+        text: String,
+    },
+    Enter {
+        from: Pos,
+        to: Pos,
+    },
+    Backspace {
+        at: Pos,
+    },
+    DeleteForward {
+        at: Pos,
+    },
+    Kind {
+        blocks: Vec<u64>,
+        kind: Kind,
+    },
+    Indent {
+        blocks: Vec<u64>,
+        deeper: bool,
+    },
+    Style {
+        from: Pos,
+        to: Pos,
+        change: StyleChange,
+    },
+    /// A new block after `after`: `paragraph`, `equation`, `table`, `raw`,
+    /// or `figure` with the picture's `path`.
+    Insert {
+        after: Option<u64>,
+        what: String,
+        path: Option<String>,
+    },
+    Remove {
+        block: u64,
+    },
+    Move {
+        block: u64,
+        up: bool,
+    },
+    Label {
+        block: u64,
+        label: String,
+    },
+    Numbered {
+        block: u64,
+        on: bool,
+    },
+    Source {
+        block: u64,
+        typst: String,
+        latex: Option<String>,
+    },
+    Figure {
+        block: u64,
+        path: Option<String>,
+        width: Option<f64>,
+    },
+    Table {
+        block: u64,
+        rows: Vec<Vec<String>>,
+        header: bool,
+    },
+    Caption {
+        block: u64,
+        text: String,
+    },
+    Meta {
+        meta: Meta,
+    },
+    Layout {
+        layout: Layout,
+    },
+    Preset {
+        name: String,
+    },
+}
+
+fn kind_name(kind: &BlockKind) -> &'static str {
+    match kind {
+        BlockKind::Heading { .. } => "heading",
+        BlockKind::Paragraph(_) => "paragraph",
+        BlockKind::ListItem { .. } => "list_item",
+        BlockKind::Equation { .. } => "equation",
+        BlockKind::Figure { .. } => "figure",
+        BlockKind::Table { .. } => "table",
+        BlockKind::Raw { .. } => "raw",
+    }
+}
+
+fn is_text(kind: &BlockKind) -> bool {
+    matches!(kind, BlockKind::Heading { .. } | BlockKind::Paragraph(_) | BlockKind::ListItem { .. })
+}
+
+fn runs_text(runs: &[Run]) -> String {
+    runs.iter().map(|r| r.text.as_str()).collect()
+}
+
+fn info(block: &Block) -> BlockInfo {
+    let mut out = BlockInfo {
+        id: block.id,
+        kind: kind_name(&block.kind),
+        text: is_text(&block.kind),
+        label: block.label().to_string(),
+        ..Default::default()
+    };
+    match &block.kind {
+        BlockKind::Heading { level, numbered, .. } => (out.level, out.numbered) = (*level, *numbered),
+        BlockKind::ListItem { level, ordered, .. } => (out.level, out.ordered) = (*level, *ordered),
+        BlockKind::Paragraph(_) => {}
+        BlockKind::Equation { source, numbered, .. } => (out.source, out.numbered) = (source.clone(), *numbered),
+        BlockKind::Figure { src, caption, width, .. } => {
+            (out.src, out.caption, out.width) = (src.clone(), runs_text(caption), width.unwrap_or(0.0))
+        }
+        BlockKind::Table { rows, header, caption, .. } => {
+            out.rows = rows.iter().map(|r| r.iter().map(|c| runs_text(c)).collect()).collect();
+            (out.header, out.caption) = (*header, runs_text(caption));
+        }
+        BlockKind::Raw { typst, latex } => (out.source, out.latex) = (typst.clone(), latex.clone()),
+    }
+    out
+}
+
+/// A name for a file copied into the document's folder that no file there has.
+fn free_name(dir: &Path, name: &str) -> String {
+    let path = Path::new(name);
+    let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "figure".into());
+    let ext = path.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    let stem: String =
+        stem.chars().map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '-' }).collect();
+    (0..)
+        .map(|n| if n == 0 { format!("{stem}{ext}") } else { format!("{stem}-{n}{ext}") })
+        .find(|n| !dir.join(n).exists())
+        .unwrap_or_default()
+}
+
+fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_dir(&entry.path(), &target)?;
+        } else {
+            std::fs::copy(entry.path(), target)?;
+        }
+    }
+    Ok(())
+}
+
+fn word_bounds(text: &str, offset: usize) -> (usize, usize) {
+    let chars: Vec<char> = text.chars().collect();
+    let word = |c: char| c.is_alphanumeric() || c == '_' || c == '\'';
+    let at = offset.min(chars.len());
+    // On a word: the word; else the one character under the caret.
+    let on = chars.get(at).copied().or_else(|| at.checked_sub(1).and_then(|i| chars.get(i).copied()));
+    let Some(on) = on else { return (0, 0) };
+    let class = |c: char| {
+        if word(c) {
+            0
+        } else if c.is_whitespace() {
+            1
+        } else {
+            2
+        }
+    };
+    let (mut a, mut b) = (at.min(chars.len().saturating_sub(1)), at.min(chars.len().saturating_sub(1)));
+    let k = class(if at < chars.len() { on } else { chars[chars.len() - 1] });
+    while a > 0 && class(chars[a - 1]) == k {
+        a -= 1;
+    }
+    while b < chars.len() && class(chars[b]) == k {
+        b += 1;
+    }
+    (a, b)
+}
+
+impl PaperState {
+    fn dir(&self) -> PathBuf {
+        self.file.parent().map(Path::to_path_buf).unwrap_or_default()
+    }
+
+    fn paper(&mut self) -> Result<&mut Paper, String> {
+        self.paper.as_mut().ok_or_else(|| "no document is open".to_string())
+    }
+
+    /// The engine of the document's folder, with its notation module.
+    fn reload_engine(&mut self) {
+        let dir = self.dir();
+        let notations = self.paper.as_ref().and_then(|p| match deck_convert::paper_latex::read_notations(p, &dir) {
+            Ok(found) => found.map(|(set, language)| set.to_typst_files(&language)),
+            Err(e) => {
+                self.warnings.push(format!("notations: {e}"));
+                None
+            }
+        });
+        self.engine = Some(deck_typst::Engine::for_deck_with(&dir, notations));
+    }
+
+    fn load(&mut self, paper: Paper, file: PathBuf, placed: bool) {
+        *self = PaperState { paper: Some(paper), file, placed, ..Default::default() };
+        self.reload_engine();
+    }
+
+    /// A new document in a working folder, with a title and a first paragraph.
+    pub fn new_document(&mut self) -> Result<(), String> {
+        let nanos =
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+        let dir = std::env::temp_dir().join(format!("decker-paper-{}-{nanos}", std::process::id())).join("Untitled");
+        std::fs::create_dir_all(&dir).map_err(err)?;
+        let mut paper = Paper::default();
+        paper.meta.title = "Untitled".into();
+        paper.heading(1, "Introduction");
+        paper.paragraph("");
+        self.load(paper, dir.join(PAPER_FILE), false);
+        Ok(())
+    }
+
+    /// Opens a document: its folder, or its Markdown file.
+    pub fn open(&mut self, path: &Path) -> Result<(), String> {
+        let file = if path.is_dir() { path.join(PAPER_FILE) } else { path.to_path_buf() };
+        let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let paper = markdown::from_markdown(&text).map_err(|e| format!("{}: {e}", file.display()))?;
+        self.load(paper, file, true);
+        Ok(())
+    }
+
+    /// Saves the document, to a new folder when `to` is given (the files
+    /// of the folder it was in go with it).
+    pub fn save(&mut self, to: Option<&Path>) -> Result<String, String> {
+        if let Some(to) = to {
+            let old = self.dir();
+            let file = if to.extension().is_some_and(|e| e.eq_ignore_ascii_case("md")) {
+                to.to_path_buf()
+            } else {
+                to.join(PAPER_FILE)
+            };
+            let dir = file.parent().map(Path::to_path_buf).unwrap_or_default();
+            if dir != old {
+                std::fs::create_dir_all(&dir).map_err(err)?;
+                for entry in std::fs::read_dir(&old).into_iter().flatten().flatten() {
+                    let target = dir.join(entry.file_name());
+                    let copied = if entry.path().is_dir() {
+                        copy_dir(&entry.path(), &target)
+                    } else if entry.path() == self.file {
+                        Ok(())
+                    } else {
+                        std::fs::copy(entry.path(), target).map(|_| ())
+                    };
+                    copied.map_err(|e| format!("{}: {e}", entry.path().display()))?;
+                }
+            }
+            self.file = file;
+            self.placed = true;
+            self.reload_engine();
+        } else if !self.placed {
+            return Err("the document has no place yet: Save as".into());
+        }
+        let text = markdown::to_markdown(self.paper.as_ref().ok_or("no document is open")?);
+        std::fs::write(&self.file, text).map_err(|e| format!("{}: {e}", self.file.display()))?;
+        self.dirty = false;
+        self.last_edit = None;
+        Ok(self.file.display().to_string())
+    }
+
+    pub fn close(&mut self) {
+        *self = PaperState::default();
+    }
+
+    fn checkpoint(&mut self, kind: &str, merge: bool) {
+        self.dirty = true;
+        let Some(paper) = self.paper.as_ref() else { return };
+        if merge && self.last_edit.as_deref() == Some(kind) {
+            return;
+        }
+        self.undo.push(paper.clone());
+        if self.undo.len() > UNDO_LIMIT {
+            self.undo.remove(0);
+        }
+        self.redo.clear();
+        self.last_edit = Some(kind.to_string());
+    }
+
+    pub fn undo(&mut self, redo: bool) -> Result<(), String> {
+        let (from, to) = if redo { (&mut self.redo, &mut self.undo) } else { (&mut self.undo, &mut self.redo) };
+        let snap = from.pop().ok_or(if redo { "nothing to redo" } else { "nothing to undo" })?;
+        let current = self.paper.replace(snap).ok_or("no document is open")?;
+        let reload = current.notations != self.paper.as_ref().and_then(|p| p.notations.clone());
+        to.push(current);
+        self.dirty = true;
+        self.last_edit = None;
+        if reload {
+            self.reload_engine();
+        }
+        Ok(())
+    }
+
+    /// Copies a picture into the folder's `assets/`; its path in the folder.
+    fn adopt(&self, path: &str) -> Result<String, String> {
+        let source = Path::new(path);
+        let dir = self.dir();
+        // A file of the folder already: as it is.
+        if let Ok(inside) = source.strip_prefix(&dir) {
+            return Ok(inside.to_string_lossy().replace('\\', "/"));
+        }
+        let assets = dir.join("assets");
+        std::fs::create_dir_all(&assets).map_err(err)?;
+        let name =
+            free_name(&assets, &source.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
+        std::fs::copy(source, assets.join(&name)).map_err(|e| format!("{path}: {e}"))?;
+        Ok(format!("assets/{name}"))
+    }
+
+    /// Applies an edit; returns the caret, the selection's other end and
+    /// the block to select.
+    pub fn apply(&mut self, op: Op) -> Result<After, String> {
+        self.paper()?;
+        let typing = matches!(&op, Op::Type { from, to, text } if from == to && !text.contains('\n') && text.chars().count() == 1);
+        let label = match &op {
+            Op::Type { from, .. } if typing => format!("type-{}", from.block),
+            Op::Backspace { at } | Op::DeleteForward { at } => format!("erase-{}", at.block),
+            Op::Source { block, .. } => format!("source-{block}"),
+            Op::Caption { block, .. } => format!("caption-{block}"),
+            Op::Label { block, .. } => format!("label-{block}"),
+            Op::Table { block, .. } => format!("table-{block}"),
+            Op::Figure { block, path: None, .. } => format!("width-{block}"),
+            Op::Meta { .. } => "meta".to_string(),
+            Op::Layout { .. } => "layout".to_string(),
+            _ => String::new(),
+        };
+        // A word typed is one step to undo: a space starts another.
+        let merge = !label.is_empty() && !matches!(&op, Op::Type { text, .. } if text == " ");
+        // Files are copied before the document changes.
+        let adopted = match &op {
+            Op::Insert { path: Some(path), .. } | Op::Figure { path: Some(path), .. } => Some(self.adopt(path)?),
+            _ => None,
+        };
+        self.checkpoint(&label, merge);
+        if label.is_empty() {
+            self.last_edit = None;
+        }
+        let paper = self.paper()?;
+        let mut out = (None, None, None);
+        match op {
+            Op::Type { from, to, text } => {
+                let at = if from == to { from } else { paper.delete_range(from, to) };
+                out.0 = Some(paper.insert_text(at, &text));
+            }
+            Op::Enter { from, to } => {
+                let at = if from == to { from } else { paper.delete_range(from, to) };
+                out.0 = Some(paper.split_block(at));
+            }
+            Op::Backspace { at } => out.0 = Some(paper.backspace(at)),
+            Op::DeleteForward { at } => out.0 = Some(paper.delete_forward(at)),
+            Op::Kind { blocks, kind } => {
+                for id in &blocks {
+                    paper.set_kind(*id, kind);
+                }
+                if kind == Kind::Equation {
+                    out.2 = blocks.first().copied();
+                }
+            }
+            Op::Indent { blocks, deeper } => blocks.iter().for_each(|id| paper.indent(*id, deeper)),
+            Op::Style { from, to, change } => {
+                paper.style(from, to, &change);
+                let (a, b) = paper.ordered(from, to);
+                (out.0, out.1) = (Some(b), Some(a));
+            }
+            Op::Insert { after, what, .. } => {
+                let kind = match what.as_str() {
+                    "paragraph" => BlockKind::Paragraph(Paragraph::plain("")),
+                    "equation" => BlockKind::Equation { source: String::new(), numbered: true, label: String::new() },
+                    "raw" => BlockKind::Raw { typst: String::new(), latex: String::new() },
+                    "table" => {
+                        let cell = |t: &str| vec![Run::plain(t)];
+                        BlockKind::Table {
+                            rows: vec![vec![cell("A"), cell("B")], vec![cell(""), cell("")]],
+                            header: true,
+                            caption: vec![],
+                            label: String::new(),
+                        }
+                    }
+                    "figure" => BlockKind::Figure {
+                        src: adopted.clone().ok_or("a figure needs a file")?,
+                        caption: vec![],
+                        label: String::new(),
+                        width: None,
+                    },
+                    other => return Err(format!("unknown block: {other}")),
+                };
+                // An empty paragraph the caret is in gives its place.
+                let replace = after.filter(|a| {
+                    paper.block(*a).is_some_and(|b| is_text(&b.kind) && b.text().is_empty()) && what != "paragraph"
+                });
+                let id = paper.insert_block(after, kind);
+                if let Some(empty) = replace {
+                    if paper.blocks.iter().filter(|b| is_text(&b.kind)).count() > 1 {
+                        paper.remove_block(empty);
+                    }
+                }
+                if what == "paragraph" {
+                    out.0 = Some(Pos::new(id, 0));
+                } else {
+                    out.2 = Some(id);
+                }
+            }
+            Op::Remove { block } => out.0 = paper.remove_block(block),
+            Op::Move { block, up } => {
+                paper.move_block(block, up);
+                out.2 = Some(block);
+            }
+            Op::Label { block, label } => {
+                if !paper.set_label(block, &label) {
+                    return Err(format!("another block is labelled {label}"));
+                }
+                out.2 = Some(block);
+            }
+            Op::Numbered { block, on } => {
+                paper.set_numbered(block, on);
+                out.2 = Some(block);
+            }
+            Op::Source { block, typst, latex } => {
+                match paper.blocks.iter_mut().find(|b| b.id == block).map(|b| &mut b.kind) {
+                    Some(BlockKind::Equation { source, .. }) => *source = typst,
+                    Some(BlockKind::Raw { typst: t, latex: l }) => {
+                        *t = typst;
+                        if let Some(latex) = latex {
+                            *l = latex;
+                        }
+                    }
+                    _ => return Err("not an equation".into()),
+                }
+                out.2 = Some(block);
+            }
+            Op::Figure { block, width, .. } => {
+                if let Some(BlockKind::Figure { src, width: w, .. }) =
+                    paper.blocks.iter_mut().find(|b| b.id == block).map(|b| &mut b.kind)
+                {
+                    if let Some(path) = adopted {
+                        *src = path;
+                    }
+                    if let Some(width) = width {
+                        *w = (width > 0.0).then_some(width.clamp(0.05, 1.0));
+                    }
+                }
+                out.2 = Some(block);
+            }
+            Op::Table { block, rows, header } => {
+                if let Some(BlockKind::Table { rows: r, header: h, .. }) =
+                    paper.blocks.iter_mut().find(|b| b.id == block).map(|b| &mut b.kind)
+                {
+                    *r = rows.into_iter().map(|row| row.into_iter().map(|c| vec![Run::plain(c)]).collect()).collect();
+                    *h = header;
+                }
+                out.2 = Some(block);
+            }
+            Op::Caption { block, text } => {
+                if let Some(BlockKind::Figure { caption, .. } | BlockKind::Table { caption, .. }) =
+                    paper.blocks.iter_mut().find(|b| b.id == block).map(|b| &mut b.kind)
+                {
+                    *caption = if text.is_empty() { vec![] } else { vec![Run::plain(text)] };
+                }
+                out.2 = Some(block);
+            }
+            Op::Meta { meta } => paper.meta = meta,
+            Op::Layout { layout } => paper.layout = layout,
+            Op::Preset { name } => {
+                paper.layout =
+                    presets().into_iter().find(|l| l.name == name).ok_or(format!("no layout named {name}"))?;
+            }
+        }
+        if paper.blocks.is_empty() {
+            out.0 = Some(paper.start());
+        }
+        Ok(out)
+    }
+
+    /// Typesets the document and describes it. `fresh`: the window has
+    /// nothing (no page, no geometry).
+    pub fn view(&mut self, known: &[String], fresh: bool) -> PaperView {
+        let Some(paper) = self.paper.as_ref() else { return PaperView::default() };
+        let Some(engine) = self.engine.as_ref() else { return PaperView::default() };
+        let previous = if fresh { None } else { self.pages.take() };
+        let known = if fresh { &[] } else { known };
+        let (typeset, error) = match engine.typeset_paper_since(paper, known) {
+            Ok(pages) => (pages, String::new()),
+            Err(e) => (previous.clone().or_else(|| self.pages.clone()).unwrap_or_default(), e.to_string()),
+        };
+        self.error = error;
+        let names = engine.paper_names(paper);
+        let blocks = paper
+            .blocks
+            .iter()
+            .map(|b| {
+                let geometry =
+                    typeset.block(b.id).filter(|g| previous.as_ref().and_then(|p| p.block(b.id)) != Some(*g));
+                BlockInfo { geometry: geometry.cloned(), ..info(b) }
+            })
+            .collect();
+        let outline = paper
+            .outline()
+            .into_iter()
+            .map(|(id, level, text)| OutlineItem {
+                id,
+                level,
+                text,
+                page: typeset.block(id).map(|g| g.page).unwrap_or(0),
+            })
+            .collect();
+        let words =
+            paper.blocks.iter().filter(|b| b.runs().is_some()).map(|b| b.text().split_whitespace().count()).sum();
+        let dir = self.dir();
+        let view = PaperView {
+            open: true,
+            name: dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+            path: if self.placed { self.file.display().to_string() } else { String::new() },
+            dirty: self.dirty,
+            can_undo: !self.undo.is_empty(),
+            can_redo: !self.redo.is_empty(),
+            pages: typeset.pages.clone(),
+            blocks,
+            errors: typeset.errors.clone(),
+            error: self.error.clone(),
+            outline,
+            meta: paper.meta.clone(),
+            layout: paper.layout.clone(),
+            presets: presets().into_iter().map(|l| l.name).collect(),
+            labels: paper.labels().into_iter().map(str::to_string).collect(),
+            keys: names.bib_keys,
+            words,
+            warnings: self.warnings.clone(),
+            ..Default::default()
+        };
+        self.pages = Some(typeset);
+        view
+    }
+
+    /// Where a caret move leads: `left`, `right`, `up`, `down`, `home`,
+    /// `end`, `word_left`, `word_right`, `start`, `finish`.
+    pub fn moved(&self, from: Pos, how: &str, x: Option<f32>) -> Option<Pos> {
+        let paper = self.paper.as_ref()?;
+        let text_ids: Vec<u64> = paper.blocks.iter().filter(|b| is_text(&b.kind)).map(|b| b.id).collect();
+        let at = text_ids.iter().position(|id| *id == from.block)?;
+        let len = paper.len_of(from.block);
+        let offset = from.offset.min(len);
+        let previous = || at.checked_sub(1).map(|i| Pos::new(text_ids[i], paper.len_of(text_ids[i])));
+        let next = || text_ids.get(at + 1).map(|id| Pos::new(*id, 0));
+        let allowed = |id: u64| text_ids.contains(&id);
+        let on_page = |p: TextPosition| Pos::new(p.block, p.offset);
+        let position = TextPosition { block: from.block, offset };
+        match how {
+            "left" if offset > 0 => Some(Pos::new(from.block, offset - 1)),
+            "left" => previous(),
+            "right" if offset < len => Some(Pos::new(from.block, offset + 1)),
+            "right" => next(),
+            "up" | "down" => self.pages.as_ref()?.vertical(position, x, how == "down", &allowed).map(on_page),
+            "home" | "end" => self.pages.as_ref()?.line_edge(position, how == "end").map(on_page),
+            "word_left" | "word_right" => {
+                let chars: Vec<char> = paper.block(from.block)?.text().chars().collect();
+                let word = |c: char| c.is_alphanumeric() || c == '_' || c == '\'';
+                let mut k = offset;
+                if how == "word_left" {
+                    if k == 0 {
+                        return previous();
+                    }
+                    while k > 0 && !word(chars[k - 1]) {
+                        k -= 1;
+                    }
+                    while k > 0 && word(chars[k - 1]) {
+                        k -= 1;
+                    }
+                } else {
+                    if k == chars.len() {
+                        return next();
+                    }
+                    while k < chars.len() && word(chars[k]) {
+                        k += 1;
+                    }
+                    while k < chars.len() && !word(chars[k]) {
+                        k += 1;
+                    }
+                }
+                Some(Pos::new(from.block, k))
+            }
+            "start" => text_ids.first().map(|id| Pos::new(*id, 0)),
+            "finish" => text_ids.last().map(|id| Pos::new(*id, paper.len_of(*id))),
+            _ => None,
+        }
+    }
+
+    /// Writes the document as `kind`: `pdf` (a file), `latex` or `typst`
+    /// (a folder), `markdown` (a file, on its own). Returns warnings.
+    pub fn export(&self, kind: &str, out: &Path) -> Result<Vec<String>, String> {
+        let paper = self.paper.as_ref().ok_or("no document is open")?;
+        let engine = self.engine.as_ref().ok_or("no document is open")?;
+        match kind {
+            "pdf" => {
+                std::fs::write(out, engine.paper_pdf(paper).map_err(err)?).map_err(err)?;
+                Ok(vec![])
+            }
+            "latex" => Ok(deck_convert::paper_latex::export_latex(paper, &self.dir(), out)?.warnings),
+            "markdown" => {
+                std::fs::write(out, markdown::to_markdown(paper)).map_err(err)?;
+                Ok(vec![])
+            }
+            other => Err(format!("unknown format: {other}")),
+        }
+    }
+}
+
+fn emit(app: &AppHandle) {
+    let _ = app.emit("paper-changed", ());
+}
+
+#[tauri::command]
+pub fn paper_new(app: AppHandle, state: Shared) -> Result<PaperView, String> {
+    let mut s = state.lock().map_err(err)?;
+    s.new_document()?;
+    emit(&app);
+    Ok(s.view(&[], true))
+}
+
+#[tauri::command]
+pub fn paper_open(app: AppHandle, state: Shared, path: String) -> Result<PaperView, String> {
+    let mut s = state.lock().map_err(err)?;
+    s.open(Path::new(&path))?;
+    emit(&app);
+    Ok(s.view(&[], true))
+}
+
+#[tauri::command]
+pub fn paper_save(state: Shared, path: Option<String>) -> Result<String, String> {
+    state.lock().map_err(err)?.save(path.as_deref().map(Path::new))
+}
+
+#[tauri::command]
+pub fn paper_close(state: Shared) -> Result<(), String> {
+    state.lock().map_err(err)?.close();
+    Ok(())
+}
+
+#[tauri::command]
+pub fn paper_view(state: Shared, known: Vec<String>, fresh: bool) -> Result<PaperView, String> {
+    Ok(state.lock().map_err(err)?.view(&known, fresh))
+}
+
+#[tauri::command]
+pub fn paper_edit(state: Shared, op: Op, known: Vec<String>) -> Result<PaperView, String> {
+    let mut s = state.lock().map_err(err)?;
+    let (caret, anchor, select) = s.apply(op)?;
+    let mut view = s.view(&known, false);
+    (view.caret, view.anchor, view.select) = (caret, anchor, select);
+    Ok(view)
+}
+
+#[tauri::command]
+pub fn paper_undo(state: Shared, redo: bool, known: Vec<String>) -> Result<PaperView, String> {
+    let mut s = state.lock().map_err(err)?;
+    s.undo(redo)?;
+    Ok(s.view(&known, false))
+}
+
+#[tauri::command]
+pub fn paper_move(state: Shared, from: Pos, how: String, x: Option<f32>) -> Result<Option<Pos>, String> {
+    Ok(state.lock().map_err(err)?.moved(from, &how, x))
+}
+
+/// Where a click on a page puts the caret.
+#[tauri::command]
+pub fn paper_hit(state: Shared, page: usize, x: f64, y: f64) -> Result<Option<Pos>, String> {
+    let s = state.lock().map_err(err)?;
+    Ok(s.pages.as_ref().and_then(|p| p.hit(page, x, y)).map(|p| Pos::new(p.block, p.offset)))
+}
+
+/// The word at a place: what a double click selects.
+#[tauri::command]
+pub fn paper_word(state: Shared, at: Pos) -> Result<(usize, usize), String> {
+    let s = state.lock().map_err(err)?;
+    let text = s.paper.as_ref().and_then(|p| p.block(at.block)).map(Block::text).unwrap_or_default();
+    Ok(word_bounds(&text, at.offset))
+}
+
+#[tauri::command]
+pub fn paper_style_info(state: Shared, from: Pos, to: Pos) -> Result<StyleInfo, String> {
+    let s = state.lock().map_err(err)?;
+    Ok(s.paper.as_ref().map(|p| p.style_info(from, to)).unwrap_or_default())
+}
+
+/// The text between two places, for the clipboard.
+#[tauri::command]
+pub fn paper_text(state: Shared, from: Pos, to: Pos) -> Result<String, String> {
+    let s = state.lock().map_err(err)?;
+    Ok(s.paper.as_ref().map(|p| p.text_between(from, to)).unwrap_or_default())
+}
+
+#[tauri::command]
+pub fn paper_export(state: Shared, kind: String, path: String) -> Result<Vec<String>, String> {
+    state.lock().map_err(err)?.export(&kind, Path::new(&path))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn state() -> PaperState {
+        let mut s = PaperState::default();
+        s.new_document().unwrap();
+        s
+    }
+
+    fn first_text(s: &PaperState) -> u64 {
+        s.paper.as_ref().unwrap().blocks.iter().find(|b| matches!(b.kind, BlockKind::Paragraph(_))).unwrap().id
+    }
+
+    #[test]
+    fn typing_undo_and_the_view() {
+        let mut s = state();
+        let view = s.view(&[], true);
+        assert!(view.open && view.pages.len() == 1 && view.pages[0].svg.is_some() && !view.dirty);
+        assert!(view.blocks.iter().all(|b| b.geometry.is_some()));
+        let p = first_text(&s);
+        let mut at = Pos::new(p, 0);
+        for c in "Hello world".chars() {
+            at = s.apply(Op::Type { from: at, to: at, text: c.to_string() }).unwrap().0.unwrap();
+        }
+        let hashes: Vec<String> = view.pages.iter().map(|p| p.hash.clone()).collect();
+        let view = s.view(&hashes, false);
+        assert!(view.dirty && view.can_undo && view.words == 3 && view.pages[0].svg.is_some());
+        // Only the paragraph moved: the heading comes without its geometry.
+        let changed: Vec<&str> = view.blocks.iter().filter(|b| b.geometry.is_some()).map(|b| b.kind).collect();
+        assert_eq!(changed, ["paragraph"]);
+        // The same pages again: no drawing sent.
+        let hashes: Vec<String> = view.pages.iter().map(|p| p.hash.clone()).collect();
+        assert!(s.view(&hashes, false).pages[0].svg.is_none());
+        // Undo takes the last word, then the first.
+        s.undo(false).unwrap();
+        assert_eq!(s.paper.as_ref().unwrap().block(p).unwrap().text(), "Hello");
+        s.undo(false).unwrap();
+        assert_eq!(s.paper.as_ref().unwrap().block(p).unwrap().text(), "");
+        s.undo(true).unwrap();
+        assert_eq!(s.paper.as_ref().unwrap().block(p).unwrap().text(), "Hello");
+    }
+
+    #[test]
+    fn moving_the_caret() {
+        let mut s = state();
+        let p = first_text(&s);
+        let at = Pos::new(p, 0);
+        s.apply(Op::Type { from: at, to: at, text: "One two.\nThree".into() }).unwrap();
+        s.view(&[], true);
+        let heading = s.paper.as_ref().unwrap().blocks[0].id;
+        assert_eq!(s.moved(Pos::new(p, 0), "left", None), Some(Pos::new(heading, 12)));
+        assert_eq!(s.moved(Pos::new(p, 0), "word_right", None), Some(Pos::new(p, 4)));
+        assert_eq!(s.moved(Pos::new(p, 8), "word_left", None), Some(Pos::new(p, 4)));
+        assert_eq!(s.moved(Pos::new(p, 3), "end", None), Some(Pos::new(p, 8)));
+        assert_eq!(s.moved(Pos::new(p, 3), "up", None).map(|p| p.block), Some(heading));
+        let last = s.moved(Pos::new(p, 3), "finish", None).unwrap();
+        assert_eq!((last.offset, s.moved(Pos::new(p, 3), "down", None).map(|p| p.block)), (5, Some(last.block)));
+        assert_eq!(s.moved(last, "right", None), None);
+        assert_eq!(word_bounds("One two.", 5), (4, 7));
+        assert_eq!(word_bounds("One two.", 8), (7, 8));
+    }
+
+    #[test]
+    fn saving_moves_the_folder_and_exports_write_files() {
+        let mut s = state();
+        let p = first_text(&s);
+        let picture = s.dir().join("picture.svg");
+        std::fs::write(&picture, "<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'/>").unwrap();
+        let outside = std::env::temp_dir().join(format!("decker-paper-test-{}.svg", std::process::id()));
+        std::fs::copy(&picture, &outside).unwrap();
+        let (_, _, figure) = s
+            .apply(Op::Insert { after: Some(p), what: "figure".into(), path: Some(outside.display().to_string()) })
+            .unwrap();
+        let view = s.view(&[], true);
+        let block = view.blocks.iter().find(|b| Some(b.id) == figure).unwrap();
+        assert!(block.src.starts_with("assets/decker-paper-test-") && view.errors.is_empty(), "{:?}", view.errors);
+        assert!(!view.blocks.iter().any(|b| b.id == p), "the empty paragraph gave its place");
+        assert!(s.save(None).is_err(), "no place yet");
+        let target = std::env::temp_dir().join(format!("decker-paper-saved-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&target);
+        s.save(Some(&target)).unwrap();
+        assert!(target.join(PAPER_FILE).exists() && target.join(&block.src).exists() && !s.dirty);
+        assert!(s.view(&[], true).errors.is_empty(), "the figure is found in the new folder");
+        let pdf = target.join("out.pdf");
+        s.export("pdf", &pdf).unwrap();
+        assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF"));
+        s.export("latex", &target.join("latex")).unwrap();
+        assert!(target.join("latex/main.tex").exists());
+        // Opening the folder again gives the same document.
+        let kinds =
+            |s: &PaperState| s.paper.as_ref().unwrap().blocks.iter().map(|b| b.kind.clone()).collect::<Vec<_>>();
+        let saved = kinds(&s);
+        s.open(&target).unwrap();
+        assert_eq!(kinds(&s), saved);
+        let _ = std::fs::remove_dir_all(&target);
+        let _ = std::fs::remove_file(&outside);
+    }
+}

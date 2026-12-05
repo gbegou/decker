@@ -846,6 +846,95 @@ impl PaperPages {
         }
         Some(TextPosition { block: block.id, offset: line.start + k })
     }
+
+    /// The lines of the blocks `allowed` keeps, in the order of the text.
+    fn rows<'a>(&'a self, allowed: &'a dyn Fn(u64) -> bool) -> impl Iterator<Item = (&'a BlockGeometry, &'a CharLine)> {
+        self.blocks.iter().filter(|b| allowed(b.id)).flat_map(|b| b.lines.iter().map(move |l| (b, l)))
+    }
+
+    /// The place one line up or down from `from` (the arrow keys), at the
+    /// horizontal position `x` when given (the one the caret had before a
+    /// run of such moves) or else under the caret; in the blocks `allowed`
+    /// keeps only. Past the first or the last line: its start or its end.
+    pub fn vertical(
+        &self,
+        from: TextPosition,
+        x: Option<f32>,
+        down: bool,
+        allowed: &dyn Fn(u64) -> bool,
+    ) -> Option<TextPosition> {
+        let caret = self.caret(from)?;
+        let x = x.unwrap_or(caret.x);
+        let same = |l: &CharLine, page: usize, y: f32, height: f32| {
+            l.page == page && (l.y - y).abs() < height.max(l.height) / 2.0
+        };
+        let rows: Vec<_> = self.rows(allowed).filter(|(_, l)| !l.xs.is_empty()).collect();
+        // The caret's line among them, or where it would be.
+        let here = rows.iter().position(|(b, l)| {
+            b.id == from.block
+                && same(l, caret.page, caret.y, caret.height)
+                && l.start <= from.offset
+                && from.offset <= l.start + l.len()
+        });
+        let mut order: Vec<usize> = match (here, down) {
+            (Some(i), true) => (i + 1..rows.len()).collect(),
+            (Some(i), false) => (0..i).rev().collect(),
+            (None, _) => {
+                let at = self.blocks.iter().position(|b| b.id == from.block)?;
+                let before = self.blocks[..at].iter().filter(|b| allowed(b.id)).map(|b| b.lines.len()).sum::<usize>();
+                if down {
+                    (before..rows.len()).collect()
+                } else {
+                    (0..before).rev().collect()
+                }
+            }
+        };
+        order.retain(|&i| !same(rows[i].1, caret.page, caret.y, caret.height) || here.is_none());
+        let Some(&first) = order.first() else {
+            // No line that way: the start or the end of the text.
+            here?;
+            let target = if down { rows.last()? } else { rows.first()? };
+            return Some(TextPosition { block: target.0.id, offset: if down { target.0.chars } else { 0 } });
+        };
+        let (page, y, height) = (rows[first].1.page, rows[first].1.y, rows[first].1.height);
+        // The pieces of that line, and the gap nearest to x among them.
+        let mut best: Option<(f32, TextPosition)> = None;
+        for &i in order.iter().take_while(|&&i| same(rows[i].1, page, y, height)) {
+            let (block, line) = rows[i];
+            let continues = block.lines.iter().any(|l| l.start == line.start + line.len());
+            for k in 0..=line.len() {
+                if k == line.len() && k > 0 && continues && line.xs[k - 1] == line.xs[k] {
+                    continue;
+                }
+                let d = (line.xs[k] - x).abs();
+                if best.as_ref().is_none_or(|(b, _)| d < *b) {
+                    best = Some((d, TextPosition { block: block.id, offset: line.start + k }));
+                }
+            }
+        }
+        best.map(|(_, p)| p)
+    }
+
+    /// The start (or the end) of the line the caret at `from` is on: the
+    /// Home and End keys.
+    pub fn line_edge(&self, from: TextPosition, end: bool) -> Option<TextPosition> {
+        let caret = self.caret(from)?;
+        let block = self.block(from.block)?;
+        let row = block
+            .lines
+            .iter()
+            .filter(|l| l.page == caret.page && (l.y - caret.y).abs() < caret.height.max(l.height) / 2.0);
+        let offset = if end {
+            let last = row.max_by_key(|l| l.start)?;
+            let continues = block.lines.iter().any(|l| l.start == last.start + last.len());
+            let k = last.len();
+            // Before the space that broke the line.
+            last.start + if k > 0 && continues && last.xs[k - 1] == last.xs[k] { k - 1 } else { k }
+        } else {
+            row.map(|l| l.start).min()?
+        };
+        Some(TextPosition { block: from.block, offset })
+    }
 }
 
 /// A character's box while the pages are read.
@@ -1835,6 +1924,42 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn the_arrow_keys_move_by_lines() {
+        let mut paper = Paper::default();
+        let sentence = "Long waves feel the bottom first, and a tank of finite depth shows both regimes. ";
+        let a = paper.paragraph(&sentence.repeat(4));
+        let eq = paper.equation("a = b", "");
+        let b = paper.paragraph("The end of it.");
+        let pages = Engine::new().typeset_paper(&paper).unwrap();
+        let text = |id: u64| id != eq;
+        let at = |block, offset| TextPosition { block, offset };
+        // Down a line keeps the horizontal place, within a character.
+        let from = at(a, 20);
+        let x = pages.caret(from).unwrap().x;
+        let down = pages.vertical(from, None, true, &text).unwrap();
+        let caret = pages.caret(down).unwrap();
+        assert!(down.block == a && down.offset > 60 && (caret.x - x).abs() < 6.0, "{down:?} {caret:?}");
+        assert_eq!(pages.vertical(down, Some(x), false, &text), Some(from));
+        // From the last line of a paragraph, over the equation, to the next text.
+        let last = at(a, sentence.len() * 4 - 3);
+        let next = pages.vertical(last, Some(x), true, &text).unwrap();
+        assert_eq!(next.block, b);
+        assert_eq!(pages.vertical(next, Some(x), false, &text).unwrap().block, a);
+        // Past the ends: the start and the end of the text.
+        assert_eq!(pages.vertical(at(a, 5), None, false, &text), Some(at(a, 0)));
+        assert_eq!(pages.vertical(at(b, 2), None, true, &text), Some(at(b, 14)));
+        // Home and End: the edges of the line, End before the space that broke it.
+        let home = pages.line_edge(down, false).unwrap();
+        let end = pages.line_edge(down, true).unwrap();
+        assert!(home.offset < down.offset && down.offset < end.offset);
+        assert_eq!(pages.caret(home).unwrap().y, pages.caret(end).unwrap().y);
+        assert_eq!(pages.line_edge(at(a, 3), false), Some(at(a, 0)));
+        assert_eq!(pages.line_edge(at(b, 3), true), Some(at(b, 14)));
+        let first_end = pages.line_edge(at(a, 3), true).unwrap();
+        assert_eq!(paper.blocks[0].text().chars().nth(first_end.offset), Some(' '));
     }
 
     #[test]
