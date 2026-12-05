@@ -35,6 +35,28 @@ pub struct LatexClass {
     pub preamble: String,
 }
 
+/// A running header or footer: three texts, at the left, the centre and
+/// the right of the page. In a text, `{title}` prints the document's
+/// title, `{authors}` its authors, `{section}` the title of the current
+/// level 1 section, `{page}` the page number and `{pages}` the number of
+/// pages.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Running {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub left: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub center: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub right: String,
+}
+
+impl Running {
+    /// Nothing is printed.
+    pub fn is_empty(&self) -> bool {
+        self.left.is_empty() && self.center.is_empty() && self.right.is_empty()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Layout {
     /// The layout's name (`A4 article`, `JFM`).
@@ -53,6 +75,10 @@ pub struct Layout {
     /// The text font; the engine's serif default when `None`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub font: Option<String>,
+    /// The fonts tried, in order, for the characters the text font lacks
+    /// (or when it is not installed). Used with a text font only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub font_fallback: Vec<String>,
     /// The text size, in points.
     pub size: f64,
     /// The space between lines, as a multiple of the text size (0.65 is
@@ -65,18 +91,50 @@ pub struct Layout {
     /// (0: paragraphs are spaced instead).
     #[serde(default)]
     pub indent: f64,
+    /// The space between two paragraphs, as a multiple of the text size.
+    /// `None` is the usual one: 1.2 when paragraphs are not indented, the
+    /// space between lines when they are (see
+    /// [`Layout::paragraph_spacing`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub par_spacing: Option<f64>,
     /// Headings are numbered (1, 1.1…).
     #[serde(default = "yes")]
     pub heading_numbers: bool,
+    /// How headings are numbered when they are, as a Typst numbering
+    /// pattern: `1.1`, `1.1.` (a final dot), `I.A.1`, `A.1`.
+    #[serde(default = "heading_numbering")]
+    pub heading_numbering: String,
     /// The font of the headings; the text font when `None`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heading_font: Option<String>,
     /// The size of level 1, 2 and 3 headings, in points.
     #[serde(default = "heading_sizes")]
     pub heading_sizes: [f64; 3],
+    /// Headings are bold.
+    #[serde(default = "yes")]
+    pub heading_bold: bool,
+    /// The space above and below a heading, in points.
+    #[serde(default = "heading_above")]
+    pub heading_above: f64,
+    #[serde(default = "heading_below")]
+    pub heading_below: f64,
     /// Pages are numbered at the foot.
     #[serde(default = "yes")]
     pub page_numbers: bool,
+    /// The running header, printed on every page but the first.
+    #[serde(default, skip_serializing_if = "Running::is_empty")]
+    pub header: Running,
+    /// The running footer, on every page. When not empty it replaces the
+    /// page number of `page_numbers`: write `{page}` in it.
+    #[serde(default, skip_serializing_if = "Running::is_empty")]
+    pub footer: Running,
+    /// The caption of a table is above it (a figure's is always below).
+    #[serde(default = "yes")]
+    pub table_caption_above: bool,
+    /// Equations are numbered within level 1 sections, (2.1), (2.2)…,
+    /// instead of (1), (2)… through the document.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub equations_by_section: bool,
     /// The LaTeX class it stands for, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub latex_class: Option<LatexClass>,
@@ -102,6 +160,15 @@ fn yes() -> bool {
 fn heading_sizes() -> [f64; 3] {
     [14.0, 12.0, 11.0]
 }
+fn heading_numbering() -> String {
+    "1.1".into()
+}
+fn heading_above() -> f64 {
+    18.0
+}
+fn heading_below() -> f64 {
+    9.0
+}
 
 impl Default for Layout {
     /// A4, 25 mm margins, 11 pt, one column.
@@ -114,16 +181,147 @@ impl Default for Layout {
             columns: 1,
             gutter: gutter(),
             font: None,
+            font_fallback: Vec::new(),
             size: 11.0,
             leading: leading(),
             justify: true,
             indent: 0.0,
+            par_spacing: None,
             heading_numbers: true,
+            heading_numbering: heading_numbering(),
             heading_font: None,
             heading_sizes: heading_sizes(),
+            heading_bold: true,
+            heading_above: heading_above(),
+            heading_below: heading_below(),
             page_numbers: true,
+            header: Running::default(),
+            footer: Running::default(),
+            table_caption_above: true,
+            equations_by_section: false,
             latex_class: None,
             typst_template: None,
         }
+    }
+}
+
+impl Layout {
+    /// The space between two paragraphs, as a multiple of the text size:
+    /// `par_spacing`, or the usual one for the indent.
+    pub fn paragraph_spacing(&self) -> f64 {
+        self.par_spacing.unwrap_or(if self.indent > 0.0 { self.leading } else { 1.2 })
+    }
+
+    /// The width of the text block (of all the columns), in points.
+    pub fn text_width(&self) -> f64 {
+        self.width - self.margins.left - self.margins.right
+    }
+}
+
+/// The layouts offered for a new document; the first is the default.
+pub fn presets() -> Vec<Layout> {
+    let a4 = Layout::default();
+    let letter = Layout {
+        name: "US Letter article".into(),
+        width: 612.0,
+        height: 792.0,
+        margins: Margins::all(72.0),
+        ..a4.clone()
+    };
+    let two_columns = Layout {
+        name: "Two-column article".into(),
+        margins: Margins { top: 56.69, bottom: 62.36, left: 48.19, right: 48.19 },
+        columns: 2,
+        gutter: 17.01,
+        size: 10.0,
+        leading: 0.55,
+        indent: 10.0,
+        heading_sizes: [11.0, 10.0, 10.0],
+        heading_above: 14.0,
+        heading_below: 7.0,
+        ..a4.clone()
+    };
+    // Wide margins, headings in the sans-serif font bundled with decker,
+    // the title and the section at the head of the pages.
+    let report = Layout {
+        name: "Technical report".into(),
+        margins: Margins::all(85.04),
+        heading_font: Some("DejaVu Sans".into()),
+        heading_sizes: [15.0, 12.5, 11.0],
+        heading_above: 22.0,
+        heading_below: 11.0,
+        header: Running { left: "{title}".into(), center: String::new(), right: "{section}".into() },
+        footer: Running { left: String::new(), center: "{page} / {pages}".into(), right: String::new() },
+        ..a4.clone()
+    };
+    // The Journal of Fluid Mechanics: a 174 mm by 247 mm page, a text
+    // block 32 picas wide in a Times-like font, sections numbered with a
+    // final dot and equations within them, the page number at the head.
+    let jfm = Layout {
+        name: "JFM".into(),
+        width: 493.23,
+        height: 700.16,
+        margins: Margins { top: 62.0, bottom: 56.0, left: 54.61, right: 54.61 },
+        font: Some("Times New Roman".into()),
+        font_fallback: vec!["TeX Gyre Termes".into(), "Libertinus Serif".into()],
+        size: 10.0,
+        leading: 0.6,
+        indent: 10.0,
+        heading_numbering: "1.1.".into(),
+        heading_sizes: [10.0, 10.0, 10.0],
+        heading_above: 14.0,
+        heading_below: 7.0,
+        page_numbers: false,
+        header: Running { left: String::new(), center: "{title}".into(), right: "{page}".into() },
+        equations_by_section: true,
+        latex_class: Some(LatexClass { name: "jfm".into(), options: Vec::new(), preamble: String::new() }),
+        ..a4.clone()
+    };
+    vec![a4, letter, two_columns, report, jfm]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn presets_are_named_and_the_first_is_the_default() {
+        let all = presets();
+        assert_eq!(all[0], Layout::default());
+        let names: Vec<&str> = all.iter().map(|l| l.name.as_str()).collect();
+        assert_eq!(names, ["A4 article", "US Letter article", "Two-column article", "Technical report", "JFM"]);
+        assert_eq!(all[4].latex_class.as_ref().map(|c| c.name.as_str()), Some("jfm"));
+        for l in &all {
+            assert!(l.text_width() > 300.0, "{}", l.name);
+        }
+    }
+
+    #[test]
+    fn a_layout_saved_before_the_new_fields_still_reads() {
+        let old = r#"{"name":"Old","width":595.28,"height":841.89,
+            "margins":{"top":70.0,"bottom":70.0,"left":60.0,"right":60.0},"size":10.0}"#;
+        let l: Layout = serde_json::from_str(old).unwrap();
+        let expected = Layout {
+            name: "Old".into(),
+            margins: Margins { top: 70.0, bottom: 70.0, left: 60.0, right: 60.0 },
+            size: 10.0,
+            ..Layout::default()
+        };
+        assert_eq!(l, expected);
+        // And what is written reads back the same.
+        for l in presets() {
+            let json = serde_json::to_string(&l).unwrap();
+            assert_eq!(serde_json::from_str::<Layout>(&json).unwrap(), l);
+        }
+    }
+
+    #[test]
+    fn the_paragraph_spacing_follows_the_indent() {
+        let mut l = Layout::default();
+        assert_eq!(l.paragraph_spacing(), 1.2);
+        l.indent = 12.0;
+        assert_eq!(l.paragraph_spacing(), l.leading);
+        l.par_spacing = Some(0.8);
+        assert_eq!(l.paragraph_spacing(), 0.8);
     }
 }
