@@ -163,6 +163,13 @@ fn save_deck(state: Shared, path: Option<String>) -> Result<String, String> {
             }
             s.deck = Some(d);
             s.dir = dst;
+            // The notations are saved with the deck, as its notations.toml.
+            match &s.notations {
+                Some(set) => set.save(&s.dir).map_err(err)?,
+                None => {
+                    let _ = std::fs::remove_file(s.dir.join(deck_core::notations::NOTATIONS_FILE));
+                }
+            }
             s.archive = archive;
             s.dirty = false;
             match &s.archive {
@@ -854,6 +861,36 @@ fn save_layout(state: Shared, path: String) -> Result<String, String> {
 
 /// Loads a `.deck_layout` folder (or its `layout.json`) into the deck.
 #[tauri::command]
+fn notations_info(state: Shared) -> Result<state::NotationsInfo, String> {
+    Ok(state.lock().map_err(err)?.notations_info())
+}
+
+#[tauri::command]
+fn import_notations(app: AppHandle, state: Shared, path: String) -> Result<View, String> {
+    template_edit(&app, &state, "import_notations", |s| s.import_notations(Path::new(&path)).map(|_| ()))
+}
+
+#[tauri::command]
+fn set_notation_use(
+    app: AppHandle,
+    state: Shared,
+    language: Option<String>,
+    tags: Option<Vec<String>>,
+) -> Result<View, String> {
+    template_edit(&app, &state, "set_notation_use", |s| s.set_notation_use(language, tags))
+}
+
+#[tauri::command]
+fn remove_notations(app: AppHandle, state: Shared) -> Result<View, String> {
+    template_edit(&app, &state, "remove_notations", |s| s.remove_notations())
+}
+
+#[tauri::command]
+fn add_notation_list(app: AppHandle, state: Shared, kind: String) -> Result<View, String> {
+    template_edit(&app, &state, "add_notation_list", |s| s.add_notation_list(&kind))
+}
+
+#[tauri::command]
 fn typst_info(state: Shared) -> Result<state::TypstInfo, String> {
     Ok(state.lock().map_err(err)?.typst_info())
 }
@@ -1366,6 +1403,11 @@ pub fn run() {
             delete_theme,
             style_theme_placeholder,
             typst_info,
+            notations_info,
+            import_notations,
+            set_notation_use,
+            remove_notations,
+            add_notation_list,
             import_typst_module,
             set_preamble,
             import_bibliography,

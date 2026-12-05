@@ -67,6 +67,20 @@ enum Command {
         #[arg(short, long)]
         out: Option<PathBuf>,
     },
+    /// Check a notation file (`.toml`) and, with `-o`, write its Typst
+    /// module (`#import "notations.typ": *`).
+    Notations {
+        file: PathBuf,
+        /// The Typst file to write.
+        #[arg(short, long)]
+        out: Option<PathBuf>,
+        /// The language of descriptions and acronyms (default: the file's first).
+        #[arg(long, default_value = "")]
+        language: String,
+        /// Only the entries with this tag (repeatable) and the untagged ones.
+        #[arg(long)]
+        tag: Vec<String>,
+    },
     /// Pack a deck folder into a single `.deckz` file, to send it.
     Pack {
         deck: PathBuf,
@@ -143,6 +157,26 @@ fn main() -> Result<()> {
                 std::fs::write(&path, text).with_context(|| format!("writing {}", path.display()))?;
             }
             println!("{} slides rendered to {}", d.slides.len(), out.display());
+        }
+        Command::Notations { file, out, language, tag } => {
+            let text = std::fs::read_to_string(&file)?;
+            let set = deck_core::notations::NotationSet::from_toml(&text).map_err(|e| match e {
+                deck_core::notations::NotationError::Invalid(problems) => anyhow::anyhow!("{}", problems.join("\n")),
+                other => anyhow::anyhow!("{other}"),
+            })?;
+            let used = set.subset(&tag);
+            println!(
+                "{}: {} notations, {} acronyms and abbreviations, {} styles, in {}",
+                file.display(),
+                used.notations.len(),
+                used.acronyms.len(),
+                used.styles.len(),
+                used.languages.join(", ")
+            );
+            if let Some(out) = out {
+                std::fs::write(&out, used.to_typst(&language))?;
+                println!("written to {}", out.display());
+            }
         }
         Command::Typst { deck, out } => {
             #[cfg(not(feature = "typst"))]

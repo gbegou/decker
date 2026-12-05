@@ -152,6 +152,30 @@
     void view?.svg; // refreshed with every change
     if (view?.slide_count) api.typstInfo().then((t) => (typst = t)).catch(() => {});
   });
+  // ----- notations and acronyms -----
+  let notations = $state<import("./api").NotationsInfo | null>(null);
+  let notationFilter = $state("");
+  $effect(() => {
+    void view?.svg;
+    if (view?.slide_count) api.notationsInfo().then((n) => (notations = n)).catch(() => {});
+  });
+  async function importNotations() {
+    const picked = await openDialog({ multiple: false, filters: [{ name: "Notation file", extensions: ["toml"] }] });
+    if (typeof picked === "string") enqueue(async () => { await run("Notations imported", () => api.importNotations(picked)); });
+  }
+  /** What typing an entry takes: a notation in a formula, an acronym as @name. */
+  function insertNotation(e: { name: string; kind: string; arguments: number }) {
+    const call = e.arguments ? `${e.name}(${Array(e.arguments).fill("x").join(", ")})` : e.name;
+    const text = e.kind === "notation" ? `$${call}$` : `@${e.name}`;
+    if (insertVariable(text)) return;
+    navigator.clipboard?.writeText(text).then(() => (status = `Copied ${text}: paste it in a text`)).catch(() => {});
+  }
+  function toggleTag(tag: string) {
+    if (!notations) return;
+    const tags = notations.used_tags.includes(tag) ? notations.used_tags.filter((t) => t !== tag) : [...notations.used_tags, tag];
+    enqueue(async () => { await run("Notation tags", () => api.setNotationUse(null, tags)); });
+  }
+
   async function importModule() {
     const picked = await openDialog({ multiple: false, filters: [{ name: "Typst module", extensions: ["typ"] }] });
     if (typeof picked === "string") enqueue(async () => { await run("Notations imported", () => api.importTypstModule(picked)); });
@@ -1964,6 +1988,50 @@
         </div>
       </div>
       {/if}
+      {#if !editingTemplate && notations}
+      <h3>Notations</h3>
+      {#if notations.present}
+        {@const shown = notations.entries.filter((e) => !notationFilter || (e.name + " " + e.description + " " + e.text).toLowerCase().includes(notationFilter.toLowerCase()))}
+        <p class="muted">{notations.entries.length} notations and acronyms. Click one to insert it where you type: a notation as <code>$name$</code>, an acronym as <code>@name</code> (long form at its first use in the deck).</p>
+        <input placeholder="Search…" bind:value={notationFilter} />
+        <div class="notation-list">
+          {#each shown as e (e.name)}
+            <!-- Kept from taking the focus: the text being typed keeps it. -->
+            <button title="{e.kind}: {e.description || e.text}" onpointerdown={(ev) => ev.preventDefault()} onclick={() => insertNotation(e)}>
+              <code>{e.name}</code><span>{e.kind === "notation" ? e.description : `${e.text} · ${e.description}`}</span>
+            </button>
+          {:else}
+            <span class="muted">Nothing matches.</span>
+          {/each}
+        </div>
+        {#if notations.languages.length > 1}
+          <label>language
+            <select value={notations.language} onchange={(e) => { const v = e.currentTarget.value; enqueue(async () => { await run("Notation language", () => api.setNotationUse(v, null)); }); }}>
+              {#each notations.languages as l}<option value={l}>{l}</option>{/each}
+            </select>
+          </label>
+        {/if}
+        {#if notations.tags.length}
+          <div class="row" title="Only the entries with one of the checked tags, and the untagged ones; none checked: every entry">
+            <span class="muted">tags</span>
+            {#each notations.tags as tag}
+              <label class="check"><input type="checkbox" checked={notations.used_tags.includes(tag)} onchange={() => toggleTag(tag)} /> {tag}</label>
+            {/each}
+          </div>
+        {/if}
+        <div class="row">
+          <button onclick={() => enqueue(async () => { await run("Added nomenclature", () => api.addNotationList("nomenclature")); })} title="A figure listing the notations by group: symbol, description, units">+ Nomenclature</button>
+          <button onclick={() => enqueue(async () => { await run("Added acronyms", () => api.addNotationList("acronyms")); })} title="A figure listing the acronyms and abbreviations">+ Acronyms</button>
+        </div>
+        <div class="row">
+          <button onclick={importNotations} title="Another notation file (.toml) replaces these">Replace…</button>
+          <button onclick={() => enqueue(async () => { await run("Notations dropped", api.dropNotations); })}>Drop</button>
+        </div>
+      {:else}
+        <p class="muted">Notations, acronyms and abbreviations defined once, for formulas, texts and their lists.</p>
+        <div class="row"><button onclick={importNotations} title="A notation file (.toml): notations, styles, acronyms, groups, in several languages">Import notations (.toml)…</button></div>
+      {/if}
+      {/if}
       {#if !editingTemplate && typst}
       <h3>Typst</h3>
       <label title="Typst code every formula, figure and text of the deck starts with: #let definitions, #import of the deck's typst/ files">notations (preamble)
@@ -2375,6 +2443,10 @@
   .fold { font-size: 12px; padding: 2px 8px; }
   .props h3 { margin: 12px 0 6px; font-size: 13px; color: var(--muted); text-transform: uppercase; }
   .props label { display: block; margin-bottom: 6px; color: var(--muted); }
+  .notation-list { display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow-y: auto; margin: 4px 0; }
+  .notation-list button { display: flex; gap: 8px; align-items: baseline; text-align: left; padding: 2px 6px; font-size: 12px; }
+  .notation-list button code { flex: none; font-size: 11px; color: var(--accent); }
+  .notation-list button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
   .props label.check { display: flex; align-items: center; gap: 6px; }
   .props label.check input { width: auto; }
   .muted { color: var(--muted); }

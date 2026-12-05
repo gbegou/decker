@@ -10,3 +10,4 @@ description = "Document model, native format and SVG renderer of decker"
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+toml = { version = "1.2.3", features = ["preserve_order"] }

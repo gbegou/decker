@@ -714,6 +714,40 @@ class TypstSetup(EditorTest):
         self.assertEqual(e.s.call("typst_info")["bibliography"]["style"], "apa")
 
 
+class Notations(EditorTest):
+    def test_a_notation_file_in_a_deck(self):
+        e = self.e
+        e.goto(0)
+        e.s.call("import_notations", {"path": str(ROOT / "examples" / "notations.toml")})
+        info = e.s.call("notations_info")
+        self.assertEqual((info["present"], info["languages"], info["language"]), (True, ["en", "fr"], "en"))
+        names = {x["name"]: x for x in info["entries"]}
+        self.assertEqual(names["velocity"]["description"], "Velocity")
+        self.assertEqual((names["cfd"]["kind"], names["cfd"]["text"]), ("acronym", "CFD"))
+        # A notation in a formula, an acronym in the text.
+        e.s.call("set_text", {"element": 0, "text": "Speed $velocity$ in @cfd"})
+        e.settle(1.0)
+        glyphs = lambda: self.canvas_svg().count("<use")
+        long_form = glyphs()
+        e.s.call("add_notation_list", {"kind": "nomenclature"})
+        e.settle(1.5)
+        self.assertEqual(self.view()["elements"][-1]["name"], "Nomenclature")
+        self.assertNotIn("data-figure=\"error\"", self.canvas_svg())
+        with_list = glyphs()
+        self.assertGreater(with_list, long_form + 50, "the nomenclature is typeset")
+        # French: the descriptions and the acronym follow.
+        e.s.call("set_notation_use", {"language": "fr", "tags": None})
+        e.settle(1.5)
+        self.assertEqual(e.s.call("notations_info")["language"], "fr")
+        self.assertNotEqual(glyphs(), with_list)
+        # Saved with the deck; undo takes the import back.
+        e.chord(decker_app.CTRL, "s")
+        self.assertTrue((Path(self.deck) / "notations.toml").exists())
+        for _ in range(4):
+            e.s.call("undo", {})
+        self.assertFalse(e.s.call("notations_info")["present"])
+
+
 class Presenting(EditorTest):
     def env(self):
         return {"DECKER_PRESENT": "both", "DECKER_WINDOWED": "1"}

@@ -45,6 +45,14 @@ pub struct Deck {
     /// The keys of that bibliography's file, read with the deck.
     #[serde(skip)]
     pub bib_keys: Vec<String>,
+    /// How the deck uses its notation file (`notations.toml` in its
+    /// folder, see [`crate::notations`]); `None` without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notations: Option<crate::notations::NotationUse>,
+    /// The names of that file's acronyms and abbreviations (`@name` in a
+    /// text), read with the deck.
+    #[serde(skip)]
+    pub acronym_names: Vec<String>,
     /// The themes: what a family of layouts shares (PowerPoint's slide
     /// masters), see [`crate::themes`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -117,6 +125,8 @@ impl Default for Deck {
             math_preamble: String::new(),
             bibliography: None,
             bib_keys: Vec::new(),
+            notations: None,
+            acronym_names: Vec::new(),
             themes: Vec::new(),
             layouts: Vec::new(),
             theme: Theme::default(),

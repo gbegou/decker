@@ -70,6 +70,19 @@ impl Engine {
                 report.files.push(name);
             }
         }
+        // The deck's notations: their file, and the module generated from it.
+        if let Some(module) = deck_core::native::notations_module(deck_dir) {
+            for (name, bytes) in [
+                (deck_core::notations::NOTATIONS_MODULE, module.into_bytes()),
+                (
+                    deck_core::notations::NOTATIONS_FILE,
+                    std::fs::read(deck_dir.join(deck_core::notations::NOTATIONS_FILE)).unwrap_or_default(),
+                ),
+            ] {
+                std::fs::write(out_dir.join(name), bytes).map_err(io)?;
+                report.files.push(name.to_string());
+            }
+        }
         // Fonts: DejaVu Sans (slides' default) and the deck's own.
         std::fs::create_dir_all(out_dir.join(FONTS_DIR)).map_err(io)?;
         for (i, data) in DEJAVU_SANS.iter().enumerate() {
@@ -131,7 +144,7 @@ impl Writer<'_> {
         }
         // Definitions stay at the top; content (hidden citations and
         // bibliography) goes into the first page, or it would make a page.
-        let is_content = |l: &str| l.starts_with("#place(hide[") || l.ends_with(cite::HIDDEN_BIB_MARKER);
+        let is_content = |l: &str| l.starts_with("#place(") || l.ends_with(cite::HIDDEN_BIB_MARKER);
         let definitions: Vec<&str> = preamble.lines().filter(|l| !is_content(l)).collect();
         let hidden: Vec<&str> = preamble.lines().filter(|l| is_content(l)).collect();
         let mut out = format!(

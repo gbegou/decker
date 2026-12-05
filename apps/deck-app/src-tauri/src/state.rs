@@ -42,6 +42,9 @@ pub struct AppState {
     thumbs: Vec<Option<String>>,
     /// Images as data URIs, by deck-relative path.
     pub assets: HashMap<String, String>,
+    /// The deck's notations (its `notations.toml`), all of them: what the
+    /// deck uses of them is set by `deck.notations`.
+    pub notations: Option<deck_core::notations::NotationSet>,
     /// The table cell being edited in place: `(element, row, column)`.
     /// Text edits and styles aimed at that table go to this cell.
     pub cell: Option<(usize, usize, usize)>,
@@ -181,14 +184,19 @@ impl Default for Math {
 }
 
 impl Math {
-    #[cfg(feature = "typst")]
     pub fn for_deck(dir: &Path) -> Self {
-        let engine = deck_typst::Engine::for_deck(dir);
+        Self::for_deck_with(dir, deck_core::native::notations_module(dir))
+    }
+
+    /// The engine of a deck folder, with the Typst module of its notations.
+    #[cfg(feature = "typst")]
+    pub fn for_deck_with(dir: &Path, notations: Option<String>) -> Self {
+        let engine = deck_typst::Engine::for_deck_with(dir, notations);
         Math(Box::new(engine.clone()), Some(engine))
     }
 
     #[cfg(not(feature = "typst"))]
-    pub fn for_deck(_dir: &Path) -> Self {
+    pub fn for_deck_with(_dir: &Path, _notations: Option<String>) -> Self {
         Math(Box::new(deck_core::NoMath), None)
     }
 
@@ -342,6 +350,33 @@ pub struct ElementInfo {
     /// Paths: the nodes in slide points (handles as offsets), and whether
     /// the path is closed.
     pub path: Option<PathInfo>,
+}
+
+/// The deck's notations (see [`AppState::notations_info`]).
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct NotationsInfo {
+    /// Whether the deck has notations.
+    pub present: bool,
+    pub languages: Vec<String>,
+    /// The language in use.
+    pub language: String,
+    /// Every tag of the file, and those the deck selects (none: all entries).
+    pub tags: Vec<String>,
+    pub used_tags: Vec<String>,
+    pub entries: Vec<NotationEntry>,
+}
+
+/// One notation or acronym, for the panel's list.
+#[derive(Debug, Clone, Serialize)]
+pub struct NotationEntry {
+    pub name: String,
+    /// `notation`, `acronym` or `abbreviation`.
+    pub kind: &'static str,
+    /// The symbol's Typst source, or the short form.
+    pub text: String,
+    /// The description, or the long form, in the deck's language.
+    pub description: String,
+    pub arguments: u8,
 }
 
 /// The deck's Typst setup (see [`AppState::typst_info`]).
@@ -559,6 +594,8 @@ pub struct LayoutMeta {
 #[derive(Debug, Clone)]
 struct Snapshot {
     deck: Deck,
+    /// The notations, when they differ from the state's at the time.
+    notations: Option<deck_core::notations::NotationSet>,
     slide: usize,
     editing_layout: Option<String>,
     editing_theme: Option<String>,
@@ -649,6 +686,7 @@ impl AppState {
         }
         self.undo.push(Snapshot {
             deck: deck.clone(),
+            notations: self.notations.clone(),
             slide: self.slide,
             editing_layout: self.editing_layout.clone(),
             editing_theme: self.editing_theme.clone(),
@@ -687,6 +725,7 @@ impl AppState {
     fn swap_in(&mut self, snap: Snapshot) -> Snapshot {
         let current = Snapshot {
             deck: self.deck.take().unwrap_or_else(|| Deck::new("")),
+            notations: self.notations.clone(),
             slide: self.slide,
             editing_layout: self.editing_layout.clone(),
             editing_theme: self.editing_theme.clone(),
@@ -695,7 +734,13 @@ impl AppState {
         self.step = 0;
         self.editing_layout = snap.editing_layout.filter(|n| snap.deck.layout(n).is_some());
         self.editing_theme = snap.editing_theme.filter(|n| snap.deck.theme_set(n).is_some());
+        // The notations or their use changed: the engine gets their module again.
+        let reload = snap.notations != self.notations || snap.deck.notations != current.deck.notations;
         self.deck = Some(snap.deck);
+        self.notations = snap.notations;
+        if reload {
+            self.reload_typst();
+        }
         self.last_edit = None;
         self.touch(None);
         current
@@ -725,11 +770,12 @@ impl AppState {
         self.undo.clear();
         self.redo.clear();
         self.last_edit = None;
-        self.math = Math::for_deck(&dir);
+        self.notations = deck_core::notations::NotationSet::load(&dir).ok().flatten();
         self.thumbs = vec![None; deck.slides.len()];
         self.assets.clear();
         self.deck = Some(deck);
         self.dir = dir;
+        self.sync_notations();
         self.slide = 0;
         self.step = 0;
         self.warnings.clear();
@@ -1846,7 +1892,7 @@ impl AppState {
 
     #[cfg(feature = "typst")]
     fn pdf(&self, deck: &Deck, out: &Path, mode: &str) -> Result<(), String> {
-        let engine = deck_typst::Engine::for_deck(&self.dir);
+        let engine = deck_typst::Engine::for_deck_with(&self.dir, self.notations_module());
         if mode == "notes" {
             return engine
                 .export_notes_pdf(deck, |i| self.render_still(deck, &deck.slides[i], deck.slides[i].last_step()), out)
@@ -2059,6 +2105,7 @@ impl AppState {
     /// caret box after the last character. `None` without the typesetter.
     pub fn text_layout(&self, element: usize) -> Result<Option<TextLayout>, String> {
         let (deck, slide) = self.current().ok_or("no slide")?;
+        let preamble = deck.typst_preamble_for((!self.editing_template()).then_some(self.slide));
         let elements = self.edited_elements(deck, slide);
         let shown = |e: &Element| if self.editing_template() { *e.rect() } else { e.state_at(self.step).rect };
         let mut size = None;
@@ -2124,13 +2171,13 @@ impl AppState {
         // Shrunk to fit as the slide draws it, when the box asks for it.
         let mut laid_out = laid_out.to_vec();
         if autofit {
-            let s = svg::fit_scale(&rect, &laid_out, &deck.typst_preamble(), &*self.math.0, &defaults);
+            let s = svg::fit_scale(&rect, &laid_out, &preamble, &*self.math.0, &defaults);
             if s < 1.0 {
                 (laid_out, defaults) = svg::scaled_text(&laid_out, &defaults, s);
             }
         }
         let laid_out = &laid_out[..];
-        let Some(mut boxes) = self.math.layout(&deck.typst_preamble(), laid_out, width, &defaults) else {
+        let Some(mut boxes) = self.math.layout(&preamble, laid_out, width, &defaults) else {
             return Ok(None);
         };
         // Text aligned to the middle or the bottom: shifted as the slide draws it.
@@ -2142,7 +2189,7 @@ impl AppState {
             } else {
                 self.math
                     .0
-                    .render_text(&deck.typst_preamble(), laid_out, width, &defaults)
+                    .render_text(&preamble, laid_out, width, &defaults)
                     .map(|img| img.height)
                     .unwrap_or_else(|| boxes.iter().map(|b| b.bottom).fold(0.0, f64::max))
             };
@@ -3125,8 +3172,135 @@ impl AppState {
     /// The Typst engine reloaded with the deck's `typst/` files; every
     /// slide drawn again.
     fn reload_typst(&mut self) {
-        self.math = Math::for_deck(&self.dir);
+        self.math = Math::for_deck_with(&self.dir, self.notations_module());
         self.touch(None);
+    }
+
+    // ----- notations -----
+
+    /// The notations the deck uses: those its tags select.
+    fn used_notations(&self) -> Option<deck_core::notations::NotationSet> {
+        let usage = self.deck.as_ref()?.notations.clone().unwrap_or_default();
+        Some(self.notations.as_ref()?.subset(&usage.tags))
+    }
+
+    /// The Typst module of the deck's notations, in its language.
+    fn notations_module(&self) -> Option<String> {
+        let language = self.deck.as_ref()?.notations.as_ref().map(|u| u.language.clone()).unwrap_or_default();
+        Some(self.used_notations()?.to_typst(&language))
+    }
+
+    /// After the notations or their use changed: the deck knows its
+    /// acronyms, the engine has the new module, every slide is drawn again.
+    fn sync_notations(&mut self) {
+        let used = self.used_notations();
+        if let Some(deck) = self.deck.as_mut() {
+            match &used {
+                Some(set) => {
+                    deck.notations.get_or_insert_with(Default::default);
+                    deck.acronym_names = set.acronym_names();
+                }
+                None => {
+                    deck.notations = None;
+                    deck.acronym_names.clear();
+                }
+            }
+        }
+        self.reload_typst();
+    }
+
+    /// The notations, for the panel.
+    pub fn notations_info(&self) -> NotationsInfo {
+        let usage = self.deck.as_ref().and_then(|d| d.notations.clone()).unwrap_or_default();
+        let Some(all) = &self.notations else { return NotationsInfo::default() };
+        let used = all.subset(&usage.tags);
+        let default = all.default_language().to_string();
+        let language = if all.languages.contains(&usage.language) { usage.language.clone() } else { default.clone() };
+        let text = |t: &deck_core::notations::Translated| {
+            t.resolve(&language, &default).map(|r| r.typst.clone()).unwrap_or_default()
+        };
+        let mut entries: Vec<NotationEntry> = used
+            .notations
+            .iter()
+            .map(|n| NotationEntry {
+                name: n.name.clone(),
+                kind: "notation",
+                text: n.symbol.typst.clone(),
+                description: text(&n.description),
+                arguments: n.arguments,
+            })
+            .collect();
+        entries.extend(used.acronyms.iter().map(|a| NotationEntry {
+            name: a.name.clone(),
+            kind: if a.abbreviation { "abbreviation" } else { "acronym" },
+            text: text(&a.short),
+            description: text(&a.long),
+            arguments: 0,
+        }));
+        NotationsInfo {
+            present: true,
+            languages: all.languages.clone(),
+            language,
+            tags: all.tags(),
+            used_tags: usage.tags,
+            entries,
+        }
+    }
+
+    /// Imports a notation file (`.toml`): it becomes the deck's, replacing
+    /// the one it had. Returns how many entries it has.
+    pub fn import_notations(&mut self, path: &Path) -> Result<usize, String> {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let set = deck_core::notations::NotationSet::from_toml(&text).map_err(|e| e.to_string())?;
+        let n = set.notations.len() + set.acronyms.len();
+        self.notations = Some(set);
+        self.sync_notations();
+        Ok(n)
+    }
+
+    /// The language and the tags of the notations the deck uses.
+    pub fn set_notation_use(&mut self, language: Option<String>, tags: Option<Vec<String>>) -> Result<(), String> {
+        if self.notations.is_none() {
+            return Err("no notations yet: import a notation file".into());
+        }
+        let usage = self.deck.as_mut().ok_or("no deck")?.notations.get_or_insert_with(Default::default);
+        if let Some(l) = language {
+            usage.language = l;
+        }
+        if let Some(t) = tags {
+            usage.tags = t;
+        }
+        self.sync_notations();
+        Ok(())
+    }
+
+    /// Drops the deck's notations.
+    pub fn remove_notations(&mut self) -> Result<(), String> {
+        self.notations = None;
+        self.sync_notations();
+        Ok(())
+    }
+
+    /// A figure listing the notations (`nomenclature`) or the acronyms
+    /// (`acronyms`) on the current slide.
+    pub fn add_notation_list(&mut self, kind: &str) -> Result<(), String> {
+        self.touch_target();
+        let deck = self.deck.as_ref().ok_or("no deck")?;
+        if self.notations.is_none() {
+            return Err("import a notation file first".into());
+        }
+        let (name, call) = match kind {
+            "acronyms" => ("Acronyms", "#notation-acronyms(title: none)"),
+            _ => ("Nomenclature", "#notation-nomenclature(title: none)"),
+        };
+        let (w, h) = (deck.width, deck.height);
+        self.elements_mut()?.push(Element::Figure(deck_core::Figure {
+            rect: Rect::new(w * 0.06, h * 0.22, w * 0.88, h * 0.7),
+            name: name.into(),
+            source: format!("#set text(size: 0.8em)\n{call}"),
+            ..Default::default()
+        }));
+        Ok(())
     }
 
     /// Imports a Typst module of notations (a `.typ` file): copied into the

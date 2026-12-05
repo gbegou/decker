@@ -96,6 +96,16 @@ export interface ElementStyle {
 }
 export type VAlign = "top" | "middle" | "bottom";
 
+/** The deck's notations and acronyms (its notations.toml), as the deck uses them. */
+export interface NotationsInfo {
+  present: boolean;
+  languages: string[];
+  language: string;
+  tags: string[];
+  used_tags: string[];
+  entries: { name: string; kind: "notation" | "acronym" | "abbreviation"; text: string; description: string; arguments: number }[];
+}
+
 /** The deck's Typst setup: notations (preamble, modules of typst/) and bibliography. */
 export interface TypstInfo {
   preamble: string;
@@ -255,6 +265,11 @@ export const api = {
   deleteTheme: () => invoke<View>("delete_theme"),
   styleThemePlaceholder: (kind: string, change: PlaceholderStyle) => invoke<View>("style_theme_placeholder", { kind, change }),
   typstInfo: () => invoke<TypstInfo>("typst_info"),
+  notationsInfo: () => invoke<NotationsInfo>("notations_info"),
+  importNotations: (path: string) => invoke<View>("import_notations", { path }),
+  setNotationUse: (language: string | null, tags: string[] | null) => invoke<View>("set_notation_use", { language, tags }),
+  dropNotations: () => invoke<View>("remove_notations"),
+  addNotationList: (kind: "nomenclature" | "acronyms") => invoke<View>("add_notation_list", { kind }),
   importTypstModule: (path: string) => invoke<View>("import_typst_module", { path }),
   setPreamble: (text: string) => invoke<View>("set_preamble", { text }),
   importBibliography: (path: string) => invoke<View>("import_bibliography", { path }),

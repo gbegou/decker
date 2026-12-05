@@ -142,7 +142,7 @@ fn render_at(
         defaults: deck.theme_of(slide).defaults(),
         live,
         timing,
-        preamble: deck.typst_preamble(),
+        preamble: deck.typst_preamble_for(slide_index),
     };
     let mut out = String::new();
     let _ = write!(

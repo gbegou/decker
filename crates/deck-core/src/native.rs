@@ -30,7 +30,37 @@ pub fn load(dir: &Path) -> Result<Deck, NativeError> {
     }
     deck.migrate();
     read_bib_keys(&mut deck, dir);
+    read_notations(&mut deck, dir);
     Ok(deck)
+}
+
+/// The deck's notation file, as the deck uses it (its tags' entries): the
+/// names of its acronyms go to the deck. `None` without a (valid) file.
+pub fn read_notations(deck: &mut Deck, dir: &Path) -> Option<crate::notations::NotationSet> {
+    let set = crate::notations::NotationSet::load(dir).ok().flatten();
+    if set.is_some() && deck.notations.is_none() {
+        deck.notations = Some(Default::default());
+    }
+    if set.is_none() {
+        deck.notations = None;
+    }
+    let tags = deck.notations.as_ref().map(|u| u.tags.clone()).unwrap_or_default();
+    let used = set.map(|s| s.subset(&tags));
+    deck.acronym_names = used.as_ref().map(|s| s.acronym_names()).unwrap_or_default();
+    used
+}
+
+/// The Typst module of the notation file of a deck folder, in the language
+/// and for the tags its `deck.json` asks for; `None` without one.
+pub fn notations_module(dir: &Path) -> Option<String> {
+    let set = crate::notations::NotationSet::load(dir).ok().flatten()?;
+    let usage: crate::notations::NotationUse = fs::read_to_string(dir.join(DECK_FILE))
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .and_then(|v| v.get("notations").cloned())
+        .and_then(|v| serde_json::from_value(v).ok())
+        .unwrap_or_default();
+    Some(set.subset(&usage.tags).to_typst(&usage.language))
 }
 
 /// Reads the keys of the deck's bibliography file (in `typst/`), if any.

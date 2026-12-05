@@ -15,6 +15,8 @@ use crate::model::{Deck, Element, Paragraph};
 
 /// The marker line listing the known keys, for the Typst side.
 pub const KEYS_MARKER: &str = "// decker-cite:";
+/// The marker line listing the acronyms `@name` stands for.
+pub const ACRONYMS_MARKER: &str = "// decker-acronyms:";
 /// The marker ending the line of the hidden bibliography, dropped from
 /// documents that show the references themselves.
 pub const HIDDEN_BIB_MARKER: &str = "// decker-hidden-bib";
@@ -155,19 +157,74 @@ impl Deck {
         out
     }
 
-    /// The Typst code every document of the deck starts with: its notations
-    /// (`math_preamble`), then, with a bibliography, what citations need
-    /// (see the module documentation).
+    /// The acronyms (`@name` of the notation file) the slides before slide
+    /// `index` use, in order of first use.
+    pub fn acronyms_before(&self, index: usize) -> Vec<String> {
+        if self.acronym_names.is_empty() {
+            return vec![];
+        }
+        let known = |k: &str| self.acronym_names.iter().any(|x| x == k);
+        let mut out: Vec<String> = vec![];
+        fn walk(elements: &[Element], add: &mut dyn FnMut(&str)) {
+            for e in elements {
+                match e {
+                    Element::Text(t) => add(&paragraphs_text(&t.paragraphs)),
+                    Element::Shape(s) => add(&paragraphs_text(&s.paragraphs)),
+                    Element::Table(t) => {
+                        t.rows.iter().flatten().for_each(|cell| add(&paragraphs_text(&cell.paragraphs)))
+                    }
+                    Element::Group(g) => walk(&g.children, add),
+                    _ => {}
+                }
+            }
+        }
+        for slide in self.slides.iter().take(index) {
+            walk(&slide.elements, &mut |text: &str| {
+                for (_, _, key) in citations(text, &known) {
+                    if !out.iter().any(|k| k == key) {
+                        out.push(key.to_string());
+                    }
+                }
+            });
+        }
+        out
+    }
+
+    /// The preamble of the documents of slide `index` (see
+    /// [`Deck::typst_preamble`]): the acronyms earlier slides used are
+    /// marked as used, so that an acronym expands at its first use in the
+    /// deck only.
+    pub fn typst_preamble_for(&self, index: Option<usize>) -> String {
+        let mut out = self.typst_preamble();
+        let used = index.map(|i| self.acronyms_before(i)).unwrap_or_default();
+        if !used.is_empty() {
+            let list: String = used.iter().map(|k| format!("\"{k}\", ")).collect();
+            out.push_str(&format!("#place(notation-acronyms-used.update(({list})))\n"));
+        }
+        out
+    }
+
+    /// The Typst code every document of the deck starts with: its notation
+    /// file's module, its own notations (`math_preamble`), then, with a
+    /// bibliography, what citations need (see the module documentation).
     pub fn typst_preamble(&self) -> String {
-        let Some(bib) = &self.bibliography else { return self.math_preamble.clone() };
+        let mut own = String::new();
+        if self.notations.is_some() {
+            own.push_str(&format!("#import \"/{}\": *\n", crate::notations::NOTATIONS_MODULE));
+            if !self.acronym_names.is_empty() {
+                own.push_str(&format!("{ACRONYMS_MARKER} {}\n", self.acronym_names.join(" ")));
+            }
+        }
+        own.push_str(&self.math_preamble);
+        let Some(bib) = &self.bibliography else { return own };
         if self.bib_keys.is_empty() {
-            return self.math_preamble.clone();
+            return own;
         }
         let quote = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
         let cites: String = self.cited_keys().iter().map(|k| format!("#cite(label(\"{}\"))", quote(k))).collect();
         format!(
             "{}\n{KEYS_MARKER} {}\n#let references(..args) = bibliography(\"/{}\", style: \"{}\", ..args)\n#place(hide[{cites}])\n#[#show bibliography: none; #references(title: none)] {HIDDEN_BIB_MARKER}\n",
-            self.math_preamble,
+            own,
             self.bib_keys.join(" "),
             quote(&bib.file),
             quote(&bib.style),
@@ -211,5 +268,13 @@ mod tests {
         assert!(p.contains(&format!("{KEYS_MARKER} a b c")));
         deck.bibliography = None;
         assert_eq!(deck.typst_preamble(), deck.math_preamble);
+        // Acronyms of a notation file: used on earlier slides, marked as used.
+        deck.notations = Some(Default::default());
+        deck.acronym_names = vec!["cfd".into(), "les".into()];
+        deck.slides[0].elements.push(text("with @cfd"));
+        assert!(deck.typst_preamble().starts_with("#import \"/notations.typ\": *\n// decker-acronyms: cfd les\n"));
+        assert_eq!(deck.acronyms_before(1), ["cfd"]);
+        assert!(deck.typst_preamble_for(Some(1)).contains("notation-acronyms-used.update((\"cfd\", ))"));
+        assert!(!deck.typst_preamble_for(Some(0)).contains("update"));
     }
 }

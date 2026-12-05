@@ -149,7 +149,20 @@ impl Engine {
     /// An engine serving the `.typ` files of `<deck_dir>/typst/` and the
     /// fonts of `<deck_dir>/fonts/`.
     pub fn for_deck(deck_dir: &Path) -> Self {
-        let mut engine = Self::with_files_and_fonts(deck_files(deck_dir), deck_fonts(deck_dir));
+        Self::for_deck_with(deck_dir, deck_core::native::notations_module(deck_dir))
+    }
+
+    /// [`Self::for_deck`] with the notation module given (the Typst text of
+    /// the deck's notations, importable as `/notations.typ`) instead of
+    /// read from the deck folder: for notations edited and not saved yet.
+    pub fn for_deck_with(deck_dir: &Path, notations: Option<String>) -> Self {
+        let mut files = deck_files(deck_dir);
+        if let Some(text) = notations {
+            let path = format!("/{}", deck_core::notations::NOTATIONS_MODULE);
+            files.retain(|(p, _)| *p != path);
+            files.push((path, text));
+        }
+        let mut engine = Self::with_files_and_fonts(files, deck_fonts(deck_dir));
         if let Some(shared) = Arc::get_mut(&mut engine.inner) {
             shared.data = deck_data_files(deck_dir)
                 .into_iter()
@@ -229,7 +242,7 @@ impl Engine {
         let mut mask = is_math_mask(paragraphs);
         let keys = cite_keys(preamble);
         if !keys.is_empty() {
-            let known = |k: &str| keys.iter().any(|x| x == k);
+            let known = |k: &str| keys.iter().any(|x| x == k || x.strip_prefix('#') == Some(k));
             let offsets: Vec<usize> = flat.char_indices().map(|(b, _)| b).collect();
             for (start, end, _) in deck_core::cite::citations(&flat, &known) {
                 for (ci, &b) in offsets.iter().enumerate() {
@@ -262,13 +275,30 @@ fn text_source(preamble: &str, paragraphs: &[Paragraph], width: f64, defaults: &
     text
 }
 
-/// The bibliography keys a deck preamble lists (see `deck_core::cite`).
-fn cite_keys(preamble: &str) -> Vec<String> {
+/// The acronyms a deck preamble lists (`@name` in a text).
+fn acronym_keys(preamble: &str) -> Vec<String> {
     preamble
+        .lines()
+        .find_map(|l| l.strip_prefix(deck_core::cite::ACRONYMS_MARKER))
+        .map(|keys| keys.split_whitespace().map(str::to_string).collect())
+        .unwrap_or_default()
+}
+
+/// What `@key` stands for in a deck's texts, from its preamble (see
+/// `deck_core::cite`): bibliography keys, and the acronyms of its notations
+/// (marked with a leading `#`; a key that is both cites).
+fn cite_keys(preamble: &str) -> Vec<String> {
+    let mut keys: Vec<String> = preamble
         .lines()
         .find_map(|l| l.strip_prefix(deck_core::cite::KEYS_MARKER))
         .map(|keys| keys.split_whitespace().map(str::to_string).collect())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    for a in acronym_keys(preamble) {
+        if !keys.contains(&a) {
+            keys.push(format!("#{a}"));
+        }
+    }
+    keys
 }
 
 /// Escaped `\@key` of typeset text, for a known key, made a citation:
@@ -277,7 +307,8 @@ fn link_citations(markup: &str, keys: &[String]) -> String {
     if keys.is_empty() || !markup.contains("\\@") {
         return markup.to_string();
     }
-    let known = |k: &str| keys.iter().any(|x| x == k);
+    let acronym = |k: &str| keys.iter().any(|x| x.strip_prefix('#') == Some(k));
+    let known = |k: &str| keys.iter().any(|x| x == k) || acronym(k);
     let chars: Vec<char> = markup.chars().collect();
     let mut out = String::with_capacity(markup.len());
     let mut i = 0;
@@ -308,6 +339,12 @@ fn link_citations(markup: &str, keys: &[String]) -> String {
                 key.pop();
             }
             let k: String = key.iter().map(|(c, _)| c).collect();
+            if !k.is_empty() && acronym(&k) {
+                // An acronym of the deck's notations: its variable.
+                out.push_str(&format!("#{k};"));
+                i = key.last().map(|(_, end)| *end).unwrap_or(j);
+                continue;
+            }
             if !k.is_empty() && known(&k) {
                 out.push_str(&format!("#cite(label(\"{}\"))", k.replace('\\', "\\\\").replace('"', "\\\"")));
                 i = key.last().map(|(_, end)| *end).unwrap_or(j);
@@ -1215,6 +1252,32 @@ mod tests {
         assert!(e.render_math("", "vb(x)", 20.0, Color::BLACK).is_err(), "undefined without the preamble");
         let img = e.render_math("#let vb(x) = math.bold(x)", "vb(x) + vb(y)", 20.0, Color::BLACK).unwrap();
         assert!(img.width > 10.0);
+    }
+
+    #[test]
+    fn notations_and_acronyms_from_the_notation_file() {
+        let toml = "[styles.vect]\ntemplate = { latex = '\\\\vec{#1}', typst = 'bold(#1)' }\n[notations.velocity]\nstyle = 'vect'\nsymbol = 'u'\ndescription = 'Velocity'\n[acronyms.cfd]\nshort = 'CFD'\nlong = 'computational fluid dynamics'\n";
+        let set = deck_core::notations::NotationSet::from_toml(toml).unwrap();
+        let e = Engine::for_deck_with(Path::new(""), Some(set.to_typst("")));
+        let mut deck = Deck::new("t");
+        deck.notations = Some(Default::default());
+        deck.acronym_names = set.acronym_names();
+        let tb = |t: &str| Element::Text(deck_core::TextBox::plain(deck_core::Rect::default(), t));
+        deck.slides.push(deck_core::Slide { elements: vec![tb("@cfd")], ..Default::default() });
+        deck.slides.push(deck_core::Slide::default());
+        let d = TextDefaults::default();
+        let para = |t: &str| vec![Paragraph::plain(t)];
+        // How many glyphs the text draws.
+        let width = |preamble: &str, t: &str| {
+            e.render_text(preamble, &para(t), 2000.0, &d).unwrap().content.matches("<use").count() as f64
+        };
+        let first = deck.typst_preamble_for(Some(0));
+        let later = deck.typst_preamble_for(Some(1));
+        assert!(width(&first, "@cfd") > 3.0 * width(&later, "@cfd"), "long at its first use in the deck, short after");
+        assert!(width(&first, "@cfd @cfd") < 1.5 * width(&first, "@cfd"), "and once only in a text");
+        assert!(e.render_math(&first, "velocity", 20.0, Color::BLACK).is_ok(), "a notation in a formula");
+        assert!(e.render_text(&first, &para("speed $velocity$ of @cfd."), 400.0, &d).is_ok());
+        assert!(e.render_figure(&first, "#notation-nomenclature()\n#notation-acronyms()", 400.0, &d).is_ok());
     }
 
     #[test]

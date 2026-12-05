@@ -10,6 +10,7 @@
 pub mod cite;
 pub mod model;
 pub mod native;
+pub mod notations;
 pub mod svg;
 pub mod text;
 pub mod themes;
