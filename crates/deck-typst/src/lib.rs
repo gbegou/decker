@@ -1300,6 +1300,47 @@ mod tests {
         assert!(e.render_figure(&first, "#notation-nomenclature()\n#notation-acronyms()", 400.0, &d).is_ok());
     }
 
+    /// The notation file of the documentation (`examples/notations.toml`):
+    /// every notation typesets, alone and in the lists, in each language
+    /// and for each choice of tags.
+    #[test]
+    fn the_example_notation_file_typesets() {
+        let set =
+            deck_core::notations::NotationSet::from_toml(include_str!("../../../examples/notations.toml")).unwrap();
+        assert_eq!(set.languages, ["en", "fr"]);
+        let d = TextDefaults::default();
+        let glyphs = |image: &MathImage| image.content.matches("<use").count();
+        let mut lists = vec![];
+        for (language, tags) in [("en", vec![]), ("fr", vec![]), ("", vec!["other".to_string()])] {
+            let used = set.subset(&tags);
+            let e = Engine::for_deck_with(Path::new(""), Some(used.to_typst_files(language)));
+            let preamble = format!("#import \"/{}\": *\n", deck_core::notations::NOTATIONS_MODULE);
+            for n in &used.notations {
+                let source = if n.arguments == 0 { n.name.clone() } else { format!("{}(x)", n.name) };
+                e.render_math(&preamble, &source, 20.0, Color::BLACK)
+                    .unwrap_or_else(|error| panic!("{language}: {source}: {error}"));
+            }
+            for a in &used.acronyms {
+                let text = [Paragraph::plain(format!("With #{}; twice.", a.name))];
+                assert!(
+                    e.render_figure(&preamble, &format!("#{}", a.name), 400.0, &d).is_ok(),
+                    "{language}: {}",
+                    a.name
+                );
+                assert!(e.render_text(&preamble, &text, 400.0, &d).is_ok());
+            }
+            let list = e
+                .render_figure(&preamble, "#notation-nomenclature()\n#notation-acronyms()", 400.0, &d)
+                .unwrap_or_else(|error| panic!("{language}: the lists: {error}"));
+            lists.push(glyphs(&list));
+            // A notation of another file is an error, not a blank.
+            assert!(e.render_math(&preamble, "nosuchnotation", 20.0, Color::BLACK).is_err());
+        }
+        assert!(lists[0] > 200, "the lists hold the descriptions: {lists:?}");
+        assert_ne!(lists[0], lists[1], "the French lists are not the English ones");
+        assert!(lists[2] < lists[0], "without its tag, an acronym is not listed: {lists:?}");
+    }
+
     #[test]
     fn prefixed_notations_are_typst_namespaces() {
         let toml = "[styles.vect]\ntemplate = 'bold(#1)'\n[notations.blq.thickness]\nsymbol = 'delta'\n[notations.blq.re]\narguments = 1\nsymbol = 'R_(#1)'\n[notations.blq.speed]\nstyle = 'vect'\nsymbol = 'u'\n[notations.ratio]\nsymbol = '@{blq.thickness} / @{blq.re}(x)'\n[acronyms.blq.bl]\nshort = 'BL'\nlong = 'boundary layer'\n";

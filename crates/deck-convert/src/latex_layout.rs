@@ -2547,6 +2547,67 @@ mod tests {
         }
     }
 
+    /// The layouts the document model offers (`deck_core::paper::presets`),
+    /// not only the layouts made here: those of a standard class come back
+    /// from their LaTeX as they were, for what the export writes.
+    #[test]
+    fn the_built_in_layouts_round_trip() {
+        let mut checked = 0;
+        for layout in deck_core::paper::presets() {
+            if layout.latex_class.is_some() {
+                continue;
+            }
+            let source = to_latex(&layout);
+            let (back, notes) = import(&source);
+            same_look(&back, &layout);
+            assert!(notes.is_empty(), "{}: {notes:?}", layout.name);
+            assert_eq!(to_latex(&back), source, "{}: a second export writes the same text", layout.name);
+            checked += 1;
+        }
+        assert_eq!(checked, 4, "A4, US Letter, two columns, technical report");
+    }
+
+    #[test]
+    #[ignore = "bug: latex_layout::to_latex writes neither the running heads (header, footer) nor the space around headings of a layout, which the Typst template does: the Technical report and Two-column layouts lose them through LaTeX, and their LaTeX pages differ from their Typst pages"]
+    fn the_built_in_layouts_keep_their_running_heads_and_heading_spaces() {
+        for layout in deck_core::paper::presets().into_iter().filter(|l| l.latex_class.is_none()) {
+            let source = to_latex(&layout);
+            let (back, _) = import(&source);
+            assert_eq!(back.header, layout.header, "{}:\n{source}", layout.name);
+            assert_eq!(back.footer, layout.footer, "{}:\n{source}", layout.name);
+            near("heading above", back.heading_above, layout.heading_above, 0.5);
+            near("heading below", back.heading_below, layout.heading_below, 0.5);
+        }
+    }
+
+    #[test]
+    #[ignore = "bug: the JFM layout of deck_core::paper::presets (a 493 x 700 pt page, sections `1.1.`, equations by section, no page number) comes back from its own LaTeX as latex_layout's other idea of JFM (A4, `1.1`, page numbers)"]
+    fn the_built_in_journal_layout_round_trips() {
+        let layout = deck_core::paper::presets().into_iter().find(|l| l.name == "JFM").unwrap();
+        let (back, _) = import(&to_latex(&layout));
+        near("width", back.width, layout.width, 0.02);
+        near("height", back.height, layout.height, 0.02);
+        near("left", back.margins.left, layout.margins.left, 0.02);
+        near("top", back.margins.top, layout.margins.top, 0.02);
+        assert_eq!(back.heading_numbering, layout.heading_numbering);
+        assert_eq!(back.equations_by_section, layout.equations_by_section);
+        assert_eq!(back.page_numbers, layout.page_numbers);
+        assert_eq!(back.header, layout.header);
+    }
+
+    /// What the two descriptions of JFM do agree on: the class, the width
+    /// of the text, its size.
+    #[test]
+    fn the_built_in_journal_layout_keeps_its_text_block() {
+        let layout = deck_core::paper::presets().into_iter().find(|l| l.name == "JFM").unwrap();
+        let (back, notes) = import(&to_latex(&layout));
+        assert_eq!(back.latex_class, layout.latex_class);
+        assert_eq!((back.name.as_str(), back.columns, back.size), ("JFM", 1, 10.0));
+        // 32 picas: of TeX there (382.6), of PostScript in the built-in layout (384).
+        near("text width", back.text_width(), layout.text_width(), 2.0);
+        assert!(notes.len() == 1 && notes[0].contains("approximate"), "{notes:?}");
+    }
+
     #[test]
     fn round_trip_of_a_journal_class() {
         let layout = jfm();

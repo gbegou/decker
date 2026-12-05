@@ -1071,6 +1071,64 @@ long = "with respect to"
         assert!(written.contains("[abbreviations.wrt]\nshort = \"w.r.t.\"\n"));
     }
 
+    /// The file of the documentation (`examples/notations.toml`) is a valid
+    /// file, written back the same, and what is wrong in a file is said
+    /// without losing the file.
+    #[test]
+    fn the_example_file_is_valid_and_mistakes_are_named() {
+        let text = include_str!("../../../examples/notations.toml");
+        let set = NotationSet::from_toml(text).unwrap();
+        assert!(set.problems().is_empty(), "{:?}", set.problems());
+        assert_eq!((set.notations.len(), set.acronyms.len(), set.styles.len(), set.groups.len()), (8, 3, 1, 7));
+        assert_eq!(set.tags(), ["turbulence"]);
+        let written = set.to_toml();
+        let read = NotationSet::from_toml(&written).unwrap();
+        assert_eq!(read, set, "{written}");
+        assert_eq!(read.to_toml(), written, "written the same a second time");
+        for language in ["en", "fr", ""] {
+            assert!(set.to_latex(language, LatexTarget::NomenclAcro, "").is_ok());
+            assert!(set.to_latex(language, LatexTarget::Glossaries, "").is_ok());
+            assert!(set.to_typst(language).contains("#let velocity"));
+        }
+        // An unknown language is the file's first one.
+        assert_eq!(set.to_typst("de"), set.to_typst("en"));
+        assert_ne!(set.to_typst("fr"), set.to_typst("en"));
+
+        // Not TOML: an error with the line; TOML of the wrong shape: each problem by name.
+        let Err(NotationError::Toml(message)) = NotationSet::from_toml("[notations.speed\nsymbol = 'c'\n") else {
+            panic!("not TOML")
+        };
+        assert!(message.contains("line 1"), "{message}");
+        let wrong = "languages = 'en'\nnotations = 3\n[styles]\nvect = 'bold'\n[acronyms.cfd]\nshort = 3\nlong = { en = 'x', latex = 'y' }\n[groups]\nsymbols = 'Symbols'\n";
+        let Err(NotationError::Invalid(problems)) = NotationSet::from_toml(wrong) else { panic!("invalid") };
+        for part in [
+            "languages: must be a list",
+            "notations: must be a table",
+            "style \"vect\": must be a table",
+            "acronym \"cfd\": short must be a string or a table",
+            "long mixes languages and formats",
+            "group \"symbols\": must be a table",
+        ] {
+            assert!(problems.iter().any(|p| p.contains(part)), "`{part}` is not among {problems:#?}");
+        }
+        // Nothing, and a file of comments, are an empty set in English.
+        for empty in ["", "# nothing yet\n"] {
+            let set = NotationSet::from_toml(empty).unwrap();
+            assert_eq!((set.languages.as_slice(), set.notations.len()), (["en".to_string()].as_slice(), 0));
+        }
+        // On disk: no file is no set, a broken file an error naming it, and a save reads back.
+        let dir = std::env::temp_dir().join(format!("decker-notations-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(NotationSet::load(&dir).unwrap(), None);
+        set.save(&dir).unwrap();
+        assert_eq!(NotationSet::load(&dir).unwrap(), Some(set.clone()));
+        std::fs::write(dir.join(NOTATIONS_FILE), "[notations.x1]\nsymbol = 'x'\n").unwrap();
+        assert!(matches!(NotationSet::load(&dir), Err(NotationError::Invalid(_))));
+        assert!(matches!(set.save(&dir.join("nothing")), Err(NotationError::Io(path, _)) if path.contains("nothing")));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[test]
     fn typst_defines_each_item_after_what_it_uses() {
         let set = NotationSet::from_toml(EXAMPLE).unwrap();

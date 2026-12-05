@@ -139,4 +139,48 @@ mod tests {
         assert!(unpack(&base.join("bad.deckz"), &base.join("bad.deck")).is_err());
         std::fs::remove_dir_all(&base).unwrap();
     }
+
+    /// An archive made elsewhere, with entries that point out of the
+    /// folder: refused, and nothing is written outside.
+    #[test]
+    fn an_archive_cannot_write_outside_its_folder() {
+        let base = std::env::temp_dir().join(format!("decker-archive-slip-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let deck = serde_json::to_string(&Deck::new("slip")).unwrap();
+        for (i, evil) in ["../evil.txt", "assets/../../evil.txt", "/evil.txt", "./x/../../evil.txt"].iter().enumerate()
+        {
+            let file = base.join(format!("evil{i}.deckz"));
+            let mut zip = zip::ZipWriter::new(std::fs::File::create(&file).unwrap());
+            let options = zip::write::SimpleFileOptions::default();
+            for (name, bytes) in [(*evil, "evil"), ("deck.json", deck.as_str())] {
+                zip.start_file(name, options).unwrap();
+                zip.write_all(bytes.as_bytes()).unwrap();
+            }
+            zip.finish().unwrap();
+            let out = base.join(format!("out{i}/nested/talk.deck"));
+            let error = unpack(&file, &out).unwrap_err().to_string();
+            assert!(error.contains("unsafe path in the archive"), "{evil}: {error}");
+            assert!(!out.join("deck.json").exists(), "{evil}: the deck is not unpacked");
+        }
+        let written: Vec<_> = walk(&base).into_iter().filter(|p| p.ends_with("evil.txt")).collect();
+        assert!(written.is_empty() && !std::env::temp_dir().join("evil.txt").exists(), "{written:?}");
+        // A zip that holds no deck is refused whatever it holds; a folder is not an archive.
+        let other = base.join("other.deckz");
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&other).unwrap());
+        zip.start_file("notes.txt", zip::write::SimpleFileOptions::default()).unwrap();
+        zip.write_all(b"x").unwrap();
+        zip.finish().unwrap();
+        assert!(unpack(&other, &base.join("other.deck")).unwrap_err().to_string().contains("no deck.json inside"));
+        assert!(!base.join("other.deck").exists());
+        assert!(unpack(&base, &base.join("dir.deck")).is_err());
+        assert!(unpack(&base.join("nothing.deckz"), &base.join("n.deck")).unwrap_err().to_string().contains("opening"));
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    fn walk(dir: &Path) -> Vec<PathBuf> {
+        let mut out = vec![];
+        collect(dir, dir, &mut out).unwrap();
+        out
+    }
 }

@@ -641,9 +641,6 @@ fn build(paper: &Paper, names: &Names, notations: bool, failed: &HashMap<u64, St
     if !language.is_empty() && language.chars().all(|c| c.is_ascii_alphabetic()) {
         w.out.push_str(&format!("#set text(lang: {})\n", string(&language.to_ascii_lowercase())));
     }
-    w.out.push_str(
-        "#set math.equation(numbering: \"(1)\")\n#show figure.where(kind: table): set figure.caption(position: top)\n",
-    );
     if notations {
         w.out.push_str(&format!("#import \"/{}\": *\n", deck_core::notations::NOTATIONS_MODULE));
     }
@@ -1863,6 +1860,101 @@ mod tests {
         assert_eq!(pages.hit(0, f64::from(columns[1][0]) - 3.0, y), start);
         let left = pages.hit(0, f64::from(columns[0][0]) + 50.0, y).unwrap();
         assert!(pages.caret(left).unwrap().x < columns[0][1], "{left:?}");
+    }
+
+    /// The document of the layouts and the document of the blocks are one
+    /// document: each built-in layout typesets the sample, on its page,
+    /// with its running heads, its numbers and its columns.
+    #[test]
+    fn every_built_in_layout_typesets_the_sample() {
+        let engine = Engine::new();
+        for layout in deck_core::paper::presets() {
+            let name = layout.name.clone();
+            let mut paper = Paper { layout, ..Paper::sample(4) };
+            paper.paragraph("See @eq:dispersion and @tab:speeds.");
+            let pages = engine.typeset_paper(&paper).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert!(pages.errors.is_empty(), "{name}: {:?}", pages.errors);
+            assert!(pages.pages.len() >= 2, "{name}: {} pages", pages.pages.len());
+            for page in &pages.pages {
+                let close = |a: f64, b: f64| (a - b).abs() < 0.01;
+                assert!(close(page.width, paper.layout.width) && close(page.height, paper.layout.height), "{name}");
+                assert_eq!(page.columns.len(), paper.layout.columns as usize, "{name}");
+            }
+            check_lines(&pages);
+            let shown = printed(&engine, &paper);
+            let last = pages.pages.len();
+            match name.as_str() {
+                "Technical report" => {
+                    // The title and the section at the head of the pages after the first, the page of pages at the foot.
+                    assert_eq!(shown.matches("Waves in a tank").count(), last, "{shown}");
+                    assert!(
+                        shown.contains(&format!("2 / {last}")) && shown.contains(&format!("{last} / {last}")),
+                        "{shown}"
+                    );
+                }
+                "JFM" => {
+                    // Sections with a final dot, equations numbered within them, no page number at the foot.
+                    assert!(shown.contains("1.Section 1") && shown.contains("1.1.Method"), "{shown}");
+                    assert!(
+                        shown.contains("(1.1)")
+                            && shown.contains("(2.1)")
+                            && shown.contains("See Equation (1.1) and Table 1."),
+                        "{shown}"
+                    );
+                    assert_eq!(shown.matches("Waves in a tank").count(), last, "the title heads the pages: {shown}");
+                }
+                _ => {
+                    assert!(shown.contains("1Section 1") && shown.contains("1.1Method"), "{name}: {shown}");
+                    assert!(shown.contains("See Equation 1 and Table 1."), "{name}: {shown}");
+                    assert_eq!(shown.matches("Waves in a tank").count(), 1, "{name}: no running head");
+                }
+            }
+            assert!(engine.paper_pdf(&paper).unwrap().starts_with(b"%PDF-"), "{name}");
+        }
+        // The caption of a table is above it, or below when the layout says so.
+        let mut paper = Paper::sample(1);
+        let place = |paper: &Paper| {
+            let shown = printed(&engine, paper);
+            (shown.find("Table 1: Measured speeds.").unwrap(), shown.find("Depth (cm)").unwrap())
+        };
+        let (caption, table) = place(&paper);
+        assert!(caption < table);
+        paper.layout.table_caption_above = false;
+        let (caption, table) = place(&paper);
+        assert!(caption > table, "the layout puts the caption below");
+    }
+
+    /// The document of `examples/report`, from its Markdown: typeset with
+    /// nothing to report, its references resolved, and typeset the same
+    /// once written and read again.
+    #[test]
+    fn the_example_report_is_typeset_from_its_markdown() {
+        let text = include_str!("../../../../examples/report/paper.md");
+        let paper = deck_core::paper::markdown::from_markdown(text).unwrap();
+        let engine = Engine::new();
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert!(pages.errors.is_empty(), "{:?}", pages.errors);
+        assert_eq!(pages.pages.len(), 1);
+        assert_eq!(pages.blocks.len(), paper.blocks.len(), "every block has its place");
+        check_lines(&pages);
+        let shown = printed(&engine, &paper);
+        for part in [
+            "Waves in a tank",
+            "Ada Lovelace",
+            "May 2026",
+            "Keywords: surface waves, dispersion",
+            "1Introduction",
+            "tied by Equation 1, discussed in Section 1.",
+            "Table 1: Measured speeds.",
+            "The speeds of Table 1 follow",
+            "Acknowledgements",
+        ] {
+            assert!(shown.contains(part), "`{part}` is missing in: {shown}");
+        }
+        assert!(!shown.contains("4Acknowledgements"), "an unnumbered heading: {shown}");
+        let again =
+            deck_core::paper::markdown::from_markdown(&deck_core::paper::markdown::to_markdown(&paper)).unwrap();
+        assert_eq!(engine.paper_source(&again), engine.paper_source(&paper));
     }
 
     #[test]

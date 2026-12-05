@@ -1963,6 +1963,85 @@ mod tests {
         assert_eq!(t.paragraphs[0].runs[1].size, Some(11.25), "without a placeholder: the default size, scaled");
     }
 
+    /// The fixture with some of its parts changed (`None`: left out).
+    #[allow(clippy::type_complexity)]
+    fn damaged(pptx: &Path, change: &dyn Fn(&str, Vec<u8>) -> Option<Vec<u8>>) {
+        let mut zin = zip::ZipArchive::new(std::fs::File::open(fixture()).unwrap()).unwrap();
+        let mut zout = zip::ZipWriter::new(std::fs::File::create(pptx).unwrap());
+        let opts = zip::write::SimpleFileOptions::default();
+        for i in 0..zin.len() {
+            let mut f = zin.by_index(i).unwrap();
+            let name = f.name().to_string();
+            let mut bytes = vec![];
+            std::io::Read::read_to_end(&mut f, &mut bytes).unwrap();
+            if let Some(bytes) = change(&name, bytes) {
+                zout.start_file(name, opts).unwrap();
+                std::io::Write::write_all(&mut zout, &bytes).unwrap();
+            }
+        }
+        zout.finish().unwrap();
+    }
+
+    #[test]
+    fn what_is_not_a_presentation_is_an_error_saying_why() {
+        let dir = std::env::temp_dir().join(format!("decker-pptx-bad-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let out = dir.join("out.deck");
+        let failure = |pptx: &Path| format!("{:#}", import(pptx, &out).expect_err("an error"));
+
+        // No file, a file that is not a zip, a zip that is not a presentation.
+        assert!(failure(&dir.join("nothing.pptx")).contains("nothing.pptx"));
+        std::fs::write(dir.join("text.pptx"), "not a zip").unwrap();
+        assert!(failure(&dir.join("text.pptx")).contains("is not a zip"));
+        let empty = dir.join("empty.pptx");
+        zip::ZipWriter::new(std::fs::File::create(&empty).unwrap()).finish().unwrap();
+        assert!(failure(&empty).contains("missing part ppt/presentation.xml"));
+        let broken = dir.join("broken.pptx");
+        damaged(&broken, &|name, bytes| {
+            Some(if name == "ppt/presentation.xml" { b"<p:presentation".to_vec() } else { bytes })
+        });
+        assert!(failure(&broken).contains("parsing presentation.xml"));
+        assert!(!out.exists(), "nothing is written for what is not a presentation");
+
+        // A presentation without slides is an empty deck.
+        let bare = dir.join("bare.pptx");
+        damaged(&bare, &|name, bytes| {
+            if name != "ppt/presentation.xml" {
+                return Some(bytes);
+            }
+            let text = String::from_utf8(bytes).unwrap();
+            let (start, end) = (text.find("<p:sldIdLst>").unwrap(), text.find("</p:sldIdLst>").unwrap());
+            Some(format!("{}{}", &text[..start + "<p:sldIdLst>".len()], &text[end..]).into_bytes())
+        });
+        let (deck, _) = import(&bare, &dir.join("bare.deck")).unwrap();
+        assert_eq!((deck.slides.len(), deck.title.as_str()), (0, "bare"));
+        assert!(native::load(&dir.join("bare.deck")).is_ok());
+
+        // A slide that is listed and not there, or not XML: the error names it.
+        let lost = dir.join("lost.pptx");
+        damaged(&lost, &|name, bytes| (name != "ppt/slides/slide2.xml").then_some(bytes));
+        assert!(failure(&lost).contains("ppt/slides/slide2.xml"), "{}", failure(&lost));
+        let garbled = dir.join("garbled.pptx");
+        damaged(&garbled, &|name, bytes| Some(if name == "ppt/slides/slide1.xml" { vec![0xFF, 0xFE] } else { bytes }));
+        assert!(failure(&garbled).contains("ppt/slides/slide1.xml"), "{}", failure(&garbled));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    #[ignore = "bug: pptx::import creates the deck folder (and copies pictures) before reading the slides: when a slide fails, the half-made folder stays, and `deck-convert import` then refuses the next try with `already exists`"]
+    fn a_failed_import_leaves_no_folder() {
+        let dir = std::env::temp_dir().join(format!("decker-pptx-half-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let lost = dir.join("lost.pptx");
+        damaged(&lost, &|name, bytes| (name != "ppt/slides/slide2.xml").then_some(bytes));
+        assert!(import(&lost, &dir.join("out.deck")).is_err());
+        let left = dir.join("out.deck").exists();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(!left, "the folder of a failed import is removed");
+    }
+
     #[test]
     fn a_pptm_imports_as_a_pptx_without_its_macros() {
         // A .pptm: the same package, its main part typed as macro-enabled,

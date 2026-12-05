@@ -245,6 +245,48 @@ mod tests {
         assert_eq!(bib_keys(yml), ["smith2020", "doe"]);
     }
 
+    /// The keys `@key` cites (this module) are those the bibliography
+    /// editor lists (`bib::BibFile`), for a file as a tool writes it.
+    #[test]
+    fn the_keys_are_those_of_the_bib_parser() {
+        let keys = |text: &str| -> (Vec<String>, Vec<String>) {
+            (bib_keys(text), crate::bib::BibFile::parse(text).entries().map(|e| e.key.clone()).collect())
+        };
+        let text = "% refs\n@string{jfm = \"J. Fluid Mech.\"}\n@Article{lamport1986,\n  author = {Lamport, L.},\n  note = {mail: l@example.org}\n}\n\n@comment{jabref-meta: x;}\n  @book(knuth1984, title={The {\\TeX}book})\n";
+        let (cited, listed) = keys(text);
+        assert_eq!(listed, ["lamport1986", "knuth1984"]);
+        assert_eq!(cited, listed);
+        assert!(bib_keys("").is_empty() && bib_keys("no entry here").is_empty());
+    }
+
+    #[test]
+    #[ignore = "bug: cite::bib_keys reads one entry per line, at the line's start: entries sharing a line, a key on the line after `@type{`, or `@misc{key}` are not citable although the bibliography editor lists them"]
+    fn the_keys_of_a_file_written_by_hand_are_those_of_the_bib_parser() {
+        for text in [
+            "@misc{a, title={A}} @misc{b, title={B}}\n",
+            "@article{\n  late,\n  title = {T}\n}\n",
+            "@misc{alone}\n",
+            "@misc{ spaced , title = {x}}\n",
+        ] {
+            let listed: Vec<String> = crate::bib::BibFile::parse(text).entries().map(|e| e.key.clone()).collect();
+            assert_eq!(bib_keys(text), listed, "{text}");
+        }
+    }
+
+    #[test]
+    fn citations_end_at_punctuation_and_skip_addresses() {
+        let known = |k: &str| ["smith2020", "doe:book-1", "a.b", "é1"].contains(&k);
+        let found =
+            |t: &str| citations(t, &known).into_iter().map(|(s, e, k)| (s, e, k.to_string())).collect::<Vec<_>>();
+        // The byte range is the `@` and the key, without what ends the sentence.
+        assert_eq!(found("(@smith2020)."), [(1, 11, "smith2020".to_string())]);
+        assert_eq!(found("@smith2020: and @doe:book-1."), [(0, 10, "smith2020".into()), (16, 27, "doe:book-1".into())]);
+        assert_eq!(found("@a.b. @a.b"), [(0, 4, "a.b".into()), (6, 10, "a.b".into())]);
+        assert_eq!(found("né @é1."), [(4, 8, "é1".into())], "byte offsets, not characters");
+        assert!(found("@ @@ @smith2020x é@smith2020 x@smith2020").is_empty());
+        assert_eq!(found("@@smith2020").len(), 1);
+    }
+
     #[test]
     fn citations_in_text() {
         let known = |k: &str| ["smith2020", "doe:book-1"].contains(&k);

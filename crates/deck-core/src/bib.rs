@@ -459,6 +459,38 @@ mod tests {
     }
 
     #[test]
+    fn what_is_not_an_entry_is_kept_and_hides_no_entry() {
+        // An entry that never closes, text with an `@`, an entry without fields, then a good one.
+        let text = "Contact: me@example.org\n\n@article{broken, title = {never closed\n\n@misc{bare}\n\n@book{good, title = {Fine}, year = 2001}\n";
+        let bib = BibFile::parse(text);
+        let keys: Vec<&str> = bib.entries().map(|e| e.key.as_str()).collect();
+        assert_eq!(keys, ["bare", "good"]);
+        let written = bib.write();
+        assert!(written.contains("me@example.org") && written.contains("@article{broken, title = {never closed"));
+        assert_eq!(BibFile::parse(&written), bib, "{written}");
+        // Nothing to read: nothing, and a file of one line.
+        assert_eq!(BibFile::parse("").items, []);
+        assert_eq!(BibFile::parse("").write(), "\n");
+        for garbage in ["@", "@article", "@article{", "@article{k,", "@article{k, a", "@article{k, a =", "@a{k, a = {é"]
+        {
+            let bib = BibFile::parse(garbage);
+            assert_eq!(bib.entries().count(), 0, "{garbage}");
+            assert_eq!(bib.write().trim(), garbage, "kept as written");
+        }
+        // The same key twice is reported, and a merge never makes one.
+        let mut twice = BibFile::parse("@misc{a, title={1}}\n@misc{a, title={2}}\n");
+        assert_eq!(twice.problems(), [("a".to_string(), "the key is used twice".to_string())]);
+        assert_eq!(twice.merge("@misc{a, title={3}}"), ["aa"]);
+        // An entry is replaced under its own key, and an unknown `old` adds it.
+        let entry = |key: &str| Entry { kind: " Misc ".into(), key: key.into(), fields: vec![] };
+        twice.put(Some("aa"), entry("aa")).unwrap();
+        twice.put(Some("nothing"), entry("zz")).unwrap();
+        assert_eq!(twice.entry("zz").unwrap().kind, "misc");
+        assert!(twice.put(None, Entry { kind: " ".into(), ..entry("yy") }).is_err(), "an entry needs a type");
+        assert!(twice.put(None, entry("")).is_err());
+    }
+
+    #[test]
     fn problems_name_missing_fields() {
         let bib = BibFile::parse("@article{a, title={T}, author={X}, date={2020}}\n@book{b, editor={E}, title={T}}");
         let problems = bib.problems();
