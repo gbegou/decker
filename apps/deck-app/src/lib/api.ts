@@ -107,6 +107,29 @@ export interface BibInfo {
   types: { kind: string; required: string[]; optional: string[] }[];
 }
 
+/** A text written once per format. */
+export interface Rendered { latex: string; typst: string }
+/** A text written once per language: [language, text] pairs. */
+export type Translated = [string, Rendered][];
+export interface NStyle { name: string; template: Rendered; description: Translated }
+export interface NNotation {
+  name: string; group: string; style: string; arguments: number; sort: string; tags: string[];
+  symbol: Rendered; description: Translated; units: Rendered;
+}
+export interface NAcronym {
+  name: string; group: string; sort: string; tags: string[];
+  short: Translated; long: Translated; description: Translated; abbreviation: boolean;
+}
+export interface NGroup { key: string; title: Translated }
+export interface NotationSet { languages: string[]; styles: NStyle[]; groups: NGroup[]; notations: NNotation[]; acronyms: NAcronym[] }
+export type NEntry = ({ kind: "style" } & NStyle) | ({ kind: "notation" } & NNotation) | ({ kind: "acronym" } & NAcronym);
+export type NotationEdit =
+  | { op: "put"; old: string | null; entry: NEntry }
+  | { op: "remove"; name: string }
+  | { op: "put_group"; old: string | null; group: NGroup }
+  | { op: "remove_group"; key: string }
+  | { op: "languages"; languages: string[] };
+
 /** The deck's notations and acronyms (its notations.toml), as the deck uses them. */
 export interface NotationsInfo {
   present: boolean;
@@ -282,6 +305,11 @@ export const api = {
   bibDrop: (key: string) => invoke<View>("bib_remove", { key }),
   bibMerge: (text: string) => invoke<string[]>("bib_merge", { text }),
   notationsInfo: () => invoke<NotationsInfo>("notations_info"),
+  notationsData: () => invoke<{ set: NotationSet | null; used: string[] }>("notations_data"),
+  newNotations: () => invoke<View>("new_notations"),
+  editNotations: (edit: NotationEdit) => invoke<View>("edit_notations", { edit }),
+  exportNotations: (path: string) => invoke<void>("export_notations", { path }),
+  previewMath: (source: string) => invoke<string>("preview_math", { source }),
   importNotations: (path: string) => invoke<View>("import_notations", { path }),
   setNotationUse: (language: string | null, tags: string[] | null) => invoke<View>("set_notation_use", { language, tags }),
   dropNotations: () => invoke<View>("remove_notations"),

@@ -52,6 +52,36 @@ and LaTeX, or a table with one string each. A field written per language (`descr
 language. Names are letters only, two or more. `examples/notations.toml` in the repository
 is a fuller example.
 
+## The notation manager
+
+**Manage notations…** (Slide tab, Notations) opens the manager, in the same kind of window as
+the [bibliography editor](citations.md): the list of entries with a search on the left, the
+selected entry's form on the right. A deck without notations starts empty there
+(**New notations**) or imports a file.
+
+- **+ Notation**, **+ Acronym**, **+ Abbreviation**, **+ Style** create an entry, to rename
+  and fill in the form. Names are letters only.
+- A **notation**'s form has its symbol and units, each written for Typst and for LaTeX (the
+  LaTeX side follows what you type for Typst until you give it its own), its style, its
+  number of arguments (`#1`, `#2`… in the symbol make it a function), its description in
+  each language, and its group, sort key and tags. The symbol is shown as typeset.
+- An **acronym**'s form has its short and long forms and its description in each language,
+  and whether it is an abbreviation.
+- A **style**'s form has its template (`#1` is the symbol) and description.
+- **Groups and languages** shows the languages (codes separated by commas, the default
+  first) and the groups: their key (a dot makes a subsection, `symbols.greek`) and their
+  title in each language. Entries follow a renamed group; those of a removed group go to its
+  parent.
+- **Insert** puts the entry where you were typing; **Delete** removes it, unless another
+  entry still uses it; **Export…** writes the notations as a file, for another deck or
+  document.
+
+Each change is applied at once and can be undone like any edit of the deck. A change that
+would leave the notations invalid (a reference to an entry that does not exist, a name used
+twice, an entry that refers to itself) is refused with the reason, and stays in the form to
+correct. Renaming an entry renames it where the others refer to it, and a renamed acronym
+in the deck's texts; a renamed notation is not renamed inside the deck's formulas.
+
 ## In a deck
 
 The **Slide** tab's **Notations** section imports a notation file
@@ -83,5 +113,4 @@ A name that is both an acronym and a key of the [bibliography](citations.md) cit
 - From the command line, `deck-convert notations notations.toml` checks a file and names
   every problem with its entry; `-o notations.typ` writes the Typst module
   (`--language fr`, `--tag thesis`), to `#import` in any Typst document.
-- The LaTeX fields of the file are kept as they are: the LaTeX export and import, and
-  editing the entries in decker, are next.
+- The LaTeX fields are edited and kept; the LaTeX export and import are next.

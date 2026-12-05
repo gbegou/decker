@@ -24,6 +24,7 @@
       ["Click · Shift+click", "Select; add to the selection; drag to move; corner or side handles to resize (Shift: keep proportions); Delete to remove"],
       ["Handles of a multi-selection's dashed box", "Resize all the selected elements together"],
       ["File ▸ Export Typst…", "The deck as a Typst project: a folder with main.typ (one page per slide), images, fonts, notations"],
+      ["Manage notations… (Slide tab)", "Create and edit notations, acronyms, abbreviations and styles (Typst and LaTeX, per language), their groups and languages; search, insert, export"],
       ["Notations (Slide tab)", "Import a notation file (.toml); click an entry to insert it: a notation as $name$, an acronym as @name; language, tags, + Nomenclature, + Acronyms"],
       ["Typst (Slide tab)", "Notations every formula starts with; import a .typ module of yours; import a .bib bibliography, its citation style, + References"],
       ["Edit bibliography… (Slide tab, Typst)", "The .bib file's entries: search, add, edit by type, paste BibTeX, automatic keys, cite, delete; written to the file at once"],

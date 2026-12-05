@@ -893,6 +893,31 @@ fn notations_info(state: Shared) -> Result<state::NotationsInfo, String> {
 }
 
 #[tauri::command]
+fn notations_data(state: Shared) -> Result<state::NotationsData, String> {
+    Ok(state.lock().map_err(err)?.notations_data())
+}
+
+#[tauri::command]
+fn new_notations(app: AppHandle, state: Shared) -> Result<View, String> {
+    template_edit(&app, &state, "new_notations", |s| s.new_notations())
+}
+
+#[tauri::command]
+fn edit_notations(app: AppHandle, state: Shared, edit: state::NotationEdit) -> Result<View, String> {
+    template_edit(&app, &state, "edit_notations", |s| s.edit_notations(edit))
+}
+
+#[tauri::command]
+fn export_notations(state: Shared, path: String) -> Result<(), String> {
+    state.lock().map_err(err)?.export_notations(Path::new(&path))
+}
+
+#[tauri::command]
+fn preview_math(state: Shared, source: String) -> Result<String, String> {
+    state.lock().map_err(err)?.preview_math(&source)
+}
+
+#[tauri::command]
 fn import_notations(app: AppHandle, state: Shared, path: String) -> Result<View, String> {
     template_edit(&app, &state, "import_notations", |s| s.import_notations(Path::new(&path)).map(|_| ()))
 }
@@ -1436,6 +1461,11 @@ pub fn run() {
             bib_remove,
             bib_merge,
             notations_info,
+            notations_data,
+            new_notations,
+            edit_notations,
+            export_notations,
+            preview_math,
             import_notations,
             set_notation_use,
             remove_notations,

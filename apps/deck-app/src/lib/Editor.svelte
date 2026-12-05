@@ -12,6 +12,7 @@
   import MenuButton from "./MenuButton.svelte";
   import Variables from "./Variables.svelte";
   import Bibliography from "./Bibliography.svelte";
+  import NotationManager from "./NotationManager.svelte";
   import type { PathNode } from "./paths";
   import ArrangeBar from "./ArrangeBar.svelte";
   import PlaceholderFields from "./PlaceholderFields.svelte";
@@ -155,6 +156,8 @@
   });
   /** The bibliography editor is open. */
   let bibOpen = $state(false);
+  /** The notation manager is open. */
+  let notationsOpen = $state(false);
 
   // ----- notations and acronyms -----
   let notations = $state<import("./api").NotationsInfo | null>(null);
@@ -1994,6 +1997,9 @@
       {/if}
       {#if !editingTemplate && notations}
       <h3>Notations</h3>
+      <div class="row">
+        <button onclick={() => (notationsOpen = true)} title="Create and edit the notations, acronyms, styles, groups and languages">Manage notations…</button>
+      </div>
       {#if notations.present}
         {@const shown = notations.entries.filter((e) => !notationFilter || (e.name + " " + e.description + " " + e.text).toLowerCase().includes(notationFilter.toLowerCase()))}
         <p class="muted">{notations.entries.length} notations and acronyms. Click one to insert it where you type: a notation as <code>$name$</code>, an acronym as <code>@name</code> (long form at its first use in the deck).</p>
@@ -2116,7 +2122,10 @@
       </span>
     {/if}
   </footer>
-  {#if bibOpen}
+  {#if notationsOpen}
+  <NotationManager onclose={() => (notationsOpen = false)} oninsert={insertVariable} onstatus={(t) => (status = t)} onimport={importNotations} />
+{/if}
+{#if bibOpen}
   <Bibliography onclose={() => (bibOpen = false)} oncite={insertVariable} onstatus={(t) => (status = t)} />
 {/if}
 {#if help}<Help onclose={() => (help = false)} />{/if}

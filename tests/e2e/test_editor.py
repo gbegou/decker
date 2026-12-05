@@ -741,21 +741,21 @@ class BibliographyEditor(EditorTest):
         # Pasted BibTeX becomes entries of the file.
         click("Paste BibTeX…")
         e.settle(0.3)
-        e.s.js(change, ".bib .paste textarea", "@book{knuth1984, title = {The TeXbook}, author = {Knuth, Donald E.}, year = {1984}}\n@article{lamport, author = {Leslie Lamport}, title = {LaTeX}, year = 1986, journal = {J}}", "input")
+        e.s.js(change, ".manager .paste textarea", "@book{knuth1984, title = {The TeXbook}, author = {Knuth, Donald E.}, year = {1984}}\n@article{lamport, author = {Leslie Lamport}, title = {LaTeX}, year = 1986, journal = {J}}", "input")
         click("Add")
         e.settle(1.0)
-        count = "return document.querySelectorAll('.bib .list button').length"
+        count = "return document.querySelectorAll('.manager .list button').length"
         self.wait(lambda: e.s.js(count) == 2, "the pasted entries are listed")
         self.assertIn("@book{knuth1984,", bib.read_text())
-        self.assertIn("publisher is missing", e.s.js("return document.querySelector('.bib .form .error').textContent"))
+        self.assertIn("publisher is missing", e.s.js("return document.querySelector('.manager .form .error').textContent"))
         # A field typed in the form is written at once.
-        e.s.js("""const l = [...document.querySelectorAll('.bib .form > label')].find(l => l.textContent.trim().startsWith('publisher'));
+        e.s.js("""const l = [...document.querySelectorAll('.manager .form > label')].find(l => l.textContent.trim().startsWith('publisher'));
                   const el = l.querySelector('input'); el.value = 'Addison-Wesley';
                   el.dispatchEvent(new Event('change', {bubbles: true})); return true""")
         self.wait(lambda: "publisher = {Addison-Wesley}" in bib.read_text(), "the field is written")
         # The deck cites it; renaming the key renames the citation.
         e.s.call("set_text", {"element": 1, "text": "See @knuth1984."})
-        e.s.js(change, ".bib .form .row label.grow input", "knuth")
+        e.s.js(change, ".manager .form label.key input", "knuth")
         self.wait(lambda: "@book{knuth," in bib.read_text(), "the key is renamed")
         self.assertEqual(self.view()["elements"][1]["text"], "See @knuth.")
         self.assertIn("@book{knuth,", bib.read_text())
@@ -763,9 +763,9 @@ class BibliographyEditor(EditorTest):
         e.out = Path(os.environ.get("DECKER_SHOTS", self.tmp.name))
         e.shot("bibliography")
         # The search narrows the list; Delete removes the entry from the file.
-        e.s.js(change, ".bib .search", "lamport", "input")
+        e.s.js(change, ".manager .search", "lamport", "input")
         self.wait(lambda: e.s.js(count) == 1, "the search narrows the list")
-        e.s.js("document.querySelector('.bib .list button').click(); return true")
+        e.s.js("document.querySelector('.manager .list button').click(); return true")
         e.settle(0.5)
         click("Delete")
         self.wait(lambda: "lamport" not in bib.read_text(), "the entry is deleted")
@@ -803,6 +803,74 @@ class Notations(EditorTest):
         for _ in range(4):
             e.s.call("undo", {})
         self.assertFalse(e.s.call("notations_info")["present"])
+
+
+class NotationManager(EditorTest):
+    def test_entries_are_created_and_edited_in_the_manager(self):
+        e = self.e
+        e.goto(0)
+        click = lambda text: e.s.js("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === arguments[0]).click(); return true", text)
+        # The input of the form's label starting with `label` (the n-th such), changed to `value`.
+        field = """const ls = [...document.querySelectorAll('.manager .form label')].filter(l => l.textContent.trim().startsWith(arguments[0]));
+                   const el = ls[arguments[2] || 0].querySelector('input, select'); el.value = arguments[1];
+                   el.dispatchEvent(new Event('change', {bubbles: true})); return true"""
+        data = lambda: e.s.call("notations_data")["set"]
+        e.s.js("const b = document.querySelectorAll('.tabs button')[1]; if (!b.classList.contains('on')) b.click(); return true")
+        e.settle(0.6)
+        click("Manage notations…")
+        e.settle(0.6)
+        click("New notations")
+        self.wait(lambda: data() is not None, "empty notations")
+        # A style, then a notation that uses it.
+        click("+ Style")
+        self.wait(lambda: len(data()["styles"]) == 1, "a style")
+        e.s.js(field, "name", "vect")
+        self.wait(lambda: data()["styles"][0]["name"] == "vect", "the style is renamed")
+        e.s.js(field, "template", "bold(#1)")
+        self.wait(lambda: data()["styles"][0]["template"] == {"latex": "bold(#1)", "typst": "bold(#1)"}, "LaTeX follows Typst while they are the same")
+        e.s.js(field, "LaTeX", "\\boldsymbol{#1}")
+        self.wait(lambda: data()["styles"][0]["template"]["latex"] == "\\boldsymbol{#1}", "then its own LaTeX")
+        click("+ Notation")
+        self.wait(lambda: len(data()["notations"]) == 1, "a notation")
+        e.s.js(field, "name", "velocity")
+        self.wait(lambda: data()["notations"][0]["name"] == "velocity", "named")
+        e.s.js(field, "symbol", "u")
+        e.s.js(field, "style", "vect")
+        e.s.js(field, "description", "Velocity")
+        self.wait(lambda: data()["notations"][0]["description"] == [["en", {"latex": "Velocity", "typst": "Velocity"}]], "described")
+        self.wait(lambda: e.s.js("return !!document.querySelector('.manager .preview svg')"), "the symbol is previewed")
+        # An invalid change says why and changes nothing.
+        e.s.js(field, "symbol", "@{nothing}")
+        self.wait(lambda: "nothing" in (e.s.js("return document.querySelector('.manager .error')?.textContent") or ""), "the problem is named")
+        self.assertEqual(data()["notations"][0]["symbol"]["typst"], "u")
+        e.s.js(field, "symbol", "u")
+        # An acronym, used in the deck, renamed with its uses.
+        click("+ Acronym")
+        self.wait(lambda: len(data()["acronyms"]) == 1, "an acronym")
+        e.s.js(field, "name", "cfd")
+        self.wait(lambda: data()["acronyms"][0]["name"] == "cfd", "named")
+        e.s.call("set_text", {"element": 1, "text": "Speed $velocity$ with @cfd"})
+        e.s.js(field, "name", "mfn")
+        self.wait(lambda: self.view()["elements"][1]["text"] == "Speed $velocity$ with @mfn", "the deck's text follows")
+        # Groups and languages.
+        click("Groups and languages")
+        e.settle(0.3)
+        e.s.js("""const el = document.querySelector('.manager .structure .groups > .row:last-child input'); el.value = 'symbols';
+                  el.dispatchEvent(new Event('input', {bubbles: true})); return true""")
+        click("+ Group")
+        self.wait(lambda: [g["key"] for g in data()["groups"]] == ["symbols"], "a group")
+        e.s.js("""const el = document.querySelector('.manager .structure label input'); el.value = 'en, fr';
+                  el.dispatchEvent(new Event('change', {bubbles: true})); return true""")
+        self.wait(lambda: data()["languages"] == ["en", "fr"], "two languages")
+        e.out = Path(os.environ.get("DECKER_SHOTS", self.tmp.name))
+        e.shot("notations")
+        # Saved with the deck as its notation file, readable again.
+        e.chord(decker_app.CTRL, "s")
+        self.wait(lambda: (Path(self.deck) / "notations.toml").exists(), "saved")
+        saved = (Path(self.deck) / "notations.toml").read_text()
+        self.assertIn("[notations.velocity]", saved)
+        self.assertIn("[styles.vect]", saved)
+        self.assertNotIn("data-figure=\"error\"", self.canvas_svg())
 
 
 class Presenting(EditorTest):

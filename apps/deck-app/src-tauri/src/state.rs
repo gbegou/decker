@@ -396,6 +396,38 @@ pub struct NotationsInfo {
     pub entries: Vec<NotationEntry>,
 }
 
+/// The notations as the manager edits them.
+#[derive(Debug, Clone, Serialize)]
+pub struct NotationsData {
+    pub set: Option<deck_core::notations::NotationSet>,
+    /// The acronyms the deck's texts use.
+    pub used: Vec<String>,
+}
+
+/// An edit of the notations (see [`AppState::edit_notations`]).
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum NotationEdit {
+    /// Adds `entry`, or replaces the one named `old`.
+    Put {
+        old: Option<String>,
+        entry: deck_core::notations::Entry,
+    },
+    Remove {
+        name: String,
+    },
+    PutGroup {
+        old: Option<String>,
+        group: deck_core::notations::Group,
+    },
+    RemoveGroup {
+        key: String,
+    },
+    Languages {
+        languages: Vec<String>,
+    },
+}
+
 /// One notation or acronym, for the panel's list.
 #[derive(Debug, Clone, Serialize)]
 pub struct NotationEntry {
@@ -3237,6 +3269,37 @@ impl AppState {
         Ok(())
     }
 
+    /// `@old` in the deck's texts becomes `@new`: a renamed citation key or acronym.
+    fn rename_at_key(&mut self, old: &str, new: &str) {
+        fn rename(elements: &mut [Element], old: &str, new: &str) {
+            let fix = |paragraphs: &mut Vec<Paragraph>| {
+                for run in paragraphs.iter_mut().flat_map(|p| p.runs.iter_mut()) {
+                    let found: Vec<(usize, usize)> = deck_core::cite::citations(&run.text, &|k| k == old)
+                        .into_iter()
+                        .map(|(start, end, _)| (start, end))
+                        .collect();
+                    for (start, end) in found.into_iter().rev() {
+                        run.text.replace_range(start..end, &format!("@{new}"));
+                    }
+                }
+            };
+            for e in elements {
+                match e {
+                    Element::Text(t) => fix(&mut t.paragraphs),
+                    Element::Shape(s) => fix(&mut s.paragraphs),
+                    Element::Table(t) => t.rows.iter_mut().flatten().for_each(|c| fix(&mut c.paragraphs)),
+                    Element::Group(g) => rename(&mut g.children, old, new),
+                    _ => {}
+                }
+            }
+        }
+        if let Some(deck) = self.deck.as_mut() {
+            for slide in &mut deck.slides {
+                rename(&mut slide.elements, old, new);
+            }
+        }
+    }
+
     /// The bibliography, for its editor.
     pub fn bib_info(&self) -> BibInfo {
         let types = deck_core::bib::TYPES
@@ -3291,32 +3354,7 @@ impl AppState {
         let new_key = entry.key.trim().to_string();
         bib.put(old.as_deref(), entry)?;
         if let Some(old) = old.filter(|o| *o != new_key) {
-            let deck = self.deck.as_mut().ok_or("no deck")?;
-            fn rename(elements: &mut [Element], old: &str, new: &str) {
-                let fix = |paragraphs: &mut Vec<Paragraph>| {
-                    for run in paragraphs.iter_mut().flat_map(|p| p.runs.iter_mut()) {
-                        let found: Vec<(usize, usize)> = deck_core::cite::citations(&run.text, &|k| k == old)
-                            .into_iter()
-                            .map(|(start, end, _)| (start, end))
-                            .collect();
-                        for (start, end) in found.into_iter().rev() {
-                            run.text.replace_range(start..end, &format!("@{new}"));
-                        }
-                    }
-                };
-                for e in elements {
-                    match e {
-                        Element::Text(t) => fix(&mut t.paragraphs),
-                        Element::Shape(s) => fix(&mut s.paragraphs),
-                        Element::Table(t) => t.rows.iter_mut().flatten().for_each(|c| fix(&mut c.paragraphs)),
-                        Element::Group(g) => rename(&mut g.children, old, new),
-                        _ => {}
-                    }
-                }
-            }
-            for slide in &mut deck.slides {
-                rename(&mut slide.elements, &old, &new_key);
-            }
+            self.rename_at_key(&old, &new_key);
         }
         self.write_bib(&bib)
     }
@@ -3437,6 +3475,68 @@ impl AppState {
         }
         self.sync_notations();
         Ok(())
+    }
+
+    /// Every notation, style, acronym and group, for the notation manager,
+    /// with the names the deck's texts use.
+    pub fn notations_data(&self) -> NotationsData {
+        let set = self.notations.clone();
+        let used = self.deck.as_ref().map(|d| d.acronyms_before(d.slides.len())).unwrap_or_default();
+        NotationsData { set, used }
+    }
+
+    /// Empty notations for the deck, to fill in the manager.
+    pub fn new_notations(&mut self) -> Result<(), String> {
+        if self.notations.is_none() {
+            self.notations = Some(Default::default());
+            self.sync_notations();
+        }
+        Ok(())
+    }
+
+    /// One edit of the notations: applied when it leaves them valid.
+    pub fn edit_notations(&mut self, edit: NotationEdit) -> Result<(), String> {
+        let set = self.notations.as_mut().ok_or("no notations yet")?;
+        let mut renamed: Option<(String, String)> = None;
+        match edit {
+            NotationEdit::Put { old, entry } => {
+                if let (Some(old), deck_core::notations::Entry::Acronym(a)) = (&old, &entry) {
+                    if *old != a.name {
+                        renamed = Some((old.clone(), a.name.clone()));
+                    }
+                }
+                set.put(old.as_deref(), entry)?
+            }
+            NotationEdit::Remove { name } => set.remove(&name)?,
+            NotationEdit::PutGroup { old, group } => set.put_group(old.as_deref(), group)?,
+            NotationEdit::RemoveGroup { key } => set.remove_group(&key)?,
+            NotationEdit::Languages { languages } => set.set_languages(languages)?,
+        }
+        // A renamed acronym is renamed in the deck's texts.
+        if let Some((old, new)) = renamed {
+            self.rename_at_key(&old, &new);
+        }
+        self.sync_notations();
+        Ok(())
+    }
+
+    /// The notations written as a file elsewhere, to share between decks.
+    pub fn export_notations(&self, path: &Path) -> Result<(), String> {
+        let set = self.notations.as_ref().ok_or("no notations yet")?;
+        std::fs::write(path, set.to_toml()).map_err(|e| format!("{}: {e}", path.display()))
+    }
+
+    /// A formula typeset with the deck's notations, as SVG: the manager's
+    /// preview of a symbol.
+    pub fn preview_math(&self, source: &str) -> Result<String, String> {
+        let preamble = self.deck.as_ref().map(|d| d.typst_preamble()).unwrap_or_default();
+        let img = self.math.0.render_math(&preamble, source, 22.0, Color::BLACK).ok_or("this does not typeset")?;
+        Ok(format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{}</svg>"#,
+            img.content,
+            w = img.width,
+            h = img.height
+        ))
     }
 
     /// Drops the deck's notations.

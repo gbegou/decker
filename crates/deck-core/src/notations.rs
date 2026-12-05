@@ -758,115 +758,78 @@ impl NotationSet {
         }
     }
 
-    /// The notation file's text.
+    /// The notation file's text, in the layout such files are written by
+    /// hand: a section per entry, values per format or language inline.
     pub fn to_toml(&self) -> String {
-        use toml::{Table, Value};
-        let rendered = |r: &Rendered| -> Value {
-            if r.latex == r.typst {
-                Value::String(r.typst.clone())
+        // A literal string when it avoids escaping backslashes (LaTeX).
+        fn string(s: &str) -> String {
+            if (s.contains('\\') || s.contains('"')) && !s.contains('\'') && !s.contains('\n') {
+                format!("'{s}'")
             } else {
-                let mut t = Table::new();
-                t.insert("latex".into(), Value::String(r.latex.clone()));
-                t.insert("typst".into(), Value::String(r.typst.clone()));
-                Value::Table(t)
+                toml::Value::String(s.to_string()).to_string()
             }
-        };
+        }
+        fn rendered(r: &Rendered) -> String {
+            if r.latex == r.typst {
+                string(&r.typst)
+            } else {
+                format!("{{ latex = {}, typst = {} }}", string(&r.latex), string(&r.typst))
+            }
+        }
         let default = self.default_language();
-        let translated = |t: &Translated| -> Option<Value> {
+        let translated = |t: &Translated| -> Option<String> {
             let filled: Vec<&(String, Rendered)> = t.0.iter().filter(|(_, r)| !r.is_empty()).collect();
             match filled.as_slice() {
                 [] => None,
                 [(lang, r)] if lang == default => Some(rendered(r)),
                 _ => {
-                    let mut table = Table::new();
-                    for (lang, r) in filled {
-                        table.insert(lang.clone(), rendered(r));
-                    }
-                    Some(Value::Table(table))
+                    let parts: Vec<String> =
+                        filled.iter().map(|(lang, r)| format!("{lang} = {}", rendered(r))).collect();
+                    Some(format!("{{ {} }}", parts.join(", ")))
                 }
             }
         };
-        let put = |t: &mut Table, key: &str, v: &str| {
-            if !v.is_empty() {
-                t.insert(key.into(), Value::String(v.to_string()));
+        let list = |items: &[String]| format!("[{}]", items.iter().map(|x| string(x)).collect::<Vec<_>>().join(", "));
+        let mut out = format!("version = {FILE_VERSION}\nlanguages = {}\n", list(&self.languages));
+        let line = |out: &mut String, key: &str, value: Option<String>| {
+            if let Some(v) = value {
+                let _ = writeln!(out, "{key} = {v}");
             }
         };
-        let put_tags = |t: &mut Table, tags: &[String]| {
-            if !tags.is_empty() {
-                t.insert("tags".into(), Value::Array(tags.iter().cloned().map(Value::String).collect()));
-            }
-        };
-        let mut top = Table::new();
-        top.insert("version".into(), Value::Integer(FILE_VERSION));
-        top.insert("languages".into(), Value::Array(self.languages.iter().cloned().map(Value::String).collect()));
-        let mut styles = Table::new();
+        let text = |s: &str| (!s.is_empty()).then(|| string(s));
         for s in &self.styles {
-            let mut t = Table::new();
-            t.insert("template".into(), rendered(&s.template));
-            if let Some(d) = translated(&s.description) {
-                t.insert("description".into(), d);
-            }
-            styles.insert(s.name.clone(), Value::Table(t));
+            let _ = writeln!(out, "\n[styles.{}]", s.name);
+            line(&mut out, "template", Some(rendered(&s.template)));
+            line(&mut out, "description", translated(&s.description));
         }
-        let mut groups = Table::new();
         for g in &self.groups {
-            let mut at = &mut groups;
-            for part in g.key.split('.') {
-                at = at
-                    .entry(part.to_string())
-                    .or_insert_with(|| Value::Table(Table::new()))
-                    .as_table_mut()
-                    .expect("groups are tables");
-            }
-            if let Some(title) = translated(&g.title) {
-                at.insert("title".into(), title);
-            }
+            let _ = writeln!(out, "\n[groups.{}]", g.key);
+            line(&mut out, "title", translated(&g.title));
         }
-        let mut notations = Table::new();
         for n in &self.notations {
-            let mut t = Table::new();
-            put(&mut t, "group", &n.group);
-            put(&mut t, "style", &n.style);
-            if n.arguments > 0 {
-                t.insert("arguments".into(), Value::Integer(n.arguments.into()));
-            }
-            put(&mut t, "sort", &n.sort);
-            put_tags(&mut t, &n.tags);
-            t.insert("symbol".into(), rendered(&n.symbol));
-            if let Some(d) = translated(&n.description) {
-                t.insert("description".into(), d);
-            }
-            if !n.units.is_empty() {
-                t.insert("units".into(), rendered(&n.units));
-            }
-            notations.insert(n.name.clone(), Value::Table(t));
+            let _ = writeln!(out, "\n[notations.{}]", n.name);
+            line(&mut out, "group", text(&n.group));
+            line(&mut out, "style", text(&n.style));
+            line(&mut out, "arguments", (n.arguments > 0).then(|| n.arguments.to_string()));
+            line(&mut out, "sort", text(&n.sort));
+            line(&mut out, "tags", (!n.tags.is_empty()).then(|| list(&n.tags)));
+            line(&mut out, "symbol", Some(rendered(&n.symbol)));
+            line(&mut out, "description", translated(&n.description));
+            line(&mut out, "units", (!n.units.is_empty()).then(|| rendered(&n.units)));
         }
-        let (mut acronyms, mut abbreviations) = (Table::new(), Table::new());
-        for a in &self.acronyms {
-            let mut t = Table::new();
-            put(&mut t, "group", &a.group);
-            put(&mut t, "sort", &a.sort);
-            put_tags(&mut t, &a.tags);
-            for (key, v) in [("short", &a.short), ("long", &a.long), ("description", &a.description)] {
-                if let Some(x) = translated(v) {
-                    t.insert(key.into(), x);
-                }
-            }
-            let into = if a.abbreviation { &mut abbreviations } else { &mut acronyms };
-            into.insert(a.name.clone(), Value::Table(t));
-        }
-        for (key, t) in [
-            ("styles", styles),
-            ("groups", groups),
-            ("notations", notations),
-            ("acronyms", acronyms),
-            ("abbreviations", abbreviations),
-        ] {
-            if !t.is_empty() {
-                top.insert(key.into(), Value::Table(t));
+        // Acronyms, then abbreviations, each kind in its table.
+        for abbreviation in [false, true] {
+            for a in self.acronyms.iter().filter(|a| a.abbreviation == abbreviation) {
+                let _ = writeln!(out, "\n[{}.{}]", if abbreviation { "abbreviations" } else { "acronyms" }, a.name);
+                line(&mut out, "group", text(&a.group));
+                line(&mut out, "sort", text(&a.sort));
+                line(&mut out, "tags", (!a.tags.is_empty()).then(|| list(&a.tags)));
+                line(&mut out, "short", translated(&a.short));
+                line(&mut out, "long", translated(&a.long));
+                line(&mut out, "description", translated(&a.description));
             }
         }
-        toml::to_string(&top).unwrap_or_default()
+        out
     }
 
     /// Reads the notation file of a deck folder; `None` without one.
@@ -1010,7 +973,16 @@ long = "with respect to"
         );
         assert_eq!(set.acronym_names(), ["cfd", "wrt"]);
         assert!(set.acronyms[1].abbreviation && !set.acronyms[0].abbreviation);
-        assert_eq!(NotationSet::from_toml(&set.to_toml()).unwrap(), set, "{}", set.to_toml());
+        let written = set.to_toml();
+        assert_eq!(NotationSet::from_toml(&written).unwrap(), set, "{written}");
+        assert!(
+            written.contains("[styles.vect]\ntemplate = { latex = '\\boldsymbol{#1}', typst = \"bold(#1)\" }\n"),
+            "{written}"
+        );
+        assert!(
+            written.contains("[groups.symbols.greek]\ntitle = { en = \"Greek letters\", fr = \"Lettres grecques\" }\n")
+        );
+        assert!(written.contains("[abbreviations.wrt]\nshort = \"w.r.t.\"\n"));
     }
 
     #[test]
@@ -1055,5 +1027,325 @@ long = "with respect to"
         assert_eq!(names, ["redelta", "blthickness", "norm"], "tagged, used, and untagged entries");
         assert_eq!(sub.acronym_names(), ["wrt"]);
         assert_eq!(set.tags(), ["numerics", "other", "thesis"]);
+    }
+}
+
+/// A style, a notation or an acronym, for editing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Entry {
+    Style(Style),
+    Notation(Notation),
+    Acronym(Acronym),
+}
+
+impl Entry {
+    pub fn name(&self) -> &str {
+        match self {
+            Entry::Style(s) => &s.name,
+            Entry::Notation(n) => &n.name,
+            Entry::Acronym(a) => &a.name,
+        }
+    }
+}
+
+fn rename_in(text: &mut String, old: &str, new: &str) {
+    *text = text.replace(&format!("@{{{old}}}"), &format!("@{{{new}}}"));
+}
+
+fn rename_rendered(r: &mut Rendered, old: &str, new: &str) {
+    rename_in(&mut r.latex, old, new);
+    rename_in(&mut r.typst, old, new);
+}
+
+fn rename_translated(t: &mut Translated, old: &str, new: &str) {
+    for (_, r) in &mut t.0 {
+        rename_rendered(r, old, new);
+    }
+}
+
+// Editing: every operation leaves the set valid, or changes nothing and
+// says what is wrong.
+impl NotationSet {
+    /// Runs `edit` on a copy, kept when the result is valid.
+    fn edited(&mut self, edit: impl FnOnce(&mut NotationSet) -> Result<(), String>) -> Result<(), String> {
+        let mut next = self.clone();
+        edit(&mut next)?;
+        let problems = next.problems();
+        if !problems.is_empty() {
+            return Err(problems.join("; "));
+        }
+        *self = next;
+        Ok(())
+    }
+
+    /// The names of the entries and styles that use `name`.
+    pub fn users(&self, name: &str) -> Vec<String> {
+        self.items()
+            .into_iter()
+            .filter(|i| i.name() != name && i.references().iter().any(|r| r == name))
+            .map(|i| i.name().to_string())
+            .collect()
+    }
+
+    /// Renames `old` everywhere it is referred to (`@{old}`, a style's users).
+    fn rename_references(&mut self, old: &str, new: &str) {
+        for s in &mut self.styles {
+            rename_rendered(&mut s.template, old, new);
+            rename_translated(&mut s.description, old, new);
+        }
+        for n in &mut self.notations {
+            if n.style == old {
+                n.style = new.to_string();
+            }
+            rename_rendered(&mut n.symbol, old, new);
+            rename_rendered(&mut n.units, old, new);
+            rename_translated(&mut n.description, old, new);
+        }
+        for a in &mut self.acronyms {
+            for t in [&mut a.short, &mut a.long, &mut a.description] {
+                rename_translated(t, old, new);
+            }
+        }
+    }
+
+    /// Adds `entry`, or replaces the one named `old` with it, in place; a
+    /// changed name is changed where the others refer to it.
+    pub fn put(&mut self, old: Option<&str>, entry: Entry) -> Result<(), String> {
+        self.edited(|set| {
+            let name = entry.name().to_string();
+            if let Some(old) = old {
+                if set.item(old).is_none() {
+                    return Err(format!("no entry named {old}"));
+                }
+                if old != name {
+                    set.rename_references(old, &name);
+                }
+            }
+            fn place<T>(list: &mut Vec<T>, at: Option<usize>, item: T) {
+                match at {
+                    Some(i) => list[i] = item,
+                    None => list.push(item),
+                }
+            }
+            let old = old.unwrap_or("");
+            // An entry that changes kind leaves its old list.
+            let (was_style, was_notation, was_acronym) = (
+                set.styles.iter().position(|s| s.name == old),
+                set.notations.iter().position(|n| n.name == old),
+                set.acronyms.iter().position(|a| a.name == old),
+            );
+            match entry {
+                Entry::Style(s) => {
+                    place(&mut set.styles, was_style, s);
+                    set.notations.retain(|n| n.name != old || was_notation.is_none());
+                    set.acronyms.retain(|a| a.name != old || was_acronym.is_none());
+                }
+                Entry::Notation(n) => {
+                    place(&mut set.notations, was_notation, n);
+                    set.styles.retain(|s| s.name != old || was_style.is_none());
+                    set.acronyms.retain(|a| a.name != old || was_acronym.is_none());
+                }
+                Entry::Acronym(a) => {
+                    place(&mut set.acronyms, was_acronym, a);
+                    set.styles.retain(|s| s.name != old || was_style.is_none());
+                    set.notations.retain(|n| n.name != old || was_notation.is_none());
+                }
+            }
+            Ok(())
+        })
+    }
+
+    /// Removes the entry or style `name`; refused while others use it.
+    pub fn remove(&mut self, name: &str) -> Result<(), String> {
+        let users = self.users(name);
+        if !users.is_empty() {
+            return Err(format!("{name} is used by {}", users.join(", ")));
+        }
+        self.edited(|set| {
+            set.styles.retain(|s| s.name != name);
+            set.notations.retain(|n| n.name != name);
+            set.acronyms.retain(|a| a.name != name);
+            Ok(())
+        })
+    }
+
+    /// Adds group `group`, or replaces the one of key `old`: its
+    /// subsections and its entries follow a changed key.
+    pub fn put_group(&mut self, old: Option<&str>, group: Group) -> Result<(), String> {
+        self.edited(|set| {
+            let key = group.key.trim().to_string();
+            let parts_ok = !key.is_empty()
+                && key.split('.').all(|p| {
+                    !p.is_empty()
+                        && p != "title"
+                        && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+                });
+            if !parts_ok {
+                return Err(format!(
+                    "{key:?} is not a usable group key: letters, digits, - and _, with dots between levels"
+                ));
+            }
+            if old != Some(key.as_str()) && set.groups.iter().any(|g| g.key == key) {
+                return Err(format!("a group {key} exists"));
+            }
+            let group = Group { key: key.clone(), title: group.title };
+            match old {
+                Some(old) => {
+                    let i = set.groups.iter().position(|g| g.key == old).ok_or(format!("no group {old}"))?;
+                    set.groups[i] = group;
+                    let prefix = format!("{old}.");
+                    let moved = |k: &str| -> Option<String> {
+                        if k == old {
+                            Some(key.clone())
+                        } else {
+                            k.strip_prefix(&prefix).map(|rest| format!("{key}.{rest}"))
+                        }
+                    };
+                    for g in &mut set.groups {
+                        if let Some(k) = moved(&g.key) {
+                            g.key = k;
+                        }
+                    }
+                    for n in &mut set.notations {
+                        if let Some(k) = moved(&n.group) {
+                            n.group = k;
+                        }
+                    }
+                    for a in &mut set.acronyms {
+                        if let Some(k) = moved(&a.group) {
+                            a.group = k;
+                        }
+                    }
+                }
+                None => set.groups.push(group),
+            }
+            // Parents before their children.
+            set.groups.sort_by_key(|g| g.key.matches('.').count());
+            Ok(())
+        })
+    }
+
+    /// Removes group `key` and its subsections; their entries go to its
+    /// parent (to no group for a top-level one).
+    pub fn remove_group(&mut self, key: &str) -> Result<(), String> {
+        self.edited(|set| {
+            let prefix = format!("{key}.");
+            let inside = |k: &str| k == key || k.starts_with(&prefix);
+            let parent = key.rsplit_once('.').map(|(p, _)| p.to_string()).unwrap_or_default();
+            set.groups.retain(|g| !inside(&g.key));
+            for n in set.notations.iter_mut().filter(|n| inside(&n.group)) {
+                n.group.clone_from(&parent);
+            }
+            for a in set.acronyms.iter_mut().filter(|a| inside(&a.group)) {
+                a.group.clone_from(&parent);
+            }
+            Ok(())
+        })
+    }
+
+    /// The languages, the default first. A removed language loses its
+    /// translations; a language cannot be removed while it holds the only
+    /// text of a field.
+    pub fn set_languages(&mut self, languages: Vec<String>) -> Result<(), String> {
+        self.edited(|set| {
+            let languages: Vec<String> =
+                languages.into_iter().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect();
+            if languages.is_empty() {
+                return Err("at least one language is needed".into());
+            }
+            if languages.iter().any(|l| !l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')) {
+                return Err("a language is a code such as en, fr or pt-BR".into());
+            }
+            let keep = |t: &mut Translated| t.0.retain(|(l, _)| languages.contains(l));
+            for s in &mut set.styles {
+                keep(&mut s.description);
+            }
+            for g in &mut set.groups {
+                keep(&mut g.title);
+            }
+            for n in &mut set.notations {
+                keep(&mut n.description);
+            }
+            for a in &mut set.acronyms {
+                keep(&mut a.short);
+                keep(&mut a.long);
+                keep(&mut a.description);
+            }
+            set.languages = languages;
+            Ok(())
+        })
+    }
+
+    /// A name no entry has, from `base` (letters only): `base`, `baseb`…
+    pub fn free_name(&self, base: &str) -> String {
+        if self.item(base).is_none() {
+            return base.to_string();
+        }
+        ('b'..='z')
+            .map(|c| format!("{base}{c}"))
+            .find(|n| self.item(n).is_none())
+            .unwrap_or_else(|| format!("{base}zz"))
+    }
+}
+
+#[cfg(test)]
+mod edit_tests {
+    use super::*;
+
+    fn set() -> NotationSet {
+        NotationSet::from_toml(
+            "languages = ['en', 'fr']\n[styles.vect]\ntemplate = 'bold(#1)'\n[groups.sym]\ntitle = 'Symbols'\n[groups.sym.greek]\ntitle = 'Greek'\n[notations.delta]\ngroup = 'sym.greek'\nsymbol = 'delta'\n[notations.re]\nstyle = 'vect'\nsymbol = 'R_(@{delta})'\ndescription = { en = 'Based on @{delta}', fr = 'Basé sur @{delta}' }\n[acronyms.cfd]\nshort = 'CFD'\nlong = 'computational fluid dynamics'\n",
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn entries_are_added_renamed_and_removed() {
+        let mut s = set();
+        let mut delta = s.notations[0].clone();
+        delta.name = "thickness".into();
+        s.put(Some("delta"), Entry::Notation(delta)).unwrap();
+        assert_eq!(s.notations[1].symbol.typst, "R_(@{thickness})", "references follow a rename");
+        assert_eq!(s.notations[1].description.0[1].1.typst, "Basé sur @{thickness}");
+        let mut style = s.styles[0].clone();
+        style.name = "vector".into();
+        s.put(Some("vect"), Entry::Style(style)).unwrap();
+        assert_eq!(s.notations[1].style, "vector");
+        assert!(s.remove("thickness").unwrap_err().contains("used by re"));
+        assert!(
+            s.put(
+                None,
+                Entry::Notation(Notation { name: "cfd".into(), symbol: Rendered::both("c"), ..Default::default() })
+            )
+            .is_err(),
+            "a taken name"
+        );
+        let bad = Notation { name: "speed".into(), symbol: Rendered::both("@{nothing}"), ..Default::default() };
+        assert!(s.put(None, Entry::Notation(bad)).unwrap_err().contains("nothing"));
+        assert_eq!(s.notations.len(), 2, "an invalid edit changes nothing");
+        s.remove("re").unwrap();
+        s.remove("thickness").unwrap();
+        assert!(s.notations.is_empty());
+        assert_eq!(s.free_name("cfd"), "cfdb");
+    }
+
+    #[test]
+    fn groups_and_languages() {
+        let mut s = set();
+        s.put_group(
+            Some("sym"),
+            Group { key: "symbols".into(), title: Translated(vec![("en".into(), Rendered::both("Symbols"))]) },
+        )
+        .unwrap();
+        assert_eq!(s.groups.iter().map(|g| g.key.as_str()).collect::<Vec<_>>(), ["symbols", "symbols.greek"]);
+        assert_eq!(s.notations[0].group, "symbols.greek", "entries follow their group");
+        assert!(s.put_group(None, Group { key: "a b".into(), ..Default::default() }).is_err());
+        s.remove_group("symbols.greek").unwrap();
+        assert_eq!(s.notations[0].group, "symbols", "entries go to the parent");
+        s.set_languages(vec!["en".into()]).unwrap();
+        assert_eq!(s.notations[1].description.0.len(), 1, "the removed language's texts go");
+        assert!(s.set_languages(vec![]).is_err());
+        assert!(NotationSet::from_toml(&s.to_toml()).is_ok());
     }
 }
