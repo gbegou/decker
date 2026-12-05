@@ -6,16 +6,21 @@
   import Plus from "@lucide/svelte/icons/plus";
   import X from "@lucide/svelte/icons/x";
   import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
-  import { api, type NAcronym, type NEntry, type NGroup, type NotationSet, type Rendered, type Translated } from "./api";
+  import { api, type NotationEdit, type NAcronym, type NEntry, type NGroup, type NotationSet, type Rendered, type Translated } from "./api";
   import Manager, { type ManagerItem } from "./Manager.svelte";
 
-  let { onclose, oninsert, onstatus, onimport }: {
+  let { onclose, oninsert, onstatus, onimport, backend = api }: {
     onclose: () => void;
     /** Inserts text where the user was typing; false when nowhere. */
     oninsert: (text: string) => boolean;
     onstatus: (text: string) => void;
     /** Asks for a notation file to import. */
     onimport: () => void;
+    /** Where the notations live: the deck (default) or a written document. */
+    backend?: Pick<typeof api, "notationsData" | "previewMath" | "exportNotations" | "importLatexNotations"> & {
+      editNotations: (edit: NotationEdit) => Promise<unknown>;
+      newNotations: () => Promise<unknown>;
+    };
   } = $props();
 
   let set = $state<NotationSet | null>(null);
@@ -39,7 +44,7 @@
   }
 
   async function refresh(select?: string | null) {
-    const data = await api.notationsData();
+    const data = await backend.notationsData();
     set = data.set;
     used = data.used;
     loaded = true;
@@ -60,7 +65,7 @@
     if (!e || e.kind === "acronym") return;
     const args = e.kind === "style" ? 1 : e.arguments;
     const source = args ? `${e.name}(${Array(args).fill("x").join(", ")})` : e.name;
-    api.previewMath(source).then((svg) => { if (draft?.name === e.name) preview = svg; }).catch(() => {});
+    backend.previewMath(source).then((svg) => { if (draft?.name === e.name) preview = svg; }).catch(() => {});
   }
 
   const lang = $derived(set?.languages[0] ?? "en");
@@ -89,7 +94,7 @@
   function apply(edit: () => Parameters<typeof api.editNotations>[0], select?: () => string | null | undefined, done?: () => void) {
     queue = queue.then(async () => {
       try {
-        await api.editNotations(edit());
+        await backend.editNotations(edit());
         done?.();
         await refresh(select?.());
       } catch (e) {
@@ -162,7 +167,7 @@
     });
     if (!picked) return;
     try {
-      await api.exportNotations(picked, latexTarget);
+      await backend.exportNotations(picked, latexTarget);
       onstatus(`Notations written to ${picked}`);
     } catch (e) {
       error = String(e);
@@ -181,7 +186,7 @@
     const picked = await openDialog({ multiple: false, filters: [{ name: "LaTeX", extensions: ["tex", "sty", "cls", "ltx"] }] });
     if (typeof picked !== "string") return;
     try {
-      report = await api.importLatexNotations(picked, {
+      report = await backend.importLatexNotations(picked, {
         styles: importStyles.split(",").map((s) => s.trim().replace(/^\\/, "")).filter(Boolean),
         group: importGroup.trim(),
         acronym_group: importAcronymGroup.trim(),
@@ -257,9 +262,9 @@
     {#if !loaded}
       <p class="muted">Reading…</p>
     {:else}
-      <p class="muted">The deck has no notations yet. Start empty here, or import a notation file (.toml).</p>
+      <p class="muted">There are no notations yet. Start empty here, or import a notation file (.toml).</p>
       <div class="row">
-        <button class="primary" onclick={() => api.newNotations().then(() => refresh(null)).catch((e) => (error = String(e)))}>New notations</button>
+        <button class="primary" onclick={() => backend.newNotations().then(() => refresh(null)).catch((e) => (error = String(e)))}>New notations</button>
         <button onclick={onimport}>Import a file…</button>
       </div>
     {/if}

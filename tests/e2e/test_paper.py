@@ -142,6 +142,29 @@ class Scholarly(PaperTest):
         self.assertEqual(p.view()["keys"], ["doe"])
         self.assertTrue((self.dir / "typst" / "references.bib").read_text().startswith("@book{doe"))
 
+    def test_notations(self):
+        p = self.p
+        first = self.index("paragraph")
+        before = self.text(first)
+        file = Path(self.tmp.name) / "symbols.toml"
+        file.write_text("[notations.speed]\nsymbol = 'c_0'\ndescription = 'wave speed'\n"
+                        "[acronyms.cfd]\nshort = 'CFD'\nlong = 'computational fluid dynamics'\n")
+        self.assertEqual(p.s.call("paper_import_notations", {"path": str(file)}), 2)
+        self.assertTrue((self.dir / "notations.toml").exists())
+        p.click_text(first, 0)
+        p.button("Document")
+        p.s.wait("return document.querySelectorAll('.notation-list button').length === 2")
+        # A click types the notation as a formula, the acronym as a reference.
+        for i in (0, 1):
+            p.s.js("document.querySelectorAll('.notation-list button')[arguments[0]].click()", i)
+            p.settle(0.8)
+        self.assertEqual(self.text(first), "$speed$@cfd" + before)
+        self.assertEqual(p.view()["errors"], [])
+        # The manager opens on the document's notations.
+        p.button("Manage notations…")
+        p.s.wait("return !!document.querySelector('.manager, .modal')")
+        self.assertIn("speed", p.s.js("return document.body.innerText"))
+
 
 class FromTheDeckEditor(unittest.TestCase):
     def test_a_new_document_and_back(self):

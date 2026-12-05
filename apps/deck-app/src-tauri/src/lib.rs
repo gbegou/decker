@@ -52,7 +52,16 @@ mod paper {
         paper_citation_style,
         paper_bib_put,
         paper_bib_remove,
-        paper_bib_merge
+        paper_bib_merge,
+        paper_notations_info,
+        paper_notations_data,
+        paper_new_notations,
+        paper_import_notations,
+        paper_notation_use,
+        paper_edit_notations,
+        paper_export_notations,
+        paper_import_latex_notations,
+        paper_preview_math
     );
 }
 
@@ -1623,7 +1632,16 @@ pub fn run() {
             paper::paper_citation_style,
             paper::paper_bib_put,
             paper::paper_bib_remove,
-            paper::paper_bib_merge
+            paper::paper_bib_merge,
+            paper::paper_notations_info,
+            paper::paper_notations_data,
+            paper::paper_new_notations,
+            paper::paper_import_notations,
+            paper::paper_notation_use,
+            paper::paper_edit_notations,
+            paper::paper_export_notations,
+            paper::paper_import_latex_notations,
+            paper::paper_preview_math
         ])
         .run(tauri::generate_context!())
         .expect("error while running decker");

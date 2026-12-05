@@ -15,7 +15,8 @@ use deck_core::text::{StyleChange, StyleInfo};
 use deck_core::{Paragraph, Run};
 use deck_typst::paper::{BlockError, BlockGeometry, PaperPage, PaperPages, TextPosition};
 
-use crate::state::{BibEntryInfo, BibInfo, BibType};
+use crate::state::{BibEntryInfo, BibInfo, BibType, NotationEdit, NotationEntry, NotationsData, NotationsInfo};
+use deck_core::notations::NotationSet;
 
 const UNDO_LIMIT: usize = 200;
 
@@ -780,6 +781,34 @@ impl PaperState {
         found
     }
 
+    /// `@old` in the document's texts becomes `@new`: a renamed citation
+    /// key or acronym.
+    fn rename_at(&mut self, old: &str, new: &str) -> Result<(), String> {
+        if !self.cited(&[old.to_string()]).iter().any(|k| k == old) {
+            return Ok(());
+        }
+        self.checkpoint("", false);
+        let paper = self.paper()?;
+        let fix = |text: &mut String| {
+            let found: Vec<(usize, usize)> =
+                deck_core::cite::citations(text, &|k| k == old).into_iter().map(|(a, b, _)| (a, b)).collect();
+            for (start, end) in found.into_iter().rev() {
+                text.replace_range(start..end, &format!("@{new}"));
+            }
+        };
+        fix(&mut paper.meta.abstract_text);
+        for block in &mut paper.blocks {
+            let runs = match &mut block.kind {
+                BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => runs,
+                BlockKind::Paragraph(p) => &mut p.runs,
+                BlockKind::Figure { caption, .. } | BlockKind::Table { caption, .. } => caption,
+                _ => continue,
+            };
+            runs.iter_mut().for_each(|r| fix(&mut r.text));
+        }
+        Ok(())
+    }
+
     /// The bibliography, for its editor.
     pub fn bib_info(&self) -> BibInfo {
         let types = deck_core::bib::TYPES
@@ -865,27 +894,7 @@ impl PaperState {
         let new_key = entry.key.trim().to_string();
         bib.put(old.as_deref(), entry)?;
         if let Some(old) = old.filter(|o| *o != new_key) {
-            if self.cited(std::slice::from_ref(&old)).contains(&old) {
-                self.checkpoint("", false);
-                let paper = self.paper()?;
-                let fix = |text: &mut String| {
-                    let found: Vec<(usize, usize)> =
-                        deck_core::cite::citations(text, &|k| k == old).into_iter().map(|(a, b, _)| (a, b)).collect();
-                    for (start, end) in found.into_iter().rev() {
-                        text.replace_range(start..end, &format!("@{new_key}"));
-                    }
-                };
-                fix(&mut paper.meta.abstract_text);
-                for block in &mut paper.blocks {
-                    let runs = match &mut block.kind {
-                        BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => runs,
-                        BlockKind::Paragraph(p) => &mut p.runs,
-                        BlockKind::Figure { caption, .. } | BlockKind::Table { caption, .. } => caption,
-                        _ => continue,
-                    };
-                    runs.iter_mut().for_each(|r| fix(&mut r.text));
-                }
-            }
+            self.rename_at(&old, &new_key)?;
         }
         self.write_bib(&bib)
     }
@@ -907,6 +916,199 @@ impl PaperState {
         }
         self.write_bib(&bib)?;
         Ok(added)
+    }
+
+    // ----- the notations -----
+
+    /// The notation file of the document's folder, all of it.
+    fn notation_set(&self) -> Option<NotationSet> {
+        NotationSet::load(&self.dir()).ok().flatten()
+    }
+
+    /// Writes the notation file at once (a file of its own, as the
+    /// bibliography), and has the document use it.
+    fn write_notations(&mut self, set: &NotationSet) -> Result<(), String> {
+        let path = self.dir().join(deck_core::notations::NOTATIONS_FILE);
+        std::fs::write(&path, set.to_toml()).map_err(|e| format!("{}: {e}", path.display()))?;
+        if self.paper()?.notations.is_none() {
+            self.checkpoint("", false);
+            self.paper()?.notations = Some(Default::default());
+        }
+        self.reload_engine();
+        Ok(())
+    }
+
+    /// The notations the document uses, for the panel.
+    pub fn notations_info(&self) -> NotationsInfo {
+        let Some(paper) = self.paper.as_ref() else { return NotationsInfo::default() };
+        let (Some(usage), Some(all)) = (paper.notations.clone(), self.notation_set()) else {
+            return NotationsInfo::default();
+        };
+        let used = all.subset(&usage.tags);
+        let default = all.default_language().to_string();
+        let wanted = if usage.language.is_empty() { paper.meta.language.clone() } else { usage.language.clone() };
+        let language = if all.languages.contains(&wanted) { wanted } else { default.clone() };
+        let text = |t: &deck_core::notations::Translated| {
+            t.resolve(&language, &default).map(|r| r.typst.clone()).unwrap_or_default()
+        };
+        let mut entries: Vec<NotationEntry> = used
+            .notations
+            .iter()
+            .map(|n| NotationEntry {
+                name: n.name.clone(),
+                kind: "notation",
+                text: n.symbol.typst.clone(),
+                description: text(&n.description),
+                arguments: n.arguments,
+            })
+            .collect();
+        entries.extend(used.acronyms.iter().map(|a| NotationEntry {
+            name: a.name.clone(),
+            kind: if a.abbreviation { "abbreviation" } else { "acronym" },
+            text: text(&a.short),
+            description: text(&a.long),
+            arguments: 0,
+        }));
+        NotationsInfo {
+            present: true,
+            languages: all.languages.clone(),
+            language,
+            tags: all.tags(),
+            used_tags: usage.tags,
+            entries,
+        }
+    }
+
+    /// Every notation, style, acronym and group, for the notation manager,
+    /// with the acronyms the text uses.
+    pub fn notations_data(&self) -> NotationsData {
+        let set = self.paper.as_ref().and_then(|p| p.notations.as_ref()).and_then(|_| self.notation_set());
+        let names = set.as_ref().map(|s| s.acronym_names()).unwrap_or_default();
+        NotationsData { used: self.cited(&names), set }
+    }
+
+    /// Notations for the document: the file of its folder when there is
+    /// one, else an empty one, to fill in the manager.
+    pub fn new_notations(&mut self) -> Result<(), String> {
+        let set = self.notation_set().unwrap_or_default();
+        self.write_notations(&set)
+    }
+
+    /// Copies a notation file (`.toml`) as the document's; returns how
+    /// many entries it has.
+    pub fn import_notations(&mut self, path: &Path) -> Result<usize, String> {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let set = NotationSet::from_toml(&text).map_err(err)?;
+        self.write_notations(&set)?;
+        Ok(set.notations.len() + set.acronyms.len())
+    }
+
+    /// The language and the tags of the notations the document uses; no
+    /// notations at all for `remove` (the file stays).
+    pub fn set_notation_use(
+        &mut self,
+        language: Option<String>,
+        tags: Option<Vec<String>>,
+        remove: bool,
+    ) -> Result<(), String> {
+        self.checkpoint("", false);
+        let paper = self.paper()?;
+        if remove {
+            paper.notations = None;
+        } else {
+            let usage = paper.notations.get_or_insert_with(Default::default);
+            if let Some(l) = language {
+                usage.language = l;
+            }
+            if let Some(t) = tags {
+                usage.tags = t;
+            }
+        }
+        self.reload_engine();
+        Ok(())
+    }
+
+    /// One edit of the notations: applied when it leaves them valid.
+    pub fn edit_notations(&mut self, edit: NotationEdit) -> Result<(), String> {
+        let mut set = self.notation_set().ok_or("no notations yet")?;
+        let mut renamed: Option<(String, String)> = None;
+        match edit {
+            NotationEdit::Put { old, entry } => {
+                if let (Some(old), deck_core::notations::Entry::Acronym(a)) = (&old, &entry) {
+                    if *old != a.name {
+                        renamed = Some((old.clone(), a.name.clone()));
+                    }
+                }
+                set.put(old.as_deref(), entry)?
+            }
+            NotationEdit::Remove { name } => set.remove(&name)?,
+            NotationEdit::PutGroup { old, group } => set.put_group(old.as_deref(), group)?,
+            NotationEdit::RemoveGroup { key } => set.remove_group(&key)?,
+            NotationEdit::Languages { languages } => set.set_languages(languages)?,
+        }
+        if let Some((old, new)) = renamed {
+            self.rename_at(&old, &new)?;
+        }
+        self.write_notations(&set)
+    }
+
+    /// The notations written as a file elsewhere, by its extension: the
+    /// notation file (`.toml`), or what the document uses of them in its
+    /// language as LaTeX (`.tex`, for `target`) or Typst (`.typ`).
+    pub fn export_notations(&self, path: &Path, target: deck_core::notations::LatexTarget) -> Result<(), String> {
+        let paper = self.paper.as_ref().ok_or("no document is open")?;
+        let set = self.notation_set().ok_or("no notations yet")?;
+        let (used, language) =
+            deck_convert::paper_latex::read_notations(paper, &self.dir())?.ok_or("no notations yet")?;
+        let write =
+            |path: &Path, text: String| std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()));
+        match path.extension().and_then(|e| e.to_str()).map(str::to_lowercase).as_deref() {
+            Some("tex") | Some("sty") => write(path, used.to_latex(&language, target, "")?),
+            Some("typ") => {
+                let mut files = used.to_typst_files(&language).into_iter();
+                let (_, main) = files.next().ok_or("nothing to write")?;
+                write(path, main)?;
+                files.try_for_each(|(name, text)| write(&path.with_file_name(name), text))
+            }
+            _ => write(path, set.to_toml()),
+        }
+    }
+
+    /// Imports the commands, nomenclature entries and acronyms of a LaTeX
+    /// file into the document's notations (created if it has none).
+    pub fn import_latex_notations(
+        &mut self,
+        path: &Path,
+        options: &deck_convert::latex_notations::ImportOptions,
+    ) -> Result<deck_convert::latex_notations::ImportResult, String> {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let mut set = self.notation_set().unwrap_or_default();
+        let mut result = deck_convert::latex_notations::import_latex(&text, &mut set, options)?;
+        if result.imported.is_empty() {
+            return Ok(result);
+        }
+        self.write_notations(&set)?;
+        deck_convert::latex_notations::review_typst(&set, &mut result, &|source| self.preview_math(source).is_ok());
+        Ok(result)
+    }
+
+    /// A formula typeset with the document's notations, as SVG: the
+    /// manager's preview of a symbol.
+    pub fn preview_math(&self, source: &str) -> Result<String, String> {
+        let paper = self.paper.as_ref().ok_or("no document is open")?;
+        let engine = self.engine.as_ref().ok_or("no document is open")?;
+        let mut preamble = String::new();
+        if paper.notations.is_some() && self.notation_set().is_some() {
+            preamble.push_str(&format!("#import \"/{}\": *\n", deck_core::notations::NOTATIONS_MODULE));
+        }
+        preamble.push_str(&paper.math_preamble);
+        let img = engine.render_math(&preamble, source, 22.0, deck_core::Color::BLACK).map_err(err)?;
+        Ok(format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{}</svg>"#,
+            img.content,
+            w = img.width,
+            h = img.height
+        ))
     }
 
     /// Writes the document as `kind`: `pdf` (a file), `latex` or `typst`
@@ -1033,6 +1235,64 @@ pub fn paper_export(state: Shared, kind: String, path: String) -> Result<Vec<Str
 }
 
 #[tauri::command]
+pub fn paper_notations_info(state: Shared) -> Result<NotationsInfo, String> {
+    Ok(state.lock().map_err(err)?.notations_info())
+}
+
+#[tauri::command]
+pub fn paper_notations_data(state: Shared) -> Result<NotationsData, String> {
+    Ok(state.lock().map_err(err)?.notations_data())
+}
+
+#[tauri::command]
+pub fn paper_new_notations(state: Shared) -> Result<(), String> {
+    state.lock().map_err(err)?.new_notations()
+}
+
+#[tauri::command]
+pub fn paper_import_notations(state: Shared, path: String) -> Result<usize, String> {
+    state.lock().map_err(err)?.import_notations(Path::new(&path))
+}
+
+#[tauri::command]
+pub fn paper_notation_use(
+    state: Shared,
+    language: Option<String>,
+    tags: Option<Vec<String>>,
+    remove: Option<bool>,
+) -> Result<(), String> {
+    state.lock().map_err(err)?.set_notation_use(language, tags, remove.unwrap_or(false))
+}
+
+#[tauri::command]
+pub fn paper_edit_notations(state: Shared, edit: NotationEdit) -> Result<(), String> {
+    state.lock().map_err(err)?.edit_notations(edit)
+}
+
+#[tauri::command]
+pub fn paper_export_notations(
+    state: Shared,
+    path: String,
+    target: Option<deck_core::notations::LatexTarget>,
+) -> Result<(), String> {
+    state.lock().map_err(err)?.export_notations(Path::new(&path), target.unwrap_or_default())
+}
+
+#[tauri::command]
+pub fn paper_import_latex_notations(
+    state: Shared,
+    path: String,
+    options: deck_convert::latex_notations::ImportOptions,
+) -> Result<deck_convert::latex_notations::ImportResult, String> {
+    state.lock().map_err(err)?.import_latex_notations(Path::new(&path), &options)
+}
+
+#[tauri::command]
+pub fn paper_preview_math(state: Shared, source: String) -> Result<String, String> {
+    state.lock().map_err(err)?.preview_math(&source)
+}
+
+#[tauri::command]
 pub fn paper_bib_info(state: Shared) -> Result<BibInfo, String> {
     Ok(state.lock().map_err(err)?.bib_info())
 }
@@ -1070,6 +1330,43 @@ pub fn paper_bib_merge(state: Shared, text: String) -> Result<Vec<String>, Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn notations_made_used_and_renamed() {
+        let mut s = state();
+        let p = first_text(&s);
+        assert!(!s.notations_info().present && s.notations_data().set.is_none());
+        s.new_notations().unwrap();
+        assert!(s.notations_info().present);
+        let set = NotationSet::from_toml(
+            "[notations.speed]\nsymbol = 'c_0'\n[acronyms.cfd]\nshort = 'CFD'\nlong = 'computational fluid dynamics'\n",
+        )
+        .unwrap();
+        let file = s.dir().join("other.toml");
+        std::fs::write(&file, set.to_toml()).unwrap();
+        assert_eq!(s.import_notations(&file).unwrap(), 2);
+        let at = Pos::new(p, 0);
+        s.apply(Op::Type { from: at, to: at, text: "With @cfd at $speed$.".into() }).unwrap();
+        let view = s.view(&[], true);
+        assert!(view.errors.is_empty(), "{:?}", view.errors);
+        assert_eq!(s.notations_data().used, ["cfd"]);
+        assert!(s.preview_math("speed^2").unwrap().starts_with("<svg") && s.preview_math("nothing_known").is_err());
+        // A renamed acronym is renamed in the text.
+        let mut acronym = set.acronyms[0].clone();
+        acronym.name = "dns".into();
+        s.edit_notations(NotationEdit::Put {
+            old: Some("cfd".into()),
+            entry: deck_core::notations::Entry::Acronym(acronym),
+        })
+        .unwrap();
+        assert_eq!(s.paper.as_ref().unwrap().block(p).unwrap().text(), "With @dns at $speed$.");
+        assert!(s.view(&[], true).errors.is_empty());
+        let names: Vec<String> = s.notations_info().entries.into_iter().map(|e| e.name).collect();
+        assert_eq!(names, ["speed", "dns"]);
+        // Without the notations the formula no longer typesets.
+        s.set_notation_use(None, None, true).unwrap();
+        assert_eq!(s.view(&[], true).errors.len(), 1);
+    }
 
     #[test]
     fn a_bibliography_made_cited_and_renamed() {

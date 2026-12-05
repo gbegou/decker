@@ -2,7 +2,7 @@
 // The pages are typeset by Typst after every edit; the geometry of the
 // blocks (lines of characters with their x positions) places the caret.
 import { invoke } from "@tauri-apps/api/core";
-import type { BibEntry, BibInfo } from "./api";
+import type { BibEntry, BibInfo, NotationEdit, NotationSet, NotationsInfo } from "./api";
 
 /** A place in the text: a block and an offset in characters. */
 export interface Pos { block: number; offset: number }
@@ -148,6 +148,17 @@ export const paper = {
   bibPut: (old: string | null, entry: BibEntry) => invoke<void>("paper_bib_put", { old, entry }),
   bibDrop: (key: string) => invoke<void>("paper_bib_remove", { key }),
   bibMerge: (text: string) => invoke<string[]>("paper_bib_merge", { text }),
+  notationsInfo: () => invoke<NotationsInfo>("paper_notations_info"),
+  notationsData: () => invoke<{ set: NotationSet | null; used: string[] }>("paper_notations_data"),
+  newNotations: () => invoke<void>("paper_new_notations"),
+  importNotations: (path: string) => invoke<number>("paper_import_notations", { path }),
+  /** The language and tags the document reads its notations with; `remove` stops using them (the file stays). */
+  notationUse: (language: string | null, tags: string[] | null, remove = false) => invoke<void>("paper_notation_use", { language, tags, remove }),
+  editNotations: (edit: NotationEdit) => invoke<void>("paper_edit_notations", { edit }),
+  exportNotations: (path: string, target: "nomencl_acro" | "glossaries" = "nomencl_acro") => invoke<void>("paper_export_notations", { path, target }),
+  importLatexNotations: (path: string, options: { language?: string; styles?: string[]; group?: string; acronym_group?: string }) =>
+    invoke<{ imported: string[]; review: string[]; skipped: string[] }>("paper_import_latex_notations", { path, options }),
+  previewMath: (source: string) => invoke<string>("paper_preview_math", { source }),
   copyText: (text: string) => invoke<void>("copy_text", { text }),
   clipboardText: () => invoke<string>("clipboard_text"),
   /** What a path opens as. */

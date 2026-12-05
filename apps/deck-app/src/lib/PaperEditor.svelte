@@ -8,6 +8,8 @@
   import { paper, caretOf, selectionRects, type PaperView, type Pos, type BlockGeometry, type BlockInfo, type Op, type Move, type Kind, type Meta, type Layout, type PageRect } from "./paper";
   import MenuButton from "./MenuButton.svelte";
   import Bibliography from "./Bibliography.svelte";
+  import NotationManager from "./NotationManager.svelte";
+  import type { NotationsInfo } from "./api";
   import Undo2 from "@lucide/svelte/icons/undo-2";
   import Redo2 from "@lucide/svelte/icons/redo-2";
   import Bold from "@lucide/svelte/icons/bold";
@@ -525,6 +527,34 @@
     await enqueue(async () => { const n = await paper.importBibliography(picked); status = `Bibliography imported: ${n} entr${n > 1 ? "ies" : "y"}`; });
     refresh();
   }
+  // ----- the notations -----
+  let notations = $state<NotationsInfo | null>(null);
+  let notationsOpen = $state(false);
+  let notationFilter = $state("");
+  /** The notations again, and the pages they changed. */
+  const renotate = (done = "") => enqueue(async () => { notations = await paper.notationsInfo(); accept(await paper.view(known(), false)); if (done) status = done; });
+  async function importNotations() {
+    const picked = await openDialog({ multiple: false, filters: [{ name: "Notations", extensions: ["toml"] }] });
+    if (typeof picked !== "string") return;
+    await enqueue(async () => { const n = await paper.importNotations(picked); status = `Notations imported: ${n} entr${n > 1 ? "ies" : "y"}`; });
+    renotate();
+  }
+  /** A notation as `$name$`, an acronym as `@name`, typed at the caret. */
+  function insertNotation(e: { name: string; kind: string; arguments: number }) {
+    const call = e.arguments ? `${e.name}(${Array(e.arguments).fill("x").join(", ")})` : e.name;
+    const text = e.kind === "notation" ? `$${call}$` : `@${e.name}`;
+    if (cite(text)) { focusInput(); return; }
+    paper.copyText(text).then(() => (status = `Copied ${text}: paste it in the text`)).catch(() => {});
+  }
+  function toggleTag(tag: string) {
+    if (!notations) return;
+    const tags = notations.used_tags.includes(tag) ? notations.used_tags.filter((t) => t !== tag) : [...notations.used_tags, tag];
+    enqueue(() => paper.notationUse(null, tags));
+    renotate("Notation tags changed");
+  }
+  $effect(() => {
+    if (tab === "document" && view?.open && !notations) paper.notationsInfo().then((n) => (notations = n)).catch(() => {});
+  });
   /** Types `@key` at the caret; false when there is none. */
   function cite(text: string): boolean {
     if (!caret) return false;
@@ -857,6 +887,47 @@
           <button title="A .bib file (or Hayagriva .yml), copied into the document's folder" onclick={importBibliography}>Import…</button>
         </div>
       {/if}
+      <h3>Notations</h3>
+      {#if notations?.present}
+        {@const shown = notations.entries.filter((e) => !notationFilter || (e.name + " " + e.description + " " + e.text).toLowerCase().includes(notationFilter.toLowerCase()))}
+        <p class="muted"><code>notations.toml</code>: {notations.entries.length} notation{notations.entries.length === 1 ? "" : "s"} and acronyms. Click one to type it at the caret: a notation as <code>$name$</code>, an acronym as <code>@name</code> (long form at its first use).</p>
+        <input placeholder="Search…" bind:value={notationFilter} />
+        <div class="notation-list">
+          {#each shown as e (e.name)}
+            <button title="{e.kind}: {e.description || e.text}" onpointerdown={(ev) => ev.preventDefault()} onclick={() => insertNotation(e)}>
+              <code>{e.name}</code><span>{e.kind === "notation" ? e.description : `${e.text} · ${e.description}`}</span>
+            </button>
+          {:else}
+            <span class="muted">Nothing matches.</span>
+          {/each}
+        </div>
+        {#if notations.languages.length > 1}
+          <label>Language
+            <select value={notations.language} onchange={(e) => { const v = e.currentTarget.value; enqueue(() => paper.notationUse(v, null)); renotate("Notation language changed"); }}>
+              {#each notations.languages as l}<option value={l}>{l}</option>{/each}
+            </select>
+          </label>
+        {/if}
+        {#if notations.tags.length}
+          <div class="row tags" title="Only the entries with one of the checked tags, and the untagged ones; none checked: every entry">
+            <span class="muted">Tags</span>
+            {#each notations.tags as tag}
+              <label class="check"><input type="checkbox" checked={notations.used_tags.includes(tag)} onchange={() => toggleTag(tag)} /> {tag}</label>
+            {/each}
+          </div>
+        {/if}
+        <div class="row">
+          <button class="primary" title="Create and edit the notations, acronyms, styles, groups and languages" onclick={() => (notationsOpen = true)}>Manage notations…</button>
+          <button title="Another notation file (.toml) replaces these" onclick={importNotations}>Replace…</button>
+          <button title="The document stops reading the notations; the file stays" onclick={() => { enqueue(() => paper.notationUse(null, null, true)); renotate("Notations removed"); }}>Remove</button>
+        </div>
+      {:else}
+        <p class="muted">Symbols, acronyms and abbreviations defined once, for the formulas and the text. Exported to LaTeX as commands and a glossary.</p>
+        <div class="row">
+          <button onclick={() => { enqueue(async () => { await paper.newNotations(); notationsOpen = true; }); renotate("Notations created"); }}><Plus />New notations</button>
+          <button title="A notation file (.toml): notations, styles, acronyms, groups, in several languages" onclick={importNotations}>Import…</button>
+        </div>
+      {/if}
     {:else if view && tab === "layout"}
       {@const l = view.layout}
       <label>Layout
@@ -930,6 +1001,9 @@
     </div>
   {/if}
 
+  {#if notationsOpen}
+    <NotationManager backend={paper} onclose={() => { notationsOpen = false; renotate(); focusInput(); }} oninsert={cite} onstatus={(t) => (status = t)} onimport={() => { notationsOpen = false; importNotations(); }} />
+  {/if}
   {#if bibOpen}
     <Bibliography backend={paper} onclose={() => { bibOpen = false; refresh(); focusInput(); }} oncite={cite} onstatus={(t) => (status = t)} />
   {/if}
@@ -996,6 +1070,11 @@
   .panel .row label { flex: 1; }
   .panel label.check { flex-direction: row; align-items: center; gap: 6px; color: var(--fg); font-size: 13px; flex: none; }
   .panel label.check input { width: auto; }
+  .notation-list { display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow-y: auto; margin: 4px 0; }
+  .notation-list button { display: flex; gap: 8px; align-items: baseline; text-align: left; padding: 2px 6px; font-size: 12px; }
+  .notation-list button code { flex: none; font-size: 11px; color: var(--accent); }
+  .notation-list button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+  .panel .row.tags { flex-wrap: wrap; align-items: center; }
   .panel select { background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 6px; padding: 6px; font: inherit; width: 100%; }
   .panel textarea { resize: vertical; }
   .panel textarea.source, .panel code { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: 12.5px; }

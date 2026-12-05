@@ -50,7 +50,12 @@ The **Document** tab holds the title block (title, authors and their affiliation
 keywords, date, language) and the bibliography: **New bibliography** or **Import…** (a
 `.bib` file, copied into the document's `typst/` folder), the citation style, and **Edit
 bibliography…**, the same [manager](citations.md) as in a deck (search, add, edit, paste
-BibTeX, **Cite** types the key at the caret). The **Layout** tab holds the layout: one of
+BibTeX, **Cite** types the key at the caret). Below it, the **Notations**: **New notations**
+or **Import…** (a `.toml` file, copied as the document's `notations.toml`), the list of the
+entries (a click types a notation as `$name$`, an acronym as `@name`, at the caret), the
+language and the tags the document reads them with, and **Manage notations…**, the same
+[manager](notations.md) as in a deck (notations, acronyms, styles, groups, languages, import
+from and export to LaTeX). Renaming an entry there renames it in the text. The **Layout** tab holds the layout: one of
 the built-in ones, or your own page size, margins, columns, font, headings and running
 heads. The outline on the left lists the sections with their pages; a click goes there.
 

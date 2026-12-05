@@ -36,11 +36,10 @@ papers and reports that must also leave as **LaTeX with a journal class**. Agree
 Done so far (see [Written documents](papers.md)): the Markdown file, typesetting with caret
 positions (a 30-page document is retypeset in about 70 ms after a keystroke), the editor (a
 page view to type in, block styles, equations, figures, tables, footnotes, the title
-block, the bibliography manager, completion of `@` names, layouts, undo, the outline), the PDF, the LaTeX export with converted formulas, the Typst project
+block, the bibliography and notation managers, completion of `@` names, layouts, undo, the outline), the PDF, the LaTeX export with converted formulas, the Typst project
 export, layouts to and from LaTeX and Typst.
 
-Next in the editor: the notation manager of the decks, rich copy and paste, find and
-replace, typing in table cells and captions on the page, decker drawings as figures, then
+Next in the editor: find and replace, rich copy and paste, typing in table cells and captions on the page, decker drawings as figures, then
 the preview with LaTeX.
 
 Stages, each merged when it works:
@@ -50,8 +49,7 @@ Stages, each merged when it works:
 2. The core editor: page view, headings, lists, styles, undo, outline, the Markdown file,
    PDF export. *Done.*
 3. Scientific content: numbered equations, figures and tables with captions,
-   cross-references, citations, notations. *Done; decker drawings as figures and the
-   managers of the bibliography and the notations are to come in the editor.*
+   cross-references, citations, notations. *Done; decker drawings as figures are to come in the editor.*
 4. LaTeX export, checked by compiling it. *Done; headers and footers are not exported yet.*
 5. The preview with LaTeX; layouts imported and exported (Typst templates, LaTeX classes).
    *Layouts are done; the preview is not. A Typst template applied as it is, instead of read
