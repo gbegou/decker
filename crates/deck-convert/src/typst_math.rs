@@ -223,6 +223,11 @@ fn has_limits(tex: &str) -> bool {
     LIMITS.contains(&tex) || tex.starts_with("\\operatorname*") || tex.ends_with("\\limits")
 }
 
+/// The operators written in upright letters (`\sin`, `\operatorname{tr}`).
+fn is_operator(tex: &str) -> bool {
+    tex.starts_with("\\operatorname") || (is_command(tex) && !matches!(tex, "\\quad" | "\\qquad" | "\\bmod"))
+}
+
 /// A text for `\text{…}` and its kin.
 fn escape_text(text: &str) -> String {
     let mut out = String::new();
@@ -542,7 +547,13 @@ impl Converter<'_> {
     fn attach(&mut self, node: &SyntaxNode, out: &mut Out) -> Result<(), String> {
         let attach: ast::MathAttach = node.cast().ok_or("an attachment was expected")?;
         let base_node = attach.base().to_untyped();
-        let primes = attach.primes().map_or(0, |primes| primes.count());
+        // The primes the parser leaves after the scripts, at the end of a
+        // formula (`x_0'`), count as well.
+        let primes: usize = node
+            .children()
+            .filter(|child| child.kind() == SyntaxKind::MathPrimes)
+            .map(|primes| primes.children().count())
+            .sum();
         let (bottom, top) = (attach.bottom(), attach.top());
         if primes == 0 && bottom.is_none() && top.is_none() {
             return self.node(base_node, out);
@@ -624,7 +635,8 @@ impl Converter<'_> {
             SyntaxKind::MathIdent | SyntaxKind::FieldAccess => {
                 let name = node.clone().into_text();
                 (self.notation)(&name).is_some()
-                    || builtin(&name).is_some_and(|tex| tex != "\\bmod")
+                    || builtin(&name)
+                        .is_some_and(|tex| tex.starts_with(|c: char| c.is_ascii_alphabetic()) || is_operator(tex))
                     || resolve(&name).is_some_and(|value| value.chars().all(char::is_alphabetic))
             }
             SyntaxKind::Str
@@ -1714,6 +1726,9 @@ mod tests {
         ("x_\"max\"", "x_{\\text{max}}"),
         ("f'(x) + f''_i", "f'(x) + f''_i"),
         ("f'^2", "f^{\\prime 2}"),
+        // As in Typst, a prime after a script belongs to the script.
+        ("x_0' + x^2' + x'_0", "x_{0'} + x^{2'} + x'_0"),
+        ("x_0'", "x'_0"),
         ("(a+b)^2", "(a+b)^2"),
         ("attach(Pi, t: alpha, b: beta, tl: 1, bl: 2)", "{}_{2}^{1}\\Pi_{\\beta}^{\\alpha}"),
         // Fractions and roots.
@@ -1758,6 +1773,8 @@ mod tests {
         // Texts.
         ("x \"if\" y", "x \\text{ if } y"),
         ("a + \"for all \" x", "a + \\text{for all } x"),
+        ("a = b quad \"and\" quad c = d", "a = b \\quad \\text{and} \\quad c = d"),
+        ("sin \"x\"", "\\sin \\text{ x}"),
         ("\"50% of a_b & more\"", "\\text{50\\% of a\\_b \\& more}"),
         // Delimiters.
         ("(a + b) [a, b) {a}", "(a + b) [a, b) \\{a\\}"),
