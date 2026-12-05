@@ -1,0 +1,619 @@
+//! Editing a written document: what typing, Enter, Backspace, a style
+//! button or a block menu do to its blocks. Positions are a block and a
+//! character offset in its text (`Block::text`), as the typeset page's
+//! geometry gives them.
+
+use serde::{Deserialize, Serialize};
+
+use super::{Block, BlockKind, Paper};
+use crate::model::{Paragraph, Run};
+use crate::text::{self, StyleChange, StyleInfo};
+
+/// A place in the document's text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pos {
+    pub block: u64,
+    pub offset: usize,
+}
+
+impl Pos {
+    pub fn new(block: u64, offset: usize) -> Self {
+        Self { block, offset }
+    }
+}
+
+/// What a block is turned into by the style menu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Kind {
+    Paragraph,
+    Heading { level: u8 },
+    ListItem { ordered: bool },
+    Equation,
+}
+
+/// The text of a block, to edit: styled runs, or a source string.
+enum Body<'a> {
+    Runs(&'a mut Vec<Run>),
+    Source(&'a mut String),
+}
+
+fn body(kind: &mut BlockKind) -> Body<'_> {
+    match kind {
+        BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => Body::Runs(runs),
+        BlockKind::Paragraph(p) => Body::Runs(&mut p.runs),
+        BlockKind::Figure { caption, .. } | BlockKind::Table { caption, .. } => Body::Runs(caption),
+        BlockKind::Equation { source, .. } => Body::Source(source),
+        BlockKind::Raw { typst, .. } => Body::Source(typst),
+    }
+}
+
+/// Text that flows from one block into the next: Backspace at its start
+/// joins it to the block before.
+fn flows(kind: &BlockKind) -> bool {
+    matches!(kind, BlockKind::Heading { .. } | BlockKind::ListItem { .. } | BlockKind::Paragraph(_))
+}
+
+fn byte_at(s: &str, chars: usize) -> usize {
+    s.char_indices().nth(chars).map(|(b, _)| b).unwrap_or(s.len())
+}
+
+/// Runs as the one paragraph the text functions work on, and back.
+fn with_runs<T>(runs: &mut Vec<Run>, f: impl FnOnce(&mut Vec<Paragraph>) -> T) -> T {
+    let mut paragraphs = vec![Paragraph { runs: std::mem::take(runs), ..Default::default() }];
+    let out = f(&mut paragraphs);
+    // A line break typed in a caption or a heading stays in its text.
+    let mut all = vec![];
+    for (i, p) in paragraphs.into_iter().enumerate() {
+        if i > 0 {
+            all.push(Run::plain("\n"));
+        }
+        all.extend(p.runs);
+    }
+    *runs = all;
+    out
+}
+
+/// The runs after `offset`, removed from `runs`.
+fn split_runs(runs: &mut Vec<Run>, offset: usize) -> Vec<Run> {
+    let mut seen = 0;
+    for i in 0..runs.len() {
+        let n = runs[i].text.chars().count();
+        if offset <= seen + n {
+            let b = byte_at(&runs[i].text, offset - seen);
+            let tail_text = runs[i].text.split_off(b);
+            let mut tail = runs.split_off(i + 1);
+            if !tail_text.is_empty() {
+                tail.insert(0, Run { text: tail_text, ..runs[i].clone() });
+            }
+            if runs[i].text.is_empty() && runs.len() > 1 {
+                runs.remove(i);
+            }
+            return tail;
+        }
+        seen += n;
+    }
+    vec![]
+}
+
+fn runs_len(runs: &[Run]) -> usize {
+    runs.iter().map(|r| r.text.chars().count()).sum()
+}
+
+/// Joins runs, merging the two that meet when they share a style.
+fn join_runs(head: &mut Vec<Run>, tail: Vec<Run>) {
+    head.retain(|r| !r.text.is_empty());
+    for run in tail {
+        if run.text.is_empty() {
+            continue;
+        }
+        match head.last_mut() {
+            Some(last) if Run { text: String::new(), ..last.clone() } == Run { text: String::new(), ..run.clone() } => {
+                last.text.push_str(&run.text)
+            }
+            _ => head.push(run),
+        }
+    }
+}
+
+impl Paper {
+    /// The index of a block.
+    pub fn index_of(&self, id: u64) -> Option<usize> {
+        self.blocks.iter().position(|b| b.id == id)
+    }
+
+    pub fn block(&self, id: u64) -> Option<&Block> {
+        self.blocks.iter().find(|b| b.id == id)
+    }
+
+    fn new_id(&mut self) -> u64 {
+        let id = self.next_id.max(self.blocks.iter().map(|b| b.id + 1).max().unwrap_or(1));
+        self.next_id = id + 1;
+        id
+    }
+
+    /// The length of a block's text, in characters.
+    pub fn len_of(&self, id: u64) -> usize {
+        self.block(id).map(|b| b.text().chars().count()).unwrap_or(0)
+    }
+
+    /// The start of the document's text; a first empty paragraph is added
+    /// to a document without blocks.
+    pub fn start(&mut self) -> Pos {
+        if self.blocks.is_empty() {
+            self.push(BlockKind::Paragraph(Paragraph::plain("")));
+        }
+        Pos::new(self.blocks[0].id, 0)
+    }
+
+    fn clamp(&self, at: Pos) -> Option<(usize, usize)> {
+        let i = self.index_of(at.block)?;
+        Some((i, at.offset.min(self.blocks[i].text().chars().count())))
+    }
+
+    /// `a` and `b` in document order.
+    pub fn ordered(&self, a: Pos, b: Pos) -> (Pos, Pos) {
+        let key = |p: Pos| (self.index_of(p.block).unwrap_or(usize::MAX), p.offset);
+        if key(a) <= key(b) {
+            (a, b)
+        } else {
+            (b, a)
+        }
+    }
+
+    /// Inserts typed or pasted text; a line break ends the block as Enter
+    /// does. Returns the place after it.
+    pub fn insert_text(&mut self, at: Pos, text: &str) -> Pos {
+        let mut at = at;
+        for (k, line) in text.replace("\r\n", "\n").replace('\r', "\n").split('\n').enumerate() {
+            if k > 0 {
+                at = self.split_block(at);
+            }
+            let Some((i, offset)) = self.clamp(at) else { return at };
+            if line.is_empty() {
+                at.offset = offset;
+                continue;
+            }
+            match body(&mut self.blocks[i].kind) {
+                Body::Runs(runs) => {
+                    with_runs(runs, |p| text::insert(p, offset, line));
+                }
+                Body::Source(source) => source.insert_str(byte_at(source, offset), line),
+            }
+            at.offset = offset + line.chars().count();
+        }
+        at
+    }
+
+    /// Enter: ends the block at `at` and starts the next one. A paragraph
+    /// or a list item is split; a heading is followed by a paragraph; an
+    /// empty list item leaves the list; an equation's source takes a line
+    /// break. Returns where the caret goes.
+    pub fn split_block(&mut self, at: Pos) -> Pos {
+        let Some((i, offset)) = self.clamp(at) else { return at };
+        let id = self.new_id();
+        let total = self.blocks[i].text().chars().count();
+        let (new, before) = match &mut self.blocks[i].kind {
+            BlockKind::Paragraph(p) => {
+                let tail = split_runs(&mut p.runs, offset);
+                (BlockKind::Paragraph(Paragraph { runs: tail, align: p.align, bullet: None }), false)
+            }
+            BlockKind::ListItem { level, ordered, runs } => {
+                if total == 0 {
+                    // An empty item ends the list (or steps out one level).
+                    if *level > 0 {
+                        *level -= 1;
+                    } else {
+                        self.blocks[i].kind = BlockKind::Paragraph(Paragraph::plain(""));
+                    }
+                    return Pos::new(at.block, 0);
+                }
+                let tail = split_runs(runs, offset);
+                (BlockKind::ListItem { level: *level, ordered: *ordered, runs: tail }, false)
+            }
+            BlockKind::Heading { runs, .. } => {
+                if offset == 0 && total > 0 {
+                    (BlockKind::Paragraph(Paragraph::plain("")), true)
+                } else {
+                    let tail = split_runs(runs, offset);
+                    (BlockKind::Paragraph(Paragraph { runs: tail, ..Default::default() }), false)
+                }
+            }
+            BlockKind::Equation { source, .. } | BlockKind::Raw { typst: source, .. } => {
+                source.insert(byte_at(source, offset), '\n');
+                return Pos::new(at.block, offset + 1);
+            }
+            BlockKind::Figure { .. } | BlockKind::Table { .. } => (BlockKind::Paragraph(Paragraph::plain("")), false),
+        };
+        if before {
+            self.blocks.insert(i, Block { id, kind: new });
+            return Pos::new(at.block, 0);
+        }
+        self.blocks.insert(i + 1, Block { id, kind: new });
+        Pos::new(id, 0)
+    }
+
+    /// Deletes the text between two places, joining their blocks when
+    /// both are running text. Returns where the caret goes.
+    pub fn delete_range(&mut self, a: Pos, b: Pos) -> Pos {
+        let (from, to) = self.ordered(a, b);
+        let (Some((i, start)), Some((j, end))) = (self.clamp(from), self.clamp(to)) else { return from };
+        let cut = |block: &mut Block, from: usize, to: usize| match body(&mut block.kind) {
+            Body::Runs(runs) => {
+                with_runs(runs, |p| text::delete(p, from, to));
+            }
+            Body::Source(source) => {
+                let (x, y) = (byte_at(source, from), byte_at(source, to));
+                source.replace_range(x..y, "");
+            }
+        };
+        if i == j {
+            cut(&mut self.blocks[i], start, end);
+            return Pos::new(from.block, start);
+        }
+        let first_len = self.blocks[i].text().chars().count();
+        cut(&mut self.blocks[i], start, first_len);
+        cut(&mut self.blocks[j], 0, end);
+        self.blocks.drain(i + 1..j);
+        // The two ends are now neighbours.
+        if flows(&self.blocks[i].kind) && flows(&self.blocks[i + 1].kind) {
+            let next = self.blocks.remove(i + 1);
+            let tail = next.runs().map(<[Run]>::to_vec).unwrap_or_default();
+            if let Body::Runs(runs) = body(&mut self.blocks[i].kind) {
+                join_runs(runs, tail);
+            }
+        } else if start == 0 && first_len > 0 && self.blocks[i].text().is_empty() && flows(&self.blocks[i].kind) {
+            // A text block emptied from its start, before a figure or an equation.
+            self.blocks.remove(i);
+            return Pos::new(self.blocks[i].id, 0);
+        }
+        Pos::new(from.block, start)
+    }
+
+    /// Backspace without a selection.
+    pub fn backspace(&mut self, at: Pos) -> Pos {
+        let Some((i, offset)) = self.clamp(at) else { return at };
+        if offset > 0 {
+            return self.delete_range(Pos::new(at.block, offset - 1), Pos::new(at.block, offset));
+        }
+        // At the start of a block: first undo what makes it special.
+        match &mut self.blocks[i].kind {
+            BlockKind::ListItem { level, .. } if *level > 0 => {
+                *level -= 1;
+                return at;
+            }
+            BlockKind::ListItem { runs, .. } | BlockKind::Heading { runs, .. } => {
+                let runs = std::mem::take(runs);
+                self.blocks[i].kind = BlockKind::Paragraph(Paragraph { runs, ..Default::default() });
+                return at;
+            }
+            _ => {}
+        }
+        if i == 0 {
+            return at;
+        }
+        let empty = self.blocks[i].text().is_empty();
+        let previous = Pos::new(self.blocks[i - 1].id, self.blocks[i - 1].text().chars().count());
+        if flows(&self.blocks[i].kind) && flows(&self.blocks[i - 1].kind) {
+            let block = self.blocks.remove(i);
+            let tail = block.runs().map(<[Run]>::to_vec).unwrap_or_default();
+            if let Body::Runs(runs) = body(&mut self.blocks[i - 1].kind) {
+                join_runs(runs, tail);
+            }
+        } else if empty && !matches!(self.blocks[i].kind, BlockKind::Figure { .. } | BlockKind::Table { .. }) {
+            // An emptied paragraph or equation goes away.
+            self.blocks.remove(i);
+        }
+        previous
+    }
+
+    /// Delete (forward) without a selection.
+    pub fn delete_forward(&mut self, at: Pos) -> Pos {
+        let Some((i, offset)) = self.clamp(at) else { return at };
+        if offset < self.blocks[i].text().chars().count() {
+            return self.delete_range(Pos::new(at.block, offset), Pos::new(at.block, offset + 1));
+        }
+        if i + 1 >= self.blocks.len() {
+            return at;
+        }
+        if flows(&self.blocks[i].kind) && flows(&self.blocks[i + 1].kind) {
+            let next = self.blocks.remove(i + 1);
+            let tail = next.runs().map(<[Run]>::to_vec).unwrap_or_default();
+            if let Body::Runs(runs) = body(&mut self.blocks[i].kind) {
+                join_runs(runs, tail);
+            }
+        } else if offset == 0 && flows(&self.blocks[i].kind) {
+            self.blocks.remove(i);
+            return Pos::new(self.blocks[i].id, 0);
+        }
+        Pos::new(at.block, offset)
+    }
+
+    /// Turns a block into another kind, keeping its text.
+    pub fn set_kind(&mut self, id: u64, kind: Kind) {
+        let Some(i) = self.index_of(id) else { return };
+        let old = &self.blocks[i].kind;
+        let runs = || match old {
+            BlockKind::Equation { source, .. } => vec![Run::plain(format!("${source}$"))],
+            _ => self.blocks[i].runs().map(<[Run]>::to_vec).unwrap_or_default(),
+        };
+        let new = match (kind, old) {
+            (_, BlockKind::Figure { .. } | BlockKind::Table { .. } | BlockKind::Raw { .. }) => return,
+            (Kind::Paragraph, BlockKind::Paragraph(_)) => return,
+            (Kind::Paragraph, _) => BlockKind::Paragraph(Paragraph { runs: runs(), ..Default::default() }),
+            (Kind::Heading { level }, BlockKind::Heading { runs, numbered, label, .. }) => BlockKind::Heading {
+                level: level.clamp(1, 6),
+                runs: runs.clone(),
+                numbered: *numbered,
+                label: label.clone(),
+            },
+            (Kind::Heading { level }, _) => {
+                BlockKind::Heading { level: level.clamp(1, 6), runs: runs(), numbered: true, label: String::new() }
+            }
+            (Kind::ListItem { ordered }, BlockKind::ListItem { level, runs, .. }) => {
+                BlockKind::ListItem { level: *level, ordered, runs: runs.clone() }
+            }
+            (Kind::ListItem { ordered }, _) => BlockKind::ListItem { level: 0, ordered, runs: runs() },
+            (Kind::Equation, BlockKind::Equation { .. }) => return,
+            (Kind::Equation, _) => {
+                let text = self.blocks[i].text();
+                let source = text.trim().trim_matches('$').trim().to_string();
+                BlockKind::Equation { source, numbered: true, label: String::new() }
+            }
+        };
+        self.blocks[i].kind = new;
+    }
+
+    /// Indents (`deeper`) or outdents a list item.
+    pub fn indent(&mut self, id: u64, deeper: bool) {
+        if let Some(Block { kind: BlockKind::ListItem { level, .. }, .. }) = self.blocks.iter_mut().find(|b| b.id == id)
+        {
+            *level = if deeper { (*level + 1).min(5) } else { level.saturating_sub(1) };
+        }
+    }
+
+    /// Applies a style to the text between two places.
+    pub fn style(&mut self, a: Pos, b: Pos, change: &StyleChange) {
+        let (from, to) = self.ordered(a, b);
+        let (Some((i, start)), Some((j, end))) = (self.clamp(from), self.clamp(to)) else { return };
+        for k in i..=j {
+            let total = self.blocks[k].text().chars().count();
+            let (x, y) = (if k == i { start } else { 0 }, if k == j { end } else { total });
+            if let Body::Runs(runs) = body(&mut self.blocks[k].kind) {
+                if x < y {
+                    with_runs(runs, |p| {
+                        text::apply_style(p, x, y, change);
+                        text::normalize(p);
+                    });
+                }
+            }
+        }
+    }
+
+    /// The style of the text between two places (of the first block of it).
+    pub fn style_info(&self, a: Pos, b: Pos) -> StyleInfo {
+        let (from, to) = self.ordered(a, b);
+        let Some((i, start)) = self.clamp(from) else { return StyleInfo::default() };
+        let end = if to.block == from.block { to.offset } else { usize::MAX };
+        let runs = self.blocks[i].runs().map(<[Run]>::to_vec).unwrap_or_default();
+        let end = end.min(runs_len(&runs));
+        text::style_info(&[Paragraph { runs, ..Default::default() }], start, end.max(start))
+    }
+
+    /// The text between two places, blocks on their own lines.
+    pub fn text_between(&self, a: Pos, b: Pos) -> String {
+        let (from, to) = self.ordered(a, b);
+        let (Some((i, start)), Some((j, end))) = (self.clamp(from), self.clamp(to)) else { return String::new() };
+        let mut out = String::new();
+        for k in i..=j {
+            let text = self.blocks[k].text();
+            let total = text.chars().count();
+            let (x, y) = (if k == i { start } else { 0 }, if k == j { end } else { total });
+            if k > i {
+                out.push('\n');
+            }
+            out.extend(text.chars().skip(x).take(y.saturating_sub(x)));
+        }
+        out
+    }
+
+    /// Adds a block after another (at the start for `None`); returns its id.
+    pub fn insert_block(&mut self, after: Option<u64>, kind: BlockKind) -> u64 {
+        let id = self.new_id();
+        let at = after.and_then(|a| self.index_of(a)).map(|i| i + 1).unwrap_or(0);
+        self.blocks.insert(at, Block { id, kind });
+        id
+    }
+
+    /// Removes a block; returns where the caret goes.
+    pub fn remove_block(&mut self, id: u64) -> Option<Pos> {
+        let i = self.index_of(id)?;
+        self.blocks.remove(i);
+        if self.blocks.is_empty() {
+            return Some(self.start());
+        }
+        let k = i.min(self.blocks.len() - 1);
+        Some(Pos::new(self.blocks[k].id, 0))
+    }
+
+    /// Moves a block one place up or down.
+    pub fn move_block(&mut self, id: u64, up: bool) {
+        let Some(i) = self.index_of(id) else { return };
+        if up && i > 0 {
+            self.blocks.swap(i, i - 1);
+        } else if !up && i + 1 < self.blocks.len() {
+            self.blocks.swap(i, i + 1);
+        }
+    }
+
+    /// Sets what `@label` refers to a block by; false when another block
+    /// has that label already (nothing changes then).
+    pub fn set_label(&mut self, id: u64, label: &str) -> bool {
+        let label = label.trim();
+        if !label.is_empty() && self.blocks.iter().any(|b| b.id != id && b.label() == label) {
+            return false;
+        }
+        if let Some(block) = self.blocks.iter_mut().find(|b| b.id == id) {
+            match &mut block.kind {
+                BlockKind::Heading { label: l, .. }
+                | BlockKind::Equation { label: l, .. }
+                | BlockKind::Figure { label: l, .. }
+                | BlockKind::Table { label: l, .. } => *l = label.to_string(),
+                _ => return false,
+            }
+        }
+        true
+    }
+
+    /// Numbers a heading or an equation, or not.
+    pub fn set_numbered(&mut self, id: u64, on: bool) {
+        if let Some(block) = self.blocks.iter_mut().find(|b| b.id == id) {
+            if let BlockKind::Heading { numbered, .. } | BlockKind::Equation { numbered, .. } = &mut block.kind {
+                *numbered = on;
+            }
+        }
+    }
+
+    /// The headings, for the outline: block, level, text.
+    pub fn outline(&self) -> Vec<(u64, u8, String)> {
+        self.blocks
+            .iter()
+            .filter_map(|b| match &b.kind {
+                BlockKind::Heading { level, .. } => Some((b.id, *level, b.text())),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// A label free for a block of a kind: `eq:1`, `fig:2`…
+    pub fn free_label(&self, prefix: &str) -> String {
+        (1..).map(|n| format!("{prefix}:{n}")).find(|l| !self.blocks.iter().any(|b| b.label() == l)).unwrap_or_default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn texts(p: &Paper) -> Vec<String> {
+        p.blocks.iter().map(Block::text).collect()
+    }
+
+    fn paper() -> (Paper, u64, u64, u64) {
+        let mut p = Paper::default();
+        let h = p.heading(1, "Title");
+        let a = p.paragraph("First paragraph.");
+        let b = p.paragraph("Second one.");
+        (p, h, a, b)
+    }
+
+    #[test]
+    fn typing_and_enter() {
+        let (mut p, h, a, _) = paper();
+        let at = p.insert_text(Pos::new(a, 5), " short");
+        assert_eq!((p.block(a).unwrap().text().as_str(), at), ("First short paragraph.", Pos::new(a, 11)));
+        // Enter in a paragraph splits it; at the end of a heading, a paragraph follows.
+        let next = p.split_block(Pos::new(a, 11));
+        assert_eq!(texts(&p), ["Title", "First short", " paragraph.", "Second one."]);
+        assert_eq!(next.offset, 0);
+        let after = p.split_block(Pos::new(h, 5));
+        assert!(matches!(p.block(after.block).unwrap().kind, BlockKind::Paragraph(_)));
+        assert_eq!(p.index_of(after.block), Some(1));
+        // Enter at the start of a heading pushes it down; the caret stays on it.
+        assert_eq!(p.split_block(Pos::new(h, 0)), Pos::new(h, 0));
+        assert_eq!(p.index_of(h), Some(1));
+        // Pasted lines become blocks.
+        let end = p.insert_text(Pos::new(a, 0), "one\ntwo\n");
+        assert_eq!(p.block(end.block).unwrap().text(), "First short");
+        assert!(texts(&p).windows(2).any(|w| w == ["one", "two"]));
+    }
+
+    #[test]
+    fn deleting_within_and_across_blocks() {
+        let (mut p, h, a, b) = paper();
+        assert_eq!(p.backspace(Pos::new(a, 5)), Pos::new(a, 4));
+        assert_eq!(p.block(a).unwrap().text(), "Firs paragraph.");
+        // Backspace at the start joins the paragraph to the one before.
+        let at = p.backspace(Pos::new(b, 0));
+        assert_eq!(
+            (at, texts(&p)),
+            (Pos::new(a, 15), vec!["Title".to_string(), "Firs paragraph.Second one.".to_string()])
+        );
+        // A selection over two blocks leaves one.
+        let at = p.delete_range(Pos::new(a, 4), Pos::new(h, 2));
+        assert_eq!((at, texts(&p)), (Pos::new(h, 2), vec!["Ti paragraph.Second one.".to_string()]));
+        assert!(matches!(p.blocks[0].kind, BlockKind::Heading { .. }), "the first block's kind stays");
+        // Backspace at the start of a heading makes it a paragraph; of the first block, nothing more.
+        p.backspace(Pos::new(h, 0));
+        assert!(matches!(p.blocks[0].kind, BlockKind::Paragraph(_)));
+        assert_eq!(p.backspace(Pos::new(h, 0)), Pos::new(h, 0));
+        // Delete at the end joins the next block.
+        let c = p.paragraph("tail");
+        p.delete_forward(Pos::new(h, 24));
+        assert_eq!(texts(&p), ["Ti paragraph.Second one.tail"]);
+        assert_eq!(p.index_of(c), None);
+    }
+
+    #[test]
+    fn styles_survive_splits_and_joins() {
+        let mut p = Paper::default();
+        let a = p.paragraph("plain bold plain");
+        p.style(Pos::new(a, 6), Pos::new(a, 10), &StyleChange { bold: Some(true), ..Default::default() });
+        assert!(p.style_info(Pos::new(a, 7), Pos::new(a, 9)).bold);
+        let next = p.split_block(Pos::new(a, 8));
+        let runs =
+            |id| p.block(id).unwrap().runs().unwrap().iter().map(|r| (r.text.clone(), r.bold)).collect::<Vec<_>>();
+        assert_eq!(runs(a), [("plain ".to_string(), false), ("bo".to_string(), true)]);
+        assert_eq!(runs(next.block), [("ld".to_string(), true), (" plain".to_string(), false)]);
+        p.backspace(next);
+        let runs = p.block(a).unwrap().runs().unwrap().iter().map(|r| (r.text.clone(), r.bold)).collect::<Vec<_>>();
+        assert_eq!(runs, [("plain ".to_string(), false), ("bold".to_string(), true), (" plain".to_string(), false)]);
+    }
+
+    #[test]
+    fn lists_headings_and_equations() {
+        let mut p = Paper::default();
+        let a = p.paragraph("item");
+        p.set_kind(a, Kind::ListItem { ordered: true });
+        let next = p.split_block(Pos::new(a, 4));
+        assert!(matches!(p.block(next.block).unwrap().kind, BlockKind::ListItem { ordered: true, level: 0, .. }));
+        // Enter on the empty item leaves the list.
+        assert_eq!(p.split_block(next), next);
+        assert!(matches!(p.block(next.block).unwrap().kind, BlockKind::Paragraph(_)));
+        p.indent(a, true);
+        assert!(matches!(p.block(a).unwrap().kind, BlockKind::ListItem { level: 1, .. }));
+        p.backspace(Pos::new(a, 0));
+        p.backspace(Pos::new(a, 0));
+        assert!(matches!(p.block(a).unwrap().kind, BlockKind::Paragraph(_)), "outdented, then out of the list");
+        // A paragraph holding a formula becomes an equation, and back.
+        let e = p.paragraph("$a = b$");
+        p.set_kind(e, Kind::Equation);
+        assert_eq!(p.block(e).unwrap().text(), "a = b");
+        assert_eq!(p.split_block(Pos::new(e, 5)), Pos::new(e, 6), "Enter breaks the equation's line");
+        p.set_kind(e, Kind::Heading { level: 2 });
+        assert_eq!(p.outline(), [(e, 2, "$a = b\n$".to_string())]);
+        // An emptied equation goes away with Backspace.
+        let q = p.equation("", "");
+        let at = p.backspace(Pos::new(q, 0));
+        assert_eq!((p.index_of(q), at.block), (None, e));
+    }
+
+    #[test]
+    fn blocks_and_labels() {
+        let (mut p, h, a, b) = paper();
+        let eq =
+            p.insert_block(Some(a), BlockKind::Equation { source: "x".into(), numbered: true, label: String::new() });
+        assert_eq!(p.blocks.iter().map(|b| b.id).collect::<Vec<_>>(), [h, a, eq, b]);
+        assert_eq!(p.free_label("eq"), "eq:1");
+        assert!(p.set_label(eq, "eq:1") && p.set_label(h, "sec:t"));
+        assert!(!p.set_label(h, "eq:1"), "a label names one block");
+        assert_eq!(p.free_label("eq"), "eq:2");
+        p.move_block(eq, true);
+        assert_eq!(p.index_of(eq), Some(1));
+        assert_eq!(p.text_between(Pos::new(h, 2), Pos::new(a, 5)), "tle\nx\nFirst");
+        // Backspace after an equation goes to its end without joining.
+        assert_eq!(p.backspace(Pos::new(a, 0)), Pos::new(eq, 1));
+        assert_eq!(p.blocks.len(), 4);
+        assert_eq!(p.remove_block(eq), Some(Pos::new(a, 0)));
+    }
+}

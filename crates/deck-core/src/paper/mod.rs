@@ -11,6 +11,7 @@
 //! notations, and `@label` refers to a labelled block (`@eq:dispersion`,
 //! `@fig:tank`, `@sec:method`).
 
+pub mod edit;
 pub mod layout;
 pub mod markdown;
 
