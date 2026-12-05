@@ -5,25 +5,35 @@
 **D**ecker is an **E**fficient, **C**ross-platform **K**eynote **E**ditor and **R**enderer.
 
 A free, fast, modern alternative to PowerPoint, written in Rust, for Linux and Windows.
-Python macros, a presenter mode, and a converter for PPTX files.
 
-Status: first draft. The document model (with build steps), the native format, an SVG
-renderer, Typst embedded for formulas, the PPTX converter and a Tauri application with an
-editor, a fullscreen audience window and a presenter view exist.
+- **Edit** slides with text, formulas and figures typeset by Typst, shapes, pictures, videos
+  and tables; themes and layouts; build steps.
+- **Write science**: notations and acronyms defined once, citations from a BibTeX file.
+- **Present** on a projector with a presenter view; `decker-viewer` does the same for any PDF.
+- **Exchange** with PowerPoint both ways; export PDF and Typst.
+- **Automate** with Python macros and a command-line converter.
+- In progress: a word processor for papers and reports, with LaTeX export (usable from the
+  command line today).
+
+Status: first draft, no release yet; build from source.
 
 Manual and API reference: https://gbegou.github.io/decker/ (built from `docs/` by mdBook and
-rustdoc, see `docs/src/development.md`).
+rustdoc, see `docs/src/development.md`). The manual is the reference for everything below.
 
-## Layout
+## Layout of the repository
 
-| Crate | Content |
+| Path | Content |
 | --- | --- |
-| `crates/deck-core` | Document model (`Deck` → `Slide` → text, image, shape), native format, SVG renderer |
-| `crates/deck-convert` | Command-line converter: PPTX import, PPTX export, SVG render |
+| `crates/deck-core` | Document model (`Deck` → `Slide` → elements), native format, SVG renderer, notations, bibliography, written documents |
+| `crates/deck-convert` | Library and command-line converter: PPTX import and export, PDF, Typst, SVG render, `.deckz`, LaTeX |
+| `crates/deck-typst` | Typst embedded: text, formulas, figures, PDF (feature `typst`) |
 | `crates/deck-present` | Show navigation and the audience and presenter windows, shared by the editor and the viewer |
 | `apps/shared` | Front-end of the presentation windows, shared by both apps |
 | `apps/deck-app` | Tauri application (Rust + Svelte): editor, audience window, presenter view |
 | `apps/deck-viewer` | A small second application: the same audience and presenter windows for any PDF |
+| `python/decker` | The Python package (`decker-slides`): build decks from data, write macros |
+| `docs` | The manual (mdBook) |
+| `examples` | A notation file, a LaTeX preamble to import, a written document |
 
 ## Native format
 
@@ -33,15 +43,18 @@ A deck is a folder `<name>.deck/`:
 talk.deck/
   deck.json     # the model, with a "version" field for migrations
   assets/       # images, referenced by deck-relative path
+  typst/        # optional: Typst modules, the bibliography
+  fonts/        # optional: fonts the deck carries
 ```
 
 Coordinates are in points (1/72 inch), origin at the top-left of the slide; a 16:9 slide is
-960 x 540 points. A single-file (zipped) variant is planned.
+960 x 540 points. A `.deckz` file is the same folder zipped, to send a deck as one file.
+See "The deck format" in the manual.
 
 ## Converter
 
 ```bash
-cargo build --release
+cargo build --release -p deck-convert --features typst
 ```
 
 ```bash
@@ -49,37 +62,25 @@ target/release/deck-convert import talk.pptx          # → talk.deck/
 ```
 
 ```bash
-target/release/deck-convert render talk.deck          # → talk.deck/svg/slideN.svg
+target/release/deck-convert export talk.deck -o out.pptx
 ```
 
 ```bash
-target/release/deck-convert export talk.deck -o out.pptx
+target/release/deck-convert pdf talk.deck             # → talk.pdf
+```
+
+```bash
+target/release/deck-convert render talk.deck          # → talk.deck/svg/slideN.svg
 ```
 
 ```bash
 target/release/deck-convert info talk.deck
 ```
 
-### What the PPTX import handles
-
-- Slide size and order, slide names, solid background colors, speaker notes.
-- Text: paragraphs with alignment and bullet level, runs with bold, italic, size, color and font.
-- Placeholders without an explicit position inherit it from the slide layout, then the master.
-  Body placeholders are bulleted, titles get 44 pt and subtitles 24 pt when the run sets no size
-  (the master's text styles are not read yet).
-- Pictures (png, jpeg, gif, bmp, svg, webp), copied into `assets/`.
-- Shapes: rectangles (and rounded variants), ellipses, lines and connectors, with solid fill,
-  outline and text. Other preset geometries are drawn as rectangles.
-- Groups, with their child-to-slide transform.
-
-Skipped, with a warning on stderr: tables, charts, SmartArt, embedded objects, gradients,
-theme colors, animations and transitions. The old binary `.ppt` format is not read; convert it
-with LibreOffice first (`soffice --headless --convert-to pptx`).
-
-### Export
-
-Writes a minimal package (one blank master and layout, a theme, notes) with every element as an
-explicit shape. Verified by re-importing with decker and by opening with python-pptx.
+The other commands (Typst export, slides copied between decks, `.deckz`, notations, written
+documents) are in "The converter command line" in the manual, and what the PowerPoint import
+and export carry in "Importing PowerPoint" and "Exporting". The old binary `.ppt` format is
+not read; convert it with LibreOffice first (`soffice --headless --convert-to pptx old.ppt`).
 
 ## Application
 
@@ -95,33 +96,31 @@ npm run tauri dev
 ```
 
 ```bash
-npm run tauri build      # installers in src-tauri/target/release/bundle
+npm run tauri build      # installers in target/release/bundle, at the workspace root
 ```
 
-Environment variables for scripts and tests: `DECKER_OPEN=<file.pptx or folder.deck>` opens a
-deck at startup, `DECKER_PRESENT=1` starts the presentation at once (`both` also opens the
-presenter window on a single monitor).
+Environment variables for scripts and tests: `DECKER_OPEN=<file.pptx, file.deckz or
+folder.deck>` opens a deck at startup, `DECKER_PRESENT=1` starts the presentation at once
+(`both` also opens the presenter window on a single monitor).
 
-Keys during a presentation: arrows, Page Up/Down, Space, Enter, Home, End, B (black screen),
-Escape (end).
+Keys during a presentation: arrows, Page Up/Down, Space, Enter, Backspace, Home, End, B (black
+screen), W (white screen), Escape (end); in the presenter view, P (pointer), D (pen), C
+(erase).
 
 ## Development
 
 ```bash
-cargo fmt --all -- --check && cargo clippy --all-targets -- -D warnings && cargo test
+cargo fmt --all -- --check && cargo clippy --workspace --all-features --all-targets -- -D warnings && cargo test --workspace --all-features
 ```
 
-The fixture `tests/fixtures/fixture.pptx` is generated by python-pptx; the tests import it
-and round-trip a deck through export and import.
+The other checks (Python, front end, end-to-end tests) and how the manual is built are in
+`docs/src/development.md`. Every change to the code comes with the matching change to the
+manual.
 
 ## Roadmap
 
-1. Typst as the text and math engine behind the renderer (LaTeX math through mitex); until
-   then formulas are drawn as their source.
-2. ~~Python macros~~: done as `python/decker`, run by the Python found on the machine (no interpreter linked); see the manual.
-3. Editor: styles (font, size, color, alignment), shapes and images, undo, step editing.
-4. PDF export from the SVG renderer; single-file `.deck` zip.
-5. Master text styles, theme colors and tables in the PPTX import; motion paths as steps.
+See `docs/src/roadmap.md`: the Python package on PyPI, and the word processor for written
+documents.
 
 ## Building without admin rights
 

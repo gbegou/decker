@@ -1,5 +1,8 @@
 # Exporting
 
+A deck leaves decker as a PDF, a PowerPoint file or a Typst project, from the **File** menu
+or from the [command line](converter.md).
+
 ## PDF
 
 **File ▸ Export PDF…** asks how the pages are made:
@@ -52,7 +55,9 @@ the speaker notes. On the slides:
   size changes as Grow/Shrink, turns as Spin, fill and text color changes as the Fill Color
   and Font Color emphasis effects; sections.
 
-What cannot be expressed is listed as warnings after the export: plan slides (exported as their current text). Without the Typst engine, formulas and figures go out as their source text.
+What cannot be expressed is listed as warnings after the export: plan slides (exported as
+their current text). In a build without Typst, formulas and figures go out as their source
+text. From the command line: `deck-convert export talk.deck`.
 
 ## Typst
 
@@ -64,8 +69,10 @@ talk-typst/
   main.typ        # one page per slide
   assets/         # the images the slides use
   fonts/          # DejaVu Sans and the deck's own fonts
-  notation.typ    # the deck's typst/ files: notations, bibliography
+  notation.typ    # the deck's typst/ files: modules, bibliography
   refs.bib
+  notations.toml  # the deck's notation file, and the module generated from it
+  notations.typ
 ```
 
 ```bash

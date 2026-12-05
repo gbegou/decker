@@ -25,8 +25,8 @@ img = deck.slides[0].add_image(figure, 500, 130)          # copied into assets/
 deck.save()
 ```
 
-Install the package from PyPI, where it is named `decker-slides` (it is imported as
-`decker`):
+On PyPI the package is named `decker-slides` (it is imported as `decker`). It is published
+with decker's releases; until the first one, install it from a checkout (below).
 
 ```bash
 pip install decker-slides
@@ -44,6 +44,9 @@ result saved to its `deck.json`:
 python -m decker run macro.py talk.deck --slide 3    # --dry-run to try without saving
 python -m decker info talk.deck
 ```
+
+`--slide` is the slide the macro sees as the current one (the first by default). The
+installed package also provides the same command as `decker-py`.
 
 The model is thin: `deck.data`, `slide.data` and `element.data` are the JSON dicts, so
 anything the helpers do not cover can be set directly, following [the deck format](format.md).
@@ -77,7 +80,7 @@ titles accept Typst markup. For anything else, write the Typst source yourself w
 
 ## Macros: scripts run from the editor
 
-The **Macros** section of the right panel lists the `.py` files of the deck's `scripts/`
+The **Macros** section of the side panel's **Slide** tab lists the `.py` files of the deck's `scripts/`
 folder, each with a run button, and **Run script…** runs any file. The script gets the
 open deck:
 
@@ -106,9 +109,9 @@ application; `DECKER_PYTHONPATH` overrides where it is looked for.
 
 | Object | Members |
 |---|---|
-| `decker` | `new(title, width, height)`, `load(path)`, `current()` |
-| `Deck` | `title`, `width`, `height`, `slides`, `slide`, `themes`, `layouts`, `theme`, `add_slide(layout=, at=, section=, subsection=)`, `layout(name)`, `placeholders(layout)` (resolved against the theme), `add_asset(path)`, `save(path=)`, `commit()`, `discard()` |
-| `Slide` | `index`, `elements`, `selected`, `layout`, `section`, `subsection`, `notes`, `background`, `add_text(...)`, `add_math(...)`, `add_shape(kind, ...)`, `add_image(path, x, y, w=, h=)`, `add_video(path, ..., play=, loop=, sound=)`, `add_figure(source, ...)`, `add_table(rows, ..., header=, columns=, size=, rules=)`, `add_plot(*series, ...)`, `add_bars(labels, values, ...)`, `add_outline(...)`, `add(dict)`, `duplicate()`, `remove()` |
+| `decker` | `new(title, width, height)`, `load(path)` (a deck folder or its `deck.json`), `current()`, `VERSION` (the format version written) |
+| `Deck` | `title`, `width`, `height`, `dir` (its folder), `data`, `slides`, `slide`, `themes`, `layouts`, `theme`, `add_slide(layout=, at=, section=, subsection=)`, `layout(name)`, `placeholders(layout)` (resolved against the theme), `add_asset(path)`, `save(path=)`, `commit()`, `discard()` |
+| `Slide` | `index`, `elements`, `selected`, `layout`, `section`, `subsection`, `notes`, `background`, `data`, `add_text(text, x, y, w, h, size=, bold=, italic=, color=, font=, align=, bullets=, placeholder=)`, `add_math(source, x, y, w, h, size=, color=)`, `add_shape(kind, x, y, w, h, fill=, stroke=, stroke_width=, text=, flip=)`, `add_image(path, x, y, w=, h=)`, `add_video(path, ..., play=, loop=, sound=)`, `add_figure(source, ...)`, `add_table(rows, ..., header=, columns=, size=, rules=)`, `add_plot(*series, ...)`, `add_bars(labels, values, ...)`, `add_outline(...)`, `add(dict)`, `duplicate()`, `remove()` |
 | `Series` | `Series(ys, xs=None, label=, mark=, style=)` |
 | `Element` | `name`, `kind`, `rect` (`x`, `y`, `w`, `h`, `move(dx, dy)`), `text`, `style(bold=, italic=, size=, color=, font=)`, `steps`, `appear(at)`, `disappear(at)`, `move_to(at, x=, y=, w=, h=)`, `color_at(at, "#RRGGBB")` (its text's color from click `at`), `remove()`, `data` |
 

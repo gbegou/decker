@@ -1,13 +1,17 @@
 # Tables
 
+A table is one element: a grid of text cells, typed in on the slide and arranged from the
+side panel.
+
 **+ Table** adds a three by three table with a header row on the theme's accent.
 
 - **Typing**: double-click a cell to type in it, with the caret, selection and styles of any
   text. Tab and Shift+Tab move to the next and previous cell, wrapping over rows.
 - **The panel** shows the cells as a grid of fields (one line per paragraph), adds or removes
-  rows and columns around the cell that has the focus, toggles the header row, sets the
-  focused cell's fill, and takes the relative column widths (`2 1 1` for a first column twice
-  as wide).
+  rows and columns around the cell that has the focus (**+ row ↑**, **+ row ↓**, **− row**,
+  **+ col ←**, **+ col →**, **− col**), toggles the **header row**, sets the focused cell's
+  fill (**cell fill**), and takes the relative **column widths** (`2 1 1` for a first column
+  twice as wide).
 - **Merged cells**: in the panel, **Merge →** joins the focused cell with the next one to
   its right, **Merge ↓** with the one below (repeat to span more), and **Split** undoes it.
   The texts of the joined cells are gathered in the merged one. Adding or removing a row or

@@ -24,7 +24,8 @@ from another deck.
 - Right-click a thumbnail, **Layout ▸**, and pick one (the list is grouped by theme). To give
   several slides the same layout, pick them first with Ctrl+click or Shift+click on their
   thumbnails.
-- The right panel shows the slide's layout, with a selector to change it. Changing it keeps
+- The **Slide** tab of the side panel shows the slide's layout, with a selector to change
+  it (**none** for no layout). Changing it keeps
   the slide's elements: the text boxes that fill a placeholder move to where the new layout
   puts it, and each placeholder the slide does not fill yet gets an empty text box, ready to
   type in. Adding a placeholder to a layout in the design view does the same on the slides
@@ -115,14 +116,13 @@ its theme; slides without a layout take the deck's first theme's.
   wherever one was set; the style bar's ⌀ buttons return to the inherited one.
 - The accent is the default highlight of the plan slide and the first swatch; the swatches
   appear as round buttons in the style bar.
-- The **Fonts and colors** section of the right panel edits, on a slide, the fonts and
-  colors of the slide's theme (its name is in the heading: a change restyles every slide of
-  that theme); in the theme editor, the theme's; in the layout editor, the layout's own,
-  blank fields taking the theme's.
-- Fonts: the bundled families are DejaVu Sans (default), Libertinus Serif, New Computer
-  Modern and DejaVu Sans Mono. Any `.ttf` or `.otf` file in the deck's `fonts/` folder is
-  loaded with the deck and listed by its family name, so a corporate font travels with the
-  deck and the PDF export embeds it. A missing family falls back to DejaVu Sans.
+- They are edited in the [design view](#the-design-view), in the **Fonts and colors**
+  section of the side panel: with a theme open, the theme's (a change restyles every slide
+  of that theme); with a layout open, the layout's own, blank fields taking the theme's.
+  **+** adds a swatch to the palette, **×** removes one, **⌀** returns a color to the
+  inherited one.
+- The fonts offered are the ones bundled with decker and those of the deck's `fonts/`
+  folder; see [Text](text.md#fonts).
 
 ## Variables
 
@@ -141,7 +141,7 @@ Corp.deck_layout/
   assets/       # its images
 ```
 
-**Load a layout from a file…** (right-click in the design view) reads such a folder into the current deck,
+**Load a layout from a file…** (right-click in the design view; pick the folder's `layout.json`) reads such a folder into the current deck,
 copying its images, under its name or a numbered one if the name is taken, and opens it for
 editing; it has no theme until one is chosen in its panel. A folder of `.deck_layout` folders
 is a layout library. The deck must have been saved once, so that images have a folder to be

@@ -1,5 +1,8 @@
 # Slides and sections
 
+How to add, order and group the slides of a deck, give it an outline, and write speaker
+notes.
+
 ## The thumbnail pane
 
 ![The menu of a thumbnail](images/screens/slide-menu.png)
@@ -10,9 +13,10 @@ The left column lists the slides. Click one to edit it.
   Sections move with the slide that starts them.
 - **Ctrl+click** thumbnails to pick several slides, **Shift+click** to pick a range; the
   menu of a picked thumbnail then acts on all of them (its layout).
-- **Right-click a thumbnail** for its menu: its layout, new slide or new plan slide after it, duplicate,
-  delete, and start or
-  remove a section or subsection there. A duplicate belongs to its original's section.
+- **Right-click a thumbnail** for its menu: **Layout ▸** (the slide's layout, or **No
+  layout**), **New slide after**, **New plan slide after**, **Duplicate**, **Delete**, and
+  start or remove a section or subsection there. A duplicate belongs to its original's
+  section.
 - **Right-click between or below thumbnails** to add a new slide, a new plan slide, a new
   section or a new subsection at that place. A section always starts at a slide, so a new section or
   subsection comes with its first slide, its name ready to type.
@@ -46,7 +50,9 @@ section the slide belongs to in bold and the others in gray, with the subsection
 current section under it (the current subsection in bold). The highlight follows the slide's
 position in the deck, so build the plan slide once, duplicate it and drag a copy to the start
 of each section: every copy marks its own section, and reordering slides keeps them right.
-Its size and colors are set in the style bar; the highlight defaults to the theme's accent.
+With the plan selected, the style bar sets its text size, the color of the **current**
+section and of the **others**, and whether the **subsections** are listed; the highlight
+defaults to the theme's accent.
 In PowerPoint export each copy becomes a plain text box with the text it shows.
 
 ## Speaker notes

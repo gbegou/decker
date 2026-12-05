@@ -15,19 +15,24 @@ signing out, or after unpinning and pinning decker again.
 ## Editing
 
 **Typed text stays invisible until another slide is shown.** Fixed in November 2026: update
-decker. (After each key, the caret briefly pointed past the end of the text; drawing it
-failed, which stopped the canvas from updating. It showed most when typing into an empty
-box.)
+decker. It showed most when typing into an empty box.
 
-**A figure shows as a dashed red box.** Typst could not compile it; the box shows the
+**A figure shows as a dashed box with an error message.** Typst could not compile it; the box shows the
 message. **A formula shows its source** instead of the result: the same, for formulas. In text, LaTeX's `\alpha` works but `\frac{a}{b}` does not: write `frac(a, b)` or
 `a/b`. See [Formulas and figures](formulas.md).
+
+**`@name` stays as typed.** It cites only a key of the deck's bibliography, and prints only
+an acronym of the deck's notations: check the key in **Edit bibliography…** or the name in
+**Manage notations…**, and that a tag filter does not leave the entry out. See
+[Citations and bibliography](citations.md) and [Notations and acronyms](notations.md).
 
 **A price shows as a formula.** Two `$` in one paragraph make a formula; write `\$` for a
 literal dollar.
 
-**A font is missing.** decker sees the system fonts plus those in the deck's `fonts/` folder.
-Put the `.ttf` or `.otf` there so the deck carries it to other machines.
+**A font is missing.** decker uses the fonts bundled with it plus those in the deck's
+`fonts/` folder, not the fonts installed on the machine, so that a deck looks the same
+everywhere. Put the `.ttf` or `.otf` file in `fonts/` and open the deck again; see
+[Text](text.md#fonts).
 
 **Text editing in place says it needs the Typst feature.** That build was made without
 Typst (`--no-default-features`); install a release build.

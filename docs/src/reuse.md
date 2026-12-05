@@ -1,5 +1,8 @@
 # Reusing work
 
+Taking elements, slides and layouts from one deck to another, and sending a deck as one
+file.
+
 ## Copy and paste
 
 Ctrl+C and Ctrl+V copy elements between slides, between layouts and slides, and between two
@@ -17,11 +20,12 @@ What is copied:
 - the slides, with their notes and build steps;
 - their images, into the destination's `assets/` under names that do not collide
   (`logo.png` becomes `logo-2.png` when taken);
-- the layouts they use, with the layouts' images, unless the destination already has a
-  layout of the same name, which is then used as is.
+- the layouts they use and their themes, with their images, unless the destination already
+  has a layout of the same name, which is then used as is.
 
-Not copied: the math preamble and the `typst/` files. When a copied formula needs a notation
-from the other deck, merge those by hand.
+Not copied: the Typst definitions (the preamble), the `typst/` files, the notation file and
+the bibliography. When a copied formula needs a definition or a notation from the other
+deck, bring those over by hand.
 
 From the command line:
 
@@ -34,7 +38,7 @@ deck-convert copy other.deck all talk.deck
 ## Reusing a layout
 
 A layout saves to a `.deck_layout` folder and loads into any deck; see
-[Layouts and themes](layouts.md#reusing-a-layout-deck_layout).
+[Themes and layouts](layouts.md#reusing-a-layout-deck_layout).
 
 ## Sending a deck as one file
 

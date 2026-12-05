@@ -41,14 +41,17 @@ from LaTeX and Typst. Next: the editor itself, then the preview with LaTeX.
 Stages, each merged when it works:
 
 1. A prototype answering the main risk: a 30-page document retypeset fast enough to type
-   in, with the caret placed across paragraphs and pages.
+   in, with the caret placed across paragraphs and pages. *Done.*
 2. The core editor: page view, headings, lists, styles, undo, outline, the Markdown file,
-   PDF export.
+   PDF export. *The Markdown file and the PDF are done; the editor is next.*
 3. Scientific content: numbered equations, figures and tables with captions,
-   cross-references, citations, notations.
-4. LaTeX export, checked by compiling it.
+   cross-references, citations, notations. *Done in the file, the PDF and the LaTeX export;
+   to come in the editor, with decker drawings as figures.*
+4. LaTeX export, checked by compiling it. *Done; headers and footers are not exported yet.*
 5. The preview with LaTeX; layouts imported and exported (Typst templates, LaTeX classes).
-6. Two columns, footnotes, appendices, more journal classes.
+   *Layouts are done; the preview is not. A Typst template applied as it is, instead of read
+   into a layout, is to come.*
+6. Two columns, footnotes, appendices, more journal classes. *Two columns are done.*
 7. Word export, then imports.
 
 Not planned at first: tracked changes and comments, collaborative editing, a full Word

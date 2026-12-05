@@ -28,6 +28,8 @@ inserts it. The side panel also shows the text, one paragraph per line.
 
 With a text box selected, the style bar above the canvas sets bold, italic, size, color,
 font, alignment and bullet level: of the selection while editing, else of the whole box.
+Its first label says which: **Sel.** (the selected characters), **Caret** (what is typed
+next) or **Box**.
 
 - **Horizontal alignment** (left, center, right, justified) belongs to paragraphs: while
   editing, it applies to the paragraphs the selection touches.
@@ -44,7 +46,8 @@ font, alignment and bullet level: of the selection while editing, else of the wh
   too (see [Themes and layouts](layouts.md)): boxes made from them start with it.
 
 Ctrl+B and Ctrl+I work too. The round swatches are the theme's palette; the ⌀ buttons return
-to the theme's default. The box's own fill and outline are set there as well.
+to the theme's default. The box's own fill and outline (**Fill**, **Line**) are set there as
+well.
 
 ## Formulas in text
 

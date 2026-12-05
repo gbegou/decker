@@ -14,7 +14,8 @@ pictures (see [the deck format](format.md)). From now on, **File ▸ Save** (Ctr
 
 The theme gives slides their placeholders, background and footer, like PowerPoint's slide
 master. Click **Design** in the header: the design view opens on the deck's theme. Click
-**+ Text** and type `{{section}} — {{slide}} / {{slides}}` in the new box; drag it to the
+**+ Text**, double-click the new box and replace its text with
+`{{section}} — {{slide}} / {{slides}}`; press Escape and drag the box to the
 bottom of the slide. Click **Close design view**: every slide of the theme shows the footer.
 For other arrangements (a title slide, two columns), right-click the theme in the design view
 and pick a **new layout**, then choose it in the Slide tab's **Layout** selector (or
@@ -41,7 +42,7 @@ Drag an image file from your file manager onto the slide; it lands where you dro
 its corner to resize it; edges snap to the slide and to the other elements.
 
 Click **+ Figure** for a plot drawn by Typst. The side panel shows its source; change the
-function, and the figure follows. See [Formulas and figures](formulas.md).
+points, and the figure follows. See [Formulas and figures](formulas.md).
 
 ## 5. Sections
 
@@ -52,8 +53,9 @@ slide after**: a slide listing the sections, the current one highlighted, kept u
 
 ## 6. Build steps
 
-Select the figure, and in the side panel's **Build steps** choose to make it appear on
-click 1. The slide still shows everything (**All**); **◀ ▶** under it show the slide at each click. See
+Select the figure, open the side panel's **Animations** tab and click **Appear on click**:
+the figure now appears on click 1. The slide still shows everything (**All**); **◀ ▶** under
+it show the slide at each click. See
 [Build steps](steps.md).
 
 ## 7. Notes
@@ -65,7 +67,7 @@ the presenter view and, if you want, in the PDF handout.
 
 Click **Present**. With a projector plugged in, the slides go fullscreen there and the
 presenter view (current and next slide, notes, timer) stays on your screen; with one screen,
-two windows open. Space or a click goes forward, Backspace back, B blacks out, Esc ends. See
+the slides fill it. Space or a click goes forward, Backspace back, B blacks out, Esc ends. See
 [Presenting with decker](presenting.md).
 
 ## 9. Share it

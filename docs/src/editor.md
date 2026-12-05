@@ -7,7 +7,7 @@ Before a deck is open, the window shows the logo with **New deck**, **Open file�
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────────┐
-│ ① File ▾  ② + Text  + Shape ▾  + Table  + Video…  + Figure    ↶ ↷ ?  Present │
+│ ① File ▾  ↶ ↷ ?  Slides|Design  ② + Text  + Shape ▾  + Table  …  Present ▾ │
 ├──────────┬──────────────────────────────────────────────┬──────────────────┤
 │ ③      « │ ④ Text · … │ Arrange · …   (one row)        │ ⑤ Element Slide  │
 │ thumb-   │ ┌──────────────────────────────────────────┐ │   Animations  ⟩  │
@@ -23,14 +23,17 @@ Before a deck is open, the window shows the logo with **New deck**, **Open file�
 ```
 
 1. **File** menu: new, open, save, insert slides from another deck, export (Ctrl+N,
-   Ctrl+O, Ctrl+S, Ctrl+Shift+S). On the right: undo, redo, **?** for the list of
-   [commands and keys](keys.md) (also **F1**), and **Present ▾** (from this slide, Shift+F5; from the first, F5).
-   A dot after **File** marks unsaved changes; New, Open and closing the window then ask
-   whether to save.
+   Ctrl+O, Ctrl+S, Ctrl+Shift+S). **Open file…** takes a PowerPoint file (`.pptx`, `.pptm`),
+   a single-file deck (`.deckz`) or a deck's `deck.json`; **Open .deck folder…** takes a deck
+   folder. A dot after **File** marks unsaved changes; New, Open and closing the window then
+   ask whether to save. Next to it: undo, redo, **?** for the list of
+   [commands and keys](keys.md) (also **F1**), and **Slides | Design**, which switches to the
+   [design view](layouts.md#the-design-view) of the themes and layouts: the header then holds
+   their commands (**+ Placeholder**, **Close design view**) and the left pane lists them.
 2. **Insert**: a text box (key T), a shape (key R for a rectangle; the menu also draws
-   freehand and Bézier paths), a table, a video, a figure. **Slides | Design** switches to the
-   [design view](layouts.md#the-design-view) of the themes and layouts, where the bar holds
-   their commands (placeholders, delete, **Close design view**) and the left pane their tree.
+   freehand and Bézier paths), a table, a video, a figure. With several elements selected,
+   **Group** appears here (and **Ungroup** for a group). At the right end, **Present ▾**
+   starts the presentation (from this slide, Shift+F5; from the first, F5).
 3. **The thumbnail pane**: one thumbnail per slide under its section headers. Click to go,
    drag to reorder; right-click a thumbnail to add, duplicate or delete slides or give them a
    layout, or between thumbnails to add a slide, a plan slide or a section; see
@@ -40,12 +43,15 @@ Before a deck is open, the window shows the logo with **New deck**, **Open file�
    **Arrange** (align, distribute, mirror, order, stroke); for a text box or a shape, whose
    text tools take the row, the arrange tools open from their **Arrange ▾** button, so the row always fits. Right-click an element for cut,
    copy, paste, duplicate (Ctrl+D), delete, order, group, rename and a quick appear or
-   disappear on the next click. Below it, **All ◀ ▶** switch between every element shown (the default,
-   for editing) and the slide at each click of its [build steps](steps.md).
+   disappear on the next click. Below it, on a slide with [build steps](steps.md), **All ◀ ▶**
+   switch between every element shown (the default, for editing) and the slide at each click.
 5. **The side panel**, in three tabs. **Element**: the selection's name, position and size
    and what belongs to its kind (crop for an image, playback for a video, cells for a table,
-   source for a formula, points for a path). **Slide** (**Layout** or **Theme** while editing
-   one): the slide's section, layout, fonts and colors and the macros. **Animations**: the
+   source for a formula, points for a path). **Slide**: the slide's section and layout, the
+   deck's [notations](notations.md), its Typst definitions and
+   [bibliography](citations.md), the [macros](python.md) and, after an import, its warnings.
+   In the design view this tab is named **Theme** or **Layout** and holds the placeholder
+   styles, the variables and the fonts and colors. **Animations**: the
    slide's [timeline](steps.md#the-timeline) and the selected element's steps. Selecting an
    element shows its tab, deselecting the slide's. **⟩** collapses the panel to a strip of
    its tabs; it collapses by itself when the window is narrower than 1250 pixels.

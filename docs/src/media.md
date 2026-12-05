@@ -1,5 +1,8 @@
 # Shapes, pictures and media
 
+What can be put on a slide besides text: shapes and drawn paths, pictures, videos and
+animated GIFs.
+
 ## Shapes
 
 **+ Shape** adds a rectangle, an ellipse, a line or an arrow in the theme's accent color. The
@@ -47,7 +50,7 @@ those are properties of the element, so two copies of one picture can be cropped
 
 ## Videos and animated GIFs
 
-Videos (`mp4`, `webm`, `mov`) and animated GIFs are added like pictures: dropped, pasted, or
+Videos (`mp4`, `webm`, `mov`, `m4v`, `ogv`) and animated GIFs are added like pictures: dropped, pasted, or
 picked with **+ Video…**. The panel sets:
 
 - when they play: as soon as they appear (on entering the slide, or at their appear step),

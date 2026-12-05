@@ -1,5 +1,7 @@
 # Arranging
 
+Selecting elements, then moving, resizing, rotating, aligning, ordering and grouping them.
+
 ![Two elements selected: the arrange tools in the row above the slide](images/screens/arrange.png)
 
 ## Selecting
@@ -7,7 +9,6 @@
 - Click an element to select it; Shift+click adds or removes one from the selection.
 - Drag on the empty slide: a rubber band selects every element it touches.
 - Click the empty slide to clear the selection; Delete removes the selected element.
-
 
 ### Names
 
@@ -50,8 +51,9 @@ button:
 
 ## Groups
 
-Shift+click several elements, then **Group** (Ctrl+G): they become one element that moves,
-resizes and animates together. **Ungroup** (Ctrl+Shift+G) takes it apart. PowerPoint groups
+Shift+click several elements, then **Group** in the header (Ctrl+G, or the right-click
+menu): they become one element that moves, resizes and animates together. **Ungroup**
+(Ctrl+Shift+G) takes it apart. PowerPoint groups
 import as groups, with their animations on the group.
 
 ## Copy, cut, paste, undo
@@ -59,6 +61,7 @@ import as groups, with their animations on the group.
 - Ctrl+C and Ctrl+X copy or cut the selected elements, Ctrl+V pastes them, slightly offset, on
   the current slide or layout, in this deck or in another running copy of decker. Within a
   deck pasted pictures share the file in `assets/`; across decks the file is copied once.
+- Ctrl+D duplicates the selection in one step.
 - Ctrl+Z undoes any edit of the deck and Ctrl+Y (or Ctrl+Shift+Z) redoes it, also from the
   ↶ ↷ toolbar buttons; a run of typing in one box counts as one step. Opening a deck clears
   the history; saving does not.

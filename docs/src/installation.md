@@ -1,5 +1,7 @@
 # Installation
 
+How to get decker running: from an installer, or built from source.
+
 Installers are published with each release for Windows (per-user, no admin rights needed) and
 Linux (`.deb` and AppImage), for decker and for [decker-viewer](viewer.md). Until the first
 release, build from source.
@@ -71,3 +73,4 @@ Environment variables help scripts and tests:
 | `DECKER_PRESENT=1` | Starts the presentation at once; `both` also opens the presenter window on a single monitor |
 | `DECKER_WINDOWED=1` | The audience window as a normal window instead of fullscreen, for debugging |
 | `DECKER_PYTHON` | The Python interpreter for [macros](python.md) |
+| `DECKER_PYTHONPATH` | Where the `decker` Python package is looked for, instead of the copy that comes with the application |

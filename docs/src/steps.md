@@ -36,8 +36,7 @@ appears", "Tank moves". To reorder:
 
 - drag an entry onto another click: it happens at that click, with the others there;
 - drag it onto the thin line between two clicks, or under the last one: it gets a click of its
-  own there, and the later clicks shift.
-
+  own there, and the later clicks shift;
 - drag it up or down within its click: the order in which the effects of that click play.
 
 Each entry says **when it starts**, as in PowerPoint and Google Slides:
@@ -49,8 +48,7 @@ Each entry says **when it starts**, as in PowerPoint and Google Slides:
 A step's delay adds to that. The first effect of a click starts on the click, except the
 first effect of a slide, which can start **with the slide**: it then plays by itself as soon
 as the slide is shown, as PowerPoint's "after previous" on a slide's first effect.
-Otherwise,
-choosing "with" or "after previous" for it joins it to the click before. Clicks that end up
+Otherwise, choosing "with" or "after previous" for it joins it to the click before. Clicks that end up
 empty are removed, so the clicks stay numbered 1, 2, 3… An entry's click selects its element;
 a row's ▶ shows the slide at that click.
 
@@ -65,7 +63,8 @@ Slides with animation carry a ★ next to their number in the thumbnail pane.
 
 Select an element: the **Animations** tab lists its steps, one line each ("Click 1 · appears
 · 0.3 s"), and offers **Appear on click**, **Disappear on click** and, for an element with text,
-**+ Text color** (pick the color in the new step). Open a line for its
+**+ Text color** (pick the color in the new step). The right-click menu of an element has
+the quick **Appear on next click** and **Disappear on next click**. Open a line for its
 details: when it starts, its visibility, position, size, rotation, fill, text color,
 duration, delay and easing; **view** shows that click. The hide at the start that "appear" implies is not listed.
 Viewing a click (not **All**), dragging, resizing or rotating an element sets where it is at

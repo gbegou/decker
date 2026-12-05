@@ -18,16 +18,18 @@ color.
 A formula larger than its box is scaled down to fit. When the engine reports an error, the
 source is shown instead, in monospace.
 
-## Your own notations
+## Typst definitions of your own
 
-A deck carries its notations, so it renders identically on every machine:
+A deck carries its definitions, so it renders identically on every machine. (For notations
+kept in a file with their description, units and acronyms, and their LaTeX side, see
+[Notations and acronyms](notations.md).)
 
 - `math_preamble` in `deck.json` is Typst code prepended to every formula, figure and
   text: `#let` definitions, `#import` statements. The **Slide** tab's **Typst** section
-  edits it (**notations**).
+  edits it, in the field **notations (preamble)**.
 - The `.typ` files in the deck folder's `typst/` directory are importable by name.
   **Import notations (.typ)…** in that section copies a Typst module of yours into
-  `typst/` and adds `#import "name.typ": *` to the notations, so its definitions work in
+  `typst/` and adds `#import "name.typ": *` to the preamble, so its definitions work in
   every formula at once (the deck must have been saved once). With **as a prefix** checked,
   the module is imported behind its file name instead (`#import "blq.typ"`): its `thickness`
   is then `blq.thickness`, which keeps short names from clashing between modules.
@@ -79,8 +81,9 @@ an SVG picture.
 
 ## Without Typst
 
-Embedding Typst adds about 30 MiB to the application. A build without it wraps text by an
-estimate and shows formula sources instead of formulas:
+This concerns those who build decker themselves. Embedding Typst adds about 30 MiB to the
+application. A build without it wraps text by an estimate and shows formula sources instead
+of formulas:
 
 ```bash
 cargo build -p deck-app --no-default-features

@@ -6,7 +6,8 @@ class a journal or an institution asks for.
 
 > **In progress.** What is described here works today from the
 > [command line](converter.md): the file format, the PDF, the LaTeX export and the layouts. The
-> editor (a page view to type in) is the next step; see the [roadmap](roadmap.md).
+> editor (a page view to type in) is the next step; see the [roadmap](roadmap.md). Until then
+> a document is written in a text editor.
 
 ## A document is a folder
 
@@ -14,9 +15,10 @@ class a journal or an institution asks for.
 report/
   paper.md          the text
   assets/           pictures
-  figures/          drawings and Typst figures
-  typst/            the bibliography (.bib), Typst modules, a template
-  notations.toml    notations and acronyms, as in a deck
+  figures/          Typst figures (drawings made with decker are planned)
+  typst/            the bibliography (.bib) and Typst modules
+  fonts/            optional: .ttf and .otf files usable by name
+  notations.toml    optional: notations and acronyms, as in a deck
 ```
 
 `examples/report` in the repository is a small one to try:
@@ -26,10 +28,15 @@ deck-convert paper-pdf examples/report -o report.pdf
 deck-convert paper-latex examples/report -o report-latex
 ```
 
+Without `-o`, the PDF is written next to the folder under its name (`report.pdf`) and the
+LaTeX project into `report-latex/`. The PDF needs a `deck-convert` built with Typst (see
+[The converter command line](converter.md)).
+
 ## The text: `paper.md`
 
 The file is readable and made to be compared between versions: one paragraph is one line. It
-looks like Markdown, but it is decker's own format, with maths in **Typst** syntax.
+looks like Markdown, but it is decker's own format, with maths in **Typst** syntax, so other
+Markdown tools will not render its formulas.
 
 ```markdown
 +++
@@ -66,32 +73,56 @@ Table: Measured speeds. {#tab:speeds}
 See @eq:dispersion, @fig:tank and @tab:speeds, as in @sec:intro.
 ```
 
-**The title block** is TOML between two `+++` lines: `title`, `date`, `language`, `keywords`,
-`affiliations`, `abstract`, `math_preamble` (Typst code every formula starts with), then the
-`[[authors]]` (`name`, `affiliations` as positions in the list, counted from 0, `email`,
-`corresponding`), `[layout]` (only what differs from the default layout), `[bibliography]`
-(`file`, `style`) and `[notations]` (`language`, `tags`).
+### The title block
 
-**Blocks** are separated by an empty line:
+The file starts with a title block in TOML between two `+++` lines. Every key is optional.
+
+| Key | Holds |
+|---|---|
+| `title`, `date` | The title; the date as it is printed |
+| `language` | The language of the text (`en`, `fr`…): hyphenation, and the language of the notations |
+| `keywords`, `affiliations` | Lists of texts |
+| `abstract` | The abstract: text as in a paragraph (inline maths, citations) |
+| `math_preamble` | Typst code every formula starts with: your own `#let` definitions |
+| `[[authors]]` | One per author: `name`, `affiliations` (positions in the list above, counted from 0), `email`, `corresponding` |
+| `[layout]` | The [layout](#layouts), only where it differs from the default one |
+| `[bibliography]` | `file` (a file of `typst/`, such as `refs.bib`) and `style` (`ieee` by default; the [styles of a deck](citations.md#style)) |
+| `[notations]` | How the document uses `notations.toml`: `language`, `tags` (see [Notations and acronyms](notations.md)) |
+
+### Blocks
+
+Blocks are separated by an empty line:
 
 | Block | Written as |
 |---|---|
-| Heading | `# Title`, `## Title`…; `{-}` for no number, `{#sec:name}` for a label |
-| Paragraph | one line of text; `{align=center}` on the line before it for another alignment |
+| Heading | `# Title`, `## Title`…; `{-}` after the title for no number, `{#sec:name}` for a label, `{- #sec:name}` for both |
+| Paragraph | one line of text; a line `{align=center}` (or `right`, `justify`) before it for another alignment |
 | List item | `- text` or `1. text`, two spaces deeper per level |
 | Equation | `$$ source $$ {#eq:name}`; several lines between two `$$` lines; `{-}` for no number |
-| Figure | `![caption](file){#fig:name width=60%}` |
-| Table | a table with `|`, then `Table: caption {#tab:name}` on the next line |
-| Raw Typst | a fenced block ` ```typst `, optionally followed by a ` ```latex ` block: its LaTeX counterpart |
+| Figure | `![caption](file){#fig:name width=60%}`; the width is a share of the text width |
+| Table | rows written with `\|`, a row of dashes under the header row, then `Table: caption {#tab:name}` on the next line |
+| Raw Typst | a fenced block ` ```typst `, optionally followed by a ` ```latex ` block: what the LaTeX export writes in its place |
 
-**In the text**: `**bold**`, `*italic*`, `[text]{color=#FF0000 size=14 font="Fira Sans"}` for
-other styles, `$…$` for inline maths in Typst syntax. `@name` refers to a labelled block
-(Section 1, Figure 2, Table 3, an equation's number), cites a key of the bibliography, or
-prints an acronym of the notations, as on slides. A backslash makes the next character plain
-(`\*`, `\$`, `\#` at the start of a line).
+Reading is forgiving of what a hand leaves in a file: a paragraph wrapped over several lines is
+one paragraph, `*` and `+` also start list items, lists may be indented by four spaces, and a
+file without a title block is read as text alone. Only a title block that is not TOML, or not
+closed, is an error.
 
-Figures are files: a picture (PNG, JPEG, PDF, SVG) or a Typst source (`figures/plot.typ`).
-decker drawings (`.fig.json`) are planned.
+### In the text
+
+- `**bold**` and `*italic*`; `[text]{color=#FF0000 size=14 font="Fira Sans"}` for other
+  styles.
+- `$…$` is inline maths in Typst syntax.
+- `@name` refers to a labelled block (it prints Section 1, Figure 2, Table 3 or Equation 1),
+  cites a key of the bibliography, or prints an acronym of the notations, as on slides. The
+  references are listed at the end of the document when it cites.
+- A backslash makes the next character plain: `\*`, `\$`, or `\#` at the start of a line.
+
+### Figures
+
+A figure is a file of the folder: a picture (PNG, JPEG, PDF, SVG) or a Typst source
+(`figures/plot.typ`). Drawings made with decker (`.fig.json`) are planned: for now such a
+figure shows as a frame with its file name.
 
 ## Layouts
 
@@ -102,7 +133,8 @@ spacing, heading numbers and sizes, running header and footer. Five are built in
 deck-convert paper-layout
 ```
 
-`A4 article`, `US Letter article`, `Two-column article`, `Technical report` and `JFM`.
+lists them: `A4 article` (the default), `US Letter article`, `Two-column article`,
+`Technical report` and `JFM`.
 
 Layouts travel **to and from LaTeX and Typst**, for technical reports as well as journals:
 
@@ -121,10 +153,12 @@ deck-convert paper-layout report/ -o layout.tex
 deck-convert paper-layout report/ -o template.typ
 ```
 
-What a format cannot say is listed as notes when reading. From LaTeX, decker reads the class
-and its options, `geometry`, the usual lengths, line spacing (`setspace`, `\linespread`), font
-packages, heading definitions (`titlesec`, KOMA, memoir) and page styles; from Typst, the
-`set` and `show` rules of the template (page, text, par, heading, columns).
+`--into` replaces the `[layout]` of the document's `paper.md`. What a format cannot say is
+listed as notes when reading. From LaTeX, decker reads the class and its options, `geometry`,
+the usual lengths, line spacing (`setspace`, `\linespread`), font packages, heading
+definitions (`titlesec`, KOMA, memoir) and whether pages are numbered (headers and footers set
+with `fancyhdr` are not kept); from Typst, the `set` and `show` rules of the template (page,
+text, par, heading, columns).
 
 **A journal's or an institution's class** (anything but `article`, `report`, `book`, KOMA or
 memoir) is kept as it is: the layout remembers the class, its options and the preamble, and the
@@ -138,6 +172,48 @@ A written Typst template (`-o template.typ`) is usable outside decker:
 #show: template.with(title: [A title], authors: ("A. Author",), abstract: [Text.])
 ```
 
+### The layout in `paper.md`
+
+`[layout]` holds only the settings that differ from the default layout (A4, 25 mm margins,
+11 pt, one column). Lengths are in points (1/72 inch).
+
+```toml
+[layout]
+name = "My report"
+columns = 2
+size = 10.0
+
+[layout.margins]
+top = 50.0
+
+[layout.header]
+left = "{title}"
+right = "{section}"
+
+[layout.footer]
+center = "{page} / {pages}"
+```
+
+| Key | Sets |
+|---|---|
+| `name` | The layout's name |
+| `width`, `height`, `[layout.margins]` (`top`, `bottom`, `left`, `right`) | The page and its margins |
+| `columns`, `gutter` | One or two columns, and the gap between them |
+| `font`, `font_fallback`, `size` | The text font, the fonts tried when it is missing, the text size |
+| `leading`, `par_spacing` | The space between lines and between paragraphs, as multiples of the text size |
+| `justify`, `indent` | Justified text; the indent of a paragraph's first line (0: paragraphs are spaced instead) |
+| `heading_numbers`, `heading_numbering` | Whether headings are numbered, and how: `1.1`, `1.1.`, `I.A.1`, `A.1` |
+| `heading_font`, `heading_sizes`, `heading_bold`, `heading_above`, `heading_below` | The headings: font, sizes of levels 1 to 3, weight, space above and below |
+| `page_numbers` | Page numbers at the foot |
+| `[layout.header]`, `[layout.footer]` (`left`, `center`, `right`) | The running header (every page but the first) and footer. `{title}`, `{authors}`, `{section}`, `{page}` and `{pages}` are filled in. A footer replaces the page number: write `{page}` in it |
+| `table_caption_above` | A table's caption above it (a figure's is always below) |
+| `equations_by_section` | Equations numbered (2.1), (2.2)… within sections |
+| `[layout.latex_class]` (`name`, `options`, `preamble`) | The LaTeX class the layout stands for |
+
+Fonts are the ones bundled with decker (see [Text](text.md#fonts)) and those of the
+document's `fonts/` folder; a font that is not there falls back on the next of
+`font_fallback`.
+
 ## LaTeX export
 
 `deck-convert paper-latex report/ -o report-latex` writes `main.tex`, the bibliography, the
@@ -149,11 +225,22 @@ then `pdflatex main` twice.
   commands of `notations.tex` (`velocity` → `\velocity`, `blq.thickness` → `\blqthickness`).
   A formula that cannot be converted is reported and written as its source.
 - **References** are `\ref` with their name (`Section~\ref{…}`), `\eqref` for equations;
-  citations are `\cite`, or natbib's `\citep` where the class or the style wants it.
-- **Figures**: pictures are copied; SVG and Typst figures are converted to PDF.
+  citations are `\cite`, or natbib's `\citep` where the class or the style wants it
+  (author–date styles such as APA).
+- **Figures**: PNG, JPEG, PDF and EPS pictures are copied; SVG pictures and Typst figures
+  are converted to PDF (by a `deck-convert` built with Typst).
 - **Classes**: `article` and the standard classes; `jfm` as an example of a journal class
   (title block with `\aff`, natbib). Other class names are written like `article` under their
   name: tell us which ones you use.
 
-A few things to know: Typst writes `epsilon` and `phi` as ε and φ, so they become
-`\varepsilon` and `\varphi`; headers and footers of a layout are not exported to LaTeX yet.
+Everything that could not be carried is listed as a warning. A few things to know:
+
+- Typst writes `epsilon` and `phi` as ε and φ, so they become `\varepsilon` and `\varphi`.
+- The headers and footers of a layout are not exported to LaTeX yet.
+- The `math_preamble` is not exported: define the same commands in the LaTeX preamble (the
+  layout's `latex_class` has a `preamble` for that).
+- A raw Typst block without a ` ```latex ` counterpart is written as a comment.
+- A bibliography in Typst's own format (`.yml`) is not listed: BibTeX reads `.bib` files.
+- The font of a styled piece of text (`font="…"`) is not exported, except a monospace one
+  (`\texttt`); its color is, and its size as the nearest LaTeX size (`\small`, `\large`…).
+- Drawings made with decker (`.fig.json`) are not exported yet: a frame takes their place.
