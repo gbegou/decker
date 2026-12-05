@@ -976,12 +976,14 @@ dependencies = [
  "anyhow",
  "base64 0.22.1",
  "clap",
+ "codex",
  "deck-core",
  "deck-typst",
  "roxmltree",
  "serde",
  "serde_json",
  "tex2typst-rs",
+ "typst-syntax",
  "zip",
 ]
 
