@@ -39,8 +39,11 @@ const MM: f64 = 72.0 / 25.4;
 /// the height of the capital letters of a text font.
 const CAP: f64 = 0.67;
 
+/// A paper: its LaTeX name, its usual one, its width and height.
+type Paper = (&'static str, &'static str, f64, f64);
+
 /// The paper sizes LaTeX names, upright, in millimetres.
-const PAPERS: &[(&str, &str, f64, f64)] = &[
+const PAPERS: &[Paper] = &[
     ("a4", "A4", 210.0, 297.0),
     ("letter", "Letter", 215.9, 279.4),
     ("a5", "A5", 148.0, 210.0),
@@ -102,7 +105,7 @@ const FONTS: &[FontEntry] = &[
     FontEntry {
         name: "TeX Gyre Termes",
         aliases: &["times", "times new roman", "nimbus roman", "nimbus roman no9 l", "liberation serif", "termes"],
-        setup: "\\usepackage{newtxtext,newtxmath}",
+        setup: "\\IfFileExists{newtxtext.sty}{\\usepackage{newtxtext,newtxmath}}{\\usepackage{mathptmx}}",
         packages: &["newtxtext", "newtx", "mathptmx", "times", "txfonts", "tgtermes", "mathptm"],
         sans: false,
         nfss: Some("ptm"),
@@ -110,7 +113,7 @@ const FONTS: &[FontEntry] = &[
     FontEntry {
         name: "TeX Gyre Pagella",
         aliases: &["palatino", "palatino linotype", "book antiqua", "pagella", "urw palladio l", "palladio"],
-        setup: "\\usepackage{newpxtext,newpxmath}",
+        setup: "\\IfFileExists{newpxtext.sty}{\\usepackage{newpxtext,newpxmath}}{\\usepackage{mathpazo}}",
         packages: &["newpxtext", "newpx", "palatino", "mathpazo", "pxfonts", "tgpagella", "mathpple"],
         sans: false,
         nfss: Some("ppl"),
@@ -367,6 +370,7 @@ const QUIET_PACKAGES: &[&str] = &[
     "lipsum",
     "blindtext",
     "iftex",
+    "fix-cm",
     "ifpdf",
     "ifxetex",
     "ifluatex",
@@ -511,7 +515,7 @@ fn paper_size(name: &str) -> Option<(f64, f64)> {
 }
 
 /// The paper a page is, and whether it lies on its side.
-fn paper_of(width: f64, height: f64) -> Option<(&'static (&'static str, &'static str, f64, f64), bool)> {
+fn paper_of(width: f64, height: f64) -> Option<(&'static Paper, bool)> {
     let near = |a: f64, b: f64| (a - b).abs() < 1.0;
     PAPERS.iter().find_map(|p| {
         let (w, h) = (p.2 * MM, p.3 * MM);
@@ -600,6 +604,13 @@ pub fn to_latex(layout: &Layout) -> String {
         options.push("twocolumn".into());
     }
     options.extend(extra.iter().filter(|o| !is_layout_option(o)).map(|o| o.trim().to_string()));
+    let font = layout.font.as_deref().map(one_line).filter(|f| !f.is_empty());
+    if family == Family::Koma && layout.indent <= 0.0 {
+        options.push("parskip=half".into());
+    }
+    // Computer Modern, of the text or of its formulas, only comes in a few
+    // sizes without this.
+    out += "\\RequirePackage{fix-cm}\n";
     out += &document_class(class_name, &options);
 
     // The page.
@@ -623,7 +634,7 @@ pub fn to_latex(layout: &Layout) -> String {
     }
 
     // The text: font, size, line spacing.
-    out += &font_setup(layout.font.as_deref());
+    out += &font_setup(font.as_deref());
     let exact = (size - f64::from(n)).abs() > 0.05;
     if exact {
         out += "% The text size, which the class has no option for.\n";
@@ -646,7 +657,7 @@ pub fn to_latex(layout: &Layout) -> String {
     }
     if layout.indent > 0.0 {
         out += &format!("\\setlength{{\\parindent}}{{{}}}\n", bp(layout.indent));
-    } else {
+    } else if family != Family::Koma {
         out += "\\usepackage{parskip}\n";
     }
 
@@ -673,10 +684,10 @@ fn push_block(out: &mut String, block: &str) {
 
 /// The preamble lines that set the text font.
 fn font_setup(font: Option<&str>) -> String {
-    let Some(font) = font.map(one_line).filter(|f| !f.is_empty()) else {
+    let Some(font) = font else {
         return "% decker: font = default\n".into();
     };
-    match font_entry(&font) {
+    match font_entry(font) {
         Some(entry) => {
             let mut out = format!("\\usepackage[T1]{{fontenc}}\n{}\n", entry.setup);
             if entry.name != font {
@@ -1981,6 +1992,14 @@ impl<'a> Importer<'a> {
                 let file = sc.group().unwrap_or_else(|| sc.assigned());
                 self.note(format!("The file \"{}\" the preamble reads was not looked at.", file.trim()));
             }
+            // What is done when the file exists is read as if it were there.
+            "IfFileExists" => {
+                sc.group();
+                sc.skip_space();
+                if sc.peek() == Some('{') {
+                    sc.bump();
+                }
+            }
             "begin" => {
                 if sc.group().is_some_and(|e| e.trim() == "document") {
                     return false;
@@ -2436,6 +2455,7 @@ mod tests {
     #[test]
     fn export_of_the_default_layout() {
         let expected = r"% decker: layout = A4 article
+\RequirePackage{fix-cm}
 \documentclass[11pt,a4paper]{article}
 % The page and its margins (bp is the layout's point, 1/72 in).
 \usepackage[paperwidth=595.28bp,paperheight=841.89bp,left=70.87bp,right=70.87bp,top=70.87bp,bottom=70.87bp]{geometry}
@@ -2458,11 +2478,12 @@ mod tests {
         let two = to_latex(&layouts[1]);
         let lines: Vec<&str> = two.lines().collect();
         for expected in [
+            r"\RequirePackage{fix-cm}",
             r"\documentclass[10pt,letterpaper,twocolumn]{article}",
             r"\usepackage[paperwidth=612bp,paperheight=792bp,left=45bp,right=50bp,top=54bp,bottom=72bp]{geometry}",
             r"\setlength{\columnsep}{20bp}",
             r"\usepackage[T1]{fontenc}",
-            r"\usepackage{newtxtext,newtxmath}",
+            r"\IfFileExists{newtxtext.sty}{\usepackage{newtxtext,newtxmath}}{\usepackage{mathptmx}}",
             r"% decker: font = Times New Roman",
             r"\linespread{1.0205}",
             r"\raggedright",
@@ -2499,6 +2520,7 @@ mod tests {
         assert!(report.contains("\\documentclass[11pt,a4paper,twoside]{report}\n"));
         assert!(report.contains("\\setcounter{secnumdepth}{-1}\n"));
         let koma = to_latex(&layouts[5]);
+        assert!(koma.contains("\\documentclass[10pt,a4paper,parskip=half]{scrartcl}\n") && !koma.contains("{parskip}"));
         assert!(koma.contains("\\setkomafont{section}{\\normalfont\\fontsize{14bp}{16.8bp}\\selectfont\\bfseries}\n"));
         assert!(koma.contains("\\renewcommand{\\familydefault}{\\sfdefault}\n"));
         let memoir = to_latex(&layouts[6]);
@@ -2863,7 +2885,7 @@ University Press\aff{2}DAMTP, Centre for Mathematical Sciences}
         assert_eq!(layout.heading_font, None);
         assert_eq!(layout.latex_class.as_ref().map(|c| c.name.as_str()), Some("scrreprt"));
         let exported = to_latex(&layout);
-        assert!(exported.contains("\\documentclass[12pt,a4paper]{scrreprt}\n"));
+        assert!(exported.contains("\\documentclass[12pt,a4paper,parskip=half]{scrreprt}\n"));
         assert!(exported.contains("\\usepackage[sfdefault]{roboto}\n"));
         same_look(&import(&exported).0, &layout);
     }
@@ -3002,6 +3024,8 @@ University Press\aff{2}DAMTP, Centre for Mathematical Sciences}
                 continue;
             }
             assert!(run.status.success(), "{} does not compile:\n{source}\n{log}", layout.name);
+            // The sizes asked for are the sizes set.
+            assert!(!log.contains("Size substitutions"), "{}: sizes were replaced:\n{source}\n{log}", layout.name);
             compiled += 1;
         }
         eprintln!("{compiled} of {} exported preambles compiled with pdflatex", layouts.len());
