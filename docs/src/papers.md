@@ -4,10 +4,52 @@ decker is growing a word processor for papers and technical reports, beside the 
 A document is typeset by Typst for the screen and the PDF, and exported to **LaTeX** with the
 class a journal or an institution asks for.
 
-> **In progress.** What is described here works today from the
-> [command line](converter.md): the file format, the PDF, the LaTeX export and the layouts. The
-> editor (a page view to type in) is the next step; see the [roadmap](roadmap.md). Until then
-> a document is written in a text editor.
+> **In progress.** The editor types, styles and lays out a document, and exports it; the
+> file format, the PDF, the LaTeX export and the layouts also work from the
+> [command line](converter.md). What is still to come is listed in the [roadmap](roadmap.md).
+
+## The editor
+
+**File ▸ New document** (or **New document** on the start screen) opens a written document in
+place of the slides; **File ▸ Open document…** takes the `paper.md` of a document's folder,
+and **Open .deck folder…** recognises a folder that holds one. **File ▸ Close document**
+goes back to the presentations.
+
+The pages are shown as they will print: Typst typesets them again after every keystroke.
+Click in the text and type.
+
+| Key | What it does |
+| --- | --- |
+| Arrows, Home, End | Move the caret; with Ctrl, by word and to the ends of the text |
+| Shift + a move | Select; a double click selects a word, a triple click the block |
+| Enter | A new paragraph; after a section title, a paragraph; on an empty list item, out of the list |
+| Backspace at the start of a block | Joins it to the one before (a title or a list item first becomes a paragraph) |
+| Tab, Shift+Tab | In a list: one level deeper, or back |
+| Ctrl+B, Ctrl+I | Bold, italic |
+| Ctrl+Alt+1, 2, 3, Ctrl+Alt+0 | Section, subsection, subsubsection; back to a paragraph |
+| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste (as plain text; pasted lines become paragraphs) |
+| Ctrl+Z, Ctrl+Y | Undo, redo: a word typed is one step |
+| Ctrl+S, Ctrl+Shift+S | Save, save as |
+
+In the text, `$x^2$` is a formula, `@eq:dispersion` a reference to a labelled block and
+`@key` a citation, as in the file (see [In the text](#in-the-text)).
+
+The toolbar's first menu says what the block under the caret is and changes it: paragraph,
+section, subsection, list, equation. **Equation**, **Figure**, **Table** and **Typst** add a
+block after the caret. These blocks are selected with a click and changed in the **Block**
+tab on the right: the source of an equation (Typst math, typeset as you type), a figure's
+file, width and caption, a table's cells, the label `@…` refers to, the numbering. A block
+Typst cannot typeset is shown as its source with the error, and listed under **Problems**
+in the outline.
+
+The **Document** tab holds the title block (title, authors and their affiliations, abstract,
+keywords, date, language), and the **Layout** tab the layout: one of the built-in ones, or
+your own page size, margins, columns, font, headings and running heads. The outline on the
+left lists the sections with their pages; a click goes there.
+
+A new document is kept in a working folder until **Save as…** gives it a folder of its own:
+its pictures are copied along. **File ▸ Export** writes a PDF, a LaTeX project (see
+[LaTeX export](#latex-export)) or a copy of the Markdown file.
 
 ## A document is a folder
 

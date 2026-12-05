@@ -1,0 +1,139 @@
+"""End-to-end tests of the written-document editor (see test_editor.py for
+how they run)."""
+import os
+import shutil
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path.insert(0, str(HERE))
+import decker_app  # noqa: E402
+from decker_app import CTRL, SHIFT  # noqa: E402
+
+APP = os.environ.get("DECKER_APP", str(ROOT / "target" / "debug" / "deck-app"))
+LEFT, RIGHT, END, HOME, ENTER, BACKSPACE = "", "", "", "", "", ""
+
+
+class PaperTest(unittest.TestCase):
+    """Each test starts the app on a fresh copy of the example report."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name) / "report"
+        shutil.copytree(ROOT / "examples" / "report", self.dir)
+        self.driver = decker_app.Driver(str(self.dir))
+        self.addCleanup(self.driver.close)
+        self.addCleanup(self.tmp.cleanup)
+        self.p = decker_app.Paper(APP)
+        self.addCleanup(self.p.s.quit)
+
+    def index(self, kind: str, nth: int = 0) -> int:
+        return [i for i, b in enumerate(self.p.blocks()) if b["kind"] == kind][nth]
+
+    def text(self, block: int) -> str:
+        return self.p.s.call("paper_text", {"from": {"block": self.p.blocks()[block]["id"], "offset": 0},
+                                            "to": {"block": self.p.blocks()[block]["id"], "offset": 100000}})
+
+
+class Writing(PaperTest):
+    def test_typing_selecting_and_undoing(self):
+        p = self.p
+        first = self.index("paragraph")
+        before = self.text(first)
+        count = len(p.blocks())
+        p.click_text(first, 0)
+        p.type("Hi! ")
+        self.assertEqual(self.text(first), "Hi! " + before)
+        self.assertTrue(p.view()["dirty"])
+        # Enter splits the paragraph, Backspace joins it again.
+        p.keys(ENTER)
+        self.assertEqual((len(p.blocks()), self.text(first), self.text(first + 1)), (count + 1, "Hi! ", before))
+        p.keys(BACKSPACE)
+        self.assertEqual((len(p.blocks()), self.text(first)), (count, "Hi! " + before))
+        # Shift+arrows select, typing replaces the selection.
+        p.keys(HOME)
+        p.chord(SHIFT, RIGHT)
+        p.chord(SHIFT, RIGHT)
+        self.assertEqual(p.s.js("return document.querySelectorAll('.selection-mark').length"), 1)
+        p.type("Oh")
+        self.assertEqual(self.text(first), "Oh! " + before)
+        # A double click selects a word; Ctrl+B makes it bold in the page.
+        p.click_text(first, 0, clicks=2)
+        p.chord(CTRL, "b")
+        self.assertTrue(p.s.js("return document.querySelector('button[aria-label=Bold]').classList.contains('on')"))
+        # Undo steps back through all of it.
+        for _ in range(12):
+            p.chord(CTRL, "z")
+        self.assertEqual(self.text(first), before)
+        self.assertFalse(p.view()["can_undo"])
+
+    def test_blocks_layout_and_saving(self):
+        p = self.p
+        # A click on an equation selects it: its source is typed in the panel.
+        eq = self.index("equation")
+        p.click_text(eq)
+        self.assertEqual(p.s.js("return document.activeElement.className"), "source svelte-" + p.s.js(
+            "return document.activeElement.className.split('svelte-')[1]"))
+        p.keys(END)
+        p.type(" + 1")
+        time.sleep(0.6)
+        self.assertTrue(p.blocks()[eq]["source"].endswith(" + 1"))
+        self.assertEqual(p.view()["errors"], [])
+        # A table from the toolbar, after the equation.
+        p.button("Table")
+        blocks = p.blocks()
+        self.assertEqual(blocks[eq + 1]["kind"], "table")
+        self.assertEqual(blocks[eq + 1]["rows"], [["A", "B"], ["", ""]])
+        # The block menu turns a paragraph into a section.
+        para = self.index("paragraph", 1)
+        p.click_text(para, 3)
+        p.chord(CTRL, "", "2")
+        self.assertEqual((p.blocks()[para]["kind"], p.blocks()[para]["level"]), ("heading", 2))
+        # Another layout: two columns.
+        p.button("Layout")
+        p.s.js("const el = document.querySelector('.panel select'); el.value = 'Two-column article';"
+               "el.dispatchEvent(new Event('change', {bubbles: true})); return true")
+        time.sleep(1.0)
+        view = p.view()
+        self.assertEqual((view["layout"]["columns"], len(view["pages"][0]["columns"])), (2, 2))
+        # Ctrl+S writes the Markdown file; the exports write theirs.
+        p.chord(CTRL, "s")
+        saved = (self.dir / "paper.md").read_text()
+        self.assertIn(" + 1 $$", saved.replace("\n", " "))
+        self.assertIn("columns = 2", saved)
+        self.assertFalse(p.view()["dirty"])
+        p.s.call("paper_export", {"kind": "pdf", "path": str(self.dir / "out.pdf")})
+        self.assertTrue((self.dir / "out.pdf").read_bytes().startswith(b"%PDF"))
+        p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
+        self.assertIn("\\begin{document}", (self.dir / "latex" / "main.tex").read_text())
+
+
+class FromTheDeckEditor(unittest.TestCase):
+    def test_a_new_document_and_back(self):
+        driver = decker_app.Driver(os.devnull)
+        self.addCleanup(driver.close)
+        p = decker_app.Paper(APP, wait=".empty")
+        self.addCleanup(p.s.quit)
+        p.button("New document")
+        p.s.wait("return !!document.querySelector('.page')")
+        p.settle()
+        blocks = p.blocks()
+        self.assertEqual([b["kind"] for b in blocks], ["heading", "paragraph"])
+        # The caret is in the first block: typing goes there.
+        p.type("My ")
+        self.assertTrue(p.view()["dirty"])
+        self.assertEqual(p.view()["outline"][0]["text"], "My Introduction")
+        # Closing asks about the unsaved changes, then shows the start screen.
+        p.button("File")
+        p.button("Close document")
+        p.button("Don't save")
+        p.s.wait("return !!document.querySelector('.empty')")
+        self.assertFalse(p.view()["open"])
+
+
+if __name__ == "__main__":
+    unittest.main()

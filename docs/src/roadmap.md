@@ -33,20 +33,26 @@ papers and reports that must also leave as **LaTeX with a journal class**. Agree
 - **Preview with LaTeX**: beside the Typst page view used for typing, the document can be
   compiled with LaTeX (when one is installed) to see exactly what the journal will print.
 
-Done so far, usable from the command line (see [Written documents](papers.md)): the
-Markdown file, typesetting with caret positions (a 30-page document is retypeset in about
-70 ms after a keystroke), the PDF, the LaTeX export with converted formulas, layouts to and
-from LaTeX and Typst. Next: the editor itself, then the preview with LaTeX.
+Done so far (see [Written documents](papers.md)): the Markdown file, typesetting with caret
+positions (a 30-page document is retypeset in about 70 ms after a keystroke), the editor (a
+page view to type in, block styles, equations, figures, tables, the title block, layouts,
+undo, the outline), the PDF, the LaTeX export with converted formulas, layouts to and from
+LaTeX and Typst.
+
+Next in the editor: a Typst project export, the bibliography and notation managers of the
+decks, completion of `@` references, footnotes, rich copy and paste, find and replace,
+typing in table cells and captions on the page, decker drawings as figures, then the
+preview with LaTeX.
 
 Stages, each merged when it works:
 
 1. A prototype answering the main risk: a 30-page document retypeset fast enough to type
    in, with the caret placed across paragraphs and pages. *Done.*
 2. The core editor: page view, headings, lists, styles, undo, outline, the Markdown file,
-   PDF export. *The Markdown file and the PDF are done; the editor is next.*
+   PDF export. *Done.*
 3. Scientific content: numbered equations, figures and tables with captions,
-   cross-references, citations, notations. *Done in the file, the PDF and the LaTeX export;
-   to come in the editor, with decker drawings as figures.*
+   cross-references, citations, notations. *Done; decker drawings as figures and the
+   managers of the bibliography and the notations are to come in the editor.*
 4. LaTeX export, checked by compiling it. *Done; headers and footers are not exported yet.*
 5. The preview with LaTeX; layouts imported and exported (Typst templates, LaTeX classes).
    *Layouts are done; the preview is not. A Typst template applied as it is, instead of read

@@ -160,3 +160,54 @@ class Editor:
         self.keys("")
 
 
+
+
+class Paper(Editor):
+    """The editor of a written document: places are a block (its index in
+    the document) and an offset in its text."""
+
+    def __init__(self, app: str, out: Path = Path("."), wait: str = ".page"):
+        try:
+            self.s = Session(DRIVER, app)
+        except OSError:
+            time.sleep(2)
+            self.s = Session(DRIVER, app)
+        self.out = out
+        self.s.cmd("POST", "/window/rect", {"width": W, "height": H, "x": 0, "y": 0})
+        self.s.wait(f"return !!document.querySelector('{wait}')")
+        self.settle()
+
+    def view(self):
+        return self.s.call("paper_view", {"known": [], "fresh": True})
+
+    def blocks(self):
+        return self.view()["blocks"]
+
+    def spot(self, block: int, offset: int = 0):
+        """Viewport coordinates of the middle of the caret at a place."""
+        g = self.blocks()[block]["geometry"]
+        if not g["lines"]:
+            r = g["rects"][0]
+            page, x, y = r["page"], r["x"] + r["width"] / 2, r["y"] + r["height"] / 2
+        else:
+            line = [l for l in g["lines"] if l["start"] <= offset <= l["start"] + len(l["xs"]) - 1][0]
+            page, x, y = line["page"], line["xs"][offset - line["start"]], line["y"] + line["height"] / 2
+        return self.s.js("""const el = document.querySelectorAll('.page')[arguments[0]];
+            el.scrollIntoView({block: 'nearest'});
+            const r = el.getBoundingClientRect(), vb = el.querySelector('svg').viewBox.baseVal;
+            return [r.left + arguments[1] / vb.width * r.width, r.top + arguments[2] / vb.height * r.height];""", page, x, y)
+
+    def click_text(self, block: int, offset: int = 0, clicks: int = 1, keys=()):
+        x, y = self.spot(block, offset)
+        # Just right of the gap between two characters: the caret goes there.
+        self.pointer(x + 1, y, clicks=clicks, keys=keys)
+
+    def type(self, text: str):
+        self.keys(*text)
+
+    def button(self, label: str):
+        """Clicks the button with that text or accessible name."""
+        ok = self.s.js("""const b = [...document.querySelectorAll('button')].find(b => b.offsetParent && (b.innerText.trim() === arguments[0] || b.getAttribute('aria-label') === arguments[0]));
+            if (b) b.click(); return !!b;""", label)
+        assert ok, f"no button {label}"
+        self.settle(0.8)

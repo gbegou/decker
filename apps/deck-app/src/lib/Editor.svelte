@@ -18,6 +18,7 @@
   import PlaceholderFields from "./PlaceholderFields.svelte";
   import TablePanel from "./TablePanel.svelte";
   import Help from "./Help.svelte";
+  import { paper as paperApi } from "./paper";
   import Steps from "./Steps.svelte";
   import Undo2 from "@lucide/svelte/icons/undo-2";
   import Redo2 from "@lucide/svelte/icons/redo-2";
@@ -57,6 +58,7 @@
   import FilePlus from "@lucide/svelte/icons/file-plus";
   import FolderOpen from "@lucide/svelte/icons/folder-open";
   import FileUp from "@lucide/svelte/icons/file-up";
+  import FileText from "@lucide/svelte/icons/file-text";
 
   let help = $state(false);
 
@@ -463,6 +465,12 @@
     return () => { un.then((f) => f()); };
   });
 
+  let { onpaper }: { /** Opens a written document (a new one for no path) in its own editor. */ onpaper: (path: string | null) => Promise<void> } = $props();
+  async function openDocument() {
+    const picked = await openDialog({ multiple: false, filters: [{ name: "Document (paper.md)", extensions: ["md"] }] });
+    if (typeof picked === "string") await run("Document", () => onpaper(picked));
+  }
+
   /** The File menu, open. */
   let fileMenu = $state(false);
   function fileAction(f: () => unknown) {
@@ -484,7 +492,9 @@
 
   async function openFolder() {
     const picked = await openDialog({ directory: true, multiple: false });
-    if (picked) await run(`Opened ${picked}`, () => api.open(picked));
+    if (!picked) return;
+    if ((await paperApi.kindOf(picked)) === "paper") return void (await run("Document", () => onpaper(picked)));
+    await run(`Opened ${picked}`, () => api.open(picked));
   }
 
   async function saveAs() {
@@ -1502,6 +1512,9 @@
           <button role="menuitem" title="A PowerPoint file (.pptx, .pptm), a single-file deck (.deckz) or a deck.json" onclick={() => fileAction(() => guarded(openFile))}>Open file… <kbd>Ctrl+O</kbd></button>
           <button role="menuitem" onclick={() => fileAction(() => guarded(openFolder))}>Open .deck folder…</button>
           <hr />
+          <button role="menuitem" title="A written document: a report, an article" onclick={() => fileAction(() => run("Document", () => onpaper(null)))}>New document</button>
+          <button role="menuitem" title="The paper.md of a written document's folder" onclick={() => fileAction(openDocument)}>Open document…</button>
+          <hr />
           <button role="menuitem" disabled={!view?.slide_count} onclick={() => fileAction(save)}>Save <kbd>Ctrl+S</kbd></button>
           <button role="menuitem" disabled={!view?.slide_count} onclick={() => fileAction(saveAs)}>Save as… <kbd>Ctrl+Shift+S</kbd></button>
           <hr />
@@ -2146,6 +2159,10 @@
         <button class="primary" onclick={() => run("New deck", api.newDeck)}><FilePlus />New deck</button>
         <button onclick={openFile} title="A PowerPoint file (.pptx, .pptm), a single-file deck (.deckz) or a deck.json">Open file…</button>
         <button onclick={openFolder}><FolderOpen />Open .deck folder…</button>
+      </div>
+      <div class="row">
+        <button title="A written document: a report, an article" onclick={() => run("Document", () => onpaper(null))}><FileText />New document</button>
+        <button title="The paper.md of a written document's folder" onclick={openDocument}>Open document…</button>
       </div>
       <p class="muted">Ctrl+N · Ctrl+O · F1 for the commands and keys</p>
     </div>

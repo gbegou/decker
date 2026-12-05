@@ -1,0 +1,176 @@
+// Written documents: the calls to the Rust side and what they return.
+// The pages are typeset by Typst after every edit; the geometry of the
+// blocks (lines of characters with their x positions) places the caret.
+import { invoke } from "@tauri-apps/api/core";
+
+/** A place in the text: a block and an offset in characters. */
+export interface Pos { block: number; offset: number }
+
+export interface PageRect { page: number; x: number; y: number; width: number; height: number }
+export interface CharLine { page: number; start: number; y: number; height: number; xs: number[] }
+export interface BlockGeometry { id: number; page: number; rects: PageRect[]; chars: number; lines: CharLine[] }
+export interface PaperPage { width: number; height: number; hash: string; columns: [number, number][]; svg: string | null }
+
+export type BlockKindName = "heading" | "paragraph" | "list_item" | "equation" | "figure" | "table" | "raw";
+export interface BlockInfo {
+  id: number;
+  kind: BlockKindName;
+  /** The caret moves in its text on the page. */
+  text: boolean;
+  level: number;
+  ordered: boolean;
+  numbered: boolean;
+  label: string;
+  source: string;
+  latex: string;
+  src: string;
+  width: number;
+  rows: string[][];
+  header: boolean;
+  caption: string;
+  /** `null` when unchanged since the last view. */
+  geometry: BlockGeometry | null;
+}
+
+export interface Author { name: string; affiliations?: number[]; email?: string; corresponding?: boolean }
+export interface Meta {
+  title: string;
+  authors?: Author[];
+  affiliations?: string[];
+  abstract?: string;
+  keywords?: string[];
+  date?: string;
+  language?: string;
+}
+export interface Running { left?: string; center?: string; right?: string }
+export interface Layout {
+  name: string;
+  width: number;
+  height: number;
+  margins: { top: number; bottom: number; left: number; right: number };
+  columns: number;
+  gutter: number;
+  font?: string | null;
+  size: number;
+  leading: number;
+  justify: boolean;
+  indent: number;
+  par_spacing?: number | null;
+  heading_numbers: boolean;
+  heading_bold: boolean;
+  page_numbers: boolean;
+  header?: Running;
+  footer?: Running;
+  [other: string]: unknown;
+}
+
+export interface PaperView {
+  open: boolean;
+  name: string;
+  path: string;
+  dirty: boolean;
+  can_undo: boolean;
+  can_redo: boolean;
+  pages: PaperPage[];
+  blocks: BlockInfo[];
+  errors: { id: number; message: string }[];
+  error: string;
+  outline: { id: number; level: number; text: string; page: number }[];
+  meta: Meta;
+  layout: Layout;
+  presets: string[];
+  labels: string[];
+  keys: string[];
+  words: number;
+  warnings: string[];
+  caret: Pos | null;
+  anchor: Pos | null;
+  select: number | null;
+}
+
+export type Kind =
+  | { type: "paragraph" }
+  | { type: "heading"; level: number }
+  | { type: "list_item"; ordered: boolean }
+  | { type: "equation" };
+
+export interface StyleChange { toggle_bold?: boolean; toggle_italic?: boolean; bold?: boolean; italic?: boolean; color?: string; size?: number }
+
+export type Op =
+  | { op: "type"; from: Pos; to: Pos; text: string }
+  | { op: "enter"; from: Pos; to: Pos }
+  | { op: "backspace"; at: Pos }
+  | { op: "delete_forward"; at: Pos }
+  | { op: "kind"; blocks: number[]; kind: Kind }
+  | { op: "indent"; blocks: number[]; deeper: boolean }
+  | { op: "style"; from: Pos; to: Pos; change: StyleChange }
+  | { op: "insert"; after: number | null; what: "paragraph" | "equation" | "table" | "raw" | "figure"; path?: string | null }
+  | { op: "remove"; block: number }
+  | { op: "move"; block: number; up: boolean }
+  | { op: "label"; block: number; label: string }
+  | { op: "numbered"; block: number; on: boolean }
+  | { op: "source"; block: number; typst: string; latex?: string | null }
+  | { op: "figure"; block: number; path?: string | null; width?: number | null }
+  | { op: "table"; block: number; rows: string[][]; header: boolean }
+  | { op: "caption"; block: number; text: string }
+  | { op: "meta"; meta: Meta }
+  | { op: "layout"; layout: Layout }
+  | { op: "preset"; name: string };
+
+export type Move = "left" | "right" | "up" | "down" | "home" | "end" | "word_left" | "word_right" | "start" | "finish";
+
+export const paper = {
+  create: () => invoke<PaperView>("paper_new"),
+  open: (path: string) => invoke<PaperView>("paper_open", { path }),
+  save: (path?: string) => invoke<string>("paper_save", { path: path ?? null }),
+  close: () => invoke<void>("paper_close"),
+  view: (known: string[], fresh: boolean) => invoke<PaperView>("paper_view", { known, fresh }),
+  edit: (op: Op, known: string[]) => invoke<PaperView>("paper_edit", { op, known }),
+  undo: (redo: boolean, known: string[]) => invoke<PaperView>("paper_undo", { redo, known }),
+  move: (from: Pos, how: Move, x: number | null) => invoke<Pos | null>("paper_move", { from, how, x }),
+  hit: (page: number, x: number, y: number) => invoke<Pos | null>("paper_hit", { page, x, y }),
+  word: (at: Pos) => invoke<[number, number]>("paper_word", { at }),
+  styleInfo: (from: Pos, to: Pos) => invoke<{ bold: boolean; italic: boolean }>("paper_style_info", { from, to }),
+  text: (from: Pos, to: Pos) => invoke<string>("paper_text", { from, to }),
+  /** `pdf` and `markdown` write a file, `latex` a folder; returns warnings. */
+  export: (kind: "pdf" | "latex" | "markdown", path: string) => invoke<string[]>("paper_export", { kind, path }),
+  copyText: (text: string) => invoke<void>("copy_text", { text }),
+  clipboardText: () => invoke<string>("clipboard_text"),
+  /** What a path opens as. */
+  kindOf: (path: string) => invoke<"paper" | "deck">("kind_of", { path }),
+  quit: () => invoke<void>("quit"),
+};
+
+/** Where the caret stands at a place, from the block's geometry. */
+export function caretOf(g: BlockGeometry | undefined, offset: number): { page: number; x: number; y: number; height: number } | null {
+  if (!g) return null;
+  const o = Math.min(offset, g.chars);
+  const len = (l: CharLine) => Math.max(0, l.xs.length - 1);
+  let line = g.lines.find((l) => l.start <= o && o < l.start + len(l));
+  if (!line) {
+    for (let i = g.lines.length - 1; i >= 0 && !line; i--) {
+      const l = g.lines[i];
+      if (l.start <= o && o === l.start + len(l)) line = l;
+    }
+  }
+  if (!line || !line.xs.length) return null;
+  return { page: line.page, x: line.xs[o - line.start], y: line.y, height: line.height };
+}
+
+/** The rectangles of a block's text between two offsets, by line. */
+export function selectionRects(g: BlockGeometry, from: number, to: number): PageRect[] {
+  const out: PageRect[] = [];
+  for (const l of g.lines) {
+    const n = l.xs.length - 1;
+    const a = Math.max(from, l.start), b = Math.min(to, l.start + n);
+    if (a < b) out.push({ page: l.page, x: l.xs[a - l.start], y: l.y, width: l.xs[b - l.start] - l.xs[a - l.start], height: l.height });
+  }
+  // Rectangles that touch on one line become one.
+  const merged: PageRect[] = [];
+  for (const r of out) {
+    const last = merged[merged.length - 1];
+    if (last && last.page === r.page && Math.abs(last.y - r.y) < 0.5 && Math.abs(last.x + last.width - r.x) < 0.5) last.width = r.x + r.width - last.x;
+    else merged.push({ ...r });
+  }
+  return merged;
+}

@@ -1,0 +1,917 @@
+<script lang="ts">
+  // The editor of a written document: the pages as Typst typesets them,
+  // with a caret in their text. Every edit goes to the Rust side, which
+  // typesets again and sends the pages that changed.
+  import { onMount, tick } from "svelte";
+  import { listen } from "@tauri-apps/api/event";
+  import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
+  import { paper, caretOf, selectionRects, type PaperView, type Pos, type BlockGeometry, type BlockInfo, type Op, type Move, type Kind, type Meta, type Layout, type PageRect } from "./paper";
+  import MenuButton from "./MenuButton.svelte";
+  import Undo2 from "@lucide/svelte/icons/undo-2";
+  import Redo2 from "@lucide/svelte/icons/redo-2";
+  import Bold from "@lucide/svelte/icons/bold";
+  import Italic from "@lucide/svelte/icons/italic";
+  import Sigma from "@lucide/svelte/icons/sigma";
+  import ImageIcon from "@lucide/svelte/icons/image";
+  import TableIcon from "@lucide/svelte/icons/table";
+  import Code from "@lucide/svelte/icons/code";
+  import Pilcrow from "@lucide/svelte/icons/pilcrow";
+  import Heading1 from "@lucide/svelte/icons/heading-1";
+  import Heading2 from "@lucide/svelte/icons/heading-2";
+  import Heading3 from "@lucide/svelte/icons/heading-3";
+  import List from "@lucide/svelte/icons/list";
+  import ListOrdered from "@lucide/svelte/icons/list-ordered";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import ArrowUp from "@lucide/svelte/icons/arrow-up";
+  import ArrowDown from "@lucide/svelte/icons/arrow-down";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
+  import Plus from "@lucide/svelte/icons/plus";
+  import Minus from "@lucide/svelte/icons/minus";
+  import ZoomIn from "@lucide/svelte/icons/zoom-in";
+  import ZoomOut from "@lucide/svelte/icons/zoom-out";
+  import FileDown from "@lucide/svelte/icons/file-down";
+
+  let { onleave }: { /** Back to the presentations. */ onleave: () => void } = $props();
+
+  let view = $state<PaperView | null>(null);
+  /** The pages with their drawings (those the backend did not send again come from `svgs`). */
+  let pages = $state<{ width: number; height: number; hash: string; svg: string }[]>([]);
+  const svgs = new Map<string, string>();
+  /** The geometry of the blocks, and a counter that says it changed. */
+  const geo = new Map<number, BlockGeometry>();
+  let geoRev = $state(0);
+  let caret = $state<Pos | null>(null);
+  /** The other end of the selection. */
+  let anchor = $state<Pos | null>(null);
+  /** A block selected as a whole: an equation, a figure, a table. */
+  let selected = $state<number | null>(null);
+  let status = $state("");
+  let zoom = $state(1.3);
+  let blink = $state(0);
+  let style = $state({ bold: false, italic: false });
+  let tab = $state<"block" | "document" | "layout">("block");
+  let fileMenu = $state(false);
+  let input: HTMLTextAreaElement | undefined = $state();
+  let scroller: HTMLDivElement | undefined = $state();
+  /** The horizontal place kept over a run of Up and Down. */
+  let goalX: number | null = null;
+
+  const known = () => pages.map((p) => p.hash);
+  const info = (id: number | null | undefined) => view?.blocks.find((b) => b.id === id);
+  const indexOf = (id: number) => view?.blocks.findIndex((b) => b.id === id) ?? -1;
+
+  function accept(v: PaperView, fresh = false) {
+    if (fresh) { svgs.clear(); geo.clear(); }
+    for (const p of v.pages) if (p.svg !== null) svgs.set(p.hash, p.svg);
+    pages = v.pages.map((p) => ({ width: p.width, height: p.height, hash: p.hash, svg: p.svg ?? svgs.get(p.hash) ?? "" }));
+    const hashes = new Set(v.pages.map((p) => p.hash));
+    for (const h of [...svgs.keys()]) if (!hashes.has(h)) svgs.delete(h);
+    const ids = new Set(v.blocks.map((b) => b.id));
+    for (const id of [...geo.keys()]) if (!ids.has(id)) geo.delete(id);
+    for (const b of v.blocks) if (b.geometry) geo.set(b.id, b.geometry);
+    geoRev++;
+    view = v;
+    if (v.caret) { caret = v.caret; anchor = v.anchor; selected = null; }
+    if (v.select !== null && v.select !== undefined) { selected = v.select; caret = anchor = null; }
+    if (caret && !ids.has(caret.block)) caret = anchor = null;
+    if (anchor && !ids.has(anchor.block)) anchor = null;
+    if (selected !== null && !ids.has(selected)) selected = null;
+    if (v.error) status = v.error;
+  }
+
+  // Edits and caret moves run one after the other: each starts from
+  // where the one before left the caret.
+  let chain: Promise<unknown> = Promise.resolve();
+  function enqueue(f: () => Promise<unknown>) {
+    chain = chain.then(f).catch(async (e) => {
+      status = String(e);
+      try { accept(await paper.view([], true), true); } catch { /* the window keeps what it has */ }
+    });
+    return chain;
+  }
+  function edit(make: () => Op | null, done = "") {
+    return enqueue(async () => {
+      const op = make();
+      if (!op) return;
+      accept(await paper.edit(op, known()));
+      if (done) status = done;
+      goalX = null;
+      await shown();
+    });
+  }
+  /** After a change of the caret: it blinks from now, and is scrolled to. */
+  async function shown() {
+    blink++;
+    await tick();
+    scroller?.querySelector(".caret-mark, .block-mark")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
+  // ----- the selection -----
+  function ordered(a: Pos, b: Pos): [Pos, Pos] {
+    const [i, j] = [indexOf(a.block), indexOf(b.block)];
+    return i < j || (i === j && a.offset <= b.offset) ? [a, b] : [b, a];
+  }
+  /** The two ends of the selection in the order of the text, or `null` without one. */
+  function range(): [Pos, Pos] | null {
+    if (!caret || !anchor || (caret.block === anchor.block && caret.offset === anchor.offset)) return null;
+    return ordered(anchor, caret);
+  }
+  /** The blocks the caret, the selection or the selected block touch. */
+  function touched(): number[] {
+    if (selected !== null) return [selected];
+    if (!caret || !view) return [];
+    const r = range() ?? [caret, caret];
+    return view.blocks.slice(indexOf(r[0].block), indexOf(r[1].block) + 1).map((b) => b.id);
+  }
+  const current = $derived(info(selected ?? caret?.block));
+
+  /** What the overlay of a page draws: the selection, the caret, the selected block, the blocks in error. */
+  const marks = $derived.by(() => {
+    void geoRev;
+    const out = pages.map(() => ({ selection: [] as PageRect[], caret: null as null | { x: number; y: number; height: number }, block: [] as PageRect[], errors: [] as PageRect[] }));
+    if (!view) return out;
+    const r = range();
+    if (r) {
+      for (const b of view.blocks.slice(indexOf(r[0].block), indexOf(r[1].block) + 1)) {
+        const g = geo.get(b.id);
+        if (!g) continue;
+        const from = b.id === r[0].block ? r[0].offset : 0;
+        const to = b.id === r[1].block ? r[1].offset : g.chars;
+        if (b.text) for (const rect of selectionRects(g, from, to)) out[rect.page]?.selection.push(rect);
+        else for (const rect of g.rects) out[rect.page]?.selection.push(rect);
+      }
+    }
+    if (caret) {
+      const c = caretOf(geo.get(caret.block), caret.offset);
+      if (c && out[c.page]) out[c.page].caret = c;
+    }
+    if (selected !== null) for (const rect of geo.get(selected)?.rects ?? []) out[rect.page]?.block.push(rect);
+    for (const e of view.errors) for (const rect of geo.get(e.id)?.rects ?? []) out[rect.page]?.errors.push(rect);
+    return out;
+  });
+
+  $effect(() => {
+    // The style buttons show the style at the caret.
+    const c = caret, a = anchor;
+    if (!c) return;
+    paper.styleInfo(a ?? c, c).then((s) => (style = s)).catch(() => {});
+  });
+
+  // ----- the keyboard -----
+  function focusInput() {
+    input?.focus({ preventScroll: true });
+  }
+  function typed(text: string) {
+    if (!text) return;
+    edit(() => {
+      if (!caret) return null;
+      const r = range() ?? [caret, caret];
+      return { op: "type", from: r[0], to: r[1], text };
+    });
+  }
+  let composing = false;
+  function oninput() {
+    if (composing || !input) return;
+    const text = input.value;
+    input.value = "";
+    typed(text);
+  }
+  function move(how: Move, extend: boolean) {
+    enqueue(async () => {
+      if (!caret) return;
+      const r = range();
+      if (!extend && r && (how === "left" || how === "right")) {
+        caret = how === "left" ? r[0] : r[1];
+        anchor = null;
+        return shown();
+      }
+      const vertical = how === "up" || how === "down";
+      if (vertical) goalX ??= caretOf(geo.get(caret.block), caret.offset)?.x ?? null;
+      else goalX = null;
+      const to = await paper.move(caret, how, vertical ? goalX : null);
+      if (extend) anchor ??= caret;
+      else anchor = null;
+      if (to) caret = to;
+      await shown();
+    });
+  }
+  function erase(forward: boolean, word: boolean) {
+    if (selected !== null) {
+      const block = selected;
+      return edit(() => ({ op: "remove", block }));
+    }
+    enqueue(async () => {
+      if (!caret) return;
+      const r = range();
+      let op: Op;
+      if (r) op = { op: "type", from: r[0], to: r[1], text: "" };
+      else if (word) {
+        const other = await paper.move(caret, forward ? "word_right" : "word_left", null);
+        if (!other || other.block !== caret.block) op = forward ? { op: "delete_forward", at: caret } : { op: "backspace", at: caret };
+        else { const [a, b] = ordered(caret, other); op = { op: "type", from: a, to: b, text: "" }; }
+      } else op = forward ? { op: "delete_forward", at: caret } : { op: "backspace", at: caret };
+      accept(await paper.edit(op, known()));
+      await shown();
+    });
+  }
+  function enter() {
+    if (selected !== null) {
+      const after = selected;
+      return edit(() => ({ op: "insert", after, what: "paragraph" }));
+    }
+    edit(() => {
+      if (!caret) return null;
+      const r = range() ?? [caret, caret];
+      return { op: "enter", from: r[0], to: r[1] };
+    });
+  }
+  function setKind(kind: Kind) {
+    edit(() => { const blocks = touched(); return blocks.length ? { op: "kind", blocks, kind } : null; });
+    focusInput();
+  }
+  function setStyle(which: "bold" | "italic") {
+    edit(() => {
+      const r = range();
+      if (!r) return null;
+      return { op: "style", from: r[0], to: r[1], change: which === "bold" ? { toggle_bold: true } : { toggle_italic: true } };
+    });
+    focusInput();
+  }
+  async function copy(cut: boolean) {
+    await enqueue(async () => {
+      const r = range();
+      if (!r) return;
+      await paper.copyText(await paper.text(r[0], r[1]));
+      if (cut) { accept(await paper.edit({ op: "type", from: r[0], to: r[1], text: "" }, known())); await shown(); }
+    });
+  }
+  function undo(redo: boolean) {
+    enqueue(async () => {
+      accept(await paper.undo(redo, known()));
+      status = redo ? "Redone" : "Undone";
+      if (caret && caret.offset > (geo.get(caret.block)?.chars ?? 0)) caret = { block: caret.block, offset: geo.get(caret.block)?.chars ?? 0 };
+      anchor = null;
+    });
+  }
+  function selectAll() {
+    enqueue(async () => {
+      const first = view?.blocks.find((b) => b.text);
+      if (!first) return;
+      const start = { block: first.id, offset: 0 };
+      const end = await paper.move(start, "finish", null);
+      if (end) { anchor = start; caret = end; selected = null; }
+    });
+  }
+
+  function onkeydown(e: KeyboardEvent) {
+    if (composing) return;
+    const ctrl = e.ctrlKey || e.metaKey;
+    const key = e.key;
+    const handled = () => { e.preventDefault(); e.stopPropagation(); };
+    if (ctrl && e.altKey && /^[0-3]$/.test(key)) {
+      handled();
+      return setKind(key === "0" ? { type: "paragraph" } : { type: "heading", level: Number(key) });
+    }
+    if (ctrl) {
+      const k = key.toLowerCase();
+      if (k === "b") { handled(); return setStyle("bold"); }
+      if (k === "i") { handled(); return setStyle("italic"); }
+      if (k === "a") { handled(); return selectAll(); }
+      if (k === "c") { handled(); return void copy(false); }
+      if (k === "x") { handled(); return void copy(true); }
+      if (k === "z") { handled(); return undo(e.shiftKey); }
+      if (k === "y") { handled(); return undo(true); }
+      if (key === "ArrowLeft") { handled(); return move("word_left", e.shiftKey); }
+      if (key === "ArrowRight") { handled(); return move("word_right", e.shiftKey); }
+      if (key === "Home") { handled(); return move("start", e.shiftKey); }
+      if (key === "End") { handled(); return move("finish", e.shiftKey); }
+      if (key === "Backspace") { handled(); return void erase(false, true); }
+      if (key === "Delete") { handled(); return void erase(true, true); }
+      return;
+    }
+    const moves: Record<string, Move> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", Home: "home", End: "end" };
+    if (moves[key]) {
+      handled();
+      if (selected !== null) return leaveBlock(key === "ArrowUp" || key === "ArrowLeft");
+      return move(moves[key], e.shiftKey);
+    }
+    if (key === "Enter") { handled(); return void enter(); }
+    if (key === "Backspace") { handled(); return void erase(false, false); }
+    if (key === "Delete") { handled(); return void erase(true, false); }
+    if (key === "Tab") {
+      handled();
+      const blocks = touched().filter((id) => info(id)?.kind === "list_item");
+      if (blocks.length) edit(() => ({ op: "indent", blocks, deeper: !e.shiftKey }));
+      return;
+    }
+    if (key === "Escape") { handled(); anchor = null; selected = null; }
+  }
+  /** From a selected block to the text before or after it. */
+  function leaveBlock(before: boolean) {
+    if (selected === null || !view) return;
+    const i = indexOf(selected);
+    const list = before ? view.blocks.slice(0, i).reverse() : view.blocks.slice(i + 1);
+    const next = list.find((b) => b.text);
+    if (!next) return;
+    caret = { block: next.id, offset: before ? (geo.get(next.id)?.chars ?? 0) : 0 };
+    selected = null;
+    anchor = null;
+    shown();
+  }
+  function onpaste(e: ClipboardEvent) {
+    e.preventDefault();
+    typed(e.clipboardData?.getData("text/plain") ?? "");
+  }
+
+  /** The keys that work wherever the focus is. */
+  function onwindowkey(e: KeyboardEvent) {
+    if (!(e.ctrlKey || e.metaKey) || pending) return;
+    const k = e.key.toLowerCase();
+    if (k === "s") { e.preventDefault(); e.shiftKey ? saveAs() : save(); }
+    else if (k === "n" && !e.shiftKey) { e.preventDefault(); guarded(newDocument); }
+    else if (k === "o") { e.preventDefault(); guarded(openDocument); }
+  }
+
+  // ----- the mouse -----
+  let dragging = false;
+  let hitting = false;
+  let latest: { page: number; x: number; y: number } | null = null;
+  function pagePoint(e: PointerEvent): { page: number; x: number; y: number } | null {
+    const el = (e.target as HTMLElement).closest<HTMLElement>(".page") ?? (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>(".page");
+    if (!el) return null;
+    const box = el.getBoundingClientRect();
+    return { page: Number(el.dataset.page), x: (e.clientX - box.left) / zoom, y: (e.clientY - box.top) / zoom };
+  }
+  function blockAt(p: { page: number; x: number; y: number }): BlockInfo | undefined {
+    return view?.blocks.find((b) => !b.text && (geo.get(b.id)?.rects ?? []).some((r) => r.page === p.page && p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height));
+  }
+  async function pointerdown(e: PointerEvent) {
+    if (e.button !== 0) return;
+    const p = pagePoint(e);
+    e.preventDefault();
+    focusInput();
+    if (!p) return;
+    const whole = blockAt(p);
+    if (whole) return selectBlock(whole.id);
+    const pos = await paper.hit(p.page, p.x, p.y);
+    if (!pos) return;
+    const b = info(pos.block);
+    if (!b?.text) return selectBlock(pos.block);
+    selected = null;
+    goalX = null;
+    if (e.detail === 2) {
+      const [a, z] = await paper.word(pos);
+      anchor = { block: pos.block, offset: a };
+      caret = { block: pos.block, offset: z };
+    } else if (e.detail >= 3) {
+      anchor = { block: pos.block, offset: 0 };
+      caret = { block: pos.block, offset: geo.get(pos.block)?.chars ?? 0 };
+    } else {
+      if (e.shiftKey && caret) anchor ??= caret;
+      else anchor = pos;
+      caret = pos;
+      dragging = true;
+    }
+    blink++;
+  }
+  async function pointermove(e: PointerEvent) {
+    if (!dragging) return;
+    latest = pagePoint(e);
+    if (hitting) return;
+    hitting = true;
+    while (latest && dragging) {
+      const p = latest;
+      latest = null;
+      const pos = await paper.hit(p.page, p.x, p.y).catch(() => null);
+      if (pos && dragging && info(pos.block)?.text) caret = pos;
+    }
+    hitting = false;
+  }
+  function pointerup() {
+    dragging = false;
+    if (caret && anchor && caret.block === anchor.block && caret.offset === anchor.offset) anchor = null;
+  }
+  function selectBlock(id: number) {
+    selected = id;
+    caret = anchor = null;
+    tab = "block";
+    const kind = info(id)?.kind;
+    // An equation is edited by its source: the caret goes there.
+    if (kind === "equation" || kind === "raw") tick().then(() => document.querySelector<HTMLTextAreaElement>(".panel textarea.source")?.focus());
+  }
+  function goto(id: number) {
+    const b = info(id);
+    if (!b) return;
+    if (b.text) { caret = { block: id, offset: 0 }; anchor = null; selected = null; }
+    else selectBlock(id);
+    focusInput();
+    shown();
+  }
+
+  // ----- fields of the panel -----
+  // What is being typed in a field stays as typed while the edits it
+  // makes come back (a view from an earlier keystroke must not undo the
+  // later ones).
+  let drafts = $state<Record<string, string>>({});
+  const timers = new Map<string, { timer: ReturnType<typeof setTimeout>; send: () => void }>();
+  const draft = (key: string, actual: string) => drafts[key] ?? actual;
+  function drafted(key: string, value: string, make: (value: string) => Op) {
+    drafts[key] = value;
+    clearTimeout(timers.get(key)?.timer);
+    const send = () => { timers.delete(key); edit(() => make(drafts[key] ?? value)); };
+    timers.set(key, { timer: setTimeout(send, 200), send });
+  }
+  /** The field is left: its last edit goes now, then the document's value shows again. */
+  function settled(key: string) {
+    const waiting = timers.get(key);
+    if (waiting) { clearTimeout(waiting.timer); waiting.send(); }
+    enqueue(async () => { delete drafts[key]; });
+  }
+  function setMeta(change: Partial<Meta>) {
+    edit(() => (view ? { op: "meta", meta: { ...view.meta, ...change } } : null));
+  }
+  function setLayout(change: Partial<Layout>) {
+    edit(() => (view ? { op: "layout", layout: { ...view.layout, ...change } as Layout } : null));
+  }
+  const MM = 72 / 25.4;
+  const mm = (pt: number) => Math.round((pt / MM) * 10) / 10;
+  const lines = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boolean);
+  function setAuthor(i: number, change: Record<string, unknown>) {
+    const authors = (view?.meta.authors ?? []).map((a, k) => (k === i ? { ...a, ...change } : a));
+    setMeta({ authors });
+  }
+  function setTable(b: BlockInfo, rows: string[][], header = b.header) {
+    edit(() => ({ op: "table", block: b.id, rows, header }));
+  }
+
+  // ----- inserting -----
+  const after = () => selected ?? caret?.block ?? view?.blocks[view.blocks.length - 1]?.id ?? null;
+  function insert(what: "equation" | "table" | "raw") {
+    edit(() => ({ op: "insert", after: after(), what }));
+  }
+  const PICTURES = ["png", "jpg", "jpeg", "gif", "svg", "webp", "typ"];
+  async function insertFigure() {
+    const picked = await openDialog({ multiple: false, filters: [{ name: "Picture or Typst figure", extensions: PICTURES }] });
+    if (typeof picked === "string") edit(() => ({ op: "insert", after: after(), what: "figure", path: picked }), "Figure added");
+  }
+  async function replaceFigure(block: number) {
+    const picked = await openDialog({ multiple: false, filters: [{ name: "Picture or Typst figure", extensions: PICTURES }] });
+    if (typeof picked === "string") edit(() => ({ op: "figure", block, path: picked }));
+  }
+
+  // ----- files -----
+  async function load(f: () => Promise<PaperView>, done: string) {
+    await enqueue(async () => {
+      accept(await f(), true);
+      const first = view?.blocks.find((b) => b.text);
+      caret = first ? { block: first.id, offset: 0 } : null;
+      anchor = null;
+      selected = null;
+      status = done;
+      scroller?.scrollTo({ top: 0 });
+    });
+    focusInput();
+  }
+  const newDocument = () => load(paper.create, "New document");
+  async function openDocument() {
+    const picked = await openDialog({ multiple: false, filters: [{ name: "Document (paper.md)", extensions: ["md"] }] });
+    if (typeof picked === "string") await load(() => paper.open(picked), `Opened ${picked}`);
+  }
+  async function saveAs() {
+    const picked = await saveDialog({ defaultPath: view?.path ? undefined : "report", title: "A folder for the document (paper.md and its figures)" });
+    if (!picked) return;
+    await enqueue(async () => { status = `Saved ${await paper.save(picked)}`; accept(await paper.view(known(), false)); });
+  }
+  async function save() {
+    if (!view?.path) return saveAs();
+    await enqueue(async () => { status = `Saved ${await paper.save()}`; accept(await paper.view(known(), false)); });
+  }
+  async function exportAs(kind: "pdf" | "latex" | "markdown") {
+    const name = view?.name || "document";
+    const picked = await saveDialog(
+      kind === "pdf" ? { defaultPath: `${name}.pdf`, filters: [{ name: "PDF", extensions: ["pdf"] }] }
+      : kind === "markdown" ? { defaultPath: `${name}.md`, filters: [{ name: "Markdown", extensions: ["md"] }] }
+      : { defaultPath: `${name}-latex`, title: "A folder for the LaTeX project (main.tex, figures, bibliography)" },
+    );
+    if (!picked) return;
+    await enqueue(async () => {
+      const warnings = await paper.export(kind, picked);
+      status = warnings.length ? `Exported ${picked} — ${warnings.length} warning${warnings.length > 1 ? "s" : ""}: ${warnings.join("; ")}` : `Exported ${picked}`;
+    });
+  }
+  async function closeDocument() {
+    await paper.close();
+    onleave();
+  }
+
+  // ----- unsaved changes -----
+  let pending = $state<{ action: () => unknown } | null>(null);
+  function guarded(action: () => unknown) {
+    if (view?.dirty) pending = { action };
+    else action();
+  }
+  async function answer(choice: "save" | "discard" | "cancel") {
+    const p = pending;
+    pending = null;
+    if (!p || choice === "cancel") return;
+    if (choice === "save") {
+      await save();
+      if (view?.dirty) return;
+    }
+    p.action();
+  }
+  function fileAction(f: () => unknown) {
+    fileMenu = false;
+    f();
+  }
+
+  function fitWidth() {
+    if (scroller && pages[0]) zoom = Math.max(0.4, (scroller.clientWidth - 56) / pages[0].width);
+  }
+
+  onMount(() => {
+    load(() => paper.view([], true), "");
+    const un = listen("close-requested", () => { pending = { action: paper.quit }; });
+    return () => { un.then((f) => f()); };
+  });
+
+  const KINDS = [
+    { value: "paragraph", label: "Paragraph", icon: Pilcrow, key: "Ctrl+Alt+0" },
+    { value: "h1", label: "Section", icon: Heading1, key: "Ctrl+Alt+1" },
+    { value: "h2", label: "Subsection", icon: Heading2, key: "Ctrl+Alt+2" },
+    { value: "h3", label: "Subsubsection", icon: Heading3, key: "Ctrl+Alt+3" },
+    { value: "bullets", label: "Bulleted list", icon: List },
+    { value: "numbers", label: "Numbered list", icon: ListOrdered },
+    { value: "equation", label: "Equation", icon: Sigma, title: "The paragraph's text becomes a display equation" },
+  ];
+  function pickKind(value: string) {
+    setKind(
+      value === "paragraph" ? { type: "paragraph" }
+      : value === "bullets" ? { type: "list_item", ordered: false }
+      : value === "numbers" ? { type: "list_item", ordered: true }
+      : value === "equation" ? { type: "equation" }
+      : { type: "heading", level: Number(value[1]) },
+    );
+  }
+  const kindLabel = $derived.by(() => {
+    const b = current;
+    if (!b) return "Paragraph";
+    if (b.kind === "heading") return ["Section", "Subsection", "Subsubsection"][b.level - 1] ?? `Heading ${b.level}`;
+    if (b.kind === "list_item") return b.ordered ? "Numbered list" : "Bulleted list";
+    return { paragraph: "Paragraph", equation: "Equation", figure: "Figure", table: "Table", raw: "Typst block" }[b.kind];
+  });
+  const errorOf = (id: number) => view?.errors.find((e) => e.id === id)?.message;
+</script>
+
+<svelte:window onkeydown={onwindowkey} onpointerup={pointerup} />
+
+<div class="paper-editor">
+  <header>
+    <div class="file-menu">
+      <button aria-haspopup="menu" aria-expanded={fileMenu} onclick={() => (fileMenu = !fileMenu)}>File{#if view?.dirty}<span class="dirty" title="Unsaved changes (Ctrl+S saves)" aria-label="Unsaved changes"></span>{/if}<ChevronDown class="caret" /></button>
+      {#if fileMenu}
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <div class="menu-backdrop" onclick={() => (fileMenu = false)}></div>
+        <div class="context-menu file" role="menu">
+          <button role="menuitem" onclick={() => fileAction(() => guarded(newDocument))}>New document <kbd>Ctrl+N</kbd></button>
+          <button role="menuitem" title="The paper.md of a document's folder" onclick={() => fileAction(() => guarded(openDocument))}>Open document… <kbd>Ctrl+O</kbd></button>
+          <hr />
+          <button role="menuitem" onclick={() => fileAction(save)}>Save <kbd>Ctrl+S</kbd></button>
+          <button role="menuitem" onclick={() => fileAction(saveAs)}>Save as… <kbd>Ctrl+Shift+S</kbd></button>
+          <hr />
+          <button role="menuitem" onclick={() => fileAction(() => exportAs("pdf"))}>Export PDF…</button>
+          <button role="menuitem" title="A folder with main.tex, the figures and the bibliography" onclick={() => fileAction(() => exportAs("latex"))}>Export LaTeX…</button>
+          <button role="menuitem" title="A copy of the document's Markdown file" onclick={() => fileAction(() => exportAs("markdown"))}>Export Markdown…</button>
+          <hr />
+          <button role="menuitem" title="Back to the presentations" onclick={() => fileAction(() => guarded(closeDocument))}>Close document</button>
+        </div>
+      {/if}
+    </div>
+    <button class="icon" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!view?.can_undo} onclick={() => undo(false)}><Undo2 /></button>
+    <button class="icon" title="Redo (Ctrl+Y)" aria-label="Redo" disabled={!view?.can_redo} onclick={() => undo(true)}><Redo2 /></button>
+    <span class="sep"></span>
+    <MenuButton label={kindLabel ?? "Paragraph"} title="What the block is" items={KINDS} onpick={pickKind} />
+    <button class="icon" class:on={style.bold} title="Bold (Ctrl+B)" aria-label="Bold" onclick={() => setStyle("bold")}><Bold /></button>
+    <button class="icon" class:on={style.italic} title="Italic (Ctrl+I)" aria-label="Italic" onclick={() => setStyle("italic")}><Italic /></button>
+    <span class="sep"></span>
+    <button title="A display equation, in Typst math syntax" onclick={() => insert("equation")}><Sigma />Equation</button>
+    <button title="A picture or a Typst figure, with a caption" onclick={insertFigure}><ImageIcon />Figure</button>
+    <button title="A table with a caption" onclick={() => insert("table")}><TableIcon />Table</button>
+    <button title="Typst markup typeset as it is, with what LaTeX gets in its place" onclick={() => insert("raw")}><Code />Typst</button>
+    <span class="spacer"></span>
+    <button title="Export the document as a PDF file" onclick={() => exportAs("pdf")}><FileDown />PDF</button>
+  </header>
+
+  <nav class="outline" aria-label="Outline">
+    <h3>Outline</h3>
+    {#if view}
+      <button class="entry title" title="The title block: see Document" onclick={() => { tab = "document"; scroller?.scrollTo({ top: 0, behavior: "smooth" }); }}>{view.meta.title || "Untitled"}</button>
+      {#each view.outline as item}
+        <button class="entry" class:on={(selected ?? caret?.block) === item.id} style:padding-left="{8 + (item.level - 1) * 14}px" onclick={() => goto(item.id)}>
+          <span class="grow">{item.text || "(empty)"}</span><span class="page-no">{item.page + 1}</span>
+        </button>
+      {/each}
+      {#if view.errors.length}
+        <h3 class="problems">Problems</h3>
+        {#each view.errors as e}
+          <button class="entry error" title={e.message} onclick={() => goto(e.id)}>{e.message}</button>
+        {/each}
+      {/if}
+    {/if}
+  </nav>
+
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="pages" bind:this={scroller} onpointerdown={pointerdown} onpointermove={pointermove}>
+    <textarea class="keys" bind:this={input} aria-label="Document text" autocomplete="off" autocapitalize="off" spellcheck="false"
+              {oninput} {onkeydown} {onpaste}
+              oncompositionstart={() => (composing = true)}
+              oncompositionend={() => { composing = false; oninput(); }}></textarea>
+    {#each pages as page, i (i)}
+      <div class="page" data-page={i} style:width="{page.width * zoom}px" style:height="{page.height * zoom}px">
+        <svg class="sheet" viewBox="0 0 {page.width} {page.height}" aria-hidden="true">{@html page.svg}</svg>
+        <svg class="marks" viewBox="0 0 {page.width} {page.height}" aria-hidden="true">
+          {#each marks[i]?.errors ?? [] as r}<rect class="error-mark" x={r.x - 2} y={r.y - 2} width={r.width + 4} height={r.height + 4} />{/each}
+          {#each marks[i]?.selection ?? [] as r}<rect class="selection-mark" x={r.x} y={r.y} width={Math.max(r.width, 2)} height={r.height} />{/each}
+          {#each marks[i]?.block ?? [] as r}<rect class="block-mark" x={r.x - 3} y={r.y - 3} width={r.width + 6} height={r.height + 6} rx="2" />{/each}
+          {#if marks[i]?.caret}
+            {@const c = marks[i].caret}
+            {#key blink}<rect class="caret-mark" x={c.x - 0.4} y={c.y} width="0.9" height={c.height} />{/key}
+          {/if}
+        </svg>
+      </div>
+    {/each}
+  </div>
+
+  <aside class="panel">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected={tab === "block"} class:on={tab === "block"} onclick={() => (tab = "block")}>Block</button>
+      <button role="tab" aria-selected={tab === "document"} class:on={tab === "document"} onclick={() => (tab = "document")}>Document</button>
+      <button role="tab" aria-selected={tab === "layout"} class:on={tab === "layout"} onclick={() => (tab = "layout")}>Layout</button>
+    </div>
+    {#if view && tab === "block"}
+      {@const b = current}
+      {#if !b}
+        <p class="muted">Click in the text to type, or on an equation, a figure or a table to change it.</p>
+      {:else}
+        <h3>{kindLabel}</h3>
+        {#if errorOf(b.id)}<p class="error-text">{errorOf(b.id)}</p>{/if}
+        {#if b.kind === "equation" || b.kind === "raw"}
+          <label>{b.kind === "equation" ? "Typst math" : "Typst markup"}
+            <textarea class="source" rows={b.kind === "equation" ? 4 : 8} spellcheck="false" value={draft(`${b.id}:source`, b.source)}
+                      oninput={(e) => drafted(`${b.id}:source`, e.currentTarget.value, (typst) => ({ op: "source", block: b.id, typst }))}
+                      onblur={() => settled(`${b.id}:source`)}></textarea>
+          </label>
+          {#if b.kind === "equation"}
+            <p class="muted">As in Typst: <code>c^2 = g/k tanh(k h)</code>, <code>&amp;</code> aligns, <code>\</code> breaks the line. The LaTeX export translates it.</p>
+          {:else}
+            <label>LaTeX in its place
+              <textarea rows="5" spellcheck="false" value={draft(`${b.id}:latex`, b.latex)}
+                        oninput={(e) => drafted(`${b.id}:latex`, e.currentTarget.value, (latex) => ({ op: "source", block: b.id, typst: drafts[`${b.id}:source`] ?? b.source, latex }))}
+                        onblur={() => settled(`${b.id}:latex`)}></textarea>
+            </label>
+            <p class="muted">Without it, the LaTeX export leaves the block out and says so.</p>
+          {/if}
+        {/if}
+        {#if b.kind === "figure"}
+          <div class="row"><span class="grow file" title={b.src}>{b.src}</span><button onclick={() => replaceFigure(b.id)}>Replace…</button></div>
+          <label>Width
+            <select value={String(b.width)} onchange={(e) => edit(() => ({ op: "figure", block: b.id, width: Number(e.currentTarget.value) }))}>
+              <option value="0">As the layout sets it</option>
+              {#each [0.25, 0.33, 0.5, 0.6, 0.75, 1] as w}<option value={String(w)}>{Math.round(w * 100)}% of the text width</option>{/each}
+              {#if ![0, 0.25, 0.33, 0.5, 0.6, 0.75, 1].includes(b.width)}<option value={String(b.width)}>{Math.round(b.width * 100)}%</option>{/if}
+            </select>
+          </label>
+        {/if}
+        {#if b.kind === "table"}
+          <div class="grid" style:grid-template-columns="repeat({b.rows[0]?.length ?? 1}, 1fr)">
+            {#each b.rows as row, r}
+              {#each row as cell, c}
+                <input class:head={b.header && r === 0} aria-label="Row {r + 1}, column {c + 1}" value={cell}
+                       onchange={(e) => setTable(b, b.rows.map((row, i) => row.map((v, j) => (i === r && j === c ? e.currentTarget.value : v))))} />
+              {/each}
+            {/each}
+          </div>
+          <div class="row">
+            <button title="Add a row" onclick={() => setTable(b, [...b.rows, b.rows[0].map(() => "")])}><Plus />Row</button>
+            <button title="Remove the last row" disabled={b.rows.length < 2} onclick={() => setTable(b, b.rows.slice(0, -1))}><Minus />Row</button>
+            <button title="Add a column" onclick={() => setTable(b, b.rows.map((r) => [...r, ""]))}><Plus />Column</button>
+            <button title="Remove the last column" disabled={(b.rows[0]?.length ?? 0) < 2} onclick={() => setTable(b, b.rows.map((r) => r.slice(0, -1)))}><Minus />Column</button>
+          </div>
+          <label class="check"><input type="checkbox" checked={b.header} onchange={(e) => setTable(b, b.rows, e.currentTarget.checked)} />The first row is a header</label>
+        {/if}
+        {#if b.kind === "figure" || b.kind === "table"}
+          <label>Caption
+            <textarea rows="2" value={draft(`${b.id}:caption`, b.caption)}
+                      oninput={(e) => drafted(`${b.id}:caption`, e.currentTarget.value, (text) => ({ op: "caption", block: b.id, text }))}
+                      onblur={() => settled(`${b.id}:caption`)}></textarea>
+          </label>
+        {/if}
+        {#if b.kind === "heading" || b.kind === "equation"}
+          <label class="check"><input type="checkbox" checked={b.numbered} onchange={(e) => edit(() => ({ op: "numbered", block: b.id, on: e.currentTarget.checked }))} />Numbered</label>
+        {/if}
+        {#if b.kind === "heading" || b.kind === "equation" || b.kind === "figure" || b.kind === "table"}
+          <label>Label
+            <input placeholder={{ heading: "sec:method", equation: "eq:dispersion", figure: "fig:tank", table: "tab:speeds" }[b.kind]} value={b.label}
+                   onchange={(e) => edit(() => ({ op: "label", block: b.id, label: e.currentTarget.value }))} />
+          </label>
+          <p class="muted">{b.label ? `Type @${b.label} in the text to refer to it.` : "With a label, @label in the text refers to it by its number."}</p>
+        {/if}
+        {#if b.kind === "paragraph" || b.kind === "list_item"}
+          <p class="muted"><code>$x^2$</code> is a formula in the line, <code>@label</code> a reference to a section, an equation, a figure or a table, <code>@key</code> a citation.</p>
+          {#if view.labels.length}
+            <p class="muted">Labels: {#each view.labels as l, k}{k ? ", " : ""}<code>@{l}</code>{/each}</p>
+          {/if}
+        {/if}
+        <div class="row">
+          <button class="icon" title="Move the block up" aria-label="Move up" onclick={() => edit(() => ({ op: "move", block: b.id, up: true }))}><ArrowUp /></button>
+          <button class="icon" title="Move the block down" aria-label="Move down" onclick={() => edit(() => ({ op: "move", block: b.id, up: false }))}><ArrowDown /></button>
+          <span class="grow"></span>
+          <button title="Remove the block" onclick={() => edit(() => ({ op: "remove", block: b.id }))}><Trash2 />Remove</button>
+        </div>
+      {/if}
+    {:else if view && tab === "document"}
+      {@const m = view.meta}
+      <label>Title<input value={m.title} onchange={(e) => setMeta({ title: e.currentTarget.value })} /></label>
+      <h3>Authors</h3>
+      {#each m.authors ?? [] as a, i}
+        <div class="author">
+          <input aria-label="Name" placeholder="Name" value={a.name} onchange={(e) => setAuthor(i, { name: e.currentTarget.value })} />
+          <div class="row">
+            <input aria-label="Affiliations" title="The numbers of the author's affiliations, as 1, 2" placeholder="1, 2" class="short"
+                   value={(a.affiliations ?? []).map((n) => n + 1).join(", ")}
+                   onchange={(e) => setAuthor(i, { affiliations: e.currentTarget.value.split(/[ ,;]+/).map(Number).filter((n) => n >= 1).map((n) => n - 1) })} />
+            <input aria-label="E-mail" placeholder="E-mail" value={a.email ?? ""} onchange={(e) => setAuthor(i, { email: e.currentTarget.value })} />
+            <button class="icon" title="Remove the author" aria-label="Remove the author" onclick={() => setMeta({ authors: (m.authors ?? []).filter((_, k) => k !== i) })}><Trash2 /></button>
+          </div>
+          <label class="check"><input type="checkbox" checked={a.corresponding ?? false} onchange={(e) => setAuthor(i, { corresponding: e.currentTarget.checked })} />Corresponding author</label>
+        </div>
+      {/each}
+      <button onclick={() => setMeta({ authors: [...(m.authors ?? []), { name: "" }] })}><Plus />Author</button>
+      <label>Affiliations (one per line)
+        <textarea rows="3" value={(m.affiliations ?? []).join("\n")} onchange={(e) => setMeta({ affiliations: lines(e.currentTarget.value) })}></textarea>
+      </label>
+      <label>Abstract
+        <textarea rows="7" value={m.abstract ?? ""} onchange={(e) => setMeta({ abstract: e.currentTarget.value })}></textarea>
+      </label>
+      <label>Keywords (separated by commas)
+        <input value={(m.keywords ?? []).join(", ")} onchange={(e) => setMeta({ keywords: e.currentTarget.value.split(",").map((k) => k.trim()).filter(Boolean) })} />
+      </label>
+      <div class="row">
+        <label>Date<input value={m.date ?? ""} onchange={(e) => setMeta({ date: e.currentTarget.value })} /></label>
+        <label>Language<input class="short" placeholder="en" value={m.language ?? ""} onchange={(e) => setMeta({ language: e.currentTarget.value.trim() })} /></label>
+      </div>
+      {#if view.keys.length}
+        <h3>Bibliography</h3>
+        <p class="muted">{view.keys.length} entr{view.keys.length > 1 ? "ies" : "y"}: {#each view.keys.slice(0, 40) as k, i}{i ? ", " : ""}<code>@{k}</code>{/each}</p>
+      {/if}
+    {:else if view && tab === "layout"}
+      {@const l = view.layout}
+      <label>Layout
+        <select value={view.presets.includes(l.name) ? l.name : ""} onchange={(e) => { const name = e.currentTarget.value; if (name) edit(() => ({ op: "preset", name })); }}>
+          {#if !view.presets.includes(l.name)}<option value="">{l.name || "Custom"}</option>{/if}
+          {#each view.presets as p}<option value={p}>{p}</option>{/each}
+        </select>
+      </label>
+      <h3>Page</h3>
+      <div class="row">
+        <label>Width (mm)<input type="number" step="1" value={mm(l.width)} onchange={(e) => setLayout({ width: Number(e.currentTarget.value) * MM })} /></label>
+        <label>Height (mm)<input type="number" step="1" value={mm(l.height)} onchange={(e) => setLayout({ height: Number(e.currentTarget.value) * MM })} /></label>
+      </div>
+      <div class="row">
+        {#each ["top", "bottom", "left", "right"] as const as side}
+          <label>{side[0].toUpperCase() + side.slice(1)}<input type="number" step="1" value={mm(l.margins[side])} onchange={(e) => setLayout({ margins: { ...l.margins, [side]: Number(e.currentTarget.value) * MM } })} /></label>
+        {/each}
+      </div>
+      <div class="row">
+        <label>Columns
+          <select value={String(l.columns)} onchange={(e) => setLayout({ columns: Number(e.currentTarget.value) })}>
+            <option value="1">One</option><option value="2">Two</option><option value="3">Three</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" checked={l.page_numbers} onchange={(e) => setLayout({ page_numbers: e.currentTarget.checked })} />Page numbers</label>
+      </div>
+      <h3>Text</h3>
+      <label>Font<input placeholder="The default (New Computer Modern)" value={l.font ?? ""} onchange={(e) => setLayout({ font: e.currentTarget.value.trim() || null })} /></label>
+      <div class="row">
+        <label>Size (pt)<input type="number" step="0.5" min="6" value={l.size} onchange={(e) => setLayout({ size: Number(e.currentTarget.value) })} /></label>
+        <label title="The space between lines, in ems">Leading<input type="number" step="0.05" min="0.3" value={l.leading} onchange={(e) => setLayout({ leading: Number(e.currentTarget.value) })} /></label>
+        <label title="The indent of a paragraph's first line, in ems">Indent<input type="number" step="0.5" min="0" value={l.indent} onchange={(e) => setLayout({ indent: Number(e.currentTarget.value) })} /></label>
+      </div>
+      <label class="check"><input type="checkbox" checked={l.justify} onchange={(e) => setLayout({ justify: e.currentTarget.checked })} />Justified</label>
+      <h3>Headings</h3>
+      <label class="check"><input type="checkbox" checked={l.heading_numbers} onchange={(e) => setLayout({ heading_numbers: e.currentTarget.checked })} />Numbered</label>
+      <label class="check"><input type="checkbox" checked={l.heading_bold} onchange={(e) => setLayout({ heading_bold: e.currentTarget.checked })} />Bold</label>
+      <h3>Running head and foot</h3>
+      {#each ["header", "footer"] as const as where}
+        <div class="row" title="{'{title}'}, {'{authors}'}, {'{page}'}, {'{pages}'}, {'{date}'} stand for the document's">
+          {#each ["left", "center", "right"] as const as side}
+            <label>{where === "header" ? "Head" : "Foot"} {side}<input value={l[where]?.[side] ?? ""} onchange={(e) => setLayout({ [where]: { ...(l[where] ?? {}), [side]: e.currentTarget.value } })} /></label>
+          {/each}
+        </div>
+      {/each}
+    {/if}
+  </aside>
+
+  <footer>
+    <span class="status" class:bad={!!view?.error}>{status}</span>
+    <span class="grow"></span>
+    {#if view}
+      <span>{pages.length} page{pages.length > 1 ? "s" : ""} · {view.words} word{view.words === 1 ? "" : "s"}</span>
+      <span class="zoom">
+        <button class="icon" title="Zoom out" aria-label="Zoom out" onclick={() => (zoom = Math.max(0.4, zoom / 1.15))}><ZoomOut /></button>
+        <button title="Fit the page's width in the window" onclick={fitWidth}>Fit</button>
+        <button title="Actual size" onclick={() => (zoom = 96 / 72)}>100%</button>
+        <button class="icon" title="Zoom in" aria-label="Zoom in" onclick={() => (zoom = Math.min(4, zoom * 1.15))}><ZoomIn /></button>
+      </span>
+    {/if}
+  </footer>
+
+  {#if pending}
+    <div class="modal">
+      <div class="dialog confirm">
+        <h3>Unsaved changes</h3>
+        <p>The document has changes that are not saved.</p>
+        <div class="row">
+          <button class="primary" onclick={() => answer("save")}>Save</button>
+          <button onclick={() => answer("discard")}>Don't save</button>
+          <button onclick={() => answer("cancel")}>Cancel</button>
+        </div>
+      </div>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .paper-editor { display: grid; grid-template: "head head head" auto "outline pages panel" 1fr "foot foot foot" auto / 220px 1fr 300px; height: 100%; }
+  header { grid-area: head; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border-bottom: 1px solid var(--border); align-items: center; }
+  header .sep { width: 1px; align-self: stretch; background: var(--border); margin: 2px 4px; }
+  .spacer, .grow { flex: 1; }
+  button.icon { width: 30px; height: 30px; padding: 0; }
+  .dirty { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; margin-left: 6px; }
+  .file-menu { position: relative; }
+  .file-menu > button { display: inline-flex; align-items: center; gap: 4px; }
+  .menu-backdrop { position: fixed; inset: 0; z-index: 40; }
+  .context-menu { position: absolute; left: 0; top: calc(100% + 4px); z-index: 41; min-width: 240px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 4px; box-shadow: 0 8px 24px rgba(0,0,0,0.45); display: flex; flex-direction: column; }
+  .context-menu button { text-align: left; border: none; background: none; padding: 6px 10px; border-radius: 5px; }
+  .context-menu button:hover:not(:disabled) { background: var(--accent); color: white; }
+  .context-menu hr { border: none; border-top: 1px solid var(--border); margin: 4px 2px; width: 100%; }
+  .context-menu kbd { float: right; margin-left: 16px; color: var(--muted); font: inherit; font-size: 11px; }
+  .context-menu button:hover kbd { color: white; }
+
+  .outline { grid-area: outline; border-right: 1px solid var(--border); overflow: auto; padding: 8px 6px; display: flex; flex-direction: column; gap: 1px; }
+  h3 { margin: 10px 4px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; }
+  .outline h3:first-child, .panel h3:first-child { margin-top: 2px; }
+  .entry { display: flex; gap: 6px; align-items: baseline; text-align: left; border: none; background: none; padding: 4px 8px; border-radius: 5px; font-size: 13px; }
+  .entry .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .entry.title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .entry.on { background: var(--on); color: var(--accent); }
+  .entry.error { color: #ff8f8f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .page-no { color: var(--muted); font-size: 11px; }
+
+  .pages { grid-area: pages; overflow: auto; background: #15161a; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 20px; position: relative; cursor: text; }
+  .page { position: relative; flex: none; background: white; box-shadow: 0 2px 14px rgba(0, 0, 0, 0.55); color-scheme: light; forced-color-adjust: none; }
+  .page svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-select: none; }
+  .marks { pointer-events: none; }
+  .selection-mark { fill: rgba(60, 120, 255, 0.3); }
+  .block-mark { fill: rgba(60, 120, 255, 0.07); stroke: #3c78ff; stroke-width: 1; }
+  .error-mark { fill: rgba(255, 60, 60, 0.07); stroke: #e04848; stroke-width: 0.8; stroke-dasharray: 3 2; }
+  .caret-mark { fill: #111; animation: blink 1.1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  /* Where the keys go: a field nobody sees, in the corner of the pages. */
+  .keys { position: fixed; left: 0; top: 0; width: 1px; height: 1px; padding: 0; border: none; opacity: 0; resize: none; pointer-events: none; }
+
+  .panel { grid-area: panel; border-left: 1px solid var(--border); overflow: auto; padding: 8px 10px 16px; display: flex; flex-direction: column; gap: 8px; }
+  .tabs { display: flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; flex: none; }
+  .tabs button { flex: 1; border: none; border-radius: 0; padding: 5px 6px; }
+  .tabs button.on { background: var(--accent); color: white; }
+  .panel label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); flex: none; min-width: 0; }
+  .panel .row label { flex: 1; }
+  .panel label.check { flex-direction: row; align-items: center; gap: 6px; color: var(--fg); font-size: 13px; flex: none; }
+  .panel label.check input { width: auto; }
+  .panel select { background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 6px; padding: 6px; font: inherit; width: 100%; }
+  .panel textarea { resize: vertical; }
+  .panel textarea.source, .panel code { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: 12.5px; }
+  .panel code { background: var(--bg); padding: 0 3px; border-radius: 3px; }
+  .row { display: flex; gap: 6px; align-items: flex-end; flex-wrap: wrap; }
+  .row .file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; align-self: center; font-size: 12.5px; }
+  .short { max-width: 76px; }
+  .muted { color: var(--muted); font-size: 12px; margin: 0; line-height: 1.45; }
+  .error-text { color: #ff8f8f; font-size: 12px; margin: 0; white-space: pre-wrap; }
+  .grid { display: grid; gap: 3px; }
+  .grid input { padding: 4px 5px; font-size: 12.5px; min-width: 0; }
+  .grid input.head { font-weight: 600; }
+  .author { display: flex; flex-direction: column; gap: 4px; padding: 6px; border: 1px solid var(--border); border-radius: 6px; }
+
+  footer { grid-area: foot; padding: 2px 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; min-height: 26px; display: flex; align-items: center; gap: 12px; }
+  .status { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .status.bad { color: #ff8f8f; }
+  .zoom { display: inline-flex; gap: 3px; }
+  .zoom button { padding: 1px 8px; min-height: 22px; font-size: 12px; }
+  .zoom button.icon { width: 24px; height: 22px; }
+
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 60; }
+  .dialog { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; width: 360px; display: flex; flex-direction: column; gap: 12px; }
+  .dialog h3 { margin: 0; font-size: 14px; text-transform: none; letter-spacing: 0; color: var(--fg); }
+  .dialog p { margin: 0; }
+</style>
