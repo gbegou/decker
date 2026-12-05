@@ -1,5 +1,8 @@
 //! Conversions between decker's native format and other formats.
 
 pub mod archive;
+pub mod latex_layout;
 pub mod latex_notations;
+pub mod paper_latex;
 pub mod pptx;
+pub mod typst_math;

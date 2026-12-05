@@ -27,6 +27,11 @@ papers and reports that must also leave as **LaTeX with a journal class**. Agree
 - **Notations, acronyms and the bibliography** work as in decks, with the same managers.
 - **LaTeX export**: `main.tex` for a journal class (`article` and `jfm` first), the notations
   as commands, the `.bib`, figures as files; maths converted from Typst.
+- **Layouts go both ways**: a layout (page, margins, columns, fonts, headings) is exported
+  to and imported from a Typst template and a LaTeX class or preamble, for technical
+  reports as well as journals. A layout may also name a LaTeX class used as it is.
+- **Preview with LaTeX**: beside the Typst page view used for typing, the document can be
+  compiled with LaTeX (when one is installed) to see exactly what the journal will print.
 
 Stages, each merged when it works:
 
@@ -37,8 +42,9 @@ Stages, each merged when it works:
 3. Scientific content: numbered equations, figures and tables with captions,
    cross-references, citations, notations.
 4. LaTeX export, checked by compiling it.
-5. Page templates, two columns, footnotes, appendices, more journal classes.
-6. Word export, then imports.
+5. The preview with LaTeX; layouts imported and exported (Typst templates, LaTeX classes).
+6. Two columns, footnotes, appendices, more journal classes.
+7. Word export, then imports.
 
 Not planned at first: tracked changes and comments, collaborative editing, a full Word
 import, free page layout.

@@ -1,0 +1,325 @@
+//! A written document (a paper, a technical report): structure, not
+//! markup. Blocks (headings, paragraphs, list items, equations, figures,
+//! tables) hold styled text like a slide's text boxes. Typst typesets them
+//! into pages for the screen and the PDF (`deck_typst::paper`); other
+//! writers read the same structure: Markdown, its save format
+//! ([`markdown`]), and LaTeX with a journal class
+//! (`deck_convert::paper_latex`).
+//!
+//! In a block's text, as on slides: `$…$` is inline maths in Typst
+//! syntax, `@key` cites the bibliography or prints an acronym of the
+//! notations, and `@label` refers to a labelled block (`@eq:dispersion`,
+//! `@fig:tank`, `@sec:method`).
+
+pub mod layout;
+pub mod markdown;
+
+use serde::{Deserialize, Serialize};
+
+pub use layout::{LatexClass, Layout, Margins};
+
+use crate::cite::Bibliography;
+use crate::model::{Paragraph, Run};
+use crate::notations::NotationUse;
+
+/// Version of the document schema.
+pub const PAPER_VERSION: u32 = 1;
+/// The document's file in its folder.
+pub const PAPER_FILE: &str = "paper.md";
+
+/// An author of the document.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Author {
+    pub name: String,
+    /// Indices into [`Meta::affiliations`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub affiliations: Vec<usize>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub email: String,
+    /// The corresponding author.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub corresponding: bool,
+}
+
+/// The title block.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Meta {
+    #[serde(default)]
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub authors: Vec<Author>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub affiliations: Vec<String>,
+    /// The abstract: text as in a paragraph (inline maths, citations).
+    #[serde(default, rename = "abstract", skip_serializing_if = "String::is_empty")]
+    pub abstract_text: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keywords: Vec<String>,
+    /// The date as written; empty for none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub date: String,
+    /// The language of the text (`en`, `fr`): hyphenation, and the
+    /// language of the notations.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub language: String,
+}
+
+/// What a block is.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum BlockKind {
+    /// A section title: level 1 is a section, 2 a subsection…
+    Heading {
+        level: u8,
+        runs: Vec<Run>,
+        /// Unnumbered when false (Acknowledgements, References).
+        #[serde(default = "yes")]
+        numbered: bool,
+        /// What `@label` refers to it by (`sec:method`); empty for none.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        label: String,
+    },
+    /// A paragraph. (Its `bullet` is not used: see `ListItem`.)
+    Paragraph(Paragraph),
+    /// An item of a list; consecutive items make the list. `level` 0 is
+    /// the outermost.
+    ListItem {
+        #[serde(default)]
+        level: u8,
+        /// Numbered (1., 2.…) instead of bulleted.
+        #[serde(default)]
+        ordered: bool,
+        runs: Vec<Run>,
+    },
+    /// A display equation, in Typst math syntax.
+    Equation {
+        source: String,
+        #[serde(default = "yes")]
+        numbered: bool,
+        /// `eq:dispersion`; empty for none.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        label: String,
+    },
+    /// A figure: a file of the document's folder (a picture in `assets/`,
+    /// a decker drawing `figures/x.fig.json`, a Typst source
+    /// `figures/x.typ`), with its caption.
+    Figure {
+        src: String,
+        #[serde(default)]
+        caption: Vec<Run>,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        label: String,
+        /// Its width as a fraction of the text width (0 to 1); the
+        /// layout's default when `None`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        width: Option<f64>,
+    },
+    /// A simple table: rows of cells of text; the first row is the header
+    /// when `header`.
+    Table {
+        rows: Vec<Vec<Vec<Run>>>,
+        #[serde(default = "yes")]
+        header: bool,
+        #[serde(default)]
+        caption: Vec<Run>,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        label: String,
+    },
+    /// Markup the structure does not describe, given per format: `typst`
+    /// is typeset as it is; `latex`, when not empty, is what the LaTeX
+    /// export writes (else the block is exported as a picture).
+    Raw {
+        typst: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        latex: String,
+    },
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// One block, with an identity that survives edits around it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Block {
+    pub id: u64,
+    #[serde(flatten)]
+    pub kind: BlockKind,
+}
+
+fn runs_text(runs: &[Run]) -> String {
+    runs.iter().map(|r| r.text.as_str()).collect()
+}
+
+impl Block {
+    /// The text a caret moves in: the runs' text for headings, paragraphs
+    /// and list items, the source of an equation or of raw markup, the
+    /// caption of a figure or a table.
+    pub fn text(&self) -> String {
+        match &self.kind {
+            BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => runs_text(runs),
+            BlockKind::Paragraph(p) => p.text(),
+            BlockKind::Equation { source, .. } => source.clone(),
+            BlockKind::Figure { caption, .. } | BlockKind::Table { caption, .. } => runs_text(caption),
+            BlockKind::Raw { typst, .. } => typst.clone(),
+        }
+    }
+
+    /// The runs of that text, when the block has styled text.
+    pub fn runs(&self) -> Option<&[Run]> {
+        match &self.kind {
+            BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => Some(runs),
+            BlockKind::Paragraph(p) => Some(&p.runs),
+            BlockKind::Figure { caption, .. } | BlockKind::Table { caption, .. } => Some(caption),
+            BlockKind::Equation { .. } | BlockKind::Raw { .. } => None,
+        }
+    }
+
+    /// What `@label` refers to the block by; empty for none.
+    pub fn label(&self) -> &str {
+        match &self.kind {
+            BlockKind::Heading { label, .. }
+            | BlockKind::Equation { label, .. }
+            | BlockKind::Figure { label, .. }
+            | BlockKind::Table { label, .. } => label,
+            _ => "",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Paper {
+    #[serde(default = "version")]
+    pub version: u32,
+    #[serde(default)]
+    pub meta: Meta,
+    #[serde(default)]
+    pub layout: Layout,
+    /// Typst code every formula starts with (the document's own notations).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub math_preamble: String,
+    /// The bibliography `@key` cites from (a file of the folder's `typst/`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bibliography: Option<Bibliography>,
+    /// How the document uses its notation file (`notations.toml`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notations: Option<NotationUse>,
+    #[serde(default)]
+    pub blocks: Vec<Block>,
+    /// The next block's id.
+    #[serde(default)]
+    pub next_id: u64,
+}
+
+fn version() -> u32 {
+    PAPER_VERSION
+}
+
+impl Default for Paper {
+    fn default() -> Self {
+        Self {
+            version: PAPER_VERSION,
+            meta: Meta::default(),
+            layout: Layout::default(),
+            math_preamble: String::new(),
+            bibliography: None,
+            notations: None,
+            blocks: vec![],
+            next_id: 1,
+        }
+    }
+}
+
+impl Paper {
+    /// Adds a block at the end; returns its id.
+    pub fn push(&mut self, kind: BlockKind) -> u64 {
+        let id = self.next_id.max(self.blocks.iter().map(|b| b.id + 1).max().unwrap_or(1));
+        self.next_id = id + 1;
+        self.blocks.push(Block { id, kind });
+        id
+    }
+
+    pub fn heading(&mut self, level: u8, text: &str) -> u64 {
+        self.push(BlockKind::Heading { level, runs: vec![Run::plain(text)], numbered: true, label: String::new() })
+    }
+
+    pub fn paragraph(&mut self, text: &str) -> u64 {
+        self.push(BlockKind::Paragraph(Paragraph::plain(text)))
+    }
+
+    pub fn equation(&mut self, source: &str, label: &str) -> u64 {
+        self.push(BlockKind::Equation { source: source.into(), numbered: true, label: label.into() })
+    }
+
+    /// The labels of the document's blocks, in order.
+    pub fn labels(&self) -> Vec<&str> {
+        self.blocks.iter().map(Block::label).filter(|l| !l.is_empty()).collect()
+    }
+
+    /// A document to try things on: a title block, sections, lists, maths,
+    /// an equation with a reference to it, a table; `sections` sections of
+    /// a few paragraphs each (about one page for two sections).
+    pub fn sample(sections: usize) -> Paper {
+        let meta = Meta {
+            title: "Waves in a tank".into(),
+            authors: vec![
+                Author { name: "Ada Lovelace".into(), affiliations: vec![0], email: "ada@example.org".into(), corresponding: true },
+                Author { name: "Joseph Fourier".into(), affiliations: vec![0, 1], ..Default::default() },
+            ],
+            affiliations: vec!["Department of Waves, University of Somewhere".into(), "Institute of Heat".into()],
+            abstract_text: "We measure how fast waves travel in a tank, from shallow to deep water, and compare with the dispersion relation $omega^2 = g k tanh(k h)$.".into(),
+            keywords: vec!["surface waves".into(), "dispersion".into()],
+            language: "en".into(),
+            ..Default::default()
+        };
+        let mut p = Paper { meta, ..Default::default() };
+        let text = "In shallow water the speed depends on depth only, $c = sqrt(g h)$, while in deep water it depends on the wavelength. Long waves feel the bottom first, and a tank of finite depth shows both regimes as the frequency of the wavemaker is raised. ";
+        for s in 0..sections {
+            p.heading(1, &format!("Section {}", s + 1));
+            p.paragraph(&text.repeat(3));
+            p.heading(2, "Method");
+            p.paragraph(&text.repeat(2));
+            p.push(BlockKind::ListItem { level: 0, ordered: false, runs: vec![Run::plain("a wavemaker at one end;")] });
+            p.push(BlockKind::ListItem {
+                level: 0,
+                ordered: false,
+                runs: vec![Run::plain("probes every metre, see @eq:dispersion.")],
+            });
+            if s == 0 {
+                p.equation("omega^2 = g k tanh(k h)", "eq:dispersion");
+                p.push(BlockKind::Table {
+                    rows: vec![
+                        vec![vec![Run::plain("Depth (cm)")], vec![Run::plain("Speed (m/s)")]],
+                        vec![vec![Run::plain("2")], vec![Run::plain("0.44")]],
+                        vec![vec![Run::plain("10")], vec![Run::plain("0.99")]],
+                    ],
+                    header: true,
+                    caption: vec![Run::plain("Measured speeds.")],
+                    label: "tab:speeds".into(),
+                });
+            } else {
+                p.equation("c = sqrt(g h)", "");
+            }
+            p.paragraph(&text.repeat(4));
+        }
+        p
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_paper_round_trips_as_json() {
+        let paper = Paper::sample(2);
+        assert_eq!(paper.labels(), ["eq:dispersion", "tab:speeds"]);
+        let json = serde_json::to_string_pretty(&paper).unwrap();
+        assert!(json.contains(r#""type": "heading""#) && json.contains(r#""type": "equation""#), "{json}");
+        assert_eq!(serde_json::from_str::<Paper>(&json).unwrap(), paper);
+        assert_eq!(
+            paper.blocks.iter().find(|b| b.label() == "eq:dispersion").unwrap().text(),
+            "omega^2 = g k tanh(k h)"
+        );
+    }
+}
