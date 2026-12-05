@@ -402,14 +402,22 @@ impl Writer<'_> {
     }
 
     /// Plain text as LaTeX: escaped, its `$…$` formulas converted, its
-    /// `@name` references, citations and acronyms written as commands.
+    /// `@name` references, citations and acronyms written as commands, its
+    /// `^[…]` footnotes.
     fn inline(&mut self, text: &str) -> String {
         let mut out = String::new();
-        for (math, part) in inline_math(text) {
-            if math {
-                let _ = write!(out, "${}$", self.math(&typst_names(part)));
-            } else {
-                out.push_str(&self.references(part));
+        for (note, piece) in deck_core::paper::notes(text) {
+            if note {
+                // `^[text]` is a footnote.
+                let _ = write!(out, "\\footnote{{{}}}", self.inline(&piece[2..piece.len() - 1]));
+                continue;
+            }
+            for (math, part) in inline_math(piece) {
+                if math {
+                    let _ = write!(out, "${}$", self.math(&typst_names(part)));
+                } else {
+                    out.push_str(&self.references(part));
+                }
             }
         }
         out

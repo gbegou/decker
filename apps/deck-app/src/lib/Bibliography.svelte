@@ -9,7 +9,15 @@
   import { api, type BibEntry, type BibInfo } from "./api";
   import Manager, { type ManagerItem } from "./Manager.svelte";
 
-  let { onclose, oncite, onstatus }: {
+  let { onclose, oncite, onstatus, backend = api }: {
+    /** The calls that read and write the file: the deck's, or a written document's. */
+    backend?: {
+      bibInfo: () => Promise<BibInfo>;
+      newBibliography: () => Promise<unknown>;
+      bibPut: (old: string | null, entry: BibEntry) => Promise<unknown>;
+      bibDrop: (key: string) => Promise<unknown>;
+      bibMerge: (text: string) => Promise<string[]>;
+    };
     onclose: () => void;
     /** Inserts `@key` where the user was typing; false when nowhere. */
     oncite: (text: string) => boolean;
@@ -27,7 +35,7 @@
   let newField = $state("");
 
   async function refresh(select?: string | null) {
-    info = await api.bibInfo();
+    info = await backend.bibInfo();
     const key = select === undefined ? selected : select;
     const entry = info.entries.find((e) => e.key === key) ?? null;
     selected = entry?.key ?? null;
@@ -91,13 +99,13 @@
     if (!form) return;
     pending++;
     // The form as it is when its turn comes: a change made meanwhile goes with it.
-    act(() => api.bibPut(selected, { ...form, fields: form.fields.filter((f) => f.value.trim() !== "") }), () => form.key.trim(), () => pending--);
+    act(() => backend.bibPut(selected, { ...form, fields: form.fields.filter((f) => f.value.trim() !== "") }), () => form.key.trim(), () => pending--);
   }
   function create() {
     if (!info) return;
     let key = "new", n = 1;
     while (info.entries.some((e) => e.key === key)) key = `new${++n}`;
-    act(() => api.bibPut(null, { kind: "article", key, fields: [] }), key);
+    act(() => backend.bibPut(null, { kind: "article", key, fields: [] }), key);
   }
   /** The key from the first author and the year. */
   function suggestKey() {
@@ -121,7 +129,7 @@
   }
   async function paste() {
     try {
-      const added = await api.bibMerge(pasted);
+      const added = await backend.bibMerge(pasted);
       pasting = false;
       pasted = "";
       onstatus(`Added ${added.join(", ")}`);
@@ -145,7 +153,7 @@
       <p class="muted">Reading…</p>
     {:else if !info.file}
       <p class="muted">The deck has no bibliography yet. Create an empty one here, or import a .bib file from the Typst section of the Slide tab.</p>
-      <div><button class="primary" disabled={!info.saved} title={info.saved ? "" : "Save the deck first"} onclick={() => act(api.newBibliography, null)}>New bibliography</button></div>
+      <div><button class="primary" disabled={!info.saved} title={info.saved ? "" : "Save the deck first"} onclick={() => act(backend.newBibliography, null)}>New bibliography</button></div>
     {:else}
       <p class="muted">{info.file} is not a BibTeX (.bib) file: edit it in a text editor.</p>
     {/if}
@@ -179,7 +187,7 @@
       </div>
       <div class="row end">
         <button class="primary" onclick={cite} title="Insert @{selected} where you were typing, or copy it">Cite @{selected}</button>
-        <button onclick={() => act(() => api.bibDrop(selected!), null)} title="Delete this entry from the file">Delete</button>
+        <button onclick={() => act(() => backend.bibDrop(selected!), null)} title="Delete this entry from the file">Delete</button>
       </div>
       {#each names as name (name)}
         {@const f = draft.fields.find((x) => x.name === name)}

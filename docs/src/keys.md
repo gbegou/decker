@@ -11,6 +11,7 @@ The same list as the editor's help (**F1** or **?**). Generated from the editor'
 | --- | --- |
 | File menu | Everything about the deck as a file: new, open, save, insert slides from another deck, export |
 | New · Open file… · Open .deck folder… (Ctrl+N · Ctrl+O) | Start a deck; import a PowerPoint file or open a single-file deck (.deckz); open a deck folder |
+| New document · Open document… | Start or open a written document (a report, an article): the editor of its pages takes the place of the slides |
 | Save · Save as… (Ctrl+S · Ctrl+Shift+S) | Write the deck folder (deck.json + assets/), or a single .deckz file when saved under that extension |
 | Export PowerPoint… · Export PDF… | PowerPoint file; PDF with bookmarks for sections and slides |
 

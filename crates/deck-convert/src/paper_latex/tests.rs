@@ -158,6 +158,15 @@ fn escapes_text() {
 }
 
 #[test]
+fn footnotes_become_footnotes() {
+    let mut paper = Paper::default();
+    paper.equation("a = b", "eq:one");
+    paper.paragraph("Deep water^[See @eq:one and $k h$, 100%.] is far.");
+    let tex = main_tex(&paper, &Sources::default()).0;
+    assert!(tex.contains("Deep water\\footnote{See \\eqref{eq:one} and $k h$, 100\\%.} is far."), "{tex}");
+}
+
+#[test]
 fn cuts_display_formulas_into_lines_and_cells() {
     assert_eq!(equation_rows("E = m c^2"), [["E = m c^2"]]);
     assert_eq!(equation_rows("a &= b \\\n &= c \\"), [["a", "= b"], ["", "= c"]]);

@@ -7,6 +7,7 @@
 //! deck-convert info talk.deck                    # slide titles and counts
 //! deck-convert paper-latex report/ -o latex/     # a written document → LaTeX
 //! deck-convert paper-pdf report/ -o report.pdf  # a written document → PDF
+//! deck-convert paper-typst report/ -o typst/     # a written document → a Typst project
 //! deck-convert paper-layout thesis.tex --into report/   # a LaTeX layout → a document
 //! ```
 
@@ -137,6 +138,14 @@ enum Command {
         #[arg(short, long)]
         out: Option<PathBuf>,
     },
+    /// Write a written document (a folder with `paper.md`) as a Typst
+    /// project: `main.typ` and the files it reads, to compile with Typst.
+    PaperTypst {
+        paper: PathBuf,
+        /// Output folder (default: the document's name with a -typst suffix).
+        #[arg(short, long)]
+        out: Option<PathBuf>,
+    },
     /// Typeset a written document (a folder with `paper.md`) as a PDF.
     PaperPdf {
         paper: PathBuf,
@@ -176,6 +185,19 @@ enum Command {
         #[arg(long)]
         at: Option<usize>,
     },
+}
+
+/// A written document's folder: the document and the engine that typesets it.
+#[cfg(feature = "typst")]
+fn paper_engine(paper: &std::path::Path) -> Result<(deck_core::paper::Paper, deck_typst::Engine)> {
+    let file = paper.join(deck_core::paper::PAPER_FILE);
+    let text = std::fs::read_to_string(&file).with_context(|| file.display().to_string())?;
+    let document =
+        deck_core::paper::markdown::from_markdown(&text).map_err(|e| anyhow::anyhow!("{}: {e}", file.display()))?;
+    let notations = deck_convert::paper_latex::read_notations(&document, paper)
+        .map_err(|e| anyhow::anyhow!("{e}"))?
+        .map(|(set, language)| set.to_typst_files(&language));
+    Ok((document, deck_typst::Engine::for_deck_with(paper, notations)))
 }
 
 fn main() -> Result<()> {
@@ -375,17 +397,26 @@ fn main() -> Result<()> {
             }
             println!("{} files written to {} (pdflatex main, bibtex main)", report.files.len(), out.display());
         }
+        Command::PaperTypst { paper, out } => {
+            #[cfg(feature = "typst")]
+            {
+                let (document, engine) = paper_engine(&paper)?;
+                let stem =
+                    paper.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "paper".into());
+                let out = out.unwrap_or_else(|| paper.with_file_name(format!("{stem}-typst")));
+                let files = engine.export_paper_project(&document, &out).map_err(|e| anyhow::anyhow!("{e}"))?;
+                println!("{} files written to {} (typst compile main.typ)", files.len(), out.display());
+            }
+            #[cfg(not(feature = "typst"))]
+            {
+                let _ = (paper, out);
+                anyhow::bail!("this build has no Typst engine: rebuild with --features typst");
+            }
+        }
         Command::PaperPdf { paper, out } => {
             #[cfg(feature = "typst")]
             {
-                let file = paper.join(deck_core::paper::PAPER_FILE);
-                let text = std::fs::read_to_string(&file).with_context(|| file.display().to_string())?;
-                let document = deck_core::paper::markdown::from_markdown(&text)
-                    .map_err(|e| anyhow::anyhow!("{}: {e}", file.display()))?;
-                let notations = deck_convert::paper_latex::read_notations(&document, &paper)
-                    .map_err(|e| anyhow::anyhow!("{e}"))?
-                    .map(|(set, language)| set.to_typst_files(&language));
-                let engine = deck_typst::Engine::for_deck_with(&paper, notations);
+                let (document, engine) = paper_engine(&paper)?;
                 let pages = engine.typeset_paper(&document).map_err(|e| anyhow::anyhow!("{e}"))?;
                 for e in &pages.errors {
                     eprintln!("warning: a block does not typeset: {}", e.message);

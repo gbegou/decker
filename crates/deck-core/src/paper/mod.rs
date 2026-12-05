@@ -148,6 +148,41 @@ pub struct Block {
     pub kind: BlockKind,
 }
 
+/// Splits text at its footnotes, `^[…]` outside formulas: whether a part
+/// is one (its `^[` and `]` included), and the part.
+pub fn notes(text: &str) -> Vec<(bool, &str)> {
+    let mut out = vec![];
+    let (mut start, mut math) = (0, false);
+    let mut chars = text.char_indices().peekable();
+    while let Some((i, c)) = chars.next() {
+        if c == '$' {
+            math = !math;
+        } else if c == '^' && !math && text[i + 1..].starts_with('[') {
+            // The bracket that closes it, brackets inside counted.
+            let (mut depth, mut formula) = (0, false);
+            let close = text[i + 1..].char_indices().find_map(|(k, c)| {
+                formula ^= c == '$';
+                if !formula {
+                    depth += i32::from(c == '[') - i32::from(c == ']');
+                }
+                (depth == 0 && !formula).then_some(i + 1 + k)
+            });
+            if let Some(close) = close {
+                if start < i {
+                    out.push((false, &text[start..i]));
+                }
+                out.push((true, &text[i..=close]));
+                start = close + 1;
+                while chars.next_if(|(k, _)| *k <= close).is_some() {}
+            }
+        }
+    }
+    if start < text.len() {
+        out.push((false, &text[start..]));
+    }
+    out
+}
+
 fn runs_text(runs: &[Run]) -> String {
     runs.iter().map(|r| r.text.as_str()).collect()
 }
@@ -310,6 +345,16 @@ impl Paper {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn footnotes_are_found_outside_formulas() {
+        assert_eq!(
+            notes("a^[one [x] $]$] b $^[$ c^[two]"),
+            [(false, "a"), (true, "^[one [x] $]$]"), (false, " b $^[$ c"), (true, "^[two]")]
+        );
+        assert_eq!(notes("no ^[end"), [(false, "no ^[end")]);
+        assert_eq!(notes(""), []);
+    }
 
     #[test]
     fn a_paper_round_trips_as_json() {

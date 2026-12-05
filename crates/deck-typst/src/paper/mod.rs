@@ -24,7 +24,7 @@ use typst::foundations::Bytes;
 use typst::layout::{Frame, FrameItem, PagedDocument, Point};
 use typst::syntax::{FileId, Source, Span, SyntaxNode, VirtualPath};
 
-use deck_core::paper::{Block, BlockKind, Paper};
+use deck_core::paper::{notes, Block, BlockKind, Paper};
 use deck_core::{Align, Run};
 
 use crate::{Binaries, Engine, Error, Sandbox};
@@ -49,7 +49,7 @@ pub fn source(paper: &Paper) -> String {
 /// [`source`] with the bibliography keys and the acronyms `@name` may
 /// stand for. The bibliography is printed at the end when a key is cited.
 pub fn source_with(paper: &Paper, names: &Names) -> String {
-    build(paper, names, paper.notations.is_some(), &HashMap::new()).text
+    build(paper, names, paper.notations.is_some(), &HashMap::new(), None).text
 }
 
 /// The label a figure's or a table's body carries in the typeset pages,
@@ -60,6 +60,9 @@ const BODY_LABEL: &str = "dkb-";
 const REF_LABEL: &str = "dkr-";
 /// The color of a block shown as its source because it does not compile.
 const ERROR_COLOR: &str = "#b3261e";
+/// The color of a formula, a note or a name shown as its source while
+/// the caret is in it.
+const SOURCE_COLOR: &str = "#3b5bdb";
 
 /// How the glyphs of a piece of source map to characters of a block.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -153,6 +156,9 @@ struct Writer<'a> {
     duplicates: HashSet<u64>,
     /// Whether the block being written is one of them.
     unlabelled: bool,
+    /// Where the caret is: a formula, a note or a name around it is
+    /// written as its source, to be edited.
+    raw: Option<TextPosition>,
 }
 
 impl<'a> Writer<'a> {
@@ -256,6 +262,11 @@ impl<'a> Writer<'a> {
                 self.character(c);
                 continue;
             };
+            if self.around_caret(part[at..end].chars().count()) {
+                self.source(&part[at..end]);
+                while chars.next_if(|(b, _)| *b < end).is_some() {}
+                continue;
+            }
             let code = match self.name(key) {
                 Some(Name::Label) if self.track => format!(
                     "#box[#ref(label({}))]<{REF_LABEL}{}-{}>",
@@ -273,6 +284,60 @@ impl<'a> Writer<'a> {
             self.piece(&code, part[at..end].chars().count(), Piece::Unit);
             while chars.next_if(|(b, _)| *b < end).is_some() {}
             self.lead = 0;
+        }
+    }
+
+    /// Whether the caret is inside the next `chars` characters of the
+    /// block's text (not at their ends).
+    fn around_caret(&self, chars: usize) -> bool {
+        self.track
+            && self.raw.is_some_and(|raw| {
+                self.blocks.last().is_some_and(|b| b.id == raw.block)
+                    && self.pos < raw.offset
+                    && raw.offset < self.pos + chars
+            })
+    }
+
+    /// Writes a piece of the text as its source, in the color of what is
+    /// being edited: the formula, the note or the name the caret is in.
+    fn source(&mut self, text: &str) {
+        self.out.push_str(&format!("#text(fill: rgb(\"{SOURCE_COLOR}\"))["));
+        text.chars().for_each(|c| self.character(c));
+        self.out.push_str("];");
+        self.lead = 0;
+    }
+
+    /// Writes a footnote, `^[its text]` in the block's text: the mark in
+    /// the line stands for all of it.
+    fn note(&mut self, part: &str) {
+        let chars = part.chars().count();
+        if self.around_caret(chars) {
+            return self.source(part);
+        }
+        let (track, mark) = (self.track, self.out.len());
+        self.track = false;
+        self.out.push_str("#footnote[");
+        self.parts(&part[2..part.len() - 1]);
+        self.out.push_str("];");
+        self.track = track;
+        let code = self.out.split_off(mark);
+        self.piece(&code, chars, Piece::Unit);
+        self.lead = 0;
+    }
+
+    /// Writes text with its formulas, `$…$`.
+    fn parts(&mut self, text: &str) {
+        for (math, part) in crate::inline_math(text) {
+            if !math {
+                self.text(part);
+            } else if self.around_caret(part.chars().count() + 2) {
+                self.source(&format!("${part}$"));
+            } else {
+                // The dollars are characters of the text, drawn by nothing.
+                self.pos += usize::from(self.track);
+                self.math(part);
+                self.pos += usize::from(self.track);
+            }
         }
     }
 
@@ -297,14 +362,11 @@ impl<'a> Writer<'a> {
             if run.math {
                 self.math(&run.text);
             } else {
-                for (math, part) in crate::inline_math(&run.text) {
-                    if math {
-                        // The dollars are characters of the text, drawn by nothing.
-                        self.pos += usize::from(self.track);
-                        self.math(part);
-                        self.pos += usize::from(self.track);
+                for (note, part) in notes(&run.text) {
+                    if note {
+                        self.note(part);
                     } else {
-                        self.text(part);
+                        self.parts(part);
                     }
                 }
             }
@@ -599,7 +661,13 @@ impl<'a> Writer<'a> {
 
 /// Writes the document. `notations`: the notation module can be imported.
 /// `failed`: the blocks to show as their source, with the reason.
-fn build(paper: &Paper, names: &Names, notations: bool, failed: &HashMap<u64, String>) -> Built {
+fn build(
+    paper: &Paper,
+    names: &Names,
+    notations: bool,
+    failed: &HashMap<u64, String>,
+    raw: Option<TextPosition>,
+) -> Built {
     // What `@label` can refer to: a numbered thing, the first with that
     // label. A key of the bibliography keeps its name.
     let mut labels: HashSet<&str> = HashSet::new();
@@ -633,6 +701,7 @@ fn build(paper: &Paper, names: &Names, notations: bool, failed: &HashMap<u64, St
         cited: false,
         duplicates,
         unlabelled: false,
+        raw,
     };
     let meta = &paper.meta;
     let authors: String = meta.authors.iter().map(|a| format!("{}, ", string(&a.name))).collect();
@@ -679,6 +748,77 @@ fn build(paper: &Paper, names: &Names, notations: bool, failed: &HashMap<u64, St
         }
     }
     Built { text: w.out, blocks: w.blocks, segments: w.segments }
+}
+
+/// The formula, the footnote or the `@name` of `text` that character
+/// offset `offset` is inside (not at its ends), as a range of characters:
+/// what may be shown as its source there.
+fn source_piece(text: &str, offset: usize) -> Option<Range<usize>> {
+    let inside = |start: usize, part: &str| {
+        let chars = text[..start].chars().count();
+        let range = chars..chars + part.chars().count();
+        (range.start < offset && offset < range.end).then_some(range)
+    };
+    let at = |part: &str| part.as_ptr() as usize - text.as_ptr() as usize;
+    for (note, part) in notes(text) {
+        if note {
+            if let Some(range) = inside(at(part), part) {
+                return Some(range);
+            }
+            continue;
+        }
+        for (math, piece) in crate::inline_math(part) {
+            if math {
+                // With its dollars.
+                let start = at(piece) - 1;
+                if let Some(range) = inside(start, &text[start..start + piece.len() + 2]) {
+                    return Some(range);
+                }
+            } else {
+                for (a, b, _) in deck_core::cite::citations(piece, &|_| true) {
+                    if let Some(range) = inside(at(piece) + a, &piece[a..b]) {
+                        return Some(range);
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+/// The markup of [`build`] without what only the editor reads: the labels
+/// that mark a figure's body and the boxes around references.
+fn project_source(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    // `#box[#ref(label("x"))]<dkr-3-52>` is `#ref(label("x"))`.
+    let (open, close) = ("#box[#ref(", format!("]<{REF_LABEL}"));
+    while let Some(at) = rest.find(open) {
+        let Some(end) = rest[at..].find(&close) else { break };
+        let after = at + end + close.len();
+        let Some(tail) = rest[after..].find('>') else { break };
+        out.push_str(&rest[..at]);
+        out.push_str(&rest[at + "#box[".len()..at + end]);
+        rest = &rest[after + tail + 1..];
+    }
+    out.push_str(rest);
+    // ` <dkb-12>` marks a body.
+    let mark = format!(" <{BODY_LABEL}");
+    let mut clean = String::with_capacity(out.len());
+    let mut rest = out.as_str();
+    while let Some(at) = rest.find(&mark) {
+        let digits = rest[at + mark.len()..].chars().take_while(char::is_ascii_digit).count();
+        let end = at + mark.len() + digits;
+        clean.push_str(&rest[..at]);
+        if digits > 0 && rest[end..].starts_with('>') {
+            rest = &rest[end + 1..];
+        } else {
+            clean.push_str(&rest[at..end]);
+            rest = &rest[end..];
+        }
+    }
+    clean.push_str(rest);
+    clean
 }
 
 /// The pages of a typeset document and the geometry of its blocks.
@@ -1294,6 +1434,8 @@ pub(crate) struct Session {
     bib_keys: Option<(String, Vec<String>)>,
     /// The acronyms of the notation module.
     acronyms: Option<Vec<String>>,
+    /// Where the caret is (see [`Engine::typeset_paper_at`]).
+    raw: Option<TextPosition>,
 }
 
 /// The folders of a document whose files its figures may read.
@@ -1405,12 +1547,63 @@ impl Engine {
         (names, notations)
     }
 
+    /// Writes the document as a Typst project in `out`: `main.typ` and
+    /// what it reads (the pictures and figures of the document's folder,
+    /// its bibliography, its Typst modules, the notation module, the
+    /// fonts), to be compiled by Typst without decker. Returns the files
+    /// written, relative to `out`.
+    pub fn export_paper_project(&self, paper: &Paper, out: &std::path::Path) -> Result<Vec<String>, Error> {
+        let io = |path: &std::path::Path, e: std::io::Error| Error::Typst(format!("{}: {e}", path.display()));
+        let mut written = vec![];
+        let mut write = |name: &str, bytes: &[u8]| -> Result<(), Error> {
+            let path = out.join(name.trim_start_matches('/'));
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent).map_err(|e| io(parent, e))?;
+            }
+            std::fs::write(&path, bytes).map_err(|e| io(&path, e))?;
+            written.push(name.trim_start_matches('/').to_string());
+            Ok(())
+        };
+        let fonts = self.inner.root.as_ref().is_some_and(|r| r.join("fonts").is_dir());
+        let mut text = String::from("// Written with decker. Compile with: typst compile main.typ");
+        if fonts {
+            text.push_str(" --font-path fonts");
+        }
+        text.push('\n');
+        text.push_str(&project_source(&self.paper_source(paper)));
+        write("main.typ", text.as_bytes())?;
+        for (id, source) in &self.inner.files {
+            write(&id.vpath().as_rooted_path().to_string_lossy(), source.text().as_bytes())?;
+        }
+        for (id, bytes) in &self.inner.data {
+            write(&id.vpath().as_rooted_path().to_string_lossy(), bytes.as_slice())?;
+        }
+        if let Some(root) = &self.inner.root {
+            for folder in ["assets", "figures", "fonts"] {
+                let mut pending = vec![root.join(folder)];
+                while let Some(dir) = pending.pop() {
+                    for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+                        let path = entry.path();
+                        if path.is_dir() {
+                            pending.push(path);
+                        } else if let Ok(inside) = path.strip_prefix(root) {
+                            let bytes = std::fs::read(&path).map_err(|e| io(&path, e))?;
+                            write(&inside.to_string_lossy().replace('\\', "/"), &bytes)?;
+                        }
+                    }
+                }
+            }
+        }
+        written.sort();
+        Ok(written)
+    }
+
     /// The document as Typst markup (see [`source`]), `@name` resolved
     /// with the engine's bibliography and notation files.
     pub fn paper_source(&self, paper: &Paper) -> String {
         let mut session = self.inner.paper.lock().unwrap_or_else(|e| e.into_inner());
         let (names, notations) = self.names(paper, &mut session);
-        build(paper, &names, notations, &HashMap::new()).text
+        build(paper, &names, notations, &HashMap::new(), None).text
     }
 
     /// Compiles the document. A block Typst refuses (a formula being
@@ -1429,7 +1622,7 @@ impl Engine {
             .collect();
         let mut failed: HashMap<u64, String> = HashMap::new();
         loop {
-            let built = build(paper, &names, notations, &failed);
+            let built = build(paper, &names, notations, &failed, session.raw);
             let source = match &mut session.source {
                 Some(source) => {
                     source.replace(&built.text);
@@ -1485,6 +1678,33 @@ impl Engine {
     /// back without their drawing.
     pub fn typeset_paper_since(&self, paper: &Paper, known: &[String]) -> Result<PaperPages, Error> {
         self.typeset_paper_timed(paper, known).map(|(pages, _)| pages)
+    }
+
+    /// [`Engine::typeset_paper_since`] for an editor whose caret is at
+    /// `caret`: the formula, the footnote or the `@name` around it is
+    /// typeset as its source, so that it can be edited.
+    pub fn typeset_paper_at(
+        &self,
+        paper: &Paper,
+        known: &[String],
+        caret: Option<TextPosition>,
+    ) -> Result<PaperPages, Error> {
+        self.inner.paper.lock().unwrap_or_else(|e| e.into_inner()).raw = caret;
+        let pages = self.typeset_paper_timed(paper, known).map(|(pages, _)| pages);
+        self.inner.paper.lock().unwrap_or_else(|e| e.into_inner()).raw = None;
+        pages
+    }
+
+    /// Whether moving the caret from `from` to `to` changes what
+    /// [`Engine::typeset_paper_at`] shows as source.
+    pub fn caret_changes_pages(paper: &Paper, from: Option<TextPosition>, to: Option<TextPosition>) -> bool {
+        let piece = |at: Option<TextPosition>| {
+            let at = at?;
+            let block = paper.blocks.iter().find(|b| b.id == at.block)?;
+            block.runs()?;
+            source_piece(&block.text(), at.offset).map(|range| (at.block, range))
+        };
+        piece(from) != piece(to)
     }
 
     fn typeset_paper_timed(&self, paper: &Paper, known: &[String]) -> Result<(PaperPages, Timings), Error> {
@@ -1924,6 +2144,97 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn a_typst_project_compiles_without_decker() {
+        let dir = folder("project");
+        std::fs::write(dir.join("typst/refs.bib"), "@book{doe, title={Tanks}, author={Doe, Jo}, year={1999}}\n")
+            .unwrap();
+        std::fs::create_dir_all(dir.join("assets")).unwrap();
+        std::fs::write(dir.join("assets/tank.svg"), "<svg xmlns='http://www.w3.org/2000/svg' width='40' height='20'/>")
+            .unwrap();
+        let set = deck_core::notations::NotationSet::from_toml("[notations.speed]\nsymbol = 'c_0'\n").unwrap();
+        let engine = Engine::for_deck_with(&dir, Some(set.to_typst_files("en")));
+        let mut paper = Paper {
+            bibliography: Some(deck_core::cite::Bibliography { file: "refs.bib".into(), style: "ieee".into() }),
+            notations: Some(Default::default()),
+            ..Default::default()
+        };
+        paper.heading(1, "Intro");
+        paper.push(BlockKind::Figure {
+            src: "assets/tank.svg".into(),
+            caption: vec![Run::plain("The tank.")],
+            label: "fig:tank".into(),
+            width: Some(0.5),
+        });
+        paper.equation("speed = 1", "eq:c");
+        paper.paragraph("See @fig:tank and @eq:c, as @doe says.");
+        let out = dir.join("out");
+        let files = engine.export_paper_project(&paper, &out).unwrap();
+        assert_eq!(files, ["assets/tank.svg", "main.typ", "notations.typ", "refs.bib"]);
+        let main = std::fs::read_to_string(out.join("main.typ")).unwrap();
+        assert!(!main.contains("dkb-") && !main.contains("dkr-") && !main.contains("#box["), "{main}");
+        assert!(main.contains("See #ref(label(\"fig:tank\")) and #ref(label(\"eq:c\")), as"), "{main}");
+        assert!(
+            main.contains("[#block[#image(\"/assets/tank.svg\", width: 50%)]], caption: [The tank.]) <fig:tank>"),
+            "{main}"
+        );
+        // The project alone typesets: a world that has only its files.
+        let read = |name: &str| std::fs::read(out.join(name)).unwrap();
+        let alone =
+            Engine::with_files(vec![("/notations.typ".into(), String::from_utf8(read("notations.typ")).unwrap())]);
+        let binaries: Binaries = ["assets/tank.svg", "refs.bib"]
+            .iter()
+            .map(|f| (FileId::new(None, VirtualPath::new(format!("/{f}"))), Bytes::new(read(f))))
+            .collect();
+        let source = Source::new(FileId::new(None, VirtualPath::new("/main.typ")), main);
+        let world = Sandbox { shared: &alone.inner, main: source, binaries: &binaries };
+        let document =
+            typst::compile::<PagedDocument>(&world).output.unwrap_or_else(|e| panic!("{}", crate::describe(&e)));
+        assert_eq!(document.pages.len(), 1);
+    }
+
+    #[test]
+    fn footnotes_and_the_source_around_the_caret() {
+        assert_eq!(
+            notes("a^[one [x] $]$] b $^[$ c^[two]"),
+            [(false, "a"), (true, "^[one [x] $]$]"), (false, " b $^[$ c"), (true, "^[two]")]
+        );
+        assert_eq!(notes("no ^[end"), [(false, "no ^[end")]);
+        let mut paper = Paper::default();
+        paper.equation("a = b", "eq:one");
+        let text = "Deep water^[See @eq:one and $k h$.] is $x^2$ far.";
+        let id = paper.paragraph(text);
+        let engine = Engine::new();
+        assert!(engine
+            .paper_source(&paper)
+            .contains("Deep water#footnote[See #ref(label(\"eq:one\")); and $k h$.]; is $x^2$ far."));
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert!(pages.errors.is_empty(), "{:?}", pages.errors);
+        check_lines(&pages);
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("Deep water1 is") && shown.contains("1See Equation 1 and"), "{shown}");
+        // The caret in the note, in the formula, at the end of the formula.
+        let at = |offset| Some(TextPosition { block: id, offset });
+        let note = text.find("See").unwrap();
+        let formula = text.find("x^2").unwrap() + 1;
+        let width = |caret| {
+            let pages = engine.typeset_paper_at(&paper, &[], caret).unwrap();
+            check_lines(&pages);
+            let lines = &pages.block(id).unwrap().lines;
+            lines.iter().map(|l| l.xs[l.xs.len() - 1] - l.xs[0]).sum::<f32>()
+        };
+        let plain = width(None);
+        assert!(width(at(note)) > plain + 20.0, "the note is written in the line");
+        let open = width(at(formula));
+        assert!(open > plain + 5.0 && open < plain + 30.0, "the formula shows its dollars and its source");
+        assert_eq!(width(at(formula + 3)), plain, "after its last dollar the formula is typeset");
+        // Only a move into or out of such a piece asks for the pages again.
+        let changes = |a, b| Engine::caret_changes_pages(&paper, a, b);
+        assert!(!changes(at(2), at(5)) && !changes(at(note), at(note + 3)) && !changes(None, at(0)));
+        assert!(changes(at(2), at(note)) && changes(at(note), at(formula)) && changes(at(formula), None));
+        assert!(!changes(at(note), at(note + 6)), "the name inside the note is part of the note");
     }
 
     #[test]

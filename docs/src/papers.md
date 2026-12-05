@@ -31,8 +31,12 @@ Click in the text and type.
 | Ctrl+Z, Ctrl+Y | Undo, redo: a word typed is one step |
 | Ctrl+S, Ctrl+Shift+S | Save, save as |
 
-In the text, `$x^2$` is a formula, `@eq:dispersion` a reference to a labelled block and
-`@key` a citation, as in the file (see [In the text](#in-the-text)).
+In the text, `$x^2$` is a formula, `@eq:dispersion` a reference to a labelled block,
+`@key` a citation and `^[A remark.]` a footnote, as in the file (see
+[In the text](#in-the-text)). Typing `@` offers the labels and the bibliography's keys:
+the arrows choose, Enter or Tab takes one, Escape closes the list. A formula, a footnote or
+a name is typeset as soon as it is closed, and shows as its source again, in blue, while the
+caret is inside it.
 
 The toolbar's first menu says what the block under the caret is and changes it: paragraph,
 section, subsection, list, equation. **Equation**, **Figure**, **Table** and **Typst** add a
@@ -43,13 +47,30 @@ Typst cannot typeset is shown as its source with the error, and listed under **P
 in the outline.
 
 The **Document** tab holds the title block (title, authors and their affiliations, abstract,
-keywords, date, language), and the **Layout** tab the layout: one of the built-in ones, or
-your own page size, margins, columns, font, headings and running heads. The outline on the
-left lists the sections with their pages; a click goes there.
+keywords, date, language) and the bibliography: **New bibliography** or **Import…** (a
+`.bib` file, copied into the document's `typst/` folder), the citation style, and **Edit
+bibliography…**, the same [manager](citations.md) as in a deck (search, add, edit, paste
+BibTeX, **Cite** types the key at the caret). The **Layout** tab holds the layout: one of
+the built-in ones, or your own page size, margins, columns, font, headings and running
+heads. The outline on the left lists the sections with their pages; a click goes there.
 
 A new document is kept in a working folder until **Save as…** gives it a folder of its own:
-its pictures are copied along. **File ▸ Export** writes a PDF, a LaTeX project (see
-[LaTeX export](#latex-export)) or a copy of the Markdown file.
+its pictures are copied along.
+
+## Leaving with your document
+
+Nothing of a document is locked in decker. The file itself is Markdown you can read and edit
+anywhere, and **File ▸ Export** writes:
+
+- a **PDF**;
+- a **LaTeX project** (see [LaTeX export](#latex-export)): `main.tex` with the class of the
+  layout, the formulas translated, the bibliography and the figures;
+- a **Typst project**: `main.typ` and everything it reads (pictures, figures, bibliography,
+  notations, fonts), which `typst compile main.typ` typesets exactly as decker shows it,
+  and which you can go on writing in Typst;
+- a copy of the **Markdown** file.
+
+The same from the command line: `deck-convert paper-pdf`, `paper-latex`, `paper-typst`.
 
 ## A document is a folder
 
@@ -68,6 +89,7 @@ report/
 ```sh
 deck-convert paper-pdf examples/report -o report.pdf
 deck-convert paper-latex examples/report -o report-latex
+deck-convert paper-typst examples/report -o report-typst
 ```
 
 Without `-o`, the PDF is written next to the folder under its name (`report.pdf`) and the
@@ -158,6 +180,9 @@ closed, is an error.
 - `@name` refers to a labelled block (it prints Section 1, Figure 2, Table 3 or Equation 1),
   cites a key of the bibliography, or prints an acronym of the notations, as on slides. The
   references are listed at the end of the document when it cites.
+- `^[A remark, with $x$ or @eq:one if needed.]` is a footnote: its number in the line, its
+  text at the foot of the page (`\footnote{…}` in LaTeX). It stays within one style: making
+  part of it bold cuts it.
 - A backslash makes the next character plain: `\*`, `\$`, or `\#` at the start of a line.
 
 ### Figures

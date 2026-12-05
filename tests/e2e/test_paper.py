@@ -112,6 +112,37 @@ class Writing(PaperTest):
         self.assertIn("\\begin{document}", (self.dir / "latex" / "main.tex").read_text())
 
 
+class Scholarly(PaperTest):
+    def test_names_notes_and_the_bibliography(self):
+        p = self.p
+        first = self.index("paragraph")
+        p.click_text(first, 0)
+        # `@` offers the labels; Enter takes the first that matches.
+        p.type("@eq")
+        self.assertEqual(p.s.js("return [...document.querySelectorAll('.completion button')].map(b => b.innerText.split('\\n')[0])"),
+                         ["@eq:dispersion"])
+        p.keys(ENTER)
+        p.type(" ")
+        self.assertTrue(self.text(first).startswith("@eq:dispersion In shallow"))
+        self.assertIsNone(p.s.js("return document.querySelector('.completion')"))
+        # A footnote: its source while the caret is in it, its mark after.
+        p.type("x^[A note.")
+        inside = p.s.js("return document.querySelector('.page .sheet').innerHTML.length")
+        p.type("] ")
+        self.assertIn("^[A note.]", self.text(first))
+        view = p.view()
+        self.assertEqual(view["errors"], [])
+        self.assertNotEqual(p.s.js("return document.querySelector('.page .sheet').innerHTML.length"), inside)
+        # A bibliography made from the Document tab, an entry pasted, cited by its key.
+        p.button("Document")
+        p.button("New bibliography")
+        p.s.wait("return !!document.querySelector('.manager, .modal')")
+        self.assertEqual(p.view()["bibliography"], {"file": "references.bib", "style": "ieee"})
+        p.s.call("paper_bib_merge", {"text": "@book{doe, title={Tanks}, author={Doe, Jo}, year={1999}}"})
+        self.assertEqual(p.view()["keys"], ["doe"])
+        self.assertTrue((self.dir / "typst" / "references.bib").read_text().startswith("@book{doe"))
+
+
 class FromTheDeckEditor(unittest.TestCase):
     def test_a_new_document_and_back(self):
         driver = decker_app.Driver(os.devnull)

@@ -35,14 +35,13 @@ papers and reports that must also leave as **LaTeX with a journal class**. Agree
 
 Done so far (see [Written documents](papers.md)): the Markdown file, typesetting with caret
 positions (a 30-page document is retypeset in about 70 ms after a keystroke), the editor (a
-page view to type in, block styles, equations, figures, tables, the title block, layouts,
-undo, the outline), the PDF, the LaTeX export with converted formulas, layouts to and from
-LaTeX and Typst.
+page view to type in, block styles, equations, figures, tables, footnotes, the title
+block, the bibliography manager, completion of `@` names, layouts, undo, the outline), the PDF, the LaTeX export with converted formulas, the Typst project
+export, layouts to and from LaTeX and Typst.
 
-Next in the editor: a Typst project export, the bibliography and notation managers of the
-decks, completion of `@` references, footnotes, rich copy and paste, find and replace,
-typing in table cells and captions on the page, decker drawings as figures, then the
-preview with LaTeX.
+Next in the editor: the notation manager of the decks, rich copy and paste, find and
+replace, typing in table cells and captions on the page, decker drawings as figures, then
+the preview with LaTeX.
 
 Stages, each merged when it works:
 
@@ -57,7 +56,8 @@ Stages, each merged when it works:
 5. The preview with LaTeX; layouts imported and exported (Typst templates, LaTeX classes).
    *Layouts are done; the preview is not. A Typst template applied as it is, instead of read
    into a layout, is to come.*
-6. Two columns, footnotes, appendices, more journal classes. *Two columns are done.*
+6. Two columns, footnotes, appendices, more journal classes. *Two columns and footnotes
+   are done.*
 7. Word export, then imports.
 
 Not planned at first: tracked changes and comments, collaborative editing, a full Word

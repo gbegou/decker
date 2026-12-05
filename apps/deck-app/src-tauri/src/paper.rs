@@ -15,6 +15,8 @@ use deck_core::text::{StyleChange, StyleInfo};
 use deck_core::{Paragraph, Run};
 use deck_typst::paper::{BlockError, BlockGeometry, PaperPage, PaperPages, TextPosition};
 
+use crate::state::{BibEntryInfo, BibInfo, BibType};
+
 const UNDO_LIMIT: usize = 200;
 
 type Shared<'a> = State<'a, Mutex<PaperState>>;
@@ -38,6 +40,9 @@ pub struct PaperState {
     pages: Option<PaperPages>,
     /// Why the document did not typeset, when it did not.
     error: String,
+    /// Where the caret is, without a selection: the formula, the footnote
+    /// or the `@name` around it is shown as its source.
+    caret: Option<Pos>,
     undo: Vec<Paper>,
     redo: Vec<Paper>,
     last_edit: Option<String>,
@@ -102,6 +107,9 @@ pub struct PaperView {
     /// What `@` can refer to: the labels of the blocks, the keys of the bibliography.
     labels: Vec<String>,
     keys: Vec<String>,
+    /// The bibliography's file and citation style, and the styles there are.
+    bibliography: Option<deck_core::cite::Bibliography>,
+    styles: Vec<(&'static str, &'static str)>,
     words: usize,
     warnings: Vec<String>,
     /// Where the caret goes after an edit, and the other end of the
@@ -608,7 +616,8 @@ impl PaperState {
         let Some(engine) = self.engine.as_ref() else { return PaperView::default() };
         let previous = if fresh { None } else { self.pages.take() };
         let known = if fresh { &[] } else { known };
-        let (typeset, error) = match engine.typeset_paper_since(paper, known) {
+        let caret = self.caret.map(|c| TextPosition { block: c.block, offset: c.offset });
+        let (typeset, error) = match engine.typeset_paper_at(paper, known, caret) {
             Ok(pages) => (pages, String::new()),
             Err(e) => (previous.clone().or_else(|| self.pages.clone()).unwrap_or_default(), e.to_string()),
         };
@@ -653,12 +662,26 @@ impl PaperState {
             presets: presets().into_iter().map(|l| l.name).collect(),
             labels: paper.labels().into_iter().map(str::to_string).collect(),
             keys: names.bib_keys,
+            bibliography: paper.bibliography.clone(),
+            styles: deck_core::cite::STYLES.to_vec(),
             words,
             warnings: self.warnings.clone(),
             ..Default::default()
         };
         self.pages = Some(typeset);
         view
+    }
+
+    /// The window's caret moved (`None`: there is a selection, or no
+    /// caret); whether the pages change with it.
+    pub fn set_caret(&mut self, caret: Option<Pos>) -> bool {
+        let position = |c: Option<Pos>| c.map(|c| TextPosition { block: c.block, offset: c.offset });
+        let changes = self
+            .paper
+            .as_ref()
+            .is_some_and(|p| deck_typst::Engine::caret_changes_pages(p, position(self.caret), position(caret)));
+        self.caret = caret;
+        changes
     }
 
     /// Where a caret move leads: `left`, `right`, `up`, `down`, `home`,
@@ -714,8 +737,180 @@ impl PaperState {
         }
     }
 
+    // ----- the bibliography -----
+
+    /// The document's bibliography file (in its `typst/` folder), when it
+    /// is a BibTeX one.
+    fn bib_path(&self) -> Result<PathBuf, String> {
+        let paper = self.paper.as_ref().ok_or("no document is open")?;
+        let bib = paper.bibliography.as_ref().ok_or("no bibliography yet")?;
+        if !bib.file.to_lowercase().ends_with(".bib") {
+            return Err(format!("{} is not a BibTeX file: the editor reads .bib files", bib.file));
+        }
+        Ok(self.dir().join("typst").join(&bib.file))
+    }
+
+    fn read_bib(&self) -> Result<deck_core::bib::BibFile, String> {
+        let path = self.bib_path()?;
+        let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(deck_core::bib::BibFile::parse(&text))
+    }
+
+    /// Writes the bibliography file at once: it is a file of its own, as
+    /// in a reference manager.
+    fn write_bib(&mut self, bib: &deck_core::bib::BibFile) -> Result<(), String> {
+        let path = self.bib_path()?;
+        std::fs::write(&path, bib.write()).map_err(|e| format!("{}: {e}", path.display()))?;
+        self.reload_engine();
+        Ok(())
+    }
+
+    /// Every text of the document that can cite: the blocks' runs and the abstract.
+    fn cited(&self, keys: &[String]) -> Vec<String> {
+        let Some(paper) = self.paper.as_ref() else { return vec![] };
+        let known = |k: &str| keys.iter().any(|x| x == k);
+        let mut texts: Vec<String> = paper.blocks.iter().filter(|b| b.runs().is_some()).map(Block::text).collect();
+        texts.push(paper.meta.abstract_text.clone());
+        let mut found: Vec<String> = texts
+            .iter()
+            .flat_map(|t| deck_core::cite::citations(t, &known).into_iter().map(|(_, _, key)| key.to_string()))
+            .collect();
+        found.sort();
+        found.dedup();
+        found
+    }
+
+    /// The bibliography, for its editor.
+    pub fn bib_info(&self) -> BibInfo {
+        let types = deck_core::bib::TYPES
+            .iter()
+            .map(|(k, r, o)| BibType {
+                kind: k.to_string(),
+                required: r.iter().map(|s| s.to_string()).collect(),
+                optional: o.iter().map(|s| s.to_string()).collect(),
+            })
+            .collect();
+        let file = self.paper.as_ref().and_then(|p| p.bibliography.as_ref()).map(|b| b.file.clone());
+        let Ok(bib) = self.read_bib() else {
+            return BibInfo { file, saved: true, editable: false, entries: vec![], types };
+        };
+        let keys: Vec<String> = bib.entries().map(|e| e.key.clone()).collect();
+        let cited = self.cited(&keys);
+        let problems = bib.problems();
+        let entries = bib
+            .entries()
+            .map(|e| BibEntryInfo {
+                entry: e.clone(),
+                author: e.first_author(),
+                problems: problems.iter().filter(|(k, _)| *k == e.key).map(|(_, m)| m.clone()).collect(),
+                cited: cited.contains(&e.key),
+            })
+            .collect();
+        BibInfo { file, saved: true, editable: true, entries, types }
+    }
+
+    /// An empty bibliography for the document, `typst/references.bib`.
+    pub fn new_bibliography(&mut self) -> Result<(), String> {
+        let dir = self.dir().join("typst");
+        std::fs::create_dir_all(&dir).map_err(err)?;
+        let name = "references.bib";
+        if !dir.join(name).exists() {
+            std::fs::write(dir.join(name), "").map_err(err)?;
+        }
+        self.checkpoint("", false);
+        let paper = self.paper()?;
+        let style = paper.bibliography.as_ref().map(|b| b.style.clone()).unwrap_or_else(|| "ieee".into());
+        paper.bibliography = Some(deck_core::cite::Bibliography { file: name.into(), style });
+        self.reload_engine();
+        Ok(())
+    }
+
+    /// Copies a bibliography (`.bib`, or Hayagriva `.yml`) into the
+    /// folder's `typst/` and cites from it; returns how many entries it has.
+    pub fn import_bibliography(&mut self, path: &Path) -> Result<usize, String> {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let keys = deck_core::cite::bib_keys(&text);
+        if keys.is_empty() {
+            return Err(format!("no entry found in {}", path.display()));
+        }
+        let dir = self.dir().join("typst");
+        std::fs::create_dir_all(&dir).map_err(err)?;
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).ok_or("not a file")?;
+        if path.parent() != Some(dir.as_path()) {
+            std::fs::write(dir.join(&name), &text).map_err(err)?;
+        }
+        self.checkpoint("", false);
+        let paper = self.paper()?;
+        let style = paper.bibliography.as_ref().map(|b| b.style.clone()).unwrap_or_else(|| "ieee".into());
+        paper.bibliography = Some(deck_core::cite::Bibliography { file: name, style });
+        self.reload_engine();
+        Ok(keys.len())
+    }
+
+    /// The citation style (see `deck_core::cite::STYLES`), or no bibliography for `None`.
+    pub fn set_citation_style(&mut self, style: Option<String>) -> Result<(), String> {
+        self.checkpoint("", false);
+        let paper = self.paper()?;
+        match style {
+            Some(style) => paper.bibliography.as_mut().ok_or("no bibliography yet")?.style = style,
+            None => paper.bibliography = None,
+        }
+        Ok(())
+    }
+
+    /// Adds an entry, or replaces entry `old`. A changed key is changed in
+    /// the text too (`@old` becomes `@new`).
+    pub fn bib_put(&mut self, old: Option<String>, entry: deck_core::bib::Entry) -> Result<(), String> {
+        let mut bib = self.read_bib()?;
+        let new_key = entry.key.trim().to_string();
+        bib.put(old.as_deref(), entry)?;
+        if let Some(old) = old.filter(|o| *o != new_key) {
+            if self.cited(std::slice::from_ref(&old)).contains(&old) {
+                self.checkpoint("", false);
+                let paper = self.paper()?;
+                let fix = |text: &mut String| {
+                    let found: Vec<(usize, usize)> =
+                        deck_core::cite::citations(text, &|k| k == old).into_iter().map(|(a, b, _)| (a, b)).collect();
+                    for (start, end) in found.into_iter().rev() {
+                        text.replace_range(start..end, &format!("@{new_key}"));
+                    }
+                };
+                fix(&mut paper.meta.abstract_text);
+                for block in &mut paper.blocks {
+                    let runs = match &mut block.kind {
+                        BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => runs,
+                        BlockKind::Paragraph(p) => &mut p.runs,
+                        BlockKind::Figure { caption, .. } | BlockKind::Table { caption, .. } => caption,
+                        _ => continue,
+                    };
+                    runs.iter_mut().for_each(|r| fix(&mut r.text));
+                }
+            }
+        }
+        self.write_bib(&bib)
+    }
+
+    pub fn bib_remove(&mut self, key: &str) -> Result<(), String> {
+        let mut bib = self.read_bib()?;
+        if !bib.remove(key) {
+            return Err(format!("no entry {key}"));
+        }
+        self.write_bib(&bib)
+    }
+
+    /// Adds the entries of BibTeX text; returns their keys.
+    pub fn bib_merge(&mut self, text: &str) -> Result<Vec<String>, String> {
+        let mut bib = self.read_bib()?;
+        let added = bib.merge(text);
+        if added.is_empty() {
+            return Err("no BibTeX entry found in that text".into());
+        }
+        self.write_bib(&bib)?;
+        Ok(added)
+    }
+
     /// Writes the document as `kind`: `pdf` (a file), `latex` or `typst`
-    /// (a folder), `markdown` (a file, on its own). Returns warnings.
+    /// (a folder each), `markdown` (a file, on its own). Returns warnings.
     pub fn export(&self, kind: &str, out: &Path) -> Result<Vec<String>, String> {
         let paper = self.paper.as_ref().ok_or("no document is open")?;
         let engine = self.engine.as_ref().ok_or("no document is open")?;
@@ -725,6 +920,10 @@ impl PaperState {
                 Ok(vec![])
             }
             "latex" => Ok(deck_convert::paper_latex::export_latex(paper, &self.dir(), out)?.warnings),
+            "typst" => {
+                engine.export_paper_project(paper, out).map_err(err)?;
+                Ok(vec![])
+            }
             "markdown" => {
                 std::fs::write(out, markdown::to_markdown(paper)).map_err(err)?;
                 Ok(vec![])
@@ -774,6 +973,7 @@ pub fn paper_view(state: Shared, known: Vec<String>, fresh: bool) -> Result<Pape
 pub fn paper_edit(state: Shared, op: Op, known: Vec<String>) -> Result<PaperView, String> {
     let mut s = state.lock().map_err(err)?;
     let (caret, anchor, select) = s.apply(op)?;
+    s.caret = caret.filter(|_| anchor.is_none());
     let mut view = s.view(&known, false);
     (view.caret, view.anchor, view.select) = (caret, anchor, select);
     Ok(view)
@@ -783,12 +983,20 @@ pub fn paper_edit(state: Shared, op: Op, known: Vec<String>) -> Result<PaperView
 pub fn paper_undo(state: Shared, redo: bool, known: Vec<String>) -> Result<PaperView, String> {
     let mut s = state.lock().map_err(err)?;
     s.undo(redo)?;
+    s.caret = None;
     Ok(s.view(&known, false))
 }
 
 #[tauri::command]
 pub fn paper_move(state: Shared, from: Pos, how: String, x: Option<f32>) -> Result<Option<Pos>, String> {
     Ok(state.lock().map_err(err)?.moved(from, &how, x))
+}
+
+/// Tells where the caret is; true when the pages are to be asked again
+/// (it entered or left a formula, a footnote or a name).
+#[tauri::command]
+pub fn paper_caret(state: Shared, caret: Option<Pos>) -> Result<bool, String> {
+    Ok(state.lock().map_err(err)?.set_caret(caret))
 }
 
 /// Where a click on a page puts the caret.
@@ -824,9 +1032,73 @@ pub fn paper_export(state: Shared, kind: String, path: String) -> Result<Vec<Str
     state.lock().map_err(err)?.export(&kind, Path::new(&path))
 }
 
+#[tauri::command]
+pub fn paper_bib_info(state: Shared) -> Result<BibInfo, String> {
+    Ok(state.lock().map_err(err)?.bib_info())
+}
+
+#[tauri::command]
+pub fn paper_new_bibliography(state: Shared) -> Result<(), String> {
+    state.lock().map_err(err)?.new_bibliography()
+}
+
+#[tauri::command]
+pub fn paper_import_bibliography(state: Shared, path: String) -> Result<usize, String> {
+    state.lock().map_err(err)?.import_bibliography(Path::new(&path))
+}
+
+#[tauri::command]
+pub fn paper_citation_style(state: Shared, style: Option<String>) -> Result<(), String> {
+    state.lock().map_err(err)?.set_citation_style(style)
+}
+
+#[tauri::command]
+pub fn paper_bib_put(state: Shared, old: Option<String>, entry: deck_core::bib::Entry) -> Result<(), String> {
+    state.lock().map_err(err)?.bib_put(old, entry)
+}
+
+#[tauri::command]
+pub fn paper_bib_remove(state: Shared, key: String) -> Result<(), String> {
+    state.lock().map_err(err)?.bib_remove(&key)
+}
+
+#[tauri::command]
+pub fn paper_bib_merge(state: Shared, text: String) -> Result<Vec<String>, String> {
+    state.lock().map_err(err)?.bib_merge(&text)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_bibliography_made_cited_and_renamed() {
+        let mut s = state();
+        let p = first_text(&s);
+        assert!(!s.bib_info().editable);
+        s.new_bibliography().unwrap();
+        let added = s
+            .bib_merge("@article{smith2020, title={Waves}, author={Smith, Ann}, journal={J. Fluid}, year={2020}}")
+            .unwrap();
+        assert_eq!(added, ["smith2020"]);
+        let at = Pos::new(p, 0);
+        s.apply(Op::Type { from: at, to: at, text: "As @smith2020 says.".into() }).unwrap();
+        let view = s.view(&[], true);
+        assert_eq!((view.keys.clone(), view.errors.len()), (vec!["smith2020".to_string()], 0));
+        assert_eq!(view.bibliography.as_ref().map(|b| b.file.as_str()), Some("references.bib"));
+        let info = s.bib_info();
+        assert!(info.editable && info.entries[0].cited && info.entries[0].author == "Smith");
+        // A renamed key is renamed in the text.
+        let mut entry = info.entries[0].entry.clone();
+        entry.key = "smith".into();
+        s.bib_put(Some("smith2020".into()), entry).unwrap();
+        assert_eq!(s.paper.as_ref().unwrap().block(p).unwrap().text(), "As @smith says.");
+        assert_eq!(s.view(&[], true).keys, ["smith"]);
+        s.set_citation_style(Some("apa".into())).unwrap();
+        assert_eq!(s.paper.as_ref().unwrap().bibliography.as_ref().unwrap().style, "apa");
+        s.bib_remove("smith").unwrap();
+        assert!(s.view(&[], true).keys.is_empty());
+    }
 
     fn state() -> PaperState {
         let mut s = PaperState::default();
@@ -865,6 +1137,28 @@ mod tests {
         assert_eq!(s.paper.as_ref().unwrap().block(p).unwrap().text(), "");
         s.undo(true).unwrap();
         assert_eq!(s.paper.as_ref().unwrap().block(p).unwrap().text(), "Hello");
+    }
+
+    #[test]
+    fn the_formula_around_the_caret_shows_its_source() {
+        let mut s = state();
+        let p = first_text(&s);
+        let at = Pos::new(p, 0);
+        s.apply(Op::Type { from: at, to: at, text: "With $x^2$ here^[A note.].".into() }).unwrap();
+        let width = |s: &mut PaperState| {
+            let view = s.view(&[], true);
+            let g = view.blocks.iter().find(|b| b.id == p).unwrap().geometry.clone().unwrap();
+            g.lines.iter().map(|l| l.xs[l.xs.len() - 1] - l.xs[0]).sum::<f32>()
+        };
+        let plain = width(&mut s);
+        assert!(!s.set_caret(Some(Pos::new(p, 3))), "in plain text nothing changes");
+        assert!(s.set_caret(Some(Pos::new(p, 7))), "into the formula");
+        assert!(width(&mut s) > plain + 5.0);
+        assert!(!s.set_caret(Some(Pos::new(p, 8))), "within it");
+        assert!(s.set_caret(Some(Pos::new(p, 20))), "from the formula into the note");
+        assert!(width(&mut s) > plain + 15.0);
+        assert!(s.set_caret(None));
+        assert_eq!(width(&mut s), plain);
     }
 
     #[test]

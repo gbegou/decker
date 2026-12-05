@@ -28,7 +28,9 @@ Hover any button for what it does and its key.
 1. **File** menu: new, open, save, insert slides from another deck, export (Ctrl+N,
    Ctrl+O, Ctrl+S, Ctrl+Shift+S). **Open file…** takes a PowerPoint file (`.pptx`, `.pptm`),
    a single-file deck (`.deckz`) or a deck's `deck.json`; **Open .deck folder…** takes a deck
-   folder. A dot after **File** marks unsaved changes; New, Open and closing the window then
+   folder. **New document** and **Open document…** start or open a
+   [written document](papers.md), whose editor takes the place of the slides. A dot after
+   **File** marks unsaved changes; New, Open and closing the window then
    ask whether to save. Next to it: undo, redo, **?** for the list of
    [commands and keys](keys.md) (also **F1**), and **Slides | Design**, which switches to the
    [design view](layouts.md#the-design-view) of the themes and layouts: the header then holds

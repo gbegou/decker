@@ -7,6 +7,7 @@
   import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
   import { paper, caretOf, selectionRects, type PaperView, type Pos, type BlockGeometry, type BlockInfo, type Op, type Move, type Kind, type Meta, type Layout, type PageRect } from "./paper";
   import MenuButton from "./MenuButton.svelte";
+  import Bibliography from "./Bibliography.svelte";
   import Undo2 from "@lucide/svelte/icons/undo-2";
   import Redo2 from "@lucide/svelte/icons/redo-2";
   import Bold from "@lucide/svelte/icons/bold";
@@ -151,11 +152,53 @@
   });
 
   $effect(() => {
+    // The formula, the footnote or the name the caret is in shows as its
+    // source: the backend is told where the caret is, and typesets again
+    // when that changes the pages.
+    const at = caret && !range() && selected === null ? { block: caret.block, offset: caret.offset } : null;
+    enqueue(async () => {
+      if (await paper.caret(at)) accept(await paper.view(known(), false));
+    });
+  });
+
+  $effect(() => {
     // The style buttons show the style at the caret.
     const c = caret, a = anchor;
     if (!c) return;
     paper.styleInfo(a ?? c, c).then((s) => (style = s)).catch(() => {});
   });
+
+  // ----- completing @names -----
+  /** What is typed after an `@`, while names are offered for it. */
+  let completion = $state<{ query: string; index: number; x: number; y: number } | null>(null);
+  const offered = $derived.by(() => {
+    if (!completion || !view) return [];
+    const q = completion.query.toLowerCase();
+    const kinds: Record<string, string> = { heading: "Section", equation: "Equation", figure: "Figure", table: "Table" };
+    const labels = view.blocks.filter((b) => b.label).map((b) => ({ name: b.label, what: kinds[b.kind] ?? "" }));
+    const keys = view.keys.map((k) => ({ name: k, what: "Citation" }));
+    const all = [...labels, ...keys].filter((n) => n.name.toLowerCase().includes(q));
+    // Names that start with what is typed come first.
+    all.sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)));
+    return all.slice(0, 8);
+  });
+  /** After an edit: whether the caret is just after `@name`, and where to offer names. */
+  async function complete() {
+    if (!caret || selected !== null) return (completion = null);
+    const before = await paper.text({ block: caret.block, offset: Math.max(0, caret.offset - 40) }, caret);
+    const m = /(?:^|[^\p{L}\p{N}])@([\p{L}\p{N}:_.-]*)$/u.exec(before);
+    if (!m) return (completion = null);
+    await tick();
+    const mark = scroller?.querySelector(".caret-mark")?.getBoundingClientRect();
+    if (!mark) return (completion = null);
+    completion = { query: m[1], index: 0, x: mark.left, y: mark.bottom + 4 };
+  }
+  function acceptCompletion() {
+    const c = completion, pick = offered[c?.index ?? 0];
+    completion = null;
+    if (!c || !pick) return;
+    edit(() => (caret ? { op: "type", from: { block: caret.block, offset: caret.offset - [...c.query].length }, to: caret, text: pick.name } : null));
+  }
 
   // ----- the keyboard -----
   function focusInput() {
@@ -168,6 +211,7 @@
       const r = range() ?? [caret, caret];
       return { op: "type", from: r[0], to: r[1], text };
     });
+    if (text === "@" || completion) enqueue(complete);
   }
   let composing = false;
   function oninput() {
@@ -193,6 +237,7 @@
       else anchor = null;
       if (to) caret = to;
       await shown();
+      if (completion) await complete();
     });
   }
   function erase(forward: boolean, word: boolean) {
@@ -212,6 +257,7 @@
       } else op = forward ? { op: "delete_forward", at: caret } : { op: "backspace", at: caret };
       accept(await paper.edit(op, known()));
       await shown();
+      if (completion) await complete();
     });
   }
   function enter() {
@@ -224,6 +270,7 @@
       const r = range() ?? [caret, caret];
       return { op: "enter", from: r[0], to: r[1] };
     });
+    enqueue(async () => { if (completion) await complete(); });
   }
   function setKind(kind: Kind) {
     edit(() => { const blocks = touched(); return blocks.length ? { op: "kind", blocks, kind } : null; });
@@ -268,6 +315,14 @@
     const ctrl = e.ctrlKey || e.metaKey;
     const key = e.key;
     const handled = () => { e.preventDefault(); e.stopPropagation(); };
+    if (completion && offered.length) {
+      const n = offered.length;
+      if (key === "ArrowDown") { handled(); completion.index = (completion.index + 1) % n; return; }
+      if (key === "ArrowUp") { handled(); completion.index = (completion.index + n - 1) % n; return; }
+      if (key === "Enter" || key === "Tab") { handled(); return acceptCompletion(); }
+    }
+    if (completion && key === "Escape") { handled(); completion = null; return; }
+    if (completion && key !== "Backspace" && key.length > 1 && key !== "Shift") completion = null;
     if (ctrl && e.altKey && /^[0-3]$/.test(key)) {
       handled();
       return setKind(key === "0" ? { type: "paragraph" } : { type: "heading", level: Number(key) });
@@ -347,6 +402,7 @@
   }
   async function pointerdown(e: PointerEvent) {
     if (e.button !== 0) return;
+    completion = null;
     const p = pagePoint(e);
     e.preventDefault();
     focusInput();
@@ -459,6 +515,23 @@
     if (typeof picked === "string") edit(() => ({ op: "figure", block, path: picked }));
   }
 
+  // ----- the bibliography -----
+  let bibOpen = $state(false);
+  /** After a change the backend made on its own: the view again. */
+  const refresh = (done = "") => enqueue(async () => { accept(await paper.view(known(), false)); if (done) status = done; });
+  async function importBibliography() {
+    const picked = await openDialog({ multiple: false, filters: [{ name: "Bibliography", extensions: ["bib", "yml", "yaml"] }] });
+    if (typeof picked !== "string") return;
+    await enqueue(async () => { const n = await paper.importBibliography(picked); status = `Bibliography imported: ${n} entr${n > 1 ? "ies" : "y"}`; });
+    refresh();
+  }
+  /** Types `@key` at the caret; false when there is none. */
+  function cite(text: string): boolean {
+    if (!caret) return false;
+    typed(text);
+    return true;
+  }
+
   // ----- files -----
   async function load(f: () => Promise<PaperView>, done: string) {
     await enqueue(async () => {
@@ -486,11 +559,12 @@
     if (!view?.path) return saveAs();
     await enqueue(async () => { status = `Saved ${await paper.save()}`; accept(await paper.view(known(), false)); });
   }
-  async function exportAs(kind: "pdf" | "latex" | "markdown") {
+  async function exportAs(kind: "pdf" | "latex" | "typst" | "markdown") {
     const name = view?.name || "document";
     const picked = await saveDialog(
       kind === "pdf" ? { defaultPath: `${name}.pdf`, filters: [{ name: "PDF", extensions: ["pdf"] }] }
       : kind === "markdown" ? { defaultPath: `${name}.md`, filters: [{ name: "Markdown", extensions: ["md"] }] }
+      : kind === "typst" ? { defaultPath: `${name}-typst`, title: "A folder for the Typst project (main.typ, figures, bibliography)" }
       : { defaultPath: `${name}-latex`, title: "A folder for the LaTeX project (main.tex, figures, bibliography)" },
     );
     if (!picked) return;
@@ -582,6 +656,7 @@
           <hr />
           <button role="menuitem" onclick={() => fileAction(() => exportAs("pdf"))}>Export PDF…</button>
           <button role="menuitem" title="A folder with main.tex, the figures and the bibliography" onclick={() => fileAction(() => exportAs("latex"))}>Export LaTeX…</button>
+          <button role="menuitem" title="A folder with main.typ and what it reads, to compile with Typst" onclick={() => fileAction(() => exportAs("typst"))}>Export Typst…</button>
           <button role="menuitem" title="A copy of the document's Markdown file" onclick={() => fileAction(() => exportAs("markdown"))}>Export Markdown…</button>
           <hr />
           <button role="menuitem" title="Back to the presentations" onclick={() => fileAction(() => guarded(closeDocument))}>Close document</button>
@@ -761,9 +836,26 @@
         <label>Date<input value={m.date ?? ""} onchange={(e) => setMeta({ date: e.currentTarget.value })} /></label>
         <label>Language<input class="short" placeholder="en" value={m.language ?? ""} onchange={(e) => setMeta({ language: e.currentTarget.value.trim() })} /></label>
       </div>
-      {#if view.keys.length}
-        <h3>Bibliography</h3>
-        <p class="muted">{view.keys.length} entr{view.keys.length > 1 ? "ies" : "y"}: {#each view.keys.slice(0, 40) as k, i}{i ? ", " : ""}<code>@{k}</code>{/each}</p>
+      <h3>Bibliography</h3>
+      {#if view.bibliography}
+        <p class="muted"><code>typst/{view.bibliography.file}</code>: {view.keys.length} entr{view.keys.length === 1 ? "y" : "ies"}. <code>@key</code> in the text cites one; the list is printed at the end.</p>
+        <label>Citation style
+          <select value={view.bibliography.style} onchange={(e) => { const style = e.currentTarget.value; enqueue(() => paper.citationStyle(style)); refresh("Citation style changed"); }}>
+            {#each view.styles as [id, label]}<option value={id}>{label}</option>{/each}
+            {#if !view.styles.some(([id]) => id === view?.bibliography?.style)}<option value={view.bibliography.style}>{view.bibliography.style}</option>{/if}
+          </select>
+        </label>
+        <div class="row">
+          <button class="primary" title="The entries of the .bib file: search, add, edit, paste BibTeX, cite" onclick={() => (bibOpen = true)}>Edit bibliography…</button>
+          <button title="Another .bib file (or Hayagriva .yml), copied into the document's folder" onclick={importBibliography}>Import…</button>
+          <button title="The document stops citing from the file; the file stays" onclick={() => { enqueue(() => paper.citationStyle(null)); refresh("Bibliography removed"); }}>Remove</button>
+        </div>
+      {:else}
+        <p class="muted">None yet. With one, <code>@key</code> in the text cites an entry.</p>
+        <div class="row">
+          <button onclick={() => { enqueue(async () => { await paper.newBibliography(); bibOpen = true; }); refresh("Bibliography created"); }}><Plus />New bibliography</button>
+          <button title="A .bib file (or Hayagriva .yml), copied into the document's folder" onclick={importBibliography}>Import…</button>
+        </div>
       {/if}
     {:else if view && tab === "layout"}
       {@const l = view.layout}
@@ -826,6 +918,21 @@
       </span>
     {/if}
   </footer>
+
+  {#if completion && offered.length}
+    <div class="completion" role="listbox" aria-label="Names" style:left="{completion.x}px" style:top="{Math.min(completion.y, window.innerHeight - 30 * offered.length - 12)}px">
+      {#each offered as item, i}
+        <button role="option" aria-selected={i === completion.index} class:on={i === completion.index}
+                onpointerdown={(e) => { e.preventDefault(); e.stopPropagation(); if (completion) completion.index = i; acceptCompletion(); }}>
+          <span class="grow">@{item.name}</span><span class="what">{item.what}</span>
+        </button>
+      {/each}
+    </div>
+  {/if}
+
+  {#if bibOpen}
+    <Bibliography backend={paper} onclose={() => { bibOpen = false; refresh(); focusInput(); }} oncite={cite} onstatus={(t) => (status = t)} />
+  {/if}
 
   {#if pending}
     <div class="modal">
@@ -909,6 +1016,12 @@
   .zoom { display: inline-flex; gap: 3px; }
   .zoom button { padding: 1px 8px; min-height: 22px; font-size: 12px; }
   .zoom button.icon { width: 24px; height: 22px; }
+
+  .completion { position: fixed; z-index: 50; min-width: 220px; max-width: 420px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 4px; box-shadow: 0 8px 24px rgba(0,0,0,0.45); display: flex; flex-direction: column; }
+  .completion button { display: flex; gap: 12px; align-items: baseline; text-align: left; border: none; background: none; padding: 4px 8px; border-radius: 5px; font-size: 13px; }
+  .completion button.on { background: var(--accent); color: white; }
+  .completion .what { color: var(--muted); font-size: 11px; }
+  .completion button.on .what { color: white; }
 
   .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 60; }
   .dialog { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; width: 360px; display: flex; flex-direction: column; gap: 12px; }

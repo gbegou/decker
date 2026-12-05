@@ -2,6 +2,7 @@
 // The pages are typeset by Typst after every edit; the geometry of the
 // blocks (lines of characters with their x positions) places the caret.
 import { invoke } from "@tauri-apps/api/core";
+import type { BibEntry, BibInfo } from "./api";
 
 /** A place in the text: a block and an offset in characters. */
 export interface Pos { block: number; offset: number }
@@ -83,6 +84,9 @@ export interface PaperView {
   keys: string[];
   words: number;
   warnings: string[];
+  bibliography: { file: string; style: string } | null;
+  /** The citation styles: their Typst name and what to call them. */
+  styles: [string, string][];
   caret: Pos | null;
   anchor: Pos | null;
   select: number | null;
@@ -128,12 +132,22 @@ export const paper = {
   edit: (op: Op, known: string[]) => invoke<PaperView>("paper_edit", { op, known }),
   undo: (redo: boolean, known: string[]) => invoke<PaperView>("paper_undo", { redo, known }),
   move: (from: Pos, how: Move, x: number | null) => invoke<Pos | null>("paper_move", { from, how, x }),
+  /** Tells where the caret is (`null` with a selection); true when the pages change with it. */
+  caret: (caret: Pos | null) => invoke<boolean>("paper_caret", { caret }),
   hit: (page: number, x: number, y: number) => invoke<Pos | null>("paper_hit", { page, x, y }),
   word: (at: Pos) => invoke<[number, number]>("paper_word", { at }),
   styleInfo: (from: Pos, to: Pos) => invoke<{ bold: boolean; italic: boolean }>("paper_style_info", { from, to }),
   text: (from: Pos, to: Pos) => invoke<string>("paper_text", { from, to }),
-  /** `pdf` and `markdown` write a file, `latex` a folder; returns warnings. */
-  export: (kind: "pdf" | "latex" | "markdown", path: string) => invoke<string[]>("paper_export", { kind, path }),
+  /** `pdf` and `markdown` write a file, `latex` and `typst` a folder; returns warnings. */
+  export: (kind: "pdf" | "latex" | "typst" | "markdown", path: string) => invoke<string[]>("paper_export", { kind, path }),
+  bibInfo: () => invoke<BibInfo>("paper_bib_info"),
+  newBibliography: () => invoke<void>("paper_new_bibliography"),
+  importBibliography: (path: string) => invoke<number>("paper_import_bibliography", { path }),
+  /** `null` drops the bibliography (its file stays). */
+  citationStyle: (style: string | null) => invoke<void>("paper_citation_style", { style }),
+  bibPut: (old: string | null, entry: BibEntry) => invoke<void>("paper_bib_put", { old, entry }),
+  bibDrop: (key: string) => invoke<void>("paper_bib_remove", { key }),
+  bibMerge: (text: string) => invoke<string[]>("paper_bib_merge", { text }),
   copyText: (text: string) => invoke<void>("copy_text", { text }),
   clipboardText: () => invoke<string>("clipboard_text"),
   /** What a path opens as. */

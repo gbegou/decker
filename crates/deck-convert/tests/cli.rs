@@ -186,8 +186,18 @@ fn the_example_report_goes_to_pdf_and_latex() {
             assert!(text.contains("discussed in Section 1.") && text.contains("Table 1: Measured speeds."), "{text}");
             assert!(text.contains("The speeds of Table 1 follow"), "{text}");
         }
+        // To a Typst project, next to the folder: the source without the editor's marks.
+        let (out, err) = ok(&["paper-typst", s(&report)]);
+        assert!(
+            out.contains("files written to ") && out.contains("typst compile main.typ") && err.is_empty(),
+            "{out}{err}"
+        );
+        let main = std::fs::read_to_string(base.join("report-typst/main.typ")).unwrap();
+        assert!(main.contains("Waves in a tank") && main.contains("#ref(label(\"eq:dispersion\"))"), "{main}");
+        assert!(!main.contains("dkr-") && !main.contains("dkb-"), "{main}");
     } else {
         assert!(fails(&["paper-pdf", s(&report)]).contains("typst"));
+        assert!(fails(&["paper-typst", s(&report)]).contains("typst"));
     }
     std::fs::remove_dir_all(&base).unwrap();
 }
