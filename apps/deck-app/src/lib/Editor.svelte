@@ -11,6 +11,7 @@
   import Timeline from "./Timeline.svelte";
   import MenuButton from "./MenuButton.svelte";
   import Variables from "./Variables.svelte";
+  import Bibliography from "./Bibliography.svelte";
   import type { PathNode } from "./paths";
   import ArrangeBar from "./ArrangeBar.svelte";
   import PlaceholderFields from "./PlaceholderFields.svelte";
@@ -152,6 +153,9 @@
     void view?.svg; // refreshed with every change
     if (view?.slide_count) api.typstInfo().then((t) => (typst = t)).catch(() => {});
   });
+  /** The bibliography editor is open. */
+  let bibOpen = $state(false);
+
   // ----- notations and acronyms -----
   let notations = $state<import("./api").NotationsInfo | null>(null);
   let notationFilter = $state("");
@@ -2043,6 +2047,9 @@
         <button disabled={!typst.saved} title={typst.saved ? "Copy a .typ file of definitions into the deck and import it" : "Save the deck first"} onclick={importModule}>Import notations (.typ)…</button>
       </div>
       <h4>Bibliography</h4>
+      <div class="row">
+        <button onclick={() => (bibOpen = true)} title="The entries of the deck's .bib file: search, add, edit, paste BibTeX, cite">Edit bibliography…</button>
+      </div>
       {#if typst.bibliography}
         <p class="muted"><code>{typst.bibliography.file}</code>: {typst.keys.length} entries, {typst.cited.length} cited. Type <code>@key</code> in a text to cite.</p>
         <label>style
@@ -2109,7 +2116,10 @@
       </span>
     {/if}
   </footer>
-  {#if help}<Help onclose={() => (help = false)} />{/if}
+  {#if bibOpen}
+  <Bibliography onclose={() => (bibOpen = false)} oncite={insertVariable} onstatus={(t) => (status = t)} />
+{/if}
+{#if help}<Help onclose={() => (help = false)} />{/if}
 
   {#if gapMenu && view}
     {@const g = gapMenu}

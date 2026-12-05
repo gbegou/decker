@@ -861,6 +861,33 @@ fn save_layout(state: Shared, path: String) -> Result<String, String> {
 
 /// Loads a `.deck_layout` folder (or its `layout.json`) into the deck.
 #[tauri::command]
+fn bib_info(state: Shared) -> Result<state::BibInfo, String> {
+    Ok(state.lock().map_err(err)?.bib_info())
+}
+
+#[tauri::command]
+fn new_bibliography(app: AppHandle, state: Shared) -> Result<View, String> {
+    template_edit(&app, &state, "new_bibliography", |s| s.new_bibliography())
+}
+
+#[tauri::command]
+fn bib_put(app: AppHandle, state: Shared, old: Option<String>, entry: deck_core::bib::Entry) -> Result<View, String> {
+    template_edit(&app, &state, "bib_put", |s| s.bib_put(old, entry))
+}
+
+#[tauri::command]
+fn bib_remove(app: AppHandle, state: Shared, key: String) -> Result<View, String> {
+    template_edit(&app, &state, "bib_remove", |s| s.bib_remove(&key))
+}
+
+#[tauri::command]
+fn bib_merge(app: AppHandle, state: Shared, text: String) -> Result<Vec<String>, String> {
+    let added = state.lock().map_err(err)?.bib_merge(&text)?;
+    edited(&app);
+    Ok(added)
+}
+
+#[tauri::command]
 fn notations_info(state: Shared) -> Result<state::NotationsInfo, String> {
     Ok(state.lock().map_err(err)?.notations_info())
 }
@@ -1403,6 +1430,11 @@ pub fn run() {
             delete_theme,
             style_theme_placeholder,
             typst_info,
+            bib_info,
+            new_bibliography,
+            bib_put,
+            bib_remove,
+            bib_merge,
             notations_info,
             import_notations,
             set_notation_use,

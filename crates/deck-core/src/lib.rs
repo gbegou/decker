@@ -7,6 +7,7 @@
 //! Coordinates are in points (1/72 inch), origin at the top-left corner of
 //! the slide. A 16:9 slide is 960 x 540 points.
 
+pub mod bib;
 pub mod cite;
 pub mod model;
 pub mod native;

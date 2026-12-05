@@ -352,6 +352,36 @@ pub struct ElementInfo {
     pub path: Option<PathInfo>,
 }
 
+/// The bibliography, for its editor (see [`AppState::bib_info`]).
+#[derive(Debug, Clone, Serialize)]
+pub struct BibInfo {
+    pub file: Option<String>,
+    /// Whether the deck has a folder (a bibliography can be created).
+    pub saved: bool,
+    /// Whether the file is a BibTeX one the editor can read.
+    pub editable: bool,
+    pub entries: Vec<BibEntryInfo>,
+    pub types: Vec<BibType>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct BibEntryInfo {
+    #[serde(flatten)]
+    pub entry: deck_core::bib::Entry,
+    /// The first author's family name.
+    pub author: String,
+    pub problems: Vec<String>,
+    /// Whether the deck cites it.
+    pub cited: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct BibType {
+    pub kind: String,
+    pub required: Vec<String>,
+    pub optional: Vec<String>,
+}
+
 /// The deck's notations (see [`AppState::notations_info`]).
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct NotationsInfo {
@@ -3174,6 +3204,141 @@ impl AppState {
     fn reload_typst(&mut self) {
         self.math = Math::for_deck_with(&self.dir, self.notations_module());
         self.touch(None);
+    }
+
+    // ----- the bibliography editor -----
+
+    /// The deck's bibliography file (in its `typst/` folder), when it is a
+    /// BibTeX one.
+    fn bib_path(&self) -> Result<PathBuf, String> {
+        let deck = self.deck.as_ref().ok_or("no deck")?;
+        let bib = deck.bibliography.as_ref().ok_or("no bibliography yet")?;
+        if !bib.file.to_lowercase().ends_with(".bib") {
+            return Err(format!("{} is not a BibTeX file: the editor reads .bib files", bib.file));
+        }
+        Ok(self.dir.join("typst").join(&bib.file))
+    }
+
+    fn read_bib(&self) -> Result<deck_core::bib::BibFile, String> {
+        let path = self.bib_path()?;
+        let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(deck_core::bib::BibFile::parse(&text))
+    }
+
+    /// Writes the bibliography file at once (it is a file of its own, as in
+    /// a reference manager), and has the deck cite from it.
+    fn write_bib(&mut self, bib: &deck_core::bib::BibFile) -> Result<(), String> {
+        let path = self.bib_path()?;
+        std::fs::write(&path, bib.write()).map_err(|e| format!("{}: {e}", path.display()))?;
+        if let Some(deck) = self.deck.as_mut() {
+            deck.bib_keys = bib.entries().map(|e| e.key.clone()).collect();
+        }
+        self.reload_typst();
+        Ok(())
+    }
+
+    /// The bibliography, for its editor.
+    pub fn bib_info(&self) -> BibInfo {
+        let types = deck_core::bib::TYPES
+            .iter()
+            .map(|(k, r, o)| BibType {
+                kind: k.to_string(),
+                required: r.iter().map(|s| s.to_string()).collect(),
+                optional: o.iter().map(|s| s.to_string()).collect(),
+            })
+            .collect();
+        let saved = !self.dir.as_os_str().is_empty();
+        let file = self.deck.as_ref().and_then(|d| d.bibliography.as_ref()).map(|b| b.file.clone());
+        let Ok(bib) = self.read_bib() else {
+            return BibInfo { file, saved, editable: false, entries: vec![], types };
+        };
+        let cited = self.deck.as_ref().map(|d| d.cited_keys()).unwrap_or_default();
+        let problems = bib.problems();
+        let entries = bib
+            .entries()
+            .map(|e| BibEntryInfo {
+                entry: e.clone(),
+                author: e.first_author(),
+                problems: problems.iter().filter(|(k, _)| *k == e.key).map(|(_, m)| m.clone()).collect(),
+                cited: cited.contains(&e.key),
+            })
+            .collect();
+        BibInfo { file, saved, editable: true, entries, types }
+    }
+
+    /// An empty bibliography for the deck, `typst/references.bib`.
+    pub fn new_bibliography(&mut self) -> Result<(), String> {
+        if self.dir.as_os_str().is_empty() {
+            return Err("save the deck first, so that the bibliography has a folder".into());
+        }
+        let dir = self.dir.join("typst");
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let name = "references.bib";
+        if !dir.join(name).exists() {
+            std::fs::write(dir.join(name), "").map_err(|e| e.to_string())?;
+        }
+        let deck = self.deck.as_mut().ok_or("no deck")?;
+        let style = deck.bibliography.as_ref().map(|b| b.style.clone()).unwrap_or_else(|| "ieee".into());
+        deck.bibliography = Some(deck_core::cite::Bibliography { file: name.into(), style });
+        let bib = self.read_bib()?;
+        self.write_bib(&bib)
+    }
+
+    /// Adds an entry, or replaces entry `old`. A changed key is changed in
+    /// the deck's texts too (`@old` becomes `@new`).
+    pub fn bib_put(&mut self, old: Option<String>, entry: deck_core::bib::Entry) -> Result<(), String> {
+        let mut bib = self.read_bib()?;
+        let new_key = entry.key.trim().to_string();
+        bib.put(old.as_deref(), entry)?;
+        if let Some(old) = old.filter(|o| *o != new_key) {
+            let deck = self.deck.as_mut().ok_or("no deck")?;
+            fn rename(elements: &mut [Element], old: &str, new: &str) {
+                let fix = |paragraphs: &mut Vec<Paragraph>| {
+                    for run in paragraphs.iter_mut().flat_map(|p| p.runs.iter_mut()) {
+                        let found: Vec<(usize, usize)> = deck_core::cite::citations(&run.text, &|k| k == old)
+                            .into_iter()
+                            .map(|(start, end, _)| (start, end))
+                            .collect();
+                        for (start, end) in found.into_iter().rev() {
+                            run.text.replace_range(start..end, &format!("@{new}"));
+                        }
+                    }
+                };
+                for e in elements {
+                    match e {
+                        Element::Text(t) => fix(&mut t.paragraphs),
+                        Element::Shape(s) => fix(&mut s.paragraphs),
+                        Element::Table(t) => t.rows.iter_mut().flatten().for_each(|c| fix(&mut c.paragraphs)),
+                        Element::Group(g) => rename(&mut g.children, old, new),
+                        _ => {}
+                    }
+                }
+            }
+            for slide in &mut deck.slides {
+                rename(&mut slide.elements, &old, &new_key);
+            }
+        }
+        self.write_bib(&bib)
+    }
+
+    pub fn bib_remove(&mut self, key: &str) -> Result<(), String> {
+        let mut bib = self.read_bib()?;
+        if !bib.remove(key) {
+            return Err(format!("no entry {key}"));
+        }
+        self.write_bib(&bib)
+    }
+
+    /// Adds the entries of BibTeX text (pasted from a publisher's site, a
+    /// search engine, another file); returns their keys.
+    pub fn bib_merge(&mut self, text: &str) -> Result<Vec<String>, String> {
+        let mut bib = self.read_bib()?;
+        let added = bib.merge(text);
+        if added.is_empty() {
+            return Err("no BibTeX entry found in that text".into());
+        }
+        self.write_bib(&bib)?;
+        Ok(added)
     }
 
     // ----- notations -----

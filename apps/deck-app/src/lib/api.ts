@@ -96,6 +96,17 @@ export interface ElementStyle {
 }
 export type VAlign = "top" | "middle" | "bottom";
 
+/** A BibTeX entry: its type, key and fields in file order. */
+export interface BibEntry { kind: string; key: string; fields: { name: string; value: string; raw?: boolean }[] }
+/** The deck's bibliography, for its editor. */
+export interface BibInfo {
+  file: string | null;
+  saved: boolean;
+  editable: boolean;
+  entries: (BibEntry & { author: string; problems: string[]; cited: boolean })[];
+  types: { kind: string; required: string[]; optional: string[] }[];
+}
+
 /** The deck's notations and acronyms (its notations.toml), as the deck uses them. */
 export interface NotationsInfo {
   present: boolean;
@@ -265,6 +276,11 @@ export const api = {
   deleteTheme: () => invoke<View>("delete_theme"),
   styleThemePlaceholder: (kind: string, change: PlaceholderStyle) => invoke<View>("style_theme_placeholder", { kind, change }),
   typstInfo: () => invoke<TypstInfo>("typst_info"),
+  bibInfo: () => invoke<BibInfo>("bib_info"),
+  newBibliography: () => invoke<View>("new_bibliography"),
+  bibPut: (old: string | null, entry: BibEntry) => invoke<View>("bib_put", { old, entry }),
+  bibDrop: (key: string) => invoke<View>("bib_remove", { key }),
+  bibMerge: (text: string) => invoke<string[]>("bib_merge", { text }),
   notationsInfo: () => invoke<NotationsInfo>("notations_info"),
   importNotations: (path: string) => invoke<View>("import_notations", { path }),
   setNotationUse: (language: string | null, tags: string[] | null) => invoke<View>("set_notation_use", { language, tags }),

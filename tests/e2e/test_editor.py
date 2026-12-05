@@ -42,6 +42,15 @@ class EditorTest(unittest.TestCase):
     def view(self):
         return self.e.s.call("get_view")
 
+    def wait(self, done, what, seconds=15.0):
+        """Waits until `done()` holds (the app answers after a moment)."""
+        end = time.time() + seconds
+        while time.time() < end:
+            if done():
+                return
+            time.sleep(0.2)
+        self.fail(f"timed out waiting: {what}")
+
     def canvas_svg(self):
         return self.e.s.js("return document.querySelector('.canvas .slide-svg, .stage .slide-svg')?.innerHTML "
                            "?? [...document.querySelectorAll('.slide-svg')].pop().innerHTML")
@@ -712,6 +721,54 @@ class TypstSetup(EditorTest):
         self.assertTrue((out / "refs.bib").exists() and (out / "vec.typ").exists())
         e.s.call("set_citation_style", {"style": "apa"})
         self.assertEqual(e.s.call("typst_info")["bibliography"]["style"], "apa")
+
+
+class BibliographyEditor(EditorTest):
+    def test_entries_are_edited_in_the_bib_file(self):
+        e = self.e
+        e.goto(0)
+        click = lambda text: e.s.js("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === arguments[0]).click(); return true", text)
+        change = """const el = document.querySelector(arguments[0]); el.value = arguments[1];
+                    el.dispatchEvent(new Event(arguments[2] || 'change', {bubbles: true})); return true"""
+        e.s.js("const b = document.querySelectorAll('.tabs button')[1]; if (!b.classList.contains('on')) b.click(); return true")
+        e.settle(0.6)
+        click("Edit bibliography…")
+        e.settle(0.6)
+        click("New bibliography")
+        e.settle(1.0)
+        bib = Path(self.deck) / "typst" / "references.bib"
+        self.assertTrue(bib.exists())
+        # Pasted BibTeX becomes entries of the file.
+        click("Paste BibTeX…")
+        e.settle(0.3)
+        e.s.js(change, ".bib .paste textarea", "@book{knuth1984, title = {The TeXbook}, author = {Knuth, Donald E.}, year = {1984}}\n@article{lamport, author = {Leslie Lamport}, title = {LaTeX}, year = 1986, journal = {J}}", "input")
+        click("Add")
+        e.settle(1.0)
+        count = "return document.querySelectorAll('.bib .list button').length"
+        self.wait(lambda: e.s.js(count) == 2, "the pasted entries are listed")
+        self.assertIn("@book{knuth1984,", bib.read_text())
+        self.assertIn("publisher is missing", e.s.js("return document.querySelector('.bib .form .error').textContent"))
+        # A field typed in the form is written at once.
+        e.s.js("""const l = [...document.querySelectorAll('.bib .form > label')].find(l => l.textContent.trim().startsWith('publisher'));
+                  const el = l.querySelector('input'); el.value = 'Addison-Wesley';
+                  el.dispatchEvent(new Event('change', {bubbles: true})); return true""")
+        self.wait(lambda: "publisher = {Addison-Wesley}" in bib.read_text(), "the field is written")
+        # The deck cites it; renaming the key renames the citation.
+        e.s.call("set_text", {"element": 1, "text": "See @knuth1984."})
+        e.s.js(change, ".bib .form .row label.grow input", "knuth")
+        self.wait(lambda: "@book{knuth," in bib.read_text(), "the key is renamed")
+        self.assertEqual(self.view()["elements"][1]["text"], "See @knuth.")
+        self.assertIn("@book{knuth,", bib.read_text())
+        self.assertEqual(e.s.call("typst_info")["cited"], ["knuth"])
+        e.out = Path(os.environ.get("DECKER_SHOTS", self.tmp.name))
+        e.shot("bibliography")
+        # The search narrows the list; Delete removes the entry from the file.
+        e.s.js(change, ".bib .search", "lamport", "input")
+        self.wait(lambda: e.s.js(count) == 1, "the search narrows the list")
+        e.s.js("document.querySelector('.bib .list button').click(); return true")
+        e.settle(0.5)
+        click("Delete")
+        self.wait(lambda: "lamport" not in bib.read_text(), "the entry is deleted")
 
 
 class Notations(EditorTest):

@@ -13,6 +13,28 @@ have been saved once, so that the file has a folder to be copied into. The secti
 shows how many entries the file has and how many the deck cites; **Replace…** takes another
 file, **Remove** stops citing (the file stays in `typst/`).
 
+## The bibliography editor
+
+**Edit bibliography…** (in the same section) opens the deck's `.bib` file as a reference
+manager would, reading and writing BibTeX directly:
+
+- the **list** of entries, with a search over authors, titles, years and keys; a blue dot
+  marks the entries the deck cites, a **!** those with a required field missing;
+- the **form** of the selected entry: its type (article, book, inproceedings, thesis,
+  report, online…), its key, the fields of that type, the required ones marked with a star,
+  then any other field of the entry; **+ Field** adds one (doi, url, keywords…);
+- **+ Entry** for a new one, **Paste BibTeX…** to add the entries of BibTeX text copied
+  from a publisher's site or a search engine (a key already taken gets a letter), **Auto**
+  for a key made of the first author and the year, **Cite** to insert `@key` where you were
+  typing, **Delete**.
+
+Each change is written to the file at once, as in a reference manager: it is not part of
+the deck's undo. Changing a key changes the deck's citations of it. What the file holds
+besides entries (`@string` abbreviations, `@comment` blocks such as JabRef's, comments) is
+kept as it is, and a value written with a `@string` name or a number stays so, so the file
+remains usable in JabRef or LaTeX. A deck without a bibliography gets an empty one,
+`typst/references.bib`, from **New bibliography** in the editor.
+
 ## Citing
 
 Type `@` and the entry's key in any text box, shape or table cell: `As @knuth1984 shows`.
