@@ -666,7 +666,7 @@ fn write_element_plain(
         None => deck.first_style().over(&deck.theme).defaults(),
     };
     let shrink = |r: &Rect, paragraphs: &[Paragraph], autofit: bool| {
-        autofit.then(|| deck_core::svg::fit_scale(r, paragraphs, &deck.math_preamble, math, &defaults))
+        autofit.then(|| deck_core::svg::fit_scale(r, paragraphs, &deck.typst_preamble(), math, &defaults))
     };
     match element {
         Element::Text(t) => {
@@ -767,7 +767,7 @@ fn write_element_plain(
                 let theme =
                     slide_index.and_then(|i| deck.slides.get(i)).map(|sl| deck.theme_of(sl)).unwrap_or_default();
                 math.math_png(
-                    &deck.math_preamble,
+                    &deck.typst_preamble(),
                     &m.source,
                     m.size.or(theme.size).unwrap_or(18.0),
                     m.color.or(theme.color).unwrap_or(Color::BLACK),
@@ -777,7 +777,7 @@ fn write_element_plain(
             if typeset_picture(part, media_count, add, id, &f.rect, &format!("typst-figure:{}", f.source), {
                 let theme =
                     slide_index.and_then(|i| deck.slides.get(i)).map(|sl| deck.theme_of(sl)).unwrap_or_default();
-                math.figure_png(&deck.math_preamble, &f.source, f.rect.w.max(1.0), &theme.defaults())
+                math.figure_png(&deck.typst_preamble(), &f.source, f.rect.w.max(1.0), &theme.defaults())
             })? => {}
         Element::Math(m) => {
             let xml = &mut part.xml;

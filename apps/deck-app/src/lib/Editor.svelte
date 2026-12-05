@@ -146,6 +146,21 @@
       }),
     );
   }
+  // ----- Typst: notations and bibliography -----
+  let typst = $state<import("./api").TypstInfo | null>(null);
+  $effect(() => {
+    void view?.svg; // refreshed with every change
+    if (view?.slide_count) api.typstInfo().then((t) => (typst = t)).catch(() => {});
+  });
+  async function importModule() {
+    const picked = await openDialog({ multiple: false, filters: [{ name: "Typst module", extensions: ["typ"] }] });
+    if (typeof picked === "string") enqueue(async () => { await run("Notations imported", () => api.importTypstModule(picked)); });
+  }
+  async function importBib() {
+    const picked = await openDialog({ multiple: false, filters: [{ name: "Bibliography", extensions: ["bib", "yml", "yaml"] }] });
+    if (typeof picked === "string") enqueue(async () => { await run("Bibliography imported", () => api.importBibliography(picked)); });
+  }
+
   async function runScriptFile() {
     const picked = await openDialog({ multiple: false, filters: [{ name: "Python script", extensions: ["py"] }] });
     if (typeof picked === "string") runMacro(picked);
@@ -1937,6 +1952,35 @@
           {/if}
         </div>
       </div>
+      {/if}
+      {#if !editingTemplate && typst}
+      <h3>Typst</h3>
+      <label title="Typst code every formula, figure and text of the deck starts with: #let definitions, #import of the deck's typst/ files">notations (preamble)
+        <textarea class="code" rows="3" value={typst.preamble} placeholder={'#let vb(x) = math.bold(x)'}
+                  onchange={(e) => { const t = e.currentTarget.value; enqueue(async () => { await run("Notations changed", () => api.setPreamble(t)); }); }}></textarea>
+      </label>
+      {#if typst.modules.length}<p class="muted">Modules in <code>typst/</code>: {typst.modules.join(", ")}</p>{/if}
+      <div class="row">
+        <button disabled={!typst.saved} title={typst.saved ? "Copy a .typ file of definitions into the deck and import it" : "Save the deck first"} onclick={importModule}>Import notations (.typ)…</button>
+      </div>
+      <h4>Bibliography</h4>
+      {#if typst.bibliography}
+        <p class="muted"><code>{typst.bibliography.file}</code>: {typst.keys.length} entries, {typst.cited.length} cited. Type <code>@key</code> in a text to cite.</p>
+        <label>style
+          <select value={typst.bibliography.style} onchange={(e) => { const v = e.currentTarget.value; enqueue(async () => { await run("Citation style", () => api.setCitationStyle(v)); }); }}>
+            {#each typst.styles as [id, label]}<option value={id}>{label}</option>{/each}
+          </select>
+        </label>
+        <div class="row">
+          <button onclick={() => enqueue(async () => { await run("Added references", api.addReferences); })} title="A figure listing what the deck cites, on this slide">+ References</button>
+          <button disabled={!typst.saved} onclick={importBib}>Replace…</button>
+          <button onclick={() => enqueue(async () => { await run("Bibliography removed", api.removeBibliography); })}>Remove</button>
+        </div>
+      {:else}
+        <div class="row">
+          <button disabled={!typst.saved} title={typst.saved ? "A .bib (BibTeX) or .yml (Hayagriva) file: @key in texts then cites it" : "Save the deck first"} onclick={importBib}>Import bibliography (.bib)…</button>
+        </div>
+      {/if}
       {/if}
       {#if !editingTemplate}
       <h3>Macros</h3>

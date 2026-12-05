@@ -344,6 +344,22 @@ pub struct ElementInfo {
     pub path: Option<PathInfo>,
 }
 
+/// The deck's Typst setup (see [`AppState::typst_info`]).
+#[derive(Debug, Clone, Serialize)]
+pub struct TypstInfo {
+    pub preamble: String,
+    /// The `.typ` files of the deck's `typst/` folder.
+    pub modules: Vec<String>,
+    pub bibliography: Option<deck_core::cite::Bibliography>,
+    /// The bibliography's entry keys, and those the deck cites, in order.
+    pub keys: Vec<String>,
+    pub cited: Vec<String>,
+    /// The citation styles offered, as (Typst name, label).
+    pub styles: Vec<(String, String)>,
+    /// Whether the deck has a folder (files can be imported).
+    pub saved: bool,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct TableInfo {
     pub cells: Vec<Vec<String>>,
@@ -2094,13 +2110,13 @@ impl AppState {
         // Shrunk to fit as the slide draws it, when the box asks for it.
         let mut laid_out = laid_out.to_vec();
         if autofit {
-            let s = svg::fit_scale(&rect, &laid_out, &deck.math_preamble, &*self.math.0, &defaults);
+            let s = svg::fit_scale(&rect, &laid_out, &deck.typst_preamble(), &*self.math.0, &defaults);
             if s < 1.0 {
                 (laid_out, defaults) = svg::scaled_text(&laid_out, &defaults, s);
             }
         }
         let laid_out = &laid_out[..];
-        let Some(mut boxes) = self.math.layout(&deck.math_preamble, laid_out, width, &defaults) else {
+        let Some(mut boxes) = self.math.layout(&deck.typst_preamble(), laid_out, width, &defaults) else {
             return Ok(None);
         };
         // Text aligned to the middle or the bottom: shifted as the slide draws it.
@@ -2112,7 +2128,7 @@ impl AppState {
             } else {
                 self.math
                     .0
-                    .render_text(&deck.math_preamble, laid_out, width, &defaults)
+                    .render_text(&deck.typst_preamble(), laid_out, width, &defaults)
                     .map(|img| img.height)
                     .unwrap_or_else(|| boxes.iter().map(|b| b.bottom).fold(0.0, f64::max))
             };
@@ -3050,6 +3066,132 @@ impl AppState {
         }
         transfer::save_layout(deck, &self.dir, &name, out_dir).map_err(|e| e.to_string())?;
         Ok(name)
+    }
+
+    // ----- Typst: notations and bibliography -----
+
+    /// The deck's Typst setup, for the panel.
+    pub fn typst_info(&self) -> TypstInfo {
+        let deck = self.deck.as_ref();
+        let dir = self.dir.join("typst");
+        let mut modules: Vec<String> = std::fs::read_dir(&dir)
+            .map(|d| {
+                d.flatten()
+                    .map(|e| e.file_name().to_string_lossy().into_owned())
+                    .filter(|n| n.ends_with(".typ"))
+                    .collect()
+            })
+            .unwrap_or_default();
+        modules.sort();
+        TypstInfo {
+            preamble: deck.map(|d| d.math_preamble.clone()).unwrap_or_default(),
+            modules,
+            bibliography: deck.and_then(|d| d.bibliography.clone()),
+            keys: deck.map(|d| d.bib_keys.clone()).unwrap_or_default(),
+            cited: deck.map(|d| d.cited_keys()).unwrap_or_default(),
+            styles: deck_core::cite::STYLES.iter().map(|(id, label)| (id.to_string(), label.to_string())).collect(),
+            saved: !self.dir.as_os_str().is_empty(),
+        }
+    }
+
+    /// A file copied into the deck's `typst/` folder; returns its name.
+    fn copy_into_typst(&self, path: &Path) -> Result<String, String> {
+        if self.dir.as_os_str().is_empty() {
+            return Err("save the deck first, so that the file has a folder to be copied into".into());
+        }
+        let name = path.file_name().ok_or("not a file")?.to_string_lossy().into_owned();
+        let dir = self.dir.join("typst");
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        if path != dir.join(&name) {
+            std::fs::copy(path, dir.join(&name)).map_err(|e| format!("copying {name}: {e}"))?;
+        }
+        Ok(name)
+    }
+
+    /// The Typst engine reloaded with the deck's `typst/` files; every
+    /// slide drawn again.
+    fn reload_typst(&mut self) {
+        self.math = Math::for_deck(&self.dir);
+        self.touch(None);
+    }
+
+    /// Imports a Typst module of notations (a `.typ` file): copied into the
+    /// deck's `typst/` folder and imported by the preamble (all its
+    /// definitions), so that formulas and texts can use them.
+    pub fn import_typst_module(&mut self, path: &Path) -> Result<String, String> {
+        let name = self.copy_into_typst(path)?;
+        let line = format!("#import \"{name}\": *");
+        let deck = self.deck.as_mut().ok_or("no deck")?;
+        if !deck.math_preamble.lines().any(|l| l.trim() == line) {
+            if !deck.math_preamble.is_empty() && !deck.math_preamble.ends_with('\n') {
+                deck.math_preamble.push('\n');
+            }
+            deck.math_preamble.push_str(&line);
+        }
+        self.reload_typst();
+        Ok(name)
+    }
+
+    /// The Typst code every formula and text starts with.
+    pub fn set_preamble(&mut self, text: String) -> Result<(), String> {
+        self.deck.as_mut().ok_or("no deck")?.math_preamble = text;
+        self.touch(None);
+        Ok(())
+    }
+
+    /// Imports a bibliography (`.bib`, or Hayagriva `.yml`): copied into the
+    /// deck's `typst/` folder; `@key` in texts then cites it. Returns how
+    /// many entries it has.
+    pub fn import_bibliography(&mut self, path: &Path) -> Result<usize, String> {
+        let name = self.copy_into_typst(path)?;
+        let text = std::fs::read_to_string(self.dir.join("typst").join(&name)).map_err(|e| e.to_string())?;
+        let keys = deck_core::cite::bib_keys(&text);
+        if keys.is_empty() {
+            return Err(format!("no entry found in {name}"));
+        }
+        let n = keys.len();
+        let deck = self.deck.as_mut().ok_or("no deck")?;
+        let style = deck.bibliography.as_ref().map(|b| b.style.clone()).unwrap_or_else(|| "ieee".into());
+        deck.bibliography = Some(deck_core::cite::Bibliography { file: name, style });
+        deck.bib_keys = keys;
+        self.reload_typst();
+        Ok(n)
+    }
+
+    /// The citation style (a Typst style name, see `deck_core::cite::STYLES`).
+    pub fn set_citation_style(&mut self, style: String) -> Result<(), String> {
+        let deck = self.deck.as_mut().ok_or("no deck")?;
+        deck.bibliography.as_mut().ok_or("no bibliography yet: import a .bib file")?.style = style;
+        self.touch(None);
+        Ok(())
+    }
+
+    /// Drops the bibliography (its file stays in `typst/`).
+    pub fn remove_bibliography(&mut self) -> Result<(), String> {
+        let deck = self.deck.as_mut().ok_or("no deck")?;
+        deck.bibliography = None;
+        deck.bib_keys.clear();
+        self.touch(None);
+        Ok(())
+    }
+
+    /// A References figure on the current slide: the list of what the deck
+    /// cites, in the deck's style.
+    pub fn add_references(&mut self) -> Result<(), String> {
+        self.touch_target();
+        let deck = self.deck.as_ref().ok_or("no deck")?;
+        if deck.bibliography.is_none() {
+            return Err("import a bibliography first".into());
+        }
+        let (w, h) = (deck.width, deck.height);
+        let rect = Rect::new(w * 0.06, h * 0.22, w * 0.88, h * 0.7);
+        self.elements_mut()?.push(Element::Figure(deck_core::Figure {
+            rect,
+            name: "References".into(),
+            source: "#set text(size: 0.8em)\n#references(title: none)".into(),
+            ..Default::default()
+        }));
+        Ok(())
     }
 
     /// Loads a `.deck_layout` folder into the deck and opens it for editing.

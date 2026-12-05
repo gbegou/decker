@@ -674,6 +674,39 @@ class Placeholders(EditorTest):
         self.assertEqual(len(self.view()["elements"]), n + 1, "a box for the body, to type in")
 
 
+class TypstSetup(EditorTest):
+    def test_notations_and_a_bibliography(self):
+        e = self.e
+        src = Path(self.tmp.name)
+        (src / "refs.bib").write_text("@book{knuth, title = {The TeXbook}, author = {Knuth, Donald}, year = {1984}, publisher = {AW}}\n")
+        (src / "vec.typ").write_text("#let vv(x) = math.arrow(x)\n")
+        e.goto(0)
+        e.s.call("import_bibliography", {"path": str(src / "refs.bib")})
+        e.s.call("import_typst_module", {"path": str(src / "vec.typ")})
+        info = e.s.call("typst_info")
+        self.assertEqual(info["bibliography"], {"file": "refs.bib", "style": "ieee"})
+        self.assertEqual(info["keys"], ["knuth"])
+        self.assertIn('#import "vec.typ": *', info["preamble"])
+        self.assertTrue((Path(self.deck) / "typst" / "refs.bib").exists(), "copied into the deck")
+        before = self.canvas_svg()
+        e.s.call("set_text", {"element": 0, "text": "Waves in a tank @knuth"})
+        e.settle(1.0)
+        self.assertEqual(e.s.call("typst_info")["cited"], ["knuth"])
+        e.s.call("add_references", {})
+        e.settle(1.5)
+        refs = self.view()["elements"][-1]
+        self.assertEqual((refs["kind"], refs["name"]), ("figure", "References"))
+        self.assertNotIn("error", self.canvas_svg().lower(), "the references typeset")
+        self.assertNotEqual(self.canvas_svg(), before)
+        # The panel shows it all.
+        # The slide's tab (the second), opened unless it already shows.
+        e.s.js("const b = document.querySelectorAll('.tabs button')[1]; if (!b.classList.contains('on')) b.click(); return true")
+        e.settle(0.6)
+        self.assertTrue(e.s.js("return [...document.querySelectorAll('.props h3')].some(h => h.textContent.trim() === 'Typst')"))
+        e.s.call("set_citation_style", {"style": "apa"})
+        self.assertEqual(e.s.call("typst_info")["bibliography"]["style"], "apa")
+
+
 class Presenting(EditorTest):
     def env(self):
         return {"DECKER_PRESENT": "both", "DECKER_WINDOWED": "1"}

@@ -82,6 +82,8 @@ struct Shared {
     book: LazyHash<FontBook>,
     fonts: Vec<Font>,
     files: HashMap<FileId, Source>,
+    /// The other files of the deck's `typst/` folder (a `.bib`, data), as bytes.
+    data: HashMap<FileId, Bytes>,
     /// Typeset results by source text, so that a slide re-renders fast.
     cache: Mutex<HashMap<String, MathImage>>,
 }
@@ -136,6 +138,7 @@ impl Engine {
                 book: LazyHash::new(book),
                 fonts,
                 files,
+                data: HashMap::new(),
                 cache: Mutex::new(HashMap::new()),
             }),
         }
@@ -144,7 +147,14 @@ impl Engine {
     /// An engine serving the `.typ` files of `<deck_dir>/typst/` and the
     /// fonts of `<deck_dir>/fonts/`.
     pub fn for_deck(deck_dir: &Path) -> Self {
-        Self::with_files_and_fonts(deck_files(deck_dir), deck_fonts(deck_dir))
+        let mut engine = Self::with_files_and_fonts(deck_files(deck_dir), deck_fonts(deck_dir));
+        if let Some(shared) = Arc::get_mut(&mut engine.inner) {
+            shared.data = deck_data_files(deck_dir)
+                .into_iter()
+                .map(|(path, bytes)| (FileId::new(None, VirtualPath::new(path)), Bytes::new(bytes)))
+                .collect();
+        }
+        engine
     }
 
     /// The font families available, sorted: bundled ones and the deck's.
@@ -211,11 +221,25 @@ impl Engine {
         let page = document.pages.first().ok_or(Error::Empty)?;
         let mut glyphs = vec![];
         collect_glyphs(&page.frame, Point::zero(), &mut glyphs);
-        Ok(map_chars(
-            &deck_core::text::flat_text(paragraphs).replace(deck_core::text::RAW_DOLLAR, "$"),
-            &glyphs,
-            is_math_mask(paragraphs),
-        ))
+        let flat = deck_core::text::flat_text(paragraphs).replace(deck_core::text::RAW_DOLLAR, "$");
+        // Citations draw "[1]" where the text holds "@key": like formulas,
+        // their characters match no glyph.
+        let mut mask = is_math_mask(paragraphs);
+        let keys = cite_keys(preamble);
+        if !keys.is_empty() {
+            let known = |k: &str| keys.iter().any(|x| x == k);
+            let offsets: Vec<usize> = flat.char_indices().map(|(b, _)| b).collect();
+            for (start, end, _) in deck_core::cite::citations(&flat, &known) {
+                for (ci, &b) in offsets.iter().enumerate() {
+                    if b >= start && b < end {
+                        if let Some(m) = mask.get_mut(ci) {
+                            *m = true;
+                        }
+                    }
+                }
+            }
+        }
+        Ok(map_chars(&flat, &glyphs, mask))
     }
 
     #[doc(hidden)]
@@ -231,8 +255,73 @@ fn text_source(preamble: &str, paragraphs: &[Paragraph], width: f64, defaults: &
         "#set page(width: {width}pt, height: auto, margin: 0pt, fill: none)\n{}{preamble}\n",
         text_setup(defaults, &fill)
     );
-    text.push_str(&paragraphs_markup(paragraphs, defaults.size.unwrap_or(DEFAULT_SIZE)));
+    let markup = paragraphs_markup(paragraphs, defaults.size.unwrap_or(DEFAULT_SIZE));
+    text.push_str(&link_citations(&markup, &cite_keys(preamble)));
     text
+}
+
+/// The bibliography keys a deck preamble lists (see `deck_core::cite`).
+fn cite_keys(preamble: &str) -> Vec<String> {
+    preamble
+        .lines()
+        .find_map(|l| l.strip_prefix(deck_core::cite::KEYS_MARKER))
+        .map(|keys| keys.split_whitespace().map(str::to_string).collect())
+        .unwrap_or_default()
+}
+
+/// Escaped `\@key` of typeset text, for a known key, made a citation:
+/// `#cite(label("key"))` (the key's escaped characters unescaped).
+fn link_citations(markup: &str, keys: &[String]) -> String {
+    if keys.is_empty() || !markup.contains("\\@") {
+        return markup.to_string();
+    }
+    let known = |k: &str| keys.iter().any(|x| x == k);
+    let chars: Vec<char> = markup.chars().collect();
+    let mut out = String::with_capacity(markup.len());
+    let mut i = 0;
+    while i < chars.len() {
+        let at_word_start = i == 0 || !chars[i - 1].is_alphanumeric();
+        if chars[i] == '\\' && chars.get(i + 1) == Some(&'@') && at_word_start {
+            // The key's characters, each with the index just after it.
+            let mut key: Vec<(char, usize)> = vec![];
+            let mut j = i + 2;
+            loop {
+                match (chars.get(j), chars.get(j + 1)) {
+                    (Some('\\'), Some(&c)) if "_-/".contains(c) => {
+                        key.push((c, j + 2));
+                        j += 2;
+                    }
+                    (Some(&c), _) if c.is_alphanumeric() || ":.".contains(c) => {
+                        key.push((c, j + 1));
+                        j += 1;
+                    }
+                    _ => break,
+                }
+            }
+            while let Some(&(c, _)) = key.last() {
+                let k: String = key.iter().map(|(c, _)| c).collect();
+                if known(&k) || !".:/-".contains(c) {
+                    break;
+                }
+                key.pop();
+            }
+            let k: String = key.iter().map(|(c, _)| c).collect();
+            if !k.is_empty() && known(&k) {
+                out.push_str(&format!("#cite(label(\"{}\"))", k.replace('\\', "\\\\").replace('"', "\\\"")));
+                i = key.last().map(|(_, end)| *end).unwrap_or(j);
+                continue;
+            }
+        }
+        out.push(chars[i]);
+        i += 1;
+    }
+    out
+}
+
+/// A preamble for a document that shows the references itself: without
+/// the hidden bibliography (Typst allows one per document).
+fn showing_references(preamble: &str) -> String {
+    preamble.lines().filter(|l| !l.ends_with(deck_core::cite::HIDDEN_BIB_MARKER)).collect::<Vec<_>>().join("\n")
 }
 
 /// The document of a display formula on a page fitted to it.
@@ -248,6 +337,8 @@ fn figure_source(preamble: &str, source: &str, width: f64, defaults: &TextDefaul
     let size = defaults.size.unwrap_or(DEFAULT_SIZE);
     let font = font_list(defaults.font.as_deref());
     let fill = defaults.color.unwrap_or(Color::BLACK).to_hex();
+    // A References figure (`#references()`) is the document's bibliography.
+    let preamble = if source.contains("references(") { showing_references(preamble) } else { preamble.to_string() };
     format!(
         "#set page(width: {width}pt, height: auto, margin: 0pt, fill: none)\n#set text(size: {size}pt, font: {font}, fill: rgb(\"{fill}\"))\n{preamble}\n{source}\n"
     )
@@ -560,7 +651,14 @@ impl Engine {
             "#set page(width: {w}pt, height: {h}pt, margin: 0pt)\n#set heading(outlined: true)\n#show heading: none\n{preamble}\n",
             w = deck.width,
             h = deck.height,
-            preamble = deck.math_preamble
+            // A deck showing its references has its one bibliography there.
+            preamble = {
+                let p = deck.typst_preamble();
+                let shows = deck.slides.iter().flat_map(|s| s.elements.iter()).any(|e| {
+                    matches!(e, Element::Figure(f) if f.source.contains("references("))
+                });
+                if shows { showing_references(&p) } else { p }
+            }
         );
         // Each page: its bookmarks, the figures' layer (under the picture),
         // the picture of the slide, and its texts and formulas (over it).
@@ -956,6 +1054,22 @@ pub fn deck_fonts(deck_dir: &Path) -> Vec<Vec<u8>> {
     paths.into_iter().filter_map(|p| std::fs::read(p).ok()).collect()
 }
 
+/// The other files of `<deck_dir>/typst/` (bibliographies, styles, data),
+/// by file name, as bytes.
+pub fn deck_data_files(deck_dir: &Path) -> Vec<(String, Vec<u8>)> {
+    let Ok(entries) = std::fs::read_dir(deck_dir.join(TYPST_DIR)) else { return vec![] };
+    let mut files: Vec<(String, Vec<u8>)> = entries
+        .flatten()
+        .filter(|e| e.path().is_file() && e.path().extension().map(|x| x != "typ").unwrap_or(true))
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            std::fs::read(e.path()).ok().map(|bytes| (format!("/{name}"), bytes))
+        })
+        .collect();
+    files.sort();
+    files
+}
+
 /// The `.typ` files of `<deck_dir>/typst/`, by file name.
 pub fn deck_files(deck_dir: &Path) -> Vec<(String, String)> {
     let Ok(entries) = std::fs::read_dir(deck_dir.join(TYPST_DIR)) else { return vec![] };
@@ -1000,6 +1114,9 @@ impl World for Sandbox<'_> {
     fn file(&self, id: FileId) -> FileResult<Bytes> {
         if let Some(bytes) = package_file(id) {
             return Ok(Bytes::new(bytes));
+        }
+        if let Some(bytes) = self.shared.data.get(&id) {
+            return Ok(bytes.clone());
         }
         self.binaries.get(&id).cloned().ok_or_else(|| FileError::NotFound(id.vpath().as_rootless_path().into()))
     }
@@ -1061,6 +1178,36 @@ mod tests {
         assert!(e.render_math("", "vb(x)", 20.0, Color::BLACK).is_err(), "undefined without the preamble");
         let img = e.render_math("#let vb(x) = math.bold(x)", "vb(x) + vb(y)", 20.0, Color::BLACK).unwrap();
         assert!(img.width > 10.0);
+    }
+
+    #[test]
+    fn citations_from_a_bib_file() {
+        let dir = std::env::temp_dir().join(format!("decker-bib-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join(TYPST_DIR)).unwrap();
+        let bib = "@book{knuth, title = {The TeXbook}, author = {Knuth, Donald}, year = {1984}, publisher = {Addison-Wesley}}\n@article{lamport, title = {LaTeX}, author = {Lamport, Leslie}, year = {1986}, journal = {J}}\n";
+        std::fs::write(dir.join(TYPST_DIR).join("refs.bib"), bib).unwrap();
+        let e = Engine::for_deck(&dir);
+        let mut deck = Deck::new("t");
+        deck.bibliography = Some(deck_core::cite::Bibliography { file: "refs.bib".into(), style: "ieee".into() });
+        deck.bib_keys = deck_core::cite::bib_keys(bib);
+        let para = |t: &str| vec![Paragraph::plain(t)];
+        let tb = |t: &str| Element::Text(deck_core::TextBox::plain(deck_core::Rect::default(), t));
+        deck.slides.push(deck_core::Slide { elements: vec![tb("As @lamport and @knuth.")], ..Default::default() });
+        let preamble = deck.typst_preamble();
+        let d = TextDefaults::default();
+        let cited = e.render_text(&preamble, &para("As @lamport and @knuth."), 400.0, &d).expect("cites resolve");
+        let raw = e.render_text(&deck.math_preamble, &para("As @lamport and @knuth."), 400.0, &d).unwrap();
+        assert_ne!(cited.content, raw.content, "drawn as citations, not as the keys");
+        let chars = e.layout_text(&preamble, &para("As @lamport and @knuth."), 400.0, &d).unwrap();
+        assert_eq!(chars.len(), "As @lamport and @knuth.".chars().count() + 1, "a caret box per character");
+        let refs = e.render_figure(&preamble, "#references(title: none)", 400.0, &d).expect("the references");
+        assert!(refs.height > 10.0);
+        assert!(
+            e.render_text(&preamble, &para("mail me@knuth, cite @nobody"), 400.0, &d).is_ok(),
+            "no false citations"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

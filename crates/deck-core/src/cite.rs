@@ -1,0 +1,215 @@
+//! Citations from a bibliography file (BibTeX `.bib`, or Hayagriva
+//! `.yml`) in the deck's `typst/` folder: `@key` in a text cites it, and a
+//! References figure (`#references()`) lists what the deck cites.
+//!
+//! Every Typst document decker compiles for the deck (a text box, a
+//! formula, a figure) gets [`Deck::typst_preamble`]: the deck's notations,
+//! then a `references` function bound to the file and the deck's style,
+//! the deck's citations in slide order (hidden, so that numbers follow the
+//! order of first citation across the whole deck) and a hidden
+//! bibliography (Typst needs one for `cite` to resolve).
+
+use serde::{Deserialize, Serialize};
+
+use crate::model::{Deck, Element, Paragraph};
+
+/// The marker line listing the known keys, for the Typst side.
+pub const KEYS_MARKER: &str = "// decker-cite:";
+/// The marker ending the line of the hidden bibliography, dropped from
+/// documents that show the references themselves.
+pub const HIDDEN_BIB_MARKER: &str = "// decker-hidden-bib";
+
+/// The citation styles offered: Typst's names (CSL styles it bundles).
+pub const STYLES: [(&str, &str); 8] = [
+    ("ieee", "IEEE: [1]"),
+    ("apa", "APA: (Author, 2020)"),
+    ("chicago-author-date", "Chicago author–date"),
+    ("chicago-notes", "Chicago notes"),
+    ("mla", "MLA"),
+    ("harvard-cite-them-right", "Harvard"),
+    ("american-physics-society", "APS: [1]"),
+    ("nature", "Nature: superscript"),
+];
+
+/// A deck's bibliography: a file of its `typst/` folder and a style.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Bibliography {
+    /// The file name in `typst/` (`refs.bib`).
+    pub file: String,
+    /// A Typst citation style (see [`STYLES`]), `ieee` by default.
+    #[serde(default = "default_style")]
+    pub style: String,
+}
+
+fn default_style() -> String {
+    "ieee".into()
+}
+
+/// The entry keys of a BibTeX file (`@article{key, ...`), or of a
+/// Hayagriva YAML file (top-level `key:` lines), in file order.
+pub fn bib_keys(text: &str) -> Vec<String> {
+    let mut keys = vec![];
+    let bibtex = text.contains('@') && text.contains('{');
+    for line in text.lines() {
+        let t = line.trim_start();
+        if bibtex {
+            if let Some(rest) = t.strip_prefix('@') {
+                let kind: String = rest.chars().take_while(|c| c.is_ascii_alphabetic()).collect();
+                if matches!(kind.to_ascii_lowercase().as_str(), "comment" | "string" | "preamble") {
+                    continue;
+                }
+                if let Some(open) = rest.find(['{', '(']) {
+                    let key: String =
+                        rest[open + 1..].chars().take_while(|c| *c != ',' && !c.is_whitespace()).collect();
+                    if !key.is_empty() {
+                        keys.push(key);
+                    }
+                }
+            }
+        } else if !line.starts_with([' ', '\t', '#', '-']) {
+            if let Some(key) =
+                t.strip_suffix(':').or_else(|| t.split_once(':').filter(|(_, v)| v.trim().is_empty()).map(|(k, _)| k))
+            {
+                if !key.is_empty() {
+                    keys.push(key.trim().to_string());
+                }
+            }
+        }
+    }
+    keys
+}
+
+/// Characters a citation key may hold after `@`.
+fn key_char(c: char) -> bool {
+    c.is_alphanumeric() || "_-:./".contains(c)
+}
+
+/// The `@key` citations of `text` whose key is in `known`, in order, as
+/// (byte start of the `@`, byte end, key). An `@` inside a word (an e-mail
+/// address) cites nothing; punctuation ending the key (`@smith.`) is not
+/// part of it unless the key has it.
+pub fn citations<'a>(text: &'a str, known: &dyn Fn(&str) -> bool) -> Vec<(usize, usize, &'a str)> {
+    let mut out = vec![];
+    let mut prev: Option<char> = None;
+    for (i, c) in text.char_indices() {
+        if c == '@' && !prev.is_some_and(|p| p.is_alphanumeric()) {
+            let start = i + 1;
+            let mut end = start;
+            for (j, k) in text[start..].char_indices() {
+                if !key_char(k) {
+                    break;
+                }
+                end = start + j + k.len_utf8();
+            }
+            let mut key = &text[start..end];
+            while !key.is_empty() && !known(key) && key.ends_with(['.', ':', '/', '-']) {
+                key = &key[..key.len() - 1];
+            }
+            if !key.is_empty() && known(key) {
+                out.push((i, start + key.len(), key));
+            }
+        }
+        prev = Some(c);
+    }
+    out
+}
+
+fn paragraphs_text(paragraphs: &[Paragraph]) -> String {
+    paragraphs.iter().map(|p| p.text()).collect::<Vec<_>>().join("\n")
+}
+
+impl Deck {
+    /// The keys the deck cites, in order of first citation: slides in
+    /// order, their elements in order (texts, shapes, tables, figures).
+    pub fn cited_keys(&self) -> Vec<String> {
+        let known = |k: &str| self.bib_keys.iter().any(|x| x == k);
+        let mut out: Vec<String> = vec![];
+        let mut add = |text: &str| {
+            for (_, _, key) in citations(text, &known) {
+                if !out.iter().any(|k| k == key) {
+                    out.push(key.to_string());
+                }
+            }
+        };
+        fn walk(elements: &[Element], add: &mut dyn FnMut(&str)) {
+            for e in elements {
+                match e {
+                    Element::Text(t) => add(&paragraphs_text(&t.paragraphs)),
+                    Element::Shape(s) => add(&paragraphs_text(&s.paragraphs)),
+                    Element::Figure(f) => add(&f.source),
+                    Element::Table(t) => {
+                        for row in &t.rows {
+                            for cell in row {
+                                add(&paragraphs_text(&cell.paragraphs));
+                            }
+                        }
+                    }
+                    Element::Group(g) => walk(&g.children, add),
+                    _ => {}
+                }
+            }
+        }
+        for slide in &self.slides {
+            walk(&slide.elements, &mut add);
+        }
+        out
+    }
+
+    /// The Typst code every document of the deck starts with: its notations
+    /// (`math_preamble`), then, with a bibliography, what citations need
+    /// (see the module documentation).
+    pub fn typst_preamble(&self) -> String {
+        let Some(bib) = &self.bibliography else { return self.math_preamble.clone() };
+        if self.bib_keys.is_empty() {
+            return self.math_preamble.clone();
+        }
+        let quote = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
+        let cites: String = self.cited_keys().iter().map(|k| format!("#cite(label(\"{}\"))", quote(k))).collect();
+        format!(
+            "{}\n{KEYS_MARKER} {}\n#let references(..args) = bibliography(\"/{}\", style: \"{}\", ..args)\n#place(hide[{cites}])\n#[#show bibliography: none; #references(title: none)] {HIDDEN_BIB_MARKER}\n",
+            self.math_preamble,
+            self.bib_keys.join(" "),
+            quote(&bib.file),
+            quote(&bib.style),
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::*;
+
+    #[test]
+    fn keys_of_bibtex_and_yaml() {
+        let bib = "@article{smith2020,\n  title={A},\n}\n@comment{x}\n@Book{doe:book-1, title = {B}}\n";
+        assert_eq!(bib_keys(bib), ["smith2020", "doe:book-1"]);
+        let yml = "smith2020:\n  type: article\n  title: A\ndoe:\n  type: book\n";
+        assert_eq!(bib_keys(yml), ["smith2020", "doe"]);
+    }
+
+    #[test]
+    fn citations_in_text() {
+        let known = |k: &str| ["smith2020", "doe:book-1"].contains(&k);
+        let keys = |t: &str| citations(t, &known).into_iter().map(|(_, _, k)| k.to_string()).collect::<Vec<_>>();
+        assert_eq!(keys("As @smith2020 shows, and @doe:book-1."), ["smith2020", "doe:book-1"]);
+        assert!(keys("mail me at me@smith2020 or @unknown").is_empty());
+    }
+
+    #[test]
+    fn the_preamble_cites_in_deck_order() {
+        let mut deck = Deck::new("t");
+        deck.bibliography = Some(Bibliography { file: "refs.bib".into(), style: "ieee".into() });
+        deck.bib_keys = vec!["a".into(), "b".into(), "c".into()];
+        let text = |t: &str| Element::Text(TextBox::plain(Rect::default(), t));
+        deck.slides.push(Slide { elements: vec![text("see @b")], ..Default::default() });
+        deck.slides.push(Slide { elements: vec![text("@a and @b again")], ..Default::default() });
+        assert_eq!(deck.cited_keys(), ["b", "a"]);
+        let p = deck.typst_preamble();
+        assert!(p.contains(r#"#place(hide[#cite(label("b"))#cite(label("a"))])"#), "{p}");
+        assert!(p.contains(r#"bibliography("/refs.bib", style: "ieee", ..args)"#));
+        assert!(p.contains(&format!("{KEYS_MARKER} a b c")));
+        deck.bibliography = None;
+        assert_eq!(deck.typst_preamble(), deck.math_preamble);
+    }
+}

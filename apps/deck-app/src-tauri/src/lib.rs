@@ -849,6 +849,41 @@ fn save_layout(state: Shared, path: String) -> Result<String, String> {
 
 /// Loads a `.deck_layout` folder (or its `layout.json`) into the deck.
 #[tauri::command]
+fn typst_info(state: Shared) -> Result<state::TypstInfo, String> {
+    Ok(state.lock().map_err(err)?.typst_info())
+}
+
+#[tauri::command]
+fn import_typst_module(app: AppHandle, state: Shared, path: String) -> Result<View, String> {
+    template_edit(&app, &state, "import_typst_module", |s| s.import_typst_module(Path::new(&path)).map(|_| ()))
+}
+
+#[tauri::command]
+fn set_preamble(app: AppHandle, state: Shared, text: String) -> Result<View, String> {
+    template_edit(&app, &state, "set_preamble", |s| s.set_preamble(text))
+}
+
+#[tauri::command]
+fn import_bibliography(app: AppHandle, state: Shared, path: String) -> Result<View, String> {
+    template_edit(&app, &state, "import_bibliography", |s| s.import_bibliography(Path::new(&path)).map(|_| ()))
+}
+
+#[tauri::command]
+fn set_citation_style(app: AppHandle, state: Shared, style: String) -> Result<View, String> {
+    template_edit(&app, &state, "set_citation_style", |s| s.set_citation_style(style))
+}
+
+#[tauri::command]
+fn remove_bibliography(app: AppHandle, state: Shared) -> Result<View, String> {
+    template_edit(&app, &state, "remove_bibliography", |s| s.remove_bibliography())
+}
+
+#[tauri::command]
+fn add_references(app: AppHandle, state: Shared) -> Result<View, String> {
+    template_edit(&app, &state, "add_references", |s| s.add_references())
+}
+
+#[tauri::command]
 fn load_layout(app: AppHandle, state: Shared, path: String) -> Result<View, String> {
     let view = {
         let mut s = state.lock().map_err(err)?;
@@ -1324,6 +1359,13 @@ pub fn run() {
             rename_theme,
             delete_theme,
             style_theme_placeholder,
+            typst_info,
+            import_typst_module,
+            set_preamble,
+            import_bibliography,
+            set_citation_style,
+            remove_bibliography,
+            add_references,
             set_layout_theme,
             hide_theme_elements,
             reset_to_theme,

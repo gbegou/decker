@@ -39,6 +39,12 @@ pub struct Deck {
     /// `typst/` folder.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub math_preamble: String,
+    /// The bibliography `@key` citations come from (see [`crate::cite`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bibliography: Option<crate::cite::Bibliography>,
+    /// The keys of that bibliography's file, read with the deck.
+    #[serde(skip)]
+    pub bib_keys: Vec<String>,
     /// The themes: what a family of layouts shares (PowerPoint's slide
     /// masters), see [`crate::themes`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -109,6 +115,8 @@ impl Default for Deck {
             width: DEFAULT_WIDTH,
             height: DEFAULT_HEIGHT,
             math_preamble: String::new(),
+            bibliography: None,
+            bib_keys: Vec::new(),
             themes: Vec::new(),
             layouts: Vec::new(),
             theme: Theme::default(),

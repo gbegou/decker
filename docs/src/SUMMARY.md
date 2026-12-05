@@ -15,6 +15,7 @@
 - [Shapes, pictures and media](media.md)
 - [Tables](tables.md)
 - [Formulas and figures](formulas.md)
+- [Citations and bibliography](citations.md)
 - [Arranging](arranging.md)
 - [Build steps](steps.md)
 - [Themes and layouts](layouts.md)

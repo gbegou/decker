@@ -22,9 +22,13 @@ source is shown instead, in monospace.
 
 A deck carries its notations, so it renders identically on every machine:
 
-- `math_preamble` in `deck.json` is Typst code prepended to every formula: `#let`
-  definitions, `#import` statements.
+- `math_preamble` in `deck.json` is Typst code prepended to every formula, figure and
+  text: `#let` definitions, `#import` statements. The **Slide** tab's **Typst** section
+  edits it (**notations**).
 - The `.typ` files in the deck folder's `typst/` directory are importable by name.
+  **Import notations (.typ)…** in that section copies a Typst module of yours into
+  `typst/` and adds `#import "name.typ": *` to the notations, so its definitions work in
+  every formula at once (the deck must have been saved once).
 
 ```text
 talk.deck/
@@ -34,7 +38,8 @@ talk.deck/
 
 The engine is hermetic: no file outside the deck folder and no package from the Typst
 registry can be imported, except the bundled CeTZ packages below. To use another registry
-package, copy its files into `typst/`.
+package, copy its files into `typst/`. For citations from a `.bib` file, see
+[Citations and bibliography](citations.md).
 
 ## Figures: drawings and plots with CeTZ
 

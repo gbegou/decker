@@ -135,7 +135,15 @@ fn render_at(
     live: bool,
 ) -> String {
     let timing = if live && step > 0 { slide.click_order(step) } else { vec![] };
-    let ctx = Ctx { deck, math, slide_index, defaults: deck.theme_of(slide).defaults(), live, timing };
+    let ctx = Ctx {
+        deck,
+        math,
+        slide_index,
+        defaults: deck.theme_of(slide).defaults(),
+        live,
+        timing,
+        preamble: deck.typst_preamble(),
+    };
     let mut out = String::new();
     let _ = write!(
         out,
@@ -193,6 +201,7 @@ pub fn render_layout(deck: &Deck, layout: &Layout, math: &dyn MathRenderer) -> S
         defaults: deck.theme_of_layout(layout).defaults(),
         live: true,
         timing: vec![],
+        preamble: deck.typst_preamble(),
     };
     let defaults = &ctx.defaults;
     let mut out = String::new();
@@ -231,7 +240,7 @@ pub fn render_layout(deck: &Deck, layout: &Layout, math: &dyn MathRenderer) -> S
             fmt(r.h)
         );
         let sample = ph.sample_box();
-        text_body_at(&mut out, r, &sample.paragraphs, &deck.math_preamble, math, defaults, sample.valign, false);
+        text_body_at(&mut out, r, &sample.paragraphs, &ctx.preamble, math, defaults, sample.valign, false);
         out.push_str("</g>");
     }
     out.push_str("</svg>\n");
@@ -250,6 +259,9 @@ struct Ctx<'a> {
     live: bool,
     /// The effects of the click being shown, with their start times.
     timing: Vec<Timed>,
+    /// What every Typst document of the deck starts with (see
+    /// [`Deck::typst_preamble`]), computed once per slide.
+    preamble: String,
 }
 
 /// One element at a step: a `<g>` (with `id="e{index}"` for slide
@@ -305,7 +317,7 @@ fn element_body(out: &mut String, ctx: &Ctx, element: &Element, step: u32, index
                         out,
                         r,
                         &recolor(&crate::text::with_prefix(&t.paragraphs, &p)),
-                        &deck.math_preamble,
+                        &ctx.preamble,
                         math,
                         defaults,
                         t.valign,
@@ -315,7 +327,7 @@ fn element_body(out: &mut String, ctx: &Ctx, element: &Element, step: u32, index
                         out,
                         r,
                         &recolor(&t.paragraphs),
-                        &deck.math_preamble,
+                        &ctx.preamble,
                         math,
                         defaults,
                         t.valign,
@@ -327,20 +339,18 @@ fn element_body(out: &mut String, ctx: &Ctx, element: &Element, step: u32, index
             Element::Media(m) => media_body(out, r, m, ctx.live),
             Element::Shape(s) if s.kind == ShapeKind::Path => {
                 path_body(out, r, s, st.fill.or(s.fill));
-                text_body_at(out, r, &recolor(&s.paragraphs), &deck.math_preamble, math, defaults, s.valign, s.autofit);
+                text_body_at(out, r, &recolor(&s.paragraphs), &ctx.preamble, math, defaults, s.valign, s.autofit);
             }
             Element::Shape(s) => {
                 shape_body_flipped(out, r, s.kind, st.fill.or(s.fill), s.stroke, s.flip, s.reverse);
-                text_body_at(out, r, &recolor(&s.paragraphs), &deck.math_preamble, math, defaults, s.valign, s.autofit);
+                text_body_at(out, r, &recolor(&s.paragraphs), &ctx.preamble, math, defaults, s.valign, s.autofit);
             }
             Element::Math(m) => match st.color {
                 // A formula's color is its own `color`.
-                Some(c) => {
-                    math_body(out, r, &MathBlock { color: Some(c), ..m.clone() }, &deck.math_preamble, math, defaults)
-                }
-                None => math_body(out, r, m, &deck.math_preamble, math, defaults),
+                Some(c) => math_body(out, r, &MathBlock { color: Some(c), ..m.clone() }, &ctx.preamble, math, defaults),
+                None => math_body(out, r, m, &ctx.preamble, math, defaults),
             },
-            Element::Figure(f) => figure_body(out, r, f, &deck.math_preamble, math, defaults),
+            Element::Figure(f) => figure_body(out, r, f, &ctx.preamble, math, defaults),
             Element::Table(t) => table_body(out, r, t, deck, ctx),
             Element::Group(g) => {
                 // The group's movement and scaling at this step, as a transform
@@ -384,9 +394,9 @@ fn element_body(out: &mut String, ctx: &Ctx, element: &Element, step: u32, index
                         }],
                         ..Default::default()
                     };
-                    text_body(out, r, &[hint], &deck.math_preamble, math, defaults);
+                    text_body(out, r, &[hint], &ctx.preamble, math, defaults);
                 } else {
-                    text_body(out, r, &paragraphs, &deck.math_preamble, math, defaults);
+                    text_body(out, r, &paragraphs, &ctx.preamble, math, defaults);
                 }
             }
         }
@@ -606,7 +616,7 @@ fn table_body(out: &mut String, r: &Rect, t: &Table, deck: &Deck, ctx: &Ctx) {
                     fill.to_hex()
                 );
             }
-            text_body(out, &c, &t.display_paragraphs(i, j), &deck.math_preamble, ctx.math, &defaults);
+            text_body(out, &c, &t.display_paragraphs(i, j), &ctx.preamble, ctx.math, &defaults);
         }
     }
     if let Some(s) = t.stroke {

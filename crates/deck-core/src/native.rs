@@ -29,7 +29,18 @@ pub fn load(dir: &Path) -> Result<Deck, NativeError> {
         return Err(NativeError::Version { path, found: deck.version, supported: FORMAT_VERSION });
     }
     deck.migrate();
+    read_bib_keys(&mut deck, dir);
     Ok(deck)
+}
+
+/// Reads the keys of the deck's bibliography file (in `typst/`), if any.
+pub fn read_bib_keys(deck: &mut Deck, dir: &Path) {
+    deck.bib_keys = deck
+        .bibliography
+        .as_ref()
+        .and_then(|b| fs::read_to_string(dir.join("typst").join(&b.file)).ok())
+        .map(|text| crate::cite::bib_keys(&text))
+        .unwrap_or_default();
 }
 
 /// Writes `<dir>/deck.json`, creating `<dir>` and `<dir>/assets/` if needed.

@@ -95,6 +95,17 @@ export interface ElementStyle {
   autofit?: boolean;
 }
 export type VAlign = "top" | "middle" | "bottom";
+
+/** The deck's Typst setup: notations (preamble, modules of typst/) and bibliography. */
+export interface TypstInfo {
+  preamble: string;
+  modules: string[];
+  bibliography: { file: string; style: string } | null;
+  keys: string[];
+  cited: string[];
+  styles: [string, string][];
+  saved: boolean;
+}
 export interface MediaInfo { play: "on_appear" | "button"; looping: boolean; sound: boolean; duration: number | null; poster: string | null }
 
 export interface Theme {
@@ -242,6 +253,13 @@ export const api = {
   renameTheme: (name: string) => invoke<View>("rename_theme", { name }),
   deleteTheme: () => invoke<View>("delete_theme"),
   styleThemePlaceholder: (kind: string, change: PlaceholderStyle) => invoke<View>("style_theme_placeholder", { kind, change }),
+  typstInfo: () => invoke<TypstInfo>("typst_info"),
+  importTypstModule: (path: string) => invoke<View>("import_typst_module", { path }),
+  setPreamble: (text: string) => invoke<View>("set_preamble", { text }),
+  importBibliography: (path: string) => invoke<View>("import_bibliography", { path }),
+  setCitationStyle: (style: string) => invoke<View>("set_citation_style", { style }),
+  removeBibliography: () => invoke<View>("remove_bibliography"),
+  addReferences: () => invoke<View>("add_references"),
   setLayoutTheme: (theme: string | null) => invoke<View>("set_layout_theme", { theme }),
   hideThemeElements: (hide: boolean) => invoke<View>("hide_theme_elements", { hide }),
   resetToTheme: (element: number | null = null, prop: string | null = null) => invoke<View>("reset_to_theme", { element, prop }),
