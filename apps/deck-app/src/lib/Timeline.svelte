@@ -4,6 +4,7 @@
   // move it there, or onto the line between two clicks to give it a click
   // of its own. Clicking an entry selects its element; a click's ▶ shows
   // the slide at that click.
+  import Eye from "@lucide/svelte/icons/eye";
   import type { ElementInfo, Step } from "./api";
 
   let {
@@ -109,14 +110,14 @@
 
 <div class="timeline" class:dragging={dragging !== null}>
   <div class="row start" class:current={current === 0}>
-    <button class="go" title="The slide as it opens" onclick={() => ongoto(0)}>▶</button>
+    <button class="go" title="The slide as it opens" aria-label="Show the slide as it opens" onclick={() => ongoto(0)}><Eye /></button>
     <span class="click">Start</span>
     <span class="muted">{hidden.length ? `hidden: ${hidden.join(", ")}` : "everything shown"}</span>
   </div>
   {#each rows as entries, i}
     <div class="gap" data-at={i + 1} data-insert="1" class:over={target?.insert && target.at === i + 1} title="A new click here"></div>
     <div class="row" data-at={i + 1} data-insert="0" class:current={current === i + 1} class:over={target && !target.insert && target.at === i + 1}>
-      <button class="go" title="Show the slide at click {i + 1}" onclick={() => ongoto(i + 1)}>▶</button>
+      <button class="go" title="Show the slide at click {i + 1}" aria-label="Show the slide at click {i + 1}" onclick={() => ongoto(i + 1)}><Eye /></button>
       <span class="click">Click {i + 1}</span>
       <div class="entries">
         {#each entries as entry, k (entry.element + ":" + entry.step)}

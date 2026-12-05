@@ -5,6 +5,10 @@
   --fg: #e8e8ec;
   --muted: #9a9ba6;
   --accent: #4f8cff;
+  --accent-strong: #6a9dff;
+  --hover: #30323b;
+  --press: #1a1b20;
+  --on: rgba(79, 140, 255, 0.14);
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 14px;
   color: var(--fg);
@@ -21,8 +25,21 @@ button {
   padding: 5px 10px;
   cursor: pointer;
 }
-button:hover { border-color: var(--accent); }
-button.primary { background: var(--accent); border-color: var(--accent); color: white; }
+/* Buttons: a hover and a pressed look, a visible keyboard focus, one
+   "on" look for toggles, and icons (Lucide) sized and spaced alike. */
+button { transition: background-color 0.12s, border-color 0.12s, color 0.12s; }
+button:hover:where(:not(:disabled)) { border-color: var(--accent); background: var(--hover); }
+button:active:where(:not(:disabled)) { background: var(--press); }
+button:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: white; font-weight: 500; }
+button.primary:hover:where(:not(:disabled)) { background: var(--accent-strong); border-color: var(--accent-strong); }
+button.on { border-color: var(--accent); color: var(--accent); background: var(--on); }
+button:has(> svg.lucide) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+button svg.lucide { width: 16px; height: 16px; flex: none; stroke-width: 1.75; }
+button svg.lucide.caret { width: 14px; height: 14px; margin: 0 -2px 0 -2px; opacity: 0.75; }
+/* The crossed circle beside a color: back to none, or to the inherited one. */
+button.reset { width: 26px; height: 26px; padding: 0; flex: none; }
 textarea, input {
   background: var(--bg);
   color: var(--fg);

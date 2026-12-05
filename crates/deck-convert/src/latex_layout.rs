@@ -1715,7 +1715,7 @@ impl<'a> Importer<'a> {
                 (g.left, g.right, g.top, g.bottom) = (Some(margin), Some(margin), Some(margin), Some(margin));
             }
             "fancyhdr" => self.note(
-                "The headers and footers set with fancyhdr are not kept: a layout only has page numbers at the foot."
+                "The headers and footers set with fancyhdr are not read: set the layout's header and footer by hand."
                     .into(),
             ),
             _ => {

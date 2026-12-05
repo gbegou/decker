@@ -3,6 +3,8 @@
   // styles, created and edited in the managers' shared window, with their
   // groups and languages. Each valid change is applied at once (and can be
   // undone with the deck); an invalid one says why and stays in the form.
+  import Plus from "@lucide/svelte/icons/plus";
+  import X from "@lucide/svelte/icons/x";
   import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
   import { api, type NAcronym, type NEntry, type NGroup, type NotationSet, type Rendered, type Translated } from "./api";
   import Manager, { type ManagerItem } from "./Manager.svelte";
@@ -250,7 +252,7 @@
 {/snippet}
 
 <Manager title="Notations" {items} {selected} bind:filter {error} {onclose}
-         placeholder="Search: name, symbol, description…" empty="No entry yet: + Notation, + Acronym…" onselect={(name) => refresh(name)}>
+         placeholder="Search: name, symbol, description…" empty="No entry yet: add a notation or an acronym" onselect={(name) => refresh(name)}>
   {#snippet blank()}
     {#if !loaded}
       <p class="muted">Reading…</p>
@@ -263,10 +265,10 @@
     {/if}
   {/snippet}
   {#snippet tools()}
-    <button onclick={() => create("notation")} title="A symbol with its description and units">+ Notation</button>
-    <button onclick={() => create("acronym")} title="Long form at its first use, short afterwards">+ Acronym</button>
-    <button onclick={() => create("abbreviation")} title="Always its short form">+ Abbreviation</button>
-    <button onclick={() => create("style")} title="A template applied to symbols, such as bold for vectors">+ Style</button>
+    <button onclick={() => create("notation")} title="A symbol with its description and units"><Plus />Notation</button>
+    <button onclick={() => create("acronym")} title="Long form at its first use, short afterwards"><Plus />Acronym</button>
+    <button onclick={() => create("abbreviation")} title="Always its short form"><Plus />Abbreviation</button>
+    <button onclick={() => create("style")} title="A template applied to symbols, such as bold for vectors"><Plus />Style</button>
     <button class:on={structure} onclick={() => (structure = !structure)} title="The sections of the lists, and the languages of the descriptions">Groups and languages</button>
     <button class:on={latexOpen} onclick={() => (latexOpen = !latexOpen)} title="Import an existing LaTeX preamble; choose the packages of the LaTeX export">LaTeX</button>
     <button onclick={exportFile} title="Write the notations as a file: the notation file (.toml), LaTeX (.tex) or Typst (.typ), by the extension you choose">Export…</button>
@@ -313,13 +315,13 @@
               {#each set.languages as l}
                 <input class="grow" value={text(g.title, l)} placeholder="title ({l})" onchange={(e) => groupTitle(g, l, e.currentTarget.value)} />
               {/each}
-              <button title="Remove this group; its entries go to its parent" onclick={() => apply(() => ({ op: "remove_group", key: g.key }))}>×</button>
+              <button title="Remove this group; its entries go to its parent" aria-label="Remove this group" onclick={() => apply(() => ({ op: "remove_group", key: g.key }))}><X /></button>
             </div>
           {/each}
           <div class="row">
             <input class="code grow" placeholder="a new group's key (symbols, or symbols.greek for a subsection)" bind:value={newGroup}
                    onkeydown={(e) => { if (e.key === "Enter" && newGroup.trim()) { addGroup(); } }} />
-            <button disabled={!newGroup.trim()} onclick={() => { addGroup(); }}>+ Group</button>
+            <button disabled={!newGroup.trim()} onclick={() => { addGroup(); }}><Plus />Group</button>
           </div>
         </div>
       </div>

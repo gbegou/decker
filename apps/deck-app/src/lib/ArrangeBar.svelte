@@ -1,8 +1,24 @@
 <script lang="ts">
+  import type { Component } from "svelte";
   // The arrange toolbar, shown under the style bar for any selection:
   // align (to the selection, or to the slide for one element),
   // distribute, mirror, drawing order, and for shapes the outline's
   // color and width.
+  import AlignStartVertical from "@lucide/svelte/icons/align-start-vertical";
+  import AlignCenterVertical from "@lucide/svelte/icons/align-center-vertical";
+  import AlignEndVertical from "@lucide/svelte/icons/align-end-vertical";
+  import AlignStartHorizontal from "@lucide/svelte/icons/align-start-horizontal";
+  import AlignCenterHorizontal from "@lucide/svelte/icons/align-center-horizontal";
+  import AlignEndHorizontal from "@lucide/svelte/icons/align-end-horizontal";
+  import AlignHorizontalDistributeCenter from "@lucide/svelte/icons/align-horizontal-distribute-center";
+  import AlignVerticalDistributeCenter from "@lucide/svelte/icons/align-vertical-distribute-center";
+  import FlipHorizontal2 from "@lucide/svelte/icons/flip-horizontal-2";
+  import FlipVertical2 from "@lucide/svelte/icons/flip-vertical-2";
+  import BringToFront from "@lucide/svelte/icons/bring-to-front";
+  import SendToBack from "@lucide/svelte/icons/send-to-back";
+  import ArrowUp from "@lucide/svelte/icons/arrow-up";
+  import ArrowDown from "@lucide/svelte/icons/arrow-down";
+  import Ban from "@lucide/svelte/icons/ban";
   import { api, type ElementInfo } from "./api";
 
   let { elements, onrun, onmoved }: {
@@ -23,37 +39,37 @@
   function stroke(change: { stroke?: string; stroke_width?: number }, label: string) {
     onrun(label, async () => { for (const e of stroked) await api.styleElement(e.index, change); });
   }
-  const ALIGN: [string, string, string][] = [
-    ["align_left", "Align left", "M4 3v18M8 7h10v4H8zM8 14h6v4H8z"],
-    ["align_center", "Align centers horizontally", "M12 3v18M6 7h12v4H6zM8 14h8v4H8z"],
-    ["align_right", "Align right", "M20 3v18M6 7h10v4H6zM10 14h6v4h-6z"],
-    ["align_top", "Align top", "M3 4h18M7 8h4v10H7zM14 8h4v6h-4z"],
-    ["align_middle", "Align centers vertically", "M3 12h18M7 6h4v12H7zM14 8h4v8h-4z"],
-    ["align_bottom", "Align bottom", "M3 20h18M7 6h4v10H7zM14 10h4v6h-4z"],
+  const ALIGN: [string, string, Component][] = [
+    ["align_left", "Align left", AlignStartVertical],
+    ["align_center", "Align centers horizontally", AlignCenterVertical],
+    ["align_right", "Align right", AlignEndVertical],
+    ["align_top", "Align top", AlignStartHorizontal],
+    ["align_middle", "Align centers vertically", AlignCenterHorizontal],
+    ["align_bottom", "Align bottom", AlignEndHorizontal],
   ];
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="arrangebar" onpointerdown={(e) => e.stopPropagation()}>
   <span class="scope" title="Alignment is to the other selected elements, or to the slide for one element">Arrange · {elements.length > 1 ? `${elements.length} items` : "on the slide"}</span>
-  {#each ALIGN as [op, title, d]}
-    <button {title} aria-label={title} onclick={() => arrange(op, title)}><svg viewBox="0 0 24 24"><path {d} /></svg></button>
+  {#each ALIGN as [op, title, AlignIcon]}
+    <button {title} aria-label={title} onclick={() => arrange(op, title)}><AlignIcon /></button>
   {/each}
   <span class="sep"></span>
   <button title="Distribute horizontally: equal gaps (3 or more)" aria-label="Distribute horizontally" disabled={elements.length < 3} onclick={() => arrange("distribute_h", "Distributed")}>
-    <svg viewBox="0 0 24 24"><path d="M3 3v18M21 3v18M7 8h3v8H7zM14 8h3v8h-3z" /></svg></button>
+    <AlignHorizontalDistributeCenter /></button>
   <button title="Distribute vertically: equal gaps (3 or more)" aria-label="Distribute vertically" disabled={elements.length < 3} onclick={() => arrange("distribute_v", "Distributed")}>
-    <svg viewBox="0 0 24 24"><path d="M3 3h18M3 21h18M8 7h8v3H8zM8 14h8v3H8z" /></svg></button>
+    <AlignVerticalDistributeCenter /></button>
   <span class="sep"></span>
   <button title="Mirror left to right" aria-label="Mirror horizontally" onclick={() => arrange("mirror_h", "Mirrored")}>
-    <svg viewBox="0 0 24 24"><path d="M12 2v20M9 6L3 18h6zM15 6l6 12h-6z" class="half" /></svg></button>
+    <FlipHorizontal2 /></button>
   <button title="Mirror top to bottom" aria-label="Mirror vertically" onclick={() => arrange("mirror_v", "Mirrored")}>
-    <svg viewBox="0 0 24 24"><path d="M2 12h20M6 9L18 3v6zM6 15l12 6v-6z" class="half" /></svg></button>
+    <FlipVertical2 /></button>
   <span class="sep"></span>
-  <button title="Bring to front" aria-label="Bring to front" onclick={() => arrange("front", "To front")}>⤒</button>
-  <button title="Bring forward" aria-label="Bring forward" onclick={() => arrange("forward", "Forward")}>↑</button>
-  <button title="Send backward" aria-label="Send backward" onclick={() => arrange("backward", "Backward")}>↓</button>
-  <button title="Send to back" aria-label="Send to back" onclick={() => arrange("back", "To back")}>⤓</button>
+  <button title="Bring to front" aria-label="Bring to front" onclick={() => arrange("front", "To front")}><BringToFront /></button>
+  <button title="Bring forward" aria-label="Bring forward" onclick={() => arrange("forward", "Forward")}><ArrowUp /></button>
+  <button title="Send backward" aria-label="Send backward" onclick={() => arrange("backward", "Backward")}><ArrowDown /></button>
+  <button title="Send to back" aria-label="Send to back" onclick={() => arrange("back", "To back")}><SendToBack /></button>
   {#if stroked.length}
     <span class="sep"></span>
     <label title="Stroke color">stroke
@@ -61,16 +77,14 @@
     </label>
     <input type="number" title="Stroke width in points" min="0.25" max="40" step="0.25" value={one?.stroke?.width ?? stroked[0].stroke?.width ?? ""} placeholder="pt"
            onchange={(e) => stroke({ stroke_width: +e.currentTarget.value }, "Stroke width")} />
-    <button title="No stroke" onclick={() => stroke({ stroke: "" }, "Stroke removed")}>⌀</button>
+    <button title="No stroke" aria-label="No stroke" onclick={() => stroke({ stroke: "" }, "Stroke removed")}><Ban /></button>
   {/if}
 </div>
 
 <style>
   .arrangebar { display: flex; flex-wrap: nowrap; flex: none; align-items: center; gap: 4px; padding: 4px 8px; font-size: 12px; color: var(--muted); white-space: nowrap; border-left: 1px solid var(--border); }
   .scope { min-width: 0; }
-  button { padding: 2px 5px; min-width: 26px; height: 24px; display: inline-flex; align-items: center; justify-content: center; }
-  button:disabled { opacity: 0.35; cursor: default; }
-  svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+  button { padding: 0; width: 28px; height: 26px; display: inline-flex; align-items: center; justify-content: center; }
   .sep { width: 1px; height: 18px; background: var(--border); margin: 0 4px; }
   input[type="color"] { width: 28px; height: 22px; padding: 0; border: 1px solid var(--border); background: none; }
   input[type="number"] { width: 56px; padding: 2px 4px; }

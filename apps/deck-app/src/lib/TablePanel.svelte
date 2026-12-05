@@ -2,6 +2,9 @@
   // The panel of a table: its cells as a grid of fields, rows and
   // columns added or removed around the cell that has the focus, the
   // header row, and the focused cell's fill.
+  import Plus from "@lucide/svelte/icons/plus";
+  import Minus from "@lucide/svelte/icons/minus";
+  import Ban from "@lucide/svelte/icons/ban";
   import { api, type ElementInfo, type TableEdit } from "./api";
 
   let { element, onrun }: { element: ElementInfo; onrun: (label: string, f: () => Promise<unknown>) => void } = $props();
@@ -34,20 +37,20 @@
   {/each}
 </div>
 <div class="row">
-  <button title="Insert a row above the focused cell" onclick={() => edit({ op: "add_row", at: row }, "Row added")}>+ row ↑</button>
-  <button title="Insert a row below the focused cell" onclick={() => edit({ op: "add_row", at: row + 1 }, "Row added")}>+ row ↓</button>
-  <button title="Remove the focused cell's row" disabled={table.cells.length <= 1} onclick={() => edit({ op: "remove_row", at: row }, "Row removed")}>− row</button>
+  <button title="Insert a row above the focused cell" onclick={() => edit({ op: "add_row", at: row }, "Row added")}><Plus />Row above</button>
+  <button title="Insert a row below the focused cell" onclick={() => edit({ op: "add_row", at: row + 1 }, "Row added")}><Plus />Row below</button>
+  <button title="Remove the focused cell's row" disabled={table.cells.length <= 1} onclick={() => edit({ op: "remove_row", at: row }, "Row removed")}><Minus />Row</button>
 </div>
 <div class="row">
-  <button title="Insert a column left of the focused cell" onclick={() => edit({ op: "add_column", at: column }, "Column added")}>+ col ←</button>
-  <button title="Insert a column right of the focused cell" onclick={() => edit({ op: "add_column", at: column + 1 }, "Column added")}>+ col →</button>
-  <button title="Remove the focused cell's column" disabled={columns <= 1} onclick={() => edit({ op: "remove_column", at: column }, "Column removed")}>− col</button>
+  <button title="Insert a column left of the focused cell" onclick={() => edit({ op: "add_column", at: column }, "Column added")}><Plus />Column left</button>
+  <button title="Insert a column right of the focused cell" onclick={() => edit({ op: "add_column", at: column + 1 }, "Column added")}><Plus />Column right</button>
+  <button title="Remove the focused cell's column" disabled={columns <= 1} onclick={() => edit({ op: "remove_column", at: column }, "Column removed")}><Minus />Column</button>
 </div>
 <div class="row">
   <button title="Merge the focused cell with the cell to its right" disabled={column + span[0] >= columns}
-          onclick={() => edit({ op: "merge", from: [row, column], to: [row + span[1] - 1, column + span[0]] }, "Cells merged")}>Merge →</button>
+          onclick={() => edit({ op: "merge", from: [row, column], to: [row + span[1] - 1, column + span[0]] }, "Cells merged")}>Merge right</button>
   <button title="Merge the focused cell with the cell below" disabled={row + span[1] >= table.cells.length}
-          onclick={() => edit({ op: "merge", from: [row, column], to: [row + span[1], column + span[0] - 1] }, "Cells merged")}>Merge ↓</button>
+          onclick={() => edit({ op: "merge", from: [row, column], to: [row + span[1], column + span[0] - 1] }, "Cells merged")}>Merge down</button>
   <button title="Split the focused merged cell" disabled={span[0] <= 1 && span[1] <= 1}
           onclick={() => edit({ op: "split", row, column }, "Cell split")}>Split</button>
 </div>
@@ -55,7 +58,7 @@
   <label><input type="checkbox" checked={table.header} onchange={(e) => edit({ op: "header", on: e.currentTarget.checked }, "Header")} /> header row</label>
   <label title="Fill of the focused cell">cell fill
     <input type="color" value={table.fills[row]?.[column] ?? "#ffffff"} onchange={(e) => edit({ op: "fill", row, column, color: e.currentTarget.value }, "Cell fill")} />
-    <button title="No fill" onclick={() => edit({ op: "fill", row, column, color: "" }, "Cell fill removed")}>⌀</button>
+    <button class="reset" title="No fill" aria-label="No fill" onclick={() => edit({ op: "fill", row, column, color: "" }, "Cell fill removed")}><Ban /></button>
   </label>
 </div>
 <label class="widths" title="Relative widths, one number per column, e.g. 2 1 1; empty for equal columns">column widths

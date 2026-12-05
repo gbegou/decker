@@ -138,9 +138,10 @@ pub struct Layout {
     /// The LaTeX class it stands for, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub latex_class: Option<LatexClass>,
-    /// A Typst template of the document's `typst/` folder applied as it
+    /// A Typst template of the document's `typst/` folder to apply as it
     /// is (`template.typ`, whose `template` function wraps the document),
-    /// instead of the settings above, for display and PDF.
+    /// instead of the settings above, for display and PDF. Not applied
+    /// yet: the settings above are used.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub typst_template: Option<String>,
 }

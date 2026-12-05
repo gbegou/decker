@@ -19,6 +19,44 @@
   import TablePanel from "./TablePanel.svelte";
   import Help from "./Help.svelte";
   import Steps from "./Steps.svelte";
+  import Undo2 from "@lucide/svelte/icons/undo-2";
+  import Redo2 from "@lucide/svelte/icons/redo-2";
+  import CircleHelp from "@lucide/svelte/icons/circle-help";
+  import Type from "@lucide/svelte/icons/type";
+  import Shapes from "@lucide/svelte/icons/shapes";
+  import TableIcon from "@lucide/svelte/icons/table";
+  import Film from "@lucide/svelte/icons/film";
+  import ChartLine from "@lucide/svelte/icons/chart-line";
+  import SquareDashed from "@lucide/svelte/icons/square-dashed";
+  import Group from "@lucide/svelte/icons/group";
+  import Ungroup from "@lucide/svelte/icons/ungroup";
+  import Play from "@lucide/svelte/icons/play";
+  import Square from "@lucide/svelte/icons/square";
+  import Check from "@lucide/svelte/icons/check";
+  import Layers from "@lucide/svelte/icons/layers";
+  import Palette from "@lucide/svelte/icons/palette";
+  import PanelLeftClose from "@lucide/svelte/icons/panel-left-close";
+  import PanelLeftOpen from "@lucide/svelte/icons/panel-left-open";
+  import PanelRightClose from "@lucide/svelte/icons/panel-right-close";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import ChevronLeft from "@lucide/svelte/icons/chevron-left";
+  import SquareMousePointer from "@lucide/svelte/icons/square-mouse-pointer";
+  import Presentation from "@lucide/svelte/icons/presentation";
+  import Sparkles from "@lucide/svelte/icons/sparkles";
+  import Ban from "@lucide/svelte/icons/ban";
+  import X from "@lucide/svelte/icons/x";
+  import Plus from "@lucide/svelte/icons/plus";
+  import ZoomIn from "@lucide/svelte/icons/zoom-in";
+  import ZoomOut from "@lucide/svelte/icons/zoom-out";
+  import Circle from "@lucide/svelte/icons/circle";
+  import Minus from "@lucide/svelte/icons/minus";
+  import MoveRight from "@lucide/svelte/icons/move-right";
+  import Pencil from "@lucide/svelte/icons/pencil";
+  import PenTool from "@lucide/svelte/icons/pen-tool";
+  import FilePlus from "@lucide/svelte/icons/file-plus";
+  import FolderOpen from "@lucide/svelte/icons/folder-open";
+  import FileUp from "@lucide/svelte/icons/file-up";
 
   let help = $state(false);
 
@@ -866,12 +904,12 @@
   /** The path whose nodes are being edited (double-click on a path). */
   let pathEdit = $state<number | null>(null);
   const SHAPES = [
-    { value: "rectangle", label: "▭ Rectangle", key: "R" },
-    { value: "ellipse", label: "◯ Ellipse" },
-    { value: "line", label: "╱ Line" },
-    { value: "arrow", label: "→ Arrow" },
-    { value: "free", label: "✎ Freehand", title: "Drag to draw; end near the start to close it" },
-    { value: "bezier", label: "✒ Bézier path", title: "Click for corners, click and drag for curves; click the first point to close" },
+    { value: "rectangle", label: "Rectangle", key: "R", icon: Square },
+    { value: "ellipse", label: "Ellipse", icon: Circle },
+    { value: "line", label: "Line", icon: Minus },
+    { value: "arrow", label: "Arrow", icon: MoveRight },
+    { value: "free", label: "Freehand", icon: Pencil, title: "Drag to draw; end near the start to close it" },
+    { value: "bezier", label: "Bézier path", icon: PenTool, title: "Click for corners, click and drag for curves; click the first point to close" },
   ];
   function addShapeOf(k: string) {
     if (k === "free" || k === "bezier") {
@@ -1454,7 +1492,7 @@
 <div class="editor" style:grid-template-columns="{slidesOpen ? `${slidesWidth}px` : '36px'} 1fr {panelOpen ? '300px' : '36px'}">
   <header>
     <div class="file-menu">
-      <button aria-haspopup="menu" aria-expanded={fileMenu} onclick={() => (fileMenu = !fileMenu)}>File ▾{#if view?.dirty}<span class="dirty" title="Unsaved changes (Ctrl+S saves)"> ●</span>{/if}</button>
+      <button aria-haspopup="menu" aria-expanded={fileMenu} onclick={() => (fileMenu = !fileMenu)}>File{#if view?.dirty}<span class="dirty" title="Unsaved changes (Ctrl+S saves)" aria-label="Unsaved changes"></span>{/if}<ChevronDown class="caret" /></button>
       {#if fileMenu}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -1476,46 +1514,46 @@
       {/if}
     </div>
     <span class="spacer"></span>
-    <button class="end" title="Undo (Ctrl+Z)" disabled={!view?.can_undo} onclick={() => undoRedo(false)}>↶</button>
-    <button class="end" title="Redo (Ctrl+Y)" disabled={!view?.can_redo} onclick={() => undoRedo(true)}>↷</button>
-    <button class="end" title="Commands and keys (F1)" onclick={() => (help = !help)}>?</button>
+    <button class="end icon" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!view?.can_undo} onclick={() => undoRedo(false)}><Undo2 /></button>
+    <button class="end icon" title="Redo (Ctrl+Y)" aria-label="Redo" disabled={!view?.can_redo} onclick={() => undoRedo(true)}><Redo2 /></button>
+    <button class="end icon" title="Commands and keys (F1)" aria-label="Commands and keys" onclick={() => (help = !help)}><CircleHelp /></button>
     {#if view?.slide_count}
       <div class="views" role="group" aria-label="View">
-        <button class:on={!editingTemplate} title="Edit the slides" onclick={() => { if (editingTemplate) exitDesign(); }}>Slides</button>
-        <button class:on={editingTemplate} title="Edit the themes and layouts: backgrounds, shared elements, placeholders, fonts and colors" onclick={() => { if (!editingTemplate) enterDesign(); }}>Design</button>
+        <button class:on={!editingTemplate} title="Edit the slides" onclick={() => { if (editingTemplate) exitDesign(); }}><Layers />Slides</button>
+        <button class:on={editingTemplate} title="Edit the themes and layouts: backgrounds, shared elements, placeholders, fonts and colors" onclick={() => { if (!editingTemplate) enterDesign(); }}><Palette />Design</button>
       </div>
     {/if}
     {#if view?.editing_theme !== null && view?.editing_theme !== undefined}
       <span class="banner">Theme
         <input class="layout-name" value={view.editing_theme} onchange={(e) => run("Theme renamed", () => api.renameTheme(e.currentTarget.value))} />
       </span>
-      <button onclick={() => run("Added text", api.addText)}>+ Text</button>
-      <MenuButton label="+ Shape" title="Add a shape, or draw a path" items={SHAPES} onpick={addShapeOf} />
-      <MenuButton label="+ Placeholder" title="A slot of the theme used as a layout: slides using the theme get a box for it" items={[{ value: "title", label: "Title" }, { value: "subtitle", label: "Subtitle" }, { value: "body", label: "Body" }]}
+      <button title="A text box" onclick={() => run("Added text", api.addText)}><Type />Text</button>
+      <MenuButton label="Shape" icon={Shapes} title="Add a shape, or draw a path" items={SHAPES} onpick={addShapeOf} />
+      <MenuButton label="Placeholder" icon={SquareDashed} title="A slot of the theme used as a layout: slides using the theme get a box for it" items={[{ value: "title", label: "Title" }, { value: "subtitle", label: "Subtitle" }, { value: "body", label: "Body" }]}
                   onpick={(k) => run("Added placeholder", () => api.addPlaceholder(k as "title" | "subtitle" | "body"))} />
-      <button class="primary" onclick={exitDesign}>Close design view</button>
+      <button class="primary" onclick={exitDesign}><Check />Close design view</button>
     {:else if view?.editing_layout !== null && view?.editing_layout !== undefined}
       <span class="banner">Layout
         <input class="layout-name" value={view.editing_layout} onchange={(e) => run("Layout renamed", () => api.renameLayout(e.currentTarget.value))} />
       </span>
-      <button onclick={() => run("Added text", api.addText)}>+ Text</button>
-      <MenuButton label="+ Shape" title="Add a shape, or draw a path" items={SHAPES} onpick={addShapeOf} />
-      <button onclick={() => enqueue(() => run("Added table", () => api.addTable(3, 3)).then(selectAdded))} title="A table of 3 by 3 cells with a header row; edit it in the panel">+ Table</button>
-      <MenuButton label="+ Placeholder" title="A slot new slides start from" items={[{ value: "title", label: "Title" }, { value: "subtitle", label: "Subtitle" }, { value: "body", label: "Body" }]}
+      <button title="A text box" onclick={() => run("Added text", api.addText)}><Type />Text</button>
+      <MenuButton label="Shape" icon={Shapes} title="Add a shape, or draw a path" items={SHAPES} onpick={addShapeOf} />
+      <button onclick={() => enqueue(() => run("Added table", () => api.addTable(3, 3)).then(selectAdded))} title="A table of 3 by 3 cells with a header row; edit it in the panel"><TableIcon />Table</button>
+      <MenuButton label="Placeholder" icon={SquareDashed} title="A slot new slides start from" items={[{ value: "title", label: "Title" }, { value: "subtitle", label: "Subtitle" }, { value: "body", label: "Body" }]}
                   onpick={(k) => run("Added placeholder", () => api.addPlaceholder(k as "title" | "subtitle" | "body"))} />
-      <button class="primary" onclick={exitDesign}>Close design view</button>
+      <button class="primary" onclick={exitDesign}><Check />Close design view</button>
     {:else if view?.slide_count}
-      <button onclick={() => run("Added text", api.addText)}>+ Text</button>
-      <MenuButton label="+ Shape" title="Add a shape, or draw a path" items={SHAPES} onpick={addShapeOf} />
-      <button onclick={() => enqueue(() => run("Added table", () => api.addTable(3, 3)).then(selectAdded))} title="A table of 3 by 3 cells with a header row; edit it in the panel">+ Table</button>
-      <button onclick={addMedia} title="A video or an animated GIF; images and clips can also be pasted or dropped">+ Video…</button>
-      <button onclick={() => run("Added figure", api.addFigure)} title="A Typst figure: CeTZ drawings and plots, edited as source in the panel">+ Figure</button>
-      {#if selection.length >= 2}<button onclick={groupSelection} title="Group the selected elements (Ctrl+G)">Group</button>{/if}
-      {#if sel?.kind === "group"}<button onclick={ungroupSelection} title="Ungroup (Ctrl+Shift+G)">Ungroup</button>{/if}
+      <button title="A text box" onclick={() => run("Added text", api.addText)}><Type />Text</button>
+      <MenuButton label="Shape" icon={Shapes} title="Add a shape, or draw a path" items={SHAPES} onpick={addShapeOf} />
+      <button onclick={() => enqueue(() => run("Added table", () => api.addTable(3, 3)).then(selectAdded))} title="A table of 3 by 3 cells with a header row; edit it in the panel"><TableIcon />Table</button>
+      <button onclick={addMedia} title="A video or an animated GIF; images and clips can also be pasted or dropped"><Film />Video…</button>
+      <button onclick={() => run("Added figure", api.addFigure)} title="A Typst figure: CeTZ drawings and plots, edited as source in the panel"><ChartLine />Figure</button>
+      {#if selection.length >= 2}<button onclick={groupSelection} title="Group the selected elements (Ctrl+G)"><Group />Group</button>{/if}
+      {#if sel?.kind === "group"}<button onclick={ungroupSelection} title="Ungroup (Ctrl+Shift+G)"><Ungroup />Ungroup</button>{/if}
       {#if view.presenting}
-        <button class="primary" onclick={() => api.stopPresentation()}>Stop (Esc)</button>
+        <button class="primary" onclick={() => api.stopPresentation()}><Square />Stop (Esc)</button>
       {:else}
-        <MenuButton label="Present" primary align="right" title="Start the presentation"
+        <MenuButton label="Present" icon={Play} primary align="right" title="Start the presentation"
                     items={[{ value: "here", label: "From this slide", key: "Shift+F5" }, { value: "start", label: "From the first slide", key: "F5" }]}
                     onpick={(k) => present(k === "start")} />
       {/if}
@@ -1531,7 +1569,7 @@
     {/if}
     {#if editingTemplate}
     <aside class="slides design" class:collapsed={!slidesOpen} oncontextmenu={(e) => openTreeMenu(e, null)}>
-      <button class="pane-toggle" title={slidesOpen ? "Collapse the pane" : "Show the themes and layouts"} onclick={() => (slidesOpen = !slidesOpen)}>{slidesOpen ? "«" : "»"}</button>
+      <button class="pane-toggle" title={slidesOpen ? "Collapse the pane" : "Show the themes and layouts"} aria-label={slidesOpen ? "Collapse the pane" : "Show the pane"} onclick={() => (slidesOpen = !slidesOpen)}>{#if slidesOpen}<PanelLeftClose />{:else}<PanelLeftOpen />{/if}</button>
       {#if slidesOpen}
         {#each tree as item (item.kind + ":" + item.name)}
           {@const current = item.kind === "theme" ? view.editing_theme === item.name : view.editing_layout === item.name}
@@ -1548,7 +1586,7 @@
     </aside>
     {:else}
     <aside class="slides" class:collapsed={!slidesOpen} oncontextmenu={openGapMenu}>
-      <button class="pane-toggle" title={slidesOpen ? "Collapse the slides: more room for the slide" : "Show the slides"} onclick={() => (slidesOpen = !slidesOpen)}>{slidesOpen ? "«" : "»"}</button>
+      <button class="pane-toggle" title={slidesOpen ? "Collapse the slides: more room for the slide" : "Show the slides"} aria-label={slidesOpen ? "Collapse the pane" : "Show the pane"} onclick={() => (slidesOpen = !slidesOpen)}>{#if slidesOpen}<PanelLeftClose />{:else}<PanelLeftOpen />{/if}</button>
       {#if slidesOpen}
       {#each thumbnails as thumb, i}
         {@const st = view.starts[i] ?? { section: null, subsection: null }}
@@ -1597,7 +1635,7 @@
         {#if sel && (sel.kind === "text" || sel.kind === "shape")}
           <!-- With the full text tools in the row, the arrange tools fold into a button. -->
           <div class="fold-tools">
-            <button class:on={arrangeOpen} aria-expanded={arrangeOpen} title="Align, distribute, mirror, order, stroke" onclick={() => (arrangeOpen = !arrangeOpen)}>Arrange ▾</button>
+            <button class:on={arrangeOpen} aria-expanded={arrangeOpen} title="Align, distribute, mirror, order, stroke" onclick={() => (arrangeOpen = !arrangeOpen)}>Arrange<ChevronDown class="caret" /></button>
           </div>
         {:else}
           {@render arrange()}
@@ -1717,14 +1755,14 @@
         {#if !editingTemplate && (view.last_step > 0 || view.step > 0)}
           <span class="clicks" title="The slide at a click of its animation, or with every element shown for editing">
             <button class:on={view.all} title="Every element shown, for editing" onclick={() => api.goto(view!.slide)}>All</button>
-            <button title="Previous click" disabled={view.all || view.step === 0} onclick={() => api.goto(view!.slide, Math.max(0, view!.step - 1))}>◀</button>
+            <button class="icon" title="Previous click" aria-label="Previous click" disabled={view.all || view.step === 0} onclick={() => api.goto(view!.slide, Math.max(0, view!.step - 1))}><ChevronLeft /></button>
             <span class="at">{view.all ? `${view.last_step} click${view.last_step > 1 ? "s" : ""}` : view.step === 0 ? "start" : `click ${view.step} / ${view.last_step}`}</span>
-            <button title="Next click (from All: the slide as it opens)" disabled={!view.all && view.step >= view.last_step} onclick={() => api.goto(view!.slide, view!.all ? 0 : view!.step + 1)}>▶</button>
+            <button class="icon" title="Next click (from All: the slide as it opens)" aria-label="Next click" disabled={!view.all && view.step >= view.last_step} onclick={() => api.goto(view!.slide, view!.all ? 0 : view!.step + 1)}><ChevronRight /></button>
           </span>
         {/if}
         {#if !editingTemplate}
           <span class="spacer"></span>
-          <button class="fold" aria-expanded={notesOpen} onclick={() => (notesOpen = !notesOpen)}>Notes {notesOpen ? "▾" : "▸"}</button>
+          <button class="fold" aria-expanded={notesOpen} onclick={() => (notesOpen = !notesOpen)}>Notes{#if notesOpen}<ChevronDown class="caret" />{:else}<ChevronRight class="caret" />{/if}</button>
         {/if}
       </div>
       {#if !editingTemplate && notesOpen}
@@ -1735,12 +1773,12 @@
 
     <aside class="props" class:collapsed={!panelOpen} onfocusin={trackVarTarget}>
       <div class="tabs" class:vertical={!panelOpen}>
-        <button class:on={panelOpen && panelTab === "element"} title="The selected element: name, position, its own settings" onclick={() => showTab("element")}>{panelOpen ? "Element" : "◻"}</button>
-        <button class:on={panelOpen && panelTab === "slide"} title="The slide: section, layout, theme, fonts and colors, macros" onclick={() => showTab("slide")}>{panelOpen ? (view.editing_theme !== null ? "Theme" : view.editing_layout !== null ? "Layout" : "Slide") : "☰"}</button>
+        <button class:on={panelOpen && panelTab === "element"} title="The selected element: name, position, its own settings" aria-label="Element" onclick={() => showTab("element")}>{#if panelOpen}Element{:else}<SquareMousePointer />{/if}</button>
+        <button class:on={panelOpen && panelTab === "slide"} title="The slide: section, layout, theme, fonts and colors, macros" onclick={() => showTab("slide")}>{#if panelOpen}{view.editing_theme !== null ? "Theme" : view.editing_layout !== null ? "Layout" : "Slide"}{:else}<Presentation />{/if}</button>
         {#if !editingTemplate}
-          <button class:on={panelOpen && panelTab === "anim"} title="Animations: the timeline of the slide's clicks" onclick={() => showTab("anim")}>{panelOpen ? "Animations" : "▶"}</button>
+          <button class:on={panelOpen && panelTab === "anim"} title="Animations: the timeline of the slide's clicks" onclick={() => showTab("anim")}>{#if panelOpen}Animations{:else}<Sparkles />{/if}</button>
         {/if}
-        {#if panelOpen}<button class="collapse" title="Collapse the panel: more room for the slide" onclick={() => (panelOpen = false)}>⟩</button>{/if}
+        {#if panelOpen}<button class="collapse" title="Collapse the panel: more room for the slide" aria-label="Collapse the panel" onclick={() => (panelOpen = false)}><PanelRightClose /></button>{/if}
       </div>
       {#if !panelOpen}
         <!-- collapsed: only the tabs -->
@@ -1903,7 +1941,7 @@
           {#each view.layout_groups.find((g) => g.theme === view!.editing_theme)?.layouts ?? [] as name}
             <button onclick={() => run("Editing layout", () => api.editLayout(name))}>{name}</button>
           {:else}
-            <span class="muted">None yet: "+ New layout" on a slide of this theme.</span>
+            <span class="muted">None yet: right-click the theme in the design view, New layout.</span>
           {/each}
         </div>
       {:else if view.editing_layout !== null && view.layout_meta}
@@ -1942,7 +1980,7 @@
               {/if}
             {/each}
           </select>
-          <p class="muted">"New slide" (right-click a thumbnail) starts from this layout's placeholders.</p>
+          <p class="muted">"New slide after" (right-click a thumbnail) starts from this layout's placeholders.</p>
         {:else}
           <p class="muted">No layouts yet: make some in the design view.</p>
         {/if}
@@ -1957,7 +1995,7 @@
         {#if view.editing_theme !== null}
           The default font, size and colors of the slides of this theme's layouts.
         {:else if view.editing_layout !== null}
-          Blank fields take the theme's; a value set here is this layout's own (⌀ goes back to the theme's).
+          Blank fields take the theme's; a value set here is this layout's own (the crossed circle goes back to the theme's).
         {:else}
           Text that sets none of its own takes these. They belong to the slide's theme: a change here
           restyles every slide of that theme. Fonts in the deck's <code>fonts/</code> folder are listed here.
@@ -1976,21 +2014,21 @@
         </label>
         <label>text color
           <input type="color" value={view.theme.effective.color ?? "#000000"} onchange={(e) => run("Theme text color", () => api.setTheme({ color: e.currentTarget.value }))} />
-          <button title="Back to the inherited color" onclick={() => run("Theme text color reset", () => api.setTheme({ color: "" }))}>⌀</button>
+          <button class="reset" title="Back to the inherited color" aria-label="Back to the inherited color" onclick={() => run("Theme text color reset", () => api.setTheme({ color: "" }))}><Ban /></button>
         </label>
         <label>accent
           <input type="color" value={view.theme.effective.accent ?? "#000000"} onchange={(e) => run("Theme accent", () => api.setTheme({ accent: e.currentTarget.value }))} />
-          <button title="Back to the inherited accent" onclick={() => run("Theme accent reset", () => api.setTheme({ accent: "" }))}>⌀</button>
+          <button class="reset" title="Back to the inherited accent" aria-label="Back to the inherited accent" onclick={() => run("Theme accent reset", () => api.setTheme({ accent: "" }))}><Ban /></button>
         </label>
         <div class="palette">palette
           {#each view.theme.own.palette ?? [] as c, i}
             <span class="swatch-edit">
               <input type="color" value={c} title="Swatch {i + 1}; click to change"
                      onchange={(e) => run("Palette", () => api.setTheme({ palette: (view!.theme.own.palette ?? []).map((x, j) => (j === i ? e.currentTarget.value : x)) }))} />
-              <button title="Remove swatch" onclick={() => run("Palette", () => api.setTheme({ palette: (view!.theme.own.palette ?? []).filter((_, j) => j !== i) }))}>×</button>
+              <button title="Remove swatch" onclick={() => run("Palette", () => api.setTheme({ palette: (view!.theme.own.palette ?? []).filter((_, j) => j !== i) }))} aria-label="Remove swatch"><X /></button>
             </span>
           {/each}
-          <button title="Add a swatch" onclick={() => run("Palette", () => api.setTheme({ palette: [...(view!.theme.own.palette ?? []), view!.theme.effective.accent ?? "#4472C4"] }))}>+</button>
+          <button title="Add a swatch" onclick={() => run("Palette", () => api.setTheme({ palette: [...(view!.theme.own.palette ?? []), view!.theme.effective.accent ?? "#4472C4"] }))} aria-label="Add a swatch"><Plus /></button>
           {#if view.editing_layout !== null && !(view.theme.own.palette ?? []).length && (view.theme.effective.palette ?? []).length}
             <span class="muted">(theme's)</span>
           {/if}
@@ -2032,8 +2070,8 @@
           </div>
         {/if}
         <div class="row">
-          <button onclick={() => enqueue(async () => { await run("Added nomenclature", () => api.addNotationList("nomenclature")); })} title="A figure listing the notations by group: symbol, description, units">+ Nomenclature</button>
-          <button onclick={() => enqueue(async () => { await run("Added acronyms", () => api.addNotationList("acronyms")); })} title="A figure listing the acronyms and abbreviations">+ Acronyms</button>
+          <button onclick={() => enqueue(async () => { await run("Added nomenclature", () => api.addNotationList("nomenclature")); })} title="A figure listing the notations by group: symbol, description, units"><Plus />Nomenclature</button>
+          <button onclick={() => enqueue(async () => { await run("Added acronyms", () => api.addNotationList("acronyms")); })} title="A figure listing the acronyms and abbreviations"><Plus />Acronyms</button>
         </div>
         <div class="row">
           <button onclick={importNotations} title="Another notation file (.toml) replaces these">Replace…</button>
@@ -2067,7 +2105,7 @@
           </select>
         </label>
         <div class="row">
-          <button onclick={() => enqueue(async () => { await run("Added references", api.addReferences); })} title="A figure listing what the deck cites, on this slide">+ References</button>
+          <button onclick={() => enqueue(async () => { await run("Added references", api.addReferences); })} title="A figure listing what the deck cites, on this slide"><Plus />References</button>
           <button disabled={!typst.saved} onclick={importBib}>Replace…</button>
           <button onclick={() => enqueue(async () => { await run("Bibliography removed", api.removeBibliography); })}>Remove</button>
         </div>
@@ -2083,7 +2121,7 @@
         {#if scripts.scripts.length}
           <div class="macros">
             {#each scripts.scripts as name}
-              <button onclick={() => runMacro(name)} title="scripts/{name} of this deck">▶ {name.replace(/\.py$/, "")}</button>
+              <button onclick={() => runMacro(name)} title="scripts/{name} of this deck"><Play />{name.replace(/\.py$/, "")}</button>
             {/each}
           </div>
         {:else}
@@ -2105,9 +2143,9 @@
     <div class="empty">
       <img class="logo" src={lockup} alt="decker: Efficient Cross-platform Keynote Editor and Renderer" />
       <div class="row">
-        <button class="primary" onclick={() => run("New deck", api.newDeck)}>New deck</button>
+        <button class="primary" onclick={() => run("New deck", api.newDeck)}><FilePlus />New deck</button>
         <button onclick={openFile} title="A PowerPoint file (.pptx, .pptm), a single-file deck (.deckz) or a deck.json">Open file…</button>
-        <button onclick={openFolder}>Open .deck folder…</button>
+        <button onclick={openFolder}><FolderOpen />Open .deck folder…</button>
       </div>
       <p class="muted">Ctrl+N · Ctrl+O · F1 for the commands and keys</p>
     </div>
@@ -2117,10 +2155,10 @@
     <span class="status">{status}</span>
     {#if view?.slide_count && !editing}
       <span class="zoom">
-        <button title="Zoom out (Ctrl+-)" onclick={() => zoomBy(-1)}>−</button>
+        <button class="icon" title="Zoom out (Ctrl+-)" aria-label="Zoom out" onclick={() => zoomBy(-1)}><ZoomOut /></button>
         <button class:on={zoom === null} title="Fit the slide in the window (Ctrl+0)" onclick={() => (zoom = null)}>Fit</button>
         <button class:on={zoom === 1} title="Actual size: one point per pixel" onclick={() => (zoom = 1)}>100%</button>
-        <button title="Zoom in (Ctrl++)" onclick={() => zoomBy(1)}>+</button>
+        <button class="icon" title="Zoom in (Ctrl++)" aria-label="Zoom in" onclick={() => zoomBy(1)}><ZoomIn /></button>
         <span class="pct">{zoomShown}%</span>
       </span>
     {/if}
@@ -2246,7 +2284,7 @@
     <div class="menu-backdrop" onclick={() => (slideMenu = null)} oncontextmenu={(e) => { e.preventDefault(); slideMenu = null; }}></div>
     <div class="context-menu" role="menu" style="left: {m.x}px; top: {m.y}px">
       <div class="menu-title">{targets(m.slide).length > 1 ? `${targets(m.slide).length} slides` : `Slide ${m.slide + 1}`}</div>
-      <button role="menuitem" aria-expanded={layoutList} onclick={() => (layoutList = !layoutList)}>Layout {layoutList ? "▾" : "▸"}</button>
+      <button role="menuitem" aria-expanded={layoutList} onclick={() => (layoutList = !layoutList)}>Layout{#if layoutList}<ChevronDown class="caret" />{:else}<ChevronRight class="caret" />{/if}</button>
       {#if layoutList}
         <div class="menu-list">
           {#each view.layout_groups as g}
@@ -2333,13 +2371,14 @@
   header .spacer { order: 5; }
   header .end { order: 6; }
   header .primary, header :global(.menu-button.primary) { order: 7; }
-  .dirty { color: var(--accent); }
+  .dirty { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
   .dialog.confirm { width: 360px; }
   .dialog.confirm h3 { margin: 0 0 6px; }
   .ph-rename { position: absolute; z-index: 6; font-size: 14px; padding: 4px 6px; border: 2px solid var(--accent); border-radius: 4px; background: var(--panel); color: var(--fg); }
   .rename-dialog input { width: 100%; box-sizing: border-box; margin: 6px 0; }
   header { grid-area: head; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border-bottom: 1px solid var(--border); align-items: center; }
-  header button { white-space: nowrap; }
+  header button { white-space: nowrap; min-height: 30px; }
+  header button.icon { width: 32px; padding: 0; }
   .spacer { flex: 1; }
   .banner { color: var(--muted); display: flex; align-items: center; gap: 6px; }
   .layout-name { width: 160px; padding: 3px 6px; }
@@ -2348,7 +2387,8 @@
   .macros { display: flex; flex-wrap: wrap; gap: 6px; }
   .menu-backdrop { position: fixed; inset: 0; z-index: 40; }
   .context-menu { position: fixed; z-index: 41; min-width: 220px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 4px; box-shadow: 0 8px 24px rgba(0,0,0,0.45); display: flex; flex-direction: column; }
-  .context-menu button { text-align: left; border: none; background: none; padding: 6px 10px; border-radius: 5px; }
+  .context-menu button { text-align: left; justify-content: flex-start; border: none; background: none; padding: 6px 10px; border-radius: 5px; }
+  .context-menu button :global(svg.caret) { margin-left: auto; }
   .context-menu button:hover:not(:disabled) { background: var(--accent); color: white; }
   .context-menu button:disabled { opacity: 0.4; cursor: default; }
   .context-menu hr { border: none; border-top: 1px solid var(--border); margin: 4px 2px; }
@@ -2357,7 +2397,7 @@
      selection changes; it scrolls sideways when the window is narrow. */
   .bars { flex: none; height: 40px; display: flex; flex-wrap: nowrap; align-items: center; overflow-x: auto; overflow-y: hidden; border-bottom: 1px solid var(--border); scrollbar-width: thin; }
   .views { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; margin-left: 8px; }
-  .views button { border: none; border-radius: 0; padding: 4px 10px; }
+  .views button { border: none; border-radius: 0; padding: 4px 10px; min-height: 28px; }
   .views button.on { background: var(--accent); color: white; }
   .design-item { display: flex; flex-direction: column; gap: 3px; background: none; padding: 3px; border: 1px solid transparent; border-radius: 6px; text-align: left; }
   .design-item.layout { margin-left: 18px; }
@@ -2370,7 +2410,6 @@
   .pane-hint { font-size: 11px; }
   .fold-tools { flex: none; padding: 0 8px; border-left: 1px solid var(--border); }
   .fold-tools button { font-size: 12px; padding: 2px 8px; white-space: nowrap; }
-  .fold-tools button.on { border-color: var(--accent); color: var(--accent); }
   main { position: relative; }
   .arrange-pop { position: absolute; right: 12px; top: 44px; z-index: 41; width: 380px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); padding: 4px; }
   .arrange-pop :global(.arrangebar) { flex-wrap: wrap; border-left: none; white-space: normal; row-gap: 6px; }
@@ -2391,7 +2430,7 @@
   code { background: var(--bg); padding: 0 3px; border-radius: 3px; font-size: 11px; }
   .slides { grid-area: slides; overflow-y: auto; padding: 8px; position: relative; border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
   .slides.collapsed { padding: 6px 4px; overflow: hidden; align-items: center; }
-  .pane-toggle { align-self: flex-end; font-size: 12px; padding: 0 6px; flex: none; }
+  .pane-toggle { align-self: flex-end; width: 26px; height: 26px; padding: 0; flex: none; }
   .slides.collapsed .pane-toggle { align-self: center; }
   .pane-resizer { grid-area: slides; justify-self: end; width: 6px; cursor: ew-resize; z-index: 3; }
   .pane-resizer:hover { background: var(--accent); opacity: 0.4; }
@@ -2421,8 +2460,8 @@
   .thumb .num { flex: none; width: 16px; text-align: right; color: var(--muted); font-size: 11px; padding-top: 1px; }
   .thumb .anim { display: block; color: var(--accent); font-size: 10px; line-height: 1.4; }
   .clicks { display: inline-flex; align-items: center; gap: 4px; }
-  .clicks button { font-size: 11px; padding: 1px 7px; }
-  .clicks button.on { border-color: var(--accent); color: var(--accent); }
+  .clicks button { font-size: 11px; padding: 1px 7px; min-height: 24px; }
+  .clicks button.icon { width: 26px; padding: 0; }
   .clicks .at { min-width: 74px; text-align: center; font-size: 12px; }
   .thumb.current .num { color: var(--accent); font-weight: 600; }
   main { grid-area: main; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -2452,11 +2491,11 @@
   .props { grid-area: props; overflow-y: auto; padding: 12px; border-left: 1px solid var(--border); }
   .props.collapsed { padding: 6px 4px; overflow: hidden; }
   .tabs { display: flex; gap: 4px; margin-bottom: 6px; position: sticky; top: -12px; background: var(--panel, var(--bg)); padding: 4px 0; z-index: 2; }
-  .tabs button { font-size: 12px; padding: 3px 8px; }
-  .tabs button.on { border-color: var(--accent); color: var(--accent); }
+  .tabs button { font-size: 12px; padding: 3px 8px; min-height: 26px; }
   .tabs .collapse { margin-left: auto; }
   .tabs.vertical { flex-direction: column; align-items: center; position: static; }
-  .tabs.vertical button { width: 28px; padding: 4px 0; }
+  .tabs.vertical button { width: 28px; height: 28px; padding: 0; }
+  .tabs .collapse { width: 26px; padding: 0; }
   .props .link { background: none; border: none; color: var(--accent); padding: 0; font-size: inherit; }
   .xywh { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
   .xywh label { display: flex !important; align-items: center; gap: 6px; }
@@ -2489,7 +2528,7 @@
   footer { grid-area: foot; padding: 2px 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; min-height: 24px; display: flex; align-items: center; gap: 8px; }
   footer .status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   footer .zoom { display: inline-flex; gap: 2px; align-items: center; }
-  footer .zoom button { font-size: 11px; padding: 0 6px; height: 20px; }
-  footer .zoom button.on { border-color: var(--accent); color: var(--accent); }
+  footer .zoom button { font-size: 11px; padding: 0 6px; height: 24px; }
+  footer .zoom button.icon { width: 26px; padding: 0; }
   footer .pct { width: 40px; text-align: right; }
 </style>

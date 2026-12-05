@@ -4,6 +4,8 @@
   // on the left, the selected entry's form on the right (its type's fields
   // first, the required ones marked). Each change is written to the file
   // at once.
+  import Plus from "@lucide/svelte/icons/plus";
+  import ClipboardPaste from "@lucide/svelte/icons/clipboard-paste";
   import { api, type BibEntry, type BibInfo } from "./api";
   import Manager, { type ManagerItem } from "./Manager.svelte";
 
@@ -137,7 +139,7 @@
 </script>
 
 <Manager title={`Bibliography${info?.file ? ` · ${info.file}` : ""}`} {items} {selected} bind:filter {error} {onclose}
-         placeholder="Search: author, title, year, key…" empty="No entry yet: + Entry, or Paste BibTeX…" onselect={(key) => refresh(key)}>
+         placeholder="Search: author, title, year, key…" empty="No entry yet: Entry, or Paste BibTeX…" onselect={(key) => refresh(key)}>
   {#snippet blank()}
     {#if !info}
       <p class="muted">Reading…</p>
@@ -149,8 +151,8 @@
     {/if}
   {/snippet}
   {#snippet tools()}
-    <button onclick={create} title="A new, empty entry">+ Entry</button>
-    <button onclick={() => (pasting = !pasting)} title="Add entries from BibTeX text copied from a publisher's site or a search engine">Paste BibTeX…</button>
+    <button onclick={create} title="A new, empty entry"><Plus />Entry</button>
+    <button onclick={() => (pasting = !pasting)} title="Add entries from BibTeX text copied from a publisher's site or a search engine"><ClipboardPaste />Paste BibTeX…</button>
   {/snippet}
   {#snippet above()}
     {#if pasting}
@@ -193,7 +195,7 @@
       {/each}
       <div class="row">
         <input class="grow" placeholder="another field (doi, url, keywords…)" bind:value={newField} onkeydown={(e) => { if (e.key === "Enter") addField(); }} />
-        <button disabled={!newField.trim()} onclick={addField}>+ Field</button>
+        <button disabled={!newField.trim()} onclick={addField}><Plus />Field</button>
       </div>
       {#if current?.problems.length}<p class="error problems">{current.problems.join("; ")}</p>{/if}
     {:else}

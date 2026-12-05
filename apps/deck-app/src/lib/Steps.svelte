@@ -2,6 +2,8 @@
   // The build steps of the selected element: a row per step with what it
   // changes, quick appear/disappear buttons, and a "move step" that starts
   // from the element's current box so that dragging refines it.
+  import X from "@lucide/svelte/icons/x";
+  import Plus from "@lucide/svelte/icons/plus";
   import { api, type ElementInfo, type Step } from "./api";
 
   let { element, current, last, onrun, ongoto, firstOfClick = () => true }: {
@@ -76,8 +78,8 @@
   <div class="row">
     <button onclick={appear} title="Hidden at first, shown at the current click (or the next new one)">Appear on click</button>
     <button onclick={disappear}>Disappear on click</button>
-    <button onclick={moveStep} title="A step whose target box you then drag on the canvas">+ Move step</button>
-    {#if hasText}<button onclick={colorStep} title="All the element's text takes another color at a click (PowerPoint's Font Color emphasis); pick the color in the step">+ Text color</button>{/if}
+    <button onclick={moveStep} title="A step whose target box you then drag on the canvas"><Plus />Move step</button>
+    {#if hasText}<button onclick={colorStep} title="All the element's text takes another color at a click (PowerPoint's Font Color emphasis); pick the color in the step"><Plus />Text color</button>{/if}
   </div>
   {#if steps.length === 0}
     <p class="muted" title="Steps play on each click of the presentation. Viewing a click (▶ under the slide), dragging the element makes a move step.">No animation: shown as is.</p>
@@ -91,7 +93,7 @@
         <summary>
           <span class="what">{s.at === 0 ? "Start" : `Click ${s.at}`} · {describe(s)}{s.duration ? ` · ${s.duration} s` : ""}</span>
           <button class="link" onclick={(e) => { e.preventDefault(); ongoto(s.at); }} title="Show this click on the canvas">view</button>
-          <button onclick={(e) => { e.preventDefault(); remove(i); }} title="Remove this step">×</button>
+          <button onclick={(e) => { e.preventDefault(); remove(i); }} title="Remove this step" aria-label="Remove this step"><X /></button>
         </summary>
         {#if s.at > 0}
           <label class="line">starts

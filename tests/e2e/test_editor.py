@@ -205,7 +205,7 @@ class Tables(EditorTest):
         e.click_slide(300, 250)
         e.s.js("document.querySelectorAll('aside.props textarea')[3].focus(); return true")
         e.settle(0.4)
-        e.s.js("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Merge →').click(); return true")
+        e.s.js("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Merge right').click(); return true")
         e.settle(1.0)
         table = lambda: next(x for x in self.view()["elements"] if x["kind"] == "table")["table"]
         self.assertEqual(table()["spans"][1][:2], [[2, 1], [0, 0]])
@@ -293,7 +293,7 @@ class Themes(EditorTest):
                   t.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: r.x + 20, clientY: r.y + 20}));
                   return true""")
         e.settle(0.5)
-        self.button("Layout ▸")
+        self.button("Layout")
         self.assertTrue(e.s.js("return [...document.querySelectorAll('.menu-list button')].some(b => b.textContent.trim() === '◆ Theme')"))
         e.escape()
         # The design view opens on the theme, its placeholders on the canvas.
@@ -540,7 +540,7 @@ class Editing(EditorTest):
         self.assertNotIn('opacity="0"', v["svg"], "the elements hidden at the start are visible")
         marks = e.s.js("return [...document.querySelectorAll('.stack-item')].map(i => !!i.querySelector('.anim'))")
         self.assertEqual(marks, [False, False, False, True, True], "a mark on the slides with animation")
-        e.s.js("[...document.querySelectorAll('.clicks button')].find(b => b.textContent === '▶').click(); return true")
+        e.s.js("[...document.querySelectorAll('.clicks button')].find(b => b.getAttribute('aria-label') === 'Next click').click(); return true")
         e.settle(0.8)
         v = self.view()
         self.assertEqual((v["all"], v["step"]), (False, 0))
@@ -597,7 +597,7 @@ class Editing(EditorTest):
         e.settle(0.5)
         e.s.js("[...document.querySelectorAll('.tabs button')].find(b => b.textContent.trim() === 'Animations').click(); return true")
         e.settle(0.6)
-        e.s.js("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '+ Text color').click(); return true")
+        e.s.js("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Text color').click(); return true")
         e.settle(1.0)
         steps = self.view()["elements"][0]["steps"]
         self.assertEqual([(s["at"], s["set"]) for s in steps], [(1, {"color": "#C0392B"})])
@@ -827,7 +827,7 @@ class NotationManager(EditorTest):
         click("New notations")
         self.wait(lambda: data() is not None, "empty notations")
         # A style, then a notation that uses it.
-        click("+ Style")
+        click("Style")
         self.wait(lambda: len(data()["styles"]) == 1, "a style")
         e.s.js(field, "name", "vect")
         self.wait(lambda: data()["styles"][0]["name"] == "vect", "the style is renamed")
@@ -835,7 +835,7 @@ class NotationManager(EditorTest):
         self.wait(lambda: data()["styles"][0]["template"] == {"latex": "bold(#1)", "typst": "bold(#1)"}, "LaTeX follows Typst while they are the same")
         e.s.js(field, "LaTeX", "\\boldsymbol{#1}")
         self.wait(lambda: data()["styles"][0]["template"]["latex"] == "\\boldsymbol{#1}", "then its own LaTeX")
-        click("+ Notation")
+        click("Notation")
         self.wait(lambda: len(data()["notations"]) == 1, "a notation")
         e.s.js(field, "name", "velocity")
         self.wait(lambda: data()["notations"][0]["name"] == "velocity", "named")
@@ -850,7 +850,7 @@ class NotationManager(EditorTest):
         self.assertEqual(data()["notations"][0]["symbol"]["typst"], "u")
         e.s.js(field, "symbol", "u")
         # An acronym, used in the deck, renamed with its uses.
-        click("+ Acronym")
+        click("Acronym")
         self.wait(lambda: len(data()["acronyms"]) == 1, "an acronym")
         e.s.js(field, "name", "cfd")
         self.wait(lambda: data()["acronyms"][0]["name"] == "cfd", "named")
@@ -862,7 +862,7 @@ class NotationManager(EditorTest):
         e.settle(0.3)
         e.s.js("""const el = document.querySelector('.manager .structure .groups > .row:last-child input'); el.value = 'symbols';
                   el.dispatchEvent(new Event('input', {bubbles: true})); return true""")
-        click("+ Group")
+        click("Group")
         self.wait(lambda: [g["key"] for g in data()["groups"]] == ["symbols"], "a group")
         e.s.js("""const el = document.querySelector('.manager .structure label input'); el.value = 'en, fr';
                   el.dispatchEvent(new Event('change', {bubbles: true})); return true""")
@@ -870,7 +870,7 @@ class NotationManager(EditorTest):
         e.out = Path(os.environ.get("DECKER_SHOTS", self.tmp.name))
         e.shot("notations")
         # A name with a prefix is used behind it: blq.thickness.
-        click("+ Notation")
+        click("Notation")
         self.wait(lambda: len(data()["notations"]) == 2, "a second notation")
         e.s.js(field, "name", "blq.thickness")
         self.wait(lambda: data()["notations"][1]["name"] == "blq.thickness", "a prefixed name")

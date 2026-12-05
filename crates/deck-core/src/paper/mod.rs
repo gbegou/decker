@@ -127,7 +127,7 @@ pub enum BlockKind {
     },
     /// Markup the structure does not describe, given per format: `typst`
     /// is typeset as it is; `latex`, when not empty, is what the LaTeX
-    /// export writes (else the block is exported as a picture).
+    /// export writes (else the block is left out, with a warning).
     Raw {
         typst: String,
         #[serde(default, skip_serializing_if = "String::is_empty")]

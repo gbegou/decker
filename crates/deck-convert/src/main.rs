@@ -19,7 +19,7 @@ use deck_convert::pptx;
 use deck_core::{native, svg, transfer, Element};
 
 #[derive(Parser)]
-#[command(version, about = "Convert between decker decks and PPTX / SVG")]
+#[command(version, about = "Convert decker decks and written documents: PowerPoint, PDF, Typst, LaTeX, SVG")]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -107,6 +107,7 @@ enum Command {
         /// The group of the imported notations, and of the acronyms.
         #[arg(long, default_value = "")]
         group: String,
+        /// The group the imported acronyms go to.
         #[arg(long, default_value = "")]
         acronym_group: String,
         /// The language of the LaTeX file's descriptions.
@@ -149,7 +150,9 @@ enum Command {
     /// (`-o x.tex`), as a Typst template (`-o x.typ`) or into a document
     /// (`--into folder`). Without a source, lists the built-in layouts.
     PaperLayout {
+        /// A built-in layout's name, a `.tex` or `.typ` file, or a document folder.
         source: Option<String>,
+        /// The file to write: `.tex` (a LaTeX preamble) or `.typ` (a Typst template).
         #[arg(short, long)]
         out: Option<PathBuf>,
         /// The document folder whose layout is replaced.

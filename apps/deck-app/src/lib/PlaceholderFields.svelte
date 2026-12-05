@@ -2,6 +2,9 @@
   // The default text style of a placeholder: in a layout (with markers for
   // what it overrides of its theme: ↺ back to the theme, ⇪ make it the
   // theme's) or in a theme (the style of a kind of placeholder).
+  import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
+  import ArrowUpToLine from "@lucide/svelte/icons/arrow-up-to-line";
+  import Ban from "@lucide/svelte/icons/ban";
   import type { PlaceholderStyle } from "./api";
 
   let {
@@ -32,8 +35,8 @@
   {#if inTheme}
     {#if own(prop)}
       <span class="mark own" title="Set by this layout">
-        <button title="Back to the theme's value" onclick={() => onreset?.(prop)}>↺</button>
-        <button title="Make this the theme's value, for all its layouts" onclick={() => onpush?.(prop)}>⇪</button>
+        <button title="Back to the theme's value" aria-label="Back to the theme's value" onclick={() => onreset?.(prop)}><RotateCcw /></button>
+        <button title="Make this the theme's value, for all its layouts" aria-label="Make this the theme's value" onclick={() => onpush?.(prop)}><ArrowUpToLine /></button>
       </span>
     {:else}
       <span class="mark" title="From the theme">theme</span>
@@ -48,7 +51,7 @@
   <label class:own={inTheme && own("bold")}><input type="checkbox" checked={ph.bold ?? false} onchange={(e) => onchange({ bold: e.currentTarget.checked })} /> bold{@render mark("bold")}</label>
   <label class:own={inTheme && own("color")}>color
     <input type="color" value={ph.color ?? themeColor ?? "#000000"} onchange={(e) => onchange({ color: e.currentTarget.value })} />
-    <button title="The text color of the theme" onclick={() => onchange({ color: "" })}>⌀</button>{@render mark("color")}</label>
+    <button class="reset" title="The text color of the theme" aria-label="The text color of the theme" onclick={() => onchange({ color: "" })}><Ban /></button>{@render mark("color")}</label>
   <label class:own={inTheme && own("font")}>font
     <select value={ph.font ?? ""} onchange={(e) => onchange({ font: e.currentTarget.value })}>
       <option value="">theme font</option>
