@@ -15,6 +15,7 @@ cargo build --release -p deck-convert --features typst
 | `deck-convert typst talk.deck [-o talk-typst]` | A deck to a Typst project: `main.typ`, images, fonts, notations |
 | `deck-convert notations notations.toml [-o notations.typ\|.tex] [--glossaries] [--language fr] [--tag t]` | Check a notation file; write it for Typst or LaTeX |
 | `deck-convert notations-import preamble.tex [-o notations.toml] [--into f.toml] [--style vect] [--group g]` | Import the commands, nomenclature and acronyms of a LaTeX file |
+| `deck-convert paper-latex report/ [-o report-latex]` | A written document (a folder with `paper.md`, see the [roadmap](roadmap.md)) to a LaTeX project: `main.tex`, bibliography, notations, figures. In progress: the Markdown reader and the conversion of formulas are not merged yet |
 | `deck-convert render talk.deck [-o dir]` | Each slide to an SVG file (`talk.deck/svg/` by default) |
 | `deck-convert info talk.deck` | A summary: size, slides, sections |
 | `deck-convert layouts talk.deck` | The layouts and their placeholders |
