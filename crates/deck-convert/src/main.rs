@@ -6,6 +6,7 @@
 //! deck-convert render talk.deck -o svg/          # one SVG per slide
 //! deck-convert info talk.deck                    # slide titles and counts
 //! deck-convert paper-latex report/ -o latex/     # a written document → LaTeX
+//! deck-convert paper-layout thesis.tex --into report/   # a LaTeX layout → a document
 //! ```
 
 use std::path::PathBuf;
@@ -133,6 +134,19 @@ enum Command {
         /// Output folder (default: the document's name with a -latex suffix).
         #[arg(short, long)]
         out: Option<PathBuf>,
+    },
+    /// Read the layout of a written document from a built-in layout's
+    /// name, a LaTeX file (`.tex`: its class and preamble), a Typst
+    /// template (`.typ`) or a document folder, and write it as LaTeX
+    /// (`-o x.tex`), as a Typst template (`-o x.typ`) or into a document
+    /// (`--into folder`). Without a source, lists the built-in layouts.
+    PaperLayout {
+        source: Option<String>,
+        #[arg(short, long)]
+        out: Option<PathBuf>,
+        /// The document folder whose layout is replaced.
+        #[arg(long)]
+        into: Option<PathBuf>,
     },
     /// Print a summary of a deck folder.
     Info { deck: PathBuf },
@@ -349,6 +363,81 @@ fn main() -> Result<()> {
                 eprintln!("warning: {w}");
             }
             println!("{} files written to {} (pdflatex main, bibtex main)", report.files.len(), out.display());
+        }
+        Command::PaperLayout { source, out, into } => {
+            use deck_core::paper::{markdown, presets, PAPER_FILE};
+            let Some(source) = source else {
+                for l in presets() {
+                    let class = l.latex_class.as_ref().map(|c| format!(", LaTeX class {}", c.name)).unwrap_or_default();
+                    println!(
+                        "{}: {:.0} x {:.0} pt, {} pt, {} column(s){class}",
+                        l.name, l.width, l.height, l.size, l.columns
+                    );
+                }
+                return Ok(());
+            };
+            let read_paper = |folder: &std::path::Path| -> Result<deck_core::paper::Paper> {
+                let file = folder.join(PAPER_FILE);
+                let text = std::fs::read_to_string(&file).with_context(|| file.display().to_string())?;
+                markdown::from_markdown(&text).map_err(|e| anyhow::anyhow!("{}: {e}", file.display()))
+            };
+            let path = PathBuf::from(&source);
+            let extension = path.extension().and_then(|e| e.to_str()).map(str::to_lowercase);
+            let (layout, notes) =
+                if let Some(preset) = presets().into_iter().find(|l| l.name.eq_ignore_ascii_case(&source)) {
+                    (preset, vec![])
+                } else if path.is_dir() {
+                    (read_paper(&path)?.layout, vec![])
+                } else {
+                    let text = std::fs::read_to_string(&path).with_context(|| path.display().to_string())?;
+                    match extension.as_deref() {
+                        Some("typ") => {
+                            #[cfg(feature = "typst")]
+                            {
+                                deck_typst::paper::layout::from_template(&text)
+                            }
+                            #[cfg(not(feature = "typst"))]
+                            anyhow::bail!("reading a Typst template needs a build with the typst feature");
+                        }
+                        _ => deck_convert::latex_layout::from_latex(&text).map_err(|e| anyhow::anyhow!("{e}"))?,
+                    }
+                };
+            for note in &notes {
+                eprintln!("note: {note}");
+            }
+            println!(
+                "{}: {:.1} x {:.1} pt, margins {:.1} {:.1} {:.1} {:.1} (top right bottom left), {} pt, {} column(s)",
+                if layout.name.is_empty() { "layout" } else { &layout.name },
+                layout.width,
+                layout.height,
+                layout.margins.top,
+                layout.margins.right,
+                layout.margins.bottom,
+                layout.margins.left,
+                layout.size,
+                layout.columns
+            );
+            if let Some(out) = out {
+                let text = match out.extension().and_then(|e| e.to_str()).map(str::to_lowercase).as_deref() {
+                    Some("typ") => {
+                        #[cfg(feature = "typst")]
+                        {
+                            deck_typst::paper::layout::to_template(&layout)
+                        }
+                        #[cfg(not(feature = "typst"))]
+                        anyhow::bail!("writing a Typst template needs a build with the typst feature");
+                    }
+                    _ => deck_convert::latex_layout::to_latex(&layout),
+                };
+                std::fs::write(&out, text)?;
+                println!("written to {}", out.display());
+            }
+            if let Some(folder) = into {
+                let mut document = read_paper(&folder)?;
+                document.layout = layout;
+                std::fs::write(folder.join(PAPER_FILE), markdown::to_markdown(&document))?;
+                println!("layout of {} replaced", folder.display());
+            }
         }
         Command::Info { deck } => {
             let d = native::load(&deck)?;

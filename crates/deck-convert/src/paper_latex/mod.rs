@@ -61,8 +61,12 @@ pub struct Sources {
 /// The LaTeX source of a formula in Typst math syntax. The one place the
 /// export converts maths: a converter that resolves the names of the
 /// notations (`velocity` to `\velocity`) is given them here.
-fn convert_math(source: &str, _notations: Option<&NotationSet>) -> Result<String, String> {
-    crate::typst_math::to_latex(source)
+fn convert_math(source: &str, notations: Option<&NotationSet>) -> Result<crate::typst_math::Converted, String> {
+    let arguments = |name: &str| {
+        let found = notations?.notations.iter().find(|n| n.name == name)?;
+        Some(found.arguments as usize)
+    };
+    crate::typst_math::convert(source, &arguments)
 }
 
 /// The notation file of a document's folder as the document uses it (the
@@ -170,6 +174,7 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
         labels,
         warnings: vec![],
         colors: false,
+        math_packages: vec![],
         cited: false,
     };
     // The texts first: they tell which packages the preamble loads.
@@ -245,6 +250,8 @@ struct Writer<'a> {
     warnings: Vec<String>,
     /// A text is colored: xcolor is needed.
     colors: bool,
+    /// The packages the converted formulas need.
+    math_packages: Vec<&'static str>,
     /// The text cites.
     cited: bool,
 }
@@ -284,6 +291,7 @@ impl Writer<'_> {
 
         let has = |kind: fn(&BlockKind) -> bool| self.paper.blocks.iter().any(|b| kind(&b.kind));
         let mut packages = vec![Package::new("amsmath"), Package::new("amssymb")];
+        packages.extend(self.math_packages.iter().map(|name| Package::new(name)));
         if let Some(language) = babel_language(&title.language).filter(|_| self.class.babel()) {
             packages.push(Package::with("babel", language));
         }
@@ -362,7 +370,14 @@ impl Writer<'_> {
     fn math(&mut self, source: &str) -> String {
         match convert_math(source, self.sources.notations.as_ref()) {
             // An empty line ends a paragraph, which no formula may hold.
-            Ok(latex) => latex.lines().filter(|l| !l.trim().is_empty()).collect::<Vec<_>>().join("\n"),
+            Ok(done) => {
+                for package in done.packages {
+                    if !self.math_packages.contains(&package) {
+                        self.math_packages.push(package);
+                    }
+                }
+                done.latex.lines().filter(|l| !l.trim().is_empty()).collect::<Vec<_>>().join("\n")
+            }
             Err(e) => {
                 self.warn(format!("formula `{source}` is not converted ({e}): its Typst source is written as text"));
                 format!("\\text{{{}}}", escape(source))
@@ -445,7 +460,9 @@ impl Writer<'_> {
                     self.cited = true;
                     keys.push(name);
                 }
-                Target::Block(to) => out.push_str(&self.class.reference(to, &label_name(name))),
+                Target::Block(to) => {
+                    out.push_str(&self.class.reference(to, &label_name(name), &self.paper.meta.language))
+                }
                 Target::Acronym => {
                     let _ = write!(out, "\\ac{{{}}}", flat_name(name));
                 }

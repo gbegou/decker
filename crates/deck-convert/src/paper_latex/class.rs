@@ -140,12 +140,19 @@ pub trait DocumentClass {
         true
     }
 
-    /// A reference to a labelled block (`label` is ready for `\ref`).
-    fn reference(&self, to: Referred, label: &str) -> String {
-        match to {
-            Referred::Equation => format!("\\eqref{{{label}}}"),
-            _ => format!("\\ref{{{label}}}"),
-        }
+    /// A reference to a labelled block (`label` is ready for `\ref`), with
+    /// its name as on the typeset page (Section 1, Figure 2, Table 3; an
+    /// equation is its number in parentheses), in the document's language.
+    fn reference(&self, to: Referred, label: &str, language: &str) -> String {
+        let french = language.starts_with("fr");
+        let word = match to {
+            Referred::Equation => return format!("\\eqref{{{label}}}"),
+            Referred::Section => "Section",
+            Referred::Figure => "Figure",
+            Referred::Table if french => "Tableau",
+            Referred::Table => "Table",
+        };
+        format!("{word}~\\ref{{{label}}}")
     }
 }
 

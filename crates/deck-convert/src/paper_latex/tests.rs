@@ -291,7 +291,7 @@ fn check_everything(class: &str) -> (String, LatexExport, PathBuf) {
             "Plain, \\textbf{bold}\\textit{ italic}\\textcolor[HTML]{CC0000}{red}{\\scriptsize small}odd\\texttt{code\\_1}$",
             "$\\\\\nnext line\n",
             &format!(
-                "See \\ref{{sec:intro}}, \\eqref{{eq:energy}}, \\ref{{fig:tank}} and \\ref{{tab:data}}; cited in \\{cite}{{smith2020,doe:book-1}}. A \\ac{{cfd}} run with \\ac{{blqbl}} and {{\\velocity}}; mail me@smith2020.org or @unknown."
+                "See Section~\\ref{{sec:intro}}, \\eqref{{eq:energy}}, Figure~\\ref{{fig:tank}} and Table~\\ref{{tab:data}}; cited in \\{cite}{{smith2020,doe:book-1}}. A \\ac{{cfd}} run with \\ac{{blqbl}} and {{\\velocity}}; mail me@smith2020.org or @unknown."
             ),
             "\\begin{center}\nCentred.\n\\end{center}",
             "\\subsection{Lists \\& more}",
