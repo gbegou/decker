@@ -16,7 +16,7 @@ pub mod markdown;
 
 use serde::{Deserialize, Serialize};
 
-pub use layout::{LatexClass, Layout, Margins};
+pub use layout::{presets, LatexClass, Layout, Margins, Running};
 
 use crate::cite::Bibliography;
 use crate::model::{Paragraph, Run};
