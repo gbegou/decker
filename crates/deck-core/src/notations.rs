@@ -1349,3 +1349,458 @@ mod edit_tests {
         assert!(NotationSet::from_toml(&s.to_toml()).is_ok());
     }
 }
+
+// ----- LaTeX -----
+
+/// The LaTeX packages the lists go to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LatexTarget {
+    /// `nomencl` for the notations, `acro` for the acronyms.
+    #[default]
+    NomenclAcro,
+    /// `glossaries-extra` for everything, one glossary per group.
+    Glossaries,
+}
+
+/// An entry of a list.
+#[derive(Clone, Copy)]
+enum Listed<'a> {
+    Notation(&'a Notation),
+    Acronym(&'a Acronym),
+}
+
+impl Listed<'_> {
+    fn sort_key(&self) -> (String, String) {
+        let (sort, name) = match self {
+            Listed::Notation(n) => (&n.sort, &n.name),
+            Listed::Acronym(a) => (&a.sort, &a.name),
+        };
+        (if sort.is_empty() { name } else { sort }.to_lowercase(), name.clone())
+    }
+}
+
+/// A section of a list: a group (none for the entries without one), its
+/// entries sorted, its subsections.
+struct Section<'a> {
+    group: Option<&'a Group>,
+    entries: Vec<Listed<'a>>,
+    subsections: Vec<Section<'a>>,
+}
+
+const LATEX_HEADINGS: &str = r"\providecommand{\notationtoplevel}{section}
+\providecommand{\notationsublevel}{subsection}
+\providecommand{\notationheading}[2]{\csname #1\endcsname*{#2}}";
+
+impl NotationSet {
+    /// The entries (notations, acronyms, or both) as a tree of sections:
+    /// those without a group first, then each group with its subsections;
+    /// sections without entries are left out.
+    fn sections(&self, notations: bool, acronyms: bool) -> Vec<Section<'_>> {
+        fn build<'a>(
+            set: &'a NotationSet,
+            group: Option<&'a Group>,
+            notations: bool,
+            acronyms: bool,
+        ) -> Option<Section<'a>> {
+            let key = group.map(|g| g.key.as_str()).unwrap_or("");
+            let mut entries: Vec<Listed<'a>> = vec![];
+            if notations {
+                entries.extend(set.notations.iter().filter(|n| n.group == key).map(Listed::Notation));
+            }
+            if acronyms {
+                entries.extend(set.acronyms.iter().filter(|a| a.group == key).map(Listed::Acronym));
+            }
+            entries.sort_by_key(|e| e.sort_key());
+            let mut subsections = vec![];
+            if let Some(g) = group {
+                let prefix = format!("{}.", g.key);
+                for child in set.groups.iter().filter(|c| c.key.strip_prefix(&prefix).is_some_and(|r| !r.contains('.')))
+                {
+                    subsections.extend(build(set, Some(child), notations, acronyms));
+                }
+            }
+            (!entries.is_empty() || !subsections.is_empty()).then_some(Section { group, entries, subsections })
+        }
+        let mut out = vec![];
+        out.extend(build(self, None, notations, acronyms));
+        for root in self.groups.iter().filter(|g| !g.key.contains('.')) {
+            out.extend(build(self, Some(root), notations, acronyms));
+        }
+        out
+    }
+
+    /// `text` (LaTeX) with its references `@{name}` written for LaTeX: the
+    /// command (`{\delta}`, `\norm` for one with arguments) or the acronym
+    /// (`\ac{cfd}`, `\gls{cfd}`).
+    fn expand_latex(&self, text: &str, acronym_command: &str) -> String {
+        let mut out = String::new();
+        let mut rest = text;
+        while let Some(i) = rest.find("@{") {
+            let after = &rest[i + 2..];
+            let end = after.find('}').filter(|&j| j > 0 && after[..j].chars().all(|c| c.is_ascii_alphabetic()));
+            let Some(j) = end else {
+                out.push_str(&rest[..i + 2]);
+                rest = after;
+                continue;
+            };
+            out.push_str(&rest[..i]);
+            let name = &after[..j];
+            rest = &after[j + 1..];
+            match self.item(name) {
+                Some(Item::Acronym(_)) => {
+                    let _ = write!(out, "\\{acronym_command}{{{name}}}");
+                }
+                // Arguments follow a command that takes some; braces keep the spaces after the others.
+                Some(item) if item.takes_arguments() => {
+                    let _ = write!(out, "\\{name}");
+                }
+                _ => {
+                    let _ = write!(out, "{{\\{name}}}");
+                }
+            }
+        }
+        out.push_str(rest);
+        out
+    }
+
+    /// The LaTeX file of the set, in `language` (the default one when empty
+    /// or unknown): each style a command of one argument, each notation a
+    /// command usable in text and math
+    /// (`\newcommand{\velocity}{\ensuremath{\vect{u}}}`), and the lists for
+    /// `target`. With nomencl and acro: `\notationnomenclature` declares the
+    /// nomenclature entries (before `\printnomenclature`), acronyms are
+    /// `\ac{cfd}` and `\notationacronyms` prints their lists. With
+    /// glossaries-extra: acronyms are `\gls{cfd}` and `\notationglossaries`
+    /// prints every list. `definition` is the defining command
+    /// (`newcommand`, `renewcommand`, `providecommand`…).
+    pub fn to_latex(&self, language: &str, target: LatexTarget, definition: &str) -> Result<String, String> {
+        let default = self.default_language();
+        let language = if self.languages.iter().any(|l| l == language) { language } else { default };
+        let ac = if target == LatexTarget::NomenclAcro { "ac" } else { "gls" };
+        let text =
+            |t: &Translated| t.resolve(language, default).map(|r| self.expand_latex(&r.latex, ac)).unwrap_or_default();
+        let title = |s: &Section| s.group.map(|g| text(&g.title)).unwrap_or_default();
+        let call = |n: &Notation| format!("\\{}{}", n.name, "{\\cdot}".repeat(n.arguments as usize));
+        let definition = if definition.is_empty() { "newcommand" } else { definition };
+
+        let mut lines: Vec<String> = vec![format!(
+            "% Notations in {language}, for {}, generated by decker from {NOTATIONS_FILE}: edit that file, not this one.",
+            if target == LatexTarget::NomenclAcro { "nomencl and acro" } else { "glossaries-extra" }
+        )];
+        if target == LatexTarget::NomenclAcro {
+            lines.extend(
+                [
+                    r"% In the preamble, after \usepackage{nomencl}, \makenomenclature and",
+                    r"% \usepackage{acro}: \input{<this file>}. In the document: \velocity,",
+                    r"% \ac{cfd}, and where the lists go: \notationnomenclature\printnomenclature",
+                    r"% and \notationacronyms.",
+                ]
+                .map(String::from),
+            );
+        } else {
+            lines.extend(
+                [
+                    r"% In the preamble, after \usepackage[nomain]{glossaries-extra}:",
+                    r"% \input{<this file>}. In the document: \velocity, \gls{cfd}, and where the",
+                    r"% lists go: \notationglossaries.",
+                ]
+                .map(String::from),
+            );
+        }
+        lines.push(String::new());
+        lines.push("% Styles and notations".into());
+        for item in self.ordered() {
+            match item {
+                Item::Style(s) => lines.push(format!(
+                    "\\{definition}{{\\{}}}[1]{{\\ensuremath{{{}}}}}",
+                    s.name,
+                    self.expand_latex(&s.template.latex, ac)
+                )),
+                Item::Notation(n) => {
+                    let body = self.expand_latex(&n.symbol.latex, ac);
+                    let body = if n.style.is_empty() { body } else { format!("\\{}{{{body}}}", n.style) };
+                    let arguments = if n.arguments > 0 { format!("[{}]", n.arguments) } else { String::new() };
+                    lines.push(format!("\\{definition}{{\\{}}}{arguments}{{\\ensuremath{{{body}}}}}", n.name));
+                }
+                Item::Acronym(_) => {}
+            }
+        }
+        lines.push(String::new());
+        lines.push(LATEX_HEADINGS.into());
+        lines.push(String::new());
+
+        // (section, depth, first of its parent) for every section with entries.
+        fn leaves<'a, 'b>(sections: &'b [Section<'a>]) -> Vec<(&'b Section<'a>, u8, bool)> {
+            let mut out = vec![];
+            for s in sections {
+                if !s.entries.is_empty() {
+                    out.push((s, 1, true));
+                }
+                for (i, sub) in s.subsections.iter().enumerate() {
+                    out.push((sub, 2, i == 0 && s.entries.is_empty()));
+                }
+            }
+            out
+        }
+        let parent_title = |sections: &[Section], s: &Section| -> String {
+            let parent = s.group.and_then(|g| g.key.rsplit_once('.')).map(|(p, _)| p).unwrap_or("");
+            sections.iter().find(|x| x.group.is_some_and(|g| g.key == parent)).map(&title).unwrap_or_default()
+        };
+        let group_tag = |s: &Section| format!("notation-{}", s.group.map(|g| g.key.as_str()).unwrap_or("none"));
+
+        if target == LatexTarget::NomenclAcro {
+            // nomencl tells groups apart by the first letter of the sort
+            // prefix: A is for the notations without a group.
+            let sections = self.sections(true, false);
+            let all = leaves(&sections);
+            let grouped = all.iter().filter(|(s, _, _)| s.group.is_some()).count();
+            if grouped > 25 {
+                return Err(format!(
+                    "{grouped} groups have notations: nomencl tells at most 25 apart (use glossaries)"
+                ));
+            }
+            lines.push("% Nomenclature (nomencl)".into());
+            lines.push(r"\providecommand{\nomunit}[1]{\renewcommand{\nomentryend}{\hspace*{\fill}#1}}".into());
+            let mut letters = 'B'..='Z';
+            let (mut entries, mut headings) = (vec![], vec![]);
+            for (section, depth, first) in &all {
+                let letter = match (grouped > 0, section.group) {
+                    (false, _) => String::new(),
+                    (true, None) => "A".to_string(),
+                    (true, Some(_)) => letters.next().map(String::from).unwrap_or_default(),
+                };
+                if section.group.is_some() {
+                    let mut items = String::new();
+                    if *depth == 2 && *first {
+                        let _ = write!(items, "\\item[\\large\\bfseries {}]", parent_title(&sections, section));
+                    }
+                    let weight = if *depth == 1 { r"\large\bfseries" } else { r"\bfseries" };
+                    let _ = write!(items, "\\item[{weight} {}]", title(section));
+                    headings.push(format!("\\@namedef{{notation@group@{letter}}}{{{items}}}"));
+                }
+                for e in &section.entries {
+                    let Listed::Notation(n) = e else { continue };
+                    let mut description = text(&n.description);
+                    if !n.units.latex.is_empty() {
+                        let _ = write!(description, "\\nomunit{{{}}}", self.expand_latex(&n.units.latex, ac));
+                    }
+                    entries.push(format!(
+                        "  \\nomenclature[{letter}{}]{{${}$}}{{{description}}}%",
+                        e.sort_key().0,
+                        call(n)
+                    ));
+                }
+            }
+            if !headings.is_empty() {
+                lines.push(r"\makeatletter".into());
+                lines.extend(headings);
+                lines.push(r"\renewcommand{\nomgroup}[1]{\@ifundefined{notation@group@#1}{}{%".into());
+                lines.push(r"  \@nameuse{notation@group@#1}}}".into());
+                lines.push(r"\makeatother".into());
+            }
+            lines.push(r"\newcommand{\notationnomenclature}{%".into());
+            lines.extend(entries);
+            lines.push("}".into());
+            lines.push(String::new());
+
+            lines.push("% Acronyms and abbreviations (acro)".into());
+            for a in &self.acronyms {
+                // acro adds the period at the end of a sentence itself.
+                let short = text(&a.short);
+                let short = match short.strip_suffix('.') {
+                    Some(s) => format!("{s}\\acdot"),
+                    None => short,
+                };
+                let mut properties = vec![
+                    format!("short = {{{short}}}"),
+                    format!("long = {{{}}}", text(&a.long)),
+                    format!("tag = {{notation-{}}}", if a.group.is_empty() { "none" } else { &a.group }),
+                ];
+                if !a.sort.is_empty() {
+                    properties.push(format!("sort = {{{}}}", a.sort));
+                }
+                if a.abbreviation {
+                    properties.push("first-style = short".into());
+                }
+                let description = text(&a.description);
+                if !description.is_empty() {
+                    properties.push(format!("extra = {{{description}}}"));
+                }
+                lines.push(format!("\\DeclareAcronym{{{}}}{{{}}}", a.name, properties.join(", ")));
+            }
+            lines.push(r"\newcommand{\notationacronyms}{%".into());
+            let sections = self.sections(false, true);
+            for (section, depth, first) in leaves(&sections) {
+                if section.group.is_some() {
+                    if depth == 2 && first {
+                        lines.push(format!(
+                            "  \\notationheading{{\\notationtoplevel}}{{{}}}%",
+                            parent_title(&sections, section)
+                        ));
+                    }
+                    let level = if depth == 1 { r"\notationtoplevel" } else { r"\notationsublevel" };
+                    lines.push(format!("  \\notationheading{{{level}}}{{{}}}%", title(section)));
+                }
+                lines.push(format!("  \\printacronyms[include={}, heading=none, display=all]%", group_tag(section)));
+            }
+            lines.push("}".into());
+        } else {
+            let sections = self.sections(true, true);
+            let all = leaves(&sections);
+            lines.extend(
+                [
+                    "% Glossaries (glossaries-extra), one per group, sorted in their order of definition",
+                    r"\makenoidxglossaries",
+                    r"\setabbreviationstyle[acronym]{long-short}",
+                    r"\setabbreviationstyle[abbreviation]{short-nolong}",
+                    r"\glssetcategoryattribute{abbreviation}{discardperiod}{true}",
+                ]
+                .map(String::from),
+            );
+            for (section, _, _) in &all {
+                lines.push(format!("\\newglossary*{{{}}}{{{}}}", group_tag(section), title(section)));
+            }
+            for (section, _, _) in &all {
+                let glossary = group_tag(section);
+                for e in &section.entries {
+                    let sort = e.sort_key().0;
+                    match e {
+                        Listed::Notation(n) => {
+                            let mut fields = vec![
+                                format!("type={glossary}"),
+                                format!("name={{${}$}}", call(n)),
+                                format!("description={{{}}}", text(&n.description)),
+                                format!("sort={{{sort}}}"),
+                            ];
+                            if !n.units.latex.is_empty() {
+                                fields.push(format!("symbol={{{}}}", self.expand_latex(&n.units.latex, ac)));
+                            }
+                            lines.push(format!("\\newglossaryentry{{{}}}{{{}}}", n.name, fields.join(", ")));
+                        }
+                        Listed::Acronym(a) => {
+                            let command = if a.abbreviation { "newabbreviation" } else { "newacronym" };
+                            let mut options = vec![format!("type={glossary}"), format!("sort={{{sort}}}")];
+                            if a.abbreviation {
+                                options.push("category=abbreviation".into());
+                            }
+                            let description = text(&a.description);
+                            if !description.is_empty() {
+                                options.push(format!("description={{{description}}}"));
+                            }
+                            lines.push(format!(
+                                "\\{command}[{}]{{{}}}{{{}}}{{{}}}",
+                                options.join(", "),
+                                a.name,
+                                text(&a.short),
+                                text(&a.long)
+                            ));
+                        }
+                    }
+                }
+            }
+            lines.push(r"\newcommand{\notationglossaries}{%".into());
+            lines.push(r"  \glsaddallunused".into());
+            for (section, depth, first) in &all {
+                if section.group.is_some() {
+                    if *depth == 2 && *first {
+                        lines.push(format!(
+                            "  \\notationheading{{\\notationtoplevel}}{{{}}}%",
+                            parent_title(&sections, section)
+                        ));
+                    }
+                    let level = if *depth == 1 { r"\notationtoplevel" } else { r"\notationsublevel" };
+                    lines.push(format!("  \\notationheading{{{level}}}{{{}}}%", title(section)));
+                }
+                let style =
+                    if section.entries.iter().any(|e| matches!(e, Listed::Notation(_))) { "long4col" } else { "long" };
+                lines.push(format!(
+                    "  {{\\renewcommand*{{\\glossarysection}}[2][]{{}}\\printnoidxglossary[type={}, sort=def, style={style}, nonumberlist]}}%",
+                    group_tag(section)
+                ));
+            }
+            lines.push("}".into());
+        }
+        Ok(lines.join("\n") + "\n")
+    }
+}
+
+#[cfg(test)]
+mod latex_tests {
+    use super::*;
+
+    #[test]
+    fn nomencl_and_acro() {
+        let s = NotationSet::from_toml(
+            r#"languages = ["en", "fr"]
+[styles.vect]
+template = { latex = '\boldsymbol{#1}', typst = 'bold(#1)' }
+[groups.symbols]
+title = { en = "Symbols", fr = "Symboles" }
+[groups.symbols.greek]
+title = { en = "Greek letters", fr = "Lettres grecques" }
+[groups.acronyms]
+title = "Acronyms"
+[notations.velocity]
+group = "symbols"
+style = "vect"
+symbol = 'u'
+description = { en = "Velocity", fr = "Vitesse" }
+units = { latex = '\si{\metre\per\second}', typst = 'm/s' }
+[notations.redelta]
+sort = "re delta"
+symbol = { latex = '\mathit{Re}_{@{blthickness}}', typst = 'italic("Re")_(@{blthickness})' }
+description = "Reynolds number based on @{blthickness}, in @{cfd}"
+[notations.blthickness]
+group = "symbols.greek"
+symbol = { latex = '\delta', typst = 'delta' }
+description = "Boundary-layer thickness"
+[notations.norm]
+arguments = 1
+symbol = { latex = '\left\lVert #1 \right\rVert', typst = 'lr(|| #1 ||)' }
+[acronyms.cfd]
+group = "acronyms"
+short = { en = "CFD", fr = "MFN" }
+long = { en = "computational fluid dynamics", fr = "mécanique des fluides numérique" }
+[abbreviations.wrt]
+short = "w.r.t."
+long = "with respect to"
+"#,
+        )
+        .unwrap();
+        let tex = s.to_latex("fr", LatexTarget::NomenclAcro, "").unwrap();
+        assert!(tex.contains(r"\newcommand{\vect}[1]{\ensuremath{\boldsymbol{#1}}}"), "{tex}");
+        assert!(tex.contains(r"\newcommand{\velocity}{\ensuremath{\vect{u}}}"));
+        assert!(tex.contains(r"\newcommand{\norm}[1]{\ensuremath{\left\lVert #1 \right\rVert}}"));
+        let (delta, re) =
+            (tex.find(r"\newcommand{\blthickness}").unwrap(), tex.find(r"\newcommand{\redelta}").unwrap());
+        assert!(delta < re, "a command after the one it uses");
+        assert!(tex.contains(r"\newcommand{\redelta}{\ensuremath{\mathit{Re}_{{\blthickness}}}}"));
+        // The nomenclature: A without group, then a letter per group, titles as nomencl groups.
+        assert!(tex.contains(r"  \nomenclature[Anorm]{$\norm{\cdot}$}{}%"));
+        assert!(tex.contains(
+            r"  \nomenclature[Are delta]{$\redelta$}{Reynolds number based on {\blthickness}, in \ac{cfd}}%"
+        ));
+        assert!(tex.contains(r"  \nomenclature[Bvelocity]{$\velocity$}{Vitesse\nomunit{\si{\metre\per\second}}}%"));
+        assert!(tex.contains(r"\@namedef{notation@group@B}{\item[\large\bfseries Symboles]}"));
+        assert!(tex.contains(r"\@namedef{notation@group@C}{\item[\bfseries Lettres grecques]}"));
+        assert!(tex.contains(
+            r"\DeclareAcronym{cfd}{short = {MFN}, long = {mécanique des fluides numérique}, tag = {notation-acronyms}}"
+        ));
+        assert!(tex.contains(r"\DeclareAcronym{wrt}{short = {w.r.t\acdot}, long = {with respect to}, tag = {notation-none}, first-style = short}"));
+        assert!(tex.contains("  \\printacronyms[include=notation-none, heading=none, display=all]%\n  \\notationheading{\\notationtoplevel}{Acronyms}%\n  \\printacronyms[include=notation-acronyms, heading=none, display=all]%"));
+
+        let gls = s.to_latex("", LatexTarget::Glossaries, "providecommand").unwrap();
+        assert!(gls.contains(r"\providecommand{\velocity}{\ensuremath{\vect{u}}}"));
+        assert!(gls.contains(r"\newglossary*{notation-symbols.greek}{Greek letters}"));
+        assert!(gls.contains(r"\newglossaryentry{velocity}{type=notation-symbols, name={$\velocity$}, description={Velocity}, sort={velocity}, symbol={\si{\metre\per\second}}}"));
+        assert!(gls.contains(r"in \gls{cfd}}"));
+        assert!(
+            gls.contains(r"\newacronym[type=notation-acronyms, sort={cfd}]{cfd}{CFD}{computational fluid dynamics}")
+        );
+        assert!(gls.contains(
+            r"\newabbreviation[type=notation-none, sort={wrt}, category=abbreviation]{wrt}{w.r.t.}{with respect to}"
+        ));
+        assert!(gls.contains("style=long4col") && gls.contains("style=long,"));
+    }
+}

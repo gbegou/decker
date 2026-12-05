@@ -67,19 +67,48 @@ enum Command {
         #[arg(short, long)]
         out: Option<PathBuf>,
     },
-    /// Check a notation file (`.toml`) and, with `-o`, write its Typst
-    /// module (`#import "notations.typ": *`).
+    /// Check a notation file (`.toml`) and, with `-o`, write it for Typst
+    /// (`.typ`: `#import "notations.typ": *`) or LaTeX (`.tex`:
+    /// `\input{notations}`), by the extension.
     Notations {
         file: PathBuf,
-        /// The Typst file to write.
+        /// The file to write: `.typ` or `.tex`.
         #[arg(short, long)]
         out: Option<PathBuf>,
+        /// LaTeX: the lists go to glossaries-extra instead of nomencl and acro.
+        #[arg(long)]
+        glossaries: bool,
+        /// LaTeX: the defining command (newcommand, renewcommand, providecommand…).
+        #[arg(long, default_value = "newcommand")]
+        definition: String,
         /// The language of descriptions and acronyms (default: the file's first).
         #[arg(long, default_value = "")]
         language: String,
         /// Only the entries with this tag (repeatable) and the untagged ones.
         #[arg(long)]
         tag: Vec<String>,
+    },
+    /// Import the commands, nomenclature entries and acronyms of a LaTeX
+    /// file (a preamble, a package, a document) into a notation file.
+    NotationsImport {
+        tex: PathBuf,
+        /// The notation file to write (default: `--into`, else notations.toml next to the LaTeX file).
+        #[arg(short, long)]
+        out: Option<PathBuf>,
+        /// An existing notation file to add to.
+        #[arg(long)]
+        into: Option<PathBuf>,
+        /// A command of one argument to import as a style (repeatable): `--style vect`.
+        #[arg(long)]
+        style: Vec<String>,
+        /// The group of the imported notations, and of the acronyms.
+        #[arg(long, default_value = "")]
+        group: String,
+        #[arg(long, default_value = "")]
+        acronym_group: String,
+        /// The language of the LaTeX file's descriptions.
+        #[arg(long, default_value = "")]
+        language: String,
     },
     /// Pack a deck folder into a single `.deckz` file, to send it.
     Pack {
@@ -158,7 +187,37 @@ fn main() -> Result<()> {
             }
             println!("{} slides rendered to {}", d.slides.len(), out.display());
         }
-        Command::Notations { file, out, language, tag } => {
+        Command::NotationsImport { tex, out, into, style, group, acronym_group, language } => {
+            let mut set = match &into {
+                Some(path) => deck_core::notations::NotationSet::from_toml(&std::fs::read_to_string(path)?)
+                    .map_err(|e| anyhow::anyhow!("{e}"))?,
+                None => Default::default(),
+            };
+            let options =
+                deck_convert::latex_notations::ImportOptions { language, styles: style, group, acronym_group };
+            let text = std::fs::read_to_string(&tex)?;
+            #[allow(unused_mut)]
+            let mut result = deck_convert::latex_notations::import_latex(&text, &mut set, &options)
+                .map_err(|e| anyhow::anyhow!("{e}"))?;
+            #[cfg(feature = "typst")]
+            {
+                let engine = deck_typst::Engine::for_deck_with(std::path::Path::new(""), Some(set.to_typst("")));
+                let preamble = format!("#import \"/{}\": *", deck_core::notations::NOTATIONS_MODULE);
+                deck_convert::latex_notations::review_typst(&set, &mut result, &|source| {
+                    engine.render_math(&preamble, source, 12.0, deck_core::Color::BLACK).is_ok()
+                });
+            }
+            let out = out.or(into).unwrap_or_else(|| tex.with_file_name("notations.toml"));
+            std::fs::write(&out, set.to_toml())?;
+            println!("{} imported into {}: {}", result.imported.len(), out.display(), result.imported.join(", "));
+            for r in &result.review {
+                println!("to review: {r}");
+            }
+            for s in &result.skipped {
+                println!("skipped: {s}");
+            }
+        }
+        Command::Notations { file, out, glossaries, definition, language, tag } => {
             let text = std::fs::read_to_string(&file)?;
             let set = deck_core::notations::NotationSet::from_toml(&text).map_err(|e| match e {
                 deck_core::notations::NotationError::Invalid(problems) => anyhow::anyhow!("{}", problems.join("\n")),
@@ -174,7 +233,18 @@ fn main() -> Result<()> {
                 used.languages.join(", ")
             );
             if let Some(out) = out {
-                std::fs::write(&out, used.to_typst(&language))?;
+                let latex = matches!(out.extension().and_then(|e| e.to_str()), Some("tex" | "sty"));
+                let text = if latex {
+                    let target = if glossaries {
+                        deck_core::notations::LatexTarget::Glossaries
+                    } else {
+                        deck_core::notations::LatexTarget::NomenclAcro
+                    };
+                    used.to_latex(&language, target, &definition).map_err(|e| anyhow::anyhow!("{e}"))?
+                } else {
+                    used.to_typst(&language)
+                };
+                std::fs::write(&out, text)?;
                 println!("written to {}", out.display());
             }
         }

@@ -19,3 +19,5 @@ clap.workspace = true
 roxmltree.workspace = true
 zip.workspace = true
 serde_json.workspace = true
+tex2typst-rs = "0.4.1"
+serde = { workspace = true, features = ["derive"] }

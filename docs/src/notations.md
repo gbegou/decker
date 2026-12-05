@@ -82,6 +82,64 @@ twice, an entry that refers to itself) is refused with the reason, and stays in 
 correct. Renaming an entry renames it where the others refer to it, and a renamed acronym
 in the deck's texts; a renamed notation is not renamed inside the deck's formulas.
 
+## LaTeX
+
+Journals mostly want LaTeX sources, so the notations go both ways.
+
+**From LaTeX.** In the manager, **LaTeX** then **Import LaTeX…** reads an existing preamble,
+package or document:
+
+- the commands (`\newcommand`, `\renewcommand`, `\providecommand`, `\DeclareRobustCommand`,
+  `\def`, `\DeclareMathOperator`) become notations, their arguments kept;
+- the nomenclature entries (`\nomenclature{$\velocity$}{Velocity\nomunit{…}}`) give them
+  their description and units, matched by the command or by its definition;
+- the acronyms of acro (`\DeclareAcronym`) and glossaries (`\newacronym`,
+  `\newabbreviation`) become acronyms and abbreviations.
+
+Name the commands of one argument to import as **styles** (`vect` for
+`\newcommand{\vect}[1]{\boldsymbol{#1}}`): a command written `\vect{u}` then becomes the
+symbol `u` in the style `vect`. The imported notations and acronyms can go to a group each.
+A command that uses another imported command refers to it, and follows its changes.
+
+The Typst side of each text is written from the LaTeX one (Greek letters, fractions,
+accents, fonts, delimiters, operators, common siunitx units), and checked: a symbol that
+does not typeset is listed **to review**, as are the notations without a nomenclature
+entry, whose description is to write. What is not imported is listed with the reason: a
+command with an optional argument, a name with digits or a single letter, a definition that
+is programming rather than a symbol, a name already taken. One undo takes an import back.
+
+**To LaTeX.** **Export…** to a `.tex` file writes what the deck uses of the notations, in
+its language: a command per style and per notation, usable in text and math
+(`\newcommand{\velocity}{\ensuremath{\vect{u}}}`), and the lists, for the packages chosen
+under **LaTeX**:
+
+- **nomencl and acro** (the default): `\notationnomenclature` declares the nomenclature
+  entries, with the groups as headings; acronyms are `\ac{cfd}`; `\notationacronyms` prints
+  their lists.
+
+  ```latex
+  \usepackage{nomencl} \makenomenclature
+  \usepackage{acro}
+  \input{notations}
+  ...
+  \notationnomenclature \printnomenclature
+  \notationacronyms
+  ```
+
+- **glossaries-extra**: one glossary per group, sorted without an external tool; acronyms
+  are `\gls{cfd}`; `\notationglossaries` prints every list.
+
+  ```latex
+  \usepackage[nomain]{glossaries-extra}
+  \input{notations}
+  ...
+  \notationglossaries
+  ```
+
+The list headings use `\notationtoplevel` (`section`) and `\notationsublevel`
+(`subsection`): define them before `\input` to change them. Export to a `.typ` file writes
+the Typst module instead, to `#import` in any Typst document.
+
 ## In a deck
 
 The **Slide** tab's **Notations** section imports a notation file
@@ -111,6 +169,8 @@ A name that is both an acronym and a key of the [bibliography](citations.md) cit
 - The **Typst export** writes `notations.typ`, the module generated from the file, next to
   `main.typ`, with the file itself.
 - From the command line, `deck-convert notations notations.toml` checks a file and names
-  every problem with its entry; `-o notations.typ` writes the Typst module
-  (`--language fr`, `--tag thesis`), to `#import` in any Typst document.
-- The LaTeX fields are edited and kept; the LaTeX export and import are next.
+  every problem with its entry; `-o notations.typ` writes the Typst module and
+  `-o notations.tex` the LaTeX file (`--glossaries`, `--definition providecommand`), with
+  `--language fr` and `--tag thesis`. `deck-convert notations-import preamble.tex -o
+  notations.toml --style vect` imports a LaTeX file (`--into` adds to an existing file).
+  `examples/preamble.tex` is a preamble to try.

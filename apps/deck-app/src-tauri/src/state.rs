@@ -3520,10 +3520,42 @@ impl AppState {
         Ok(())
     }
 
-    /// The notations written as a file elsewhere, to share between decks.
-    pub fn export_notations(&self, path: &Path) -> Result<(), String> {
+    /// The notations written as a file elsewhere, by its extension: the
+    /// notation file (`.toml`, every entry), or what the deck uses of them
+    /// in its language as LaTeX (`.tex`, for `target`) or Typst (`.typ`).
+    pub fn export_notations(&self, path: &Path, target: deck_core::notations::LatexTarget) -> Result<(), String> {
         let set = self.notations.as_ref().ok_or("no notations yet")?;
-        std::fs::write(path, set.to_toml()).map_err(|e| format!("{}: {e}", path.display()))
+        let language =
+            self.deck.as_ref().and_then(|d| d.notations.as_ref()).map(|u| u.language.clone()).unwrap_or_default();
+        let used = || self.used_notations().unwrap_or_else(|| set.clone());
+        let text = match path.extension().and_then(|e| e.to_str()).map(str::to_lowercase).as_deref() {
+            Some("tex") | Some("sty") => used().to_latex(&language, target, "")?,
+            Some("typ") => used().to_typst(&language),
+            _ => set.to_toml(),
+        };
+        std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
+    }
+
+    /// Imports the commands, nomenclature entries and acronyms of a LaTeX
+    /// file into the deck's notations (created if it has none).
+    pub fn import_latex_notations(
+        &mut self,
+        path: &Path,
+        options: &deck_convert::latex_notations::ImportOptions,
+    ) -> Result<deck_convert::latex_notations::ImportResult, String> {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let mut set = self.notations.clone().unwrap_or_default();
+        let mut result = deck_convert::latex_notations::import_latex(&text, &mut set, options)?;
+        if result.imported.is_empty() {
+            return Ok(result);
+        }
+        self.notations = Some(set);
+        self.sync_notations();
+        // What does not typeset in Typst is to review.
+        if let Some(set) = &self.notations {
+            deck_convert::latex_notations::review_typst(set, &mut result, &|source| self.preview_math(source).is_ok());
+        }
+        Ok(result)
     }
 
     /// A formula typeset with the deck's notations, as SVG: the manager's

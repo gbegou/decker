@@ -908,8 +908,28 @@ fn edit_notations(app: AppHandle, state: Shared, edit: state::NotationEdit) -> R
 }
 
 #[tauri::command]
-fn export_notations(state: Shared, path: String) -> Result<(), String> {
-    state.lock().map_err(err)?.export_notations(Path::new(&path))
+fn export_notations(
+    state: Shared,
+    path: String,
+    target: Option<deck_core::notations::LatexTarget>,
+) -> Result<(), String> {
+    state.lock().map_err(err)?.export_notations(Path::new(&path), target.unwrap_or_default())
+}
+
+#[tauri::command]
+fn import_latex_notations(
+    app: AppHandle,
+    state: Shared,
+    path: String,
+    options: deck_convert::latex_notations::ImportOptions,
+) -> Result<deck_convert::latex_notations::ImportResult, String> {
+    let result = {
+        let mut s = state.lock().map_err(err)?;
+        s.checkpoint("import_latex_notations", false);
+        s.import_latex_notations(Path::new(&path), &options)?
+    };
+    edited(&app);
+    Ok(result)
 }
 
 #[tauri::command]
@@ -1465,6 +1485,7 @@ pub fn run() {
             new_notations,
             edit_notations,
             export_notations,
+            import_latex_notations,
             preview_math,
             import_notations,
             set_notation_use,

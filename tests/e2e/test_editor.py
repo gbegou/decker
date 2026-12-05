@@ -873,6 +873,35 @@ class NotationManager(EditorTest):
         self.assertNotIn("data-figure=\"error\"", self.canvas_svg())
 
 
+class NotationsLatex(EditorTest):
+    def test_a_preamble_is_imported_and_exported_back(self):
+        e = self.e
+        e.goto(0)
+        result = e.s.call("import_latex_notations", {
+            "path": str(ROOT / "examples" / "preamble.tex"),
+            "options": {"styles": ["vect"], "group": "symbols", "acronym_group": "acronyms"}})
+        self.assertEqual(result["imported"], ["vect", "velocity", "pressure", "blthickness", "redelta", "norm", "grad", "dd", "cfd", "wrt"])
+        self.assertFalse([r for r in result["review"] if "typeset" in r], "every imported symbol typesets in Typst")
+        info = {x["name"]: x for x in e.s.call("notations_info")["entries"]}
+        self.assertEqual(info["velocity"]["description"], "Velocity")
+        # Used at once in the deck, in a formula and as an acronym.
+        e.s.call("set_text", {"element": 1, "text": "$norm(velocity)$ and $redelta$ in @cfd"})
+        e.settle(1.5)
+        self.assertNotIn("data-math=\"source\"", self.canvas_svg(), "the formulas typeset")
+        out = Path(self.tmp.name)
+        e.s.call("export_notations", {"path": str(out / "n.tex"), "target": "nomencl_acro"})
+        tex = (out / "n.tex").read_text()
+        self.assertIn(r"\newcommand{\velocity}{\ensuremath{\vect{u}}}", tex)
+        self.assertIn(r"\DeclareAcronym{cfd}", tex)
+        e.s.call("export_notations", {"path": str(out / "g.tex"), "target": "glossaries"})
+        self.assertIn(r"\newacronym[type=notation-acronyms, sort={cfd}]{cfd}{CFD}{computational fluid dynamics}", (out / "g.tex").read_text())
+        e.s.call("export_notations", {"path": str(out / "n.typ")})
+        self.assertIn("#let velocity = $vect(u)$", (out / "n.typ").read_text())
+        e.s.call("undo", {})  # the text
+        e.s.call("undo", {})  # the import, in one step
+        self.assertFalse(e.s.call("notations_info")["present"], "undo takes the import back")
+
+
 class Presenting(EditorTest):
     def env(self):
         return {"DECKER_PRESENT": "both", "DECKER_WINDOWED": "1"}

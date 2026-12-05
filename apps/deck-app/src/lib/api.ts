@@ -308,7 +308,9 @@ export const api = {
   notationsData: () => invoke<{ set: NotationSet | null; used: string[] }>("notations_data"),
   newNotations: () => invoke<View>("new_notations"),
   editNotations: (edit: NotationEdit) => invoke<View>("edit_notations", { edit }),
-  exportNotations: (path: string) => invoke<void>("export_notations", { path }),
+  exportNotations: (path: string, target: "nomencl_acro" | "glossaries" = "nomencl_acro") => invoke<void>("export_notations", { path, target }),
+  importLatexNotations: (path: string, options: { language?: string; styles?: string[]; group?: string; acronym_group?: string }) =>
+    invoke<{ imported: string[]; review: string[]; skipped: string[] }>("import_latex_notations", { path, options }),
   previewMath: (source: string) => invoke<string>("preview_math", { source }),
   importNotations: (path: string) => invoke<View>("import_notations", { path }),
   setNotationUse: (language: string | null, tags: string[] | null) => invoke<View>("set_notation_use", { language, tags }),

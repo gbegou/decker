@@ -3,7 +3,7 @@
   // styles, created and edited in the managers' shared window, with their
   // groups and languages. Each valid change is applied at once (and can be
   // undone with the deck); an invalid one says why and stays in the form.
-  import { save as saveDialog } from "@tauri-apps/plugin-dialog";
+  import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
   import { api, type NAcronym, type NEntry, type NGroup, type NotationSet, type Rendered, type Translated } from "./api";
   import Manager, { type ManagerItem } from "./Manager.svelte";
 
@@ -148,12 +148,44 @@
     if (oninsert(t)) onstatus(`Inserted ${t}`);
     else navigator.clipboard?.writeText(t).then(() => onstatus(`Copied ${t}: paste it in a text`)).catch(() => {});
   }
+  /** The file's extension chooses what is written: the notation file, LaTeX or Typst. */
   async function exportFile() {
-    const picked = await saveDialog({ defaultPath: "notations.toml", filters: [{ name: "Notation file", extensions: ["toml"] }] });
+    const picked = await saveDialog({
+      defaultPath: "notations.toml",
+      filters: [
+        { name: "Notation file", extensions: ["toml"] },
+        { name: "LaTeX (\\input in the preamble)", extensions: ["tex"] },
+        { name: "Typst module", extensions: ["typ"] },
+      ],
+    });
     if (!picked) return;
     try {
-      await api.exportNotations(picked);
+      await api.exportNotations(picked, latexTarget);
       onstatus(`Notations written to ${picked}`);
+    } catch (e) {
+      error = String(e);
+    }
+  }
+
+  // ----- LaTeX -----
+  let latexOpen = $state(false);
+  let latexTarget = $state<"nomencl_acro" | "glossaries">("nomencl_acro");
+  let importStyles = $state("");
+  let importGroup = $state("");
+  let importAcronymGroup = $state("");
+  let report = $state<{ imported: string[]; review: string[]; skipped: string[] } | null>(null);
+  /** Reads the commands, nomenclature entries and acronyms of a LaTeX file. */
+  async function importLatex() {
+    const picked = await openDialog({ multiple: false, filters: [{ name: "LaTeX", extensions: ["tex", "sty", "cls", "ltx"] }] });
+    if (typeof picked !== "string") return;
+    try {
+      report = await api.importLatexNotations(picked, {
+        styles: importStyles.split(",").map((s) => s.trim().replace(/^\\/, "")).filter(Boolean),
+        group: importGroup.trim(),
+        acronym_group: importAcronymGroup.trim(),
+      });
+      onstatus(`${report.imported.length} entries imported from LaTeX`);
+      await refresh(report.imported[0] ?? null);
     } catch (e) {
       error = String(e);
     }
@@ -236,9 +268,39 @@
     <button onclick={() => create("abbreviation")} title="Always its short form">+ Abbreviation</button>
     <button onclick={() => create("style")} title="A template applied to symbols, such as bold for vectors">+ Style</button>
     <button class:on={structure} onclick={() => (structure = !structure)} title="The sections of the lists, and the languages of the descriptions">Groups and languages</button>
-    <button onclick={exportFile} title="Write the notations as a file, to use in another deck or document">Export…</button>
+    <button class:on={latexOpen} onclick={() => (latexOpen = !latexOpen)} title="Import an existing LaTeX preamble; choose the packages of the LaTeX export">LaTeX</button>
+    <button onclick={exportFile} title="Write the notations as a file: the notation file (.toml), LaTeX (.tex) or Typst (.typ), by the extension you choose">Export…</button>
   {/snippet}
   {#snippet above()}
+    {#if latexOpen}
+      <div class="structure latex">
+        <div class="row">
+          <label class="grow" title="Commands of one argument to import as styles, such as a vect command that sets its argument in bold">styles to import
+            <input class="code" placeholder="vect, tens" bind:value={importStyles} />
+          </label>
+          <label class="grow" title="The group the imported notations go to (created if needed)">group of the notations
+            <input class="code" placeholder="symbols" bind:value={importGroup} />
+          </label>
+          <label class="grow" title="The group the imported acronyms go to (created if needed)">group of the acronyms
+            <input class="code" placeholder="acronyms" bind:value={importAcronymGroup} />
+          </label>
+          <button class="primary" onclick={importLatex} title="Read the commands, nomenclature entries and acronyms defined in a preamble, a package or a document">Import LaTeX…</button>
+        </div>
+        {#if report}
+          <div class="report">
+            <p><b>{report.imported.length} imported</b>{report.imported.length ? `: ${report.imported.join(", ")}` : ""}</p>
+            {#if report.review.length}<p class="warn">To review: {report.review.join(" · ")}</p>{/if}
+            {#if report.skipped.length}<p class="muted">Skipped: {report.skipped.join(" · ")}</p>{/if}
+          </div>
+        {/if}
+        <label title="Which LaTeX packages the exported lists use">LaTeX export (Export… to a .tex file): the lists use
+          <select bind:value={latexTarget}>
+            <option value="nomencl_acro">nomencl (nomenclature) and acro (acronyms)</option>
+            <option value="glossaries">glossaries-extra (one glossary per group)</option>
+          </select>
+        </label>
+      </div>
+    {/if}
     {#if structure && set}
       <div class="structure">
         <label title="Language codes separated by commas; the first is the default">languages
@@ -323,6 +385,9 @@
   .structure { border: 1px solid var(--border); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px; max-height: 40%; overflow-y: auto; }
   .structure label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted); }
   .groups { display: flex; flex-direction: column; gap: 4px; }
+  .report { font-size: 12px; display: flex; flex-direction: column; gap: 2px; max-height: 110px; overflow-y: auto; }
+  .report p { margin: 0; }
+  .report .warn { color: #e0a23f; }
   .key { width: 170px; }
   .check { flex-direction: row !important; align-items: center; gap: 6px !important; }
   .check input { width: auto; }
