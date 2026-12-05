@@ -33,6 +33,11 @@ papers and reports that must also leave as **LaTeX with a journal class**. Agree
 - **Preview with LaTeX**: beside the Typst page view used for typing, the document can be
   compiled with LaTeX (when one is installed) to see exactly what the journal will print.
 
+Done so far, usable from the command line (see [Written documents](papers.md)): the
+Markdown file, typesetting with caret positions (a 30-page document is retypeset in about
+70 ms after a keystroke), the PDF, the LaTeX export with converted formulas, layouts to and
+from LaTeX and Typst. Next: the editor itself, then the preview with LaTeX.
+
 Stages, each merged when it works:
 
 1. A prototype answering the main risk: a 30-page document retypeset fast enough to type

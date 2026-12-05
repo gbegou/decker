@@ -21,6 +21,10 @@
 - [Build steps](steps.md)
 - [Themes and layouts](layouts.md)
 
+# Writing documents
+
+- [Written documents](papers.md)
+
 # Presenting
 
 - [Presenting with decker](presenting.md)

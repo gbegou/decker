@@ -6,6 +6,7 @@
 //! deck-convert render talk.deck -o svg/          # one SVG per slide
 //! deck-convert info talk.deck                    # slide titles and counts
 //! deck-convert paper-latex report/ -o latex/     # a written document → LaTeX
+//! deck-convert paper-pdf report/ -o report.pdf  # a written document → PDF
 //! deck-convert paper-layout thesis.tex --into report/   # a LaTeX layout → a document
 //! ```
 
@@ -132,6 +133,13 @@ enum Command {
     PaperLatex {
         paper: PathBuf,
         /// Output folder (default: the document's name with a -latex suffix).
+        #[arg(short, long)]
+        out: Option<PathBuf>,
+    },
+    /// Typeset a written document (a folder with `paper.md`) as a PDF.
+    PaperPdf {
+        paper: PathBuf,
+        /// Output file (default: the folder's name with a .pdf extension).
         #[arg(short, long)]
         out: Option<PathBuf>,
     },
@@ -363,6 +371,31 @@ fn main() -> Result<()> {
                 eprintln!("warning: {w}");
             }
             println!("{} files written to {} (pdflatex main, bibtex main)", report.files.len(), out.display());
+        }
+        Command::PaperPdf { paper, out } => {
+            #[cfg(feature = "typst")]
+            {
+                let file = paper.join(deck_core::paper::PAPER_FILE);
+                let text = std::fs::read_to_string(&file).with_context(|| file.display().to_string())?;
+                let document = deck_core::paper::markdown::from_markdown(&text)
+                    .map_err(|e| anyhow::anyhow!("{}: {e}", file.display()))?;
+                let notations = deck_convert::paper_latex::read_notations(&document, &paper)
+                    .map_err(|e| anyhow::anyhow!("{e}"))?
+                    .map(|(set, language)| set.to_typst_files(&language));
+                let engine = deck_typst::Engine::for_deck_with(&paper, notations);
+                let pages = engine.typeset_paper(&document).map_err(|e| anyhow::anyhow!("{e}"))?;
+                for e in &pages.errors {
+                    eprintln!("warning: a block does not typeset: {}", e.message);
+                }
+                let out = out.unwrap_or_else(|| paper.with_extension("pdf"));
+                std::fs::write(&out, engine.paper_pdf(&document).map_err(|e| anyhow::anyhow!("{e}"))?)?;
+                println!("{} pages written to {}", pages.pages.len(), out.display());
+            }
+            #[cfg(not(feature = "typst"))]
+            {
+                let _ = (paper, out);
+                anyhow::bail!("this build has no Typst engine: rebuild with --features typst");
+            }
         }
         Command::PaperLayout { source, out, into } => {
             use deck_core::paper::{markdown, presets, PAPER_FILE};

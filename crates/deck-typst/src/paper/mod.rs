@@ -258,7 +258,7 @@ impl<'a> Writer<'a> {
             };
             let code = match self.name(key) {
                 Some(Name::Label) if self.track => format!(
-                    "#box[#ref(label({}))] <{REF_LABEL}{}-{}>",
+                    "#box[#ref(label({}))]<{REF_LABEL}{}-{}>",
                     string(key),
                     self.blocks.last().map(|b| b.id).unwrap_or(0),
                     self.pos
@@ -1513,7 +1513,9 @@ mod tests {
         assert!((2..=5).contains(&pages.pages.len()), "{} pages", pages.pages.len());
         assert!(pages.errors.is_empty(), "{:?}", pages.errors);
         for page in &pages.pages {
-            assert_eq!((page.width, page.height), (paper.layout.width, paper.layout.height));
+            // A named paper (A4) is Typst's exact size, a hundredth of a point off the layout's.
+            let close = |a: f64, b: f64| (a - b).abs() < 0.01;
+            assert!(close(page.width, paper.layout.width) && close(page.height, paper.layout.height));
             let svg = page.svg.as_ref().unwrap();
             assert!(svg.contains("<path") && !svg.starts_with("<svg"), "the content of an svg element");
             assert_eq!(page.columns, [[70.87, 524.41]]);
@@ -1589,7 +1591,7 @@ mod tests {
             // An unnumbered heading cannot be referred to: no label.
             "#heading(level: 2, numbering: none)[Thanks]\n",
             "#align(center)[1\\. Not a list, $vb(x)$ and #text(weight: \"bold\")[bold];",
-            "[it];$x^2$.end \\#hash, see #box[#ref(label(\"sec:method\"))] <dkr-3-52>, \\@sec:thanks and #box[#ref(label(\"eq:one\"))] <dkr-3-81>]",
+            "[it];$x^2$.end \\#hash, see #box[#ref(label(\"sec:method\"))]<dkr-3-52>, \\@sec:thanks and #box[#ref(label(\"eq:one\"))]<dkr-3-81>]",
             "#list(\n[a\n#enum(\n[b],\n[c],\n)\n],\n[d],\n)\n#enum(\n[e],\n)\n",
             "$ a = b $ <eq:one>",
             "#[#set math.equation(numbering: none); $ c = d $]",
