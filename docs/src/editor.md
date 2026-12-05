@@ -7,20 +7,23 @@ Before a deck is open, the window shows the logo with **New deck**, **Open file�
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────────┐
-│ ① File ▾  ↶ ↷ ?  Slides|Design  ② + Text  + Shape ▾  + Table  …  Present ▾ │
+│ ① File  Slides|Design  ② Text  Shape  Table  Video…  Figure  ↶ ↷ ?  Present │
 ├──────────┬──────────────────────────────────────────────┬──────────────────┤
-│ ③      « │ ④ Text · … │ Arrange · …   (one row)        │ ⑤ Element Slide  │
-│ thumb-   │ ┌──────────────────────────────────────────┐ │   Animations  ⟩  │
+│ ③      ◧ │ ④ Text · … │ Arrange · …   (one row)        │ ⑤ Element Slide  │
+│ thumb-   │ ┌──────────────────────────────────────────┐ │   Animations  ◨  │
 │ nails,   │ │                                          │ │                  │
 │ sections │ │               the slide                  │ │ the selection,   │
 │          │ │                                          │ │ the slide, or    │
 │          │ └──────────────────────────────────────────┘ │ the timeline     │
-│          │  All ◀ click 1 / 2 ▶                Notes ▾  │                  │
+│          │  All ‹ click 1 / 2 ›                Notes    │                  │
 │          │ ⑥ speaker notes                              │                  │
 ├──────────┴──────────────────────────────────────────────┴──────────────────┤
 │ status                                          ⑦ −  Fit  100%  +    97%   │
 └────────────────────────────────────────────────────────────────────────────┘
 ```
+
+Buttons carry an icon; those whose icon alone would not say enough also carry their name.
+Hover any button for what it does and its key.
 
 1. **File** menu: new, open, save, insert slides from another deck, export (Ctrl+N,
    Ctrl+O, Ctrl+S, Ctrl+Shift+S). **Open file…** takes a PowerPoint file (`.pptx`, `.pptm`),
@@ -29,10 +32,10 @@ Before a deck is open, the window shows the logo with **New deck**, **Open file�
    ask whether to save. Next to it: undo, redo, **?** for the list of
    [commands and keys](keys.md) (also **F1**), and **Slides | Design**, which switches to the
    [design view](layouts.md#the-design-view) of the themes and layouts: the header then holds
-   their commands (**+ Placeholder**, **Close design view**) and the left pane lists them.
+   their commands (**Placeholder**, **Close design view**) and the left pane lists them.
 2. **Insert**: a text box (key T), a shape (key R for a rectangle; the menu also draws
    freehand and Bézier paths), a table, a video, a figure. With several elements selected,
-   **Group** appears here (and **Ungroup** for a group). At the right end, **Present ▾**
+   **Group** appears here (and **Ungroup** for a group). At the right end, **Present**
    starts the presentation (from this slide, Shift+F5; from the first, F5).
 3. **The thumbnail pane**: one thumbnail per slide under its section headers. Click to go,
    drag to reorder; right-click a thumbnail to add, duplicate or delete slides or give them a
@@ -41,9 +44,9 @@ Before a deck is open, the window shows the logo with **New deck**, **Open file�
 4. **The canvas**: the current slide, edited directly. Above it, one row of tools for the
    selection: **Text** (font, size, color, horizontal and vertical alignment, bullets, fill and outline) and
    **Arrange** (align, distribute, mirror, order, stroke); for a text box or a shape, whose
-   text tools take the row, the arrange tools open from their **Arrange ▾** button, so the row always fits. Right-click an element for cut,
+   text tools take the row, the arrange tools open from their **Arrange** button, so the row always fits. Right-click an element for cut,
    copy, paste, duplicate (Ctrl+D), delete, order, group, rename and a quick appear or
-   disappear on the next click. Below it, on a slide with [build steps](steps.md), **All ◀ ▶**
+   disappear on the next click. Below it, on a slide with [build steps](steps.md), **All** and the two arrows
    switch between every element shown (the default, for editing) and the slide at each click.
 5. **The side panel**, in three tabs. **Element**: the selection's name, position and size
    and what belongs to its kind (crop for an image, playback for a video, cells for a table,
@@ -53,9 +56,9 @@ Before a deck is open, the window shows the logo with **New deck**, **Open file�
    In the design view this tab is named **Theme** or **Layout** and holds the placeholder
    styles, the variables and the fonts and colors. **Animations**: the
    slide's [timeline](steps.md#the-timeline) and the selected element's steps. Selecting an
-   element shows its tab, deselecting the slide's. **⟩** collapses the panel to a strip of
+   element shows its tab, deselecting the slide's. The button at the right of the tabs collapses the panel to a strip of
    its tabs; it collapses by itself when the window is narrower than 1250 pixels.
-6. **The notes**: the slide's speaker notes, under the slide; **Notes ▾** folds them away.
+6. **The notes**: the slide's speaker notes, under the slide; **Notes** folds them away.
 7. **Zoom**, in the status bar: **Fit** (the slide fits the window), **100%** (a point per
    pixel), **−** and **+** (also Ctrl+0, Ctrl+-, Ctrl++).
 

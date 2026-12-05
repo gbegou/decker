@@ -8,7 +8,7 @@ DejaVu Sans at 18 pt when none is set.
 
 ## Typing in place
 
-**+ Text** adds a text box. Double-click a text box to edit its text where it is drawn, with a
+**Text** adds a text box. Double-click a text box to edit its text where it is drawn, with a
 caret inside the typeset text:
 
 - type, Backspace and Delete, Enter for a new paragraph;
@@ -45,7 +45,7 @@ next) or **Box**.
   export writes the scale decker draws it at, so PowerPoint shows it the same size. A layout's placeholders have one
   too (see [Themes and layouts](layouts.md)): boxes made from them start with it.
 
-Ctrl+B and Ctrl+I work too. The round swatches are the theme's palette; the ⌀ buttons return
+Ctrl+B and Ctrl+I work too. The round swatches are the theme's palette; the crossed-circle buttons return
 to the theme's default. The box's own fill and outline (**Fill**, **Line**) are set there as
 well.
 

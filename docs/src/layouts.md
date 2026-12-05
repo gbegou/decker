@@ -56,7 +56,7 @@ slide's layout; **Slides**, or **Close design view**, returns to the slide.
   **delete** it (its slides keep their elements); anywhere, a **new theme** or **load a
   layout from a file**.
 - **The header** holds the name field (renames the theme or layout; slides follow),
-  **+ Text**, **+ Shape**, **+ Table** (layouts) and **+ Placeholder** (a title, a subtitle
+  **Text**, **Shape**, **Table** (layouts) and **Placeholder** (a title, a subtitle
   or a body, named `subtitle2`, `body2`… for a second one).
 - **The side panel** shows, for a theme, its **placeholder styles** (one per kind: `title`,
   `subtitle`, `body`…; a body style serves `body1`, `body2`…), its **fonts and colors** and
@@ -99,7 +99,7 @@ overrides.
 The canvas shows the theme's background and its elements (a logo, a footer, a band), editable
 like a layout's; they are drawn on every slide of its layouts. It also shows the theme's own
 placeholders as dashed boxes, used by the slides that use the theme directly: move, resize,
-rename (double-click) and style them like a layout's. **+ Placeholder** adds one (a subtitle
+rename (double-click) and style them like a layout's. **Placeholder** adds one (a subtitle
 gets the subtitle style's position, or a numbered one when it has one already); deleting
 one takes it out of the theme's layout but keeps its style for its kind. A new layout joins the theme it
 was made in and takes its placeholder styles; a new theme starts with the usual placeholder
@@ -113,13 +113,13 @@ its theme; slides without a layout take the deck's first theme's.
 
 - Text, formulas and placeholders that set no font, size or color of their own take these.
   Changing a theme's font restyles every slide of its layouts. Runs keep an explicit style
-  wherever one was set; the style bar's ⌀ buttons return to the inherited one.
+  wherever one was set; the style bar's crossed-circle buttons return to the inherited one.
 - The accent is the default highlight of the plan slide and the first swatch; the swatches
   appear as round buttons in the style bar.
 - They are edited in the [design view](#the-design-view), in the **Fonts and colors**
   section of the side panel: with a theme open, the theme's (a change restyles every slide
   of that theme); with a layout open, the layout's own, blank fields taking the theme's.
-  **+** adds a swatch to the palette, **×** removes one, **⌀** returns a color to the
+  **+** adds a swatch to the palette, **×** removes one, the crossed circle returns a color to the
   inherited one.
 - The fonts offered are the ones bundled with decker and those of the deck's `fonts/`
   folder; see [Text](text.md#fonts).

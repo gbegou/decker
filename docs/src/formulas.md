@@ -47,7 +47,7 @@ package, copy its files into `typst/`. For citations from a `.bib` file, see
 
 ## Figures: drawings and plots with CeTZ
 
-A **figure** element (toolbar **+ Figure**) is a box of Typst markup: anything Typst can lay
+A **figure** element (toolbar **Figure**) is a box of Typst markup: anything Typst can lay
 out, including the [CeTZ](https://cetz-package.github.io/) drawing package and its plotting
 library, bundled with decker as `@preview/cetz:0.5.2` and `@preview/cetz-plot:0.1.4` (with
 `@preview/oxifmt:1.0.0`). A deck's own `typst/` files are importable as in formulas.

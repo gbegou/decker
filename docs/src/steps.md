@@ -50,25 +50,25 @@ first effect of a slide, which can start **with the slide**: it then plays by it
 as the slide is shown, as PowerPoint's "after previous" on a slide's first effect.
 Otherwise, choosing "with" or "after previous" for it joins it to the click before. Clicks that end up
 empty are removed, so the clicks stay numbered 1, 2, 3… An entry's click selects its element;
-a row's ▶ shows the slide at that click.
+a row's eye button shows the slide at that click.
 
 ### What the editor shows
 
 A slide opens with **all** its elements shown, those that only appear later included, so that
-everything can be edited. Under the slide, **All ◀ ▶** switches between that view and the
-slide at each click: ▶ from **All** shows the slide as it opens, then click 1, click 2…
+everything can be edited. Under the slide, **All** and the two arrows switch between that view and the
+slide at each click: the right arrow from **All** shows the slide as it opens, then click 1, click 2…
 Slides with animation carry a ★ next to their number in the thumbnail pane.
 
 ### Steps of an element
 
 Select an element: the **Animations** tab lists its steps, one line each ("Click 1 · appears
 · 0.3 s"), and offers **Appear on click**, **Disappear on click** and, for an element with text,
-**+ Text color** (pick the color in the new step). The right-click menu of an element has
+**Text color** (pick the color in the new step). The right-click menu of an element has
 the quick **Appear on next click** and **Disappear on next click**. Open a line for its
 details: when it starts, its visibility, position, size, rotation, fill, text color,
 duration, delay and easing; **view** shows that click. The hide at the start that "appear" implies is not listed.
 Viewing a click (not **All**), dragging, resizing or rotating an element sets where it is at
-that click, creating a step if there is none (**+ Move step** does the same from the panel).
+that click, creating a step if there is none (**Move step** does the same from the panel).
 
 In `deck.json` each step has `at` (its click), `set` (what changes), `duration`, `delay`,
 `easing`, `trigger` (`"after"` for after previous; with previous when absent) and `seq` (its

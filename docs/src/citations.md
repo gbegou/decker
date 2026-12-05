@@ -22,8 +22,8 @@ manager would, reading and writing BibTeX directly:
   marks the entries the deck cites, a **!** those with a required field missing;
 - the **form** of the selected entry: its type (article, book, inproceedings, thesis,
   report, online…), its key, the fields of that type, the required ones marked with a star,
-  then any other field of the entry; **+ Field** adds one (doi, url, keywords…);
-- **+ Entry** for a new one, **Paste BibTeX…** to add the entries of BibTeX text copied
+  then any other field of the entry; **Field** adds one (doi, url, keywords…);
+- **Entry** for a new one, **Paste BibTeX…** to add the entries of BibTeX text copied
   from a publisher's site or a search engine (a key already taken gets a letter), **Auto**
   for a key made of the first author and the year, **Cite** to insert `@key` where you were
   typing, **Delete**.
@@ -55,7 +55,7 @@ Harvard, APS or Nature. Changing it restyles every slide.
 
 ## The references
 
-**+ References** adds, on the current slide, a figure listing the cited entries in the
+**References** adds, on the current slide, a figure listing the cited entries in the
 deck's style. It is an ordinary figure whose source calls `#references(title: none)`, after
 a line that sets a smaller text size: resize it, move it, or change the source
 (`#references(title: [Sources], full: true)` lists every entry of the file, cited or not).

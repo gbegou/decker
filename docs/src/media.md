@@ -5,7 +5,7 @@ animated GIFs.
 
 ## Shapes
 
-**+ Shape** adds a rectangle, an ellipse, a line or an arrow in the theme's accent color. The
+**Shape** adds a rectangle, an ellipse, a line or an arrow in the theme's accent color. The
 style bar sets its fill and outline; the [arrange bar](arranging.md) its stroke color and
 width, and mirrors it (a line or arrow changes direction). Double-click a rectangle or ellipse
 to write text in it. Lines and arrows are grabbed along the line itself.
@@ -14,7 +14,7 @@ to write text in it. Lines and arrows are grabbed along the line itself.
 
 ![Editing a path: its points, and the handles of the selected one](images/screens/path-editing.png)
 
-The **+ Shape** menu also draws paths:
+The **Shape** menu also draws paths:
 
 - **Freehand**: drag on the slide to draw. The stroke is simplified and smoothed into
   curves; ending near where it started closes it into a shape.
@@ -51,7 +51,7 @@ those are properties of the element, so two copies of one picture can be cropped
 ## Videos and animated GIFs
 
 Videos (`mp4`, `webm`, `mov`, `m4v`, `ogv`) and animated GIFs are added like pictures: dropped, pasted, or
-picked with **+ Video…**. The panel sets:
+picked with **Video…**. The panel sets:
 
 - when they play: as soon as they appear (on entering the slide, or at their appear step),
   or on the play button drawn over them;

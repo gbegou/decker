@@ -14,7 +14,7 @@ pictures (see [the deck format](format.md)). From now on, **File ▸ Save** (Ctr
 
 The theme gives slides their placeholders, background and footer, like PowerPoint's slide
 master. Click **Design** in the header: the design view opens on the deck's theme. Click
-**+ Text**, double-click the new box and replace its text with
+**Text**, double-click the new box and replace its text with
 `{{section}} — {{slide}} / {{slides}}`; press Escape and drag the box to the
 bottom of the slide. Click **Close design view**: every slide of the theme shows the footer.
 For other arrangements (a title slide, two columns), right-click the theme in the design view
@@ -41,7 +41,7 @@ source. See [Text](text.md#formulas-in-text).
 Drag an image file from your file manager onto the slide; it lands where you drop it. Drag
 its corner to resize it; edges snap to the slide and to the other elements.
 
-Click **+ Figure** for a plot drawn by Typst. The side panel shows its source; change the
+Click **Figure** for a plot drawn by Typst. The side panel shows its source; change the
 points, and the figure follows. See [Formulas and figures](formulas.md).
 
 ## 5. Sections
@@ -54,7 +54,7 @@ slide after**: a slide listing the sections, the current one highlighted, kept u
 ## 6. Build steps
 
 Select the figure, open the side panel's **Animations** tab and click **Appear on click**:
-the figure now appears on click 1. The slide still shows everything (**All**); **◀ ▶** under
+the figure now appears on click 1. The slide still shows everything (**All**); the arrows under
 it show the slide at each click. See
 [Build steps](steps.md).
 

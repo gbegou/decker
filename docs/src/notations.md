@@ -44,7 +44,7 @@ Under the list:
   language.
 - **tags**, when some are checked, keep only the entries with one of them, the untagged
   ones, and what those use.
-- **+ Nomenclature** and **+ Acronyms** add a figure listing the notations (symbol,
+- **Nomenclature** and **Acronyms** add a figure listing the notations (symbol,
   description, units) or the acronyms by group. It is an ordinary figure whose source calls
   `#notation-nomenclature(title: none)` or `#notation-acronyms(title: none)`: move it, resize
   it, or give it a title (`title: [Symbols]`).
@@ -66,7 +66,7 @@ the [bibliography editor](citations.md#the-bibliography-editor): the list of ent
 search on the left, the selected entry's form on the right. A deck without notations starts
 empty there (**New notations**) or imports a file (**Import a file…**).
 
-- **+ Notation**, **+ Acronym**, **+ Abbreviation**, **+ Style** create an entry, to rename
+- **Notation**, **Acronym**, **Abbreviation**, **Style** create an entry, to rename
   and fill in the form. Names are letters only, with an optional prefix (`blq.thickness`).
 - A **notation**'s form has its symbol and units, each written for Typst and for LaTeX (the
   LaTeX side follows what you type for Typst until you give it its own), its style, its
@@ -78,7 +78,7 @@ empty there (**New notations**) or imports a file (**Import a file…**).
 - A **style**'s form has its template (`#1` is the symbol) and description.
 - **Groups and languages** shows the languages (codes separated by commas, the default
   first) and the groups: their key (a dot makes a subsection, `symbols.greek`) and their
-  title in each language; **+ Group** adds one. Entries follow a renamed group; those of a
+  title in each language; **Group** adds one. Entries follow a renamed group; those of a
   removed group go to its parent.
 - **Insert** puts the entry where you were typing; **Delete** removes it, unless another
   entry still uses it; **Export…** writes the notations as a file, for another deck or

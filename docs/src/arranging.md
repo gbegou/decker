@@ -38,7 +38,7 @@ sets where the element is at that click, as a step.
 ## The arrange bar
 
 In the row of tools above the slide, for any selection; when a text box or a shape is the
-selection, its text tools take the row and the arrange tools open from the **Arrange ▾**
+selection, its text tools take the row and the arrange tools open from the **Arrange**
 button:
 
 - **Align** left, center, right, top, middle or bottom: to the selection's bounds, or to the
@@ -63,5 +63,5 @@ import as groups, with their animations on the group.
   deck pasted pictures share the file in `assets/`; across decks the file is copied once.
 - Ctrl+D duplicates the selection in one step.
 - Ctrl+Z undoes any edit of the deck and Ctrl+Y (or Ctrl+Shift+Z) redoes it, also from the
-  ↶ ↷ toolbar buttons; a run of typing in one box counts as one step. Opening a deck clears
+  undo and redo toolbar buttons; a run of typing in one box counts as one step. Opening a deck clears
   the history; saving does not.
