@@ -100,6 +100,7 @@ pub fn read_docx(docx: &Path) -> Result<DocxImport, String> {
     let document = Document::parse(&xml).map_err(|e| format!("word/document.xml: {e}"))?;
     let mut reader = Reader::new(&package);
     reader.footnotes(&package);
+    reader.hyperlinks = external_links(&package, DOCUMENT);
     let body = document
         .root_element()
         .children()
@@ -206,6 +207,8 @@ struct Reader<'p> {
     text_width: f64,
     /// Pictures written, by part.
     written: HashMap<String, String>,
+    /// The addresses of the links of the part being read, by id.
+    hyperlinks: HashMap<String, String>,
     /// The number of the marks of each comment, by its Word id.
     comment_numbers: HashMap<String, usize>,
     said: HashSet<&'static str>,
@@ -243,6 +246,7 @@ impl<'p> Reader<'p> {
             text_width: 450.0,
             written: HashMap::new(),
             comment_numbers: HashMap::new(),
+            hyperlinks: HashMap::new(),
             said: HashSet::new(),
         };
         reader.paper.layout.name = "Word document".into();
@@ -362,6 +366,7 @@ impl<'p> Reader<'p> {
         for (part, endnotes) in [("word/footnotes.xml", false), ("word/endnotes.xml", true)] {
             let Ok(xml) = package.xml(part) else { continue };
             let Ok(doc) = Document::parse(&xml) else { continue };
+            self.hyperlinks = external_links(package, part);
             let tag = if endnotes { "endnote" } else { "footnote" };
             for note in doc.root_element().children().filter(|n| n.has_tag_name((NS_W, tag))) {
                 if attr(note, "type").is_some_and(|t| t != "normal") {
@@ -1150,8 +1155,15 @@ impl<'p> Reader<'p> {
                 "r" => self.run(n, out),
                 "hyperlink" => {
                     let anchor = attr(n, "anchor").unwrap_or("");
+                    let url = n.attribute((NS_R, "id")).and_then(|id| self.hyperlinks.get(id)).cloned();
                     if let Some(key) = anchor.strip_prefix("_Cite_") {
                         self.emit(out, Run::plain(format!("{OPEN}C{key}{CLOSE}")));
+                    } else if let Some(url) = url.filter(|_| self.fields.is_empty()) {
+                        let mut inside = Inline::default();
+                        self.inline(n, &mut inside);
+                        for run in link_runs(inside.runs, &url) {
+                            self.emit(out, run);
+                        }
                     } else {
                         self.inline(n, out);
                     }
@@ -1427,6 +1439,19 @@ impl<'p> Reader<'p> {
                     self.cite(items, &shown)
                 }
             }
+            // An address, not a place of the document (`\l "bookmark"`).
+            "HYPERLINK" => {
+                // `HYPERLINK "address"`, or unquoted; `\l "bookmark"` is a place.
+                let rest = instruction[word.len()..].trim_start();
+                let url = match rest.strip_prefix('"') {
+                    Some(quoted) => quoted.split('"').next(),
+                    None => rest.split_whitespace().next().filter(|u| !u.starts_with('\\')),
+                };
+                match url {
+                    Some(url) => link_runs(field.shown, url),
+                    None => field.shown,
+                }
+            }
             "TOC" | "BIBLIOGRAPHY" => vec![],
             "ADDIN" if instruction.contains("BIBL") || instruction.contains("EN.REFLIST") => vec![],
             _ => field.shown,
@@ -1681,6 +1706,42 @@ impl<'p> Reader<'p> {
             ));
         }
     }
+}
+
+/// The links of a part (`TargetMode="External"`), by relationship id.
+fn external_links(package: &Package, part: &str) -> HashMap<String, String> {
+    let (dir, file) = part.rsplit_once('/').unwrap_or(("", part));
+    let Ok(xml) = package.xml(&format!("{dir}/_rels/{file}.rels")) else { return HashMap::new() };
+    let Ok(doc) = Document::parse(&xml) else { return HashMap::new() };
+    doc.root_element()
+        .children()
+        .filter(|n| {
+            n.attribute("TargetMode") == Some("External")
+                && n.attribute("Type").is_some_and(|t| t.ends_with("/hyperlink"))
+        })
+        .filter_map(|n| Some((n.attribute("Id")?.to_string(), n.attribute("Target")?.to_string())))
+        .collect()
+}
+
+/// The text of a link as decker writes it: `[label](url)`, or the address
+/// alone when it is what the link shows. Not an address decker links to:
+/// the text alone.
+fn link_runs(runs: Vec<Run>, url: &str) -> Vec<Run> {
+    let url = url.trim().replace(' ', "%20").replace(')', "%29");
+    let text: String = runs.iter().map(|r| r.text.as_str()).collect();
+    if !deck_core::paper::is_url(&url) || text.trim().is_empty() || text.contains('\n') {
+        return runs;
+    }
+    let style = runs.first().cloned().unwrap_or_default();
+    let label = text.trim().replace('[', "(").replace(']', ")");
+    // An address shown as it is (`www.x.org` going to `https://www.x.org`).
+    let bare = matches!(deck_core::paper::links(&label)[..], [deck_core::paper::Linked::Link { url: shown, .. }]
+        if deck_core::paper::link_target(shown) == url);
+    let link = if bare { label } else { format!("[{label}]({url})") };
+    // The spaces around the words stay outside the link.
+    let lead = &text[..text.len() - text.trim_start().len()];
+    let trail = &text[text.trim_end().len()..];
+    vec![Run { text: format!("{lead}{link}{trail}"), math: false, ..style }]
 }
 
 /// The texts of a block where references may be.

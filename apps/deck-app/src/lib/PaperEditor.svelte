@@ -15,6 +15,7 @@
   import Redo2 from "@lucide/svelte/icons/redo-2";
   import ListTree from "@lucide/svelte/icons/list-tree";
   import MessageSquarePlus from "@lucide/svelte/icons/message-square-plus";
+  import LinkIcon from "@lucide/svelte/icons/link";
   import Bold from "@lucide/svelte/icons/bold";
   import Italic from "@lucide/svelte/icons/italic";
   import Sigma from "@lucide/svelte/icons/sigma";
@@ -503,6 +504,7 @@
     if (ctrl) {
       const k = key.toLowerCase();
       if (k === "b") { handled(); return setStyle("bold"); }
+      if (k === "k") { handled(); return void startLink(); }
       if (k === "i") { handled(); return setStyle("italic"); }
       if (k === "a") { handled(); return selectAll(); }
       if (k === "c") { handled(); return void copy(false); }
@@ -792,6 +794,65 @@
     const d = new Date(date);
     return isNaN(d.getTime()) ? date : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
   }
+  // ----- links -----
+  /** The link being made or changed: `[label](url)` in place of from…to. */
+  let linking = $state<null | { from: Pos; to: Pos; label: string; url: string; existing: boolean }>(null);
+  let linkInput = $state<HTMLInputElement | null>(null);
+  const LINK = /\[([^\]\n]+)\]\(([^)\s]+)\)/g;
+  /** A link on the selected words, or the link the caret is in, to change (Ctrl+K). */
+  async function startLink() {
+    if (!view || !caret) return;
+    const r = range();
+    if (r && r[0].block !== r[1].block) { status = "Select words of one paragraph to link"; return; }
+    const block = caret.block;
+    if (!info(block)) return;
+    const text = await paper.text({ block, offset: 0 }, { block, offset: geo.get(block)?.chars ?? 0 });
+    const [a, z] = r ? [r[0].offset, r[1].offset] : [caret.offset, caret.offset];
+    for (const m of text.matchAll(LINK)) {
+      const start = Array.from(text.slice(0, m.index)).length;
+      const end = start + Array.from(m[0]).length;
+      if (start <= a && z <= end) {
+        linking = { from: { block, offset: start }, to: { block, offset: end }, label: m[1], url: m[2], existing: true };
+        await tick();
+        linkInput?.focus();
+        return;
+      }
+    }
+    const words = Array.from(text).slice(a, z).join("");
+    const address = /^(https?:\/\/|www\.|mailto:)\S+$/.test(words.trim());
+    linking = { from: { block, offset: a }, to: { block, offset: z }, label: address ? "" : words, url: address ? words.trim() : "", existing: false };
+    await tick();
+    linkInput?.focus();
+  }
+  function closeLink() {
+    linking = null;
+    focusInput();
+  }
+  function applyLink() {
+    const l = linking;
+    if (!l) return;
+    let url = l.url.trim().replace(/ /g, "%20").replace(/\)/g, "%29");
+    if (!url) { status = "Type the address of the link"; return; }
+    // `example.org` is a web address.
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(url) && !url.startsWith("www.")) url = `https://${url}`;
+    const label = l.label.trim().replace(/\[/g, "(").replace(/\]/g, ")");
+    // An address shown as it is links by itself.
+    const bare = (!label || label === url) && /^(https?:\/\/|www\.)/.test(url);
+    const text = bare ? url : `[${label || url}](${url})`;
+    closeLink();
+    edit(() => ({ op: "type", from: l.from, to: l.to, text }), l.existing ? "Link changed" : "Link added");
+  }
+  function removeLink() {
+    const l = linking;
+    if (!l) return;
+    closeLink();
+    edit(() => ({ op: "type", from: l.from, to: l.to, text: l.label }), "Link removed");
+  }
+  function linkKey(e: KeyboardEvent) {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeLink(); }
+    else if (e.key === "Enter") { e.preventDefault(); applyLink(); }
+  }
+
   /** A comment on the selected words (or the word at the caret): typed in the Comments tab. */
   async function startComment() {
     if (!view) return;
@@ -1081,6 +1142,7 @@
     <button title="A drawing made with the shapes, arrows, text and formulas of the slides, as a figure" onclick={insertDrawing}><PenTool />Drawing</button>
     <button title="A table with a caption" onclick={() => insert("table")}><TableIcon />Table</button>
     <button title="Typst markup typeset as it is, with what LaTeX gets in its place" onclick={() => insert("raw")}><Code />Typst</button>
+    <button title="Link the selected words to an address, or change the link the caret is in (Ctrl+K)" onclick={startLink}><LinkIcon />Link</button>
     <button title="Comment on the selected words, or the word at the caret (Ctrl+Alt+M)" onclick={startComment}><MessageSquarePlus />Comment</button>
     <MenuButton label="Contents" icon={ListTree} title="A table of contents, a list of figures or of tables" items={CONTENTS} onpick={(v) => insert(v as "contents" | "figures-list" | "tables-list")} />
     <span class="sep"></span>
@@ -1147,6 +1209,22 @@
       <hr />
       <button role="menuitem" title="Kept in your words on this computer: right in every document" onclick={() => acceptWord(m.word, true)}>Add to dictionary</button>
       <button role="menuitem" title="Right until decker closes" onclick={() => acceptWord(m.word, false)}>Ignore all</button>
+    </div>
+  {/if}
+
+  {#if linking}
+    <div class="find-bar link-bar" role="dialog" aria-label="Link">
+      <div class="line">
+        <input placeholder="Text shown" aria-label="Text shown" bind:value={linking.label} onkeydown={linkKey} />
+      </div>
+      <div class="line">
+        <input bind:this={linkInput} placeholder="Address (https://…, mailto:…)" aria-label="Address" spellcheck="false" bind:value={linking.url} onkeydown={linkKey} />
+      </div>
+      <div class="line">
+        <button onclick={applyLink}>{linking.existing ? "Change" : "Link"}</button>
+        {#if linking.existing}<button onclick={removeLink}>Remove link</button>{/if}
+        <button onclick={closeLink}>Cancel</button>
+      </div>
     </div>
   {/if}
 

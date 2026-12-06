@@ -645,6 +645,22 @@ fn drop_referred(out: &mut [Run], closes: bool) -> bool {
     paren
 }
 
+/// The address of `\url` or `\href` without its escapes (`\%`, `\#`…).
+fn unescape_url(url: &str) -> String {
+    let mut out = String::new();
+    let mut chars = url.chars().peekable();
+    while let Some(c) = chars.next() {
+        match (c, chars.peek()) {
+            ('\\', Some(&next)) if "%#_&~$".contains(next) => {
+                out.push(next);
+                chars.next();
+            }
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
 fn put(out: &mut Vec<Run>, text: &str, bold: bool, italic: bool) {
     if text.is_empty() {
         return;
@@ -866,8 +882,19 @@ impl Reader<'_> {
         }
         if PLAIN.contains(&name) {
             return match s.group() {
-                Some(inner) if matches!(name, "url" | "nolinkurl" | "path") => {
-                    put(out, inner.trim(), b, it);
+                Some(inner) if name == "url" => {
+                    // An address decker links to by itself, or a link to it.
+                    let url = unescape_url(inner.trim());
+                    let bare = matches!(deck_core::paper::links(&url)[..], [deck_core::paper::Linked::Link { source, .. }] if source == url);
+                    match (bare, deck_core::paper::is_url(&url)) {
+                        (true, _) => put(out, &url, b, it),
+                        (false, true) => put(out, &format!("[{url}]({url})"), b, it),
+                        (false, false) => put(out, &url, b, it),
+                    }
+                    s.at
+                }
+                Some(inner) if matches!(name, "nolinkurl" | "path") => {
+                    put(out, &unescape_url(inner.trim()), b, it);
                     s.at
                 }
                 Some(inner) => {
@@ -948,9 +975,20 @@ impl Reader<'_> {
             }
             "href" => {
                 let (Some(address), Some(shown)) = (s.group(), s.group()) else { return after };
-                self.inline_into(shown, b, it, out);
-                if shown.trim() != address.trim() && !address.trim().is_empty() {
-                    put(out, &format!(" ({})", address.trim()), b, it);
+                let url = unescape_url(address.trim()).replace(' ', "%20").replace(')', "%29");
+                if !deck_core::paper::is_url(&url) {
+                    // A path or a place: its text.
+                    self.inline_into(shown, b, it, out);
+                    return s.at;
+                }
+                let mut inner = vec![];
+                self.inline_into(shown, b, it, &mut inner);
+                let label: String = inner.iter().map(|r| r.text.as_str()).collect();
+                let label = label.trim().replace('[', "(").replace(']', ")").replace('\n', " ");
+                if label.is_empty() || label == url {
+                    put(out, &url, b, it);
+                } else {
+                    put(out, &format!("[{label}]({url})"), b, it);
                 }
                 s.at
             }

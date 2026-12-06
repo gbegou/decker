@@ -116,6 +116,10 @@ fills. The **Layout** tab holds the layout: one of
 the built-in ones, or your own page size, margins, columns, font, headings and running
 heads. The outline on the left lists the sections with their pages; a click goes there.
 
+**Links**: select words and press **Link** (Ctrl+K), then type the address (`example.org`
+is taken for `https://example.org`) and Enter. With the caret in a link, Ctrl+K shows its
+text and address to change, or **Remove link** to keep only the text.
+
 **Comments**: select words and press **Comment** (Ctrl+Alt+M; without a selection, the word at
 the caret), then type the comment in the **Comments** tab. The passage is highlighted on the
 page; a click on a comment goes to it, and there it can be answered, edited, resolved
@@ -172,7 +176,8 @@ deck-convert paper-import article.tex -o article/
 `examples/latex-article/article.tex` is an article to try it on. What is read:
 
 - **The text**: sections (starred ones are not numbered) with their labels, paragraphs,
-  bold and italic, lists inside lists, footnotes, accents (`\'e`, `\c{c}`), quotes and dashes.
+  bold and italic, lists inside lists, footnotes, accents (`\'e`, `\c{c}`), quotes and dashes,
+  links (`\href`, `\url`).
   The files the document reads with `\input` and `\include` are read in its place.
 - **Formulas**, converted to Typst: `$…$`, `\(…\)`, `\[…\]`, `equation`, `align`, `gather`,
   `multline`, `eqnarray`, with their labels; `cases`, matrices and aligned lines inside. A
@@ -222,7 +227,8 @@ choose the file, then a folder; the Word file is left as it is and a report list
 to check. From the command line, `deck-convert paper-import report.docx -o report/`. What
 is read:
 
-- **The text**: headings by their level (Word's *Heading 1*, *Heading 2*… or any style with
+- **The text**: links (to web and mail addresses; those to places of the document are its
+  cross-references); headings by their level (Word's *Heading 1*, *Heading 2*… or any style with
   an outline level), numbered when Word numbers them or when their number is typed
   (`2.1 Method`, the number then left to decker); a bold paragraph numbered like a section
   is taken for a heading too, and the report says so; paragraphs with bold, italic, colours and
@@ -382,6 +388,10 @@ closed, is an error.
 - `^[A remark, with $x$ or @eq:one if needed.]` is a footnote: its number in the line, its
   text at the foot of the page (`\footnote{…}` in LaTeX). It stays within one style: making
   part of it bold cuts it.
+- `[the guide](https://example.org/guide)` is a link: its text, going to the address. An
+  address written as it is (`https://example.org`, `www.example.org`) is a link too, without
+  the full stop after it; `mailto:` and `doi:` addresses are linked between brackets. Links
+  are printed in blue; with the caret in one, its address shows.
 - A backslash makes the next character plain: `\*`, `\$`, or `\#` at the start of a line.
 - Two dollar signs in a paragraph would hold a formula between them: write a price as
   `$dollar$5` (the import from LaTeX does it for `\$`).
@@ -566,7 +576,8 @@ document's `fonts/` folder; a font that is not there falls back on the next of
 - **figures, tables and equations** are numbered with Word fields, and each reference in
   the text is a cross-reference field to its target: select all and press F9 in Word to
   renumber after an edit;
-- **footnotes** are real footnotes; lists are Word lists;
+- **footnotes** are real footnotes; lists are Word lists; **links** are Word's hyperlink
+  fields, in the *Hyperlink* style;
 - **the lists of symbols and acronyms** are tables, their symbols Word equations;
 - **a table of contents** (or list of figures, of tables) is Word's own field: it shows the
   headings until Word, opening the file, offers to update the fields and adds the pages;
@@ -594,6 +605,10 @@ of yours. LibreOffice shows stray symbols at the alignment points of multi-line 
 notations (`notations.tex`) and the figures. Compile it with `pdflatex main`, `bibtex main`,
 then `pdflatex main` twice; `--compile` does it for you with the LaTeX installed on the
 computer, and tells what LaTeX stopped on or left unresolved.
+
+Links are `\href{address}{text}` and `\url{address}` with hyperref; with a class that
+does not load it (`jfm`), the text keeps its address in a footnote, `\url` from the url
+package.
 
 The files of the document's `latex` folder are copied beside `main.tex`, with their
 folders: put there what your LaTeX installation lacks, such as the class of a journal

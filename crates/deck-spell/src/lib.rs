@@ -139,6 +139,13 @@ pub fn words(text: &[char], checked: &[bool]) -> Vec<(usize, usize)> {
             }
             continue;
         }
+        // The address of a link, `[label](address)`: to its bracket.
+        if c == ']' && text.get(i + 1) == Some(&'(') {
+            while i < n && text[i] != ')' && !text[i].is_whitespace() {
+                i += 1;
+            }
+            continue;
+        }
         // A web address, to the next space.
         let rest: String = text[i..n.min(i + 8)].iter().collect();
         if rest.starts_with("http://") || rest.starts_with("https://") || rest.starts_with("www.") {
@@ -343,6 +350,7 @@ mod tests {
             ["flow", "of", "or", "LaTeX", "at", "cm", "and"]
         );
         assert_eq!(list("well-known l’eau"), ["well", "known", "l’eau"]);
+        assert_eq!(list("Write [to us](mailto:qwzx@abc.org) now"), ["Write", "to", "us", "now"]);
     }
 
     #[test]

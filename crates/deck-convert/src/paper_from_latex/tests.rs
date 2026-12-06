@@ -522,3 +522,14 @@ fn tables_of_contents_are_blocks() {
     use deck_core::paper::Contents;
     assert_eq!(kinds, vec![Contents::Sections, Contents::Figures, Contents::Tables]);
 }
+
+#[test]
+fn links_are_read() {
+    let import = body(
+        "See \\href{https://x.org/a\\#b\\_c}{the \\emph{guide}}, \\url{https://y.org/p} and \\url{ftp://z.org/f}, \\href{run.pdf}{a file}, \\href{mailto:a@b.org}{mail}.",
+    );
+    assert_eq!(
+        import.paper.blocks[0].text(),
+        "See [the guide](https://x.org/a#b_c), https://y.org/p and [ftp://z.org/f](ftp://z.org/f), a file, [mail](mailto:a@b.org)."
+    );
+}

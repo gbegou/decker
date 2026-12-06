@@ -362,3 +362,28 @@ fn comments_come_back_from_word() {
         assert!(!block.text().chars().any(|c| (0xF0000..=0xFFFFD).contains(&(c as u32))), "{}", block.text());
     }
 }
+
+#[test]
+fn links_are_hyperlink_fields_and_come_back() {
+    let mut paper = Paper::default();
+    paper.paragraph(
+        "Read [the guide](https://x.org/a?b=1&c=2), www.y.org or^[See https://z.org/n.] [mail](mailto:a@b.org).",
+    );
+    let (parts, _) = exported(&paper, "links");
+    let document = text(&parts, "word/document.xml");
+    assert!(document.contains(" HYPERLINK &quot;https://x.org/a?b=1&amp;c=2&quot; "), "{document}");
+    assert!(
+        document.contains(" HYPERLINK &quot;https://www.y.org&quot; ") && document.contains(">www.y.org<"),
+        "{document}"
+    );
+    assert!(text(&parts, "word/footnotes.xml").contains(" HYPERLINK &quot;https://z.org/n&quot; "));
+    assert!(text(&parts, "word/styles.xml").contains("w:styleId=\"Hyperlink\""));
+    let (dir, _) = folders("docx-links-back");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
+    assert_eq!(
+        back.blocks[0].text(),
+        "Read [the guide](https://x.org/a?b=1&c=2), www.y.org or^[See https://z.org/n.] [mail](mailto:a@b.org)."
+    );
+}

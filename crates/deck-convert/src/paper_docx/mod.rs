@@ -23,7 +23,7 @@ use std::path::{Component, Path};
 
 use deck_core::bib::{BibFile, Entry};
 use deck_core::notations::{flat_name, NotationSet};
-use deck_core::paper::{contents_list, BlockKind, Contents, Paper, Running};
+use deck_core::paper::{contents_list, BlockKind, Contents, Linked, Paper, Running};
 use deck_core::{Color, Run};
 
 use crate::paper_latex::text::{inline_math, typst_names};
@@ -508,8 +508,19 @@ impl<'a> Writer<'a> {
             for (math, part) in inline_math(piece) {
                 if math {
                     out += &self.math(&typst_names(part), false);
-                } else {
-                    out += &self.references(part, properties);
+                    continue;
+                }
+                for linked in deck_core::paper::links(part) {
+                    match linked {
+                        Linked::Text(text) => out += &self.references(text, properties),
+                        Linked::Link { label, url, .. } => {
+                            // A `HYPERLINK` field: it needs no relationship, so
+                            // it works in notes and running heads too.
+                            let target = deck_core::paper::link_target(url).replace('"', "%22");
+                            let style = format!("<w:rStyle w:val=\"Hyperlink\"/>{properties}");
+                            out += &Self::field(&xml(&format!("HYPERLINK \"{target}\"")), label.unwrap_or(url), &style);
+                        }
+                    }
                 }
             }
         }

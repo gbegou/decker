@@ -2032,3 +2032,21 @@ mod comment_tests {
         assert!(edited.comment_place(&edited.comments[0]).is_some());
     }
 }
+
+#[cfg(test)]
+mod link_tests {
+    use super::*;
+
+    #[test]
+    fn links_are_kept_as_they_are_written() {
+        let text = "Read [the guide](https://x.org/a_b?c=1&d=*2*), www.y.org and <https://z.org>.";
+        let mut paper = Paper::default();
+        paper.paragraph(text);
+        let markdown = to_markdown(&paper);
+        let back = from_markdown(&markdown).unwrap();
+        assert_eq!(back.blocks[0].text(), text, "{markdown}");
+        // As typed in the file.
+        let typed = from_markdown("A [link](https://x.org) here.\n").unwrap();
+        assert_eq!(typed.blocks[0].text(), "A [link](https://x.org) here.");
+    }
+}

@@ -401,11 +401,11 @@ pub fn links(text: &str) -> Vec<Linked<'_>> {
             continue;
         }
         let rest = &text[i..];
-        let found = if rest.starts_with('[') {
+        let found = if let Some(inner) = rest.strip_prefix('[') {
             // `[label](url)`: the label on one line, the address whole.
-            rest[1..].find(']').and_then(|close| {
-                let label = &rest[1..1 + close];
-                let after = &rest[1 + close + 1..];
+            inner.find(']').and_then(|close| {
+                let label = &inner[..close];
+                let after = &inner[close + 1..];
                 let url = after.strip_prefix('(')?.split(')').next()?;
                 let ok = !label.trim().is_empty() && !label.contains(['\n', '[']) && is_url(url.trim());
                 let len = 1 + close + 1 + 1 + url.len() + 1;
@@ -431,7 +431,7 @@ pub fn links(text: &str) -> Vec<Linked<'_>> {
                 end -= last.len_utf8();
             }
             let url = &rest[..end];
-            (is_url(url) && (!url.starts_with("www.") || url[4..].contains('.'))).then(|| Linked::Link {
+            (is_url(url) && (!url.starts_with("www.") || url[4..].contains('.'))).then_some(Linked::Link {
                 source: url,
                 label: None,
                 url,

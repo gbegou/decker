@@ -400,3 +400,37 @@ fn helpers() {
     let names = [("Smith".to_string(), "2020".to_string(), "smith2020".to_string())];
     assert_eq!(author_year_citations("waves (Smith 2020) carry", &names), "waves @smith2020 carry");
 }
+
+#[test]
+fn links_become_links() {
+    let link = |id: &str, text: &str| format!(r#"<w:hyperlink r:id="{id}" w:history="1">{}</w:hyperlink>"#, r(text));
+    let field = |instruction: &str, shown: &str| {
+        format!(
+            r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> {instruction} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{}<w:r><w:fldChar w:fldCharType="end"/></w:r>"#,
+            r(shown)
+        )
+    };
+    let body = p(
+        "",
+        &[
+            r("Read "),
+            link("rId30", "the guide"),
+            r(", "),
+            link("rId31", "https://y.org/a"),
+            r(", "),
+            field(r#"HYPERLINK "https://z.org/b c" \o "tip""#, "a [field]"),
+            r(" and "),
+            field(r#"HYPERLINK \l "_Toc1""#, "a place"),
+            r("."),
+        ]
+        .concat(),
+    );
+    let rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId30" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://x.org/guide" TargetMode="External"/><Relationship Id="rId31" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://y.org/a" TargetMode="External"/></Relationships>"#;
+    let path = docx("links", &body, &[("word/_rels/document.xml.rels", rels)]);
+    let import = read_docx(&path).unwrap();
+    let text = import.paper.blocks[0].text();
+    assert_eq!(
+        text,
+        "Read [the guide](https://x.org/guide), https://y.org/a, [a (field)](https://z.org/b%20c) and a place."
+    );
+}

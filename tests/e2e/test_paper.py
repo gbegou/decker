@@ -337,6 +337,35 @@ class Writing(PaperTest):
         self.assertIn("[[comments]]", saved)
         self.assertIn('quote = "depth"', saved)
 
+    def test_links_on_words(self):
+        p = self.p
+        para = self.index("paragraph")
+        text = self.text(para)
+        start = text.index("depth")
+        p.click_text(para, start)
+        for _ in range(5):
+            p.chord(SHIFT, RIGHT)
+        p.chord(CTRL, "k")
+        p.settle(0.3)
+        self.assertEqual(p.s.js("return document.querySelector('.link-bar input').value"), "depth")
+        p.type("example.org/tank" + ENTER)
+        p.settle(0.8)
+        linked = self.text(para)
+        self.assertIn("[depth](https://example.org/tank)", linked)
+        self.assertEqual(p.view()["errors"], [])
+        # The caret in it: Ctrl+K changes it, or takes the link away.
+        p.click_text(para, start + 2)
+        p.chord(CTRL, "k")
+        p.settle(0.3)
+        self.assertEqual(p.s.js("return document.querySelectorAll('.link-bar input')[1].value"), "https://example.org/tank")
+        p.button("Remove link")
+        p.settle(0.8)
+        self.assertEqual(self.text(para), text)
+        p.chord(CTRL, "z")
+        p.settle(0.8)
+        p.chord(CTRL, "s")
+        self.assertIn("[depth](https://example.org/tank)", (self.dir / "paper.md").read_text())
+
     def test_appendices_start_at_a_section(self):
         p = self.p
         sections = [i for i, b in enumerate(p.blocks()) if b["kind"] == "heading" and b["level"] == 1 and b["numbered"]]
