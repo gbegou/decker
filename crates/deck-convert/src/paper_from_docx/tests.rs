@@ -335,14 +335,17 @@ fn endnote_and_word_s_own_citations() {
 }
 
 #[test]
-fn charts_are_typst_figures() {
+fn charts_and_smartart_are_typst_figures() {
     let chart = |id: &str| {
         format!(
             r#"<w:r><w:drawing><wp:inline><wp:extent cx="4572000" cy="2743200"/><wp:docPr id="1" name="Chart 1"/><a:graphic><a:graphicData><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="{id}"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"#
         )
     };
-    let body = [p("", &chart("rId20")), p("Caption", &r("Figure 1: Sales.")), p("", &chart("rId21"))].concat();
-    let rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId20" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="charts/chart1.xml"/><Relationship Id="rId21" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="charts/chart2.xml"/></Relationships>"#;
+    let diagram = r#"<w:r><w:drawing><wp:inline><wp:extent cx="4572000" cy="2743200"/><wp:docPr id="3" name="Diagram 3"/><a:graphic><a:graphicData><dgm:relIds xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" r:dm="rId22" r:lo="rId23"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"#;
+    let body =
+        [p("", &chart("rId20")), p("Caption", &r("Figure 1: Sales.")), p("", &chart("rId21")), p("", diagram)].concat();
+    let rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId20" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="charts/chart1.xml"/><Relationship Id="rId21" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="charts/chart2.xml"/><Relationship Id="rId22" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/diagramData" Target="diagrams/data1.xml"/></Relationships>"#;
+    let data = r#"<dgm:dataModel xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><dgm:ptLst><dgm:pt modelId="0" type="doc"><dgm:prSet loTypeId="urn:microsoft.com/office/officeart/2005/8/layout/cycle2"/></dgm:pt><dgm:pt modelId="1"><dgm:t><a:p><a:r><a:t>Measure</a:t></a:r></a:p></dgm:t></dgm:pt><dgm:pt modelId="2"><dgm:t><a:p><a:r><a:t>Model</a:t></a:r></a:p></dgm:t></dgm:pt></dgm:ptLst><dgm:cxnLst><dgm:cxn modelId="3" srcId="0" destId="2" srcOrd="1"/><dgm:cxn modelId="4" srcId="0" destId="1" srcOrd="0"/></dgm:cxnLst></dgm:dataModel>"#;
     let columns = r#"<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart><c:plotArea><c:barChart><c:barDir val="col"/><c:ser><c:cat><c:strLit><c:ptCount val="2"/><c:pt idx="0"><c:v>Q1</c:v></c:pt><c:pt idx="1"><c:v>Q2</c:v></c:pt></c:strLit></c:cat><c:val><c:numLit><c:ptCount val="2"/><c:pt idx="0"><c:v>3</c:v></c:pt><c:pt idx="1"><c:v>5</c:v></c:pt></c:numLit></c:val></c:ser></c:barChart></c:plotArea></c:chart></c:chartSpace>"#;
     let radar = r#"<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart><c:plotArea><c:radarChart/></c:plotArea></c:chart></c:chartSpace>"#;
     let path = docx(
@@ -352,6 +355,7 @@ fn charts_are_typst_figures() {
             ("word/_rels/document.xml.rels", rels),
             ("word/charts/chart1.xml", columns),
             ("word/charts/chart2.xml", radar),
+            ("word/diagrams/data1.xml", data),
         ],
     );
     let import = read_docx(&path).unwrap();
@@ -366,7 +370,15 @@ fn charts_are_typst_figures() {
             _ => None,
         })
         .collect();
-    assert_eq!(figures, vec![("figures/chart1.typ".to_string(), "Sales.".to_string())]);
+    assert_eq!(
+        figures,
+        vec![
+            ("figures/chart1.typ".to_string(), "Sales.".to_string()),
+            ("figures/smartart1.typ".to_string(), String::new())
+        ]
+    );
+    let (_, source) = import.files.iter().find(|(name, _)| name == "figures/smartart1.typ").unwrap();
+    assert!(String::from_utf8_lossy(source).contains("smartart.cycle.basic(([Measure], [Model],)"));
     let (_, source) = import.files.iter().find(|(name, _)| name == "figures/chart1.typ").unwrap();
     assert!(String::from_utf8_lossy(source).contains("(\"Q2\", 5)"));
     assert!(import.warnings.iter().any(|w| w.contains("charts other than")), "{:?}", import.warnings);

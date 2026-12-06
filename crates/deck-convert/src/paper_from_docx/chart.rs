@@ -246,7 +246,7 @@ fn string(text: &str) -> String {
 }
 
 /// Text as Typst markup, its special characters escaped.
-fn markup(text: &str) -> String {
+pub(super) fn markup(text: &str) -> String {
     let mut out = String::new();
     for c in text.chars() {
         if "\\#*_`$<>@[]~/=-+".contains(c) {

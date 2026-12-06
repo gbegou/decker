@@ -208,6 +208,10 @@ is read:
 - **Charts** (columns, bars, lines, areas, points, pies) become figures drawn by Typst,
   `figures/chart1.typ`: their data, title, series names and axis titles are in the file,
   drawn with cetz-plot in decker's colors. Edit the numbers there to change the chart.
+- **SmartArt** becomes a figure too, `figures/smartart1.typ`, with its text and structure:
+  a cycle, a process (across, down, chevrons, bending), a hierarchy (an organization chart)
+  or, for lists and the other layouts, a box for each item with its sub-items. The look of
+  Word's layout is not copied.
 - **Cross-references** (Word's *Insert ▸ Cross-reference*) become `@label`, and the word
   before them goes, as from LaTeX: "see Figure 2" is `see @fig:1`.
 - **Citations of Zotero, Mendeley, EndNote and Word's own manager** become `@key`
@@ -222,8 +226,8 @@ is read:
   paragraph *Abstract*) and the keywords (*Keywords:*, *Index Terms—*).
 - **The layout**: the page, the margins, the columns, the font, its size and the language.
 
-Not read, and reported: other kinds of charts (radar, stock, surface…) and SmartArt
-(paste them as pictures), a table of contents, tracked changes
+Not read, and reported: other kinds of charts (radar, stock, surface…: paste them as
+pictures), a table of contents, tracked changes
 (taken as accepted), EMF and WMF pictures (kept, but to replace by PNG or SVG). A document
 exported to Word by decker comes back with its title block, sections, labels, equations,
 figures and tables.
