@@ -59,7 +59,7 @@ Stages, each merged when it works:
    cross-references, citations, notations. *Done; decker drawings are figures, made and edited with the tools of the slides.*
 4. LaTeX export, checked by compiling it. *Done.*
 5. The preview with LaTeX; layouts imported and exported (Typst templates, LaTeX classes).
-   *Done. A Typst template applied as it is, instead of read into a layout, is to come.*
+   *Done, and a Typst template of one's own typesets the document as it is.*
 6. Two columns, footnotes, appendices, more journal classes. *Done, with the classes of
    Elsevier, APS, IEEE, Springer (LNCS and journals), the AMS and the ACM.*
 7. Word export, then imports. *Done: the Word export with the lists of notations and

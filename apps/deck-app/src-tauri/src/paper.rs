@@ -220,6 +220,10 @@ pub struct PaperView {
     styles: Vec<(&'static str, &'static str)>,
     words: usize,
     warnings: Vec<String>,
+    /// The Typst files of `typst/` a template may be, and why the
+    /// layout's template could not be applied.
+    typst_files: Vec<String>,
+    template_error: Option<String>,
     /// Where the caret goes after an edit, and the other end of the
     /// selection when it keeps one.
     caret: Option<Pos>,
@@ -949,6 +953,8 @@ impl PaperState {
             styles: deck_core::cite::STYLES.to_vec(),
             words,
             warnings: self.warnings.clone(),
+            typst_files: self.typst_files(),
+            template_error: typeset.template_error.clone(),
             ..Default::default()
         };
         self.pages = Some(typeset);
@@ -1163,6 +1169,55 @@ impl PaperState {
         paper.bibliography = Some(deck_core::cite::Bibliography { file: name, style });
         self.reload_engine();
         Ok(keys.len())
+    }
+
+    /// The Typst files of the folder's `typst/` that may be templates.
+    pub fn typst_files(&self) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(self.dir().join("typst"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.ends_with(".typ") && n != deck_core::notations::NOTATIONS_MODULE)
+            .collect();
+        names.sort();
+        names
+    }
+
+    /// Copies a Typst template into the folder's `typst/`, with the other
+    /// Typst files beside it (which it may import), and applies it: the
+    /// document is typeset by its `template` function. Returns the number
+    /// of files copied.
+    pub fn add_template(&mut self, path: &Path) -> Result<usize, String> {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        if !text.contains("template") {
+            return Err(format!(
+                "{} defines no `template` function: decker calls `template.with(title: …, authors: …)` (see Layouts in the manual)",
+                path.display()
+            ));
+        }
+        let dir = self.dir().join("typst");
+        std::fs::create_dir_all(&dir).map_err(err)?;
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).ok_or("not a file")?;
+        let mut copied = 0;
+        if path.parent() != Some(dir.as_path()) {
+            std::fs::write(dir.join(&name), &text).map_err(err)?;
+            copied += 1;
+            let siblings = path.parent().and_then(|p| std::fs::read_dir(p).ok()).into_iter().flatten().flatten();
+            for entry in siblings {
+                let other = entry.path();
+                let typst = other.extension().is_some_and(|e| e == "typ");
+                let target = dir.join(entry.file_name());
+                if typst && other != path && !target.exists() {
+                    std::fs::copy(&other, &target).map_err(err)?;
+                    copied += 1;
+                }
+            }
+        }
+        self.checkpoint("", false);
+        self.paper()?.layout.typst_template = Some(name);
+        self.reload_engine();
+        Ok(copied)
     }
 
     /// The citation style (see `deck_core::cite::STYLES`), or no bibliography for `None`.
@@ -1753,6 +1808,11 @@ pub fn paper_import_bibliography(state: Shared, path: String) -> Result<usize, S
 }
 
 #[tauri::command]
+pub fn paper_add_template(state: Shared, path: String) -> Result<usize, String> {
+    state.lock().map_err(err)?.add_template(Path::new(&path))
+}
+
+#[tauri::command]
 pub fn paper_citation_style(state: Shared, style: Option<String>) -> Result<(), String> {
     state.lock().map_err(err)?.set_citation_style(style)
 }
@@ -2050,6 +2110,29 @@ mod tests {
         // The folder holds a document now: it is not written over.
         assert!(s.import(&tex, &dir).unwrap_err().contains("already holds a document"));
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_typst_template_is_added_and_applied() {
+        let base = std::env::temp_dir().join(format!("decker-paper-template-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("tpl")).unwrap();
+        std::fs::write(base.join("tpl/journal.typ"), "#import \"style.typ\": tint\n#let template(title: none, body) = { set page(width: 300pt, height: 400pt); text(fill: tint)[#title]; body }\n").unwrap();
+        std::fs::write(base.join("tpl/style.typ"), "#let tint = blue\n").unwrap();
+        let report = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/report");
+        let mut s = PaperState::default();
+        s.open(&report).unwrap();
+        s.save(Some(&base.join("doc"))).unwrap();
+        assert_eq!(s.add_template(&base.join("tpl/journal.typ")).unwrap(), 2);
+        let view = s.view(&[], true);
+        assert_eq!(view.typst_files, ["journal.typ", "style.typ"]);
+        assert_eq!(view.template_error, None);
+        assert_eq!((view.pages[0].width, view.pages[0].height), (300.0, 400.0));
+        // Undone, the layout's settings are back.
+        s.undo(false).unwrap();
+        assert!(s.view(&[], true).pages[0].width > 500.0);
+        assert!(s.add_template(&base.join("tpl/style.typ")).unwrap_err().contains("no `template` function"));
+        std::fs::remove_dir_all(base).unwrap();
     }
 
     #[test]

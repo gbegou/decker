@@ -433,6 +433,36 @@ A written Typst template (`-o template.typ`) is usable outside decker:
 #show: template.with(title: [A title], authors: ("A. Author",), abstract: [Text.])
 ```
 
+### Typesetting with your own Typst template
+
+A Typst template can also typeset the document **as it is**, instead of being read into a
+layout: **Layout ▸ Typst template ▸ Add…** copies a `.typ` file (and the Typst files beside
+it, which it may import) into the document's `typst/` folder and applies it; the list picks
+another template of that folder, or none. In `paper.md` it is `typst_template =
+"journal.typ"` under `[layout]`.
+
+The template defines a function `template` that wraps the document, as the written ones do.
+decker calls it with the title block, each argument only if the function takes it:
+
+```typst
+#show: template.with(
+  title: [Waves in a tank],
+  authors: ((name: "Ada Lovelace", affiliations: (1,), email: "ada@example.org",
+             corresponding: true),),
+  affiliations: ([Department of Waves],),
+  abstract: [We measure…],
+  keywords: ("waves", "tanks"),
+  date: [May 2026],
+)
+```
+
+The page view, the PDF and the Typst project use the template; the text is still typed on the
+page. Equations are numbered `(1)` unless the template sets otherwise. A template of another
+shape (other argument names) needs a few lines that call it: write them in a `.typ` file of
+the folder and apply that file. When the template does not compile, the layout's settings
+typeset the document and the Layout tab shows the error. The LaTeX and Word exports keep
+using the layout's settings, which the template does not change.
+
 ### The layout in `paper.md`
 
 `[layout]` holds only the settings that differ from the default layout (A4, 25 mm margins,

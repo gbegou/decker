@@ -140,8 +140,8 @@ pub struct Layout {
     pub latex_class: Option<LatexClass>,
     /// A Typst template of the document's `typst/` folder to apply as it
     /// is (`template.typ`, whose `template` function wraps the document),
-    /// instead of the settings above, for display and PDF. Not applied
-    /// yet: the settings above are used.
+    /// instead of the settings above, for display, PDF and the Typst
+    /// project; the settings stay those of the LaTeX and Word exports.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub typst_template: Option<String>,
 }

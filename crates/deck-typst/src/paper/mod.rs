@@ -50,8 +50,15 @@ pub fn source(paper: &Paper) -> String {
 /// [`source`] with the bibliography keys and the acronyms `@name` may
 /// stand for. The bibliography is printed at the end when a key is cited.
 pub fn source_with(paper: &Paper, names: &Names) -> String {
-    build(paper, names, paper.notations.is_some(), &HashMap::new(), None).text
+    build(paper, names, paper.notations.is_some(), &HashMap::new(), None, &[]).text
 }
+
+/// The key of [`Engine::compile_paper`]'s failures that stands for the
+/// layout's Typst template: no block has this id.
+const TEMPLATE_FAILED: u64 = u64::MAX;
+
+/// The named arguments decker passes a template's function.
+const TEMPLATE_ARGUMENTS: [&str; 6] = ["title", "authors", "affiliations", "abstract", "keywords", "date"];
 
 /// The label a figure's or a table's body carries in the typeset pages,
 /// so that its box is found there.
@@ -687,6 +694,72 @@ impl<'a> Writer<'a> {
     }
 }
 
+impl Writer<'_> {
+    /// The title block as the arguments of a template's function (see
+    /// the contract in [`layout`]), which wraps the rest of the document.
+    fn template_call(&mut self, paper: &Paper, file: &str, dropped: &[String]) {
+        let meta = &paper.meta;
+        let content = |w: &mut Writer, write: &dyn Fn(&mut Writer)| -> String {
+            let start = w.out.len();
+            w.out.push('[');
+            write(w);
+            w.out.push(']');
+            w.out.split_off(start)
+        };
+        let mut arguments: Vec<String> = vec![];
+        if !meta.title.trim().is_empty() {
+            arguments.push(format!("title: {}", content(self, &|w| w.runs(&[Run::plain(&meta.title)]))));
+        }
+        let authors: Vec<String> = meta
+            .authors
+            .iter()
+            .map(|a| {
+                let mut fields = vec![format!("name: {}", string(&a.name))];
+                let marks: Vec<String> = a
+                    .affiliations
+                    .iter()
+                    .filter(|k| **k < meta.affiliations.len())
+                    .map(|k| (k + 1).to_string())
+                    .collect();
+                fields.push(format!("affiliations: ({}{})", marks.join(", "), if marks.len() == 1 { "," } else { "" }));
+                if !a.email.is_empty() {
+                    fields.push(format!("email: {}", string(&a.email)));
+                }
+                if a.corresponding {
+                    fields.push("corresponding: true".into());
+                }
+                format!("({})", fields.join(", "))
+            })
+            .collect();
+        if !authors.is_empty() {
+            arguments.push(format!("authors: ({},)", authors.join(", ")));
+        }
+        if !meta.affiliations.is_empty() {
+            let list: Vec<String> = meta.affiliations.iter().map(|a| content(self, &|w| w.verbatim(a))).collect();
+            arguments.push(format!("affiliations: ({},)", list.join(", ")));
+        }
+        if !meta.abstract_text.trim().is_empty() {
+            arguments.push(format!("abstract: {}", content(self, &|w| w.runs(&[Run::plain(&meta.abstract_text)]))));
+        }
+        if !meta.keywords.is_empty() {
+            let list: Vec<String> = meta.keywords.iter().map(|k| string(k)).collect();
+            arguments.push(format!("keywords: ({},)", list.join(", ")));
+        }
+        if !meta.date.trim().is_empty() {
+            arguments.push(format!("date: {}", content(self, &|w| w.verbatim(&meta.date))));
+        }
+        arguments.retain(|a| !dropped.iter().any(|d| a.starts_with(&format!("{d}: "))));
+        // Equations are numbered unless the template says otherwise.
+        self.out.push_str("#set math.equation(numbering: \"(1)\")\n");
+        self.out.push_str(&format!("#import {}: template as decker-template\n", string(&format!("/{file}"))));
+        if arguments.is_empty() {
+            self.out.push_str("#show: decker-template\n");
+        } else {
+            self.out.push_str(&format!("#show: decker-template.with(\n  {},\n)\n", arguments.join(",\n  ")));
+        }
+    }
+}
+
 /// Writes the document. `notations`: the notation module can be imported.
 /// `failed`: the blocks to show as their source, with the reason.
 fn build(
@@ -695,6 +768,7 @@ fn build(
     notations: bool,
     failed: &HashMap<u64, String>,
     raw: Option<TextPosition>,
+    dropped: &[String],
 ) -> Built {
     // What `@label` can refer to: a numbered thing, the first with that
     // label. A key of the bibliography keeps its name.
@@ -716,8 +790,15 @@ fn build(
     let duplicates: HashSet<u64> =
         paper.blocks.iter().filter(|b| labels.contains(b.label()) && !seen.insert(b.label())).map(|b| b.id).collect();
 
+    // A template of the document's own, unless it failed.
+    let template = paper
+        .layout
+        .typst_template
+        .as_deref()
+        .map(str::trim)
+        .filter(|t| !t.is_empty() && !failed.contains_key(&TEMPLATE_FAILED));
     let mut w = Writer {
-        out: layout::setup(&paper.layout),
+        out: if template.is_some() { String::new() } else { layout::setup(&paper.layout) },
         blocks: Vec::with_capacity(paper.blocks.len()),
         segments: vec![],
         names,
@@ -746,7 +827,10 @@ fn build(
         w.out.push_str(&paper.math_preamble);
         w.out.push('\n');
     }
-    w.title_block(paper);
+    match template {
+        Some(file) => w.template_call(paper, file, dropped),
+        None => w.title_block(paper),
+    }
 
     let mut i = 0;
     while i < paper.blocks.len() {
@@ -860,6 +944,10 @@ pub struct PaperPages {
     /// The blocks Typst could not typeset, shown as their source.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub errors: Vec<BlockError>,
+    /// Why the layout's Typst template could not be applied: the
+    /// layout's settings are, in its place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub template_error: Option<String>,
 }
 
 /// One page.
@@ -1579,6 +1667,7 @@ struct Compiled {
     source: Source,
     built: Built,
     errors: Vec<BlockError>,
+    template_error: Option<String>,
 }
 
 /// How many compilations a memoized result lives unused before it is
@@ -1700,7 +1789,7 @@ impl Engine {
     pub fn paper_source(&self, paper: &Paper) -> String {
         let mut session = self.inner.paper.lock().unwrap_or_else(|e| e.into_inner());
         let (names, notations) = self.names(paper, &mut session);
-        build(paper, &names, notations, &HashMap::new(), None).text
+        build(paper, &names, notations, &HashMap::new(), None, &[]).text
     }
 
     /// A drawing (the text of a `.fig.json` file) as a picture: an SVG
@@ -1768,8 +1857,10 @@ impl Engine {
             binaries.insert(FileId::new(None, VirtualPath::new(drawing_picture(path))), svg.clone());
         }
         let mut failed: HashMap<u64, String> = HashMap::new();
+        // The arguments the template does not take.
+        let mut dropped: Vec<String> = vec![];
         loop {
-            let built = build(paper, &names, notations, &failed, session.raw);
+            let built = build(paper, &names, notations, &failed, session.raw, &dropped);
             let source = match &mut session.source {
                 Some(source) => {
                     source.replace(&built.text);
@@ -1786,10 +1877,11 @@ impl Engine {
             typst::comemo::evict(MEMO_AGE);
             let errors = match result {
                 Ok(document) => {
+                    let template_error = failed.remove(&TEMPLATE_FAILED);
                     let mut errors: Vec<BlockError> =
                         failed.into_iter().map(|(id, message)| BlockError { id, message }).collect();
                     errors.sort_by_key(|e| paper.blocks.iter().position(|b| b.id == e.id));
-                    return Ok(Compiled { document, source, built, errors });
+                    return Ok(Compiled { document, source, built, errors, template_error });
                 }
                 Err(errors) => errors,
             };
@@ -1807,6 +1899,22 @@ impl Engine {
                 }
             }
             if !found {
+                // An argument the template's function does not take: the
+                // template is called without it.
+                let unexpected =
+                    errors.iter().find_map(|e| e.message.strip_prefix("unexpected argument: ").map(str::to_string));
+                if let Some(name) =
+                    unexpected.filter(|n| TEMPLATE_ARGUMENTS.contains(&n.as_str()) && !dropped.contains(n))
+                {
+                    dropped.push(name);
+                    continue;
+                }
+                // The template is set aside, and said to have failed.
+                let templated = paper.layout.typst_template.as_deref().is_some_and(|t| !t.trim().is_empty());
+                if templated && !failed.contains_key(&TEMPLATE_FAILED) {
+                    failed.insert(TEMPLATE_FAILED, crate::describe(&errors));
+                    continue;
+                }
                 return Err(Error::Typst(crate::describe(&errors)));
             }
         }
@@ -1815,7 +1923,9 @@ impl Engine {
     /// Typesets a document: its pages, drawn, and the geometry of its
     /// blocks. The engine remembers the last document typeset: after a
     /// small edit, only what the edit changed is computed again. A
-    /// layout's `typst_template` is not applied yet.
+    /// layout's `typst_template` wraps the document; when it does not
+    /// compile, the layout's settings are used and `template_error` says
+    /// why.
     pub fn typeset_paper(&self, paper: &Paper) -> Result<PaperPages, Error> {
         self.typeset_paper_since(paper, &[])
     }
@@ -1889,7 +1999,7 @@ impl Engine {
         }
         session.svgs.retain(|fingerprint, _| shown.contains(fingerprint));
         timings.svg = start.elapsed();
-        Ok((PaperPages { pages, blocks, errors: compiled.errors }, timings))
+        Ok((PaperPages { pages, blocks, errors: compiled.errors, template_error: compiled.template_error }, timings))
     }
 
     /// The document as a PDF file's bytes.
@@ -2321,6 +2431,68 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn a_typst_template_is_applied_as_it_is() {
+        let dir = folder("template");
+        std::fs::write(
+            dir.join("typst/journal.typ"),
+            r#"#let template(title: none, authors: (), affiliations: (), abstract: none, keywords: (), date: none, body) = {
+  set page(width: 400pt, height: 500pt, margin: 30pt)
+  set heading(numbering: "I.")
+  align(center, text(size: 18pt)[TPL #title])
+  for a in authors [#a.name (#a.affiliations.map(str).join(",")) ]
+  for (i, f) in affiliations.enumerate() [AFF#(i + 1) #f ]
+  if abstract != none [ABS #abstract]
+  [KW #keywords.join("; ")]
+  body
+}
+"#,
+        )
+        .unwrap();
+        let engine = Engine::for_deck_with(&dir, None);
+        let mut paper = Paper::default();
+        paper.meta.title = "Waves $x^2$".into();
+        paper.meta.authors =
+            vec![deck_core::paper::Author { name: "Ada".into(), affiliations: vec![0], ..Default::default() }];
+        paper.meta.affiliations = vec!["Lab".into()];
+        paper.meta.abstract_text = "Short.".into();
+        paper.meta.keywords = vec!["a".into(), "b".into()];
+        paper.layout.typst_template = Some("journal.typ".into());
+        paper.heading(1, "Intro");
+        paper.equation("E = m c^2", "eq:e");
+        paper.paragraph("See @eq:e.");
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert_eq!(pages.template_error, None);
+        assert_eq!((pages.pages[0].width, pages.pages[0].height), (400.0, 500.0));
+        let text = printed(&engine, &paper);
+        for part in ["TPL Waves 𝑥2", "Ada (1)", "AFF1 Lab", "ABS Short.", "KW a; b", "I.Intro", "(1)", "See Equation 1"]
+        {
+            assert!(text.contains(part), "{part:?} in {text}");
+        }
+        // The text is still typed in: every character has its place.
+        check_lines(&pages);
+        // The Typst project carries the template.
+        let files = engine.export_paper_project(&paper, &dir.join("out")).unwrap();
+        assert!(files.contains(&"journal.typ".to_string()), "{files:?}");
+        let main = std::fs::read_to_string(dir.join("out/main.typ")).unwrap();
+        assert!(main.contains("#import \"/journal.typ\": template as decker-template"), "{main}");
+        // A template without some of the arguments is called without them.
+        std::fs::write(dir.join("typst/journal.typ"), "#let template(title: none, body) = { [TPL #title]; body }\n")
+            .unwrap();
+        let engine = Engine::for_deck_with(&dir, None);
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert_eq!(pages.template_error, None);
+        assert!(printed(&engine, &paper).contains("TPL Waves"));
+        // A template that does not compile is set aside, and said to be.
+        std::fs::write(dir.join("typst/journal.typ"), "#let template(..args, body) = { undefined-thing; body }\n")
+            .unwrap();
+        let engine = Engine::for_deck_with(&dir, None);
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert!(pages.template_error.as_deref().is_some_and(|e| e.contains("undefined")), "{:?}", pages.template_error);
+        assert!(printed(&engine, &paper).contains("Intro"));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

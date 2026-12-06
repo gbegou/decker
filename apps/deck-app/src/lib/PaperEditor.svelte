@@ -728,6 +728,13 @@
     await enqueue(async () => { const n = await paper.importBibliography(picked); status = `Bibliography imported: ${n} entr${n > 1 ? "ies" : "y"}`; });
     refresh();
   }
+  /** A Typst template of the user's, copied into the document and applied. */
+  async function addTemplate() {
+    const picked = await openDialog({ multiple: false, title: "A Typst template: a .typ file defining a function `template`", filters: [{ name: "Typst", extensions: ["typ"] }] });
+    if (typeof picked !== "string") return;
+    await enqueue(async () => { const n = await paper.addTemplate(picked); status = `Template applied (${n} file${n === 1 ? "" : "s"} copied)`; });
+    refresh();
+  }
   // ----- the notations -----
   let notations = $state<NotationsInfo | null>(null);
   let notationsOpen = $state(false);
@@ -1185,6 +1192,23 @@
           {#each view.presets as p}<option value={p}>{p}</option>{/each}
         </select>
       </label>
+      <h3>Typst template</h3>
+      <div class="row">
+        <label class="grow" title="A template of the document's typst folder typesets the document instead of the settings below: its function `template` receives the title, authors, affiliations, abstract, keywords and date">Template
+          <select value={l.typst_template ?? ""} onchange={(e) => { const name = e.currentTarget.value; setLayout({ typst_template: name || null }); }}>
+            <option value="">None: the settings below</option>
+            {#each view.typst_files as f}<option value={f}>{f}</option>{/each}
+          </select>
+        </label>
+        <button title="Copy a Typst template (.typ, with the Typst files beside it) into the document and apply it" onclick={addTemplate}>Add…</button>
+      </div>
+      {#if l.typst_template}
+        {#if view.template_error}
+          <p class="bad template-error">The template is not applied: {view.template_error}</p>
+        {:else}
+          <p class="muted">The template sets the page and the text: the settings below are those of the LaTeX and Word exports, and of the page view when the template fails.</p>
+        {/if}
+      {/if}
       <h3>Page</h3>
       <div class="row">
         <label>Width (mm)<input type="number" step="1" value={mm(l.width)} onchange={(e) => setLayout({ width: Number(e.currentTarget.value) * MM })} /></label>
@@ -1368,6 +1392,7 @@
   footer { grid-area: foot; padding: 2px 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; min-height: 26px; display: flex; align-items: center; gap: 12px; }
   .status { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .status.bad { color: #ff8f8f; }
+  .template-error { color: #ff8f8f; white-space: pre-wrap; font-size: 0.85em; }
   .zoom { display: inline-flex; gap: 3px; }
   .zoom button { padding: 1px 8px; min-height: 22px; font-size: 12px; }
   .zoom button.icon { width: 24px; height: 22px; }

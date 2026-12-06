@@ -267,6 +267,39 @@ class Writing(PaperTest):
         p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
         self.assertIn("\\appendix\n", (self.dir / "latex" / "main.tex").read_text())
 
+    def test_a_typst_template_typesets_the_document(self):
+        p = self.p
+        tpl = Path(self.tmp.name) / "tpl"
+        tpl.mkdir()
+        (tpl / "journal.typ").write_text(
+            "#let template(title: none, abstract: none, body) = {\n"
+            "  set page(width: 300pt, height: 420pt, margin: 20pt)\n"
+            "  text(size: 16pt)[JOURNAL #title]\n  body\n}\n")
+        (tpl / "broken.typ").write_text("#let template(..args, body) = { nonsense-call(); body }\n")
+        self.assertEqual(p.s.call("paper_add_template", {"path": str(tpl / "journal.typ")}), 2)
+        p.settle()
+        p.button("Layout")
+        view = p.view()
+        self.assertEqual(view["layout"]["typst_template"], "journal.typ")
+        self.assertEqual((view["pages"][0]["width"], view["pages"][0]["height"]), (300, 420))
+        self.assertIsNone(view.get("template_error"))
+        self.assertEqual(p.s.js("return [...document.querySelectorAll('.panel select')].map(s => s.value)")[1], "journal.typ")
+        # Typing still goes into the text.
+        first = self.index("paragraph")
+        p.click_text(first, 0)
+        p.type("Hi ")
+        self.assertTrue(self.text(first).startswith("Hi "))
+        # A broken template: the layout's settings, and the error in the panel.
+        p.s.js("const el = document.querySelectorAll('.panel select')[1];"
+               "el.value = 'broken.typ'; el.dispatchEvent(new Event('change', {bubbles: true})); return true")
+        p.settle()
+        time.sleep(0.5)
+        view = p.view()
+        self.assertEqual(view["layout"]["typst_template"], "broken.typ")
+        self.assertIn("nonsense-call", view.get("template_error") or "")
+        self.assertIn("not applied", p.s.js("return document.querySelector('.template-error').innerText"))
+        self.assertGreater(view["pages"][0]["width"], 500)
+
     def test_find_and_replace(self):
         p = self.p
         first = self.index("paragraph")

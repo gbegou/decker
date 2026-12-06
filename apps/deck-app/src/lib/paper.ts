@@ -77,6 +77,7 @@ export interface Layout {
   page_numbers: boolean;
   header?: Running;
   footer?: Running;
+  typst_template?: string | null;
   [other: string]: unknown;
 }
 
@@ -99,6 +100,8 @@ export interface PaperView {
   keys: string[];
   words: number;
   warnings: string[];
+  typst_files: string[];
+  template_error?: string | null;
   bibliography: { file: string; style: string } | null;
   /** The citation styles: their Typst name and what to call them. */
   styles: [string, string][];
@@ -188,6 +191,8 @@ export const paper = {
   bibInfo: () => invoke<BibInfo>("paper_bib_info"),
   newBibliography: () => invoke<void>("paper_new_bibliography"),
   importBibliography: (path: string) => invoke<number>("paper_import_bibliography", { path }),
+  /** Copies a Typst template (with the Typst files beside it) into the document and applies it; the number of files copied. */
+  addTemplate: (path: string) => invoke<number>("paper_add_template", { path }),
   /** `null` drops the bibliography (its file stays). */
   citationStyle: (style: string | null) => invoke<void>("paper_citation_style", { style }),
   bibPut: (old: string | null, entry: BibEntry) => invoke<void>("paper_bib_put", { old, entry }),
