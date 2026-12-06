@@ -32,6 +32,7 @@ Click in the text and type.
 | Ctrl+Z, Ctrl+Y | Undo, redo: a word typed is one step |
 | Ctrl+F, Ctrl+H | Find, find and replace |
 | Ctrl+S, Ctrl+Shift+S | Save, save as |
+| Ctrl+Shift+G | Word count |
 
 In the text, `$x^2$` is a formula, `@eq:dispersion` a reference to a labelled block,
 `@key` a citation and `^[A remark.]` a footnote, as in the file (see
@@ -75,6 +76,14 @@ spreadsheet reads them.
 From other programs (Word, a web page, a spreadsheet), titles, lists, tables, bold and
 italic are kept; fonts, sizes, colours and pictures are not, so that the text takes the
 layout of the document. Ctrl+Shift+V pastes the text only.
+
+**Word count**: the status bar shows the pages and the words of the text; a click on it
+(or Ctrl+Shift+G) gives the count by part, in words and characters: the text (headings,
+paragraphs, lists), the abstract, the footnotes, and the captions and tables, the parts
+journals count or leave out as they choose, with those of the selection when there is one.
+A formula in the text counts as one word and a link as its words; display equations, the
+title block and the list of works cited do not count. The numbers of headings, paragraphs,
+equations, figures, tables and citations follow.
 
 **Find and replace** (Ctrl+F, or the magnifying glass): the occurrences are marked on the
 pages as you type what to find, Enter goes to the next one and Shift+Enter to the one

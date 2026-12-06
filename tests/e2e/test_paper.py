@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import decker_app  # noqa: E402
-from decker_app import CTRL, SHIFT  # noqa: E402
+from decker_app import CTRL, ESCAPE, SHIFT  # noqa: E402
 
 APP = os.environ.get("DECKER_APP", str(ROOT / "target" / "debug" / "deck-app"))
 TAB = "\ue004"
@@ -399,6 +399,33 @@ class Writing(PaperTest):
         p.settle(0.8)
         p.chord(CTRL, "s")
         self.assertIn("[depth](https://example.org/tank)", (self.dir / "paper.md").read_text())
+
+    def test_the_word_count(self):
+        p = self.p
+        words = p.view()["words"]
+        self.assertGreater(words, 10)
+        self.assertIn(f"{words} words", p.s.js("return document.querySelector('footer .count').textContent"))
+        # Five words selected: the count shows them with the document's.
+        para = self.index("paragraph")
+        p.click_text(para, 0)
+        p.chord(CTRL, SHIFT, RIGHT)
+        p.chord(CTRL, SHIFT, RIGHT)
+        p.chord(CTRL, SHIFT, "g")
+        p.settle(0.5)
+        rows = p.s.js("return [...document.querySelectorAll('.word-count tbody tr')]"
+                      ".map(r => [...r.children].map(c => c.textContent.trim()))")
+        self.assertEqual(rows[0][0], "Selection")
+        self.assertEqual(rows[0][1], "2")
+        self.assertEqual(rows[1][:2], ["Text", str(words)])
+        p.keys(ESCAPE)
+        p.settle(0.3)
+        self.assertEqual(p.s.js("return document.querySelectorAll('.word-count').length"), 0)
+        # A click on the status bar opens it too; with no selection, the
+        # document's count alone.
+        p.click_text(para, 0)
+        p.s.js("document.querySelector('footer .count').click(); return true")
+        p.settle(0.5)
+        self.assertEqual(p.s.js("return document.querySelector('.word-count tbody tr th').textContent"), "Text")
 
     def test_changes_lost_when_decker_stops_are_recovered(self):
         p = self.p

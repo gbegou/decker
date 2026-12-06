@@ -624,6 +624,27 @@ impl PaperState {
         Ok(copied)
     }
 
+    /// The word count of the document, and of a selection when there is one.
+    pub fn count(&self, from: Option<Pos>, to: Option<Pos>) -> Result<WordCount, String> {
+        let paper = self.paper.as_ref().ok_or("no document is open")?;
+        let selection = match (from, to) {
+            (Some(from), Some(to)) if from != to => {
+                let blocks = paper.fragment(from, to);
+                let part = Paper {
+                    blocks: blocks.into_iter().enumerate().map(|(i, kind)| Block { id: i as u64, kind }).collect(),
+                    ..Paper::default()
+                };
+                let c = part.count();
+                let mut tally = c.text;
+                tally += c.captions_and_tables;
+                tally += c.footnotes;
+                Some(tally)
+            }
+            _ => None,
+        };
+        Ok(WordCount { count: paper.count(), selection })
+    }
+
     fn dir(&self) -> PathBuf {
         self.file.parent().map(Path::to_path_buf).unwrap_or_default()
     }
@@ -1240,8 +1261,8 @@ impl PaperState {
                 page: typeset.block(id).map(|g| g.page).unwrap_or(0),
             })
             .collect();
-        let words =
-            paper.blocks.iter().filter(|b| b.runs().is_some()).map(|b| b.text().split_whitespace().count()).sum();
+        // The words of the text, as the word count tells them.
+        let words = paper.count().text.words;
         let dir = self.dir();
         let language = paper.meta.language.clone();
         let checker = self.spelling.checker(&language);
@@ -2091,6 +2112,19 @@ pub fn paper_drawing(decks: State<Mutex<crate::state::AppState>>) -> Result<Opti
 /// Copies the selection, or a selected block: remembered with what it is
 /// (styles, headings, equations, figures, tables) for pasting here, and
 /// returned as text and HTML for the clipboard.
+/// The word count of the document, and of the selection (its text, captions
+/// and footnotes together).
+#[derive(Debug, Serialize)]
+pub struct WordCount {
+    count: deck_core::paper::count::Count,
+    selection: Option<deck_core::paper::count::Tally>,
+}
+
+#[tauri::command]
+pub fn paper_count(state: Shared, from: Option<Pos>, to: Option<Pos>) -> Result<WordCount, String> {
+    state.lock().map_err(err)?.count(from, to)
+}
+
 #[tauri::command]
 pub fn paper_copy(state: Shared, from: Option<Pos>, to: Option<Pos>, block: Option<u64>) -> Result<Copied, String> {
     state.lock().map_err(err)?.copy(from, to, block)
@@ -2316,6 +2350,20 @@ mod tests {
         decks.dirty = true;
         let (file, deck, dir) = s.drawing(block).unwrap();
         assert!(decks.open_drawing(deck, dir, file).unwrap_err().contains("not saved"));
+    }
+
+    #[test]
+    fn words_are_counted_in_the_document_and_the_selection() {
+        let mut s = state();
+        let p = first_text(&s);
+        let at = Pos::new(p, 0);
+        s.apply(Op::Type { from: at, to: at, text: "Four words $x$ here.^[A note.] ".into() }).unwrap();
+        let all = s.count(None, None).unwrap();
+        assert!(all.selection.is_none());
+        assert_eq!(all.count.footnotes.words, 2);
+        assert_eq!(s.view(&[], false).words, all.count.text.words);
+        let some = s.count(Some(Pos::new(p, 0)), Some(Pos::new(p, 10))).unwrap();
+        assert_eq!(some.selection.unwrap().words, 2, "Four words");
     }
 
     #[test]

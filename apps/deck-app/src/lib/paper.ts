@@ -128,6 +128,30 @@ export interface StyleChange { toggle_bold?: boolean; toggle_italic?: boolean; b
 
 /** A reply to a comment. */
 export interface Reply { text: string; author?: string; date?: string }
+/** Words and characters (spaces included, and not). */
+export interface Tally {
+  words: number;
+  characters: number;
+  characters_no_spaces: number;
+}
+
+/** The word count of a document, by parts, and of the selection when there is one. */
+export interface WordCount {
+  count: {
+    text: Tally;
+    abstract_text: Tally;
+    footnotes: Tally;
+    captions_and_tables: Tally;
+    paragraphs: number;
+    headings: number;
+    equations: number;
+    figures: number;
+    tables: number;
+    citations: number;
+  };
+  selection: Tally | null;
+}
+
 /** A comment on a passage of the text, with where the passage is now (null: its words changed). */
 export interface CommentInfo { quote: string; occurrence?: number; text: string; author?: string; date?: string; replies?: Reply[]; resolved?: boolean; place: Found | null }
 
@@ -245,6 +269,8 @@ export const paper = {
   importLatexNotations: (path: string, options: { language?: string; styles?: string[]; group?: string; acronym_group?: string }) =>
     invoke<{ imported: string[]; review: string[]; skipped: string[] }>("paper_import_latex_notations", { path, options }),
   previewMath: (source: string) => invoke<string>("paper_preview_math", { source }),
+  /** The word count of the document, and of the selection between `from` and `to`. */
+  count: (from: Pos | null, to: Pos | null) => invoke<WordCount>("paper_count", { from, to }),
   /** Copies a selection or a block: remembered for pasting here, and put on the clipboard as HTML and text. */
   copy: async (from: Pos | null, to: Pos | null, block: number | null) => {
     const copied = await invoke<{ text: string; html: string }>("paper_copy", { from, to, block });

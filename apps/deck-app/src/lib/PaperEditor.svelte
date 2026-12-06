@@ -6,7 +6,7 @@
   import { listen } from "@tauri-apps/api/event";
   import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
   import { htmlBlocks } from "./pasteHtml";
-  import { paper, pickImport, type ImportReport, caretOf, selectionRects, type PaperView, type Pos, type BlockGeometry, type BlockInfo, type Op, type Move, type Kind, type Meta, type Layout, type PageRect, type Found } from "./paper";
+  import { paper, pickImport, type ImportReport, caretOf, selectionRects, type PaperView, type Pos, type BlockGeometry, type BlockInfo, type Op, type Move, type Kind, type Meta, type Layout, type PageRect, type Found, type WordCount } from "./paper";
   import MenuButton from "./MenuButton.svelte";
   import Bibliography from "./Bibliography.svelte";
   import NotationManager from "./NotationManager.svelte";
@@ -507,6 +507,7 @@
       if (k === "k") { handled(); return void startLink(); }
       if (k === "i") { handled(); return setStyle("italic"); }
       if (k === "a") { handled(); return selectAll(); }
+      if (k === "g" && e.shiftKey) { handled(); return void showCount(); }
       if (k === "c") { handled(); return void copy(false); }
       if (k === "x") { handled(); return void copy(true); }
       if (k === "v" && e.shiftKey) { handled(); return void pastePlain(); }
@@ -802,6 +803,24 @@
   }
   // ----- links -----
   /** The link being made or changed: `[label](url)` in place of from…to. */
+  let counted = $state<WordCount | null>(null);
+  let countClose = $state<HTMLButtonElement | null>(null);
+  /** The word count of the document and of the selection (Ctrl+Shift+G). */
+  async function showCount() {
+    if (!view) return;
+    const r = range();
+    try {
+      counted = await paper.count(r ? r[0] : null, r ? r[1] : null);
+      setTimeout(() => countClose?.focus(), 0);
+    } catch (e) {
+      status = String(e);
+    }
+  }
+  function closeCount() {
+    counted = null;
+    focusInput();
+  }
+
   let linking = $state<null | { from: Pos; to: Pos; label: string; url: string; existing: boolean }>(null);
   let linkInput = $state<HTMLInputElement | null>(null);
   const LINK = /\[([^\]\n]+)\]\(([^)\s]+)\)/g;
@@ -1589,7 +1608,7 @@
     <span class="status" class:bad={!!view?.error}>{status}</span>
     <span class="grow"></span>
     {#if view}
-      <span>{pages.length} page{pages.length > 1 ? "s" : ""} · {view.words} word{view.words === 1 ? "" : "s"}</span>
+      <button class="count" title="Word count (Ctrl+Shift+G)" onclick={showCount}>{pages.length} page{pages.length > 1 ? "s" : ""} · {view.words} word{view.words === 1 ? "" : "s"}</button>
       <span class="zoom">
         <button class="icon" title="Zoom out" aria-label="Zoom out" onclick={() => (zoom = Math.max(0.4, zoom / 1.15))}><ZoomOut /></button>
         <button title="Fit the page's width in the window" onclick={fitWidth}>Fit</button>
@@ -1634,6 +1653,34 @@
         <div class="row">
           <button class="primary" onclick={() => (imported = null)}>Close</button>
           <button title="The document as the LaTeX of this computer typesets it, to compare" onclick={() => { imported = null; previewLatex(); }}>Preview with LaTeX…</button>
+        </div>
+      </div>
+    </div>
+  {/if}
+  {#if counted}
+    {@const c = counted.count}
+    {@const total = c.text.words + c.abstract_text.words + c.footnotes.words + c.captions_and_tables.words}
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div class="modal" onclick={(e) => { if (e.target === e.currentTarget) closeCount(); }}>
+      <div class="dialog word-count" role="dialog" aria-label="Word count" tabindex="-1" onkeydown={(e) => { if (e.key === "Escape") { e.preventDefault(); closeCount(); } }}>
+        <h3>Word count</h3>
+        <table>
+          <thead><tr><th></th><th>Words</th><th>Characters</th></tr></thead>
+          <tbody>
+            {#if counted.selection}
+              <tr class="selection"><th>Selection</th><td>{counted.selection.words}</td><td>{counted.selection.characters}</td></tr>
+            {/if}
+            <tr><th>Text</th><td>{c.text.words}</td><td>{c.text.characters}</td></tr>
+            <tr><th>Abstract</th><td>{c.abstract_text.words}</td><td>{c.abstract_text.characters}</td></tr>
+            <tr><th>Footnotes</th><td>{c.footnotes.words}</td><td>{c.footnotes.characters}</td></tr>
+            <tr><th>Captions and tables</th><td>{c.captions_and_tables.words}</td><td>{c.captions_and_tables.characters}</td></tr>
+            <tr class="total"><th>All</th><td>{total}</td><td>{c.text.characters + c.abstract_text.characters + c.footnotes.characters + c.captions_and_tables.characters}</td></tr>
+          </tbody>
+        </table>
+        <p class="hint">Characters without spaces in the text: {c.text.characters_no_spaces}. A formula in the text counts as one word; display equations, references lists and the title do not count.</p>
+        <p class="figures">{pages.length} page{pages.length > 1 ? "s" : ""} · {c.headings} heading{c.headings === 1 ? "" : "s"} · {c.paragraphs} paragraph{c.paragraphs === 1 ? "" : "s"} · {c.equations} equation{c.equations === 1 ? "" : "s"} · {c.figures} figure{c.figures === 1 ? "" : "s"} · {c.tables} table{c.tables === 1 ? "" : "s"} · {c.citations} citation{c.citations === 1 ? "" : "s"}</p>
+        <div class="row">
+          <button class="primary" bind:this={countClose} onclick={closeCount}>Close</button>
         </div>
       </div>
     </div>
@@ -1773,6 +1820,16 @@
   .dialog.imported ul { margin: 0; padding-left: 18px; overflow-y: auto; font-size: 13px; }
   .dialog.imported li { margin-bottom: 6px; overflow-wrap: anywhere; }
   .dialog.imported .path { font-family: ui-monospace, monospace; font-size: 12px; overflow-wrap: anywhere; }
+  footer .count { background: none; border: none; color: inherit; font: inherit; padding: 0 4px; cursor: pointer; }
+  footer .count:hover { text-decoration: underline; }
+  .dialog.word-count { width: 420px; }
+  .word-count table { border-collapse: collapse; font-size: 13px; width: 100%; }
+  .word-count th { text-align: left; font-weight: normal; color: var(--muted, inherit); padding: 3px 0; }
+  .word-count td { text-align: right; padding: 3px 0; font-variant-numeric: tabular-nums; }
+  .word-count thead th { text-align: right; font-size: 12px; }
+  .word-count tr.total { border-top: 1px solid var(--border); font-weight: 600; }
+  .word-count tr.selection { font-weight: 600; border-bottom: 1px solid var(--border); }
+  .word-count .hint, .word-count .figures { font-size: 12px; opacity: 0.8; }
   .dialog { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; width: 360px; display: flex; flex-direction: column; gap: 12px; }
   .dialog h3 { margin: 0; font-size: 14px; text-transform: none; letter-spacing: 0; color: var(--fg); }
   .dialog p { margin: 0; }
