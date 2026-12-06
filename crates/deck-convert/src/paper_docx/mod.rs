@@ -984,7 +984,11 @@ impl<'a> Writer<'a> {
                 let (bytes, w, h) = self.drawn(extension, &text, room)?;
                 (bytes, "png", (w, h))
             }
-            _ if name.ends_with(".fig.json") => return Err("decker drawings are not exported to Word yet".into()),
+            _ if name.ends_with(".fig.json") => {
+                let text = std::fs::read_to_string(&source).map_err(|e| e.to_string())?;
+                let (bytes, w, h) = self.drawn("fig.json", &text, column)?;
+                (bytes, "png", (w, h))
+            }
             other => {
                 return Err(format!("Word reads no .{other} picture here (PNG, JPEG, GIF, SVG and Typst figures)"))
             }
@@ -1022,7 +1026,10 @@ impl<'a> Writer<'a> {
     fn drawn(&mut self, extension: &str, text: &str, column: f64) -> Result<(Vec<u8>, f64, f64), String> {
         let layout = &self.paper.layout;
         let engine = self.engine.get_or_insert_with(|| deck_typst::Engine::for_deck(self.dir));
-        let svg = if extension == "typ" {
+        let svg = if extension == "fig.json" {
+            let dir = self.dir;
+            engine.drawing_svg(self.paper, text, |name| std::fs::read(dir.join(name)).ok())?
+        } else if extension == "typ" {
             let defaults = deck_core::TextDefaults { font: layout.font.clone(), size: Some(layout.size), color: None };
             let image = engine
                 .render_figure(&self.paper.math_preamble, text, column.max(72.0), &defaults)

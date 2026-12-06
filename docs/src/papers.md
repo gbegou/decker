@@ -116,7 +116,7 @@ The same from the command line: `deck-convert paper-pdf`, `paper-latex`, `paper-
 report/
   paper.md          the text
   assets/           pictures
-  figures/          Typst figures (drawings made with decker are planned)
+  figures/          drawings made with decker (.fig.json) and Typst figures (.typ)
   typst/            the bibliography (.bib) and Typst modules
   fonts/            optional: .ttf and .otf files usable by name
   notations.toml    optional: notations and acronyms, as in a deck
@@ -226,9 +226,32 @@ closed, is an error.
 
 ### Figures
 
-A figure is a file of the folder: a picture (PNG, JPEG, PDF, SVG) or a Typst source
-(`figures/plot.typ`). Drawings made with decker (`.fig.json`) are planned: for now such a
-figure shows as a frame with its file name.
+A figure is a file of the folder: a picture (PNG, JPEG, PDF, SVG), a Typst source
+(`figures/plot.typ`) or a **drawing** made with decker's shapes (`figures/tank.fig.json`).
+
+A drawing holds what a slide holds (shapes, arrows, text boxes, formulas, pictures) on a
+canvas of its own size, in points:
+
+```json
+{
+  "version": 1,
+  "width": 360.0,
+  "height": 150.0,
+  "elements": [
+    { "type": "shape", "rect": { "x": 40, "y": 30, "w": 280, "h": 90 }, "kind": "rectangle",
+      "stroke": { "color": "#222222", "width": 1.5 } },
+    { "type": "math", "rect": { "x": 156, "y": 80, "w": 20, "h": 20 }, "source": "h" }
+  ]
+}
+```
+
+The elements are those of a slide (see [The deck format](format.md)). The drawing is drawn
+by the renderer of the slides: its text is in the document's font and size unless it sets
+its own, its formulas use the document's notations, and it stays vector in the PDF. Without
+a width, the figure has the size of the canvas (a point of the drawing is a point of the
+page); with one, it is scaled to that share of the text width. `examples/report` has one.
+Drawings are exported with the document: as a PDF for LaTeX, a picture for Word, an SVG
+for the Typst project.
 
 ## Layouts
 
@@ -342,12 +365,11 @@ document's `fonts/` folder; a font that is not there falls back on the next of
 - **citations** are written as text (numbers or author–year, after the bibliography
   style), linked to the list of works cited at the end. They are not tied to a reference
   manager;
-- **pictures** are embedded: PNG, JPEG and GIF as they are, SVG pictures and Typst figures
-  drawn as pictures.
+- **pictures** are embedded: PNG, JPEG and GIF as they are, SVG pictures, Typst figures
+  and drawings made with decker drawn as pictures.
 
 What Word has no place for is said in the export's warnings: raw Typst or LaTeX blocks are
-left out, and a figure whose file cannot be read keeps its place and caption. Drawings
-made with decker (`.fig.json`) are not exported yet. The files are checked by reading
+left out, and a figure whose file cannot be read keeps its place and caption. The files are checked by reading
 them back with pandoc and LibreOffice, not yet with Word itself: tell us what Word makes
 of yours. LibreOffice shows stray symbols at the alignment points of multi-line equations.
 
@@ -364,8 +386,8 @@ then `pdflatex main` twice.
 - **References** are `\ref` with their name (`Section~\ref{…}`), `\eqref` for equations;
   citations are `\cite`, or natbib's `\citep` where the class or the style wants it
   (author–date styles such as APA).
-- **Figures**: PNG, JPEG, PDF and EPS pictures are copied; SVG pictures and Typst figures
-  are converted to PDF (by a `deck-convert` built with Typst).
+- **Figures**: PNG, JPEG, PDF and EPS pictures are copied; SVG pictures, Typst figures and
+  drawings made with decker are converted to PDF (by a `deck-convert` built with Typst).
 - **Classes**: `article` and the standard classes; `jfm` as an example of a journal class
   (title block with `\aff`, natbib). Other class names are written like `article` under their
   name: tell us which ones you use.
@@ -382,4 +404,3 @@ Everything that could not be carried is listed as a warning. A few things to kno
 - A bibliography in Typst's own format (`.yml`) is not listed: BibTeX reads `.bib` files.
 - The font of a styled piece of text (`font="…"`) is not exported, except a monospace one
   (`\texttt`); its color is, and its size as the nearest LaTeX size (`\small`, `\large`…).
-- Drawings made with decker (`.fig.json`) are not exported yet: a frame takes their place.

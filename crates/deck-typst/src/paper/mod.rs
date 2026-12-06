@@ -24,6 +24,7 @@ use typst::foundations::Bytes;
 use typst::layout::{Frame, FrameItem, PagedDocument, Point};
 use typst::syntax::{FileId, Source, Span, SyntaxNode, VirtualPath};
 
+use deck_core::paper::drawing::{drawing_picture, inline_pictures, is_drawing, Drawing};
 use deck_core::paper::{notes, Block, BlockKind, Paper};
 use deck_core::{Align, Run};
 
@@ -507,14 +508,12 @@ impl<'a> Writer<'a> {
                 self.begin(block.id);
                 self.track = false;
                 self.out.push_str("#figure(kind: image, ");
-                if src.ends_with(".fig.json") {
-                    // A decker drawing: drawn by the slide renderer, to come.
-                    self.out.push_str(&format!(
-                        "[#block(width: {}, height: 9em, stroke: 0.5pt + luma(150), inset: 1em)[#align(center + horizon)[#text(fill: luma(100))[",
-                        width.as_deref().unwrap_or("60%")
-                    ));
-                    self.verbatim(src);
-                    self.out.push_str(&format!("]]] {mark}]"));
+                if is_drawing(src) {
+                    // A decker drawing: the picture the slide renderer makes of it.
+                    let picture =
+                        string(&drawing_picture(&format!("/{}", src.trim_start_matches("./").trim_start_matches('/'))));
+                    let width = width.map(|w| format!(", width: {w}")).unwrap_or_default();
+                    self.out.push_str(&format!("[#block[#image({picture}{width})] {mark}]"));
                 } else if src.ends_with(".typ") {
                     let width = width.map(|w| format!("width: {w}")).unwrap_or_default();
                     self.out.push_str(&format!("[#block({width})[#include {path}] {mark}]"));
@@ -1430,6 +1429,9 @@ pub(crate) struct Session {
     svgs: HashMap<u128, String>,
     /// The files of the document's folder its figures may read.
     files: HashMap<String, Loaded>,
+    /// The pictures of the drawings among them, by the drawing's path:
+    /// what they were made from (the file, the notations) and the SVG.
+    drawings: HashMap<String, (u128, Bytes)>,
     /// The keys of the bibliography file, by its name.
     bib_keys: Option<(String, Vec<String>)>,
     /// The acronyms of the notation module.
@@ -1578,6 +1580,17 @@ impl Engine {
         for (id, bytes) in &self.inner.data {
             write(&id.vpath().as_rooted_path().to_string_lossy(), bytes.as_slice())?;
         }
+        {
+            // The drawings as the pictures the source reads.
+            let mut session = self.inner.paper.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(root) = &self.inner.root {
+                session.refresh_files(root);
+            }
+            self.draw(paper, &mut session);
+            for (path, (_, svg)) in &session.drawings {
+                write(&drawing_picture(path), svg.as_slice())?;
+            }
+        }
         if let Some(root) = &self.inner.root {
             for folder in ["assets", "figures", "fonts"] {
                 let mut pending = vec![root.join(folder)];
@@ -1606,6 +1619,52 @@ impl Engine {
         build(paper, &names, notations, &HashMap::new(), None).text
     }
 
+    /// A drawing (the text of a `.fig.json` file) as a picture: an SVG
+    /// that stands alone, its formulas typeset with the document's
+    /// notations, its text in the document's font. `read` gives a file of
+    /// the document's folder (a picture the drawing shows).
+    pub fn drawing_svg(
+        &self,
+        paper: &Paper,
+        text: &str,
+        read: impl Fn(&str) -> Option<Vec<u8>>,
+    ) -> Result<String, String> {
+        let deck = Drawing::from_json(text)?.to_deck(Some(paper));
+        let slide = &deck.slides[0];
+        let svg = deck_core::svg::render_step_still(&deck, slide, slide.last_step(), self);
+        // The canvas is in points: said so, a picture's natural size is the drawing's.
+        let (w, h) = (deck.width, deck.height);
+        let svg =
+            svg.replacen(&format!("width=\"{w}\" height=\"{h}\""), &format!("width=\"{w}pt\" height=\"{h}pt\""), 1);
+        Ok(inline_pictures(&svg, read))
+    }
+
+    /// Draws the drawings of the document's folder that changed.
+    fn draw(&self, paper: &Paper, session: &mut Session) {
+        let files = &session.files;
+        let mut seen = HashSet::new();
+        for (path, loaded) in files.iter().filter(|(path, _)| is_drawing(path)) {
+            seen.insert(path.clone());
+            let Ok(text) = std::str::from_utf8(loaded.bytes.as_slice()) else { continue };
+            let font = paper.layout.font.as_deref().unwrap_or_default();
+            let key = typst::utils::hash128(&(text, &paper.math_preamble, font, paper.layout.size.to_bits()));
+            if session.drawings.get(path).is_some_and(|(k, _)| *k == key) {
+                continue;
+            }
+            let read = |name: &str| files.get(&format!("/{}", name.trim_start_matches('/'))).map(|l| l.bytes.to_vec());
+            match self.drawing_svg(paper, text, read) {
+                Ok(svg) => {
+                    session.drawings.insert(path.clone(), (key, Bytes::new(svg.into_bytes())));
+                }
+                // A file that is no drawing has no picture: its figure says so.
+                Err(_) => {
+                    session.drawings.remove(path);
+                }
+            }
+        }
+        session.drawings.retain(|path, _| seen.contains(path));
+    }
+
     /// Compiles the document. A block Typst refuses (a formula being
     /// typed, a figure whose file is missing) is shown as its source and
     /// reported, and the rest is typeset; an error that belongs to no
@@ -1615,11 +1674,15 @@ impl Engine {
         if let Some(root) = &self.inner.root {
             session.refresh_files(root);
         }
-        let binaries: Binaries = session
+        let mut binaries: Binaries = session
             .files
             .iter()
             .map(|(path, l)| (FileId::new(None, VirtualPath::new(path)), l.bytes.clone()))
             .collect();
+        self.draw(paper, session);
+        for (path, (_, svg)) in &session.drawings {
+            binaries.insert(FileId::new(None, VirtualPath::new(drawing_picture(path))), svg.clone());
+        }
         let mut failed: HashMap<u64, String> = HashMap::new();
         loop {
             let built = build(paper, &names, notations, &failed, session.raw);
@@ -2004,6 +2067,15 @@ mod tests {
         )
         .unwrap();
         std::fs::write(dir.join("figures/plot.typ"), "#rect(width: 3cm, height: 2cm)[drawn by Typst]\n").unwrap();
+        // A drawing 300 × 120 points: a shape and a formula.
+        std::fs::write(
+            dir.join("figures/setup.fig.json"),
+            r#"{"version": 1, "width": 300, "height": 120, "elements": [
+                {"type": "shape", "rect": {"x": 10, "y": 10, "w": 100, "h": 60}},
+                {"type": "math", "rect": {"x": 150, "y": 20, "w": 100, "h": 40}, "source": "x^2"}]}"#,
+        )
+        .unwrap();
+        std::fs::write(dir.join("figures/broken.fig.json"), "{}").unwrap();
         let engine = Engine::for_deck(&dir);
         let mut paper = Paper::default();
         let figure = |src: &str, caption: &str, label: &str, width| BlockKind::Figure {
@@ -2032,7 +2104,7 @@ mod tests {
         let shown = printed(&engine, &paper);
         assert!(shown.contains("See Figure 1, Figure 2 and Figure 3."), "{shown}");
         assert!(shown.contains("Figure 1: The tank.") && shown.contains("drawn by Typst"), "{shown}");
-        assert!(shown.contains("figures/setup.fig.json"), "a drawing is a box with its name for now: {shown}");
+        assert!(text.contains("[#block[#image(\"/figures/setup.fig.svg\")] <dkb-4>]) <fig:drawing>"), "{text}");
         // The missing picture is reported; the rest is typeset.
         assert!(shown.contains("After, see @fig:lost."), "{shown}");
         let pages = engine.typeset_paper(&paper).unwrap();
@@ -2048,9 +2120,28 @@ mod tests {
         assert!(b.lines[0].y > b.rects[0].y + 113.0 && b.chars == 9, "{b:?}");
         let b = pages.block(plot).unwrap();
         assert!(b.rects[0].height > 56.0, "{b:?}");
-        // Without a caption, the caret is at the figure.
+        // Without a caption, the caret is at the figure. The drawing has its own size.
         let b = pages.block(drawing).unwrap();
-        assert!(b.chars == 0 && b.caret(0).is_some() && b.rects[0].height > 90.0, "{b:?}");
+        assert!(b.chars == 0 && b.caret(0).is_some(), "{b:?}");
+        assert!((b.rects[0].width - 300.0).abs() < 1.0 && (b.rects[0].height - 120.0).abs() < 1.0, "{b:?}");
+        // Its picture stands alone, the formula typeset; it follows the file.
+        let read = |_: &str| None;
+        let drawn = std::fs::read_to_string(dir.join("figures/setup.fig.json")).unwrap();
+        let svg = engine.drawing_svg(&paper, &drawn, read).unwrap();
+        assert!(svg.contains("viewBox=\"0 0 300 120\"") && svg.contains("<path"), "{svg}");
+        std::fs::write(dir.join("figures/setup.fig.json"), drawn.replace("\"height\": 120", "\"height\": 90")).unwrap();
+        let again = engine.typeset_paper(&paper).unwrap();
+        assert!((again.block(drawing).unwrap().rects[0].height - 90.0).abs() < 1.0);
+        // A file that is no drawing is reported at its figure.
+        let broken = paper.push(figure("figures/broken.fig.json", "", "", Some(0.5)));
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert!(pages.errors.iter().any(|e| e.id == broken), "{:?}", pages.errors);
+        assert!(engine.drawing_svg(&paper, "{}", read).is_err());
+        // The Typst project has the picture.
+        let out = dir.join("project");
+        let files = engine.export_paper_project(&paper, &out).unwrap();
+        assert!(files.iter().any(|f| f == "figures/setup.fig.svg"), "{files:?}");
+        assert!(std::fs::read_to_string(out.join("figures/setup.fig.svg")).unwrap().starts_with("<svg"));
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -2367,10 +2458,12 @@ mod tests {
     fn the_example_report_is_typeset_from_its_markdown() {
         let text = include_str!("../../../../examples/report/paper.md");
         let paper = deck_core::paper::markdown::from_markdown(text).unwrap();
-        let engine = Engine::new();
+        // With its folder: the drawing of the tank is a file there.
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/report");
+        let engine = Engine::for_deck(&folder);
         let pages = engine.typeset_paper(&paper).unwrap();
         assert!(pages.errors.is_empty(), "{:?}", pages.errors);
-        assert_eq!(pages.pages.len(), 1);
+        assert_eq!(pages.pages.len(), 2);
         assert_eq!(pages.blocks.len(), paper.blocks.len(), "every block has its place");
         check_lines(&pages);
         let shown = printed(&engine, &paper);

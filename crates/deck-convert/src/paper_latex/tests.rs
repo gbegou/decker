@@ -134,7 +134,13 @@ pub(crate) fn folders(name: &str) -> (PathBuf, PathBuf) {
     )
     .unwrap();
     std::fs::write(dir.join("figures/sketch.typ"), "#rect(width: 2cm, height: 1cm)\n").unwrap();
-    std::fs::write(dir.join("figures/drawing.fig.json"), "{}").unwrap();
+    std::fs::write(
+        dir.join("figures/drawing.fig.json"),
+        r#"{"version": 1, "width": 200, "height": 80, "elements": [
+            {"type": "shape", "rect": {"x": 10, "y": 10, "w": 100, "h": 60}},
+            {"type": "image", "rect": {"x": 120, "y": 10, "w": 40, "h": 20}, "src": "assets/tank.png"}]}"#,
+    )
+    .unwrap();
     (dir, base.join("latex"))
 }
 
@@ -265,7 +271,7 @@ fn check_everything(class: &str) -> (String, LatexExport, PathBuf) {
     }
     let mut expected = vec!["main.tex", "refs.bib", "notations.tex", "assets/tank.png"];
     if typst {
-        expected.extend(["assets/plot-svg.pdf", "figures/sketch-typ.pdf"]);
+        expected.extend(["assets/plot-svg.pdf", "figures/sketch-typ.pdf", "figures/drawing-drawing.pdf"]);
     }
     assert_eq!(export.files, expected);
     assert_eq!(std::fs::read(out.join("assets/tank.png")).unwrap(), PNG);
@@ -273,9 +279,9 @@ fn check_everything(class: &str) -> (String, LatexExport, PathBuf) {
     assert!(notations.contains("\\velocity") && notations.contains("\\DeclareAcronym{blqbl}"), "{notations}");
 
     let warned = |what: &str| export.warnings.iter().filter(|w| w.contains(what)).count();
-    for what in
-        ["drawing.fig.json", "missing.png", "anim.gif", "Comic Sans MS", "#circle(radius: 1cm)", "Joseph Fourier"]
-    {
+    // A drawing is drawn with Typst; without it, its place is kept.
+    assert_eq!(warned("drawing.fig.json"), usize::from(!typst), "{:#?}", export.warnings);
+    for what in ["missing.png", "anim.gif", "Comic Sans MS", "#circle(radius: 1cm)", "Joseph Fourier"] {
         assert_eq!(warned(what), 1, "one warning about {what}: {:#?}", export.warnings);
     }
     assert_eq!(warned("plot.svg") + warned("sketch.typ"), if typst { 0 } else { 2 }, "{:#?}", export.warnings);
@@ -313,7 +319,11 @@ fn check_everything(class: &str) -> (String, LatexExport, PathBuf) {
             "\\includegraphics[width=0.80\\linewidth]{assets/tank.png}\n  \\caption{The tank, 50\\% full.}\n  \\label{fig:tank}\n\\end{figure}",
             if typst { "{assets/plot-svg.pdf}" } else { "\\fbox{\\parbox{0.80\\linewidth}{\\centering\\texttt{assets/plot.svg}}}" },
             if typst { "{figures/sketch-typ.pdf}" } else { "\\texttt{figures/sketch.typ}" },
-            "\\texttt{figures/drawing.fig.json}",
+            if typst {
+                "\\includegraphics[width=0.80\\linewidth]{figures/drawing-drawing.pdf}"
+            } else {
+                "\\texttt{figures/drawing.fig.json}"
+            },
             "\\texttt{assets/missing.png}",
             "\\texttt{assets/anim.gif}",
             "\\begin{tabular}{ll}\n    \\toprule\n    Name\\_1 & Share \\\\\n    \\midrule\n    A\\&B & 50\\% \\\\\n    alone &  \\\\\n    \\bottomrule\n  \\end{tabular}",

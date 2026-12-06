@@ -686,12 +686,21 @@ impl Writer<'_> {
                 }
                 BlockKind::Figure { src, caption, label, width } => {
                     let _ = writeln!(out, "\\begin{{figure}}{}\n  \\centering", self.class.float_placement());
+                    let natural = width.is_none();
                     let width = match width.filter(|w| *w > 0.0 && *w < 1.0) {
                         Some(w) => format!("{w:.2}\\linewidth"),
                         None => "\\linewidth".to_string(),
                     };
                     let missing = Err("no file is given for it".to_string());
                     match sources.figures.get(src).unwrap_or(&missing) {
+                        // A drawing or an SVG picture without a width has its own
+                        // size, as on the page, unless the line is narrower.
+                        Ok(file) if natural && (file.ends_with("-drawing.pdf") || file.ends_with("-svg.pdf")) => {
+                            let _ = writeln!(
+                                out,
+                                "  \\sbox0{{\\includegraphics{{{file}}}}}\\ifdim\\wd0>\\linewidth\\includegraphics[width=\\linewidth]{{{file}}}\\else\\usebox0\\fi"
+                            );
+                        }
                         Ok(file) => {
                             let _ = writeln!(out, "  \\includegraphics[width={width}]{{{file}}}");
                         }
@@ -847,7 +856,13 @@ mod figures {
                     self.vector(extension, &text, &path)?;
                     Ok(target)
                 }
-                "fig.json" => Err("decker drawings are not exported to LaTeX yet".into()),
+                "fig.json" => {
+                    let target = target(format!("{}-drawing.pdf", file_stem(stem)));
+                    let path = prepare(&target)?;
+                    let text = std::fs::read_to_string(&source).map_err(|e| e.to_string())?;
+                    self.vector("fig.json", &text, &path)?;
+                    Ok(target)
+                }
                 other => Err(format!("pdfLaTeX includes no .{other} picture (PNG, JPEG, PDF and EPS only)")),
             }
         }
@@ -855,6 +870,9 @@ mod figures {
         /// Writes an SVG picture or a Typst figure as a PDF.
         #[cfg(not(feature = "typst"))]
         fn vector(&mut self, extension: &str, _text: &str, _out: &Path) -> Result<(), String> {
+            if extension == "fig.json" {
+                return Err("this build cannot draw decker drawings (deck-convert's typst feature does)".into());
+            }
             Err(format!(
                 "pdfLaTeX includes no .{extension} file, and this build cannot convert it to PDF (deck-convert's typst feature does)"
             ))
@@ -880,6 +898,13 @@ mod figures {
                     h = image.height
                 );
                 (svg, image.width, image.height)
+            } else if extension == "fig.json" {
+                // A decker drawing: the picture the slide renderer makes of it.
+                let drawing = deck_core::paper::drawing::Drawing::from_json(text)
+                    .map_err(|e| format!("it is not a drawing ({e})"))?;
+                let dir = self.paper_dir;
+                let svg = engine.drawing_svg(self.paper, text, |name| std::fs::read(dir.join(name)).ok())?;
+                (svg, drawing.width, drawing.height)
             } else {
                 let (width, height) = svg_size(text).ok_or("the size of the SVG picture is not known")?;
                 (text.to_string(), width, height)

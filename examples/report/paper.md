@@ -29,6 +29,8 @@ The tank is fitted with:
 - probes every metre, read at 100 Hz;
   - two of them near the beach.
 
+![The tank, of depth $h$: waves travel at speed $c$ from the wavemaker to the beach.](figures/tank.fig.json){#fig:tank}
+
 The frequency and the wavenumber are tied by @eq:dispersion, discussed in @sec:intro.
 
 $$ omega^2 = g k tanh(k h) $$ {#eq:dispersion}

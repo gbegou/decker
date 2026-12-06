@@ -125,11 +125,12 @@ fn everything_is_written_as_word_expects() {
     assert!(parts.contains_key("word/media/image1.png"));
     assert!(document.contains("r:embed=\"rIdImage1\""));
     #[cfg(feature = "typst")]
-    assert!(parts.keys().filter(|k| k.starts_with("word/media/")).count() >= 3, "{:?}", parts.keys());
+    assert_eq!(parts.keys().filter(|k| k.starts_with("word/media/")).count(), 4, "{:?}", parts.keys());
     // What cannot go to Word is said.
     let warnings = report.warnings.join("\n");
     assert!(warnings.contains("missing.png"), "{warnings}");
-    assert!(warnings.contains("fig.json") && warnings.contains("anim.gif"), "{warnings}");
+    assert_eq!(warnings.contains("fig.json"), !cfg!(feature = "typst"), "{warnings}");
+    assert!(warnings.contains("anim.gif"), "{warnings}");
     // The running parts and the numbering.
     assert!(text(&parts, "word/numbering.xml").contains("w:abstractNum"));
     assert!(text(&parts, "word/styles.xml").contains("w:styleId=\"Heading1\""));

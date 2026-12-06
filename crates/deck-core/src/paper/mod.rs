@@ -12,6 +12,7 @@
 //! `@fig:tank`, `@sec:method`).
 
 pub mod clip;
+pub mod drawing;
 pub mod edit;
 pub mod layout;
 pub mod markdown;

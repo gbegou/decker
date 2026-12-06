@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "width": 360.0,
+  "height": 150.0,
+  "elements": [
+    {
+      "type": "shape",
+      "name": "water",
+      "rect": { "x": 40.0, "y": 60.0, "w": 280.0, "h": 60.0 },
+      "kind": "rectangle",
+      "fill": "#CFE3F5"
+    },
+    {
+      "type": "shape",
+      "name": "tank",
+      "rect": { "x": 40.0, "y": 30.0, "w": 280.0, "h": 90.0 },
+      "kind": "rectangle",
+      "stroke": { "color": "#222222", "width": 1.5 }
+    },
+    {
+      "type": "shape",
+      "name": "wavemaker",
+      "rect": { "x": 62.0, "y": 22.0, "w": 6.0, "h": 96.0 },
+      "kind": "rectangle",
+      "fill": "#555555"
+    },
+    {
+      "type": "shape",
+      "name": "beach",
+      "rect": { "x": 250.0, "y": 62.0, "w": 68.0, "h": 56.0 },
+      "kind": "line",
+      "flip": true,
+      "stroke": { "color": "#8A6D3B", "width": 3.0 }
+    },
+    {
+      "type": "shape",
+      "name": "depth",
+      "rect": { "x": 150.0, "y": 62.0, "w": 0.0, "h": 56.0 },
+      "kind": "arrow",
+      "stroke": { "color": "#222222", "width": 1.0 }
+    },
+    {
+      "type": "math",
+      "rect": { "x": 156.0, "y": 80.0, "w": 20.0, "h": 20.0 },
+      "source": "h"
+    },
+    {
+      "type": "shape",
+      "name": "direction",
+      "rect": { "x": 90.0, "y": 48.0, "w": 60.0, "h": 0.0 },
+      "kind": "arrow",
+      "stroke": { "color": "#1F5FA8", "width": 1.5 }
+    },
+    {
+      "type": "math",
+      "rect": { "x": 108.0, "y": 30.0, "w": 24.0, "h": 16.0 },
+      "source": "c",
+      "color": "#1F5FA8"
+    },
+    {
+      "type": "text",
+      "rect": { "x": 20.0, "y": 124.0, "w": 90.0, "h": 22.0 },
+      "paragraphs": [{ "runs": [{ "text": "wavemaker", "size": 9.0 }], "align": "center" }]
+    },
+    {
+      "type": "text",
+      "rect": { "x": 240.0, "y": 124.0, "w": 90.0, "h": 22.0 },
+      "paragraphs": [{ "runs": [{ "text": "beach", "size": 9.0 }], "align": "center" }]
+    }
+  ]
+}

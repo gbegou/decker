@@ -132,6 +132,9 @@ fn read_paper(dir: &Path) -> Paper {
 fn copy_example(to: &Path) {
     std::fs::create_dir_all(to).unwrap();
     std::fs::copy(root().join("examples/report").join(PAPER_FILE), to.join(PAPER_FILE)).unwrap();
+    std::fs::create_dir_all(to.join("figures")).unwrap();
+    let drawing = "figures/tank.fig.json";
+    std::fs::copy(root().join("examples/report").join(drawing), to.join(drawing)).unwrap();
 }
 
 // ------------------------------------------------------- written documents
@@ -146,11 +149,17 @@ fn the_example_report_goes_to_pdf_and_latex() {
     let text = std::fs::read_to_string(report.join(PAPER_FILE)).unwrap();
     let paper = markdown::from_markdown(&text).unwrap();
     assert_eq!(markdown::to_markdown(&paper), text, "the example is in the format the editor saves");
-    assert_eq!(paper.labels(), ["sec:intro", "eq:dispersion", "tab:speeds"]);
+    assert_eq!(paper.labels(), ["sec:intro", "fig:tank", "eq:dispersion", "tab:speeds"]);
 
-    // To LaTeX, in the folder named after the document's.
+    // To LaTeX, in the folder named after the document's: the drawing is
+    // a PDF there when the build can draw it.
     let (out, err) = ok(&["paper-latex", s(&report)]);
-    assert!(out.starts_with("1 files written to ") && err.is_empty(), "{out}{err}");
+    if TYPST {
+        assert!(out.starts_with("2 files written to ") && err.is_empty(), "{out}{err}");
+        assert!(is_pdf(&base.join("report-latex/figures/tank-drawing.pdf")));
+    } else {
+        assert!(out.starts_with("1 files written to ") && err.contains("tank.fig.json"), "{out}{err}");
+    }
     let latex = base.join("report-latex");
     let tex = std::fs::read_to_string(latex.join("main.tex")).unwrap();
     for part in [
@@ -178,14 +187,14 @@ fn the_example_report_goes_to_pdf_and_latex() {
 
     // To a Word file, next to the folder: a package Word opens.
     let (out, err) = ok(&["paper-docx", s(&report)]);
-    assert!(out.starts_with("written to ") && err.is_empty(), "{out}{err}");
+    assert!(out.starts_with("written to ") && err.is_empty() == TYPST, "{out}{err}");
     let docx = std::fs::read(base.join("report.docx")).unwrap();
     assert!(docx.starts_with(b"PK") && docx.len() > 4000);
 
     // To a PDF, next to the folder.
     if TYPST {
         let (out, err) = ok(&["paper-pdf", s(&report)]);
-        assert!(out.starts_with("1 pages written to ") && err.is_empty(), "{out}{err}");
+        assert!(out.starts_with("2 pages written to ") && err.is_empty(), "{out}{err}");
         assert!(is_pdf(&base.join("report.pdf")));
         if let Some(text) = pdf_text(&base.join("report.pdf")) {
             assert!(text.contains("Waves in a tank") && text.contains("Ada Lovelace"), "{text}");
@@ -215,6 +224,11 @@ const BIB: &str = "@article{lamb1932,\n  author = {Lamb, Horace},\n  title = {Hy
 /// bibliography, a picture, a vector picture and a Typst figure.
 fn full_report(report: &Path) {
     copy_example(report);
+    // Without the example's drawing: this report has figures of its own.
+    let text = std::fs::read_to_string(report.join(PAPER_FILE)).unwrap();
+    let kept: Vec<&str> = text.lines().filter(|l| !l.contains("figures/tank.fig.json")).collect();
+    std::fs::write(report.join(PAPER_FILE), kept.join("\n") + "\n").unwrap();
+    std::fs::remove_file(report.join("figures/tank.fig.json")).unwrap();
     for sub in ["typst", "assets", "figures"] {
         std::fs::create_dir_all(report.join(sub)).unwrap();
     }
