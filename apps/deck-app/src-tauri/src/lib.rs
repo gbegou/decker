@@ -46,6 +46,7 @@ mod paper {
         paper_style_info,
         paper_text,
         paper_find,
+        paper_copy,
         paper_export,
         paper_bib_info,
         paper_new_bibliography,
@@ -112,6 +113,13 @@ fn edited(app: &AppHandle) {
 #[tauri::command]
 fn copy_text(clipboard: State<SystemClipboard>, text: String) -> Result<(), String> {
     clipboard.with(|c| c.set_text(text).map_err(err))
+}
+
+/// Puts formatted text on the system clipboard: HTML for the programs
+/// that read it, and the text for the others.
+#[tauri::command]
+fn copy_html(clipboard: State<SystemClipboard>, html: String, text: String) -> Result<(), String> {
+    clipboard.with(|c| c.set_html(html, Some(text)).map_err(err))
 }
 
 /// The text on the system clipboard; empty when it holds none.
@@ -1611,6 +1619,7 @@ pub fn run() {
             stop_presentation,
             monitors,
             copy_text,
+            copy_html,
             clipboard_text,
             kind_of,
             paper::paper_new,
@@ -1627,6 +1636,7 @@ pub fn run() {
             paper::paper_style_info,
             paper::paper_text,
             paper::paper_find,
+            paper::paper_copy,
             paper::paper_export,
             paper::paper_bib_info,
             paper::paper_new_bibliography,

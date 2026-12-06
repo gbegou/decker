@@ -550,6 +550,199 @@ impl Paper {
     }
 }
 
+/// Runs between two offsets, in characters.
+fn slice_runs(runs: &[Run], from: usize, to: usize) -> Vec<Run> {
+    let mut all = runs.to_vec();
+    split_runs(&mut all, to);
+    let mut out = split_runs(&mut all, from);
+    out.retain(|r| !r.text.is_empty());
+    out
+}
+
+/// The kind a block's text goes on with when the block is cut in two.
+fn continued(kind: &BlockKind, runs: Vec<Run>) -> BlockKind {
+    match kind {
+        BlockKind::ListItem { level, ordered, .. } => BlockKind::ListItem { level: *level, ordered: *ordered, runs },
+        BlockKind::Paragraph(p) => BlockKind::Paragraph(Paragraph { runs, align: p.align, bullet: None }),
+        _ => BlockKind::Paragraph(Paragraph { runs, ..Default::default() }),
+    }
+}
+
+fn kind_runs(kind: &BlockKind) -> Vec<Run> {
+    match kind {
+        BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => runs.clone(),
+        BlockKind::Paragraph(p) => p.runs.clone(),
+        _ => vec![],
+    }
+}
+
+fn label_of(kind: &mut BlockKind) -> Option<&mut String> {
+    match kind {
+        BlockKind::Heading { label, .. }
+        | BlockKind::Equation { label, .. }
+        | BlockKind::Figure { label, .. }
+        | BlockKind::Table { label, .. } => Some(label),
+        _ => None,
+    }
+}
+
+/// Copying and pasting pieces of a document with what they are: styles,
+/// headings, lists, equations, figures and tables.
+impl Paper {
+    /// What lies between two places, as blocks: the first and the last cut
+    /// at the selection, those between whole. A selection inside one block
+    /// is one block of its text.
+    pub fn fragment(&self, a: Pos, b: Pos) -> Vec<BlockKind> {
+        let (from, to) = self.ordered(a, b);
+        let (Some((i, start)), Some((j, end))) = (self.clamp(from), self.clamp(to)) else { return vec![] };
+        // The part of a block between two offsets, as running text.
+        let part = |k: usize, x: usize, y: usize| -> BlockKind {
+            let block = &self.blocks[k];
+            let total = block.text().chars().count();
+            if !flows(&block.kind) && x == 0 && y >= total && i != j {
+                return block.kind.clone();
+            }
+            match block.runs() {
+                Some(runs) if flows(&block.kind) => {
+                    let mut kind = block.kind.clone();
+                    if let Body::Runs(r) = body(&mut kind) {
+                        *r = slice_runs(runs, x, y);
+                    }
+                    kind
+                }
+                Some(runs) => BlockKind::Paragraph(Paragraph { runs: slice_runs(runs, x, y), ..Default::default() }),
+                None => {
+                    let text: String = block.text().chars().skip(x).take(y.saturating_sub(x)).collect();
+                    BlockKind::Paragraph(Paragraph::plain(&text))
+                }
+            }
+        };
+        if i == j {
+            return if start == end { vec![] } else { vec![part(i, start, end)] };
+        }
+        let mut out = vec![part(i, start, usize::MAX)];
+        out.extend(self.blocks[i + 1..j].iter().map(|b| b.kind.clone()));
+        out.push(part(j, 0, end));
+        out
+    }
+
+    /// Inserts copied blocks at a place. One block of text goes into the
+    /// line; several split the block they are pasted in: the first joins
+    /// what is before the caret, the last what is after it, the others
+    /// (and equations, figures, tables) are blocks between. Labels already
+    /// taken are renamed. Returns where the caret goes.
+    pub fn insert_fragment(&mut self, at: Pos, mut blocks: Vec<BlockKind>) -> Pos {
+        let Some((i, offset)) = self.clamp(at) else { return at };
+        if blocks.is_empty() {
+            return Pos::new(at.block, offset);
+        }
+        // Labels stay unique: a pasted copy takes a free one of its family.
+        let mut taken: Vec<String> = self.labels().into_iter().map(str::to_string).collect();
+        for kind in &mut blocks {
+            if let Some(label) = label_of(kind) {
+                if !label.is_empty() && taken.contains(label) {
+                    let prefix = label.split(':').next().unwrap_or("ref").to_string();
+                    *label = (1..).map(|n| format!("{prefix}:{n}")).find(|l| !taken.contains(l)).unwrap_or_default();
+                }
+                if !label.is_empty() {
+                    taken.push(label.clone());
+                }
+            }
+        }
+        let target_flows = flows(&self.blocks[i].kind);
+        // One block of text: into the line.
+        if blocks.len() == 1 && flows(&blocks[0]) {
+            let pasted = kind_runs(&blocks[0]);
+            let n = runs_len(&pasted);
+            if target_flows && self.blocks[i].text().is_empty() {
+                // An empty block takes what is pasted as it is: a heading stays a heading.
+                self.blocks[i].kind = blocks.remove(0);
+                return Pos::new(at.block, n);
+            }
+            match body(&mut self.blocks[i].kind) {
+                Body::Runs(runs) => {
+                    let tail = split_runs(runs, offset);
+                    join_runs(runs, pasted);
+                    join_runs(runs, tail);
+                }
+                Body::Source(source) => {
+                    let text: String = pasted.iter().map(|r| r.text.as_str()).collect();
+                    source.insert_str(byte_at(source, offset), &text);
+                }
+            }
+            return Pos::new(at.block, offset + n);
+        }
+        // Next to a block that is not running text: whole blocks after it.
+        if !target_flows {
+            let mut last = Pos::new(at.block, offset);
+            for (k, kind) in (i + 1..).zip(blocks) {
+                let id = self.new_id();
+                let block = Block { id, kind };
+                last = Pos::new(id, if flows(&block.kind) { block.text().chars().count() } else { 0 });
+                self.blocks.insert(k, block);
+            }
+            return last;
+        }
+        let original = self.blocks[i].kind.clone();
+        let tail = match body(&mut self.blocks[i].kind) {
+            Body::Runs(runs) => split_runs(runs, offset),
+            Body::Source(_) => vec![],
+        };
+        let head_empty = self.blocks[i].text().is_empty();
+        let last = blocks.pop().expect("several blocks");
+        let mut rest = blocks.into_iter();
+        let mut k = i + 1;
+        let mut drop_head = false;
+        match rest.next() {
+            Some(first) if flows(&first) => {
+                if head_empty {
+                    self.blocks[i].kind = first;
+                } else if let Body::Runs(runs) = body(&mut self.blocks[i].kind) {
+                    join_runs(runs, kind_runs(&first));
+                }
+            }
+            Some(first) => {
+                drop_head = head_empty;
+                let id = self.new_id();
+                self.blocks.insert(k, Block { id, kind: first });
+                k += 1;
+            }
+            None => drop_head = head_empty && !flows(&last),
+        }
+        for kind in rest {
+            let id = self.new_id();
+            self.blocks.insert(k, Block { id, kind });
+            k += 1;
+        }
+        let caret = if flows(&last) {
+            // The last block goes on with what was after the caret.
+            let mut kind = last;
+            let n = runs_len(&kind_runs(&kind));
+            if let Body::Runs(runs) = body(&mut kind) {
+                join_runs(runs, tail);
+            }
+            let id = self.new_id();
+            self.blocks.insert(k, Block { id, kind });
+            Pos::new(id, n)
+        } else {
+            let id = self.new_id();
+            self.blocks.insert(k, Block { id, kind: last });
+            k += 1;
+            if !tail.is_empty() || k >= self.blocks.len() || !flows(&self.blocks[k].kind) {
+                let id = self.new_id();
+                self.blocks.insert(k, Block { id, kind: continued(&original, tail) });
+                Pos::new(id, 0)
+            } else {
+                Pos::new(self.blocks[k].id, 0)
+            }
+        };
+        if drop_head {
+            self.blocks.remove(i);
+        }
+        caret
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -564,6 +757,90 @@ mod tests {
         let a = p.paragraph("First paragraph.");
         let b = p.paragraph("Second one.");
         (p, h, a, b)
+    }
+
+    #[test]
+    fn a_fragment_is_cut_at_the_selection() {
+        let (mut p, h, a, b) = paper();
+        p.style(Pos::new(a, 0), Pos::new(a, 5), &StyleChange { bold: Some(true), ..Default::default() });
+        let e = p.equation("x = 1", "eq:x");
+        // Inside one block: its text, with its styles.
+        let one = p.fragment(Pos::new(a, 3), Pos::new(a, 9));
+        assert_eq!(one.len(), 1);
+        let BlockKind::Paragraph(q) = &one[0] else { panic!() };
+        assert_eq!(
+            q.runs.iter().map(|r| (r.text.as_str(), r.bold)).collect::<Vec<_>>(),
+            [("st", true), (" par", false)]
+        );
+        assert!(p.fragment(Pos::new(a, 3), Pos::new(a, 3)).is_empty());
+        // Across blocks: the ends are cut, the kinds kept.
+        let many = p.fragment(Pos::new(h, 2), Pos::new(b, 6));
+        assert_eq!(many.len(), 3);
+        assert!(
+            matches!(&many[0], BlockKind::Heading { level: 1, runs, .. } if runs.len() == 1 && runs[0].text == "tle")
+        );
+        assert!(matches!(&many[2], BlockKind::Paragraph(q) if q.text() == "Second"));
+        // An equation between is whole; one at the end, wholly selected, too.
+        let with = p.fragment(Pos::new(b, 7), Pos::new(e, 5));
+        assert!(matches!(&with[1], BlockKind::Equation { source, label, .. } if source == "x = 1" && label == "eq:x"));
+        // Part of an equation's source is text.
+        let part = p.fragment(Pos::new(e, 0), Pos::new(e, 1));
+        assert!(matches!(&part[0], BlockKind::Paragraph(q) if q.text() == "x"));
+    }
+
+    #[test]
+    fn pasting_a_fragment() {
+        let (mut p, h, a, b) = paper();
+        p.style(Pos::new(a, 0), Pos::new(a, 5), &StyleChange { bold: Some(true), ..Default::default() });
+        // One block of text goes into the line, with its style.
+        let word = p.fragment(Pos::new(a, 0), Pos::new(a, 5));
+        let at = p.insert_fragment(Pos::new(b, 7), word);
+        assert_eq!(at, Pos::new(b, 12));
+        assert_eq!(p.block(b).unwrap().text(), "Second Firstone.");
+        assert!(p.block(b).unwrap().runs().unwrap().iter().any(|r| r.bold && r.text == "First"));
+        // Several blocks split the one they are pasted in.
+        let two = p.fragment(Pos::new(h, 0), Pos::new(a, 5));
+        let at = p.insert_fragment(Pos::new(b, 6), two);
+        assert_eq!(texts(&p), ["Title", "First paragraph.", "SecondTitle", "First Firstone."]);
+        assert_eq!(at, Pos::new(p.blocks[3].id, 5));
+        assert!(matches!(p.blocks[2].kind, BlockKind::Paragraph(_)), "the block pasted in keeps its kind");
+        // In an empty block, the first pasted block keeps its kind.
+        let end = Pos::new(p.blocks[3].id, 15);
+        let empty = p.split_block(end);
+        let heading = p.fragment(Pos::new(h, 0), Pos::new(a, 0));
+        assert_eq!(heading.len(), 2);
+        let at = p.insert_fragment(empty, heading);
+        assert!(matches!(p.block(empty.block).unwrap().kind, BlockKind::Heading { .. }));
+        assert_eq!(p.block(at.block).unwrap().text(), "");
+        assert_eq!(at.offset, 0);
+    }
+
+    #[test]
+    fn pasted_blocks_keep_their_kind_and_free_labels() {
+        let (mut p, _, a, b) = paper();
+        let e = p.equation("x = 1", "eq:x");
+        let copy = vec![p.block(e).unwrap().kind.clone()];
+        // An equation pasted in a paragraph splits it; its label is renamed.
+        let at = p.insert_fragment(Pos::new(a, 5), copy.clone());
+        assert_eq!(texts(&p), ["Title", "First", "x = 1", " paragraph.", "Second one.", "x = 1"]);
+        assert_eq!(at, Pos::new(p.blocks[3].id, 0));
+        assert_eq!(p.labels(), ["eq:1", "eq:x"]);
+        // At the end of a paragraph followed by text, no empty block is left.
+        let at = p.insert_fragment(Pos::new(p.blocks[3].id, 11), copy.clone());
+        assert_eq!(texts(&p), ["Title", "First", "x = 1", " paragraph.", "x = 1", "Second one.", "x = 1"]);
+        assert_eq!(at, Pos::new(b, 0));
+        // At the start of a block, it comes before it.
+        p.insert_fragment(Pos::new(b, 0), copy.clone());
+        assert_eq!(texts(&p)[4..], ["x = 1", "x = 1", "Second one.", "x = 1"]);
+        // Next to another equation, after it; at the very end a paragraph follows.
+        let last = p.blocks.last().unwrap().id;
+        let at = p.insert_fragment(Pos::new(last, 0), copy);
+        assert_eq!(p.blocks.len(), 9);
+        assert_eq!(at.block, p.blocks[8].id);
+        assert_eq!(p.labels().len(), 5);
+        let mut labels = p.labels();
+        labels.dedup();
+        assert_eq!(labels.len(), 5);
     }
 
     #[test]

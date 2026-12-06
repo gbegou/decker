@@ -1,3 +1,4 @@
+import type { Pasted } from "./pasteHtml";
 // Written documents: the calls to the Rust side and what they return.
 // The pages are typeset by Typst after every edit; the geometry of the
 // blocks (lines of characters with their x positions) places the caret.
@@ -119,6 +120,7 @@ export type Op =
   | { op: "caption"; block: number; text: string }
   | { op: "meta"; meta: Meta }
   | { op: "layout"; layout: Layout }
+  | { op: "paste"; from: Pos; to: Pos; after?: number | null; text: string; blocks?: Pasted[]; plain?: boolean }
   | { op: "replace"; query: string; with: string; case: boolean; only: Found | null }
   | { op: "preset"; name: string };
 
@@ -164,6 +166,11 @@ export const paper = {
   importLatexNotations: (path: string, options: { language?: string; styles?: string[]; group?: string; acronym_group?: string }) =>
     invoke<{ imported: string[]; review: string[]; skipped: string[] }>("paper_import_latex_notations", { path, options }),
   previewMath: (source: string) => invoke<string>("paper_preview_math", { source }),
+  /** Copies a selection or a block: remembered for pasting here, and put on the clipboard as HTML and text. */
+  copy: async (from: Pos | null, to: Pos | null, block: number | null) => {
+    const copied = await invoke<{ text: string; html: string }>("paper_copy", { from, to, block });
+    await invoke<void>("copy_html", copied);
+  },
   copyText: (text: string) => invoke<void>("copy_text", { text }),
   clipboardText: () => invoke<string>("clipboard_text"),
   /** What a path opens as. */

@@ -48,6 +48,91 @@ pub struct PaperState {
     redo: Vec<Paper>,
     last_edit: Option<String>,
     warnings: Vec<String>,
+    /// What was last copied here: its plain text, as the clipboard has
+    /// it, and its blocks. Pasting that text pastes the blocks.
+    clip: Option<(String, Vec<BlockKind>)>,
+}
+
+/// A block of formatted text pasted from another program, read from the
+/// clipboard's HTML by the window.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Pasted {
+    Paragraph {
+        runs: Vec<PastedRun>,
+    },
+    Heading {
+        level: u8,
+        runs: Vec<PastedRun>,
+    },
+    ListItem {
+        #[serde(default)]
+        level: u8,
+        #[serde(default)]
+        ordered: bool,
+        runs: Vec<PastedRun>,
+    },
+    Table {
+        rows: Vec<Vec<String>>,
+        #[serde(default)]
+        header: bool,
+    },
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct PastedRun {
+    text: String,
+    #[serde(default)]
+    bold: bool,
+    #[serde(default)]
+    italic: bool,
+}
+
+impl Pasted {
+    fn into_kind(self) -> BlockKind {
+        let runs = |runs: Vec<PastedRun>| -> Vec<Run> {
+            runs.into_iter()
+                .filter(|r| !r.text.is_empty())
+                .map(|r| Run { bold: r.bold, italic: r.italic, ..Run::plain(r.text) })
+                .collect()
+        };
+        match self {
+            Pasted::Paragraph { runs: r } => BlockKind::Paragraph(Paragraph { runs: runs(r), ..Default::default() }),
+            Pasted::Heading { level, runs: r } => {
+                // A heading's own weight is not a style of its text.
+                let plain = runs(r).into_iter().map(|r| Run { bold: false, ..r }).collect();
+                BlockKind::Heading { level: level.clamp(1, 3), runs: plain, numbered: true, label: String::new() }
+            }
+            Pasted::ListItem { level, ordered, runs: r } => {
+                BlockKind::ListItem { level: level.min(5), ordered, runs: runs(r) }
+            }
+            Pasted::Table { rows, header } => {
+                let columns = rows.iter().map(Vec::len).max().unwrap_or(1).max(1);
+                let rows = rows
+                    .into_iter()
+                    .map(|row| {
+                        let mut cells: Vec<Vec<Run>> = row.into_iter().map(|t| vec![Run::plain(t)]).collect();
+                        cells.resize(columns, vec![Run::plain("")]);
+                        cells
+                    })
+                    .collect();
+                BlockKind::Table { rows, header, caption: vec![], label: String::new() }
+            }
+        }
+    }
+}
+
+/// What a copy puts on the clipboard.
+#[derive(Debug, Clone, Serialize)]
+pub struct Copied {
+    text: String,
+    html: String,
+}
+
+/// Text as the clipboard may give it back: line ends and the last line
+/// break do not tell two texts apart.
+fn clipboard_form(text: &str) -> String {
+    text.replace("\r\n", "\n").replace('\r', "\n").trim_end_matches('\n').to_string()
 }
 
 /// What the window shows of a block besides its drawing.
@@ -206,6 +291,21 @@ pub enum Op {
     Layout {
         layout: Layout,
     },
+    /// Pastes over the selection (`from` = `to` for none), or after the
+    /// block `after`. The text of the last copy made here pastes what was
+    /// copied, as it was; else `blocks`, the formatted text read from the
+    /// clipboard's HTML; else the text. `plain` pastes the text only.
+    Paste {
+        from: Pos,
+        to: Pos,
+        #[serde(default)]
+        after: Option<u64>,
+        text: String,
+        #[serde(default)]
+        blocks: Vec<Pasted>,
+        #[serde(default)]
+        plain: bool,
+    },
     /// Replaces the occurrences of a text: the one at `only`, or all.
     Replace {
         query: String,
@@ -320,6 +420,24 @@ fn word_bounds(text: &str, offset: usize) -> (usize, usize) {
 }
 
 impl PaperState {
+    pub fn copy(&mut self, from: Option<Pos>, to: Option<Pos>, block: Option<u64>) -> Result<Copied, String> {
+        let paper = self.paper.as_ref().ok_or("no document is open")?;
+        let blocks = match (block, from, to) {
+            (Some(id), ..) => paper.block(id).map(|b| vec![b.kind.clone()]).unwrap_or_default(),
+            (None, Some(from), Some(to)) => paper.fragment(from, to),
+            _ => vec![],
+        };
+        if blocks.is_empty() {
+            return Err("nothing is selected".into());
+        }
+        let copied = Copied {
+            text: deck_core::paper::clip::fragment_text(&blocks),
+            html: deck_core::paper::clip::fragment_html(&blocks),
+        };
+        self.clip = Some((copied.text.clone(), blocks));
+        Ok(copied)
+    }
+
     fn dir(&self) -> PathBuf {
         self.file.parent().map(Path::to_path_buf).unwrap_or_default()
     }
@@ -483,6 +601,7 @@ impl PaperState {
         if label.is_empty() {
             self.last_edit = None;
         }
+        let clip = self.clip.clone();
         let paper = self.paper()?;
         let mut out = (None, None, None);
         match op {
@@ -608,6 +727,48 @@ impl PaperState {
             }
             Op::Meta { meta } => paper.meta = meta,
             Op::Layout { layout } => paper.layout = layout,
+            Op::Paste { from, to, after, text, blocks, plain } => {
+                let own = clip.filter(|(copied, _)| !plain && clipboard_form(copied) == clipboard_form(&text));
+                let mut pasted: Vec<BlockKind> = match own {
+                    Some((_, blocks)) => blocks,
+                    None if plain => vec![],
+                    None => blocks.into_iter().map(Pasted::into_kind).collect(),
+                };
+                // Next to a selected block, text is paragraphs of its own.
+                let at = match after {
+                    Some(block) => {
+                        if pasted.is_empty() {
+                            pasted = clipboard_form(&text)
+                                .split('\n')
+                                .map(|line| BlockKind::Paragraph(Paragraph::plain(line)))
+                                .collect();
+                        }
+                        // In a new block after it, which takes what is pasted.
+                        let id = paper.insert_block(Some(block), BlockKind::Paragraph(Paragraph::plain("")));
+                        Pos::new(id, 0)
+                    }
+                    None if from == to => from,
+                    None => paper.delete_range(from, to),
+                };
+                let text_kind = |kind: &BlockKind| {
+                    matches!(kind, BlockKind::Paragraph(_) | BlockKind::Heading { .. } | BlockKind::ListItem { .. })
+                };
+                // A lone equation, figure or table is selected once pasted.
+                let lone = pasted.len() == 1 && !text_kind(&pasted[0]);
+                let end = if pasted.is_empty() {
+                    paper.insert_text(at, &clipboard_form(&text))
+                } else {
+                    paper.insert_fragment(at, pasted)
+                };
+                let before = paper.index_of(end.block).and_then(|i| i.checked_sub(1)).map(|i| paper.blocks[i].id);
+                if paper.block(end.block).is_some_and(|b| !text_kind(&b.kind)) {
+                    out.2 = Some(end.block);
+                } else if let (true, Some(block)) = (lone, before) {
+                    out.2 = Some(block);
+                } else {
+                    out.0 = Some(end);
+                }
+            }
             Op::Replace { query, with, case, only } => {
                 paper.replace(&query, &with, case, only);
             }
@@ -1235,6 +1396,14 @@ pub fn paper_style_info(state: Shared, from: Pos, to: Pos) -> Result<StyleInfo, 
     Ok(s.paper.as_ref().map(|p| p.style_info(from, to)).unwrap_or_default())
 }
 
+/// Copies the selection, or a selected block: remembered with what it is
+/// (styles, headings, equations, figures, tables) for pasting here, and
+/// returned as text and HTML for the clipboard.
+#[tauri::command]
+pub fn paper_copy(state: Shared, from: Option<Pos>, to: Option<Pos>, block: Option<u64>) -> Result<Copied, String> {
+    state.lock().map_err(err)?.copy(from, to, block)
+}
+
 /// Where a text occurs in the document.
 #[tauri::command]
 pub fn paper_find(state: Shared, query: String, case: Option<bool>) -> Result<Vec<Found>, String> {
@@ -1350,6 +1519,80 @@ pub fn paper_bib_merge(state: Shared, text: String) -> Result<Vec<String>, Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn copy_and_paste_keep_what_is_copied() {
+        let mut s = state();
+        let p = first_text(&s);
+        let at = Pos::new(p, 0);
+        s.apply(Op::Type { from: at, to: at, text: "Some bold words".into() }).unwrap();
+        let change = StyleChange { bold: Some(true), ..Default::default() };
+        s.apply(Op::Style { from: Pos::new(p, 5), to: Pos::new(p, 9), change }).unwrap();
+        let texts = |s: &PaperState| s.paper.as_ref().unwrap().blocks.iter().map(Block::text).collect::<Vec<_>>();
+        let before = texts(&s).len();
+        // Copied text carries its style, to this document and to others.
+        let copied = s.copy(Some(Pos::new(p, 5)), Some(Pos::new(p, 15)), None).unwrap();
+        assert_eq!((copied.text.as_str(), copied.html.as_str()), ("bold words", "<p><b>bold</b> words</p>"));
+        let end = Pos::new(p, 15);
+        let paste = |text: &str, at: Pos, plain: bool| Op::Paste {
+            from: at,
+            to: at,
+            after: None,
+            text: text.into(),
+            blocks: vec![],
+            plain,
+        };
+        // The clipboard gives the text back with its own line ends.
+        let (caret, ..) = s.apply(paste("bold words\r\n", end, false)).unwrap();
+        assert_eq!(caret, Some(Pos::new(p, 25)));
+        let runs = s.paper.as_ref().unwrap().block(p).unwrap().runs().unwrap().to_vec();
+        assert_eq!(runs.iter().filter(|r| r.bold).map(|r| r.text.as_str()).collect::<Vec<_>>(), ["bold", "bold"]);
+        // As plain text, without it.
+        s.apply(paste("bold words", Pos::new(p, 25), true)).unwrap();
+        let runs = s.paper.as_ref().unwrap().block(p).unwrap().runs().unwrap().to_vec();
+        assert_eq!(runs.iter().filter(|r| r.bold).count(), 2);
+        // Another text on the clipboard is typed in, lines as paragraphs.
+        s.apply(paste("one\ntwo", Pos::new(p, 0), false)).unwrap();
+        assert_eq!(texts(&s).len(), before + 1);
+        // Formatted text from another program: headings, lists and tables.
+        let run = |text: &str, bold: bool| PastedRun { text: text.into(), bold, italic: false };
+        let blocks = vec![
+            Pasted::Heading { level: 5, runs: vec![run("Title", true)] },
+            Pasted::ListItem { level: 1, ordered: true, runs: vec![run("item", false)] },
+            Pasted::Table { rows: vec![vec!["a".into(), "b".into()], vec!["c".into()]], header: true },
+            Pasted::Paragraph { runs: vec![run("end", true)] },
+        ];
+        let last = s.paper.as_ref().unwrap().blocks.last().unwrap().id;
+        let n = s.paper.as_ref().unwrap().len_of(last);
+        // In an empty paragraph, so that the heading stays one.
+        let (empty, ..) = s.apply(Op::Enter { from: Pos::new(last, n), to: Pos::new(last, n) }).unwrap();
+        let empty = empty.unwrap();
+        let op = Op::Paste { from: empty, to: empty, after: None, text: "ignored".into(), blocks, plain: false };
+        let (caret, ..) = s.apply(op).unwrap();
+        let paper = s.paper.as_ref().unwrap();
+        let kinds: Vec<&BlockKind> = paper.blocks.iter().rev().take(4).rev().map(|b| &b.kind).collect();
+        assert!(matches!(kinds[0], BlockKind::Heading { level: 3, runs, .. } if !runs[0].bold), "{kinds:?}");
+        assert!(matches!(kinds[1], BlockKind::ListItem { level: 1, ordered: true, .. }), "{kinds:?}");
+        assert!(matches!(kinds[2], BlockKind::Table { rows, header: true, .. } if rows[1].len() == 2), "{kinds:?}");
+        assert!(matches!(kinds[3], BlockKind::Paragraph(q) if q.text() == "end" && q.runs[0].bold), "{kinds:?}");
+        assert_eq!(caret.map(|c| c.offset), Some(3));
+        // A selected block is copied whole and pasted after another.
+        let table = paper.blocks.iter().find(|b| matches!(b.kind, BlockKind::Table { .. })).unwrap().id;
+        let copied = s.copy(None, None, Some(table)).unwrap();
+        assert_eq!(copied.text, "a\tb\nc\t");
+        let count = texts(&s).len();
+        let op =
+            Op::Paste { from: at, to: at, after: Some(table), text: copied.text.clone(), blocks: vec![], plain: false };
+        let (_, _, select) = s.apply(op).unwrap();
+        let paper = s.paper.as_ref().unwrap();
+        assert_eq!(paper.blocks.len(), count + 1);
+        let i = paper.index_of(table).unwrap();
+        assert!(matches!(paper.blocks[i + 1].kind, BlockKind::Table { .. }));
+        assert_eq!(select, Some(paper.blocks[i + 1].id));
+        s.undo(false).unwrap();
+        assert_eq!(texts(&s).len(), count);
+        assert!(s.copy(None, None, None).is_err());
+    }
 
     #[test]
     fn notations_made_used_and_renamed() {

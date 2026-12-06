@@ -27,7 +27,8 @@ Click in the text and type.
 | Tab, Shift+Tab | In a list: one level deeper, or back |
 | Ctrl+B, Ctrl+I | Bold, italic |
 | Ctrl+Alt+1, 2, 3, Ctrl+Alt+0 | Section, subsection, subsubsection; back to a paragraph |
-| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste (as plain text; pasted lines become paragraphs) |
+| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste, with the formatting (see below) |
+| Ctrl+Shift+V | Paste as plain text: pasted lines become paragraphs |
 | Ctrl+Z, Ctrl+Y | Undo, redo: a word typed is one step |
 | Ctrl+F, Ctrl+H | Find, find and replace |
 | Ctrl+S, Ctrl+Shift+S | Save, save as |
@@ -38,6 +39,22 @@ In the text, `$x^2$` is a formula, `@eq:dispersion` a reference to a labelled bl
 the arrows choose, Enter or Tab takes one, Escape closes the list. A formula, a footnote or
 a name is typeset as soon as it is closed, and shows as its source again, in blue, while the
 caret is inside it.
+
+**Copy and paste** keep what is copied. Inside decker, a selection goes with its styles,
+titles, lists, formulas, equations, figures and tables; a selected block (an equation, a
+figure, a table) is copied whole, and pasted after the block selected or at the caret. A
+label already used in the document is renamed on the copy (`eq:energy` becomes `eq:1`).
+Several pasted blocks split the paragraph the caret is in: the first joins what is before
+the caret, the last what is after it. Pasted in an empty paragraph, a title stays a title.
+
+To other programs, the clipboard carries both formatted text (titles, bold and italic,
+colours, lists and tables, read by Word, LibreOffice, mail programs) and plain text, with
+formulas as their source between dollars and table cells separated by tabs, as a
+spreadsheet reads them.
+
+From other programs (Word, a web page, a spreadsheet), titles, lists, tables, bold and
+italic are kept; fonts, sizes, colours and pictures are not, so that the text takes the
+layout of the document. Ctrl+Shift+V pastes the text only.
 
 **Find and replace** (Ctrl+F, or the magnifying glass): the occurrences are marked on the
 pages as you type what to find, Enter goes to the next one and Shift+Enter to the one

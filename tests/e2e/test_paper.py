@@ -71,6 +71,67 @@ class Writing(PaperTest):
         self.assertEqual(self.text(first), before)
         self.assertFalse(p.view()["can_undo"])
 
+    def paste(self, text: str, html: str = ""):
+        """What the window gets when the clipboard is pasted in the page."""
+        self.p.s.js("""const data = new DataTransfer();
+            data.setData('text/plain', arguments[0]);
+            if (arguments[1]) data.setData('text/html', arguments[1]);
+            document.querySelector('textarea.keys').dispatchEvent(
+                new ClipboardEvent('paste', {clipboardData: data, bubbles: true, cancelable: true}));
+            return true""", text, html)
+        self.p.settle(0.8)
+
+    def test_copy_and_paste(self):
+        p = self.p
+        first = self.index("paragraph")
+        before = self.text(first)
+        word = before.split()[0]
+        # A bold word copied and pasted at the end of the paragraph stays bold.
+        p.click_text(first, 0, clicks=2)
+        p.chord(CTRL, "b")
+        p.chord(CTRL, "c")
+        p.settle(0.5)
+        self.assertEqual(p.s.call("clipboard_text"), word)
+        p.click_text(first, len(before))
+        self.paste(word)
+        self.assertEqual(self.text(first), before + word)
+        block = p.blocks()[first]["id"]
+        info = p.s.call("paper_style_info", {"from": {"block": block, "offset": len(before)},
+                                             "to": {"block": block, "offset": len(before) + len(word)}})
+        self.assertTrue(info["bold"])
+        # As plain text (Ctrl+Shift+V): it takes the style of where it lands.
+        p.chord(CTRL, SHIFT, "v")
+        p.settle(0.8)
+        self.assertEqual(self.text(first), before + word + word)
+        # Formatted text from another program, in an empty paragraph.
+        count = len(p.blocks())
+        p.keys(ENTER)
+        self.paste("ignored", "<html><body><!--StartFragment--><h2>Pasted <b>title</b></h2>"
+                   "<p>Some <i>text</i>\n here.</p><ul><li>one</li><li>two<ol><li>deep</li></ol></li></ul>"
+                   "<table><tr><th>a</th><th>b</th></tr><tr><td>1</td><td>2</td></tr></table>"
+                   "<p>The end</p><!--EndFragment--></body></html>")
+        blocks = p.blocks()[first + 1:first + 8]
+        self.assertEqual([b["kind"] for b in blocks],
+                         ["heading", "paragraph", "list_item", "list_item", "list_item", "table", "paragraph"])
+        self.assertEqual((blocks[0]["level"], self.text(first + 1), self.text(first + 2)),
+                         (2, "Pasted title", "Some text here."))
+        self.assertEqual(blocks[5]["rows"], [["a", "b"], ["1", "2"]])
+        self.assertEqual(len(p.blocks()), count + 7)
+        # A selected table is copied whole, and pasted after itself.
+        table = first + 6
+        p.click_text(table)
+        p.chord(CTRL, "c")
+        p.settle(0.5)
+        self.assertEqual(p.s.call("clipboard_text"), "a\tb\n1\t2")
+        self.paste("a\tb\n1\t2")
+        blocks = p.blocks()
+        self.assertEqual((blocks[table + 1]["kind"], blocks[table + 1]["rows"]), ("table", [["a", "b"], ["1", "2"]]))
+        self.assertEqual(len(blocks), count + 8)
+        # Ctrl+X cuts it.
+        p.chord(CTRL, "x")
+        p.settle(0.5)
+        self.assertEqual(len(p.blocks()), count + 7)
+
     def test_blocks_layout_and_saving(self):
         p = self.p
         # A click on an equation selects it: its source is typed in the panel.

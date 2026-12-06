@@ -5,6 +5,7 @@
   import { onMount, tick } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
+  import { htmlBlocks } from "./pasteHtml";
   import { paper, caretOf, selectionRects, type PaperView, type Pos, type BlockGeometry, type BlockInfo, type Op, type Move, type Kind, type Meta, type Layout, type PageRect, type Found } from "./paper";
   import MenuButton from "./MenuButton.svelte";
   import Bibliography from "./Bibliography.svelte";
@@ -404,13 +405,32 @@
     });
     focusInput();
   }
+  /** Copies the selection or the selected block, with what it is; `cut` removes it. */
   async function copy(cut: boolean) {
     await enqueue(async () => {
       const r = range();
-      if (!r) return;
-      await paper.copyText(await paper.text(r[0], r[1]));
-      if (cut) { accept(await paper.edit({ op: "type", from: r[0], to: r[1], text: "" }, known())); await shown(); }
+      const block = selected;
+      if (block !== null) await paper.copy(null, null, block);
+      else if (r) await paper.copy(r[0], r[1], null);
+      else return;
+      if (!cut) { status = "Copied"; return; }
+      accept(await paper.edit(block !== null ? { op: "remove", block } : { op: "type", from: r![0], to: r![1], text: "" }, known()));
+      await shown();
     });
+  }
+  /** Pastes text, with the formatting of `html` unless `plain`. */
+  function pasteText(text: string, html: string, plain: boolean) {
+    const blocks = plain || !html ? [] : htmlBlocks(html);
+    if (!text && !blocks.length) return;
+    edit(() => {
+      if (selected !== null) return { op: "paste", from: { block: selected, offset: 0 }, to: { block: selected, offset: 0 }, after: selected, text, blocks, plain };
+      if (!caret) return null;
+      const r = range() ?? [caret, caret];
+      return { op: "paste", from: r[0], to: r[1], text, blocks, plain };
+    });
+  }
+  async function pastePlain() {
+    pasteText(await paper.clipboardText(), "", true);
   }
   function undo(redo: boolean) {
     enqueue(async () => {
@@ -454,6 +474,7 @@
       if (k === "a") { handled(); return selectAll(); }
       if (k === "c") { handled(); return void copy(false); }
       if (k === "x") { handled(); return void copy(true); }
+      if (k === "v" && e.shiftKey) { handled(); return void pastePlain(); }
       if (k === "z") { handled(); return undo(e.shiftKey); }
       if (k === "y") { handled(); return undo(true); }
       if (key === "ArrowLeft") { handled(); return move("word_left", e.shiftKey); }
@@ -495,7 +516,7 @@
   }
   function onpaste(e: ClipboardEvent) {
     e.preventDefault();
-    typed(e.clipboardData?.getData("text/plain") ?? "");
+    pasteText(e.clipboardData?.getData("text/plain") ?? "", e.clipboardData?.getData("text/html") ?? "", false);
   }
 
   /** The keys that work wherever the focus is. */
