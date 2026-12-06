@@ -651,6 +651,12 @@
       if (e.shiftKey && caret) anchor ??= caret;
       else anchor = pos;
       caret = pos;
+      // Ctrl+click on a link opens it.
+      if ((e.ctrlKey || e.metaKey) && b?.text) {
+        const text = await paper.text({ block: pos.block, offset: 0 }, { block: pos.block, offset: geo.get(pos.block)?.chars ?? 0 });
+        const link = linkIn(text, pos.offset, pos.offset);
+        if (link) void openLink(link.url);
+      }
       // The button may be up again before the place is known: no drag then.
       dragging = held;
     }
@@ -808,21 +814,41 @@
     if (!info(block)) return;
     const text = await paper.text({ block, offset: 0 }, { block, offset: geo.get(block)?.chars ?? 0 });
     const [a, z] = r ? [r[0].offset, r[1].offset] : [caret.offset, caret.offset];
-    for (const m of text.matchAll(LINK)) {
-      const start = Array.from(text.slice(0, m.index)).length;
-      const end = start + Array.from(m[0]).length;
-      if (start <= a && z <= end) {
-        linking = { from: { block, offset: start }, to: { block, offset: end }, label: m[1], url: m[2], existing: true };
-        await tick();
-        linkInput?.focus();
-        return;
-      }
+    const found = linkIn(text, a, z);
+    if (found) {
+      linking = { from: { block, offset: found.start }, to: { block, offset: found.end }, label: found.label, url: found.url, existing: true };
+      await tick();
+      linkInput?.focus();
+      return;
     }
     const words = Array.from(text).slice(a, z).join("");
     const address = /^(https?:\/\/|www\.|mailto:)\S+$/.test(words.trim());
     linking = { from: { block, offset: a }, to: { block, offset: z }, label: address ? "" : words, url: address ? words.trim() : "", existing: false };
     await tick();
     linkInput?.focus();
+  }
+  /** The link `[label](url)` or bare address of `text` around a…z (offsets in characters). */
+  function linkIn(text: string, a: number, z: number) {
+    for (const m of text.matchAll(LINK)) {
+      const start = Array.from(text.slice(0, m.index)).length;
+      const end = start + Array.from(m[0]).length;
+      if (start <= a && z <= end) return { start, end, label: m[1], url: m[2] };
+    }
+    for (const m of text.matchAll(/(?:https?:\/\/|www\.)[^\s]+?(?=[.,;:!?'")\]}]*(?:\s|$))/g)) {
+      const start = Array.from(text.slice(0, m.index)).length;
+      const end = start + Array.from(m[0]).length;
+      if (start <= a && z <= end) return { start, end, label: m[0], url: m[0] };
+    }
+    return null;
+  }
+  /** Opens the link of the dialog, or the one clicked with Ctrl, in the browser. */
+  async function openLink(url: string) {
+    try {
+      await paper.openLink(url);
+      status = `Opened ${url}`;
+    } catch (e) {
+      status = String(e);
+    }
   }
   function closeLink() {
     linking = null;
@@ -1224,7 +1250,7 @@
       </div>
       <div class="line">
         <button onclick={applyLink}>{linking.existing ? "Change" : "Link"}</button>
-        {#if linking.existing}<button onclick={removeLink}>Remove link</button>{/if}
+        {#if linking.existing}<button onclick={removeLink}>Remove link</button><button title="In the browser (Ctrl+click on a link)" onclick={() => linking && openLink(linking.url)}>Open</button>{/if}
         <button onclick={closeLink}>Cancel</button>
       </div>
     </div>

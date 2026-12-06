@@ -209,6 +209,8 @@ export const paper = {
   spellingAccept: (word: string, save: boolean) => invoke<void>("paper_spelling_accept", { word, save }),
   /** A Hunspell dictionary (.dic with its .aff) added to the user's; returns its name. */
   addDictionary: (path: string) => invoke<string>("paper_add_dictionary", { path }),
+  /** Opens a web or mail address of the document in the browser. */
+  openLink: (url: string) => invoke<void>("paper_open_link", { url }),
   /** Keeps a recovery copy of the changes not saved. */
   autosave: () => invoke<void>("paper_autosave"),
   /** Takes the recovery copy offered, or deletes it. */

@@ -1926,6 +1926,34 @@ pub fn paper_save(state: Shared, path: Option<String>) -> Result<String, String>
     state.lock().map_err(err)?.save(path.as_deref().map(Path::new))
 }
 
+/// Opens a link of the document in the browser (or the mail program):
+/// web, mail and DOI addresses only, never a file or a program.
+#[tauri::command]
+pub fn paper_open_link(url: String) -> Result<(), String> {
+    let url = url.trim();
+    let target = match url.strip_prefix("doi:") {
+        Some(doi) => format!("https://doi.org/{doi}"),
+        None => deck_core::paper::link_target(url),
+    };
+    let lower = target.to_ascii_lowercase();
+    let allowed = ["https://", "http://", "mailto:"].iter().any(|s| lower.starts_with(s));
+    if !allowed || !deck_core::paper::is_url(&target) || target.chars().any(|c| c.is_control() || c == '"') {
+        return Err(format!("{url}: only web and mail addresses are opened"));
+    }
+    // The system's own opener, given the address as one argument (no shell).
+    #[cfg(target_os = "windows")]
+    let mut command = {
+        let mut c = std::process::Command::new("rundll32");
+        c.arg("url.dll,FileProtocolHandler");
+        c
+    };
+    #[cfg(target_os = "macos")]
+    let mut command = std::process::Command::new("open");
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let mut command = std::process::Command::new("xdg-open");
+    command.arg(&target).spawn().map(|_| ()).map_err(|e| format!("{target}: {e}"))
+}
+
 /// Keeps a recovery copy of the document's changes not saved.
 #[tauri::command]
 pub fn paper_autosave(state: Shared) -> Result<(), String> {
@@ -2537,6 +2565,20 @@ mod tests {
         assert!(s.view(&[], true).pages[0].width > 500.0);
         assert!(s.add_template(&base.join("tpl/style.typ")).unwrap_err().contains("no `template` function"));
         std::fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn only_web_and_mail_addresses_are_opened() {
+        for refused in [
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "C:\\Windows\\calc.exe",
+            "calc",
+            "ftp://x.org/f",
+            "https://x.org/\"a",
+        ] {
+            assert!(paper_open_link(refused.into()).is_err(), "{refused}");
+        }
     }
 
     #[test]

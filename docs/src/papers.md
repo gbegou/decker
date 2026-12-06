@@ -124,7 +124,8 @@ is offered when decker starts. Saving, or closing without saving, deletes the co
 
 **Links**: select words and press **Link** (Ctrl+K), then type the address (`example.org`
 is taken for `https://example.org`) and Enter. With the caret in a link, Ctrl+K shows its
-text and address to change, or **Remove link** to keep only the text.
+text and address to change, **Remove link** to keep only the text, or **Open** to open it in
+the browser; Ctrl+click on a link opens it too (web and mail addresses only).
 
 **Comments**: select words and press **Comment** (Ctrl+Alt+M; without a selection, the word at
 the caret), then type the comment in the **Comments** tab. The passage is highlighted on the
