@@ -427,6 +427,10 @@ impl Writer<'_> {
                         out += "```{=latex}\n\\newpage\n```\n\n";
                         continue;
                     }
+                    if deck_core::paper::is_index(typst) {
+                        self.warn_once("index", "the index is not exported to Markdown: pandoc has none");
+                        continue;
+                    }
                     if deck_core::paper::notation_list(typst).is_some() {
                         self.warn_once("lists", "the lists of notations and acronyms are not exported to Markdown");
                         continue;
@@ -545,6 +549,9 @@ impl Writer<'_> {
             let mut body = self.inline(&run.text);
             if body.is_empty() {
                 continue;
+            }
+            if run.index.is_some() {
+                self.warn_once("index", "the index is not exported to Markdown: pandoc has none");
             }
             if run.smallcaps {
                 body = wrap(&body, "[", "]{.smallcaps}");

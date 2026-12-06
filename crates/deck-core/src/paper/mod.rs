@@ -471,6 +471,70 @@ pub const NOMENCLATURE_LATEX: &str = "\\notationnomenclature\\printnomenclature"
 pub const ACRONYMS_TYPST: &str = "#notation-acronyms()";
 pub const ACRONYMS_LATEX: &str = "\\notationacronyms";
 
+/// The index, as the raw block that holds it: the terms marked in the
+/// text (`[waves]{index}`), in alphabetical order with their pages
+/// (`\printindex` of makeidx in LaTeX, an `INDEX` field in Word).
+pub const INDEX_TYPST: &str = "#decker-index()";
+pub const INDEX_LATEX: &str = "\\printindex";
+
+/// Whether a raw block's Typst is the index (`#decker-index(…)`).
+pub fn is_index(typst: &str) -> bool {
+    typst.trim().starts_with("#decker-index(")
+}
+
+/// The term a run is an entry of the index under: the one given, or its
+/// own text without footnotes; `None` when it is not one.
+pub fn index_term(run: &crate::model::Run) -> Option<String> {
+    let given = run.index.as_deref()?.trim();
+    if !given.is_empty() {
+        return Some(given.to_string());
+    }
+    let own: String = notes(&run.text).into_iter().filter(|(note, _)| !note).map(|(_, t)| t).collect();
+    let own = own.split_whitespace().collect::<Vec<_>>().join(" ");
+    (!own.is_empty()).then_some(own)
+}
+
+/// Marks the word at the end of the runs as an index entry (the word
+/// before `\index{…}` in LaTeX, before an `XE` field in Word): the term is the
+/// word's own text when they match.
+pub fn mark_last_word(out: &mut Vec<crate::model::Run>, term: &str) {
+    if term.is_empty() {
+        return;
+    }
+    let Some(last) = out.last_mut() else { return };
+    if last.index.is_some() {
+        return;
+    }
+    let body = last.text.trim_end();
+    let tail = last.text[body.len()..].to_string();
+    let word_start = body
+        .char_indices()
+        .rev()
+        .take_while(|(_, c)| c.is_alphanumeric() || matches!(c, '-' | '\''))
+        .last()
+        .map(|(i, _)| i);
+    let Some(start) = word_start else { return };
+    let word = body[start..].to_string();
+    let index = Some(if word == term { String::new() } else { term.to_string() });
+    let head = body[..start].to_string();
+    let style = crate::model::Run { text: String::new(), index: None, ..last.clone() };
+    if head.is_empty() && tail.is_empty() {
+        last.index = index;
+        return;
+    }
+    last.text = head;
+    let marked = crate::model::Run { text: word, index, ..style.clone() };
+    let empty = last.text.is_empty();
+    if empty {
+        *last = marked;
+    } else {
+        out.push(marked);
+    }
+    if !tail.is_empty() {
+        out.push(crate::model::Run { text: tail, ..style });
+    }
+}
+
 /// A page break, as the raw block that holds it: the text after it starts
 /// a new page (`\clearpage` in LaTeX, a page break in Word).
 pub const PAGE_BREAK_TYPST: &str = "#pagebreak()";

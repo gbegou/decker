@@ -566,7 +566,41 @@ impl<'a> Writer<'a> {
                 }
                 out += &self.inline(piece, &properties);
             }
+            if let Some(term) = deck_core::paper::index_term(run) {
+                out += &Self::index_entry(&term);
+            }
         }
+        out
+    }
+
+    /// An `XE` field: the mark of an index entry, which shows nothing.
+    fn index_entry(term: &str) -> String {
+        let term = term.replace('\\', "\\\\").replace('"', "\\\"").replace(':', "\\:");
+        format!(
+            "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> XE \"{}\" </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>",
+            xml(&term)
+        )
+    }
+
+    /// The index: an `INDEX` field in two columns under its title, showing
+    /// the terms without their pages until Word updates it.
+    fn index(&mut self) -> String {
+        let german = self.paper.meta.language.starts_with("de");
+        let title = if german { "Register" } else { "Index" };
+        let mut out = Self::paragraph("TOCHeading", "", &Self::text(title, ""));
+        let mut terms: Vec<String> = vec![];
+        for block in &self.paper.blocks {
+            for run in block.runs().into_iter().flatten() {
+                if let Some(term) = deck_core::paper::index_term(run) {
+                    if !terms.contains(&term) {
+                        terms.push(term);
+                    }
+                }
+            }
+        }
+        terms.sort_by_key(|t| t.to_lowercase());
+        let shown = if terms.is_empty() { "Update the field to make the index.".to_string() } else { terms.join("; ") };
+        out += &Self::paragraph("", "", &Self::field("INDEX \\c \"2\" \\h \"A\"", &shown, ""));
         out
     }
 
@@ -1318,6 +1352,7 @@ impl<'a> Writer<'a> {
                 BlockKind::Raw { typst, .. } => match (deck_core::paper::notation_list(typst), contents_list(typst)) {
                     (Some((notations, title)), _) => out += &self.notation_list(notations, title),
                     (_, Some((kind, title))) => out += &self.contents(kind, title),
+                    _ if deck_core::paper::is_index(typst) => out += &self.index(),
                     _ => self.warn("a block of Typst markup is left out: Word has nothing to read it".into()),
                 },
             }

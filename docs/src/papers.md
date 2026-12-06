@@ -172,7 +172,16 @@ the caret start a new page: it splits the paragraph the caret is in, or goes bef
 or a paragraph whose start the caret is at. On the screen a dashed line marked *Page
 break* shows it (it is not printed); Backspace just after it, or Delete just before it,
 takes it away. It is the Typst block `#pagebreak()`, `\clearpage` in LaTeX and a page
-break in Word. The **Layout** tab holds the layout: one of
+break in Word. The **index** lists the terms marked in the text in alphabetical order, with
+the pages they are on (links to them), in two columns under a bold initial per letter. Select
+words and click the tag button of the toolbar (Alt+Shift+X), then **Add to index**: the
+words are the term, or type another one (*Waves, internal* for *internal waves*). With the
+caret in an entry, the same button shows its term to change it or **Remove entry**; text
+typed right after an entry is not part of it. **Contents ▸ Index** puts the index after the
+block of the caret: the Typst block `#decker-index()` (`title: [Terms]` for another title),
+`\printindex` of makeidx in LaTeX (each entry a `\index{term}`) and an `INDEX` field in Word
+(each entry an `XE` field), which Word fills with its pages when its fields are updated. The
+**Layout** tab holds the layout: one of
 the built-in ones, or your own page size, margins, columns, font, headings and running
 heads. The outline on the left lists the sections with their pages; a click goes there.
 It also **reorganizes the document**: drag a section onto another to put it before that one
@@ -281,6 +290,8 @@ deck-convert paper-import article.tex -o article/
   decker's.
 - **Page breaks**: `\newpage`, `\clearpage` and `\cleardoublepage` become page breaks
   (`\pagebreak`, a hint in a paragraph, is left out).
+- **The index**: `\index{term}` makes the word before it an entry (`sort@shown` gives the
+  shown form, `term!sub` becomes *term, sub*), and `\printindex` the index.
 - **The title block**: title, authors with their affiliations and addresses as `article`
   (with authblk), `jfm`, `elsarticle`, `revtex` and `llncs` write them, date, abstract,
   keywords.
@@ -307,7 +318,8 @@ to check. From the command line, `deck-convert paper-import report.docx -o repor
 is read:
 
 - **The text**: links (to web and mail addresses; those to places of the document are its
-  cross-references); headings by their level (Word's *Heading 1*, *Heading 2*… or any style with
+  cross-references); index entries (an `XE` field marks the word before it, and the `INDEX`
+  field becomes the index); headings by their level (Word's *Heading 1*, *Heading 2*… or any style with
   an outline level), numbered when Word numbers them or when their number is typed
   (`2.1 Method`, the number then left to decker); a bold paragraph numbered like a section
   is taken for a heading too, and the report says so; paragraphs with bold, italic, underline, strikethrough, superscripts, subscripts,
@@ -499,6 +511,8 @@ closed, is an error.
   go together: `[CO]{smallcaps underline}`). They are `#underline`, `#strike`, `#super`,
   `#sub` and `#smallcaps` in Typst; `\uline` and `\sout` (with ulem), `\textsuperscript`,
   `\textsubscript` and `\textsc` in LaTeX; Word's own run styles in Word.
+- `[internal waves]{index}` is an entry of the index under its own words,
+  `[tanks]{index="Tanks, stratified"}` under the term given.
 - `$…$` is inline maths in Typst syntax.
 - `@name` refers to a labelled block (it prints Section 1, Figure 2, Table 3 or Equation 1),
   cites a key of the bibliography, or prints an acronym of the notations, as on slides. The
@@ -716,7 +730,8 @@ writes a folder of standard [pandoc](https://pandoc.org) Markdown instead:
 Acronyms are written long (short) the first time and short after; character styles become
 `**bold**`, `*italic*`, `~~struck~~`, `^super^`, `~sub~`, `[underlined]{.underline}` and
 `[small capitals]{.smallcaps}`; a page break is a raw LaTeX `\newpage`, and raw LaTeX or Typst
-blocks are kept as raw blocks of their format. A Markdown table has no merged cells: the
+blocks are kept as raw blocks of their format. Pandoc has no index: the index and its
+entries are left out, with a warning. A Markdown table has no merged cells: the
 text of a merge is in its first cell, the others empty, and a warning says so. Then, for instance:
 
 ```bash

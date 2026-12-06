@@ -478,6 +478,37 @@ class Writing(PaperTest):
         self.assertEqual(self.text(para) + self.text(para + 1), text)
         self.assertEqual(p.s.js("return document.querySelectorAll('.break-label').length"), 0)
 
+    def test_words_are_put_in_the_index(self):
+        p = self.p
+        para = self.index("paragraph")
+        text = self.text(para)
+        start = text.index("depth")
+        p.click_text(para, start)
+        for _ in range(5):
+            p.chord(SHIFT, RIGHT)
+        p.chord(ALT, SHIFT, "x")
+        p.settle(0.3)
+        self.assertEqual(p.s.js("return document.querySelector('.link-bar input').value"), "")
+        p.button("Add to index")
+        p.settle(0.5)
+        # The caret in it: the toolbar shows it, and its term changes.
+        p.click_text(para, start + 2)
+        p.settle(0.5)
+        self.assertTrue(p.s.js("return document.querySelector('button[aria-label=\"Index entry\"]').classList.contains('on')"))
+        p.button("Index entry")
+        p.settle(0.3)
+        p.type("Depth, of water" + ENTER)
+        p.settle(0.8)
+        p.button("Contents")
+        p.button("Index")
+        sources = [b["source"] for b in p.blocks() if b["kind"] == "raw"]
+        self.assertIn("#decker-index()", sources)
+        self.assertEqual(p.view()["errors"], [])
+        p.chord(CTRL, "s")
+        saved = (self.dir / "paper.md").read_text()
+        self.assertIn('[depth]{index="Depth, of water"}', saved)
+        self.assertIn("```typst\n#decker-index()\n```\n```latex\n\\printindex\n```", saved)
+
     def test_a_column_is_aligned_right(self):
         p = self.p
         table = self.index("table")

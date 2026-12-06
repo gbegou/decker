@@ -1084,3 +1084,25 @@ fn figures_tables_and_equations_are_numbered_by_section() {
     let (_, warnings) = crate::paper_pandoc::markdown(&paper, &crate::paper_pandoc::Sources::default());
     assert!(warnings.iter().any(|w| w.contains("equations within sections")), "{warnings:?}");
 }
+
+#[test]
+fn index_entries_are_index_commands() {
+    let mut paper = Paper::default();
+    paper.push(BlockKind::Paragraph(Paragraph {
+        runs: vec![
+            Run::plain("Deep "),
+            Run { text: "waves".into(), index: Some(String::new()), ..Run::default() },
+            Run::plain(" and "),
+            Run { text: "tides".into(), index: Some("tide!spring".into()), ..Run::default() },
+            Run::plain("."),
+        ],
+        ..Paragraph::default()
+    }));
+    paper.push(BlockKind::Raw {
+        typst: deck_core::paper::INDEX_TYPST.into(),
+        latex: deck_core::paper::INDEX_LATEX.into(),
+    });
+    let tex = main_tex(&paper, &Sources::default()).0;
+    assert!(tex.contains("Deep waves\\index{waves} and tides\\index{tide\"!spring}."), "{tex}");
+    in_order(&tex, &["\\usepackage{makeidx}", "\\makeindex", "\\begin{document}", "\\printindex"]);
+}

@@ -350,7 +350,7 @@ pub(super) fn expand(source: &str, macros: &[(String, u8, String)]) -> String {
 
 /// Commands that print nothing in the text, with their number of
 /// arguments.
-const SILENT: [(&str, usize); 74] = [
+const SILENT: [(&str, usize); 73] = [
     ("maketitle", 0),
     ("tableofcontents", 0),
     ("listoffigures", 0),
@@ -391,7 +391,6 @@ const SILENT: [(&str, usize); 74] = [
     ("nomenclature", 2),
     ("label", 1),
     ("caption", 1),
-    ("index", 1),
     ("nocite", 1),
     ("thanks", 1),
     ("footnotemark", 0),
@@ -430,7 +429,7 @@ const SILENT: [(&str, usize); 74] = [
 /// Whether the reader gives `name` a meaning of its own: a definition of
 /// that name in the document sets up LaTeX, and is not a shorthand.
 pub(super) fn known(name: &str) -> bool {
-    const STRUCTURE: [&str; 40] = [
+    const STRUCTURE: [&str; 43] = [
         "part",
         "chapter",
         "section",
@@ -471,6 +470,9 @@ pub(super) fn known(name: &str) -> bool {
         "href",
         "input",
         "include",
+        "index",
+        "printindex",
+        "makeindex",
     ];
     STRUCTURE.contains(&name)
         || name.starts_with("the")
@@ -682,11 +684,23 @@ fn put(out: &mut Vec<Run>, text: &str, bold: bool, italic: bool) {
     if text.is_empty() {
         return;
     }
-    let plain = |r: &Run| !r.underline && !r.strike && r.script == Script::Normal && !r.smallcaps;
+    let plain = |r: &Run| !r.underline && !r.strike && r.script == Script::Normal && !r.smallcaps && r.index.is_none();
     match out.last_mut() {
         Some(last) if last.bold == bold && last.italic == italic && plain(last) => last.text.push_str(text),
         _ => out.push(Run { text: text.to_string(), bold, italic, ..Default::default() }),
     }
+}
+
+/// The term of `\index{…}`: the shown form of `sort@shown`, without
+/// `|see` parts or quotes, and `!` subentries joined by a comma.
+fn latex_index_term(entry: &str) -> String {
+    let mut parts = vec![];
+    for part in entry.split('|').next().unwrap_or("").split('!') {
+        let shown = part.rsplit('@').next().unwrap_or(part);
+        parts.push(shown.replace('"', "").trim().to_string());
+    }
+    parts.retain(|p| !p.is_empty());
+    parts.join(", ")
 }
 
 /// Adds a run, joined to the last one when they have the same style.
@@ -1021,6 +1035,12 @@ impl Reader<'_> {
                     put(out, "\u{200b}", b, it);
                 }
                 next
+            }
+            "index" => {
+                let Some(inner) = s.group() else { return after };
+                let term = latex_index_term(&self.plain(inner));
+                deck_core::paper::mark_last_word(out, &term);
+                s.at
             }
             "footnote" => {
                 let _ = s.optional();

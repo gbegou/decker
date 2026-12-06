@@ -1122,7 +1122,13 @@ impl PaperState {
                 }
             }
             Op::Indent { blocks, deeper } => blocks.iter().for_each(|id| paper.indent(*id, deeper)),
-            Op::Style { from, to, change } => {
+            Op::Style { mut from, mut to, change } => {
+                // At a caret in an index entry, its term changes (or goes).
+                if from == to && change.index.is_some() {
+                    if let Some((a, b)) = paper.index_entry_at(from) {
+                        (from, to) = (a, b);
+                    }
+                }
                 paper.style(from, to, &change);
                 let (a, b) = paper.ordered(from, to);
                 (out.0, out.1) = (Some(b), Some(a));
@@ -1147,6 +1153,10 @@ impl PaperState {
                     "contents" => deck_core::paper::Contents::Sections.block(None, &paper.meta.language),
                     "figures-list" => deck_core::paper::Contents::Figures.block(None, &paper.meta.language),
                     "tables-list" => deck_core::paper::Contents::Tables.block(None, &paper.meta.language),
+                    "index" => BlockKind::Raw {
+                        typst: deck_core::paper::INDEX_TYPST.into(),
+                        latex: deck_core::paper::INDEX_LATEX.into(),
+                    },
                     "acronyms" => BlockKind::Raw {
                         typst: deck_core::paper::ACRONYMS_TYPST.into(),
                         latex: deck_core::paper::ACRONYMS_LATEX.into(),
@@ -2723,6 +2733,30 @@ mod tests {
         assert_eq!(s.view(&[], false).words, all.count.text.words);
         let some = s.count(Some(Pos::new(p, 0)), Some(Pos::new(p, 10))).unwrap();
         assert_eq!(some.selection.unwrap().words, 2, "Four words");
+    }
+
+    #[test]
+    fn index_entries_are_marked_changed_and_removed_at_the_caret() {
+        let mut s = state();
+        let p = first_text(&s);
+        let at = Pos::new(p, 0);
+        s.apply(Op::Type { from: at, to: at, text: "Of internal waves.".into() }).unwrap();
+        let index = |term: Option<&str>| StyleChange { index: Some(term.map(String::from)), ..Default::default() };
+        let entries = |s: &PaperState| {
+            let runs = s.paper.as_ref().unwrap().block(p).unwrap().runs().unwrap().to_vec();
+            runs.into_iter().filter_map(|r| r.index.map(|i| (r.text, i))).collect::<Vec<_>>()
+        };
+        s.apply(Op::Style { from: Pos::new(p, 3), to: Pos::new(p, 17), change: index(Some("")) }).unwrap();
+        assert_eq!(entries(&s), [("internal waves".to_string(), String::new())]);
+        // At the caret, without selecting it, the term changes.
+        let caret = Pos::new(p, 8);
+        s.apply(Op::Style { from: caret, to: caret, change: index(Some("Waves, internal")) }).unwrap();
+        assert_eq!(entries(&s), [("internal waves".to_string(), "Waves, internal".to_string())]);
+        // `null` from the toolbar: no longer an entry.
+        let change: StyleChange = serde_json::from_str(r#"{"index": null}"#).unwrap();
+        s.apply(Op::Style { from: caret, to: caret, change }).unwrap();
+        assert!(entries(&s).is_empty());
+        assert_eq!(s.paper.as_ref().unwrap().block(p).unwrap().runs().unwrap().len(), 1);
     }
 
     #[test]

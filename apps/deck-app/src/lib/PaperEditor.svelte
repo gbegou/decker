@@ -50,6 +50,7 @@
   import ScanEye from "@lucide/svelte/icons/scan-eye";
   import LatexPreview from "./LatexPreview.svelte";
   import Search from "@lucide/svelte/icons/search";
+  import TagIcon from "@lucide/svelte/icons/tag";
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import X from "@lucide/svelte/icons/x";
 
@@ -540,6 +541,7 @@
     if (completion && key === "Escape") { handled(); completion = null; return; }
     if (completion && key !== "Backspace" && key.length > 1 && key !== "Shift") completion = null;
     if (ctrl && e.altKey && key.toLowerCase() === "m") { handled(); return startComment(); }
+    if (e.altKey && e.shiftKey && !ctrl && key.toLowerCase() === "x") { handled(); return startIndex(); }
     // Alt+Shift+arrows: the section of the caret, as from the outline.
     if (e.altKey && e.shiftKey && !ctrl && key.startsWith("Arrow") && currentSection !== null) {
       handled();
@@ -1043,6 +1045,35 @@
     else if (e.key === "Enter") { e.preventDefault(); applyLink(); }
   }
 
+  /** An entry of the index: the selected words, or the entry the caret is in. */
+  let indexing = $state<null | { from: Pos; to: Pos; term: string; existing: boolean }>(null);
+  let indexInput = $state<HTMLInputElement | null>(null);
+  async function startIndex() {
+    if (!caret) return;
+    const r = range();
+    const existing = style.index !== undefined && style.index !== null;
+    if (!r && !existing) { status = "Select the words to put in the index"; return; }
+    const [from, to] = r ?? [caret, caret];
+    indexing = { from, to, term: existing ? style.index ?? "" : "", existing };
+    await tick();
+    indexInput?.focus();
+  }
+  function closeIndex() {
+    indexing = null;
+    focusInput();
+  }
+  function applyIndex(remove = false) {
+    const x = indexing;
+    if (!x) return;
+    closeIndex();
+    const index = remove ? null : x.term.trim();
+    edit(() => ({ op: "style", from: x.from, to: x.to, change: { index } }), remove ? "Index entry removed" : x.existing ? "Index entry changed" : "Index entry added");
+  }
+  function indexKey(e: KeyboardEvent) {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeIndex(); }
+    else if (e.key === "Enter") { e.preventDefault(); applyIndex(); }
+  }
+
   /** A comment on the selected words (or the word at the caret): typed in the Comments tab. */
   async function startComment() {
     if (!view) return;
@@ -1100,7 +1131,7 @@
 
   // ----- inserting -----
   const after = () => selected ?? caret?.block ?? view?.blocks[view.blocks.length - 1]?.id ?? null;
-  function insert(what: "equation" | "table" | "code" | "raw" | "nomenclature" | "acronyms" | "contents" | "figures-list" | "tables-list") {
+  function insert(what: "equation" | "table" | "code" | "raw" | "nomenclature" | "acronyms" | "contents" | "figures-list" | "tables-list" | "index") {
     edit(() => ({ op: "insert", after: after(), what }));
   }
   const PICTURES = ["png", "jpg", "jpeg", "gif", "svg", "webp", "typ"];
@@ -1288,6 +1319,7 @@
     { value: "contents", label: "Table of contents", title: "The sections with their pages, after the block of the caret (\\tableofcontents in LaTeX, a field Word fills)" },
     { value: "figures-list", label: "List of figures", title: "The captions of the figures with their pages (\\listoffigures in LaTeX)" },
     { value: "tables-list", label: "List of tables", title: "The captions of the tables with their pages (\\listoftables in LaTeX)" },
+    { value: "index", label: "Index", title: "The terms marked in the text, in alphabetical order with their pages (\\printindex in LaTeX, an INDEX field in Word)" },
     { value: "pagebreak", label: "Page break", title: "The text after the caret starts a new page (Ctrl+Enter; \\clearpage in LaTeX, a page break in Word)" },
   ];
   function pickKind(value: string) {
@@ -1365,7 +1397,8 @@
     <button aria-label="Typst" title="Typst markup typeset as it is, with what LaTeX gets in its place" onclick={() => insert("raw")}><Code /><span class="label">Typst</span></button>
     <button aria-label="Link" title="Link the selected words to an address, or change the link the caret is in (Ctrl+K)" onclick={startLink}><LinkIcon /><span class="label">Link</span></button>
     <button aria-label="Comment" title="Comment on the selected words, or the word at the caret (Ctrl+Alt+M)" onclick={startComment}><MessageSquarePlus /><span class="label">Comment</span></button>
-    <MenuButton label="Contents" icon={ListTree} title="A table of contents, a list of figures or of tables, a page break" items={CONTENTS} onpick={(v) => (v === "pagebreak" ? pageBreak() : insert(v as "contents" | "figures-list" | "tables-list"))} />
+    <button class="icon" class:on={style.index !== undefined && style.index !== null} aria-label="Index entry" title="Put the selected words in the index, or change the entry the caret is in (Alt+Shift+X)" onclick={startIndex}><TagIcon /></button>
+    <MenuButton label="Contents" icon={ListTree} title="A table of contents, a list of figures or of tables, the index, a page break" items={CONTENTS} onpick={(v) => (v === "pagebreak" ? pageBreak() : insert(v as "contents" | "figures-list" | "tables-list" | "index"))} />
     <span class="sep"></span>
     <button class="icon" class:on={!!finding} title="Find and replace (Ctrl+F, Ctrl+H)" aria-label="Find and replace" onclick={() => (finding ? closeFind() : openFind(false))}><Search /></button>
     <span class="spacer"></span>
@@ -1464,6 +1497,19 @@
         <button onclick={applyLink}>{linking.existing ? "Change" : "Link"}</button>
         {#if linking.existing}<button onclick={removeLink}>Remove link</button><button title="In the browser (Ctrl+click on a link)" onclick={() => linking && openLink(linking.url)}>Open</button>{/if}
         <button onclick={closeLink}>Cancel</button>
+      </div>
+    </div>
+  {/if}
+
+  {#if indexing}
+    <div class="find-bar link-bar" role="dialog" aria-label="Index entry">
+      <div class="line">
+        <input bind:this={indexInput} placeholder="Term (empty: the words themselves)" aria-label="Index term" bind:value={indexing.term} onkeydown={indexKey} />
+      </div>
+      <div class="line">
+        <button onclick={() => applyIndex()}>{indexing.existing ? "Change" : "Add to index"}</button>
+        {#if indexing.existing}<button onclick={() => applyIndex(true)}>Remove entry</button>{/if}
+        <button onclick={closeIndex}>Cancel</button>
       </div>
     </div>
   {/if}

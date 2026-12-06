@@ -140,9 +140,16 @@ pub fn insert(paragraphs: &mut Vec<Paragraph>, at: usize, text: &str) -> usize {
             let new = Paragraph { runs: tail, align: p.align, bullet: p.bullet };
             paragraphs.insert(pos.paragraph + 1, new);
         } else {
-            let run = &mut paragraphs[pos.paragraph].runs[pos.run];
-            let b = byte_at(&run.text, pos.offset);
-            run.text.insert(b, c);
+            let runs = &mut paragraphs[pos.paragraph].runs;
+            let run = &mut runs[pos.run];
+            if run.index.is_some() && pos.offset > 0 && pos.offset == run.text.chars().count() {
+                // Text typed after an index entry is not part of it.
+                let after = Run { text: c.to_string(), index: None, ..run.clone() };
+                runs.insert(pos.run + 1, after);
+            } else {
+                let b = byte_at(&run.text, pos.offset);
+                run.text.insert(b, c);
+            }
         }
         at += 1;
     }
@@ -208,6 +215,10 @@ pub struct StyleChange {
     pub toggle_strike: bool,
     #[serde(default)]
     pub toggle_smallcaps: bool,
+    /// Makes the text an entry of the index (`""`: under its own words,
+    /// else under the term given), or no longer one (`None` inside).
+    #[serde(default, deserialize_with = "present")]
+    pub index: Option<Option<String>>,
     /// Raises or lowers the text, unless all of it is already: then it
     /// goes back on the line.
     #[serde(default)]
@@ -230,6 +241,11 @@ pub struct ParagraphChange {
     pub bullet: Option<i32>,
 }
 
+/// A field given, `null` included (which clears it): `Some(None)`.
+fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
+    T::deserialize(d).map(Some)
+}
+
 /// The style found over a range, for a toolbar: `bold` and `italic` are
 /// true when every run has them; the others come from the first run.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -242,6 +258,9 @@ pub struct StyleInfo {
     pub strike: bool,
     #[serde(default)]
     pub smallcaps: bool,
+    /// The index term of the first run, when it is an entry.
+    #[serde(default)]
+    pub index: Option<String>,
     /// The place of the text when it is all the same, else normal.
     #[serde(default)]
     pub script: Script,
@@ -329,6 +348,7 @@ fn same_style(a: &Run, b: &Run) -> bool {
         && a.strike == b.strike
         && a.script == b.script
         && a.smallcaps == b.smallcaps
+        && a.index == b.index
 }
 
 /// Applies `change` to the runs in `from..to` (the whole paragraph set
@@ -368,6 +388,9 @@ pub fn apply_style(paragraphs: &mut [Paragraph], from: usize, to: usize, change:
         }
         if change.toggle_smallcaps {
             r.smallcaps = !all_smallcaps;
+        }
+        if let Some(index) = &change.index {
+            r.index = index.as_ref().map(|t| t.trim().to_string());
         }
         if let Some(script) = script {
             r.script = script;
@@ -423,6 +446,11 @@ pub fn style_info(paragraphs: &[Paragraph], from: usize, to: usize) -> StyleInfo
         underline: !targets.is_empty() && targets.iter().all(|&(pi, ri)| copy[pi].runs[ri].underline),
         strike: !targets.is_empty() && targets.iter().all(|&(pi, ri)| copy[pi].runs[ri].strike),
         smallcaps: !targets.is_empty() && targets.iter().all(|&(pi, ri)| copy[pi].runs[ri].smallcaps),
+        // At a caret, the entry it is in.
+        index: match &first {
+            Some(r) => r.index.clone(),
+            None => para.and_then(|p| p.runs.get(pos.run)).and_then(|r| r.index.clone()),
+        },
         script: match first.as_ref().map(|r| r.script) {
             Some(s) if targets.iter().all(|&(pi, ri)| copy[pi].runs[ri].script == s) => s,
             _ => Script::Normal,
@@ -437,6 +465,19 @@ pub fn style_info(paragraphs: &[Paragraph], from: usize, to: usize) -> StyleInfo
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn typing_after_an_index_entry_leaves_it() {
+        let mut ps = vec![Paragraph {
+            runs: vec![Run { text: "waves".into(), index: Some(String::new()), ..Run::default() }],
+            ..Paragraph::default()
+        }];
+        insert(&mut ps, 5, " rise");
+        insert(&mut ps, 2, "a");
+        normalize(&mut ps);
+        let texts: Vec<(&str, bool)> = ps[0].runs.iter().map(|r| (r.text.as_str(), r.index.is_some())).collect();
+        assert_eq!(texts, [("waaves", true), (" rise", false)]);
+    }
+
     #[test]
     fn raw_formula_around_the_caret() {
         let mut ps =

@@ -79,7 +79,9 @@ fn exported(paper: &Paper, name: &str) -> (HashMap<String, Vec<u8>>, DocxExport)
     }
     let begins = document.matches("w:fldCharType=\"begin\"").count();
     assert_eq!(begins, document.matches("w:fldCharType=\"end\"").count());
-    assert_eq!(begins, document.matches("w:fldCharType=\"separate\"").count());
+    // Index entries (`XE`) show nothing, as Word writes them.
+    let shown = begins - document.matches("> XE ").count();
+    assert_eq!(shown, document.matches("w:fldCharType=\"separate\"").count());
     (parts, report)
 }
 
@@ -674,4 +676,35 @@ fn locators_and_other_words_of_references() {
     let (md, _) = crate::paper_pandoc::markdown(&paper, &sources);
     assert!(md.contains("[@smith2020, p. 12; @doe:book-1]"), "{md}");
     assert!(md.contains("Tab.\u{a0}[-@tab:a] and row 2 of [-@tab:a]."), "{md}");
+}
+
+#[test]
+fn index_entries_are_xe_fields_and_come_back() {
+    use deck_core::model::{Paragraph, Run};
+    let mut paper = Paper::default();
+    paper.push(BlockKind::Paragraph(Paragraph {
+        runs: vec![
+            Run::plain("Deep "),
+            Run { text: "waves".into(), index: Some(String::new()), ..Run::default() },
+            Run::plain(" and "),
+            Run { text: "tides".into(), index: Some("Tide: spring".into()), ..Run::default() },
+            Run::plain("."),
+        ],
+        ..Paragraph::default()
+    }));
+    paper.push(BlockKind::Raw {
+        typst: deck_core::paper::INDEX_TYPST.into(),
+        latex: deck_core::paper::INDEX_LATEX.into(),
+    });
+    let (parts, _) = exported(&paper, "index");
+    let document = text(&parts, "word/document.xml");
+    assert!(document.contains(" XE \"waves\" ") && document.contains(r#" XE "Tide\: spring" "#), "{document}");
+    assert!(document.contains("INDEX \\c \"2\""), "{document}");
+    let (dir, _) = folders("docx-index-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
+    let md = deck_core::paper::markdown::to_markdown(&back);
+    assert!(md.contains("Deep [waves]{index} and [tides]{index=\"Tide: spring\"}."), "{md}");
+    assert!(md.contains("#decker-index()") && !md.contains("Index\n"), "{md}");
 }

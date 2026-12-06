@@ -1269,6 +1269,10 @@ pub struct Run {
     pub script: Script,
     #[serde(default, skip_serializing_if = "is_default")]
     pub smallcaps: bool,
+    /// An entry of the index: the run's own text (`Some("")`) or the term
+    /// given (`Some("Waves, internal")`), listed with its page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub index: Option<String>,
 }
 
 /// Where a run sits on the line.

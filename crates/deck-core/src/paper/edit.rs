@@ -618,6 +618,26 @@ impl Paper {
         }
     }
 
+    /// The index entry the caret is in (or just after): its start and end,
+    /// to change or remove it without selecting it.
+    pub fn index_entry_at(&self, at: Pos) -> Option<(Pos, Pos)> {
+        let runs = self.block(at.block)?.runs()?;
+        let mut start = 0;
+        let mut found = None;
+        for run in runs {
+            let end = start + run.text.chars().count();
+            if run.index.is_some() && start <= at.offset && at.offset <= end {
+                found = Some((start, end));
+                if at.offset < end {
+                    break;
+                }
+            }
+            start = end;
+        }
+        let (a, b) = found?;
+        Some((Pos { block: at.block, offset: a }, Pos { block: at.block, offset: b }))
+    }
+
     /// The style of the text between two places (of the first block of it).
     pub fn style_info(&self, a: Pos, b: Pos) -> StyleInfo {
         let (from, to) = self.ordered(a, b);

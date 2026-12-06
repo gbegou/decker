@@ -687,3 +687,11 @@ fn subfigures_are_panels() {
     });
     assert_eq!((panels.len(), caption.as_str(), label.as_str()), (2, "Two panels.", "fig:panels"));
 }
+
+#[test]
+fn index_entries_mark_the_word_before() {
+    let read = body("Deep waves\\index{waves} and the \\emph{tide}\\index{tide!spring} rise.\n\n\\printindex");
+    let text = written(&read.paper);
+    assert!(text.contains("Deep [waves]{index} and the *[tide]{index=\"tide, spring\"}* rise."), "{text}");
+    assert!(text.contains("#decker-index()"), "{text}");
+}

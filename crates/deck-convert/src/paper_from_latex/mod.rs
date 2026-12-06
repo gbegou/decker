@@ -610,6 +610,15 @@ impl<'a> Reader<'a> {
                     self.paper.push(kind.block(None, &language));
                     i += len;
                 }
+                "printindex" => {
+                    self.flush(&mut paragraph);
+                    self.paper.push(BlockKind::Raw {
+                        typst: deck_core::paper::INDEX_TYPST.to_string(),
+                        latex: deck_core::paper::INDEX_LATEX.to_string(),
+                    });
+                    i += len;
+                }
+                "makeindex" => i += len,
                 "newpage" | "clearpage" | "cleardoublepage" => {
                     self.flush(&mut paragraph);
                     let last = self.paper.blocks.last();

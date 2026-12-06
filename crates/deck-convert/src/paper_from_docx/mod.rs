@@ -182,6 +182,8 @@ struct Reader<'p> {
     pending_caption: Option<(Vec<Run>, Vec<String>)>,
     /// A table of contents whose field just started, to place.
     pending_contents: Option<Contents>,
+    /// An `INDEX` field started in the paragraph: the index goes there.
+    pending_index: bool,
     /// The title over the next table of contents (style `TOC Heading`).
     contents_title: Option<String>,
     /// The id of the block the last paragraph or table made.
@@ -239,6 +241,7 @@ impl<'p> Reader<'p> {
             pending_bookmarks: vec![],
             pending_caption: None,
             pending_contents: None,
+            pending_index: false,
             contents_title: None,
             last_block: None,
             works: vec![],
@@ -531,6 +534,16 @@ impl<'p> Reader<'p> {
         if let Some(kind) = self.pending_contents.take() {
             self.contents(kind);
         }
+        if std::mem::take(&mut self.pending_index) {
+            self.contents_title = None;
+            self.push(
+                BlockKind::Raw {
+                    typst: deck_core::paper::INDEX_TYPST.to_string(),
+                    latex: deck_core::paper::INDEX_LATEX.to_string(),
+                },
+                vec![],
+            );
+        }
         let hidden = hidden_before && self.hiding() || hidden_before && inline.text().trim().is_empty();
         let mut bookmarks = std::mem::take(&mut self.pending_bookmarks);
         bookmarks.extend(std::mem::take(&mut inline.bookmarks));
@@ -718,7 +731,11 @@ impl<'p> Reader<'p> {
     fn hiding(&self) -> bool {
         self.fields.iter().any(|f| {
             let i = f.instruction.trim_start().to_uppercase();
-            i.starts_with("TOC") || i.contains("BIBLIOGRAPHY") || i.contains("ZOTERO_BIBL") || i.contains("EN.REFLIST")
+            i.starts_with("TOC")
+                || i.starts_with("INDEX")
+                || i.contains("BIBLIOGRAPHY")
+                || i.contains("ZOTERO_BIBL")
+                || i.contains("EN.REFLIST")
         })
     }
 
@@ -1483,6 +1500,9 @@ impl<'p> Reader<'p> {
                                 if instruction.to_uppercase().starts_with("TOC") {
                                     self.pending_contents = Some(toc_kind(instruction));
                                 }
+                                if instruction.to_uppercase().starts_with("INDEX") {
+                                    self.pending_index = true;
+                                }
                             }
                         }
                         Some("end") => self.end_field(out),
@@ -1626,7 +1646,14 @@ impl<'p> Reader<'p> {
                     None => field.shown,
                 }
             }
-            "TOC" | "BIBLIOGRAPHY" => vec![],
+            "TOC" | "BIBLIOGRAPHY" | "INDEX" => vec![],
+            // An index entry: the word before it.
+            "XE" => {
+                if self.fields.is_empty() {
+                    deck_core::paper::mark_last_word(&mut out.runs, &xe_term(&instruction));
+                }
+                vec![]
+            }
             "ADDIN" if instruction.contains("BIBL") || instruction.contains("EN.REFLIST") => vec![],
             _ => field.shown,
         };
@@ -2618,6 +2645,29 @@ const KEYWORD_WORDS: &[&str] = &[
     "schlagwörter",
     "palabras clave",
 ];
+
+/// The term of an `XE "term"` field: unquoted, with `term:sub`
+/// subentries joined by a comma.
+fn xe_term(instruction: &str) -> String {
+    let rest = instruction.trim_start()[2..].trim_start();
+    let quoted = match rest.strip_prefix('"') {
+        Some(inner) => {
+            let mut term = String::new();
+            let mut chars = inner.chars();
+            while let Some(c) = chars.next() {
+                match c {
+                    '\\' => term.extend(chars.next().map(|c| if c == ':' { '\u{1}' } else { c })),
+                    '"' => break,
+                    c => term.push(c),
+                }
+            }
+            term
+        }
+        None => rest.split_whitespace().next().unwrap_or("").to_string(),
+    };
+    let parts: Vec<String> = quoted.split(':').map(|p| p.replace('\u{1}', ":").trim().to_string()).collect();
+    parts.into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(", ")
+}
 
 #[cfg(test)]
 mod tests;

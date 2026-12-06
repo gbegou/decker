@@ -447,6 +447,10 @@ impl<'a> Writer<'a> {
     /// Writes styled text: runs with their style, `$…$` as formulas.
     fn runs(&mut self, runs: &[Run]) {
         for run in runs {
+            // An entry of the index: where it is, for `#decker-index()`.
+            if let Some(term) = deck_core::paper::index_term(run) {
+                self.out.push_str(&format!("#metadata({})<decker-index>", string(&term)));
+            }
             let style = crate::run_style(run);
             if !style.is_empty() {
                 self.out.push_str(&format!("#text({})[", style.join(", ")));
@@ -1063,6 +1067,10 @@ fn build(
         Some(file) => w.template_call(paper, file, dropped),
         None => w.title_block(paper),
     }
+    if paper.blocks.iter().any(|b| matches!(&b.kind, BlockKind::Raw { typst, .. } if deck_core::paper::is_index(typst)))
+    {
+        w.out.push_str(&index_function(&paper.meta.language));
+    }
 
     let mut i = 0;
     while i < paper.blocks.len() {
@@ -1098,6 +1106,39 @@ fn build(
         }
     }
     Built { text: w.out, blocks: w.blocks, segments: w.segments }
+}
+
+/// `#decker-index()`: the terms marked in the text (`<decker-index>`
+/// metadata), sorted, under their initials, with their pages linked.
+fn index_function(language: &str) -> String {
+    let title = if language.starts_with("de") { "Register" } else { "Index" };
+    format!(
+        r#"#let decker-index(title: [{title}]) = context {{
+  let entries = (:)
+  for m in query(<decker-index>) {{
+    let page = counter(page).at(m.location()).first()
+    let found = entries.at(m.value, default: ())
+    if found.all(f => f.at(0) != page) {{ found.push((page, m.location())) }}
+    entries.insert(m.value, found)
+  }}
+  if title != none {{ heading(numbering: none, title) }}
+  let body = ()
+  let initial = none
+  for term in entries.keys().sorted(key: t => lower(t)) {{
+    let first = upper(term.clusters().at(0, default: ""))
+    if first != initial {{
+      initial = first
+      body.push(block(above: 0.9em, below: 0.4em, strong(first)))
+    }}
+    body.push(par(hanging-indent: 1em)[#term, #entries.at(term).map(((p, l)) => link(l, str(p))).join(", ")])
+  }}
+  columns(2, gutter: 1.5em, {{
+    set par(first-line-indent: 0pt, justify: false, spacing: 0.35em)
+    body.join()
+  }})
+}}
+"#
+    )
 }
 
 /// The formula, the footnote, the link or the `@name` of `text` that character
@@ -2468,6 +2509,42 @@ mod tests {
         let shown = printed(&engine, &paper);
         assert!(shown.contains("Table 2.I"), "{shown}");
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Terms marked in the text are listed at the index with their pages.
+    #[test]
+    fn the_index_lists_the_terms_with_their_pages() {
+        let engine = Engine::new();
+        let mut paper = Paper::default();
+        let entry = |text: &str, term: &str| Run { text: text.into(), index: Some(term.into()), ..Run::default() };
+        paper.push(BlockKind::Paragraph(deck_core::model::Paragraph {
+            runs: vec![
+                Run::plain("Of "),
+                entry("internal waves", ""),
+                Run::plain(" in "),
+                entry("tanks", "Tanks, stratified"),
+                Run::plain("."),
+            ],
+            ..Default::default()
+        }));
+        paper.push(deck_core::paper::page_break());
+        paper.push(BlockKind::Paragraph(deck_core::model::Paragraph {
+            runs: vec![Run::plain("More "), entry("waves", "internal waves"), Run::plain(" and "), entry("Bores", "")],
+            ..Default::default()
+        }));
+        paper.push(BlockKind::Raw {
+            typst: deck_core::paper::INDEX_TYPST.into(),
+            latex: deck_core::paper::INDEX_LATEX.into(),
+        });
+        let source = engine.paper_source(&paper);
+        assert!(source.contains("#metadata(\"internal waves\")<decker-index>internal waves"), "{source}");
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("Of internal waves in tanks."), "{shown}");
+        for part in ["Index", "B", "Bores, 2", "I", "internal waves, 1, 2", "T", "Tanks, stratified, 1"] {
+            assert!(shown.contains(part), "`{part}` is missing in: {shown}");
+        }
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert!(pages.errors.is_empty(), "{:?}", pages.errors);
     }
 
     #[test]

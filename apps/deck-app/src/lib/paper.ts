@@ -150,7 +150,7 @@ export type Kind =
   | { type: "equation" }
   | { type: "theorem"; kind: string };
 
-export interface StyleChange { toggle_bold?: boolean; toggle_italic?: boolean; toggle_underline?: boolean; toggle_strike?: boolean; toggle_smallcaps?: boolean; toggle_script?: "super" | "sub"; bold?: boolean; italic?: boolean; color?: string; size?: number }
+export interface StyleChange { toggle_bold?: boolean; toggle_italic?: boolean; toggle_underline?: boolean; toggle_strike?: boolean; toggle_smallcaps?: boolean; toggle_script?: "super" | "sub"; bold?: boolean; italic?: boolean; color?: string; size?: number; index?: string | null }
 
 /** A reply to a comment. */
 export interface Reply { text: string; author?: string; date?: string }
@@ -163,6 +163,8 @@ export interface CharacterStyle {
   smallcaps?: boolean;
   /** Raised or lowered when all of it is. */
   script?: "normal" | "super" | "sub";
+  /** The term of the index entry it is in ("": its own words). */
+  index?: string | null;
 }
 
 /** Words and characters (spaces included, and not). */
@@ -210,7 +212,7 @@ export type Op =
   | { op: "kind"; blocks: number[]; kind: Kind }
   | { op: "indent"; blocks: number[]; deeper: boolean }
   | { op: "style"; from: Pos; to: Pos; change: StyleChange }
-  | { op: "insert"; after: number | null; what: "paragraph" | "equation" | "table" | "code" | "raw" | "figure" | "drawing" | "nomenclature" | "acronyms" | "contents" | "figures-list" | "tables-list"; path?: string | null }
+  | { op: "insert"; after: number | null; what: "paragraph" | "equation" | "table" | "code" | "raw" | "figure" | "drawing" | "nomenclature" | "acronyms" | "contents" | "figures-list" | "tables-list" | "index"; path?: string | null }
   | { op: "remove"; block: number }
   | { op: "move"; block: number; up: boolean }
   | { op: "section"; block: number; before?: number | null; step?: number; level?: number }

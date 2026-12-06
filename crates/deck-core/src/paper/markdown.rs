@@ -437,6 +437,11 @@ fn inline(runs: &[Run], extra: &str) -> String {
         if let Some(font) = &run.font {
             attrs.push(attr("font", font));
         }
+        match run.index.as_deref() {
+            Some("") => attrs.push("index".into()),
+            Some(term) => attrs.push(attr("index", term)),
+            None => {}
+        }
         for (on, name) in [
             (run.underline, "underline"),
             (run.strike, "strike"),
@@ -1348,6 +1353,7 @@ fn span(s: &str) -> Option<(Run, usize)> {
     run.underline = attrs.has("underline");
     run.strike = attrs.has("strike");
     run.smallcaps = attrs.has("smallcaps");
+    run.index = attrs.get("index").map(str::to_string).or_else(|| attrs.has("index").then(String::new));
     run.script = if attrs.has("sup") {
         Script::Super
     } else if attrs.has("sub") {
@@ -1642,6 +1648,7 @@ Table: Measured speeds. {#tab:speeds}
             strike: true,
             script: crate::model::Script::Super,
             smallcaps: true,
+            index: None,
         };
         let runs = vec![
             Run::plain("Plain, "),
@@ -1934,6 +1941,23 @@ Table: Measured speeds. {#tab:speeds}
     }
 
     #[test]
+    fn index_entries_are_spans() {
+        let mut paper = Paper::default();
+        paper.push(BlockKind::Paragraph(Paragraph {
+            runs: vec![
+                Run::plain("Of "),
+                Run { text: "internal waves".into(), index: Some(String::new()), ..Run::default() },
+                Run::plain(" and "),
+                Run { text: "tanks".into(), index: Some("Tanks, stratified".into()), ..Run::default() },
+                Run::plain("."),
+            ],
+            ..Paragraph::default()
+        }));
+        let md = round_trip(&paper);
+        assert!(md.contains("Of [internal waves]{index} and [tanks]{index=\"Tanks, stratified\"}."), "{md}");
+    }
+
+    #[test]
     fn text_that_looks_like_markup_is_escaped() {
         let texts = [
             "# not a heading",
@@ -2076,6 +2100,7 @@ Table: Measured speeds. {#tab:speeds}
                         _ => crate::model::Script::Normal,
                     },
                     smallcaps: style == 4,
+                    index: None,
                 });
             }
             let single = text(12).replace(['\n', '\t'], " ");

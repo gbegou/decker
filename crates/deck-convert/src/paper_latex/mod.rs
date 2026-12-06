@@ -234,6 +234,7 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
         colors: false,
         links: false,
         lines: false,
+        indexed: false,
         math_packages: vec![],
         cited: false,
     };
@@ -337,6 +338,8 @@ struct Writer<'a> {
     links: bool,
     /// A text is underlined or struck: ulem.
     lines: bool,
+    /// The text has entries of the index, or the index is printed: makeidx.
+    indexed: bool,
     /// The packages the converted formulas need.
     math_packages: Vec<&'static str>,
     /// The text cites.
@@ -441,6 +444,11 @@ impl Writer<'_> {
                 lines.push("\\usepackage{acro}".into());
             }
             lines.push(format!("\\input{{{}}}", NOTATIONS_FILE.trim_end_matches(".tex")));
+        }
+        if self.indexed && !loads(&out, "makeidx") {
+            // makeindex main, between two LaTeX runs, sorts the entries.
+            lines.push("\\usepackage{makeidx}".into());
+            lines.push("\\makeindex".into());
         }
         if self.class.hyperref() && !loads(&out, "hyperref") {
             lines.push("\\usepackage{hyperref}".into());
@@ -733,6 +741,19 @@ impl Writer<'_> {
                 let body = self.inline(piece);
                 out.push_str(&self.styled(run, body));
             }
+            // An entry of the index, after its words; makeidx's own
+            // characters quoted.
+            if let Some(term) = deck_core::paper::index_term(run) {
+                self.indexed = true;
+                let mut quoted = String::new();
+                for c in escape(&term).chars() {
+                    if matches!(c, '!' | '@' | '|' | '"') {
+                        quoted.push('"');
+                    }
+                    quoted.push(c);
+                }
+                let _ = write!(out, "\\index{{{quoted}}}");
+            }
         }
         while let Some(rest) = out.strip_suffix(BREAK) {
             out.truncate(rest.len());
@@ -988,6 +1009,7 @@ impl Writer<'_> {
                         }
                         out.push('\n');
                     } else {
+                        self.indexed |= deck_core::paper::is_index(typst);
                         let _ = write!(out, "{}\n\n", latex.trim_end());
                     }
                 }
