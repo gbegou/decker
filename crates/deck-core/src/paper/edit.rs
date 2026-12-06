@@ -628,6 +628,7 @@ impl Paper {
             BlockKind::Paragraph(_)
                 | BlockKind::Heading { .. }
                 | BlockKind::ListItem { .. }
+                | BlockKind::Theorem { .. }
                 | BlockKind::Figure { .. }
                 | BlockKind::Table { .. }
         );
@@ -1952,6 +1953,8 @@ mod change_tests {
         let (_, end) = p.delete_tracked(at(5), at(13), "Ana");
         assert_eq!(end, at(9));
         assert_eq!(p.block(a).unwrap().text(), "Deep warm water.");
+        // The words that count are those that read.
+        assert_eq!(p.count().text.words, 2);
         assert_eq!(p.resolve_changes(None, false), 1);
         assert_eq!(p.block(a).unwrap().runs().unwrap().len(), 1);
     }

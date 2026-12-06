@@ -4,7 +4,16 @@
 
 use serde::Serialize;
 
-use super::{links, notes, runs_text, BlockKind, Linked, Paper};
+use super::{links, notes, BlockKind, Linked, Paper};
+use crate::model::{RevisionKind, Run};
+
+/// The text of runs as it reads: without what a tracked change deleted.
+fn runs_text(runs: &[Run]) -> String {
+    runs.iter()
+        .filter(|r| !r.revision.as_ref().is_some_and(|c| c.kind == RevisionKind::Deletion))
+        .map(|r| r.text.as_str())
+        .collect()
+}
 
 /// The words and characters of some text.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -142,7 +151,7 @@ impl Paper {
                 }
                 BlockKind::Paragraph(p) => {
                     count.paragraphs += 1;
-                    vec![p.text()]
+                    vec![runs_text(&p.runs)]
                 }
                 BlockKind::ListItem { runs, .. } | BlockKind::Theorem { runs, .. } => {
                     count.paragraphs += 1;

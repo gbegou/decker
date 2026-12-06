@@ -199,9 +199,11 @@ fn checked_text(kind: &BlockKind) -> Option<(Vec<char>, Vec<bool>)> {
     let mut checked = vec![];
     let push = |runs: &[Run], text: &mut Vec<char>, checked: &mut Vec<bool>| {
         for run in runs {
+            // Deleted by a tracked change: struck, not checked.
+            let deleted = run.revision.as_ref().is_some_and(|r| r.kind == deck_core::model::RevisionKind::Deletion);
             for c in run.text.chars() {
                 text.push(c);
-                checked.push(!run.math);
+                checked.push(!run.math && !deleted);
             }
         }
     };
@@ -388,6 +390,13 @@ mod tests {
         assert_eq!(wrong(&checker), ["Introductoin", "tnak", "evrey", "metre", "tnak"]);
         checker.add_words(["metre", "tnak"]);
         assert_eq!(wrong(&checker), ["Introductoin", "evrey"]);
+    }
+
+    #[test]
+    fn deleted_words_are_not_checked() {
+        let paper = from_markdown("Waves in a [tnak]{deletion author=Ana} [tank]{insertion author=Ana}.\n").unwrap();
+        let checker = Checker::bundled("en").unwrap();
+        assert!(checker.misspelled(&paper).is_empty());
     }
 
     #[test]
