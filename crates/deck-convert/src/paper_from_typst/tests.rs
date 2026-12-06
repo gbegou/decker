@@ -1,0 +1,208 @@
+//! The Typst import, on documents as people write them.
+
+use deck_core::model::{Align, Run, Script};
+use deck_core::paper::{BlockKind, Paper};
+
+use super::*;
+
+/// A folder of its own for a test.
+fn folder(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("decker-typst-import-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn text_of(runs: &[Run]) -> String {
+    runs.iter().map(|r| r.text.as_str()).collect()
+}
+
+fn kinds(paper: &Paper) -> Vec<&BlockKind> {
+    paper.blocks.iter().map(|b| &b.kind).collect()
+}
+
+const DOCUMENT: &str = r#"#import "template.typ": template
+#show: template.with(
+  title: [Waves in a _tank_],
+  authors: ((name: "Ada Lovelace", email: "ada@example.org", affiliation: "Institute of Waves"), "Joseph Fourier"),
+  abstract: [We measure $omega$.],
+  keywords: ("waves", "tanks"),
+)
+#set math.equation(numbering: "(1)")
+#set text(lang: "en")
+#let vb(x) = math.bold(x)
+
+#outline()
+
+= Introduction <sec:intro>
+In shallow water the speed is $c = sqrt(g h)$, *bold* and _italic_ text,
+#underline[underlined], #smallcaps[Caps], x#super[2] and a note#footnote[A note.].
+See @sec:intro, @eq:energy and @fig:tank; cited in @smith2020 and #cite(<doe>, supplement: [p. 3]).
+Visit https://typst.app or #link("https://example.org")[the site].
+
+$ E = m c^2 $ <eq:energy>
+
+- first
+  - nested
++ one
++ two
+
+#figure(image("tank.png", width: 80%), caption: [The tank.]) <fig:tank>
+
+#figure(
+  table(columns: 2, align: (left, right), table.header([Depth], [Speed]), [1], [3.1], [2], [4.4]),
+  caption: [Speeds.],
+) <tab:speeds>
+
+```python
+print("hi")
+```
+
+#quote(block: true)[Nothing is lost.]
+
+#theorem(title: [Stokes])[A wave travels.] <thm:stokes>
+
+#align(center)[Centred text.]
+
+#rect(width: 2cm)[A box]
+
+#pagebreak()
+
+== Data
+#include "chapter.typ"
+
+#bibliography("refs.bib", style: "apa")
+"#;
+
+#[test]
+fn a_typst_document_is_read_into_its_structure() {
+    let dir = folder("document");
+    std::fs::write(dir.join("tank.png"), b"picture").unwrap();
+    std::fs::write(dir.join("refs.bib"), "@article{smith2020, title={A}}").unwrap();
+    std::fs::write(dir.join("chapter.typ"), "Included text.\n\n=== Deeper\n").unwrap();
+    std::fs::write(
+        dir.join("template.typ"),
+        "#let template(title: none, authors: (), abstract: none, keywords: (), body) = {\n  set page(paper: \"a4\", margin: 2cm)\n  set heading(numbering: \"1.1\")\n  set text(size: 12pt)\n  body\n}\n",
+    )
+    .unwrap();
+    let import = read_typst(DOCUMENT, &dir).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    let paper = &import.paper;
+
+    // The title block, from the template's arguments.
+    assert_eq!(paper.meta.title, "Waves in a tank");
+    let names: Vec<&str> = paper.meta.authors.iter().map(|a| a.name.as_str()).collect();
+    assert_eq!(names, ["Ada Lovelace", "Joseph Fourier"]);
+    assert_eq!(paper.meta.authors[0].email, "ada@example.org");
+    assert_eq!(paper.meta.affiliations, ["Institute of Waves"]);
+    assert_eq!(paper.meta.abstract_text, "We measure $omega$.");
+    assert_eq!(paper.meta.keywords, ["waves", "tanks"]);
+    assert_eq!(paper.meta.language, "en");
+    // The layout, from the template and the rules.
+    assert!(paper.layout.heading_numbers, "{:?}", import.warnings);
+    assert_eq!(paper.layout.size, 12.0);
+    assert!((paper.layout.margins.left - 56.69).abs() < 0.1);
+    assert_eq!(paper.math_preamble, "#let vb(x) = math.bold(x)");
+    let bib = paper.bibliography.as_ref().expect("a bibliography");
+    assert_eq!((bib.file.as_str(), bib.style.as_str()), ("refs.bib", "apa"));
+    assert!(import.files.iter().any(|(name, _)| name == "assets/tank.png"));
+
+    let blocks = kinds(paper);
+    let mut at = blocks.iter();
+    assert!(
+        matches!(at.next(), Some(BlockKind::Raw { typst, latex }) if typst == "#outline()" && latex == "\\tableofcontents")
+    );
+    match at.next() {
+        Some(BlockKind::Heading { level: 1, runs, label, .. }) => {
+            assert_eq!((text_of(runs).as_str(), label.as_str()), ("Introduction", "sec:intro"))
+        }
+        other => panic!("{other:?}"),
+    }
+    let Some(BlockKind::Paragraph(p)) = at.next() else { panic!() };
+    let text = text_of(&p.runs);
+    assert!(
+        text.starts_with("In shallow water the speed is $c = sqrt(g h)$, bold and italic text, underlined"),
+        "{text}"
+    );
+    assert!(text.contains("a note^[A note.]."), "{text}");
+    assert!(text.contains("See @sec:intro, @eq:energy and @fig:tank; cited in @smith2020 and @doe[p. 3]."), "{text}");
+    assert!(text.contains("Visit https://typst.app or [the site](https://example.org)."), "{text}");
+    assert!(p.runs.iter().any(|r| r.bold && r.text == "bold"));
+    assert!(p.runs.iter().any(|r| r.italic && r.text == "italic"));
+    assert!(p.runs.iter().any(|r| r.underline && r.text == "underlined"));
+    assert!(p.runs.iter().any(|r| r.smallcaps && r.text == "Caps"));
+    assert!(p.runs.iter().any(|r| r.script == Script::Super && r.text == "2"));
+    assert_eq!(
+        at.next(),
+        Some(&&BlockKind::Equation { source: "E = m c^2".into(), numbered: true, label: "eq:energy".into() })
+    );
+    let lists: Vec<(u8, bool, String)> = at
+        .by_ref()
+        .take(4)
+        .map(|b| match b {
+            BlockKind::ListItem { level, ordered, runs } => (*level, *ordered, text_of(runs)),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(
+        lists,
+        [(0, false, "first".into()), (1, false, "nested".into()), (0, true, "one".into()), (0, true, "two".into())]
+    );
+    match at.next() {
+        Some(BlockKind::Figure { src, caption, label, width, .. }) => {
+            assert_eq!(
+                (src.as_str(), text_of(caption).as_str(), label.as_str()),
+                ("assets/tank.png", "The tank.", "fig:tank")
+            );
+            assert_eq!(*width, Some(0.8));
+        }
+        other => panic!("{other:?}"),
+    }
+    match at.next() {
+        Some(BlockKind::Table { rows, header, align, caption, label, .. }) => {
+            let cells: Vec<Vec<String>> = rows.iter().map(|r| r.iter().map(|c| text_of(c)).collect()).collect();
+            assert_eq!(cells, [["Depth", "Speed"], ["1", "3.1"], ["2", "4.4"]]);
+            assert!(*header);
+            assert_eq!(align, &[Align::Left, Align::Right]);
+            assert_eq!((text_of(caption).as_str(), label.as_str()), ("Speeds.", "tab:speeds"));
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(
+        matches!(at.next(), Some(BlockKind::Code { source, language, .. }) if source == "print(\"hi\")" && language == "python")
+    );
+    assert!(matches!(at.next(), Some(BlockKind::Quote { runs }) if text_of(runs) == "Nothing is lost."));
+    assert!(matches!(at.next(), Some(BlockKind::Theorem { kind, name, runs, label })
+        if kind == "theorem" && name == "Stokes" && text_of(runs) == "A wave travels." && label == "thm:stokes"));
+    assert!(
+        matches!(at.next(), Some(BlockKind::Paragraph(p)) if p.align == Align::Center && text_of(&p.runs) == "Centred text.")
+    );
+    assert!(matches!(at.next(), Some(BlockKind::Raw { typst, .. }) if typst == "#rect(width: 2cm)[A box]"));
+    assert!(matches!(at.next(), Some(k) if **k == deck_core::paper::page_break()));
+    assert!(matches!(at.next(), Some(BlockKind::Heading { level: 2, .. })));
+    assert!(matches!(at.next(), Some(BlockKind::Paragraph(p)) if text_of(&p.runs) == "Included text."));
+    assert!(matches!(at.next(), Some(BlockKind::Heading { level: 3, runs, .. }) if text_of(runs) == "Deeper"));
+    assert_eq!(at.next(), None);
+
+    // decker typesets it (the definitions are at its top).
+    #[cfg(feature = "typst")]
+    {
+        let mut paper = paper.clone();
+        paper.bibliography = None;
+        paper.blocks.retain(|b| !matches!(&b.kind, BlockKind::Figure { .. }));
+        paper.paragraph("$vb(x)$");
+        let pages = deck_typst::Engine::new().typeset_paper(&paper).unwrap();
+        assert!(pages.errors.is_empty(), "{:?}", pages.errors);
+    }
+}
+
+/// Without numbering set, equations are not numbered; a missing picture
+/// is reported.
+#[test]
+fn what_is_not_there_is_reported() {
+    let dir = folder("missing");
+    let import = read_typst("$ a = b $\n\n#image(\"gone.png\")\n", &dir).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(matches!(&import.paper.blocks[0].kind, BlockKind::Equation { numbered: false, .. }));
+    assert!(import.warnings.iter().any(|w| w.contains("gone.png")), "{:?}", import.warnings);
+}

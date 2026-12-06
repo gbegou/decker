@@ -163,7 +163,8 @@ enum Command {
         out: Option<PathBuf>,
     },
     /// Read a LaTeX document (its `.tex` file, with the files it inputs)
-    /// or a Word document (`.docx`) into a written document: text,
+    /// a Word document (`.docx`), pandoc Markdown (`.md`) or a Typst
+    /// document (`.typ`) into a written document: text,
     /// formulas (converted to Typst), figures, tables, title block,
     /// bibliography. The commands of a LaTeX document's formulas become
     /// notations, its class and preamble the layout; a Word document's
@@ -467,6 +468,10 @@ fn main() -> Result<()> {
                 let import =
                     deck_convert::paper_from_docx::import_document(&tex, &out).map_err(|e| anyhow::anyhow!("{e}"))?;
                 (import.paper.blocks.len(), import.files.len(), import.warnings)
+            } else if extension == "typ" {
+                let import =
+                    deck_convert::paper_from_typst::import_document(&tex, &out).map_err(|e| anyhow::anyhow!("{e}"))?;
+                (import.paper.blocks.len(), import.files.len() + import.written.len(), import.warnings)
             } else if matches!(extension.as_str(), "md" | "markdown") {
                 let import =
                     deck_convert::paper_from_pandoc::import_document(&tex, &out).map_err(|e| anyhow::anyhow!("{e}"))?;

@@ -1235,6 +1235,38 @@ class Import(unittest.TestCase):
         p.button("File")
 
 
+    def test_a_typst_document_is_imported(self):
+        # The article, read from LaTeX and exported as a Typst project, then imported from its main.typ.
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        shutil.copytree(ROOT / "examples" / "latex-article", Path(tmp.name) / "article")
+        driver = decker_app.Driver(str(Path(tmp.name) / "article" / "article.tex"))
+        self.addCleanup(driver.close)
+        p = decker_app.Paper(APP)
+        self.addCleanup(p.s.quit)
+        p.s.wait("return !!document.querySelector('.dialog.imported')")
+        p.button("Close")
+        p.settle()
+        before = p.view()
+        project = Path(tmp.name) / "typst"
+        p.s.call("paper_export", {"kind": "typst", "path": str(project)})
+        folder = Path(tmp.name) / "from-typst"
+        p.s.call("paper_import", {"source": str(project / "main.typ"), "folder": str(folder)})
+        p.settle()
+        view = p.view()
+        self.assertEqual(view["errors"], [])
+        for key in ("title", "date", "abstract", "keywords"):
+            self.assertEqual(view["meta"].get(key), before["meta"].get(key), key)
+        self.assertEqual([b["kind"] for b in view["blocks"]], [b["kind"] for b in before["blocks"]])
+        self.assertEqual([o["text"] for o in view["outline"]], [o["text"] for o in before["outline"]])
+        self.assertEqual(len(view["pages"]), len(before["pages"]))
+        self.assertTrue((folder / "assets" / "tank.png").is_file())
+        self.assertEqual(p.s.call("paper_import_report")["kind"], "typst")
+        p.button("File")
+        self.assertTrue(p.s.js("return [...document.querySelectorAll('.context-menu.file button')].some(b => b.innerText === 'Import Typst…')"))
+        p.button("File")
+
+
 class FromTheDeckEditor(unittest.TestCase):
     def test_a_new_document_and_back(self):
         driver = decker_app.Driver(os.devnull)

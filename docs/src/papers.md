@@ -426,6 +426,37 @@ document, as the LaTeX and Word imports do; from the command line,
 
 A document exported for pandoc by decker comes back as it was.
 
+## Coming from Typst
+
+**File ▸ Import Typst…** reads a Typst document (its main `.typ` file) into a new document;
+from the command line, `deck-convert paper-import thesis.typ -o thesis/`. Formulas are
+already Typst, so they come as they are. What is read:
+
+- **The structure**: headings (`=`, and `#heading(level: 2, numbering: none)[…]`) with
+  their labels, paragraphs (`#align(center)[…]` for a centred one), bulleted and numbered
+  lists with their levels, `/ Term: description` items as paragraphs, equations between
+  `$ … $` (numbered when the document sets `math.equation(numbering: …)`), code blocks,
+  `#quote(block: true)[…]`, theorems written as `#theorem[…]`, `#lemma(title: […])[…]`,
+  `#proof[…]` (as the packages of theorems name them), `#pagebreak()` and `#outline()`.
+- **Figures**: `#figure(image("tank.png", width: 80%), caption: […]) <fig:tank>`, the
+  picture copied to `assets/`; a figure of a `table(…)` is a table (its `table.header`, its
+  columns and their alignment), one of code a listing.
+- **The text**: `*strong*`, `_emphasis_`, `#underline`, `#strike`, `#smallcaps`,
+  `#super`, `#sub`, inline formulas and code, links, footnotes, references `@fig:tank`
+  (with their supplement `@fig:tank[Fig.]`) and citations (`@key`, `#cite(<key>,
+  supplement: [p. 3])`), with `#bibliography("refs.bib", style: "apa")` for the
+  bibliography and its style.
+- **The title block**: the arguments of `#show: template.with(title: …, authors: …,
+  abstract: …, keywords: …, date: …)` and of `#set document(…)`.
+- **The layout**: the `set` and `show` rules of the document and of the template it
+  imports, read as a [Typst template](#layouts) is, and the language of `set text(lang: …)`.
+- **The files it `#include`s** are read in their place: a thesis of one file per
+  chapter comes as one document.
+
+What the structure does not describe (a `#grid`, a `#rect`, a function of your own) is kept
+as a **block of Typst**, typeset as it is; the document's `#let` definitions are kept at its
+top, so those blocks and the formulas still find them.
+
 ## A document is a folder
 
 ```text

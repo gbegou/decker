@@ -2324,6 +2324,7 @@ impl PaperState {
         let warnings = match kind {
             "word" => deck_convert::paper_from_docx::import_document(source, folder)?.warnings,
             "markdown" => deck_convert::paper_from_pandoc::import_document(source, folder)?.warnings,
+            "typst" => deck_convert::paper_from_typst::import_document(source, folder)?.warnings,
             _ => deck_convert::paper_from_latex::import_document(source, folder)?.warnings,
         };
         self.open(folder)?;
@@ -2342,12 +2343,13 @@ pub fn is_word(path: &Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("docx"))
 }
 
-/// What a file to import is, by its extension: `word`, `markdown` (pandoc's) or `latex`.
+/// What a file to import is, by its extension: `word`, `markdown` (pandoc's), `typst` or `latex`.
 pub fn import_kind(path: &Path) -> &'static str {
     let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
     match extension.as_str() {
         "docx" => "word",
         "md" | "markdown" | "mdown" | "mkd" | "txt" => "markdown",
+        "typ" => "typst",
         _ => "latex",
     }
 }
