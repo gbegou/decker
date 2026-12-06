@@ -326,12 +326,23 @@ pub struct PaperView {
     /// none for that language.
     misspelled: Vec<Found>,
     dictionary: Option<String>,
+    /// The comments, each with where its passage is (`None`: its words
+    /// changed).
+    comments: Vec<CommentInfo>,
     /// Where the caret goes after an edit, and the other end of the
     /// selection when it keeps one.
     caret: Option<Pos>,
     anchor: Option<Pos>,
     /// The block to select after an edit (a new equation, a figure).
     select: Option<u64>,
+}
+
+/// A comment and where its passage is now.
+#[derive(Debug, Clone, Serialize)]
+pub struct CommentInfo {
+    #[serde(flatten)]
+    comment: deck_core::paper::Comment,
+    place: Option<Found>,
 }
 
 /// After an edit: the caret, the other end of the selection, the block to select.
@@ -455,6 +466,36 @@ pub enum Op {
     },
     Preset {
         name: String,
+    },
+    /// A comment on the passage from `from` to `to` (in one block; the
+    /// word at `from` when they are the same place). `date` is ISO 8601.
+    Comment {
+        from: Pos,
+        to: Pos,
+        text: String,
+        #[serde(default)]
+        author: String,
+        #[serde(default)]
+        date: String,
+    },
+    CommentEdit {
+        index: usize,
+        text: String,
+    },
+    CommentReply {
+        index: usize,
+        text: String,
+        #[serde(default)]
+        author: String,
+        #[serde(default)]
+        date: String,
+    },
+    CommentResolve {
+        index: usize,
+        resolved: bool,
+    },
+    CommentRemove {
+        index: usize,
     },
 }
 
@@ -789,6 +830,7 @@ impl PaperState {
         }
         let clip = self.clip.clone();
         let paper = self.paper()?;
+        let places: Vec<Option<Found>> = paper.comments.iter().map(|c| paper.comment_place(c)).collect();
         let mut out = (None, None, None);
         match op {
             Op::Type { from, to, text } => {
@@ -996,6 +1038,61 @@ impl PaperState {
                 paper.layout =
                     presets().into_iter().find(|l| l.name == name).ok_or(format!("no layout named {name}"))?;
             }
+            Op::Comment { from, to, text, author, date } => {
+                let (mut from, mut to) =
+                    if from.block == to.block && from.offset > to.offset { (to, from) } else { (from, to) };
+                let block_text = paper.block(from.block).map(Block::text).ok_or("no such block")?;
+                if to.block != from.block {
+                    to = Pos { block: from.block, offset: block_text.chars().count() };
+                }
+                if from.offset == to.offset {
+                    let (a, b) = word_bounds(&block_text, from.offset);
+                    (from.offset, to.offset) = (a, b);
+                }
+                let place = Found { block: from.block, start: from.offset, end: to.offset };
+                let (quote, occurrence) = paper.anchor(place).ok_or("select the words to comment on")?;
+                paper.comments.push(deck_core::paper::Comment {
+                    quote,
+                    occurrence,
+                    text,
+                    author,
+                    date,
+                    ..Default::default()
+                });
+            }
+            Op::CommentEdit { index, text } => {
+                paper.comments.get_mut(index).ok_or("no such comment")?.text = text;
+            }
+            Op::CommentReply { index, text, author, date } => {
+                let reply = deck_core::paper::Reply { text, author, date };
+                paper.comments.get_mut(index).ok_or("no such comment")?.replies.push(reply);
+            }
+            Op::CommentResolve { index, resolved } => {
+                paper.comments.get_mut(index).ok_or("no such comment")?.resolved = resolved;
+            }
+            Op::CommentRemove { index } => {
+                if index >= paper.comments.len() {
+                    return Err("no such comment".into());
+                }
+                paper.comments.remove(index);
+            }
+        }
+        // The comments follow their passages: the same words in the same
+        // block, nearest to where they were.
+        if paper.comments.len() >= places.len() {
+            for (i, before) in places.iter().enumerate() {
+                let Some(before) = before else { continue };
+                let found = paper.find(&paper.comments[i].quote, true);
+                let nearest = found
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, f)| f.block == before.block)
+                    .min_by_key(|(_, f)| f.start.abs_diff(before.start))
+                    .map(|(n, _)| n);
+                if let Some(n) = nearest {
+                    paper.comments[i].occurrence = n;
+                }
+            }
         }
         if paper.blocks.is_empty() {
             out.0 = Some(paper.start());
@@ -1068,6 +1165,11 @@ impl PaperState {
             template_error: typeset.template_error.clone(),
             misspelled,
             dictionary,
+            comments: paper
+                .comments
+                .iter()
+                .map(|c| CommentInfo { comment: c.clone(), place: paper.comment_place(c) })
+                .collect(),
             ..Default::default()
         };
         self.pages = Some(typeset);
@@ -2286,6 +2388,59 @@ mod tests {
         s.undo(false).unwrap();
         assert!(s.view(&[], true).pages[0].width > 500.0);
         assert!(s.add_template(&base.join("tpl/style.typ")).unwrap_err().contains("no `template` function"));
+        std::fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn comments_follow_their_passages() {
+        let base = std::env::temp_dir().join(format!("decker-paper-comments-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        std::fs::write(base.join(PAPER_FILE), "# Waves\n\nWaves in a tank.\n").unwrap();
+        let mut s = PaperState::default();
+        s.open(&base).unwrap();
+        let para = s.paper.as_ref().unwrap().blocks[1].id;
+        let at = |offset| Pos { block: para, offset };
+        // On the word at the caret, when nothing is selected.
+        s.apply(Op::Comment {
+            from: at(12),
+            to: at(12),
+            text: "Which tank?".into(),
+            author: "Ada".into(),
+            date: "2026-12-06T09:00:00Z".into(),
+        })
+        .unwrap();
+        let comments = s.view(&[], true).comments;
+        assert_eq!(
+            (comments[0].comment.quote.as_str(), comments[0].place),
+            ("tank", Some(Found { block: para, start: 11, end: 15 }))
+        );
+        // Text typed before it, the same word included: it stays on its own.
+        s.apply(Op::Type { from: at(0), to: at(0), text: "A tank. ".into() }).unwrap();
+        let comments = s.view(&[], true).comments;
+        assert_eq!(comments[0].place, Some(Found { block: para, start: 19, end: 23 }));
+        assert_eq!(comments[0].comment.occurrence, 1);
+        s.apply(Op::CommentReply {
+            index: 0,
+            text: "The big one.".into(),
+            author: "Joseph".into(),
+            date: String::new(),
+        })
+        .unwrap();
+        s.apply(Op::CommentEdit { index: 0, text: "Which tank, here?".into() }).unwrap();
+        s.apply(Op::CommentResolve { index: 0, resolved: true }).unwrap();
+        let c = &s.paper.as_ref().unwrap().comments[0];
+        assert_eq!((c.text.as_str(), c.replies.len(), c.resolved), ("Which tank, here?", 1, true));
+        s.save(None).unwrap();
+        let saved = std::fs::read_to_string(base.join(PAPER_FILE)).unwrap();
+        assert!(
+            saved.contains("[[comments]]") && saved.contains("quote = \"tank\"") && saved.contains("resolved = true"),
+            "{saved}"
+        );
+        s.apply(Op::CommentRemove { index: 0 }).unwrap();
+        assert!(s.view(&[], true).comments.is_empty());
+        s.undo(false).unwrap();
+        assert_eq!(s.view(&[], true).comments.len(), 1);
         std::fs::remove_dir_all(base).unwrap();
     }
 

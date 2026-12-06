@@ -488,6 +488,10 @@ fn front_matter(paper: &Paper) -> String {
     if let Some(notations) = &paper.notations {
         top.insert("notations".into(), Value::Table(table_of(notations)));
     }
+    if !paper.comments.is_empty() {
+        let comments = paper.comments.iter().map(|c| Value::Table(table_of(c))).collect();
+        top.insert("comments".into(), Value::Array(comments));
+    }
     let mut out = String::new();
     write_table(&mut out, "", &top);
     out
@@ -646,6 +650,9 @@ fn read_front(text: &str, paper: &mut Paper) -> Result<(), String> {
     }
     if let Some(notations) = top.remove("notations") {
         paper.notations = Some(notations.try_into().map_err(|e| wrong("notations", e))?);
+    }
+    if let Some(comments) = top.remove("comments") {
+        paper.comments = comments.try_into().map_err(|e| wrong("comments", e))?;
     }
     paper.meta = Value::Table(top).try_into::<Meta>().map_err(|e| wrong("title block", e))?;
     Ok(())
@@ -1990,5 +1997,38 @@ $$\nnot closed";
     fn the_version_is_written_when_it_is_not_the_first() {
         let paper = Paper { version: 2, ..Default::default() };
         assert_eq!(round_trip(&paper), "+++\nversion = 2\ntitle = \"\"\n+++\n");
+    }
+}
+
+#[cfg(test)]
+mod comment_tests {
+    use super::*;
+    use crate::paper::{Comment, Reply};
+
+    #[test]
+    fn comments_are_kept_in_the_title_block() {
+        let mut paper = from_markdown("# Waves\n\nWaves in a tank. A tank of water.\n").unwrap();
+        let tank = paper.find("tank", true)[1];
+        let (quote, occurrence) = paper.anchor(tank).unwrap();
+        assert_eq!((quote.as_str(), occurrence), ("tank", 1));
+        paper.comments.push(Comment {
+            quote,
+            occurrence,
+            text: "Which \"tank\"?\nThe big one.".into(),
+            author: "Ada".into(),
+            date: "2026-12-06T09:30:00Z".into(),
+            replies: vec![Reply { text: "Yes.".into(), author: "Joseph".into(), date: String::new() }],
+            resolved: false,
+        });
+        let md = to_markdown(&paper);
+        assert!(md.contains("[[comments]]") && md.contains("[[comments.replies]]"), "{md}");
+        let back = from_markdown(&md).unwrap();
+        assert_eq!(back.comments, paper.comments);
+        assert_eq!(back.comment_place(&back.comments[0]), Some(tank));
+        // Its words changed: the comment has no place, and is kept.
+        let mut edited = from_markdown(&md.replace("A tank of", "A basin of")).unwrap();
+        assert_eq!(edited.comment_place(&edited.comments[0]), None);
+        edited.comments[0].occurrence = 0;
+        assert!(edited.comment_place(&edited.comments[0]).is_some());
     }
 }

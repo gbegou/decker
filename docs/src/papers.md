@@ -116,6 +116,15 @@ fills. The **Layout** tab holds the layout: one of
 the built-in ones, or your own page size, margins, columns, font, headings and running
 heads. The outline on the left lists the sections with their pages; a click goes there.
 
+**Comments**: select words and press **Comment** (Ctrl+Alt+M; without a selection, the word at
+the caret), then type the comment in the **Comments** tab. The passage is highlighted on the
+page; a click on a comment goes to it, and there it can be answered, edited, resolved
+(hidden from the page and the list) or deleted. **Your name** at the top of the tab goes with
+your comments and replies. Comments are not printed: they are kept in the title block of
+`paper.md` (`[[comments]]`, each with its `quote`), and they find their passage by its words,
+so edits elsewhere leave them in place. When the commented words themselves change, the
+comment stays in the list, crossed out, without a place.
+
 **Spelling**: words the dictionary of the document's language does not know are underlined
 in red, except the one being typed. A right click on one lists what could replace it, and
 **Add to dictionary** (kept in your words, for every document) or **Ignore all** (until decker
@@ -337,6 +346,7 @@ The file starts with a title block in TOML between two `+++` lines. Every key is
 | `[layout]` | The [layout](#layouts), only where it differs from the default one |
 | `[bibliography]` | `file` (a file of `typst/`, such as `refs.bib`) and `style` (`ieee` by default; the [styles of a deck](citations.md#style)) |
 | `[notations]` | How the document uses `notations.toml`: `language`, `tags` (see [Notations and acronyms](notations.md)) |
+| `[[comments]]` | One per comment: `quote` (the words commented on), `occurrence` (which time they occur, from 0, when not the first), `text`, `author`, `date` (ISO 8601), `resolved`, and `[[comments.replies]]` with `text`, `author`, `date` |
 
 ### Blocks
 

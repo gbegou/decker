@@ -14,6 +14,7 @@
   import Undo2 from "@lucide/svelte/icons/undo-2";
   import Redo2 from "@lucide/svelte/icons/redo-2";
   import ListTree from "@lucide/svelte/icons/list-tree";
+  import MessageSquarePlus from "@lucide/svelte/icons/message-square-plus";
   import Bold from "@lucide/svelte/icons/bold";
   import Italic from "@lucide/svelte/icons/italic";
   import Sigma from "@lucide/svelte/icons/sigma";
@@ -75,7 +76,7 @@
   let zoom = $state(1.3);
   let blink = $state(0);
   let style = $state({ bold: false, italic: false });
-  let tab = $state<"block" | "document" | "layout">("block");
+  let tab = $state<"block" | "document" | "layout" | "comments">("block");
   let fileMenu = $state(false);
   let input: HTMLTextAreaElement | undefined = $state();
   let scroller: HTMLDivElement | undefined = $state();
@@ -154,8 +155,13 @@
   /** What the overlay of a page draws: the selection, the caret, the selected block, the blocks in error. */
   const marks = $derived.by(() => {
     void geoRev;
-    const out = pages.map(() => ({ selection: [] as PageRect[], caret: null as null | { x: number; y: number; height: number }, block: [] as PageRect[], errors: [] as PageRect[], found: [] as PageRect[], spelling: [] as PageRect[] }));
+    const out = pages.map(() => ({ selection: [] as PageRect[], caret: null as null | { x: number; y: number; height: number }, block: [] as PageRect[], errors: [] as PageRect[], found: [] as PageRect[], spelling: [] as PageRect[], comments: [] as (PageRect & { on: boolean })[] }));
     if (!view) return out;
+    // The passages commented on (not those resolved), the current one darker.
+    for (const [i, c] of (view.comments ?? []).entries()) {
+      const g = c.place && !c.resolved ? geo.get(c.place.block) : undefined;
+      if (g && c.place) for (const rect of selectionRects(g, c.place.start, c.place.end)) out[rect.page]?.comments.push({ ...rect, on: i === currentComment });
+    }
     // Misspelled words, but not the one being typed.
     if (spellingOn) for (const f of view.misspelled ?? []) {
       if (caret && !range() && caret.block === f.block && caret.offset >= f.start && caret.offset <= f.end) continue;
@@ -489,6 +495,7 @@
     }
     if (completion && key === "Escape") { handled(); completion = null; return; }
     if (completion && key !== "Backspace" && key.length > 1 && key !== "Shift") completion = null;
+    if (ctrl && e.altKey && key.toLowerCase() === "m") { handled(); return startComment(); }
     if (ctrl && e.altKey && /^[0-3]$/.test(key)) {
       handled();
       return setKind(key === "0" ? { type: "paragraph" } : { type: "heading", level: Number(key) });
@@ -612,6 +619,7 @@
   async function pointerdown(e: PointerEvent) {
     if (e.button !== 0) return;
     completion = null;
+    pickedComment = null;
     const p = pagePoint(e);
     e.preventDefault();
     focusInput();
@@ -759,6 +767,85 @@
   }
   /** What the Document tab says of the dictionary. */
   const dictionaryName = $derived(!view?.dictionary ? null : view.dictionary === "bundled" ? "bundled with decker" : view.dictionary.split(/[\\/]/).pop());
+
+  // ----- comments -----
+  /** The name shown with one's comments (a setting of this computer). */
+  let myName = $state((() => { try { return localStorage.getItem("decker.author") ?? ""; } catch { return ""; } })());
+  function setMyName(name: string) {
+    myName = name.trim();
+    try { localStorage.setItem("decker.author", myName); } catch { /* not kept */ }
+  }
+  let commentDraft = $state<null | { from: Pos; to: Pos; text: string; quote: string }>(null);
+  /** The comment clicked in the list; else the one at the caret. */
+  let pickedComment = $state<number | null>(null);
+  const caretComment = $derived(
+    caret && view ? (view.comments ?? []).findIndex((c) => !c.resolved && c.place && c.place.block === caret!.block && caret!.offset >= c.place.start && caret!.offset <= c.place.end) : -1,
+  );
+  const currentComment = $derived(pickedComment ?? (caretComment >= 0 ? caretComment : null));
+  let editingComment = $state<number | null>(null);
+  let editText = $state("");
+  let replyText = $state("");
+  let showResolved = $state(false);
+  const isoNow = () => new Date().toISOString().replace(/\.\d+Z$/, "Z");
+  function when(date: string | undefined): string {
+    if (!date) return "";
+    const d = new Date(date);
+    return isNaN(d.getTime()) ? date : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  }
+  /** A comment on the selected words (or the word at the caret): typed in the Comments tab. */
+  async function startComment() {
+    if (!view) return;
+    const r = range();
+    let from: Pos, to: Pos;
+    if (r) {
+      from = r[0];
+      to = r[0].block === r[1].block ? r[1] : { block: r[0].block, offset: geo.get(r[0].block)?.chars ?? r[0].offset };
+    } else if (caret && info(caret.block)?.text) {
+      const [a, z] = await paper.word(caret);
+      from = { block: caret.block, offset: a };
+      to = { block: caret.block, offset: z };
+    } else {
+      status = "Select the words to comment on";
+      return;
+    }
+    if (from.offset === to.offset) { status = "Select the words to comment on"; return; }
+    const quote = await paper.text(from, to);
+    tab = "comments";
+    commentDraft = { from, to, text: "", quote };
+    await tick();
+    document.querySelector<HTMLTextAreaElement>(".comment-draft textarea")?.focus();
+  }
+  function addComment() {
+    const d = commentDraft;
+    if (!d || !d.text.trim()) return;
+    commentDraft = null;
+    edit(() => ({ op: "comment", from: d.from, to: d.to, text: d.text.trim(), author: myName, date: isoNow() }), "Comment added");
+  }
+  function goToComment(i: number) {
+    if (pickedComment !== i) { replyText = ""; editingComment = null; }
+    pickedComment = i;
+    const place = view?.comments[i]?.place;
+    if (!place) return;
+    selected = null;
+    anchor = { block: place.block, offset: place.start };
+    caret = { block: place.block, offset: place.end };
+    shown();
+  }
+  function replyTo(i: number) {
+    const text = replyText.trim();
+    if (!text) return;
+    replyText = "";
+    edit(() => ({ op: "comment_reply", index: i, text, author: myName, date: isoNow() }));
+  }
+  function saveComment(i: number) {
+    const text = editText.trim();
+    editingComment = null;
+    if (text) edit(() => ({ op: "comment_edit", index: i, text }));
+  }
+  function removeComment(i: number) {
+    pickedComment = null;
+    edit(() => ({ op: "comment_remove", index: i }), "Comment deleted");
+  }
 
   // ----- inserting -----
   const after = () => selected ?? caret?.block ?? view?.blocks[view.blocks.length - 1]?.id ?? null;
@@ -994,6 +1081,7 @@
     <button title="A drawing made with the shapes, arrows, text and formulas of the slides, as a figure" onclick={insertDrawing}><PenTool />Drawing</button>
     <button title="A table with a caption" onclick={() => insert("table")}><TableIcon />Table</button>
     <button title="Typst markup typeset as it is, with what LaTeX gets in its place" onclick={() => insert("raw")}><Code />Typst</button>
+    <button title="Comment on the selected words, or the word at the caret (Ctrl+Alt+M)" onclick={startComment}><MessageSquarePlus />Comment</button>
     <MenuButton label="Contents" icon={ListTree} title="A table of contents, a list of figures or of tables" items={CONTENTS} onpick={(v) => insert(v as "contents" | "figures-list" | "tables-list")} />
     <span class="sep"></span>
     <button class="icon" class:on={!!finding} title="Find and replace (Ctrl+F, Ctrl+H)" aria-label="Find and replace" onclick={() => (finding ? closeFind() : openFind(false))}><Search /></button>
@@ -1031,6 +1119,7 @@
         <svg class="sheet" viewBox="0 0 {page.width} {page.height}" aria-hidden="true">{@html page.svg}</svg>
         <svg class="marks" viewBox="0 0 {page.width} {page.height}" aria-hidden="true">
           {#each marks[i]?.errors ?? [] as r}<rect class="error-mark" x={r.x - 2} y={r.y - 2} width={r.width + 4} height={r.height + 4} />{/each}
+          {#each marks[i]?.comments ?? [] as r}<rect class="comment-mark" class:on={r.on} x={r.x} y={r.y} width={Math.max(r.width, 2)} height={r.height} />{/each}
           {#each marks[i]?.found ?? [] as r}<rect class="found-mark" x={r.x} y={r.y} width={Math.max(r.width, 2)} height={r.height} />{/each}
           {#each marks[i]?.spelling ?? [] as r}<path class="spell-mark" d={squiggle(r)} />{/each}
           {#each marks[i]?.selection ?? [] as r}<rect class="selection-mark" x={r.x} y={r.y} width={Math.max(r.width, 2)} height={r.height} />{/each}
@@ -1084,6 +1173,7 @@
       <button role="tab" aria-selected={tab === "block"} class:on={tab === "block"} onclick={() => (tab = "block")}>Block</button>
       <button role="tab" aria-selected={tab === "document"} class:on={tab === "document"} onclick={() => (tab = "document")}>Document</button>
       <button role="tab" aria-selected={tab === "layout"} class:on={tab === "layout"} onclick={() => (tab = "layout")}>Layout</button>
+      <button role="tab" aria-selected={tab === "comments"} class:on={tab === "comments"} onclick={() => (tab = "comments")}>Comments{#if view?.comments?.some((c) => !c.resolved)}<span class="count-badge">{view.comments.filter((c) => !c.resolved).length}</span>{/if}</button>
     </div>
     {#if view && tab === "block"}
       {@const b = current}
@@ -1277,6 +1367,52 @@
           <button title="A notation file (.toml): notations, styles, acronyms, groups, in several languages" onclick={importNotations}>Import…</button>
         </div>
       {/if}
+    {:else if view && tab === "comments"}
+      <label>Your name<input placeholder="Shown with your comments" value={myName} onchange={(e) => setMyName(e.currentTarget.value)} /></label>
+      {#if commentDraft}
+        <div class="comment-card on comment-draft">
+          <blockquote>{commentDraft.quote}</blockquote>
+          <textarea rows="3" placeholder="Comment (Ctrl+Enter)" bind:value={commentDraft.text}
+                    onkeydown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") addComment(); else if (e.key === "Escape") commentDraft = null; }}></textarea>
+          <div class="row">
+            <button class="primary" disabled={!commentDraft.text.trim()} onclick={addComment}>Add comment</button>
+            <button onclick={() => (commentDraft = null)}>Cancel</button>
+          </div>
+        </div>
+      {/if}
+      {#each view.comments ?? [] as c, i}
+        {#if !c.resolved || showResolved}
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <!-- svelte-ignore a11y_click_events_have_key_events -->
+          <div class="comment-card" class:on={i === currentComment} class:resolved={c.resolved} onclick={() => goToComment(i)}>
+            <blockquote class:detached={!c.place}>{c.quote}</blockquote>
+            {#if !c.place}<p class="muted small">Its words were changed: the comment has no place in the text.</p>{/if}
+            <div class="who"><strong>{c.author || "Anonymous"}</strong>{#if c.date}<span class="muted">&nbsp;· {when(c.date)}</span>{/if}{#if c.resolved}<span class="muted">&nbsp;· resolved</span>{/if}</div>
+            {#if editingComment === i}
+              <textarea rows="3" bind:value={editText} onclick={(e) => e.stopPropagation()}></textarea>
+              <div class="row"><button class="primary" onclick={(e) => { e.stopPropagation(); saveComment(i); }}>Save</button><button onclick={(e) => { e.stopPropagation(); editingComment = null; }}>Cancel</button></div>
+            {:else}
+              <p class="comment-text">{c.text}</p>
+            {/if}
+            {#each c.replies ?? [] as r}
+              <div class="reply"><div class="who"><strong>{r.author || "Anonymous"}</strong>{#if r.date}<span class="muted">&nbsp;· {when(r.date)}</span>{/if}</div><p class="comment-text">{r.text}</p></div>
+            {/each}
+            {#if i === currentComment && editingComment !== i}
+              <input class="reply-input" placeholder="Reply (Enter)" bind:value={replyText} onclick={(e) => e.stopPropagation()} onkeydown={(e) => { if (e.key === "Enter") replyTo(i); }} />
+              <div class="row">
+                <button title={c.resolved ? "Open the comment again" : "Done with: hidden from the page and the list"} onclick={(e) => { e.stopPropagation(); pickedComment = null; edit(() => ({ op: "comment_resolve", index: i, resolved: !c.resolved })); }}>{c.resolved ? "Reopen" : "Resolve"}</button>
+                <button onclick={(e) => { e.stopPropagation(); editText = c.text; editingComment = i; }}>Edit</button>
+                <button title="Delete the comment and its replies" onclick={(e) => { e.stopPropagation(); removeComment(i); }}>Delete</button>
+              </div>
+            {/if}
+          </div>
+        {/if}
+      {:else}
+        {#if !commentDraft}<p class="muted">No comments. Select words in the text and press <strong>Comment</strong> (Ctrl+Alt+M). Comments are not printed; they go to Word as its comments.</p>{/if}
+      {/each}
+      {#if (view.comments ?? []).some((c) => c.resolved)}
+        <label class="check"><input type="checkbox" bind:checked={showResolved} />Show resolved comments ({view.comments.filter((c) => c.resolved).length})</label>
+      {/if}
     {:else if view && tab === "layout"}
       {@const l = view.layout}
       <label>Layout
@@ -1443,6 +1579,18 @@
   .marks { pointer-events: none; }
   .selection-mark { fill: rgba(60, 120, 255, 0.3); }
   .spell-mark { fill: none; stroke: #e0322b; stroke-width: 0.45; }
+  .comment-mark { fill: rgba(255, 196, 0, 0.28); }
+  .comment-mark.on { fill: rgba(255, 170, 0, 0.5); }
+  .count-badge { margin-left: 5px; padding: 0 5px; border-radius: 8px; background: var(--accent); color: white; font-size: 10px; }
+  .comment-card { border: 1px solid var(--border); border-radius: 6px; padding: 8px; margin: 6px 0; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+  .comment-card.on { border-color: #f0a500; }
+  .comment-card.resolved { opacity: 0.6; }
+  .comment-card blockquote { margin: 0; padding-left: 6px; border-left: 3px solid #f0a500; color: var(--muted); font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .comment-card blockquote.detached { border-left-color: var(--border); text-decoration: line-through; }
+  .comment-card .comment-text { margin: 0; white-space: pre-wrap; }
+  .comment-card .reply { margin-left: 10px; padding-left: 6px; border-left: 1px solid var(--border); }
+  .comment-card .who { font-size: 11px; }
+  .small { font-size: 11px; margin: 0; }
   .context-menu.spelling { position: fixed; top: auto; min-width: 180px; }
   .context-menu .suggestion { font-weight: 600; }
   .dictionary { margin: 2px 0 6px; }

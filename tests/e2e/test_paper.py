@@ -303,6 +303,40 @@ class Writing(PaperTest):
         p.settle(0.5)
         self.assertEqual(p.s.js("return localStorage.getItem('decker.spelling')"), "on")
 
+    def test_comments_on_passages(self):
+        p = self.p
+        para = self.index("paragraph")
+        text = self.text(para)
+        start = text.index("depth")
+        # Selected words, then Comment and its text in the Comments tab.
+        p.click_text(para, start)
+        for _ in range(5):
+            p.chord(SHIFT, RIGHT)
+        p.button("Comment")
+        self.assertEqual(p.s.js("return document.querySelector('.comment-draft blockquote').innerText"), "depth")
+        p.type("Which depth?")
+        p.button("Add comment")
+        comments = p.view()["comments"]
+        self.assertEqual(len(comments), 1)
+        c = comments[0]
+        self.assertEqual((c["quote"], c["text"]), ("depth", "Which depth?"))
+        self.assertEqual((c["place"]["start"], c["place"]["end"]), (start, start + 5))
+        self.assertGreater(p.s.js("return document.querySelectorAll('.comment-mark').length"), 0)
+        # A reply, then resolved: off the page.
+        p.s.js("document.querySelector('.comment-card').click(); return true")
+        p.settle(0.5)
+        p.s.js("const i = document.querySelector('.reply-input'); i.focus(); return true")
+        p.type("The water's." + ENTER)
+        p.settle(0.8)
+        self.assertEqual(p.view()["comments"][0]["replies"][0]["text"], "The water's.")
+        p.button("Resolve")
+        self.assertTrue(p.view()["comments"][0]["resolved"])
+        self.assertEqual(p.s.js("return document.querySelectorAll('.comment-mark').length"), 0)
+        p.chord(CTRL, "s")
+        saved = (self.dir / "paper.md").read_text()
+        self.assertIn("[[comments]]", saved)
+        self.assertIn('quote = "depth"', saved)
+
     def test_appendices_start_at_a_section(self):
         p = self.p
         sections = [i for i, b in enumerate(p.blocks()) if b["kind"] == "heading" and b["level"] == 1 and b["numbered"]]

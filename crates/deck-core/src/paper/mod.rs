@@ -472,9 +472,51 @@ pub struct Paper {
     pub notations: Option<NotationUse>,
     #[serde(default)]
     pub blocks: Vec<Block>,
+    /// Comments on passages of the text: notes of review, not printed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub comments: Vec<Comment>,
     /// The next block's id.
     #[serde(default)]
     pub next_id: u64,
+}
+
+/// A comment on a passage of the text, as a reviewer writes in the margin:
+/// never printed, kept in the title block of `paper.md`, exchanged with
+/// Word as its comments. The passage is found by its text (`quote`, the
+/// `occurrence`th time it occurs, from 0), so edits elsewhere leave it in
+/// place; when its own words change, the comment is kept, detached.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Comment {
+    pub quote: String,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub occurrence: usize,
+    #[serde(default)]
+    pub text: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub author: String,
+    /// When it was written, as ISO 8601 (`2026-12-06T09:30:00Z`).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub date: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub replies: Vec<Reply>,
+    /// Done with: shown apart.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub resolved: bool,
+}
+
+/// An answer to a comment.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Reply {
+    #[serde(default)]
+    pub text: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub author: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub date: String,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 fn version() -> u32 {
@@ -491,6 +533,7 @@ impl Default for Paper {
             bibliography: None,
             notations: None,
             blocks: vec![],
+            comments: vec![],
             next_id: 1,
         }
     }

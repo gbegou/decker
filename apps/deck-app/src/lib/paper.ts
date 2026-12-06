@@ -86,6 +86,7 @@ export interface PaperView {
   /** The words the dictionary does not know, and the dictionary of the document's language ("bundled" or its file; null: none). */
   misspelled: Found[];
   dictionary: string | null;
+  comments: CommentInfo[];
   name: string;
   path: string;
   dirty: boolean;
@@ -121,7 +122,17 @@ export type Kind =
 
 export interface StyleChange { toggle_bold?: boolean; toggle_italic?: boolean; bold?: boolean; italic?: boolean; color?: string; size?: number }
 
+/** A reply to a comment. */
+export interface Reply { text: string; author?: string; date?: string }
+/** A comment on a passage of the text, with where the passage is now (null: its words changed). */
+export interface CommentInfo { quote: string; occurrence?: number; text: string; author?: string; date?: string; replies?: Reply[]; resolved?: boolean; place: Found | null }
+
 export type Op =
+  | { op: "comment"; from: Pos; to: Pos; text: string; author: string; date: string }
+  | { op: "comment_edit"; index: number; text: string }
+  | { op: "comment_reply"; index: number; text: string; author: string; date: string }
+  | { op: "comment_resolve"; index: number; resolved: boolean }
+  | { op: "comment_remove"; index: number }
   | { op: "type"; from: Pos; to: Pos; text: string }
   | { op: "enter"; from: Pos; to: Pos }
   | { op: "cell"; at: Pos; back: boolean }

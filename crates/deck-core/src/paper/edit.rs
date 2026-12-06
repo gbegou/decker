@@ -684,6 +684,28 @@ impl Paper {
         out
     }
 
+    /// Where the passage of a comment is, or `None` when its words are no
+    /// longer in the text.
+    pub fn comment_place(&self, comment: &super::Comment) -> Option<Found> {
+        if comment.quote.is_empty() {
+            return None;
+        }
+        self.find(&comment.quote, true).get(comment.occurrence).copied()
+    }
+
+    /// How a comment names a passage: its text, and which occurrence of
+    /// that text it is. `None` for an empty passage.
+    pub fn anchor(&self, place: Found) -> Option<(String, usize)> {
+        let block = self.block(place.block)?;
+        let quote: String =
+            block.text().chars().skip(place.start).take(place.end.saturating_sub(place.start)).collect();
+        if quote.trim().is_empty() {
+            return None;
+        }
+        let occurrence = self.find(&quote, true).iter().position(|f| *f == place)?;
+        Some((quote, occurrence))
+    }
+
     /// Replaces occurrences of `query`: the one at `only`, when it still is
     /// one, or all of them. The new text takes the style of what it
     /// replaces. Returns how many were replaced.
