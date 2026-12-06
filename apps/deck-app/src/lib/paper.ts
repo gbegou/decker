@@ -47,6 +47,8 @@ export interface BlockInfo {
   latex: string;
   src: string;
   width: number;
+  /** A figure's panels, (a), (b)…, side by side; empty for one picture. */
+  panels: PanelInfo[];
   rows: string[][];
   header: boolean;
   /** How each column of a table is aligned (left where not given). */
@@ -55,6 +57,8 @@ export interface BlockInfo {
   /** `null` when unchanged since the last view. */
   geometry: BlockGeometry | null;
 }
+
+export interface PanelInfo { src: string; caption: string; label: string }
 
 export interface Author { name: string; affiliations?: number[]; email?: string; corresponding?: boolean }
 export interface Meta {
@@ -202,6 +206,7 @@ export type Op =
   | { op: "theorem_name"; block: number; name: string }
   | { op: "source"; block: number; typst: string; latex?: string | null; language?: string | null }
   | { op: "figure"; block: number; path?: string | null; width?: number | null }
+  | { op: "panel"; block: number; index?: number | null; path?: string | null; caption?: string | null; label?: string | null; shift?: number; remove?: boolean }
   | { op: "table"; block: number; rows: string[][]; header: boolean; align?: ColumnAlign[] }
   | { op: "caption"; block: number; text: string }
   | { op: "meta"; meta: Meta }

@@ -42,7 +42,7 @@ use roxmltree::{Document, Node};
 
 use deck_core::cite::Bibliography;
 use deck_core::model::{Align, Color, Paragraph, Run, Script};
-use deck_core::paper::{contents_list, BlockKind, Contents, Paper, PAPER_FILE};
+use deck_core::paper::{contents_list, BlockKind, Contents, Panel, Paper, PAPER_FILE};
 
 use crate::pptx::package::Package;
 use omml::{Converter, NS_M, NS_W};
@@ -174,6 +174,8 @@ struct Reader<'p> {
     fields: Vec<Field>,
     /// Bookmark → the block it is in.
     bookmarks: HashMap<String, u64>,
+    /// The bookmarks of the panels of figures: the figure and the panel.
+    panel_bookmarks: HashMap<String, (u64, usize)>,
     /// Bookmarks seen before the paragraph they mark.
     pending_bookmarks: Vec<String>,
     /// A caption read before its table.
@@ -233,6 +235,7 @@ impl<'p> Reader<'p> {
             endnotes: HashMap::new(),
             fields: vec![],
             bookmarks: HashMap::new(),
+            panel_bookmarks: HashMap::new(),
             pending_bookmarks: vec![],
             pending_caption: None,
             pending_contents: None,
@@ -964,7 +967,10 @@ impl<'p> Reader<'p> {
             let fraction = (width / self.text_width).clamp(0.05, 1.0);
             let width = ((fraction * 100.0).round() / 100.0).min(1.0);
             let (caption, bookmarks) = self.pending_caption.take().unwrap_or_default();
-            self.push(BlockKind::Figure { src, caption, label: String::new(), width: Some(width) }, bookmarks);
+            self.push(
+                BlockKind::Figure { src, caption, label: String::new(), width: Some(width), panels: vec![] },
+                bookmarks,
+            );
         }
     }
 
@@ -1085,6 +1091,8 @@ impl<'p> Reader<'p> {
         let mut header = false;
         let mut pictures = vec![];
         let mut bookmarks = vec![];
+        // Each cell's pictures, text and bookmarks: panels, maybe.
+        let mut cell_parts: Vec<CellParts> = vec![];
         for (r, row) in rows.iter().enumerate() {
             if r == 0 {
                 header = child(*row, "trPr").is_some_and(|p| child(p, "tblHeader").is_some());
@@ -1121,9 +1129,10 @@ impl<'p> Reader<'p> {
                 for formula in &inline.display {
                     inline.runs.push(Run::plain(format!("${formula}$")));
                 }
+                let runs = if continued { vec![] } else { strip_runs(merge(inline.runs)) };
+                cell_parts.push((inline.pictures.clone(), runs.clone(), inline.bookmarks.clone()));
                 pictures.extend(std::mem::take(&mut inline.pictures));
                 bookmarks.extend(std::mem::take(&mut inline.bookmarks));
-                let runs = if continued { vec![] } else { strip_runs(merge(inline.runs)) };
                 cells.push(runs);
                 for _ in 0..span.max(1) {
                     row_aligns.push(align);
@@ -1136,6 +1145,48 @@ impl<'p> Reader<'p> {
             aligns.push(row_aligns);
         }
         let text: usize = out.iter().flatten().flatten().map(|r| r.text.trim().len()).sum();
+        // A table that lays out pictures, one a cell, under each its
+        // letter "(a)": the panels of a figure.
+        let lettered = |runs: &[Run]| panel_letter_end(&runs_text(runs)).is_some();
+        let with_pictures: Vec<_> = cell_parts.iter().filter(|c| !c.0.is_empty()).collect();
+        if !with_pictures.is_empty()
+            && text < 600
+            && with_pictures.iter().all(|c| c.0.len() == 1 && (c.1.is_empty() || lettered(&c.1)))
+            && cell_parts.iter().filter(|c| lettered(&c.1)).count() >= 2
+        {
+            let mut panels = vec![];
+            let mut marks = vec![];
+            for (k, (pictures, runs, bookmarks)) in with_pictures.into_iter().enumerate() {
+                let Some(src) = self.picture_file(&pictures[0].0) else { continue };
+                // The letter goes, and what is before it: Typst writes it.
+                let mut runs = runs.clone();
+                let mut cut = panel_letter_end(&runs_text(&runs)).unwrap_or(0);
+                for run in runs.iter_mut() {
+                    let len = run.text.len();
+                    if cut >= len {
+                        run.text.clear();
+                        cut -= len;
+                    } else {
+                        run.text = run.text[cut..].to_string();
+                        break;
+                    }
+                }
+                runs.retain(|r| !r.text.is_empty());
+                panels.push(Panel { src, caption: strip_runs(runs), label: String::new() });
+                marks.extend(bookmarks.iter().map(|b| (b.clone(), k)));
+            }
+            // Its caption follows it (one before it belongs to something else).
+            if let Some((runs, more)) = self.pending_caption.take() {
+                self.push(BlockKind::Paragraph(Paragraph { runs, ..Default::default() }), more);
+            }
+            let figure =
+                BlockKind::Figure { src: String::new(), caption: vec![], label: String::new(), width: None, panels };
+            let id = self.push(figure, vec![]);
+            for (b, k) in marks {
+                self.panel_bookmarks.entry(b).or_insert((id, k));
+            }
+            return;
+        }
         // A table that lays out pictures: its pictures.
         if !pictures.is_empty() && text < 200 {
             self.pictures(&pictures);
@@ -1234,6 +1285,13 @@ impl<'p> Reader<'p> {
                     let url = n.attribute((NS_R, "id")).and_then(|id| self.hyperlinks.get(id)).cloned();
                     if let Some(key) = anchor.strip_prefix("_Cite_") {
                         self.emit(out, Run::plain(format!("{OPEN}C{key}{CLOSE}")));
+                    } else if anchor.starts_with("_Ref") && self.fields.is_empty() {
+                        // A link to a bookmark of a cross-reference (decker's
+                        // to the panels of figures): a reference.
+                        let mut inside = Inline::default();
+                        self.inline(n, &mut inside);
+                        let shown = inside.text();
+                        self.emit(out, Run::plain(format!("{OPEN}R{anchor}{SHOWN}{shown}{CLOSE}")));
                     } else if let Some(url) = url.filter(|_| self.fields.is_empty()) {
                         let mut inside = Inline::default();
                         self.inline(n, &mut inside);
@@ -1689,6 +1747,33 @@ impl<'p> Reader<'p> {
             }
             used.insert(label.clone());
             labels.insert(bookmark, label);
+        }
+
+        // The panels of figures.
+        let mut panel_names: Vec<(String, (u64, usize))> =
+            self.panel_bookmarks.iter().map(|(b, at)| (b.clone(), *at)).collect();
+        panel_names.sort_by_key(|(b, at)| (*at, b.clone()));
+        for (bookmark, (id, k)) in panel_names {
+            let own = own_label(&bookmark);
+            if own.is_none() && !referred.contains(&bookmark) {
+                continue;
+            }
+            let Some(block) = self.paper.blocks.iter_mut().find(|b| b.id == id) else { continue };
+            let BlockKind::Figure { panels, .. } = &mut block.kind else { continue };
+            let Some(panel) = panels.get_mut(k) else { continue };
+            if panel.label.is_empty() {
+                let mut label = own.unwrap_or_else(|| {
+                    let n = counts.entry("fig").or_insert(0);
+                    *n += 1;
+                    format!("fig:{n}")
+                });
+                while used.contains(&label) {
+                    label.push('x');
+                }
+                panel.label = label;
+            }
+            used.insert(panel.label.clone());
+            labels.insert(bookmark, panel.label.clone());
         }
 
         // The bibliography: the works of a reference manager, or the list typed as text.
@@ -2363,6 +2448,25 @@ fn shown_text(text: &str) -> String {
     }
     out.push_str(rest);
     out
+}
+
+/// A cell of a table: its pictures (part, width, description), its text
+/// and its bookmarks.
+type CellParts = (Vec<(String, f64, String)>, Vec<Run>, Vec<String>);
+
+/// Where the letter of a panel ends in its caption: after `(a)` or `a)`
+/// at its start or after a space.
+fn panel_letter_end(text: &str) -> Option<usize> {
+    let bytes = text.as_bytes();
+    (0..bytes.len()).find_map(|i| {
+        if i > 0 && !bytes[i - 1].is_ascii_whitespace() {
+            return None;
+        }
+        let at = if bytes[i] == b'(' { i + 1 } else { i };
+        let letter = bytes.get(at).is_some_and(u8::is_ascii_lowercase);
+        (letter && bytes.get(at + 1) == Some(&b')') && bytes.get(at + 2).is_none_or(|b| b.is_ascii_whitespace()))
+            .then_some(at + 2)
+    })
 }
 
 /// The text of runs, its styles left out (for the title block).

@@ -35,7 +35,7 @@
 use serde::Serialize;
 use toml::{Table, Value};
 
-use super::{BlockKind, Layout, Meta, Paper};
+use super::{BlockKind, Layout, Meta, Panel, Paper};
 use crate::model::{Align, Color, Paragraph, Run, Script};
 
 /// The line that opens and closes the front matter.
@@ -148,8 +148,7 @@ fn write_block(out: &mut String, kind: &BlockKind) {
             push_attrs(out, &attrs);
             out.push('\n');
         }
-        BlockKind::Figure { src, caption, label, width } => {
-            out.push_str(&format!("![{}]({})", inline(caption, "[]"), quoted(src)));
+        BlockKind::Figure { src, caption, label, width, panels } => {
             let mut attrs = numbering_attrs(true, label);
             if let Some(width) = width {
                 let percent = format!("{}", width * 100.0);
@@ -159,6 +158,28 @@ fn write_block(out: &mut String, kind: &BlockKind) {
                     attrs.push(format!("width={width}"));
                 }
             }
+            if !panels.is_empty() {
+                // Panels: a div of pictures, then the caption of the whole
+                // (as pandoc-crossref reads subfigures).
+                attrs.insert(0, ".subfigures".into());
+                out.push_str(&format!("::: {{{}}}\n", attrs.join(" ")));
+                for panel in panels {
+                    out.push_str(&format!("![{}]({})", inline(&panel.caption, "[]"), quoted(&panel.src)));
+                    let attrs = numbering_attrs(true, &panel.label);
+                    if !attrs.is_empty() {
+                        out.push_str(&format!("{{{}}}", attrs.join(" ")));
+                    }
+                    out.push('\n');
+                }
+                if !caption.is_empty() {
+                    out.push('\n');
+                    out.push_str(&guard_line(line_text(caption)));
+                    out.push('\n');
+                }
+                out.push_str(":::\n");
+                return;
+            }
+            out.push_str(&format!("![{}]({})", inline(caption, "[]"), quoted(src)));
             if !attrs.is_empty() {
                 out.push_str(&format!("{{{}}}", attrs.join(" ")));
             }
@@ -960,7 +981,7 @@ fn figure(line: &str) -> Option<BlockKind> {
         Some(percent) => percent.parse::<f64>().ok().map(|p| p / 100.0),
         None => w.parse().ok(),
     });
-    Some(BlockKind::Figure { src, caption: parse_inline(&body[..close]), label: attrs.label(), width })
+    Some(BlockKind::Figure { src, caption: parse_inline(&body[..close]), label: attrs.label(), width, panels: vec![] })
 }
 
 /// The cells of a table's row.
@@ -1149,6 +1170,31 @@ fn read_blocks(lines: &[&str]) -> Vec<BlockKind> {
                 align.pop();
             }
             blocks.push(BlockKind::Table { align, rows, header, caption, label });
+        } else if let Some((_, attrs)) = theorem_open(line).filter(|(kind, _)| kind == "subfigures") {
+            // A figure of panels: their pictures, then its caption, to the line `:::`.
+            let mut panels = vec![];
+            let mut text = String::new();
+            i += 1;
+            while i < lines.len() && trim(lines[i]) != ":::" {
+                let line = trim(lines[i]);
+                if let Some(BlockKind::Figure { src, caption, label, .. }) = figure(line) {
+                    panels.push(Panel { src, caption, label });
+                } else if !line.is_empty() {
+                    if !text.is_empty() {
+                        text.push(' ');
+                    }
+                    text.push_str(line);
+                }
+                i += 1;
+            }
+            i += 1;
+            let width = attrs.get("width").and_then(|w| match w.strip_suffix('%') {
+                Some(percent) => percent.parse::<f64>().ok().map(|p| p / 100.0),
+                None => w.parse().ok(),
+            });
+            let caption = parse_inline(&text);
+            let label = attrs.label();
+            blocks.push(BlockKind::Figure { src: String::new(), caption, label, width, panels });
         } else if let Some((kind, attrs)) = theorem_open(line) {
             // Its text, to the line `:::`.
             let mut text = String::new();
@@ -1443,6 +1489,7 @@ mod tests {
             caption: vec![Run::plain("The tank.")],
             label: "fig:tank".into(),
             width: Some(0.6),
+            panels: vec![],
         });
         paper.push(BlockKind::Table {
             align: vec![],
@@ -1686,14 +1733,22 @@ Table: Measured speeds. {#tab:speeds}
                 caption: runs.clone(),
                 label: "fig:tank".into(),
                 width,
+                panels: vec![],
             });
         }
-        paper.push(BlockKind::Figure { src: String::new(), caption: vec![], label: String::new(), width: None });
+        paper.push(BlockKind::Figure {
+            src: String::new(),
+            caption: vec![],
+            label: String::new(),
+            width: None,
+            panels: vec![],
+        });
         paper.push(BlockKind::Figure {
             src: " odd (name) [1] \\ $x$ {a}.png ".into(),
             caption: vec![Run::plain("See [1](2) and ![this](that){#x}")],
             label: "odd label".into(),
             width: None,
+            panels: vec![],
         });
         for header in [true, false] {
             for (caption, label) in [(vec![], ""), (runs.clone(), ""), (vec![], "tab:a"), (runs.clone(), "tab:b")] {
@@ -1774,7 +1829,22 @@ Table: Measured speeds. {#tab:speeds}
                 paper.push(BlockKind::Table { rows: vec![], header, align, caption: vec![], label: String::new() });
             }
         }
+        for caption in [vec![], vec![Run::plain("::: Both *waves*.")], vec![Run::default()]] {
+            let panels = vec![
+                Panel { src: "assets/a b.png".into(), caption: vec![Run::plain("Before.")], label: "fig:a".into() },
+                Panel { src: "figures/b.fig.json".into(), caption: vec![], label: String::new() },
+                Panel { src: "c.typ".into(), caption: vec![Run::plain("![x](y)")], label: "fig c".into() },
+            ];
+            paper.push(BlockKind::Figure {
+                src: String::new(),
+                caption,
+                label: "fig:ab".into(),
+                width: Some(0.9),
+                panels,
+            });
+        }
         let md = round_trip(&paper);
+        assert!(md.contains("\n::: {.subfigures #fig:ab width=90%}\n![Before.](assets/a b.png){#fig:a}\n"), "{md}");
         assert!(md.contains("| a | b | c |\n|---|:-:|--:|\n| 1 | 2 | 3 |\n"), "{md}");
         assert!(md.contains("| a | b | c |\n| 1 | 2 | 3 |\nTable: {align=r}\n"), "{md}");
         assert!(md.contains("\n::: {.theorem #thm:stokes name=Stokes}\n**Bold** and\\ \n:::\n"), "{md}");
@@ -1860,7 +1930,13 @@ Table: Measured speeds. {#tab:speeds}
             paper.push(paragraph(vec![styled(text, true, false), Run::plain(text)]));
             paper.push(paragraph(vec![Run { size: Some(9.0), ..Run::plain(text) }, styled(text, true, true)]));
             paper.push(paragraph(vec![Run { text: text.into(), math: true, ..Default::default() }]));
-            paper.push(BlockKind::Figure { src: text.into(), caption: runs.clone(), label: text.into(), width: None });
+            paper.push(BlockKind::Figure {
+                src: text.into(),
+                caption: runs.clone(),
+                label: text.into(),
+                width: None,
+                panels: vec![],
+            });
             paper.push(BlockKind::Table {
                 align: vec![],
                 rows: vec![vec![runs.clone(), runs.clone()], vec![runs.clone()]],
@@ -1933,7 +2009,14 @@ Table: Measured speeds. {#tab:speeds}
                 paragraph(runs.clone()),
                 BlockKind::Heading { level: 2, runs: runs.clone(), numbered: true, label: text(6), appendix: false },
                 BlockKind::ListItem { level: 1, ordered: true, runs: runs.clone() },
-                BlockKind::Figure { src: text(8), caption: runs.clone(), label: text(6), width: None },
+                BlockKind::Figure { src: text(8), caption: runs.clone(), label: text(6), width: None, panels: vec![] },
+                BlockKind::Figure {
+                    src: String::new(),
+                    caption: runs.clone(),
+                    label: text(6),
+                    width: None,
+                    panels: vec![Panel { src: text(8), caption: runs.clone(), label: text(6) }],
+                },
                 BlockKind::Table {
                     align: vec![],
                     rows: vec![vec![runs.clone(), vec![Run::plain(text(9))]], vec![runs.clone()]],
@@ -2144,12 +2227,14 @@ $$\nnot closed";
                 caption: plain("A figure"),
                 label: String::new(),
                 width: None,
+                panels: vec![],
             },
             BlockKind::Figure {
                 src: "assets/b.png".into(),
                 caption: plain("Half"),
                 label: "fig:b".into(),
                 width: Some(0.5),
+                panels: vec![],
             },
             BlockKind::Table {
                 align: vec![Align::Left, Align::Right],

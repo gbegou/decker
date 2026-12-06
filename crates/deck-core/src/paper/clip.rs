@@ -21,7 +21,10 @@ pub fn fragment_text(blocks: &[BlockKind]) -> String {
             BlockKind::Paragraph(p) => lines.push(runs_text(&p.runs)),
             BlockKind::Theorem { runs, .. } => lines.push(runs_text(runs)),
             BlockKind::Equation { source, .. } => lines.push(source.clone()),
-            BlockKind::Figure { caption, .. } => lines.push(runs_text(caption)),
+            BlockKind::Figure { caption, panels, .. } => {
+                lines.extend(panels.iter().map(|p| runs_text(&p.caption)));
+                lines.push(runs_text(caption));
+            }
             BlockKind::Table { rows, caption, .. } => {
                 for row in rows {
                     lines.push(row.iter().map(|cell| runs_text(cell)).collect::<Vec<_>>().join("\t"));
@@ -146,7 +149,11 @@ pub fn fragment_html(blocks: &[BlockKind]) -> String {
             BlockKind::Equation { source, .. } => {
                 let _ = write!(out, "<p style=\"text-align:center\">$${}$$</p>", escape(source));
             }
-            BlockKind::Figure { caption, .. } => {
+            BlockKind::Figure { caption, panels, .. } => {
+                for (k, panel) in panels.iter().enumerate() {
+                    let letter = (b'a' + (k % 26) as u8) as char;
+                    let _ = write!(out, "<p style=\"text-align:center\">({letter}) {}</p>", runs_html(&panel.caption));
+                }
                 let _ = write!(out, "<p style=\"text-align:center\">{}</p>", runs_html(caption));
             }
             BlockKind::Table { rows, header, caption, .. } => {

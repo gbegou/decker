@@ -80,6 +80,13 @@ fn runs_at(block: &mut Block, offset: usize) -> Option<(&mut Vec<Run>, usize)> {
             _ => rows.iter_mut().flatten().nth(k - 1).map(|cell| (cell, local)),
         };
     }
+    if matches!(&block.kind, BlockKind::Figure { panels, .. } if !panels.is_empty()) {
+        let BlockKind::Figure { panels, caption, .. } = &mut block.kind else { return None };
+        return match k {
+            0 => Some((caption, local)),
+            _ => panels.get_mut(k - 1).map(|p| (&mut p.caption, local)),
+        };
+    }
     match body(&mut block.kind) {
         Body::Runs(runs) => Some((runs, local)),
         Body::Source(_) => None,
@@ -90,6 +97,7 @@ fn runs_at(block: &mut Block, offset: usize) -> Option<(&mut Vec<Run>, usize)> {
 fn piece_runs(block: &Block, k: usize) -> Option<&[Run]> {
     match &block.kind {
         BlockKind::Table { rows, .. } if k > 0 => rows.iter().flatten().nth(k - 1).map(Vec::as_slice),
+        BlockKind::Figure { panels, .. } if k > 0 => panels.get(k - 1).map(|p| p.caption.as_slice()),
         _ => block.runs(),
     }
 }
@@ -109,6 +117,12 @@ fn each_part(block: &mut Block, from: usize, to: usize, mut f: impl FnMut(&mut V
             part(caption, pieces[0]);
             for (cell, piece) in rows.iter_mut().flatten().zip(pieces.into_iter().skip(1)) {
                 part(cell, piece);
+            }
+        }
+        BlockKind::Figure { caption, panels, .. } => {
+            part(caption, pieces[0]);
+            for (panel, piece) in panels.iter_mut().zip(pieces.into_iter().skip(1)) {
+                part(&mut panel.caption, piece);
             }
         }
         kind => {
@@ -696,7 +710,9 @@ impl Paper {
     /// has that label already (nothing changes then).
     pub fn set_label(&mut self, id: u64, label: &str) -> bool {
         let label = label.trim();
-        if !label.is_empty() && self.blocks.iter().any(|b| b.id != id && b.label() == label) {
+        if !label.is_empty()
+            && self.blocks.iter().any(|b| b.labels().contains(&label) && (b.id != id || b.label() != label))
+        {
             return false;
         }
         if let Some(block) = self.blocks.iter_mut().find(|b| b.id == id) {
@@ -711,6 +727,74 @@ impl Paper {
             }
         }
         true
+    }
+
+    /// Adds a panel showing `src` to a figure: a figure of one picture
+    /// makes it its first panel. False for another block.
+    pub fn add_panel(&mut self, id: u64, src: &str) -> bool {
+        let Some(BlockKind::Figure { src: own, panels, .. }) =
+            self.blocks.iter_mut().find(|b| b.id == id).map(|b| &mut b.kind)
+        else {
+            return false;
+        };
+        if panels.is_empty() {
+            panels.push(super::Panel { src: std::mem::take(own), ..Default::default() });
+        }
+        panels.push(super::Panel { src: src.to_string(), ..Default::default() });
+        true
+    }
+
+    /// Removes a figure's panel; a figure left with one is a figure of
+    /// one picture again, its caption the figure's if it has none.
+    pub fn remove_panel(&mut self, id: u64, index: usize) -> bool {
+        let Some(BlockKind::Figure { src, panels, caption, .. }) =
+            self.blocks.iter_mut().find(|b| b.id == id).map(|b| &mut b.kind)
+        else {
+            return false;
+        };
+        if index >= panels.len() {
+            return false;
+        }
+        panels.remove(index);
+        if panels.len() == 1 {
+            let last = panels.remove(0);
+            *src = last.src;
+            if caption.is_empty() {
+                *caption = last.caption;
+            }
+        }
+        true
+    }
+
+    /// Moves a figure's panel one place to the left or to the right.
+    pub fn move_panel(&mut self, id: u64, index: usize, left: bool) {
+        if let Some(BlockKind::Figure { panels, .. }) = self.blocks.iter_mut().find(|b| b.id == id).map(|b| &mut b.kind)
+        {
+            if left && index > 0 && index < panels.len() {
+                panels.swap(index, index - 1);
+            } else if !left && index + 1 < panels.len() {
+                panels.swap(index, index + 1);
+            }
+        }
+    }
+
+    /// Sets the label of a figure's panel; false when another has it.
+    pub fn set_panel_label(&mut self, id: u64, index: usize, label: &str) -> bool {
+        let label = label.trim();
+        let taken = self.blocks.iter().map(|b| b.labels().iter().filter(|l| **l == label).count()).sum::<usize>();
+        let mine = self.blocks.iter().any(|b| {
+            b.id == id && matches!(&b.kind, BlockKind::Figure { panels, .. } if panels.get(index).is_some_and(|p| p.label == label))
+        });
+        if !label.is_empty() && taken > usize::from(mine) {
+            return false;
+        }
+        match self.blocks.iter_mut().find(|b| b.id == id).map(|b| &mut b.kind) {
+            Some(BlockKind::Figure { panels, .. }) if index < panels.len() => {
+                panels[index].label = label.to_string();
+                true
+            }
+            _ => false,
+        }
     }
 
     /// Numbers a heading or an equation, or not.
@@ -824,7 +908,7 @@ impl Paper {
 
     /// A label free for a block of a kind: `eq:1`, `fig:2`…
     pub fn free_label(&self, prefix: &str) -> String {
-        (1..).map(|n| format!("{prefix}:{n}")).find(|l| !self.blocks.iter().any(|b| b.label() == l)).unwrap_or_default()
+        (1..).map(|n| format!("{prefix}:{n}")).find(|l| !self.labels().contains(&l.as_str())).unwrap_or_default()
     }
 }
 
@@ -856,15 +940,18 @@ fn kind_runs(kind: &BlockKind) -> Vec<Run> {
     }
 }
 
-fn label_of(kind: &mut BlockKind) -> Option<&mut String> {
+/// The labels of a block: its own, then its panels' for a figure.
+fn labels_of(kind: &mut BlockKind) -> Vec<&mut String> {
     match kind {
+        BlockKind::Figure { label, panels, .. } => {
+            std::iter::once(label).chain(panels.iter_mut().map(|p| &mut p.label)).collect()
+        }
         BlockKind::Heading { label, .. }
         | BlockKind::Equation { label, .. }
-        | BlockKind::Figure { label, .. }
         | BlockKind::Table { label, .. }
         | BlockKind::Code { label, .. }
-        | BlockKind::Theorem { label, .. } => Some(label),
-        _ => None,
+        | BlockKind::Theorem { label, .. } => vec![label],
+        _ => vec![],
     }
 }
 
@@ -884,9 +971,10 @@ impl Paper {
             if !flows(&block.kind) && x == 0 && y >= total && i != j {
                 return block.kind.clone();
             }
-            if matches!(block.kind, BlockKind::Table { .. }) {
+            if block.pieces().len() > 1 {
                 // Of a table: the text of a cell with its styles, or the
-                // text of several as a spreadsheet takes it.
+                // text of several as a spreadsheet takes it (and so for
+                // the captions of a figure's panels).
                 let y = y.min(total);
                 let (k, start, len) = block.piece_at(x);
                 let runs = match piece_runs(block, k) {
@@ -948,7 +1036,7 @@ impl Paper {
         // Labels stay unique: a pasted copy takes a free one of its family.
         let mut taken: Vec<String> = self.labels().into_iter().map(str::to_string).collect();
         for kind in &mut blocks {
-            if let Some(label) = label_of(kind) {
+            for label in labels_of(kind) {
                 if !label.is_empty() && taken.contains(label) {
                     let prefix = label.split(':').next().unwrap_or("ref").to_string();
                     *label = (1..).map(|n| format!("{prefix}:{n}")).find(|l| !taken.contains(l)).unwrap_or_default();
@@ -1444,5 +1532,58 @@ mod tests {
         assert_eq!(p.backspace(Pos::new(a, 0)), Pos::new(eq, 1));
         assert_eq!(p.blocks.len(), 4);
         assert_eq!(p.remove_block(eq), Some(Pos::new(a, 0)));
+    }
+}
+
+#[cfg(test)]
+mod panel_tests {
+    use super::*;
+
+    fn runs_text(runs: &[Run]) -> String {
+        runs.iter().map(|r| r.text.as_str()).collect()
+    }
+
+    #[test]
+    fn panels_are_added_typed_in_labelled_and_removed() {
+        let mut p = Paper::default();
+        p.paragraph("See @fig:b.");
+        let f = p.push(BlockKind::Figure {
+            src: "assets/a.png".into(),
+            caption: vec![Run::plain("Both.")],
+            label: "fig:ab".into(),
+            width: None,
+            panels: vec![],
+        });
+        assert!(p.add_panel(f, "assets/b.png"));
+        let block = p.block(f).unwrap();
+        assert_eq!(block.text(), "Both.\n\n");
+        assert_eq!(block.pieces(), vec![(0, 5), (6, 0), (7, 0)]);
+        // Typing in the second panel's caption.
+        let at = p.insert_text(Pos::new(f, 7), "Storm.");
+        assert_eq!(at, Pos::new(f, 13));
+        p.insert_text(Pos::new(f, 6), "Calm.");
+        let BlockKind::Figure { src, panels, .. } = &p.block(f).unwrap().kind else { panic!() };
+        assert!(src.is_empty());
+        assert_eq!(panels[0].src, "assets/a.png");
+        assert_eq!(runs_text(&panels[0].caption), "Calm.");
+        assert_eq!(runs_text(&panels[1].caption), "Storm.");
+        assert_eq!(p.block(f).unwrap().panel_at(13), Some(1));
+        // Backspace at the start of a caption deletes nothing.
+        p.backspace(Pos::new(f, 6));
+        assert_eq!(p.block(f).unwrap().text(), "Both.\nCalm.\nStorm.");
+        // Labels are unique, the figure's and its panels' together.
+        assert!(!p.set_panel_label(f, 1, "fig:ab"));
+        assert!(p.set_panel_label(f, 1, "fig:b"));
+        assert!(p.set_panel_label(f, 1, "fig:b"));
+        assert!(!p.set_label(f, "fig:b"));
+        assert_eq!(p.labels(), ["fig:ab", "fig:b"]);
+        assert_eq!(p.free_label("fig"), "fig:1");
+        p.move_panel(f, 1, true);
+        let BlockKind::Figure { panels, .. } = &p.block(f).unwrap().kind else { panic!() };
+        assert_eq!(panels[0].label, "fig:b");
+        // One left: a figure of one picture again.
+        assert!(p.remove_panel(f, 0));
+        let BlockKind::Figure { src, panels, caption, .. } = &p.block(f).unwrap().kind else { panic!() };
+        assert_eq!((src.as_str(), panels.len(), runs_text(caption).as_str()), ("assets/a.png", 0, "Both."));
     }
 }

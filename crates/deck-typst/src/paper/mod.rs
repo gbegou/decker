@@ -127,6 +127,33 @@ fn string(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n"))
 }
 
+/// The picture of a figure's file: an image, a decker drawing (the
+/// picture the slide renderer makes of it) or a Typst source, at a width.
+fn picture(src: &str, width: Option<&str>) -> String {
+    let path = format!("/{}", src.trim_start_matches("./").trim_start_matches('/'));
+    if src.ends_with(".typ") {
+        let width = width.map(|w| format!("width: {w}")).unwrap_or_default();
+        return format!("#block({width})[#include {}]", string(&path));
+    }
+    let path = if is_drawing(src) { drawing_picture(&path) } else { path };
+    let width = width.map(|w| format!(", width: {w}")).unwrap_or_default();
+    format!("#block[#image({}{width})]", string(&path))
+}
+
+/// What a figure is called in a language, as Typst calls it.
+fn figure_word(language: &str) -> String {
+    let word = match language.split(['-', '_']).next().unwrap_or("") {
+        "de" => "Abbildung",
+        "es" | "it" | "pt" => "Figura",
+        "nl" => "Figuur",
+        "sv" | "da" | "nb" | "nn" => "Figur",
+        "pl" => "Rysunek",
+        "ru" => "Рисунок",
+        _ => "Figure",
+    };
+    word.to_string()
+}
+
 /// Whether `label` can be written `<label>` in Typst markup.
 fn valid_label(label: &str) -> bool {
     !label.is_empty() && label.chars().all(|c| c.is_alphanumeric() || "_-:.".contains(c))
@@ -159,6 +186,8 @@ struct Writer<'a> {
     names: &'a Names,
     /// The labels `@label` can refer to: numbered things.
     labels: HashSet<&'a str>,
+    /// Those of them that panels of figures carry, until written.
+    panel_labels: HashSet<&'a str>,
     /// The blocks that do not compile, with what Typst said.
     failed: &'a HashMap<u64, String>,
     /// Whether what is written belongs to the text of the last block.
@@ -583,27 +612,58 @@ impl<'a> Writer<'a> {
                 }
                 self.out.push_str("\n\n");
             }
-            BlockKind::Figure { src, .. } if failed => self.failure(block, src),
-            BlockKind::Figure { src, caption, label, width } => {
-                let path = string(&format!("/{}", src.trim_start_matches("./").trim_start_matches('/')));
+            BlockKind::Figure { src, .. } if failed => self.failure(block, if src.is_empty() { "figure" } else { src }),
+            BlockKind::Figure { src, caption, label, width, panels } => {
                 let width = width.map(|w| format!("{}%", (w.clamp(0.01, 1.0) * 100.0).round()));
                 let mark = format!("<{BODY_LABEL}{}>", block.id);
                 self.begin(block.id);
                 self.track = false;
                 self.out.push_str("#figure(kind: image, ");
-                if is_drawing(src) {
-                    // A decker drawing: the picture the slide renderer makes of it.
-                    let picture =
-                        string(&drawing_picture(&format!("/{}", src.trim_start_matches("./").trim_start_matches('/'))));
-                    let width = width.map(|w| format!(", width: {w}")).unwrap_or_default();
-                    self.out.push_str(&format!("[#block[#image({picture}{width})] {mark}]"));
-                } else if src.ends_with(".typ") {
-                    let width = width.map(|w| format!("width: {w}")).unwrap_or_default();
-                    self.out.push_str(&format!("[#block({width})[#include {path}] {mark}]"));
-                } else {
-                    let width = width.map(|w| format!(", width: {w}")).unwrap_or_default();
-                    self.out.push_str(&format!("[#block[#image({path}{width})] {mark}]"));
+                if panels.is_empty() {
+                    self.out.push_str(&format!("[{} {mark}]", picture(src, width.as_deref())));
+                    self.caption(block, caption, label);
+                    return;
                 }
+                // Panels side by side, lettered (a), (b)… under them; `@`
+                // refers to one as "Figure 1a". Their counter holds the
+                // figure's number times 100 plus theirs, which a reference
+                // reads wherever it stands.
+                let width = width.map(|w| format!("(width: {w})")).unwrap_or_default();
+                let supplement = string(&figure_word(&self.language));
+                self.out.push_str(&format!(
+                    "[#block{width}[#context counter(figure.where(kind: \"subfigure\")).update(\
+                     counter(figure.where(kind: image)).get().first() * 100)#grid(columns: {}, \
+                     column-gutter: 1em, row-gutter: 0.8em, align: center + bottom,\n",
+                    if panels.len() == 1 { "1".to_string() } else { format!("(1fr,) * {}", panels.len().min(4)) }
+                ));
+                let pieces = block.pieces();
+                for (k, panel) in panels.iter().enumerate() {
+                    self.out.push_str(&format!(
+                        "[#figure(kind: \"subfigure\", supplement: {supplement}, numbering: n => \
+                         numbering(\"1a\", calc.quo(n, 100), calc.rem(n, 100)), \
+                         outlined: false, [{}])",
+                        picture(&panel.src, Some("100%"))
+                    ));
+                    if self.panel_labels.remove(panel.label.as_str()) {
+                        self.out.push_str(&format!(" <{}>", panel.label));
+                    }
+                    self.out.push_str(
+                        " #block(above: 0.5em)[(#context numbering(\"a\", calc.rem(counter(figure.where(kind: \"subfigure\")).get().first(), 100)))",
+                    );
+                    if let Some((start, len)) = pieces.get(k + 1) {
+                        self.out.push(' ');
+                        self.track = true;
+                        self.pos = *start;
+                        if *len == 0 {
+                            self.piece("~", 0, Piece::Anchor);
+                        } else {
+                            self.runs(&panel.caption);
+                        }
+                        self.track = false;
+                    }
+                    self.out.push_str("]],\n");
+                }
+                self.out.push_str(&format!(")] {mark}]"));
                 self.caption(block, caption, label);
             }
             BlockKind::Table { .. } if failed => self.failure(block, "table"),
@@ -874,6 +934,19 @@ fn build(
             labels.insert(label);
         }
     }
+    // The panels of figures: their labels, unless something else has them.
+    let mut panel_labels: HashSet<&str> = HashSet::new();
+    for b in &paper.blocks {
+        if let BlockKind::Figure { panels, .. } = &b.kind {
+            for label in panels.iter().map(|p| p.label.as_str()) {
+                let free = !labels.contains(label) && !names.bib_keys.iter().any(|k| k == label);
+                if valid_label(label) && free && !failed.contains_key(&b.id) {
+                    labels.insert(label);
+                    panel_labels.insert(label);
+                }
+            }
+        }
+    }
     // Only the first block with a label carries it.
     let mut seen: HashSet<&str> = HashSet::new();
     let duplicates: HashSet<u64> =
@@ -893,6 +966,7 @@ fn build(
         segments: vec![],
         names,
         labels,
+        panel_labels,
         failed,
         track: false,
         pos: 0,
@@ -2467,6 +2541,56 @@ mod tests {
     }
 
     #[test]
+    fn panels_of_a_figure_are_lettered() {
+        let dir = folder("panels");
+        std::fs::write(
+            dir.join("assets/tank.svg"),
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\"><rect width=\"200\" height=\"100\"/></svg>",
+        )
+        .unwrap();
+        std::fs::write(dir.join("figures/plot.typ"), "#rect(width: 3cm, height: 2cm)[drawn by Typst]\n").unwrap();
+        let engine = Engine::for_deck(&dir);
+        let mut paper = Paper::default();
+        paper.paragraph("See @fig:calm, @fig:storm and @fig:both.");
+        paper.push(BlockKind::Figure {
+            src: "assets/tank.svg".into(),
+            caption: vec![Run::plain("First.")],
+            label: "fig:first".into(),
+            width: None,
+            panels: vec![],
+        });
+        let panel = |src: &str, caption: &str, label: &str| deck_core::paper::Panel {
+            src: src.into(),
+            caption: vec![Run::plain(caption)],
+            label: label.into(),
+        };
+        let id = paper.push(BlockKind::Figure {
+            src: String::new(),
+            caption: vec![Run::plain("Both.")],
+            label: "fig:both".into(),
+            width: Some(0.8),
+            panels: vec![
+                panel("assets/tank.svg", "Calm.", "fig:calm"),
+                panel("figures/plot.typ", "Storm.", "fig:storm"),
+                panel("assets/tank.svg", "", "fig:first"),
+            ],
+        });
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("See Figure 2a, Figure 2b and Figure 2."), "{shown}");
+        assert!(shown.contains("(a) Calm.") && shown.contains("(b) Storm.") && shown.contains("(c)"), "{shown}");
+        assert!(shown.contains("Figure 2: Both.") && shown.contains("drawn by Typst"), "{shown}");
+        // The captions of the panels are typed on the page.
+        let pages = engine.typeset_paper(&paper).unwrap();
+        let b = pages.block(id).unwrap();
+        let block = paper.block(id).unwrap();
+        let (start, len) = block.pieces()[2];
+        assert_eq!(len, "Storm.".len());
+        let (a, z) = (b.caret(start).unwrap(), b.caret(start + len).unwrap());
+        assert!(z.x > a.x, "{a:?} {z:?}");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
     fn figures_from_files_with_captions_and_labels() {
         let dir = folder("figures");
         std::fs::write(
@@ -2491,6 +2615,7 @@ mod tests {
             caption: vec![Run::plain(caption)],
             label: label.into(),
             width,
+            panels: vec![],
         };
         paper.paragraph("See @fig:tank, @fig:plot and @fig:drawing.");
         let tank = paper.push(figure("assets/tank.svg", "The tank.", "fig:tank", Some(0.5)));
@@ -2770,6 +2895,7 @@ mod tests {
             caption: vec![Run::plain("The tank.")],
             label: "fig:tank".into(),
             width: Some(0.5),
+            panels: vec![],
         });
         paper.equation("speed = 1", "eq:c");
         paper.paragraph("See @fig:tank and @eq:c, as @doe says.");

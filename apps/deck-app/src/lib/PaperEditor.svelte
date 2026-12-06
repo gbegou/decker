@@ -39,6 +39,8 @@
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import Plus from "@lucide/svelte/icons/plus";
   import Minus from "@lucide/svelte/icons/minus";
@@ -1023,6 +1025,11 @@
     const picked = await openDialog({ multiple: false, filters: [{ name: "Picture or Typst figure", extensions: PICTURES }] });
     if (typeof picked === "string") edit(() => ({ op: "figure", block, path: picked }));
   }
+  /** A panel added to a figure (the picture it had becomes panel (a)), or a panel's picture replaced. */
+  async function pickPanel(block: number, index: number | null) {
+    const picked = await openDialog({ multiple: false, filters: [{ name: "Picture or Typst figure", extensions: PICTURES }] });
+    if (typeof picked === "string") edit(() => ({ op: "panel", block, index, path: picked }), index === null ? "Panel added" : undefined);
+  }
 
   // ----- the bibliography -----
   let bibOpen = $state(false);
@@ -1401,7 +1408,29 @@
           {/if}
         {/if}
         {#if b.kind === "figure"}
-          <div class="row"><span class="grow file" title={b.src}>{b.src}</span>{#if isDrawing(b.src)}<button class="primary" title="Opens the drawing with the tools of the slides (also a double click on it)" onclick={() => draw(b.id)}>Edit drawing…</button>{/if}<button onclick={() => replaceFigure(b.id)}>Replace…</button></div>
+          {#if b.panels.length === 0}
+            <div class="row"><span class="grow file" title={b.src}>{b.src}</span>{#if isDrawing(b.src)}<button class="primary" title="Opens the drawing with the tools of the slides (also a double click on it)" onclick={() => draw(b.id)}>Edit drawing…</button>{/if}<button onclick={() => replaceFigure(b.id)}>Replace…</button></div>
+          {:else}
+            {#each b.panels as panel, k}
+              <fieldset class="subfigure" aria-label="Panel {String.fromCharCode(97 + (k % 26))}">
+                <legend>({String.fromCharCode(97 + (k % 26))})</legend>
+                <span class="file" title={panel.src}>{panel.src}</span>
+                <div class="row">
+                  <button class="icon" title="Move the panel to the left" aria-label="Move panel left" disabled={k === 0} onclick={() => edit(() => ({ op: "panel", block: b.id, index: k, shift: -1 }))}><ArrowLeft /></button>
+                  <button class="icon" title="Move the panel to the right" aria-label="Move panel right" disabled={k + 1 === b.panels.length} onclick={() => edit(() => ({ op: "panel", block: b.id, index: k, shift: 1 }))}><ArrowRight /></button>
+                  <button onclick={() => pickPanel(b.id, k)}>Replace…</button>
+                  <button title="Removes this panel; a figure left with one picture is a plain figure again" onclick={() => edit(() => ({ op: "panel", block: b.id, index: k, remove: true }))}>Remove</button>
+                </div>
+                <label>Caption of the panel
+                  <input value={panel.caption} onchange={(e) => { const caption = e.currentTarget.value; edit(() => ({ op: "panel", block: b.id, index: k, caption })); }} />
+                </label>
+                <label>Label of the panel
+                  <input placeholder="fig:calm" value={panel.label} onchange={(e) => { const label = e.currentTarget.value; edit(() => ({ op: "panel", block: b.id, index: k, label })); }} />
+                </label>
+              </fieldset>
+            {/each}
+          {/if}
+          <button title="Another picture beside this one: the figure is made of panels (a), (b)…, each with its caption and label, under one caption" onclick={() => pickPanel(b.id, null)}>Add a panel…</button>
           <label>Width
             <select value={String(b.width)} onchange={(e) => { const width = Number(e.currentTarget.value); edit(() => ({ op: "figure", block: b.id, width })); }}>
               <option value="0">As the layout sets it</option>
@@ -1900,6 +1929,8 @@
   .panel .row.tags { flex-wrap: wrap; align-items: center; }
   .panel select { background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 6px; padding: 6px; font: inherit; width: 100%; }
   .panel textarea { resize: vertical; }
+  .panel fieldset.subfigure { border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px 8px; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+  .panel fieldset.subfigure legend { font-size: 12px; color: var(--muted); padding: 0 4px; }
   .panel textarea.source, .panel code { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: 12.5px; }
   .panel code { background: var(--bg); padding: 0 3px; border-radius: 3px; }
   .row { display: flex; gap: 6px; align-items: flex-end; flex-wrap: wrap; }

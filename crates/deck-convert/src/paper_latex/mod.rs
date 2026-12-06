@@ -132,15 +132,18 @@ pub fn export_latex(paper: &Paper, paper_dir: &Path, out_dir: &Path) -> Result<L
 
     let mut pictures = figures::Pictures::new(paper, paper_dir, out_dir);
     for block in &paper.blocks {
-        let BlockKind::Figure { src, .. } = &block.kind else { continue };
-        if sources.figures.contains_key(src) {
-            continue;
+        let BlockKind::Figure { src, panels, .. } = &block.kind else { continue };
+        let srcs = if panels.is_empty() { vec![src] } else { panels.iter().map(|p| &p.src).collect() };
+        for src in srcs {
+            if sources.figures.contains_key(src) {
+                continue;
+            }
+            let file = pictures.file(src);
+            if let Ok(name) = &file {
+                export.files.push(name.clone());
+            }
+            sources.figures.insert(src.clone(), file);
         }
-        let file = pictures.file(src);
-        if let Ok(name) = &file {
-            export.files.push(name.clone());
-        }
-        sources.figures.insert(src.clone(), file);
     }
 
     // What LaTeX needs beside the main file and the installation lacks: the
@@ -206,8 +209,8 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
             ),
             _ => continue,
         };
-        if !block.label().is_empty() {
-            labels.entry(block.label()).or_insert(to);
+        for label in block.labels() {
+            labels.entry(label).or_insert(to);
         }
     }
     let mut writer = Writer {
@@ -355,6 +358,9 @@ impl Writer<'_> {
         }
         if has(|k| matches!(k, BlockKind::Figure { .. })) {
             packages.push(Package::new("graphicx"));
+        }
+        if has(|k| matches!(k, BlockKind::Figure { panels, .. } if !panels.is_empty())) {
+            packages.push(Package::new("subcaption"));
         }
         if has(|k| matches!(k, BlockKind::Table { .. })) {
             packages.push(Package::new("booktabs"));
@@ -801,34 +807,34 @@ impl Writer<'_> {
                     }
                     let _ = write!(out, "\\end{{{environment}}}\n\n");
                 }
-                BlockKind::Figure { src, caption, label, width } => {
+                BlockKind::Figure { src, caption, label, width, panels } => {
                     let _ = writeln!(out, "\\begin{{figure}}{}\n  \\centering", self.class.float_placement());
-                    let natural = width.is_none();
-                    let width = match width.filter(|w| *w > 0.0 && *w < 1.0) {
-                        Some(w) => format!("{w:.2}\\linewidth"),
-                        None => "\\linewidth".to_string(),
-                    };
-                    let missing = Err("no file is given for it".to_string());
-                    match sources.figures.get(src).unwrap_or(&missing) {
-                        // A drawing or an SVG picture without a width has its own
-                        // size, as on the page, unless the line is narrower.
-                        Ok(file) if natural && (file.ends_with("-drawing.pdf") || file.ends_with("-svg.pdf")) => {
-                            let _ = writeln!(
-                                out,
-                                "  \\sbox0{{\\includegraphics{{{file}}}}}\\ifdim\\wd0>\\linewidth\\includegraphics[width=\\linewidth]{{{file}}}\\else\\usebox0\\fi"
-                            );
+                    if panels.is_empty() {
+                        let natural = width.is_none();
+                        let width = match width.filter(|w| *w > 0.0 && *w < 1.0) {
+                            Some(w) => format!("{w:.2}\\linewidth"),
+                            None => "\\linewidth".to_string(),
+                        };
+                        out.push_str(&self.graphic(sources, src, &width, natural));
+                    } else {
+                        // Panels: subfigures of subcaption, side by side.
+                        let whole = width.filter(|w| *w > 0.0 && *w < 1.0).unwrap_or(1.0);
+                        let row = panels.len().min(4);
+                        let each = (whole / row as f64 - 0.02).max(0.1);
+                        for (k, panel) in panels.iter().enumerate() {
+                            if k > 0 {
+                                out.push_str(if k % row == 0 { "\n" } else { "\\hfill\n" });
+                            }
+                            let _ = writeln!(out, "  \\begin{{subfigure}}[b]{{{each:.2}\\linewidth}}\n  \\centering");
+                            out.push_str(&self.graphic(sources, &panel.src, "\\linewidth", false));
+                            let text = self.runs(&panel.caption, false);
+                            let _ = writeln!(out, "  \\caption{{{}}}", text.trim());
+                            if !panel.label.is_empty() {
+                                let _ = writeln!(out, "  \\label{{{}}}", label_name(&panel.label));
+                            }
+                            out.push_str("  \\end{subfigure}");
                         }
-                        Ok(file) => {
-                            let _ = writeln!(out, "  \\includegraphics[width={width}]{{{file}}}");
-                        }
-                        Err(why) => {
-                            self.warn(format!("figure {src}: {why}: a frame takes its place"));
-                            let _ = writeln!(
-                                out,
-                                "  \\fbox{{\\parbox{{{width}}}{{\\centering\\texttt{{{}}}}}}}",
-                                escape(src)
-                            );
-                        }
+                        out.push('\n');
                     }
                     out.push_str(&self.caption(caption, label));
                     out.push_str("\\end{figure}\n\n");
@@ -930,6 +936,23 @@ impl Writer<'_> {
     }
 
     /// The caption and label lines of a float.
+    /// The picture of a figure, its file included at a width.
+    fn graphic(&mut self, sources: &Sources, src: &str, width: &str, natural: bool) -> String {
+        let missing = Err("no file is given for it".to_string());
+        match sources.figures.get(src).unwrap_or(&missing) {
+            // A drawing or an SVG picture without a width has its own
+            // size, as on the page, unless the line is narrower.
+            Ok(file) if natural && (file.ends_with("-drawing.pdf") || file.ends_with("-svg.pdf")) => format!(
+                "  \\sbox0{{\\includegraphics{{{file}}}}}\\ifdim\\wd0>\\linewidth\\includegraphics[width=\\linewidth]{{{file}}}\\else\\usebox0\\fi\n"
+            ),
+            Ok(file) => format!("  \\includegraphics[width={width}]{{{file}}}\n"),
+            Err(why) => {
+                self.warn(format!("figure {src}: {why}: a frame takes its place"));
+                format!("  \\fbox{{\\parbox{{{width}}}{{\\centering\\texttt{{{}}}}}}}\n", escape(src))
+            }
+        }
+    }
+
     fn caption(&mut self, caption: &[Run], label: &str) -> String {
         let mut out = String::new();
         let text = self.runs(caption, false);

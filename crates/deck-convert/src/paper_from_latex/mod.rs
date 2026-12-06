@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use deck_core::cite::Bibliography;
 use deck_core::model::{Paragraph, Run};
 use deck_core::notations::{NotationSet, NotationUse};
-use deck_core::paper::{BlockKind, Contents, Paper, PAPER_FILE};
+use deck_core::paper::{BlockKind, Contents, Panel, Paper, PAPER_FILE};
 
 use crate::latex_notations::{
     definitions, import_latex, key_values, strip_comments, value, Formulas, ImportOptions, Scanner,
@@ -628,7 +628,13 @@ impl<'a> Reader<'a> {
                     };
                     self.flush(&mut paragraph);
                     let (src, width) = (self.picture(file), self.width(options));
-                    self.paper.push(BlockKind::Figure { src, caption: vec![], label: String::new(), width });
+                    self.paper.push(BlockKind::Figure {
+                        src,
+                        caption: vec![],
+                        label: String::new(),
+                        width,
+                        panels: vec![],
+                    });
                     i = s.at;
                 }
                 "acknowledgments" | "acknowledgements" | "acknowledgment" | "acknowledgement" => {
@@ -915,6 +921,59 @@ impl<'a> Reader<'a> {
                 labels.push((at, text::label(label)));
             }
         }
+        // Subfigures (subcaption's `subfigure`, `\subfloat`,
+        // `\subcaptionbox`, or pictures with captions of their own): a
+        // figure of panels.
+        let mut before: Vec<(usize, &str)> = vec![];
+        for command in ["subfloat", "subcaptionbox"] {
+            for at in text::occurrences(content, command) {
+                let mut s = Scanner { text: content, at };
+                let caption = if command == "subfloat" { s.optional() } else { s.group() };
+                before.push((at, caption.unwrap_or("")));
+            }
+        }
+        before.sort_by_key(|b| b.0);
+        let subfigures = content.contains("\\begin{subfigure}") || !before.is_empty() || captions.len() > 1;
+        if pictures.len() > 1 && subfigures {
+            let main_caption = captions.len().checked_sub(1);
+            let main_label = labels.len().checked_sub(1).filter(|m| labels[*m].0 > pictures.last().map_or(0, |p| p.0));
+            let mut panels = vec![];
+            for (k, (at, _, file)) in pictures.iter().enumerate() {
+                // Its region: from the picture before it to it when what
+                // captions it comes first (`\subfloat[…]{…}`), else from it
+                // to the next.
+                let (from, to) = if before.is_empty() {
+                    (*at, pictures.get(k + 1).map_or(content.len(), |p| p.0))
+                } else {
+                    (if k == 0 { 0 } else { pictures[k - 1].0 }, *at)
+                };
+                let inside = |position: usize| position > from && position < to;
+                let caption = if before.is_empty() {
+                    captions.iter().enumerate().find(|(n, c)| Some(*n) != main_caption && inside(c.0)).map(|(_, c)| c.1)
+                } else {
+                    before.iter().rev().find(|b| inside(b.0)).map(|b| b.1)
+                };
+                let label = labels
+                    .iter()
+                    .enumerate()
+                    .find(|(n, l)| Some(*n) != main_label && inside(l.0))
+                    .map(|(_, l)| l.1.clone());
+                let caption = caption.map(|c| text::take_labels(c).0).unwrap_or_default();
+                panels.push(Panel {
+                    src: self.picture(file),
+                    caption: text::tidy(self.inline(&caption)),
+                    label: label.unwrap_or_default(),
+                });
+            }
+            let caption = main_caption
+                .filter(|m| captions[*m].0 > pictures.last().map_or(0, |p| p.0))
+                .map(|m| text::take_labels(captions[m].1).0)
+                .unwrap_or_default();
+            let caption = text::tidy(self.inline(&caption));
+            let label = main_label.map(|m| labels[m].1.clone()).unwrap_or_default();
+            self.paper.push(BlockKind::Figure { src: String::new(), caption, label, width: None, panels });
+            return;
+        }
         if pictures.len() > 1 {
             self.warn(format!(
                 "a figure of {} pictures is now {} figures, the caption under the last one",
@@ -939,7 +998,13 @@ impl<'a> Reader<'a> {
             let caption = caption.map(|c| text::take_labels(c).0).unwrap_or_default();
             let caption = text::tidy(self.inline(&caption));
             let (src, width) = (self.picture(file), self.width(options));
-            self.paper.push(BlockKind::Figure { src, caption, label: label.unwrap_or_default(), width });
+            self.paper.push(BlockKind::Figure {
+                src,
+                caption,
+                label: label.unwrap_or_default(),
+                width,
+                panels: vec![],
+            });
         }
         // Labels of the parts that are not kept stand for the figure.
         if let Some(main) = main_label {

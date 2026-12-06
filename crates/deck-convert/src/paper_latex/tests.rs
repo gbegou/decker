@@ -104,6 +104,7 @@ pub(crate) fn everything(class: &str) -> Paper {
         caption: vec![Run::plain("The tank, 50% full.")],
         label: label.into(),
         width: Some(0.8),
+        panels: vec![],
     };
     p.push(figure("assets/tank.png", "fig:tank"));
     p.push(figure("assets/plot.svg", ""));
@@ -111,6 +112,21 @@ pub(crate) fn everything(class: &str) -> Paper {
     p.push(figure("figures/drawing.fig.json", ""));
     p.push(figure("assets/missing.png", ""));
     p.push(figure("assets/anim.gif", ""));
+    p.push(BlockKind::Figure {
+        src: String::new(),
+        caption: vec![Run::plain("Two panels.")],
+        label: "fig:panels".into(),
+        width: None,
+        panels: vec![
+            deck_core::paper::Panel {
+                src: "assets/tank.png".into(),
+                caption: vec![run("Calm.")],
+                label: "fig:calm".into(),
+            },
+            deck_core::paper::Panel { src: "assets/plot.svg".into(), caption: vec![], label: String::new() },
+        ],
+    });
+    p.paragraph("Panel @fig:calm of @fig:panels.");
     p.push(BlockKind::Table {
         align: vec![],
         rows: vec![
@@ -687,6 +703,9 @@ fn check_everything(class: &str) -> (String, LatexExport, PathBuf) {
             },
             "\\texttt{assets/missing.png}",
             "\\texttt{assets/anim.gif}",
+            "\\begin{subfigure}[b]{0.48\\linewidth}\n  \\centering\n  \\includegraphics[width=\\linewidth]{assets/tank.png}\n  \\caption{Calm.}\n  \\label{fig:calm}\n  \\end{subfigure}\\hfill\n",
+            "\\caption{}\n  \\end{subfigure}\n  \\caption{Two panels.}\n  \\label{fig:panels}",
+            "Panel Figure~\\ref{fig:calm} of Figure~\\ref{fig:panels}.",
             "\\begin{tabular}{ll}\n    \\toprule\n    Name\\_1 & Share \\\\\n    \\midrule\n    A\\&B & 50\\% \\\\\n    alone &  \\\\\n    \\bottomrule\n  \\end{tabular}",
             "\\clearpage\n",
             "% #circle(radius: 1cm)\n",
@@ -698,8 +717,8 @@ fn check_everything(class: &str) -> (String, LatexExport, PathBuf) {
         ],
     );
     assert_eq!(tex.matches("\\caption{Data \\& more.}\n  \\label{tab:data}").count(), 1, "{tex}");
-    assert_eq!(tex.matches("\\begin{figure}").count(), 6);
-    for package in ["{graphicx}", "{booktabs}", "{xcolor}", "{acro}", "{amsmath}"] {
+    assert_eq!(tex.matches("\\begin{figure}").count(), 7);
+    for package in ["{subcaption}", "{graphicx}", "{booktabs}", "{xcolor}", "{acro}", "{amsmath}"] {
         assert!(tex.contains(package), "{package} is not loaded:\n{tex}");
     }
     (tex, export, out)

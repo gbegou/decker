@@ -128,7 +128,7 @@ impl Paper {
     /// a formula in the text is one word, a display equation none, a
     /// reference or a citation one, a link its label.
     pub fn count(&self) -> Count {
-        let labels: Vec<&str> = self.blocks.iter().map(|b| b.label()).filter(|l| !l.is_empty()).collect();
+        let labels: Vec<&str> = self.labels();
         let mut count = Count::default();
         let (t, f) = tally(&self.meta.abstract_text);
         count.abstract_text = t;
@@ -152,9 +152,11 @@ impl Paper {
                     count.equations += 1;
                     vec![]
                 }
-                BlockKind::Figure { caption, .. } => {
+                BlockKind::Figure { caption, panels, .. } => {
                     count.figures += 1;
-                    vec![runs_text(caption)]
+                    let mut texts = vec![runs_text(caption)];
+                    texts.extend(panels.iter().map(|p| runs_text(&p.caption)));
+                    texts
                 }
                 BlockKind::Table { rows, caption, .. } => {
                     count.tables += 1;

@@ -80,13 +80,16 @@ pub fn export_pandoc(paper: &Paper, paper_dir: &Path, out_dir: &Path) -> Result<
         engine: None,
     };
     for block in &paper.blocks {
-        if let BlockKind::Figure { src, .. } = &block.kind {
-            if !sources.figures.contains_key(src) {
-                let file = pictures.file(src);
-                if let Ok(name) = &file {
-                    export.files.push(name.clone());
+        if let BlockKind::Figure { src, panels, .. } = &block.kind {
+            let srcs = if panels.is_empty() { vec![src] } else { panels.iter().map(|p| &p.src).collect() };
+            for src in srcs {
+                if !sources.figures.contains_key(src) {
+                    let file = pictures.file(src);
+                    if let Ok(name) = &file {
+                        export.files.push(name.clone());
+                    }
+                    sources.figures.insert(src.clone(), file);
                 }
-                sources.figures.insert(src.clone(), file);
             }
         }
     }
@@ -101,7 +104,7 @@ pub fn markdown(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
     let mut writer = Writer {
         paper,
         sources,
-        labels: paper.blocks.iter().map(|b| b.label()).filter(|l| !l.is_empty()).collect(),
+        labels: paper.labels().into_iter().collect(),
         warnings: vec![],
         expanded: HashSet::new(),
         once: HashSet::new(),
@@ -271,7 +274,35 @@ impl Writer<'_> {
                         if label.is_empty() { String::new() } else { format!(" {{#{}}}", crossref_label(label, "eq")) };
                     let _ = writeln!(out, "$${latex}$${label}\n");
                 }
-                BlockKind::Figure { src, caption, label, width } => {
+                BlockKind::Figure { caption, label, panels, .. } if !panels.is_empty() => {
+                    // Subfigures as pandoc-crossref reads them: a div of
+                    // pictures, then the caption of the whole.
+                    let id =
+                        if label.is_empty() { String::new() } else { format!("#{} ", crossref_label(label, "fig")) };
+                    let _ = writeln!(out, "::: {{{id}.subfigures}}");
+                    for panel in panels {
+                        let text = self.runs(&panel.caption);
+                        let id = if panel.label.is_empty() {
+                            String::new()
+                        } else {
+                            format!("{{#{}}}", crossref_label(&panel.label, "fig"))
+                        };
+                        match self.sources.figures.get(&panel.src) {
+                            Some(Ok(file)) => {
+                                let _ = writeln!(out, "![{text}]({}){id}", file.replace(' ', "%20"));
+                            }
+                            other => {
+                                let why = match other {
+                                    Some(Err(e)) => e.clone(),
+                                    _ => "its file is not known".into(),
+                                };
+                                self.warnings.push(format!("figure {}: {why}: left out", panel.src));
+                            }
+                        }
+                    }
+                    let _ = writeln!(out, "\n{}\n:::\n", self.runs(caption));
+                }
+                BlockKind::Figure { src, caption, label, width, .. } => {
                     let caption = self.runs(caption);
                     match self.sources.figures.get(src) {
                         Some(Ok(file)) => {
@@ -572,13 +603,14 @@ impl Writer<'_> {
                 // pandoc-crossref has no theorems: a link to its block.
                 let _ = write!(out, "[{}](#{})", escape(&head), label_id(&name));
             } else if self.labels.contains(name.as_str()) {
-                let kind = self.paper.blocks.iter().find(|b| b.label() == name).map(|b| match b.kind {
-                    BlockKind::Figure { .. } => "fig",
-                    BlockKind::Table { .. } => "tab",
-                    BlockKind::Code { .. } => "lst",
-                    BlockKind::Equation { .. } => "eq",
-                    _ => "sec",
-                });
+                let kind =
+                    self.paper.blocks.iter().find(|b| b.labels().contains(&name.as_str())).map(|b| match b.kind {
+                        BlockKind::Figure { .. } => "fig",
+                        BlockKind::Table { .. } => "tab",
+                        BlockKind::Code { .. } => "lst",
+                        BlockKind::Equation { .. } => "eq",
+                        _ => "sec",
+                    });
                 let _ = write!(out, "@{}", crossref_label(&name, kind.unwrap_or("sec")));
             } else if cites(&name) {
                 // Citations that follow each other are one.
@@ -784,6 +816,9 @@ mod tests {
             "$$E = m c^2$$ {#eq:energy}",
             "\\begin{aligned}",
             "![The tank, 50% full.](assets/tank.png){#fig:tank width=80%}",
+            "::: {#fig:panels .subfigures}\n![Calm.](assets/tank.png){#fig:calm}\n",
+            "\nTwo panels.\n:::\n",
+            "Panel @fig:calm of @fig:panels.",
             "| Name\\_1 | Share |\n| --- | --- |\n| A&B | 50% |\n| alone |  |\n\n: Data & more. {#tab:data}",
             "```{=latex}\n\\newpage\n```",
             "```{=typst}\n#circle(radius: 1cm)\n```",

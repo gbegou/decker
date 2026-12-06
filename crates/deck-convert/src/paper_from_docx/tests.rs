@@ -56,6 +56,11 @@ fn decker_s_word_export_comes_back() {
             "E = m c^2",
             "{#eq:energy}",
             "![The tank, 50% full.](assets/image1.png){#fig:tank width=80%}",
+            "::: {.subfigures #fig:panels}\n![Calm.](assets/image",
+            // The SVG panel is written to Word when Typst draws it.
+            "){#fig:calm}\n",
+            "Two panels.\n:::\n",
+            "Panel @fig:calm of @fig:panels.",
             "{#tab:data}",
             "# Acknowledgements",
             "Thanks.",

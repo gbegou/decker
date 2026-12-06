@@ -297,6 +297,8 @@ pub struct BlockInfo {
     /// A figure's file and width (a fraction of the text width, 0 for the layout's).
     src: String,
     width: f64,
+    /// A figure's panels, side by side, when it has some.
+    panels: Vec<PanelInfo>,
     /// A table's cells, whether its first row is a header, how its columns are aligned.
     rows: Vec<Vec<String>>,
     header: bool,
@@ -305,6 +307,14 @@ pub struct BlockInfo {
     caption: String,
     /// Where it is on the pages; `None` when unchanged since the last view.
     geometry: Option<BlockGeometry>,
+}
+
+/// A panel of a figure: its file, its caption, its label.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct PanelInfo {
+    src: String,
+    caption: String,
+    label: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -465,6 +475,25 @@ pub enum Op {
         path: Option<String>,
         width: Option<f64>,
     },
+    /// A panel of a figure: a picture added (`index` none, `path` given),
+    /// or a panel's picture, caption or label changed, the panel moved or
+    /// removed.
+    Panel {
+        block: u64,
+        #[serde(default)]
+        index: Option<usize>,
+        #[serde(default)]
+        path: Option<String>,
+        #[serde(default)]
+        caption: Option<String>,
+        #[serde(default)]
+        label: Option<String>,
+        /// -1 to the left, 1 to the right.
+        #[serde(default)]
+        shift: i8,
+        #[serde(default)]
+        remove: bool,
+    },
     Table {
         block: u64,
         rows: Vec<Vec<String>>,
@@ -583,8 +612,12 @@ fn info(block: &Block) -> BlockInfo {
         BlockKind::Paragraph(_) => {}
         BlockKind::Theorem { kind, name, .. } => (out.theorem, out.name) = (kind.clone(), name.clone()),
         BlockKind::Equation { source, numbered, .. } => (out.source, out.numbered) = (source.clone(), *numbered),
-        BlockKind::Figure { src, caption, width, .. } => {
-            (out.src, out.caption, out.width) = (src.clone(), runs_text(caption), width.unwrap_or(0.0))
+        BlockKind::Figure { src, caption, width, panels, .. } => {
+            (out.src, out.caption, out.width) = (src.clone(), runs_text(caption), width.unwrap_or(0.0));
+            out.panels = panels
+                .iter()
+                .map(|p| PanelInfo { src: p.src.clone(), caption: runs_text(&p.caption), label: p.label.clone() })
+                .collect();
         }
         BlockKind::Table { rows, header, align, caption, .. } => {
             out.align = align.clone();
@@ -978,6 +1011,7 @@ impl PaperState {
             Op::Label { block, .. } => format!("label-{block}"),
             Op::Table { block, .. } => format!("table-{block}"),
             Op::Figure { block, path: None, .. } => format!("width-{block}"),
+            Op::Panel { block, index: Some(k), caption: Some(_), .. } => format!("panel-{block}-{k}"),
             Op::Meta { .. } => "meta".to_string(),
             Op::Layout { .. } => "layout".to_string(),
             _ => String::new(),
@@ -987,7 +1021,9 @@ impl PaperState {
         // Files are copied before the document changes.
         let adopted = match &op {
             Op::Insert { what, .. } if what == "drawing" => Some(self.new_drawing()?),
-            Op::Insert { path: Some(path), .. } | Op::Figure { path: Some(path), .. } => Some(self.adopt(path)?),
+            Op::Insert { path: Some(path), .. }
+            | Op::Figure { path: Some(path), .. }
+            | Op::Panel { path: Some(path), .. } => Some(self.adopt(path)?),
             _ => None,
         };
         if let Op::Cell { at, back } = &op {
@@ -1083,6 +1119,7 @@ impl PaperState {
                         caption: vec![],
                         label: String::new(),
                         width: None,
+                        panels: vec![],
                     },
                     other => return Err(format!("unknown block: {other}")),
                 };
@@ -1157,6 +1194,48 @@ impl PaperState {
                     }
                     if let Some(width) = width {
                         *w = (width > 0.0).then_some(width.clamp(0.05, 1.0));
+                    }
+                }
+                out.2 = Some(block);
+            }
+            Op::Panel { block, index, caption, label, shift, remove, .. } => {
+                match index {
+                    None => {
+                        let src = adopted.ok_or("a panel needs a picture")?;
+                        if !paper.add_panel(block, &src) {
+                            return Err("not a figure".into());
+                        }
+                    }
+                    Some(k) if remove => {
+                        paper.remove_panel(block, k);
+                    }
+                    Some(k) => {
+                        let Some(BlockKind::Figure { panels, .. }) = paper.block(block).map(|b| &b.kind) else {
+                            return Err("not a figure".into());
+                        };
+                        if k >= panels.len() {
+                            return Err("no such panel".into());
+                        }
+                        if let Some(label) = label {
+                            if !paper.set_panel_label(block, k, &label) {
+                                return Err(format!("another block is labelled {label}"));
+                            }
+                        }
+                        if let Some(BlockKind::Figure { panels, .. }) =
+                            paper.blocks.iter_mut().find(|b| b.id == block).map(|b| &mut b.kind)
+                        {
+                            if let Some(src) = adopted {
+                                panels[k].src = src;
+                            }
+                            if let Some(text) = caption {
+                                if runs_text(&panels[k].caption) != text {
+                                    panels[k].caption = if text.is_empty() { vec![] } else { vec![Run::plain(text)] };
+                                }
+                            }
+                        }
+                        if shift != 0 {
+                            paper.move_panel(block, k, shift < 0);
+                        }
                     }
                 }
                 out.2 = Some(block);

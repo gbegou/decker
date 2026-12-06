@@ -236,15 +236,14 @@ See \ref{fig:right} and \includegraphics{missing}
     assert_eq!(
         written(&import.paper),
         "![The tank, at $x = 1$.](assets/tank.png){#fig:tank width=60%}\n\n\
-         ![Left.](assets/left.pdf){#fig:left width=100%}\n\n\
-         ![Both sides.](assets/right.jpg){#fig:both}\n\n\
-         See @fig:both and\n\n\
+         ::: {.subfigures #fig:both}\n![Left.](assets/left.pdf){#fig:left}\n![Right.](assets/right.jpg){#fig:right}\n\n\
+         Both sides.\n:::\n\n\
+         See @fig:right and\n\n\
          ![](assets/missing)"
     );
     let copied: Vec<&str> = import.files.iter().map(|(name, _)| name.as_str()).collect();
     assert_eq!(copied, ["assets/tank.png", "assets/left.pdf", "assets/right.jpg"]);
     assert!(import.warnings.iter().any(|w| w.starts_with("picture missing: the file is not found")));
-    assert!(import.warnings.iter().any(|w| w.starts_with("a figure of 2 pictures is now 2 figures")));
     std::fs::remove_dir_all(dir).unwrap();
 }
 
@@ -643,4 +642,48 @@ fn theorems_come_back() {
     // A theorem of several paragraphs stays paragraphs, after its name.
     let import = body("\\begin{theorem}\nOne.\n\nTwo.\n\\end{theorem}");
     assert!(import.paper.blocks.iter().all(|b| matches!(b.kind, BlockKind::Paragraph(_))), "{:?}", import.paper.blocks);
+}
+
+#[test]
+fn subfigures_are_panels() {
+    let panels = |paper: &Paper| -> (Vec<(String, String)>, String, String) {
+        let figure = paper.blocks.iter().find(|b| matches!(b.kind, BlockKind::Figure { .. })).expect("a figure");
+        let BlockKind::Figure { panels, caption, label, .. } = &figure.kind else { unreachable!() };
+        let caption: String = caption.iter().map(|r| r.text.as_str()).collect();
+        let panels = panels
+            .iter()
+            .map(|p| (p.caption.iter().map(|r| r.text.as_str()).collect::<String>(), p.label.clone()))
+            .collect();
+        (panels, caption, label.clone())
+    };
+    let expected = (
+        vec![("Calm.".to_string(), "fig:calm".to_string()), ("Storm.".to_string(), String::new())],
+        "Both.".to_string(),
+        "fig:both".to_string(),
+    );
+    let subcaption = body(
+        "\\begin{figure}\n\\centering\n\\begin{subfigure}[b]{0.45\\linewidth}\n\\includegraphics[width=\\linewidth]{a}\n\\caption{Calm.}\\label{fig:calm}\n\\end{subfigure}\\hfill\n\\begin{subfigure}[b]{0.45\\linewidth}\n\\includegraphics{b}\n\\caption{Storm.}\n\\end{subfigure}\n\\caption{Both.}\\label{fig:both}\n\\end{figure}\n\nSee \\ref{fig:calm}.",
+    );
+    assert_eq!(panels(&subcaption.paper), expected);
+    let subfig = body(
+        "\\begin{figure}\n\\centering\n\\subfloat[Calm.\\label{fig:calm}]{\\includegraphics{a}}\n\\subfloat[Storm.]{\\includegraphics{b}}\n\\caption{Both.}\n\\label{fig:both}\n\\end{figure}",
+    );
+    assert_eq!(panels(&subfig.paper), expected);
+    // decker's own export comes back.
+    let paper = crate::paper_latex::tests::everything("article");
+    let mut sources = crate::paper_latex::Sources::default();
+    for file in ["assets/tank.png", "assets/plot.svg"] {
+        sources.figures.insert(file.into(), Ok(file.into()));
+    }
+    let tex = crate::paper_latex::main_tex(&paper, &sources).0;
+    let back = read(&tex).paper;
+    let (panels, caption, label) = panels(&Paper {
+        blocks: back
+            .blocks
+            .into_iter()
+            .filter(|b| matches!(&b.kind, BlockKind::Figure { panels, .. } if !panels.is_empty()))
+            .collect(),
+        ..Paper::default()
+    });
+    assert_eq!((panels.len(), caption.as_str(), label.as_str()), (2, "Two panels.", "fig:panels"));
 }

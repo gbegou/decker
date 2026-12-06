@@ -120,6 +120,18 @@ enum Kind {
     Listing,
     /// A theorem-like block: its number is its word and number (`Lemma 2`).
     Theorem,
+    /// A panel of a figure: its number is the figure's and its letter (`2a`).
+    Panel,
+}
+
+/// The letter of a figure's panel: a, b… z, then aa, ab…
+fn panel_letter(k: usize) -> String {
+    let letter = |n: usize| char::from(b'a' + (n % 26) as u8);
+    if k < 26 {
+        letter(k).to_string()
+    } else {
+        format!("{}{}", letter(k / 26 - 1), letter(k))
+    }
 }
 
 /// A labelled block: what `@label` prints and the bookmark it links to.
@@ -343,8 +355,23 @@ impl<'a> Writer<'a> {
                     };
                     (Kind::Equation, number, label)
                 }
-                BlockKind::Figure { label, .. } => {
+                BlockKind::Figure { label, panels, .. } => {
                     figures += 1;
+                    // The panels: "Figure 2a" links to the letter of each.
+                    for (k, panel) in panels.iter().enumerate() {
+                        if panel.label.is_empty() || self.labels.contains_key(&panel.label) {
+                            continue;
+                        }
+                        let safe: String = panel
+                            .label
+                            .chars()
+                            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+                            .take(24)
+                            .collect();
+                        let bookmark = format!("_Ref{}_{safe}", self.labels.len() + 1);
+                        let number = format!("{figures}{}", panel_letter(k));
+                        self.labels.insert(panel.label.clone(), Target { kind: Kind::Panel, number, bookmark });
+                    }
                     (Kind::Figure, figures.to_string(), label)
                 }
                 BlockKind::Table { label, .. } => {
@@ -624,8 +651,17 @@ impl<'a> Writer<'a> {
                     Kind::Table => self.words.table,
                     Kind::Listing => self.words.listing,
                     Kind::Theorem => "",
+                    Kind::Panel => self.words.figure,
                 };
                 match target.kind {
+                    // A panel's bookmark holds its letter: a link to it.
+                    Kind::Panel => {
+                        out += &format!(
+                            "<w:hyperlink w:anchor=\"{}\" w:history=\"0\">{}</w:hyperlink>",
+                            xml(&target.bookmark),
+                            Self::text(&format!("{word}\u{a0}{}", target.number), properties)
+                        );
+                    }
                     // The bookmark of a figure or a table holds its word and its number.
                     Kind::Theorem => {
                         out += &Self::field(&format!("REF {} \\h", target.bookmark), &target.number, properties);
@@ -1027,7 +1063,52 @@ impl<'a> Writer<'a> {
                     );
                     table_last = true;
                 }
-                BlockKind::Figure { src, caption, label, width } => {
+                BlockKind::Figure { caption, label, width, panels, .. } if !panels.is_empty() => {
+                    figures += 1;
+                    // The panels side by side in a table without borders,
+                    // each with its letter and caption under it.
+                    let row = panels.len().min(4);
+                    let fraction = width.unwrap_or(1.0) / row as f64 * 0.95;
+                    let cell = (column * 20.0 / row as f64).round() as i64;
+                    let mut table = String::from(
+                        "<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/><w:jc w:val=\"center\"/><w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid>",
+                    );
+                    for _ in 0..row {
+                        table += &format!("<w:gridCol w:w=\"{cell}\"/>");
+                    }
+                    table += "</w:tblGrid>";
+                    let pieces = block.pieces();
+                    for (r, chunk) in panels.chunks(row).enumerate() {
+                        table += "<w:tr>";
+                        for (c, panel) in chunk.iter().enumerate() {
+                            let k = r * row + c;
+                            let picture = match self.picture(&panel.src, Some(fraction), column) {
+                                Ok(drawing) => drawing,
+                                Err(e) => {
+                                    self.warn(format!("figure {}: {e}: its place is kept", panel.src));
+                                    Self::text(&format!("[{}]", panel.src), "<w:i/>")
+                                }
+                            };
+                            let mut letter = Self::text(&format!("({})", panel_letter(k)), "");
+                            if let Some(target) = self.labels.get(&panel.label).cloned() {
+                                letter = self.bookmark(&target.bookmark, &letter);
+                            }
+                            let base = pieces.get(k + 1).map_or(0, |p| p.0);
+                            let text = self.marked_piece(block.id, base, &panel.caption);
+                            let space = if text.is_empty() { "" } else { " " };
+                            table += &format!(
+                                "<w:tc><w:tcPr><w:tcW w:w=\"{cell}\" w:type=\"dxa\"/><w:vAlign w:val=\"bottom\"/></w:tcPr>{}{}</w:tc>",
+                                Self::paragraph("Figure", "", &picture),
+                                Self::paragraph("Caption", "<w:jc w:val=\"center\"/>", &format!("{letter}{}{text}", Self::text(space, "")))
+                            );
+                        }
+                        table += "</w:tr>";
+                    }
+                    table += "</w:tbl>";
+                    out += &table;
+                    out += &self.caption(block.id, Kind::Figure, figures, label, caption);
+                }
+                BlockKind::Figure { src, caption, label, width, .. } => {
                     figures += 1;
                     match self.picture(src, *width, column) {
                         Ok(drawing) => out += &Self::paragraph("Figure", "", &drawing),

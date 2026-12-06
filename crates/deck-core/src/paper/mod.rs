@@ -121,6 +121,10 @@ pub enum BlockKind {
         /// layout's default when `None`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         width: Option<f64>,
+        /// Panels side by side, (a), (b)…, each with its own caption and
+        /// label, instead of `src`; the caption is the whole figure's.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        panels: Vec<Panel>,
     },
     /// A simple table: rows of cells of text; the first row is the header
     /// when `header`.
@@ -211,6 +215,18 @@ pub fn theorem_word(kind: &str, language: &str) -> String {
         }
     };
     word.to_string()
+}
+
+/// A panel of a figure: (a), (b)…
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Panel {
+    /// A file of the document's folder, as a figure's `src`.
+    pub src: String,
+    #[serde(default)]
+    pub caption: Vec<Run>,
+    /// `fig:waves-a`; empty for none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub label: String,
 }
 
 /// One block, with an identity that survives edits around it.
@@ -548,7 +564,8 @@ fn runs_text(runs: &[Run]) -> String {
 impl Block {
     /// The text a caret moves in: the runs' text for headings, paragraphs
     /// and list items, the source of an equation or of raw markup, the
-    /// caption of a figure or of a listing. A table's is its caption, then its cells row
+    /// caption of a figure (then each of its panels', a line break before
+    /// each) or of a listing. A table's is its caption, then its cells row
     /// by row: a line break before each row, a tab between two cells (see
     /// [`Block::pieces`]).
     pub fn text(&self) -> String {
@@ -558,7 +575,15 @@ impl Block {
             }
             BlockKind::Paragraph(p) => p.text(),
             BlockKind::Equation { source, .. } => source.clone(),
-            BlockKind::Figure { caption, .. } | BlockKind::Code { caption, .. } => runs_text(caption),
+            BlockKind::Figure { caption, panels, .. } => {
+                let mut text = runs_text(caption);
+                for panel in panels {
+                    text.push('\n');
+                    text.push_str(&runs_text(&panel.caption));
+                }
+                text
+            }
+            BlockKind::Code { caption, .. } => runs_text(caption),
             BlockKind::Table { rows, caption, .. } => {
                 let mut text = runs_text(caption);
                 for row in rows {
@@ -589,8 +614,33 @@ impl Block {
                 }
                 out
             }
+            BlockKind::Figure { caption, panels, .. } => {
+                let mut out = vec![(0, len(caption))];
+                let mut at = out[0].1;
+                for panel in panels {
+                    out.push((at + 1, len(&panel.caption)));
+                    at += 1 + len(&panel.caption);
+                }
+                out
+            }
             _ => vec![(0, self.text().chars().count())],
         }
+    }
+
+    /// For a place in the caption of a figure's panel: the panel.
+    pub fn panel_at(&self, offset: usize) -> Option<usize> {
+        let BlockKind::Figure { panels, .. } = &self.kind else { return None };
+        self.piece_at(offset).0.checked_sub(1).filter(|k| *k < panels.len())
+    }
+
+    /// The labels of the block: its own, then its panels'.
+    pub fn labels(&self) -> Vec<&str> {
+        let mut out = vec![self.label()];
+        if let BlockKind::Figure { panels, .. } = &self.kind {
+            out.extend(panels.iter().map(|p| p.label.as_str()));
+        }
+        out.retain(|l| !l.is_empty());
+        out
     }
 
     /// The piece of [`Block::pieces`] that holds `offset`: its index, its
@@ -773,7 +823,7 @@ impl Paper {
 
     /// The labels of the document's blocks, in order.
     pub fn labels(&self) -> Vec<&str> {
-        self.blocks.iter().map(Block::label).filter(|l| !l.is_empty()).collect()
+        self.blocks.iter().flat_map(Block::labels).collect()
     }
 
     /// A document to try things on: a title block, sections, lists, maths,

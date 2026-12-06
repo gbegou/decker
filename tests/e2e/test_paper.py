@@ -472,6 +472,50 @@ class Writing(PaperTest):
         p.chord(CTRL, "s")
         self.assertIn("--:|", (self.dir / "paper.md").read_text())
 
+    def test_a_figure_of_two_panels(self):
+        p = self.p
+        figure = self.index("figure")
+        caption = p.blocks()[figure]["caption"]
+        # What "Add a panel…" does once a picture is chosen (a file dialog
+        # the test cannot answer); undone and redone in the editor, it
+        # shows there.
+        fid = p.blocks()[figure]["id"]
+        p.s.call("paper_edit", {"op": {"op": "panel", "block": fid, "path": str(self.dir / "figures" / "tank.fig.json")},
+                                "known": []})
+        p.chord(CTRL, "z")
+        p.settle(0.8)
+        p.chord(CTRL, "y")
+        p.settle(0.8)
+        p.click_text(figure, 3)
+        b = p.blocks()[figure]
+        self.assertEqual([x["src"] for x in b["panels"]], ["figures/tank.fig.json"] * 2)
+        self.assertEqual((b["src"], b["caption"]), ("", caption))
+        # The caption of a panel is typed on the page, under its picture.
+        p.click_text(figure, len(caption) + 2)
+        p.type("Storm.")
+        p.settle(1.0)
+        self.assertEqual([x["caption"] for x in p.blocks()[figure]["panels"]], ["", "Storm."])
+        # Its label in the panel.
+        p.s.js("const el = [...document.querySelectorAll('.panel fieldset.subfigure label')].filter((l) => l.textContent.startsWith('Label'))[1]"
+               ".querySelector('input'); el.value = 'fig:storm';"
+               "el.dispatchEvent(new Event('change', {bubbles: true})); return true")
+        p.settle(1.0)
+        self.assertEqual(p.blocks()[figure]["panels"][1]["label"], "fig:storm")
+        self.assertEqual(p.view()["errors"], [])
+        if os.environ.get("DECKER_SHOTS"):
+            p.s.screenshot(os.path.join(os.environ["DECKER_SHOTS"], "panels.png"))
+        p.chord(CTRL, "s")
+        saved = (self.dir / "paper.md").read_text()
+        self.assertIn("::: {.subfigures #fig:tank}\n![](figures/tank.fig.json)\n![Storm.](figures/tank.fig.json){#fig:storm}\n", saved)
+        p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
+        main = (self.dir / "latex" / "main.tex").read_text()
+        self.assertIn("\\caption{Storm.}\n  \\label{fig:storm}", main)
+        # Removed, the panel leaves a figure of one picture.
+        p.s.js("[...document.querySelectorAll('.panel fieldset.subfigure button')].find((b) => b.innerText.trim() === 'Remove').click(); return true")
+        p.settle(1.0)
+        b = p.blocks()[figure]
+        self.assertEqual((b["panels"], b["src"], b["caption"]), ([], "figures/tank.fig.json", caption))
+
     def test_a_paragraph_becomes_a_lemma(self):
         p = self.p
         para = self.index("paragraph", 1)

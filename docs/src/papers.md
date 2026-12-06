@@ -245,7 +245,9 @@ deck-convert paper-import article.tex -o article/
   `\ac{dns}` is `@dns`.
 - **Figures**: one figure per `\includegraphics`, with its caption, its label and its width;
   the picture is copied into `assets/` (looked for as LaTeX does, with `\graphicspath` and
-  without its extension). A figure of several pictures becomes several figures.
+  without its extension). Subfigures (subcaption's `subfigure`, `\subfloat`,
+  `\subcaptionbox`, or pictures with captions of their own in one figure) become a figure of
+  panels; a figure of several pictures under one caption becomes several figures.
 - **Tables**: `tabular` (also `tabularx`, `longtable`) with its caption and label; cells that
   span columns are spread, rules are dropped.
 - **References and citations**: `\ref`, `\eqref`, `\autoref`, `\cref` become `@label`, and
@@ -303,7 +305,9 @@ is read:
   the text keep their place.
 - **Pictures** become figures, copied into `assets/` with their width on the page; the
   caption next to them (style *Caption*) is theirs, without its "Figure 1:", which decker
-  writes. Tables keep their caption, their header row and their merged cells.
+  writes. Tables keep their caption, their header row and their merged cells. A table that
+  lays out pictures, each with its letter under it (*(a) Calm.*), followed by a caption is a
+  figure of panels, as decker's Word export writes it.
 - **Charts** (columns, bars, lines, areas, points and bubbles, pies and doughnuts, radar
   charts; stock charts as lines, 3-D charts flat) become figures drawn by Typst,
   `figures/chart1.typ`: their data, title, series names and axis titles are in the file,
@@ -432,6 +436,7 @@ Blocks are separated by an empty line:
 | List item | `- text` or `1. text`, two spaces deeper per level |
 | Equation | `$$ source $$ {#eq:name}`; several lines between two `$$` lines; `{-}` for no number |
 | Figure | `![caption](file){#fig:name width=60%}`; the width is a share of the text width |
+| Figure of panels | `::: {.subfigures #fig:name width=90%}`, a line `![caption](file){#fig:panel}` per panel, an empty line, the caption, then `:::` (as pandoc-crossref reads subfigures) |
 | Table | rows written with `\|`, a row of dashes under the header row (`:-:` a centred column, `--:` a right one), then `Table: caption {#tab:name}` on the next line (`{align=lcr}` there for a table without a header) |
 | Theorem | `::: {.theorem #thm:name name="Stokes"}`, its text on the next line, then `:::` (`.lemma`, `.definition`, `.proof`…) |
 | Listing | a fenced block of its language (` ```python `; ` ```text ` for plain text, ` ```{.latex} ` for a listing of LaTeX or Typst), then `Listing: caption {#lst:name}` on the next line |
@@ -494,6 +499,16 @@ A drawing holds what a slide holds on a canvas of its own size, in points:
   ]
 }
 ```
+
+**Panels.** **Add a panel…**, in a figure's panel on the right, puts another picture beside
+the first: the figure is then made of panels, side by side (four to a row) and lettered (a),
+(b)… under their pictures, with one caption for the whole under them. The caption of each
+panel is typed on the page under its letter, like a figure's; each takes a label of its own
+(`fig:calm`), and `@fig:calm` prints *Figure 1a*. Panels are moved left and right,
+replaced and removed in the figure's panel; a figure left with one picture is a plain
+figure again. The LaTeX export writes them as `subfigure`s of the subcaption package, the
+Word export as a table without borders with the letters under the pictures, the export for
+pandoc as pandoc-crossref's subfigures.
 
 The elements are those of a slide (see [The deck format](format.md)). The drawing is drawn
 by the renderer of the slides: its text is in the document's font and size unless it sets
@@ -640,7 +655,8 @@ writes a folder of standard [pandoc](https://pandoc.org) Markdown instead:
   as `\newcommand`s in the formulas' preamble;
 - labels in the syntax of [pandoc-crossref](https://github.com/lierdakil/pandoc-crossref):
   `{#sec:…}`, `{#eq:…}`, `{#fig:…}`, `{#tab:…}`, with references as `@fig:wave`;
-- the pictures, and the drawings and Typst figures drawn as SVG;
+- the pictures, and the drawings and Typst figures drawn as SVG; a figure of panels is a
+  div of pictures followed by its caption, as pandoc-crossref reads subfigures;
 - the bibliography, named in the metadata for `--citeproc`.
 
 Acronyms are written long (short) the first time and short after; character styles become
@@ -688,7 +704,9 @@ as unresolved citations.
   citations (as works of the document, not of your library), and decker's Word import
   reads them back with their keys;
 - **pictures** are embedded: PNG, JPEG and GIF as they are, SVG pictures, Typst figures
-  and drawings made with decker drawn as pictures.
+  and drawings made with decker drawn as pictures. The panels of a figure are a table
+  without borders, a picture and its letter (*(b) Storm.*) in each cell; a reference to one
+  is a link to its letter (*Figure 1b*).
 
 What Word has no place for is said in the export's warnings: raw Typst or LaTeX blocks are
 left out, and a figure whose file cannot be read keeps its place and caption. The files are checked by reading
@@ -742,6 +760,7 @@ Typst's, close to it but not the same.
   (author–date styles such as APA).
 - **Figures**: PNG, JPEG, PDF and EPS pictures are copied; SVG pictures, Typst figures and
   drawings made with decker are converted to PDF (by a `deck-convert` built with Typst).
+  The panels of a figure are `subfigure`s of the subcaption package.
 - **Classes**: `article` and the standard classes, and the classes of publishers, each with
   its title block as the publisher's template writes it and its bibliography style: `jfm`
   (Cambridge), `elsarticle` (Elsevier), `revtex4-2` (APS, AIP), `IEEEtran` (IEEE, journal or

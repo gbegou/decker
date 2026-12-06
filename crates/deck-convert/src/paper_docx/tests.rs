@@ -133,7 +133,8 @@ fn everything_is_written_as_word_expects() {
     assert!(parts.contains_key("word/media/image1.png"));
     assert!(document.contains("r:embed=\"rIdImage1\""));
     #[cfg(feature = "typst")]
-    assert_eq!(parts.keys().filter(|k| k.starts_with("word/media/")).count(), 4, "{:?}", parts.keys());
+    // Those of the figure of two panels included.
+    assert_eq!(parts.keys().filter(|k| k.starts_with("word/media/")).count(), 6, "{:?}", parts.keys());
     // What cannot go to Word is said.
     let warnings = report.warnings.join("\n");
     assert!(warnings.contains("missing.png"), "{warnings}");
