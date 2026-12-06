@@ -47,7 +47,7 @@ document as the LaTeX of the computer typesets it.
 A LaTeX document is imported: text, formulas, figures, tables, the title block, the
 bibliography, its commands as notations; what is not described is kept as LaTeX. So is a
 Word document: equations converted to Typst, pictures, tables, cross-references, the
-citations of Zotero, Mendeley, EndNote and Word.
+citations of Zotero, Mendeley, EndNote and Word, theorems and proofs.
 
 Stages, each merged when it works:
 

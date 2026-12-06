@@ -299,6 +299,13 @@ fn theorems_are_numbered_paragraphs_with_references() {
         assert!(document.contains(shown), "{shown}: {document}");
     }
     assert!(document.contains("REF _Ref1_thm_main"), "{document}");
+    // Read back: the same blocks.
+    let (dir, _) = folders("docx-theorems-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
+    let kinds = |p: &Paper| p.blocks.iter().map(|b| b.kind.clone()).collect::<Vec<_>>();
+    assert_eq!(kinds(&back), kinds(&paper));
 }
 
 #[test]

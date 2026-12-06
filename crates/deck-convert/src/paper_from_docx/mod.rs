@@ -684,7 +684,13 @@ impl<'p> Reader<'p> {
                 }
                 _ => {
                     let runs = strip_runs(runs);
-                    self.push(BlockKind::Paragraph(Paragraph { runs, align, bullet: None }), bookmarks);
+                    // "Theorem 2 (Stokes). …", "Proof. …": a theorem.
+                    if let Some((kind, name, runs)) = theorem(&runs) {
+                        let theorem = BlockKind::Theorem { kind, name, runs, label: String::new() };
+                        self.push(theorem, bookmarks);
+                    } else {
+                        self.push(BlockKind::Paragraph(Paragraph { runs, align, bullet: None }), bookmarks);
+                    }
                 }
             }
         } else if !bookmarks.is_empty() && pictures.is_empty() {
@@ -1651,6 +1657,7 @@ impl<'p> Reader<'p> {
                 BlockKind::Figure { .. } => "fig",
                 BlockKind::Table { .. } => "tab",
                 BlockKind::Code { .. } => "lst",
+                BlockKind::Theorem { kind, .. } if kind != "proof" => "thm",
                 _ => continue,
             };
             let existing = block.label().to_string();
@@ -1670,7 +1677,8 @@ impl<'p> Reader<'p> {
                     | BlockKind::Equation { label: l, .. }
                     | BlockKind::Figure { label: l, .. }
                     | BlockKind::Table { label: l, .. }
-                    | BlockKind::Code { label: l, .. } => *l = label.clone(),
+                    | BlockKind::Code { label: l, .. }
+                    | BlockKind::Theorem { label: l, .. } => *l = label.clone(),
                     _ => {}
                 }
                 label
@@ -1744,7 +1752,9 @@ impl<'p> Reader<'p> {
         };
         for block in &mut self.paper.blocks {
             match &mut block.kind {
-                BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => fix_runs(runs, &fix),
+                BlockKind::Heading { runs, .. }
+                | BlockKind::ListItem { runs, .. }
+                | BlockKind::Theorem { runs, .. } => fix_runs(runs, &fix),
                 BlockKind::Paragraph(p) => fix_runs(&mut p.runs, &fix),
                 BlockKind::Figure { caption, .. } | BlockKind::Code { caption, .. } => fix_runs(caption, &fix),
                 BlockKind::Table { rows, caption, .. } => {
@@ -1845,7 +1855,7 @@ fn toc_kind(instruction: &str) -> Contents {
 
 fn block_texts(kind: &BlockKind) -> Vec<&str> {
     match kind {
-        BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => {
+        BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } | BlockKind::Theorem { runs, .. } => {
             runs.iter().map(|r| r.text.as_str()).collect()
         }
         BlockKind::Paragraph(p) => p.runs.iter().map(|r| r.text.as_str()).collect(),
@@ -1879,7 +1889,7 @@ fn own_label(bookmark: &str) -> Option<String> {
     if name.is_empty() {
         return None;
     }
-    for prefix in ["eq", "fig", "tab", "sec", "lst"] {
+    for prefix in ["eq", "fig", "tab", "sec", "lst", "thm", "lem", "prop", "cor", "def", "rem"] {
         if let Some(after) = name.strip_prefix(prefix).and_then(|r| r.strip_prefix('_')) {
             return Some(format!("{prefix}:{after}"));
         }
@@ -1926,6 +1936,19 @@ const DESIGNATORS: &[&str] = &[
     "tabla",
     "listado",
     "apéndice",
+    "theorem",
+    "lemma",
+    "proposition",
+    "corollary",
+    "definition",
+    "remark",
+    "example",
+    "théorème",
+    "lemme",
+    "corollaire",
+    "définition",
+    "remarque",
+    "exemple",
 ];
 
 /// A text with its references and citations written as `@name`.
@@ -2241,6 +2264,105 @@ fn strip_caption_name(mut runs: Vec<Run>) -> Vec<Run> {
     }
     runs.retain(|r| !r.text.is_empty());
     runs
+}
+
+/// A theorem as Word shows it: its head in bold (`Theorem 2 (Stokes). `,
+/// `Lemme 3. `), a proof's in italics (`Proof. `, `Proof of Theorem 1. `),
+/// in English or French. Its kind, its name and its text, without the
+/// head, the italics of the statement nor the square that ends a proof.
+fn theorem(runs: &[Run]) -> Option<(String, String, Vec<Run>)> {
+    let first = runs.first()?;
+    let text: String = runs.iter().map(|r| r.text.as_str()).collect();
+    let word_end = text.find(|c: char| !c.is_alphabetic()).unwrap_or(text.len());
+    let word = &text[..word_end];
+    let kind = deck_core::paper::THEOREMS
+        .iter()
+        .map(|(k, _)| *k)
+        .find(|k| ["en", "fr"].iter().any(|l| deck_core::paper::theorem_word(k, l) == word))
+        .or_else(|| (word == "Preuve").then_some("proof"))?;
+    let proof = kind == "proof";
+    if !(if proof { first.italic || first.bold } else { first.bold }) || !first.text.starts_with(word) {
+        return None;
+    }
+    let rest = &text[word_end..];
+    let (name, after) = if proof {
+        // "Proof. " or "Proof of Theorem 1. ": the head ends at the first full stop.
+        let end = rest.find(". ").or_else(|| rest.strip_suffix('.').map(|r| r.len()))?;
+        let more = &rest[..end];
+        if more.chars().count() > 60 || !(more.is_empty() || more.starts_with(' ')) {
+            return None;
+        }
+        let name = if more.is_empty() { String::new() } else { shown_text(&text[..word_end + end]) };
+        (name, &rest[end + 1..])
+    } else {
+        let r = rest.trim_start_matches([' ', '\u{a0}']);
+        let number = r.find(|c: char| !(c.is_ascii_digit() || c == '.')).unwrap_or(r.len());
+        let digits = r[..number].trim_end_matches('.');
+        if digits.is_empty() || !digits.starts_with(|c: char| c.is_ascii_digit()) {
+            return None;
+        }
+        let r = r[digits.len()..].trim_start_matches([' ', '\u{a0}']);
+        let (name, r) = match r.strip_prefix('(') {
+            Some(inner) => {
+                let close = inner.find(')')?;
+                (shown_text(inner[..close].trim()), inner[close + 1..].trim_start_matches([' ', '\u{a0}']))
+            }
+            None => (String::new(), r),
+        };
+        (name, r.strip_prefix('.')?)
+    };
+    if !(after.is_empty() || after.starts_with([' ', '\u{a0}'])) {
+        return None;
+    }
+    // The runs without the head.
+    let mut cut = text.len() - after.len();
+    let mut out: Vec<Run> = runs.to_vec();
+    for run in out.iter_mut() {
+        let len = run.text.len();
+        if cut >= len {
+            run.text.clear();
+            cut -= len;
+        } else {
+            run.text = run.text[cut..].to_string();
+            break;
+        }
+    }
+    out.retain(|r| !r.text.is_empty());
+    let mut out = strip_runs(out);
+    if proof {
+        if let Some(last) = out.last_mut() {
+            last.text = last.text.trim_end_matches(['∎', '□', '■', ' ', '\u{a0}']).to_string();
+        }
+        out.retain(|r| !r.text.is_empty());
+    }
+    // A statement set in italics: the italics are the theorem's (a
+    // formula, upright in Word, among them).
+    let formula = |r: &Run| {
+        let t = r.text.trim();
+        t.is_empty() || t.len() > 1 && t.starts_with('$') && t.ends_with('$')
+    };
+    if out.iter().any(|r| !formula(r)) && out.iter().filter(|r| !formula(r)).all(|r| r.italic) {
+        for run in &mut out {
+            run.italic = false;
+        }
+    }
+    Some((kind.to_string(), name, merge(out)))
+}
+
+/// Text with the marks of its references replaced by what they show.
+fn shown_text(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find(OPEN) {
+        out.push_str(&rest[..at]);
+        let after = &rest[at + OPEN.len_utf8()..];
+        let Some(end) = after.find(CLOSE) else { return out };
+        let inner = &after[..end];
+        out.push_str(inner.split_once(SHOWN).map(|(_, s)| s).unwrap_or(""));
+        rest = &after[end + CLOSE.len_utf8()..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// The text of runs, its styles left out (for the title block).

@@ -117,7 +117,8 @@ amsthm, declaring with `\newtheorem` only the environments the class does not ha
 classes of Springer and the ACM have theirs); the Word export writes the number as a
 `SEQ Theorem` field that references follow; the export for pandoc a div
 `::: {.theorem #thm:main}` with its head, and links for the references. A LaTeX theorem
-environment of one paragraph comes back as a theorem.
+environment of one paragraph comes back as a theorem, and so does a Word paragraph that
+starts with a bold *Theorem 2 (Stokes).* or *Lemme 3.*, or an italic *Proof.*
 
 A **listing** is code shown as it is, in a monospace font on a grey ground: a program, an
 algorithm, a configuration file. Its code and its language are typed in the Block tab (Tab
@@ -268,8 +269,8 @@ deck-convert paper-import article.tex -o article/
 What the structure of a document does not describe is **kept as LaTeX**: a TikZ picture, a
 listing, an environment the import does not know become a block that shows a note on the
 page and that the LaTeX export writes as it was (the packages it needs are kept in the
-layout's LaTeX preamble). Theorems become paragraphs that start with their name, without a
-number; the sections after `\appendix` are the appendices. Commands the import does not know are left
+layout's LaTeX preamble). A theorem, lemma, definition or proof of one paragraph becomes a
+theorem block, longer ones paragraphs that start with their name; the sections after `\appendix` are the appendices. Commands the import does not know are left
 out, their text kept, and listed in the report.
 
 An article exported to LaTeX by decker is read back as it was: titles, text, labels,
@@ -291,6 +292,11 @@ is read:
   sizes; bulleted and numbered lists with their levels; footnotes and endnotes as footnotes;
   page breaks, those inside a paragraph and those of paragraphs set to start a page
   included. Text boxes are read as paragraphs where they are anchored.
+- **Theorems**: a paragraph that starts with a bold *Theorem 2 (Stokes).*, *Lemma 3.*,
+  *Definition 4.* (or *Théorème*, *Lemme*, *Définition*…) is a theorem of that kind and
+  name, its italics left to decker; one that starts with an italic *Proof.* or
+  *Démonstration.* is a proof, without its closing ∎. References to them come back as
+  `@thm:…`.
 - **Equations**: Word equations are converted to Typst, those of their own paragraph as
   displayed equations (numbered when a number `(1)` follows them, after a tab or in a table
   as Word users lay them out), the others inside the text. Superscripts and subscripts of

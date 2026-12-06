@@ -456,3 +456,36 @@ fn page_breaks_in_and_around_paragraphs() {
         .collect();
     assert_eq!(shown, ["Ends a page.", "|", "|", "Starts one.", "|", "Set to start one.", "|", "Last."]);
 }
+
+#[test]
+fn theorems_typed_in_word() {
+    let styled =
+        |style: &str, text: &str| format!(r#"<w:r><w:rPr>{style}</w:rPr><w:t xml:space="preserve">{text}</w:t></w:r>"#);
+    let body = [
+        p("", &(styled("<w:b/>", "Lemme 3 (Fourier). ") + &styled("<w:i/>", "Toute onde passe."))),
+        p("", &(styled("<w:i/>", "Démonstration. ") + &r("Évident. ∎"))),
+        p("", &(styled("<w:b/>", "Definition 4. ") + &r("A wave travels."))),
+        p("", &r("Example 1 shows it.")),
+        p("", &(styled("<w:b/>", "Theorem") + &r(" holds."))),
+    ]
+    .concat();
+    let path = docx("theorems", &body, &[]);
+    let paper = read_docx(&path).unwrap().paper;
+    let theorem = |kind: &str, name: &str, text: &str| BlockKind::Theorem {
+        kind: kind.into(),
+        name: name.into(),
+        runs: vec![Run::plain(text)],
+        label: String::new(),
+    };
+    let kinds: Vec<BlockKind> = paper.blocks.iter().map(|b| b.kind.clone()).collect();
+    assert_eq!(
+        kinds[..3],
+        [
+            theorem("lemma", "Fourier", "Toute onde passe."),
+            theorem("proof", "", "Évident."),
+            theorem("definition", "", "A wave travels."),
+        ]
+    );
+    assert!(matches!(kinds[3], BlockKind::Paragraph(_)) && matches!(kinds[4], BlockKind::Paragraph(_)), "{kinds:?}");
+    std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+}
