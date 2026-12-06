@@ -347,14 +347,14 @@ fn charts_and_smartart_are_typst_figures() {
     let rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId20" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="charts/chart1.xml"/><Relationship Id="rId21" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="charts/chart2.xml"/><Relationship Id="rId22" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/diagramData" Target="diagrams/data1.xml"/></Relationships>"#;
     let data = r#"<dgm:dataModel xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><dgm:ptLst><dgm:pt modelId="0" type="doc"><dgm:prSet loTypeId="urn:microsoft.com/office/officeart/2005/8/layout/cycle2"/></dgm:pt><dgm:pt modelId="1"><dgm:t><a:p><a:r><a:t>Measure</a:t></a:r></a:p></dgm:t></dgm:pt><dgm:pt modelId="2"><dgm:t><a:p><a:r><a:t>Model</a:t></a:r></a:p></dgm:t></dgm:pt></dgm:ptLst><dgm:cxnLst><dgm:cxn modelId="3" srcId="0" destId="2" srcOrd="1"/><dgm:cxn modelId="4" srcId="0" destId="1" srcOrd="0"/></dgm:cxnLst></dgm:dataModel>"#;
     let columns = r#"<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart><c:plotArea><c:barChart><c:barDir val="col"/><c:ser><c:cat><c:strLit><c:ptCount val="2"/><c:pt idx="0"><c:v>Q1</c:v></c:pt><c:pt idx="1"><c:v>Q2</c:v></c:pt></c:strLit></c:cat><c:val><c:numLit><c:ptCount val="2"/><c:pt idx="0"><c:v>3</c:v></c:pt><c:pt idx="1"><c:v>5</c:v></c:pt></c:numLit></c:val></c:ser></c:barChart></c:plotArea></c:chart></c:chartSpace>"#;
-    let radar = r#"<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart><c:plotArea><c:radarChart/></c:plotArea></c:chart></c:chartSpace>"#;
+    let surface = r#"<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart><c:plotArea><c:surfaceChart/></c:plotArea></c:chart></c:chartSpace>"#;
     let path = docx(
         "charts",
         &body,
         &[
             ("word/_rels/document.xml.rels", rels),
             ("word/charts/chart1.xml", columns),
-            ("word/charts/chart2.xml", radar),
+            ("word/charts/chart2.xml", surface),
             ("word/diagrams/data1.xml", data),
         ],
     );
@@ -381,7 +381,7 @@ fn charts_and_smartart_are_typst_figures() {
     assert!(String::from_utf8_lossy(source).contains("smartart.cycle.basic(([Measure], [Model],)"));
     let (_, source) = import.files.iter().find(|(name, _)| name == "figures/chart1.typ").unwrap();
     assert!(String::from_utf8_lossy(source).contains("(\"Q2\", 5)"));
-    assert!(import.warnings.iter().any(|w| w.contains("charts other than")), "{:?}", import.warnings);
+    assert!(import.warnings.iter().any(|w| w.contains("charts decker cannot draw")), "{:?}", import.warnings);
 }
 
 #[test]
