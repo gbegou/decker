@@ -1009,6 +1009,36 @@ class Import(unittest.TestCase):
         self.assertTrue(p.s.js("return [...document.querySelectorAll('.context-menu.file button')].some(b => b.innerText === 'Import Word…')"))
         p.button("File")
 
+    def test_a_markdown_document_is_imported(self):
+        # The article, read from LaTeX and written for pandoc, then imported from its Markdown.
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        shutil.copytree(ROOT / "examples" / "latex-article", Path(tmp.name) / "article")
+        driver = decker_app.Driver(str(Path(tmp.name) / "article" / "article.tex"))
+        self.addCleanup(driver.close)
+        p = decker_app.Paper(APP)
+        self.addCleanup(p.s.quit)
+        p.s.wait("return !!document.querySelector('.dialog.imported')")
+        p.button("Close")
+        p.settle()
+        pandoc = Path(tmp.name) / "pandoc"
+        p.s.call("paper_export", {"kind": "pandoc", "path": str(pandoc)})
+        folder = Path(tmp.name) / "from-markdown"
+        p.s.call("paper_import", {"source": str(pandoc / "paper.md"), "folder": str(folder)})
+        p.settle()
+        view = p.view()
+        self.assertEqual(view["meta"]["title"], "Waves in a stratified fluid: an example")
+        self.assertEqual(view["errors"], [])
+        kinds = [b["kind"] for b in p.blocks()]
+        for kind in ("heading", "equation", "list_item", "figure", "table"):
+            self.assertIn(kind, kinds)
+        self.assertEqual([o["text"] for o in view["outline"]][:2], ["Introduction", "Method"])
+        self.assertTrue((folder / "paper.md").is_file() and (folder / "assets" / "tank.png").is_file())
+        self.assertEqual(p.s.call("paper_import_report")["kind"], "markdown")
+        p.button("File")
+        self.assertTrue(p.s.js("return [...document.querySelectorAll('.context-menu.file button')].some(b => b.innerText === 'Import Markdown…')"))
+        p.button("File")
+
 
 class FromTheDeckEditor(unittest.TestCase):
     def test_a_new_document_and_back(self):
