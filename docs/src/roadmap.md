@@ -35,7 +35,7 @@ papers and reports that must also leave as **LaTeX with a journal class**. Agree
 
 Done so far (see [Written documents](papers.md)): the Markdown file, typesetting with caret
 positions (a 30-page document is retypeset in about 70 ms after a keystroke), the editor (a
-page view to type in, block styles, equations, figures, tables, footnotes, the title
+page view to type in, block styles, equations, figures, tables with aligned columns, footnotes, the title
 block, theorems and proofs, code listings, the bibliography and notation managers, find and replace, spell checking, tables of contents, comments, links, line numbers, a word count, page breaks, underline, strikethrough, superscripts, subscripts and small capitals, copy and paste with formatting (to and from Word and browsers), completion of `@` names, layouts, undo, the outline), the PDF, the LaTeX export with converted formulas, the Typst project
 export, the Word export with editable equations, the export for pandoc, layouts to and from LaTeX and Typst.
 

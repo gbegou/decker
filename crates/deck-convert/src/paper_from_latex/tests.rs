@@ -197,7 +197,7 @@ fn tables_and_their_captions() {
   \end{tabular}
 \end{table}"#,
     );
-    let BlockKind::Table { rows, header, caption, label } = &import.paper.blocks[0].kind else { panic!() };
+    let BlockKind::Table { rows, header, caption, label, .. } = &import.paper.blocks[0].kind else { panic!() };
     let cells: Vec<Vec<String>> = rows.iter().map(|r| r.iter().map(|c| text_of(c)).collect()).collect();
     assert_eq!(cells, [["Run", "Values", ""], ["A", "100", "1.2"], ["B & C", "$10^3$", ""]]);
     assert!(*header);

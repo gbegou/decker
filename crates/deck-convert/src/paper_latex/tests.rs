@@ -112,6 +112,7 @@ pub(crate) fn everything(class: &str) -> Paper {
     p.push(figure("assets/missing.png", ""));
     p.push(figure("assets/anim.gif", ""));
     p.push(BlockKind::Table {
+        align: vec![],
         rows: vec![
             vec![vec![run("Name_1")], vec![run("Share")]],
             vec![vec![run("A&B")], vec![run("50%")]],
@@ -782,6 +783,7 @@ fn brackets_are_not_read_as_arguments() {
     paper.push(BlockKind::ListItem { level: 0, ordered: false, runs: vec![Run::plain("[draft] item")] });
     paper.paragraph("a\n[b]");
     paper.push(BlockKind::Table {
+        align: vec![],
         rows: vec![vec![vec![Run::plain("h")]], vec![vec![Run::plain("[x]")]]],
         header: true,
         caption: vec![],
@@ -964,4 +966,25 @@ fn the_files_of_the_latex_folder_are_copied() {
     assert!(export.warnings.iter().any(|w| w.contains("latex/main.tex")), "{:?}", export.warnings);
     assert!(!out.join(".hidden").exists());
     std::fs::remove_dir_all(out.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn aligned_columns_go_to_latex_word_and_pandoc_and_come_back() {
+    use deck_core::model::Align;
+    let mut paper = Paper::default();
+    let cell = |t: &str| vec![Run::plain(t)];
+    paper.push(BlockKind::Table {
+        align: vec![Align::Left, Align::Center, Align::Right],
+        rows: vec![vec![cell("Run"), cell("Depth"), cell("Speed")], vec![cell("a"), cell("2"), cell("1.4")]],
+        header: true,
+        caption: cell("Runs."),
+        label: "tab:runs".into(),
+    });
+    let tex = main_tex(&paper, &Sources::default()).0;
+    assert!(tex.contains("\\begin{tabular}{lcr}"), "{tex}");
+    let back = crate::paper_from_latex::read_latex(&tex, std::path::Path::new("/nowhere")).unwrap().paper;
+    let BlockKind::Table { align, .. } = &back.blocks[0].kind else { panic!("{:?}", back.blocks) };
+    assert_eq!(align, &[Align::Left, Align::Center, Align::Right]);
+    let (md, _) = crate::paper_pandoc::markdown(&paper, &crate::paper_pandoc::Sources::default());
+    assert!(md.contains("| --- | :-: | --: |"), "{md}");
 }

@@ -128,6 +128,9 @@ pub enum BlockKind {
         rows: Vec<Vec<Vec<Run>>>,
         #[serde(default = "yes")]
         header: bool,
+        /// How each column is aligned: left where not given.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        align: Vec<crate::model::Align>,
         #[serde(default)]
         caption: Vec<Run>,
         #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -805,6 +808,7 @@ impl Paper {
             if s == 0 {
                 p.equation("omega^2 = g k tanh(k h)", "eq:dispersion");
                 p.push(BlockKind::Table {
+                    align: vec![],
                     rows: vec![
                         vec![vec![Run::plain("Depth (cm)")], vec![Run::plain("Speed (m/s)")]],
                         vec![vec![Run::plain("2")], vec![Run::plain("0.44")]],

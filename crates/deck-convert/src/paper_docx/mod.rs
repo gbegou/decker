@@ -1038,7 +1038,7 @@ impl<'a> Writer<'a> {
                     }
                     out += &self.caption(block.id, Kind::Figure, figures, label, caption);
                 }
-                BlockKind::Table { rows, header, caption, label } => {
+                BlockKind::Table { rows, header, align, caption, label } => {
                     tables += 1;
                     let caption_len = caption.iter().map(|r| r.text.chars().count()).sum::<usize>();
                     let caption = self.caption(block.id, Kind::Table, tables, label, caption);
@@ -1078,7 +1078,15 @@ impl<'a> Writer<'a> {
                             let _ = write!(
                                 table,
                                 "<w:tc><w:tcPr><w:tcW w:w=\"0\" w:type=\"auto\"/>{border}</w:tcPr>{}</w:tc>",
-                                Self::paragraph("TableText", "", &content)
+                                Self::paragraph(
+                                    "TableText",
+                                    match align.get(column) {
+                                        Some(deck_core::model::Align::Center) => "<w:jc w:val=\"center\"/>",
+                                        Some(deck_core::model::Align::Right) => "<w:jc w:val=\"right\"/>",
+                                        _ => "",
+                                    },
+                                    &content
+                                )
                             );
                         }
                         table += "</w:tr>";

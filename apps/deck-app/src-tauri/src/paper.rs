@@ -252,7 +252,7 @@ impl Pasted {
                         cells
                     })
                     .collect();
-                BlockKind::Table { rows, header, caption: vec![], label: String::new() }
+                BlockKind::Table { rows, header, align: vec![], caption: vec![], label: String::new() }
             }
         }
     }
@@ -297,9 +297,10 @@ pub struct BlockInfo {
     /// A figure's file and width (a fraction of the text width, 0 for the layout's).
     src: String,
     width: f64,
-    /// A table's cells, and whether its first row is a header.
+    /// A table's cells, whether its first row is a header, how its columns are aligned.
     rows: Vec<Vec<String>>,
     header: bool,
+    align: Vec<deck_core::model::Align>,
     /// The caption of a figure or a table.
     caption: String,
     /// Where it is on the pages; `None` when unchanged since the last view.
@@ -468,6 +469,9 @@ pub enum Op {
         block: u64,
         rows: Vec<Vec<String>>,
         header: bool,
+        /// How each column is aligned; unchanged when not given.
+        #[serde(default)]
+        align: Option<Vec<deck_core::model::Align>>,
     },
     Caption {
         block: u64,
@@ -582,7 +586,8 @@ fn info(block: &Block) -> BlockInfo {
         BlockKind::Figure { src, caption, width, .. } => {
             (out.src, out.caption, out.width) = (src.clone(), runs_text(caption), width.unwrap_or(0.0))
         }
-        BlockKind::Table { rows, header, caption, .. } => {
+        BlockKind::Table { rows, header, align, caption, .. } => {
+            out.align = align.clone();
             out.rows = rows.iter().map(|r| r.iter().map(|c| runs_text(c)).collect()).collect();
             (out.header, out.caption) = (*header, runs_text(caption));
         }
@@ -1066,6 +1071,7 @@ impl PaperState {
                     "table" => {
                         let cell = |t: &str| vec![Run::plain(t)];
                         BlockKind::Table {
+                            align: vec![],
                             rows: vec![vec![cell("A"), cell("B")], vec![cell(""), cell("")]],
                             header: true,
                             caption: vec![],
@@ -1155,8 +1161,8 @@ impl PaperState {
                 }
                 out.2 = Some(block);
             }
-            Op::Table { block, rows, header } => {
-                if let Some(BlockKind::Table { rows: r, header: h, .. }) =
+            Op::Table { block, rows, header, align } => {
+                if let Some(BlockKind::Table { rows: r, header: h, align: a, .. }) =
                     paper.blocks.iter_mut().find(|b| b.id == block).map(|b| &mut b.kind)
                 {
                     // A cell whose text stays keeps its styles.
@@ -1171,6 +1177,15 @@ impl PaperState {
                         .map(|(i, row)| row.into_iter().enumerate().map(|(j, text)| cell(i, j, text)).collect())
                         .collect();
                     *h = header;
+                    if let Some(mut align) = align {
+                        // Left is the default.
+                        while align.last() == Some(&deck_core::model::Align::Left) {
+                            align.pop();
+                        }
+                        *a = align;
+                    }
+                    let columns = r.iter().map(Vec::len).max().unwrap_or(0);
+                    a.truncate(columns);
                 }
                 out.2 = Some(block);
             }
@@ -2632,7 +2647,7 @@ mod tests {
         .unwrap();
         let mut rows = s.view(&[], true).blocks.iter().find(|b| b.id == table).unwrap().rows.clone();
         rows[0][0] = "changed".into();
-        s.apply(Op::Table { block: table, rows, header: true }).unwrap();
+        s.apply(Op::Table { block: table, rows, header: true, align: None }).unwrap();
         let BlockKind::Table { rows, .. } = &s.paper.as_ref().unwrap().block(table).unwrap().kind else { panic!() };
         assert!(rows[0][0][0].text == "changed" && rows[0][1].iter().any(|r| r.bold && r.text == "x"), "{rows:?}");
     }

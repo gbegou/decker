@@ -228,6 +228,7 @@ mod tests {
             item(0, true, "first"),
             BlockKind::Equation { source: "a = b".into(), numbered: true, label: String::new() },
             BlockKind::Table {
+                align: vec![],
                 rows: vec![vec![cell("h1"), cell("h2")], vec![cell("1"), cell("2")]],
                 header: true,
                 caption: vec![Run::plain("Data")],

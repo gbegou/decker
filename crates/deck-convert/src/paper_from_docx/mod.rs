@@ -1074,6 +1074,8 @@ impl<'p> Reader<'p> {
             }
         }
         let mut out: Vec<Vec<Vec<Run>>> = vec![];
+        // The alignment of each cell's first paragraph.
+        let mut aligns: Vec<Vec<deck_core::model::Align>> = vec![];
         let mut header = false;
         let mut pictures = vec![];
         let mut bookmarks = vec![];
@@ -1082,7 +1084,19 @@ impl<'p> Reader<'p> {
                 header = child(*row, "trPr").is_some_and(|p| child(p, "tblHeader").is_some());
             }
             let mut cells = vec![];
+            let mut row_aligns = vec![];
             for cell in row.children().filter(|n| n.has_tag_name((NS_W, "tc"))) {
+                let jc = cell
+                    .children()
+                    .find(|n| n.has_tag_name((NS_W, "p")))
+                    .and_then(|p| child(p, "pPr"))
+                    .and_then(|p| child(p, "jc"))
+                    .and_then(|j| attr(j, "val"));
+                let align = match jc {
+                    Some("center") => deck_core::model::Align::Center,
+                    Some("right" | "end") => deck_core::model::Align::Right,
+                    _ => deck_core::model::Align::Left,
+                };
                 let tcpr = child(cell, "tcPr");
                 let span: usize = tcpr
                     .and_then(|p| child(p, "gridSpan"))
@@ -1105,11 +1119,15 @@ impl<'p> Reader<'p> {
                 bookmarks.extend(std::mem::take(&mut inline.bookmarks));
                 let runs = if continued { vec![] } else { strip_runs(merge(inline.runs)) };
                 cells.push(runs);
+                for _ in 0..span.max(1) {
+                    row_aligns.push(align);
+                }
                 for _ in 1..span.max(1) {
                     cells.push(vec![]);
                 }
             }
             out.push(cells);
+            aligns.push(row_aligns);
         }
         let text: usize = out.iter().flatten().flatten().map(|r| r.text.trim().len()).sum();
         // A table that lays out pictures: its pictures.
@@ -1134,7 +1152,12 @@ impl<'p> Reader<'p> {
         }
         let (caption, more) = self.pending_caption.take().unwrap_or_default();
         bookmarks.extend(more);
-        self.push(BlockKind::Table { rows: out, header, caption, label: String::new() }, bookmarks);
+        // A column is aligned as its last row is (the header is often centred).
+        let mut align = aligns.last().cloned().unwrap_or_default();
+        while align.last() == Some(&deck_core::model::Align::Left) {
+            align.pop();
+        }
+        self.push(BlockKind::Table { rows: out, header, align, caption, label: String::new() }, bookmarks);
         self.pictures(&pictures);
     }
 

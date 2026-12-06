@@ -1135,6 +1135,7 @@ mod tests {
     fn table(p: &mut Paper) -> u64 {
         let cell = |t: &str| if t.is_empty() { vec![] } else { vec![Run::plain(t)] };
         p.push(BlockKind::Table {
+            align: vec![],
             rows: vec![vec![cell("Depth"), cell("Speed")], vec![cell("2"), cell("")]],
             header: true,
             caption: vec![Run::plain("Speeds.")],

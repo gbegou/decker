@@ -6,7 +6,7 @@
   import { listen } from "@tauri-apps/api/event";
   import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
   import { htmlBlocks } from "./pasteHtml";
-  import { paper, pickImport, type ImportReport, caretOf, selectionRects, type PaperView, type Pos, type BlockGeometry, type BlockInfo, type Op, type Move, type Kind, type Meta, type Layout, type PageRect, type Found, type WordCount, type CharacterStyle } from "./paper";
+  import { paper, pickImport, type ImportReport, caretOf, selectionRects, type PaperView, type Pos, type BlockGeometry, type BlockInfo, type Op, type Move, type Kind, type Meta, type Layout, type PageRect, type Found, type WordCount, type CharacterStyle, type ColumnAlign } from "./paper";
   import MenuButton from "./MenuButton.svelte";
   import Bibliography from "./Bibliography.svelte";
   import NotationManager from "./NotationManager.svelte";
@@ -781,8 +781,13 @@
     const authors = (view?.meta.authors ?? []).map((a, k) => (k === i ? { ...a, ...change } : a));
     setMeta({ authors });
   }
-  function setTable(b: BlockInfo, rows: string[][], header = b.header) {
-    edit(() => ({ op: "table", block: b.id, rows, header }));
+  function setTable(b: BlockInfo, rows: string[][], header = b.header, align?: ColumnAlign[]) {
+    edit(() => ({ op: "table", block: b.id, rows, header, align }));
+  }
+  function alignColumn(b: BlockInfo, column: number, to: ColumnAlign) {
+    const columns = b.rows[0]?.length ?? 0;
+    const align = Array.from({ length: columns }, (_, c) => (c === column ? to : b.align[c] ?? "left"));
+    setTable(b, b.rows, b.header, align);
   }
 
   // ----- spelling -----
@@ -1412,6 +1417,12 @@
                 <input class:head={b.header && r === 0} aria-label="Row {r + 1}, column {c + 1}" value={cell}
                        onchange={(e) => setTable(b, b.rows.map((row, i) => row.map((v, j) => (i === r && j === c ? e.currentTarget.value : v))))} />
               {/each}
+            {/each}
+            {#each b.rows[0] ?? [] as _, c}
+              <select class="align" aria-label="Alignment of column {c + 1}" title="How column {c + 1} is aligned" value={b.align[c] ?? "left"}
+                      onchange={(e) => alignColumn(b, c, e.currentTarget.value as ColumnAlign)}>
+                <option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option>
+              </select>
             {/each}
           </div>
           <div class="row">

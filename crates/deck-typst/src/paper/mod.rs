@@ -607,12 +607,24 @@ impl<'a> Writer<'a> {
                 self.caption(block, caption, label);
             }
             BlockKind::Table { .. } if failed => self.failure(block, "table"),
-            BlockKind::Table { rows, header, caption, label } => {
+            BlockKind::Table { rows, header, align, caption, label } => {
                 let columns = rows.iter().map(Vec::len).max().unwrap_or(0).max(1);
                 self.begin(block.id);
                 self.track = false;
+                let align = if align.is_empty() {
+                    String::new()
+                } else {
+                    let each: Vec<&str> = (0..columns)
+                        .map(|c| match align.get(c) {
+                            Some(Align::Center) => "center",
+                            Some(Align::Right) => "right",
+                            _ => "left",
+                        })
+                        .collect();
+                    format!("align: ({},), ", each.join(", "))
+                };
                 self.out.push_str(&format!(
-                    "#figure(kind: table, [#block[#table(columns: {columns}, stroke: none, table.hline(),\n"
+                    "#figure(kind: table, [#block[#table(columns: {columns}, {align}stroke: none, table.hline(),\n"
                 ));
                 // The cells are text of the block, after its caption.
                 let pieces = block.pieces();
@@ -2172,6 +2184,36 @@ mod tests {
     }
 
     #[test]
+    fn columns_of_a_table_are_aligned() {
+        let engine = Engine::new();
+        let mut paper = Paper::default();
+        let cell = |t: &str| vec![Run::plain(t)];
+        let rows =
+            vec![vec![cell("Name of the run"), cell("Depth"), cell("Speed")], vec![cell("a"), cell("b"), cell("c")]];
+        let table = paper.push(BlockKind::Table {
+            rows,
+            header: true,
+            align: vec![Align::Left, Align::Center, Align::Right],
+            caption: vec![],
+            label: String::new(),
+        });
+        assert!(source(&paper).contains("table(columns: 3, align: (left, center, right,), "));
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert!(pages.errors.is_empty(), "{:?}", pages.errors);
+        check_lines(&pages);
+        // In the second row, each letter at the place of its column's alignment.
+        let b = pages.block(table).unwrap();
+        let x = |offset: usize| b.caret(offset).unwrap().x;
+        let text = paper.blocks[0].text();
+        let at = |s: &str| text.rfind(s).unwrap();
+        let (a, bb, c) = (at("a"), at("b"), at("c"));
+        let (left, depth_left, speed_end) = (x(at("Name")), x(at("Depth")), x(at("Speed") + 5));
+        assert!((x(a) - left).abs() < 1.0, "left");
+        assert!(x(bb) > depth_left + 5.0, "centred");
+        assert!((x(c + 1) - speed_end).abs() < 1.0, "right");
+    }
+
+    #[test]
     fn theorems_share_a_counter_and_proofs_end_with_a_square() {
         let engine = Engine::new();
         let mut paper = Paper::default();
@@ -2850,6 +2892,7 @@ mod tests {
         use deck_core::model::Run;
         let cell = |t: &str| if t.is_empty() { vec![] } else { vec![Run::plain(t)] };
         let table = |caption: &str| BlockKind::Table {
+            align: vec![],
             rows: vec![vec![cell("Depth (cm)"), cell("Speed")], vec![cell("2"), cell("")]],
             header: true,
             caption: cell(caption),

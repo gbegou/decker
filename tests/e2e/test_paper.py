@@ -460,6 +460,18 @@ class Writing(PaperTest):
         self.assertEqual(self.text(para) + self.text(para + 1), text)
         self.assertEqual(p.s.js("return document.querySelectorAll('.break-label').length"), 0)
 
+    def test_a_column_is_aligned_right(self):
+        p = self.p
+        table = self.index("table")
+        p.click_text(table, 3)
+        p.s.js("const el = document.querySelector('.panel select[aria-label=\"Alignment of column 2\"]'); el.value = 'right';"
+               "el.dispatchEvent(new Event('change', {bubbles: true})); return true")
+        p.settle(1.0)
+        self.assertEqual(p.blocks()[table]["align"], ["left", "right"])
+        self.assertEqual(p.view()["errors"], [])
+        p.chord(CTRL, "s")
+        self.assertIn("--:|", (self.dir / "paper.md").read_text())
+
     def test_a_paragraph_becomes_a_lemma(self):
         p = self.p
         para = self.index("paragraph", 1)

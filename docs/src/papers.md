@@ -61,7 +61,9 @@ Backspace and Delete too: a selection over several cells empties them and keeps 
 What a spreadsheet copies (cells separated by tabs, a line per row) is pasted over the
 cells from the caret on, in new rows when the table is too short; what is past its last
 column is left out. Rows and columns are added and removed in the panel on the right, which
-shows the table while the caret is in it. Escape, from the text of a table or of a figure,
+shows the table while the caret is in it, and where each column is aligned left, centred or
+right (numbers read best on the right): `l`, `c`, `r` columns in LaTeX, justified cells in
+Word, colons in Markdown, read back from LaTeX's column specification and Word's cells. Escape, from the text of a table or of a figure,
 selects the block itself: Ctrl+C then copies it whole, and Delete removes it.
 
 **Copy and paste** keep what is copied. Inside decker, a selection goes with its styles,
@@ -424,7 +426,7 @@ Blocks are separated by an empty line:
 | List item | `- text` or `1. text`, two spaces deeper per level |
 | Equation | `$$ source $$ {#eq:name}`; several lines between two `$$` lines; `{-}` for no number |
 | Figure | `![caption](file){#fig:name width=60%}`; the width is a share of the text width |
-| Table | rows written with `\|`, a row of dashes under the header row, then `Table: caption {#tab:name}` on the next line |
+| Table | rows written with `\|`, a row of dashes under the header row (`:-:` a centred column, `--:` a right one), then `Table: caption {#tab:name}` on the next line (`{align=lcr}` there for a table without a header) |
 | Theorem | `::: {.theorem #thm:name name="Stokes"}`, its text on the next line, then `:::` (`.lemma`, `.definition`, `.proof`…) |
 | Listing | a fenced block of its language (` ```python `; ` ```text ` for plain text, ` ```{.latex} ` for a listing of LaTeX or Typst), then `Listing: caption {#lst:name}` on the next line |
 | Raw Typst | a fenced block ` ```typst `, optionally followed by a ` ```latex ` block: what the LaTeX export writes in its place |

@@ -301,7 +301,9 @@ impl Writer<'_> {
                         }
                     }
                 }
-                BlockKind::Table { rows, header, caption, label } => out += &self.table(rows, *header, caption, label),
+                BlockKind::Table { rows, header, align, caption, label } => {
+                    out += &self.table(rows, *header, align, caption, label)
+                }
                 BlockKind::Theorem { kind, name, runs, label } => {
                     let language = &paper.meta.language;
                     let name = name.trim();
@@ -364,7 +366,14 @@ impl Writer<'_> {
     }
 
     /// A pipe table, its caption after it.
-    fn table(&mut self, rows: &[Vec<Vec<Run>>], header: bool, caption: &[Run], label: &str) -> String {
+    fn table(
+        &mut self,
+        rows: &[Vec<Vec<Run>>],
+        header: bool,
+        align: &[deck_core::model::Align],
+        caption: &[Run],
+        label: &str,
+    ) -> String {
         let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
         if columns == 0 {
             return String::new();
@@ -384,7 +393,15 @@ impl Writer<'_> {
             .collect();
         let head = if header && !cells.is_empty() { cells.remove(0) } else { vec![String::new(); columns] };
         let mut out = line(head);
-        out += &line(vec!["---".into(); columns]);
+        out += &line(
+            (0..columns)
+                .map(|c| match align.get(c) {
+                    Some(deck_core::model::Align::Center) => ":-:".into(),
+                    Some(deck_core::model::Align::Right) => "--:".into(),
+                    _ => "---".into(),
+                })
+                .collect(),
+        );
         for row in cells {
             out += &line(row);
         }

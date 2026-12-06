@@ -1062,7 +1062,7 @@ impl<'a> Reader<'a> {
             let _ = s.group();
         }
         let _ = s.optional();
-        let _ = s.group();
+        let align = column_alignment(s.group().unwrap_or(""));
         let cells = text::without(
             &cells[s.at..],
             &[
@@ -1121,7 +1121,7 @@ impl<'a> Reader<'a> {
             row.resize(columns, vec![Run::plain("")]);
         }
         let caption = text::tidy(self.inline(&caption));
-        self.paper.push(BlockKind::Table { rows, header: true, caption, label });
+        self.paper.push(BlockKind::Table { rows, header: true, align, caption, label });
     }
 
     /// `\bibitem` entries, kept as the notes of BibTeX entries.
@@ -1297,4 +1297,49 @@ impl<'a> Reader<'a> {
         }
         .to_string()
     }
+}
+
+/// The alignment of the columns of a tabular's column specification
+/// (`l|c|r`, `p{3cm}`, `@{}l*{2}{c}`): left where it is not centred or
+/// right, none when all are left.
+fn column_alignment(spec: &str) -> Vec<deck_core::model::Align> {
+    let mut out = spec_columns(spec);
+    while out.last() == Some(&deck_core::model::Align::Left) {
+        out.pop();
+    }
+    out
+}
+
+/// Each column of a column specification.
+fn spec_columns(spec: &str) -> Vec<deck_core::model::Align> {
+    use deck_core::model::Align;
+    let mut out = vec![];
+    let mut s = Scanner { text: spec, at: 0 };
+    while s.at < spec.len() {
+        let c = spec[s.at..].chars().next().unwrap_or(' ');
+        s.at += c.len_utf8();
+        match c {
+            'l' | 'p' | 'm' | 'b' | 'X' | 'L' => {
+                out.push(Align::Left);
+                if matches!(c, 'p' | 'm' | 'b') {
+                    let _ = s.group();
+                }
+            }
+            'c' | 'C' => out.push(Align::Center),
+            'r' | 'R' | 'S' => out.push(Align::Right),
+            // `@{…}`, `!{…}`, `>{…}`, `<{…}`: no column.
+            '@' | '!' | '>' | '<' => {
+                let _ = s.group();
+            }
+            '*' => {
+                let n = s.group().and_then(|n| n.trim().parse::<usize>().ok()).unwrap_or(1).min(50);
+                let inner = spec_columns(s.group().unwrap_or(""));
+                for _ in 0..n {
+                    out.extend(inner.iter().copied());
+                }
+            }
+            _ => {}
+        }
+    }
+    out
 }

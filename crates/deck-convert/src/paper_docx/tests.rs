@@ -481,3 +481,26 @@ fn links_are_hyperlink_fields_and_come_back() {
         "Read [the guide](https://x.org/a?b=1&c=2), www.y.org or^[See https://z.org/n.] [mail](mailto:a@b.org)."
     );
 }
+
+#[test]
+fn aligned_columns_are_justified_cells_and_come_back() {
+    use deck_core::model::Align;
+    let mut paper = Paper::default();
+    let cell = |t: &str| vec![Run::plain(t)];
+    paper.push(BlockKind::Table {
+        align: vec![Align::Left, Align::Center, Align::Right],
+        rows: vec![vec![cell("Run"), cell("Depth"), cell("Speed")], vec![cell("a"), cell("2"), cell("1.4")]],
+        header: true,
+        caption: vec![],
+        label: String::new(),
+    });
+    let (parts, _) = exported(&paper, "aligned");
+    let document = text(&parts, "word/document.xml");
+    assert!(document.contains("<w:jc w:val=\"right\"/>"), "{document}");
+    let (dir, _) = folders("docx-aligned-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
+    let BlockKind::Table { align, .. } = &back.blocks[0].kind else { panic!("{:?}", back.blocks) };
+    assert_eq!(align, &[Align::Left, Align::Center, Align::Right]);
+}

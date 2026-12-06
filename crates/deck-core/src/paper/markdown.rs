@@ -164,11 +164,15 @@ fn write_block(out: &mut String, kind: &BlockKind) {
             }
             out.push('\n');
         }
-        BlockKind::Table { rows, header, caption, label } => {
-            write_rows(out, rows, *header);
+        BlockKind::Table { rows, header, align, caption, label } => {
+            write_rows(out, rows, *header, align);
             let mut attrs = numbering_attrs(true, label);
             if rows.is_empty() && !header {
                 attrs.push("noheader".into());
+            }
+            // Without a header, no rule says how the columns are aligned.
+            if !align.is_empty() && (!header || rows.is_empty()) {
+                attrs.push(format!("align={}", align.iter().map(|a| align_letter(*a)).collect::<String>()));
             }
             if rows.is_empty() || !caption.is_empty() || !attrs.is_empty() {
                 out.push_str("Table:");
@@ -277,7 +281,16 @@ fn align_name(align: Align) -> &'static str {
     }
 }
 
-fn write_rows(out: &mut String, rows: &[Vec<Vec<Run>>], header: bool) {
+/// A column's alignment as a letter: `l`, `c`, `r`.
+fn align_letter(align: Align) -> char {
+    match align {
+        Align::Center => 'c',
+        Align::Right => 'r',
+        _ => 'l',
+    }
+}
+
+fn write_rows(out: &mut String, rows: &[Vec<Vec<Run>>], header: bool, align: &[Align]) {
     let mut cells: Vec<Vec<String>> = rows.iter().map(|r| r.iter().map(|c| inline(c, "|")).collect()).collect();
     // A second row of dashes would read as the rule under a header.
     if !header && cells.len() > 1 && !cells[1].is_empty() && cells[1].iter().all(|c| is_rule(c)) {
@@ -295,8 +308,13 @@ fn write_rows(out: &mut String, rows: &[Vec<Vec<Run>>], header: bool) {
         out.push('\n');
         if r == 0 && header {
             out.push('|');
-            for w in if widths.is_empty() { &[1][..] } else { &widths[..] } {
-                out.push_str(&format!("{}|", "-".repeat(w + 2)));
+            for (c, w) in if widths.is_empty() { &[1][..] } else { &widths[..] }.iter().enumerate() {
+                let dashes = "-".repeat(w + 2);
+                out.push_str(&match align.get(c) {
+                    Some(Align::Center) => format!(":{}:|", &dashes[2..]),
+                    Some(Align::Right) => format!("{}:|", &dashes[1..]),
+                    _ => format!("{dashes}|"),
+                });
             }
             out.push('\n');
         }
@@ -1084,11 +1102,23 @@ fn read_blocks(lines: &[&str]) -> Vec<BlockKind> {
         } else if line.starts_with('|') || line.starts_with("Table:") {
             let mut rows = vec![];
             let mut header = false;
+            let mut align = vec![];
             let first = i;
             while i < lines.len() && trim(lines[i]).starts_with('|') {
                 let cells = split_row(trim(lines[i]));
                 if i == first + 1 && !cells.is_empty() && cells.iter().all(|c| is_rule(trim(c))) {
                     header = true;
+                    let colons = |c: &str| (trim(c).starts_with(':'), trim(c).ends_with(':'));
+                    if cells.iter().any(|c| colons(c) != (false, false)) {
+                        align = cells
+                            .iter()
+                            .map(|c| match colons(c) {
+                                (true, true) => Align::Center,
+                                (false, true) => Align::Right,
+                                _ => Align::Left,
+                            })
+                            .collect();
+                    }
                 } else {
                     rows.push(cells.into_iter().map(parse_inline).collect());
                 }
@@ -1102,9 +1132,23 @@ fn read_blocks(lines: &[&str]) -> Vec<BlockKind> {
                 if rows.is_empty() {
                     header = !attrs.has("noheader");
                 }
+                if let Some(letters) = attrs.get("align") {
+                    align = letters
+                        .chars()
+                        .map(|c| match c {
+                            'c' => Align::Center,
+                            'r' => Align::Right,
+                            _ => Align::Left,
+                        })
+                        .collect();
+                }
                 i += 1;
             }
-            blocks.push(BlockKind::Table { rows, header, caption, label });
+            // Left is the default: only the columns up to the last one aligned otherwise.
+            while align.last() == Some(&Align::Left) {
+                align.pop();
+            }
+            blocks.push(BlockKind::Table { align, rows, header, caption, label });
         } else if let Some((kind, attrs)) = theorem_open(line) {
             // Its text, to the line `:::`.
             let mut text = String::new();
@@ -1401,6 +1445,7 @@ mod tests {
             width: Some(0.6),
         });
         paper.push(BlockKind::Table {
+            align: vec![],
             rows: vec![
                 vec![vec![Run::plain("Depth (cm)")], vec![Run::plain("Speed")]],
                 vec![vec![Run::plain("2")], vec![Run::plain("$|c|$ = 0.44")]],
@@ -1654,6 +1699,7 @@ Table: Measured speeds. {#tab:speeds}
             for (caption, label) in [(vec![], ""), (runs.clone(), ""), (vec![], "tab:a"), (runs.clone(), "tab:b")] {
                 let cell = |text: &str| vec![Run::plain(text)];
                 paper.push(BlockKind::Table {
+                    align: vec![],
                     rows: vec![
                         vec![cell("a | b"), runs.clone(), vec![]],
                         vec![cell("---"), cell(":-:"), cell("-")],
@@ -1666,14 +1712,16 @@ Table: Measured speeds. {#tab:speeds}
                     caption: caption.clone(),
                     label: label.into(),
                 });
-                paper.push(BlockKind::Table { rows: vec![], header, caption, label: label.into() });
+                paper.push(BlockKind::Table { align: vec![], rows: vec![], header, caption, label: label.into() });
                 paper.push(BlockKind::Table {
+                    align: vec![],
                     rows: vec![vec![], vec![cell("-")]],
                     header,
                     caption: vec![],
                     label: String::new(),
                 });
                 paper.push(BlockKind::Table {
+                    align: vec![],
                     rows: vec![vec![cell("--")]],
                     header,
                     caption: vec![],
@@ -1712,7 +1760,23 @@ Table: Measured speeds. {#tab:speeds}
                 }
             }
         }
+        for header in [true, false] {
+            for align in [vec![Align::Left, Align::Center, Align::Right], vec![Align::Right]] {
+                let cell = |t: &str| vec![Run::plain(t)];
+                let rows = vec![vec![cell("a"), cell("b"), cell("c")], vec![cell("1"), cell("2"), cell("3")]];
+                paper.push(BlockKind::Table {
+                    rows,
+                    header,
+                    align: align.clone(),
+                    caption: vec![],
+                    label: String::new(),
+                });
+                paper.push(BlockKind::Table { rows: vec![], header, align, caption: vec![], label: String::new() });
+            }
+        }
         let md = round_trip(&paper);
+        assert!(md.contains("| a | b | c |\n|---|:-:|--:|\n| 1 | 2 | 3 |\n"), "{md}");
+        assert!(md.contains("| a | b | c |\n| 1 | 2 | 3 |\nTable: {align=r}\n"), "{md}");
         assert!(md.contains("\n::: {.theorem #thm:stokes name=Stokes}\n**Bold** and\\ \n:::\n"), "{md}");
         assert!(
             md.contains("```python\ndef f(x):\n    return x\n\n```\nListing: The \\*solver\\*. {#lst:solver}\n"),
@@ -1798,6 +1862,7 @@ Table: Measured speeds. {#tab:speeds}
             paper.push(paragraph(vec![Run { text: text.into(), math: true, ..Default::default() }]));
             paper.push(BlockKind::Figure { src: text.into(), caption: runs.clone(), label: text.into(), width: None });
             paper.push(BlockKind::Table {
+                align: vec![],
                 rows: vec![vec![runs.clone(), runs.clone()], vec![runs.clone()]],
                 header: false,
                 caption: runs.clone(),
@@ -1870,6 +1935,7 @@ Table: Measured speeds. {#tab:speeds}
                 BlockKind::ListItem { level: 1, ordered: true, runs: runs.clone() },
                 BlockKind::Figure { src: text(8), caption: runs.clone(), label: text(6), width: None },
                 BlockKind::Table {
+                    align: vec![],
                     rows: vec![vec![runs.clone(), vec![Run::plain(text(9))]], vec![runs.clone()]],
                     header: true,
                     caption: runs.clone(),
@@ -2086,18 +2152,21 @@ $$\nnot closed";
                 width: Some(0.5),
             },
             BlockKind::Table {
+                align: vec![Align::Left, Align::Right],
                 rows: vec![cells(&["a", "b"]), cells(&["1", "2", "3"])],
                 header: true,
                 caption: vec![],
                 label: String::new(),
             },
             BlockKind::Table {
+                align: vec![],
                 rows: vec![],
                 header: true,
                 caption: plain("Too far to be its caption"),
                 label: String::new(),
             },
             BlockKind::Table {
+                align: vec![],
                 rows: vec![cells(&["x"])],
                 header: false,
                 caption: plain("Close"),

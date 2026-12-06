@@ -833,7 +833,7 @@ impl Writer<'_> {
                     out.push_str(&self.caption(caption, label));
                     out.push_str("\\end{figure}\n\n");
                 }
-                BlockKind::Table { rows, header, caption, label } => {
+                BlockKind::Table { rows, header, align, caption, label } => {
                     let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
                     if columns == 0 {
                         continue;
@@ -849,7 +849,7 @@ impl Writer<'_> {
                     } else {
                         out.push_str("\\begin{center}\n");
                     }
-                    let _ = writeln!(out, "  \\begin{{tabular}}{{{}}}\n    \\toprule", "l".repeat(columns));
+                    let _ = writeln!(out, "  \\begin{{tabular}}{{{}}}\n    \\toprule", column_spec(align, columns));
                     for (i, row) in rows.iter().enumerate() {
                         let mut cells: Vec<String> =
                             row.iter().map(|cell| self.runs(cell, false).trim().to_string()).collect();
@@ -941,6 +941,17 @@ impl Writer<'_> {
         }
         out
     }
+}
+
+/// The columns of a tabular: `l`, `c` or `r` each.
+fn column_spec(align: &[deck_core::model::Align], columns: usize) -> String {
+    (0..columns)
+        .map(|c| match align.get(c) {
+            Some(deck_core::model::Align::Center) => 'c',
+            Some(deck_core::model::Align::Right) => 'r',
+            _ => 'l',
+        })
+        .collect()
 }
 
 /// The LaTeX environment of a theorem-like block's kind: its letters.

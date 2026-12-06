@@ -25,6 +25,7 @@ export interface LatexPreview {
   folder: string;
 }
 
+export type ColumnAlign = "left" | "center" | "right" | "justify";
 export type BlockKindName = "heading" | "paragraph" | "list_item" | "theorem" | "equation" | "figure" | "table" | "code" | "raw";
 export interface BlockInfo {
   id: number;
@@ -48,6 +49,8 @@ export interface BlockInfo {
   width: number;
   rows: string[][];
   header: boolean;
+  /** How each column of a table is aligned (left where not given). */
+  align: ColumnAlign[];
   caption: string;
   /** `null` when unchanged since the last view. */
   geometry: BlockGeometry | null;
@@ -199,7 +202,7 @@ export type Op =
   | { op: "theorem_name"; block: number; name: string }
   | { op: "source"; block: number; typst: string; latex?: string | null; language?: string | null }
   | { op: "figure"; block: number; path?: string | null; width?: number | null }
-  | { op: "table"; block: number; rows: string[][]; header: boolean }
+  | { op: "table"; block: number; rows: string[][]; header: boolean; align?: ColumnAlign[] }
   | { op: "caption"; block: number; text: string }
   | { op: "meta"; meta: Meta }
   | { op: "layout"; layout: Layout }
