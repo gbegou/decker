@@ -161,7 +161,7 @@ impl Spelling {
 #[derive(Debug, Clone, Serialize)]
 pub struct ImportReport {
     pub source: String,
-    /// `latex` or `word`.
+    /// `latex`, `word` or `markdown`.
     pub kind: &'static str,
     pub folder: String,
     pub warnings: Vec<String>,
@@ -2169,16 +2169,16 @@ impl PaperState {
     /// `source` into a new document folder, and opens it. What was not
     /// carried, or is to check, is kept for the window to show.
     pub fn import(&mut self, source: &Path, folder: &Path) -> Result<(), String> {
-        let word = is_word(source);
-        let warnings = if word {
-            deck_convert::paper_from_docx::import_document(source, folder)?.warnings
-        } else {
-            deck_convert::paper_from_latex::import_document(source, folder)?.warnings
+        let kind = import_kind(source);
+        let warnings = match kind {
+            "word" => deck_convert::paper_from_docx::import_document(source, folder)?.warnings,
+            "markdown" => deck_convert::paper_from_pandoc::import_document(source, folder)?.warnings,
+            _ => deck_convert::paper_from_latex::import_document(source, folder)?.warnings,
         };
         self.open(folder)?;
         self.imported = Some(ImportReport {
             source: source.to_string_lossy().into_owned(),
-            kind: if word { "word" } else { "latex" },
+            kind,
             folder: folder.to_string_lossy().into_owned(),
             warnings,
         });
@@ -2189,6 +2189,16 @@ impl PaperState {
 /// Whether a file is a Word document, by its extension.
 pub fn is_word(path: &Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("docx"))
+}
+
+/// What a file to import is, by its extension: `word`, `markdown` (pandoc's) or `latex`.
+pub fn import_kind(path: &Path) -> &'static str {
+    let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+    match extension.as_str() {
+        "docx" => "word",
+        "md" | "markdown" | "mdown" | "mkd" | "txt" => "markdown",
+        _ => "latex",
+    }
 }
 
 #[tauri::command]

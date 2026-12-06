@@ -355,6 +355,29 @@ pictures), tracked changes
 exported to Word by decker comes back with its title block, sections, labels, equations,
 figures and tables.
 
+## Coming from Markdown
+
+**File ▸ Import Markdown…** reads a document written for pandoc (`.md`) into a new
+document, as the LaTeX and Word imports do; from the command line,
+`deck-convert paper-import notes.md -o notes/`. What is read:
+
+- **The metadata** between `---` lines: the title, the authors (names, or maps with
+  `name`, `email`, `corresponding` and `affiliation`, one or a list), the date, the abstract, keywords, the language, `bibliography`, and pandoc-crossref's
+  `numbersections`, `figPrefix`, `tblPrefix` and `tblLabels`.
+- **The blocks**: headings (`#` and underlined), paragraphs, lists, quotes, code blocks,
+  pipe tables with their caption (`Table: …` or `: …`), pictures alone in their paragraph
+  as figures (`![caption](tank.png){#fig:tank width=60%}`), and figures of several pictures
+  in a `:::` div; equations between `$$` with a label `{#eq:energy}`; theorem, lemma,
+  definition and proof divs (`::: {#thm:stokes .theorem}`).
+- **The text**: emphasis, strikethrough, `~sub~` and `^super^`, footnotes (`^[…]` and
+  `[^1]`), links, `[text]{.underline}` and `{.smallcaps}`, inline code and `$…$` formulas;
+  citations (`[@key, p. 3]`, `@key`) and pandoc-crossref's references (`@fig:tank`,
+  `@tbl:…`, `@sec:…`, `@eq:…`).
+- **Raw blocks**: `\newcommand` lines become notations; a ```` ```{=typst} ```` block is
+  kept as Typst; other raw LaTeX is read as LaTeX.
+
+A document exported for pandoc by decker comes back as it was.
+
 ## A document is a folder
 
 ```text

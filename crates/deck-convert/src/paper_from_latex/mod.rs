@@ -50,6 +50,13 @@ pub fn import_document(tex: &Path, out: &Path) -> Result<LatexImport, String> {
     let source = String::from_utf8_lossy(&bytes);
     let dir = tex.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
     let import = read_latex(&source, dir)?;
+    save_import(&import, out)?;
+    Ok(import)
+}
+
+/// Writes an import into the new document folder `out`: the files it
+/// copies and writes, the notations, `paper.md`.
+pub fn save_import(import: &LatexImport, out: &Path) -> Result<(), String> {
     if out.join(PAPER_FILE).exists() {
         return Err(format!("{} already holds a document", out.display()));
     }
@@ -72,7 +79,7 @@ pub fn import_document(tex: &Path, out: &Path) -> Result<LatexImport, String> {
         set.save(out).map_err(|e| e.to_string())?;
     }
     write(PAPER_FILE, deck_core::paper::markdown::to_markdown(&import.paper).as_bytes())?;
-    Ok(import)
+    Ok(())
 }
 
 /// Reads a LaTeX document whose files (inputs, pictures, bibliography)
@@ -1180,8 +1187,9 @@ impl<'a> Reader<'a> {
                     spans.push(Span { row: rows.len(), column: out.len(), rows: tall, columns: span });
                 }
                 let runs = text::tidy(self.inline(inner));
-                out.push(if runs.is_empty() { vec![Run::plain("")] } else { runs });
-                out.extend((1..span).map(|_| vec![Run::plain("")]));
+                // An empty cell has no text at all.
+                out.push(runs);
+                out.extend((1..span).map(|_| vec![]));
             }
             rows.push(out);
         }
@@ -1190,7 +1198,7 @@ impl<'a> Reader<'a> {
             return self.raw(whole, "table");
         }
         for row in &mut rows {
-            row.resize(columns, vec![Run::plain("")]);
+            row.resize(columns, vec![]);
         }
         let caption = text::tidy(self.inline(&caption));
         let spans = tidy_spans(&spans, rows.len(), columns);

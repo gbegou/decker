@@ -1163,7 +1163,7 @@
   }
   /** What an import from LaTeX or Word reported, shown until it is closed. */
   let imported = $state<ImportReport | null>(null);
-  async function importDocument(kind: "latex" | "word") {
+  async function importDocument(kind: "latex" | "word" | "markdown") {
     const picked = await pickImport(kind);
     if (!picked) return;
     await load(() => paper.importDocument(picked.source, picked.folder), `Imported ${picked.source}`);
@@ -1291,6 +1291,7 @@
           <button role="menuitem" title="The paper.md of a document's folder" onclick={() => fileAction(() => guarded(openDocument))}>Open document… <kbd>Ctrl+O</kbd></button>
           <button role="menuitem" title="A LaTeX document (.tex) read into a new document: text, formulas, figures, tables, bibliography" onclick={() => fileAction(() => guarded(() => importDocument("latex")))}>Import LaTeX…</button>
           <button role="menuitem" title="A Word document (.docx) read into a new document: text, equations, pictures, tables, citations of Zotero, Mendeley, EndNote and Word" onclick={() => fileAction(() => guarded(() => importDocument("word")))}>Import Word…</button>
+          <button role="menuitem" title="A Markdown document for pandoc (.md) read into a new document: its metadata, formulas, figures, tables, citations and pandoc-crossref's labels" onclick={() => fileAction(() => guarded(() => importDocument("markdown")))}>Import Markdown…</button>
           <hr />
           <button role="menuitem" onclick={() => fileAction(save)}>Save <kbd>Ctrl+S</kbd></button>
           <button role="menuitem" onclick={() => fileAction(saveAs)}>Save as… <kbd>Ctrl+Shift+S</kbd></button>
@@ -1860,10 +1861,11 @@
   {/if}
 
   {#if imported}
+    {@const from = imported.kind === "word" ? "Word" : imported.kind === "markdown" ? "Markdown" : "LaTeX"}
     <div class="modal">
-      <div class="dialog imported" role="dialog" aria-modal="true" aria-label={imported.kind === "word" ? "Imported from Word" : "Imported from LaTeX"}>
-        <h3>{imported.kind === "word" ? "Imported from Word" : "Imported from LaTeX"}</h3>
-        <p>The document is in <span class="path">{imported.folder}</span>; the {imported.kind === "word" ? "Word file is" : "LaTeX files are"} untouched.</p>
+      <div class="dialog imported" role="dialog" aria-modal="true" aria-label="Imported from {from}">
+        <h3>Imported from {from}</h3>
+        <p>The document is in <span class="path">{imported.folder}</span>; the {imported.kind === "word" ? "Word file is" : imported.kind === "markdown" ? "Markdown file is" : "LaTeX files are"} untouched.</p>
         {#if imported.warnings.length}
           <p>To check:</p>
           <ul>{#each imported.warnings as w}<li>{w}</li>{/each}</ul>

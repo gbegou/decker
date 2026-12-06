@@ -234,15 +234,17 @@ export interface Found { block: number; start: number; end: number }
 export type Move = "left" | "right" | "up" | "down" | "home" | "end" | "word_left" | "word_right" | "start" | "finish";
 
 /** What reading a LaTeX document reported. */
-export interface ImportReport { source: string; kind: "latex" | "word"; folder: string; warnings: string[] }
+export interface ImportReport { source: string; kind: "latex" | "word" | "markdown"; folder: string; warnings: string[] }
 
 /** Asks for a LaTeX document and for the folder of the document made of it. */
 /** Asks for a LaTeX (`.tex`) or Word (`.docx`) document to import, then for the folder of the document made of it. */
-export async function pickImport(kind: "latex" | "word"): Promise<{ source: string; folder: string } | null> {
+export async function pickImport(kind: "latex" | "word" | "markdown"): Promise<{ source: string; folder: string } | null> {
   const source = await openDialog(
     kind === "latex"
       ? { multiple: false, title: "The main .tex file of a LaTeX document", filters: [{ name: "LaTeX", extensions: ["tex", "ltx"] }] }
-      : { multiple: false, title: "A Word document", filters: [{ name: "Word", extensions: ["docx"] }] },
+      : kind === "word"
+        ? { multiple: false, title: "A Word document", filters: [{ name: "Word", extensions: ["docx"] }] }
+        : { multiple: false, title: "A Markdown document for pandoc", filters: [{ name: "Markdown", extensions: ["md", "markdown", "txt"] }] },
   );
   if (typeof source !== "string") return null;
   const folder = await saveDialog({ defaultPath: source.replace(/\.[^./\\]+$/, ""), title: "A folder for the document (paper.md, its figures and its bibliography)" });
@@ -252,7 +254,7 @@ export async function pickImport(kind: "latex" | "word"): Promise<{ source: stri
 export const paper = {
   create: () => invoke<PaperView>("paper_new"),
   open: (path: string) => invoke<PaperView>("paper_open", { path }),
-  /** Reads the LaTeX (`.tex`) or Word (`.docx`) document `source` into the new document folder `folder`, and opens it. */
+  /** Reads the LaTeX (`.tex`), Word (`.docx`) or pandoc Markdown (`.md`) document `source` into the new document folder `folder`, and opens it. */
   importDocument: (source: string, folder: string) => invoke<PaperView>("paper_import", { source, folder }),
   /** The report of the import that made the document: given once. */
   importReport: () => invoke<ImportReport | null>("paper_import_report"),

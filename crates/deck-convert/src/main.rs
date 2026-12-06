@@ -462,11 +462,15 @@ fn main() -> Result<()> {
         }
         Command::PaperImport { tex, out } => {
             let out = out.unwrap_or_else(|| tex.with_extension(""));
-            let word = tex.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("docx"));
-            let (blocks, files, warnings) = if word {
+            let extension = tex.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+            let (blocks, files, warnings) = if extension == "docx" {
                 let import =
                     deck_convert::paper_from_docx::import_document(&tex, &out).map_err(|e| anyhow::anyhow!("{e}"))?;
                 (import.paper.blocks.len(), import.files.len(), import.warnings)
+            } else if matches!(extension.as_str(), "md" | "markdown") {
+                let import =
+                    deck_convert::paper_from_pandoc::import_document(&tex, &out).map_err(|e| anyhow::anyhow!("{e}"))?;
+                (import.paper.blocks.len(), import.files.len() + import.written.len(), import.warnings)
             } else {
                 let import =
                     deck_convert::paper_from_latex::import_document(&tex, &out).map_err(|e| anyhow::anyhow!("{e}"))?;
