@@ -523,6 +523,11 @@ impl<'p> Reader<'p> {
                 self.paper.meta.date = plain(&text);
                 return;
             }
+            // pandoc's list of references, made by citeproc.
+            "bibliography" if !trimmed.is_empty() => {
+                self.reference(trimmed, &bookmarks, None);
+                return;
+            }
             // Word's `caption`, pandoc's `Image Caption` and `Table Caption`.
             name if name.ends_with("caption") => {
                 self.caption(inline.runs, bookmarks);
@@ -1791,7 +1796,7 @@ fn author_year_citations(text: &str, names: &[(String, String, String)]) -> Stri
         let keys: Option<Vec<&str>> = inside.split(';').map(find).collect();
         match keys {
             Some(keys) if !keys.is_empty() => {
-                let before = rest[..at].trim_end_matches(' ');
+                let before = rest[..at].trim_end_matches([' ', '\u{a0}']);
                 out.push_str(before);
                 if !before.is_empty() {
                     out.push(' ');

@@ -212,7 +212,7 @@ is read:
   writes its own. A list of references typed as text (under *References*, *Bibliography*…)
   becomes entries that keep their printed text, and `[1]`, `[2, 3]` or `[4–6]` in the text
   cite them; in a list by authors and years, `(Smith, 2020; Jones et al., 2021a)` does, with
-  an author–year style. The report counts the entries not cited this way (Typst prints only
+  an author–year style. pandoc's list (*Bibliography* style) is read the same way. The report counts the entries not cited this way (Typst prints only
   the works cited): cite them with `@key`.
 - **The title block**: the title (style *Title*, else the file's properties), the authors,
   affiliations and date as decker's Word export writes them, the abstract (a section or a

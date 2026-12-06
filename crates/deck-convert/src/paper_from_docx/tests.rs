@@ -225,6 +225,7 @@ fn typed_references_are_cited_by_their_numbers() {
 fn an_author_year_list_is_cited_by_names_and_years() {
     let body = [
         p("", &r("Waves (Smith, 2020; Jones et al., 2021a) and tanks (Jones et al. 2021b), as Doe (2019) says.")),
+        p("", &[r("Internal waves "), r("(Smith, 2020)"), r(" "), r("carry")].concat()),
         p("Heading1", &r("References")),
         p("", &r("Doe, C. (2019). More.")),
         p("", &r("Jones, B., Li, X. (2021a). Tanks.")),
@@ -236,6 +237,7 @@ fn an_author_year_list_is_cited_by_names_and_years() {
     let import = read_docx(&path).unwrap();
     let markdown = to_markdown(&import.paper);
     assert!(markdown.contains("Waves @smith2020 @jones2021 and tanks @jones2021a, as Doe (2019) says."), "{markdown}");
+    assert!(markdown.contains("Internal waves @smith2020 carry"), "{markdown}");
     assert_eq!(import.paper.bibliography.as_ref().unwrap().style, "apa");
     assert!(import.warnings.iter().any(|w| w.starts_with("1 of the 4 references")), "{:?}", import.warnings);
     std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
@@ -289,4 +291,6 @@ fn helpers() {
     assert_eq!(author_year("Ångström, A. (1850). Light."), Some(("Ångström".into(), "1850".into())));
     assert_eq!(ascii_key("Ångström"), "angstrom");
     assert_eq!(author_year("[3] no"), None);
+    let names = [("Smith".to_string(), "2020".to_string(), "smith2020".to_string())];
+    assert_eq!(author_year_citations("waves (Smith 2020) carry", &names), "waves @smith2020 carry");
 }

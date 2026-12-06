@@ -239,7 +239,7 @@ impl Converter {
                     format!("{name} {e}")
                 }
             }
-            "m" => format!("mat(delim: #none, {})", self.matrix(n)),
+            "m" => self.aligned(n).unwrap_or_else(|| format!("mat(delim: #none, {})", self.matrix(n))),
             "eqArr" => {
                 let was = std::mem::replace(&mut self.aligning, true);
                 let rows: Vec<String> =
@@ -252,6 +252,30 @@ impl Converter {
             name if name.ends_with("Pr") => String::new(),
             _ => self.children(n),
         }
+    }
+
+    /// A matrix alone in a formula, whose every other column starts with
+    /// a relation (`= b`), as pandoc writes LaTeX's `align`: aligned lines.
+    fn aligned(&mut self, n: Node) -> Option<String> {
+        let parent = n.parent()?;
+        let alone = m(parent, "oMath")
+            && parent.children().filter(|c| c.is_element() && !c.tag_name().name().ends_with("Pr")).count() == 1;
+        if !alone {
+            return None;
+        }
+        let rows: Vec<Vec<String>> = n
+            .children()
+            .filter(|r| m(*r, "mr"))
+            .map(|r| r.children().filter(|c| m(*c, "e")).map(|c| self.children(c).trim().to_string()).collect())
+            .collect();
+        let relation =
+            |cell: &str| cell.is_empty() || cell.starts_with(['=', '<', '>', '≤', '≥', '≈', '≡', '∼', '→', '≠', '∝']);
+        let columns = rows.first()?.len();
+        if columns < 2 || columns % 2 != 0 || !rows.iter().all(|row| row.iter().skip(1).step_by(2).all(|c| relation(c)))
+        {
+            return None;
+        }
+        Some(rows.iter().map(|row| row.join(" & ")).collect::<Vec<_>>().join(" \\\n"))
     }
 
     /// The cells of a matrix: `a, b; c, d`.
@@ -456,6 +480,8 @@ fn script(text: &str) -> String {
 /// more than one thing (Typst would attach to its last one).
 fn attach(base: &str, sub: &str, sup: &str) -> String {
     let base = base.trim();
+    // A script on nothing (`s$^{-1}$`): on an empty text.
+    let base = if base.is_empty() { "\"\"" } else { base };
     let simple = base.chars().count() == 1
         || base.chars().all(char::is_alphanumeric)
         || base.ends_with(')') && balanced_call(base)
@@ -574,6 +600,19 @@ mod tests {
 
     fn r(text: &str) -> String {
         format!("<m:r><m:t>{text}</m:t></m:r>")
+    }
+
+    #[test]
+    fn aligned_lines_and_empty_bases() {
+        let cell = |t: &str| format!("<m:e>{}</m:e>", r(t));
+        let row = |a: &str, b: &str| format!("<m:mr>{}{}</m:mr>", cell(a), cell(b));
+        let lines = format!("<m:m>{}{}</m:m>", row("a", "=b+c"), row("", "=d"));
+        assert_eq!(typst(&lines), "a & = b + c \\\n & = d");
+        // Not alone, or not relations: a matrix.
+        assert!(typst(&format!("{}{lines}", r("x"))).contains("mat(delim: #none"));
+        assert!(typst(&format!("<m:m>{}</m:m>", row("a", "b"))).starts_with("mat("));
+        let script = format!("<m:sSup><m:e></m:e><m:sup>{}</m:sup></m:sSup>", r("-1"));
+        assert_eq!(typst(&script), "\"\"^(- 1)");
     }
 
     #[test]
