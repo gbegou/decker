@@ -494,3 +494,24 @@ fn theorems_typed_in_word() {
     assert!(matches!(kinds[3], BlockKind::Paragraph(_)) && matches!(kinds[4], BlockKind::Paragraph(_)), "{kinds:?}");
     std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
 }
+
+#[test]
+fn tracked_changes_are_kept() {
+    let body = p(
+        "",
+        &format!(
+            r#"{}<w:ins w:id="1" w:author="Ana Ruiz" w:date="2026-12-01T10:00:00Z">{}</w:ins><w:del w:id="2" w:author="Bo"><w:r><w:delText xml:space="preserve">warm </w:delText></w:r></w:del>{}"#,
+            r("Deep "),
+            r("cold "),
+            r("water.")
+        ),
+    );
+    let read = read_docx(&docx("changes", &body, &[])).unwrap();
+    let md = to_markdown(&read.paper);
+    assert!(
+        md.contains(
+            "Deep [cold ]{insertion author=\"Ana Ruiz\" date=2026-12-01T10:00:00Z}[warm ]{deletion author=Bo}water."
+        ),
+        "{md}"
+    );
+}

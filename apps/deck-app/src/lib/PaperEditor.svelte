@@ -51,6 +51,7 @@
   import LatexPreview from "./LatexPreview.svelte";
   import Search from "@lucide/svelte/icons/search";
   import TagIcon from "@lucide/svelte/icons/tag";
+  import FileDiff from "@lucide/svelte/icons/file-diff";
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import X from "@lucide/svelte/icons/x";
 
@@ -554,6 +555,7 @@
     }
     if (ctrl) {
       const k = key.toLowerCase();
+      if (k === "e" && e.shiftKey) { handled(); return toggleTracking(); }
       if (k === "b") { handled(); return setStyle("bold"); }
       if (k === "k" && e.shiftKey) { handled(); return setStyle("smallcaps"); }
       if (k === "k") { handled(); return void startLink(); }
@@ -931,6 +933,8 @@
     myName = name.trim();
     try { localStorage.setItem("decker.author", myName); } catch { /* not kept */ }
   }
+  // The app's own name for tracked changes too.
+  $effect(() => { paper.setAuthor(myName).catch(() => {}); });
   let commentDraft = $state<null | { from: Pos; to: Pos; text: string; quote: string }>(null);
   /** The comment clicked in the list; else the one at the caret. */
   let pickedComment = $state<number | null>(null);
@@ -1043,6 +1047,47 @@
   function linkKey(e: KeyboardEvent) {
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeLink(); }
     else if (e.key === "Enter") { e.preventDefault(); applyLink(); }
+  }
+
+  // ----- tracked changes -----
+  const tracking = $derived(!!view?.meta.track_changes);
+  function toggleTracking() {
+    const on = !tracking;
+    edit(() => ({ op: "track", on }), on ? "Changes are tracked: what you type is marked, what you delete struck" : "Changes are no longer tracked");
+  }
+  /** Selects the next tracked change (the one before, `back`). */
+  async function goChange(back: boolean) {
+    if (!view) return;
+    const at = (back ? range()?.[0] : range()?.[1]) ?? caret ?? (view.blocks[0] ? { block: view.blocks[0].id, offset: 0 } : null);
+    if (!at) return;
+    const found = await paper.nextChange(at, back);
+    if (!found) { status = "There is no tracked change"; return; }
+    [anchor, caret] = found;
+    selected = null;
+    await tick();
+    scroller?.querySelector(".selection-mark")?.scrollIntoView({ block: "center", inline: "nearest" });
+  }
+  /** Accepts or rejects the change at the caret or in the selection (or all), then goes to the next. */
+  async function review(accept: boolean, all = false) {
+    await edit(() => {
+      if (all) return { op: "changes", accept };
+      if (!caret) return null;
+      const r = range() ?? [caret, caret];
+      return { op: "changes", from: r[0], to: r[1], accept };
+    }, `${all ? "All changes" : "Change"} ${accept ? "accepted" : "rejected"}`);
+    if (!all && view && view.changes > 0) await goChange(false);
+  }
+  const CHANGES = [
+    { value: "next", label: "Next change", title: "Select the next tracked change" },
+    { value: "previous", label: "Previous change", title: "Select the tracked change before" },
+    { value: "accept", label: "Accept", title: "Keep the change at the caret or in the selection, then go to the next" },
+    { value: "reject", label: "Reject", title: "Undo the change at the caret or in the selection, then go to the next" },
+    { value: "accept-all", label: "Accept all", title: "Keep every tracked change of the document" },
+    { value: "reject-all", label: "Reject all", title: "Undo every tracked change of the document" },
+  ];
+  function pickChange(value: string) {
+    if (value === "next" || value === "previous") return void goChange(value === "previous");
+    void review(value.startsWith("accept"), value.endsWith("-all"));
   }
 
   /** An entry of the index: the selected words, or the entry the caret is in. */
@@ -1397,6 +1442,8 @@
     <button aria-label="Typst" title="Typst markup typeset as it is, with what LaTeX gets in its place" onclick={() => insert("raw")}><Code /><span class="label">Typst</span></button>
     <button aria-label="Link" title="Link the selected words to an address, or change the link the caret is in (Ctrl+K)" onclick={startLink}><LinkIcon /><span class="label">Link</span></button>
     <button aria-label="Comment" title="Comment on the selected words, or the word at the caret (Ctrl+Alt+M)" onclick={startComment}><MessageSquarePlus /><span class="label">Comment</span></button>
+    <button class="icon" class:on={tracking} aria-label="Track changes" title="Track changes: what you type is marked, what you delete struck, in your colour (Ctrl+Shift+E)" onclick={toggleTracking}><FileDiff /></button>
+    <MenuButton label={view?.changes ? `Changes (${view.changes})` : "Changes"} title="Go through the tracked changes, accept or reject them" items={CHANGES} onpick={pickChange} />
     <button class="icon" class:on={style.index !== undefined && style.index !== null} aria-label="Index entry" title="Put the selected words in the index, or change the entry the caret is in (Alt+Shift+X)" onclick={startIndex}><TagIcon /></button>
     <MenuButton label="Contents" icon={ListTree} title="A table of contents, a list of figures or of tables, the index, a page break" items={CONTENTS} onpick={(v) => (v === "pagebreak" ? pageBreak() : insert(v as "contents" | "figures-list" | "tables-list" | "index"))} />
     <span class="sep"></span>
@@ -1807,7 +1854,7 @@
         </div>
       {/if}
     {:else if view && tab === "comments"}
-      <label>Your name<input placeholder="Shown with your comments" value={myName} onchange={(e) => setMyName(e.currentTarget.value)} /></label>
+      <label>Your name<input placeholder="Shown with your comments and changes" value={myName} onchange={(e) => setMyName(e.currentTarget.value)} /></label>
       {#if commentDraft}
         <div class="comment-card on comment-draft">
           <blockquote>{commentDraft.quote}</blockquote>
@@ -1930,6 +1977,7 @@
     <span class="status" class:bad={!!view?.error}>{status}</span>
     <span class="grow"></span>
     {#if view}
+      {#if tracking}<button class="tracking" title="Edits are tracked changes: click to stop (Ctrl+Shift+E)" onclick={toggleTracking}>Tracking changes</button>{/if}
       <button class="count" title="Word count (Ctrl+Shift+G)" onclick={showCount}>{pages.length} page{pages.length > 1 ? "s" : ""} · {view.words} word{view.words === 1 ? "" : "s"}</button>
       <span class="zoom">
         <button class="icon" title="Zoom out" aria-label="Zoom out" onclick={() => (zoom = Math.max(0.4, zoom / 1.15))}><ZoomOut /></button>
@@ -2158,6 +2206,7 @@
   .break-label { fill: #6b7bb8; font: 6px system-ui, sans-serif; text-anchor: middle; paint-order: stroke; stroke: white; stroke-width: 2px; }
   footer .count { background: none; border: none; color: inherit; font: inherit; padding: 0 4px; cursor: pointer; }
   footer .count:hover { text-decoration: underline; }
+  footer .tracking { background: none; border: 1px solid currentColor; border-radius: 3px; color: #b3261e; font: inherit; font-size: 0.85em; padding: 0 5px; margin-right: 8px; cursor: pointer; }
   .dialog.word-count { width: 420px; }
   .word-count table { border-collapse: collapse; font-size: 13px; width: 100%; }
   .word-count th { text-align: left; font-weight: normal; color: var(--muted, inherit); padding: 3px 0; }

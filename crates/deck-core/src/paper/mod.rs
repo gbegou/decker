@@ -66,6 +66,10 @@ pub struct Meta {
     /// language of the notations.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub language: String,
+    /// Edits are recorded as tracked changes (as Word keeps it in the
+    /// document).
+    #[serde(default, skip_serializing_if = "crate::model::is_default")]
+    pub track_changes: bool,
 }
 
 /// What a block is.
@@ -485,6 +489,10 @@ pub fn is_index(typst: &str) -> bool {
 /// The term a run is an entry of the index under: the one given, or its
 /// own text without footnotes; `None` when it is not one.
 pub fn index_term(run: &crate::model::Run) -> Option<String> {
+    // Deleted text (a tracked change) is not in the index.
+    if run.revision.as_ref().is_some_and(|r| r.kind == crate::model::RevisionKind::Deletion) {
+        return None;
+    }
     let given = run.index.as_deref()?.trim();
     if !given.is_empty() {
         return Some(given.to_string());
@@ -533,6 +541,14 @@ pub fn mark_last_word(out: &mut Vec<crate::model::Run>, term: &str) {
     if !tail.is_empty() {
         out.push(crate::model::Run { text: tail, ..style });
     }
+}
+
+/// The colour of the tracked changes of an author: one of a few that
+/// read well on white, the same for the same name.
+pub fn author_color(author: &str) -> &'static str {
+    const COLORS: [&str; 6] = ["#1f5fbf", "#b3261e", "#1e7d32", "#7b1fa2", "#c25e00", "#00796b"];
+    let sum = author.bytes().fold(0usize, |h, b| h.wrapping_mul(31).wrapping_add(b as usize));
+    COLORS[sum % COLORS.len()]
 }
 
 /// A page break, as the raw block that holds it: the text after it starts

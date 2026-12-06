@@ -41,7 +41,7 @@ use std::path::Path;
 use roxmltree::{Document, Node};
 
 use deck_core::cite::Bibliography;
-use deck_core::model::{Align, Color, Paragraph, Run, Script};
+use deck_core::model::{Align, Color, Paragraph, Revision, RevisionKind, Run, Script};
 use deck_core::paper::{contents_list, tidy_spans, BlockKind, Contents, Panel, Paper, Span, PAPER_FILE};
 
 use crate::pptx::package::Package;
@@ -109,6 +109,15 @@ pub fn read_docx(docx: &Path) -> Result<DocxImport, String> {
     reader.layout(body);
     reader.blocks(body);
     reader.finish();
+    // Word was recording the edits as tracked changes: decker goes on.
+    if let Ok(settings) = package.xml("word/settings.xml") {
+        if let Ok(settings) = Document::parse(&settings) {
+            reader.paper.meta.track_changes = settings
+                .descendants()
+                .find(|n| n.has_tag_name((NS_W, "trackRevisions")))
+                .is_some_and(|n| !matches!(attr(n, "val"), Some("0" | "false" | "off")));
+        }
+    }
     Ok(DocxImport { paper: reader.paper, files: reader.files, warnings: reader.warnings })
 }
 
@@ -160,6 +169,8 @@ impl Inline {
 
 struct Reader<'p> {
     package: &'p Package,
+    /// The tracked change the runs being read are in.
+    revision: Option<Revision>,
     paper: Paper,
     files: Vec<(String, Vec<u8>)>,
     warnings: Vec<String>,
@@ -242,6 +253,7 @@ impl<'p> Reader<'p> {
             pending_caption: None,
             pending_contents: None,
             pending_index: false,
+            revision: None,
             contents_title: None,
             last_block: None,
             works: vec![],
@@ -1370,13 +1382,25 @@ impl<'p> Reader<'p> {
                         self.emit(out, Run::plain(mark.to_string()));
                     }
                 }
-                "ins" | "smartTag" | "customXml" | "sdtContent" | "moveTo" => self.inline(n, out),
+                // Tracked changes, kept as such.
+                "ins" | "moveTo" | "del" | "moveFrom" => {
+                    let kind =
+                        if matches!(name, "ins" | "moveTo") { RevisionKind::Insertion } else { RevisionKind::Deletion };
+                    let revision = Revision {
+                        kind,
+                        author: attr(n, "author").unwrap_or("").to_string(),
+                        date: attr(n, "date").unwrap_or("").to_string(),
+                    };
+                    let outer = self.revision.replace(revision);
+                    self.inline(n, out);
+                    self.revision = outer;
+                }
+                "smartTag" | "customXml" | "sdtContent" => self.inline(n, out),
                 "sdt" => {
                     if let Some(content) = child(n, "sdtContent") {
                         self.inline(content, out);
                     }
                 }
-                "del" | "moveFrom" => self.once("changes", "tracked changes are taken as accepted"),
                 _ => {}
             }
         }
@@ -1432,12 +1456,12 @@ impl<'p> Reader<'p> {
             if text.is_empty() {
                 return;
             }
-            reader.emit(out, Run { text: escape(text), ..style.clone() });
+            reader.emit(out, Run { text: escape(text), revision: reader.revision.clone(), ..style.clone() });
             text.clear();
         };
         for n in r.children().filter(|n| n.is_element()) {
             match (n.tag_name().namespace(), n.tag_name().name()) {
-                (Some(NS_W), "t") => {
+                (Some(NS_W), "t" | "delText") => {
                     let t = n.text().unwrap_or("");
                     if symbol_font {
                         text.extend(t.chars().map(symbol));
@@ -1509,7 +1533,7 @@ impl<'p> Reader<'p> {
                         _ => {}
                     }
                 }
-                (Some(NS_W), "instrText") => {
+                (Some(NS_W), "instrText" | "delInstrText") => {
                     if let Some(field) = self.fields.last_mut() {
                         if !field.showing {
                             field.instruction.push_str(n.text().unwrap_or(""));

@@ -23,7 +23,7 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::path::{Component, Path};
 
-use deck_core::model::{Align, Color, Run, Script};
+use deck_core::model::{Align, Color, RevisionKind, Run, Script};
 use deck_core::notations::{flat_name, LatexTarget, NotationSet};
 use deck_core::paper::{BlockKind, Linked, Paper};
 
@@ -235,6 +235,7 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
         links: false,
         lines: false,
         indexed: false,
+        change_authors: vec![],
         math_packages: vec![],
         cited: false,
     };
@@ -340,6 +341,9 @@ struct Writer<'a> {
     lines: bool,
     /// The text has entries of the index, or the index is printed: makeidx.
     indexed: bool,
+    /// The authors of the tracked changes, in the order met: `\added[id=a1]`
+    /// is the first one's (the changes package). `None` for changes without author.
+    change_authors: Vec<Option<String>>,
     /// The packages the converted formulas need.
     math_packages: Vec<&'static str>,
     /// The text cites.
@@ -449,6 +453,23 @@ impl Writer<'_> {
             // makeindex main, between two LaTeX runs, sorts the entries.
             lines.push("\\usepackage{makeidx}".into());
             lines.push("\\makeindex".into());
+        }
+        if !self.change_authors.is_empty() && !loads(&out, "changes") {
+            // The tracked changes, marked as on the screen; `final` as the
+            // package's option prints the text with them accepted.
+            lines.push("\\usepackage[ulem={normalem}]{changes}".into());
+            for (n, author) in self.change_authors.iter().enumerate() {
+                if let Some(author) = author {
+                    let color = deck_core::paper::author_color(author).trim_start_matches('#');
+                    lines.push(format!("\\definecolor{{decker-a{}}}{{HTML}}{{{}}}", n + 1, color.to_uppercase()));
+                    lines.push(format!(
+                        "\\definechangesauthor[name={{{}}}, color=decker-a{}]{{a{}}}",
+                        escape(author),
+                        n + 1,
+                        n + 1
+                    ));
+                }
+            }
         }
         if self.class.hyperref() && !loads(&out, "hyperref") {
             lines.push("\\usepackage{hyperref}".into());
@@ -724,35 +745,28 @@ impl Writer<'_> {
         const BREAK: &str = "\\\\\n";
         let mut out = String::new();
         for run in runs {
-            if run.math {
-                let formula = format!("${}$", self.math(&run.text));
-                out.push_str(&self.styled(run, formula));
+            // A tracked change: its text in `\added` or `\deleted`.
+            let Some(revision) = &run.revision else {
+                self.run_text(run, breaks, &mut out);
                 continue;
-            }
-            for (i, piece) in run.text.split('\n').enumerate() {
-                if i > 0 {
-                    // LaTeX has no line to end before the first word.
-                    if breaks && !out.trim().is_empty() {
-                        out.push_str(BREAK);
-                    } else if !out.is_empty() && !out.ends_with(char::is_whitespace) {
-                        out.push(' ');
+            };
+            {
+                let author = Some(revision.author.trim().to_string()).filter(|a| !a.is_empty());
+                let n = match self.change_authors.iter().position(|a| *a == author) {
+                    Some(n) => n,
+                    None => {
+                        self.change_authors.push(author.clone());
+                        self.change_authors.len() - 1
                     }
-                }
-                let body = self.inline(piece);
-                out.push_str(&self.styled(run, body));
-            }
-            // An entry of the index, after its words; makeidx's own
-            // characters quoted.
-            if let Some(term) = deck_core::paper::index_term(run) {
-                self.indexed = true;
-                let mut quoted = String::new();
-                for c in escape(&term).chars() {
-                    if matches!(c, '!' | '@' | '|' | '"') {
-                        quoted.push('"');
-                    }
-                    quoted.push(c);
-                }
-                let _ = write!(out, "\\index{{{quoted}}}");
+                };
+                let id = if author.is_some() { format!("[id=a{}]", n + 1) } else { String::new() };
+                let command = match revision.kind {
+                    RevisionKind::Insertion => "added",
+                    RevisionKind::Deletion => "deleted",
+                };
+                let mut inner = String::new();
+                self.run_text(run, breaks, &mut inner);
+                let _ = write!(out, "\\{command}{id}{{{inner}}}");
             }
         }
         while let Some(rest) = out.strip_suffix(BREAK) {
@@ -760,6 +774,41 @@ impl Writer<'_> {
         }
         // `\\` would read a `[` or a `*` after it as its own.
         out.replace("\\\\\n[", "\\\\\n{}[").replace("\\\\\n*", "\\\\\n{}*")
+    }
+
+    /// The text of a run, with its style and its entry of the index.
+    fn run_text(&mut self, run: &Run, breaks: bool, out: &mut String) {
+        const BREAK: &str = "\\\\\n";
+        if run.math {
+            let formula = format!("${}$", self.math(&run.text));
+            out.push_str(&self.styled(run, formula));
+            return;
+        }
+        for (i, piece) in run.text.split('\n').enumerate() {
+            if i > 0 {
+                // LaTeX has no line to end before the first word.
+                if breaks && !out.trim().is_empty() {
+                    out.push_str(BREAK);
+                } else if !out.is_empty() && !out.ends_with(char::is_whitespace) {
+                    out.push(' ');
+                }
+            }
+            let body = self.inline(piece);
+            out.push_str(&self.styled(run, body));
+        }
+        // An entry of the index, after its words; makeidx's own
+        // characters quoted.
+        if let Some(term) = deck_core::paper::index_term(run) {
+            self.indexed = true;
+            let mut quoted = String::new();
+            for c in escape(&term).chars() {
+                if matches!(c, '!' | '@' | '|' | '"') {
+                    quoted.push('"');
+                }
+                quoted.push(c);
+            }
+            let _ = write!(out, "\\index{{{quoted}}}");
+        }
     }
 
     /// A display formula: one line, or lines in `aligned` (with alignment

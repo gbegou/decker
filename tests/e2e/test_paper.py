@@ -509,6 +509,42 @@ class Writing(PaperTest):
         self.assertIn('[depth]{index="Depth, of water"}', saved)
         self.assertIn("```typst\n#decker-index()\n```\n```latex\n\\printindex\n```", saved)
 
+    def test_changes_are_tracked_then_accepted(self):
+        p = self.p
+        para = self.index("paragraph")
+        text = self.text(para)
+        start = text.index("depth")
+        p.click_text(para, start)
+        p.chord(CTRL, SHIFT, "e")
+        p.settle(0.5)
+        self.assertTrue(p.view()["meta"]["track_changes"])
+        for _ in range(5):
+            p.chord(SHIFT, RIGHT)
+        p.type("level")
+        p.settle(0.8)
+        # The old word stays, struck; the new one after it.
+        self.assertEqual(self.text(para), text.replace("depth", "depthlevel", 1))
+        self.assertEqual(p.view()["changes"], 1)
+        self.assertEqual(p.view()["errors"], [])
+        self.assertIn("Changes (1)", p.s.js("return document.querySelector('.toolbar, header').innerText"))
+        if os.environ.get("DECKER_SHOTS"):
+            p.s.screenshot(os.path.join(os.environ["DECKER_SHOTS"], "tracked-changes.png"))
+        p.chord(CTRL, "s")
+        saved = (self.dir / "paper.md").read_text()
+        self.assertIn("track_changes = true", saved)
+        self.assertIn("[depth]{deletion", saved)
+        self.assertIn("[level]{insertion", saved)
+        # Selected from the menu, then accepted.
+        p.click_text(para, 0)
+        p.button("Changes (1)")
+        p.button("Next change")
+        p.settle(0.3)
+        p.button("Changes (1)")
+        p.button("Accept")
+        p.settle(0.8)
+        self.assertEqual(self.text(para), text.replace("depth", "level", 1))
+        self.assertEqual(p.view()["changes"], 0)
+
     def test_a_column_is_aligned_right(self):
         p = self.p
         table = self.index("table")

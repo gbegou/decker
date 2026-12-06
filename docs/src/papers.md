@@ -210,6 +210,21 @@ your comments and replies. Comments are not printed: they are kept in the title 
 so edits elsewhere leave them in place. When the commented words themselves change, the
 comment stays in the list, crossed out, without a place.
 
+**Tracked changes**: the file button of the toolbar (Ctrl+Shift+E) turns tracking on, and the
+status bar says *Tracking changes*. What you type is then underlined, what you delete struck
+through instead of removed, in a colour of your name (**Your name** of the Comments tab); text
+typed over a selection goes after the struck words, and deleting text you inserted takes it
+away. Joining or splitting paragraphs, styles and blocks are not tracked. **Changes** in the
+toolbar (with how many there are) selects the next or previous change, accepts or rejects the
+one at the caret or in the selection (then goes to the next), or all of them. The document
+remembers that tracking is on (`track_changes = true`), and each change keeps its author and
+date: `[warm]{deletion author="Ana" date=2026-12-01T10:00:00Z}[cold]{insertion …}`. Word
+gets them as its own revisions (`w:ins`, `w:del`, with *Track Changes* on when it is on
+here), LaTeX as `\added`, `\deleted` of the `changes` package (one colour per author; the
+package's `final` option prints the text as accepted), pandoc as its `.insertion` and
+`.deletion` spans, which its Word writer turns into revisions. The Word, LaTeX (`\added`,
+`\deleted`, `\replaced`) and Markdown imports keep them.
+
 **Spelling**: words the dictionary of the document's language does not know are underlined
 in red, except the one being typed. A right click on one lists what could replace it, and
 **Add to dictionary** (kept in your words, for every document) or **Ignore all** (until decker
@@ -290,6 +305,8 @@ deck-convert paper-import article.tex -o article/
   decker's.
 - **Page breaks**: `\newpage`, `\clearpage` and `\cleardoublepage` become page breaks
   (`\pagebreak`, a hint in a paragraph, is left out).
+- **Tracked changes** of the `changes` package (`\added`, `\deleted`, `\replaced`), with
+  the names `\definechangesauthor` gives.
 - **The index**: `\index{term}` makes the word before it an entry (`sort@shown` gives the
   shown form, `term!sub` becomes *term, sub*), and `\printindex` the index.
 - **The title block**: title, authors with their affiliations and addresses as `article`
@@ -319,7 +336,7 @@ is read:
 
 - **The text**: links (to web and mail addresses; those to places of the document are its
   cross-references); index entries (an `XE` field marks the word before it, and the `INDEX`
-  field becomes the index); headings by their level (Word's *Heading 1*, *Heading 2*… or any style with
+  field becomes the index); tracked changes, with their authors and dates; headings by their level (Word's *Heading 1*, *Heading 2*… or any style with
   an outline level), numbered when Word numbers them or when their number is typed
   (`2.1 Method`, the number then left to decker); a bold paragraph numbered like a section
   is taken for a heading too, and the report says so; paragraphs with bold, italic, underline, strikethrough, superscripts, subscripts,
@@ -370,8 +387,7 @@ is read:
   equation, in a text box) is kept without a place, and the report says how many.
 
 Not read, and reported: surface charts (paste them as
-pictures), tracked changes
-(taken as accepted), EMF and WMF pictures (kept, but to replace by PNG or SVG). A document
+pictures), EMF and WMF pictures (kept, but to replace by PNG or SVG). A document
 exported to Word by decker comes back with its title block, sections, labels, equations,
 figures and tables.
 
@@ -511,6 +527,7 @@ closed, is an error.
   go together: `[CO]{smallcaps underline}`). They are `#underline`, `#strike`, `#super`,
   `#sub` and `#smallcaps` in Typst; `\uline` and `\sout` (with ulem), `\textsuperscript`,
   `\textsubscript` and `\textsc` in LaTeX; Word's own run styles in Word.
+- `[cold]{insertion author="Ana" date=…}` and `[warm]{deletion …}` are tracked changes.
 - `[internal waves]{index}` is an entry of the index under its own words,
   `[tanks]{index="Tanks, stratified"}` under the term given.
 - `$…$` is inline maths in Typst syntax.

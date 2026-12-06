@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{Block, BlockKind, Paper};
-use crate::model::{Paragraph, Run};
+use crate::model::{Paragraph, Revision, RevisionKind, Run};
 use crate::text::{self, StyleChange, StyleInfo};
 
 /// A place in the document's text.
@@ -616,6 +616,157 @@ impl Paper {
                 });
             });
         }
+    }
+
+    /// The start and the end of the text at a place when it is styled text
+    /// (a paragraph, a heading, a caption, a cell), where tracked changes
+    /// are made; `None` in a formula, a listing or Typst markup.
+    pub fn tracked_piece(&self, at: Pos) -> Option<(usize, usize)> {
+        let block = self.block(at.block)?;
+        let runs = matches!(
+            block.kind,
+            BlockKind::Paragraph(_)
+                | BlockKind::Heading { .. }
+                | BlockKind::ListItem { .. }
+                | BlockKind::Figure { .. }
+                | BlockKind::Table { .. }
+        );
+        let (_, start, len) = block.piece_at(at.offset);
+        runs.then_some((start, start + len))
+    }
+
+    /// Deletes from `a` to `b` as a tracked change of `author`: text
+    /// inserted as a tracked change goes, the rest is marked deleted (the
+    /// paragraph breaks stay). Returns the start and the end of what is left.
+    pub fn delete_tracked(&mut self, a: Pos, b: Pos, author: &str) -> (Pos, Pos) {
+        let (from, to) = self.ordered(a, b);
+        let (Some((i, start)), Some((j, end))) = (self.clamp(from), self.clamp(to)) else { return (from, to) };
+        let revision = Revision { kind: RevisionKind::Deletion, author: author.to_string(), date: crate::iso_now() };
+        let mut gone_last = 0;
+        for k in i..=j {
+            let total = self.blocks[k].text().chars().count();
+            let (x, y) = (if k == i { start } else { 0 }, if k == j { end } else { total });
+            let mut gone = 0;
+            each_part(&mut self.blocks[k], x, y, |runs, x, y| {
+                with_runs(runs, |p| {
+                    gone += text::mark_deleted(p, x, y, &revision);
+                    text::normalize(p);
+                });
+            });
+            if k == j {
+                gone_last = gone;
+            }
+        }
+        let end = Pos { block: to.block, offset: to.offset - gone_last.min(to.offset) };
+        (from, end)
+    }
+
+    /// Inserts text as a tracked change of `author`. Returns the caret after it.
+    pub fn insert_tracked(&mut self, at: Pos, text: &str, author: &str) -> Pos {
+        let end = self.insert_text(at, text);
+        self.mark_inserted(at, end, author);
+        end
+    }
+
+    /// Marks the text from `at` to `end` (just put there) as inserted by
+    /// a tracked change of `author`.
+    pub fn mark_inserted(&mut self, at: Pos, end: Pos, author: &str) {
+        let revision = Revision { kind: RevisionKind::Insertion, author: author.to_string(), date: crate::iso_now() };
+        let (Some((i, start)), Some((j, stop))) = (self.clamp(at), self.clamp(end)) else { return };
+        for k in i..=j {
+            let total = self.blocks[k].text().chars().count();
+            let (x, y) = (if k == i { start } else { 0 }, if k == j { stop } else { total });
+            each_part(&mut self.blocks[k], x, y, |runs, x, y| {
+                with_runs(runs, |p| {
+                    text::mark_inserted(p, x, y, &revision);
+                    text::normalize(p);
+                });
+            });
+        }
+    }
+
+    /// Accepts or rejects the tracked changes the text from `a` to `b`
+    /// touches (a caret, the change it is in or next to), or all of them.
+    /// Returns how many there were.
+    pub fn resolve_changes(&mut self, range: Option<(Pos, Pos)>, accept: bool) -> usize {
+        if self.blocks.is_empty() {
+            return 0;
+        }
+        let (i, start, j, end) = match range {
+            Some((a, b)) => {
+                let (from, to) = self.ordered(a, b);
+                let (Some((i, start)), Some((j, end))) = (self.clamp(from), self.clamp(to)) else { return 0 };
+                (i, start, j, end)
+            }
+            None => (0, 0, self.blocks.len() - 1, usize::MAX),
+        };
+        let mut count = 0;
+        for k in i..=j {
+            let total = self.blocks[k].text().chars().count();
+            let (x, y) = (if k == i { start } else { 0 }, if k == j { end.min(total) } else { total });
+            // A caret touches the runs on both sides of it.
+            let (x, y) = if x == y { (x.saturating_sub(1), y + 1) } else { (x, y) };
+            each_part(&mut self.blocks[k], x, y, |runs, x, y| {
+                let mut at = 0;
+                let mut touched = false;
+                runs.retain_mut(|run| {
+                    let (rs, re) = (at, at + run.text.chars().count());
+                    at = re;
+                    let Some(revision) = &run.revision else { return true };
+                    if rs >= y || re <= x {
+                        return true;
+                    }
+                    count += 1;
+                    touched = true;
+                    let keep = (revision.kind == RevisionKind::Insertion) == accept;
+                    run.revision = None;
+                    keep
+                });
+                if touched {
+                    with_runs(runs, |p| text::normalize(p));
+                }
+            });
+        }
+        count
+    }
+
+    /// The tracked change after the caret (before it, `back`), from block
+    /// to block, wrapping around: its start and end.
+    pub fn next_change(&self, at: Pos, back: bool) -> Option<(Pos, Pos)> {
+        let changes = self.changes();
+        let order = |p: &Pos| (self.blocks.iter().position(|b| b.id == p.block).unwrap_or(0), p.offset);
+        let here = order(&at);
+        if back {
+            changes.iter().rev().find(|(_, e)| order(e) < here).or(changes.last()).copied()
+        } else {
+            changes.iter().find(|(s, _)| order(s) > here).or(changes.first()).copied()
+        }
+    }
+
+    /// The tracked changes of the text, in order: their starts and ends.
+    /// Changes side by side (a replacement) are one.
+    pub fn changes(&self) -> Vec<(Pos, Pos)> {
+        let mut changes = vec![];
+        for block in &self.blocks {
+            let Some(runs) = block.runs() else { continue };
+            let mut start = 0;
+            for run in runs {
+                let end = start + run.text.chars().count();
+                if run.revision.is_some() {
+                    match changes.last_mut() {
+                        // Changes side by side are one (a replacement).
+                        Some((_, last)) if *last == (Pos { block: block.id, offset: start }) => {
+                            *last = Pos { block: block.id, offset: end }
+                        }
+                        _ => {
+                            changes.push((Pos { block: block.id, offset: start }, Pos { block: block.id, offset: end }))
+                        }
+                    }
+                }
+                start = end;
+            }
+        }
+        changes
     }
 
     /// The index entry the caret is in (or just after): its start and end,
@@ -1750,5 +1901,69 @@ mod panel_tests {
         assert!(p.remove_panel(f, 0));
         let BlockKind::Figure { src, panels, caption, .. } = &p.block(f).unwrap().kind else { panic!() };
         assert_eq!((src.as_str(), panels.len(), runs_text(caption).as_str()), ("assets/a.png", 0, "Both."));
+    }
+}
+
+#[cfg(test)]
+mod change_tests {
+    use super::*;
+
+    fn changed() -> (Paper, u64, u64) {
+        let mut p = Paper::default();
+        let revision = |kind| Some(Revision { kind, author: "Ana".into(), date: String::new() });
+        let runs = vec![
+            Run::plain("Deep "),
+            Run { text: "cold ".into(), revision: revision(RevisionKind::Insertion), ..Run::default() },
+            Run { text: "warm ".into(), revision: revision(RevisionKind::Deletion), ..Run::default() },
+            Run::plain("water."),
+        ];
+        let a = p.push(BlockKind::Paragraph(Paragraph { runs: runs.clone(), ..Default::default() }));
+        let b = p.push(BlockKind::Paragraph(Paragraph { runs, ..Default::default() }));
+        (p, a, b)
+    }
+
+    #[test]
+    fn changes_are_accepted_or_rejected() {
+        let (mut p, a, b) = changed();
+        // The caret in "cold": that change alone.
+        assert_eq!(p.resolve_changes(Some((Pos { block: a, offset: 7 }, Pos { block: a, offset: 7 })), false), 1);
+        assert_eq!(p.block(a).unwrap().text(), "Deep warm water.");
+        assert_eq!(p.resolve_changes(None, true), 3);
+        assert_eq!(p.block(a).unwrap().text(), "Deep water.");
+        assert_eq!(p.block(b).unwrap().text(), "Deep cold water.");
+        assert_eq!(p.block(b).unwrap().runs().unwrap().len(), 1);
+        assert_eq!(p.resolve_changes(None, true), 0);
+    }
+
+    #[test]
+    fn tracked_edits_mark_the_text() {
+        let mut p = Paper::default();
+        let a = p.paragraph("Deep warm water.");
+        let at = |offset| Pos { block: a, offset };
+        // "warm" deleted, "cold" typed after it.
+        let (_, end) = p.delete_tracked(at(5), at(9), "Ana");
+        assert_eq!(end, at(9));
+        let caret = p.insert_tracked(end, "cold", "Ana");
+        assert_eq!(caret, at(13));
+        let md = crate::paper::markdown::to_markdown(&p);
+        assert!(md.contains("Deep [warm]{deletion author=Ana date="), "{md}");
+        assert!(md.contains("[cold]{insertion author=Ana date="), "{md}");
+        // Deleting tracked text: what was inserted goes, the deleted stays.
+        let (_, end) = p.delete_tracked(at(5), at(13), "Ana");
+        assert_eq!(end, at(9));
+        assert_eq!(p.block(a).unwrap().text(), "Deep warm water.");
+        assert_eq!(p.resolve_changes(None, false), 1);
+        assert_eq!(p.block(a).unwrap().runs().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn the_next_change_wraps_around() {
+        let (p, a, b) = changed();
+        let at = |block, offset| Pos { block, offset };
+        // Side by side, an insertion and a deletion are one change.
+        assert_eq!(p.next_change(at(a, 0), false), Some((at(a, 5), at(a, 15))));
+        assert_eq!(p.next_change(at(a, 15), false), Some((at(b, 5), at(b, 15))));
+        assert_eq!(p.next_change(at(b, 15), false), Some((at(a, 5), at(a, 15))));
+        assert_eq!(p.next_change(at(b, 5), true), Some((at(a, 5), at(a, 15))));
     }
 }

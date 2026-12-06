@@ -397,6 +397,7 @@ const QUIET_PACKAGES: &[&str] = &[
     "nomencl",
     "makeidx",
     "imakeidx",
+    "changes",
     "tocloft",
     "tocbibind",
     "abstract",
@@ -2443,7 +2444,12 @@ impl<'a> Importer<'a> {
                     return false;
                 }
             }
-            _ if TITLE_COMMANDS.contains(&name) => {
+            // The title block, and the authors of tracked changes (with
+            // the colours decker gives them): the document's.
+            _ if TITLE_COMMANDS.contains(&name)
+                || name == "definechangesauthor"
+                || (name == "definecolor" && self.src[sc.pos..].starts_with("{decker-")) =>
+            {
                 while sc.optional().is_some() || sc.group().is_some() {}
                 // The rest of a line the command had to itself goes with it.
                 let rest = &self.src[sc.pos..];

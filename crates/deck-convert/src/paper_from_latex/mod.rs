@@ -90,6 +90,7 @@ pub fn read_latex(source: &str, dir: &Path) -> Result<LatexImport, String> {
     }
     let source = with_inputs(&strip_comments(source), dir, 0);
     let mut reader = Reader::new(dir);
+    reader.change_authors = text::change_authors(&source);
 
     // The layout: the class, the page, the fonts.
     if source.contains("\\documentclass") {
@@ -297,6 +298,8 @@ const MANAGED: [&str; 52] = [
 
 struct Reader<'a> {
     dir: &'a Path,
+    /// The authors of tracked changes (`\definechangesauthor`), by id.
+    change_authors: HashMap<String, String>,
     paper: Paper,
     formulas: Formulas,
     acronyms: Vec<String>,
@@ -329,6 +332,7 @@ impl<'a> Reader<'a> {
     fn new(dir: &'a Path) -> Self {
         Self {
             dir,
+            change_authors: HashMap::new(),
             paper: Paper::default(),
             formulas: Formulas::new(None),
             acronyms: vec![],

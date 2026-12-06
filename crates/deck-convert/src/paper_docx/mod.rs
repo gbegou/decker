@@ -22,7 +22,7 @@ use std::fmt::Write as _;
 use std::path::{Component, Path};
 
 use deck_core::bib::{BibFile, Entry};
-use deck_core::model::Script;
+use deck_core::model::{Revision, RevisionKind, Script};
 use deck_core::notations::{flat_name, NotationSet};
 use deck_core::paper::{contents_list, BlockKind, Contents, Linked, Paper, Running};
 use deck_core::{Color, Run};
@@ -171,6 +171,8 @@ struct Writer<'a> {
     /// The numbering instances of the ordered lists (each starts at 1).
     ordered_lists: usize,
     bookmarks: usize,
+    /// The ids of tracked changes written so far.
+    revisions: usize,
     drawings: usize,
     /// The comments' passages in each block (by id): where they start and
     /// end, and the ids of the comment and its replies.
@@ -219,11 +221,15 @@ pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxEx
     // Word fills a table of contents when it opens the file, asking first.
     let contents =
         paper.blocks.iter().any(|b| matches!(&b.kind, BlockKind::Raw { typst, .. } if contents_list(typst).is_some()));
-    let settings = if contents {
+    let mut settings = if contents {
         parts::SETTINGS.replace("<w:updateFields w:val=\"false\"/>", "<w:updateFields w:val=\"true\"/>")
     } else {
         parts::SETTINGS.to_string()
     };
+    // Edits go on as tracked changes in Word too.
+    if paper.meta.track_changes {
+        settings = settings.replace("<w:updateFields ", "<w:trackRevisions/><w:updateFields ");
+    }
     let mut files: Vec<(String, Vec<u8>)> = vec![
         (
             "[Content_Types].xml".into(),
@@ -314,6 +320,7 @@ impl<'a> Writer<'a> {
             pictures: vec![],
             ordered_lists: 0,
             bookmarks: 0,
+            revisions: 0,
             drawings: 0,
             marks: HashMap::new(),
             commented: vec![],
@@ -556,21 +563,49 @@ impl<'a> Writer<'a> {
         let mut out = String::new();
         for run in runs {
             let properties = self.properties(run);
+            let mut written = String::new();
             if run.math {
-                out += &self.math(&run.text, false);
-                continue;
-            }
-            for (i, piece) in run.text.split('\n').enumerate() {
-                if i > 0 {
-                    out += "<w:r><w:br/></w:r>";
+                written += &self.math(&run.text, false);
+            } else {
+                for (i, piece) in run.text.split('\n').enumerate() {
+                    if i > 0 {
+                        written += "<w:r><w:br/></w:r>";
+                    }
+                    written += &self.inline(piece, &properties);
                 }
-                out += &self.inline(piece, &properties);
+                if let Some(term) = deck_core::paper::index_term(run) {
+                    written += &Self::index_entry(&term);
+                }
             }
-            if let Some(term) = deck_core::paper::index_term(run) {
-                out += &Self::index_entry(&term);
+            // A formula is kept whole: Word marks the runs of the text.
+            match &run.revision {
+                Some(revision) if !run.math => out += &self.revision(revision, &written),
+                _ => out += &written,
             }
         }
         out
+    }
+
+    /// Runs inside a tracked change: `w:ins`, or `w:del` with their text
+    /// as deleted text.
+    fn revision(&mut self, revision: &Revision, runs: &str) -> String {
+        self.revisions += 1;
+        let author = if revision.author.trim().is_empty() { "Unknown" } else { revision.author.trim() };
+        let date =
+            if revision.date.is_empty() { String::new() } else { format!(" w:date=\"{}\"", xml(&revision.date)) };
+        let head = format!("w:id=\"{}\" w:author=\"{}\"{date}", self.revisions, xml(author));
+        match revision.kind {
+            RevisionKind::Insertion => format!("<w:ins {head}>{runs}</w:ins>"),
+            RevisionKind::Deletion => {
+                let runs = runs
+                    .replace("<w:t ", "<w:delText ")
+                    .replace("<w:t>", "<w:delText>")
+                    .replace("</w:t>", "</w:delText>")
+                    .replace("<w:instrText ", "<w:delInstrText ")
+                    .replace("</w:instrText>", "</w:delInstrText>");
+                format!("<w:del {head}>{runs}</w:del>")
+            }
+        }
     }
 
     /// An `XE` field: the mark of an index entry, which shows nothing.

@@ -1271,6 +1271,17 @@ fn inline(notes: &HashMap<String, String>, text: &str, warnings: &mut Vec<String
                         format!("\\underline{{{text}}}")
                     } else if attrs.has("smallcaps") {
                         format!("\\textsc{{{text}}}")
+                    } else if attrs.has("insertion") || attrs.has("deletion") {
+                        // A tracked change (pandoc's, from Word): the changes
+                        // package's, its author as its id.
+                        let command = if attrs.has("insertion") { "added" } else { "deleted" };
+                        let author = attrs.get("author").unwrap_or("").replace([',', '=', '{', '}', ']'], " ");
+                        let id = if author.trim().is_empty() {
+                            String::new()
+                        } else {
+                            format!("[id={{{}}}]", author.trim())
+                        };
+                        format!("\\{command}{id}{{{text}}}")
                     } else {
                         text
                     };

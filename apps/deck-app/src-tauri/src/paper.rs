@@ -29,6 +29,8 @@ fn err(e: impl std::fmt::Display) -> String {
 #[derive(Default)]
 pub struct PaperState {
     paper: Option<Paper>,
+    /// The name tracked changes are made under (the app's, as for comments).
+    author: String,
     /// The document's file; in a working folder of the temporary
     /// directory until it is saved somewhere.
     file: PathBuf,
@@ -364,6 +366,8 @@ pub struct PaperView {
     /// Typst's, then the CSL files of the folder's `typst/` (by title).
     styles: Vec<(String, String)>,
     words: usize,
+    /// The tracked changes of the text (side by side, one).
+    changes: usize,
     warnings: Vec<String>,
     /// The Typst files of `typst/` a template may be, and why the
     /// layout's template could not be applied.
@@ -469,6 +473,19 @@ pub enum Op {
         step: i8,
         #[serde(default)]
         level: i8,
+    },
+    /// Edits are recorded as tracked changes from now on, or not.
+    Track {
+        on: bool,
+    },
+    /// Accepts or rejects the tracked changes from `from` to `to` (a caret:
+    /// the change at it), or all of them.
+    Changes {
+        #[serde(default)]
+        from: Option<Pos>,
+        #[serde(default)]
+        to: Option<Pos>,
+        accept: bool,
     },
     Label {
         block: u64,
@@ -1088,10 +1105,20 @@ impl PaperState {
             self.last_edit = None;
         }
         let clip = self.clip.clone();
+        let author = self.author.clone();
         let paper = self.paper()?;
+        // Edits are tracked changes: deleted text stays, struck.
+        let track = paper.meta.track_changes;
         let places: Vec<Option<Found>> = paper.comments.iter().map(|c| paper.comment_place(c)).collect();
         let mut out = (None, None, None);
         match op {
+            Op::Type { from, to, text }
+                if track && paper.tracked_piece(from).is_some() && paper.tracked_piece(to).is_some() =>
+            {
+                // Typed over a selection: after the deleted text, as Word does.
+                let (start, end) = if from == to { (from, from) } else { paper.delete_tracked(from, to, &author) };
+                out.0 = Some(if text.is_empty() { start } else { paper.insert_tracked(end, &text, &author) });
+            }
             Op::Type { from, to, text } => {
                 let at = if from == to { from } else { paper.delete_range(from, to) };
                 out.0 = Some(paper.insert_text(at, &text));
@@ -1105,12 +1132,20 @@ impl PaperState {
                 out.0 = Some(paper.insert_page_break(at));
             }
             Op::Cell { at, back } => out.0 = Some(paper.next_cell(at, back)),
+            // Within a text, a character is struck; joining blocks is not tracked.
+            Op::Backspace { at } if track && paper.tracked_piece(at).is_some_and(|(start, _)| start < at.offset) => {
+                out.0 = Some(paper.delete_tracked(Pos::new(at.block, at.offset - 1), at, &author).0);
+            }
             Op::Backspace { at } => {
                 // At the start of a caption there is nothing to join: the caret stays.
                 let caption = paper
                     .block(at.block)
                     .is_some_and(|b| matches!(b.kind, BlockKind::Figure { .. } | BlockKind::Table { .. }));
                 out.0 = Some(if caption && at.offset == 0 { at } else { paper.backspace(at) });
+            }
+            Op::DeleteForward { at } if track && paper.tracked_piece(at).is_some_and(|(_, end)| at.offset < end) => {
+                let (_, end) = paper.delete_tracked(at, Pos::new(at.block, at.offset + 1), &author);
+                out.0 = Some(end);
             }
             Op::DeleteForward { at } => out.0 = Some(paper.delete_forward(at)),
             Op::Kind { blocks, kind } => {
@@ -1219,6 +1254,14 @@ impl PaperState {
                     });
                 }
                 out.0 = Some(Pos::new(block, 0));
+            }
+            Op::Track { on } => paper.meta.track_changes = on,
+            Op::Changes { from, to, accept } => {
+                let range = from.map(|a| (a, to.unwrap_or(a)));
+                if paper.resolve_changes(range, accept) == 0 {
+                    return Err("there is no tracked change there".into());
+                }
+                out.0 = from;
             }
             Op::Label { block, label } => {
                 if !paper.set_label(block, &label) {
@@ -1424,6 +1467,7 @@ impl PaperState {
                         Pos::new(id, 0)
                     }
                     None if from == to => from,
+                    None if track && paper.tracked_piece(from).is_some() => paper.delete_tracked(from, to, &author).1,
                     None => paper.delete_range(from, to),
                 };
                 let text_kind = |kind: &BlockKind| {
@@ -1436,6 +1480,9 @@ impl PaperState {
                 } else {
                     paper.insert_fragment(at, pasted)
                 };
+                if track && after.is_none() && paper.tracked_piece(at).is_some() {
+                    paper.mark_inserted(at, end, &author);
+                }
                 let before = paper.index_of(end.block).and_then(|i| i.checked_sub(1)).map(|i| paper.blocks[i].id);
                 if paper.block(end.block).is_some_and(|b| !text_kind(&b.kind)) {
                     out.2 = Some(end.block);
@@ -1575,6 +1622,7 @@ impl PaperState {
             bibliography: paper.bibliography.clone(),
             styles: self.citation_styles(),
             words,
+            changes: paper.changes().len(),
             warnings: self.warnings.clone(),
             typst_files: self.typst_files(),
             template_error: typeset.template_error.clone(),
@@ -2542,6 +2590,20 @@ pub fn paper_find(state: Shared, query: String, case: Option<bool>) -> Result<Ve
     Ok(s.paper.as_ref().map(|p| p.find(&query, case.unwrap_or(false))).unwrap_or_default())
 }
 
+/// The name the user's tracked changes are made under.
+#[tauri::command]
+pub fn paper_set_author(state: Shared, name: String) -> Result<(), String> {
+    state.lock().map_err(err)?.author = name.trim().to_string();
+    Ok(())
+}
+
+/// The tracked change after the caret (before it, `back`): its start and end.
+#[tauri::command]
+pub fn paper_next_change(state: Shared, at: Pos, back: bool) -> Result<Option<(Pos, Pos)>, String> {
+    let s = state.lock().map_err(err)?;
+    Ok(s.paper.as_ref().and_then(|p| p.next_change(at, back)))
+}
+
 /// The text between two places, for the clipboard.
 #[tauri::command]
 pub fn paper_text(state: Shared, from: Pos, to: Pos) -> Result<String, String> {
@@ -2733,6 +2795,42 @@ mod tests {
         assert_eq!(s.view(&[], false).words, all.count.text.words);
         let some = s.count(Some(Pos::new(p, 0)), Some(Pos::new(p, 10))).unwrap();
         assert_eq!(some.selection.unwrap().words, 2, "Four words");
+    }
+
+    #[test]
+    fn tracked_changes_are_made_reviewed_and_undone() {
+        let mut s = state();
+        s.author = "Ana".into();
+        let p = first_text(&s);
+        let at = |offset| Pos::new(p, offset);
+        s.apply(Op::Type { from: at(0), to: at(0), text: "Deep warm water.".into() }).unwrap();
+        s.apply(Op::Track { on: true }).unwrap();
+        // "warm" typed over: struck, "cold" after it.
+        let (caret, ..) = s.apply(Op::Type { from: at(5), to: at(9), text: "cold".into() }).unwrap();
+        assert_eq!(caret, Some(at(13)));
+        // Backspace in what was typed takes it away; in older text, strikes it.
+        let (caret, ..) = s.apply(Op::Backspace { at: at(13) }).unwrap();
+        assert_eq!(caret, Some(at(12)));
+        let (caret, ..) = s.apply(Op::Backspace { at: at(3) }).unwrap();
+        assert_eq!(caret, Some(at(2)));
+        let (caret, ..) = s.apply(Op::DeleteForward { at: at(12) }).unwrap();
+        assert_eq!(caret, Some(at(13)));
+        let text = |s: &PaperState| s.paper.as_ref().unwrap().block(p).unwrap().text();
+        assert_eq!(text(&s), "Deep warmcol water.");
+        let view = s.view(&[], false);
+        assert_eq!(view.changes, 2);
+        let next = s.paper.as_ref().unwrap().next_change(at(0), false).unwrap();
+        assert_eq!(next, (at(2), at(3)));
+        // All accepted: the text as edited.
+        s.apply(Op::Changes { from: None, to: None, accept: true }).unwrap();
+        assert_eq!(text(&s), "Dep colwater.");
+        s.undo(false).unwrap();
+        // Or the change at the caret rejected.
+        s.apply(Op::Changes { from: Some(at(10)), to: None, accept: false }).unwrap();
+        assert_eq!(text(&s), "Deep warm water.");
+        assert_eq!(s.view(&[], false).changes, 2);
+        assert!(s.paper.as_ref().unwrap().meta.track_changes);
+        assert!(s.apply(Op::Changes { from: Some(at(1)), to: None, accept: false }).is_err());
     }
 
     #[test]

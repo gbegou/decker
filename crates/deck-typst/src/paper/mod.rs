@@ -24,6 +24,7 @@ use typst::foundations::Bytes;
 use typst::layout::{Frame, FrameItem, PagedDocument, Point};
 use typst::syntax::{FileId, Source, Span, SyntaxNode, VirtualPath};
 
+use deck_core::model::RevisionKind;
 use deck_core::paper::drawing::{drawing_picture, inline_pictures, is_drawing, Drawing};
 use deck_core::paper::{notes, Block, BlockKind, Linked, Paper};
 use deck_core::{Align, Run};
@@ -455,7 +456,18 @@ impl<'a> Writer<'a> {
             if !style.is_empty() {
                 self.out.push_str(&format!("#text({})[", style.join(", ")));
             }
-            let decorations = crate::run_decorations(run);
+            let mut decorations: Vec<String> = crate::run_decorations(run).into_iter().map(String::from).collect();
+            // A tracked change: underlined (inserted) or struck (deleted),
+            // in the colour of its author.
+            if let Some(revision) = &run.revision {
+                let mark = match revision.kind {
+                    RevisionKind::Insertion => "underline",
+                    RevisionKind::Deletion => "strike",
+                };
+                decorations
+                    .insert(0, format!("text(fill: rgb(\"{}\"))", deck_core::paper::author_color(&revision.author)));
+                decorations.insert(1, mark.to_string());
+            }
             for decoration in &decorations {
                 self.out.push_str(&format!("#{decoration}["));
             }
@@ -2512,6 +2524,30 @@ mod tests {
     }
 
     /// Terms marked in the text are listed at the index with their pages.
+    #[test]
+    fn tracked_changes_are_marked_in_their_author_s_colour() {
+        use deck_core::model::Revision;
+        let engine = Engine::new();
+        let mut paper = Paper::default();
+        let revision = |kind| Some(Revision { kind, author: "Ana".into(), date: String::new() });
+        paper.push(BlockKind::Paragraph(deck_core::model::Paragraph {
+            runs: vec![
+                Run::plain("Deep "),
+                Run { text: "cold ".into(), revision: revision(RevisionKind::Insertion), ..Run::default() },
+                Run { text: "warm ".into(), bold: true, revision: revision(RevisionKind::Deletion), ..Run::default() },
+                Run::plain("water."),
+            ],
+            ..Default::default()
+        }));
+        let source = engine.paper_source(&paper);
+        let color = deck_core::paper::author_color("Ana");
+        assert!(source.contains(&format!("#text(fill: rgb(\"{color}\"))[#underline[cold ]")), "{source}");
+        assert!(source.contains(&format!("#text(fill: rgb(\"{color}\"))[#strike[")), "{source}");
+        assert!(printed(&engine, &paper).starts_with("Deep cold warm water."));
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert_eq!(pages.errors, vec![]);
+    }
+
     #[test]
     fn the_index_lists_the_terms_with_their_pages() {
         let engine = Engine::new();

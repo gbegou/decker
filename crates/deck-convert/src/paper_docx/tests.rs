@@ -708,3 +708,37 @@ fn index_entries_are_xe_fields_and_come_back() {
     assert!(md.contains("Deep [waves]{index} and [tides]{index=\"Tide: spring\"}."), "{md}");
     assert!(md.contains("#decker-index()") && !md.contains("Index\n"), "{md}");
 }
+
+#[test]
+fn tracked_changes_are_word_s_and_come_back() {
+    use deck_core::model::{Paragraph, Revision, RevisionKind, Run};
+    let mut paper = Paper::default();
+    paper.meta.track_changes = true;
+    let revision =
+        |kind, author: &str| Some(Revision { kind, author: author.into(), date: "2026-12-01T10:00:00Z".into() });
+    paper.push(BlockKind::Paragraph(Paragraph {
+        runs: vec![
+            Run::plain("Deep "),
+            Run { text: "cold ".into(), revision: revision(RevisionKind::Insertion, "Ana"), ..Run::default() },
+            Run {
+                text: "warm ".into(),
+                italic: true,
+                revision: revision(RevisionKind::Deletion, "Bo"),
+                ..Run::default()
+            },
+            Run::plain("water."),
+        ],
+        ..Paragraph::default()
+    }));
+    let (parts, _) = exported(&paper, "changes");
+    let document = text(&parts, "word/document.xml");
+    assert!(document.contains(r#"<w:ins w:id="1" w:author="Ana" w:date="2026-12-01T10:00:00Z"><w:r>"#), "{document}");
+    assert!(document.contains(r#"<w:delText xml:space="preserve">warm </w:delText>"#), "{document}");
+    let (dir, _) = folders("docx-changes-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
+    assert_eq!(back.blocks[0].runs(), paper.blocks[0].runs());
+    assert!(text(&parts, "word/settings.xml").contains("<w:trackRevisions/><w:updateFields"));
+    assert!(back.meta.track_changes);
+}

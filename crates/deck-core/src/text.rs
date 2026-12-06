@@ -241,6 +241,38 @@ pub struct ParagraphChange {
     pub bullet: Option<i32>,
 }
 
+/// Marks the text from `from` to `to` as inserted by a tracked change.
+pub fn mark_inserted(paragraphs: &mut [Paragraph], from: usize, to: usize, revision: &crate::model::Revision) {
+    if from >= to {
+        return;
+    }
+    for (pi, ri) in runs_in(paragraphs, from, to) {
+        paragraphs[pi].runs[ri].revision = Some(revision.clone());
+    }
+}
+
+/// Deletes the text from `from` to `to` as a tracked change: what was
+/// inserted (a tracked insertion) goes, the rest stays, marked deleted.
+/// Returns how many characters went.
+pub fn mark_deleted(paragraphs: &mut [Paragraph], from: usize, to: usize, revision: &crate::model::Revision) -> usize {
+    if from >= to {
+        return 0;
+    }
+    let mut gone = 0;
+    for (pi, ri) in runs_in(paragraphs, from, to).into_iter().rev() {
+        let run = &mut paragraphs[pi].runs[ri];
+        match run.revision.as_ref().map(|r| r.kind) {
+            Some(crate::model::RevisionKind::Insertion) => {
+                gone += run.text.chars().count();
+                paragraphs[pi].runs.remove(ri);
+            }
+            Some(crate::model::RevisionKind::Deletion) => {}
+            None => run.revision = Some(revision.clone()),
+        }
+    }
+    gone
+}
+
 /// A field given, `null` included (which clears it): `Some(None)`.
 fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
     T::deserialize(d).map(Some)
@@ -349,6 +381,8 @@ fn same_style(a: &Run, b: &Run) -> bool {
         && a.script == b.script
         && a.smallcaps == b.smallcaps
         && a.index == b.index
+        // One change goes on from second to second: its first date stays.
+        && a.revision.as_ref().map(|r| (r.kind, &r.author)) == b.revision.as_ref().map(|r| (r.kind, &r.author))
 }
 
 /// Applies `change` to the runs in `from..to` (the whole paragraph set

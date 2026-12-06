@@ -75,6 +75,8 @@ export interface Meta {
   keywords?: string[];
   date?: string;
   language?: string;
+  /** Edits are recorded as tracked changes. */
+  track_changes?: boolean;
 }
 export interface Running { left?: string; center?: string; right?: string }
 export interface Layout {
@@ -132,6 +134,8 @@ export interface PaperView {
   labels: string[];
   keys: string[];
   words: number;
+  /** The tracked changes of the text (side by side, one). */
+  changes: number;
   warnings: string[];
   typst_files: string[];
   template_error?: string | null;
@@ -217,6 +221,8 @@ export type Op =
   | { op: "move"; block: number; up: boolean }
   | { op: "section"; block: number; before?: number | null; step?: number; level?: number }
   | { op: "label"; block: number; label: string }
+  | { op: "track"; on: boolean }
+  | { op: "changes"; from?: Pos | null; to?: Pos | null; accept: boolean }
   | { op: "numbered"; block: number; on: boolean }
   | { op: "appendix"; block: number; on: boolean }
   | { op: "theorem_name"; block: number; name: string }
@@ -275,6 +281,8 @@ export const paper = {
   word: (at: Pos) => invoke<[number, number]>("paper_word", { at }),
   styleInfo: (from: Pos, to: Pos) => invoke<CharacterStyle>("paper_style_info", { from, to }),
   text: (from: Pos, to: Pos) => invoke<string>("paper_text", { from, to }),
+  nextChange: (at: Pos, back: boolean) => invoke<[Pos, Pos] | null>("paper_next_change", { at, back }),
+  setAuthor: (name: string) => invoke<void>("paper_set_author", { name }),
   find: (query: string, matchCase: boolean) => invoke<Found[]>("paper_find", { query, case: matchCase }),
   /** The misspelled word at `found`, and what could replace it. */
   spellingSuggest: (found: Found) => invoke<[string, string[]]>("paper_spelling_suggest", { found }),

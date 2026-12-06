@@ -1273,6 +1273,29 @@ pub struct Run {
     /// given (`Some("Waves, internal")`), listed with its page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub index: Option<String>,
+    /// A tracked change: text inserted or deleted, kept marked until it is
+    /// accepted or rejected.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revision: Option<Revision>,
+}
+
+/// A tracked change on a run: who made it and when.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Revision {
+    pub kind: RevisionKind,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub author: String,
+    /// When, as ISO 8601 (`2026-12-06T10:30:00Z`); empty when unknown.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub date: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RevisionKind {
+    #[default]
+    Insertion,
+    Deletion,
 }
 
 /// Where a run sits on the line.

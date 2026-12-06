@@ -52,6 +52,7 @@ pub(crate) fn everything(class: &str) -> Paper {
         keywords: vec!["waves".into(), "R&D".into()],
         date: "June 2026".into(),
         language: "en".into(),
+        track_changes: false,
     };
     let mut p = with_class(Paper { meta, ..Default::default() }, class);
     p.bibliography = Some(Bibliography { file: "refs.bib".into(), style: "ieee".into() });
@@ -241,6 +242,24 @@ pub fn character_styles() -> Paper {
         Run::plain(" in "),
         Run { text: "Small Caps".into(), smallcaps: true, ..Run::default() },
         Run::plain("."),
+    ];
+    paper.push(BlockKind::Paragraph(Paragraph { runs, ..Default::default() }));
+    paper
+}
+
+/// Tracked changes of two authors and of none, with struck text beside
+/// them (ulem and changes together).
+pub fn tracked_changes() -> Paper {
+    use deck_core::model::{Paragraph, Revision, RevisionKind};
+    let mut paper = Paper::default();
+    let revision = |kind, author: &str| Some(Revision { kind, author: author.into(), date: String::new() });
+    let runs = vec![
+        Run::plain("Deep "),
+        Run { text: "cold ".into(), revision: revision(RevisionKind::Insertion, "Ana Ruiz"), ..Run::default() },
+        Run { text: "warm ".into(), revision: revision(RevisionKind::Deletion, "Bo"), ..Run::default() },
+        Run { text: "and 100% ".into(), revision: revision(RevisionKind::Insertion, ""), ..Run::default() },
+        Run { text: "struck".into(), strike: true, ..Run::default() },
+        Run::plain(" water."),
     ];
     paper.push(BlockKind::Paragraph(Paragraph { runs, ..Default::default() }));
     paper
@@ -854,6 +873,10 @@ fn the_article_compiles_with_pdflatex() {
     }
     assert!(out.join("main.pdf").is_file());
 
+    let changes = out.with_file_name("changes");
+    export_latex(&tracked_changes(), &dir, &changes).unwrap();
+    run("pdflatex", &latex, &changes).unwrap_or_else(|log| panic!("pdflatex fails with tracked changes:\n{log}"));
+
     let sample = out.with_file_name("sample");
     export_latex(&Paper::sample(2), &dir, &sample).unwrap();
     run("pdflatex", &latex, &sample).unwrap_or_else(|log| panic!("pdflatex fails on the sample:\n{log}"));
@@ -1083,6 +1106,25 @@ fn figures_tables_and_equations_are_numbered_by_section() {
     paper.layout.equations_by_section = false;
     let (_, warnings) = crate::paper_pandoc::markdown(&paper, &crate::paper_pandoc::Sources::default());
     assert!(warnings.iter().any(|w| w.contains("equations within sections")), "{warnings:?}");
+}
+
+#[test]
+fn tracked_changes_are_those_of_the_changes_package() {
+    let tex = main_tex(&tracked_changes(), &Sources::default()).0;
+    assert!(
+        tex.contains("Deep \\added[id=a1]{cold }\\deleted[id=a2]{warm }\\added{and 100\\% }\\sout{struck} water."),
+        "{tex}"
+    );
+    in_order(
+        &tex,
+        &[
+            "\\usepackage[normalem]{ulem}",
+            "\\usepackage[ulem={normalem}]{changes}",
+            "\\definechangesauthor[name={Ana Ruiz}, color=decker-a1]{a1}",
+            "\\definechangesauthor[name={Bo}, color=decker-a2]{a2}",
+            "\\begin{document}",
+        ],
+    );
 }
 
 #[test]

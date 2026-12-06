@@ -695,3 +695,27 @@ fn index_entries_mark_the_word_before() {
     assert!(text.contains("Deep [waves]{index} and the *[tide]{index=\"tide, spring\"}* rise."), "{text}");
     assert!(text.contains("#decker-index()"), "{text}");
 }
+
+#[test]
+fn tracked_changes_of_the_changes_package_are_kept() {
+    let read = read(
+        "\\documentclass{article}\n\\usepackage{changes}\n\\definechangesauthor[name={Ana Ruiz}, color=blue]{AR}\n\\begin{document}\nDeep \\added[id=AR]{cold }\\deleted{warm }water \\replaced[id=AR]{rises}{falls}.\n\\end{document}\n",
+    );
+    let text = written(&read.paper);
+    assert_eq!(
+        text,
+        "Deep [cold ]{insertion author=\"Ana Ruiz\"}[warm ]{deletion}water [falls]{deletion author=\"Ana Ruiz\"}[rises]{insertion author=\"Ana Ruiz\"}."
+    );
+    let preamble = read.paper.layout.latex_class.as_ref().map(|c| c.preamble.clone()).unwrap_or_default();
+    assert!(!preamble.contains("definechangesauthor") && !preamble.contains("changes"), "{preamble}");
+}
+
+/// decker's export of tracked changes comes back as it was.
+#[test]
+fn tracked_changes_come_back_from_the_export() {
+    let paper = crate::paper_latex::tests::tracked_changes();
+    let (dir, out) = crate::paper_latex::tests::folders("changes-back");
+    crate::paper_latex::export_latex(&paper, &dir, &out).unwrap();
+    let back = import_document(&out.join("main.tex"), &folder("changes-back-in")).unwrap();
+    assert_eq!(back.paper.blocks[0].runs(), paper.blocks[0].runs());
+}

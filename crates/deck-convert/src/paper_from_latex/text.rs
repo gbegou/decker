@@ -1,7 +1,7 @@
 //! The text of a LaTeX document: its commands found, cut and replaced,
 //! and its running text read into styled runs.
 
-use deck_core::model::{Run, Script};
+use deck_core::model::{Revision, RevisionKind, Run, Script};
 use unicode_normalization::UnicodeNormalization;
 
 use super::Reader;
@@ -429,7 +429,7 @@ const SILENT: [(&str, usize); 73] = [
 /// Whether the reader gives `name` a meaning of its own: a definition of
 /// that name in the document sets up LaTeX, and is not a shorthand.
 pub(super) fn known(name: &str) -> bool {
-    const STRUCTURE: [&str; 43] = [
+    const STRUCTURE: [&str; 46] = [
         "part",
         "chapter",
         "section",
@@ -473,6 +473,9 @@ pub(super) fn known(name: &str) -> bool {
         "index",
         "printindex",
         "makeindex",
+        "added",
+        "deleted",
+        "replaced",
     ];
     STRUCTURE.contains(&name)
         || name.starts_with("the")
@@ -684,11 +687,39 @@ fn put(out: &mut Vec<Run>, text: &str, bold: bool, italic: bool) {
     if text.is_empty() {
         return;
     }
-    let plain = |r: &Run| !r.underline && !r.strike && r.script == Script::Normal && !r.smallcaps && r.index.is_none();
+    let plain = |r: &Run| {
+        !r.underline
+            && !r.strike
+            && r.script == Script::Normal
+            && !r.smallcaps
+            && r.index.is_none()
+            && r.revision.is_none()
+    };
     match out.last_mut() {
         Some(last) if last.bold == bold && last.italic == italic && plain(last) => last.text.push_str(text),
         _ => out.push(Run { text: text.to_string(), bold, italic, ..Default::default() }),
     }
+}
+
+/// The authors of the changes package's tracked changes, by id:
+/// `\definechangesauthor[name={Ana Ruiz}, color=…]{a1}`.
+pub(super) fn change_authors(source: &str) -> std::collections::HashMap<String, String> {
+    let mut out = std::collections::HashMap::new();
+    let mut rest = source;
+    while let Some(at) = rest.find("\\definechangesauthor") {
+        let mut s = Scanner { text: rest, at: at + "\\definechangesauthor".len() };
+        let options = s.optional().unwrap_or("").to_string();
+        if let Some(id) = s.group() {
+            let name = options
+                .split(',')
+                .filter_map(|o| o.split_once('='))
+                .find(|(k, _)| k.trim() == "name")
+                .map(|(_, v)| v.trim().trim_matches(['{', '}']).to_string());
+            out.insert(id.trim().to_string(), name.unwrap_or_else(|| id.trim().to_string()));
+        }
+        rest = &rest[at + 1..];
+    }
+    out
 }
 
 /// The term of `\index{…}`: the shown form of `sort@shown`, without
@@ -1035,6 +1066,33 @@ impl Reader<'_> {
                     put(out, "\u{200b}", b, it);
                 }
                 next
+            }
+            // Tracked changes of the changes package.
+            "added" | "deleted" | "replaced" => {
+                let options = s.optional().unwrap_or("");
+                let id = options
+                    .split(',')
+                    .filter_map(|o| o.split_once('='))
+                    .find(|(k, _)| k.trim() == "id")
+                    .map_or("", |(_, v)| v.trim().trim_matches(['{', '}']));
+                let author = self.change_authors.get(id).cloned().unwrap_or_else(|| id.to_string());
+                let Some(first) = s.group() else { return after };
+                let parts = if name == "replaced" {
+                    let Some(old) = s.group() else { return after };
+                    vec![(RevisionKind::Deletion, old), (RevisionKind::Insertion, first)]
+                } else {
+                    let kind = if name == "added" { RevisionKind::Insertion } else { RevisionKind::Deletion };
+                    vec![(kind, first)]
+                };
+                for (kind, latex) in parts {
+                    let mut inner = vec![];
+                    self.inline_into(latex, b, it, &mut inner);
+                    for mut run in inner {
+                        run.revision = Some(Revision { kind, author: author.clone(), date: String::new() });
+                        append(out, run);
+                    }
+                }
+                s.at
             }
             "index" => {
                 let Some(inner) = s.group() else { return after };

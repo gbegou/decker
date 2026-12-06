@@ -36,7 +36,7 @@ use serde::Serialize;
 use toml::{Table, Value};
 
 use super::{BlockKind, Layout, Meta, Panel, Paper, Span};
-use crate::model::{Align, Color, Paragraph, Run, Script};
+use crate::model::{Align, Color, Paragraph, Revision, RevisionKind, Run, Script};
 
 /// The line that opens and closes the front matter.
 const FRONT: &str = "+++";
@@ -441,6 +441,18 @@ fn inline(runs: &[Run], extra: &str) -> String {
             Some("") => attrs.push("index".into()),
             Some(term) => attrs.push(attr("index", term)),
             None => {}
+        }
+        if let Some(revision) = &run.revision {
+            attrs.push(match revision.kind {
+                RevisionKind::Insertion => "insertion".into(),
+                RevisionKind::Deletion => "deletion".into(),
+            });
+            if !revision.author.is_empty() {
+                attrs.push(attr("author", &revision.author));
+            }
+            if !revision.date.is_empty() {
+                attrs.push(attr("date", &revision.date));
+            }
         }
         for (on, name) in [
             (run.underline, "underline"),
@@ -1354,6 +1366,18 @@ fn span(s: &str) -> Option<(Run, usize)> {
     run.strike = attrs.has("strike");
     run.smallcaps = attrs.has("smallcaps");
     run.index = attrs.get("index").map(str::to_string).or_else(|| attrs.has("index").then(String::new));
+    let kind = if attrs.has("insertion") {
+        Some(RevisionKind::Insertion)
+    } else if attrs.has("deletion") {
+        Some(RevisionKind::Deletion)
+    } else {
+        None
+    };
+    run.revision = kind.map(|kind| Revision {
+        kind,
+        author: attrs.get("author").unwrap_or("").to_string(),
+        date: attrs.get("date").unwrap_or("").to_string(),
+    });
     run.script = if attrs.has("sup") {
         Script::Super
     } else if attrs.has("sub") {
@@ -1485,6 +1509,7 @@ mod tests {
             keywords: vec!["waves".into(), "dispersion".into()],
             date: "May 2026".into(),
             language: "en".into(),
+            track_changes: false,
         };
         let mut paper = Paper { meta, ..Default::default() };
         paper.layout.columns = 2;
@@ -1649,6 +1674,7 @@ Table: Measured speeds. {#tab:speeds}
             script: crate::model::Script::Super,
             smallcaps: true,
             index: None,
+            revision: None,
         };
         let runs = vec![
             Run::plain("Plain, "),
@@ -1941,6 +1967,26 @@ Table: Measured speeds. {#tab:speeds}
     }
 
     #[test]
+    fn tracked_changes_are_spans() {
+        let mut paper = Paper::default();
+        let revision = |kind| Some(Revision { kind, author: "Ana Ruiz".into(), date: "2026-12-01T10:00:00Z".into() });
+        paper.push(BlockKind::Paragraph(Paragraph {
+            runs: vec![
+                Run::plain("Deep "),
+                Run { text: "cold ".into(), revision: revision(RevisionKind::Insertion), ..Run::default() },
+                Run { text: "warm ".into(), revision: revision(RevisionKind::Deletion), ..Run::default() },
+                Run::plain("water."),
+            ],
+            ..Paragraph::default()
+        }));
+        let md = round_trip(&paper);
+        assert!(
+            md.contains("Deep [cold ]{insertion author=\"Ana Ruiz\" date=2026-12-01T10:00:00Z}[warm ]{deletion author=\"Ana Ruiz\" date=2026-12-01T10:00:00Z}water."),
+            "{md}"
+        );
+    }
+
+    #[test]
     fn index_entries_are_spans() {
         let mut paper = Paper::default();
         paper.push(BlockKind::Paragraph(Paragraph {
@@ -2101,6 +2147,7 @@ Table: Measured speeds. {#tab:speeds}
                     },
                     smallcaps: style == 4,
                     index: None,
+                    revision: None,
                 });
             }
             let single = text(12).replace(['\n', '\t'], " ");

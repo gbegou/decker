@@ -13,7 +13,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 use std::path::{Component, Path};
 
-use deck_core::model::{Run, Script};
+use deck_core::model::{RevisionKind, Run, Script};
 use deck_core::notations::{flat_name, LatexTarget, NotationSet};
 use deck_core::paper::{is_page_break, links, notes, BlockKind, Linked, Paper};
 
@@ -574,6 +574,21 @@ impl Writer<'_> {
             if run.bold {
                 body = wrap(&body, "**", "**");
             }
+            // A tracked change: pandoc's span, which its Word writer makes
+            // a revision of.
+            if let Some(revision) = &run.revision {
+                let class = match revision.kind {
+                    RevisionKind::Insertion => "insertion",
+                    RevisionKind::Deletion => "deletion",
+                };
+                let mut attrs = format!(".{class}");
+                for (key, value) in [("author", &revision.author), ("date", &revision.date)] {
+                    if !value.is_empty() {
+                        let _ = write!(attrs, " {key}=\"{}\"", value.replace('"', "'"));
+                    }
+                }
+                body = format!("[{body}]{{{attrs}}}");
+            }
             out += &body;
         }
         out
@@ -938,6 +953,22 @@ mod tests {
                 .ends_with("E = mc^2^, H~2~O, [under]{.underline} and **~~struck~~** in [Small Caps]{.smallcaps}."),
             "{md}"
         );
+    }
+
+    #[test]
+    fn tracked_changes_are_pandoc_s_spans_and_come_back() {
+        let paper = crate::paper_latex::tests::tracked_changes();
+        let (md, _) = markdown(&paper, &Sources::default());
+        assert!(
+            md.contains("Deep [cold ]{.insertion author=\"Ana Ruiz\"}[warm ]{.deletion author=\"Bo\"}[and 100% ]{.insertion}~~struck~~ water."),
+            "{md}"
+        );
+        let (dir, _) = crate::paper_latex::tests::folders("pandoc-changes");
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("in.md");
+        std::fs::write(&file, &md).unwrap();
+        let back = crate::paper_from_pandoc::import_document(&file, &dir.join("back")).unwrap();
+        assert_eq!(back.paper.blocks[0].runs(), paper.blocks[0].runs());
     }
 
     #[test]
