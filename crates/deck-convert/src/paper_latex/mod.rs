@@ -365,6 +365,9 @@ impl Writer<'_> {
         if has(|k| matches!(k, BlockKind::Table { .. })) {
             packages.push(Package::new("booktabs"));
         }
+        if has(|k| matches!(k, BlockKind::Table { widths, .. } if !widths.is_empty())) {
+            packages.push(Package::new("array"));
+        }
         if has(|k| matches!(k, BlockKind::Table { spans, .. } if spans.iter().any(|s| s.rows > 1))) {
             packages.push(Package::new("multirow"));
         }
@@ -842,7 +845,7 @@ impl Writer<'_> {
                     out.push_str(&self.caption(caption, label));
                     out.push_str("\\end{figure}\n\n");
                 }
-                BlockKind::Table { rows, header, align, spans, caption, label } => {
+                BlockKind::Table { rows, header, align, spans, widths, caption, label } => {
                     let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
                     // A merged cell does not cross the rule under the header.
                     let spans: Vec<&deck_core::paper::Span> =
@@ -862,7 +865,11 @@ impl Writer<'_> {
                     } else {
                         out.push_str("\\begin{center}\n");
                     }
-                    let _ = writeln!(out, "  \\begin{{tabular}}{{{}}}\n    \\toprule", column_spec(align, columns));
+                    let _ = writeln!(
+                        out,
+                        "  \\begin{{tabular}}{{{}}}\n    \\toprule",
+                        column_widths(&column_spec(align, columns), widths)
+                    );
                     for (i, row) in rows.iter().enumerate() {
                         let mut cells: Vec<String> =
                             row.iter().map(|cell| self.runs(cell, false).trim().to_string()).collect();
@@ -1007,6 +1014,27 @@ fn merged(spans: &[&deck_core::paper::Span], row: usize, cells: Vec<String>, let
 }
 
 /// The columns of a tabular: `l`, `c` or `r` each.
+/// A tabular's columns with their widths: `p{0.3\linewidth}` (after
+/// `>{\centering\arraybackslash}` for a centred one, as the array package
+/// writes it) where a width is set.
+fn column_widths(letters: &str, widths: &[f32]) -> String {
+    letters
+        .chars()
+        .enumerate()
+        .map(|(c, letter)| match widths.get(c) {
+            Some(w) if *w > 0.0 => {
+                let before = match letter {
+                    'c' => "\\centering",
+                    'r' => "\\raggedleft",
+                    _ => "\\raggedright",
+                };
+                format!(">{{{before}\\arraybackslash}}p{{{}\\linewidth}}", (w * 1000.0).round() / 1000.0)
+            }
+            _ => letter.to_string(),
+        })
+        .collect()
+}
+
 fn column_spec(align: &[deck_core::model::Align], columns: usize) -> String {
     (0..columns)
         .map(|c| match align.get(c) {

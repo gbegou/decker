@@ -138,6 +138,10 @@ pub enum BlockKind {
         /// Cells merged into one, across columns or rows.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         spans: Vec<Span>,
+        /// The width of each column, a fraction of the text's width; 0
+        /// (or none given) for a column as wide as its text.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        widths: Vec<f32>,
         #[serde(default)]
         caption: Vec<Run>,
         #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -309,6 +313,20 @@ pub fn fit_spans(spans: &[Span], rows: usize, columns: usize) -> Vec<Span> {
         .map(|s| Span { rows: s.rows.min(rows - s.row), columns: s.columns.min(columns - s.column), ..*s })
         .collect();
     tidy_spans(&cut, rows, columns)
+}
+
+/// The widths of a table's columns kept: each between 0 (as wide as
+/// its text) and 1 (the text's width), none after the last one set.
+pub fn tidy_widths(widths: &[f32], columns: usize) -> Vec<f32> {
+    let mut out: Vec<f32> = widths
+        .iter()
+        .take(columns)
+        .map(|w| if w.is_finite() && *w > 0.0 { (w.min(1.0) * 1000.0).round() / 1000.0 } else { 0.0 })
+        .collect();
+    while out.last() == Some(&0.0) {
+        out.pop();
+    }
+    out
 }
 
 /// Merges the cells of `merge`: those it covers give their text to its
@@ -1075,6 +1093,7 @@ impl Paper {
                     caption: vec![Run::plain("Measured speeds.")],
                     label: "tab:speeds".into(),
                     spans: vec![],
+                    widths: vec![],
                 });
             } else {
                 p.equation("c = sqrt(g h)", "");

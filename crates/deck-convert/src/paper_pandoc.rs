@@ -332,7 +332,7 @@ impl Writer<'_> {
                         }
                     }
                 }
-                BlockKind::Table { rows, header, align, spans, caption, label } => {
+                BlockKind::Table { rows, header, align, spans, caption, label, .. } => {
                     if !spans.is_empty() {
                         self.warn_once(
                             "spans",

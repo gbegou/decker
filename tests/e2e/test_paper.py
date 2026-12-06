@@ -469,8 +469,15 @@ class Writing(PaperTest):
         p.settle(1.0)
         self.assertEqual(p.blocks()[table]["align"], ["left", "right"])
         self.assertEqual(p.view()["errors"], [])
+        # A width for the first column, in percent of the text's.
+        p.s.js("const el = document.querySelector('.panel input[aria-label=\"Width of column 1\"]'); el.value = '40';"
+               "el.dispatchEvent(new Event('change', {bubbles: true})); return true")
+        p.settle(1.0)
+        self.assertEqual(p.blocks()[table]["widths"], [0.4])
+        self.assertEqual(p.view()["errors"], [])
         p.chord(CTRL, "s")
         self.assertIn("--:|", (self.dir / "paper.md").read_text())
+        self.assertIn("widths=40%", (self.dir / "paper.md").read_text())
 
     def test_a_row_and_a_column_at_a_cell(self):
         p = self.p

@@ -1119,7 +1119,7 @@ impl<'a> Writer<'a> {
                     }
                     out += &self.caption(block.id, Kind::Figure, figures, label, caption);
                 }
-                BlockKind::Table { rows, header, align, spans, caption, label } => {
+                BlockKind::Table { rows, header, align, spans, widths, caption, label } => {
                     tables += 1;
                     let caption_len = caption.iter().map(|r| r.text.chars().count()).sum::<usize>();
                     let caption = self.caption(block.id, Kind::Table, tables, label, caption);
@@ -1132,8 +1132,11 @@ impl<'a> Writer<'a> {
                     let mut table = String::from(
                         "<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/><w:jc w:val=\"center\"/><w:tblBorders><w:top w:val=\"single\" w:sz=\"8\" w:space=\"0\" w:color=\"000000\"/><w:bottom w:val=\"single\" w:sz=\"8\" w:space=\"0\" w:color=\"000000\"/></w:tblBorders><w:tblCellMar><w:left w:w=\"120\" w:type=\"dxa\"/><w:right w:w=\"120\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr><w:tblGrid>",
                     );
-                    for _ in 0..columns {
-                        table += "<w:gridCol w:w=\"1800\"/>";
+                    // A column of a set width: that share of the text's, in twentieths of a point.
+                    let twips =
+                        |c: usize| widths.get(c).filter(|w| **w > 0.0).map(|w| (f64::from(*w) * column * 20.0).round());
+                    for c in 0..columns {
+                        let _ = write!(table, "<w:gridCol w:w=\"{}\"/>", twips(c).unwrap_or(1800.0));
                     }
                     table += "</w:tblGrid>";
                     // Where each cell starts in the table's text.
@@ -1165,6 +1168,12 @@ impl<'a> Writer<'a> {
                                 }
                             }
                             let content = if merge.is_some_and(|s| i != s.row) { String::new() } else { content };
+                            let width = match twips(column) {
+                                Some(w) if merge.is_none_or(|s| s.columns == 1) => {
+                                    format!("<w:tcW w:w=\"{w}\" w:type=\"dxa\"/>")
+                                }
+                                _ => "<w:tcW w:w=\"0\" w:type=\"auto\"/>".to_string(),
+                            };
                             let border = if head {
                                 "<w:tcBorders><w:bottom w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"000000\"/></w:tcBorders>"
                             } else {
@@ -1172,7 +1181,7 @@ impl<'a> Writer<'a> {
                             };
                             let _ = write!(
                                 table,
-                                "<w:tc><w:tcPr><w:tcW w:w=\"0\" w:type=\"auto\"/>{merged}{border}</w:tcPr>{}</w:tc>",
+                                "<w:tc><w:tcPr>{width}{merged}{border}</w:tcPr>{}</w:tc>",
                                 Self::paragraph(
                                     "TableText",
                                     match align.get(column) {

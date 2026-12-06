@@ -667,8 +667,20 @@ impl<'a> Writer<'a> {
                 self.caption(block, caption, label);
             }
             BlockKind::Table { .. } if failed => self.failure(block, "table"),
-            BlockKind::Table { rows, header, align, spans, caption, label } => {
+            BlockKind::Table { rows, header, align, spans, widths, caption, label } => {
                 let columns = rows.iter().map(Vec::len).max().unwrap_or(0).max(1);
+                // Each column as wide as its text, or a share of the text's width.
+                let sizes = if widths.is_empty() {
+                    columns.to_string()
+                } else {
+                    let each: Vec<String> = (0..columns)
+                        .map(|c| match widths.get(c) {
+                            Some(w) if *w > 0.0 => format!("{}%", (w * 1000.0).round() / 10.0),
+                            _ => "auto".into(),
+                        })
+                        .collect();
+                    format!("({},)", each.join(", "))
+                };
                 // A merged cell does not cross the line under the header.
                 let spans: Vec<&deck_core::paper::Span> =
                     spans.iter().filter(|s| !*header || s.row > 0 || s.rows == 1).collect();
@@ -687,7 +699,7 @@ impl<'a> Writer<'a> {
                     format!("align: ({},), ", each.join(", "))
                 };
                 self.out.push_str(&format!(
-                    "#figure(kind: table, [#block[#table(columns: {columns}, {align}stroke: none, table.hline(),\n"
+                    "#figure(kind: table, [#block[#table(columns: {sizes}, {align}stroke: none, table.hline(),\n"
                 ));
                 // The cells are text of the block, after its caption.
                 let pieces = block.pieces();
@@ -2284,6 +2296,7 @@ mod tests {
             caption: vec![],
             label: String::new(),
             spans: vec![],
+            widths: vec![],
         });
         assert!(source(&paper).contains("table(columns: 3, align: (left, center, right,), "));
         let pages = engine.typeset_paper(&paper).unwrap();
@@ -2319,9 +2332,11 @@ mod tests {
             spans: vec![span("B1:C1"), span("A2:A3"), span("A1:A2")],
             caption: vec![],
             label: String::new(),
+            widths: vec![0.2],
         });
         let typst = source(&paper);
         assert!(typst.contains("table.cell(colspan: 2, rowspan: 1)[Wide head]"), "{typst}");
+        assert!(typst.contains("table(columns: (20%, auto, auto,), "), "{typst}");
         assert!(typst.contains("table.cell(colspan: 1, rowspan: 2)[tall]"), "{typst}");
         // The span across the header is left out.
         assert!(!typst.contains("rowspan: 2)[Run]"), "{typst}");
@@ -3070,6 +3085,7 @@ mod tests {
             caption: cell(caption),
             label: String::new(),
             spans: vec![],
+            widths: vec![],
         };
         let mut paper = Paper::default();
         paper.paragraph("Before the table.");

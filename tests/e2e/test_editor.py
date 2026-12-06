@@ -851,9 +851,12 @@ class NotationManager(EditorTest):
         self.wait(lambda: "nothing" in (e.s.js("return document.querySelector('.manager .error')?.textContent") or ""), "the problem is named")
         self.assertEqual(data()["notations"][0]["symbol"]["typst"], "u")
         e.s.js(field, "symbol", "u")
+        self.wait(lambda: not e.s.js("return document.querySelector('.manager .error')?.textContent"), "the symbol is right again")
         # An acronym, used in the deck, renamed with its uses.
         click("Acronym")
         self.wait(lambda: len(data()["acronyms"]) == 1, "an acronym")
+        # Its form shown (not the notation's) before it is named.
+        self.wait(lambda: e.s.js("return !!document.querySelector('.manager .form label.check')"), "the acronym's form")
         e.s.js(field, "name", "cfd")
         self.wait(lambda: [a["name"] for a in data()["acronyms"]] == ["cfd"], "named")
         e.s.call("set_text", {"element": 1, "text": "Speed $velocity$ with @cfd"})

@@ -502,10 +502,13 @@ fn aligned_columns_are_justified_cells_and_come_back() {
         caption: vec![],
         label: String::new(),
         spans: vec![],
+        widths: vec![0.0, 0.25],
     });
     let (parts, _) = exported(&paper, "aligned");
     let document = text(&parts, "word/document.xml");
     assert!(document.contains("<w:jc w:val=\"right\"/>"), "{document}");
+    // The second column a quarter of the text's width, the others as wide as their text.
+    assert_eq!(document.matches("<w:tcW w:w=\"0\" w:type=\"auto\"/>").count(), 4, "{document}");
     let (dir, _) = folders("docx-aligned-read");
     let file = dir.join("back.docx");
     std::fs::write(&file, zip_parts(&parts)).unwrap();
@@ -531,6 +534,7 @@ fn merged_cells_are_spanned_and_come_back() {
         caption: vec![],
         label: String::new(),
         spans: spans.clone(),
+        widths: vec![],
     });
     let (parts, _) = exported(&paper, "merged");
     let document = text(&parts, "word/document.xml");

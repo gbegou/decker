@@ -1235,6 +1235,7 @@ mod tests {
             caption: vec![Run::plain("Speeds.")],
             label: String::new(),
             spans: vec![],
+            widths: vec![],
         })
     }
 

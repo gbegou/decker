@@ -138,6 +138,7 @@ pub(crate) fn everything(class: &str) -> Paper {
         caption: vec![run("Data & more.")],
         label: "tab:data".into(),
         spans: vec![],
+        widths: vec![],
     });
     p.push(BlockKind::Raw { typst: "#pagebreak()".into(), latex: "\\clearpage".into() });
     p.push(BlockKind::Raw { typst: "#circle(radius: 1cm)".into(), latex: String::new() });
@@ -809,6 +810,7 @@ fn brackets_are_not_read_as_arguments() {
         caption: vec![],
         label: String::new(),
         spans: vec![],
+        widths: vec![],
     });
     paper.push(BlockKind::Equation { source: "x".into(), numbered: false, label: "eq:x".into() });
     let (tex, warnings) = main_tex(&paper, &Sources::default());
@@ -1001,12 +1003,16 @@ fn aligned_columns_go_to_latex_word_and_pandoc_and_come_back() {
         caption: cell("Runs."),
         label: "tab:runs".into(),
         spans: vec![],
+        widths: vec![0.3],
     });
     let tex = main_tex(&paper, &Sources::default()).0;
-    assert!(tex.contains("\\begin{tabular}{lcr}"), "{tex}");
+    assert!(tex.contains("\\begin{tabular}{>{\\raggedright\\arraybackslash}p{0.3\\linewidth}cr}"), "{tex}");
+    assert!(tex.contains("\\usepackage{array}"), "{tex}");
     let back = crate::paper_from_latex::read_latex(&tex, std::path::Path::new("/nowhere")).unwrap().paper;
     let BlockKind::Table { align, .. } = &back.blocks[0].kind else { panic!("{:?}", back.blocks) };
     assert_eq!(align, &[Align::Left, Align::Center, Align::Right]);
+    let BlockKind::Table { widths, .. } = &back.blocks[0].kind else { panic!() };
+    assert_eq!(widths, &[0.3]);
     let (md, _) = crate::paper_pandoc::markdown(&paper, &crate::paper_pandoc::Sources::default());
     assert!(md.contains("| --- | :-: | --: |"), "{md}");
 }
@@ -1028,6 +1034,7 @@ fn merged_cells_go_to_latex_and_come_back() {
         caption: vec![],
         label: String::new(),
         spans: spans.clone(),
+        widths: vec![],
     });
     let tex = main_tex(&paper, &Sources::default()).0;
     assert!(tex.contains("\\usepackage{multirow}"), "{tex}");

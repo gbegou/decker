@@ -1229,7 +1229,10 @@ impl<'p> Reader<'p> {
             row.resize(columns, vec![]);
         }
         let spans = tidy_spans(&spans, out.len(), columns);
-        self.push(BlockKind::Table { rows: out, header, align, spans, caption, label: String::new() }, bookmarks);
+        self.push(
+            BlockKind::Table { rows: out, header, align, spans, caption, label: String::new(), widths: vec![] },
+            bookmarks,
+        );
         self.pictures(&pictures);
     }
 

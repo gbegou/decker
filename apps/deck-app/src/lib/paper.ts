@@ -57,6 +57,8 @@ export interface BlockInfo {
   align: ColumnAlign[];
   /** A table's merged cells. */
   spans: Span[];
+  /** The width of each column of a table: a fraction of the text's width, 0 for as wide as its text. */
+  widths: number[];
   caption: string;
   /** `null` when unchanged since the last view. */
   geometry: BlockGeometry | null;
@@ -211,7 +213,7 @@ export type Op =
   | { op: "source"; block: number; typst: string; latex?: string | null; language?: string | null }
   | { op: "figure"; block: number; path?: string | null; width?: number | null }
   | { op: "panel"; block: number; index?: number | null; path?: string | null; caption?: string | null; label?: string | null; shift?: number; remove?: boolean }
-  | { op: "table"; block: number; rows: string[][]; header: boolean; align?: ColumnAlign[] }
+  | { op: "table"; block: number; rows: string[][]; header: boolean; align?: ColumnAlign[]; widths?: number[] }
   | { op: "merge"; block: number; span: Span; split?: boolean }
   | { op: "line"; block: number; at: number; column?: boolean; remove?: boolean }
   | { op: "caption"; block: number; text: string }

@@ -1127,7 +1127,8 @@ impl<'a> Reader<'a> {
             let _ = s.group();
         }
         let _ = s.optional();
-        let align = column_alignment(s.group().unwrap_or(""));
+        let spec = s.group().unwrap_or("");
+        let (align, widths) = (column_alignment(spec), column_widths(spec));
         let cells = text::without(
             &cells[s.at..],
             &[
@@ -1193,7 +1194,7 @@ impl<'a> Reader<'a> {
         }
         let caption = text::tidy(self.inline(&caption));
         let spans = tidy_spans(&spans, rows.len(), columns);
-        self.paper.push(BlockKind::Table { rows, header: true, align, spans, caption, label });
+        self.paper.push(BlockKind::Table { rows, header: true, align, spans, widths, caption, label });
     }
 
     /// `\bibitem` entries, kept as the notes of BibTeX entries.
@@ -1375,32 +1376,61 @@ impl<'a> Reader<'a> {
 /// (`l|c|r`, `p{3cm}`, `@{}l*{2}{c}`): left where it is not centred or
 /// right, none when all are left.
 fn column_alignment(spec: &str) -> Vec<deck_core::model::Align> {
-    let mut out = spec_columns(spec);
+    let mut out: Vec<_> = spec_columns(spec).into_iter().map(|(align, _)| align).collect();
     while out.last() == Some(&deck_core::model::Align::Left) {
         out.pop();
     }
     out
 }
 
-/// Each column of a column specification.
-fn spec_columns(spec: &str) -> Vec<deck_core::model::Align> {
+/// The widths of the columns of a column specification, as fractions of
+/// the text's width: `p{0.3\linewidth}`; 0 for the others.
+fn column_widths(spec: &str) -> Vec<f32> {
+    let widths: Vec<f32> = spec_columns(spec).into_iter().map(|(_, width)| width).collect();
+    deck_core::paper::tidy_widths(&widths, widths.len())
+}
+
+/// A width as a fraction of the text's: `0.3\linewidth`, `\textwidth`.
+fn width_fraction(width: &str) -> f32 {
+    let width = width.trim();
+    for unit in ["\\linewidth", "\\textwidth", "\\columnwidth", "\\hsize"] {
+        if let Some(number) = width.strip_suffix(unit) {
+            let number = number.trim();
+            return if number.is_empty() { 1.0 } else { number.parse().unwrap_or(0.0) };
+        }
+    }
+    0.0
+}
+
+/// Each column of a column specification: its alignment and its width.
+fn spec_columns(spec: &str) -> Vec<(deck_core::model::Align, f32)> {
     use deck_core::model::Align;
     let mut out = vec![];
     let mut s = Scanner { text: spec, at: 0 };
+    // What `>{…}` sets for the next column.
+    let mut before: Option<Align> = None;
     while s.at < spec.len() {
         let c = spec[s.at..].chars().next().unwrap_or(' ');
         s.at += c.len_utf8();
         match c {
             'l' | 'p' | 'm' | 'b' | 'X' | 'L' => {
-                out.push(Align::Left);
-                if matches!(c, 'p' | 'm' | 'b') {
-                    let _ = s.group();
-                }
+                let width = if matches!(c, 'p' | 'm' | 'b') { width_fraction(s.group().unwrap_or("")) } else { 0.0 };
+                out.push((before.take().unwrap_or(Align::Left), width));
             }
-            'c' | 'C' => out.push(Align::Center),
-            'r' | 'R' | 'S' => out.push(Align::Right),
-            // `@{…}`, `!{…}`, `>{…}`, `<{…}`: no column.
-            '@' | '!' | '>' | '<' => {
+            'c' | 'C' => out.push((Align::Center, 0.0)),
+            'r' | 'R' | 'S' => out.push((Align::Right, 0.0)),
+            '>' => {
+                let code = s.group().unwrap_or("");
+                before = if code.contains("\\centering") {
+                    Some(Align::Center)
+                } else if code.contains("\\raggedleft") {
+                    Some(Align::Right)
+                } else {
+                    None
+                };
+            }
+            // `@{…}`, `!{…}`, `<{…}`: no column.
+            '@' | '!' | '<' => {
                 let _ = s.group();
             }
             '*' => {

@@ -836,6 +836,13 @@
     edit(() => ({ op: "merge", block: b.id, span, split }));
     picked = null;
   }
+  /** Sets the width of a column, in percent of the text's width (empty: as wide as its text). */
+  function widenColumn(b: BlockInfo, column: number, percent: string) {
+    const columns = b.rows[0]?.length ?? 0;
+    const value = Math.min(100, Math.max(0, parseFloat(percent.replace(",", ".")) || 0)) / 100;
+    const widths = Array.from({ length: columns }, (_, c) => (c === column ? value : b.widths[c] ?? 0));
+    edit(() => ({ op: "table", block: b.id, rows: b.rows, header: b.header, widths }));
+  }
   function alignColumn(b: BlockInfo, column: number, to: ColumnAlign) {
     const columns = b.rows[0]?.length ?? 0;
     const align = Array.from({ length: columns }, (_, c) => (c === column ? to : b.align[c] ?? "left"));
@@ -1509,6 +1516,11 @@
                       onchange={(e) => alignColumn(b, c, e.currentTarget.value as ColumnAlign)}>
                 <option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option>
               </select>
+            {/each}
+            {#each b.rows[0] ?? [] as _, c}
+              <input class="width" aria-label="Width of column {c + 1}" title="The width of column {c + 1}, in % of the text's width (empty: as wide as its text)"
+                     placeholder="auto" inputmode="decimal" value={b.widths[c] ? `${Math.round(b.widths[c] * 1000) / 10}%` : ""}
+                     onchange={(e) => widenColumn(b, c, e.currentTarget.value)} />
             {/each}
           </div>
           {@const at = picked?.block === b.id ? picked : null}

@@ -252,7 +252,15 @@ impl Pasted {
                         cells
                     })
                     .collect();
-                BlockKind::Table { rows, header, align: vec![], caption: vec![], label: String::new(), spans: vec![] }
+                BlockKind::Table {
+                    rows,
+                    header,
+                    align: vec![],
+                    caption: vec![],
+                    label: String::new(),
+                    spans: vec![],
+                    widths: vec![],
+                }
             }
         }
     }
@@ -305,6 +313,8 @@ pub struct BlockInfo {
     align: Vec<deck_core::model::Align>,
     /// A table's merged cells.
     spans: Vec<deck_core::paper::Span>,
+    /// The widths of a table's columns (fractions of the text's width, 0 for as wide as their text).
+    widths: Vec<f32>,
     /// The caption of a figure or a table.
     caption: String,
     /// Where it is on the pages; `None` when unchanged since the last view.
@@ -503,6 +513,9 @@ pub enum Op {
         /// How each column is aligned; unchanged when not given.
         #[serde(default)]
         align: Option<Vec<deck_core::model::Align>>,
+        /// The width of each column; unchanged when not given.
+        #[serde(default)]
+        widths: Option<Vec<f32>>,
     },
     /// Merges the cells of a table (`span`), or splits the merge that
     /// holds its first cell (`split`).
@@ -639,8 +652,8 @@ fn info(block: &Block) -> BlockInfo {
                 .map(|p| PanelInfo { src: p.src.clone(), caption: runs_text(&p.caption), label: p.label.clone() })
                 .collect();
         }
-        BlockKind::Table { rows, header, align, spans, caption, .. } => {
-            (out.align, out.spans) = (align.clone(), spans.clone());
+        BlockKind::Table { rows, header, align, spans, widths, caption, .. } => {
+            (out.align, out.spans, out.widths) = (align.clone(), spans.clone(), widths.clone());
             out.rows = rows.iter().map(|r| r.iter().map(|c| runs_text(c)).collect()).collect();
             (out.header, out.caption) = (*header, runs_text(caption));
         }
@@ -1133,6 +1146,7 @@ impl PaperState {
                             caption: vec![],
                             label: String::new(),
                             spans: vec![],
+                            widths: vec![],
                         }
                     }
                     "figure" | "drawing" => BlockKind::Figure {
@@ -1261,8 +1275,8 @@ impl PaperState {
                 }
                 out.2 = Some(block);
             }
-            Op::Table { block, rows, header, align } => {
-                if let Some(BlockKind::Table { rows: r, header: h, align: a, spans, .. }) =
+            Op::Table { block, rows, header, align, widths } => {
+                if let Some(BlockKind::Table { rows: r, header: h, align: a, spans, widths: w, .. }) =
                     paper.blocks.iter_mut().find(|b| b.id == block).map(|b| &mut b.kind)
                 {
                     // A cell whose text stays keeps its styles.
@@ -1286,6 +1300,7 @@ impl PaperState {
                     }
                     let columns = r.iter().map(Vec::len).max().unwrap_or(0);
                     a.truncate(columns);
+                    *w = deck_core::paper::tidy_widths(widths.as_ref().unwrap_or(w), columns);
                     // Merges stay in the table, made smaller if it is.
                     *spans = deck_core::paper::fit_spans(spans, r.len(), columns);
                 }
@@ -1308,7 +1323,7 @@ impl PaperState {
                 out.2 = Some(block);
             }
             Op::Line { block, at, column, remove } => {
-                let Some(BlockKind::Table { rows, spans, align, .. }) =
+                let Some(BlockKind::Table { rows, spans, align, widths, .. }) =
                     paper.blocks.iter_mut().find(|b| b.id == block).map(|b| &mut b.kind)
                 else {
                     return Err("no such table".into());
@@ -1320,10 +1335,16 @@ impl PaperState {
                     if column && at < align.len() {
                         align.remove(at);
                     }
+                    if column && at < widths.len() {
+                        widths.remove(at);
+                    }
                 } else {
                     deck_core::paper::insert_line(rows, spans, at, column);
                     if column && at < align.len() {
                         align.insert(at, deck_core::model::Align::Left);
+                    }
+                    if column && at < widths.len() {
+                        widths.insert(at, 0.0);
                     }
                 }
                 out.2 = Some(block);
@@ -2803,7 +2824,7 @@ mod tests {
         .unwrap();
         let mut rows = s.view(&[], true).blocks.iter().find(|b| b.id == table).unwrap().rows.clone();
         rows[0][0] = "changed".into();
-        s.apply(Op::Table { block: table, rows, header: true, align: None }).unwrap();
+        s.apply(Op::Table { block: table, rows, header: true, align: None, widths: Some(vec![0.0, 0.4]) }).unwrap();
         let BlockKind::Table { rows, .. } = &s.paper.as_ref().unwrap().block(table).unwrap().kind else { panic!() };
         assert!(rows[0][0][0].text == "changed" && rows[0][1].iter().any(|r| r.bold && r.text == "x"), "{rows:?}");
 
@@ -2817,6 +2838,7 @@ mod tests {
         s.apply(Op::Line { block: table, at: 0, column: true, remove: false }).unwrap();
         let info = s.view(&[], true).blocks.into_iter().find(|b| b.id == table).unwrap();
         assert_eq!((info.spans[0].column, info.rows[0].len()), (1, 3));
+        assert_eq!(info.widths, [0.0, 0.0, 0.4]);
         s.apply(Op::Line { block: table, at: 0, column: true, remove: true }).unwrap();
         assert!(s.apply(Op::Line { block: table, at: 9, column: false, remove: true }).is_err());
         // The caret passes over the hidden cell.

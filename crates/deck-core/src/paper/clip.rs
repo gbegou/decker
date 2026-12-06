@@ -241,6 +241,7 @@ mod tests {
                 caption: vec![Run::plain("Data")],
                 label: String::new(),
                 spans: vec![],
+                widths: vec![],
             },
         ];
         assert_eq!(fragment_text(&blocks), "A & B\nbold <red>$x < 1$\none\nsub\ntwo\nfirst\na = b\nh1\th2\n1\t2\nData");

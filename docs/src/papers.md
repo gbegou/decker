@@ -67,6 +67,9 @@ column (at the end of the table when no cell is picked); merged cells follow, an
 row or a column added across them. The panel also shows where each column is aligned left, centred or
 right (numbers read best on the right): `l`, `c`, `r` columns in LaTeX, justified cells in
 Word, colons in Markdown, read back from LaTeX's column specification and Word's cells.
+A column is as wide as its text, or given a **width** in the panel, in percent of the text's
+width (its text then wraps): `table(columns: (30%, auto))` in Typst, `p{0.3\linewidth}` in
+LaTeX (read back on import), a column of that width in Word, `widths=30%,auto` in Markdown.
 **Merged cells**: in the panel, click a cell then shift-click another to pick the cells
 between them, and **Merge cells** makes them one cell over several rows and columns (their
 text goes into the first, the others are emptied; a merge over another takes it in);
@@ -448,7 +451,7 @@ Blocks are separated by an empty line:
 | Equation | `$$ source $$ {#eq:name}`; several lines between two `$$` lines; `{-}` for no number |
 | Figure | `![caption](file){#fig:name width=60%}`; the width is a share of the text width |
 | Figure of panels | `::: {.subfigures #fig:name width=90%}`, a line `![caption](file){#fig:panel}` per panel, an empty line, the caption, then `:::` (as pandoc-crossref reads subfigures) |
-| Table | rows written with `\|`, a row of dashes under the header row (`:-:` a centred column, `--:` a right one), then `Table: caption {#tab:name}` on the next line (`{align=lcr}` there for a table without a header); merged cells as ranges there, `{#tab:name span=B1:C1,A2:A3}` |
+| Table | rows written with `\|`, a row of dashes under the header row (`:-:` a centred column, `--:` a right one), then `Table: caption {#tab:name}` on the next line (`{align=lcr}` there for a table without a header); merged cells as ranges there, `{#tab:name span=B1:C1,A2:A3}`, and the widths of the columns, `widths=30%,auto` |
 | Theorem | `::: {.theorem #thm:name name="Stokes"}`, its text on the next line, then `:::` (`.lemma`, `.definition`, `.proof`…) |
 | Listing | a fenced block of its language (` ```python `; ` ```text ` for plain text, ` ```{.latex} ` for a listing of LaTeX or Typst), then `Listing: caption {#lst:name}` on the next line |
 | Raw Typst | a fenced block ` ```typst `, optionally followed by a ` ```latex ` block: what the LaTeX export writes in its place |
