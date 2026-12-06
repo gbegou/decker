@@ -534,6 +534,22 @@ impl<'p> Reader<'p> {
         if self.title_part(&style_name, trimmed) {
             return;
         }
+        // A heading typed as a bold paragraph: "2.1 Method", "References".
+        let bold = inline.runs.iter().filter(|r| !r.text.trim().is_empty()).all(|r| r.bold);
+        if bold && numbering.is_none() && trimmed.chars().count() < 100 && !trimmed.ends_with(['.', ':', ',']) {
+            let lower = trimmed.to_lowercase();
+            let number = trimmed.split_whitespace().next().unwrap_or("");
+            let named = REFERENCE_TITLES.contains(&lower.as_str()) || matches!(lower.as_str(), "abstract" | "summary");
+            if named || strip_number(trimmed).is_some_and(|rest| rest.starts_with(char::is_uppercase)) {
+                let level = if named { 1 } else { number.trim_end_matches('.').split('.').count().min(6) as u8 };
+                self.once(
+                    "bold headings",
+                    "bold paragraphs numbered like sections (\"2.1 Method\") are read as headings: check their levels",
+                );
+                self.heading(level, inline, None, bookmarks);
+                return;
+            }
+        }
         if self.in_references {
             if !trimmed.is_empty() {
                 self.reference(trimmed, &bookmarks, numbering.as_ref());

@@ -194,7 +194,8 @@ is read:
 
 - **The text**: headings by their level (Word's *Heading 1*, *Heading 2*… or any style with
   an outline level), numbered when Word numbers them or when their number is typed
-  (`2.1 Method`, the number then left to decker); paragraphs with bold, italic, colours and
+  (`2.1 Method`, the number then left to decker); a bold paragraph numbered like a section
+  is taken for a heading too, and the report says so; paragraphs with bold, italic, colours and
   sizes; bulleted and numbered lists with their levels; footnotes and endnotes as footnotes;
   page breaks. Text boxes are read as paragraphs where they are anchored.
 - **Equations**: Word equations are converted to Typst, those of their own paragraph as

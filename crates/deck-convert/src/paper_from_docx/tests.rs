@@ -254,6 +254,29 @@ fn word_s_own_equation_numbers() {
 }
 
 #[test]
+fn bold_numbered_paragraphs_are_headings() {
+    let bold =
+        |text: &str| format!(r#"<w:p><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">{text}</w:t></w:r></w:p>"#);
+    let body = [
+        bold("Abstract"),
+        p("", &r("We do it.")),
+        bold("1. Introduction"),
+        p("", &r("Text [1].")),
+        bold("1.1 Scope"),
+        bold("2021 was hot."),
+        bold("References"),
+        p("", &r("[1] A. Smith, Waves, 2020.")),
+    ]
+    .concat();
+    let path = docx("bold", &body, &[]);
+    let import = read_docx(&path).unwrap();
+    let markdown = to_markdown(&import.paper);
+    assert_eq!(import.paper.meta.abstract_text, "We do it.");
+    in_order(&markdown, &["# Introduction", "Text @ref1.", "## Scope", "**2021 was hot.**"]);
+    std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+}
+
+#[test]
 fn helpers() {
     assert_eq!(own_label("_Ref3_eq_dispersion").as_deref(), Some("eq:dispersion"));
     assert_eq!(own_label("_Ref123456"), None);
