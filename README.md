@@ -28,6 +28,7 @@ rustdoc, see `docs/src/development.md`). The manual is the reference for everyth
 | `crates/deck-core` | Document model (`Deck` → `Slide` → elements), native format, SVG renderer, notations, bibliography, written documents |
 | `crates/deck-convert` | Library and command-line converter: PPTX import and export, PDF, Typst, SVG render, `.deckz`, LaTeX |
 | `crates/deck-typst` | Typst embedded: text, formulas, figures, PDF (feature `typst`) |
+| `crates/deck-spell` | Spell checking of written documents with Hunspell dictionaries (English and French bundled) |
 | `crates/deck-present` | Show navigation and the audience and presenter windows, shared by the editor and the viewer |
 | `apps/shared` | Front-end of the presentation windows, shared by both apps |
 | `apps/deck-app` | Tauri application (Rust + Svelte): editor, audience window, presenter view |

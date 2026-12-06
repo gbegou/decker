@@ -1,0 +1,13 @@
+[package]
+name = "deck-spell"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Spell checking of decker's written documents, with Hunspell dictionaries"
+# The bundled dictionaries keep their own licenses: see dictionaries/*/LICENSE.
+include = ["src/**", "dictionaries/**", "Cargo.toml"]
+
+[dependencies]
+deck-core = { path = "../deck-core" }
+spellbook = "0.4"

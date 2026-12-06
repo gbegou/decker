@@ -959,6 +959,7 @@ dependencies = [
  "deck-convert",
  "deck-core",
  "deck-present",
+ "deck-spell",
  "deck-typst",
  "gif 0.14.2",
  "png 0.18.1",
@@ -1004,6 +1005,14 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "tauri",
+]
+
+[[package]]
+name = "deck-spell"
+version = "0.1.0"
+dependencies = [
+ "deck-core",
+ "spellbook",
 ]
 
 [[package]]
@@ -4684,6 +4693,16 @@ dependencies = [
  "gobject-sys",
  "libc",
  "system-deps",
+]
+
+[[package]]
+name = "spellbook"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0d204abcbdf8e88729306a8d0ca01a79d8a49969fe1f84696909d6dbc4321c1a"
+dependencies = [
+ "foldhash",
+ "hashbrown 0.17.2",
 ]
 
 [[package]]

@@ -22,6 +22,7 @@ mod paper {
         pub fn open(&mut self, _: &std::path::Path) -> Result<(), String> {
             Err("written documents need the Typst engine".into())
         }
+        pub fn set_config_dir(&mut self, _: std::path::PathBuf) {}
     }
     macro_rules! stubs {
         ($($name:ident),*) => {
@@ -58,6 +59,9 @@ mod paper {
         paper_new_bibliography,
         paper_import_bibliography,
         paper_add_template,
+        paper_spelling_suggest,
+        paper_spelling_accept,
+        paper_add_dictionary,
         paper_citation_style,
         paper_bib_put,
         paper_bib_remove,
@@ -1531,6 +1535,12 @@ pub fn run() {
             }
         })
         .setup(move |app| {
+            // The user's words and dictionaries (`DECKER_CONFIG_DIR` in tests).
+            let config =
+                std::env::var_os("DECKER_CONFIG_DIR").map(PathBuf::from).or_else(|| app.path().app_config_dir().ok());
+            if let (Some(dir), Ok(mut paper)) = (config, app.state::<Mutex<paper::PaperState>>().lock()) {
+                paper.set_config_dir(dir);
+            }
             // The presentation windows, hidden until "Present".
             deck_present::create_windows(app.handle(), "decker");
             // The simplified drawing: the detailed one is too busy at taskbar size.
@@ -1681,6 +1691,9 @@ pub fn run() {
             paper::paper_new_bibliography,
             paper::paper_import_bibliography,
             paper::paper_add_template,
+            paper::paper_spelling_suggest,
+            paper::paper_spelling_accept,
+            paper::paper_add_dictionary,
             paper::paper_citation_style,
             paper::paper_bib_put,
             paper::paper_bib_remove,

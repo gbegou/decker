@@ -13,6 +13,7 @@ front-end only draws what Rust sends and turns user actions into commands.
 | `crates/deck-core` | Rust | `Deck` → `Slide` → `Element`, build steps, themes, variables, JSON on disk, SVG renderer, text editing; notations, bibliography; the written document (`paper`) and its Markdown file |
 | `crates/deck-convert` | Rust | Library and CLI: PPTX ↔ deck, PDF, SVG render, `.deckz` archives; notations and layouts to and from LaTeX, the LaTeX export of a written document |
 | `crates/deck-typst` | Rust | Typst embedded: text, formulas, figures, PDF, the Typst export, the pages of a written document (feature `typst`) |
+| `crates/deck-spell` | Rust | Spell checking of written documents: Hunspell dictionaries read by spellbook, the user's and the system's, English and French bundled |
 | `crates/deck-present` | Rust | The show state and the presentation windows, shared with the viewer |
 | `apps/deck-app/src-tauri` | Rust | The editor application: state, commands, undo, macros |
 | `apps/deck-app/src` | Svelte + TypeScript | The editor's views |

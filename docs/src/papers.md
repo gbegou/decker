@@ -116,6 +116,19 @@ fills. The **Layout** tab holds the layout: one of
 the built-in ones, or your own page size, margins, columns, font, headings and running
 heads. The outline on the left lists the sections with their pages; a click goes there.
 
+**Spelling**: words the dictionary of the document's language does not know are underlined
+in red, except the one being typed. A right click on one lists what could replace it, and
+**Add to dictionary** (kept in your words, for every document) or **Ignore all** (until decker
+closes). Formulas, raw Typst, `@` references, web addresses, words with digits and words in
+capitals (acronyms) are not checked. decker brings English (US) and French dictionaries; it
+also uses the Hunspell dictionaries of the computer (LibreOffice's, those of Linux
+distributions), and **Add dictionary…** in the Document tab adds one (a `.dic` file and the
+`.aff` beside it, as LibreOffice and Firefox use): the language with its region (`en-GB`,
+`pt-BR`) picks the dictionary of that region when there is one. Your words and dictionaries
+are in decker's settings folder (`words.txt`, `dictionaries/`); **Underline misspelled
+words** turns the underlines off. The bundled dictionaries keep their licenses (SCOWL's for
+English, the MPL 2.0 for French): see `crates/deck-spell/dictionaries`.
+
 A new document is kept in a working folder until **Save as…** gives it a folder of its own:
 its pictures are copied along.
 

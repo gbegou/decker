@@ -26,7 +26,8 @@ class PaperTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name) / "report"
         shutil.copytree(ROOT / "examples" / "report", self.dir)
-        self.driver = decker_app.Driver(str(self.dir))
+        # The user's words and dictionaries: a folder of the test's own.
+        self.driver = decker_app.Driver(str(self.dir), DECKER_CONFIG_DIR=str(Path(self.tmp.name) / "config"))
         self.addCleanup(self.driver.close)
         self.addCleanup(self.tmp.cleanup)
         self.p = decker_app.Paper(APP)
@@ -260,6 +261,47 @@ class Writing(PaperTest):
         p.chord(CTRL, "s")
         saved = (self.dir / "paper.md").read_text()
         self.assertIn("```typst\n#outline()\n```\n```latex\n\\tableofcontents\n```", saved)
+
+    def test_misspelled_words_are_underlined_and_corrected(self):
+        p = self.p
+        para = self.index("paragraph")
+        p.click_text(para, 0)
+        p.type("Tnak and zorbleck ")
+        time.sleep(0.8)
+        view = p.view()
+        bid = p.blocks()[para]["id"]
+        wrong = [(m["start"], m["end"]) for m in view["misspelled"] if m["block"] == bid]
+        self.assertIn((0, 4), wrong)
+        self.assertIn((9, 17), wrong)
+        self.assertGreater(p.s.js("return document.querySelectorAll('.spell-mark').length"), 0)
+        # A right click on the word: what could replace it.
+        def menu(offset):
+            x, y = p.spot(para, offset)
+            p.s.js("const el = document.elementFromPoint(arguments[0], arguments[1]);"
+                   "el.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: arguments[0], clientY: arguments[1]}));"
+                   "return true", x + 1, y)
+            p.settle(0.8)
+            return p.s.js("return [...document.querySelectorAll('.context-menu.spelling button')].map(b => b.innerText.trim())")
+        items = menu(2)
+        self.assertIn("Tank", items)
+        p.button("Tank")
+        self.assertTrue(self.text(para).startswith("Tank and zorbleck "), self.text(para))
+        # Ignored, the other word is right until the app closes.
+        self.assertIn("Ignore all", menu(12))
+        p.button("Ignore all")
+        bid = p.blocks()[para]["id"]
+        self.assertEqual([m for m in p.view()["misspelled"] if m["block"] == bid and m["start"] < 20], [])
+        # The underlines can be turned off.
+        p.button("Document")
+        p.s.js("const l = [...document.querySelectorAll('label.check')].find(l => l.textContent.includes('Underline misspelled'));"
+               "l.querySelector('input').click(); return true")
+        p.settle(0.5)
+        self.assertEqual(p.s.js("return document.querySelectorAll('.spell-mark').length"), 0)
+        # And on again (the setting stays with the computer).
+        p.s.js("const l = [...document.querySelectorAll('label.check')].find(l => l.textContent.includes('Underline misspelled'));"
+               "l.querySelector('input').click(); return true")
+        p.settle(0.5)
+        self.assertEqual(p.s.js("return localStorage.getItem('decker.spelling')"), "on")
 
     def test_appendices_start_at_a_section(self):
         p = self.p

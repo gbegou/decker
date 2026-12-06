@@ -54,6 +54,103 @@ pub struct PaperState {
     /// What the import that made the document reported, until the window
     /// has shown it.
     imported: Option<ImportReport>,
+    /// The dictionary of the document's language and the user's words:
+    /// kept from one document to the next.
+    spelling: Spelling,
+}
+
+/// Spell checking: the dictionary of a language, loaded when a document
+/// in that language is shown, with the words the user added
+/// (`words.txt` of the app's settings folder) and those ignored until the
+/// app closes. Dictionaries the user adds are in `dictionaries/` there.
+#[derive(Default)]
+pub struct Spelling {
+    /// The app's settings folder; none in tests.
+    config: Option<PathBuf>,
+    /// The language the checker is for (loaded or not).
+    language: Option<String>,
+    checker: Option<deck_spell::Checker>,
+    ignored: Vec<String>,
+}
+
+impl Spelling {
+    fn words_file(&self) -> Option<PathBuf> {
+        self.config.as_ref().map(|c| c.join("words.txt"))
+    }
+
+    fn dictionaries(&self) -> Option<PathBuf> {
+        self.config.as_ref().map(|c| c.join("dictionaries"))
+    }
+
+    /// The checker of `language`, loaded the first time it is asked for.
+    fn checker(&mut self, language: &str) -> Option<&deck_spell::Checker> {
+        let language = if language.trim().is_empty() { "en" } else { language.trim() };
+        if self.language.as_deref() != Some(language) {
+            let dirs: Vec<PathBuf> = self.dictionaries().into_iter().collect();
+            self.checker = deck_spell::Checker::load(language, &dirs);
+            let words = self.words_file().and_then(|f| std::fs::read_to_string(f).ok()).unwrap_or_default();
+            if let Some(checker) = self.checker.as_mut() {
+                checker.add_words(words.lines());
+                checker.add_words(self.ignored.iter().map(String::as_str));
+            }
+            self.language = Some(language.to_string());
+        }
+        self.checker.as_ref()
+    }
+
+    /// Adds a word to the user's words (`save`) or ignores it until the
+    /// app closes.
+    fn accept(&mut self, word: &str, save: bool) -> Result<(), String> {
+        let word = word.trim();
+        if word.is_empty() {
+            return Ok(());
+        }
+        if save {
+            let file = self.words_file().ok_or("there is no settings folder for the words")?;
+            if let Some(dir) = file.parent() {
+                std::fs::create_dir_all(dir).map_err(err)?;
+            }
+            let mut words = std::fs::read_to_string(&file).unwrap_or_default();
+            if !words.lines().any(|w| w == word) {
+                if !words.is_empty() && !words.ends_with('\n') {
+                    words.push('\n');
+                }
+                words.push_str(word);
+                words.push('\n');
+                std::fs::write(&file, words).map_err(err)?;
+            }
+        } else {
+            self.ignored.push(word.to_string());
+        }
+        if let Some(checker) = self.checker.as_mut() {
+            checker.add_words([word]);
+        }
+        Ok(())
+    }
+
+    /// Copies a dictionary (its `.dic` file and the `.aff` beside it) into
+    /// the user's dictionaries; the checker is loaded again.
+    fn add_dictionary(&mut self, dic: &Path) -> Result<String, String> {
+        let dic = if dic.extension().is_some_and(|e| e.eq_ignore_ascii_case("aff")) {
+            dic.with_extension("dic")
+        } else {
+            dic.to_path_buf()
+        };
+        let aff = dic.with_extension("aff");
+        if !dic.is_file() || !aff.is_file() {
+            return Err("a dictionary is two files side by side, name.dic and name.aff: both are needed".into());
+        }
+        let text = |p: &Path| std::fs::read(p).map(|b| String::from_utf8_lossy(&b).into_owned()).map_err(err);
+        deck_spell::Checker::new(&text(&aff)?, &text(&dic)?, "")
+            .map_err(|e| format!("this dictionary cannot be read: {e}"))?;
+        let dir = self.dictionaries().ok_or("there is no settings folder for dictionaries")?;
+        std::fs::create_dir_all(&dir).map_err(err)?;
+        let name = dic.file_name().ok_or("no file name")?;
+        std::fs::copy(&dic, dir.join(name)).map_err(err)?;
+        std::fs::copy(&aff, dir.join(name).with_extension("aff")).map_err(err)?;
+        self.language = None;
+        Ok(dic.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default())
+    }
 }
 
 /// What reading a LaTeX or Word document gave: where it was, the folder
@@ -224,6 +321,11 @@ pub struct PaperView {
     /// layout's template could not be applied.
     typst_files: Vec<String>,
     template_error: Option<String>,
+    /// The words the dictionary does not know, and the dictionary of the
+    /// document's language (`bundled`, or its file); `None` when there is
+    /// none for that language.
+    misspelled: Vec<Found>,
+    dictionary: Option<String>,
     /// Where the caret goes after an edit, and the other end of the
     /// selection when it keeps one.
     caret: Option<Pos>,
@@ -498,7 +600,8 @@ impl PaperState {
     }
 
     fn load(&mut self, paper: Paper, file: PathBuf, placed: bool) {
-        *self = PaperState { paper: Some(paper), file, placed, ..Default::default() };
+        let spelling = std::mem::take(&mut self.spelling);
+        *self = PaperState { paper: Some(paper), file, placed, spelling, ..Default::default() };
         self.reload_engine();
     }
 
@@ -936,6 +1039,10 @@ impl PaperState {
         let words =
             paper.blocks.iter().filter(|b| b.runs().is_some()).map(|b| b.text().split_whitespace().count()).sum();
         let dir = self.dir();
+        let language = paper.meta.language.clone();
+        let checker = self.spelling.checker(&language);
+        let misspelled = checker.map(|c| c.misspelled(paper)).unwrap_or_default();
+        let dictionary = checker.map(|c| c.source.clone());
         let view = PaperView {
             open: true,
             name: dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
@@ -959,6 +1066,8 @@ impl PaperState {
             warnings: self.warnings.clone(),
             typst_files: self.typst_files(),
             template_error: typeset.template_error.clone(),
+            misspelled,
+            dictionary,
             ..Default::default()
         };
         self.pages = Some(typeset);
@@ -1711,6 +1820,45 @@ pub fn paper_copy(state: Shared, from: Option<Pos>, to: Option<Pos>, block: Opti
     state.lock().map_err(err)?.copy(from, to, block)
 }
 
+impl PaperState {
+    /// The app's settings folder, where the user's words and dictionaries are.
+    pub fn set_config_dir(&mut self, dir: PathBuf) {
+        self.spelling.config = Some(dir);
+        self.spelling.language = None;
+    }
+
+    /// The word at `found` and what the dictionary would put in its place.
+    pub fn suggestions(&mut self, found: Found) -> Result<(String, Vec<String>), String> {
+        let paper = self.paper.as_ref().ok_or("no document is open")?;
+        let block = paper.block(found.block).ok_or("no such block")?;
+        let word: String = block.text().chars().skip(found.start).take(found.end.saturating_sub(found.start)).collect();
+        let language = paper.meta.language.clone();
+        let suggestions = self.spelling.checker(&language).map(|c| c.suggest(&word, 6)).unwrap_or_default();
+        Ok((word, suggestions))
+    }
+}
+
+/// What the dictionary would put in place of the misspelled word at
+/// `found`: the word, then the suggestions.
+#[tauri::command]
+pub fn paper_spelling_suggest(state: Shared, found: Found) -> Result<(String, Vec<String>), String> {
+    state.lock().map_err(err)?.suggestions(found)
+}
+
+/// A word is right: added to the user's words (`save`), or ignored until
+/// the app closes.
+#[tauri::command]
+pub fn paper_spelling_accept(state: Shared, word: String, save: bool) -> Result<(), String> {
+    state.lock().map_err(err)?.spelling.accept(&word, save)
+}
+
+/// Adds a Hunspell dictionary (a `.dic` file with its `.aff` beside it) to
+/// the user's: returns its name.
+#[tauri::command]
+pub fn paper_add_dictionary(state: Shared, path: String) -> Result<String, String> {
+    state.lock().map_err(err)?.spelling.add_dictionary(Path::new(&path))
+}
+
 /// Where a text occurs in the document.
 #[tauri::command]
 pub fn paper_find(state: Shared, query: String, case: Option<bool>) -> Result<Vec<Found>, String> {
@@ -2138,6 +2286,49 @@ mod tests {
         s.undo(false).unwrap();
         assert!(s.view(&[], true).pages[0].width > 500.0);
         assert!(s.add_template(&base.join("tpl/style.typ")).unwrap_err().contains("no `template` function"));
+        std::fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn misspelled_words_are_found_and_accepted() {
+        let base = std::env::temp_dir().join(format!("decker-paper-spelling-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("doc")).unwrap();
+        std::fs::write(
+            base.join("doc").join(PAPER_FILE),
+            "# Waves\n\nWaves in a tnak and a flume, $omega$ and @eq:x.\n",
+        )
+        .unwrap();
+        let mut s = PaperState::default();
+        s.set_config_dir(base.join("config"));
+        s.open(&base.join("doc")).unwrap();
+        let view = s.view(&[], true);
+        assert!(view.dictionary.is_some());
+        assert_eq!(view.misspelled.len(), 1, "{:?}", view.misspelled);
+        let found = view.misspelled[0];
+        let (word, suggestions) = s.suggestions(found).unwrap();
+        assert_eq!(word, "tnak");
+        assert!(suggestions.iter().any(|w| w == "tank"), "{suggestions:?}");
+        // Added to the user's words, it is right in every document, and stays so.
+        s.spelling.accept("tnak", true).unwrap();
+        assert!(s.view(&[], true).misspelled.is_empty());
+        assert_eq!(std::fs::read_to_string(base.join("config/words.txt")).unwrap(), "tnak\n");
+        let mut again = PaperState::default();
+        again.set_config_dir(base.join("config"));
+        again.open(&base.join("doc")).unwrap();
+        assert!(again.view(&[], true).misspelled.is_empty());
+        // A language without a dictionary is not checked.
+        again.paper.as_mut().unwrap().meta.language = "xx".into();
+        let view = again.view(&[], true);
+        assert_eq!((view.dictionary, view.misspelled.len()), (None, 0));
+        // A dictionary of one's own: two files side by side.
+        std::fs::write(base.join("xx.aff"), "SET UTF-8\n").unwrap();
+        assert!(again.spelling.add_dictionary(&base.join("xx.dic")).is_err());
+        std::fs::write(base.join("xx.dic"), "1\nWaves\n").unwrap();
+        assert_eq!(again.spelling.add_dictionary(&base.join("xx.dic")).unwrap(), "xx");
+        let view = again.view(&[], true);
+        assert!(view.dictionary.unwrap().ends_with("xx.dic"));
+        assert!(!view.misspelled.is_empty());
         std::fs::remove_dir_all(base).unwrap();
     }
 

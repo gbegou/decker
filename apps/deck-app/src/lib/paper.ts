@@ -83,6 +83,9 @@ export interface Layout {
 
 export interface PaperView {
   open: boolean;
+  /** The words the dictionary does not know, and the dictionary of the document's language ("bundled" or its file; null: none). */
+  misspelled: Found[];
+  dictionary: string | null;
   name: string;
   path: string;
   dirty: boolean;
@@ -184,6 +187,12 @@ export const paper = {
   styleInfo: (from: Pos, to: Pos) => invoke<{ bold: boolean; italic: boolean }>("paper_style_info", { from, to }),
   text: (from: Pos, to: Pos) => invoke<string>("paper_text", { from, to }),
   find: (query: string, matchCase: boolean) => invoke<Found[]>("paper_find", { query, case: matchCase }),
+  /** The misspelled word at `found`, and what could replace it. */
+  spellingSuggest: (found: Found) => invoke<[string, string[]]>("paper_spelling_suggest", { found }),
+  /** A word is right: kept in the user's words (`save`) or ignored until the app closes. */
+  spellingAccept: (word: string, save: boolean) => invoke<void>("paper_spelling_accept", { word, save }),
+  /** A Hunspell dictionary (.dic with its .aff) added to the user's; returns its name. */
+  addDictionary: (path: string) => invoke<string>("paper_add_dictionary", { path }),
   /** `pdf`, `docx` and `markdown` write a file, `latex` and `typst` a folder; returns warnings. */
   export: (kind: "pdf" | "latex" | "typst" | "docx" | "markdown", path: string) => invoke<string[]>("paper_export", { kind, path }),
   /** Typesets the document with the LaTeX of the computer; takes seconds. */

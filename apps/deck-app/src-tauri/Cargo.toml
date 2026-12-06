@@ -16,7 +16,7 @@ tauri-build.workspace = true
 [features]
 default = ["typst"]
 # Formulas rendered by the embedded Typst engine (adds ~30 MiB to the binary).
-typst = ["dep:deck-typst"]
+typst = ["dep:deck-typst", "dep:deck-spell"]
 
 [dependencies]
 deck-core = { path = "../../../crates/deck-core" }
@@ -24,6 +24,7 @@ deck-core = { path = "../../../crates/deck-core" }
 deck-convert = { path = "../../../crates/deck-convert", features = ["typst"] }
 deck-present = { path = "../../../crates/deck-present" }
 deck-typst = { path = "../../../crates/deck-typst", optional = true }
+deck-spell = { path = "../../../crates/deck-spell", optional = true }
 tauri.workspace = true
 tauri-plugin-dialog = "2"
 serde.workspace = true

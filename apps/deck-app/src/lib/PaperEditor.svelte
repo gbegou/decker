@@ -154,8 +154,14 @@
   /** What the overlay of a page draws: the selection, the caret, the selected block, the blocks in error. */
   const marks = $derived.by(() => {
     void geoRev;
-    const out = pages.map(() => ({ selection: [] as PageRect[], caret: null as null | { x: number; y: number; height: number }, block: [] as PageRect[], errors: [] as PageRect[], found: [] as PageRect[] }));
+    const out = pages.map(() => ({ selection: [] as PageRect[], caret: null as null | { x: number; y: number; height: number }, block: [] as PageRect[], errors: [] as PageRect[], found: [] as PageRect[], spelling: [] as PageRect[] }));
     if (!view) return out;
+    // Misspelled words, but not the one being typed.
+    if (spellingOn) for (const f of view.misspelled ?? []) {
+      if (caret && !range() && caret.block === f.block && caret.offset >= f.start && caret.offset <= f.end) continue;
+      const g = geo.get(f.block);
+      if (g) for (const rect of selectionRects(g, f.start, f.end)) out[rect.page]?.spelling.push(rect);
+    }
     const whole = new Set<number>();
     for (const [i, f] of founds.entries()) {
       const g = geo.get(f.block);
@@ -572,11 +578,18 @@
   let held = false;
   let hitting = false;
   let latest: { page: number; x: number; y: number } | null = null;
-  function pagePoint(e: PointerEvent): { page: number; x: number; y: number } | null {
+  function pagePoint(e: MouseEvent): { page: number; x: number; y: number } | null {
     const el = (e.target as HTMLElement).closest<HTMLElement>(".page") ?? (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>(".page");
     if (!el) return null;
     const box = el.getBoundingClientRect();
     return { page: Number(el.dataset.page), x: (e.clientX - box.left) / zoom, y: (e.clientY - box.top) / zoom };
+  }
+  /** A wavy line under a word, in the page's points. */
+  function squiggle(r: PageRect): string {
+    const y = r.y + r.height - 0.6, step = 1.4, high = 0.9;
+    let d = `M ${r.x} ${y}`;
+    for (let x = r.x, up = true; x < r.x + r.width; x += step, up = !up) d += ` L ${Math.min(x + step, r.x + r.width)} ${up ? y - high : y}`;
+    return d;
   }
   /** A point on the caption of a figure, or on a table (its cells, its caption): the caret goes in its text. */
   function inCaption(b: BlockInfo | undefined, p: { page: number; x: number; y: number }): boolean {
@@ -703,6 +716,49 @@
   function setTable(b: BlockInfo, rows: string[][], header = b.header) {
     edit(() => ({ op: "table", block: b.id, rows, header }));
   }
+
+  // ----- spelling -----
+  /** Misspelled words are underlined (a setting of this computer). */
+  let spellingOn = $state((() => { try { return localStorage.getItem("decker.spelling") !== "off"; } catch { return true; } })());
+  function setSpelling(on: boolean) {
+    spellingOn = on;
+    try { localStorage.setItem("decker.spelling", on ? "on" : "off"); } catch { /* not kept */ }
+  }
+  let spellMenu = $state<null | { x: number; y: number; found: Found; word: string; suggestions: string[] }>(null);
+  /** A right click on a misspelled word: what could replace it. */
+  async function contextmenu(e: MouseEvent) {
+    if (!view || !spellingOn) return;
+    const p = pagePoint(e);
+    if (!p) return;
+    e.preventDefault();
+    const pos = await paper.hit(p.page, p.x, p.y).catch(() => null);
+    if (!pos) return;
+    const f = (view.misspelled ?? []).find((m) => m.block === pos.block && pos.offset >= m.start && pos.offset <= m.end);
+    if (!f) return;
+    const [word, suggestions] = await paper.spellingSuggest(f);
+    spellMenu = { x: e.clientX, y: e.clientY, found: f, word, suggestions };
+  }
+  function correct(found: Found, word: string, by: string) {
+    spellMenu = null;
+    edit(() => ({ op: "replace", query: word, with: by, case: true, only: found }));
+  }
+  function acceptWord(word: string, save: boolean) {
+    spellMenu = null;
+    enqueue(() => paper.spellingAccept(word, save));
+    refresh(save ? `“${word}” added to your words` : `“${word}” ignored`);
+  }
+  async function addDictionary() {
+    const picked = await openDialog({ multiple: false, filters: [{ name: "Hunspell dictionary (.dic, with its .aff beside it)", extensions: ["dic"] }] });
+    if (typeof picked !== "string") return;
+    try {
+      const name = await paper.addDictionary(picked);
+      refresh(`Dictionary ${name} added`);
+    } catch (e) {
+      status = String(e);
+    }
+  }
+  /** What the Document tab says of the dictionary. */
+  const dictionaryName = $derived(!view?.dictionary ? null : view.dictionary === "bundled" ? "bundled with decker" : view.dictionary.split(/[\\/]/).pop());
 
   // ----- inserting -----
   const after = () => selected ?? caret?.block ?? view?.blocks[view.blocks.length - 1]?.id ?? null;
@@ -965,7 +1021,7 @@
   </nav>
 
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="pages" bind:this={scroller} onpointerdown={pointerdown} onpointermove={pointermove}>
+  <div class="pages" bind:this={scroller} onpointerdown={pointerdown} onpointermove={pointermove} oncontextmenu={contextmenu}>
     <textarea class="keys" bind:this={input} aria-label="Document text" autocomplete="off" autocapitalize="off" spellcheck="false"
               {oninput} {onkeydown} {onpaste}
               oncompositionstart={() => (composing = true)}
@@ -976,6 +1032,7 @@
         <svg class="marks" viewBox="0 0 {page.width} {page.height}" aria-hidden="true">
           {#each marks[i]?.errors ?? [] as r}<rect class="error-mark" x={r.x - 2} y={r.y - 2} width={r.width + 4} height={r.height + 4} />{/each}
           {#each marks[i]?.found ?? [] as r}<rect class="found-mark" x={r.x} y={r.y} width={Math.max(r.width, 2)} height={r.height} />{/each}
+          {#each marks[i]?.spelling ?? [] as r}<path class="spell-mark" d={squiggle(r)} />{/each}
           {#each marks[i]?.selection ?? [] as r}<rect class="selection-mark" x={r.x} y={r.y} width={Math.max(r.width, 2)} height={r.height} />{/each}
           {#each marks[i]?.block ?? [] as r}<rect class="block-mark" x={r.x - 3} y={r.y - 3} width={r.width + 6} height={r.height + 6} rx="2" />{/each}
           {#if marks[i]?.caret}
@@ -986,6 +1043,23 @@
       </div>
     {/each}
   </div>
+
+  {#if spellMenu}
+    {@const m = spellMenu}
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <div class="menu-backdrop" onclick={() => (spellMenu = null)} oncontextmenu={(e) => { e.preventDefault(); spellMenu = null; }}></div>
+    <div class="context-menu spelling" role="menu" style="left: {m.x}px; top: {m.y}px">
+      {#each m.suggestions as w}
+        <button role="menuitem" class="suggestion" onclick={() => correct(m.found, m.word, w)}>{w}</button>
+      {:else}
+        <button role="menuitem" disabled>No suggestions</button>
+      {/each}
+      <hr />
+      <button role="menuitem" title="Kept in your words on this computer: right in every document" onclick={() => acceptWord(m.word, true)}>Add to dictionary</button>
+      <button role="menuitem" title="Right until decker closes" onclick={() => acceptWord(m.word, false)}>Ignore all</button>
+    </div>
+  {/if}
 
   {#if finding}
     <div class="find-bar" role="search">
@@ -1125,6 +1199,16 @@
       <div class="row">
         <label>Date<input value={m.date ?? ""} onchange={(e) => setMeta({ date: e.currentTarget.value })} /></label>
         <label>Language<input class="short" placeholder="en" value={m.language ?? ""} onchange={(e) => setMeta({ language: e.currentTarget.value.trim() })} /></label>
+      </div>
+      <h3>Spelling</h3>
+      <label class="check"><input type="checkbox" checked={spellingOn} onchange={(e) => setSpelling(e.currentTarget.checked)} />Underline misspelled words</label>
+      {#if view.dictionary}
+        <p class="muted dictionary">Dictionary of <code>{m.language || "en"}</code>: {dictionaryName}. A right click on an underlined word suggests others.</p>
+      {:else}
+        <p class="muted dictionary">No dictionary for <code>{m.language}</code>. decker has English and French; add a Hunspell dictionary (LibreOffice's, for one) for this language.</p>
+      {/if}
+      <div class="row">
+        <button title="A Hunspell dictionary: a .dic file, with its .aff beside it (LibreOffice and Firefox use them)" onclick={addDictionary}>Add dictionary…</button>
       </div>
       <h3>Bibliography</h3>
       {#if view.bibliography}
@@ -1358,6 +1442,10 @@
   .page svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-select: none; }
   .marks { pointer-events: none; }
   .selection-mark { fill: rgba(60, 120, 255, 0.3); }
+  .spell-mark { fill: none; stroke: #e0322b; stroke-width: 0.45; }
+  .context-menu.spelling { position: fixed; top: auto; min-width: 180px; }
+  .context-menu .suggestion { font-weight: 600; }
+  .dictionary { margin: 2px 0 6px; }
   .found-mark { fill: rgba(255, 196, 0, 0.4); }
   .find-bar { grid-area: pages; align-self: start; justify-self: end; z-index: 5; margin: 10px 26px; padding: 8px; display: flex; flex-direction: column; gap: 6px; background: var(--panel, #24262c); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5); }
   .find-bar .line { display: flex; gap: 4px; align-items: center; }
