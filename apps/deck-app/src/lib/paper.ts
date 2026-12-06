@@ -112,6 +112,8 @@ export interface Layout {
   chapters?: boolean;
   /** The pages before the first numbered level 1 heading are numbered i, ii…, the main matter from 1. */
   roman_front_matter?: boolean;
+  /** The standard the PDF conforms to (`a-2b`); empty for none. */
+  pdf_standard?: string;
   typst_template?: string | null;
   [other: string]: unknown;
 }

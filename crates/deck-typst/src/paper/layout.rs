@@ -1499,6 +1499,7 @@ $ e = m c^2 $
             typst_template: None,
             chapters: true,
             roman_front_matter: false,
+            pdf_standard: String::new(),
         });
         all.push(Layout {
             name: "Varied: plain".into(),

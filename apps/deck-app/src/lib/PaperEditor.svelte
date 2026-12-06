@@ -1980,6 +1980,14 @@
           {/each}
         </div>
       {/each}
+      <h3>PDF</h3>
+      <label title="The standard the exported PDF conforms to: PDF/A, which archives and universities ask theses in, keeps the document readable for ever (fonts embedded, the date and metadata written)">Standard
+        <select aria-label="PDF standard" value={l.pdf_standard ?? ""} onchange={(e) => setLayout({ pdf_standard: e.currentTarget.value })}>
+          <option value="">None</option>
+          <option value="a-2b">PDF/A-2b (archives)</option>
+          <option value="a-3b">PDF/A-3b (archives, with files attached)</option>
+        </select>
+      </label>
       <h3>Typst definitions</h3>
       <label class="definitions" title="Your own Typst at the top of the document: functions for the formulas (#let vb(x) = math.bold(x)) and paragraph styles: a function of one argument, the text (#let note(body) = block(fill: luma(240), inset: 8pt, body)), is a style of the paragraph menu">
         <textarea class="source code" rows="6" spellcheck="false" wrap="off" aria-label="Typst definitions"

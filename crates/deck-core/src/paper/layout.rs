@@ -162,6 +162,10 @@ pub struct Layout {
     /// It starts at the first level 1 heading that is numbered.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub roman_front_matter: bool,
+    /// The standard the PDF conforms to, as Typst names them: `a-2b` (for
+    /// archives: PDF/A), `ua-1` (accessible: PDF/UA); empty for none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub pdf_standard: String,
     /// The LaTeX class it stands for, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub latex_class: Option<LatexClass>,
@@ -236,6 +240,7 @@ impl Default for Layout {
             latex_class: None,
             typst_template: None,
             roman_front_matter: false,
+            pdf_standard: String::new(),
         }
     }
 }

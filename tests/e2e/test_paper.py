@@ -767,6 +767,17 @@ class Writing(PaperTest):
         self.assertIn("::: {custom-style=note}\nSo " + text, saved)
         self.assertIn("#let note(body)", saved)
 
+    def test_the_pdf_is_pdf_a_when_the_layout_asks(self):
+        p = self.p
+        p.button("Layout")
+        p.s.js("const s = document.querySelector('select[aria-label=\"PDF standard\"]'); s.value = 'a-2b';"
+               "s.dispatchEvent(new Event('change', { bubbles: true })); return true")
+        p.settle(1.0)
+        self.assertEqual(p.view()["layout"].get("pdf_standard"), "a-2b")
+        p.s.call("paper_export", {"kind": "pdf", "path": str(self.dir / "archive.pdf")})
+        pdf = (self.dir / "archive.pdf").read_bytes()
+        self.assertIn(b"pdfaid:part", pdf)
+
     def test_a_paragraph_becomes_a_quotation(self):
         p = self.p
         para = self.index("paragraph", 1)

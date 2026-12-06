@@ -2350,9 +2350,57 @@ impl Engine {
     pub fn paper_pdf(&self, paper: &Paper) -> Result<Vec<u8>, Error> {
         let mut session = self.inner.paper.lock().unwrap_or_else(|e| e.into_inner());
         let compiled = self.compile_paper(paper, &mut session)?;
-        typst_pdf::pdf(&compiled.document, &typst_pdf::PdfOptions::default())
-            .map_err(|errors| Error::Typst(crate::describe(&errors)))
+        let options = typst_pdf::PdfOptions {
+            standards: pdf_standards(&paper.layout.pdf_standard)?,
+            // When it was made (PDF/A wants it).
+            timestamp: now().map(typst_pdf::Timestamp::new_utc),
+            ..Default::default()
+        };
+        typst_pdf::pdf(&compiled.document, &options).map_err(|errors| Error::Typst(crate::describe(&errors)))
     }
+}
+
+/// The time now, in UTC.
+fn now() -> Option<typst::foundations::Datetime> {
+    let seconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_secs() as i64;
+    let (days, rest) = (seconds.div_euclid(86_400), seconds.rem_euclid(86_400));
+    // The civil date of a day count (Howard Hinnant's algorithm).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = (doy - (153 * mp + 2) / 5 + 1) as u8;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 } as u8;
+    let year = (yoe + era * 400 + i64::from(month <= 2)) as i32;
+    let (hour, minute, second) = ((rest / 3600) as u8, (rest % 3600 / 60) as u8, (rest % 60) as u8);
+    typst::foundations::Datetime::from_ymd_hms(year, month, day, hour, minute, second)
+}
+
+/// The PDF standards of a layout's `pdf_standard` (`a-2b`, `ua-1`…).
+fn pdf_standards(name: &str) -> Result<typst_pdf::PdfStandards, Error> {
+    let name = name.trim().to_ascii_lowercase();
+    if name.is_empty() {
+        return Ok(typst_pdf::PdfStandards::default());
+    }
+    use typst_pdf::PdfStandard as S;
+    let standard = match name.as_str() {
+        "a-1b" => S::A_1b,
+        "a-1a" => S::A_1a,
+        "a-2b" => S::A_2b,
+        "a-2u" => S::A_2u,
+        "a-2a" => S::A_2a,
+        "a-3b" => S::A_3b,
+        "a-3u" => S::A_3u,
+        "a-3a" => S::A_3a,
+        "a-4" => S::A_4,
+        "a-4f" => S::A_4f,
+        "a-4e" => S::A_4e,
+        "ua-1" => S::Ua_1,
+        _ => return Err(Error::Typst(format!("{name} is not a PDF standard Typst knows (a-2b, a-3b, ua-1…)"))),
+    };
+    typst_pdf::PdfStandards::new(&[standard]).map_err(|e| Error::Typst(e.to_string()))
 }
 
 #[cfg(test)]
@@ -2360,6 +2408,23 @@ mod tests {
     use super::*;
     use deck_core::paper::Layout;
     use deck_core::Paragraph;
+
+    /// The PDF conforms to the standard the layout names, or says why not.
+    #[test]
+    fn the_pdf_conforms_to_the_standard_of_the_layout() {
+        let engine = Engine::new();
+        let mut paper = Paper::sample(1);
+        paper.meta.title = "Waves".into();
+        let plain = engine.paper_pdf(&paper).unwrap();
+        assert!(!String::from_utf8_lossy(&plain).contains("pdfaid:part"));
+        for (standard, mark) in [("a-2b", "pdfaid:part>2"), ("a-3b", "pdfaid:part>3")] {
+            paper.layout.pdf_standard = standard.into();
+            let pdf = engine.paper_pdf(&paper).unwrap_or_else(|e| panic!("{standard}: {e}"));
+            assert!(String::from_utf8_lossy(&pdf).contains(mark), "{standard}");
+        }
+        paper.layout.pdf_standard = "x-9".into();
+        assert!(engine.paper_pdf(&paper).unwrap_err().to_string().contains("x-9"));
+    }
 
     /// The text the typeset document shows, page after page.
     fn printed(engine: &Engine, paper: &Paper) -> String {
