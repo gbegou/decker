@@ -152,7 +152,7 @@
         if (!g) continue;
         const from = b.id === r[0].block ? r[0].offset : 0;
         const to = b.id === r[1].block ? r[1].offset : g.chars;
-        if (b.text) for (const rect of selectionRects(g, from, to)) out[rect.page]?.selection.push(rect);
+        if (b.text || r[0].block === r[1].block) for (const rect of selectionRects(g, from, to)) out[rect.page]?.selection.push(rect);
         else for (const rect of g.rects) out[rect.page]?.selection.push(rect);
       }
     }
@@ -542,8 +542,14 @@
     const box = el.getBoundingClientRect();
     return { page: Number(el.dataset.page), x: (e.clientX - box.left) / zoom, y: (e.clientY - box.top) / zoom };
   }
+  /** A point on the caption of a figure or a table: the caret goes in its text. */
+  function inCaption(b: BlockInfo | undefined, p: { page: number; x: number; y: number }): boolean {
+    if (!b || (b.kind !== "figure" && b.kind !== "table")) return false;
+    const g = geo.get(b.id);
+    return !!g && g.chars > 0 && g.lines.some((l) => l.page === p.page && p.y >= l.y - 2 && p.y <= l.y + l.height + 2);
+  }
   function blockAt(p: { page: number; x: number; y: number }): BlockInfo | undefined {
-    return view?.blocks.find((b) => !b.text && (geo.get(b.id)?.rects ?? []).some((r) => r.page === p.page && p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height));
+    return view?.blocks.find((b) => !b.text && !inCaption(b, p) && (geo.get(b.id)?.rects ?? []).some((r) => r.page === p.page && p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height));
   }
   async function pointerdown(e: PointerEvent) {
     if (e.button !== 0) return;
@@ -558,7 +564,7 @@
     const pos = await paper.hit(p.page, p.x, p.y);
     if (!pos) return;
     const b = info(pos.block);
-    if (!b?.text) return selectBlock(pos.block);
+    if (!b?.text && !inCaption(b, p)) return selectBlock(pos.block);
     selected = null;
     goalX = null;
     if (e.detail === 2) {
@@ -586,7 +592,7 @@
       const p = latest;
       latest = null;
       const pos = await paper.hit(p.page, p.x, p.y).catch(() => null);
-      if (pos && dragging && info(pos.block)?.text) caret = pos;
+      if (pos && dragging && (info(pos.block)?.text || pos.block === anchor?.block)) caret = pos;
     }
     hitting = false;
   }

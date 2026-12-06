@@ -613,7 +613,13 @@ impl PaperState {
                 let at = if from == to { from } else { paper.delete_range(from, to) };
                 out.0 = Some(paper.split_block(at));
             }
-            Op::Backspace { at } => out.0 = Some(paper.backspace(at)),
+            Op::Backspace { at } => {
+                // At the start of a caption there is nothing to join: the caret stays.
+                let caption = paper
+                    .block(at.block)
+                    .is_some_and(|b| matches!(b.kind, BlockKind::Figure { .. } | BlockKind::Table { .. }));
+                out.0 = Some(if caption && at.offset == 0 { at } else { paper.backspace(at) });
+            }
             Op::DeleteForward { at } => out.0 = Some(paper.delete_forward(at)),
             Op::Kind { blocks, kind } => {
                 for id in &blocks {
@@ -862,7 +868,10 @@ impl PaperState {
     /// `end`, `word_left`, `word_right`, `start`, `finish`.
     pub fn moved(&self, from: Pos, how: &str, x: Option<f32>) -> Option<Pos> {
         let paper = self.paper.as_ref()?;
-        let text_ids: Vec<u64> = paper.blocks.iter().filter(|b| is_text(&b.kind)).map(|b| b.id).collect();
+        // The caret moves through the running text; from a caption it was
+        // put in, it also moves in that caption and out of it.
+        let text_ids: Vec<u64> =
+            paper.blocks.iter().filter(|b| is_text(&b.kind) || b.id == from.block).map(|b| b.id).collect();
         let at = text_ids.iter().position(|id| *id == from.block)?;
         let len = paper.len_of(from.block);
         let offset = from.offset.min(len);

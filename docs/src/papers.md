@@ -40,6 +40,11 @@ the arrows choose, Enter or Tab takes one, Escape closes the list. A formula, a 
 a name is typeset as soon as it is closed, and shows as its source again, in blue, while the
 caret is inside it.
 
+A click on the **caption** of a figure or a table puts the caret in it: it is typed,
+selected and styled like any text (Enter goes on in a paragraph after the block). A click
+elsewhere on the figure or the table selects it, with its settings on the right; a caption
+that is still empty is written there first.
+
 **Copy and paste** keep what is copied. Inside decker, a selection goes with its styles,
 titles, lists, formulas, equations, figures and tables; a selected block (an equation, a
 figure, a table) is copied whole, and pasted after the block selected or at the caret. A

@@ -39,8 +39,8 @@ page view to type in, block styles, equations, figures, tables, footnotes, the t
 block, the bibliography and notation managers, find and replace, copy and paste with formatting (to and from Word and browsers), completion of `@` names, layouts, undo, the outline), the PDF, the LaTeX export with converted formulas, the Typst project
 export, the Word export with editable equations, layouts to and from LaTeX and Typst.
 
-Next in the editor: typing in table cells and captions on the page, decker drawings as
-figures, then the preview with LaTeX.
+Next in the editor: typing in table cells on the page (captions are done), decker drawings
+as figures, then the preview with LaTeX.
 
 Stages, each merged when it works:
 

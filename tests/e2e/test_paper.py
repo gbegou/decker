@@ -132,6 +132,44 @@ class Writing(PaperTest):
         p.settle(0.5)
         self.assertEqual(len(p.blocks()), count + 7)
 
+    def test_typing_in_a_caption(self):
+        p = self.p
+        table = self.index("table")
+        caption = self.text(table)
+        self.assertEqual(caption, "Measured speeds.")
+        count = len(p.blocks())
+        # A click on the caption puts the caret in it: typing goes there.
+        p.click_text(table, 8)
+        self.assertEqual(p.s.js("return document.querySelectorAll('.caret-mark').length"), 1)
+        self.assertEqual(p.s.js("return document.querySelectorAll('.block-mark').length"), 0)
+        p.type(" wave")
+        self.assertEqual(self.text(table), "Measured wave speeds.")
+        # Arrows move in it, Shift selects, Ctrl+I styles.
+        p.keys(HOME)
+        p.chord(SHIFT, RIGHT)
+        p.type("m")
+        self.assertEqual(self.text(table), "measured wave speeds.")
+        p.click_text(table, 3, clicks=2)
+        p.chord(CTRL, "i")
+        self.assertIn("*measured*", (lambda: (p.chord(CTRL, "s"), (self.dir / "paper.md").read_text())[1])())
+        # Backspace at its start leaves it as it is; Enter goes on in a paragraph after the table.
+        p.keys(HOME, BACKSPACE)
+        self.assertEqual((self.text(table), len(p.blocks())), ("measured wave speeds.", count))
+        p.keys(ENTER)
+        p.type("After.")
+        blocks = p.blocks()
+        self.assertEqual((len(blocks), blocks[table + 1]["kind"], self.text(table + 1)), (count + 1, "paragraph", "After."))
+        # A click on the table itself still selects it.
+        g = blocks[table]["geometry"]
+        r, line = g["rects"][0], g["lines"][0]
+        y = r["y"] + r["height"] - 6 if line["y"] < r["y"] + r["height"] / 2 else r["y"] + 6
+        x, y = p.s.js("""const el = document.querySelectorAll('.page')[arguments[0]];
+            const b = el.getBoundingClientRect(), vb = el.querySelector('svg').viewBox.baseVal;
+            return [b.left + arguments[1] / vb.width * b.width, b.top + arguments[2] / vb.height * b.height];""",
+                      r["page"], r["x"] + r["width"] / 2, y)
+        p.pointer(x, y)
+        self.assertEqual(p.s.js("return document.querySelectorAll('.block-mark').length"), 1)
+
     def test_blocks_layout_and_saving(self):
         p = self.p
         # A click on an equation selects it: its source is typed in the panel.
