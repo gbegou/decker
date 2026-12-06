@@ -230,6 +230,12 @@ fn write_block(out: &mut String, kind: &BlockKind) {
                 out.push('\n');
             }
         }
+        // Each line after `> `, as Markdown quotes.
+        BlockKind::Quote { runs } => {
+            out.push_str("> ");
+            out.push_str(&line_text(runs));
+            out.push('\n');
+        }
         BlockKind::Theorem { kind, name, runs, label } => {
             let mut attrs = vec![format!(".{kind}")];
             attrs.extend(numbering_attrs(true, label));
@@ -380,7 +386,7 @@ fn guard_line(mut line: String) -> String {
     let ends_word = |i: usize| bytes.get(i).is_none_or(|b| *b == b' ');
     let digits = bytes.iter().take_while(|b| b.is_ascii_digit()).count();
     let bullet = (line.starts_with('-') || line.starts_with('+')) && ends_word(1);
-    let at = if bullet || ["#", "|", "![", "```", ":::", FRONT].iter().any(|p| line.starts_with(p)) {
+    let at = if bullet || ["#", "|", "![", "```", ":::", ">", FRONT].iter().any(|p| line.starts_with(p)) {
         Some(0)
     } else if line.starts_with("* ") {
         Some(1)
@@ -1036,7 +1042,8 @@ fn split_row(line: &str) -> Vec<&str> {
 
 /// Whether a line starts something else than a paragraph.
 fn starts_block(line: &str) -> bool {
-    fence(line).is_some()
+    line.starts_with('>')
+        || fence(line).is_some()
         || theorem_open(line).is_some()
         || line.starts_with("$$")
         || line.starts_with('|')
@@ -1240,6 +1247,19 @@ fn read_blocks(lines: &[&str]) -> Vec<BlockKind> {
             let caption = parse_inline(&text);
             let label = attrs.label();
             blocks.push(BlockKind::Figure { src: String::new(), caption, label, width, panels });
+        } else if line.starts_with('>') {
+            // A quotation: its lines after `>`.
+            let mut text = String::new();
+            while i < lines.len() && trim(lines[i]).starts_with('>') {
+                let rest = trim(lines[i])[1..].strip_prefix(' ').unwrap_or(&trim(lines[i])[1..]);
+                if !text.is_empty() && !rest.is_empty() {
+                    text.push(' ');
+                }
+                text.push_str(rest);
+                i += 1;
+            }
+            let text = if text.trim() == "\\" { String::new() } else { text };
+            blocks.push(BlockKind::Quote { runs: parse_inline(&text) });
         } else if let Some((kind, attrs)) = theorem_open(line) {
             // Its text, to the line `:::`.
             let mut text = String::new();
@@ -1964,6 +1984,23 @@ Table: Measured speeds. {#tab:speeds}
         assert!(md.contains("[$x^2 + [a, b]$]{math}"), "{md}");
         assert!(md.contains("\n{align=right bullet=3}\n"), "{md}");
         assert!(md.contains("\n# Plain, **bold*both**italic*** spaced **next[same style]{}[]{}***["), "{md}");
+    }
+
+    #[test]
+    fn quotations_are_markdown_quotes() {
+        let mut paper = Paper::default();
+        paper.push(BlockKind::Quote {
+            runs: vec![Run::plain("To be, or not "), Run { text: "to be".into(), italic: true, ..Run::default() }],
+        });
+        paper.push(BlockKind::Quote { runs: vec![Run::plain("Line one\nline two")] });
+        paper.paragraph("> not a quote");
+        let md = round_trip(&paper);
+        assert!(md.contains("> To be, or not *to be*\n\n"), "{md}");
+        assert!(md.contains("\\> not a quote"), "{md}");
+        // Lines a hand wrapped are one text.
+        let read = from_markdown("> Wrapped\n> by hand.\n\nAfter.\n").unwrap();
+        assert_eq!(read.blocks[0].kind, BlockKind::Quote { runs: vec![Run::plain("Wrapped by hand.")] });
+        assert_eq!(read.blocks.len(), 2);
     }
 
     #[test]

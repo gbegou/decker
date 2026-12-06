@@ -1342,6 +1342,10 @@ impl<'a> Writer<'a> {
                         out += &caption;
                     }
                 }
+                BlockKind::Quote { runs } => {
+                    let content = self.runs(runs);
+                    out += &Self::paragraph("Quote", "", &content);
+                }
                 BlockKind::Theorem { kind, name, runs, label } => {
                     let language = &self.paper.meta.language;
                     let name = if name.trim().is_empty() { String::new() } else { format!(" ({})", name.trim()) };

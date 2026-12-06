@@ -165,6 +165,9 @@ pub enum BlockKind {
         #[serde(default, skip_serializing_if = "String::is_empty")]
         label: String,
     },
+    /// A quotation set off from the text, indented (`> …` in Markdown, the
+    /// `quote` environment in LaTeX, the *Quote* style in Word).
+    Quote { runs: Vec<Run> },
     /// A statement of mathematics, typed as text: a theorem, a lemma, a
     /// definition…, numbered with one counter for them all (Theorem 1,
     /// Lemma 2), or a proof, not numbered.
@@ -875,9 +878,10 @@ impl Block {
     /// [`Block::pieces`]).
     pub fn text(&self) -> String {
         match &self.kind {
-            BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } | BlockKind::Theorem { runs, .. } => {
-                runs_text(runs)
-            }
+            BlockKind::Heading { runs, .. }
+            | BlockKind::ListItem { runs, .. }
+            | BlockKind::Theorem { runs, .. }
+            | BlockKind::Quote { runs } => runs_text(runs),
             BlockKind::Paragraph(p) => p.text(),
             BlockKind::Equation { source, .. } => source.clone(),
             BlockKind::Figure { caption, panels, .. } => {
@@ -982,9 +986,10 @@ impl Block {
     /// The runs of that text, when the block has styled text.
     pub fn runs(&self) -> Option<&[Run]> {
         match &self.kind {
-            BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } | BlockKind::Theorem { runs, .. } => {
-                Some(runs)
-            }
+            BlockKind::Heading { runs, .. }
+            | BlockKind::ListItem { runs, .. }
+            | BlockKind::Theorem { runs, .. }
+            | BlockKind::Quote { runs } => Some(runs),
             BlockKind::Paragraph(p) => Some(&p.runs),
             BlockKind::Figure { caption, .. } | BlockKind::Table { caption, .. } | BlockKind::Code { caption, .. } => {
                 Some(caption)

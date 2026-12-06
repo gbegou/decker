@@ -153,7 +153,7 @@ impl Paper {
                     count.paragraphs += 1;
                     vec![runs_text(&p.runs)]
                 }
-                BlockKind::ListItem { runs, .. } | BlockKind::Theorem { runs, .. } => {
+                BlockKind::ListItem { runs, .. } | BlockKind::Theorem { runs, .. } | BlockKind::Quote { runs } => {
                     count.paragraphs += 1;
                     vec![runs_text(runs)]
                 }

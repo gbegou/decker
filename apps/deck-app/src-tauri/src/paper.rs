@@ -645,6 +645,7 @@ fn kind_name(kind: &BlockKind) -> &'static str {
         BlockKind::Table { .. } => "table",
         BlockKind::Code { .. } => "code",
         BlockKind::Theorem { .. } => "theorem",
+        BlockKind::Quote { .. } => "quote",
         BlockKind::Raw { .. } => "raw",
     }
 }
@@ -652,7 +653,11 @@ fn kind_name(kind: &BlockKind) -> &'static str {
 fn is_text(kind: &BlockKind) -> bool {
     matches!(
         kind,
-        BlockKind::Heading { .. } | BlockKind::Paragraph(_) | BlockKind::ListItem { .. } | BlockKind::Theorem { .. }
+        BlockKind::Heading { .. }
+            | BlockKind::Paragraph(_)
+            | BlockKind::ListItem { .. }
+            | BlockKind::Theorem { .. }
+            | BlockKind::Quote { .. }
     )
 }
 
@@ -673,7 +678,7 @@ fn info(block: &Block) -> BlockInfo {
             (out.level, out.numbered, out.appendix) = (*level, *numbered, *appendix)
         }
         BlockKind::ListItem { level, ordered, .. } => (out.level, out.ordered) = (*level, *ordered),
-        BlockKind::Paragraph(_) => {}
+        BlockKind::Paragraph(_) | BlockKind::Quote { .. } => {}
         BlockKind::Theorem { kind, name, .. } => (out.theorem, out.name) = (kind.clone(), name.clone()),
         BlockKind::Equation { source, numbered, .. } => (out.source, out.numbered) = (source.clone(), *numbered),
         BlockKind::Figure { src, caption, width, panels, .. } => {

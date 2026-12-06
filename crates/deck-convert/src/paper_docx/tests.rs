@@ -293,6 +293,20 @@ fn listings_are_source_code_paragraphs_and_come_back() {
 }
 
 #[test]
+fn quotations_are_in_the_quote_style() {
+    let paper = crate::paper_latex::tests::quotations();
+    let (parts, _) = exported(&paper, "quotations");
+    let document = text(&parts, "word/document.xml");
+    assert!(document.contains(r#"<w:pStyle w:val="Quote"/>"#), "{document}");
+    let (dir, _) = folders("docx-quotations-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
+    let kinds = |p: &Paper| p.blocks.iter().map(|b| b.kind.clone()).collect::<Vec<_>>();
+    assert_eq!(kinds(&back), kinds(&paper));
+}
+
+#[test]
 fn theorems_are_numbered_paragraphs_with_references() {
     let paper = crate::paper_latex::tests::theorems();
     let (parts, _) = exported(&paper, "theorems");

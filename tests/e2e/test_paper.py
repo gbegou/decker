@@ -686,6 +686,39 @@ class Writing(PaperTest):
         main = (self.dir / "latex" / "main.tex").read_text()
         self.assertIn("\\begin{lemma}[Depth]\\label{lem:depth}\nSo ", main)
 
+    def test_a_paragraph_becomes_a_quotation(self):
+        p = self.p
+        para = self.index("paragraph", 1)
+        text = self.text(para)
+        p.click_text(para, 3)
+        p.button("Paragraph")
+        p.button("Quotation")
+        p.settle(1.0)
+        self.assertEqual(p.blocks()[para]["kind"], "quote")
+        self.assertEqual(self.text(para), text)
+        # Typed on the page; Enter at its end, twice, leaves the quotation.
+        p.click_text(para, 0)
+        p.type("So ")
+        p.settle(1.0)
+        p.click_text(para, len("So " + text) - 1)
+        p.keys(END)
+        p.keys(ENTER)
+        p.keys(ENTER)
+        p.type("Out.")
+        p.settle(1.0)
+        blocks = p.blocks()
+        self.assertEqual((blocks[para]["kind"], self.text(para)), ("quote", "So " + text))
+        self.assertEqual((blocks[para + 1]["kind"], self.text(para + 1)), ("paragraph", "Out."))
+        self.assertEqual(p.view()["errors"], [])
+        if os.environ.get("DECKER_SHOTS"):
+            p.s.screenshot(os.path.join(os.environ["DECKER_SHOTS"], "quotation.png"))
+        p.chord(CTRL, "s")
+        saved = (self.dir / "paper.md").read_text()
+        self.assertIn("\n> So ", saved)
+        p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
+        main = (self.dir / "latex" / "main.tex").read_text()
+        self.assertIn("\\begin{quote}\nSo ", main)
+
     def test_a_listing_of_code(self):
         p = self.p
         para = self.index("paragraph")

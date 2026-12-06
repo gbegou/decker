@@ -716,6 +716,9 @@ impl<'p> Reader<'p> {
                     if let Some((kind, name, runs)) = theorem(&runs) {
                         let theorem = BlockKind::Theorem { kind, name, runs, label: String::new() };
                         self.push(theorem, bookmarks);
+                    } else if matches!(style_name.as_str(), "quote" | "intense quote" | "block text") {
+                        // Word's quotations, pandoc's `Block Text`.
+                        self.push(BlockKind::Quote { runs }, bookmarks);
                     } else {
                         self.push(BlockKind::Paragraph(Paragraph { runs, align, bullet: None }), bookmarks);
                     }
@@ -1921,7 +1924,8 @@ impl<'p> Reader<'p> {
             match &mut block.kind {
                 BlockKind::Heading { runs, .. }
                 | BlockKind::ListItem { runs, .. }
-                | BlockKind::Theorem { runs, .. } => fix_runs(runs, &fix),
+                | BlockKind::Theorem { runs, .. }
+                | BlockKind::Quote { runs } => fix_runs(runs, &fix),
                 BlockKind::Paragraph(p) => fix_runs(&mut p.runs, &fix),
                 BlockKind::Figure { caption, .. } | BlockKind::Code { caption, .. } => fix_runs(caption, &fix),
                 BlockKind::Table { rows, caption, .. } => {
@@ -2022,9 +2026,10 @@ fn toc_kind(instruction: &str) -> Contents {
 
 fn block_texts(kind: &BlockKind) -> Vec<&str> {
     match kind {
-        BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } | BlockKind::Theorem { runs, .. } => {
-            runs.iter().map(|r| r.text.as_str()).collect()
-        }
+        BlockKind::Heading { runs, .. }
+        | BlockKind::ListItem { runs, .. }
+        | BlockKind::Theorem { runs, .. }
+        | BlockKind::Quote { runs } => runs.iter().map(|r| r.text.as_str()).collect(),
         BlockKind::Paragraph(p) => p.runs.iter().map(|r| r.text.as_str()).collect(),
         BlockKind::Figure { caption, .. } | BlockKind::Code { caption, .. } => {
             caption.iter().map(|r| r.text.as_str()).collect()

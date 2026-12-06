@@ -630,6 +630,12 @@ impl<'a> Writer<'a> {
                 self.label(label);
                 self.out.push_str("\n\n");
             }
+            // A quotation: indented, as Typst sets a block quote.
+            BlockKind::Quote { runs } => {
+                self.out.push_str("#quote(block: true)[");
+                self.body(block, runs);
+                self.out.push_str("]\n\n");
+            }
             // Lists are written by `list`, from the first of their items.
             BlockKind::ListItem { .. } => {}
             BlockKind::Equation { .. } if failed => self.failure(block, "equation"),
@@ -2524,6 +2530,23 @@ mod tests {
     }
 
     /// Terms marked in the text are listed at the index with their pages.
+    #[test]
+    fn quotations_are_block_quotes() {
+        let engine = Engine::new();
+        let mut paper = Paper::default();
+        paper.paragraph("He wrote:");
+        paper.push(BlockKind::Quote { runs: vec![Run::plain("The sea is wide.")] });
+        let source = engine.paper_source(&paper);
+        assert!(source.contains("#quote(block: true)["), "{source}");
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("He wrote:") && shown.contains("The sea is wide."), "{shown}");
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert_eq!(pages.errors, vec![]);
+        // The caret goes in it: the block has its place.
+        let quote = paper.blocks[1].id;
+        assert!(pages.block(quote).is_some());
+    }
+
     #[test]
     fn tracked_changes_are_marked_in_their_author_s_colour() {
         use deck_core::model::Revision;

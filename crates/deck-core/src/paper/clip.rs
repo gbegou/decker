@@ -19,7 +19,7 @@ pub fn fragment_text(blocks: &[BlockKind]) -> String {
         match kind {
             BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => lines.push(runs_text(runs)),
             BlockKind::Paragraph(p) => lines.push(runs_text(&p.runs)),
-            BlockKind::Theorem { runs, .. } => lines.push(runs_text(runs)),
+            BlockKind::Theorem { runs, .. } | BlockKind::Quote { runs } => lines.push(runs_text(runs)),
             BlockKind::Equation { source, .. } => lines.push(source.clone()),
             BlockKind::Figure { caption, panels, .. } => {
                 lines.extend(panels.iter().map(|p| runs_text(&p.caption)));
@@ -140,6 +140,9 @@ pub fn fragment_html(blocks: &[BlockKind]) -> String {
             }
             BlockKind::Paragraph(p) => {
                 let _ = write!(out, "<p>{}</p>", runs_html(&p.runs));
+            }
+            BlockKind::Quote { runs } => {
+                let _ = write!(out, "<blockquote><p>{}</p></blockquote>", runs_html(runs));
             }
             BlockKind::Theorem { kind, name, runs, .. } => {
                 let name = if name.is_empty() { String::new() } else { format!(" ({})", escape(name)) };

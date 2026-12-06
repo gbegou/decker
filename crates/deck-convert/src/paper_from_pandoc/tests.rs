@@ -27,6 +27,18 @@ fn all<'a, T>(paper: &'a Paper, pick: impl Fn(&'a BlockKind) -> Option<T>) -> Ve
 }
 
 #[test]
+fn quotations_come_back_from_the_export_for_pandoc() {
+    let paper = crate::paper_latex::tests::quotations();
+    let (md, _) = markdown(&paper, &Sources::default());
+    assert!(md.contains("> Heat, like *waves*, spreads.\n\n> Nothing is lost."), "{md}");
+    let dir = folder("quotations");
+    let back = read_pandoc(&md, &dir).unwrap().paper;
+    let _ = std::fs::remove_dir_all(&dir);
+    let kinds = |p: &Paper| p.blocks.iter().map(|b| b.kind.clone()).collect::<Vec<_>>();
+    assert_eq!(kinds(&back), kinds(&paper));
+}
+
+#[test]
 fn everything_comes_back_from_the_export_for_pandoc() {
     let paper = crate::paper_latex::tests::everything("article");
     let dir = folder("everything");

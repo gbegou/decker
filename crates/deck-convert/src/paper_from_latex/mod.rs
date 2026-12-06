@@ -214,12 +214,10 @@ const TABULARS: [&str; 6] = ["tabular", "tabularx", "tabulary", "longtable", "su
 const LISTS: [&str; 6] = ["itemize", "enumerate", "description", "compactitem", "compactenum", "inparaenum"];
 /// Environments whose content is read as if they were not there, with
 /// their number of arguments.
-const TRANSPARENT: [(&str, usize); 22] = [
+const TRANSPARENT: [(&str, usize); 20] = [
     ("center", 0),
     ("flushleft", 0),
     ("flushright", 0),
-    ("quote", 0),
-    ("quotation", 0),
     ("minipage", 1),
     ("multicols", 1),
     ("spacing", 1),
@@ -715,6 +713,16 @@ impl<'a> Reader<'a> {
             "abstract" => self.abstract_text = content.to_string(),
             "keywords" | "keyword" | "IEEEkeywords" => self.keywords(content),
             "comment" => {}
+            // The paragraphs of a quotation become quotations.
+            "quote" | "quotation" | "displayquote" => {
+                let first = self.paper.blocks.len();
+                self.blocks(content);
+                for block in &mut self.paper.blocks[first..] {
+                    if let BlockKind::Paragraph(p) = &mut block.kind {
+                        block.kind = BlockKind::Quote { runs: std::mem::take(&mut p.runs) };
+                    }
+                }
+            }
             "figure" | "wrapfigure" | "SCfigure" => self.figure(content, whole),
             "table" | "sidewaystable" => self.table(content, whole),
             "thebibliography" => self.bibliography_items(content),
@@ -1323,7 +1331,8 @@ impl<'a> Reader<'a> {
                 match &mut block.kind {
                     BlockKind::Heading { runs, .. }
                     | BlockKind::ListItem { runs, .. }
-                    | BlockKind::Theorem { runs, .. } => rename(runs),
+                    | BlockKind::Theorem { runs, .. }
+                    | BlockKind::Quote { runs } => rename(runs),
                     BlockKind::Paragraph(p) => rename(&mut p.runs),
                     BlockKind::Figure { caption, .. } | BlockKind::Code { caption, .. } => rename(caption),
                     BlockKind::Table { caption, rows, .. } => {

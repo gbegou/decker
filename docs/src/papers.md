@@ -134,6 +134,13 @@ classes of Springer and the ACM have theirs); the Word export writes the number 
 environment of one paragraph comes back as a theorem, and so does a Word paragraph that
 starts with a bold *Theorem 2 (Stokes).* or *Lemme 3.*, or an italic *Proof.*
 
+A **quotation** is a paragraph set off from the text, indented on both sides: *Quotation* in
+the block menu. Enter goes on in another paragraph of the quotation; Enter in an empty one
+leaves it. It is written `> text` in `paper.md` and for pandoc, `\begin{quote}` in LaTeX and
+in the *Quote* style of Word; the `quote`, `quotation` and `displayquote` environments of
+LaTeX, Word's *Quote* and *Intense Quote* and pandoc's *Block Text* styles come back as
+quotations.
+
 A **listing** is code shown as it is, in a monospace font on a grey ground: a program, an
 algorithm, a configuration file. Its code and its language are typed in the Block tab (Tab
 indents by four spaces; the language colours its syntax: `python`, `c++`, `rust`, `julia`,
@@ -514,6 +521,7 @@ Blocks are separated by an empty line:
 | Figure of panels | `::: {.subfigures #fig:name width=90%}`, a line `![caption](file){#fig:panel}` per panel, an empty line, the caption, then `:::` (as pandoc-crossref reads subfigures) |
 | Table | rows written with `\|`, a row of dashes under the header row (`:-:` a centred column, `--:` a right one), then `Table: caption {#tab:name}` on the next line (`{align=lcr}` there for a table without a header); merged cells as ranges there, `{#tab:name span=B1:C1,A2:A3}`, and the widths of the columns, `widths=30%,auto` |
 | Theorem | `::: {.theorem #thm:name name="Stokes"}`, its text on the next line, then `:::` (`.lemma`, `.definition`, `.proof`…) |
+| Quotation | `> text`; consecutive `>` lines are one quotation |
 | Listing | a fenced block of its language (` ```python `; ` ```text ` for plain text, ` ```{.latex} ` for a listing of LaTeX or Typst), then `Listing: caption {#lst:name}` on the next line |
 | Raw Typst | a fenced block ` ```typst `, optionally followed by a ` ```latex ` block: what the LaTeX export writes in its place |
 

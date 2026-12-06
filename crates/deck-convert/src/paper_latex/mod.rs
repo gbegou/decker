@@ -1008,6 +1008,10 @@ impl Writer<'_> {
                         out.push_str("\\end{center}\n\n");
                     }
                 }
+                BlockKind::Quote { runs } => {
+                    let text = self.runs(runs, true);
+                    let _ = write!(out, "\\begin{{quote}}\n{}\n\\end{{quote}}\n\n", text.trim());
+                }
                 BlockKind::Theorem { kind, name, runs, label } => {
                     let env = if kind == "proof" { "proof".to_string() } else { theorem_environment(kind) };
                     let name =

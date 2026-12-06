@@ -290,6 +290,28 @@ pub fn listings() -> Paper {
     paper
 }
 
+/// A document with quotations: two paragraphs of one, with italics, and
+/// a short one.
+pub fn quotations() -> Paper {
+    let mut paper = Paper::default();
+    paper.paragraph("As Fourier wrote:");
+    let italic = Run { text: "waves".into(), italic: true, ..Run::default() };
+    paper.push(BlockKind::Quote { runs: vec![Run::plain("Heat, like "), italic, Run::plain(", spreads.")] });
+    paper.push(BlockKind::Quote { runs: vec![Run::plain("Nothing is lost.")] });
+    paper.paragraph("After.");
+    paper
+}
+
+#[test]
+fn quotations_are_quote_environments() {
+    let paper = quotations();
+    let tex = main_tex(&paper, &Sources::default()).0;
+    assert!(tex.contains("\\begin{quote}\nHeat, like \\textit{waves}, spreads.\n\\end{quote}"), "{tex}");
+    let back = crate::paper_from_latex::read_latex(&tex, std::path::Path::new("/nowhere")).unwrap().paper;
+    let kinds = |p: &Paper| p.blocks.iter().map(|b| b.kind.clone()).collect::<Vec<_>>();
+    assert_eq!(kinds(&back), kinds(&paper));
+}
+
 /// A document with theorems: a theorem with a name and a label, its
 /// proof, a definition referred to.
 pub fn theorems() -> Paper {

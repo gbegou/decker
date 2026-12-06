@@ -297,6 +297,8 @@ pub fn styles(layout: &Layout, language: &str) -> String {
             half(0.85 * size)
         ),
     );
+    // Word's own name for a quotation: indented on both sides.
+    style("Quote", "Quote", "Normal", "Normal", "<w:ind w:left=\"720\" w:right=\"720\" w:firstLine=\"0\"/>", "");
     style(
         "TableText",
         "Table Text",

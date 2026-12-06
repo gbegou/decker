@@ -16,6 +16,7 @@
   import ListTree from "@lucide/svelte/icons/list-tree";
   import MessageSquarePlus from "@lucide/svelte/icons/message-square-plus";
   import LinkIcon from "@lucide/svelte/icons/link";
+  import TextQuote from "@lucide/svelte/icons/text-quote";
   import Bold from "@lucide/svelte/icons/bold";
   import Italic from "@lucide/svelte/icons/italic";
   import UnderlineIcon from "@lucide/svelte/icons/underline";
@@ -353,7 +354,7 @@
   const offered = $derived.by(() => {
     if (!completion || !view) return [];
     const q = completion.query.toLowerCase();
-    const kinds: Record<string, string> = { heading: "Section", equation: "Equation", figure: "Figure", table: "Table" };
+    const kinds: Record<string, string> = { heading: "Section", equation: "Equation", quote: "Quotation", figure: "Figure", table: "Table" };
     const labels = view.blocks.filter((b) => b.label).map((b) => ({ name: b.label, what: kinds[b.kind] ?? "" }));
     const keys = view.keys.map((k) => ({ name: k, what: "Citation" }));
     const all = [...labels, ...keys].filter((n) => n.name.toLowerCase().includes(q));
@@ -1358,6 +1359,7 @@
     { value: "bullets", label: "Bulleted list", icon: List },
     { value: "numbers", label: "Numbered list", icon: ListOrdered },
     { value: "equation", label: "Equation", icon: Sigma, title: "The paragraph's text becomes a display equation" },
+    { value: "quote", label: "Quotation", icon: TextQuote, title: "A quotation set off from the text, indented (quote in LaTeX, the Quote style in Word)" },
     ...THEOREMS.map(([kind, label]) => ({ value: `theorem:${kind}`, label, icon: ScrollText, title: kind === "proof" ? "A proof: not numbered, ended by a square" : `A ${kind}, numbered with the theorems (amsthm in LaTeX)` })),
   ];
   const CONTENTS = [
@@ -1373,6 +1375,7 @@
       : value === "bullets" ? { type: "list_item", ordered: false }
       : value === "numbers" ? { type: "list_item", ordered: true }
       : value === "equation" ? { type: "equation" }
+      : value === "quote" ? { type: "quote" }
       : value.startsWith("theorem:") ? { type: "theorem", kind: value.slice(8) }
       : { type: "heading", level: Number(value[1]) },
     );
@@ -1383,7 +1386,7 @@
     if (b.kind === "heading") return ["Section", "Subsection", "Subsubsection"][b.level - 1] ?? `Heading ${b.level}`;
     if (b.kind === "list_item") return b.ordered ? "Numbered list" : "Bulleted list";
     if (b.kind === "theorem") return THEOREMS.find(([k]) => k === b.theorem)?.[1] ?? b.theorem;
-    return { paragraph: "Paragraph", equation: "Equation", figure: "Figure", table: "Table", code: "Listing", raw: "Typst block" }[b.kind];
+    return { paragraph: "Paragraph", equation: "Equation", quote: "Quotation", figure: "Figure", table: "Table", code: "Listing", raw: "Typst block" }[b.kind];
   });
   /** Languages Typst colours and the listings package of LaTeX knows. */
   const CODE_LANGUAGES = ["python", "c", "c++", "rust", "java", "julia", "fortran", "matlab", "r", "bash", "javascript", "typescript", "sql", "html", "xml", "json", "yaml", "toml", "latex", "typst"];

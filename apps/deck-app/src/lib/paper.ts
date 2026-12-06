@@ -28,7 +28,7 @@ export interface LatexPreview {
 /** Merged cells of a table: the cell at `row`, `column` spans `rows` rows and `columns` columns. */
 export interface Span { row: number; column: number; rows: number; columns: number }
 export type ColumnAlign = "left" | "center" | "right" | "justify";
-export type BlockKindName = "heading" | "paragraph" | "list_item" | "theorem" | "equation" | "figure" | "table" | "code" | "raw";
+export type BlockKindName = "heading" | "paragraph" | "list_item" | "theorem" | "quote" | "equation" | "figure" | "table" | "code" | "raw";
 export interface BlockInfo {
   id: number;
   kind: BlockKindName;
@@ -152,7 +152,8 @@ export type Kind =
   | { type: "heading"; level: number }
   | { type: "list_item"; ordered: boolean }
   | { type: "equation" }
-  | { type: "theorem"; kind: string };
+  | { type: "theorem"; kind: string }
+  | { type: "quote" };
 
 export interface StyleChange { toggle_bold?: boolean; toggle_italic?: boolean; toggle_underline?: boolean; toggle_strike?: boolean; toggle_smallcaps?: boolean; toggle_script?: "super" | "sub"; bold?: boolean; italic?: boolean; color?: string; size?: number; index?: string | null }
 

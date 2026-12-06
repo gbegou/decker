@@ -46,6 +46,8 @@ pub enum Kind {
     Theorem {
         kind: String,
     },
+    /// A quotation set off from the text.
+    Quote,
 }
 
 /// The text of a block, to edit: styled runs, or a source string.
@@ -56,9 +58,10 @@ enum Body<'a> {
 
 fn body(kind: &mut BlockKind) -> Body<'_> {
     match kind {
-        BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } | BlockKind::Theorem { runs, .. } => {
-            Body::Runs(runs)
-        }
+        BlockKind::Heading { runs, .. }
+        | BlockKind::ListItem { runs, .. }
+        | BlockKind::Theorem { runs, .. }
+        | BlockKind::Quote { runs } => Body::Runs(runs),
         BlockKind::Paragraph(p) => Body::Runs(&mut p.runs),
         BlockKind::Figure { caption, .. } | BlockKind::Table { caption, .. } | BlockKind::Code { caption, .. } => {
             Body::Runs(caption)
@@ -162,7 +165,11 @@ fn lines_of(kind: &BlockKind) -> String {
 fn flows(kind: &BlockKind) -> bool {
     matches!(
         kind,
-        BlockKind::Heading { .. } | BlockKind::ListItem { .. } | BlockKind::Paragraph(_) | BlockKind::Theorem { .. }
+        BlockKind::Heading { .. }
+            | BlockKind::ListItem { .. }
+            | BlockKind::Paragraph(_)
+            | BlockKind::Theorem { .. }
+            | BlockKind::Quote { .. }
     )
 }
 
@@ -376,6 +383,15 @@ impl Paper {
                 let tail = split_runs(runs, offset);
                 (BlockKind::ListItem { level: *level, ordered: *ordered, runs: tail }, false)
             }
+            // Enter in a quotation goes on with it; in an empty one, ends it.
+            BlockKind::Quote { runs } => {
+                if total == 0 {
+                    self.blocks[i].kind = BlockKind::Paragraph(Paragraph::plain(""));
+                    return Pos::new(at.block, 0);
+                }
+                let tail = split_runs(runs, offset);
+                (BlockKind::Quote { runs: tail }, false)
+            }
             // Enter ends a theorem: the text after the caret is a paragraph.
             BlockKind::Heading { runs, .. } | BlockKind::Theorem { runs, .. } => {
                 if offset == 0 && total > 0 {
@@ -584,6 +600,7 @@ impl Paper {
             (Kind::Theorem { kind }, _) => {
                 BlockKind::Theorem { kind, name: String::new(), runs: runs(), label: String::new() }
             }
+            (Kind::Quote, _) => BlockKind::Quote { runs: runs() },
             (Kind::Equation, BlockKind::Equation { .. }) => return,
             (Kind::Equation, _) => {
                 let text = self.blocks[i].text();
@@ -629,6 +646,7 @@ impl Paper {
                 | BlockKind::Heading { .. }
                 | BlockKind::ListItem { .. }
                 | BlockKind::Theorem { .. }
+                | BlockKind::Quote { .. }
                 | BlockKind::Figure { .. }
                 | BlockKind::Table { .. }
         );
@@ -1191,9 +1209,10 @@ fn continued(kind: &BlockKind, runs: Vec<Run>) -> BlockKind {
 
 fn kind_runs(kind: &BlockKind) -> Vec<Run> {
     match kind {
-        BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } | BlockKind::Theorem { runs, .. } => {
-            runs.clone()
-        }
+        BlockKind::Heading { runs, .. }
+        | BlockKind::ListItem { runs, .. }
+        | BlockKind::Theorem { runs, .. }
+        | BlockKind::Quote { runs } => runs.clone(),
         BlockKind::Paragraph(p) => p.runs.clone(),
         _ => vec![],
     }

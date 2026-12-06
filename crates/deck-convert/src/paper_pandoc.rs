@@ -385,6 +385,13 @@ impl Writer<'_> {
                     }
                     out += &self.table(rows, *header, align, caption, label)
                 }
+                BlockKind::Quote { runs } => {
+                    let text = self.runs(runs);
+                    for line in text.trim().lines() {
+                        let _ = writeln!(out, "> {line}");
+                    }
+                    out.push('\n');
+                }
                 BlockKind::Theorem { kind, name, runs, label } => {
                     let language = &paper.meta.language;
                     let name = name.trim();
