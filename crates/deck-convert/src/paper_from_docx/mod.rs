@@ -14,7 +14,8 @@
 //!   or in a table, as Word writes them) converted to Typst, and the
 //!   formulas in the text;
 //! - pictures as figures, with the caption next to them (`Caption`),
-//!   tables likewise;
+//!   tables likewise; charts as Typst figures holding their data
+//!   (`figures/chart1.typ`, see [`chart`]);
 //! - footnotes as `^[…]`, cross-references (`REF` fields to bookmarks) as
 //!   `@label`;
 //! - citations of Zotero, Mendeley, EndNote and Word's own manager as `@key` with their entries in
@@ -23,9 +24,10 @@
 //!   citations;
 //! - the page (size, margins, columns), the font and the language.
 //!
-//! What has no place in the structure (text boxes, charts, a table of
+//! What has no place in the structure (text boxes, SmartArt, a table of
 //! contents) is reported.
 
+mod chart;
 pub mod cite;
 pub mod omml;
 
@@ -857,6 +859,9 @@ impl<'p> Reader<'p> {
         if let Some(name) = self.written.get(part) {
             return Some(name.clone());
         }
+        if part.contains("/charts/") && part.ends_with(".xml") {
+            return self.chart_file(part);
+        }
         let bytes = self.package.part(part).ok()?.to_vec();
         let file = part.rsplit('/').next().unwrap_or(part).to_string();
         let extension = file.rsplit('.').next().unwrap_or("").to_lowercase();
@@ -872,6 +877,23 @@ impl<'p> Reader<'p> {
             n += 1;
         }
         self.files.push((name.clone(), bytes));
+        self.written.insert(part.to_string(), name.clone());
+        Some(name)
+    }
+
+    /// The Typst figure of a chart part, written once: `figures/chart1.typ`.
+    fn chart_file(&mut self, part: &str) -> Option<String> {
+        let Some(source) = self.package.xml(part).ok().and_then(|xml| chart::typst(&xml)) else {
+            self.once(
+                "chart kinds",
+                "charts other than columns, bars, lines, areas, points and pies are left out (paste them as pictures)",
+            );
+            return None;
+        };
+        self.once("charts", "charts are redrawn by Typst figures (figures/chart1.typ…): their data is in the figure, their colors are decker's");
+        let n = self.files.iter().filter(|(f, _)| f.starts_with("figures/chart")).count() + 1;
+        let name = format!("figures/chart{n}.typ");
+        self.files.push((name.clone(), source.into_bytes()));
         self.written.insert(part.to_string(), name.clone());
         Some(name)
     }
@@ -1310,9 +1332,15 @@ impl<'p> Reader<'p> {
     fn drawing(&mut self, drawing: Node, out: &mut Inline) {
         let blip = drawing.descendants().find(|n| n.has_tag_name((NS_A, "blip")));
         let id = blip.and_then(|b| b.attribute((NS_R, "embed")).or_else(|| b.attribute((NS_R, "link"))));
-        let Some(part) = id.and_then(|id| self.relationships.get(id)).cloned() else {
+        // A chart: its part, drawn by a Typst figure (see `picture_file`).
+        let chart =
+            drawing.descendants().find(|n| n.tag_name().name() == "chart").and_then(|c| c.attribute((NS_R, "id")));
+        let Some(part) = id.or(chart).and_then(|id| self.relationships.get(id)).cloned() else {
             if drawing.descendants().any(|n| n.tag_name().name() == "chart") {
-                self.once("charts", "charts are left out: decker cannot read them (paste them as pictures)");
+                self.once(
+                    "charts",
+                    "some charts are left out: their data is not in the document (paste them as pictures)",
+                );
             } else if drawing.descendants().any(|n| n.tag_name().name() == "relIds") {
                 self.once("smartart", "SmartArt is left out: decker cannot read it");
             }

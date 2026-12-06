@@ -205,6 +205,9 @@ is read:
 - **Pictures** become figures, copied into `assets/` with their width on the page; the
   caption next to them (style *Caption*) is theirs, without its "Figure 1:", which decker
   writes. Tables keep their caption, their header row and their merged cells.
+- **Charts** (columns, bars, lines, areas, points, pies) become figures drawn by Typst,
+  `figures/chart1.typ`: their data, title, series names and axis titles are in the file,
+  drawn with cetz-plot in decker's colors. Edit the numbers there to change the chart.
 - **Cross-references** (Word's *Insert ▸ Cross-reference*) become `@label`, and the word
   before them goes, as from LaTeX: "see Figure 2" is `see @fig:1`.
 - **Citations of Zotero, Mendeley, EndNote and Word's own manager** become `@key`
@@ -219,7 +222,8 @@ is read:
   paragraph *Abstract*) and the keywords (*Keywords:*, *Index Terms—*).
 - **The layout**: the page, the margins, the columns, the font, its size and the language.
 
-Not read, and reported: charts and SmartArt (paste them as pictures), EndNote citations
+Not read, and reported: other kinds of charts (radar, stock, surface…) and SmartArt
+(paste them as pictures), EndNote citations
 whose data is stored apart (`EN.CITE.DATA`: their text is kept), a table of contents, tracked changes
 (taken as accepted), EMF and WMF pictures (kept, but to replace by PNG or SVG). A document
 exported to Word by decker comes back with its title block, sections, labels, equations,

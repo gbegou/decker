@@ -102,6 +102,8 @@ fn docx(name: &str, body: &str, extra: &[(&str, &str)]) -> std::path::PathBuf {
         ("word/_rels/document.xml.rels", rels.to_string()),
     ];
     for (name, text) in extra {
+        // An extra part replaces the default one of that name.
+        parts.retain(|(n, _)| n != name);
         parts.push((name, text.to_string()));
     }
     for (name, text) in parts {
@@ -311,6 +313,44 @@ fn endnote_and_word_s_own_citations() {
         String::from_utf8(import.files.iter().find(|(f, _)| f == "typst/references.bib").unwrap().1.clone()).unwrap();
     assert!(bib.contains("@book{lovelace1843") && bib.contains("@book{fourier1822"), "{bib}");
     std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn charts_are_typst_figures() {
+    let chart = |id: &str| {
+        format!(
+            r#"<w:r><w:drawing><wp:inline><wp:extent cx="4572000" cy="2743200"/><wp:docPr id="1" name="Chart 1"/><a:graphic><a:graphicData><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="{id}"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"#
+        )
+    };
+    let body = [p("", &chart("rId20")), p("Caption", &r("Figure 1: Sales.")), p("", &chart("rId21"))].concat();
+    let rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId20" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="charts/chart1.xml"/><Relationship Id="rId21" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="charts/chart2.xml"/></Relationships>"#;
+    let columns = r#"<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart><c:plotArea><c:barChart><c:barDir val="col"/><c:ser><c:cat><c:strLit><c:ptCount val="2"/><c:pt idx="0"><c:v>Q1</c:v></c:pt><c:pt idx="1"><c:v>Q2</c:v></c:pt></c:strLit></c:cat><c:val><c:numLit><c:ptCount val="2"/><c:pt idx="0"><c:v>3</c:v></c:pt><c:pt idx="1"><c:v>5</c:v></c:pt></c:numLit></c:val></c:ser></c:barChart></c:plotArea></c:chart></c:chartSpace>"#;
+    let radar = r#"<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart><c:plotArea><c:radarChart/></c:plotArea></c:chart></c:chartSpace>"#;
+    let path = docx(
+        "charts",
+        &body,
+        &[
+            ("word/_rels/document.xml.rels", rels),
+            ("word/charts/chart1.xml", columns),
+            ("word/charts/chart2.xml", radar),
+        ],
+    );
+    let import = read_docx(&path).unwrap();
+    let figures: Vec<_> = import
+        .paper
+        .blocks
+        .iter()
+        .filter_map(|b| match &b.kind {
+            BlockKind::Figure { src, caption, .. } => {
+                Some((src.clone(), caption.iter().map(|r| r.text.as_str()).collect::<String>()))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(figures, vec![("figures/chart1.typ".to_string(), "Sales.".to_string())]);
+    let (_, source) = import.files.iter().find(|(name, _)| name == "figures/chart1.typ").unwrap();
+    assert!(String::from_utf8_lossy(source).contains("(\"Q2\", 5)"));
+    assert!(import.warnings.iter().any(|w| w.contains("charts other than")), "{:?}", import.warnings);
 }
 
 #[test]

@@ -4,7 +4,7 @@ What is not there yet, roughly in order of usefulness:
 
 1. Python: `decker-slides` on PyPI: the workflow is ready; the project owner's one-time
    PyPI setup (see [Contributing](development.md#releases)) and a first tag remain.
-2. Word documents: charts and SmartArt, EndNote citations stored apart (`EN.CITE.DATA`).
+2. Word documents: SmartArt, charts of other kinds, EndNote citations stored apart (`EN.CITE.DATA`).
 
 ## Written documents
 
