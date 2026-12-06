@@ -96,6 +96,12 @@ struct BlockSpan {
     src: Range<usize>,
     /// The number of characters of `Block::text()`.
     chars: usize,
+    /// Where the pieces of that text after the first one start (the cells
+    /// of a table, see `Block::pieces`).
+    pieces: Vec<usize>,
+    /// The number of columns of a table whose rows all have that many
+    /// cells; 0 otherwise.
+    columns: usize,
 }
 
 /// The document's source and the map from it back to the blocks.
@@ -177,7 +183,7 @@ impl<'a> Writer<'a> {
 
     /// Starts a block: what follows, while tracked, is its text.
     fn begin(&mut self, id: u64) {
-        self.blocks.push(BlockSpan { id, src: self.out.len()..self.out.len(), chars: 0 });
+        self.blocks.push(BlockSpan { id, src: self.out.len()..self.out.len(), chars: 0, pieces: vec![], columns: 0 });
         self.track = true;
         self.pos = 0;
     }
@@ -420,9 +426,10 @@ impl<'a> Writer<'a> {
     /// The caption and the end of a figure started with `#figure(`.
     fn caption(&mut self, block: &Block, caption: &[Run], label: &str) {
         let text = block.text();
-        if !text.trim().is_empty() {
+        if caption.iter().any(|r| !r.text.trim().is_empty()) {
             self.out.push_str(", caption: [");
             self.track = true;
+            self.pos = 0;
             self.runs(caption);
             self.out.push(']');
         }
@@ -531,6 +538,9 @@ impl<'a> Writer<'a> {
                 self.out.push_str(&format!(
                     "#figure(kind: table, [#block[#table(columns: {columns}, stroke: none, table.hline(),\n"
                 ));
+                // The cells are text of the block, after its caption.
+                let pieces = block.pieces();
+                let mut piece = pieces.iter().skip(1);
                 for (r, row) in rows.iter().enumerate() {
                     let is_header = *header && r == 0;
                     if is_header {
@@ -538,8 +548,16 @@ impl<'a> Writer<'a> {
                     }
                     for c in 0..columns {
                         self.out.push('[');
-                        if let Some(cell) = row.get(c) {
-                            self.runs(cell);
+                        if let (Some(cell), Some((start, len))) = (row.get(c), piece.next()) {
+                            self.track = true;
+                            self.pos = *start;
+                            if *len == 0 {
+                                // Something is drawn for the caret.
+                                self.piece("~", 0, Piece::Anchor);
+                            } else {
+                                self.runs(cell);
+                            }
+                            self.track = false;
                         }
                         self.out.push_str("], ");
                     }
@@ -547,6 +565,11 @@ impl<'a> Writer<'a> {
                 }
                 self.out.push_str(&format!("table.hline())] <{BODY_LABEL}{}>]", block.id));
                 self.caption(block, caption, label);
+                let span = self.blocks.iter_mut().rev().find(|b| b.id == block.id);
+                if let Some(span) = span {
+                    span.pieces = pieces.iter().skip(1).map(|p| p.0).collect();
+                    span.columns = if rows.iter().all(|row| row.len() == columns) { columns } else { 0 };
+                }
             }
             BlockKind::Raw { .. } if failed => self.failure(block, "Typst"),
             BlockKind::Raw { typst, .. } => {
@@ -909,6 +932,19 @@ pub struct BlockGeometry {
     /// Characters that draw nothing (a space a line break ate, the name
     /// of a citation) stand where the one before ends.
     pub lines: Vec<CharLine>,
+    /// Where the pieces of the text after the first one start: the cells
+    /// of a table, after its caption. A line holds characters of one
+    /// piece only (and, at its end, the character that closes the piece).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pieces: Vec<usize>,
+    /// For a table whose rows all have as many cells: that number (its
+    /// cells are the pieces, row by row); 0 otherwise.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub columns: usize,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 /// Where a caret stands.
@@ -962,10 +998,25 @@ impl PaperPages {
         // (not in the column, vertical distance, horizontal distance)
         let mut best: Option<((bool, f32, f32), &BlockGeometry, &CharLine)> = None;
         for block in &self.blocks {
+            // The columns of a table, as far as the text of their cells
+            // reaches: a cell takes the clicks in its column.
+            let cell = |l: &CharLine| block.pieces.iter().filter(|p| **p <= l.start).count().checked_sub(1);
+            let mut bands = vec![(f32::MAX, f32::MIN); block.columns];
+            for l in block.lines.iter().filter(|l| !l.xs.is_empty()) {
+                if let Some(k) = cell(l) {
+                    let band = &mut bands[k % block.columns.max(1)];
+                    *band = (band.0.min(l.xs[0]), band.1.max(l.xs[l.xs.len() - 1]));
+                }
+            }
             for line in block.lines.iter().filter(|l| l.page == page && !l.xs.is_empty()) {
                 let outside = column.is_some_and(|c| line.xs[0] < c[0] - 1.0 || line.xs[0] > c[1] + 1.0);
                 let dy = (line.y - y).max(y - (line.y + line.height)).max(0.0);
-                let dx = (line.xs[0] - x).max(x - line.xs[line.xs.len() - 1]).max(0.0);
+                let (mut left, mut right) = (line.xs[0], line.xs[line.xs.len() - 1]);
+                if let Some(c) = cell(line).filter(|_| block.columns > 0).map(|k| k % block.columns) {
+                    left = if c == 0 { f32::MIN } else { (bands[c - 1].1 + bands[c].0) / 2.0 };
+                    right = if c + 1 == bands.len() { f32::MAX } else { (bands[c].1 + bands[c + 1].0) / 2.0 };
+                }
+                let dx = (left - x).max(x - right).max(0.0);
                 let score = (outside, dy, dx);
                 if best.as_ref().is_none_or(|(s, _, _)| score < *s) {
                     best = Some((score, block, line));
@@ -1059,10 +1110,12 @@ impl PaperPages {
     pub fn line_edge(&self, from: TextPosition, end: bool) -> Option<TextPosition> {
         let caret = self.caret(from)?;
         let block = self.block(from.block)?;
-        let row = block
-            .lines
-            .iter()
-            .filter(|l| l.page == caret.page && (l.y - caret.y).abs() < caret.height.max(l.height) / 2.0);
+        // In a table: the line of the cell.
+        let piece = |offset: usize| block.pieces.iter().filter(|p| **p <= offset).count();
+        let here = piece(from.offset.min(block.chars));
+        let row = block.lines.iter().filter(|l| {
+            l.page == caret.page && (l.y - caret.y).abs() < caret.height.max(l.height) / 2.0 && piece(l.start) == here
+        });
         let offset = if end {
             let last = row.max_by_key(|l| l.start)?;
             let continues = block.lines.iter().any(|l| l.start == last.start + last.len());
@@ -1316,6 +1369,21 @@ impl<'a> Reader<'a> {
                 })
                 .collect();
             rects.sort_by_key(|r| r.page);
+            // A table without a caption: the caret of the caption stands
+            // under the table, where typing makes one.
+            if block.pieces.first() == Some(&1) && spots[0].is_none() {
+                if let Some(b) = bounds.iter().max_by_key(|b| b.page) {
+                    let height = spots.iter().flatten().next().map(|s| s.bottom - s.top).unwrap_or(10.0);
+                    spots[0] = Some(Spot {
+                        page: b.page,
+                        x: b.x0,
+                        right: b.x0,
+                        top: b.y1 + 2.0,
+                        bottom: b.y1 + 2.0 + height,
+                        boxed: false,
+                    });
+                }
+            }
             // A block that draws no text: the caret at the left of its box.
             if spots.iter().all(Option::is_none) {
                 if let Some(b) = bounds.iter().min_by_key(|b| b.page) {
@@ -1357,12 +1425,13 @@ impl<'a> Reader<'a> {
                 xs: vec![round(s.x)],
             };
             for (i, s) in spots.iter().flatten().enumerate() {
-                let fits = lines.last().is_some_and(|l| {
-                    l.page == s.page
-                        && l.y == round(s.top)
-                        && l.height == round(s.bottom - s.top)
-                        && round(s.x) >= *l.xs.last().unwrap_or(&0.0)
-                });
+                let fits = !block.pieces.contains(&i)
+                    && lines.last().is_some_and(|l| {
+                        l.page == s.page
+                            && l.y == round(s.top)
+                            && l.height == round(s.bottom - s.top)
+                            && round(s.x) >= *l.xs.last().unwrap_or(&0.0)
+                    });
                 if i == block.chars {
                     // The caret after the text: the end of its line, or a
                     // line without characters.
@@ -1384,7 +1453,15 @@ impl<'a> Reader<'a> {
             }
             close(&mut lines, edge);
             let page = lines.first().map(|l| l.page).or(rects.first().map(|r| r.page)).unwrap_or(0);
-            out.push(BlockGeometry { id: block.id, page, rects, chars: block.chars, lines });
+            out.push(BlockGeometry {
+                id: block.id,
+                page,
+                rects,
+                chars: block.chars,
+                lines,
+                pieces: block.pieces.clone(),
+                columns: block.columns,
+            });
         }
         out
     }
@@ -2326,6 +2403,67 @@ mod tests {
         assert!(!changes(at(2), at(5)) && !changes(at(note), at(note + 3)) && !changes(None, at(0)));
         assert!(changes(at(2), at(note)) && changes(at(note), at(formula)) && changes(at(formula), None));
         assert!(!changes(at(note), at(note + 6)), "the name inside the note is part of the note");
+    }
+
+    #[test]
+    fn the_cells_of_a_table_take_the_caret() {
+        use deck_core::model::Run;
+        let cell = |t: &str| if t.is_empty() { vec![] } else { vec![Run::plain(t)] };
+        let table = |caption: &str| BlockKind::Table {
+            rows: vec![vec![cell("Depth (cm)"), cell("Speed")], vec![cell("2"), cell("")]],
+            header: true,
+            caption: cell(caption),
+            label: String::new(),
+        };
+        let mut paper = Paper::default();
+        paper.paragraph("Before the table.");
+        let t = paper.push(table("Speeds."));
+        paper.paragraph("After the table.");
+        let pages = Engine::new().typeset_paper(&paper).unwrap();
+        assert!(pages.errors.is_empty(), "{:?}", pages.errors);
+        check_lines(&pages);
+        let block = paper.blocks.iter().find(|b| b.id == t).unwrap();
+        let geometry = pages.block(t).unwrap();
+        assert_eq!(geometry.chars, block.text().chars().count());
+        assert_eq!(geometry.pieces, vec![8, 19, 25, 27]);
+        let caret = |offset: usize| geometry.caret(offset).unwrap();
+        let (depth, speed, two, empty) = (caret(8), caret(19), caret(25), caret(27));
+        // The cells of a row on a line, the columns under each other.
+        assert!(depth.y == speed.y && speed.x > depth.x + 30.0, "{depth:?} {speed:?}");
+        assert!(two.y > depth.y + 5.0 && two.x >= depth.x && two.x < caret(18).x, "{two:?}");
+        assert!(
+            empty.y == two.y && empty.x >= speed.x - 0.5 && empty.x <= caret(24).x,
+            "an empty cell has its caret: {empty:?}"
+        );
+        // The end of a cell is not the start of the next one.
+        assert!(caret(18).x > depth.x + 30.0 && caret(18).x < speed.x);
+        let at = |x: f32, y: f32| pages.hit(0, f64::from(x), f64::from(y)).unwrap();
+        let middle = |c: Caret| c.y + c.height / 2.0;
+        // A click in the empty cell, and in the blank of a cell on the left of it.
+        assert_eq!(at(empty.x + 10.0, middle(empty)), TextPosition { block: t, offset: 27 });
+        assert_eq!(at(speed.x - 8.0, middle(two)), TextPosition { block: t, offset: 26 });
+        assert_eq!(at(depth.x + 1.0, middle(depth)), TextPosition { block: t, offset: 8 });
+        // Home and End stay in the cell; the arrows go down the column.
+        let position = |offset: usize| TextPosition { block: t, offset };
+        assert_eq!(pages.line_edge(position(10), true), Some(position(18)));
+        assert_eq!(pages.line_edge(position(21), false), Some(position(19)));
+        assert_eq!(pages.vertical(position(19), None, true, &|_| true), Some(position(27)));
+        assert_eq!(pages.vertical(position(27), None, false, &|_| true), Some(position(21)));
+        // Without a caption, its caret stands under the table.
+        let mut paper = Paper::default();
+        let t = paper.push(table(""));
+        let pages = Engine::new().typeset_paper(&paper).unwrap();
+        check_lines(&pages);
+        let geometry = pages.block(t).unwrap();
+        assert_eq!(geometry.pieces[0], 1);
+        let (caption, first, last) =
+            (geometry.caret(0).unwrap(), geometry.caret(1).unwrap(), geometry.caret(18).unwrap());
+        assert!(caption.y > last.y + last.height - 1.0, "{caption:?} {last:?}");
+        assert!(first.y < last.y);
+        assert_eq!(
+            pages.hit(0, f64::from(first.x + 2.0), f64::from(first.y + 3.0)),
+            Some(TextPosition { block: t, offset: 1 })
+        );
     }
 
     #[test]

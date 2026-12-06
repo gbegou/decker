@@ -225,6 +225,11 @@ pub enum Op {
         from: Pos,
         to: Pos,
     },
+    /// Tab in a cell of a table: to the next cell, or the one before.
+    Cell {
+        at: Pos,
+        back: bool,
+    },
     Backspace {
         at: Pos,
     },
@@ -632,6 +637,16 @@ impl PaperState {
             Op::Insert { path: Some(path), .. } | Op::Figure { path: Some(path), .. } => Some(self.adopt(path)?),
             _ => None,
         };
+        if let Op::Cell { at, back } = &op {
+            // To a cell that is there: the caret moves, nothing is edited.
+            let mut probe = self.paper()?.clone();
+            let to = probe.next_cell(*at, *back);
+            if probe.blocks.len() == self.paper()?.blocks.len()
+                && probe.len_of(at.block) == self.paper()?.len_of(at.block)
+            {
+                return Ok((Some(to), None, None));
+            }
+        }
         self.checkpoint(&label, merge);
         if label.is_empty() {
             self.last_edit = None;
@@ -648,6 +663,7 @@ impl PaperState {
                 let at = if from == to { from } else { paper.delete_range(from, to) };
                 out.0 = Some(paper.split_block(at));
             }
+            Op::Cell { at, back } => out.0 = Some(paper.next_cell(at, back)),
             Op::Backspace { at } => {
                 // At the start of a caption there is nothing to join: the caret stays.
                 let caption = paper
@@ -753,7 +769,17 @@ impl PaperState {
                 if let Some(BlockKind::Table { rows: r, header: h, .. }) =
                     paper.blocks.iter_mut().find(|b| b.id == block).map(|b| &mut b.kind)
                 {
-                    *r = rows.into_iter().map(|row| row.into_iter().map(|c| vec![Run::plain(c)]).collect()).collect();
+                    // A cell whose text stays keeps its styles.
+                    let old = std::mem::take(r);
+                    let cell = |i: usize, j: usize, text: String| match old.get(i).and_then(|row| row.get(j)) {
+                        Some(cell) if runs_text(cell) == text => cell.clone(),
+                        _ => vec![Run::plain(text)],
+                    };
+                    *r = rows
+                        .into_iter()
+                        .enumerate()
+                        .map(|(i, row)| row.into_iter().enumerate().map(|(j, text)| cell(i, j, text)).collect())
+                        .collect();
                     *h = header;
                 }
                 out.2 = Some(block);
@@ -1018,7 +1044,11 @@ impl PaperState {
             let runs = match &mut block.kind {
                 BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => runs,
                 BlockKind::Paragraph(p) => &mut p.runs,
-                BlockKind::Figure { caption, .. } | BlockKind::Table { caption, .. } => caption,
+                BlockKind::Figure { caption, .. } => caption,
+                BlockKind::Table { rows, caption, .. } => {
+                    rows.iter_mut().flatten().flatten().for_each(|r| fix(&mut r.text));
+                    caption
+                }
                 _ => continue,
             };
             runs.iter_mut().for_each(|r| fix(&mut r.text));
@@ -1796,6 +1826,56 @@ mod tests {
 
     fn first_text(s: &PaperState) -> u64 {
         s.paper.as_ref().unwrap().blocks.iter().find(|b| matches!(b.kind, BlockKind::Paragraph(_))).unwrap().id
+    }
+
+    #[test]
+    fn typing_and_moving_in_the_cells_of_a_table() {
+        let mut s = state();
+        let p = first_text(&s);
+        let (_, _, table) = s.apply(Op::Insert { after: Some(p), what: "table".into(), path: None }).unwrap();
+        let table = table.unwrap();
+        s.dirty = false;
+        let text = |s: &PaperState| s.paper.as_ref().unwrap().block(table).unwrap().text();
+        let cells = text(&s).chars().filter(|c| *c == '\t' || *c == '\n').count();
+        let first = s.paper.as_ref().unwrap().block(table).unwrap().cell_piece(0, 0).unwrap();
+        let at = Pos::new(table, first.0 + first.1);
+        // Tab to a cell that is there moves the caret: nothing to save, nothing to undo.
+        let undo = s.undo.len();
+        let (next, ..) = s.apply(Op::Cell { at, back: false }).unwrap();
+        let next = next.unwrap();
+        assert!(next.offset > at.offset && !s.dirty && s.undo.len() == undo);
+        let (back, ..) = s.apply(Op::Cell { at: next, back: true }).unwrap();
+        assert_eq!(back, Some(at));
+        // Typing goes in the cell; the view gives the rows.
+        let (after, ..) = s.apply(Op::Type { from: next, to: next, text: "x".into() }).unwrap();
+        assert_eq!(after, Some(Pos::new(table, next.offset + 1)));
+        assert!(s.dirty);
+        let view = s.view(&[], true);
+        let info = view.blocks.iter().find(|b| b.id == table).unwrap();
+        assert!(info.rows[0][1].ends_with('x'), "{:?}", info.rows);
+        let geometry = info.geometry.as_ref().unwrap();
+        assert_eq!(geometry.pieces.len(), cells);
+        assert_eq!(geometry.chars, text(&s).chars().count());
+        // Tab after the last cell makes a row, which undo takes back.
+        let end = Pos::new(table, geometry.chars);
+        let undo = s.undo.len();
+        s.apply(Op::Cell { at: end, back: false }).unwrap();
+        assert_eq!(s.undo.len(), undo + 1);
+        assert!(text(&s).chars().count() > end.offset);
+        s.undo(false).unwrap();
+        assert_eq!(text(&s).chars().count(), end.offset);
+        // The panel's cells keep the styles of those whose text stays.
+        s.apply(Op::Style {
+            from: Pos::new(table, next.offset),
+            to: Pos::new(table, next.offset + 1),
+            change: StyleChange { bold: Some(true), ..Default::default() },
+        })
+        .unwrap();
+        let mut rows = s.view(&[], true).blocks.iter().find(|b| b.id == table).unwrap().rows.clone();
+        rows[0][0] = "changed".into();
+        s.apply(Op::Table { block: table, rows, header: true }).unwrap();
+        let BlockKind::Table { rows, .. } = &s.paper.as_ref().unwrap().block(table).unwrap().kind else { panic!() };
+        assert!(rows[0][0][0].text == "changed" && rows[0][1].iter().any(|r| r.bold && r.text == "x"), "{rows:?}");
     }
 
     #[test]

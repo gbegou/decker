@@ -192,15 +192,78 @@ fn runs_text(runs: &[Run]) -> String {
 impl Block {
     /// The text a caret moves in: the runs' text for headings, paragraphs
     /// and list items, the source of an equation or of raw markup, the
-    /// caption of a figure or a table.
+    /// caption of a figure. A table's is its caption, then its cells row
+    /// by row: a line break before each row, a tab between two cells (see
+    /// [`Block::pieces`]).
     pub fn text(&self) -> String {
         match &self.kind {
             BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => runs_text(runs),
             BlockKind::Paragraph(p) => p.text(),
             BlockKind::Equation { source, .. } => source.clone(),
-            BlockKind::Figure { caption, .. } | BlockKind::Table { caption, .. } => runs_text(caption),
+            BlockKind::Figure { caption, .. } => runs_text(caption),
+            BlockKind::Table { rows, caption, .. } => {
+                let mut text = runs_text(caption);
+                for row in rows {
+                    for (c, cell) in row.iter().enumerate() {
+                        text.push(if c == 0 { '\n' } else { '\t' });
+                        cell.iter().for_each(|r| text.push_str(&r.text));
+                    }
+                }
+                text
+            }
             BlockKind::Raw { typst, .. } => typst.clone(),
         }
+    }
+
+    /// The pieces of the block's text, each as where it starts in
+    /// [`Block::text`] and its length in characters: one for most blocks;
+    /// for a table its caption, then each cell. Between two pieces stands
+    /// one character that belongs to none: text is never typed across it.
+    pub fn pieces(&self) -> Vec<(usize, usize)> {
+        let len = |runs: &[Run]| runs.iter().map(|r| r.text.chars().count()).sum::<usize>();
+        match &self.kind {
+            BlockKind::Table { rows, caption, .. } => {
+                let mut out = vec![(0, len(caption))];
+                let mut at = out[0].1;
+                for cell in rows.iter().flatten() {
+                    out.push((at + 1, len(cell)));
+                    at += 1 + len(cell);
+                }
+                out
+            }
+            _ => vec![(0, self.text().chars().count())],
+        }
+    }
+
+    /// The piece of [`Block::pieces`] that holds `offset`: its index, its
+    /// start and its length.
+    pub fn piece_at(&self, offset: usize) -> (usize, usize, usize) {
+        let pieces = self.pieces();
+        let k = pieces.iter().rposition(|(start, _)| *start <= offset).unwrap_or(0);
+        (k, pieces[k].0, pieces[k].1)
+    }
+
+    /// For a place in a cell of a table: its row and its column.
+    pub fn cell_at(&self, offset: usize) -> Option<(usize, usize)> {
+        let BlockKind::Table { rows, .. } = &self.kind else { return None };
+        let mut k = self.piece_at(offset).0.checked_sub(1)?;
+        for (r, row) in rows.iter().enumerate() {
+            if k < row.len() {
+                return Some((r, k));
+            }
+            k -= row.len();
+        }
+        None
+    }
+
+    /// Where the text of a table's cell starts, and its length.
+    pub fn cell_piece(&self, row: usize, column: usize) -> Option<(usize, usize)> {
+        let BlockKind::Table { rows, .. } = &self.kind else { return None };
+        if column >= rows.get(row)?.len() {
+            return None;
+        }
+        let k = rows[..row].iter().map(Vec::len).sum::<usize>() + column;
+        self.pieces().get(k + 1).copied()
     }
 
     /// The runs of that text, when the block has styled text.

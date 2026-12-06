@@ -190,7 +190,9 @@ class Paper(Editor):
             r = g["rects"][0]
             page, x, y = r["page"], r["x"] + r["width"] / 2, r["y"] + r["height"] / 2
         else:
-            line = [l for l in g["lines"] if l["start"] <= offset <= l["start"] + len(l["xs"]) - 1][0]
+            # The line the place starts, rather than the one it ends (as the caret does).
+            lines = [l for l in g["lines"] if l["start"] <= offset <= l["start"] + len(l["xs"]) - 1]
+            line = ([l for l in lines if offset < l["start"] + len(l["xs"]) - 1] or lines)[0]
             page, x, y = line["page"], line["xs"][offset - line["start"]], line["y"] + line["height"] / 2
         return self.s.js("""const el = document.querySelectorAll('.page')[arguments[0]];
             el.scrollIntoView({block: 'nearest'});

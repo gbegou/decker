@@ -15,6 +15,7 @@ import decker_app  # noqa: E402
 from decker_app import CTRL, SHIFT  # noqa: E402
 
 APP = os.environ.get("DECKER_APP", str(ROOT / "target" / "debug" / "deck-app"))
+TAB = "\ue004"
 LEFT, RIGHT, END, HOME, ENTER, BACKSPACE = "", "", "", "", "", ""
 
 
@@ -117,9 +118,10 @@ class Writing(PaperTest):
                          (2, "Pasted title", "Some text here."))
         self.assertEqual(blocks[5]["rows"], [["a", "b"], ["1", "2"]])
         self.assertEqual(len(p.blocks()), count + 7)
-        # A selected table is copied whole, and pasted after itself.
+        # A selected table (Escape, from its text) is copied whole, and pasted after itself.
         table = first + 6
-        p.click_text(table)
+        p.click_text(table, 1)
+        p.keys("\ue00c")
         p.chord(CTRL, "c")
         p.settle(0.5)
         self.assertEqual(p.s.call("clipboard_text"), "a\tb\n1\t2")
@@ -135,39 +137,72 @@ class Writing(PaperTest):
     def test_typing_in_a_caption(self):
         p = self.p
         table = self.index("table")
-        caption = self.text(table)
-        self.assertEqual(caption, "Measured speeds.")
+        caption = lambda: p.blocks()[table]["caption"]
+        self.assertEqual(caption(), "Measured speeds.")
         count = len(p.blocks())
         # A click on the caption puts the caret in it: typing goes there.
         p.click_text(table, 8)
         self.assertEqual(p.s.js("return document.querySelectorAll('.caret-mark').length"), 1)
         self.assertEqual(p.s.js("return document.querySelectorAll('.block-mark').length"), 0)
         p.type(" wave")
-        self.assertEqual(self.text(table), "Measured wave speeds.")
+        self.assertEqual(caption(), "Measured wave speeds.")
         # Arrows move in it, Shift selects, Ctrl+I styles.
         p.keys(HOME)
         p.chord(SHIFT, RIGHT)
         p.type("m")
-        self.assertEqual(self.text(table), "measured wave speeds.")
+        self.assertEqual(caption(), "measured wave speeds.")
         p.click_text(table, 3, clicks=2)
         p.chord(CTRL, "i")
         self.assertIn("*measured*", (lambda: (p.chord(CTRL, "s"), (self.dir / "paper.md").read_text())[1])())
         # Backspace at its start leaves it as it is; Enter goes on in a paragraph after the table.
         p.keys(HOME, BACKSPACE)
-        self.assertEqual((self.text(table), len(p.blocks())), ("measured wave speeds.", count))
+        self.assertEqual((caption(), len(p.blocks())), ("measured wave speeds.", count))
         p.keys(ENTER)
         p.type("After.")
         blocks = p.blocks()
         self.assertEqual((len(blocks), blocks[table + 1]["kind"], self.text(table + 1)), (count + 1, "paragraph", "After."))
-        # A click on the table itself still selects it.
-        g = blocks[table]["geometry"]
-        r, line = g["rects"][0], g["lines"][0]
-        y = r["y"] + r["height"] - 6 if line["y"] < r["y"] + r["height"] / 2 else r["y"] + 6
-        x, y = p.s.js("""const el = document.querySelectorAll('.page')[arguments[0]];
-            const b = el.getBoundingClientRect(), vb = el.querySelector('svg').viewBox.baseVal;
-            return [b.left + arguments[1] / vb.width * b.width, b.top + arguments[2] / vb.height * b.height];""",
-                      r["page"], r["x"] + r["width"] / 2, y)
-        p.pointer(x, y)
+
+    def test_typing_in_the_cells_of_a_table(self):
+        p = self.p
+        table = self.index("table")
+        rows = lambda: p.blocks()[table]["rows"]
+        self.assertEqual(self.text(table), "Measured speeds.\nDepth (cm)\tSpeed (m/s)\n2\t0.44\n10\t0.99")
+        # A click in a cell puts the caret there.
+        p.click_text(table, 41)
+        self.assertEqual(p.s.js("return document.querySelectorAll('.caret-mark').length"), 1)
+        self.assertEqual(p.s.js("return document.querySelectorAll('.block-mark').length"), 0)
+        p.type("5")
+        self.assertEqual(rows()[1], ["25", "0.44"])
+        # Backspace stays in the cell; Tab goes to the next one, and makes a row after the last.
+        p.keys(HOME, BACKSPACE, END)
+        self.assertEqual(rows()[1], ["25", "0.44"])
+        p.keys(TAB)
+        p.type("1")
+        p.keys(TAB, TAB, TAB)
+        p.type("20")
+        p.keys(TAB)
+        p.type("1.4")
+        self.assertEqual(rows(), [["Depth (cm)", "Speed (m/s)"], ["25", "0.441"], ["10", "0.99"], ["20", "1.4"]])
+        # Shift+Tab goes back; Enter goes down the column.
+        p.chord(SHIFT, TAB)
+        p.type("0")
+        p.click_text(table, 17)
+        p.keys(ENTER)
+        p.type("!")
+        self.assertEqual([r[0] for r in rows()], ["Depth (cm)", "25!", "10", "200"])
+        # Undo takes the typing back, cell by cell.
+        p.chord(CTRL, "z")
+        self.assertEqual(rows()[1][0], "25")
+        # Styles apply in a cell, and the table is saved as it was typed.
+        p.click_text(table, 19, clicks=2)
+        p.chord(CTRL, "b")
+        p.chord(CTRL, "s")
+        saved = (self.dir / "paper.md").read_text()
+        self.assertIn("**Depth**", saved)
+        self.assertIn("| 200", saved)
+        self.assertEqual(p.blocks()[table]["caption"], "Measured speeds.")
+        # Escape selects the table itself.
+        p.keys("\ue00c")
         self.assertEqual(p.s.js("return document.querySelectorAll('.block-mark').length"), 1)
 
     def test_blocks_layout_and_saving(self):

@@ -41,8 +41,9 @@ export, the Word export with editable equations, layouts to and from LaTeX and T
 
 Drawings are made and edited from the document, with the tools of the slides.
 
-Next in the editor: typing in table cells on the page (captions are done), then the preview
-with LaTeX.
+Captions and the cells of tables are typed on the page.
+
+Next in the editor: the preview with LaTeX.
 
 Stages, each merged when it works:
 

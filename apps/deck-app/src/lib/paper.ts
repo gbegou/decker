@@ -10,7 +10,8 @@ export interface Pos { block: number; offset: number }
 
 export interface PageRect { page: number; x: number; y: number; width: number; height: number }
 export interface CharLine { page: number; start: number; y: number; height: number; xs: number[] }
-export interface BlockGeometry { id: number; page: number; rects: PageRect[]; chars: number; lines: CharLine[] }
+/** `pieces`: where the pieces of the text after the first start (the cells of a table, after its caption). */
+export interface BlockGeometry { id: number; page: number; rects: PageRect[]; chars: number; lines: CharLine[]; pieces?: number[] }
 export interface PaperPage { width: number; height: number; hash: string; columns: [number, number][]; svg: string | null }
 
 export type BlockKindName = "heading" | "paragraph" | "list_item" | "equation" | "figure" | "table" | "raw";
@@ -104,6 +105,7 @@ export interface StyleChange { toggle_bold?: boolean; toggle_italic?: boolean; b
 export type Op =
   | { op: "type"; from: Pos; to: Pos; text: string }
   | { op: "enter"; from: Pos; to: Pos }
+  | { op: "cell"; at: Pos; back: boolean }
   | { op: "backspace"; at: Pos }
   | { op: "delete_forward"; at: Pos }
   | { op: "kind"; blocks: number[]; kind: Kind }

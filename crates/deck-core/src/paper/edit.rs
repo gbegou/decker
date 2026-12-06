@@ -56,6 +56,81 @@ fn body(kind: &mut BlockKind) -> Body<'_> {
     }
 }
 
+/// The runs of the piece of a block's text that holds `offset` (see
+/// [`Block::pieces`]), with the offset in them; none for a source.
+fn runs_at(block: &mut Block, offset: usize) -> Option<(&mut Vec<Run>, usize)> {
+    let (k, start, len) = block.piece_at(offset);
+    let local = offset.saturating_sub(start).min(len);
+    if matches!(block.kind, BlockKind::Table { .. }) {
+        let BlockKind::Table { rows, caption, .. } = &mut block.kind else { return None };
+        return match k {
+            0 => Some((caption, local)),
+            _ => rows.iter_mut().flatten().nth(k - 1).map(|cell| (cell, local)),
+        };
+    }
+    match body(&mut block.kind) {
+        Body::Runs(runs) => Some((runs, local)),
+        Body::Source(_) => None,
+    }
+}
+
+/// The runs of piece `k` of a block's text.
+fn piece_runs(block: &Block, k: usize) -> Option<&[Run]> {
+    match &block.kind {
+        BlockKind::Table { rows, .. } if k > 0 => rows.iter().flatten().nth(k - 1).map(Vec::as_slice),
+        _ => block.runs(),
+    }
+}
+
+/// Calls `f` with the part of each piece of a block's styled text that
+/// lies between two offsets of its text: the runs and the offsets in them.
+fn each_part(block: &mut Block, from: usize, to: usize, mut f: impl FnMut(&mut Vec<Run>, usize, usize)) {
+    let pieces = block.pieces();
+    let mut part = |runs: &mut Vec<Run>, (start, len): (usize, usize)| {
+        let (x, y) = (from.saturating_sub(start).min(len), to.saturating_sub(start).min(len));
+        if x < y {
+            f(runs, x, y);
+        }
+    };
+    match &mut block.kind {
+        BlockKind::Table { rows, caption, .. } => {
+            part(caption, pieces[0]);
+            for (cell, piece) in rows.iter_mut().flatten().zip(pieces.into_iter().skip(1)) {
+                part(cell, piece);
+            }
+        }
+        kind => {
+            if let Body::Runs(runs) = body(kind) {
+                part(runs, pieces[0]);
+            }
+        }
+    }
+}
+
+/// Removes the text of a block between two offsets; what stands between
+/// two cells of a table stays.
+fn cut(block: &mut Block, from: usize, to: usize) {
+    if let Body::Source(source) = body(&mut block.kind) {
+        let (x, y) = (byte_at(source, from), byte_at(source, to));
+        source.replace_range(x..y, "");
+        return;
+    }
+    each_part(block, from, to, |runs, x, y| {
+        with_runs(runs, |p| text::delete(p, x, y));
+    });
+}
+
+/// A copied block as lines of text, for the cells of a table.
+fn lines_of(kind: &BlockKind) -> String {
+    match kind {
+        BlockKind::Table { rows, .. } => {
+            let cell = |c: &Vec<Run>| c.iter().map(|r| r.text.as_str()).collect::<String>();
+            rows.iter().map(|row| row.iter().map(cell).collect::<Vec<_>>().join("\t")).collect::<Vec<_>>().join("\n")
+        }
+        kind => Block { id: 0, kind: kind.clone() }.text(),
+    }
+}
+
 /// Text that flows from one block into the next: Backspace at its start
 /// joins it to the block before.
 fn flows(kind: &BlockKind) -> bool {
@@ -172,6 +247,9 @@ impl Paper {
     /// Inserts typed or pasted text; a line break ends the block as Enter
     /// does. Returns the place after it.
     pub fn insert_text(&mut self, at: Pos, text: &str) -> Pos {
+        if self.block(at.block).is_some_and(|b| b.cell_at(at.offset).is_some()) {
+            return self.insert_cells(at, text);
+        }
         let mut at = at;
         for (k, line) in text.replace("\r\n", "\n").replace('\r', "\n").split('\n').enumerate() {
             if k > 0 {
@@ -182,23 +260,73 @@ impl Paper {
                 at.offset = offset;
                 continue;
             }
-            match body(&mut self.blocks[i].kind) {
-                Body::Runs(runs) => {
-                    with_runs(runs, |p| text::insert(p, offset, line));
-                }
-                Body::Source(source) => source.insert_str(byte_at(source, offset), line),
+            if let Some((runs, local)) = runs_at(&mut self.blocks[i], offset) {
+                with_runs(runs, |p| text::insert(p, local, line));
+            } else if let Body::Source(source) = body(&mut self.blocks[i].kind) {
+                source.insert_str(byte_at(source, offset), line);
             }
             at.offset = offset + line.chars().count();
         }
         at
     }
 
+    /// Text typed or pasted in a cell of a table. Tabs and line breaks,
+    /// as a spreadsheet copies them, lead to the cells on the right and
+    /// below, where the text is added; rows are added for lines past the
+    /// last one, and what is past the last column is left out.
+    fn insert_cells(&mut self, at: Pos, text: &str) -> Pos {
+        let Some((i, offset)) = self.clamp(at) else { return at };
+        let Some((row0, column0)) = self.blocks[i].cell_at(offset) else { return at };
+        let text = text.replace("\r\n", "\n").replace('\r', "\n");
+        // A copied range of cells ends with a line break.
+        let lines: Vec<&str> =
+            text.strip_suffix('\n').filter(|t| t.contains(['\n', '\t'])).unwrap_or(&text).split('\n').collect();
+        let mut end = offset;
+        for (k, line) in lines.into_iter().enumerate() {
+            let row = row0 + k;
+            if let BlockKind::Table { rows, .. } = &mut self.blocks[i].kind {
+                if row >= rows.len() {
+                    let columns = rows.iter().map(Vec::len).max().unwrap_or(1);
+                    rows.push(vec![vec![]; columns]);
+                }
+            }
+            for (j, part) in line.split('\t').enumerate() {
+                let target = if k == 0 && j == 0 {
+                    Some(offset)
+                } else {
+                    self.blocks[i].cell_piece(row, column0 + j).map(|(start, len)| start + len)
+                };
+                let Some(target) = target else { continue };
+                if !part.is_empty() {
+                    if let Some((runs, local)) = runs_at(&mut self.blocks[i], target) {
+                        with_runs(runs, |p| text::insert(p, local, part));
+                    }
+                }
+                end = target + part.chars().count();
+            }
+        }
+        Pos::new(at.block, end)
+    }
+
     /// Enter: ends the block at `at` and starts the next one. A paragraph
     /// or a list item is split; a heading is followed by a paragraph; an
     /// empty list item leaves the list; an equation's source takes a line
-    /// break. Returns where the caret goes.
+    /// break; in a cell of a table the caret goes to the cell below, a row
+    /// being added after the last one. Returns where the caret goes.
     pub fn split_block(&mut self, at: Pos) -> Pos {
         let Some((i, offset)) = self.clamp(at) else { return at };
+        if let Some((row, column)) = self.blocks[i].cell_at(offset) {
+            // In a table: to the cell below, in a new row after the last one.
+            if let BlockKind::Table { rows, .. } = &mut self.blocks[i].kind {
+                if row + 1 >= rows.len() {
+                    let columns = rows.iter().map(Vec::len).max().unwrap_or(1);
+                    rows.push(vec![vec![]; columns]);
+                }
+            }
+            let block = &self.blocks[i];
+            let below = block.cell_piece(row + 1, column).or_else(|| block.cell_piece(row + 1, 0));
+            return below.map(|(start, len)| Pos::new(at.block, start + len)).unwrap_or(at);
+        }
         let id = self.new_id();
         let total = self.blocks[i].text().chars().count();
         let (new, before) = match &mut self.blocks[i].kind {
@@ -241,20 +369,35 @@ impl Paper {
         Pos::new(id, 0)
     }
 
+    /// Tab in a cell of a table: the end of the next cell (the one before
+    /// for `back`), in a new row after the last cell. Elsewhere, `at`.
+    pub fn next_cell(&mut self, at: Pos, back: bool) -> Pos {
+        let Some((i, offset)) = self.clamp(at) else { return at };
+        let Some((row, column)) = self.blocks[i].cell_at(offset) else { return at };
+        let BlockKind::Table { rows, .. } = &mut self.blocks[i].kind else { return at };
+        let (row, column) = if back {
+            match (row, column) {
+                (0, 0) => return at,
+                (_, 0) => (row - 1, rows[row - 1].len().saturating_sub(1)),
+                _ => (row, column - 1),
+            }
+        } else if column + 1 < rows[row].len() {
+            (row, column + 1)
+        } else {
+            if row + 1 >= rows.len() {
+                let columns = rows.iter().map(Vec::len).max().unwrap_or(1);
+                rows.push(vec![vec![]; columns]);
+            }
+            (row + 1, 0)
+        };
+        self.blocks[i].cell_piece(row, column).map(|(start, len)| Pos::new(at.block, start + len)).unwrap_or(at)
+    }
+
     /// Deletes the text between two places, joining their blocks when
     /// both are running text. Returns where the caret goes.
     pub fn delete_range(&mut self, a: Pos, b: Pos) -> Pos {
         let (from, to) = self.ordered(a, b);
         let (Some((i, start)), Some((j, end))) = (self.clamp(from), self.clamp(to)) else { return from };
-        let cut = |block: &mut Block, from: usize, to: usize| match body(&mut block.kind) {
-            Body::Runs(runs) => {
-                with_runs(runs, |p| text::delete(p, from, to));
-            }
-            Body::Source(source) => {
-                let (x, y) = (byte_at(source, from), byte_at(source, to));
-                source.replace_range(x..y, "");
-            }
-        };
         if i == j {
             cut(&mut self.blocks[i], start, end);
             return Pos::new(from.block, start);
@@ -282,6 +425,10 @@ impl Paper {
     pub fn backspace(&mut self, at: Pos) -> Pos {
         let Some((i, offset)) = self.clamp(at) else { return at };
         if offset > 0 {
+            // At the start of a cell of a table: nothing to delete.
+            if self.blocks[i].piece_at(offset).1 == offset {
+                return at;
+            }
             return self.delete_range(Pos::new(at.block, offset - 1), Pos::new(at.block, offset));
         }
         // At the start of a block: first undo what makes it special.
@@ -319,6 +466,11 @@ impl Paper {
     pub fn delete_forward(&mut self, at: Pos) -> Pos {
         let Some((i, offset)) = self.clamp(at) else { return at };
         if offset < self.blocks[i].text().chars().count() {
+            // At the end of a cell of a table: nothing to delete.
+            let (_, start, len) = self.blocks[i].piece_at(offset);
+            if offset == start + len {
+                return at;
+            }
             return self.delete_range(Pos::new(at.block, offset), Pos::new(at.block, offset + 1));
         }
         if i + 1 >= self.blocks.len() {
@@ -387,14 +539,12 @@ impl Paper {
         for k in i..=j {
             let total = self.blocks[k].text().chars().count();
             let (x, y) = (if k == i { start } else { 0 }, if k == j { end } else { total });
-            if let Body::Runs(runs) = body(&mut self.blocks[k].kind) {
-                if x < y {
-                    with_runs(runs, |p| {
-                        text::apply_style(p, x, y, change);
-                        text::normalize(p);
-                    });
-                }
-            }
+            each_part(&mut self.blocks[k], x, y, |runs, x, y| {
+                with_runs(runs, |p| {
+                    text::apply_style(p, x, y, change);
+                    text::normalize(p);
+                });
+            });
         }
     }
 
@@ -403,8 +553,10 @@ impl Paper {
         let (from, to) = self.ordered(a, b);
         let Some((i, start)) = self.clamp(from) else { return StyleInfo::default() };
         let end = if to.block == from.block { to.offset } else { usize::MAX };
-        let runs = self.blocks[i].runs().map(<[Run]>::to_vec).unwrap_or_default();
-        let end = end.min(runs_len(&runs));
+        // Of the piece the selection starts in: a cell of a table, its caption.
+        let (k, first, len) = self.blocks[i].piece_at(start);
+        let runs = piece_runs(&self.blocks[i], k).map(<[Run]>::to_vec).unwrap_or_default();
+        let (start, end) = (start - first, end.saturating_sub(first).min(len));
         text::style_info(&[Paragraph { runs, ..Default::default() }], start, end.max(start))
     }
 
@@ -482,8 +634,8 @@ impl Paper {
         }
     }
 
-    /// Where `query` occurs in the text of the blocks (formulas, captions
-    /// and raw markup included), in the order of the document. Occurrences
+    /// Where `query` occurs in the text of the blocks (formulas, captions,
+    /// the cells of tables and raw markup included), in the order of the document. Occurrences
     /// do not overlap.
     pub fn find(&self, query: &str, case: bool) -> Vec<Found> {
         let fold = |c: char| if case { c } else { c.to_lowercase().next().unwrap_or(c) };
@@ -494,13 +646,16 @@ impl Paper {
         }
         for block in &self.blocks {
             let text: Vec<char> = block.text().chars().map(fold).collect();
-            let mut i = 0;
-            while i + needle.len() <= text.len() {
-                if text[i..i + needle.len()] == needle[..] {
-                    out.push(Found { block: block.id, start: i, end: i + needle.len() });
-                    i += needle.len();
-                } else {
-                    i += 1;
+            // In a table: in its caption, then in each cell.
+            for (start, len) in block.pieces() {
+                let mut i = start;
+                while i + needle.len() <= start + len {
+                    if text[i..i + needle.len()] == needle[..] {
+                        out.push(Found { block: block.id, start: i, end: i + needle.len() });
+                        i += needle.len();
+                    } else {
+                        i += 1;
+                    }
                 }
             }
         }
@@ -521,11 +676,10 @@ impl Paper {
         for f in found.iter().rev() {
             let Some(i) = self.index_of(f.block) else { continue };
             // Typed after the first character replaced, the new text takes its style.
-            match body(&mut self.blocks[i].kind) {
-                Body::Runs(runs) => {
-                    with_runs(runs, |p| text::insert(p, f.start + 1, &line));
-                }
-                Body::Source(source) => source.insert_str(byte_at(source, f.start + 1), &line),
+            if let Some((runs, local)) = runs_at(&mut self.blocks[i], f.start + 1) {
+                with_runs(runs, |p| text::insert(p, local, &line));
+            } else if let Body::Source(source) = body(&mut self.blocks[i].kind) {
+                source.insert_str(byte_at(source, f.start + 1), &line);
             }
             self.delete_range(Pos::new(f.block, f.start + 1 + added), Pos::new(f.block, f.end + added));
             self.delete_range(Pos::new(f.block, f.start), Pos::new(f.block, f.start + 1));
@@ -602,6 +756,17 @@ impl Paper {
             if !flows(&block.kind) && x == 0 && y >= total && i != j {
                 return block.kind.clone();
             }
+            if matches!(block.kind, BlockKind::Table { .. }) {
+                // Of a table: the text of a cell with its styles, or the
+                // text of several as a spreadsheet takes it.
+                let y = y.min(total);
+                let (k, start, len) = block.piece_at(x);
+                let runs = match piece_runs(block, k) {
+                    Some(runs) if y <= start + len => slice_runs(runs, x - start, y - start),
+                    _ => vec![Run::plain(block.text().chars().skip(x).take(y.saturating_sub(x)).collect::<String>())],
+                };
+                return BlockKind::Paragraph(Paragraph { runs, ..Default::default() });
+            }
             match block.runs() {
                 Some(runs) if flows(&block.kind) => {
                     let mut kind = block.kind.clone();
@@ -635,6 +800,22 @@ impl Paper {
         let Some((i, offset)) = self.clamp(at) else { return at };
         if blocks.is_empty() {
             return Pos::new(at.block, offset);
+        }
+        if self.blocks[i].cell_at(offset).is_some() {
+            // In a cell of a table: one line of text with its styles, or
+            // the text of what was copied, over the cells.
+            let pasted = kind_runs(&blocks[0]);
+            if blocks.len() == 1 && flows(&blocks[0]) && !pasted.iter().any(|r| r.text.contains(['\n', '\t'])) {
+                let n = runs_len(&pasted);
+                if let Some((runs, local)) = runs_at(&mut self.blocks[i], offset) {
+                    let tail = split_runs(runs, local);
+                    join_runs(runs, pasted);
+                    join_runs(runs, tail);
+                }
+                return Pos::new(at.block, offset + n);
+            }
+            let text = blocks.iter().map(lines_of).collect::<Vec<_>>().join("\n");
+            return self.insert_cells(Pos::new(at.block, offset), &text);
         }
         // Labels stay unique: a pasted copy takes a free one of its family.
         let mut taken: Vec<String> = self.labels().into_iter().map(str::to_string).collect();
@@ -757,6 +938,101 @@ mod tests {
         let a = p.paragraph("First paragraph.");
         let b = p.paragraph("Second one.");
         (p, h, a, b)
+    }
+
+    /// A table of two columns and two rows, with a caption.
+    fn table(p: &mut Paper) -> u64 {
+        let cell = |t: &str| if t.is_empty() { vec![] } else { vec![Run::plain(t)] };
+        p.push(BlockKind::Table {
+            rows: vec![vec![cell("Depth"), cell("Speed")], vec![cell("2"), cell("")]],
+            header: true,
+            caption: vec![Run::plain("Speeds.")],
+            label: String::new(),
+        })
+    }
+
+    #[test]
+    fn the_cells_of_a_table_are_text() {
+        let (mut p, _, a, _) = paper();
+        let t = table(&mut p);
+        let text = |p: &Paper| p.block(t).unwrap().text();
+        assert_eq!(text(&p), "Speeds.\nDepth\tSpeed\n2\t");
+        let block = p.block(t).unwrap();
+        assert_eq!(block.pieces(), vec![(0, 7), (8, 5), (14, 5), (20, 1), (22, 0)]);
+        assert_eq!(
+            (block.cell_at(7), block.cell_at(8), block.cell_at(13), block.cell_at(22)),
+            (None, Some((0, 0)), Some((0, 0)), Some((1, 1)))
+        );
+        assert_eq!(block.cell_piece(1, 0), Some((20, 1)));
+        assert_eq!(block.cell_piece(2, 0), None);
+        // Typing in a cell, in an empty one, in the caption.
+        assert_eq!(p.insert_text(Pos::new(t, 13), "s"), Pos::new(t, 14));
+        assert_eq!(p.insert_text(Pos::new(t, 23), "0.44"), Pos::new(t, 27));
+        assert_eq!(p.insert_text(Pos::new(t, 0), "The "), Pos::new(t, 4));
+        assert_eq!(text(&p), "The Speeds.\nDepths\tSpeed\n2\t0.44");
+        // Backspace and Delete stay in the cell.
+        assert_eq!(p.backspace(Pos::new(t, 12)), Pos::new(t, 12));
+        assert_eq!(p.delete_forward(Pos::new(t, 18)), Pos::new(t, 18));
+        assert_eq!(p.backspace(Pos::new(t, 18)), Pos::new(t, 17));
+        assert_eq!(text(&p), "The Speeds.\nDepth\tSpeed\n2\t0.44");
+        // A selection over several cells empties them; the cells stay.
+        let mut q = p.clone();
+        assert_eq!(q.delete_range(Pos::new(t, 15), Pos::new(t, 28)), Pos::new(t, 15));
+        assert_eq!(q.block(t).unwrap().text(), "The Speeds.\nDep\t\n\t44");
+        // And from the text before the table into it.
+        let mut q = p.clone();
+        q.delete_range(Pos::new(a, 5), Pos::new(t, 14));
+        assert_eq!(
+            (q.block(a).unwrap().text().as_str(), q.block(t).unwrap().text().as_str()),
+            ("First", "\npth\tSpeed\n2\t0.44")
+        );
+        // Styles apply in each cell.
+        p.style(Pos::new(t, 12), Pos::new(t, 23), &StyleChange { bold: Some(true), ..Default::default() });
+        let BlockKind::Table { rows, caption, .. } = &p.block(t).unwrap().kind else { panic!() };
+        assert!(rows[0][0][0].bold && rows[0][1][0].bold && !caption[0].bold, "{rows:?}");
+        assert!(p.style_info(Pos::new(t, 13), Pos::new(t, 15)).bold);
+        assert!(!p.style_info(Pos::new(t, 1), Pos::new(t, 3)).bold);
+        // Enter goes to the cell below, and makes a row after the last one.
+        assert_eq!(p.split_block(Pos::new(t, 13)), Pos::new(t, 25));
+        assert_eq!(p.split_block(Pos::new(t, 25)), Pos::new(t, 31));
+        assert_eq!(text(&p), "The Speeds.\nDepth\tSpeed\n2\t0.44\n\t");
+        // Tab goes through the cells, and makes a row after the last one.
+        assert_eq!(p.next_cell(Pos::new(t, 13), false), Pos::new(t, 23));
+        assert_eq!(p.next_cell(Pos::new(t, 23), true), Pos::new(t, 17));
+        assert_eq!(p.next_cell(Pos::new(t, 12), true), Pos::new(t, 12));
+        assert_eq!(p.next_cell(Pos::new(t, 3), false), Pos::new(t, 3));
+        let mut q = p.clone();
+        assert_eq!(q.next_cell(Pos::new(t, 32), false), Pos::new(t, 33));
+        assert_eq!(q.block(t).unwrap().text(), "The Speeds.\nDepth\tSpeed\n2\t0.44\n\t\n\t");
+        // In the caption it still ends the table's block.
+        let count = p.blocks.len();
+        let after = p.split_block(Pos::new(t, 3));
+        assert!(after.block != t && p.blocks.len() == count + 1);
+        // What a spreadsheet copies goes over the cells, in new rows when needed.
+        assert_eq!(p.insert_text(Pos::new(t, 31), "10\t0.99\n20\t1.4\tmore\n"), Pos::new(t, 45));
+        assert_eq!(text(&p), "The Speeds.\nDepth\tSpeed\n2\t0.44\n10\t0.99\n20\t1.4");
+        // Searching finds in cells, never across two; replacing stays in the cell.
+        assert_eq!(p.find("0.", true).iter().filter(|f| f.block == t).count(), 2);
+        assert!(p.find("Depth\tSpeed", true).is_empty());
+        assert_eq!(p.replace("0.44", "0.5", true, None), 1);
+        assert_eq!(text(&p), "The Speeds.\nDepth\tSpeed\n2\t0.5\n10\t0.99\n20\t1.4");
+        // Copying: one cell's text with its style, several as lines and tabs.
+        let one = p.fragment(Pos::new(t, 12), Pos::new(t, 15));
+        assert!(matches!(&one[0], BlockKind::Paragraph(q) if q.text() == "Dep" && q.runs[0].bold), "{one:?}");
+        let several = p.fragment(Pos::new(t, 12), Pos::new(t, 25));
+        assert!(matches!(&several[0], BlockKind::Paragraph(q) if q.text() == "Depth\tSpeed\n2"), "{several:?}");
+        // Pasting in a cell: styled text in the line, cells over the cells.
+        let at = p.insert_fragment(Pos::new(t, 24), one);
+        assert_eq!(
+            (at, text(&p).as_str()),
+            (Pos::new(t, 27), "The Speeds.\nDepth\tSpeed\nDep2\t0.5\n10\t0.99\n20\t1.4")
+        );
+        let BlockKind::Table { rows, .. } = &p.block(t).unwrap().kind else { panic!() };
+        assert!(rows[1][0][0].bold && rows[1][0][0].text == "Dep", "{rows:?}");
+        let n = p.blocks.len();
+        p.insert_fragment(Pos::new(t, 17), several);
+        assert_eq!(text(&p), "The Speeds.\nDepthDepth\tSpeedSpeed\nDep22\t0.5\n10\t0.99\n20\t1.4");
+        assert_eq!(p.blocks.len(), n);
     }
 
     #[test]

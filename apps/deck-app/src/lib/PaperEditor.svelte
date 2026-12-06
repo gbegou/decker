@@ -469,7 +469,8 @@
   function onkeydown(e: KeyboardEvent) {
     if (composing) return;
     const ctrl = e.ctrlKey || e.metaKey;
-    const key = e.key;
+    // (Shift+Tab has no name in the web view of Linux.)
+    const key = e.key === "Unidentified" && e.code === "Tab" ? "Tab" : e.key;
     const handled = () => { e.preventDefault(); e.stopPropagation(); };
     if (completion && offered.length) {
       const n = offered.length;
@@ -512,11 +513,27 @@
     if (key === "Delete") { handled(); return void erase(true, false); }
     if (key === "Tab") {
       handled();
+      // In a table: to the next cell.
+      if (caret && selected === null && info(caret.block)?.kind === "table") {
+        // (The caret is read when the edit runs: after the keys typed before it.)
+        const back = e.shiftKey;
+        return void edit(() => {
+          anchor = null;
+          return caret ? { op: "cell", at: caret, back } : null;
+        });
+      }
       const blocks = touched().filter((id) => info(id)?.kind === "list_item");
       if (blocks.length) edit(() => ({ op: "indent", blocks, deeper: !e.shiftKey }));
       return;
     }
-    if (key === "Escape") { handled(); anchor = null; selected = null; }
+    if (key === "Escape") {
+      handled();
+      anchor = null;
+      // From the text of a figure or a table: the block itself, to copy, move or remove it.
+      const kind = selected === null && caret ? info(caret.block)?.kind : undefined;
+      if (caret && (kind === "figure" || kind === "table")) selectBlock(caret.block);
+      else selected = null;
+    }
   }
   /** From a selected block to the text before or after it. */
   function leaveBlock(before: boolean) {
@@ -558,11 +575,20 @@
     const box = el.getBoundingClientRect();
     return { page: Number(el.dataset.page), x: (e.clientX - box.left) / zoom, y: (e.clientY - box.top) / zoom };
   }
-  /** A point on the caption of a figure or a table: the caret goes in its text. */
+  /** A point on the caption of a figure, or on a table (its cells, its caption): the caret goes in its text. */
   function inCaption(b: BlockInfo | undefined, p: { page: number; x: number; y: number }): boolean {
     if (!b || (b.kind !== "figure" && b.kind !== "table")) return false;
     const g = geo.get(b.id);
-    return !!g && g.chars > 0 && g.lines.some((l) => l.page === p.page && p.y >= l.y - 2 && p.y <= l.y + l.height + 2);
+    if (!g || g.chars === 0) return false;
+    if (b.kind === "table") return true;
+    return g.lines.some((l) => l.page === p.page && p.y >= l.y - 2 && p.y <= l.y + l.height + 2);
+  }
+  /** The piece of a block's text around an offset: the whole text, or the cell of a table. */
+  function pieceAround(block: number, offset: number): [number, number] {
+    const g = geo.get(block);
+    const starts = [0, ...(g?.pieces ?? [])];
+    const k = Math.max(0, starts.filter((s) => s <= offset).length - 1);
+    return [starts[k], k + 1 < starts.length ? starts[k + 1] - 1 : g?.chars ?? 0];
   }
   function blockAt(p: { page: number; x: number; y: number }): BlockInfo | undefined {
     return view?.blocks.find((b) => !b.text && !inCaption(b, p) && (geo.get(b.id)?.rects ?? []).some((r) => r.page === p.page && p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height));
@@ -592,8 +618,9 @@
       anchor = { block: pos.block, offset: a };
       caret = { block: pos.block, offset: z };
     } else if (e.detail >= 3) {
-      anchor = { block: pos.block, offset: 0 };
-      caret = { block: pos.block, offset: geo.get(pos.block)?.chars ?? 0 };
+      const [a, z] = pieceAround(pos.block, pos.offset);
+      anchor = { block: pos.block, offset: a };
+      caret = { block: pos.block, offset: z };
     } else {
       if (e.shiftKey && caret) anchor ??= caret;
       else anchor = pos;

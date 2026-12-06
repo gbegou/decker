@@ -21,10 +21,10 @@ Click in the text and type.
 | Key | What it does |
 | --- | --- |
 | Arrows, Home, End | Move the caret; with Ctrl, by word and to the ends of the text |
-| Shift + a move | Select; a double click selects a word, a triple click the block |
+| Shift + a move | Select; a double click selects a word, a triple click the block (in a table, the cell) |
 | Enter | A new paragraph; after a section title, a paragraph; on an empty list item, out of the list |
 | Backspace at the start of a block | Joins it to the one before (a title or a list item first becomes a paragraph) |
-| Tab, Shift+Tab | In a list: one level deeper, or back |
+| Tab, Shift+Tab | In a list: one level deeper, or back. In a table: the next cell, or the one before |
 | Ctrl+B, Ctrl+I | Bold, italic |
 | Ctrl+Alt+1, 2, 3, Ctrl+Alt+0 | Section, subsection, subsubsection; back to a paragraph |
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste, with the formatting (see below) |
@@ -42,8 +42,18 @@ caret is inside it.
 
 A click on the **caption** of a figure or a table puts the caret in it: it is typed,
 selected and styled like any text (Enter goes on in a paragraph after the block). A click
-elsewhere on the figure or the table selects it, with its settings on the right; a caption
-that is still empty is written there first.
+elsewhere on a figure selects it, with its settings on the right; a caption that is still
+empty is written there first, or, for a table, just under it on the page.
+
+A click in a **cell of a table** puts the caret there, and the cells are typed, selected
+and styled on the page. Tab goes to the next cell and Shift+Tab to the one before; Enter
+goes down the column; after the last cell, both add a row. Home and End stay in the cell,
+Backspace and Delete too: a selection over several cells empties them and keeps the table.
+What a spreadsheet copies (cells separated by tabs, a line per row) is pasted over the
+cells from the caret on, in new rows when the table is too short; what is past its last
+column is left out. Rows and columns are added and removed in the panel on the right, which
+shows the table while the caret is in it. Escape, from the text of a table or of a figure,
+selects the block itself: Ctrl+C then copies it whole, and Delete removes it.
 
 **Copy and paste** keep what is copied. Inside decker, a selection goes with its styles,
 titles, lists, formulas, equations, figures and tables; a selected block (an equation, a
@@ -64,7 +74,7 @@ layout of the document. Ctrl+Shift+V pastes the text only.
 **Find and replace** (Ctrl+F, or the magnifying glass): the occurrences are marked on the
 pages as you type what to find, Enter goes to the next one and Shift+Enter to the one
 before, **Aa** tells capitals from small letters. The search reads the text as it is in the
-file, so it also finds in formulas, captions and Typst blocks (the block is then selected,
+file, so it also finds in formulas, captions, the cells of tables and Typst blocks (the block is then selected,
 its source on the right), and `@fig:` finds the references to figures. **Replace** changes
 the occurrence shown and goes to the next; **Replace all** changes them all, as one step to
 undo. The new text takes the style of what it replaces. The title block is not searched.
