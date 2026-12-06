@@ -1808,8 +1808,10 @@ pub fn paper_import_bibliography(state: Shared, path: String) -> Result<usize, S
 }
 
 #[tauri::command]
-pub fn paper_add_template(state: Shared, path: String) -> Result<usize, String> {
-    state.lock().map_err(err)?.add_template(Path::new(&path))
+pub fn paper_add_template(app: AppHandle, state: Shared, path: String) -> Result<usize, String> {
+    let copied = state.lock().map_err(err)?.add_template(Path::new(&path))?;
+    emit(&app);
+    Ok(copied)
 }
 
 #[tauri::command]

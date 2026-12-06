@@ -278,17 +278,18 @@ class Writing(PaperTest):
         (tpl / "broken.typ").write_text("#let template(..args, body) = { nonsense-call(); body }\n")
         self.assertEqual(p.s.call("paper_add_template", {"path": str(tpl / "journal.typ")}), 2)
         p.settle()
-        p.button("Layout")
         view = p.view()
         self.assertEqual(view["layout"]["typst_template"], "journal.typ")
         self.assertEqual((view["pages"][0]["width"], view["pages"][0]["height"]), (300, 420))
         self.assertIsNone(view.get("template_error"))
-        self.assertEqual(p.s.js("return [...document.querySelectorAll('.panel select')].map(s => s.value)")[1], "journal.typ")
-        # Typing still goes into the text.
+        # Typing still goes into the text (and the window takes the new view).
         first = self.index("paragraph")
         p.click_text(first, 0)
         p.type("Hi ")
-        self.assertTrue(self.text(first).startswith("Hi "))
+        self.assertTrue(self.text(first).startswith("Hi "), self.text(first))
+        p.settle()
+        p.button("Layout")
+        self.assertEqual(p.s.js("return [...document.querySelectorAll('.panel select')].map(s => s.value)")[1], "journal.typ")
         # A broken template: the layout's settings, and the error in the panel.
         p.s.js("const el = document.querySelectorAll('.panel select')[1];"
                "el.value = 'broken.typ'; el.dispatchEvent(new Event('change', {bubbles: true})); return true")

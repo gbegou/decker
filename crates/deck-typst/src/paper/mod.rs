@@ -1977,6 +1977,9 @@ impl Engine {
 
         let start = std::time::Instant::now();
         let mut pages = Vec::with_capacity(compiled.document.pages.len());
+        // A template sets its own page: its columns are not the layout's.
+        let templated = paper.layout.typst_template.as_deref().is_some_and(|t| !t.trim().is_empty())
+            && compiled.template_error.is_none();
         let columns = columns(&paper.layout);
         let mut shown = HashSet::new();
         for page in &compiled.document.pages {
@@ -1993,7 +1996,7 @@ impl Engine {
                 width: page.frame.width().to_pt(),
                 height: page.frame.height().to_pt(),
                 hash,
-                columns: columns.clone(),
+                columns: if templated { vec![[0.0, page.frame.width().to_pt() as f32]] } else { columns.clone() },
                 svg,
             });
         }

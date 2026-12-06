@@ -857,7 +857,9 @@
     load(() => paper.view([], true), "").then(() => { if (focus !== null) goto(focus); });
     paper.importReport().then((report) => (imported = report)).catch(() => {});
     const un = listen("close-requested", () => { pending = { action: paper.quit }; });
-    return () => { un.then((f) => f()); };
+    // The document changed from elsewhere (a command of another window, a test): shown again.
+    const changed = listen("paper-changed", () => refresh());
+    return () => { un.then((f) => f()); changed.then((f) => f()); };
   });
 
   const KINDS = [
@@ -1195,9 +1197,9 @@
       <h3>Typst template</h3>
       <div class="row">
         <label class="grow" title="A template of the document's typst folder typesets the document instead of the settings below: its function `template` receives the title, authors, affiliations, abstract, keywords and date">Template
-          <select value={l.typst_template ?? ""} onchange={(e) => { const name = e.currentTarget.value; setLayout({ typst_template: name || null }); }}>
-            <option value="">None: the settings below</option>
-            {#each view.typst_files as f}<option value={f}>{f}</option>{/each}
+          <select onchange={(e) => { const name = e.currentTarget.value; setLayout({ typst_template: name || null }); }}>
+            <option value="" selected={!l.typst_template}>None: the settings below</option>
+            {#each view.typst_files as f}<option value={f} selected={l.typst_template === f}>{f}</option>{/each}
           </select>
         </label>
         <button title="Copy a Typst template (.typ, with the Typst files beside it) into the document and apply it" onclick={addTemplate}>Add…</button>
