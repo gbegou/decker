@@ -300,6 +300,22 @@ fn endnote_and_word_s_own_citations() {
                 field(r" CITATION Fou22 \l 1033 ", "(Fourier, 1822)")
             ),
         ),
+        // A citation whose data EndNote stores apart, in base64.
+        p(
+            "",
+            &format!(
+                r#"{}<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ADDIN EN.CITE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="begin"><w:fldData xml:space="preserve">{}</w:fldData></w:fldChar></w:r><w:r><w:instrText xml:space="preserve"> ADDIN EN.CITE.DATA </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{}<w:r><w:fldChar w:fldCharType="end"/></w:r>"#,
+                r("Radium "),
+                {
+                    use base64::Engine;
+                    let data = r#"<EndNote><Cite><RecNum>9</RecNum><record><rec-number>9</rec-number><ref-type name="Journal Article">17</ref-type><contributors><authors><author>Curie, Marie</author></authors></contributors><titles><title>Radioactive substances</title></titles><dates><year>1903</year></dates></record></Cite></EndNote>"#;
+                    let text = base64::engine::general_purpose::STANDARD.encode(data);
+                    // EndNote breaks the text in lines.
+                    format!("{}\n{}", &text[..40], &text[40..])
+                },
+                r("[2]")
+            ),
+        ),
         format!("<w:p>{}</w:p>", field("ADDIN EN.REFLIST", "1. Lovelace, A. Notes. 1843.")),
     ]
     .concat();
@@ -308,10 +324,13 @@ fn endnote_and_word_s_own_citations() {
     let import = read_docx(&path).unwrap();
     let markdown = to_markdown(&import.paper);
     assert!(markdown.contains("Notes @lovelace1843 and theory @fourier1822"), "{markdown}");
+    assert!(markdown.contains("Radium @curie1903"), "{markdown}");
     assert!(!markdown.contains("1843."), "the list EndNote printed is left out: {markdown}");
     let bib =
         String::from_utf8(import.files.iter().find(|(f, _)| f == "typst/references.bib").unwrap().1.clone()).unwrap();
     assert!(bib.contains("@book{lovelace1843") && bib.contains("@book{fourier1822"), "{bib}");
+    assert!(bib.contains("@article{curie1903"), "{bib}");
+    assert!(!import.warnings.iter().any(|w| w.contains("EndNote")), "{:?}", import.warnings);
     std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
 }
 

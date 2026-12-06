@@ -223,8 +223,7 @@ is read:
 - **The layout**: the page, the margins, the columns, the font, its size and the language.
 
 Not read, and reported: other kinds of charts (radar, stock, surface…) and SmartArt
-(paste them as pictures), EndNote citations
-whose data is stored apart (`EN.CITE.DATA`: their text is kept), a table of contents, tracked changes
+(paste them as pictures), a table of contents, tracked changes
 (taken as accepted), EMF and WMF pictures (kept, but to replace by PNG or SVG). A document
 exported to Word by decker comes back with its title block, sections, labels, equations,
 figures and tables.

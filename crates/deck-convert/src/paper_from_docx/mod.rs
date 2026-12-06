@@ -125,6 +125,8 @@ struct Field {
     instruction: String,
     shown: Vec<Run>,
     showing: bool,
+    /// The data stored with the field (`w:fldData`, in base64), decoded.
+    data: String,
 }
 
 /// What a paragraph holds, read.
@@ -1084,7 +1086,7 @@ impl<'p> Reader<'p> {
                 }
                 "fldSimple" => {
                     let instruction = attr(n, "instr").unwrap_or("").to_string();
-                    self.fields.push(Field { instruction, shown: vec![], showing: true });
+                    self.fields.push(Field { instruction, showing: true, ..Field::default() });
                     self.inline(n, out);
                     self.end_field(out);
                 }
@@ -1194,7 +1196,21 @@ impl<'p> Reader<'p> {
                 (Some(NS_W), "fldChar") => {
                     flush(self, out, &mut text);
                     match attr(n, "fldCharType") {
-                        Some("begin") => self.fields.push(Field::default()),
+                        Some("begin") => {
+                            let data = n
+                                .children()
+                                .find(|c| c.has_tag_name((NS_W, "fldData")))
+                                .and_then(|d| d.text())
+                                .map(|text| {
+                                    use base64::Engine;
+                                    let text: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+                                    let bytes =
+                                        base64::engine::general_purpose::STANDARD.decode(text).unwrap_or_default();
+                                    String::from_utf8_lossy(&bytes).into_owned()
+                                })
+                                .unwrap_or_default();
+                            self.fields.push(Field { data, ..Field::default() })
+                        }
                         Some("separate") => {
                             if let Some(field) = self.fields.last_mut() {
                                 field.showing = true;
@@ -1296,10 +1312,16 @@ impl<'p> Reader<'p> {
                 Some(items) => self.cite(items, &shown),
                 None => field.shown,
             },
+            // EndNote's data of a citation, stored apart: the citation's.
+            "ADDIN" if instruction.contains("EN.CITE.DATA") => {
+                if let Some(citation) = self.fields.last_mut() {
+                    citation.instruction.push_str(&field.data);
+                }
+                vec![]
+            }
             "ADDIN" if instruction.contains("EN.CITE") => match cite::endnote(&instruction) {
                 Some(items) => self.cite(items, &shown),
                 None => {
-                    // Large citations keep their data elsewhere (`EN.CITE.DATA`).
                     self.once("endnote", "some citations of EndNote hold no readable data and stay as their text: export the library as BibTeX to cite them");
                     field.shown
                 }

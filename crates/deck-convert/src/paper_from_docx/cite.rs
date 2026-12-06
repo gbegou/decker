@@ -25,7 +25,9 @@ pub fn csl_citation(instruction: &str) -> Option<Vec<Value>> {
 
 /// The works of an EndNote citation field (`ADDIN EN.CITE
 /// <EndNote><Cite>…<record>…</record></Cite></EndNote>`), as CSL items
-/// whose `id` is EndNote's record number.
+/// whose `id` is EndNote's record number. The data EndNote stores apart,
+/// in a field `EN.CITE.DATA` inside the citation's, is decoded into the
+/// instruction before (see `end_field`).
 pub fn endnote(instruction: &str) -> Option<Vec<Value>> {
     let start = instruction.find("<EndNote>")?;
     let end = instruction.rfind("</EndNote>")? + "</EndNote>".len();
