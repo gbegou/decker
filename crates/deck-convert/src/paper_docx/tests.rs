@@ -352,6 +352,21 @@ fn the_front_matter_is_a_section_numbered_in_roman_numerals() {
 }
 
 #[test]
+fn paragraph_styles_are_word_styles() {
+    let paper = crate::paper_latex::tests::styled();
+    let (parts, _) = exported(&paper, "styled");
+    let document = text(&parts, "word/document.xml");
+    assert!(document.contains(r#"<w:pStyle w:val="key-point"/>"#), "{document}");
+    let styles = text(&parts, "word/styles.xml");
+    assert!(styles.contains(r#"w:customStyle="1" w:styleId="note"><w:name w:val="note"/>"#), "{styles}");
+    let (dir, _) = folders("docx-styled-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
+    crate::paper_latex::tests::same_styles(&back, &paper);
+}
+
+#[test]
 fn quotations_are_in_the_quote_style() {
     let paper = crate::paper_latex::tests::quotations();
     let (parts, _) = exported(&paper, "quotations");

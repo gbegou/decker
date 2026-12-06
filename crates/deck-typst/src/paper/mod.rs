@@ -222,6 +222,8 @@ struct Writer<'a> {
     appendix_rules: String,
     /// The block where the main matter starts, numbered from 1 again.
     main_matter: Option<(u64, String)>,
+    /// The paragraph styles the document's definitions define.
+    styles: Vec<String>,
 }
 
 impl<'a> Writer<'a> {
@@ -648,6 +650,14 @@ impl<'a> Writer<'a> {
                 self.body(block, runs);
                 self.out.push_str("]\n\n");
             }
+            // The style's function of the definitions; a plain paragraph
+            // while it is not defined.
+            BlockKind::Styled { style, runs } => {
+                let function = if self.styles.contains(style) { style.as_str() } else { "block" };
+                self.out.push_str(&format!("#{function}["));
+                self.body(block, runs);
+                self.out.push_str("]\n\n");
+            }
             // Lists are written by `list`, from the first of their items.
             BlockKind::ListItem { .. } => {}
             BlockKind::Equation { .. } if failed => self.failure(block, "equation"),
@@ -1068,6 +1078,7 @@ fn build(
         unlabelled: false,
         raw,
         appendix_rules: layout::appendix_rules(&paper.layout, &paper.meta.language),
+        styles: paper.paragraph_styles(),
         main_matter: paper.main_matter_start().map(|i| (paper.blocks[i].id, layout::main_matter_rules(&paper.layout))),
     };
     let meta = &paper.meta;
@@ -2713,6 +2724,31 @@ mod tests {
         paper.layout.roman_front_matter = true;
         let shown = printed(&engine, &paper);
         assert!(shown.contains("Bores, ii"), "{shown}");
+    }
+
+    /// A paragraph of a style is the call of its function; of a style
+    /// not defined, a plain block.
+    #[test]
+    fn paragraphs_of_a_style_call_its_function() {
+        let engine = Engine::new();
+        let mut paper = Paper {
+            math_preamble: "#let note(body) = block(stroke: 1pt, inset: 6pt)[*Note.* #body]".into(),
+            ..Default::default()
+        };
+        paper.paragraph("Before.");
+        paper.push(BlockKind::Styled { style: "note".into(), runs: vec![Run::plain("Mind the gap.")] });
+        paper.push(BlockKind::Styled { style: "unknown".into(), runs: vec![Run::plain("Plain.")] });
+        let source = engine.paper_source(&paper);
+        assert!(source.contains("#note["), "{source}");
+        assert!(source.contains("#block["), "{source}");
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("Note. Mind the gap."), "{shown}");
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert_eq!(pages.errors, vec![]);
+        // The caret goes in it: its characters have their places.
+        let note = pages.block(paper.blocks[1].id).unwrap();
+        assert_eq!(note.chars, "Mind the gap.".len());
+        assert!(note.lines.iter().all(|l| !l.xs.is_empty()));
     }
 
     #[test]

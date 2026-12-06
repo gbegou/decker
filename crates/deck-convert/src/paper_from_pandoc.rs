@@ -851,6 +851,16 @@ impl Markdown {
     }
 
     fn div(&mut self, attrs: &Attrs, inner: &[&str]) -> String {
+        // A paragraph style (pandoc's for Word): an environment of the
+        // document's own, which the LaTeX import reads as the style.
+        if let Some(style) = attrs.get("custom-style").map(deck_core::paper::style_name).filter(|s| !s.is_empty()) {
+            let definition = format!("\\newenvironment{{{style}}}{{\\par}}{{\\par}}\n");
+            if !self.preamble.contains(&definition) {
+                self.preamble += &definition;
+            }
+            let lines: Vec<&str> = inner.to_vec();
+            return format!("\\begin{{{style}}}\n{}\\end{{{style}}}\n\n", self.blocks(&lines));
+        }
         if attrs.has("subfigures") {
             let panels: Vec<&str> = inner.iter().copied().filter(|l| l.trim().starts_with("![")).collect();
             let caption: Vec<&str> =

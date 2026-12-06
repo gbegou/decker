@@ -448,6 +448,10 @@ impl Writer<'_> {
         if listings {
             lines.push(LISTINGS_SETUP.into());
         }
+        let styles = style_setup(self.paper);
+        if !styles.is_empty() {
+            lines.push(styles);
+        }
         let theorems = theorem_setup(self.paper);
         if !theorems.is_empty() {
             lines.push(theorems);
@@ -1039,6 +1043,10 @@ impl Writer<'_> {
                     let text = self.runs(runs, true);
                     let _ = write!(out, "\\begin{{quote}}\n{}\n\\end{{quote}}\n\n", text.trim());
                 }
+                BlockKind::Styled { style, runs } => {
+                    let text = self.runs(runs, true);
+                    let _ = write!(out, "\\begin{{{style}}}\n{}\n\\end{{{style}}}\n\n", text.trim());
+                }
                 BlockKind::Theorem { kind, name, runs, label } => {
                     let env = if kind == "proof" { "proof".to_string() } else { theorem_environment(kind) };
                     let name =
@@ -1200,6 +1208,29 @@ fn theorem_environment(kind: &str) -> String {
     } else {
         name
     }
+}
+
+/// The environments of the paragraph styles the document uses, that the
+/// class or the preamble does not define: paragraphs of their own, to be
+/// styled there.
+fn style_setup(paper: &Paper) -> String {
+    let mut styles: Vec<&str> = vec![];
+    for block in &paper.blocks {
+        if let BlockKind::Styled { style, .. } = &block.kind {
+            if !styles.contains(&style.as_str()) {
+                styles.push(style);
+            }
+        }
+    }
+    if styles.is_empty() {
+        return String::new();
+    }
+    let mut out = String::from("\\makeatletter\n");
+    for style in styles {
+        out += &format!("\\@ifundefined{{{style}}}{{\\newenvironment{{{style}}}{{\\par}}{{\\par}}}}{{}}\n");
+    }
+    out += "\\makeatother";
+    out
 }
 
 /// amsthm, unless the class has its proofs, and the theorem-like

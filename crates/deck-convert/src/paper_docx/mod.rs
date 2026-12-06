@@ -197,6 +197,19 @@ pub(crate) const APPENDICES: usize = 1000;
 /// front matter is written there.
 const MAIN_MATTER: &str = "<!--decker main matter-->";
 
+/// The paragraph styles of the document's own its paragraphs are in.
+fn own_styles(paper: &Paper) -> Vec<&str> {
+    let mut out: Vec<&str> = vec![];
+    for block in &paper.blocks {
+        if let BlockKind::Styled { style, .. } = &block.kind {
+            if !out.contains(&style.as_str()) {
+                out.push(style);
+            }
+        }
+    }
+    out
+}
+
 /// Writes `paper`, whose folder is `paper_dir`, as the Word file `out`.
 pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxExport, String> {
     let mut writer = Writer::new(paper, paper_dir);
@@ -258,7 +271,7 @@ pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxEx
         ("_rels/.rels".into(), parts::RELS.into()),
         ("docProps/core.xml".into(), parts::core(paper).into_bytes()),
         ("word/document.xml".into(), document.into_bytes()),
-        ("word/styles.xml".into(), parts::styles(&paper.layout, &paper.meta.language).into_bytes()),
+        ("word/styles.xml".into(), parts::styles(&paper.layout, &paper.meta.language, &own_styles(paper)).into_bytes()),
         (
             "word/numbering.xml".into(),
             parts::numbering(&paper.layout, &paper.meta.language, writer.ordered_lists).into_bytes(),
@@ -1380,6 +1393,11 @@ impl<'a> Writer<'a> {
                 BlockKind::Quote { runs } => {
                     let content = self.runs(runs);
                     out += &Self::paragraph("Quote", "", &content);
+                }
+                // A paragraph style of the document's own, of that name.
+                BlockKind::Styled { style, runs } => {
+                    let content = self.runs(runs);
+                    out += &Self::paragraph(style, "", &content);
                 }
                 BlockKind::Theorem { kind, name, runs, label } => {
                     let language = &self.paper.meta.language;

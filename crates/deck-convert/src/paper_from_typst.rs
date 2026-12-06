@@ -661,6 +661,21 @@ impl Reader {
                     appendix: false,
                 });
             }
+            // `#note[…]`, `note` a function of the document's of one
+            // argument: a paragraph in its style.
+            name if args.is_empty()
+                && positional.len() == 1
+                && content(positional[0])
+                    .is_some_and(|m| m.exprs().all(|e| !matches!(e, Expr::Parbreak(_) | Expr::Heading(_))))
+                && self.lets.iter().any(|(n, source)| {
+                    n == name && deck_core::paper::paragraph_styles(source).iter().any(|s| s == name)
+                }) =>
+            {
+                self.flush();
+                let mut runs = vec![];
+                self.call_body(&positional, &Style::default(), &mut runs);
+                self.push(BlockKind::Styled { style: name.to_string(), runs: tidy(runs) });
+            }
             "quote" if named(&args, "block").is_some_and(|e| src(e).trim() == "true") => {
                 let mut runs = vec![];
                 self.call_body(&positional, &Style::default(), &mut runs);

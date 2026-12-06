@@ -405,6 +405,11 @@ impl Writer<'_> {
                     }
                     out.push('\n');
                 }
+                // pandoc's div of a style: Word's paragraph style in a .docx.
+                BlockKind::Styled { style, runs } => {
+                    let text = self.runs(runs);
+                    let _ = write!(out, "::: {{custom-style=\"{style}\"}}\n{}\n:::\n\n", text.trim());
+                }
                 BlockKind::Theorem { kind, name, runs, label } => {
                     let language = &paper.meta.language;
                     let name = name.trim();

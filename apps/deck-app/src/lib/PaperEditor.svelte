@@ -1351,7 +1351,7 @@
 
   /** The kinds of theorem-like blocks, as in deck-core's THEOREMS. */
   const THEOREMS: [string, string][] = [["theorem", "Theorem"], ["lemma", "Lemma"], ["proposition", "Proposition"], ["corollary", "Corollary"], ["definition", "Definition"], ["remark", "Remark"], ["example", "Example"], ["proof", "Proof"]];
-  const KINDS = [
+  const KINDS = $derived([
     { value: "paragraph", label: "Paragraph", icon: Pilcrow, key: "Ctrl+Alt+0" },
     { value: "h1", label: "Section", icon: Heading1, key: "Ctrl+Alt+1" },
     { value: "h2", label: "Subsection", icon: Heading2, key: "Ctrl+Alt+2" },
@@ -1360,8 +1360,9 @@
     { value: "numbers", label: "Numbered list", icon: ListOrdered },
     { value: "equation", label: "Equation", icon: Sigma, title: "The paragraph's text becomes a display equation" },
     { value: "quote", label: "Quotation", icon: TextQuote, title: "A quotation set off from the text, indented (quote in LaTeX, the Quote style in Word)" },
+    ...(view?.paragraph_styles ?? []).map((style) => ({ value: `style:${style}`, label: style, icon: Pilcrow, title: `A paragraph in the style ${style} of the document's Typst definitions (an environment in LaTeX, a paragraph style in Word)` })),
     ...THEOREMS.map(([kind, label]) => ({ value: `theorem:${kind}`, label, icon: ScrollText, title: kind === "proof" ? "A proof: not numbered, ended by a square" : `A ${kind}, numbered with the theorems (amsthm in LaTeX)` })),
-  ];
+  ]);
   const CONTENTS = [
     { value: "contents", label: "Table of contents", title: "The sections with their pages, after the block of the caret (\\tableofcontents in LaTeX, a field Word fills)" },
     { value: "figures-list", label: "List of figures", title: "The captions of the figures with their pages (\\listoffigures in LaTeX)" },
@@ -1376,6 +1377,7 @@
       : value === "numbers" ? { type: "list_item", ordered: true }
       : value === "equation" ? { type: "equation" }
       : value === "quote" ? { type: "quote" }
+      : value.startsWith("style:") ? { type: "styled", style: value.slice(6) }
       : value.startsWith("theorem:") ? { type: "theorem", kind: value.slice(8) }
       : { type: "heading", level: Number(value[1]) },
     );
@@ -1386,6 +1388,7 @@
     if (b.kind === "heading") return ["Section", "Subsection", "Subsubsection"][b.level - 1] ?? `Heading ${b.level}`;
     if (b.kind === "list_item") return b.ordered ? "Numbered list" : "Bulleted list";
     if (b.kind === "theorem") return THEOREMS.find(([k]) => k === b.theorem)?.[1] ?? b.theorem;
+    if (b.kind === "styled") return b.style;
     return { paragraph: "Paragraph", equation: "Equation", quote: "Quotation", figure: "Figure", table: "Table", code: "Listing", raw: "Typst block" }[b.kind];
   });
   /** Languages Typst colours and the listings package of LaTeX knows. */
@@ -1977,6 +1980,17 @@
           {/each}
         </div>
       {/each}
+      <h3>Typst definitions</h3>
+      <label class="definitions" title="Your own Typst at the top of the document: functions for the formulas (#let vb(x) = math.bold(x)) and paragraph styles: a function of one argument, the text (#let note(body) = block(fill: luma(240), inset: 8pt, body)), is a style of the paragraph menu">
+        <textarea class="source code" rows="6" spellcheck="false" wrap="off" aria-label="Typst definitions"
+                  placeholder={"#let note(body) = block(fill: luma(240), inset: 8pt, body)"}
+                  value={draft("definitions", view?.definitions ?? "")}
+                  oninput={(e) => drafted("definitions", e.currentTarget.value, (typst) => ({ op: "definitions", typst }))}
+                  onblur={() => settled("definitions")}></textarea>
+      </label>
+      {#if view?.paragraph_styles.length}
+        <p class="hint">Paragraph styles: {view.paragraph_styles.join(", ")}</p>
+      {/if}
     {/if}
   </aside>
 
@@ -2177,6 +2191,8 @@
   .panel textarea { resize: vertical; }
   .panel fieldset.subfigure { border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px 8px; margin: 0; display: flex; flex-direction: column; gap: 6px; }
   .panel fieldset.subfigure legend { font-size: 12px; color: var(--muted); padding: 0 4px; }
+  .panel .definitions textarea { width: 100%; box-sizing: border-box; }
+  .panel p.hint { font-size: 12px; color: var(--muted); margin: 4px 0; }
   .panel textarea.source, .panel code { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: 12.5px; }
   .panel code { background: var(--bg); padding: 0 3px; border-radius: 3px; }
   .row { display: flex; gap: 6px; align-items: flex-end; flex-wrap: wrap; }

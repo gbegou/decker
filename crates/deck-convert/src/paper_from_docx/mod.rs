@@ -109,6 +109,10 @@ pub fn read_docx(docx: &Path) -> Result<DocxImport, String> {
     reader.layout(body);
     reader.blocks(body);
     reader.finish();
+    let defined = deck_core::paper::define_styles(&mut reader.paper);
+    if !defined.is_empty() {
+        reader.warnings.push(crate::paper_from_latex::styles_defined(&defined));
+    }
     // Word was recording the edits as tracked changes: decker goes on.
     if let Ok(settings) = package.xml("word/settings.xml") {
         if let Ok(settings) = Document::parse(&settings) {
@@ -133,6 +137,8 @@ struct Style {
     numbering: Option<(String, u8)>,
     /// Its paragraphs start a page.
     page_break: bool,
+    /// A style of the document's own, not one of Word's.
+    custom: bool,
 }
 
 /// A field being read: its instruction, then what it shows.
@@ -333,7 +339,8 @@ impl<'p> Reader<'p> {
                     self.run_defaults(rpr);
                 }
             }
-            self.styles.insert(id.to_string(), Style { name, based_on, outline, numbering, page_break });
+            let custom = attr(style, "customStyle").is_some_and(|v| v == "1" || v == "true");
+            self.styles.insert(id.to_string(), Style { name, based_on, outline, numbering, page_break, custom });
         }
     }
 
@@ -535,6 +542,7 @@ impl<'p> Reader<'p> {
         let style_id = ppr.and_then(|n| child(n, "pStyle")).and_then(|n| attr(n, "val"));
         let chain = self.style_chain(style_id);
         let style_name = chain.first().map(|s| s.name.clone()).unwrap_or_default();
+        let custom = chain.first().filter(|s| s.custom).map(|s| deck_core::paper::style_name(&s.name));
         let outline = ppr
             .and_then(|n| child(n, "outlineLvl"))
             .and_then(|n| attr(n, "val"))
@@ -737,6 +745,9 @@ impl<'p> Reader<'p> {
                     } else if matches!(style_name.as_str(), "quote" | "intense quote" | "block text") {
                         // Word's quotations, pandoc's `Block Text`.
                         self.push(BlockKind::Quote { runs }, bookmarks);
+                    } else if let Some(style) = custom.filter(|s| !s.is_empty()) {
+                        // A paragraph style of the document's own.
+                        self.push(BlockKind::Styled { style, runs }, bookmarks);
                     } else {
                         self.push(BlockKind::Paragraph(Paragraph { runs, align, bullet: None }), bookmarks);
                     }

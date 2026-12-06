@@ -196,6 +196,20 @@ fn a_typst_document_is_read_into_its_structure() {
     }
 }
 
+/// decker's Typst of paragraphs in styles of the document's own comes back
+/// as them, the definitions kept.
+#[cfg(feature = "typst")]
+#[test]
+fn paragraph_styles_come_back_from_typst() {
+    let paper = crate::paper_latex::tests::styled();
+    let source = deck_typst::Engine::new().paper_source(&paper);
+    let dir = folder("styled");
+    let back = read_typst(&source, &dir).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    crate::paper_latex::tests::same_styles(&back.paper, &paper);
+    assert!(back.paper.math_preamble.contains("block(fill: luma(240)"), "{}", back.paper.math_preamble);
+}
+
 /// Without numbering set, equations are not numbered; a missing picture
 /// is reported.
 #[test]

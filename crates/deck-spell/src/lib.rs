@@ -211,7 +211,8 @@ fn checked_text(kind: &BlockKind) -> Option<(Vec<char>, Vec<bool>)> {
         BlockKind::Heading { runs, .. }
         | BlockKind::ListItem { runs, .. }
         | BlockKind::Theorem { runs, .. }
-        | BlockKind::Quote { runs } => push(runs, &mut text, &mut checked),
+        | BlockKind::Quote { runs }
+        | BlockKind::Styled { runs, .. } => push(runs, &mut text, &mut checked),
         BlockKind::Paragraph(p) => push(&p.runs, &mut text, &mut checked),
         BlockKind::Figure { caption, .. } | BlockKind::Code { caption, .. } => push(caption, &mut text, &mut checked),
         BlockKind::Table { rows, caption, .. } => {

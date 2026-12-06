@@ -175,7 +175,7 @@ pub fn footnotes(notes: &[String]) -> String {
 /// the captions, the lists, the notes.
 /// The styles, in the document's font and `language` (a tag such as
 /// `fr` or `en-GB`, for Word's spelling and hyphenation).
-pub fn styles(layout: &Layout, language: &str) -> String {
+pub fn styles(layout: &Layout, language: &str, own: &[&str]) -> String {
     let font = xml(&font(layout));
     let size = layout.size;
     let half = |points: f64| (points * 2.0).round() as i64;
@@ -410,6 +410,16 @@ pub fn styles(layout: &Layout, language: &str) -> String {
     out += "<w:style w:type=\"character\" w:styleId=\"Hyperlink\"><w:name w:val=\"Hyperlink\"/><w:uiPriority w:val=\"99\"/><w:unhideWhenUsed/><w:rPr><w:color w:val=\"1F4E9A\"/><w:u w:val=\"single\"/></w:rPr></w:style>";
     out += "<w:style w:type=\"character\" w:styleId=\"CommentReference\"><w:name w:val=\"annotation reference\"/><w:rPr><w:sz w:val=\"16\"/></w:rPr></w:style>";
     out += "<w:style w:type=\"character\" w:styleId=\"FootnoteReference\"><w:name w:val=\"footnote reference\"/><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr></w:style>";
+    // The paragraph styles of the document's own, as they are in Normal:
+    // the look is the document's (its Typst), Word's is set in Word.
+    for id in own {
+        if !out.contains(&format!("w:styleId=\"{id}\"")) {
+            let _ = write!(
+                out,
+                "<w:style w:type=\"paragraph\" w:customStyle=\"1\" w:styleId=\"{id}\"><w:name w:val=\"{id}\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"{id}\"/><w:qFormat/></w:style>"
+            );
+        }
+    }
     out += "</w:styles>";
     out
 }

@@ -28,7 +28,7 @@ export interface LatexPreview {
 /** Merged cells of a table: the cell at `row`, `column` spans `rows` rows and `columns` columns. */
 export interface Span { row: number; column: number; rows: number; columns: number }
 export type ColumnAlign = "left" | "center" | "right" | "justify";
-export type BlockKindName = "heading" | "paragraph" | "list_item" | "theorem" | "quote" | "equation" | "figure" | "table" | "code" | "raw";
+export type BlockKindName = "heading" | "paragraph" | "list_item" | "theorem" | "quote" | "styled" | "equation" | "figure" | "table" | "code" | "raw";
 export interface BlockInfo {
   id: number;
   kind: BlockKindName;
@@ -45,6 +45,8 @@ export interface BlockInfo {
   language: string;
   /** A theorem-like block's kind (`lemma`) and name (`Stokes`). */
   theorem: string;
+  /** The paragraph style of a styled paragraph (`note`). */
+  style: string;
   name: string;
   latex: string;
   src: string;
@@ -135,6 +137,9 @@ export interface PaperView {
   meta: Meta;
   layout: Layout;
   presets: string[];
+  /** The document's Typst definitions, and the paragraph styles they define. */
+  definitions: string;
+  paragraph_styles: string[];
   labels: string[];
   keys: string[];
   words: number;
@@ -157,7 +162,8 @@ export type Kind =
   | { type: "list_item"; ordered: boolean }
   | { type: "equation" }
   | { type: "theorem"; kind: string }
-  | { type: "quote" };
+  | { type: "quote" }
+  | { type: "styled"; style: string };
 
 export interface StyleChange { toggle_bold?: boolean; toggle_italic?: boolean; toggle_underline?: boolean; toggle_strike?: boolean; toggle_smallcaps?: boolean; toggle_script?: "super" | "sub"; bold?: boolean; italic?: boolean; color?: string; size?: number; index?: string | null }
 
@@ -240,6 +246,7 @@ export type Op =
   | { op: "caption"; block: number; text: string }
   | { op: "meta"; meta: Meta }
   | { op: "layout"; layout: Layout }
+  | { op: "definitions"; typst: string }
   | { op: "paste"; from: Pos; to: Pos; after?: number | null; text: string; blocks?: Pasted[]; plain?: boolean }
   | { op: "replace"; query: string; with: string; case: boolean; only: Found | null }
   | { op: "preset"; name: string };

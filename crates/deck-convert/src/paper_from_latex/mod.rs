@@ -173,6 +173,10 @@ pub fn read_latex(source: &str, dir: &Path) -> Result<LatexImport, String> {
         }
     }
     reader.finish(&source);
+    let defined = deck_core::paper::define_styles(&mut reader.paper);
+    if !defined.is_empty() {
+        reader.warnings.push(styles_defined(&defined));
+    }
 
     Ok(LatexImport {
         paper: reader.paper,
@@ -253,6 +257,14 @@ const TRANSPARENT: [(&str, usize); 20] = [
     ("widetext", 0),
 ];
 
+/// What the report of an import says of the paragraph styles it defined.
+pub(crate) fn styles_defined(styles: &[String]) -> String {
+    format!(
+        "paragraphs in the styles {} keep them: their look is a plain block, to be set in the Typst definitions (the Layout tab)",
+        styles.join(", ")
+    )
+}
+
 /// Packages the export loads or replaces itself: they are not kept from
 /// the preamble of a document read.
 const MANAGED: [&str; 52] = [
@@ -324,6 +336,9 @@ struct Reader<'a> {
     picture_dirs: Vec<String>,
     /// Theorem-like environments and the word they print.
     theorem_names: HashMap<String, String>,
+    /// The environments the document defines without arguments: the
+    /// paragraph styles of its own.
+    styles: Vec<String>,
     /// The item being read: its level, whether its list is numbered, and
     /// whether its first paragraph is still to come.
     item: Option<(u8, bool, bool)>,
@@ -355,6 +370,7 @@ impl<'a> Reader<'a> {
             written: vec![],
             picture_dirs: vec![],
             theorem_names: HashMap::new(),
+            styles: vec![],
             item: None,
             lead: vec![],
             aliases: vec![],
@@ -387,6 +403,21 @@ impl<'a> Reader<'a> {
             ("proof", "Proof"),
         ] {
             self.theorem_names.insert(name.into(), word.into());
+        }
+        // `\newenvironment{note}{…}{…}`, `\NewDocumentEnvironment{note}{}{…}{…}`.
+        for command in ["newenvironment", "NewDocumentEnvironment", "ProvideDocumentEnvironment"] {
+            for at in text::occurrences(source, command) {
+                let mut s = Scanner { text: source, at };
+                let Some(name) = s.group().map(str::trim) else { continue };
+                let plain = if command == "newenvironment" {
+                    s.optional().is_none_or(|n| n.trim() == "0")
+                } else {
+                    s.group().is_some_and(|spec| spec.trim().is_empty())
+                };
+                if plain && deck_core::paper::is_style_name(name) && !self.styles.iter().any(|s| s == name) {
+                    self.styles.push(name.to_string());
+                }
+            }
         }
         for at in text::occurrences(source, "newtheorem") {
             let mut s = Scanner { text: source, at };
@@ -806,6 +837,18 @@ impl<'a> Reader<'a> {
                         );
                     }
                     self.blocks(&content[s.at..]);
+                }
+                // An environment of the document's own: its paragraphs
+                // are in the paragraph style of that name.
+                None if self.styles.iter().any(|s| s == env) => {
+                    let first = self.paper.blocks.len();
+                    self.blocks(content);
+                    for block in &mut self.paper.blocks[first..] {
+                        if let BlockKind::Paragraph(p) = &mut block.kind {
+                            block.kind =
+                                BlockKind::Styled { style: env.to_string(), runs: std::mem::take(&mut p.runs) };
+                        }
+                    }
                 }
                 None => {
                     self.warn(format!("environment {env}: kept as LaTeX for the export, with a note on the page"));
@@ -1348,7 +1391,8 @@ impl<'a> Reader<'a> {
                     BlockKind::Heading { runs, .. }
                     | BlockKind::ListItem { runs, .. }
                     | BlockKind::Theorem { runs, .. }
-                    | BlockKind::Quote { runs } => rename(runs),
+                    | BlockKind::Quote { runs }
+                    | BlockKind::Styled { runs, .. } => rename(runs),
                     BlockKind::Paragraph(p) => rename(&mut p.runs),
                     BlockKind::Figure { caption, .. } | BlockKind::Code { caption, .. } => rename(caption),
                     BlockKind::Table { caption, rows, .. } => {

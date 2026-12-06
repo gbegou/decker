@@ -302,6 +302,47 @@ pub fn quotations() -> Paper {
     paper
 }
 
+/// A document with paragraphs in styles of its own: two in `note` (one
+/// with italics), one in `key-point`.
+pub fn styled() -> Paper {
+    let mut paper = Paper {
+        math_preamble: "#let note(body) = block(fill: luma(240), inset: 8pt, body)\n#let key-point(it) = strong(it)\n"
+            .into(),
+        ..Default::default()
+    };
+
+    paper.paragraph("Before.");
+    let italic = Run { text: "waves".into(), italic: true, ..Run::default() };
+    paper.push(BlockKind::Styled { style: "note".into(), runs: vec![Run::plain("Mind the "), italic] });
+    paper.push(BlockKind::Styled { style: "key-point".into(), runs: vec![Run::plain("Heat spreads.")] });
+    paper.push(BlockKind::Styled { style: "note".into(), runs: vec![Run::plain("Again.")] });
+    paper.paragraph("After.");
+    paper
+}
+
+/// What a document of styles comes back as: its blocks, and a definition
+/// for each style.
+pub(crate) fn same_styles(back: &Paper, paper: &Paper) {
+    let kinds = |p: &Paper| p.blocks.iter().map(|b| b.kind.clone()).collect::<Vec<_>>();
+    assert_eq!(kinds(back), kinds(paper));
+    let mut styles = back.paragraph_styles();
+    styles.sort();
+    assert_eq!(styles, ["key-point", "note"], "{}", back.math_preamble);
+}
+
+#[test]
+fn paragraph_styles_are_environments() {
+    let paper = styled();
+    let (tex, warnings) = main_tex(&paper, &Sources::default());
+    assert!(tex.contains("\\begin{note}\nMind the \\textit{waves}\n\\end{note}"), "{tex}");
+    assert!(tex.contains("\\@ifundefined{key-point}{\\newenvironment{key-point}{\\par}{\\par}}{}"), "{tex}");
+    assert_eq!(tex.matches("\\newenvironment{note}").count(), 1);
+    let import = crate::paper_from_latex::read_latex(&tex, std::path::Path::new("/nowhere")).unwrap();
+    same_styles(&import.paper, &paper);
+    assert!(import.warnings.iter().any(|w| w.contains("note")), "{:?}", import.warnings);
+    let _ = warnings;
+}
+
 #[test]
 fn quotations_are_quote_environments() {
     let paper = quotations();
@@ -1006,9 +1047,14 @@ fn the_article_compiles_with_pdflatex() {
     let log = std::fs::read_to_string(appendices.join("main.log")).unwrap();
     assert!(!log.contains("undefined"), "{log}");
 
+    let styles = out.with_file_name("styles");
+    export_latex(&styled(), &dir, &styles).unwrap();
+    run("pdflatex", &latex, &styles).unwrap_or_else(|log| panic!("pdflatex fails on paragraph styles:\n{log}"));
+
     let chapters = out.with_file_name("chapters");
     let mut book = with_appendices("");
     (book.layout.chapters, book.layout.figures_by_section, book.layout.roman_tables) = (true, true, true);
+    book.layout.roman_front_matter = true;
     export_latex(&book, &dir, &chapters).unwrap();
     for _ in 0..2 {
         run("pdflatex", &latex, &chapters).unwrap_or_else(|log| panic!("pdflatex fails on chapters:\n{log}"));

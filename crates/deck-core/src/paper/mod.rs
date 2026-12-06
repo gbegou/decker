@@ -168,6 +168,12 @@ pub enum BlockKind {
     /// A quotation set off from the text, indented (`> …` in Markdown, the
     /// `quote` environment in LaTeX, the *Quote* style in Word).
     Quote { runs: Vec<Run> },
+    /// A paragraph in a style of the document's own: `style` is a function
+    /// of its Typst definitions that takes the text (`#let note(body) =
+    /// block(fill: luma(240), inset: 8pt, body)`), the text is set as
+    /// `#note[…]`; an environment in LaTeX, a paragraph style in Word,
+    /// `::: {custom-style="note"}` in Markdown.
+    Styled { style: String, runs: Vec<Run> },
     /// A statement of mathematics, typed as text: a theorem, a lemma, a
     /// definition…, numbered with one counter for them all (Theorem 1,
     /// Lemma 2), or a proof, not numbered.
@@ -893,7 +899,8 @@ impl Block {
             BlockKind::Heading { runs, .. }
             | BlockKind::ListItem { runs, .. }
             | BlockKind::Theorem { runs, .. }
-            | BlockKind::Quote { runs } => runs_text(runs),
+            | BlockKind::Quote { runs }
+            | BlockKind::Styled { runs, .. } => runs_text(runs),
             BlockKind::Paragraph(p) => p.text(),
             BlockKind::Equation { source, .. } => source.clone(),
             BlockKind::Figure { caption, panels, .. } => {
@@ -1001,7 +1008,8 @@ impl Block {
             BlockKind::Heading { runs, .. }
             | BlockKind::ListItem { runs, .. }
             | BlockKind::Theorem { runs, .. }
-            | BlockKind::Quote { runs } => Some(runs),
+            | BlockKind::Quote { runs }
+            | BlockKind::Styled { runs, .. } => Some(runs),
             BlockKind::Paragraph(p) => Some(&p.runs),
             BlockKind::Figure { caption, .. } | BlockKind::Table { caption, .. } | BlockKind::Code { caption, .. } => {
                 Some(caption)
@@ -1155,6 +1163,12 @@ impl Paper {
             .position(|b| matches!(b.kind, BlockKind::Heading { level: 1, numbered: true, appendix: false, .. }))
     }
 
+    /// The paragraph styles of the document's own: the functions of its
+    /// Typst definitions that take one argument, the text.
+    pub fn paragraph_styles(&self) -> Vec<String> {
+        paragraph_styles(&self.math_preamble)
+    }
+
     /// The labels of the document's blocks, in order.
     pub fn labels(&self) -> Vec<&str> {
         self.blocks.iter().flat_map(Block::labels).collect()
@@ -1211,6 +1225,84 @@ impl Paper {
         }
         p
     }
+}
+
+/// The functions of Typst definitions that take one positional argument
+/// (`#let note(body) = …`): the paragraph styles they define.
+pub fn paragraph_styles(definitions: &str) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for line in definitions.lines() {
+        let line = line.trim_start();
+        let Some(rest) = line.strip_prefix("#let ").or_else(|| line.strip_prefix("let ")) else { continue };
+        let rest = rest.trim_start();
+        let name: String = rest.chars().take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '-').collect();
+        let Some(params) = rest[name.len()..].strip_prefix('(').and_then(|r| r.split_once(')')).map(|(p, _)| p) else {
+            continue;
+        };
+        let one = !params.trim().is_empty() && !params.contains([',', ':', '.']);
+        if is_style_name(&name) && one && !out.contains(&name) {
+            out.push(name);
+        }
+    }
+    out
+}
+
+/// Gives the paragraph styles a document read from elsewhere uses a
+/// definition when they have none: a block, plain, to be given a look.
+/// A style that more paragraphs are in than in no style is the text's
+/// own: its paragraphs are plain. Returns the styles defined.
+pub fn define_styles(paper: &mut Paper) -> Vec<String> {
+    let plain = paper.blocks.iter().filter(|b| matches!(b.kind, BlockKind::Paragraph(_))).count();
+    let mut counts: Vec<(String, usize)> = vec![];
+    for block in &paper.blocks {
+        if let BlockKind::Styled { style, .. } = &block.kind {
+            match counts.iter_mut().find(|(s, _)| s == style) {
+                Some((_, n)) => *n += 1,
+                None => counts.push((style.clone(), 1)),
+            }
+        }
+    }
+    for block in &mut paper.blocks {
+        if let BlockKind::Styled { style, runs } = &mut block.kind {
+            if counts.iter().any(|(s, n)| s == style && *n > plain) {
+                block.kind = BlockKind::Paragraph(Paragraph { runs: std::mem::take(runs), ..Default::default() });
+            }
+        }
+    }
+    let defined = paper.paragraph_styles();
+    let mut added = vec![];
+    for (style, n) in counts {
+        if n <= plain && !defined.contains(&style) {
+            if !paper.math_preamble.is_empty() && !paper.math_preamble.ends_with('\n') {
+                paper.math_preamble.push('\n');
+            }
+            paper.math_preamble.push_str(&format!("#let {style}(body) = block(body)\n"));
+            added.push(style);
+        }
+    }
+    added
+}
+
+/// Whether a name can be a paragraph style: a Typst identifier, which
+/// LaTeX takes as an environment and Word as a style.
+pub fn is_style_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    chars.next().is_some_and(|c| c.is_ascii_alphabetic()) && chars.all(|c| c.is_ascii_alphanumeric() || c == '-')
+}
+
+/// A name from elsewhere (a Word style, `Intense Note`) as a paragraph
+/// style's (`intense-note`); empty when nothing is left.
+pub fn style_name(name: &str) -> String {
+    let mut out = String::new();
+    for c in name.trim().chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c.to_ascii_lowercase());
+        } else if !out.is_empty() && !out.ends_with('-') {
+            out.push('-');
+        }
+    }
+    let out = out.trim_end_matches('-').trim_start_matches(|c: char| c.is_ascii_digit() || c == '-');
+    out.to_string()
 }
 
 #[cfg(test)]

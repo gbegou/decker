@@ -48,6 +48,10 @@ pub enum Kind {
     },
     /// A quotation set off from the text.
     Quote,
+    /// A paragraph in a style of the document's own.
+    Styled {
+        style: String,
+    },
 }
 
 /// The text of a block, to edit: styled runs, or a source string.
@@ -61,7 +65,8 @@ fn body(kind: &mut BlockKind) -> Body<'_> {
         BlockKind::Heading { runs, .. }
         | BlockKind::ListItem { runs, .. }
         | BlockKind::Theorem { runs, .. }
-        | BlockKind::Quote { runs } => Body::Runs(runs),
+        | BlockKind::Quote { runs }
+        | BlockKind::Styled { runs, .. } => Body::Runs(runs),
         BlockKind::Paragraph(p) => Body::Runs(&mut p.runs),
         BlockKind::Figure { caption, .. } | BlockKind::Table { caption, .. } | BlockKind::Code { caption, .. } => {
             Body::Runs(caption)
@@ -170,6 +175,7 @@ fn flows(kind: &BlockKind) -> bool {
             | BlockKind::Paragraph(_)
             | BlockKind::Theorem { .. }
             | BlockKind::Quote { .. }
+            | BlockKind::Styled { .. }
     )
 }
 
@@ -392,6 +398,15 @@ impl Paper {
                 let tail = split_runs(runs, offset);
                 (BlockKind::Quote { runs: tail }, false)
             }
+            // So in a paragraph of a style.
+            BlockKind::Styled { style, runs } => {
+                if total == 0 {
+                    self.blocks[i].kind = BlockKind::Paragraph(Paragraph::plain(""));
+                    return Pos::new(at.block, 0);
+                }
+                let tail = split_runs(runs, offset);
+                (BlockKind::Styled { style: style.clone(), runs: tail }, false)
+            }
             // Enter ends a theorem: the text after the caret is a paragraph.
             BlockKind::Heading { runs, .. } | BlockKind::Theorem { runs, .. } => {
                 if offset == 0 && total > 0 {
@@ -601,6 +616,8 @@ impl Paper {
                 BlockKind::Theorem { kind, name: String::new(), runs: runs(), label: String::new() }
             }
             (Kind::Quote, _) => BlockKind::Quote { runs: runs() },
+            (Kind::Styled { style }, _) if !super::is_style_name(&style) => return,
+            (Kind::Styled { style }, _) => BlockKind::Styled { style, runs: runs() },
             (Kind::Equation, BlockKind::Equation { .. }) => return,
             (Kind::Equation, _) => {
                 let text = self.blocks[i].text();
@@ -647,6 +664,7 @@ impl Paper {
                 | BlockKind::ListItem { .. }
                 | BlockKind::Theorem { .. }
                 | BlockKind::Quote { .. }
+                | BlockKind::Styled { .. }
                 | BlockKind::Figure { .. }
                 | BlockKind::Table { .. }
         );
@@ -1203,6 +1221,7 @@ fn continued(kind: &BlockKind, runs: Vec<Run>) -> BlockKind {
     match kind {
         BlockKind::ListItem { level, ordered, .. } => BlockKind::ListItem { level: *level, ordered: *ordered, runs },
         BlockKind::Paragraph(p) => BlockKind::Paragraph(Paragraph { runs, align: p.align, bullet: None }),
+        BlockKind::Styled { style, .. } => BlockKind::Styled { style: style.clone(), runs },
         _ => BlockKind::Paragraph(Paragraph { runs, ..Default::default() }),
     }
 }
@@ -1212,7 +1231,8 @@ fn kind_runs(kind: &BlockKind) -> Vec<Run> {
         BlockKind::Heading { runs, .. }
         | BlockKind::ListItem { runs, .. }
         | BlockKind::Theorem { runs, .. }
-        | BlockKind::Quote { runs } => runs.clone(),
+        | BlockKind::Quote { runs }
+        | BlockKind::Styled { runs, .. } => runs.clone(),
         BlockKind::Paragraph(p) => p.runs.clone(),
         _ => vec![],
     }

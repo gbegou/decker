@@ -51,6 +51,17 @@ fn quotations_come_back_from_the_export_for_pandoc() {
 }
 
 #[test]
+fn paragraph_styles_come_back_from_the_export_for_pandoc() {
+    let paper = crate::paper_latex::tests::styled();
+    let (md, _) = markdown(&paper, &Sources::default());
+    assert!(md.contains("::: {custom-style=\"note\"}\nMind the *waves*\n:::"), "{md}");
+    let dir = folder("styled");
+    let back = read_pandoc(&md, &dir).unwrap().paper;
+    let _ = std::fs::remove_dir_all(&dir);
+    crate::paper_latex::tests::same_styles(&back, &paper);
+}
+
+#[test]
 fn everything_comes_back_from_the_export_for_pandoc() {
     let paper = crate::paper_latex::tests::everything("article");
     let dir = folder("everything");

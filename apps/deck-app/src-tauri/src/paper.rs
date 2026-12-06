@@ -301,6 +301,8 @@ pub struct BlockInfo {
     language: String,
     /// A theorem-like block's kind (`lemma`) and name (`Stokes`).
     theorem: String,
+    /// The paragraph style of a styled paragraph (`note`).
+    style: String,
     name: String,
     /// What the LaTeX export writes for raw markup.
     latex: String,
@@ -358,6 +360,9 @@ pub struct PaperView {
     meta: Meta,
     layout: Layout,
     presets: Vec<String>,
+    /// The document's Typst definitions, and the paragraph styles they define.
+    definitions: String,
+    paragraph_styles: Vec<String>,
     /// What `@` can refer to: the labels of the blocks, the keys of the bibliography.
     labels: Vec<String>,
     keys: Vec<String>,
@@ -576,6 +581,11 @@ pub enum Op {
     Layout {
         layout: Layout,
     },
+    /// The document's Typst definitions (its `#let`s): the functions of
+    /// formulas, the paragraph styles.
+    Definitions {
+        typst: String,
+    },
     /// Pastes over the selection (`from` = `to` for none), or after the
     /// block `after`. The text of the last copy made here pastes what was
     /// copied, as it was; else `blocks`, the formatted text read from the
@@ -646,6 +656,7 @@ fn kind_name(kind: &BlockKind) -> &'static str {
         BlockKind::Code { .. } => "code",
         BlockKind::Theorem { .. } => "theorem",
         BlockKind::Quote { .. } => "quote",
+        BlockKind::Styled { .. } => "styled",
         BlockKind::Raw { .. } => "raw",
     }
 }
@@ -658,6 +669,7 @@ fn is_text(kind: &BlockKind) -> bool {
             | BlockKind::ListItem { .. }
             | BlockKind::Theorem { .. }
             | BlockKind::Quote { .. }
+            | BlockKind::Styled { .. }
     )
 }
 
@@ -679,6 +691,7 @@ fn info(block: &Block) -> BlockInfo {
         }
         BlockKind::ListItem { level, ordered, .. } => (out.level, out.ordered) = (*level, *ordered),
         BlockKind::Paragraph(_) | BlockKind::Quote { .. } => {}
+        BlockKind::Styled { style, .. } => out.style = style.clone(),
         BlockKind::Theorem { kind, name, .. } => (out.theorem, out.name) = (kind.clone(), name.clone()),
         BlockKind::Equation { source, numbered, .. } => (out.source, out.numbered) = (source.clone(), *numbered),
         BlockKind::Figure { src, caption, width, panels, .. } => {
@@ -1083,6 +1096,7 @@ impl PaperState {
             Op::Panel { block, index: Some(k), caption: Some(_), .. } => format!("panel-{block}-{k}"),
             Op::Meta { .. } => "meta".to_string(),
             Op::Layout { .. } => "layout".to_string(),
+            Op::Definitions { .. } => "definitions".to_string(),
             _ => String::new(),
         };
         // A word typed is one step to undo: a space starts another.
@@ -1451,6 +1465,7 @@ impl PaperState {
             }
             Op::Meta { meta } => paper.meta = meta,
             Op::Layout { layout } => paper.layout = layout,
+            Op::Definitions { typst } => paper.math_preamble = typst,
             Op::Paste { from, to, after, text, blocks, plain } => {
                 let own = clip.filter(|(copied, _)| !plain && clipboard_form(copied) == clipboard_form(&text));
                 let mut pasted: Vec<BlockKind> = match own {
@@ -1622,6 +1637,8 @@ impl PaperState {
             meta: paper.meta.clone(),
             layout: paper.layout.clone(),
             presets: presets().into_iter().map(|l| l.name).collect(),
+            definitions: paper.math_preamble.clone(),
+            paragraph_styles: paper.paragraph_styles(),
             labels: paper.labels().into_iter().map(str::to_string).collect(),
             keys: names.bib_keys,
             bibliography: paper.bibliography.clone(),

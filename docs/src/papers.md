@@ -150,6 +150,27 @@ in the *Quote* style of Word; the `quote`, `quotation` and `displayquote` enviro
 LaTeX, Word's *Quote* and *Intense Quote* and pandoc's *Block Text* styles come back as
 quotations.
 
+**Paragraph styles of your own**: a note, a key point, an epigraph, a box of exercises… Their
+look is written in Typst, in the **Typst definitions** of the Layout tab: a function of one
+argument, the text, is a style.
+
+```typst
+#let note(body) = block(fill: luma(240), inset: 8pt, radius: 3pt)[*Note.* #body]
+#let epigraph(body) = align(right, block(width: 60%, emph(body)))
+```
+
+Each such function is then an entry of the block menu: the paragraph of the caret takes the
+style, and is set as `#note[…]`. Enter goes on in the style; Enter in an empty paragraph of
+it leaves it. A paragraph of a style is written `::: {custom-style="note"}` in `paper.md` and
+for pandoc (which gives a Word file that style), an environment in LaTeX (`\begin{note}`,
+defined as a plain paragraph unless the class or the preamble defines it: style it there), a
+paragraph style of that name in Word. They come back from each: environments the document
+defines without arguments (`\newenvironment{note}{…}{…}`), Word's styles of the document's
+own (a style more paragraphs are in than in Normal is the text's, and stays plain), pandoc's
+`custom-style` divs, and calls of a function of the Typst document's definitions. A style
+read from another format is defined as a plain block, `#let note(body) = block(body)`, for
+you to give it its look; a style no longer defined is set as a plain paragraph.
+
 A **listing** is code shown as it is, in a monospace font on a grey ground: a program, an
 algorithm, a configuration file. Its code and its language are typed in the Block tab (Tab
 indents by four spaces; the language colours its syntax: `python`, `c++`, `rust`, `julia`,
@@ -545,7 +566,7 @@ The file starts with a title block in TOML between two `+++` lines. Every key is
 | `language` | The language of the text (`en`, `fr`…): hyphenation, and the language of the notations |
 | `keywords`, `affiliations` | Lists of texts |
 | `abstract` | The abstract: text as in a paragraph (inline maths, citations) |
-| `math_preamble` | Typst code every formula starts with: your own `#let` definitions |
+| `math_preamble` | The Typst definitions: your own `#let`s, which formulas and Typst blocks use, and whose functions of one argument are [paragraph styles](#the-editor) |
 | `[[authors]]` | One per author: `name`, `affiliations` (positions in the list above, counted from 0), `email`, `corresponding` |
 | `[layout]` | The [layout](#layouts), only where it differs from the default one |
 | `[bibliography]` | `file` (a file of `typst/`, such as `refs.bib`) and `style` (`ieee` by default; the [styles of a deck](citations.md#style)) |
@@ -567,6 +588,7 @@ Blocks are separated by an empty line:
 | Table | rows written with `\|`, a row of dashes under the header row (`:-:` a centred column, `--:` a right one), then `Table: caption {#tab:name}` on the next line (`{align=lcr}` there for a table without a header); merged cells as ranges there, `{#tab:name span=B1:C1,A2:A3}`, and the widths of the columns, `widths=30%,auto` |
 | Theorem | `::: {.theorem #thm:name name="Stokes"}`, its text on the next line, then `:::` (`.lemma`, `.definition`, `.proof`…) |
 | Quotation | `> text`; consecutive `>` lines are one quotation |
+| Paragraph of a style | `::: {custom-style="note"}`, the text, then `:::` |
 | Listing | a fenced block of its language (` ```python `; ` ```text ` for plain text, ` ```{.latex} ` for a listing of LaTeX or Typst), then `Listing: caption {#lst:name}` on the next line |
 | Raw Typst | a fenced block ` ```typst `, optionally followed by a ` ```latex ` block: what the LaTeX export writes in its place |
 

@@ -236,6 +236,15 @@ fn write_block(out: &mut String, kind: &BlockKind) {
             out.push_str(&line_text(runs));
             out.push('\n');
         }
+        // Its text in a div of the style, as pandoc writes Word's styles.
+        BlockKind::Styled { style, runs } => {
+            out.push_str(&format!("::: {{{}}}\n", attr("custom-style", style)));
+            if !runs.is_empty() {
+                out.push_str(&guard_line(line_text(runs)));
+                out.push('\n');
+            }
+            out.push_str(":::\n");
+        }
         BlockKind::Theorem { kind, name, runs, label } => {
             let mut attrs = vec![format!(".{kind}")];
             attrs.extend(numbering_attrs(true, label));
@@ -904,6 +913,12 @@ fn theorem_open(line: &str) -> Option<(String, Attrs)> {
     Some((kind, attrs))
 }
 
+/// `::: {custom-style="note"}`: the paragraph style of the div it opens.
+fn styled_open(line: &str) -> Option<String> {
+    let attrs = whole_attrs(trim(line.strip_prefix(":::")?))?;
+    attrs.get("custom-style").filter(|s| super::is_style_name(s)).map(str::to_string)
+}
+
 fn whole_attrs(line: &str) -> Option<Attrs> {
     parse_attrs(line).filter(|(_, len)| *len == line.len()).map(|(attrs, _)| attrs)
 }
@@ -1045,6 +1060,7 @@ fn starts_block(line: &str) -> bool {
     line.starts_with('>')
         || fence(line).is_some()
         || theorem_open(line).is_some()
+        || styled_open(line).is_some()
         || line.starts_with("$$")
         || line.starts_with('|')
         || line.starts_with("Table:")
@@ -1260,6 +1276,21 @@ fn read_blocks(lines: &[&str]) -> Vec<BlockKind> {
             }
             let text = if text.trim() == "\\" { String::new() } else { text };
             blocks.push(BlockKind::Quote { runs: parse_inline(&text) });
+        } else if let Some(style) = styled_open(line) {
+            // Its text, to the line `:::`.
+            let mut text = String::new();
+            i += 1;
+            while i < lines.len() && trim(lines[i]) != ":::" {
+                if !trim(lines[i]).is_empty() {
+                    if !text.is_empty() {
+                        text.push(' ');
+                    }
+                    text.push_str(trim(lines[i]));
+                }
+                i += 1;
+            }
+            i += 1;
+            blocks.push(BlockKind::Styled { style, runs: parse_inline(&text) });
         } else if let Some((kind, attrs)) = theorem_open(line) {
             // Its text, to the line `:::`.
             let mut text = String::new();
@@ -1984,6 +2015,33 @@ Table: Measured speeds. {#tab:speeds}
         assert!(md.contains("[$x^2 + [a, b]$]{math}"), "{md}");
         assert!(md.contains("\n{align=right bullet=3}\n"), "{md}");
         assert!(md.contains("\n# Plain, **bold*both**italic*** spaced **next[same style]{}[]{}***["), "{md}");
+    }
+
+    #[test]
+    fn paragraphs_of_a_style_are_divs_of_it() {
+        let mut paper = Paper {
+            math_preamble: "#let note(body) = block(fill: luma(240), body)\n#let vb(x, y) = x\n#let aside(it) = it"
+                .into(),
+            ..Default::default()
+        };
+
+        paper.push(BlockKind::Styled {
+            style: "note".into(),
+            runs: vec![Run::plain("Mind the "), Run { text: "gap".into(), bold: true, ..Run::default() }],
+        });
+        paper.push(BlockKind::Styled { style: "aside".into(), runs: vec![] });
+        paper.paragraph("After.");
+        let md = round_trip(&paper);
+        assert!(md.contains("\n::: {custom-style=note}\nMind the **gap**\n:::\n"), "{md}");
+        assert_eq!(paper.paragraph_styles(), ["note", "aside"]);
+        // pandoc's own, quoted and with other attributes, reads so too.
+        let read = from_markdown("::: {custom-style=\"aside\"}\nOne\ntwo.\n:::\n").unwrap();
+        assert_eq!(
+            read.blocks[0].kind,
+            BlockKind::Styled { style: "aside".into(), runs: vec![Run::plain("One two.")] }
+        );
+        assert_eq!(crate::paper::style_name("Intense Note 2"), "intense-note-2");
+        assert_eq!(crate::paper::style_name("1st"), "st");
     }
 
     #[test]

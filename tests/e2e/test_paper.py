@@ -732,6 +732,41 @@ class Writing(PaperTest):
         self.assertIn("\\pagenumbering{roman}", main)
         self.assertIn("\\pagenumbering{arabic}", main)
 
+    def test_a_paragraph_takes_a_style_of_the_document_s_own(self):
+        p = self.p
+        p.button("Layout")
+        p.s.js("const t = document.querySelector('textarea[aria-label=\"Typst definitions\"]');"
+               "t.focus(); t.value = '#let note(body) = block(fill: luma(230), inset: 8pt, body)';"
+               "t.dispatchEvent(new Event('input', { bubbles: true })); t.blur(); return true")
+        p.settle(1.5)
+        self.assertEqual(p.view()["paragraph_styles"], ["note"])
+        para = self.index("paragraph", 1)
+        text = self.text(para)
+        p.click_text(para, 3)
+        p.button("Paragraph")
+        p.button("note")
+        p.settle(1.0)
+        block = p.blocks()[para]
+        self.assertEqual((block["kind"], block["style"]), ("styled", "note"))
+        self.assertEqual(self.text(para), text)
+        view = p.view()
+        self.assertEqual(view["errors"], [])
+        # Typed in, it stays in the style; Enter goes on in it.
+        p.click_text(para, 0)
+        p.type("So ")
+        p.settle(1.0)
+        p.click_text(para, len("So " + text) - 1)
+        p.keys(END)
+        p.keys(ENTER)
+        p.type("More.")
+        p.settle(1.0)
+        self.assertEqual(p.blocks()[para + 1]["kind"], "styled")
+        self.assertEqual(self.text(para + 1), "More.")
+        p.chord(CTRL, "s")
+        saved = (self.dir / "paper.md").read_text()
+        self.assertIn("::: {custom-style=note}\nSo " + text, saved)
+        self.assertIn("#let note(body)", saved)
+
     def test_a_paragraph_becomes_a_quotation(self):
         p = self.p
         para = self.index("paragraph", 1)
