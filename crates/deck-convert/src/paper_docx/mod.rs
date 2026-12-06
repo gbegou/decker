@@ -58,6 +58,7 @@ struct Words {
     equation: &'static str,
     figure: &'static str,
     table: &'static str,
+    listing: &'static str,
 }
 
 fn words(language: &str) -> Words {
@@ -71,6 +72,7 @@ fn words(language: &str) -> Words {
             equation: "Équation",
             figure: "Figure",
             table: "Tableau",
+            listing: "Listing",
         },
         "de" => Words {
             abstract_title: "Zusammenfassung",
@@ -81,6 +83,7 @@ fn words(language: &str) -> Words {
             equation: "Gleichung",
             figure: "Abbildung",
             table: "Tabelle",
+            listing: "Listing",
         },
         "es" => Words {
             abstract_title: "Resumen",
@@ -91,6 +94,7 @@ fn words(language: &str) -> Words {
             equation: "Ecuación",
             figure: "Figura",
             table: "Tabla",
+            listing: "Listado",
         },
         _ => Words {
             abstract_title: "Abstract",
@@ -101,6 +105,7 @@ fn words(language: &str) -> Words {
             equation: "Equation",
             figure: "Figure",
             table: "Table",
+            listing: "Listing",
         },
     }
 }
@@ -112,6 +117,7 @@ enum Kind {
     Equation,
     Figure,
     Table,
+    Listing,
 }
 
 /// A labelled block: what `@label` prints and the bookmark it links to.
@@ -303,7 +309,7 @@ impl<'a> Writer<'a> {
     fn number(&mut self) {
         let layout = &self.paper.layout;
         let mut sections = [0usize; 6];
-        let (mut equations, mut figures, mut tables) = (0, 0, 0);
+        let (mut equations, mut figures, mut tables, mut listings) = (0, 0, 0, 0);
         let start = self.paper.appendix_start();
         for (index, block) in self.paper.blocks.iter().enumerate() {
             let appendices = start.is_some_and(|start| index >= start);
@@ -342,6 +348,10 @@ impl<'a> Writer<'a> {
                 BlockKind::Table { label, .. } => {
                     tables += 1;
                     (Kind::Table, tables.to_string(), label)
+                }
+                BlockKind::Code { label, .. } => {
+                    listings += 1;
+                    (Kind::Listing, listings.to_string(), label)
                 }
                 _ => continue,
             };
@@ -605,10 +615,11 @@ impl<'a> Writer<'a> {
                     Kind::Equation => self.words.equation,
                     Kind::Figure => self.words.figure,
                     Kind::Table => self.words.table,
+                    Kind::Listing => self.words.listing,
                 };
                 match target.kind {
                     // The bookmark of a figure or a table holds its word and its number.
-                    Kind::Figure | Kind::Table => {
+                    Kind::Figure | Kind::Table | Kind::Listing => {
                         let shown = format!("{word} {}", target.number);
                         out += &Self::field(&format!("REF {} \\h", target.bookmark), &shown, properties);
                     }
@@ -879,6 +890,7 @@ impl<'a> Writer<'a> {
     fn caption(&mut self, block: u64, kind: Kind, number: usize, label: &str, caption: &[Run]) -> String {
         let (word, sequence) = match kind {
             Kind::Table => (self.words.table, "Table"),
+            Kind::Listing => (self.words.listing, "Listing"),
             _ => (self.words.figure, "Figure"),
         };
         let mut name = Self::text(&format!("{word} "), "")
@@ -903,7 +915,7 @@ impl<'a> Writer<'a> {
             layout.text_width()
         };
         let mut out = String::new();
-        let (mut figures, mut tables) = (0, 0);
+        let (mut figures, mut tables, mut listings) = (0, 0, 0);
         // The numbering instance of the list being written.
         let mut list: Option<usize> = None;
         // Whether the last thing written is a table: two tables would merge.
@@ -1067,6 +1079,15 @@ impl<'a> Writer<'a> {
                     } else {
                         out += &caption;
                     }
+                }
+                BlockKind::Code { source, caption, label, .. } => {
+                    listings += 1;
+                    let source = source.trim_end_matches('\n');
+                    for line in source.split('\n') {
+                        let line = line.replace('\t', "    ");
+                        out += &Self::paragraph("SourceCode", "", &Self::text(&line, ""));
+                    }
+                    out += &self.caption(block.id, Kind::Listing, listings, label, caption);
                 }
                 BlockKind::Raw { typst, .. } if deck_core::paper::is_page_break(typst) => {
                     out += "<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>";

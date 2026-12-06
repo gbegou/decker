@@ -275,7 +275,7 @@ fn clipboard_form(text: &str) -> String {
 #[derive(Debug, Clone, Serialize, Default)]
 pub struct BlockInfo {
     id: u64,
-    /// `heading`, `paragraph`, `list_item`, `equation`, `figure`, `table`, `raw`.
+    /// `heading`, `paragraph`, `list_item`, `equation`, `figure`, `table`, `code`, `raw`.
     kind: &'static str,
     /// The caret moves in its text on the page.
     text: bool,
@@ -285,8 +285,10 @@ pub struct BlockInfo {
     /// The appendices start at this section.
     appendix: bool,
     label: String,
-    /// The source of an equation or of raw Typst.
+    /// The source of an equation, of raw Typst or of a listing.
     source: String,
+    /// The language of a listing (`python`); empty for plain text.
+    language: String,
     /// What the LaTeX export writes for raw markup.
     latex: String,
     /// A figure's file and width (a fraction of the text width, 0 for the layout's).
@@ -414,7 +416,7 @@ pub enum Op {
         to: Pos,
         change: StyleChange,
     },
-    /// A new block after `after`: `paragraph`, `equation`, `table`, `raw`,
+    /// A new block after `after`: `paragraph`, `equation`, `table`, `code`, `raw`,
     /// or `figure` with the picture's `path`.
     Insert {
         after: Option<u64>,
@@ -441,10 +443,13 @@ pub enum Op {
         block: u64,
         on: bool,
     },
+    /// The source of an equation, of raw markup (and its LaTeX) or of a
+    /// listing (and its language).
     Source {
         block: u64,
         typst: String,
         latex: Option<String>,
+        language: Option<String>,
     },
     Figure {
         block: u64,
@@ -533,6 +538,7 @@ fn kind_name(kind: &BlockKind) -> &'static str {
         BlockKind::Equation { .. } => "equation",
         BlockKind::Figure { .. } => "figure",
         BlockKind::Table { .. } => "table",
+        BlockKind::Code { .. } => "code",
         BlockKind::Raw { .. } => "raw",
     }
 }
@@ -566,6 +572,9 @@ fn info(block: &Block) -> BlockInfo {
         BlockKind::Table { rows, header, caption, .. } => {
             out.rows = rows.iter().map(|r| r.iter().map(|c| runs_text(c)).collect()).collect();
             (out.header, out.caption) = (*header, runs_text(caption));
+        }
+        BlockKind::Code { source, language, caption, .. } => {
+            (out.source, out.language, out.caption) = (source.clone(), language.clone(), runs_text(caption))
         }
         BlockKind::Raw { typst, latex } => (out.source, out.latex) = (typst.clone(), latex.clone()),
     }
@@ -1022,6 +1031,12 @@ impl PaperState {
                     "paragraph" => BlockKind::Paragraph(Paragraph::plain("")),
                     "equation" => BlockKind::Equation { source: String::new(), numbered: true, label: String::new() },
                     "raw" => BlockKind::Raw { typst: String::new(), latex: String::new() },
+                    "code" => BlockKind::Code {
+                        source: String::new(),
+                        language: String::new(),
+                        caption: vec![],
+                        label: String::new(),
+                    },
                     // The lists of the notations: the same block for every writer.
                     "nomenclature" => BlockKind::Raw {
                         typst: deck_core::paper::NOMENCLATURE_TYPST.into(),
@@ -1087,9 +1102,16 @@ impl PaperState {
                 paper.set_appendix(block, on);
                 out.2 = Some(block);
             }
-            Op::Source { block, typst, latex } => {
+            Op::Source { block, typst, latex, language } => {
                 match paper.blocks.iter_mut().find(|b| b.id == block).map(|b| &mut b.kind) {
                     Some(BlockKind::Equation { source, .. }) => *source = typst,
+                    Some(BlockKind::Code { source, language: l, .. }) => {
+                        *source = typst;
+                        if let Some(language) = language {
+                            // One word: it names the fence of the Markdown file.
+                            *l = language.split_whitespace().next().unwrap_or("").trim_matches('`').to_string();
+                        }
+                    }
                     Some(BlockKind::Raw { typst: t, latex: l }) => {
                         *t = typst;
                         if let Some(latex) = latex {
@@ -1133,8 +1155,11 @@ impl PaperState {
                 out.2 = Some(block);
             }
             Op::Caption { block, text } => {
-                if let Some(BlockKind::Figure { caption, .. } | BlockKind::Table { caption, .. }) =
-                    paper.blocks.iter_mut().find(|b| b.id == block).map(|b| &mut b.kind)
+                if let Some(
+                    BlockKind::Figure { caption, .. }
+                    | BlockKind::Table { caption, .. }
+                    | BlockKind::Code { caption, .. },
+                ) = paper.blocks.iter_mut().find(|b| b.id == block).map(|b| &mut b.kind)
                 {
                     *caption = if text.is_empty() { vec![] } else { vec![Run::plain(text)] };
                 }

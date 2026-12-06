@@ -38,6 +38,8 @@ pub struct Count {
     pub equations: usize,
     pub figures: usize,
     pub tables: usize,
+    /// Listings of code (their code is not counted, their captions are).
+    pub listings: usize,
     /// `@key` citations of works of the bibliography, each counted once
     /// for each time it is cited.
     pub citations: usize,
@@ -160,9 +162,14 @@ impl Paper {
                     texts.extend(rows.iter().flatten().map(|cell| runs_text(cell)));
                     texts
                 }
+                BlockKind::Code { caption, .. } => {
+                    count.listings += 1;
+                    vec![runs_text(caption)]
+                }
                 BlockKind::Raw { .. } => vec![],
             };
-            let caption = matches!(block.kind, BlockKind::Figure { .. } | BlockKind::Table { .. });
+            let caption =
+                matches!(block.kind, BlockKind::Figure { .. } | BlockKind::Table { .. } | BlockKind::Code { .. });
             for text in texts {
                 let (t, f) = tally(&text);
                 if caption {

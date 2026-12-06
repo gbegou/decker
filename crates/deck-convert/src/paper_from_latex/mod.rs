@@ -696,12 +696,24 @@ impl<'a> Reader<'a> {
                 self.acknowledgements();
                 self.blocks(content);
             }
-            "verbatim" | "Verbatim" | "lstlisting" | "minted" => {
-                let code = if base == "minted" { text::after_groups(content, 1) } else { content };
-                let code = code.trim_matches('\n');
-                let fence = if code.contains("```") { "`````" } else { "```" };
-                self.paper
-                    .push(BlockKind::Raw { typst: format!("{fence}\n{code}\n{fence}"), latex: whole.to_string() });
+            "verbatim" | "Verbatim" | "lstlisting" | "minted" => self.listing(base, content, None),
+            // minted's float: its code, a caption and a label.
+            "listing" => {
+                let inner = ["minted", "lstlisting", "Verbatim", "verbatim"].iter().find_map(|name| {
+                    let open = format!("\\begin{{{name}}}");
+                    let close = format!("\\end{{{name}}}");
+                    let start = content.find(&open)? + open.len();
+                    let end = start + content[start..].find(&close)?;
+                    Some((
+                        *name,
+                        &content[start..end],
+                        content[..start - open.len()].to_string() + &content[end + close.len()..],
+                    ))
+                });
+                match inner {
+                    Some((name, code, rest)) => self.listing(name, code, Some(&rest)),
+                    None => self.raw(whole, env),
+                }
             }
             _ => match self.theorem_names.get(base).cloned() {
                 Some(word) => {
@@ -792,6 +804,49 @@ impl<'a> Reader<'a> {
     }
 
     /// A figure environment: one figure per picture.
+    /// A listing: the code of a `verbatim`, `lstlisting` or `minted`
+    /// environment, its language, caption and label from its options or
+    /// from the float around it (`around`).
+    fn listing(&mut self, env: &str, content: &str, around: Option<&str>) {
+        let mut s = Scanner { text: content, at: 0 };
+        let options = if content.starts_with('[') { s.optional().unwrap_or("") } else { "" };
+        let mut language = String::new();
+        if env == "minted" {
+            language = s.group().unwrap_or("").trim().to_string();
+        }
+        let (mut caption, mut label) = (String::new(), String::new());
+        for (key, value) in crate::latex_notations::key_values(options) {
+            match key.as_str() {
+                "language" => language = value,
+                "caption" => caption = value,
+                "label" => label = text::label(&value),
+                _ => {}
+            }
+        }
+        if let Some(around) = around {
+            let mut s = Scanner { text: around, at: 0 };
+            if let Some(at) = text::occurrences(around, "caption").next() {
+                s.at = at;
+                let _ = s.optional();
+                caption = s.group().unwrap_or("").to_string();
+            }
+            if let Some(at) = text::occurrences(around, "label").next() {
+                s.at = at;
+                label = s.group().map(text::label).unwrap_or_default();
+            }
+        }
+        // `[Sharp]C` is C.
+        let language = language.rsplit(']').next().unwrap_or("").trim().to_lowercase();
+        let code = content[s.at..].trim_start_matches([' ', '\t']).trim_start_matches(['\r', '\n']);
+        let code = code.trim_end_matches(['\n', '\r', ' ', '\t']).to_string();
+        let caption = text::take_labels(&caption);
+        if label.is_empty() {
+            label = caption.1.into_iter().next().unwrap_or_default();
+        }
+        let caption = text::tidy(self.inline(&caption.0));
+        self.paper.push(BlockKind::Code { source: code, language, caption, label });
+    }
+
     fn figure(&mut self, content: &str, whole: &str) {
         let mut pictures: Vec<(usize, &str, &str)> = vec![];
         for at in text::occurrences(content, "includegraphics") {
@@ -1150,7 +1205,7 @@ impl<'a> Reader<'a> {
                 match &mut block.kind {
                     BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => rename(runs),
                     BlockKind::Paragraph(p) => rename(&mut p.runs),
-                    BlockKind::Figure { caption, .. } => rename(caption),
+                    BlockKind::Figure { caption, .. } | BlockKind::Code { caption, .. } => rename(caption),
                     BlockKind::Table { caption, rows, .. } => {
                         rename(caption);
                         rows.iter_mut().flatten().for_each(rename);

@@ -619,6 +619,19 @@ impl<'a> Writer<'a> {
                     span.columns = if rows.iter().all(|row| row.len() == columns) { columns } else { 0 };
                 }
             }
+            BlockKind::Code { .. } if failed => self.failure(block, "listing"),
+            BlockKind::Code { source, language, caption, label } => {
+                self.begin(block.id);
+                self.track = false;
+                let lang = if language.is_empty() { String::new() } else { format!(", lang: {}", string(language)) };
+                self.out.push_str(&format!(
+                    "#figure(kind: raw, [#block(width: 100%, inset: (x: 0.6em, y: 0.5em), fill: luma(246), \
+                     radius: 2pt, align(left, raw(block: true{lang}, {}))) <{BODY_LABEL}{}>]",
+                    string(source),
+                    block.id
+                ));
+                self.caption(block, caption, label);
+            }
             BlockKind::Raw { .. } if failed => self.failure(block, "Typst"),
             BlockKind::Raw { typst, .. } => {
                 self.begin(block.id);
@@ -812,7 +825,7 @@ fn build(
         let numbered = match &b.kind {
             BlockKind::Heading { numbered, .. } => *numbered && paper.layout.heading_numbers,
             BlockKind::Equation { numbered, .. } => *numbered,
-            BlockKind::Figure { .. } | BlockKind::Table { .. } => true,
+            BlockKind::Figure { .. } | BlockKind::Table { .. } | BlockKind::Code { .. } => true,
             _ => false,
         };
         let label = b.label();
@@ -2126,6 +2139,40 @@ mod tests {
                 assert!((0..=b.chars).all(|o| b.caret(o).is_some()));
             }
         }
+    }
+
+    #[test]
+    fn listings_are_numbered_with_their_captions_typed_on_the_page() {
+        let engine = Engine::new();
+        let mut paper = Paper::default();
+        paper.paragraph("The solver is @lst:solver.");
+        let code = |source: &str, language: &str, caption: &str, label: &str| BlockKind::Code {
+            source: source.into(),
+            language: language.into(),
+            caption: if caption.is_empty() { vec![] } else { vec![Run::plain(caption)] },
+            label: label.into(),
+        };
+        let solver = paper.push(code(
+            "def solve(a, b):\n    return b / a  # \"quoted\" \\",
+            "python",
+            "The solver.",
+            "lst:solver",
+        ));
+        let bare = paper.push(code("plain text\n\tindented", "", "", ""));
+        let text = source(&paper);
+        assert!(text.contains("raw(block: true, lang: \"python\", \"def solve(a, b):\\n"), "{text}");
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("The solver is Listing 1."), "{shown}");
+        assert!(shown.contains("Listing 1: The solver."), "{shown}");
+        assert!(shown.contains("plain text"), "{shown}");
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert!(pages.errors.is_empty(), "{:?}", pages.errors);
+        check_lines(&pages);
+        let b = pages.block(solver).unwrap();
+        assert_eq!(b.chars, "The solver.".len(), "{b:?}");
+        assert!(b.lines[0].y > b.rects[0].y + 20.0, "the caption is under the code: {b:?}");
+        let b = pages.block(bare).unwrap();
+        assert!(b.chars == 0 && b.caret(0).is_some(), "{b:?}");
     }
 
     #[test]

@@ -97,12 +97,23 @@ the occurrence shown and goes to the next; **Replace all** changes them all, as 
 undo. The new text takes the style of what it replaces. The title block is not searched.
 
 The toolbar's first menu says what the block under the caret is and changes it: paragraph,
-section, subsection, list, equation. **Equation**, **Figure**, **Drawing**, **Table** and **Typst** add a
+section, subsection, list, equation. **Equation**, **Figure**, **Drawing**, **Table**, **Listing** and **Typst** add a
 block after the caret. These blocks are selected with a click and changed in the **Block**
 tab on the right: the source of an equation (Typst math, typeset as you type), a figure's
 file, width and caption, a table's cells, the label `@…` refers to, the numbering. A block
 Typst cannot typeset is shown as its source with the error, and listed under **Problems**
 in the outline.
+
+A **listing** is code shown as it is, in a monospace font on a grey ground: a program, an
+algorithm, a configuration file. Its code and its language are typed in the Block tab (Tab
+indents by four spaces; the language colours its syntax: `python`, `c++`, `rust`, `julia`,
+`latex`…, empty for plain text), its caption on the page, like a figure's. With a label
+(`lst:solver`) it is numbered and `@lst:solver` reads *Listing 1*. The LaTeX export writes
+it with the `listings` package (`\begin{lstlisting}[language=Python, caption=…, label=…]`),
+the Word export as paragraphs of the *Source Code* style with a numbered caption, the
+export for pandoc as a fenced block `{#lst:solver .python caption="…"}`; LaTeX
+`lstlisting`, `minted` (and its `listing` float) and `verbatim`, and Word's *Source Code*
+paragraphs, come back as listings.
 
 The **Document** tab holds the title block (title, authors and their affiliations, abstract,
 keywords, date, language) and the bibliography: **New bibliography** or **Import…** (a
@@ -401,6 +412,7 @@ Blocks are separated by an empty line:
 | Equation | `$$ source $$ {#eq:name}`; several lines between two `$$` lines; `{-}` for no number |
 | Figure | `![caption](file){#fig:name width=60%}`; the width is a share of the text width |
 | Table | rows written with `\|`, a row of dashes under the header row, then `Table: caption {#tab:name}` on the next line |
+| Listing | a fenced block of its language (` ```python `; ` ```text ` for plain text, ` ```{.latex} ` for a listing of LaTeX or Typst), then `Listing: caption {#lst:name}` on the next line |
 | Raw Typst | a fenced block ` ```typst `, optionally followed by a ` ```latex ` block: what the LaTeX export writes in its place |
 
 Reading is forgiving of what a hand leaves in a file: a paragraph wrapped over several lines is

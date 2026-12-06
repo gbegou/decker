@@ -50,7 +50,9 @@ fn body(kind: &mut BlockKind) -> Body<'_> {
     match kind {
         BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => Body::Runs(runs),
         BlockKind::Paragraph(p) => Body::Runs(&mut p.runs),
-        BlockKind::Figure { caption, .. } | BlockKind::Table { caption, .. } => Body::Runs(caption),
+        BlockKind::Figure { caption, .. } | BlockKind::Table { caption, .. } | BlockKind::Code { caption, .. } => {
+            Body::Runs(caption)
+        }
         BlockKind::Equation { source, .. } => Body::Source(source),
         BlockKind::Raw { typst, .. } => Body::Source(typst),
     }
@@ -359,7 +361,9 @@ impl Paper {
                 source.insert(byte_at(source, offset), '\n');
                 return Pos::new(at.block, offset + 1);
             }
-            BlockKind::Figure { .. } | BlockKind::Table { .. } => (BlockKind::Paragraph(Paragraph::plain("")), false),
+            BlockKind::Figure { .. } | BlockKind::Table { .. } | BlockKind::Code { .. } => {
+                (BlockKind::Paragraph(Paragraph::plain("")), false)
+            }
         };
         if before {
             self.blocks.insert(i, Block { id, kind: new });
@@ -460,7 +464,12 @@ impl Paper {
             if let Body::Runs(runs) = body(&mut self.blocks[i - 1].kind) {
                 join_runs(runs, tail);
             }
-        } else if empty && !matches!(self.blocks[i].kind, BlockKind::Figure { .. } | BlockKind::Table { .. }) {
+        } else if empty
+            && !matches!(
+                self.blocks[i].kind,
+                BlockKind::Figure { .. } | BlockKind::Table { .. } | BlockKind::Code { .. }
+            )
+        {
             // An emptied paragraph or equation goes away.
             self.blocks.remove(i);
         }
@@ -508,7 +517,10 @@ impl Paper {
             _ => self.blocks[i].runs().map(<[Run]>::to_vec).unwrap_or_default(),
         };
         let new = match (kind, old) {
-            (_, BlockKind::Figure { .. } | BlockKind::Table { .. } | BlockKind::Raw { .. }) => return,
+            (
+                _,
+                BlockKind::Figure { .. } | BlockKind::Table { .. } | BlockKind::Code { .. } | BlockKind::Raw { .. },
+            ) => return,
             (Kind::Paragraph, BlockKind::Paragraph(_)) => return,
             (Kind::Paragraph, _) => BlockKind::Paragraph(Paragraph { runs: runs(), ..Default::default() }),
             (Kind::Heading { level }, BlockKind::Heading { runs, numbered, label, appendix, .. }) => {
@@ -672,7 +684,8 @@ impl Paper {
                 BlockKind::Heading { label: l, .. }
                 | BlockKind::Equation { label: l, .. }
                 | BlockKind::Figure { label: l, .. }
-                | BlockKind::Table { label: l, .. } => *l = label.to_string(),
+                | BlockKind::Table { label: l, .. }
+                | BlockKind::Code { label: l, .. } => *l = label.to_string(),
                 _ => return false,
             }
         }
@@ -825,7 +838,8 @@ fn label_of(kind: &mut BlockKind) -> Option<&mut String> {
         BlockKind::Heading { label, .. }
         | BlockKind::Equation { label, .. }
         | BlockKind::Figure { label, .. }
-        | BlockKind::Table { label, .. } => Some(label),
+        | BlockKind::Table { label, .. }
+        | BlockKind::Code { label, .. } => Some(label),
         _ => None,
     }
 }

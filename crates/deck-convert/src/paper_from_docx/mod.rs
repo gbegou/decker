@@ -598,6 +598,24 @@ impl<'p> Reader<'p> {
                 self.reference(trimmed, &bookmarks, None);
                 return;
             }
+            // Code: decker's and pandoc's `Source Code`, Word's `HTML
+            // Preformatted` and `Plain Text`, a line or a block per paragraph.
+            "source code" | "html preformatted" | "plain text" => {
+                let line: String = inline.runs.iter().map(|r| r.text.as_str()).collect();
+                let last = self.last_block.and_then(|id| self.paper.blocks.iter_mut().find(|b| b.id == id));
+                // The lines that follow each other are one listing (its
+                // caption, after it, ends it).
+                if let Some(BlockKind::Code { source, .. }) = last.map(|b| &mut b.kind) {
+                    source.push('\n');
+                    source.push_str(&line);
+                    return;
+                }
+                // A caption above the code is its caption.
+                let (caption, more) = self.pending_caption.take().unwrap_or_default();
+                let code = BlockKind::Code { source: line, language: String::new(), caption, label: String::new() };
+                self.push(code, bookmarks.into_iter().chain(more).collect());
+                return;
+            }
             // Word's `caption`, pandoc's `Image Caption` and `Table Caption`.
             name if name.ends_with("caption") => {
                 self.caption(inline.runs, bookmarks);
@@ -1009,7 +1027,10 @@ impl<'p> Reader<'p> {
         let runs = strip_runs(strip_caption_name(merge(runs)));
         let last = self.last_block.and_then(|id| self.paper.blocks.iter_mut().find(|b| b.id == id));
         if let Some(block) = last {
-            if let BlockKind::Figure { caption, .. } | BlockKind::Table { caption, .. } = &mut block.kind {
+            if let BlockKind::Figure { caption, .. }
+            | BlockKind::Table { caption, .. }
+            | BlockKind::Code { caption, .. } = &mut block.kind
+            {
                 if caption.is_empty() {
                     *caption = runs;
                     let id = block.id;
@@ -1606,6 +1627,7 @@ impl<'p> Reader<'p> {
                 BlockKind::Equation { .. } => "eq",
                 BlockKind::Figure { .. } => "fig",
                 BlockKind::Table { .. } => "tab",
+                BlockKind::Code { .. } => "lst",
                 _ => continue,
             };
             let existing = block.label().to_string();
@@ -1624,7 +1646,8 @@ impl<'p> Reader<'p> {
                     BlockKind::Heading { label: l, .. }
                     | BlockKind::Equation { label: l, .. }
                     | BlockKind::Figure { label: l, .. }
-                    | BlockKind::Table { label: l, .. } => *l = label.clone(),
+                    | BlockKind::Table { label: l, .. }
+                    | BlockKind::Code { label: l, .. } => *l = label.clone(),
                     _ => {}
                 }
                 label
@@ -1700,7 +1723,7 @@ impl<'p> Reader<'p> {
             match &mut block.kind {
                 BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => fix_runs(runs, &fix),
                 BlockKind::Paragraph(p) => fix_runs(&mut p.runs, &fix),
-                BlockKind::Figure { caption, .. } => fix_runs(caption, &fix),
+                BlockKind::Figure { caption, .. } | BlockKind::Code { caption, .. } => fix_runs(caption, &fix),
                 BlockKind::Table { rows, caption, .. } => {
                     fix_runs(caption, &fix);
                     for cell in rows.iter_mut().flatten() {
@@ -1803,7 +1826,9 @@ fn block_texts(kind: &BlockKind) -> Vec<&str> {
             runs.iter().map(|r| r.text.as_str()).collect()
         }
         BlockKind::Paragraph(p) => p.runs.iter().map(|r| r.text.as_str()).collect(),
-        BlockKind::Figure { caption, .. } => caption.iter().map(|r| r.text.as_str()).collect(),
+        BlockKind::Figure { caption, .. } | BlockKind::Code { caption, .. } => {
+            caption.iter().map(|r| r.text.as_str()).collect()
+        }
         BlockKind::Table { rows, caption, .. } => {
             caption.iter().chain(rows.iter().flatten().flatten()).map(|r| r.text.as_str()).collect()
         }
@@ -1831,7 +1856,7 @@ fn own_label(bookmark: &str) -> Option<String> {
     if name.is_empty() {
         return None;
     }
-    for prefix in ["eq", "fig", "tab", "sec"] {
+    for prefix in ["eq", "fig", "tab", "sec", "lst"] {
         if let Some(after) = name.strip_prefix(prefix).and_then(|r| r.strip_prefix('_')) {
             return Some(format!("{prefix}:{after}"));
         }
@@ -1859,6 +1884,8 @@ const DESIGNATORS: &[&str] = &[
     "table",
     "tables",
     "tab.",
+    "listing",
+    "listings",
     "appendix",
     "chapter",
     "abschnitt",
@@ -1874,6 +1901,7 @@ const DESIGNATORS: &[&str] = &[
     "ecuación",
     "figura",
     "tabla",
+    "listado",
     "apéndice",
 ];
 

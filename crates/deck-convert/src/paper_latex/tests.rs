@@ -227,6 +227,63 @@ pub fn character_styles() -> Paper {
     paper
 }
 
+/// A document with listings: one with a language, a caption and a label,
+/// one of plain text.
+pub fn listings() -> Paper {
+    let mut paper = Paper::default();
+    paper.paragraph("The solver is in @lst:solve.");
+    paper.push(BlockKind::Code {
+        source: "def solve(a, b):\n    return b / a  # {braces} \\ and `ticks`\n".into(),
+        language: "python".into(),
+        caption: vec![
+            Run::plain("The "),
+            Run { text: "solver".into(), italic: true, ..Run::default() },
+            Run::plain("."),
+        ],
+        label: "lst:solve".into(),
+    });
+    paper.push(BlockKind::Code {
+        source: "  plain [text]".into(),
+        language: String::new(),
+        caption: vec![],
+        label: String::new(),
+    });
+    paper.paragraph("After.");
+    paper
+}
+
+#[test]
+fn listings_are_lstlistings() {
+    let (tex, warnings) = main_tex(&listings(), &Sources::default());
+    in_order(
+        &tex,
+        &[
+            "\\usepackage{listings}",
+            "\\lstset{basicstyle=\\ttfamily\\small",
+            "The solver is in Listing~\\ref{lst:solve}.",
+            "\\begin{lstlisting}[language=Python, caption={The \\textit{solver}.}, label={lst:solve}]\ndef solve(a, b):\n    return b / a  # {braces} \\ and `ticks`\n\\end{lstlisting}",
+            "\\begin{lstlisting}\n  plain [text]\n\\end{lstlisting}",
+        ],
+    );
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let (_, warnings) = main_tex(
+        &Paper {
+            blocks: vec![deck_core::paper::Block {
+                id: 1,
+                kind: BlockKind::Code {
+                    source: "é".into(),
+                    language: "cobol".into(),
+                    caption: vec![],
+                    label: String::new(),
+                },
+            }],
+            ..Paper::default()
+        },
+        &Sources::default(),
+    );
+    assert_eq!(warnings.len(), 2, "{warnings:?}");
+}
+
 #[test]
 fn character_styles_are_latex_commands() {
     let tex = main_tex(&character_styles(), &Sources::default()).0;

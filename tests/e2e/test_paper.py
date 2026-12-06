@@ -460,6 +460,50 @@ class Writing(PaperTest):
         self.assertEqual(self.text(para) + self.text(para + 1), text)
         self.assertEqual(p.s.js("return document.querySelectorAll('.break-label').length"), 0)
 
+    def test_a_listing_of_code(self):
+        p = self.p
+        para = self.index("paragraph")
+        p.click_text(para, 3)
+        p.button("Listing")
+        p.settle(0.5)
+        code = para + 1
+        self.assertEqual(p.blocks()[code]["kind"], "code")
+        # Its code is typed in the panel, which has the focus; Tab indents.
+        self.assertIn("source", p.s.js("return document.activeElement.className"))
+        p.type("def f(x):")
+        p.keys(ENTER, TAB)
+        p.type("return x")
+        p.settle(1.0)
+        self.assertEqual(p.blocks()[code]["source"], "def f(x):\n    return x")
+        p.s.js("const el = document.querySelector('.panel input[list=code-languages]'); el.value = 'python';"
+               "el.dispatchEvent(new Event('change', {bubbles: true})); return true")
+        p.s.js("const el = [...document.querySelectorAll('.panel label')].find((l) => l.textContent.startsWith('Label'))"
+               ".querySelector('input'); el.value = 'lst:f';"
+               "el.dispatchEvent(new Event('change', {bubbles: true})); return true")
+        p.settle(1.0)
+        b = p.blocks()[code]
+        self.assertEqual((b["language"], b["label"]), ("python", "lst:f"))
+        # An empty caption is written in the panel first; then typed on the page, under the code.
+        p.s.js("const el = [...document.querySelectorAll('.panel label')].find((l) => l.textContent.startsWith('Caption'))"
+               ".querySelector('textarea'); el.value = 'The function';"
+               "el.dispatchEvent(new Event('input', {bubbles: true})); el.blur(); return true")
+        p.settle(1.0)
+        geometry = p.blocks()[code]["geometry"]
+        self.assertGreater(geometry["lines"][0]["y"], geometry["rects"][0]["y"] + 20)
+        p.click_text(code, len("The function"))
+        p.type(".")
+        p.settle(1.0)
+        self.assertEqual(p.blocks()[code]["caption"], "The function.")
+        self.assertEqual(p.view()["errors"], [])
+        if os.environ.get("DECKER_SHOTS"):
+            p.s.screenshot(os.path.join(os.environ["DECKER_SHOTS"], "listing.png"))
+        p.chord(CTRL, "s")
+        saved = (self.dir / "paper.md").read_text()
+        self.assertIn("```python\ndef f(x):\n    return x\n```\nListing: The function. {#lst:f}\n", saved)
+        p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
+        main = (self.dir / "latex" / "main.tex").read_text()
+        self.assertIn("\\begin{lstlisting}[language=Python, caption={The function.}, label={lst:f}]", main)
+
     def test_character_styles_from_the_keyboard_and_the_toolbar(self):
         p = self.p
         para = self.index("paragraph")

@@ -28,6 +28,7 @@
   import PenTool from "@lucide/svelte/icons/pen-tool";
   import TableIcon from "@lucide/svelte/icons/table";
   import Code from "@lucide/svelte/icons/code";
+  import SquareCode from "@lucide/svelte/icons/square-code";
   import Pilcrow from "@lucide/svelte/icons/pilcrow";
   import Heading1 from "@lucide/svelte/icons/heading-1";
   import Heading2 from "@lucide/svelte/icons/heading-2";
@@ -105,7 +106,13 @@
     geoRev++;
     view = v;
     if (v.caret) { caret = v.caret; anchor = v.anchor; selected = null; }
-    if (v.select !== null && v.select !== undefined) { selected = v.select; caret = anchor = null; }
+    if (v.select !== null && v.select !== undefined) {
+      selected = v.select;
+      caret = anchor = null;
+      // A new equation, listing or Typst block: its source is typed at once.
+      const b = v.blocks.find((b) => b.id === v.select);
+      if (b && !b.source && (b.kind === "equation" || b.kind === "raw" || b.kind === "code")) focusSource();
+    }
     if (caret && !ids.has(caret.block)) caret = anchor = null;
     if (anchor && !ids.has(anchor.block)) anchor = null;
     if (selected !== null && !ids.has(selected)) selected = null;
@@ -589,7 +596,7 @@
       anchor = null;
       // From the text of a figure or a table: the block itself, to copy, move or remove it.
       const kind = selected === null && caret ? info(caret.block)?.kind : undefined;
-      if (caret && (kind === "figure" || kind === "table")) selectBlock(caret.block);
+      if (caret && (kind === "figure" || kind === "table" || kind === "code")) selectBlock(caret.block);
       else selected = null;
     }
   }
@@ -642,7 +649,7 @@
   }
   /** A point on the caption of a figure, or on a table (its cells, its caption): the caret goes in its text. */
   function inCaption(b: BlockInfo | undefined, p: { page: number; x: number; y: number }): boolean {
-    if (!b || (b.kind !== "figure" && b.kind !== "table")) return false;
+    if (!b || (b.kind !== "figure" && b.kind !== "table" && b.kind !== "code")) return false;
     const g = geo.get(b.id);
     if (!g || g.chars === 0) return false;
     if (b.kind === "table") return true;
@@ -726,7 +733,11 @@
     tab = "block";
     const kind = info(id)?.kind;
     // An equation is edited by its source: the caret goes there.
-    if (kind === "equation" || kind === "raw") tick().then(() => document.querySelector<HTMLTextAreaElement>(".panel textarea.source")?.focus());
+    if (kind === "equation" || kind === "raw" || (kind === "code" && !info(id)?.source)) focusSource();
+  }
+  function focusSource() {
+    tab = "block";
+    tick().then(() => document.querySelector<HTMLTextAreaElement>(".panel textarea.source")?.focus());
   }
   function goto(id: number) {
     const b = info(id);
@@ -994,7 +1005,7 @@
 
   // ----- inserting -----
   const after = () => selected ?? caret?.block ?? view?.blocks[view.blocks.length - 1]?.id ?? null;
-  function insert(what: "equation" | "table" | "raw" | "nomenclature" | "acronyms" | "contents" | "figures-list" | "tables-list") {
+  function insert(what: "equation" | "table" | "code" | "raw" | "nomenclature" | "acronyms" | "contents" | "figures-list" | "tables-list") {
     edit(() => ({ op: "insert", after: after(), what }));
   }
   const PICTURES = ["png", "jpg", "jpeg", "gif", "svg", "webp", "typ"];
@@ -1183,8 +1194,10 @@
     if (!b) return "Paragraph";
     if (b.kind === "heading") return ["Section", "Subsection", "Subsubsection"][b.level - 1] ?? `Heading ${b.level}`;
     if (b.kind === "list_item") return b.ordered ? "Numbered list" : "Bulleted list";
-    return { paragraph: "Paragraph", equation: "Equation", figure: "Figure", table: "Table", raw: "Typst block" }[b.kind];
+    return { paragraph: "Paragraph", equation: "Equation", figure: "Figure", table: "Table", code: "Listing", raw: "Typst block" }[b.kind];
   });
+  /** Languages Typst colours and the listings package of LaTeX knows. */
+  const CODE_LANGUAGES = ["python", "c", "c++", "rust", "java", "julia", "fortran", "matlab", "r", "bash", "javascript", "typescript", "sql", "html", "xml", "json", "yaml", "toml", "latex", "typst"];
   const errorOf = (id: number) => view?.errors.find((e) => e.id === id)?.message;
 </script>
 
@@ -1235,6 +1248,7 @@
     <button aria-label="Figure" title="A picture or a Typst figure, with a caption" onclick={insertFigure}><ImageIcon /><span class="label">Figure</span></button>
     <button aria-label="Drawing" title="A drawing made with the shapes, arrows, text and formulas of the slides, as a figure" onclick={insertDrawing}><PenTool /><span class="label">Drawing</span></button>
     <button aria-label="Table" title="A table with a caption" onclick={() => insert("table")}><TableIcon /><span class="label">Table</span></button>
+    <button aria-label="Listing" title="A listing of code (a program, an algorithm) with its caption, coloured by its language" onclick={() => insert("code")}><SquareCode /><span class="label">Listing</span></button>
     <button aria-label="Typst" title="Typst markup typeset as it is, with what LaTeX gets in its place" onclick={() => insert("raw")}><Code /><span class="label">Typst</span></button>
     <button aria-label="Link" title="Link the selected words to an address, or change the link the caret is in (Ctrl+K)" onclick={startLink}><LinkIcon /><span class="label">Link</span></button>
     <button aria-label="Comment" title="Comment on the selected words, or the word at the caret (Ctrl+Alt+M)" onclick={startComment}><MessageSquarePlus /><span class="label">Comment</span></button>
@@ -1402,7 +1416,21 @@
           </div>
           <label class="check"><input type="checkbox" checked={b.header} onchange={(e) => setTable(b, b.rows, e.currentTarget.checked)} />The first row is a header</label>
         {/if}
-        {#if b.kind === "figure" || b.kind === "table"}
+        {#if b.kind === "code"}
+          <label>Code
+            <textarea class="source code" rows="10" spellcheck="false" wrap="off" value={draft(`${b.id}:source`, b.source)}
+                      oninput={(e) => drafted(`${b.id}:source`, e.currentTarget.value, (typst) => ({ op: "source", block: b.id, typst }))}
+                      onblur={() => settled(`${b.id}:source`)}
+                      onkeydown={(e) => { if (e.key === "Tab" && !e.ctrlKey && !e.altKey) { e.preventDefault(); const t = e.currentTarget; t.setRangeText("    ", t.selectionStart, t.selectionEnd, "end"); t.dispatchEvent(new Event("input", { bubbles: true })); } }}></textarea>
+          </label>
+          <label>Language
+            <input list="code-languages" placeholder="plain text" value={b.language}
+                   onchange={(e) => { const language = e.currentTarget.value.trim(); edit(() => ({ op: "source", block: b.id, typst: drafts[`${b.id}:source`] ?? b.source, language })); }} />
+            <datalist id="code-languages">{#each CODE_LANGUAGES as l}<option value={l}></option>{/each}</datalist>
+          </label>
+          <p class="muted">Shown as it is, coloured by its language. The LaTeX export writes it with the listings package.</p>
+        {/if}
+        {#if b.kind === "figure" || b.kind === "table" || b.kind === "code"}
           <label>Caption
             <textarea rows="2" value={draft(`${b.id}:caption`, b.caption)}
                       oninput={(e) => drafted(`${b.id}:caption`, e.currentTarget.value, (text) => ({ op: "caption", block: b.id, text }))}
@@ -1415,9 +1443,9 @@
         {#if b.kind === "heading" && b.level === 1}
           <label class="check" title="This section and the next ones are lettered: Appendix A, B…"><input type="checkbox" checked={b.appendix} onchange={(e) => { const on = e.currentTarget.checked; edit(() => ({ op: "appendix", block: b.id, on })); }} />Appendices start here</label>
         {/if}
-        {#if b.kind === "heading" || b.kind === "equation" || b.kind === "figure" || b.kind === "table"}
+        {#if b.kind === "heading" || b.kind === "equation" || b.kind === "figure" || b.kind === "table" || b.kind === "code"}
           <label>Label
-            <input placeholder={{ heading: "sec:method", equation: "eq:dispersion", figure: "fig:tank", table: "tab:speeds" }[b.kind]} value={b.label}
+            <input placeholder={{ heading: "sec:method", equation: "eq:dispersion", figure: "fig:tank", table: "tab:speeds", code: "lst:solver" }[b.kind]} value={b.label}
                    onchange={(e) => { const label = e.currentTarget.value; edit(() => ({ op: "label", block: b.id, label })); }} />
           </label>
           <p class="muted">{b.label ? `Type @${b.label} in the text to refer to it.` : "With a label, @label in the text refers to it by its number."}</p>

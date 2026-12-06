@@ -18,7 +18,10 @@
 //! - `![caption](file){#fig:label width=60%}`: a figure;
 //! - a pipe table, then `Table: caption {#tab:label}`;
 //! - a fenced block ```` ```typst ````, then maybe its ```` ```latex ````
-//!   counterpart: raw markup.
+//!   counterpart: raw markup;
+//! - a fenced block of another language (```` ```python ````, ```` ```text ````
+//!   for plain text, ```` ```{.latex} ```` for a listing of LaTeX), then maybe
+//!   `Listing: caption {#lst:label}`: a listing.
 //!
 //! In a text, `**bold**`, `*italic*`, and `[text]{color=#FF0000 size=14
 //! font="Fira Sans"}` for the other styles (also `underline`, `strike`,
@@ -172,6 +175,22 @@ fn write_block(out: &mut String, kind: &BlockKind) {
                 out.push('\n');
             }
         }
+        BlockKind::Code { source, language, caption, label } => {
+            // A fence of these languages holds raw markup: a listing of them is `{.latex}`.
+            let info = match language.as_str() {
+                "" => "text".to_string(),
+                "typst" | "latex" | "tex" | "text" => format!("{{.{language}}}"),
+                _ => language.clone(),
+            };
+            write_fence(out, &info, source);
+            let attrs = numbering_attrs(true, label);
+            if !caption.is_empty() || !attrs.is_empty() {
+                out.push_str("Listing:");
+                push_after_space(out, &inline(caption, ""));
+                push_attrs(out, &attrs);
+                out.push('\n');
+            }
+        }
         BlockKind::Raw { typst, latex } => {
             write_fence(out, "typst", typst);
             if !latex.is_empty() {
@@ -301,6 +320,8 @@ fn guard_line(mut line: String) -> String {
         Some(1)
     } else if line.starts_with("Table:") {
         Some(5)
+    } else if line.starts_with("Listing:") {
+        Some(7)
     } else if digits > 0 && matches!(bytes.get(digits), Some(b'.' | b')')) && ends_word(digits + 1) {
         Some(digits)
     } else {
@@ -959,8 +980,28 @@ fn read_blocks(lines: &[&str]) -> Vec<BlockKind> {
         if let Some((ticks, info)) = fence(line) {
             let (content, next) = read_fence(lines, i + 1, ticks);
             i = next;
+            // The first word of the line names the language.
+            let info = info.split_whitespace().next().unwrap_or("");
             if matches!(info, "latex" | "tex") {
                 blocks.push(BlockKind::Raw { typst: String::new(), latex: content });
+                continue;
+            }
+            if !matches!(info, "" | "typst") {
+                // A listing, and its caption on the line after it.
+                let language = match info.strip_prefix("{.").and_then(|l| l.strip_suffix('}')) {
+                    Some(language) => language,
+                    None if info == "text" => "",
+                    None => info,
+                }
+                .to_string();
+                let (mut caption, mut label) = (vec![], String::new());
+                if let Some(rest) = lines.get(i).and_then(|l| trim(l).strip_prefix("Listing:")) {
+                    let (text, attrs) = split_attrs(trim(rest));
+                    caption = parse_inline(text);
+                    label = attrs.label();
+                    i += 1;
+                }
+                blocks.push(BlockKind::Code { source: content, language, caption, label });
                 continue;
             }
             // Its LaTeX counterpart, when one follows.
@@ -1602,7 +1643,29 @@ Table: Measured speeds. {#tab:speeds}
                 paper.push(BlockKind::Raw { typst: typst.into(), latex: latex.into() });
             }
         }
+        for source in ["", "def f(x):\n    return x\n", "```\nfenced\n```", "Listing: no\n\n\n"] {
+            for language in ["", "python", "c++", "latex", "typst", "text"] {
+                for (caption, label) in
+                    [(vec![], ""), (vec![Run::plain("The *solver*.")], "lst:solver"), (vec![], "lst x")]
+                {
+                    paper.push(BlockKind::Code {
+                        source: source.into(),
+                        language: language.into(),
+                        caption,
+                        label: label.into(),
+                    });
+                }
+            }
+        }
+        paper.push(BlockKind::Paragraph(Paragraph {
+            runs: vec![Run::plain("Listing: a paragraph")],
+            ..Default::default()
+        }));
         let md = round_trip(&paper);
+        assert!(
+            md.contains("```python\ndef f(x):\n    return x\n\n```\nListing: The \\*solver\\*. {#lst:solver}\n"),
+            "{md}"
+        );
         assert!(
             md.contains("[fancy]{color=#0080FF size=13.5 font=\"Fira Sans\" underline strike sup smallcaps}"),
             "{md}"

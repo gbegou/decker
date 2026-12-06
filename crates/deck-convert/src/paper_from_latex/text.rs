@@ -600,7 +600,7 @@ fn script(text: &str, raised: bool) -> Option<String> {
 }
 
 /// The words before a reference that the reference prints itself.
-const REFERRED: [&str; 24] = [
+const REFERRED: [&str; 27] = [
     "fig",
     "figs",
     "figure",
@@ -623,6 +623,9 @@ const REFERRED: [&str; 24] = [
     "chapter",
     "chap",
     "appendix",
+    "listing",
+    "listings",
+    "lst",
     "§",
     "§§",
 ];

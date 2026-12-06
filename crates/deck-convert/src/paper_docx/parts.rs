@@ -287,6 +287,17 @@ pub fn styles(layout: &Layout, language: &str) -> String {
         "",
     );
     style(
+        "SourceCode",
+        "Source Code",
+        "Normal",
+        "",
+        "<w:keepNext/><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"F6F6F6\"/><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/><w:ind w:firstLine=\"0\"/><w:jc w:val=\"left\"/>",
+        &format!(
+            "<w:rFonts w:ascii=\"Consolas\" w:hAnsi=\"Consolas\" w:cs=\"Courier New\"/><w:noProof/><w:sz w:val=\"{}\"/>",
+            half(0.85 * size)
+        ),
+    );
+    style(
         "TableText",
         "Table Text",
         "Normal",

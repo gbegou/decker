@@ -25,7 +25,7 @@ export interface LatexPreview {
   folder: string;
 }
 
-export type BlockKindName = "heading" | "paragraph" | "list_item" | "equation" | "figure" | "table" | "raw";
+export type BlockKindName = "heading" | "paragraph" | "list_item" | "equation" | "figure" | "table" | "code" | "raw";
 export interface BlockInfo {
   id: number;
   kind: BlockKindName;
@@ -38,6 +38,8 @@ export interface BlockInfo {
   appendix: boolean;
   label: string;
   source: string;
+  /** The language of a listing (`python`); empty for plain text. */
+  language: string;
   latex: string;
   src: string;
   width: number;
@@ -184,13 +186,13 @@ export type Op =
   | { op: "kind"; blocks: number[]; kind: Kind }
   | { op: "indent"; blocks: number[]; deeper: boolean }
   | { op: "style"; from: Pos; to: Pos; change: StyleChange }
-  | { op: "insert"; after: number | null; what: "paragraph" | "equation" | "table" | "raw" | "figure" | "drawing" | "nomenclature" | "acronyms" | "contents" | "figures-list" | "tables-list"; path?: string | null }
+  | { op: "insert"; after: number | null; what: "paragraph" | "equation" | "table" | "code" | "raw" | "figure" | "drawing" | "nomenclature" | "acronyms" | "contents" | "figures-list" | "tables-list"; path?: string | null }
   | { op: "remove"; block: number }
   | { op: "move"; block: number; up: boolean }
   | { op: "label"; block: number; label: string }
   | { op: "numbered"; block: number; on: boolean }
   | { op: "appendix"; block: number; on: boolean }
-  | { op: "source"; block: number; typst: string; latex?: string | null }
+  | { op: "source"; block: number; typst: string; latex?: string | null; language?: string | null }
   | { op: "figure"; block: number; path?: string | null; width?: number | null }
   | { op: "table"; block: number; rows: string[][]; header: boolean }
   | { op: "caption"; block: number; text: string }

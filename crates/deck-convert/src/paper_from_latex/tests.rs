@@ -428,8 +428,8 @@ Centred \unknowncommand{text}.
     let BlockKind::Raw { typst, latex } = &import.paper.blocks[0].kind else { panic!() };
     assert!(typst.contains("LaTeX: tikzpicture"), "{typst}");
     assert_eq!(latex, "\\begin{tikzpicture}\n  \\draw (0,0) -- (1,1);\n\\end{tikzpicture}");
-    let BlockKind::Raw { typst, .. } = &import.paper.blocks[1].kind else { panic!() };
-    assert_eq!(typst, "```\nx = 1\n```");
+    let BlockKind::Code { source, language, .. } = &import.paper.blocks[1].kind else { panic!() };
+    assert_eq!((source.as_str(), language.as_str()), ("x = 1", ""));
     let rest = written(&Paper { blocks: import.paper.blocks[2..].to_vec(), ..Default::default() });
     assert_eq!(rest, "**Theorem (Stokes).** A statement.\n\n*Proof.* Clear.\n\nCentred text.\n\n# More {.appendix}");
     // The packages the kept LaTeX may need go with the layout, for the export.
@@ -566,4 +566,68 @@ fn character_styles_come_back() {
         _ => vec![],
     };
     assert!(runs[0].underline && runs[2].strike, "{runs:?}");
+}
+
+#[test]
+fn listings_come_with_their_language_caption_and_label() {
+    let import = read(
+        r#"\documentclass{article}
+\usepackage{listings,minted}
+\begin{document}
+See \ref{lst:solve} and \ref{lst:loop}.
+\begin{lstlisting}[language={[Sharp]C}, caption={The \emph{solver}.}, label=lst:solve]
+  int x = 1;
+\end{lstlisting}
+\begin{listing}[htbp]
+\begin{minted}[linenos]{python}
+for i in range(3):
+    print(i)
+\end{minted}
+\caption{A loop.}\label{lst:loop}
+\end{listing}
+\begin{lstlisting}
+[1, 2]
+\end{lstlisting}
+\end{document}"#,
+    );
+    let code: Vec<(String, String, String, String)> = import
+        .paper
+        .blocks
+        .iter()
+        .filter_map(|b| match &b.kind {
+            BlockKind::Code { source, language, caption, label } => Some((
+                source.clone(),
+                language.clone(),
+                caption.iter().map(|r| r.text.as_str()).collect(),
+                label.clone(),
+            )),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        code,
+        [
+            ("  int x = 1;".into(), "c".into(), "The solver.".into(), "lst:solve".into()),
+            ("for i in range(3):\n    print(i)".into(), "python".into(), "A loop.".into(), "lst:loop".into()),
+            ("[1, 2]".into(), String::new(), String::new(), String::new()),
+        ]
+    );
+    let BlockKind::Code { caption, .. } = &import.paper.blocks[1].kind else { panic!() };
+    assert!(caption[1].italic, "{caption:?}");
+}
+
+#[test]
+fn listings_come_back() {
+    let paper = crate::paper_latex::tests::listings();
+    let tex = crate::paper_latex::main_tex(&paper, &crate::paper_latex::Sources::default()).0;
+    let back = read(&tex).paper;
+    let code = |p: &Paper| -> Vec<BlockKind> {
+        p.blocks.iter().filter(|b| matches!(b.kind, BlockKind::Code { .. })).map(|b| b.kind.clone()).collect()
+    };
+    let mut expected = code(&paper);
+    if let BlockKind::Code { source, .. } = &mut expected[0] {
+        *source = source.trim_end().to_string();
+    }
+    assert_eq!(code(&back), expected);
+    assert_eq!(back.blocks[0].text(), "The solver is in @lst:solve.");
 }

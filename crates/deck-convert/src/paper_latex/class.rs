@@ -92,6 +92,7 @@ pub enum Referred {
     Equation,
     Figure,
     Table,
+    Listing,
 }
 
 /// A LaTeX class, as the export needs to know it.
@@ -179,6 +180,7 @@ pub trait DocumentClass {
             Referred::Figure => "Figure",
             Referred::Table if french => "Tableau",
             Referred::Table => "Table",
+            Referred::Listing => "Listing",
         };
         format!("{word}~\\ref{{{label}}}")
     }

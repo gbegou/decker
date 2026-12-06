@@ -265,6 +265,31 @@ fn character_styles_are_word_s_and_come_back() {
 }
 
 #[test]
+fn listings_are_source_code_paragraphs_and_come_back() {
+    let paper = crate::paper_latex::tests::listings();
+    let (parts, warnings) = exported(&paper, "listings");
+    assert!(warnings.warnings.is_empty(), "{:?}", warnings.warnings);
+    let document = text(&parts, "word/document.xml");
+    assert!(document.contains("<w:pStyle w:val=\"SourceCode\"/>"), "{document}");
+    assert!(document.contains("SEQ Listing"), "{document}");
+    assert!(text(&parts, "word/styles.xml").contains("w:styleId=\"SourceCode\""));
+    let (dir, _) = folders("docx-listings-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
+    let code: Vec<&BlockKind> =
+        back.blocks.iter().map(|b| &b.kind).filter(|k| matches!(k, BlockKind::Code { .. })).collect();
+    assert_eq!(code.len(), 2, "{:?}", back.blocks);
+    let BlockKind::Code { source, caption, label, .. } = code[0] else { panic!() };
+    assert_eq!(source, "def solve(a, b):\n    return b / a  # {braces} \\ and `ticks`");
+    assert_eq!(caption, paper.blocks[1].runs().unwrap());
+    assert_eq!(label, "lst:solve", "{:?}", back.blocks);
+    let BlockKind::Code { source, .. } = code[1] else { panic!() };
+    assert_eq!(source, "  plain [text]");
+    assert_eq!(back.blocks[0].text(), "The solver is in @lst:solve.");
+}
+
+#[test]
 fn author_year_citations_are_text() {
     let mut paper = everything("");
     if let Some(b) = &mut paper.bibliography {

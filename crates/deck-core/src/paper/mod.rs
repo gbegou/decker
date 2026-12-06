@@ -133,6 +133,20 @@ pub enum BlockKind {
         #[serde(default, skip_serializing_if = "String::is_empty")]
         label: String,
     },
+    /// A listing of code, shown as it is in a monospace font: a program,
+    /// an algorithm, a configuration file, with its caption ("Listing 1").
+    Code {
+        source: String,
+        /// Its language (`python`, `rust`, `c++`…) for the colours of its
+        /// syntax; empty for plain text.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        language: String,
+        #[serde(default)]
+        caption: Vec<Run>,
+        /// `lst:solver`; empty for none.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        label: String,
+    },
     /// Markup the structure does not describe, given per format: `typst`
     /// is typeset as it is; `latex`, when not empty, is what the LaTeX
     /// export writes (else the block is left out, with a warning).
@@ -482,7 +496,7 @@ fn runs_text(runs: &[Run]) -> String {
 impl Block {
     /// The text a caret moves in: the runs' text for headings, paragraphs
     /// and list items, the source of an equation or of raw markup, the
-    /// caption of a figure. A table's is its caption, then its cells row
+    /// caption of a figure or of a listing. A table's is its caption, then its cells row
     /// by row: a line break before each row, a tab between two cells (see
     /// [`Block::pieces`]).
     pub fn text(&self) -> String {
@@ -490,7 +504,7 @@ impl Block {
             BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => runs_text(runs),
             BlockKind::Paragraph(p) => p.text(),
             BlockKind::Equation { source, .. } => source.clone(),
-            BlockKind::Figure { caption, .. } => runs_text(caption),
+            BlockKind::Figure { caption, .. } | BlockKind::Code { caption, .. } => runs_text(caption),
             BlockKind::Table { rows, caption, .. } => {
                 let mut text = runs_text(caption);
                 for row in rows {
@@ -561,7 +575,9 @@ impl Block {
         match &self.kind {
             BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => Some(runs),
             BlockKind::Paragraph(p) => Some(&p.runs),
-            BlockKind::Figure { caption, .. } | BlockKind::Table { caption, .. } => Some(caption),
+            BlockKind::Figure { caption, .. } | BlockKind::Table { caption, .. } | BlockKind::Code { caption, .. } => {
+                Some(caption)
+            }
             BlockKind::Equation { .. } | BlockKind::Raw { .. } => None,
         }
     }
@@ -572,7 +588,8 @@ impl Block {
             BlockKind::Heading { label, .. }
             | BlockKind::Equation { label, .. }
             | BlockKind::Figure { label, .. }
-            | BlockKind::Table { label, .. } => label,
+            | BlockKind::Table { label, .. }
+            | BlockKind::Code { label, .. } => label,
             _ => "",
         }
     }

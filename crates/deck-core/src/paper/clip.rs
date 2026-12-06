@@ -29,6 +29,12 @@ pub fn fragment_text(blocks: &[BlockKind]) -> String {
                     lines.push(runs_text(caption));
                 }
             }
+            BlockKind::Code { source, caption, .. } => {
+                lines.extend(source.lines().map(String::from));
+                if !caption.is_empty() {
+                    lines.push(runs_text(caption));
+                }
+            }
             BlockKind::Raw { typst, .. } => lines.push(typst.clone()),
         }
     }
@@ -151,6 +157,17 @@ pub fn fragment_html(blocks: &[BlockKind]) -> String {
                     out.push_str("</tr>");
                 }
                 out.push_str("</table>");
+            }
+            BlockKind::Code { source, language, caption, .. } => {
+                if !caption.is_empty() {
+                    let _ = write!(out, "<p>{}</p>", runs_html(caption));
+                }
+                let class = if language.is_empty() {
+                    String::new()
+                } else {
+                    format!(" class=\"language-{}\"", escape(language))
+                };
+                let _ = write!(out, "<pre><code{class}>{}</code></pre>", escape(source));
             }
             BlockKind::Raw { typst, .. } => {
                 let _ = write!(out, "<pre>{}</pre>", escape(typst));

@@ -302,6 +302,26 @@ impl Writer<'_> {
                     }
                 }
                 BlockKind::Table { rows, header, caption, label } => out += &self.table(rows, *header, caption, label),
+                BlockKind::Code { source, language, caption, label } => {
+                    let mut attributes = vec![];
+                    if !label.is_empty() {
+                        attributes.push(format!("#{}", crossref_label(label, "lst")));
+                    }
+                    if !language.is_empty() {
+                        attributes.push(format!(".{language}"));
+                    }
+                    let caption = self.runs(caption);
+                    if !caption.trim().is_empty() {
+                        attributes
+                            .push(format!("caption=\"{}\"", caption.trim().replace('\\', "\\\\").replace('"', "\\\"")));
+                    }
+                    let longest =
+                        source.lines().map(|l| l.trim_start().chars().take_while(|c| *c == '`').count()).max();
+                    let fence = "`".repeat(longest.unwrap_or(0).max(2) + 1);
+                    let attributes =
+                        if attributes.is_empty() { String::new() } else { format!(" {{{}}}", attributes.join(" ")) };
+                    let _ = writeln!(out, "{fence}{attributes}\n{}\n{fence}\n", source.trim_end_matches('\n'));
+                }
                 BlockKind::Raw { typst, latex } => {
                     if is_page_break(typst) {
                         out += "```{=latex}\n\\newpage\n```\n\n";
@@ -512,6 +532,7 @@ impl Writer<'_> {
                 let kind = self.paper.blocks.iter().find(|b| b.label() == name).map(|b| match b.kind {
                     BlockKind::Figure { .. } => "fig",
                     BlockKind::Table { .. } => "tab",
+                    BlockKind::Code { .. } => "lst",
                     BlockKind::Equation { .. } => "eq",
                     _ => "sec",
                 });
@@ -734,6 +755,17 @@ mod tests {
                 .ends_with("E = mc^2^, H~2~O, [under]{.underline} and **~~struck~~** in [Small Caps]{.smallcaps}."),
             "{md}"
         );
+    }
+
+    #[test]
+    fn listings_are_fenced_code_with_crossref_captions() {
+        let (md, _) = markdown(&crate::paper_latex::tests::listings(), &Sources::default());
+        assert!(md.contains("The solver is in @lst:solve."), "{md}");
+        assert!(
+            md.contains("``` {#lst:solve .python caption=\"The *solver*.\"}\ndef solve(a, b):\n    return b / a  # {braces} \\ and `ticks`\n```\n"),
+            "{md}"
+        );
+        assert!(md.contains("```\n  plain [text]\n```"), "{md}");
     }
 
     #[test]

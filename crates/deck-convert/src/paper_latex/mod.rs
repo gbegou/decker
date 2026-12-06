@@ -200,6 +200,7 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
             BlockKind::Equation { .. } => Referred::Equation,
             BlockKind::Figure { .. } => Referred::Figure,
             BlockKind::Table { .. } => Referred::Table,
+            BlockKind::Code { .. } => Referred::Listing,
             _ => continue,
         };
         if !block.label().is_empty() {
@@ -355,6 +356,10 @@ impl Writer<'_> {
         if has(|k| matches!(k, BlockKind::Table { .. })) {
             packages.push(Package::new("booktabs"));
         }
+        let listings = has(|k| matches!(k, BlockKind::Code { .. }));
+        if listings {
+            packages.push(Package::new("listings"));
+        }
         if self.colors {
             packages.push(Package::new("xcolor"));
         }
@@ -374,6 +379,9 @@ impl Writer<'_> {
             if !loads(&out, p.name) && !lines.contains(&p.line()) && !self.class.brings().contains(&p.name) {
                 lines.push(p.line());
             }
+        }
+        if listings {
+            lines.push(LISTINGS_SETUP.into());
         }
         if (self.cited || self.sources.bibliography.is_some()) && !self.citations.setup.is_empty() {
             lines.push(self.citations.setup.into());
@@ -855,6 +863,32 @@ impl Writer<'_> {
                         out.push_str("\\end{center}\n\n");
                     }
                 }
+                BlockKind::Code { source, language, caption, label } => {
+                    let mut options = vec![];
+                    match listings_language(language) {
+                        Some(name) => options.push(format!("language={name}")),
+                        None if !language.is_empty() => self.warn(format!(
+                            "listing in {language}: the listings package does not know this language, its syntax is not coloured"
+                        )),
+                        None => {}
+                    }
+                    let text = self.runs(caption, false);
+                    if !text.trim().is_empty() {
+                        options.push(format!("caption={{{}}}", text.trim()));
+                    }
+                    if !label.is_empty() {
+                        options.push(format!("label={{{}}}", label_name(label)));
+                    }
+                    if !source.is_ascii() {
+                        self.warn(format!(
+                            "a listing{} has characters other than ASCII, which the listings package of pdfLaTeX does not take",
+                            if label.is_empty() { String::new() } else { format!(" ({label})") }
+                        ));
+                    }
+                    let options = if options.is_empty() { String::new() } else { format!("[{}]", options.join(", ")) };
+                    let source = source.trim_end_matches('\n').replace("\\end{lstlisting}", "\\end {lstlisting}");
+                    let _ = write!(out, "\\begin{{lstlisting}}{options}\n{source}\n\\end{{lstlisting}}\n\n");
+                }
                 BlockKind::Raw { typst, latex } => {
                     if latex.trim().is_empty() {
                         let first = typst.lines().find(|l| !l.trim().is_empty()).unwrap_or("").trim();
@@ -888,6 +922,39 @@ impl Writer<'_> {
         }
         out
     }
+}
+
+/// How listings look: in a small monospace font, framed, long lines broken.
+const LISTINGS_SETUP: &str = "\\lstset{basicstyle=\\ttfamily\\small, columns=fullflexible, keepspaces=true, \
+                              breaklines=true, frame=single, upquote=true}";
+
+/// The name the listings package knows a language by.
+pub(crate) fn listings_language(language: &str) -> Option<&'static str> {
+    Some(match language.to_ascii_lowercase().as_str() {
+        "python" | "py" => "Python",
+        "c" => "C",
+        "c++" | "cpp" | "cxx" => "C++",
+        "java" => "Java",
+        "fortran" | "f90" | "f" => "Fortran",
+        "matlab" | "m" => "Matlab",
+        "octave" => "Octave",
+        "r" => "R",
+        "bash" | "sh" | "shell" | "zsh" => "bash",
+        "html" => "HTML",
+        "xml" => "XML",
+        "sql" => "SQL",
+        "ruby" | "rb" => "Ruby",
+        "perl" => "Perl",
+        "haskell" | "hs" => "Haskell",
+        "lisp" => "Lisp",
+        "tex" | "latex" => "TeX",
+        "make" | "makefile" => "make",
+        "pascal" => "Pascal",
+        "ada" => "Ada",
+        "lua" => "Lua",
+        "php" => "PHP",
+        _ => return None,
+    })
 }
 
 /// The files of the figures: pictures copied, vector sources made PDF.
