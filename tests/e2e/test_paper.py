@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import decker_app  # noqa: E402
-from decker_app import CTRL, ESCAPE, SHIFT  # noqa: E402
+from decker_app import ALT, CTRL, ESCAPE, SHIFT  # noqa: E402
 
 APP = os.environ.get("DECKER_APP", str(ROOT / "target" / "debug" / "deck-app"))
 TAB = "\ue004"
@@ -823,6 +823,11 @@ class Sections(PaperTest):
         p.s.js(tools, "A level up")
         p.settle(0.8)
         self.assertEqual(outline()[1], (1, "Results"))
+        # The same from the text: Alt+Shift+Down puts it after Method, Alt+Shift+Up back.
+        p.chord(ALT, SHIFT, "\ue015")
+        self.assertEqual([t for _, t in outline()][:3], ["Introduction", "Method", "Results"])
+        p.chord(ALT, SHIFT, "\ue013")
+        self.assertEqual([t for _, t in outline()][:3], ["Introduction", "Results", "Method"])
         # Dragged onto Introduction: first.
         p.s.js("""
             const entries = [...document.querySelectorAll('.outline .entry')];
@@ -837,7 +842,7 @@ class Sections(PaperTest):
         self.assertEqual([t for _, t in outline()][:3], ["Results", "Introduction", "Method"])
         self.assertEqual(p.view()["errors"], [])
         # Each move is one step to undo.
-        for _ in range(4):
+        for _ in range(6):
             p.chord(CTRL, "z")
             p.settle(0.5)
         self.assertEqual(outline(), before)

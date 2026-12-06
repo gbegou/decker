@@ -540,6 +540,12 @@
     if (completion && key === "Escape") { handled(); completion = null; return; }
     if (completion && key !== "Backspace" && key.length > 1 && key !== "Shift") completion = null;
     if (ctrl && e.altKey && key.toLowerCase() === "m") { handled(); return startComment(); }
+    // Alt+Shift+arrows: the section of the caret, as from the outline.
+    if (e.altKey && e.shiftKey && !ctrl && key.startsWith("Arrow") && currentSection !== null) {
+      handled();
+      const change = key === "ArrowUp" ? { step: -1 } : key === "ArrowDown" ? { step: 1 } : key === "ArrowLeft" ? { level: -1 } : { level: 1 };
+      return section(currentSection, change, "step" in change ? "Section moved" : "Section level changed");
+    }
     if (ctrl && e.altKey && /^[0-3]$/.test(key)) {
       handled();
       return setKind(key === "0" ? { type: "paragraph" } : { type: "heading", level: Number(key) });
