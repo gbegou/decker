@@ -3,8 +3,9 @@
 //! is in the figure's source, to be edited there.
 //!
 //! Read: column and bar charts (clustered or stacked), line and area
-//! charts, scatter charts and pie charts, with their series, categories,
-//! title and axis titles. Other kinds (and the styling of all) are left
+//! charts, scatter charts, pie charts, radar charts and stock charts (as
+//! lines), with their series, categories, title and axis titles; the 3-D
+//! kinds are drawn flat. Surface charts (and the styling of all) are left
 //! out: [`typst`] gives `None`.
 
 use roxmltree::{Document, Node};
@@ -27,10 +28,33 @@ pub fn typst(xml: &str) -> Option<String> {
     let doc = Document::parse(xml).ok()?;
     let chart = doc.descendants().find(|n| n.has_tag_name((NS_C, "chart")))?;
     let plot = chart.children().find(|n| n.has_tag_name((NS_C, "plotArea")))?;
-    let kinds = ["barChart", "lineChart", "areaChart", "scatterChart", "pieChart", "doughnutChart"];
+    let kinds = [
+        "barChart",
+        "bar3DChart",
+        "lineChart",
+        "line3DChart",
+        "stockChart",
+        "areaChart",
+        "area3DChart",
+        "scatterChart",
+        "bubbleChart",
+        "pieChart",
+        "pie3DChart",
+        "ofPieChart",
+        "doughnutChart",
+        "radarChart",
+    ];
     let group =
         plot.children().find(|n| n.tag_name().namespace() == Some(NS_C) && kinds.contains(&n.tag_name().name()))?;
-    let kind = group.tag_name().name();
+    // The 3-D kinds drawn flat, a stock chart's prices as lines, bubbles as points.
+    let kind = match group.tag_name().name() {
+        "bar3DChart" => "barChart",
+        "line3DChart" | "stockChart" => "lineChart",
+        "area3DChart" => "areaChart",
+        "bubbleChart" => "scatterChart",
+        "pie3DChart" | "ofPieChart" => "pieChart",
+        kind => kind,
+    };
     let series: Vec<Series> = group.children().filter(|n| n.has_tag_name((NS_C, "ser"))).map(series).collect();
     if series.is_empty() || series.iter().all(|s| s.values.is_empty()) {
         return None;
@@ -115,6 +139,71 @@ pub fn typst(xml: &str) -> Option<String> {
                 .collect();
             out.push_str(&format!("#let data = (\n  {},\n)\n", rows.join(",\n  ")));
             out.push_str("#canvas({\n  chart.piechart(data, value-key: 1, label-key: 0, radius: 2.5, outer-label: (content: \"%\"), inner-label: (content: (value, label) => label))\n})\n");
+        }
+        "radarChart" => {
+            let categories = &series[0].categories;
+            let filled = child_value(group, "radarStyle") == Some("filled");
+            let names: Vec<String> = categories.iter().map(|c| string(c)).collect();
+            out.push_str(&format!(
+                "#let categories = ({},)
+",
+                names.join(", ")
+            ));
+            let rows: Vec<String> = series
+                .iter()
+                .map(|s| {
+                    let values: Vec<String> = s.values.iter().map(|v| number(*v)).collect();
+                    format!("([{}], ({},))", markup(&s.name), values.join(", "))
+                })
+                .collect();
+            out.push_str(&format!(
+                "#let series = (
+  {},
+)
+",
+                rows.join(
+                    ",
+  "
+                )
+            ));
+            let high = series.iter().flat_map(|s| s.values.iter().flatten().copied()).fold(0.0, f64::max);
+            out.push_str(&format!(
+                "#let top = {}
+",
+                number(Some(if high > 0.0 { round_up(high) } else { 1.0 }))
+            ));
+            out.push_str(&format!(
+                "#let colors = (rgb(\"#4E79A7\"), rgb(\"#E15759\"), rgb(\"#59A14F\"), rgb(\"#F28E2B\"), rgb(\"#B07AA1\"), rgb(\"#76B7B2\"))
+                 #align(center, canvas({{
+                   import draw: *
+                   let n = categories.len()
+                   let r = 2.5
+                   let at(i, v) = {{
+                     let a = 90deg - i * 360deg / n
+                     (calc.cos(a) * r * v / top, calc.sin(a) * r * v / top)
+                   }}
+                   for k in range(1, 5) {{
+                     line(..range(n).map(i => at(i, top * k / 4)), close: true, stroke: 0.4pt + gray)
+                   }}
+                   for i in range(n) {{
+                     line((0, 0), at(i, top), stroke: 0.4pt + gray)
+                     content(at(i, top * 1.18), text(size: 8pt, categories.at(i)))
+                   }}
+                   content(at(0, top), anchor: \"south-west\", padding: 0.1, text(size: 7pt, str(top)))
+                   for (j, s) in series.enumerate() {{
+                     let color = colors.at(calc.rem(j, colors.len()))
+                     line(..s.at(1).enumerate().map(((i, v)) => at(i, v)), close: true, stroke: 1pt + color{})
+                   }}
+                 }}))
+",
+                if filled { ", fill: color.transparentize(70%)" } else { "" }
+            ));
+            if series.len() > 1 || !series[0].name.is_empty() {
+                out.push_str(
+                    "#align(center, text(size: 8pt, stack(dir: ltr, spacing: 1.2em, ..series.enumerate().map(((j, s)) => [#box(width: 0.7em, height: 0.7em, fill: colors.at(calc.rem(j, colors.len())))~#s.at(0)]))))
+",
+                );
+            }
         }
         _ => {
             // Lines, areas and points on axes.
@@ -241,6 +330,12 @@ fn nice(v: f64) -> f64 {
     ((v / step).ceil() * step * 1e9).round() / 1e9
 }
 
+/// A round number at or above `v`, in steps of its power of ten.
+fn round_up(v: f64) -> f64 {
+    let step = 10f64.powf(v.log10().floor());
+    ((v / step).ceil() * step * 1e9).round() / 1e9
+}
+
 fn string(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }
@@ -332,9 +427,31 @@ mod tests {
             typst(&chart(&format!("<c:pieChart>{}</c:pieChart>", ser("Share", &["A", "B"], &[30.0, 70.0], false)), ""))
                 .unwrap();
         assert!(pie.contains("(\"B\", 70)") && pie.contains("chart.piechart"), "{pie}");
-        assert_eq!(typst(&chart("<c:radarChart/>", "")), None);
+        assert_eq!(typst(&chart("<c:surfaceChart/>", "")), None);
+        let depths = ["2 cm", "10 cm", "20 cm", "30 cm", "40 cm"];
+        let radar = typst(&chart(
+            &format!(
+                r#"<c:radarChart><c:radarStyle val="filled"/>{}{}</c:radarChart>"#,
+                ser("Run A", &depths, &[0.44, 0.99, 0.7, 0.3, 0.5], false),
+                ser("Run B", &depths, &[0.5, 0.6, 0.9, 0.8, 0.2], false),
+            ),
+            "",
+        ))
+        .unwrap();
+        assert!(radar.contains("#let categories = (\"2 cm\", \"10 cm\", \"20 cm\""), "{radar}");
+        assert!(radar.contains("([Run A], (0.44, 0.99, 0.7, 0.3, 0.5,))") && radar.contains("#let top = 1"), "{radar}");
+        assert!(radar.contains("transparentize"), "{radar}");
+        // The 3-D kinds, flat.
+        let flat = typst(&chart(
+            &format!(r#"<c:bar3DChart><c:barDir val="col"/><c:grouping val="clustered"/>{two}</c:bar3DChart>"#),
+            axes,
+        ))
+        .unwrap();
+        assert!(flat.contains("chart.columnchart"), "{flat}");
+        let stock = typst(&chart(&format!("<c:stockChart>{two}</c:stockChart>"), axes)).unwrap();
+        assert!(stock.contains("plot.add("), "{stock}");
         #[cfg(feature = "typst")]
-        for source in [&columns, &bars, &lines, &points, &pie] {
+        for source in [&columns, &bars, &lines, &points, &pie, &radar, &flat, &stock] {
             draws(source);
         }
     }

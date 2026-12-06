@@ -235,7 +235,8 @@ is read:
 - **Pictures** become figures, copied into `assets/` with their width on the page; the
   caption next to them (style *Caption*) is theirs, without its "Figure 1:", which decker
   writes. Tables keep their caption, their header row and their merged cells.
-- **Charts** (columns, bars, lines, areas, points, pies) become figures drawn by Typst,
+- **Charts** (columns, bars, lines, areas, points and bubbles, pies and doughnuts, radar
+  charts; stock charts as lines, 3-D charts flat) become figures drawn by Typst,
   `figures/chart1.typ`: their data, title, series names and axis titles are in the file,
   drawn with cetz-plot in decker's colors. Edit the numbers there to change the chart.
 - **SmartArt** becomes a figure too, `figures/smartart1.typ`, with its text and structure:
@@ -261,7 +262,7 @@ is read:
   whether they are resolved. A comment whose words are not in decker's text (on an
   equation, in a text box) is kept without a place, and the report says how many.
 
-Not read, and reported: other kinds of charts (radar, stock, surface…: paste them as
+Not read, and reported: surface charts (paste them as
 pictures), tracked changes
 (taken as accepted), EMF and WMF pictures (kept, but to replace by PNG or SVG). A document
 exported to Word by decker comes back with its title block, sections, labels, equations,

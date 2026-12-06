@@ -948,7 +948,7 @@ impl<'p> Reader<'p> {
         let Some(source) = self.package.xml(part).ok().and_then(|xml| chart::typst(&xml)) else {
             self.once(
                 "chart kinds",
-                "charts other than columns, bars, lines, areas, points and pies are left out (paste them as pictures)",
+                "charts decker cannot draw (surface charts, or with no data) are left out: paste them as pictures",
             );
             return None;
         };
