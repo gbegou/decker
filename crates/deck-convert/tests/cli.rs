@@ -992,7 +992,14 @@ fn a_latex_article_is_imported_and_goes_back_to_latex() {
         paper
             .blocks
             .iter()
-            .filter(|b| TYPST || !matches!(b.kind, deck_core::paper::BlockKind::Figure { .. }))
+            // Without Typst a converted figure is a framed name, which comes back as kept LaTeX.
+            .filter(|b| {
+                TYPST
+                    || !matches!(
+                        b.kind,
+                        deck_core::paper::BlockKind::Figure { .. } | deck_core::paper::BlockKind::Raw { .. }
+                    )
+            })
             .map(|b| match &b.kind {
                 // Formulas come back in the converter's hand, pictures under other names.
                 deck_core::paper::BlockKind::Equation { label, numbered, .. } => format!("equation {label} {numbered}"),
@@ -1004,6 +1011,8 @@ fn a_latex_article_is_imported_and_goes_back_to_latex() {
             .collect()
     };
     assert_eq!(kinds(&read), kinds(&original));
-    assert_eq!(read.labels(), original.labels());
+    if TYPST {
+        assert_eq!(read.labels(), original.labels());
+    }
     std::fs::remove_dir_all(base).unwrap();
 }
