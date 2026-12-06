@@ -104,6 +104,19 @@ file, width and caption, a table's cells, the label `@…` refers to, the number
 Typst cannot typeset is shown as its source with the error, and listed under **Problems**
 in the outline.
 
+**Theorems**: the block menu turns the paragraph of the caret into a theorem, a lemma, a
+proposition, a corollary, a definition, a remark, an example or a proof. Its text is typed on
+the page like a paragraph's; its kind and its name (*Theorem 1 (Stokes).*) are set in the
+Block tab. All but proofs share one number (Theorem 1, Lemma 2, Definition 3) and take a
+label (`thm:main`) that `@thm:main` refers to (*Theorem 1*); theorems, lemmas,
+propositions and corollaries are set in italics, a proof ends with a square. Enter at the
+end goes on in a paragraph after it. The LaTeX export writes `\begin{theorem}[Stokes]` with
+amsthm, declaring with `\newtheorem` only the environments the class does not have (the
+classes of Springer and the ACM have theirs); the Word export writes the number as a
+`SEQ Theorem` field that references follow; the export for pandoc a div
+`::: {.theorem #thm:main}` with its head, and links for the references. A LaTeX theorem
+environment of one paragraph comes back as a theorem.
+
 A **listing** is code shown as it is, in a monospace font on a grey ground: a program, an
 algorithm, a configuration file. Its code and its language are typed in the Block tab (Tab
 indents by four spaces; the language colours its syntax: `python`, `c++`, `rust`, `julia`,
@@ -412,6 +425,7 @@ Blocks are separated by an empty line:
 | Equation | `$$ source $$ {#eq:name}`; several lines between two `$$` lines; `{-}` for no number |
 | Figure | `![caption](file){#fig:name width=60%}`; the width is a share of the text width |
 | Table | rows written with `\|`, a row of dashes under the header row, then `Table: caption {#tab:name}` on the next line |
+| Theorem | `::: {.theorem #thm:name name="Stokes"}`, its text on the next line, then `:::` (`.lemma`, `.definition`, `.proof`…) |
 | Listing | a fenced block of its language (` ```python `; ` ```text ` for plain text, ` ```{.latex} ` for a listing of LaTeX or Typst), then `Listing: caption {#lst:name}` on the next line |
 | Raw Typst | a fenced block ` ```typst `, optionally followed by a ` ```latex ` block: what the LaTeX export writes in its place |
 

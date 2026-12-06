@@ -17,6 +17,8 @@
 //!   of its own between two `$$` lines when it has several;
 //! - `![caption](file){#fig:label width=60%}`: a figure;
 //! - a pipe table, then `Table: caption {#tab:label}`;
+//! - `::: {.theorem #thm:label name="Stokes"}`, the text, then `:::`: a
+//!   theorem-like block (`.lemma`, `.definition`, `.proof`…);
 //! - a fenced block ```` ```typst ````, then maybe its ```` ```latex ````
 //!   counterpart: raw markup;
 //! - a fenced block of another language (```` ```python ````, ```` ```text ````
@@ -191,6 +193,19 @@ fn write_block(out: &mut String, kind: &BlockKind) {
                 out.push('\n');
             }
         }
+        BlockKind::Theorem { kind, name, runs, label } => {
+            let mut attrs = vec![format!(".{kind}")];
+            attrs.extend(numbering_attrs(true, label));
+            if !name.is_empty() {
+                attrs.push(attr("name", name));
+            }
+            out.push_str(&format!("::: {{{}}}\n", attrs.join(" ")));
+            if !runs.is_empty() {
+                out.push_str(&guard_line(line_text(runs)));
+                out.push('\n');
+            }
+            out.push_str(":::\n");
+        }
         BlockKind::Raw { typst, latex } => {
             write_fence(out, "typst", typst);
             if !latex.is_empty() {
@@ -314,7 +329,7 @@ fn guard_line(mut line: String) -> String {
     let ends_word = |i: usize| bytes.get(i).is_none_or(|b| *b == b' ');
     let digits = bytes.iter().take_while(|b| b.is_ascii_digit()).count();
     let bullet = (line.starts_with('-') || line.starts_with('+')) && ends_word(1);
-    let at = if bullet || ["#", "|", "![", "```", FRONT].iter().any(|p| line.starts_with(p)) {
+    let at = if bullet || ["#", "|", "![", "```", ":::", FRONT].iter().any(|p| line.starts_with(p)) {
         Some(0)
     } else if line.starts_with("* ") {
         Some(1)
@@ -804,6 +819,17 @@ fn unquoted(c: char) -> char {
 }
 
 /// The attributes of the whole line, when it is nothing else.
+/// `::: {.theorem #thm:name name="…"}`: the kind of the theorem-like block
+/// it opens, and its attributes.
+fn theorem_open(line: &str) -> Option<(String, Attrs)> {
+    let attrs = whole_attrs(trim(line.strip_prefix(":::")?))?;
+    let kind = attrs.0.iter().find_map(|(key, value)| {
+        let kind = key.strip_prefix('.').filter(|k| value.is_none() && !k.is_empty())?;
+        kind.chars().all(|c| c.is_alphanumeric() || c == '-').then(|| kind.to_string())
+    })?;
+    Some((kind, attrs))
+}
+
 fn whole_attrs(line: &str) -> Option<Attrs> {
     parse_attrs(line).filter(|(_, len)| *len == line.len()).map(|(attrs, _)| attrs)
 }
@@ -943,6 +969,7 @@ fn split_row(line: &str) -> Vec<&str> {
 /// Whether a line starts something else than a paragraph.
 fn starts_block(line: &str) -> bool {
     fence(line).is_some()
+        || theorem_open(line).is_some()
         || line.starts_with("$$")
         || line.starts_with('|')
         || line.starts_with("Table:")
@@ -1078,6 +1105,22 @@ fn read_blocks(lines: &[&str]) -> Vec<BlockKind> {
                 i += 1;
             }
             blocks.push(BlockKind::Table { rows, header, caption, label });
+        } else if let Some((kind, attrs)) = theorem_open(line) {
+            // Its text, to the line `:::`.
+            let mut text = String::new();
+            i += 1;
+            while i < lines.len() && trim(lines[i]) != ":::" {
+                if !trim(lines[i]).is_empty() {
+                    if !text.is_empty() {
+                        text.push(' ');
+                    }
+                    text.push_str(trim(lines[i]));
+                }
+                i += 1;
+            }
+            i += 1;
+            let name = attrs.get("name").unwrap_or("").to_string();
+            blocks.push(BlockKind::Theorem { kind, name, runs: parse_inline(&text), label: attrs.label() });
         } else if let Some(figure) = figure(line) {
             blocks.push(figure);
             i += 1;
@@ -1661,7 +1704,16 @@ Table: Measured speeds. {#tab:speeds}
             runs: vec![Run::plain("Listing: a paragraph")],
             ..Default::default()
         }));
+        for kind in ["theorem", "proof", "my-axiom"] {
+            for (name, label) in [("", ""), ("Stokes", "thm:stokes"), ("A \"quoted\" {name}", "thm x")] {
+                let bold = Run { text: "Bold".into(), bold: true, ..Run::default() };
+                for runs in [vec![], vec![Run::plain("::: not a fence")], vec![bold, Run::plain(" and ")]] {
+                    paper.push(BlockKind::Theorem { kind: kind.into(), name: name.into(), runs, label: label.into() });
+                }
+            }
+        }
         let md = round_trip(&paper);
+        assert!(md.contains("\n::: {.theorem #thm:stokes name=Stokes}\n**Bold** and\\ \n:::\n"), "{md}");
         assert!(
             md.contains("```python\ndef f(x):\n    return x\n\n```\nListing: The \\*solver\\*. {#lst:solver}\n"),
             "{md}"

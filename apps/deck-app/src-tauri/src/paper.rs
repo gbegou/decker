@@ -275,7 +275,7 @@ fn clipboard_form(text: &str) -> String {
 #[derive(Debug, Clone, Serialize, Default)]
 pub struct BlockInfo {
     id: u64,
-    /// `heading`, `paragraph`, `list_item`, `equation`, `figure`, `table`, `code`, `raw`.
+    /// `heading`, `paragraph`, `list_item`, `theorem`, `equation`, `figure`, `table`, `code`, `raw`.
     kind: &'static str,
     /// The caret moves in its text on the page.
     text: bool,
@@ -289,6 +289,9 @@ pub struct BlockInfo {
     source: String,
     /// The language of a listing (`python`); empty for plain text.
     language: String,
+    /// A theorem-like block's kind (`lemma`) and name (`Stokes`).
+    theorem: String,
+    name: String,
     /// What the LaTeX export writes for raw markup.
     latex: String,
     /// A figure's file and width (a fraction of the text width, 0 for the layout's).
@@ -443,6 +446,11 @@ pub enum Op {
         block: u64,
         on: bool,
     },
+    /// A theorem's name (`Stokes`).
+    TheoremName {
+        block: u64,
+        name: String,
+    },
     /// The source of an equation, of raw markup (and its LaTeX) or of a
     /// listing (and its language).
     Source {
@@ -539,12 +547,16 @@ fn kind_name(kind: &BlockKind) -> &'static str {
         BlockKind::Figure { .. } => "figure",
         BlockKind::Table { .. } => "table",
         BlockKind::Code { .. } => "code",
+        BlockKind::Theorem { .. } => "theorem",
         BlockKind::Raw { .. } => "raw",
     }
 }
 
 fn is_text(kind: &BlockKind) -> bool {
-    matches!(kind, BlockKind::Heading { .. } | BlockKind::Paragraph(_) | BlockKind::ListItem { .. })
+    matches!(
+        kind,
+        BlockKind::Heading { .. } | BlockKind::Paragraph(_) | BlockKind::ListItem { .. } | BlockKind::Theorem { .. }
+    )
 }
 
 fn runs_text(runs: &[Run]) -> String {
@@ -565,6 +577,7 @@ fn info(block: &Block) -> BlockInfo {
         }
         BlockKind::ListItem { level, ordered, .. } => (out.level, out.ordered) = (*level, *ordered),
         BlockKind::Paragraph(_) => {}
+        BlockKind::Theorem { kind, name, .. } => (out.theorem, out.name) = (kind.clone(), name.clone()),
         BlockKind::Equation { source, numbered, .. } => (out.source, out.numbered) = (source.clone(), *numbered),
         BlockKind::Figure { src, caption, width, .. } => {
             (out.src, out.caption, out.width) = (src.clone(), runs_text(caption), width.unwrap_or(0.0))
@@ -1014,7 +1027,7 @@ impl PaperState {
             Op::DeleteForward { at } => out.0 = Some(paper.delete_forward(at)),
             Op::Kind { blocks, kind } => {
                 for id in &blocks {
-                    paper.set_kind(*id, kind);
+                    paper.set_kind(*id, kind.clone());
                 }
                 if kind == Kind::Equation {
                     out.2 = blocks.first().copied();
@@ -1101,6 +1114,13 @@ impl PaperState {
             Op::Appendix { block, on } => {
                 paper.set_appendix(block, on);
                 out.2 = Some(block);
+            }
+            Op::TheoremName { block, name } => {
+                if let Some(BlockKind::Theorem { name: n, .. }) =
+                    paper.blocks.iter_mut().find(|b| b.id == block).map(|b| &mut b.kind)
+                {
+                    *n = name.trim().to_string();
+                }
             }
             Op::Source { block, typst, latex, language } => {
                 match paper.blocks.iter_mut().find(|b| b.id == block).map(|b| &mut b.kind) {

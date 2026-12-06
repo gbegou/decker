@@ -147,6 +147,21 @@ pub enum BlockKind {
         #[serde(default, skip_serializing_if = "String::is_empty")]
         label: String,
     },
+    /// A statement of mathematics, typed as text: a theorem, a lemma, a
+    /// definition…, numbered with one counter for them all (Theorem 1,
+    /// Lemma 2), or a proof, not numbered.
+    Theorem {
+        /// `theorem`, `lemma`, `proposition`, `corollary`, `definition`,
+        /// `remark`, `example` or `proof` (see [`THEOREMS`]).
+        kind: String,
+        /// Its name in parentheses after its number (`Stokes`); empty for none.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        name: String,
+        runs: Vec<Run>,
+        /// `thm:stokes`; empty for none.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        label: String,
+    },
     /// Markup the structure does not describe, given per format: `typst`
     /// is typeset as it is; `latex`, when not empty, is what the LaTeX
     /// export writes (else the block is left out, with a warning).
@@ -159,6 +174,40 @@ pub enum BlockKind {
 
 fn yes() -> bool {
     true
+}
+
+/// The kinds of theorem-like blocks, with their English words. All but the
+/// proof share one counter.
+pub const THEOREMS: [(&str, &str); 8] = [
+    ("theorem", "Theorem"),
+    ("lemma", "Lemma"),
+    ("proposition", "Proposition"),
+    ("corollary", "Corollary"),
+    ("definition", "Definition"),
+    ("remark", "Remark"),
+    ("example", "Example"),
+    ("proof", "Proof"),
+];
+
+/// The word of a theorem-like block's kind, in the document's language.
+pub fn theorem_word(kind: &str, language: &str) -> String {
+    let french = language.starts_with("fr");
+    let word = match (kind, french) {
+        ("theorem", true) => "Théorème",
+        ("lemma", true) => "Lemme",
+        ("corollary", true) => "Corollaire",
+        ("definition", true) => "Définition",
+        ("remark", true) => "Remarque",
+        ("example", true) => "Exemple",
+        ("proof", true) => "Démonstration",
+        _ => {
+            return THEOREMS.iter().find(|(k, _)| *k == kind).map(|(_, w)| w.to_string()).unwrap_or_else(|| {
+                let mut chars = kind.chars();
+                chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
+            })
+        }
+    };
+    word.to_string()
 }
 
 /// One block, with an identity that survives edits around it.
@@ -501,7 +550,9 @@ impl Block {
     /// [`Block::pieces`]).
     pub fn text(&self) -> String {
         match &self.kind {
-            BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => runs_text(runs),
+            BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } | BlockKind::Theorem { runs, .. } => {
+                runs_text(runs)
+            }
             BlockKind::Paragraph(p) => p.text(),
             BlockKind::Equation { source, .. } => source.clone(),
             BlockKind::Figure { caption, .. } | BlockKind::Code { caption, .. } => runs_text(caption),
@@ -573,7 +624,9 @@ impl Block {
     /// The runs of that text, when the block has styled text.
     pub fn runs(&self) -> Option<&[Run]> {
         match &self.kind {
-            BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => Some(runs),
+            BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } | BlockKind::Theorem { runs, .. } => {
+                Some(runs)
+            }
             BlockKind::Paragraph(p) => Some(&p.runs),
             BlockKind::Figure { caption, .. } | BlockKind::Table { caption, .. } | BlockKind::Code { caption, .. } => {
                 Some(caption)
@@ -589,7 +642,8 @@ impl Block {
             | BlockKind::Equation { label, .. }
             | BlockKind::Figure { label, .. }
             | BlockKind::Table { label, .. }
-            | BlockKind::Code { label, .. } => label,
+            | BlockKind::Code { label, .. }
+            | BlockKind::Theorem { label, .. } => label,
             _ => "",
         }
     }

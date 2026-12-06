@@ -290,6 +290,18 @@ fn listings_are_source_code_paragraphs_and_come_back() {
 }
 
 #[test]
+fn theorems_are_numbered_paragraphs_with_references() {
+    let paper = crate::paper_latex::tests::theorems();
+    let (parts, _) = exported(&paper, "theorems");
+    let document = text(&parts, "word/document.xml");
+    assert!(document.contains("SEQ Theorem"), "{document}");
+    for shown in ["Theorem 1", "Definition 2", "Proof. ", " (Stokes). "] {
+        assert!(document.contains(shown), "{shown}: {document}");
+    }
+    assert!(document.contains("REF _Ref1_thm_main"), "{document}");
+}
+
+#[test]
 fn author_year_citations_are_text() {
     let mut paper = everything("");
     if let Some(b) = &mut paper.bibliography {

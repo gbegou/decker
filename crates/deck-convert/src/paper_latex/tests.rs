@@ -252,6 +252,42 @@ pub fn listings() -> Paper {
     paper
 }
 
+/// A document with theorems: a theorem with a name and a label, its
+/// proof, a definition referred to.
+pub fn theorems() -> Paper {
+    let mut paper = Paper::default();
+    paper.paragraph("By @thm:main and @def:wave.");
+    let theorem = |kind: &str, name: &str, text: &str, label: &str| BlockKind::Theorem {
+        kind: kind.into(),
+        name: name.into(),
+        runs: vec![Run::plain(text)],
+        label: label.into(),
+    };
+    paper.push(theorem("theorem", "Stokes", "Every $x$ is fine.", "thm:main"));
+    paper.push(theorem("proof", "", "Obvious.", ""));
+    paper.push(theorem("definition", "", "A wave travels.", "def:wave"));
+    paper
+}
+
+#[test]
+fn theorems_are_amsthm_environments() {
+    let (tex, warnings) = main_tex(&theorems(), &Sources::default());
+    in_order(
+        &tex,
+        &[
+            "\\@ifundefined{proof}{\\usepackage{amsthm}}{}",
+            "\\@ifundefined{theorem}{\\newtheorem{theorem}{Theorem}}{}",
+            "\\@ifundefined{theoremstyle}{}{\\theoremstyle{definition}}",
+            "\\@ifundefined{definition}{\\newtheorem{definition}[theorem]{Definition}}{}",
+            "By Theorem~\\ref{thm:main} and Definition~\\ref{def:wave}.",
+            "\\begin{theorem}[Stokes]\\label{thm:main}\nEvery $x$ is fine.\n\\end{theorem}",
+            "\\begin{proof}\nObvious.\n\\end{proof}",
+            "\\begin{definition}\\label{def:wave}\nA wave travels.\n\\end{definition}",
+        ],
+    );
+    assert!(warnings.is_empty(), "{warnings:?}");
+}
+
 #[test]
 fn listings_are_lstlistings() {
     let (tex, warnings) = main_tex(&listings(), &Sources::default());

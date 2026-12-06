@@ -201,6 +201,9 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
             BlockKind::Figure { .. } => Referred::Figure,
             BlockKind::Table { .. } => Referred::Table,
             BlockKind::Code { .. } => Referred::Listing,
+            BlockKind::Theorem { kind, .. } if kind != "proof" => Referred::Theorem(
+                deck_core::paper::THEOREMS.iter().find(|(k, _)| k == kind).map_or("theorem", |(k, _)| k),
+            ),
             _ => continue,
         };
         if !block.label().is_empty() {
@@ -382,6 +385,10 @@ impl Writer<'_> {
         }
         if listings {
             lines.push(LISTINGS_SETUP.into());
+        }
+        let theorems = theorem_setup(self.paper);
+        if !theorems.is_empty() {
+            lines.push(theorems);
         }
         if (self.cited || self.sources.bibliography.is_some()) && !self.citations.setup.is_empty() {
             lines.push(self.citations.setup.into());
@@ -863,6 +870,18 @@ impl Writer<'_> {
                         out.push_str("\\end{center}\n\n");
                     }
                 }
+                BlockKind::Theorem { kind, name, runs, label } => {
+                    let env = if kind == "proof" { "proof".to_string() } else { theorem_environment(kind) };
+                    let name =
+                        if name.trim().is_empty() { String::new() } else { format!("[{}]", escape(name.trim())) };
+                    let label = if label.is_empty() || kind == "proof" {
+                        String::new()
+                    } else {
+                        format!("\\label{{{}}}", label_name(label))
+                    };
+                    let text = self.runs(runs, false);
+                    let _ = write!(out, "\\begin{{{env}}}{name}{label}\n{}\n\\end{{{env}}}\n\n", text.trim());
+                }
                 BlockKind::Code { source, language, caption, label } => {
                     let mut options = vec![];
                     match listings_language(language) {
@@ -922,6 +941,58 @@ impl Writer<'_> {
         }
         out
     }
+}
+
+/// The LaTeX environment of a theorem-like block's kind: its letters.
+fn theorem_environment(kind: &str) -> String {
+    let name: String = kind.chars().filter(char::is_ascii_alphabetic).collect();
+    if name.is_empty() {
+        "theorem".into()
+    } else {
+        name
+    }
+}
+
+/// amsthm, unless the class has its proofs, and the theorem-like
+/// environments the document uses that the class does not define, all
+/// numbered with the theorems.
+fn theorem_setup(paper: &Paper) -> String {
+    let mut kinds: Vec<&str> = vec![];
+    for block in &paper.blocks {
+        if let BlockKind::Theorem { kind, .. } = &block.kind {
+            if !kinds.contains(&kind.as_str()) {
+                kinds.push(kind);
+            }
+        }
+    }
+    if kinds.is_empty() {
+        return String::new();
+    }
+    let language = &paper.meta.language;
+    let mut out = String::from("\\makeatletter\n\\@ifundefined{proof}{\\usepackage{amsthm}}{}\n");
+    // The theorem first: the others share its counter.
+    out += &format!(
+        "\\@ifundefined{{theorem}}{{\\newtheorem{{theorem}}{{{}}}}}{{}}\n",
+        deck_core::paper::theorem_word("theorem", language)
+    );
+    let mut upright = false;
+    for kind in kinds.iter().filter(|k| !matches!(**k, "theorem" | "proof")) {
+        let env = theorem_environment(kind);
+        if env == "theorem" {
+            continue;
+        }
+        if matches!(*kind, "definition" | "remark" | "example") && !upright {
+            // amsthm's style for them: an upright text.
+            out += "\\@ifundefined{theoremstyle}{}{\\theoremstyle{definition}}\n";
+            upright = true;
+        }
+        out += &format!(
+            "\\@ifundefined{{{env}}}{{\\newtheorem{{{env}}}[theorem]{{{}}}}}{{}}\n",
+            deck_core::paper::theorem_word(kind, language)
+        );
+    }
+    out += "\\makeatother";
+    out
 }
 
 /// How listings look: in a small monospace font, framed, long lines broken.

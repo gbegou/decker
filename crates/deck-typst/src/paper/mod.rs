@@ -152,6 +152,8 @@ enum Name {
 
 struct Writer<'a> {
     out: String,
+    /// The language of the document: the words of theorems.
+    language: String,
     blocks: Vec<BlockSpan>,
     segments: Vec<Segment>,
     names: &'a Names,
@@ -536,6 +538,32 @@ impl<'a> Writer<'a> {
                 self.out.push_str(close);
                 self.out.push_str("\n\n");
             }
+            BlockKind::Theorem { kind, name, runs, label } if kind == "proof" => {
+                let _ = label;
+                let head = if name.trim().is_empty() {
+                    deck_core::paper::theorem_word(kind, &self.language)
+                } else {
+                    name.trim().to_string()
+                };
+                self.out.push_str(&format!("#block(width: 100%)[#emph[#{}.] ", string(&head)));
+                self.body(block, runs);
+                self.out.push_str(" #h(1fr) $square$]\n\n");
+            }
+            BlockKind::Theorem { kind, name, runs, label } => {
+                let word = string(&deck_core::paper::theorem_word(kind, &self.language));
+                let name = if name.trim().is_empty() { String::new() } else { format!(" (#{})", string(name.trim())) };
+                // One counter for all, kept by the figures of kind `theorem`.
+                self.out.push_str(&format!(
+                    "#figure(kind: \"theorem\", supplement: {word}, numbering: \"1\", outlined: false, \
+                     block(width: 100%, align(left)[#strong[#{word} #context counter(figure.where(kind: \"theorem\")).display()]{name}. "
+                ));
+                let slanted = matches!(kind.as_str(), "theorem" | "lemma" | "proposition" | "corollary");
+                self.out.push_str(if slanted { "#emph[" } else { "#[" });
+                self.body(block, runs);
+                self.out.push_str("]]))");
+                self.label(label);
+                self.out.push_str("\n\n");
+            }
             // Lists are written by `list`, from the first of their items.
             BlockKind::ListItem { .. } => {}
             BlockKind::Equation { .. } if failed => self.failure(block, "equation"),
@@ -826,6 +854,7 @@ fn build(
             BlockKind::Heading { numbered, .. } => *numbered && paper.layout.heading_numbers,
             BlockKind::Equation { numbered, .. } => *numbered,
             BlockKind::Figure { .. } | BlockKind::Table { .. } | BlockKind::Code { .. } => true,
+            BlockKind::Theorem { kind, .. } => kind != "proof",
             _ => false,
         };
         let label = b.label();
@@ -847,6 +876,7 @@ fn build(
         .filter(|t| !t.is_empty() && !failed.contains_key(&TEMPLATE_FAILED));
     let mut w = Writer {
         out: if template.is_some() { String::new() } else { layout::setup(&paper.layout) },
+        language: paper.meta.language.clone(),
         blocks: Vec::with_capacity(paper.blocks.len()),
         segments: vec![],
         names,
@@ -2139,6 +2169,40 @@ mod tests {
                 assert!((0..=b.chars).all(|o| b.caret(o).is_some()));
             }
         }
+    }
+
+    #[test]
+    fn theorems_share_a_counter_and_proofs_end_with_a_square() {
+        let engine = Engine::new();
+        let mut paper = Paper::default();
+        paper.paragraph("By @thm:main and @lem:aux.");
+        let theorem = |kind: &str, name: &str, text: &str, label: &str| BlockKind::Theorem {
+            kind: kind.into(),
+            name: name.into(),
+            runs: if text.is_empty() { vec![] } else { vec![Run::plain(text)] },
+            label: label.into(),
+        };
+        let main = paper.push(theorem("theorem", "Stokes", "Every $x$ is fine.", "thm:main"));
+        let proof = paper.push(theorem("proof", "", "Obvious.", ""));
+        paper.push(theorem("lemma", "", "Small \"quoted\" things.", "lem:aux"));
+        let empty = paper.push(theorem("definition", "", "", ""));
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("By Theorem 1 and Lemma 2."), "{shown}");
+        assert!(shown.contains("Theorem 1 (Stokes). Every"), "{shown}");
+        assert!(shown.contains("Proof. Obvious."), "{shown}");
+        assert!(shown.contains("Lemma 2. Small “quoted” things."), "{shown}");
+        assert!(shown.contains("Definition 3."), "{shown}");
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert!(pages.errors.is_empty(), "{:?}", pages.errors);
+        check_lines(&pages);
+        assert_eq!(pages.block(main).unwrap().chars, "Every $x$ is fine.".chars().count());
+        assert_eq!(pages.block(proof).unwrap().chars, "Obvious.".len());
+        let b = pages.block(empty).unwrap();
+        assert!(b.chars == 0 && b.caret(0).is_some(), "{b:?}");
+        // In French.
+        paper.meta.language = "fr".into();
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("Théorème 1 (Stokes)") && shown.contains("Démonstration."), "{shown}");
     }
 
     #[test]

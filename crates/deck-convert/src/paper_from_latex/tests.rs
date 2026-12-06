@@ -431,16 +431,17 @@ Centred \unknowncommand{text}.
     let BlockKind::Code { source, language, .. } = &import.paper.blocks[1].kind else { panic!() };
     assert_eq!((source.as_str(), language.as_str()), ("x = 1", ""));
     let rest = written(&Paper { blocks: import.paper.blocks[2..].to_vec(), ..Default::default() });
-    assert_eq!(rest, "**Theorem (Stokes).** A statement.\n\n*Proof.* Clear.\n\nCentred text.\n\n# More {.appendix}");
+    assert_eq!(
+        rest,
+        "::: {.theorem name=Stokes}\nA statement.\n:::\n\n::: {.proof}\nClear.\n:::\n\nCentred text.\n\n# More {.appendix}"
+    );
     // The packages the kept LaTeX may need go with the layout, for the export.
     let class = import.paper.layout.latex_class.as_ref().unwrap();
     assert_eq!(
         (class.name.as_str(), class.preamble.as_str()),
         ("article", "\\usepackage{tikz}\n\\usetikzlibrary{arrows}")
     );
-    for start in
-        ["environment tikzpicture: kept as LaTeX", "theorems are paragraphs", "command \\unknowncommand is not known"]
-    {
+    for start in ["environment tikzpicture: kept as LaTeX", "command \\unknowncommand is not known"] {
         assert!(import.warnings.iter().any(|w| w.starts_with(start)), "{start}: {:?}", import.warnings);
     }
 }
@@ -630,4 +631,16 @@ fn listings_come_back() {
     }
     assert_eq!(code(&back), expected);
     assert_eq!(back.blocks[0].text(), "The solver is in @lst:solve.");
+}
+
+#[test]
+fn theorems_come_back() {
+    let paper = crate::paper_latex::tests::theorems();
+    let tex = crate::paper_latex::main_tex(&paper, &crate::paper_latex::Sources::default()).0;
+    let back = read(&tex).paper;
+    let kinds = |p: &Paper| -> Vec<BlockKind> { p.blocks.iter().map(|b| b.kind.clone()).collect() };
+    assert_eq!(kinds(&back), kinds(&paper));
+    // A theorem of several paragraphs stays paragraphs, after its name.
+    let import = body("\\begin{theorem}\nOne.\n\nTwo.\n\\end{theorem}");
+    assert!(import.paper.blocks.iter().all(|b| matches!(b.kind, BlockKind::Paragraph(_))), "{:?}", import.paper.blocks);
 }

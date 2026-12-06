@@ -93,6 +93,8 @@ pub enum Referred {
     Figure,
     Table,
     Listing,
+    /// A theorem-like block, by its kind (`lemma`).
+    Theorem(&'static str),
 }
 
 /// A LaTeX class, as the export needs to know it.
@@ -181,6 +183,9 @@ pub trait DocumentClass {
             Referred::Table if french => "Tableau",
             Referred::Table => "Table",
             Referred::Listing => "Listing",
+            Referred::Theorem(kind) => {
+                return format!("{}~\\ref{{{label}}}", deck_core::paper::theorem_word(kind, language));
+            }
         };
         format!("{word}~\\ref{{{label}}}")
     }

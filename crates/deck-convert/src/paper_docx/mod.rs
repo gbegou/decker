@@ -118,6 +118,8 @@ enum Kind {
     Figure,
     Table,
     Listing,
+    /// A theorem-like block: its number is its word and number (`Lemma 2`).
+    Theorem,
 }
 
 /// A labelled block: what `@label` prints and the bookmark it links to.
@@ -309,7 +311,7 @@ impl<'a> Writer<'a> {
     fn number(&mut self) {
         let layout = &self.paper.layout;
         let mut sections = [0usize; 6];
-        let (mut equations, mut figures, mut tables, mut listings) = (0, 0, 0, 0);
+        let (mut equations, mut figures, mut tables, mut listings, mut theorems) = (0, 0, 0, 0, 0);
         let start = self.paper.appendix_start();
         for (index, block) in self.paper.blocks.iter().enumerate() {
             let appendices = start.is_some_and(|start| index >= start);
@@ -352,6 +354,11 @@ impl<'a> Writer<'a> {
                 BlockKind::Code { label, .. } => {
                     listings += 1;
                     (Kind::Listing, listings.to_string(), label)
+                }
+                BlockKind::Theorem { kind, label, .. } if kind != "proof" => {
+                    theorems += 1;
+                    let word = deck_core::paper::theorem_word(kind, &self.paper.meta.language);
+                    (Kind::Theorem, format!("{word} {theorems}"), label)
                 }
                 _ => continue,
             };
@@ -616,9 +623,13 @@ impl<'a> Writer<'a> {
                     Kind::Figure => self.words.figure,
                     Kind::Table => self.words.table,
                     Kind::Listing => self.words.listing,
+                    Kind::Theorem => "",
                 };
                 match target.kind {
                     // The bookmark of a figure or a table holds its word and its number.
+                    Kind::Theorem => {
+                        out += &Self::field(&format!("REF {} \\h", target.bookmark), &target.number, properties);
+                    }
                     Kind::Figure | Kind::Table | Kind::Listing => {
                         let shown = format!("{word} {}", target.number);
                         out += &Self::field(&format!("REF {} \\h", target.bookmark), &shown, properties);
@@ -915,7 +926,7 @@ impl<'a> Writer<'a> {
             layout.text_width()
         };
         let mut out = String::new();
-        let (mut figures, mut tables, mut listings) = (0, 0, 0);
+        let (mut figures, mut tables, mut listings, mut theorems) = (0, 0, 0, 0);
         // The numbering instance of the list being written.
         let mut list: Option<usize> = None;
         // Whether the last thing written is a table: two tables would merge.
@@ -1079,6 +1090,36 @@ impl<'a> Writer<'a> {
                     } else {
                         out += &caption;
                     }
+                }
+                BlockKind::Theorem { kind, name, runs, label } => {
+                    let language = &self.paper.meta.language;
+                    let name = if name.trim().is_empty() { String::new() } else { format!(" ({})", name.trim()) };
+                    let head = if kind == "proof" {
+                        let word = if name.is_empty() {
+                            deck_core::paper::theorem_word(kind, language)
+                        } else {
+                            name.trim().trim_matches(['(', ')']).to_string()
+                        };
+                        Self::text(&format!("{word}. "), "<w:i/>")
+                    } else {
+                        theorems += 1;
+                        let word = deck_core::paper::theorem_word(kind, language);
+                        // One sequence for them all, as on the page.
+                        let mut number = Self::text(&format!("{word} "), "<w:b/>")
+                            + &Self::field("SEQ Theorem \\* ARABIC", &theorems.to_string(), "<w:b/>");
+                        if let Some(target) = self.labels.get(label).cloned() {
+                            number = self.bookmark(&target.bookmark, &number);
+                        }
+                        number + &Self::text(&format!("{name}. "), "<w:b/>")
+                    };
+                    let slanted = matches!(kind.as_str(), "theorem" | "lemma" | "proposition" | "corollary");
+                    let runs: Vec<Run> =
+                        runs.iter().map(|r| Run { italic: r.italic != slanted, ..r.clone() }).collect();
+                    let mut content = head + &self.marked_runs(block.id, &runs);
+                    if kind == "proof" {
+                        content += &Self::text("\u{a0}\u{220e}", "");
+                    }
+                    out += &Self::paragraph("Normal", "", &content);
                 }
                 BlockKind::Code { source, caption, label, .. } => {
                     listings += 1;

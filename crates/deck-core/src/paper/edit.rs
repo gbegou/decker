@@ -31,13 +31,21 @@ impl Pos {
 }
 
 /// What a block is turned into by the style menu.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Kind {
     Paragraph,
-    Heading { level: u8 },
-    ListItem { ordered: bool },
+    Heading {
+        level: u8,
+    },
+    ListItem {
+        ordered: bool,
+    },
     Equation,
+    /// A theorem-like block of that kind (`lemma`).
+    Theorem {
+        kind: String,
+    },
 }
 
 /// The text of a block, to edit: styled runs, or a source string.
@@ -48,7 +56,9 @@ enum Body<'a> {
 
 fn body(kind: &mut BlockKind) -> Body<'_> {
     match kind {
-        BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => Body::Runs(runs),
+        BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } | BlockKind::Theorem { runs, .. } => {
+            Body::Runs(runs)
+        }
         BlockKind::Paragraph(p) => Body::Runs(&mut p.runs),
         BlockKind::Figure { caption, .. } | BlockKind::Table { caption, .. } | BlockKind::Code { caption, .. } => {
             Body::Runs(caption)
@@ -136,7 +146,10 @@ fn lines_of(kind: &BlockKind) -> String {
 /// Text that flows from one block into the next: Backspace at its start
 /// joins it to the block before.
 fn flows(kind: &BlockKind) -> bool {
-    matches!(kind, BlockKind::Heading { .. } | BlockKind::ListItem { .. } | BlockKind::Paragraph(_))
+    matches!(
+        kind,
+        BlockKind::Heading { .. } | BlockKind::ListItem { .. } | BlockKind::Paragraph(_) | BlockKind::Theorem { .. }
+    )
 }
 
 fn byte_at(s: &str, chars: usize) -> usize {
@@ -349,7 +362,8 @@ impl Paper {
                 let tail = split_runs(runs, offset);
                 (BlockKind::ListItem { level: *level, ordered: *ordered, runs: tail }, false)
             }
-            BlockKind::Heading { runs, .. } => {
+            // Enter ends a theorem: the text after the caret is a paragraph.
+            BlockKind::Heading { runs, .. } | BlockKind::Theorem { runs, .. } => {
                 if offset == 0 && total > 0 {
                     (BlockKind::Paragraph(Paragraph::plain("")), true)
                 } else {
@@ -544,6 +558,12 @@ impl Paper {
                 BlockKind::ListItem { level: *level, ordered, runs: runs.clone() }
             }
             (Kind::ListItem { ordered }, _) => BlockKind::ListItem { level: 0, ordered, runs: runs() },
+            (Kind::Theorem { kind }, BlockKind::Theorem { name, runs, label, .. }) => {
+                BlockKind::Theorem { kind, name: name.clone(), runs: runs.clone(), label: label.clone() }
+            }
+            (Kind::Theorem { kind }, _) => {
+                BlockKind::Theorem { kind, name: String::new(), runs: runs(), label: String::new() }
+            }
             (Kind::Equation, BlockKind::Equation { .. }) => return,
             (Kind::Equation, _) => {
                 let text = self.blocks[i].text();
@@ -685,7 +705,8 @@ impl Paper {
                 | BlockKind::Equation { label: l, .. }
                 | BlockKind::Figure { label: l, .. }
                 | BlockKind::Table { label: l, .. }
-                | BlockKind::Code { label: l, .. } => *l = label.to_string(),
+                | BlockKind::Code { label: l, .. }
+                | BlockKind::Theorem { label: l, .. } => *l = label.to_string(),
                 _ => return false,
             }
         }
@@ -827,7 +848,9 @@ fn continued(kind: &BlockKind, runs: Vec<Run>) -> BlockKind {
 
 fn kind_runs(kind: &BlockKind) -> Vec<Run> {
     match kind {
-        BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => runs.clone(),
+        BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } | BlockKind::Theorem { runs, .. } => {
+            runs.clone()
+        }
         BlockKind::Paragraph(p) => p.runs.clone(),
         _ => vec![],
     }
@@ -839,7 +862,8 @@ fn label_of(kind: &mut BlockKind) -> Option<&mut String> {
         | BlockKind::Equation { label, .. }
         | BlockKind::Figure { label, .. }
         | BlockKind::Table { label, .. }
-        | BlockKind::Code { label, .. } => Some(label),
+        | BlockKind::Code { label, .. }
+        | BlockKind::Theorem { label, .. } => Some(label),
         _ => None,
     }
 }

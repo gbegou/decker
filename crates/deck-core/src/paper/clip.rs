@@ -19,6 +19,7 @@ pub fn fragment_text(blocks: &[BlockKind]) -> String {
         match kind {
             BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => lines.push(runs_text(runs)),
             BlockKind::Paragraph(p) => lines.push(runs_text(&p.runs)),
+            BlockKind::Theorem { runs, .. } => lines.push(runs_text(runs)),
             BlockKind::Equation { source, .. } => lines.push(source.clone()),
             BlockKind::Figure { caption, .. } => lines.push(runs_text(caption)),
             BlockKind::Table { rows, caption, .. } => {
@@ -136,6 +137,11 @@ pub fn fragment_html(blocks: &[BlockKind]) -> String {
             }
             BlockKind::Paragraph(p) => {
                 let _ = write!(out, "<p>{}</p>", runs_html(&p.runs));
+            }
+            BlockKind::Theorem { kind, name, runs, .. } => {
+                let name = if name.is_empty() { String::new() } else { format!(" ({})", escape(name)) };
+                let word = super::theorem_word(kind, "");
+                let _ = write!(out, "<p><b>{word}{name}.</b> {}</p>", runs_html(runs));
             }
             BlockKind::Equation { source, .. } => {
                 let _ = write!(out, "<p style=\"text-align:center\">$${}$$</p>", escape(source));

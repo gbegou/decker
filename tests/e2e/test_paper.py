@@ -460,6 +460,38 @@ class Writing(PaperTest):
         self.assertEqual(self.text(para) + self.text(para + 1), text)
         self.assertEqual(p.s.js("return document.querySelectorAll('.break-label').length"), 0)
 
+    def test_a_paragraph_becomes_a_lemma(self):
+        p = self.p
+        para = self.index("paragraph", 1)
+        text = self.text(para)
+        p.click_text(para, 3)
+        p.button("Paragraph")
+        p.button("Lemma")
+        p.settle(1.0)
+        b = p.blocks()[para]
+        self.assertEqual((b["kind"], b["theorem"]), ("theorem", "lemma"))
+        self.assertEqual(self.text(para), text)
+        # Its name and label in the panel; its text typed on the page.
+        p.s.js("const el = document.querySelector('.panel input[placeholder=Stokes]'); el.value = 'Depth';"
+               "el.dispatchEvent(new Event('change', {bubbles: true})); return true")
+        p.s.js("const el = document.querySelector('.panel input[placeholder=\"thm:main\"]'); el.value = 'lem:depth';"
+               "el.dispatchEvent(new Event('change', {bubbles: true})); return true")
+        p.settle(1.0)
+        p.click_text(para, 0)
+        p.type("So ")
+        p.settle(1.0)
+        b = p.blocks()[para]
+        self.assertEqual((b["name"], b["label"], self.text(para)), ("Depth", "lem:depth", "So " + text))
+        self.assertEqual(p.view()["errors"], [])
+        if os.environ.get("DECKER_SHOTS"):
+            p.s.screenshot(os.path.join(os.environ["DECKER_SHOTS"], "lemma.png"))
+        p.chord(CTRL, "s")
+        saved = (self.dir / "paper.md").read_text()
+        self.assertIn("::: {.lemma #lem:depth name=Depth}\nSo ", saved)
+        p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
+        main = (self.dir / "latex" / "main.tex").read_text()
+        self.assertIn("\\begin{lemma}[Depth]\\label{lem:depth}\nSo ", main)
+
     def test_a_listing_of_code(self):
         p = self.p
         para = self.index("paragraph")

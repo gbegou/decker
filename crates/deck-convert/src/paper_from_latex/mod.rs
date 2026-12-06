@@ -720,6 +720,30 @@ impl<'a> Reader<'a> {
                     let mut s = Scanner { text: content, at: 0 };
                     let name = s.optional().map(|n| self.plain(n));
                     let proof = base == "proof";
+                    // One paragraph: a theorem-like block, its kind by its word.
+                    let (body, labels) = text::take_labels(&content[s.at..]);
+                    let one = !body.trim().is_empty()
+                        && !body.contains("\\begin{")
+                        && !body.contains("\\par")
+                        && !body.trim().contains("\n\n")
+                        && !body.trim().lines().any(|l| l.trim().is_empty());
+                    if one {
+                        let lower = word.to_lowercase();
+                        let kind = if proof {
+                            "proof".to_string()
+                        } else {
+                            deck_core::paper::THEOREMS
+                                .iter()
+                                .find(|(k, w)| lower == *k || lower == w.to_lowercase())
+                                .map(|(k, _)| k.to_string())
+                                .unwrap_or_else(|| lower.chars().filter(|c| c.is_alphanumeric() || *c == '-').collect())
+                        };
+                        let runs = text::tidy(self.inline(body.trim()));
+                        let label = if proof { String::new() } else { labels.into_iter().next().unwrap_or_default() };
+                        let name = name.unwrap_or_default();
+                        self.paper.push(BlockKind::Theorem { kind, name, runs, label });
+                        return;
+                    }
                     let title = match name {
                         Some(name) if proof => format!("{name}."),
                         Some(name) => format!("{word} ({name})."),
@@ -1203,7 +1227,9 @@ impl<'a> Reader<'a> {
             };
             for block in &mut self.paper.blocks {
                 match &mut block.kind {
-                    BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => rename(runs),
+                    BlockKind::Heading { runs, .. }
+                    | BlockKind::ListItem { runs, .. }
+                    | BlockKind::Theorem { runs, .. } => rename(runs),
                     BlockKind::Paragraph(p) => rename(&mut p.runs),
                     BlockKind::Figure { caption, .. } | BlockKind::Code { caption, .. } => rename(caption),
                     BlockKind::Table { caption, rows, .. } => {

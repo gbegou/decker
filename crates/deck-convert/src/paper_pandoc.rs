@@ -302,6 +302,23 @@ impl Writer<'_> {
                     }
                 }
                 BlockKind::Table { rows, header, caption, label } => out += &self.table(rows, *header, caption, label),
+                BlockKind::Theorem { kind, name, runs, label } => {
+                    let language = &paper.meta.language;
+                    let name = name.trim();
+                    let head = if kind == "proof" {
+                        let word =
+                            if name.is_empty() { deck_core::paper::theorem_word(kind, language) } else { name.into() };
+                        format!("*{}.*", escape(&word))
+                    } else {
+                        let word = theorem_head(paper, block.id).unwrap_or_default();
+                        let name = if name.is_empty() { String::new() } else { format!(" ({})", escape(name)) };
+                        format!("**{}{name}.**", escape(&word))
+                    };
+                    let label = if label.is_empty() { String::new() } else { format!(" #{}", label_id(label)) };
+                    let text = self.runs(runs);
+                    let end = if kind == "proof" { " \u{220e}" } else { "" };
+                    let _ = writeln!(out, "::: {{.{kind}{label}}}\n{head} {}{end}\n:::\n", text.trim());
+                }
                 BlockKind::Code { source, language, caption, label } => {
                     let mut attributes = vec![];
                     if !label.is_empty() {
@@ -528,7 +545,16 @@ impl Writer<'_> {
             }
             out += &escape(&text[at..start]);
             at = end;
-            if self.labels.contains(name.as_str()) {
+            let theorem = self
+                .paper
+                .blocks
+                .iter()
+                .find(|b| b.label() == name && matches!(b.kind, BlockKind::Theorem { .. }))
+                .and_then(|b| theorem_head(self.paper, b.id));
+            if let Some(head) = theorem {
+                // pandoc-crossref has no theorems: a link to its block.
+                let _ = write!(out, "[{}](#{})", escape(&head), label_id(&name));
+            } else if self.labels.contains(name.as_str()) {
                 let kind = self.paper.blocks.iter().find(|b| b.label() == name).map(|b| match b.kind {
                     BlockKind::Figure { .. } => "fig",
                     BlockKind::Table { .. } => "tab",
@@ -576,6 +602,28 @@ impl Writer<'_> {
 
 /// A label as pandoc-crossref reads it: `fig:`, `tab:`, `eq:` or `sec:`
 /// before it, as decker's labels usually have.
+/// A theorem's word and number (`Lemma 2`): they share one counter.
+fn theorem_head(paper: &Paper, id: u64) -> Option<String> {
+    let mut n = 0;
+    for block in &paper.blocks {
+        if let BlockKind::Theorem { kind, .. } = &block.kind {
+            if kind != "proof" {
+                n += 1;
+            }
+            if block.id == id {
+                return (kind != "proof")
+                    .then(|| format!("{} {n}", deck_core::paper::theorem_word(kind, &paper.meta.language)));
+            }
+        }
+    }
+    None
+}
+
+/// A label as an identifier of HTML: `thm:main` stays as it is.
+fn label_id(label: &str) -> String {
+    label.chars().map(|c| if c.is_alphanumeric() || "-_:.".contains(c) { c } else { '-' }).collect()
+}
+
 fn crossref_label(label: &str, prefix: &str) -> String {
     if label.starts_with(&format!("{prefix}:")) {
         label.to_string()
@@ -766,6 +814,27 @@ mod tests {
             "{md}"
         );
         assert!(md.contains("```\n  plain [text]\n```"), "{md}");
+    }
+
+    #[test]
+    fn theorems_are_divs_with_their_heads() {
+        let (md, _) = markdown(&crate::paper_latex::tests::theorems(), &Sources::default());
+        assert!(md.contains("By [Theorem 1](#thm:main) and [Definition 2](#def:wave)."), "{md}");
+        assert!(md.contains("::: {.theorem #thm:main}\n**Theorem 1 (Stokes).** Every $x$ is fine.\n:::\n"), "{md}");
+        assert!(md.contains("::: {.proof}\n*Proof.* Obvious. \u{220e}\n:::\n"), "{md}");
+        if std::process::Command::new("pandoc").arg("--version").output().is_ok() {
+            let mut child = std::process::Command::new("pandoc")
+                .args(["-f", "markdown", "-t", "html"])
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::piped())
+                .spawn()
+                .unwrap();
+            use std::io::Write;
+            child.stdin.take().unwrap().write_all(md.as_bytes()).unwrap();
+            let html = String::from_utf8(child.wait_with_output().unwrap().stdout).unwrap();
+            assert!(html.contains("<div id=\"thm:main\" class=\"theorem\">"), "{html}");
+            assert!(html.contains("<a href=\"#thm:main\">Theorem 1</a>"), "{html}");
+        }
     }
 
     #[test]

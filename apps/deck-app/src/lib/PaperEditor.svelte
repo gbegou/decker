@@ -29,6 +29,7 @@
   import TableIcon from "@lucide/svelte/icons/table";
   import Code from "@lucide/svelte/icons/code";
   import SquareCode from "@lucide/svelte/icons/square-code";
+  import ScrollText from "@lucide/svelte/icons/scroll-text";
   import Pilcrow from "@lucide/svelte/icons/pilcrow";
   import Heading1 from "@lucide/svelte/icons/heading-1";
   import Heading2 from "@lucide/svelte/icons/heading-2";
@@ -1165,6 +1166,8 @@
     return () => { un.then((f) => f()); changed.then((f) => f()); clearInterval(keep); };
   });
 
+  /** The kinds of theorem-like blocks, as in deck-core's THEOREMS. */
+  const THEOREMS: [string, string][] = [["theorem", "Theorem"], ["lemma", "Lemma"], ["proposition", "Proposition"], ["corollary", "Corollary"], ["definition", "Definition"], ["remark", "Remark"], ["example", "Example"], ["proof", "Proof"]];
   const KINDS = [
     { value: "paragraph", label: "Paragraph", icon: Pilcrow, key: "Ctrl+Alt+0" },
     { value: "h1", label: "Section", icon: Heading1, key: "Ctrl+Alt+1" },
@@ -1173,6 +1176,7 @@
     { value: "bullets", label: "Bulleted list", icon: List },
     { value: "numbers", label: "Numbered list", icon: ListOrdered },
     { value: "equation", label: "Equation", icon: Sigma, title: "The paragraph's text becomes a display equation" },
+    ...THEOREMS.map(([kind, label]) => ({ value: `theorem:${kind}`, label, icon: ScrollText, title: kind === "proof" ? "A proof: not numbered, ended by a square" : `A ${kind}, numbered with the theorems (amsthm in LaTeX)` })),
   ];
   const CONTENTS = [
     { value: "contents", label: "Table of contents", title: "The sections with their pages, after the block of the caret (\\tableofcontents in LaTeX, a field Word fills)" },
@@ -1186,6 +1190,7 @@
       : value === "bullets" ? { type: "list_item", ordered: false }
       : value === "numbers" ? { type: "list_item", ordered: true }
       : value === "equation" ? { type: "equation" }
+      : value.startsWith("theorem:") ? { type: "theorem", kind: value.slice(8) }
       : { type: "heading", level: Number(value[1]) },
     );
   }
@@ -1194,6 +1199,7 @@
     if (!b) return "Paragraph";
     if (b.kind === "heading") return ["Section", "Subsection", "Subsubsection"][b.level - 1] ?? `Heading ${b.level}`;
     if (b.kind === "list_item") return b.ordered ? "Numbered list" : "Bulleted list";
+    if (b.kind === "theorem") return THEOREMS.find(([k]) => k === b.theorem)?.[1] ?? b.theorem;
     return { paragraph: "Paragraph", equation: "Equation", figure: "Figure", table: "Table", code: "Listing", raw: "Typst block" }[b.kind];
   });
   /** Languages Typst colours and the listings package of LaTeX knows. */
@@ -1416,6 +1422,19 @@
           </div>
           <label class="check"><input type="checkbox" checked={b.header} onchange={(e) => setTable(b, b.rows, e.currentTarget.checked)} />The first row is a header</label>
         {/if}
+        {#if b.kind === "theorem"}
+          <label>Kind
+            <select value={b.theorem} onchange={(e) => { const kind = e.currentTarget.value; edit(() => ({ op: "kind", blocks: [b.id], kind: { type: "theorem", kind } })); }}>
+              {#each THEOREMS as [k, l]}<option value={k}>{l}</option>{/each}
+              {#if !THEOREMS.some(([k]) => k === b.theorem)}<option value={b.theorem}>{b.theorem}</option>{/if}
+            </select>
+          </label>
+          <label>{b.theorem === "proof" ? "Title (instead of “Proof”)" : "Name"}
+            <input placeholder={b.theorem === "proof" ? "Proof of Theorem 1" : "Stokes"} value={b.name}
+                   onchange={(e) => { const name = e.currentTarget.value; edit(() => ({ op: "theorem_name", block: b.id, name })); }} />
+          </label>
+          <p class="muted">Its text is typed on the page. Theorems, lemmas, definitions… share one number; Enter goes on in a paragraph after it.</p>
+        {/if}
         {#if b.kind === "code"}
           <label>Code
             <textarea class="source code" rows="10" spellcheck="false" wrap="off" value={draft(`${b.id}:source`, b.source)}
@@ -1443,9 +1462,9 @@
         {#if b.kind === "heading" && b.level === 1}
           <label class="check" title="This section and the next ones are lettered: Appendix A, B…"><input type="checkbox" checked={b.appendix} onchange={(e) => { const on = e.currentTarget.checked; edit(() => ({ op: "appendix", block: b.id, on })); }} />Appendices start here</label>
         {/if}
-        {#if b.kind === "heading" || b.kind === "equation" || b.kind === "figure" || b.kind === "table" || b.kind === "code"}
+        {#if b.kind === "heading" || b.kind === "equation" || b.kind === "figure" || b.kind === "table" || b.kind === "code" || (b.kind === "theorem" && b.theorem !== "proof")}
           <label>Label
-            <input placeholder={{ heading: "sec:method", equation: "eq:dispersion", figure: "fig:tank", table: "tab:speeds", code: "lst:solver" }[b.kind]} value={b.label}
+            <input placeholder={{ heading: "sec:method", equation: "eq:dispersion", figure: "fig:tank", table: "tab:speeds", code: "lst:solver", theorem: "thm:main" }[b.kind as string]} value={b.label}
                    onchange={(e) => { const label = e.currentTarget.value; edit(() => ({ op: "label", block: b.id, label })); }} />
           </label>
           <p class="muted">{b.label ? `Type @${b.label} in the text to refer to it.` : "With a label, @label in the text refers to it by its number."}</p>
