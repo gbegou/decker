@@ -279,6 +279,41 @@ fn bold_numbered_paragraphs_are_headings() {
 }
 
 #[test]
+fn endnote_and_word_s_own_citations() {
+    let field = |instruction: &str, shown: &str| {
+        format!(
+            r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve">{instruction}</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{}<w:r><w:fldChar w:fldCharType="end"/></w:r>"#,
+            r(shown)
+        )
+    };
+    let endnote = "ADDIN EN.CITE &lt;EndNote&gt;&lt;Cite&gt;&lt;RecNum&gt;7&lt;/RecNum&gt;&lt;record&gt;&lt;rec-number&gt;7&lt;/rec-number&gt;&lt;ref-type name=\"Book\"&gt;6&lt;/ref-type&gt;&lt;contributors&gt;&lt;authors&gt;&lt;author&gt;Lovelace, Ada&lt;/author&gt;&lt;/authors&gt;&lt;/contributors&gt;&lt;titles&gt;&lt;title&gt;Notes&lt;/title&gt;&lt;/titles&gt;&lt;dates&gt;&lt;year&gt;1843&lt;/year&gt;&lt;/dates&gt;&lt;/record&gt;&lt;/Cite&gt;&lt;/EndNote&gt;";
+    let body = [
+        p(
+            "",
+            &format!(
+                "{}{}{}{}",
+                r("Notes "),
+                field(endnote, "[1]"),
+                r(" and theory "),
+                field(r" CITATION Fou22 \l 1033 ", "(Fourier, 1822)")
+            ),
+        ),
+        format!("<w:p>{}</w:p>", field("ADDIN EN.REFLIST", "1. Lovelace, A. Notes. 1843.")),
+    ]
+    .concat();
+    let sources = r#"<b:Sources xmlns:b="http://schemas.openxmlformats.org/officeDocument/2006/bibliography"><b:Source><b:Tag>Fou22</b:Tag><b:SourceType>Book</b:SourceType><b:Author><b:Author><b:NameList><b:Person><b:Last>Fourier</b:Last><b:First>Joseph</b:First></b:Person></b:NameList></b:Author></b:Author><b:Title>Théorie</b:Title><b:Year>1822</b:Year></b:Source></b:Sources>"#;
+    let path = docx("managers", &body, &[("customXml/item1.xml", sources)]);
+    let import = read_docx(&path).unwrap();
+    let markdown = to_markdown(&import.paper);
+    assert!(markdown.contains("Notes @lovelace1843 and theory @fourier1822"), "{markdown}");
+    assert!(!markdown.contains("1843."), "the list EndNote printed is left out: {markdown}");
+    let bib =
+        String::from_utf8(import.files.iter().find(|(f, _)| f == "typst/references.bib").unwrap().1.clone()).unwrap();
+    assert!(bib.contains("@book{lovelace1843") && bib.contains("@book{fourier1822"), "{bib}");
+    std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+}
+
+#[test]
 fn helpers() {
     assert_eq!(own_label("_Ref3_eq_dispersion").as_deref(), Some("eq:dispersion"));
     assert_eq!(own_label("_Ref123456"), None);

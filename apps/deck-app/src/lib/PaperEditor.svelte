@@ -904,7 +904,7 @@
           <button role="menuitem" onclick={() => fileAction(() => guarded(newDocument))}>New document <kbd>Ctrl+N</kbd></button>
           <button role="menuitem" title="The paper.md of a document's folder" onclick={() => fileAction(() => guarded(openDocument))}>Open document… <kbd>Ctrl+O</kbd></button>
           <button role="menuitem" title="A LaTeX document (.tex) read into a new document: text, formulas, figures, tables, bibliography" onclick={() => fileAction(() => guarded(() => importDocument("latex")))}>Import LaTeX…</button>
-          <button role="menuitem" title="A Word document (.docx) read into a new document: text, equations, pictures, tables, citations of Zotero and Mendeley" onclick={() => fileAction(() => guarded(() => importDocument("word")))}>Import Word…</button>
+          <button role="menuitem" title="A Word document (.docx) read into a new document: text, equations, pictures, tables, citations of Zotero, Mendeley, EndNote and Word" onclick={() => fileAction(() => guarded(() => importDocument("word")))}>Import Word…</button>
           <hr />
           <button role="menuitem" onclick={() => fileAction(save)}>Save <kbd>Ctrl+S</kbd></button>
           <button role="menuitem" onclick={() => fileAction(saveAs)}>Save as… <kbd>Ctrl+Shift+S</kbd></button>

@@ -38,6 +38,11 @@ impl Package {
         Ok(Self { parts })
     }
 
+    /// The names of the parts.
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.parts.keys().map(String::as_str)
+    }
+
     pub fn part(&self, name: &str) -> Result<&[u8]> {
         self.parts.get(name).map(Vec::as_slice).ok_or_else(|| anyhow!("missing part {name}"))
     }

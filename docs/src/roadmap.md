@@ -4,7 +4,7 @@ What is not there yet, roughly in order of usefulness:
 
 1. Python: `decker-slides` on PyPI: the workflow is ready; the project owner's one-time
    PyPI setup (see [Contributing](development.md#releases)) and a first tag remain.
-2. Word documents: Word's own citation manager and EndNote's citations, charts.
+2. Word documents: charts and SmartArt, EndNote citations stored apart (`EN.CITE.DATA`).
 
 ## Written documents
 
@@ -47,7 +47,7 @@ document as the LaTeX of the computer typesets it.
 A LaTeX document is imported: text, formulas, figures, tables, the title block, the
 bibliography, its commands as notations; what is not described is kept as LaTeX. So is a
 Word document: equations converted to Typst, pictures, tables, cross-references, the
-citations of Zotero and Mendeley.
+citations of Zotero, Mendeley, EndNote and Word.
 
 Stages, each merged when it works:
 

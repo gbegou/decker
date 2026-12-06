@@ -17,7 +17,7 @@
 //!   tables likewise;
 //! - footnotes as `^[…]`, cross-references (`REF` fields to bookmarks) as
 //!   `@label`;
-//! - citations of Zotero and Mendeley as `@key` with their entries in
+//! - citations of Zotero, Mendeley, EndNote and Word's own manager as `@key` with their entries in
 //!   `typst/references.bib`; a reference list typed as text becomes
 //!   entries that keep their text, and its numbers `[1]` in the text
 //!   citations;
@@ -172,6 +172,8 @@ struct Reader<'p> {
     works: Vec<(String, String)>,
     /// A reference manager's work id → its key.
     work_keys: HashMap<String, String>,
+    /// The sources of Word's own citation manager, as CSL items.
+    word_sources: Vec<serde_json::Value>,
     /// The reference list typed as text: key and entry.
     typed_references: Vec<(String, String)>,
     /// The first author's name, the year and the key of the entries of
@@ -214,6 +216,7 @@ impl<'p> Reader<'p> {
             last_block: None,
             works: vec![],
             work_keys: HashMap::new(),
+            word_sources: vec![],
             typed_references: vec![],
             typed_names: vec![],
             in_references: false,
@@ -227,6 +230,16 @@ impl<'p> Reader<'p> {
         };
         reader.paper.layout.name = "Word document".into();
         reader.read_styles();
+        // Word's own citation manager keeps its sources in a part of their own.
+        for name in package.names() {
+            if name.starts_with("customXml/item") && !name.contains("Props") && name.ends_with(".xml") {
+                if let Ok(xml) = package.xml(name) {
+                    if xml.contains("officeDocument/2006/bibliography") {
+                        reader.word_sources.extend(cite::word_sources(&xml));
+                    }
+                }
+            }
+        }
         reader.read_numbering();
         if let Ok(rels) = package.rels(DOCUMENT) {
             reader.relationships = rels.into_iter().map(|r| (r.id, r.target)).collect();
@@ -621,7 +634,7 @@ impl<'p> Reader<'p> {
     fn hiding(&self) -> bool {
         self.fields.iter().any(|f| {
             let i = f.instruction.trim_start().to_uppercase();
-            i.starts_with("TOC") || i.contains("BIBLIOGRAPHY") || i.contains("ZOTERO_BIBL")
+            i.starts_with("TOC") || i.contains("BIBLIOGRAPHY") || i.contains("ZOTERO_BIBL") || i.contains("EN.REFLIST")
         })
     }
 
@@ -1219,6 +1232,32 @@ impl<'p> Reader<'p> {
         }
     }
 
+    /// Citations of works a reference manager describes (CSL items): `@key`
+    /// marks, each work's entry written once.
+    fn cite(&mut self, items: Vec<serde_json::Value>, shown: &str) -> Vec<Run> {
+        if shown.chars().any(char::is_alphabetic) && shown.chars().filter(char::is_ascii_digit).count() >= 4 {
+            self.author_year += 1;
+        }
+        let mut text = String::new();
+        for item in items {
+            let id = item.get("id").map(|v| v.to_string()).unwrap_or_default();
+            let key = match self.work_keys.get(&id) {
+                Some(key) => key.clone(),
+                None => {
+                    let taken: Vec<String> = self.works.iter().map(|(k, _)| k.clone()).collect();
+                    let key = cite::key(&item, &taken);
+                    self.works.push((key.clone(), cite::bibtex(&item, &key)));
+                    if !id.is_empty() {
+                        self.work_keys.insert(id, key.clone());
+                    }
+                    key
+                }
+            };
+            text.push_str(&format!("{OPEN}C{key}{CLOSE}"));
+        }
+        vec![Run::plain(text)]
+    }
+
     /// Ends the innermost field: what it shows goes in the text, as it is
     /// or as what its instruction stands for.
     fn end_field(&mut self, out: &mut Inline) {
@@ -1232,45 +1271,34 @@ impl<'p> Reader<'p> {
                 vec![Run::plain(format!("{OPEN}R{target}{SHOWN}{shown}{CLOSE}"))]
             }
             "ADDIN" if instruction.contains("CSL_CITATION") => match cite::csl_citation(&instruction) {
-                Some(items) => {
-                    if shown.chars().any(char::is_alphabetic) && shown.chars().filter(char::is_ascii_digit).count() >= 4
-                    {
-                        self.author_year += 1;
-                    }
-                    let mut text = String::new();
-                    for item in items {
-                        let id = item.get("id").map(|v| v.to_string()).unwrap_or_default();
-                        let key = match self.work_keys.get(&id) {
-                            Some(key) => key.clone(),
-                            None => {
-                                let taken: Vec<String> = self.works.iter().map(|(k, _)| k.clone()).collect();
-                                let key = cite::key(&item, &taken);
-                                self.works.push((key.clone(), cite::bibtex(&item, &key)));
-                                if !id.is_empty() {
-                                    self.work_keys.insert(id, key.clone());
-                                }
-                                key
-                            }
-                        };
-                        text.push_str(&format!("{OPEN}C{key}{CLOSE}"));
-                    }
-                    vec![Run::plain(text)]
-                }
+                Some(items) => self.cite(items, &shown),
                 None => field.shown,
             },
-            "ADDIN" if instruction.contains("EN.CITE") => {
-                self.once(
-                    "endnote",
-                    "citations of EndNote stay as their text: export them from EndNote as BibTeX to cite them",
-                );
-                field.shown
-            }
+            "ADDIN" if instruction.contains("EN.CITE") => match cite::endnote(&instruction) {
+                Some(items) => self.cite(items, &shown),
+                None => {
+                    // Large citations keep their data elsewhere (`EN.CITE.DATA`).
+                    self.once("endnote", "some citations of EndNote hold no readable data and stay as their text: export the library as BibTeX to cite them");
+                    field.shown
+                }
+            },
             "CITATION" => {
-                self.once("word citations", "citations of Word's own manager stay as their text");
-                field.shown
+                let items: Vec<serde_json::Value> = cite::word_citation(&instruction)
+                    .iter()
+                    .filter_map(|tag| self.word_sources.iter().find(|s| s["id"] == tag.as_str()).cloned())
+                    .collect();
+                if items.is_empty() {
+                    self.once(
+                        "word citations",
+                        "citations of Word's own manager whose source is not in the document stay as their text",
+                    );
+                    field.shown
+                } else {
+                    self.cite(items, &shown)
+                }
             }
             "TOC" | "BIBLIOGRAPHY" => vec![],
-            "ADDIN" if instruction.contains("BIBL") || instruction.contains("BIBLIOGRAPHY") => vec![],
+            "ADDIN" if instruction.contains("BIBL") || instruction.contains("EN.REFLIST") => vec![],
             _ => field.shown,
         };
         for run in runs {

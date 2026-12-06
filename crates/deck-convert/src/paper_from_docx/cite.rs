@@ -23,6 +23,202 @@ pub fn csl_citation(instruction: &str) -> Option<Vec<Value>> {
     (!data.is_empty()).then_some(data)
 }
 
+/// The works of an EndNote citation field (`ADDIN EN.CITE
+/// <EndNote><Cite>…<record>…</record></Cite></EndNote>`), as CSL items
+/// whose `id` is EndNote's record number.
+pub fn endnote(instruction: &str) -> Option<Vec<Value>> {
+    let start = instruction.find("<EndNote>")?;
+    let end = instruction.rfind("</EndNote>")? + "</EndNote>".len();
+    let doc = roxmltree::Document::parse(&instruction[start..end]).ok()?;
+    let text = |node: Option<roxmltree::Node>| -> String {
+        node.map(|n| n.descendants().filter(|d| d.is_text()).filter_map(|d| d.text()).collect::<String>())
+            .unwrap_or_default()
+            .trim()
+            .to_string()
+    };
+    let mut items = vec![];
+    for record in doc.descendants().filter(|n| n.has_tag_name("record")) {
+        let find = |path: &[&str]| -> Option<roxmltree::Node> {
+            let mut node = record;
+            for name in path {
+                node = node.children().find(|c| c.has_tag_name(*name))?;
+            }
+            Some(node)
+        };
+        let kind = find(&["ref-type"]).and_then(|n| n.attribute("name")).unwrap_or("");
+        let kind = match kind {
+            "Journal Article" | "Magazine Article" | "Newspaper Article" => "article-journal",
+            "Book" | "Edited Book" => "book",
+            "Book Section" => "chapter",
+            "Conference Proceedings" | "Conference Paper" => "paper-conference",
+            "Thesis" => "thesis",
+            "Report" => "report",
+            "Web Page" => "webpage",
+            _ => "document",
+        };
+        let people = |role: &str| -> Vec<Value> {
+            find(&["contributors", role])
+                .map(|list| {
+                    list.children().filter(|c| c.has_tag_name("author")).map(|a| person(&text(Some(a)))).collect()
+                })
+                .unwrap_or_default()
+        };
+        let mut item = serde_json::Map::new();
+        let id = text(find(&["rec-number"]));
+        item.insert("id".into(), Value::String(format!("endnote-{id}")));
+        item.insert("type".into(), Value::String(kind.into()));
+        let authors = people("authors");
+        if !authors.is_empty() {
+            item.insert("author".into(), Value::Array(authors));
+        }
+        let editors = people("secondary-authors");
+        if !editors.is_empty() {
+            item.insert("editor".into(), Value::Array(editors));
+        }
+        let container = text(find(&["titles", "secondary-title"]));
+        let container = if container.is_empty() { text(find(&["periodical", "full-title"])) } else { container };
+        for (name, value) in [
+            ("title", text(find(&["titles", "title"]))),
+            ("container-title", container),
+            ("volume", text(find(&["volume"]))),
+            ("issue", text(find(&["number"]))),
+            ("page", text(find(&["pages"]))),
+            ("publisher", text(find(&["publisher"]))),
+            ("publisher-place", text(find(&["pub-location"]))),
+            ("DOI", text(find(&["electronic-resource-num"]))),
+            ("ISBN", text(find(&["isbn"]))),
+            ("URL", text(find(&["urls", "related-urls", "url"]))),
+        ] {
+            if !value.is_empty() {
+                item.insert(name.into(), Value::String(value));
+            }
+        }
+        let year = text(find(&["dates", "year"]));
+        if !year.is_empty() {
+            item.insert("issued".into(), serde_json::json!({ "raw": year }));
+        }
+        items.push(Value::Object(item));
+    }
+    (!items.is_empty()).then_some(items)
+}
+
+/// A name as EndNote and Word write it (`Lovelace, Ada` or `Ada
+/// Lovelace`), as a CSL name.
+fn person(name: &str) -> Value {
+    match name.split_once(',') {
+        Some((family, given)) => serde_json::json!({ "family": family.trim(), "given": given.trim() }),
+        None => match name.trim().rsplit_once(' ') {
+            Some((given, family)) => serde_json::json!({ "family": family, "given": given }),
+            None => serde_json::json!({ "family": name.trim() }),
+        },
+    }
+}
+
+/// The sources of Word's own citation manager (a `b:Sources` part of the
+/// package), as CSL items whose `id` is the source's tag.
+pub fn word_sources(xml: &str) -> Vec<Value> {
+    const NS_B: &str = "http://schemas.openxmlformats.org/officeDocument/2006/bibliography";
+    let Ok(doc) = roxmltree::Document::parse(xml) else { return vec![] };
+    let mut items = vec![];
+    for source in doc.descendants().filter(|n| n.has_tag_name((NS_B, "Source"))) {
+        let field = |name: &str| -> String {
+            source
+                .children()
+                .find(|c| c.has_tag_name((NS_B, name)))
+                .and_then(|c| c.text())
+                .unwrap_or("")
+                .trim()
+                .to_string()
+        };
+        let tag = field("Tag");
+        if tag.is_empty() {
+            continue;
+        }
+        let kind = match field("SourceType").as_str() {
+            "JournalArticle" | "ArticleInAPeriodical" => "article-journal",
+            "Book" => "book",
+            "BookSection" => "chapter",
+            "ConferenceProceedings" => "paper-conference",
+            "Report" => "report",
+            "InternetSite" | "DocumentFromInternetSite" => "webpage",
+            _ => "document",
+        };
+        let mut item = serde_json::Map::new();
+        item.insert("id".into(), Value::String(tag));
+        item.insert("type".into(), Value::String(kind.into()));
+        for (role, csl) in [("Author", "author"), ("Editor", "editor")] {
+            let people: Vec<Value> = source
+                .children()
+                .filter(|n| n.has_tag_name((NS_B, role)))
+                .flat_map(|r| r.descendants().filter(|n| n.has_tag_name((NS_B, "Person"))))
+                .map(|p| {
+                    let part = |name: &str| {
+                        p.children()
+                            .filter(|c| c.has_tag_name((NS_B, name)))
+                            .filter_map(|c| c.text())
+                            .collect::<Vec<_>>()
+                            .join(" ")
+                    };
+                    let given = [part("First"), part("Middle")].join(" ").trim().to_string();
+                    serde_json::json!({ "family": part("Last"), "given": given })
+                })
+                .collect();
+            let corporate = source
+                .children()
+                .filter(|n| n.has_tag_name((NS_B, role)))
+                .flat_map(|r| r.descendants().filter(|n| n.has_tag_name((NS_B, "Corporate"))))
+                .filter_map(|c| c.text())
+                .map(|t| serde_json::json!({ "literal": t.trim() }));
+            let people: Vec<Value> = people.into_iter().chain(corporate).collect();
+            if !people.is_empty() {
+                item.insert(csl.into(), Value::Array(people));
+            }
+        }
+        let container = [field("JournalName"), field("BookTitle"), field("ConferenceName"), field("PeriodicalTitle")]
+            .into_iter()
+            .find(|t| !t.is_empty())
+            .unwrap_or_default();
+        for (name, value) in [
+            ("title", field("Title")),
+            ("container-title", container),
+            ("volume", field("Volume")),
+            ("issue", field("Issue")),
+            ("page", field("Pages")),
+            ("publisher", field("Publisher")),
+            ("publisher-place", field("City")),
+            ("DOI", field("DOI")),
+            ("URL", field("URL")),
+            ("ISBN", field("StandardNumber")),
+        ] {
+            if !value.is_empty() {
+                item.insert(name.into(), Value::String(value));
+            }
+        }
+        let year = field("Year");
+        if !year.is_empty() {
+            item.insert("issued".into(), serde_json::json!({ "raw": year }));
+        }
+        items.push(Value::Object(item));
+    }
+    items
+}
+
+/// The tags a citation of Word's own manager cites: `CITATION Lov43 \l
+/// 1033 \m Fou22` cites `Lov43` and `Fou22`.
+pub fn word_citation(instruction: &str) -> Vec<String> {
+    let words: Vec<&str> = instruction.split_whitespace().collect();
+    let mut tags = vec![];
+    if let Some(first) = words.get(1).filter(|w| !w.starts_with('\\')) {
+        tags.push(first.to_string());
+    }
+    for pair in words.windows(2) {
+        if pair[0] == "\\m" {
+            tags.push(pair[1].to_string());
+        }
+    }
+    tags
+}
+
 fn text(item: &Value, name: &str) -> String {
     match item.get(name) {
         Some(Value::String(s)) => s.trim().to_string(),
@@ -192,5 +388,21 @@ mod tests {
         );
         assert!(deck_core::cite::bib_keys(&entry).contains(&"lovelace1843".to_string()));
         assert!(csl_citation("ADDIN EN.CITE <EndNote>").is_none());
+    }
+
+    #[test]
+    fn endnote_and_word_citations_are_bibtex_entries() {
+        let field = r#"ADDIN EN.CITE <EndNote><Cite><Author>Lovelace</Author><Year>1843</Year><RecNum>7</RecNum><record><rec-number>7</rec-number><ref-type name="Journal Article">17</ref-type><contributors><authors><author><style face="normal">Lovelace, Ada</style></author></authors></contributors><titles><title>Notes</title><secondary-title>Memoirs</secondary-title></titles><pages>1-20</pages><volume>3</volume><dates><year>1843</year></dates></record></Cite></EndNote>"#;
+        let items = endnote(field).unwrap();
+        assert_eq!(items[0]["id"], "endnote-7");
+        let entry = bibtex(&items[0], &key(&items[0], &[]));
+        assert!(entry.starts_with("@article{lovelace1843,"), "{entry}");
+        assert!(entry.contains("journal = {Memoirs}") && entry.contains("pages = {1--20}"), "{entry}");
+        let sources = r#"<b:Sources xmlns:b="http://schemas.openxmlformats.org/officeDocument/2006/bibliography"><b:Source><b:Tag>Fou22</b:Tag><b:SourceType>Book</b:SourceType><b:Author><b:Author><b:NameList><b:Person><b:Last>Fourier</b:Last><b:First>Joseph</b:First></b:Person></b:NameList></b:Author></b:Author><b:Title>Théorie</b:Title><b:Year>1822</b:Year><b:Publisher>Didot</b:Publisher></b:Source></b:Sources>"#;
+        let items = word_sources(sources);
+        assert_eq!(items[0]["id"], "Fou22");
+        let entry = bibtex(&items[0], &key(&items[0], &[]));
+        assert!(entry.starts_with("@book{fourier1822,") && entry.contains("author = {Fourier, Joseph}"), "{entry}");
+        assert_eq!(word_citation(r" CITATION Fou22 \l 1036  \m Lov43"), ["Fou22", "Lov43"]);
     }
 }

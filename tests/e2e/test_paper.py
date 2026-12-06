@@ -340,6 +340,8 @@ class Scholarly(PaperTest):
         p.click_text(first, 0)
         # `@` offers the labels; Enter takes the first that matches.
         p.type("@eq")
+        # The list follows what is typed, a moment later.
+        p.s.wait("return document.querySelectorAll('.completion button').length === 1", 5)
         self.assertEqual(p.s.js("return [...document.querySelectorAll('.completion button')].map(b => b.innerText.split('\\n')[0])"),
                          ["@eq:dispersion"])
         p.keys(ENTER)

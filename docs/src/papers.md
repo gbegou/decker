@@ -207,9 +207,9 @@ is read:
   writes. Tables keep their caption, their header row and their merged cells.
 - **Cross-references** (Word's *Insert ▸ Cross-reference*) become `@label`, and the word
   before them goes, as from LaTeX: "see Figure 2" is `see @fig:1`.
-- **Citations of Zotero and Mendeley** become `@key` (`lovelace1843`), and their works
-  `typst/references.bib`; the bibliography Zotero writes at the end is left out, decker
-  writes its own. A list of references typed as text (under *References*, *Bibliography*…)
+- **Citations of Zotero, Mendeley, EndNote and Word's own manager** become `@key`
+  (`lovelace1843`), and their works `typst/references.bib`; the list of references these
+  write at the end is left out, decker writes its own. A list of references typed as text (under *References*, *Bibliography*…)
   becomes entries that keep their printed text, and `[1]`, `[2, 3]` or `[4–6]` in the text
   cite them; in a list by authors and years, `(Smith, 2020; Jones et al., 2021a)` does, with
   an author–year style. pandoc's list (*Bibliography* style) is read the same way. The report counts the entries not cited this way (Typst prints only
@@ -219,8 +219,8 @@ is read:
   paragraph *Abstract*) and the keywords (*Keywords:*, *Index Terms—*).
 - **The layout**: the page, the margins, the columns, the font, its size and the language.
 
-Not read, and reported: charts and SmartArt (paste them as pictures), citations of
-EndNote and of Word's own manager (their text is kept), a table of contents, tracked changes
+Not read, and reported: charts and SmartArt (paste them as pictures), EndNote citations
+whose data is stored apart (`EN.CITE.DATA`: their text is kept), a table of contents, tracked changes
 (taken as accepted), EMF and WMF pictures (kept, but to replace by PNG or SVG). A document
 exported to Word by decker comes back with its title block, sections, labels, equations,
 figures and tables.
