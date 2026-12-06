@@ -505,8 +505,11 @@ Typst's, close to it but not the same.
 - **Classes**: `article` and the standard classes, and the classes of publishers, each with
   its title block as the publisher's template writes it and its bibliography style: `jfm`
   (Cambridge), `elsarticle` (Elsevier), `revtex4-2` (APS, AIP), `IEEEtran` (IEEE, journal or
-  with the option `conference`), `llncs` (Springer's Lecture Notes) and `amsart` (AMS).
-  Other class names are written like `article` under their name: tell us which ones you use.
+  with the option `conference`), `llncs` (Springer's Lecture Notes), `svjour3` (Springer
+  journals; its bibliography styles come with the journal's template: put them in the
+  document's `latex` folder), `amsart` (AMS) and `acmart` (ACM; write each affiliation's
+  country last, after a comma, as the class asks for it). Other class names are written
+  like `article` under their name: tell us which ones you use.
 
 Everything that could not be carried is listed as a warning. A few things to know:
 

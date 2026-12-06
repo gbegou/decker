@@ -403,6 +403,41 @@ fn the_sample_for_springer_and_the_ams() {
     assert!(!tex.contains("authblk"), "{tex}");
 }
 
+#[test]
+fn the_sample_for_acm_and_springer_journals() {
+    let (tex, warnings) = main_tex(&with_class(Paper::sample(1), "acmart"), &Sources::default());
+    assert!(warnings.iter().any(|w| w.contains("1 of them have none")), "{warnings:?}");
+    in_order(
+        &tex,
+        &[
+            "{acmart}",
+            "\\title{Waves in a tank}",
+            "\\author{Ada Lovelace}\n\\email{ada@example.org}\n\\affiliation{\\institution{Department of Waves}\\country{University of Somewhere}}",
+            "\\author{Joseph Fourier}",
+            "\\affiliation{\\institution{Institute of Heat}\\country{{}}} % ACM asks for the country",
+            "\\keywords{surface waves, dispersion}",
+            "\\begin{document}",
+            "\\begin{abstract}",
+            "\\end{abstract}\n\\maketitle",
+        ],
+    );
+    assert!(!tex.contains("{amssymb}") && !tex.contains("{hyperref}") && !tex.contains("{authblk}"), "{tex}");
+
+    let (tex, _) = main_tex(&with_class(Paper::sample(1), "svjour3"), &Sources::default());
+    in_order(
+        &tex,
+        &[
+            "{svjour3}",
+            "\\title{Waves in a tank}",
+            "\\author{Ada Lovelace \\and Joseph Fourier}",
+            "\\institute{Ada Lovelace \\at Department of Waves, University of Somewhere \\\\\n  \\email{ada@example.org} \\and\n  Joseph Fourier \\at Department of Waves, University of Somewhere \\\\ Institute of Heat}",
+            "\\begin{document}",
+            "\\maketitle",
+            "\\keywords{surface waves \\and dispersion}\n\\end{abstract}",
+        ],
+    );
+}
+
 /// A document with a section, then two appendices referred to.
 pub(crate) fn with_appendices(class: &str) -> Paper {
     let mut paper = with_class(Paper::sample(1), class);
@@ -701,7 +736,9 @@ fn the_journal_classes_compile_with_pdflatex() {
         return;
     }
     let latex = ["-interaction=nonstopmode", "-halt-on-error", "main.tex"];
-    let classes: [(&str, &[&str]); 7] = [
+    let classes: [(&str, &[&str]); 9] = [
+        ("acmart", &[]),
+        ("acmart", &["sigconf"]),
         ("elsarticle", &[]),
         ("revtex4-2", &["aps", "prl", "reprint"]),
         ("revtex4-2", &["aip", "preprint"]),
@@ -711,9 +748,17 @@ fn the_journal_classes_compile_with_pdflatex() {
         ("amsart", &[]),
     ];
     for (rank, (class, options)) in classes.into_iter().enumerate() {
-        let installed = std::process::Command::new("kpsewhich").arg(format!("{class}.cls")).output().unwrap();
-        if !installed.status.success() {
-            eprintln!("{class}.cls is not installed: its export is not compiled");
+        // The class, and the fonts it falls back from without telling pdfTeX.
+        let mut needs = vec![format!("{class}.cls")];
+        if class == "acmart" {
+            needs.extend(["libertine.sty", "newtxmath.sty", "zi4.sty"].map(String::from));
+        }
+        let missing: Vec<&String> = needs
+            .iter()
+            .filter(|file| !std::process::Command::new("kpsewhich").arg(file).output().unwrap().status.success())
+            .collect();
+        if !missing.is_empty() {
+            eprintln!("{missing:?} not installed: the export for {class} is not compiled");
             continue;
         }
         let (dir, out) = folders(&format!("journal-{rank}"));

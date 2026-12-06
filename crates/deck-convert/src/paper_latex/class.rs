@@ -4,7 +4,7 @@
 //! is a type implementing the trait and a line in [`class_named`]; the
 //! journal classes are in [`super::journals`].
 
-use super::journals::{Amsart, Elsarticle, Ieeetran, Llncs, Revtex};
+use super::journals::{Acmart, Amsart, Elsarticle, Ieeetran, Llncs, Revtex, Svjour3};
 use super::text::escape;
 
 /// An author, ready to be written.
@@ -104,6 +104,17 @@ pub trait DocumentClass {
         vec![]
     }
 
+    /// The packages the class loads itself, or that clash with what it
+    /// loads: they are not loaded again.
+    fn brings(&self) -> &'static [&'static str] {
+        &[]
+    }
+
+    /// What the class asks of the title block that the document lacks.
+    fn warnings(&self, _title: &TitleBlock) -> Vec<String> {
+        vec![]
+    }
+
     /// The class chooses its fonts and their encoding itself.
     fn sets_fonts(&self) -> bool {
         false
@@ -183,6 +194,8 @@ pub fn class_named(name: &str, options: &[String]) -> Box<dyn DocumentClass> {
         "IEEEtran" => Box::new(Ieeetran { conference: options.iter().any(|o| o.trim() == "conference") }),
         "llncs" => Box::new(Llncs),
         "amsart" | "amsproc" => Box::new(Amsart { name: name.into() }),
+        "acmart" => Box::new(Acmart),
+        "svjour3" => Box::new(Svjour3),
         "" => Box::new(Article { name: "article".into() }),
         other => Box::new(Article { name: other.into() }),
     }

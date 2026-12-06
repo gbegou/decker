@@ -1,7 +1,8 @@
 //! The classes of publishers, each after its own template: Elsevier
 //! (`elsarticle`), the American Physical Society (`revtex4-2`), IEEE
-//! (`IEEEtran`), Springer's Lecture Notes (`llncs`) and the American
-//! Mathematical Society (`amsart`).
+//! (`IEEEtran`), Springer's Lecture Notes (`llncs`) and journals
+//! (`svjour3`), the American Mathematical Society (`amsart`) and the ACM
+//! (`acmart`).
 
 use super::class::{author_date, numbers, Citations, DocumentClass, Jfm, TitleAuthor, TitleBlock};
 
@@ -339,6 +340,153 @@ impl DocumentClass for Amsart {
     fn front(&self, title: &TitleBlock) -> String {
         let mut out = abstract_of(title);
         out.push_str("\\maketitle\n\n");
+        out
+    }
+}
+
+/// The ACM's `acmart`: each `\\author` with its `\\email` and its
+/// `\\affiliation` (an `\\institution`, and a `\\country` the class
+/// asks for), then in the document the abstract and `\\keywords` before
+/// `\\maketitle`. The class brings its fonts (with their own maths
+/// symbols), natbib, hyperref and the ACM bibliography style.
+pub struct Acmart;
+
+impl Acmart {
+    /// An affiliation as the class wants it: the last part after a comma
+    /// is the country when there are several.
+    fn affiliation(text: &str) -> String {
+        match text.rsplit_once(',') {
+            Some((place, country)) if !place.trim().is_empty() => {
+                format!("\\affiliation{{\\institution{{{}}}\\country{{{}}}}}\n", place.trim(), country.trim())
+            }
+            // The class refuses an empty country, not an empty group.
+            _ => format!(
+                "\\affiliation{{\\institution{{{}}}\\country{{{{}}}}}} % ACM asks for the country\n",
+                text.trim()
+            ),
+        }
+    }
+}
+
+impl DocumentClass for Acmart {
+    fn name(&self) -> &str {
+        "acmart"
+    }
+
+    fn brings(&self) -> &'static [&'static str] {
+        &["amssymb", "natbib", "hyperref"]
+    }
+
+    fn sets_fonts(&self) -> bool {
+        true
+    }
+
+    fn hyperref(&self) -> bool {
+        false
+    }
+
+    fn warnings(&self, title: &TitleBlock) -> Vec<String> {
+        let missing = title.affiliations.iter().filter(|a| !a.contains(',')).count();
+        if missing == 0 {
+            vec![]
+        } else {
+            vec![format!(
+                "the ACM class asks for the country of each affiliation: {missing} of them have none (write it last, after a comma)"
+            )]
+        }
+    }
+
+    fn citations(&self, _style: &str) -> Citations {
+        Citations { package: None, command: "cite", style: "ACM-Reference-Format", setup: "" }
+    }
+
+    fn title(&self, title: &TitleBlock) -> String {
+        let mut out = format!("\\title{{{}}}\n", title.title);
+        for a in &title.authors {
+            out.push_str(&format!("\\author{{{}}}\n", a.name));
+            if !a.email.is_empty() {
+                out.push_str(&format!("\\email{{{}}}\n", a.email));
+            }
+            for n in &a.affiliations {
+                if let Some(text) = title.affiliations.get(n - 1) {
+                    out.push_str(&Self::affiliation(text));
+                }
+            }
+        }
+        if !title.keywords.is_empty() {
+            out.push_str(&format!("\\keywords{{{}}}\n", title.keywords.join(", ")));
+        }
+        out
+    }
+
+    fn front(&self, title: &TitleBlock) -> String {
+        let mut out = abstract_of(title);
+        out.push_str("\\maketitle\n\n");
+        out
+    }
+}
+
+/// Springer's journals (`svjour3`): authors separated by `\\and`, one
+/// `\\institute` with each author's addresses after `\\at`, the keywords
+/// inside the abstract. Its bibliography styles (`spmpsci`, `spbasic`)
+/// come with the journal's template, in the document's `latex` folder.
+pub struct Svjour3;
+
+impl DocumentClass for Svjour3 {
+    fn name(&self) -> &str {
+        "svjour3"
+    }
+
+    fn citations(&self, style: &str) -> Citations {
+        if author_date(style) {
+            Citations {
+                package: Some(super::class::Package::new("natbib")),
+                command: "citep",
+                style: "spbasic",
+                setup: "",
+            }
+        } else {
+            Citations { package: None, command: "cite", style: "spmpsci", setup: "" }
+        }
+    }
+
+    fn title(&self, title: &TitleBlock) -> String {
+        let mut out = format!("\\title{{{}}}\n", title.title);
+        let names: Vec<String> = title.authors.iter().map(|a| a.name.clone()).collect();
+        out.push_str(&format!("\\author{{{}}}\n", names.join(" \\and ")));
+        let institutes: Vec<String> = title
+            .authors
+            .iter()
+            .filter(|a| !a.affiliations.is_empty() || !a.email.is_empty())
+            .map(|a| {
+                let places: Vec<String> =
+                    a.affiliations.iter().filter_map(|n| title.affiliations.get(n - 1)).cloned().collect();
+                let mut line = a.name.clone();
+                if !places.is_empty() {
+                    line.push_str(&format!(" \\at {}", places.join(" \\\\ ")));
+                }
+                if !a.email.is_empty() {
+                    line.push_str(&format!(" \\\\\n  \\email{{{}}}", a.email));
+                }
+                line
+            })
+            .collect();
+        if !institutes.is_empty() {
+            out.push_str(&format!("\\institute{{{}}}\n", institutes.join(" \\and\n  ")));
+        }
+        out.push_str(&format!("\\date{{{}}}\n", title.date));
+        out
+    }
+
+    fn front(&self, title: &TitleBlock) -> String {
+        let mut out = String::from("\\maketitle\n\n");
+        if !title.abstract_text.is_empty() || !title.keywords.is_empty() {
+            out.push_str(&format!("\\begin{{abstract}}\n{}\n", title.abstract_text));
+            if !title.keywords.is_empty() {
+                out.push_str(&format!("\\keywords{{{}}}\n", title.keywords.join(" \\and ")));
+            }
+            out.push_str("\\end{abstract}\n\n");
+        }
         out
     }
 }

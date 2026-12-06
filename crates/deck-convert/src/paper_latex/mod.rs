@@ -223,6 +223,9 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
     if !paper.math_preamble.trim().is_empty() {
         writer.warn("the document's own Typst definitions (its math preamble) are not exported: define them in the LaTeX preamble".into());
     }
+    for warning in writer.class.warnings(&title) {
+        writer.warn(warning);
+    }
     let preamble = writer.preamble(&title);
     let mut out = preamble;
     out.push_str("\\begin{document}\n\n");
@@ -355,7 +358,7 @@ impl Writer<'_> {
         }
         let mut lines = vec![];
         for p in packages {
-            if !loads(&out, p.name) && !lines.contains(&p.line()) {
+            if !loads(&out, p.name) && !lines.contains(&p.line()) && !self.class.brings().contains(&p.name) {
                 lines.push(p.line());
             }
         }

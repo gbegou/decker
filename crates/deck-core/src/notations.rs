@@ -1566,6 +1566,16 @@ struct Section<'a> {
     subsections: Vec<Section<'a>>,
 }
 
+/// A section of a list of notations or acronyms (see [`NotationSet::list`]).
+pub struct ListSection<'a> {
+    /// 0 for a group, 1 for its subgroups…
+    pub depth: usize,
+    /// The group's title; `None` for the entries without a group.
+    pub title: Option<&'a Translated>,
+    pub notations: Vec<&'a Notation>,
+    pub acronyms: Vec<&'a Acronym>,
+}
+
 const LATEX_HEADINGS: &str = r"\providecommand{\notationtoplevel}{section}
 \providecommand{\notationsublevel}{subsection}
 \providecommand{\notationheading}[2]{\csname #1\endcsname*{#2}}";
@@ -1604,6 +1614,31 @@ impl NotationSet {
         out.extend(build(self, None, notations, acronyms));
         for root in self.groups.iter().filter(|g| !g.key.contains('.')) {
             out.extend(build(self, Some(root), notations, acronyms));
+        }
+        out
+    }
+
+    /// The list of the notations (`notations`) or of the acronyms, as its
+    /// sections in reading order, for a writer that lays it out itself:
+    /// the entries without a group first, then each group (depth 0) and
+    /// its subgroups (depth 1 and further), each sorted.
+    pub fn list(&self, notations: bool) -> Vec<ListSection<'_>> {
+        fn flatten<'a>(section: Section<'a>, depth: usize, out: &mut Vec<ListSection<'a>>) {
+            let (mut listed, mut acronyms) = (vec![], vec![]);
+            for entry in section.entries {
+                match entry {
+                    Listed::Notation(n) => listed.push(n),
+                    Listed::Acronym(a) => acronyms.push(a),
+                }
+            }
+            out.push(ListSection { depth, title: section.group.map(|g| &g.title), notations: listed, acronyms });
+            for sub in section.subsections {
+                flatten(sub, depth + 1, out);
+            }
+        }
+        let mut out = vec![];
+        for section in self.sections(notations, !notations) {
+            flatten(section, 0, &mut out);
         }
         out
     }
