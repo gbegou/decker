@@ -292,6 +292,28 @@ fn listings_are_source_code_paragraphs_and_come_back() {
     assert_eq!(back.blocks[0].text(), "The solver is in @lst:solve.");
 }
 
+/// Chapters: the first heading style starts a page, its number is
+/// "Chapter 1", references say "Chapter"; read back, they are chapters.
+#[test]
+fn chapters_start_pages_in_word() {
+    let mut paper = crate::paper_latex::tests::with_appendices("");
+    paper.layout.chapters = true;
+    paper.paragraph("As in @sec:data.");
+    let (parts, _) = exported(&paper, "chapters");
+    let styles = text(&parts, "word/styles.xml");
+    let heading1 = &styles[styles.find(r#"w:styleId="Heading1""#).unwrap()..];
+    let heading1 = &heading1[..heading1.find("</w:style>").unwrap()];
+    assert!(heading1.contains("<w:pageBreakBefore/>"), "{heading1}");
+    assert!(text(&parts, "word/numbering.xml").contains(r#"<w:lvlText w:val="Chapter %1"/>"#));
+    let (dir, _) = folders("docx-chapters-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
+    assert!(back.layout.chapters);
+    let kinds = |p: &Paper| p.blocks.iter().map(|b| b.kind.clone()).collect::<Vec<_>>();
+    assert_eq!(kinds(&back).len(), kinds(&paper).len());
+}
+
 #[test]
 fn quotations_are_in_the_quote_style() {
     let paper = crate::paper_latex::tests::quotations();

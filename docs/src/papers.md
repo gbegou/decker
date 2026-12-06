@@ -282,7 +282,8 @@ deck-convert paper-import article.tex -o article/
 
 `examples/latex-article/article.tex` is an article to try it on. What is read:
 
-- **The text**: sections (starred ones are not numbered) with their labels, paragraphs,
+- **The text**: chapters and sections (starred ones are not numbered) with their labels,
+  a document with `\chapter`s having chapters in its layout, paragraphs,
   bold and italic, underline (`\underline`, `\uline`, `\ul`), strikethrough (`\sout`,
   `\st`), `\textsuperscript`, `\textsubscript` and `\textsc`, lists inside lists, footnotes, accents (`\'e`, `\c{c}`), quotes and dashes,
   links (`\href`, `\url`).
@@ -388,7 +389,8 @@ is read:
 - **The title block**: the title (style *Title*, else the file's properties), the authors,
   affiliations and date as decker's Word export writes them, the abstract (a section or a
   paragraph *Abstract*) and the keywords (*Keywords:*, *Index Terms—*).
-- **The layout**: the page, the margins, the columns, the font, its size and the language.
+- **The layout**: the page, the margins, the columns, the font, its size and the language;
+  chapters when the *Heading 1* style starts a page.
 - **A table of contents**, a list of figures or of tables Word made becomes decker's, under
   its title.
 - **Comments** become decker's, on the same words, with their author, date, replies and
@@ -408,7 +410,8 @@ document, as the LaTeX and Word imports do; from the command line,
 
 - **The metadata** between `---` lines: the title, the authors (names, or maps with
   `name`, `email`, `corresponding` and `affiliation`, one or a list), the date, the abstract, keywords, the language, `bibliography`, and pandoc-crossref's
-  `numbersections`, `figPrefix`, `tblPrefix`, `tblLabels` and `chapters` (numbering within sections).
+  `numbersections`, `figPrefix`, `tblPrefix`, `tblLabels` and `chapters` (numbering within sections),
+  and a `documentclass` with chapters (`report`, `book`, `memoir`…) for chapters.
 - **The blocks**: headings (`#` and underlined), paragraphs, lists, quotes, code blocks,
   pipe tables with their caption (`Table: …` or `: …`), pictures alone in their paragraph
   as figures (`![caption](tank.png){#fig:tank width=60%}`), and figures of several pictures
@@ -647,7 +650,8 @@ definitions (`titlesec`, KOMA, memoir), whether pages are numbered, and the head
 footers set with `fancyhdr` (`\fancyhead`, `\fancyfoot`, `\lhead`…: those of the odd pages,
 with `\thepage`, `\leftmark` and `\pageref{LastPage}` read as `{page}`, `{section}` and
 `{pages}`); from Typst, the `set` and `show` rules of the template (page,
-text, par, heading, columns).
+text, par, heading, columns), a rule that starts a page before each level 1 heading being
+read as chapters.
 
 **A journal's or an institution's class** (anything but `article`, `report`, `book`, KOMA or
 memoir) is kept as it is: the layout remembers the class, its options and the preamble, and the
@@ -731,6 +735,7 @@ center = "{page} / {pages}"
 | `roman_tables` | Tables numbered I, II, III… (as IEEE journals do): `\Roman{table}` in LaTeX, a `ROMAN` field in Word, `tblLabels: Roman` for pandoc-crossref |
 | `equations_by_section` | Equations numbered (2.1), (2.2)… within level 1 sections, (A.1) in the appendices: `\counterwithin{equation}{section}` in LaTeX (read back from a preamble, as `\numberwithin` is), the number as text in Word. **Equations numbered by section** in the Layout tab |
 | `figures_by_section` | Figures and tables numbered 2.1, 2.2… within level 1 sections (panels 2.1a, tables 2.I when they are Roman), as theses and reports number them: `\counterwithin{figure}{section}` in LaTeX, the number as text in Word captions and references, `chapters: true` for pandoc-crossref (which then numbers equations so too, and the export says so when they are not). **Figures and tables numbered by section** in the Layout tab |
+| `chapters` | Level 1 headings are chapters, as theses, reports and books have them: each starts a page, under *Chapter 1* (*Chapitre 1* in French…), and references to one say *Chapter 1*. Equations, figures and tables numbered by section are numbered by chapter. `\chapter` in LaTeX, with the `report` class for an article (a journal class without chapters keeps sections, with a warning); the *Heading 1* style starts a page in Word, numbered *Chapter 1*; `documentclass: report` for pandoc. **Level 1 headings are chapters** in the Layout tab |
 | `[layout.latex_class]` (`name`, `options`, `preamble`) | The LaTeX class the layout stands for |
 
 Fonts are the ones bundled with decker (see [Text](text.md#fonts)) and those of the

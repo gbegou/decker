@@ -2529,6 +2529,41 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
+    /// Level 1 headings as chapters: each starts a page, "Chapter 2" above
+    /// its title, and references say so, in the text's language.
+    #[test]
+    fn chapters_start_pages() {
+        let engine = Engine::new();
+        let mut paper = Paper::default();
+        paper.layout.heading_numbers = true;
+        paper.layout.chapters = true;
+        let heading = |level: u8, text: &str, label: &str| BlockKind::Heading {
+            level,
+            runs: vec![Run::plain(text)],
+            numbered: true,
+            label: label.into(),
+            appendix: false,
+        };
+        paper.push(heading(1, "Waves", "sec:waves"));
+        paper.paragraph("Short.");
+        paper.push(heading(2, "Shallow", ""));
+        paper.push(heading(1, "Tanks", ""));
+        paper.paragraph("As in @sec:waves.");
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert_eq!(pages.pages.len(), 2);
+        let tanks = &pages.blocks[3];
+        assert_eq!(tanks.lines[0].page, 1);
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("Chapter 2"), "{shown}");
+        assert!(shown.contains("1.1Shallow"), "{shown}");
+        assert!(shown.contains("As in Chapter 1."), "{shown}");
+        paper.meta.language = "fr".into();
+        assert!(printed(&engine, &paper).contains("Chapitre 2"));
+        // Without chapters, one page.
+        paper.layout.chapters = false;
+        assert_eq!(engine.typeset_paper(&paper).unwrap().pages.len(), 1);
+    }
+
     /// Terms marked in the text are listed at the index with their pages.
     #[test]
     fn quotations_are_block_quotes() {

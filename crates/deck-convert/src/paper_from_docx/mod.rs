@@ -131,6 +131,8 @@ struct Style {
     outline: Option<u8>,
     /// Its numbering: `(numId, ilvl)`.
     numbering: Option<(String, u8)>,
+    /// Its paragraphs start a page.
+    page_break: bool,
 }
 
 /// A field being read: its instruction, then what it shows.
@@ -323,12 +325,15 @@ impl<'p> Reader<'p> {
             let outline =
                 ppr.and_then(|p| child(p, "outlineLvl")).and_then(|n| attr(n, "val")).and_then(|v| v.parse().ok());
             let numbering = ppr.and_then(|p| child(p, "numPr")).and_then(num_pr);
+            let page_break = ppr
+                .and_then(|p| child(p, "pageBreakBefore"))
+                .is_some_and(|n| attr(n, "val").is_none_or(|v| v != "0" && v != "false"));
             if attr(style, "type") == Some("paragraph") && attr(style, "default") == Some("1") {
                 if let Some(rpr) = child(style, "rPr") {
                     self.run_defaults(rpr);
                 }
             }
-            self.styles.insert(id.to_string(), Style { name, based_on, outline, numbering });
+            self.styles.insert(id.to_string(), Style { name, based_on, outline, numbering, page_break });
         }
     }
 
@@ -531,6 +536,7 @@ impl<'p> Reader<'p> {
             .and_then(|n| child(n, "numPr"))
             .and_then(num_pr)
             .or_else(|| chain.iter().find_map(|s| s.numbering.clone()));
+        let chapter = outline == Some(0) && chain.iter().any(|s| s.page_break);
         let align = match ppr.and_then(|n| child(n, "jc")).and_then(|n| attr(n, "val")) {
             Some("center") => Align::Center,
             Some("right" | "end") => Align::Right,
@@ -576,7 +582,10 @@ impl<'p> Reader<'p> {
         let before = ppr
             .and_then(|n| child(n, "pageBreakBefore"))
             .is_some_and(|n| attr(n, "val").is_none_or(|v| v != "0" && v != "false"));
-        if inline.page_break && !inline.break_after_text || before {
+        // A first-level heading style that starts a page: chapters.
+        if chapter {
+            self.paper.layout.chapters = true;
+        } else if inline.page_break && !inline.break_after_text || before {
             self.push(deck_core::paper::page_break(), vec![]);
         }
         self.break_after = inline.page_break && inline.break_after_text;

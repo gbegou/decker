@@ -27,6 +27,18 @@ fn all<'a, T>(paper: &'a Paper, pick: impl Fn(&'a BlockKind) -> Option<T>) -> Ve
 }
 
 #[test]
+fn chapters_come_back_from_the_export_for_pandoc() {
+    let mut paper = crate::paper_latex::tests::quotations();
+    paper.layout.chapters = true;
+    let (md, _) = markdown(&paper, &Sources::default());
+    assert!(md.contains("documentclass: report\n"), "{md}");
+    let dir = folder("chapters");
+    let back = read_pandoc(&md, &dir).unwrap().paper;
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(back.layout.chapters);
+}
+
+#[test]
 fn quotations_come_back_from_the_export_for_pandoc() {
     let paper = crate::paper_latex::tests::quotations();
     let (md, _) = markdown(&paper, &Sources::default());

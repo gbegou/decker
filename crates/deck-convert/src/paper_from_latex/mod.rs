@@ -154,6 +154,9 @@ pub fn read_latex(source: &str, dir: &Path) -> Result<LatexImport, String> {
         None => source.as_str(),
     };
     reader.chapters = text::occurrences(body, "chapter").next().is_some();
+    if reader.chapters {
+        crate::latex_layout::with_chapters(&mut reader.paper.layout);
+    }
     let body = text::without(body, title::COMMANDS);
     reader.blocks(&body);
     reader.finish(&source);

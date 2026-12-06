@@ -87,6 +87,8 @@ pub(super) fn author_date(style: &str) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Referred {
     Section,
+    /// A level 1 heading when they are chapters.
+    Chapter,
     /// A section of the appendices.
     Appendix,
     Equation,
@@ -178,6 +180,7 @@ pub trait DocumentClass {
         let word = match to {
             Referred::Equation => return format!("\\eqref{{{label}}}"),
             Referred::Section => "Section",
+            Referred::Chapter => deck_core::paper::chapter_word(language),
             Referred::Appendix => deck_core::paper::appendix_word(language),
             Referred::Figure => "Figure",
             Referred::Table if french => "Tableau",

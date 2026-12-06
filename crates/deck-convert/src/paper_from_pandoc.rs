@@ -72,6 +72,10 @@ pub fn read_pandoc(source: &str, dir: &Path) -> Result<LatexImport, String> {
         layout.equations_by_section = true;
         layout.figures_by_section = true;
     }
+    let class = meta.get("documentclass").map(|v| v.text().trim().to_string()).unwrap_or_default();
+    if crate::latex_layout::has_chapters(&class) {
+        crate::latex_layout::with_chapters(&mut layout);
+    }
     import.paper.layout = layout;
     authors(&meta, &mut import.paper.meta);
     // A CSL file of one's own: the citation style.

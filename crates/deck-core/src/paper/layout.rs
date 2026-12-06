@@ -153,6 +153,10 @@ pub struct Layout {
     /// Table 2.1…, as theses and reports number them.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub figures_by_section: bool,
+    /// Level 1 headings are chapters, as in theses, reports and books:
+    /// each starts a page, under "Chapter 1".
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub chapters: bool,
     /// The LaTeX class it stands for, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub latex_class: Option<LatexClass>,
@@ -223,6 +227,7 @@ impl Default for Layout {
             roman_tables: false,
             equations_by_section: false,
             figures_by_section: false,
+            chapters: false,
             latex_class: None,
             typst_template: None,
         }

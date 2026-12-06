@@ -106,6 +106,8 @@ export interface Layout {
   roman_tables?: boolean;
   equations_by_section?: boolean;
   figures_by_section?: boolean;
+  /** Level 1 headings are chapters, each starting a page. */
+  chapters?: boolean;
   typst_template?: string | null;
   [other: string]: unknown;
 }

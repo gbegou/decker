@@ -271,6 +271,10 @@ fn rules(l: &Layout) -> Vec<String> {
         out.push(format!("show heading.where(level: {}): set text(size: {})", k + 1, pt(*size)));
     }
 
+    if l.chapters {
+        out.extend(chapter_rules(l));
+    }
+
     if l.equations_by_section {
         out.push("set math.equation(numbering: n => numbering(\"(1.1)\", counter(heading).get().first(), n))".into());
     } else {
@@ -324,6 +328,23 @@ fn rules(l: &Layout) -> Vec<String> {
 
 /// A numbering by level 1 section: `pattern` numbers the section and the
 /// thing, `first` how the section is counted (`A` in the appendices).
+/// The word for a chapter in the text's language.
+const CHAPTER_WORD: &str = "let decker-chapter = context (\"fr\": \"Chapitre\", \"de\": \"Kapitel\", \"es\": \"Capítulo\", \"it\": \"Capitolo\", \"pt\": \"Capítulo\", \"nl\": \"Hoofdstuk\").at(text.lang, default: \"Chapter\")";
+
+/// Level 1 headings as chapters: each starts a page, its number on a line
+/// of its own above its title ("Chapter 2"), and references to it say
+/// "Chapter 2".
+fn chapter_rules(l: &Layout) -> Vec<String> {
+    let weight = if l.heading_bold { "bold" } else { "regular" };
+    vec![
+        CHAPTER_WORD.to_string(),
+        "show heading.where(level: 1): set heading(supplement: decker-chapter)".to_string(),
+        format!(
+            "show heading.where(level: 1): it => {{\n  pagebreak(weak: true)\n  v(2.5em)\n  if it.numbering != none {{\n    block(below: 1em, text(size: 0.7em, weight: \"regular\", [#decker-chapter #counter(heading).display(\"1\")]))\n  }}\n  block(below: 2em, text(weight: \"{weight}\", it.body))\n}}"
+        ),
+    ]
+}
+
 fn by_section(pattern: &str, first: &str) -> String {
     let pattern = pattern.replacen('1', first, 1);
     format!("numbering: n => numbering({pattern:?}, counter(heading).get().first(), n)")
@@ -1098,6 +1119,10 @@ impl<'a> Reader<'a> {
             (Some(_), None)
                 if squeezed(transform).contains("counter(math.equation).update(0)")
                     || squeezed(transform).contains("counter(figure.where(kind:image)).update(0)") => {}
+            // Level 1 headings that start a page: chapters (decker's own
+            // rule, and those of thesis and book templates).
+            (Some(1), None) if squeezed(transform).contains("pagebreak(") => self.l.chapters = true,
+            (Some(1), Some((target, _))) if target == "heading" => {}
             (Some(_), None) => self.note(format!(
                 "`show {on}`: the headings are styled by a function, which is not read; only `set` rules are."
             )),
@@ -1451,6 +1476,7 @@ $ e = m c^2 $
                 preamble: "\\usepackage{amsmath}\n\\journal{A journal}".into(),
             }),
             typst_template: None,
+            chapters: true,
         });
         all.push(Layout {
             name: "Varied: plain".into(),
@@ -1738,7 +1764,9 @@ $ e = m c^2 $
         assert!(has("`set page`: `background`"), "{notes:?}");
         assert!(has("`set par`: `linebreaks`"), "{notes:?}");
         assert!(has("`show heading: set text`: `fill`"), "{notes:?}");
-        assert!(has("show heading.where(level:1)") && has("function"), "{notes:?}");
+        // Its chapters start a page: read as chapters.
+        assert!(l.chapters);
+        assert!(!has("show heading.where(level:1)"), "{notes:?}");
         assert!(has("show link"), "{notes:?}");
         // What was read leaves no note.
         assert!(!has("header") && !has("footer") && !has("margin"), "{notes:?}");

@@ -686,6 +686,31 @@ class Writing(PaperTest):
         main = (self.dir / "latex" / "main.tex").read_text()
         self.assertIn("\\begin{lemma}[Depth]\\label{lem:depth}\nSo ", main)
 
+    def test_level_one_headings_become_chapters(self):
+        p = self.p
+        pages = len(p.view()["pages"])
+        p.button("Layout")
+        p.s.js("[...document.querySelectorAll('.panel label.check')].find(l => l.textContent.trim() === 'Level 1 headings are chapters')"
+               ".querySelector('input').click(); return true")
+        p.settle(1.5)
+        view = p.view()
+        self.assertTrue(view["layout"].get("chapters"))
+        self.assertEqual(view["errors"], [])
+        # Each chapter starts a page.
+        self.assertGreater(len(view["pages"]), pages)
+        headings = [b for b in view["blocks"] if b["kind"] == "heading" and b["level"] == 1]
+        starts = [h["geometry"]["lines"][0]["page"] for h in headings]
+        self.assertGreater(len(starts), 1)
+        self.assertEqual(len(set(starts)), len(starts))
+        if os.environ.get("DECKER_SHOTS"):
+            p.s.screenshot(os.path.join(os.environ["DECKER_SHOTS"], "chapters.png"))
+        p.chord(CTRL, "s")
+        self.assertIn("chapters = true", (self.dir / "paper.md").read_text())
+        p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
+        main = (self.dir / "latex" / "main.tex").read_text()
+        self.assertIn("{report}", main)
+        self.assertIn("\\chapter{", main)
+
     def test_a_paragraph_becomes_a_quotation(self):
         p = self.p
         para = self.index("paragraph", 1)

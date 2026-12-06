@@ -82,7 +82,23 @@ fn family(class: &str) -> Option<Family> {
 }
 
 /// Whether a class has chapters above its sections.
-fn has_chapters(class: &str) -> bool {
+/// The size of a chapter's title in the standard classes (`\huge`), for
+/// a text of that size.
+fn chapter_size(size: f64) -> f64 {
+    size_command("huge", nominal(size)).unwrap_or(2.0 * size) * PT
+}
+
+/// Level 1 headings become chapters, the sizes of the others move down a
+/// level: a layout read from a document whose text has `\chapter`s.
+pub(crate) fn with_chapters(layout: &mut Layout) {
+    if !layout.chapters {
+        let h = layout.heading_sizes;
+        layout.heading_sizes = [round(chapter_size(layout.size), 2), h[0], h[1]];
+        layout.chapters = true;
+    }
+}
+
+pub(crate) fn has_chapters(class: &str) -> bool {
     matches!(class, "report" | "book" | "extreport" | "extbook" | "scrreprt" | "scrbook" | "scrreport" | "memoir")
 }
 
@@ -582,13 +598,22 @@ pub fn to_latex(layout: &Layout) -> String {
         );
         push_block(&mut out, &c.preamble);
         out += &line_numbers_setup(layout);
-        out += &names_setup(layout);
+        out += &names_setup(layout, layout.chapters && has_chapters(class_name));
         return out;
     }
     let (class_name, extra, preamble) = match class {
         Some(c) => (c.name.trim(), c.options.as_slice(), c.preamble.as_str()),
         None => ("article", &[][..], ""),
     };
+    // Chapters need a class that has them: `report` for `article`.
+    let class_name =
+        if layout.chapters && !has_chapters(class_name) && class_name == "article" { "report" } else { class_name };
+    if layout.chapters {
+        out += "% decker: chapters = yes\n";
+        out += &format!("% decker: chapter-size = {}\n", num(layout.heading_sizes[0], 2));
+    } else if has_chapters(class_name) {
+        out += "% decker: chapters = no\n";
+    }
     let family = family(class_name).unwrap_or(Family::Standard);
 
     // The class, with the nearest size it has and the paper when it has a name.
@@ -682,22 +707,22 @@ pub fn to_latex(layout: &Layout) -> String {
 
     out += &running_setup(layout);
     out += &line_numbers_setup(layout);
-    out += &names_setup(layout);
+    out += &names_setup(layout, layout.chapters && has_chapters(class_name));
     push_block(&mut out, preamble);
     out
 }
 
 /// What captions call figures and tables, and Roman table numbers: set
 /// at the start of the document, where babel would set its own words.
-fn names_setup(layout: &Layout) -> String {
-    let mut names = within_sections(layout).replace('\n', "");
+fn names_setup(layout: &Layout, chapters: bool) -> String {
+    let mut names = within_sections(layout, chapters).replace('\n', "");
     if !layout.figure_name.trim().is_empty() {
         names += &format!("\\renewcommand{{\\figurename}}{{{}}}", layout.figure_name.trim());
     }
     if !layout.table_name.trim().is_empty() {
         names += &format!("\\renewcommand{{\\tablename}}{{{}}}", layout.table_name.trim());
     }
-    names += &roman_tables(layout).replace('\n', "");
+    names += &roman_tables(layout, chapters).replace('\n', "");
     if names.is_empty() {
         String::new()
     } else {
@@ -707,22 +732,31 @@ fn names_setup(layout: &Layout) -> String {
 
 /// Equations, figures and tables numbered within sections (2.1), with
 /// the kernel's `\counterwithin`.
-pub(crate) fn within_sections(layout: &Layout) -> String {
+/// With chapters (`chapters`: the class has them), within chapters, and
+/// through the document when not, as the layout has it (the classes with
+/// chapters number within them).
+pub(crate) fn within_sections(layout: &Layout, chapters: bool) -> String {
     let mut out = String::new();
+    let level = if chapters { "chapter" } else { "section" };
     if layout.equations_by_section {
-        out += "\\counterwithin{equation}{section}\n";
+        out += &format!("\\counterwithin{{equation}}{{{level}}}\n");
+    } else if chapters {
+        out += "\\counterwithout{equation}{chapter}\n";
     }
     if layout.figures_by_section {
-        out += "\\counterwithin{figure}{section}\n\\counterwithin{table}{section}\n";
+        out += &format!("\\counterwithin{{figure}}{{{level}}}\n\\counterwithin{{table}}{{{level}}}\n");
+    } else if chapters {
+        out += "\\counterwithout{figure}{chapter}\n\\counterwithout{table}{chapter}\n";
     }
     out
 }
 
 /// Tables numbered I, II, III (2.I within sections), after
 /// `\counterwithin`, which sets `\thetable` too.
-pub(crate) fn roman_tables(layout: &Layout) -> String {
+pub(crate) fn roman_tables(layout: &Layout, chapters: bool) -> String {
+    let level = if chapters { "chapter" } else { "section" };
     match (layout.roman_tables, layout.figures_by_section) {
-        (true, true) => "\\renewcommand{\\thetable}{\\thesection.\\Roman{table}}\n".into(),
+        (true, true) => format!("\\renewcommand{{\\thetable}}{{\\the{level}.\\Roman{{table}}}}\n"),
         (true, false) => "\\renewcommand{\\thetable}{\\Roman{table}}\n".into(),
         _ => String::new(),
     }
@@ -999,6 +1033,9 @@ fn heading_setup(layout: &Layout, family: Family, size: f64, line: f64) -> Strin
         format!("\\normalfont{switch}\\fontsize{{{}}}{{{}}}\\selectfont\\bfseries", bp(size), bp(1.2 * size))
     };
     let names = ["section", "subsection", "subsubsection"];
+    // With chapters, the first size is the chapters' and sections take the second.
+    let h = layout.heading_sizes;
+    let sizes = if layout.chapters { [h[1], h[2], h[2]] } else { h };
     match family {
         Family::Standard => {
             let mut spaces = [
@@ -1010,7 +1047,7 @@ fn heading_setup(layout: &Layout, family: Family, size: f64, line: f64) -> Strin
                 // The layout's spaces are between the heading and the
                 // text around it; LaTeX's skips are between their lines.
                 for (i, space) in spaces.iter_mut().enumerate() {
-                    let heading = layout.heading_sizes[i];
+                    let heading = sizes[i];
                     let before = (layout.heading_above + CAP * heading - 1.2 * heading).max(1.0);
                     let after = (layout.heading_below + CAP * size - line).max(1.0);
                     *space =
@@ -1024,19 +1061,25 @@ fn heading_setup(layout: &Layout, family: Family, size: f64, line: f64) -> Strin
                     i + 1,
                     spaces[i].0,
                     spaces[i].1,
-                    style(layout.heading_sizes[i])
+                    style(sizes[i])
                 );
             }
             out += "\\makeatother\n";
         }
         Family::Koma => {
+            if layout.chapters {
+                out += &format!("\\setkomafont{{chapter}}{{{}}}\n", style(h[0]));
+            }
             for (i, name) in names.iter().enumerate() {
-                out += &format!("\\setkomafont{{{name}}}{{{}}}\n", style(layout.heading_sizes[i]));
+                out += &format!("\\setkomafont{{{name}}}{{{}}}\n", style(sizes[i]));
             }
         }
         Family::Memoir => {
+            if layout.chapters {
+                out += &format!("\\renewcommand{{\\chaptitlefont}}{{{}}}\n", style(h[0]));
+            }
             for (i, name) in ["sec", "subsec", "subsubsec"].iter().enumerate() {
-                out += &format!("\\set{name}headstyle{{{}}}\n", style(layout.heading_sizes[i]));
+                out += &format!("\\set{name}headstyle{{{}}}\n", style(sizes[i]));
             }
         }
     }
@@ -2629,6 +2672,13 @@ impl<'a> Importer<'a> {
         for (i, read) in self.heading_sizes.iter().enumerate() {
             heading_sizes[i] = round(read.unwrap_or(defaults[i]), 2);
         }
+        // Chapters, as decker's export says: the sizes read are those of
+        // sections. (A document's `\chapter`s are seen by its import.)
+        let chapters = markers.chapters.unwrap_or(false);
+        if chapters {
+            let chapter = markers.chapter_size.unwrap_or(chapter_size(size));
+            heading_sizes = [round(chapter, 2), heading_sizes[0], heading_sizes[1]];
+        }
 
         // The class the LaTeX export goes back to.
         let latex_class = match class.as_deref() {
@@ -2646,7 +2696,9 @@ impl<'a> Importer<'a> {
                     .filter(|o| !(o.trim() == "oneside" && !has_chapters(name)))
                     .map(|o| o.trim().to_string())
                     .collect();
-                if name == "article" && options.is_empty() {
+                // `report` stands for `article` when the export needed chapters.
+                let chosen = name == "report" && markers.chapters == Some(true);
+                if (name == "article" || chosen) && options.is_empty() {
                     None
                 } else {
                     Some(LatexClass { name: name.to_string(), options, ..LatexClass::default() })
@@ -2730,6 +2782,7 @@ impl<'a> Importer<'a> {
             roman_tables: self.roman_tables,
             equations_by_section: self.equations_by_section,
             figures_by_section: self.figures_by_section,
+            chapters,
             header: self.header,
             footer,
             heading_above: markers.heading_above.unwrap_or(defaults.heading_above),
@@ -2757,6 +2810,8 @@ struct Markers {
     heading_above: Option<f64>,
     heading_below: Option<f64>,
     page_numbers: Option<bool>,
+    chapters: Option<bool>,
+    chapter_size: Option<f64>,
 }
 
 impl Markers {
@@ -2777,6 +2832,8 @@ impl Markers {
                 "heading-above" => markers.heading_above = value.parse().ok().filter(|v: &f64| *v >= 0.0),
                 "heading-below" => markers.heading_below = value.parse().ok().filter(|v: &f64| *v >= 0.0),
                 "page-numbers" => markers.page_numbers = Some(value != "no"),
+                "chapters" => markers.chapters = Some(value != "no"),
+                "chapter-size" => markers.chapter_size = value.parse().ok().filter(|v: &f64| *v > 0.0),
                 _ => {}
             }
         }
@@ -2841,6 +2898,7 @@ mod tests {
             (wanted.equations_by_section, wanted.figures_by_section)
         );
         assert_eq!(got.latex_class, wanted.latex_class);
+        assert_eq!(got.chapters, wanted.chapters);
     }
 
     fn import(source: &str) -> (Layout, Vec<String>) {
@@ -2879,7 +2937,8 @@ mod tests {
                 size: 10.5,
                 leading: 1.0,
                 indent: 15.75,
-                heading_sizes: [18.0, 15.0, 12.5],
+                heading_sizes: [24.0, 15.0, 12.5],
+                chapters: true,
                 line_numbers: true,
                 figure_name: "Fig.".into(),
                 table_name: "Tab.".into(),
@@ -2984,7 +3043,8 @@ mod tests {
 
         let odd = to_latex(&layouts[2]);
         for expected in [
-            r"\documentclass[11pt]{article}",
+            r"\documentclass[11pt]{report}",
+            r"% decker: chapters = yes",
             r"\renewcommand\normalsize{\@setfontsize\normalsize{10.5bp}{12.6bp}}",
             r"\normalsize",
             r"\linespread{1.3917}",

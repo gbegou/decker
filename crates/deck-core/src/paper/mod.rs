@@ -712,6 +712,18 @@ pub fn appendix_letter(n: usize) -> String {
 }
 
 /// What a reference calls an appendix, in the text's language.
+/// What a chapter is called in a language (`Chapter`, `Chapitre`).
+pub fn chapter_word(language: &str) -> &'static str {
+    match language.split(['-', '_']).next().unwrap_or("") {
+        "fr" => "Chapitre",
+        "de" => "Kapitel",
+        "es" | "pt" => "Capítulo",
+        "it" => "Capitolo",
+        "nl" => "Hoofdstuk",
+        _ => "Chapter",
+    }
+}
+
 pub fn appendix_word(language: &str) -> &'static str {
     match language.split(['-', '_']).next().unwrap_or("") {
         "fr" => "Annexe",

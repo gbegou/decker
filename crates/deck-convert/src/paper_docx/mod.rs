@@ -113,6 +113,8 @@ fn words(language: &str) -> Words {
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
     Section,
+    /// A level 1 heading when they are chapters.
+    Chapter,
     Appendix,
     Equation,
     Figure,
@@ -239,7 +241,10 @@ pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxEx
         ("docProps/core.xml".into(), parts::core(paper).into_bytes()),
         ("word/document.xml".into(), document.into_bytes()),
         ("word/styles.xml".into(), parts::styles(&paper.layout, &paper.meta.language).into_bytes()),
-        ("word/numbering.xml".into(), parts::numbering(&paper.layout, writer.ordered_lists).into_bytes()),
+        (
+            "word/numbering.xml".into(),
+            parts::numbering(&paper.layout, &paper.meta.language, writer.ordered_lists).into_bytes(),
+        ),
         ("word/settings.xml".into(), settings.into_bytes()),
         ("word/footnotes.xml".into(), parts::footnotes(&writer.footnotes).into_bytes()),
         (
@@ -367,7 +372,12 @@ impl<'a> Writer<'a> {
                             (figures, tables) = (0, 0);
                         }
                     }
-                    (if appendices { Kind::Appendix } else { Kind::Section }, number, label)
+                    let kind = match appendices {
+                        true => Kind::Appendix,
+                        false if level == 1 && layout.chapters => Kind::Chapter,
+                        false => Kind::Section,
+                    };
+                    (kind, number, label)
                 }
                 BlockKind::Equation { numbered: true, label, .. } => {
                     equations += 1;
@@ -755,6 +765,7 @@ impl<'a> Writer<'a> {
             } else if let Some(target) = self.labels.get(&name).cloned() {
                 let word = match target.kind {
                     Kind::Section => self.words.section,
+                    Kind::Chapter => deck_core::paper::chapter_word(&self.paper.meta.language),
                     Kind::Appendix => self.words.appendix,
                     Kind::Equation => self.words.equation,
                     Kind::Figure | Kind::Panel => &self.words.figure,
@@ -780,10 +791,10 @@ impl<'a> Writer<'a> {
                         let shown = format!("{word} {}", target.number);
                         out += &Self::field(&format!("REF {} \\h", target.bookmark), &shown, properties);
                     }
-                    Kind::Section | Kind::Appendix if target.number.is_empty() => {
+                    Kind::Section | Kind::Chapter | Kind::Appendix if target.number.is_empty() => {
                         out += &Self::field(&format!("REF {} \\h", target.bookmark), &word, properties);
                     }
-                    Kind::Section | Kind::Appendix => {
+                    Kind::Section | Kind::Chapter | Kind::Appendix => {
                         out += &Self::text(&format!("{word}\u{a0}"), properties);
                         out += &Self::field(&format!("REF {} \\r \\h", target.bookmark), &target.number, properties);
                     }

@@ -203,13 +203,20 @@ fn latex_files(dir: &Path, prefix: &str, out: &mut Vec<(String, std::path::PathB
 pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
     let class_name = paper.layout.latex_class.as_ref().map(|c| c.name.as_str()).unwrap_or("");
     let class_options = paper.layout.latex_class.as_ref().map(|c| c.options.as_slice()).unwrap_or(&[]);
-    let class = class_named(class_name, class_options);
+    // Chapters, when the class has them (`article` gives way to `report`).
+    let chapters = paper.layout.chapters
+        && (matches!(class_name, "" | "article") || crate::latex_layout::has_chapters(class_name));
+    let class = class_named(
+        if chapters && matches!(class_name, "" | "article") { "report" } else { class_name },
+        class_options,
+    );
     let style = sources.style.as_deref().or(paper.bibliography.as_ref().map(|b| b.style.as_str())).unwrap_or("");
     let mut labels = HashMap::new();
     let appendices = paper.appendix_start().unwrap_or(usize::MAX);
     for (index, block) in paper.blocks.iter().enumerate() {
         let to = match &block.kind {
             BlockKind::Heading { .. } if index >= appendices => Referred::Appendix,
+            BlockKind::Heading { level: 1, .. } if chapters => Referred::Chapter,
             BlockKind::Heading { .. } => Referred::Section,
             BlockKind::Equation { .. } => Referred::Equation,
             BlockKind::Figure { .. } => Referred::Figure,
@@ -238,7 +245,11 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
         change_authors: vec![],
         math_packages: vec![],
         cited: false,
+        chapters,
     };
+    if paper.layout.chapters && !chapters {
+        writer.warn(format!("the class {class_name} has no chapters: level 1 headings are sections"));
+    }
     // The texts first: they tell which packages the preamble loads.
     let title = writer.title_block();
     let body = writer.body();
@@ -254,14 +265,14 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
     // What captions call figures and tables, and how tables are numbered
     // (after `\\begin{document}`, where babel sets its words).
     let layout = &paper.layout;
-    let mut names = crate::latex_layout::within_sections(layout);
+    let mut names = crate::latex_layout::within_sections(layout, writer.chapters);
     if !layout.figure_name.trim().is_empty() {
         let _ = writeln!(names, "\\renewcommand{{\\figurename}}{{{}}}", escape(layout.figure_name.trim()));
     }
     if !layout.table_name.trim().is_empty() {
         let _ = writeln!(names, "\\renewcommand{{\\tablename}}{{{}}}", escape(layout.table_name.trim()));
     }
-    names.push_str(&crate::latex_layout::roman_tables(layout));
+    names.push_str(&crate::latex_layout::roman_tables(layout, writer.chapters));
     if !names.is_empty() {
         out.push_str(&names);
         out.push('\n');
@@ -327,6 +338,8 @@ enum Target {
 
 struct Writer<'a> {
     paper: &'a Paper,
+    /// Level 1 headings are `\chapter`s.
+    chapters: bool,
     sources: &'a Sources,
     class: Box<dyn DocumentClass>,
     citations: Citations,
@@ -867,7 +880,12 @@ impl Writer<'_> {
                         continue;
                     }
                     let star = if *numbered { "" } else { "*" };
-                    let _ = write!(out, "\\{}{star}{{{}}}", self.class.heading(*level), title.trim());
+                    let command = match (self.chapters, *level) {
+                        (true, 1) => "chapter",
+                        (true, level) => self.class.heading(level - 1),
+                        (false, level) => self.class.heading(level),
+                    };
+                    let _ = write!(out, "\\{command}{star}{{{}}}", title.trim());
                     if !label.is_empty() {
                         let _ = write!(out, "\\label{{{}}}", label_name(label));
                     }

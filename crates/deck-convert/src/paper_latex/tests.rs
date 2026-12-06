@@ -657,6 +657,59 @@ pub(crate) fn with_appendices(class: &str) -> Paper {
     paper
 }
 
+/// Level 1 headings as chapters: `\chapter` in a `report`, sections a
+/// level down, references to chapters, the counters as the layout has them.
+#[test]
+fn chapters_are_chapters_of_a_report() {
+    let mut paper = with_appendices("");
+    paper.layout.chapters = true;
+    paper.push(BlockKind::Heading {
+        level: 1,
+        runs: vec![Run::plain("Outlook")],
+        numbered: true,
+        label: "sec:outlook".into(),
+        appendix: false,
+    });
+    let (tex, warnings) = main_tex(&paper, &Sources::default());
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert!(tex.contains("{report}"), "{tex}");
+    in_order(
+        &tex,
+        &[
+            "\\counterwithout{equation}{chapter}",
+            "\\chapter{Section 1}",
+            "\\appendix\n\n\\chapter{Derivation}\\label{sec:derivation}",
+            "\\section{First step}",
+        ],
+    );
+    let (back, _) = crate::latex_layout::from_latex(&tex).unwrap();
+    assert!(back.chapters);
+    assert_eq!(back.latex_class, None);
+    // A journal class has no chapters: sections, and a warning.
+    let mut journal = with_appendices("jfm");
+    journal.layout.chapters = true;
+    let (tex, warnings) = main_tex(&journal, &Sources::default());
+    assert!(!tex.contains("\\chapter"), "{tex}");
+    assert!(warnings.iter().any(|w| w.contains("no chapters")), "{warnings:?}");
+    // Imported, a document with chapters has them.
+    let import = crate::paper_from_latex::read_latex(
+        "\\documentclass{book}\n\\begin{document}\n\\chapter{Waves}\\label{ch:w}\n\\section{Deep}\nSee Chapter~\\ref{ch:w}.\n\\end{document}\n",
+        std::path::Path::new("/nowhere"),
+    )
+    .unwrap();
+    assert!(import.paper.layout.chapters);
+    let levels: Vec<u8> = import
+        .paper
+        .blocks
+        .iter()
+        .filter_map(|b| match b.kind {
+            BlockKind::Heading { level, .. } => Some(level),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(levels, [1, 2]);
+}
+
 #[test]
 fn appendices_follow_the_command_of_the_class() {
     let (tex, _) = main_tex(&with_appendices(""), &Sources::default());
@@ -909,6 +962,16 @@ fn the_article_compiles_with_pdflatex() {
         run("pdflatex", &latex, &appendices).unwrap_or_else(|log| panic!("pdflatex fails on appendices:\n{log}"));
     }
     let log = std::fs::read_to_string(appendices.join("main.log")).unwrap();
+    assert!(!log.contains("undefined"), "{log}");
+
+    let chapters = out.with_file_name("chapters");
+    let mut book = with_appendices("");
+    (book.layout.chapters, book.layout.figures_by_section, book.layout.roman_tables) = (true, true, true);
+    export_latex(&book, &dir, &chapters).unwrap();
+    for _ in 0..2 {
+        run("pdflatex", &latex, &chapters).unwrap_or_else(|log| panic!("pdflatex fails on chapters:\n{log}"));
+    }
+    let log = std::fs::read_to_string(chapters.join("main.log")).unwrap();
     assert!(!log.contains("undefined"), "{log}");
 
     // The lists of the notations, from the blocks the editor inserts.

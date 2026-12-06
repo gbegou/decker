@@ -209,6 +209,13 @@ impl Writer<'_> {
         if self.paper.layout.heading_numbers {
             out += "numbersections: true\n";
         }
+        // Chapters: a class that has them, which pandoc's LaTeX and PDF
+        // outputs then start level 1 headings with.
+        if self.paper.layout.chapters {
+            let class = self.paper.layout.latex_class.as_ref().map(|c| c.name.as_str()).unwrap_or("");
+            let class = if crate::latex_layout::has_chapters(class) { class } else { "report" };
+            let _ = writeln!(out, "documentclass: {class}");
+        }
         // What the layout calls figures and tables, for pandoc-crossref.
         let layout = &self.paper.layout;
         if !layout.figure_name.trim().is_empty() {

@@ -249,11 +249,15 @@ pub fn styles(layout: &Layout, language: &str) -> String {
         layout.heading_font.clone().filter(|f| !f.trim().is_empty()).map(|f| fonts(&xml(&f))).unwrap_or_default();
     let bold = if layout.heading_bold { "<w:b/>" } else { "" };
     for level in 1..=3usize {
-        let numbering = if layout.heading_numbers {
+        let mut numbering = if layout.heading_numbers {
             format!("<w:numPr><w:ilvl w:val=\"{}\"/><w:numId w:val=\"1\"/></w:numPr>", level - 1)
         } else {
             String::new()
         };
+        // Chapters start a page.
+        if level == 1 && layout.chapters {
+            numbering = format!("<w:pageBreakBefore/>{numbering}");
+        }
         style(
             &format!("Heading{level}"),
             &format!("heading {level}"),
@@ -428,13 +432,17 @@ fn word_language(language: &str) -> Option<String> {
 
 /// The numbering: the headings (1), the bullets (2), and one instance
 /// for each ordered list, which starts at 1.
-pub fn numbering(layout: &Layout, ordered_lists: usize) -> String {
+pub fn numbering(layout: &Layout, language: &str, ordered_lists: usize) -> String {
     let mut out = format!("{HEAD}<w:numbering {W}>");
     // The headings: 1, 1.1, 1.1.1, with the full stop of the layout.
     let stop = if layout.heading_numbering.trim().ends_with('.') { "." } else { "" };
     out += "<w:abstractNum w:abstractNumId=\"0\"><w:multiLevelType w:val=\"multilevel\"/>";
     for level in 0..3 {
-        let text: String = (1..=level + 1).map(|i| format!("%{i}")).collect::<Vec<_>>().join(".");
+        let mut text: String = (1..=level + 1).map(|i| format!("%{i}")).collect::<Vec<_>>().join(".");
+        // Chapters: "Chapter 1" before their titles.
+        if level == 0 && layout.chapters {
+            text = format!("{} %1", deck_core::paper::chapter_word(language));
+        }
         let _ = write!(
             out,
             "<w:lvl w:ilvl=\"{level}\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:pStyle w:val=\"Heading{}\"/><w:suff w:val=\"space\"/><w:lvlText w:val=\"{text}{stop}\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"0\" w:firstLine=\"0\"/></w:pPr></w:lvl>",
