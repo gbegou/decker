@@ -134,10 +134,19 @@ pub fn read_latex(source: &str, dir: &Path) -> Result<LatexImport, String> {
     }
     // The others, but those that set up LaTeX itself (a `\\section` defined
     // again, internals written with `@`).
-    let others: Vec<(String, u8, String)> = defined
+    let (chars, others): (Vec<_>, Vec<_>) = defined
         .into_iter()
         .filter(|(name, _, of)| !imported.contains(name) && !of.contains('@') && !text::known(name))
-        .collect();
+        // A command of one argument for text, `\term{…}`: a character
+        // style, its text read with the definition's look.
+        .partition(|(name, arguments, of)| {
+            *arguments == 1
+                && of.contains("#1")
+                && name.chars().all(|c| c.is_ascii_alphabetic())
+                && !of.contains("\\begin")
+                && !of.contains("\\par")
+        });
+    reader.char_styles = chars.into_iter().map(|(name, _, of)| (name, of)).collect();
     let source = text::expand(&source, &others);
 
     reader.theorems(&source);
@@ -339,6 +348,9 @@ struct Reader<'a> {
     /// The environments the document defines without arguments: the
     /// paragraph styles of its own.
     styles: Vec<String>,
+    /// The commands of one argument read as character styles, with what
+    /// they stand for.
+    char_styles: Vec<(String, String)>,
     /// The item being read: its level, whether its list is numbered, and
     /// whether its first paragraph is still to come.
     item: Option<(u8, bool, bool)>,
@@ -371,6 +383,7 @@ impl<'a> Reader<'a> {
             picture_dirs: vec![],
             theorem_names: HashMap::new(),
             styles: vec![],
+            char_styles: vec![],
             item: None,
             lead: vec![],
             aliases: vec![],

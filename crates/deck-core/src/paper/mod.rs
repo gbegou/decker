@@ -1250,7 +1250,8 @@ pub fn paragraph_styles(definitions: &str) -> Vec<String> {
 /// Gives the paragraph styles a document read from elsewhere uses a
 /// definition when they have none: a block, plain, to be given a look.
 /// A style that more paragraphs are in than in no style is the text's
-/// own: its paragraphs are plain. Returns the styles defined.
+/// own: its paragraphs are plain. Character styles get a function giving
+/// the text as it is. Returns the styles defined.
 pub fn define_styles(paper: &mut Paper) -> Vec<String> {
     let plain = paper.blocks.iter().filter(|b| matches!(b.kind, BlockKind::Paragraph(_))).count();
     let mut counts: Vec<(String, usize)> = vec![];
@@ -1277,6 +1278,25 @@ pub fn define_styles(paper: &mut Paper) -> Vec<String> {
                 paper.math_preamble.push('\n');
             }
             paper.math_preamble.push_str(&format!("#let {style}(body) = block(body)\n"));
+            added.push(style);
+        }
+    }
+    // Character styles: the text as it is, until defined.
+    let mut chars: Vec<String> = vec![];
+    for run in paper.blocks.iter().filter_map(Block::runs).flatten() {
+        if let Some(style) = &run.style {
+            if !chars.contains(style) {
+                chars.push(style.clone());
+            }
+        }
+    }
+    let defined = paper.paragraph_styles();
+    for style in chars {
+        if !defined.contains(&style) {
+            if !paper.math_preamble.is_empty() && !paper.math_preamble.ends_with('\n') {
+                paper.math_preamble.push('\n');
+            }
+            paper.math_preamble.push_str(&format!("#let {style}(it) = it\n"));
             added.push(style);
         }
     }

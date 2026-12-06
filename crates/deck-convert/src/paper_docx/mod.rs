@@ -210,6 +210,29 @@ fn own_styles(paper: &Paper) -> Vec<&str> {
     out
 }
 
+/// The character styles of the document's own its text is in.
+fn own_char_styles(paper: &Paper) -> Vec<&str> {
+    let mut out: Vec<&str> = vec![];
+    for run in paper.blocks.iter().filter_map(|b| b.runs()).flatten() {
+        if let Some(style) = &run.style {
+            if !out.contains(&style.as_str()) {
+                out.push(style);
+            }
+        }
+    }
+    out
+}
+
+/// The id of a character style in Word: its name, unless a paragraph
+/// style has it.
+pub(crate) fn char_style_id(paper: &Paper, style: &str) -> String {
+    if own_styles(paper).contains(&style) {
+        format!("{style}Char")
+    } else {
+        style.to_string()
+    }
+}
+
 /// Writes `paper`, whose folder is `paper_dir`, as the Word file `out`.
 pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxExport, String> {
     let mut writer = Writer::new(paper, paper_dir);
@@ -271,7 +294,19 @@ pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxEx
         ("_rels/.rels".into(), parts::RELS.into()),
         ("docProps/core.xml".into(), parts::core(paper).into_bytes()),
         ("word/document.xml".into(), document.into_bytes()),
-        ("word/styles.xml".into(), parts::styles(&paper.layout, &paper.meta.language, &own_styles(paper)).into_bytes()),
+        (
+            "word/styles.xml".into(),
+            parts::styles(
+                &paper.layout,
+                &paper.meta.language,
+                &own_styles(paper),
+                &own_char_styles(paper)
+                    .into_iter()
+                    .map(|s| (s.to_string(), char_style_id(paper, s)))
+                    .collect::<Vec<_>>(),
+            )
+            .into_bytes(),
+        ),
         (
             "word/numbering.xml".into(),
             parts::numbering(&paper.layout, &paper.meta.language, writer.ordered_lists).into_bytes(),
@@ -565,6 +600,9 @@ impl<'a> Writer<'a> {
     /// The properties of a run of text.
     fn properties(&mut self, run: &Run) -> String {
         let mut out = String::new();
+        if let Some(style) = &run.style {
+            let _ = write!(out, "<w:rStyle w:val=\"{}\"/>", xml(&char_style_id(self.paper, style)));
+        }
         if let Some(font) = &run.font {
             let font = xml(font);
             let _ = write!(out, "<w:rFonts w:ascii=\"{font}\" w:hAnsi=\"{font}\" w:cs=\"{font}\"/>");

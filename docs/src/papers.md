@@ -171,6 +171,19 @@ own (a style more paragraphs are in than in Normal is the text's, and stays plai
 read from another format is defined as a plain block, `#let note(body) = block(body)`, for
 you to give it its look; a style no longer defined is set as a plain paragraph.
 
+**Character styles of your own**: a term, a name of software, a key word. The same functions
+apply to words within a paragraph, `#let term(it) = text(fill: blue, it)` say: select the
+words and pick the style from the **Character style** menu of the toolbar (shown once the
+definitions have such a function; *No character style* takes it off). The words are set as
+`#term[…]`, written `[words]{custom-style="term"}` in `paper.md` and for pandoc, `\term{…}`
+in LaTeX (defined as the text as it is, `\providecommand{\term}[1]{#1}`, unless the class or
+the preamble defines it; a name with other characters than letters is written
+`\csname key-point\endcsname`), and a character style of that name in Word. They come back
+from each: commands of one argument the LaTeX document defines for its text (read with the
+look their definition gives), Word's character styles of the document's own, pandoc's
+`custom-style` spans, and calls of a Typst document's functions within a paragraph. A
+character style read from another format is defined as the text as it is, `#let term(it) = it`.
+
 A **listing** is code shown as it is, in a monospace font on a grey ground: a program, an
 algorithm, a configuration file. Its code and its language are typed in the Block tab (Tab
 indents by four spaces; the language colours its syntax: `python`, `c++`, `rust`, `julia`,
@@ -608,6 +621,8 @@ closed, is an error.
 - `[cold]{insertion author="Ana" date=…}` and `[warm]{deletion …}` are tracked changes.
 - `[internal waves]{index}` is an entry of the index under its own words,
   `[tanks]{index="Tanks, stratified"}` under the term given.
+- `[soliton]{custom-style="term"}` is in the character style `term` of the Typst
+  definitions.
 - `$…$` is inline maths in Typst syntax.
 - `@name` refers to a labelled block (it prints Section 1, Figure 2, Table 3 or Equation 1),
   cites a key of the bibliography, or prints an acronym of the notations, as on slides. The

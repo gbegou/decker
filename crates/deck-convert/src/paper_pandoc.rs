@@ -581,6 +581,11 @@ impl Writer<'_> {
             if run.smallcaps {
                 body = wrap(&body, "[", "]{.smallcaps}");
             }
+            // A character style: pandoc's, which its Word writer makes a
+            // character style of.
+            if let Some(style) = &run.style {
+                body = wrap(&body, "[", &format!("]{{custom-style=\"{style}\"}}"));
+            }
             match run.script {
                 // Spaces end a superscript: they are escaped inside.
                 Script::Super => body = wrap(&body.replace(' ', "\\ "), "^", "^"),

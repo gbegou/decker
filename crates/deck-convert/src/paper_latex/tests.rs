@@ -303,10 +303,12 @@ pub fn quotations() -> Paper {
 }
 
 /// A document with paragraphs in styles of its own: two in `note` (one
-/// with italics), one in `key-point`.
+/// with italics), one in `key-point`, and a passage in the character
+/// style `term`.
 pub fn styled() -> Paper {
     let mut paper = Paper {
-        math_preamble: "#let note(body) = block(fill: luma(240), inset: 8pt, body)\n#let key-point(it) = strong(it)\n"
+        math_preamble: "#let note(body) = block(fill: luma(240), inset: 8pt, body)\n#let key-point(it) = strong(it)\n\
+                        #let term(it) = text(fill: blue, it)\n"
             .into(),
         ..Default::default()
     };
@@ -316,7 +318,11 @@ pub fn styled() -> Paper {
     paper.push(BlockKind::Styled { style: "note".into(), runs: vec![Run::plain("Mind the "), italic] });
     paper.push(BlockKind::Styled { style: "key-point".into(), runs: vec![Run::plain("Heat spreads.")] });
     paper.push(BlockKind::Styled { style: "note".into(), runs: vec![Run::plain("Again.")] });
-    paper.paragraph("After.");
+    let term = Run { text: "soliton".into(), style: Some("term".into()), ..Run::default() };
+    paper.push(BlockKind::Paragraph(deck_core::model::Paragraph {
+        runs: vec![Run::plain("After the "), term, Run::plain(".")],
+        ..Default::default()
+    }));
     paper
 }
 
@@ -327,7 +333,7 @@ pub(crate) fn same_styles(back: &Paper, paper: &Paper) {
     assert_eq!(kinds(back), kinds(paper));
     let mut styles = back.paragraph_styles();
     styles.sort();
-    assert_eq!(styles, ["key-point", "note"], "{}", back.math_preamble);
+    assert_eq!(styles, ["key-point", "note", "term"], "{}", back.math_preamble);
 }
 
 #[test]
@@ -337,6 +343,8 @@ fn paragraph_styles_are_environments() {
     assert!(tex.contains("\\begin{note}\nMind the \\textit{waves}\n\\end{note}"), "{tex}");
     assert!(tex.contains("\\@ifundefined{key-point}{\\newenvironment{key-point}{\\par}{\\par}}{}"), "{tex}");
     assert_eq!(tex.matches("\\newenvironment{note}").count(), 1);
+    assert!(tex.contains("After the \\term{soliton}."), "{tex}");
+    assert!(tex.contains("\\providecommand\\term[1]{#1}"), "{tex}");
     let import = crate::paper_from_latex::read_latex(&tex, std::path::Path::new("/nowhere")).unwrap();
     same_styles(&import.paper, &paper);
     assert!(import.warnings.iter().any(|w| w.contains("note")), "{:?}", import.warnings);

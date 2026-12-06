@@ -767,6 +767,31 @@ class Writing(PaperTest):
         self.assertIn("::: {custom-style=note}\nSo " + text, saved)
         self.assertIn("#let note(body)", saved)
 
+    def test_words_take_a_character_style_of_the_document_s_own(self):
+        p = self.p
+        p.button("Layout")
+        p.s.js("const t = document.querySelector('textarea[aria-label=\"Typst definitions\"]');"
+               "t.focus(); t.value = '#let term(it) = text(fill: blue, it)';"
+               "t.dispatchEvent(new Event('input', { bubbles: true })); t.blur(); return true")
+        p.settle(1.5)
+        para = self.index("paragraph")
+        text = self.text(para)
+        start = text.index("depth")
+        p.click_text(para, start)
+        for _ in range(5):
+            p.chord(SHIFT, RIGHT)
+        p.button("Character style")
+        p.button("term")
+        p.settle(1.0)
+        self.assertEqual(p.view()["errors"], [])
+        # The caret in the words: the menu names their style.
+        p.click_text(para, start + 2)
+        p.settle(0.5)
+        self.assertTrue(p.s.js("return [...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'term')"))
+        p.chord(CTRL, "s")
+        saved = (self.dir / "paper.md").read_text()
+        self.assertIn("[depth]{custom-style=term}", saved)
+
     def test_the_pdf_is_pdf_a_when_the_layout_asks(self):
         p = self.p
         p.button("Layout")

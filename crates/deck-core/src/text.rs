@@ -219,6 +219,10 @@ pub struct StyleChange {
     /// else under the term given), or no longer one (`None` inside).
     #[serde(default, deserialize_with = "present")]
     pub index: Option<Option<String>>,
+    /// Gives the text a character style of the document's own, or takes
+    /// it off (`None` inside).
+    #[serde(default, deserialize_with = "present")]
+    pub style: Option<Option<String>>,
     /// Raises or lowers the text, unless all of it is already: then it
     /// goes back on the line.
     #[serde(default)]
@@ -293,6 +297,9 @@ pub struct StyleInfo {
     /// The index term of the first run, when it is an entry.
     #[serde(default)]
     pub index: Option<String>,
+    /// The character style of the first run (or the run at the caret).
+    #[serde(default)]
+    pub style: Option<String>,
     /// The place of the text when it is all the same, else normal.
     #[serde(default)]
     pub script: Script,
@@ -381,6 +388,7 @@ fn same_style(a: &Run, b: &Run) -> bool {
         && a.script == b.script
         && a.smallcaps == b.smallcaps
         && a.index == b.index
+        && a.style == b.style
         // One change goes on from second to second: its first date stays.
         && a.revision.as_ref().map(|r| (r.kind, &r.author)) == b.revision.as_ref().map(|r| (r.kind, &r.author))
 }
@@ -422,6 +430,9 @@ pub fn apply_style(paragraphs: &mut [Paragraph], from: usize, to: usize, change:
         }
         if change.toggle_smallcaps {
             r.smallcaps = !all_smallcaps;
+        }
+        if let Some(style) = &change.style {
+            r.style = style.as_ref().map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
         }
         if let Some(index) = &change.index {
             r.index = index.as_ref().map(|t| t.trim().to_string());
@@ -484,6 +495,10 @@ pub fn style_info(paragraphs: &[Paragraph], from: usize, to: usize) -> StyleInfo
         index: match &first {
             Some(r) => r.index.clone(),
             None => para.and_then(|p| p.runs.get(pos.run)).and_then(|r| r.index.clone()),
+        },
+        style: match &first {
+            Some(r) => r.style.clone(),
+            None => para.and_then(|p| p.runs.get(pos.run)).and_then(|r| r.style.clone()),
         },
         script: match first.as_ref().map(|r| r.script) {
             Some(s) if targets.iter().all(|&(pi, ri)| copy[pi].runs[ri].script == s) => s,

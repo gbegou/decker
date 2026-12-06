@@ -359,6 +359,11 @@ fn paragraph_styles_are_word_styles() {
     assert!(document.contains(r#"<w:pStyle w:val="key-point"/>"#), "{document}");
     let styles = text(&parts, "word/styles.xml");
     assert!(styles.contains(r#"w:customStyle="1" w:styleId="note"><w:name w:val="note"/>"#), "{styles}");
+    assert!(
+        document.contains(r#"<w:rPr><w:rStyle w:val="term"/></w:rPr><w:t xml:space="preserve">soliton"#),
+        "{document}"
+    );
+    assert!(styles.contains(r#"<w:style w:type="character" w:customStyle="1" w:styleId="term">"#), "{styles}");
     let (dir, _) = folders("docx-styled-read");
     let file = dir.join("back.docx");
     std::fs::write(&file, zip_parts(&parts)).unwrap();

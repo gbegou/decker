@@ -1273,6 +1273,10 @@ pub struct Run {
     /// given (`Some("Waves, internal")`), listed with its page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub index: Option<String>,
+    /// A character style of the document's own: the name of a Typst
+    /// function of one argument (`#let term(it) = ...`) applied to the text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<String>,
     /// A tracked change: text inserted or deleted, kept marked until it is
     /// accepted or rejected.
     #[serde(default, skip_serializing_if = "Option::is_none")]

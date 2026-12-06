@@ -757,6 +757,9 @@ impl Writer<'_> {
             self.colors = true;
             body = format!("\\textcolor[HTML]{{{}}}{{{body}}}", color.to_hex().trim_start_matches('#'));
         }
+        if let Some(style) = &run.style {
+            body = format!("{}{{{body}}}", style_command(style));
+        }
         body
     }
 
@@ -1212,7 +1215,8 @@ fn theorem_environment(kind: &str) -> String {
 
 /// The environments of the paragraph styles the document uses, that the
 /// class or the preamble does not define: paragraphs of their own, to be
-/// styled there.
+/// styled there; and the commands of its character styles, the text as
+/// it is unless defined there.
 fn style_setup(paper: &Paper) -> String {
     let mut styles: Vec<&str> = vec![];
     for block in &paper.blocks {
@@ -1222,15 +1226,41 @@ fn style_setup(paper: &Paper) -> String {
             }
         }
     }
-    if styles.is_empty() {
+    let mut chars: Vec<&str> = vec![];
+    for run in paper.blocks.iter().filter_map(|b| b.runs()).flatten() {
+        if let Some(style) = &run.style {
+            if !chars.contains(&style.as_str()) {
+                chars.push(style);
+            }
+        }
+    }
+    if styles.is_empty() && chars.is_empty() {
         return String::new();
     }
     let mut out = String::from("\\makeatletter\n");
     for style in styles {
         out += &format!("\\@ifundefined{{{style}}}{{\\newenvironment{{{style}}}{{\\par}}{{\\par}}}}{{}}\n");
     }
+    for style in chars {
+        let command = style_command(style);
+        if command.starts_with("\\csname") {
+            out += &format!("\\expandafter\\providecommand{command}[1]{{#1}}\n");
+        } else {
+            out += &format!("\\providecommand{command}[1]{{#1}}\n");
+        }
+    }
     out += "\\makeatother";
     out
+}
+
+/// The command of a character style: `\term`, or `\csname key-point\endcsname`
+/// for a name that is not all letters.
+pub(crate) fn style_command(style: &str) -> String {
+    if style.chars().all(|c| c.is_ascii_alphabetic()) {
+        format!("\\{style}")
+    } else {
+        format!("\\csname {style}\\endcsname")
+    }
 }
 
 /// amsthm, unless the class has its proofs, and the theorem-like

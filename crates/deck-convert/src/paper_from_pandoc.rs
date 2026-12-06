@@ -528,6 +528,19 @@ impl Markdown {
     }
 
     fn inline(&mut self, text: &str) -> String {
+        // The character styles of spans (`[x]{custom-style="term"}`):
+        // commands of the document's own.
+        for (at, _) in text.match_indices("custom-style=") {
+            let value = text[at + "custom-style=".len()..].trim_start_matches('"');
+            let end = value.find(['"', ' ', '}']).unwrap_or(value.len());
+            let style = deck_core::paper::style_name(&value[..end]);
+            if char_style(&style) {
+                let definition = format!("\\providecommand{{\\{style}}}[1]{{#1}}\n");
+                if !self.preamble.contains(&definition) {
+                    self.preamble += &definition;
+                }
+            }
+        }
         inline(&self.notes, text, &mut self.warnings)
     }
 
@@ -1062,6 +1075,11 @@ fn citation_keys(text: &str) -> Vec<String> {
 }
 
 /// A run of text, its marks of emphasis and its references, as LaTeX.
+/// Whether a character style can be a LaTeX command: letters only.
+fn char_style(style: &str) -> bool {
+    !style.is_empty() && style.chars().all(|c| c.is_ascii_alphabetic())
+}
+
 fn inline(notes: &HashMap<String, String>, text: &str, warnings: &mut Vec<String>) -> String {
     let chars: Vec<char> = text.chars().collect();
     let s: String = chars.iter().collect();
@@ -1281,7 +1299,10 @@ fn inline(notes: &HashMap<String, String>, text: &str, warnings: &mut Vec<String
                     let close = rest.find('}').unwrap_or(rest.len());
                     let attrs = Attrs::parse(&rest[..close]);
                     let text = inline(notes, inner, warnings);
-                    out += &if attrs.has("underline") || attrs.has("ul") {
+                    let style = attrs.get("custom-style").map(deck_core::paper::style_name).filter(|s| char_style(s));
+                    out += &if let Some(style) = style {
+                        format!("\\{style}{{{text}}}")
+                    } else if attrs.has("underline") || attrs.has("ul") {
                         format!("\\underline{{{text}}}")
                     } else if attrs.has("smallcaps") {
                         format!("\\textsc{{{text}}}")

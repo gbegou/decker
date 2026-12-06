@@ -452,6 +452,9 @@ fn inline(runs: &[Run], extra: &str) -> String {
         if let Some(font) = &run.font {
             attrs.push(attr("font", font));
         }
+        if let Some(style) = &run.style {
+            attrs.push(attr("custom-style", style));
+        }
         match run.index.as_deref() {
             Some("") => attrs.push("index".into()),
             Some(term) => attrs.push(attr("index", term)),
@@ -1417,6 +1420,7 @@ fn span(s: &str) -> Option<(Run, usize)> {
     run.strike = attrs.has("strike");
     run.smallcaps = attrs.has("smallcaps");
     run.index = attrs.get("index").map(str::to_string).or_else(|| attrs.has("index").then(String::new));
+    run.style = attrs.get("custom-style").filter(|s| super::is_style_name(s)).map(str::to_string);
     let kind = if attrs.has("insertion") {
         Some(RevisionKind::Insertion)
     } else if attrs.has("deletion") {
@@ -1726,6 +1730,7 @@ Table: Measured speeds. {#tab:speeds}
             smallcaps: true,
             index: None,
             revision: None,
+            style: None,
         };
         let runs = vec![
             Run::plain("Plain, "),
@@ -2045,6 +2050,26 @@ Table: Measured speeds. {#tab:speeds}
     }
 
     #[test]
+    fn passages_of_a_style_are_spans_of_it() {
+        let mut paper = Paper { math_preamble: "#let term(it) = text(fill: blue, it)".into(), ..Default::default() };
+        paper.push(BlockKind::Paragraph(Paragraph {
+            runs: vec![
+                Run::plain("A "),
+                Run { text: "soliton".into(), style: Some("term".into()), ..Run::default() },
+                Run::plain(" travels."),
+            ],
+            ..Paragraph::default()
+        }));
+        let md = round_trip(&paper);
+        assert!(md.contains("A [soliton]{custom-style=term} travels."), "{md}");
+        let read = from_markdown("A [word]{custom-style=\"term\" index} here.").unwrap();
+        let BlockKind::Paragraph(p) = &read.blocks[0].kind else { panic!() };
+        let runs = &p.runs;
+        assert_eq!(runs[1].style.as_deref(), Some("term"));
+        assert_eq!(runs[1].index.as_deref(), Some(""));
+    }
+
+    #[test]
     fn quotations_are_markdown_quotes() {
         let mut paper = Paper::default();
         paper.push(BlockKind::Quote {
@@ -2243,6 +2268,7 @@ Table: Measured speeds. {#tab:speeds}
                     smallcaps: style == 4,
                     index: None,
                     revision: None,
+                    style: None,
                 });
             }
             let single = text(12).replace(['\n', '\t'], " ");

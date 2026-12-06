@@ -693,6 +693,7 @@ fn put(out: &mut Vec<Run>, text: &str, bold: bool, italic: bool) {
             && r.script == Script::Normal
             && !r.smallcaps
             && r.index.is_none()
+            && r.style.is_none()
             && r.revision.is_none()
     };
     match out.last_mut() {
@@ -1222,6 +1223,16 @@ impl Reader<'_> {
                         put(out, &composed, b, it);
                         return next;
                     }
+                }
+                if let Some((_, of)) = self.char_styles.iter().find(|(n, _)| n == name).cloned() {
+                    let Some(inner) = s.group() else { return after };
+                    let mut runs = vec![];
+                    self.inline_into(&of.replace("#1", inner), b, it, &mut runs);
+                    for mut run in runs {
+                        run.style = Some(name.to_string());
+                        append(out, run);
+                    }
+                    return s.at;
                 }
                 if let Some(arguments) = self.formulas.arguments(name) {
                     let mut latex = format!("\\{name}");

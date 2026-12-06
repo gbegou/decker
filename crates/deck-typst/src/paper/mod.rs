@@ -462,6 +462,11 @@ impl<'a> Writer<'a> {
             if let Some(term) = deck_core::paper::index_term(run) {
                 self.out.push_str(&format!("#metadata({})<decker-index>", string(&term)));
             }
+            // A character style of the document's own: its function.
+            let own = run.style.as_ref().filter(|s| self.styles.contains(s));
+            if let Some(own) = own {
+                self.out.push_str(&format!("#{own}["));
+            }
             let style = crate::run_style(run);
             if !style.is_empty() {
                 self.out.push_str(&format!("#text({})[", style.join(", ")));
@@ -497,6 +502,9 @@ impl<'a> Writer<'a> {
                 self.out.push_str("];");
             }
             if !style.is_empty() {
+                self.out.push_str("];");
+            }
+            if own.is_some() {
                 self.out.push_str("];");
             }
         }
@@ -2814,6 +2822,30 @@ mod tests {
         let note = pages.block(paper.blocks[1].id).unwrap();
         assert_eq!(note.chars, "Mind the gap.".len());
         assert!(note.lines.iter().all(|l| !l.xs.is_empty()));
+    }
+
+    #[test]
+    fn passages_of_a_style_call_its_function() {
+        let engine = Engine::new();
+        let mut paper = Paper { math_preamble: "#let term(it) = [«#it»]".into(), ..Default::default() };
+        let styled = |text: &str, style: &str| Run { text: text.into(), style: Some(style.into()), ..Run::default() };
+        paper.push(BlockKind::Paragraph(deck_core::model::Paragraph {
+            runs: vec![
+                Run::plain("A "),
+                styled("soliton", "term"),
+                Run::plain(" and a "),
+                styled("wave", "unknown"),
+                Run::plain("."),
+            ],
+            ..Default::default()
+        }));
+        let source = engine.paper_source(&paper);
+        assert!(source.contains("#term["), "{source}");
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("A «soliton» and a wave."), "{shown}");
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert_eq!(pages.errors, vec![]);
+        assert_eq!(pages.block(paper.blocks[0].id).unwrap().chars, "A soliton and a wave.".len());
     }
 
     #[test]

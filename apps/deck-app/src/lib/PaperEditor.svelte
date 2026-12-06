@@ -1363,6 +1363,19 @@
     ...(view?.paragraph_styles ?? []).map((style) => ({ value: `style:${style}`, label: style, icon: Pilcrow, title: `A paragraph in the style ${style} of the document's Typst definitions (an environment in LaTeX, a paragraph style in Word)` })),
     ...THEOREMS.map(([kind, label]) => ({ value: `theorem:${kind}`, label, icon: ScrollText, title: kind === "proof" ? "A proof: not numbered, ended by a square" : `A ${kind}, numbered with the theorems (amsthm in LaTeX)` })),
   ]);
+  /** The character styles: the one-argument functions of the Typst definitions. */
+  const CHAR_STYLES = $derived([
+    ...(view?.paragraph_styles ?? []).map((s) => ({ value: s, label: s, title: `The selected words in the style ${s} of the document's Typst definitions (a command in LaTeX, a character style in Word)` })),
+    { value: "", label: "No character style", title: "The selected words in no style of the document's own" },
+  ]);
+  function setCharStyle(name: string) {
+    edit(() => {
+      const r = range();
+      if (!r) return null;
+      return { op: "style", from: r[0], to: r[1], change: { style: name || null } };
+    });
+    focusInput();
+  }
   const CONTENTS = [
     { value: "contents", label: "Table of contents", title: "The sections with their pages, after the block of the caret (\\tableofcontents in LaTeX, a field Word fills)" },
     { value: "figures-list", label: "List of figures", title: "The captions of the figures with their pages (\\listoffigures in LaTeX)" },
@@ -1441,6 +1454,9 @@
     <button class="icon" class:on={style.script === "super"} title="Superscript (Ctrl+Shift+=)" aria-label="Superscript" onclick={() => setStyle("super")}><SuperscriptIcon /></button>
     <button class="icon" class:on={style.script === "sub"} title="Subscript (Ctrl+=)" aria-label="Subscript" onclick={() => setStyle("sub")}><SubscriptIcon /></button>
     <button class="icon" class:on={style.smallcaps} title="Small capitals (Ctrl+Shift+K)" aria-label="Small capitals" onclick={() => setStyle("smallcaps")}><SmallCaps /></button>
+    {#if view?.paragraph_styles.length}
+      <MenuButton label={style.style ?? "Character style"} title="Put the selected words in a style of the document's Typst definitions, a function of one argument (#let term(it) = …)" items={CHAR_STYLES} onpick={setCharStyle} />
+    {/if}
     <span class="sep"></span>
     <button aria-label="Equation" title="A display equation, in Typst math syntax" onclick={() => insert("equation")}><Sigma /><span class="label">Equation</span></button>
     <button aria-label="Figure" title="A picture or a Typst figure, with a caption" onclick={insertFigure}><ImageIcon /><span class="label">Figure</span></button>

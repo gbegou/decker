@@ -45,6 +45,7 @@ pub fn read_typst(source: &str, dir: &Path) -> Result<LatexImport, String> {
         warnings: vec![],
         rules: String::new(),
         lets: vec![],
+        alone: true,
         templates: vec![],
         para: vec![],
         align: Align::Left,
@@ -83,6 +84,8 @@ struct Style {
     size: Option<f64>,
     color: Option<deck_core::model::Color>,
     font: Option<String>,
+    /// A character style of the document's own.
+    own: Option<String>,
 }
 
 impl Style {
@@ -98,6 +101,7 @@ impl Style {
             size: self.size,
             color: self.color,
             font: self.font.clone(),
+            style: self.own.clone(),
             ..Run::default()
         }
     }
@@ -113,6 +117,8 @@ struct Reader {
     rules: String,
     /// The definitions (`#let`, `#import`) the text may use.
     lets: Vec<(String, String)>,
+    /// Whether the expression read is the last of its paragraph.
+    alone: bool,
     /// The functions `#show:` applies to the document: templates, read
     /// as the layout rather than kept.
     templates: Vec<String>,
@@ -347,9 +353,21 @@ impl Reader {
     }
 
     fn blocks(&mut self, markup: ast::Markup) {
-        for e in markup.exprs() {
-            self.block(e);
+        let exprs: Vec<Expr> = markup.exprs().collect();
+        for (i, e) in exprs.iter().enumerate() {
+            self.alone = !matches!(
+                exprs[i + 1..].iter().find(|e| !matches!(e, Expr::Space(_))),
+                Some(e) if !matches!(e, Expr::Parbreak(_))
+            );
+            self.block(*e);
         }
+    }
+
+    /// Whether `name` is a function of the document's own of one argument.
+    fn own_style(&self, name: &str) -> bool {
+        self.lets
+            .iter()
+            .any(|(n, source)| n == name && deck_core::paper::paragraph_styles(source).iter().any(|s| s == name))
     }
 
     fn block(&mut self, e: Expr) {
@@ -578,6 +596,11 @@ impl Reader {
                 self.call_body(&positional, &style, out)
             }
             "highlight" | "box" | "align" => self.call_body(&positional, style, out),
+            // A function of the document's own of one argument: a
+            // character style.
+            name if args.is_empty() && positional.len() == 1 && self.own_style(name) => {
+                self.call_body(&positional, &Style { own: Some(name.to_string()), ..style.clone() }, out)
+            }
             "linebreak" => out.push(style.run("\n")),
             "h" => out.push(style.run(" ")),
             "footnote" => {
@@ -665,11 +688,11 @@ impl Reader {
             // argument: a paragraph in its style.
             name if args.is_empty()
                 && positional.len() == 1
+                && self.alone
+                && plain(&self.para).trim().is_empty()
                 && content(positional[0])
                     .is_some_and(|m| m.exprs().all(|e| !matches!(e, Expr::Parbreak(_) | Expr::Heading(_))))
-                && self.lets.iter().any(|(n, source)| {
-                    n == name && deck_core::paper::paragraph_styles(source).iter().any(|s| s == name)
-                }) =>
+                && self.own_style(name) =>
             {
                 self.flush();
                 let mut runs = vec![];
@@ -731,6 +754,12 @@ impl Reader {
             // Inline functions start or go on with a paragraph.
             "strong" | "emph" | "underline" | "strike" | "smallcaps" | "super" | "sub" | "text" | "highlight"
             | "footnote" | "link" | "cite" | "ref" | "h" | "linebreak" | "box" => {
+                let mut runs = std::mem::take(&mut self.para);
+                self.inline_call(call, &Style::default(), &mut runs);
+                self.para = runs;
+            }
+            // Within a paragraph: a passage in a character style.
+            name if args.is_empty() && positional.len() == 1 && self.own_style(name) => {
                 let mut runs = std::mem::take(&mut self.para);
                 self.inline_call(call, &Style::default(), &mut runs);
                 self.para = runs;

@@ -175,7 +175,7 @@ pub fn footnotes(notes: &[String]) -> String {
 /// the captions, the lists, the notes.
 /// The styles, in the document's font and `language` (a tag such as
 /// `fr` or `en-GB`, for Word's spelling and hyphenation).
-pub fn styles(layout: &Layout, language: &str, own: &[&str]) -> String {
+pub fn styles(layout: &Layout, language: &str, own: &[&str], chars: &[(String, String)]) -> String {
     let font = xml(&font(layout));
     let size = layout.size;
     let half = |points: f64| (points * 2.0).round() as i64;
@@ -417,6 +417,15 @@ pub fn styles(layout: &Layout, language: &str, own: &[&str]) -> String {
             let _ = write!(
                 out,
                 "<w:style w:type=\"paragraph\" w:customStyle=\"1\" w:styleId=\"{id}\"><w:name w:val=\"{id}\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"{id}\"/><w:qFormat/></w:style>"
+            );
+        }
+    }
+    // Its character styles, plain likewise.
+    for (name, id) in chars {
+        if !out.contains(&format!("w:styleId=\"{id}\"")) {
+            let _ = write!(
+                out,
+                "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"{id}\"><w:name w:val=\"{name}\"/><w:qFormat/></w:style>"
             );
         }
     }

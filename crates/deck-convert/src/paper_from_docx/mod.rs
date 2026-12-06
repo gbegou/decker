@@ -139,6 +139,9 @@ struct Style {
     page_break: bool,
     /// A style of the document's own, not one of Word's.
     custom: bool,
+    /// A character style of the document's own (not one Word links to a
+    /// paragraph style).
+    character: bool,
 }
 
 /// A field being read: its instruction, then what it shows.
@@ -340,7 +343,9 @@ impl<'p> Reader<'p> {
                 }
             }
             let custom = attr(style, "customStyle").is_some_and(|v| v == "1" || v == "true");
-            self.styles.insert(id.to_string(), Style { name, based_on, outline, numbering, page_break, custom });
+            let character = custom && attr(style, "type") == Some("character") && child(style, "link").is_none();
+            self.styles
+                .insert(id.to_string(), Style { name, based_on, outline, numbering, page_break, custom, character });
         }
     }
 
@@ -1477,6 +1482,14 @@ impl<'p> Reader<'p> {
                 .and_then(|v| v.parse::<f64>().ok())
                 .map(|h| h / 2.0)
                 .filter(|s| (s - self.paper.layout.size).abs() > 0.25),
+            // A character style of the document's own.
+            style: rpr
+                .and_then(|p| child(p, "rStyle"))
+                .and_then(|n| attr(n, "val"))
+                .and_then(|id| self.styles.get(id))
+                .filter(|s| s.character)
+                .map(|s| deck_core::paper::style_name(&s.name))
+                .filter(|s| !s.is_empty()),
             ..Run::default()
         };
         let symbol_font = rpr
