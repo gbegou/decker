@@ -272,7 +272,7 @@ impl<'a> Writer<'a> {
         };
         let mut author_year = false;
         let bibliography = paper.bibliography.as_ref().and_then(|bib| {
-            let style = bib.style.to_lowercase();
+            let style = deck_core::cite::nearest_style(&bib.style, &dir.join("typst")).to_lowercase();
             author_year = ["apa", "harvard", "author-date", "mla", "psychological"].iter().any(|s| style.contains(s));
             let path = dir.join("typst").join(&bib.file);
             if !bib.file.to_lowercase().ends_with(".bib") {

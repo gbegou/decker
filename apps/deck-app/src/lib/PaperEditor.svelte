@@ -1098,6 +1098,13 @@
     await enqueue(async () => { const n = await paper.importBibliography(picked); status = `Bibliography imported: ${n} entr${n > 1 ? "ies" : "y"}`; });
     refresh();
   }
+  /** A journal's CSL style, copied into the document and cited with. */
+  async function addCitationStyle() {
+    const picked = await openDialog({ multiple: false, title: "A citation style: a .csl file (the Zotero style repository has those of journals)", filters: [{ name: "CSL style", extensions: ["csl", "xml"] }] });
+    if (typeof picked !== "string") return;
+    await enqueue(async () => { const title = await paper.addCitationStyle(picked); status = `Citation style: ${title}`; });
+    refresh();
+  }
   /** A Typst template of the user's, copied into the document and applied. */
   async function addTemplate() {
     const picked = await openDialog({ multiple: false, title: "A Typst template: a .typ file defining a function `template`", filters: [{ name: "Typst", extensions: ["typ"] }] });
@@ -1652,6 +1659,7 @@
         <div class="row">
           <button class="primary" title="The entries of the .bib file: search, add, edit, paste BibTeX, cite" onclick={() => (bibOpen = true)}>Edit bibliography…</button>
           <button title="Another .bib file (or Hayagriva .yml), copied into the document's folder" onclick={importBibliography}>Import…</button>
+          <button title="A journal's citation style: a .csl file (from the Zotero style repository), copied into the document's folder" onclick={addCitationStyle}>Style from a CSL file…</button>
           <button title="The document stops citing from the file; the file stays" onclick={() => { enqueue(() => paper.citationStyle(null)); refresh("Bibliography removed"); }}>Remove</button>
         </div>
       {:else}

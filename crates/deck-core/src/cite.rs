@@ -47,6 +47,44 @@ fn default_style() -> String {
     "ieee".into()
 }
 
+/// A citation style of one's own: a CSL file of the `typst/` folder
+/// (`journal-of-fluid-mechanics.csl`), as the Zotero style repository has them.
+pub fn is_csl_file(style: &str) -> bool {
+    style.to_ascii_lowercase().ends_with(".csl")
+}
+
+/// The style of [`STYLES`] a CSL file is closest to, by the format of its
+/// citations (`<category citation-format="author-date"/>`): what the
+/// exports that do not read CSL (LaTeX, Word) cite with.
+pub fn csl_nearest(xml: &str) -> &'static str {
+    let format = xml.split("citation-format=").nth(1).and_then(|rest| {
+        let quote = rest.chars().next()?;
+        rest[1..].split(quote).next()
+    });
+    match format {
+        Some("author-date" | "author") => "chicago-author-date",
+        Some("note") => "chicago-notes",
+        _ => "ieee",
+    }
+}
+
+/// The title of a CSL file (`<title>…</title>` of its `<info>`).
+pub fn csl_title(xml: &str) -> Option<String> {
+    let start = xml.find("<title>")? + "<title>".len();
+    let end = start + xml[start..].find("</title>")?;
+    let title = xml[start..end].trim().replace("&amp;", "&");
+    (!title.is_empty()).then_some(title)
+}
+
+/// The style of [`STYLES`] that stands for `style`: itself, or for a CSL
+/// file of `typst_dir` the nearest one (`ieee` when it cannot be read).
+pub fn nearest_style(style: &str, typst_dir: &std::path::Path) -> String {
+    if !is_csl_file(style) {
+        return style.to_string();
+    }
+    std::fs::read_to_string(typst_dir.join(style)).map_or("ieee", |xml| csl_nearest(&xml)).to_string()
+}
+
 /// The entry keys of a BibTeX file (`@article{key, ...`), or of a
 /// Hayagriva YAML file (top-level `key:` lines), in file order.
 pub fn bib_keys(text: &str) -> Vec<String> {
@@ -236,6 +274,18 @@ impl Deck {
 mod tests {
     use super::*;
     use crate::model::*;
+
+    #[test]
+    fn csl_files_are_read_for_their_kind_and_title() {
+        let jfm = "<style><info><title>Journal of Fluid Mechanics &amp; Co</title><category citation-format=\"author-date\"/></info></style>";
+        assert!(is_csl_file("jfm.CSL") && !is_csl_file("apa"));
+        assert_eq!(csl_nearest(jfm), "chicago-author-date");
+        assert_eq!(csl_nearest("<category citation-format='numeric'/>"), "ieee");
+        assert_eq!(csl_nearest("<category citation-format=\"note\"/>"), "chicago-notes");
+        assert_eq!(csl_title(jfm).as_deref(), Some("Journal of Fluid Mechanics & Co"));
+        assert_eq!(nearest_style("mla", std::path::Path::new("/nowhere")), "mla");
+        assert_eq!(nearest_style("x.csl", std::path::Path::new("/nowhere")), "ieee");
+    }
 
     #[test]
     fn keys_of_bibtex_and_yaml() {

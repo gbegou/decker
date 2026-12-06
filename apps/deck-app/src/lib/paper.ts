@@ -136,7 +136,7 @@ export interface PaperView {
   typst_files: string[];
   template_error?: string | null;
   bibliography: { file: string; style: string } | null;
-  /** The citation styles: their Typst name and what to call them. */
+  /** The citation styles: their Typst name (or CSL file of `typst/`) and what to call them. */
   styles: [string, string][];
   caret: Pos | null;
   anchor: Pos | null;
@@ -299,6 +299,8 @@ export const paper = {
   addTemplate: (path: string) => invoke<number>("paper_add_template", { path }),
   /** `null` drops the bibliography (its file stays). */
   citationStyle: (style: string | null) => invoke<void>("paper_citation_style", { style }),
+  /** Copies a CSL file into the document's `typst/` and cites with it; its title. */
+  addCitationStyle: (path: string) => invoke<string>("paper_add_citation_style", { path }),
   bibPut: (old: string | null, entry: BibEntry) => invoke<void>("paper_bib_put", { old, entry }),
   bibDrop: (key: string) => invoke<void>("paper_bib_remove", { key }),
   bibMerge: (text: string) => invoke<string[]>("paper_bib_merge", { text }),

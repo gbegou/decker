@@ -834,6 +834,18 @@ class Scholarly(PaperTest):
         p.s.call("paper_bib_merge", {"text": "@book{doe, title={Tanks}, author={Doe, Jo}, year={1999}}"})
         self.assertEqual(p.view()["keys"], ["doe"])
         self.assertTrue((self.dir / "typst" / "references.bib").read_text().startswith("@book{doe"))
+        # A journal's CSL style, copied into typst/ and offered by its title.
+        csl = Path(self.tmp.name) / "waves.csl"
+        csl.write_text('<?xml version="1.0"?><style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">'
+                       '<info><title>Journal of Waves</title><id>w</id><updated>2020-01-01T00:00:00+00:00</updated></info>'
+                       '<citation><layout><text variable="citation-number"/></layout></citation>'
+                       '<bibliography><layout><text variable="title"/></layout></bibliography></style>')
+        self.assertEqual(p.s.call("paper_add_citation_style", {"path": str(csl)}), "Journal of Waves")
+        view = p.view()
+        self.assertEqual(view["bibliography"]["style"], "waves.csl")
+        self.assertIn(["waves.csl", "Journal of Waves (waves.csl)"], view["styles"])
+        self.assertTrue((self.dir / "typst" / "waves.csl").is_file())
+        self.assertEqual(view["errors"], [])
 
     def test_notations(self):
         p = self.p

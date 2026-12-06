@@ -265,3 +265,36 @@ fn a_document_written_for_pandoc() {
     });
     assert!(raw.iter().any(|(t, _)| t == "#pagebreak()"), "{raw:?}");
 }
+
+/// A journal's CSL file: Typst reads it, pandoc is given it (and gives it
+/// back), LaTeX and Word cite as the nearest built-in style does.
+#[test]
+fn a_csl_style_goes_to_pandoc_and_comes_back() {
+    let dir = folder("csl");
+    std::fs::create_dir_all(dir.join("typst")).unwrap();
+    std::fs::write(dir.join("typst/refs.bib"), "@article{smith2020, title={T}, author={Smith, A.}, year={2020}}\n")
+        .unwrap();
+    std::fs::write(
+        dir.join("typst/jfm.csl"),
+        "<style><info><title>JFM</title><category citation-format=\"author-date\"/></info></style>",
+    )
+    .unwrap();
+    let mut paper = Paper {
+        bibliography: Some(deck_core::cite::Bibliography { file: "refs.bib".into(), style: "jfm.csl".into() }),
+        ..Paper::default()
+    };
+    paper.paragraph("As @smith2020 shows.");
+    let out = dir.join("pandoc");
+    let export = crate::paper_pandoc::export_pandoc(&paper, &dir, &out).unwrap();
+    assert!(export.files.contains(&"jfm.csl".to_string()), "{:?}", export.files);
+    let md = std::fs::read_to_string(out.join("paper.md")).unwrap();
+    assert!(md.contains("csl: \"jfm.csl\"\n"), "{md}");
+    let back = read_pandoc(&md, &out).unwrap();
+    assert_eq!(back.paper.bibliography.as_ref().map(|b| b.style.as_str()), Some("jfm.csl"));
+    assert!(back.files.iter().any(|(name, _)| name == "typst/jfm.csl"), "{:?}", back.files);
+    let latex = crate::paper_latex::export_latex(&paper, &dir, &dir.join("latex")).unwrap();
+    assert!(latex.warnings.iter().any(|w| w.contains("BibTeX does not read CSL")), "{:?}", latex.warnings);
+    let tex = std::fs::read_to_string(dir.join("latex/main.tex")).unwrap();
+    assert!(tex.contains("\\citep{smith2020}") && tex.contains("plainnat"), "{tex}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

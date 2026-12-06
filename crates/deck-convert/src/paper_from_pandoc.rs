@@ -74,6 +74,20 @@ pub fn read_pandoc(source: &str, dir: &Path) -> Result<LatexImport, String> {
     }
     import.paper.layout = layout;
     authors(&meta, &mut import.paper.meta);
+    // A CSL file of one's own: the citation style.
+    if let Some(csl) = meta.get("csl").map(Yaml::text).map(|t| t.trim().to_string()).filter(|t| !t.is_empty()) {
+        let path = dir.join(&csl);
+        let name = Path::new(&csl).file_name().unwrap_or_default().to_string_lossy().into_owned();
+        match (path.is_file(), import.paper.bibliography.as_mut()) {
+            (true, Some(bibliography)) if deck_core::cite::is_csl_file(&name) => {
+                import.files.push((format!("typst/{name}"), path));
+                bibliography.style = name;
+            }
+            (true, Some(_)) => import.warnings.push(format!("csl {csl}: not a .csl file: the style is IEEE's")),
+            (false, _) => import.warnings.push(format!("csl {csl}: not found: the style is IEEE's")),
+            (true, None) => {}
+        }
+    }
     if let Some(date) = meta.get("date") {
         import.paper.meta.date = date.text().trim().to_string();
     }

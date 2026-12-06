@@ -361,7 +361,8 @@ pub struct PaperView {
     keys: Vec<String>,
     /// The bibliography's file and citation style, and the styles there are.
     bibliography: Option<deck_core::cite::Bibliography>,
-    styles: Vec<(&'static str, &'static str)>,
+    /// Typst's, then the CSL files of the folder's `typst/` (by title).
+    styles: Vec<(String, String)>,
     words: usize,
     warnings: Vec<String>,
     /// The Typst files of `typst/` a template may be, and why the
@@ -1532,7 +1533,7 @@ impl PaperState {
             labels: paper.labels().into_iter().map(str::to_string).collect(),
             keys: names.bib_keys,
             bibliography: paper.bibliography.clone(),
-            styles: deck_core::cite::STYLES.to_vec(),
+            styles: self.citation_styles(),
             words,
             warnings: self.warnings.clone(),
             typst_files: self.typst_files(),
@@ -1775,6 +1776,56 @@ impl PaperState {
         paper.bibliography = Some(deck_core::cite::Bibliography { file: name, style });
         self.reload_engine();
         Ok(keys.len())
+    }
+
+    /// The citation styles there are: Typst's, then the CSL files of the
+    /// folder's `typst/`, called by their title.
+    pub fn citation_styles(&self) -> Vec<(String, String)> {
+        let mut styles: Vec<(String, String)> =
+            deck_core::cite::STYLES.iter().map(|(id, label)| (id.to_string(), label.to_string())).collect();
+        let mut files: Vec<(String, String)> = std::fs::read_dir(self.dir().join("typst"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| deck_core::cite::is_csl_file(n))
+            .map(|name| {
+                let title = std::fs::read_to_string(self.dir().join("typst").join(&name))
+                    .ok()
+                    .and_then(|xml| deck_core::cite::csl_title(&xml));
+                let label = title.map_or_else(|| name.clone(), |t| format!("{t} ({name})"));
+                (name, label)
+            })
+            .collect();
+        files.sort();
+        styles.extend(files);
+        styles
+    }
+
+    /// Copies a CSL style (a journal's, from the Zotero style repository)
+    /// into the folder's `typst/` and cites with it. Returns its title.
+    pub fn add_citation_style(&mut self, path: &Path) -> Result<String, String> {
+        let xml = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        if !xml.contains("<style") || !xml.contains("purl.org/net/xbiblio/csl") {
+            return Err(format!("{} is not a CSL style (a .csl file of citationstyles.org)", path.display()));
+        }
+        if xml.contains("<link") && xml.contains("rel=\"independent-parent\"") && !xml.contains("<citation") {
+            return Err(format!(
+                "{} is a dependent style: it only names its parent; take the parent style's .csl file",
+                path.display()
+            ));
+        }
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).ok_or("not a file")?;
+        let name = if deck_core::cite::is_csl_file(&name) { name } else { format!("{name}.csl") };
+        let dir = self.dir().join("typst");
+        std::fs::create_dir_all(&dir).map_err(err)?;
+        if path.parent() != Some(dir.as_path()) {
+            std::fs::write(dir.join(&name), &xml).map_err(err)?;
+        }
+        self.checkpoint("", false);
+        self.paper()?.bibliography.as_mut().ok_or("no bibliography yet")?.style = name.clone();
+        self.reload_engine();
+        Ok(deck_core::cite::csl_title(&xml).unwrap_or(name))
     }
 
     /// The Typst files of the folder's `typst/` that may be templates.
@@ -2545,6 +2596,11 @@ pub fn paper_import_bibliography(state: Shared, path: String) -> Result<usize, S
 }
 
 #[tauri::command]
+pub fn paper_add_citation_style(state: Shared, path: String) -> Result<String, String> {
+    state.lock().map_err(err)?.add_citation_style(Path::new(&path))
+}
+
+#[tauri::command]
 pub fn paper_add_template(app: AppHandle, state: Shared, path: String) -> Result<usize, String> {
     let copied = state.lock().map_err(err)?.add_template(Path::new(&path))?;
     emit(&app);
@@ -2775,6 +2831,23 @@ mod tests {
         assert_eq!(s.view(&[], true).keys, ["smith"]);
         s.set_citation_style(Some("apa".into())).unwrap();
         assert_eq!(s.paper.as_ref().unwrap().bibliography.as_ref().unwrap().style, "apa");
+        // A journal's CSL style, copied into `typst/` and offered by its title.
+        let csl = s.dir().join("journal-of-waves.csl");
+        std::fs::write(
+            &csl,
+            "<?xml version=\"1.0\"?><style xmlns=\"http://purl.org/net/xbiblio/csl\" class=\"in-text\" version=\"1.0\"><info><title>Journal of Waves</title><id>w</id><updated>2020-01-01T00:00:00+00:00</updated></info><citation><layout><text variable=\"citation-number\"/></layout></citation><bibliography><layout><text variable=\"title\"/></layout></bibliography></style>",
+        )
+        .unwrap();
+        assert_eq!(s.add_citation_style(&csl).unwrap(), "Journal of Waves");
+        assert_eq!(s.paper.as_ref().unwrap().bibliography.as_ref().unwrap().style, "journal-of-waves.csl");
+        let view = s.view(&[], true);
+        assert!(view
+            .styles
+            .contains(&("journal-of-waves.csl".into(), "Journal of Waves (journal-of-waves.csl)".into())));
+        assert_eq!(view.errors.len(), 0, "{:?}", view.errors);
+        let other = s.dir().join("notes.txt");
+        std::fs::write(&other, "not a style").unwrap();
+        assert!(s.add_citation_style(&other).is_err());
         s.bib_remove("smith").unwrap();
         assert!(s.view(&[], true).keys.is_empty());
     }

@@ -37,7 +37,7 @@ Done so far (see [Written documents](papers.md)): the Markdown file, typesetting
 positions (a 30-page document is retypeset in about 70 ms after a keystroke), the editor (a
 page view to type in, block styles, equations, figures (with panels, as subfigures), tables with aligned columns, column widths and merged cells, footnotes, the title
 block, theorems and proofs, code listings, the bibliography and notation managers, find and replace, spell checking, tables of contents, comments, links, line numbers, a word count, page breaks, underline, strikethrough, superscripts, subscripts and small capitals, copy and paste with formatting (to and from Word and browsers), completion of `@` names, layouts, undo, the outline), the PDF, the LaTeX export with converted formulas, the Typst project
-export, the Word export with editable equations, the export for pandoc, layouts to and from LaTeX and Typst (with the names and numbering of figures and tables a journal asks for, and numbering within sections as theses and reports have it). Pandoc Markdown is imported too (metadata, crossref labels, citations, raw Typst).
+export, the Word export with editable equations, the export for pandoc, layouts to and from LaTeX and Typst (with the names and numbering of figures and tables a journal asks for, and numbering within sections as theses and reports have it). Pandoc Markdown is imported too (metadata, crossref labels, citations, raw Typst). A journal's CSL citation style can be added from its file.
 
 Drawings are made and edited from the document, with the tools of the slides.
 

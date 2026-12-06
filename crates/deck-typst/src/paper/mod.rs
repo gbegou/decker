@@ -1075,7 +1075,12 @@ fn build(
             w.out.push_str(&format!(
                 "#bibliography({}, style: {})\n",
                 string(&format!("/{}", bib.file)),
-                string(&bib.style)
+                // A CSL file of one's own is read from the `typst/` folder.
+                if deck_core::cite::is_csl_file(&bib.style) {
+                    string(&format!("/{}", bib.style))
+                } else {
+                    string(&bib.style)
+                }
             ));
         }
     }
@@ -2698,6 +2703,24 @@ mod tests {
         let at = paper.blocks[1].text().find("@smith2020").unwrap();
         let width = b.caret(at + 1).unwrap().x - b.caret(at).unwrap().x;
         assert!((10.0..25.0).contains(&width), "{width}");
+        // A journal's own CSL file of the `typst/` folder.
+        std::fs::write(
+            dir.join("typst/journal.csl"),
+            r#"<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><title>Journal</title><id>journal</id><updated>2020-01-01T00:00:00+00:00</updated><category citation-format="numeric"/></info>
+  <citation><layout prefix="«" suffix="»"><text variable="citation-number"/></layout></citation>
+  <bibliography><layout><text variable="title"/></layout></bibliography>
+</style>
+"#,
+        )
+        .unwrap();
+        paper.bibliography.as_mut().unwrap().style = "journal.csl".into();
+        let engine = Engine::for_deck_with(&dir, Some(set.to_typst_files("en")));
+        assert!(engine.paper_source(&paper).contains("style: \"/journal.csl\")"));
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("as «1» says"), "{shown}");
+        paper.bibliography.as_mut().unwrap().style = "ieee".into();
         // Nothing cited: no bibliography. No notation module: no import.
         paper.blocks.pop();
         assert!(!engine.paper_source(&paper).contains("#bibliography("));

@@ -57,6 +57,9 @@ pub struct Sources {
     /// For a figure's `src`, the file `\includegraphics` reads (relative to
     /// the main file), or why there is none.
     pub figures: HashMap<String, Result<String, String>>,
+    /// The citation style of `deck_core::cite::STYLES` nearest to a CSL
+    /// file's; `None` to cite with the bibliography's own.
+    pub style: Option<String>,
 }
 
 /// The LaTeX source of a formula in Typst math syntax. The one place the
@@ -95,6 +98,14 @@ pub fn export_latex(paper: &Paper, paper_dir: &Path, out_dir: &Path) -> Result<L
     let mut sources = Sources::default();
 
     if let Some(bib) = &paper.bibliography {
+        if deck_core::cite::is_csl_file(&bib.style) {
+            let nearest = deck_core::cite::nearest_style(&bib.style, &paper_dir.join("typst"));
+            export.warnings.push(format!(
+                "citation style {}: BibTeX does not read CSL: cited as {nearest} is, give the journal's .bst in the layout's preamble",
+                bib.style
+            ));
+            sources.style = Some(nearest);
+        }
         let path = paper_dir.join("typst").join(&bib.file);
         match std::fs::read_to_string(&path) {
             Err(e) => export.warnings.push(format!("bibliography {}: {e}: its citations stay as text", bib.file)),
@@ -193,7 +204,7 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
     let class_name = paper.layout.latex_class.as_ref().map(|c| c.name.as_str()).unwrap_or("");
     let class_options = paper.layout.latex_class.as_ref().map(|c| c.options.as_slice()).unwrap_or(&[]);
     let class = class_named(class_name, class_options);
-    let style = paper.bibliography.as_ref().map(|b| b.style.as_str()).unwrap_or("");
+    let style = sources.style.as_deref().or(paper.bibliography.as_ref().map(|b| b.style.as_str())).unwrap_or("");
     let mut labels = HashMap::new();
     let appendices = paper.appendix_start().unwrap_or(usize::MAX);
     for (index, block) in paper.blocks.iter().enumerate() {

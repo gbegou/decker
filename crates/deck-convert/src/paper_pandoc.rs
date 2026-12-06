@@ -34,6 +34,8 @@ pub struct PandocExport {
 pub struct Sources {
     /// The bibliography's file in the output folder.
     pub bibliography: Option<String>,
+    /// The CSL file of the citation style in the output folder.
+    pub csl: Option<String>,
     pub bib_keys: Vec<String>,
     /// The notations, in the language of the texts.
     pub notations: Option<(NotationSet, String)>,
@@ -64,6 +66,19 @@ pub fn export_pandoc(paper: &Paper, paper_dir: &Path, out_dir: &Path) -> Result<
                 write(&name, text.as_bytes())?;
                 export.files.push(name.clone());
                 sources.bibliography = Some(name);
+            }
+        }
+        // A CSL file of one's own is pandoc's `csl`; Typst's built-in
+        // styles have no file to give.
+        if deck_core::cite::is_csl_file(&bib.style) {
+            match std::fs::read(paper_dir.join("typst").join(&bib.style)) {
+                Ok(bytes) => {
+                    let name = Path::new(&bib.style).file_name().unwrap_or_default().to_string_lossy().into_owned();
+                    write(&name, &bytes)?;
+                    export.files.push(name.clone());
+                    sources.csl = Some(name);
+                }
+                Err(e) => export.warnings.push(format!("citation style {}: {e}", bib.style)),
             }
         }
     }
@@ -186,6 +201,9 @@ impl Writer<'_> {
         }
         if let Some(file) = &self.sources.bibliography {
             let _ = writeln!(out, "bibliography: {}", yaml_string(file));
+            if let Some(csl) = &self.sources.csl {
+                let _ = writeln!(out, "csl: {}", yaml_string(csl));
+            }
             out += "link-citations: true\n";
         }
         if self.paper.layout.heading_numbers {

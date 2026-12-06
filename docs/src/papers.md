@@ -147,7 +147,9 @@ paragraphs, come back as listings.
 
 The **Document** tab holds the title block (title, authors and their affiliations, abstract,
 keywords, date, language) and the bibliography: **New bibliography** or **Import…** (a
-`.bib` file, copied into the document's `typst/` folder), the citation style, and **Edit
+`.bib` file, copied into the document's `typst/` folder), the citation style (one of
+Typst's, or a journal's own: **Style from a CSL file…** copies a `.csl` file, such as those
+of the Zotero style repository, into `typst/`, and the list calls it by its title), and **Edit
 bibliography…**, the same [manager](citations.md) as in a deck (search, add, edit, paste
 BibTeX, **Cite** types the key at the caret). Below it, the **Notations**: **New notations**
 or **Import…** (a `.toml` file, copied as the document's `notations.toml`), the list of the
@@ -698,7 +700,8 @@ writes a folder of standard [pandoc](https://pandoc.org) Markdown instead:
   `{#sec:…}`, `{#eq:…}`, `{#fig:…}`, `{#tab:…}`, with references as `@fig:wave`;
 - the pictures, and the drawings and Typst figures drawn as SVG; a figure of panels is a
   div of pictures followed by its caption, as pandoc-crossref reads subfigures;
-- the bibliography, named in the metadata for `--citeproc`.
+- the bibliography, named in the metadata for `--citeproc`, with the CSL file of the citation
+  style when it is one of the document's (`csl:`; the import reads it back).
 
 Acronyms are written long (short) the first time and short after; character styles become
 `**bold**`, `*italic*`, `~~struck~~`, `^super^`, `~sub~`, `[underlined]{.underline}` and
@@ -741,7 +744,7 @@ as unresolved citations.
   reference takes it whole, and a comment whose words are no longer in the text is left out
   (the warnings count them);
 - **citations** are written as text (numbers or author–year, after the bibliography
-  style), linked to the list of works cited at the end. Each is also a citation field of the
+  style; a CSL style's kind is read from its file), linked to the list of works cited at the end. Each is also a citation field of the
   kind Zotero and Mendeley write, holding the data of its works: their Word plugins see the
   citations (as works of the document, not of your library), and decker's Word import
   reads them back with their keys;
@@ -799,7 +802,9 @@ Typst's, close to it but not the same.
 - **References** are `\ref` with their name (`Section~\ref{…}`, `Appendix~\ref{…}` after
   `\appendix`), `\eqref` for equations;
   citations are `\cite`, or natbib's `\citep` where the class or the style wants it
-  (author–date styles such as APA).
+  (author–date styles such as APA). BibTeX does not read a CSL style: the export cites as the
+  built-in style of the same kind (numbers or author–date) and says so; give the journal's
+  `.bst` in the layout's preamble.
 - **Figures**: PNG, JPEG, PDF and EPS pictures are copied; SVG pictures, Typst figures and
   drawings made with decker are converted to PDF (by a `deck-convert` built with Typst).
   The panels of a figure are `subfigure`s of the subcaption package.
