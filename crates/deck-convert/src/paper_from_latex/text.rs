@@ -649,6 +649,19 @@ const REFERRED: &[&str] = &[
 
 /// Removes the word a reference follows (`Fig.~`, `equation (`), which
 /// the reference prints; whether a parenthesis was removed with it.
+/// Takes off the word *page* (or *p.*) the text ends with, before a
+/// page reference.
+fn drop_page_word(out: &mut [Run]) {
+    let Some(last) = out.last_mut() else { return };
+    let text = last.text.trim_end_matches([' ', '\u{a0}']);
+    let word_at = text.rfind(|c: char| c.is_whitespace() || c == '(').map_or(0, |at| at + 1);
+    let word = text[word_at..].trim_end_matches('.').to_lowercase();
+    let pages = ["page", "p", "pp", "seite", "s", "página", "pagina", "sida", "side", "strona", "страница", "стр"];
+    if pages.contains(&word.as_str()) {
+        last.text.truncate(word_at);
+    }
+}
+
 fn drop_referred(out: &mut [Run], closes: bool) -> bool {
     let Some(last) = out.last_mut() else { return false };
     let text = last.text.trim_end_matches([' ', '\u{a0}']);
@@ -1049,7 +1062,21 @@ impl Reader<'_> {
                 *italic = true;
                 spaces(s.at)
             }
-            "ref" | "eqref" | "autoref" | "cref" | "Cref" | "pageref" | "subref" | "vref" | "nameref" => {
+            // `page~\pageref{fig:a}`: the page of the block, `@fig:a[page]`.
+            "pageref" => {
+                let Some(labels) = s.group() else { return after };
+                drop_page_word(out);
+                let names: Vec<String> = labels
+                    .split(',')
+                    .map(super::text::label)
+                    .filter(|l| !l.is_empty())
+                    .map(|l| format!("@{l}[page]"))
+                    .collect();
+                before_name(out, b, it);
+                put(out, &names.join(", "), b, it);
+                s.at
+            }
+            "ref" | "eqref" | "autoref" | "cref" | "Cref" | "subref" | "vref" | "nameref" => {
                 let Some(labels) = s.group() else { return after };
                 let closes = text[s.at..].starts_with(')');
                 let paren = drop_referred(out, closes);

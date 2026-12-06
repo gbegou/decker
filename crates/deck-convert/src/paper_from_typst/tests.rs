@@ -285,3 +285,16 @@ fn landscape_pages_come_back_from_typst() {
     let back = read_typst(&main, &out).unwrap();
     assert_eq!(crate::paper_latex::tests::turned(&back.paper), crate::paper_latex::tests::turned(&paper));
 }
+
+/// A reference to a page comes back from decker's Typst project.
+#[cfg(feature = "typst")]
+#[test]
+fn references_to_pages_come_back_from_typst() {
+    let paper = crate::paper_latex::tests::page_references();
+    let (dir, out) = crate::paper_latex::tests::folders("typst-pages");
+    deck_typst::Engine::for_deck(&dir).export_paper_project(&paper, &out).unwrap();
+    let main = std::fs::read_to_string(out.join("main.typ")).unwrap();
+    assert!(main.contains("form: \"page\""), "{main}");
+    let back = read_typst(&main, &out).unwrap();
+    assert_eq!(back.paper.blocks[0].text(), "See @tab:far, on @tab:far[page].");
+}

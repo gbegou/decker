@@ -692,6 +692,11 @@ impl Writer<'_> {
                     self.cited = true;
                     keys.push(name);
                 }
+                // `@fig:a[page]`: the page it is on.
+                (Target::Block(_), Some((_, word))) if deck_core::cite::is_page(word) => {
+                    let word = deck_core::cite::page_word(&self.paper.meta.language);
+                    let _ = write!(out, "{word}~\\pageref{{{}}}", label_name(name));
+                }
                 (Target::Block(to), Some((_, word))) => {
                     let number = if matches!(to, Referred::Equation) { "eqref" } else { "ref" };
                     let word = escape(word);

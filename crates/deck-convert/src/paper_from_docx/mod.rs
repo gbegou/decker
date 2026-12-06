@@ -1713,6 +1713,11 @@ impl<'p> Reader<'p> {
                 let target = instruction.split_whitespace().nth(1).unwrap_or("").to_string();
                 vec![Run::plain(format!("{OPEN}R{target}{SHOWN}{shown}{CLOSE}"))]
             }
+            // The page of a bookmark.
+            "PAGEREF" => {
+                let target = instruction.split_whitespace().nth(1).unwrap_or("").to_string();
+                vec![Run::plain(format!("{OPEN}P{target}{SHOWN}{shown}{CLOSE}"))]
+            }
             "ADDIN" if instruction.contains("CSL_CITATION") => match cite::csl_citation(&instruction) {
                 Some(items) => self.cite(items, &shown),
                 None => field.shown,
@@ -1861,7 +1866,7 @@ impl<'p> Reader<'p> {
                 let mut rest = text;
                 while let Some(at) = rest.find(OPEN) {
                     let after = &rest[at + OPEN.len_utf8()..];
-                    if let Some(name) = after.strip_prefix('R') {
+                    if let Some(name) = after.strip_prefix('R').or_else(|| after.strip_prefix('P')) {
                         let end = name.find(SHOWN).unwrap_or(name.len());
                         referred.insert(name[..end].to_string());
                     }
@@ -2224,9 +2229,19 @@ fn resolve(text: &str, labels: &HashMap<String, String>, kinds: &HashMap<String,
             out.push_str(&format!("{OPEN}@{key}{CLOSE}"));
             continue;
         }
+        let page = inner.starts_with('P');
         let inner = &inner[1..];
         let (name, shown) = inner.split_once(SHOWN).unwrap_or((inner, ""));
         match labels.get(name) {
+            // "page 3": the word goes, the reference prints it.
+            Some(label) if page => {
+                let trimmed = before.trim_end_matches([' ', '\u{a0}']);
+                let word_at = trimmed.rfind(|c: char| c.is_whitespace() || c == '(').map_or(0, |at| at + 1);
+                let word = trimmed[word_at..].trim_end_matches('.').to_lowercase();
+                let pages = ["page", "p", "pp", "seite", "s", "página", "pagina", "sida", "side", "strona", "страница"];
+                out.push_str(if pages.contains(&word.as_str()) { &trimmed[..word_at] } else { before });
+                out.push_str(&format!("@{label}[page]"));
+            }
             Some(label) => {
                 // "see Figure 2": the word goes, Typst writes it.
                 let mut before = before.to_string();

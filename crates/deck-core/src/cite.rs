@@ -133,6 +133,26 @@ pub fn supplement(text: &str, end: usize) -> Option<(usize, &str)> {
     Some((end + 1 + close + 1, inner))
 }
 
+/// Whether the supplement of a reference asks for the page the block is
+/// on, `@fig:tank[page]`, which prints *page 3*.
+pub fn is_page(supplement: &str) -> bool {
+    supplement.trim() == "page"
+}
+
+/// The word before the number of a page, in a language: *page 3*.
+pub fn page_word(language: &str) -> &'static str {
+    match language.split(['-', '_']).next().unwrap_or("") {
+        "de" => "Seite",
+        "es" | "pt" => "página",
+        "it" | "nl" => "pagina",
+        "sv" => "sida",
+        "da" | "nb" | "nn" => "side",
+        "pl" => "strona",
+        "ru" => "страница",
+        _ => "page",
+    }
+}
+
 /// Characters a citation key may hold after `@`.
 fn key_char(c: char) -> bool {
     c.is_alphanumeric() || "_-:./".contains(c)

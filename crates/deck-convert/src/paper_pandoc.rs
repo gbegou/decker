@@ -728,6 +728,12 @@ impl Writer<'_> {
                     });
                 let label = crossref_label(&name, kind.unwrap_or("sec"));
                 match deck_core::cite::supplement(text, end) {
+                    // The page: pandoc has none, the reference stays.
+                    Some((after, word)) if deck_core::cite::is_page(word) => {
+                        at = after;
+                        self.warn_once("page", "references to pages are not exported for pandoc, which has no pages: they refer to the blocks");
+                        let _ = write!(out, "@{label}");
+                    }
                     // Another word, or none: pandoc-crossref's number alone after it.
                     Some((after, word)) => {
                         at = after;

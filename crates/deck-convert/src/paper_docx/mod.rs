@@ -154,6 +154,8 @@ struct Picture {
 struct Writer<'a> {
     paper: &'a Paper,
     dir: &'a Path,
+    /// The text refers to the pages of blocks: Word fills them in.
+    page_refs: bool,
     words: Words,
     notations: Option<NotationSet>,
     /// The language of the notations' texts (the document's unless it says another).
@@ -309,10 +311,11 @@ pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxEx
         _ => String::new(),
     };
 
-    // Word fills a table of contents when it opens the file, asking first.
+    // Word fills a table of contents and the pages referred to when it
+    // opens the file, asking first.
     let contents =
         paper.blocks.iter().any(|b| matches!(&b.kind, BlockKind::Raw { typst, .. } if contents_list(typst).is_some()));
-    let mut settings = if contents {
+    let mut settings = if contents || writer.page_refs {
         parts::SETTINGS.replace("<w:updateFields w:val=\"false\"/>", "<w:updateFields w:val=\"true\"/>")
     } else {
         parts::SETTINGS.to_string()
@@ -403,6 +406,7 @@ impl<'a> Writer<'a> {
         let mut writer = Self {
             paper,
             dir,
+            page_refs: false,
             words: {
                 // The layout may name figures and tables otherwise ("Fig.").
                 let mut words = words(&paper.meta.language);
@@ -855,7 +859,15 @@ impl<'a> Writer<'a> {
             at = end;
             i += 1;
             let supplement = deck_core::cite::supplement(text, end);
-            if let (Some(target), Some((after, word))) = (self.labels.get(&name).cloned(), supplement) {
+            let page = supplement.filter(|(_, word)| deck_core::cite::is_page(word));
+            if let (Some(target), Some((after, _))) = (self.labels.get(&name).cloned(), page) {
+                // `@fig:a[page]`: the page of its bookmark, which Word fills in.
+                at = after;
+                self.page_refs = true;
+                let word = deck_core::cite::page_word(&self.paper.meta.language);
+                out += &Self::text(&format!("{word}\u{a0}"), properties);
+                out += &Self::field(&format!("PAGEREF {} \\h", target.bookmark), "?", properties);
+            } else if let (Some(target), Some((after, word))) = (self.labels.get(&name).cloned(), supplement) {
                 // Another word, or none: the number, linked to the block.
                 at = after;
                 if !word.is_empty() {

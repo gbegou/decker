@@ -342,6 +342,34 @@ fn landscape_pages_are_pdflscape_s() {
     );
 }
 
+/// A document that refers to the page of a table, after a page break.
+pub fn page_references() -> Paper {
+    let mut paper = Paper::default();
+    paper.paragraph("See @tab:far, on @tab:far[page].");
+    paper.push(deck_core::paper::page_break());
+    let cell = |t: &str| vec![Run::plain(t)];
+    paper.push(BlockKind::Table {
+        rows: vec![vec![cell("a"), cell("b")]],
+        header: true,
+        align: vec![],
+        spans: vec![],
+        widths: vec![],
+        caption: vec![Run::plain("Far.")],
+        label: "tab:far".into(),
+        landscape: false,
+    });
+    paper
+}
+
+#[test]
+fn references_to_pages_are_pagerefs() {
+    let paper = page_references();
+    let tex = main_tex(&paper, &Sources::default()).0;
+    assert!(tex.contains("on page~\\pageref{tab:far}."), "{tex}");
+    let back = crate::paper_from_latex::read_latex(&tex, std::path::Path::new("/nowhere")).unwrap().paper;
+    assert_eq!(back.blocks[0].text(), "See @tab:far, on @tab:far[page].");
+}
+
 /// A document with quotations: two paragraphs of one, with italics, and
 /// a short one.
 pub fn quotations() -> Paper {
@@ -1134,6 +1162,14 @@ fn the_article_compiles_with_pdflatex() {
         run("pdflatex", &latex, &appendices).unwrap_or_else(|log| panic!("pdflatex fails on appendices:\n{log}"));
     }
     let log = std::fs::read_to_string(appendices.join("main.log")).unwrap();
+    assert!(!log.contains("undefined"), "{log}");
+
+    let pages = out.with_file_name("pages");
+    export_latex(&page_references(), &dir, &pages).unwrap();
+    for _ in 0..2 {
+        run("pdflatex", &latex, &pages).unwrap_or_else(|log| panic!("pdflatex fails on page references:\n{log}"));
+    }
+    let log = std::fs::read_to_string(pages.join("main.log")).unwrap();
     assert!(!log.contains("undefined"), "{log}");
 
     let turned = out.with_file_name("landscape");

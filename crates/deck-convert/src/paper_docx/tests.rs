@@ -352,6 +352,20 @@ fn the_front_matter_is_a_section_numbered_in_roman_numerals() {
 }
 
 #[test]
+fn references_to_pages_are_pageref_fields() {
+    let paper = crate::paper_latex::tests::page_references();
+    let (parts, _) = exported(&paper, "pages");
+    let document = text(&parts, "word/document.xml");
+    assert!(document.contains("PAGEREF "), "{document}");
+    assert!(text(&parts, "word/settings.xml").contains("<w:updateFields w:val=\"true\"/>"));
+    let (dir, _) = folders("docx-pages-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
+    assert_eq!(back.blocks[0].text(), "See @tab:far, on @tab:far[page].");
+}
+
+#[test]
 fn landscape_pages_are_sections_of_their_own() {
     let paper = crate::paper_latex::tests::sideways();
     let (parts, _) = exported(&paper, "sideways");

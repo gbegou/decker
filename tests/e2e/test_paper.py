@@ -187,6 +187,20 @@ class Writing(PaperTest):
         blocks = p.blocks()
         self.assertEqual((len(blocks), blocks[table + 1]["kind"], self.text(table + 1)), (count + 1, "paragraph", "After."))
 
+    def test_a_reference_to_the_page_of_a_table(self):
+        p = self.p
+        para = self.index("paragraph")
+        text = self.text(para)
+        p.click_text(para, len(text) - 1)
+        p.keys(END)
+        p.type(" See @tab:speeds[page].")
+        p.settle(1.5)
+        self.assertTrue(self.text(para).endswith(" See @tab:speeds[page]."))
+        self.assertEqual(p.view()["errors"], [])
+        p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
+        main = (self.dir / "latex" / "main.tex").read_text()
+        self.assertIn("See page~\\pageref{tab:speeds}.", main)
+
     def test_a_wide_table_goes_on_a_landscape_page(self):
         p = self.p
         table = self.index("table")

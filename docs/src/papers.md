@@ -631,7 +631,11 @@ closed, is an error.
   (*[1, p. 12]*; `\cite[p.~12]{smith2020}` in LaTeX, `[@smith2020, p. 12]` for pandoc, the
   locator of the Zotero field in Word, read back by the imports); `@fig:tank[Fig.]` calls the
   figure *Fig. 2* in that place, and `@fig:tank[]` prints its number alone (*Figures 2 and 3*
-  as `Figures @fig:a[] and @fig:b[]`).
+  as `Figures @fig:a[] and @fig:b[]`). `@fig:tank[page]` prints the page the figure is on,
+  *page 7* (in the document's language), for a reference far from its block: Typst's
+  `ref(form: "page")`, `page~\pageref{fig:tank}` in LaTeX, a `PAGEREF` field in Word (which
+  Word fills in when it opens the file, asking first). pandoc has no pages: its export refers
+  to the figure instead, and says so. The imports read each back.
 - `^[A remark, with $x$ or @eq:one if needed.]` is a footnote: its number in the line, its
   text at the foot of the page (`\footnote{…}` in LaTeX). It stays within one style: making
   part of it bold cuts it.

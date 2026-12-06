@@ -334,7 +334,10 @@ impl<'a> Writer<'a> {
                 Some((after, text)) if !matches!(named, Some(Name::Acronym)) => (after, Some(text)),
                 _ => (end, None),
             };
+            // `@fig:a[page]`: the page it is on.
+            let page = matches!(named, Some(Name::Label)) && supplement.is_some_and(deck_core::cite::is_page);
             let supplement = match supplement {
+                _ if page => ", form: \"page\"".to_string(),
                 Some("") => ", supplement: none".to_string(),
                 Some(text) => format!(", supplement: {}", string(text)),
                 None => String::new(),
@@ -2835,6 +2838,28 @@ mod tests {
         let note = pages.block(paper.blocks[1].id).unwrap();
         assert_eq!(note.chars, "Mind the gap.".len());
         assert!(note.lines.iter().all(|l| !l.xs.is_empty()));
+    }
+
+    #[test]
+    fn a_reference_to_a_page_prints_its_number() {
+        let engine = Engine::new();
+        let mut paper = Paper::default();
+        paper.paragraph("See @tab:far, on @tab:far[page].");
+        paper.push(deck_core::paper::page_break());
+        let cell = |t: &str| vec![Run::plain(t)];
+        paper.push(BlockKind::Table {
+            rows: vec![vec![cell("a"), cell("b")]],
+            header: true,
+            align: vec![],
+            spans: vec![],
+            widths: vec![],
+            caption: vec![Run::plain("Far.")],
+            label: "tab:far".into(),
+            landscape: false,
+        });
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("See Table 1, on page 2."), "{shown}");
+        assert_eq!(engine.typeset_paper(&paper).unwrap().errors, vec![]);
     }
 
     #[test]

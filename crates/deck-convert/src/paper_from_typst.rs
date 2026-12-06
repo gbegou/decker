@@ -629,7 +629,19 @@ impl Reader {
             }
             "ref" => {
                 let key = positional.first().map(|e| label_name(*e)).unwrap_or_default();
-                out.push(style.run(format!("@{key}")));
+                // `form: "page"`: the page of the block.
+                let page = named(&args, "form").and_then(string).is_some_and(|f| f == "page");
+                let supplement = match named(&args, "supplement") {
+                    _ if page => "[page]".to_string(),
+                    Some(e) if src(e).trim() == "none" => "[]".to_string(),
+                    Some(e) => {
+                        let mut runs = vec![];
+                        self.call_body(&[e], &Style::default(), &mut runs);
+                        format!("[{}]", plain(&runs))
+                    }
+                    None => String::new(),
+                };
+                out.push(style.run(format!("@{key}{supplement}")));
             }
             _ => {
                 self.warn(format!("`#{name}` in the text: kept as its source"));
