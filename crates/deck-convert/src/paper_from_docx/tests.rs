@@ -220,6 +220,26 @@ fn typed_references_are_cited_by_their_numbers() {
 }
 
 #[test]
+fn an_author_year_list_is_cited_by_names_and_years() {
+    let body = [
+        p("", &r("Waves (Smith, 2020; Jones et al., 2021a) and tanks (Jones et al. 2021b), as Doe (2019) says.")),
+        p("Heading1", &r("References")),
+        p("", &r("Doe, C. (2019). More.")),
+        p("", &r("Jones, B., Li, X. (2021a). Tanks.")),
+        p("", &r("Jones, B., Wu, Y. (2021b). Basins.")),
+        p("", &r("Smith, A. (2020). Waves.")),
+    ]
+    .concat();
+    let path = docx("author-year", &body, &[]);
+    let import = read_docx(&path).unwrap();
+    let markdown = to_markdown(&import.paper);
+    assert!(markdown.contains("Waves @smith2020 @jones2021 and tanks @jones2021a, as Doe (2019) says."), "{markdown}");
+    assert_eq!(import.paper.bibliography.as_ref().unwrap().style, "apa");
+    assert!(import.warnings.iter().any(|w| w.starts_with("1 of the 4 references")), "{:?}", import.warnings);
+    std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+}
+
+#[test]
 fn helpers() {
     assert_eq!(own_label("_Ref3_eq_dispersion").as_deref(), Some("eq:dispersion"));
     assert_eq!(own_label("_Ref123456"), None);
@@ -229,4 +249,7 @@ fn helpers() {
     assert_eq!(script_text("2", true), "²");
     assert_eq!(script_text("th", true), "$\"\"^\"th\"$");
     assert_eq!(symbol('a'), 'α');
+    assert_eq!(author_year("Ångström, A. (1850). Light."), Some(("Ångström".into(), "1850".into())));
+    assert_eq!(ascii_key("Ångström"), "angstrom");
+    assert_eq!(author_year("[3] no"), None);
 }

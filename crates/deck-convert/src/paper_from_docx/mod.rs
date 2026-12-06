@@ -174,6 +174,11 @@ struct Reader<'p> {
     work_keys: HashMap<String, String>,
     /// The reference list typed as text: key and entry.
     typed_references: Vec<(String, String)>,
+    /// The first author's name, the year and the key of the entries of
+    /// an author–year list.
+    typed_names: Vec<(String, String, String)>,
+    /// Citations of a reference manager shown as author and year.
+    author_year: usize,
     /// Inside the list of references (after its heading, or in a
     /// reference manager's bibliography field).
     in_references: bool,
@@ -210,7 +215,9 @@ impl<'p> Reader<'p> {
             works: vec![],
             work_keys: HashMap::new(),
             typed_references: vec![],
+            typed_names: vec![],
             in_references: false,
+            author_year: 0,
             in_abstract: false,
             headings: vec![],
             appendix: None,
@@ -968,7 +975,21 @@ impl<'p> Reader<'p> {
         };
         let key = own.unwrap_or_else(|| match number {
             Some(n) => format!("ref{n}"),
-            None => format!("ref{}", self.typed_references.len() + 1),
+            // An author–year list: the key of the first author and the year.
+            None => match author_year(&text) {
+                Some((name, year)) => {
+                    let base = format!("{}{year}", ascii_key(&name));
+                    let mut key = base.clone();
+                    let mut letter = b'a';
+                    while self.typed_references.iter().any(|(k, _)| *k == key) {
+                        key = format!("{base}{}", letter as char);
+                        letter += 1;
+                    }
+                    self.typed_names.push((name, year, key.clone()));
+                    key
+                }
+                None => format!("ref{}", self.typed_references.len() + 1),
+            },
         });
         self.typed_references.push((key, text));
     }
@@ -1191,6 +1212,10 @@ impl<'p> Reader<'p> {
             }
             "ADDIN" if instruction.contains("CSL_CITATION") => match cite::csl_citation(&instruction) {
                 Some(items) => {
+                    if shown.chars().any(char::is_alphabetic) && shown.chars().filter(char::is_ascii_digit).count() >= 4
+                    {
+                        self.author_year += 1;
+                    }
                     let mut text = String::new();
                     for item in items {
                         let id = item.get("id").map(|v| v.to_string()).unwrap_or_default();
@@ -1384,8 +1409,11 @@ impl<'p> Reader<'p> {
         }
         if !bib.is_empty() {
             self.files.push(("typst/references.bib".into(), bib.into_bytes()));
-            // Numbers, as most documents typed in Word cite.
-            self.paper.bibliography = Some(Bibliography { file: "references.bib".into(), style: "ieee".into() });
+            // Numbers, as most documents typed in Word cite, unless the
+            // document cites authors and years.
+            let style =
+                if self.author_year > 0 || numbered_list && !self.typed_names.is_empty() { "apa" } else { "ieee" };
+            self.paper.bibliography = Some(Bibliography { file: "references.bib".into(), style: style.into() });
         }
 
         // The texts: references, citations.
@@ -1404,13 +1432,21 @@ impl<'p> Reader<'p> {
                 (b.label().to_string(), kind)
             })
             .collect();
+        let names = std::mem::take(&mut self.typed_names);
+        let cited = std::cell::RefCell::new(HashSet::<String>::new());
         let fix = |text: &str| -> String {
             let text = resolve(text, &labels, &kinds);
-            if numbered_list {
-                numbered_citations(&text, &numbers)
-            } else {
-                text
+            if !numbered_list {
+                return text;
             }
+            let text = author_year_citations(&numbered_citations(&text, &numbers), &names);
+            let mut cited = cited.borrow_mut();
+            for (key, _) in &typed {
+                if text.contains(&format!("@{key}")) {
+                    cited.insert(key.clone());
+                }
+            }
+            text
         };
         for block in &mut self.paper.blocks {
             match &mut block.kind {
@@ -1428,6 +1464,13 @@ impl<'p> Reader<'p> {
         }
         let meta = &mut self.paper.meta;
         meta.abstract_text = fix(&meta.abstract_text);
+        let uncited = typed.iter().filter(|(k, _)| !cited.borrow().contains(k)).count();
+        if numbered_list && uncited > 0 {
+            self.warnings.push(format!(
+                "{uncited} of the {} references typed in the document are not cited where decker could see it: cite them with @key, or they are not printed",
+                typed.len()
+            ));
+        }
         if meta.title.is_empty() {
             if let Some(title) = core_title(self.package) {
                 meta.title = title;
@@ -1456,7 +1499,7 @@ fn block_texts(kind: &BlockKind) -> Vec<&str> {
 
 fn fix_runs(runs: &mut [Run], fix: &dyn Fn(&str) -> String) {
     for run in runs.iter_mut() {
-        if run.text.contains(OPEN) || run.text.contains('[') {
+        if run.text.contains([OPEN, '[', '(']) {
             run.text = fix(&run.text);
         }
     }
@@ -1667,6 +1710,86 @@ fn numbered_citations(text: &str, numbers: &HashMap<String, String>) -> String {
             out.push('[');
             out.push_str(inside);
             out.push(']');
+        }
+        rest = &after[end + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The first author's family name and the year of a reference typed as
+/// text: `Smith, A. (2020). Waves.` gives `("Smith", "2020")`.
+fn author_year(text: &str) -> Option<(String, String)> {
+    let name: String = text.trim().chars().take_while(|c| c.is_alphabetic() || matches!(c, '-' | '\'' | '’')).collect();
+    if name.chars().count() < 2 || !name.starts_with(char::is_uppercase) {
+        return None;
+    }
+    let year = text
+        .split(|c: char| !c.is_ascii_digit())
+        .find(|w| w.len() == 4 && (w.starts_with("1") || w.starts_with("20")))?;
+    Some((name, year.to_string()))
+}
+
+/// A name in letters for a key: `Ångström` is `angstrom`.
+fn ascii_key(name: &str) -> String {
+    use unicode_normalization::UnicodeNormalization;
+    name.nfd().filter(char::is_ascii_alphanumeric).collect::<String>().to_lowercase()
+}
+
+/// `(Smith, 2020; Jones et al., 2019)` as citations of the entries of an
+/// author–year list. A group where one citation is not known stays as it is.
+fn author_year_citations(text: &str, names: &[(String, String, String)]) -> String {
+    if names.is_empty() {
+        return text.to_string();
+    }
+    let find = |part: &str| -> Option<&str> {
+        let part = part.trim();
+        let part = ["e.g.,", "e.g.", "see also", "see", "cf."]
+            .iter()
+            .find_map(|w| part.strip_prefix(w))
+            .unwrap_or(part)
+            .trim();
+        let digits = part.rfind(|c: char| c.is_ascii_digit())?;
+        let year_start = part[..=digits].rfind(|c: char| !c.is_ascii_digit()).map_or(0, |i| i + 1);
+        let year = &part[year_start..=digits];
+        let suffix = part[digits + 1..].trim();
+        let who = part[..year_start].trim().trim_end_matches(',').trim();
+        let first = who.split([' ', ',']).next().unwrap_or("");
+        let candidates: Vec<&(String, String, String)> =
+            names.iter().filter(|(n, y, _)| n == first && y == year).collect();
+        match (candidates.as_slice(), suffix) {
+            ([one], "") => Some(one.2.as_str()),
+            (many, s) if s.len() == 1 => {
+                let index = (s.as_bytes()[0].checked_sub(b'a')?) as usize;
+                many.get(index).map(|c| c.2.as_str())
+            }
+            _ => None,
+        }
+    };
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find('(') {
+        let after = &rest[at + 1..];
+        let Some(end) = after.find(')') else { break };
+        let inside = &after[..end];
+        let keys: Option<Vec<&str>> = inside.split(';').map(find).collect();
+        match keys {
+            Some(keys) if !keys.is_empty() => {
+                let before = rest[..at].trim_end_matches(' ');
+                out.push_str(before);
+                if !before.is_empty() {
+                    out.push(' ');
+                }
+                out.push_str(&keys.iter().map(|k| format!("@{k}")).collect::<Vec<_>>().join(" "));
+                if after[end + 1..].starts_with(|c: char| c.is_alphanumeric()) {
+                    out.push(' ');
+                }
+            }
+            _ => {
+                out.push_str(&rest[..at + 1]);
+                out.push_str(inside);
+                out.push(')');
+            }
         }
         rest = &after[end + 1..];
     }

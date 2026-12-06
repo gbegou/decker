@@ -210,7 +210,9 @@ is read:
   `typst/references.bib`; the bibliography Zotero writes at the end is left out, decker
   writes its own. A list of references typed as text (under *References*, *Bibliography*…)
   becomes entries that keep their printed text, and `[1]`, `[2, 3]` or `[4–6]` in the text
-  cite them.
+  cite them; in a list by authors and years, `(Smith, 2020; Jones et al., 2021a)` does, with
+  an author–year style. The report counts the entries not cited this way (Typst prints only
+  the works cited): cite them with `@key`.
 - **The title block**: the title (style *Title*, else the file's properties), the authors,
   affiliations and date as decker's Word export writes them, the abstract (a section or a
   paragraph *Abstract*) and the keywords (*Keywords:*, *Index Terms—*).
