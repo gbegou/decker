@@ -415,6 +415,12 @@ impl<'p> Reader<'p> {
                 *value = v;
             }
         }
+        // Lines numbered (Word numbers none without a count), whatever it
+        // counts by or restarts at.
+        layout.line_numbers = child(section, "lnNumType")
+            .and_then(|n| attr(n, "countBy"))
+            .and_then(|v| v.parse::<u32>().ok())
+            .is_some_and(|by| by > 0);
         if let Some(columns) = child(section, "cols") {
             let count: u8 = attr(columns, "num").and_then(|v| v.parse().ok()).unwrap_or(1);
             layout.columns = count.clamp(1, 2);

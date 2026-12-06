@@ -580,6 +580,7 @@ pub fn to_latex(layout: &Layout) -> String {
             "% The class {class_name} sets the page, the margins and the fonts: nothing is overridden here.\n"
         );
         push_block(&mut out, &c.preamble);
+        out += &line_numbers_setup(layout);
         return out;
     }
     let (class_name, extra, preamble) = match class {
@@ -678,8 +679,19 @@ pub fn to_latex(layout: &Layout) -> String {
     out += &heading_setup(layout, family, size, baseline(size) * stretch.max(0.1));
 
     out += &running_setup(layout);
+    out += &line_numbers_setup(layout);
     push_block(&mut out, preamble);
     out
+}
+
+/// Line numbers in the margin, with lineno (`\linenumbers` works in the
+/// preamble too).
+fn line_numbers_setup(layout: &Layout) -> String {
+    if layout.line_numbers {
+        "% The lines are numbered in the margin.\n\\usepackage{lineno}\n\\linenumbers\n".into()
+    } else {
+        String::new()
+    }
 }
 
 /// The fields of a running head, and the LaTeX that prints each.
@@ -1483,6 +1495,7 @@ struct Importer<'a> {
     justify: bool,
     heading_numbers: bool,
     page_numbers: bool,
+    line_numbers: bool,
     roman: Option<&'static str>,
     sans: Option<&'static str>,
     sans_text: bool,
@@ -1529,6 +1542,7 @@ impl<'a> Importer<'a> {
             justify: true,
             heading_numbers: true,
             page_numbers: true,
+            line_numbers: false,
             roman: None,
             sans: None,
             sans_text: false,
@@ -2017,7 +2031,7 @@ impl<'a> Importer<'a> {
                 let g = &mut self.geometry;
                 (g.left, g.right, g.top, g.bottom) = (Some(margin), Some(margin), Some(margin), Some(margin));
             }
-            "fancyhdr" | "lastpage" => {}
+            "fancyhdr" | "lastpage" | "lineno" => {}
             _ => {
                 if let Some(entry) = FONTS.iter().find(|f| f.packages.contains(&name)) {
                     if entry.sans {
@@ -2220,6 +2234,7 @@ impl<'a> Importer<'a> {
                 let body = sc.group().unwrap_or_default();
                 self.redefine(&target, &body);
             }
+            "linenumbers" => self.line_numbers = true,
             "pagestyle" => {
                 if let Some(style) = sc.group() {
                     self.page_numbers = style.trim() != "empty";
@@ -2592,6 +2607,7 @@ impl<'a> Importer<'a> {
             heading_font,
             heading_sizes,
             page_numbers,
+            line_numbers: self.line_numbers,
             header: self.header,
             footer,
             heading_above: markers.heading_above.unwrap_or(defaults.heading_above),
@@ -2733,6 +2749,7 @@ mod tests {
                 leading: 1.0,
                 indent: 15.75,
                 heading_sizes: [18.0, 15.0, 12.5],
+                line_numbers: true,
                 ..Layout::default()
             },
             Layout {

@@ -75,6 +75,8 @@ export interface Layout {
   heading_numbers: boolean;
   heading_bold: boolean;
   page_numbers: boolean;
+  /** Absent when the lines are not numbered. */
+  line_numbers?: boolean;
   header?: Running;
   footer?: Running;
   typst_template?: string | null;

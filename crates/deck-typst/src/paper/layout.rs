@@ -247,6 +247,9 @@ fn rules(l: &Layout) -> Vec<String> {
         num(l.paragraph_spacing()),
         pt(l.indent)
     ));
+    if l.line_numbers {
+        out.push("set par.line(numbering: \"1\")".into());
+    }
 
     out.push(if l.heading_numbers {
         format!("set heading(numbering: {:?})", l.heading_numbering)
@@ -734,6 +737,15 @@ impl<'a> Reader<'a> {
                 }
             }
             "block" => self.par_block(named, "set block"),
+            "par.line" => {
+                for (key, e) in named {
+                    match (key.as_str(), self.eval(e, 0)) {
+                        ("numbering", Value::None) => self.l.line_numbers = false,
+                        ("numbering", _) => self.l.line_numbers = true,
+                        _ => self.foreign("set par.line", &key),
+                    }
+                }
+            }
             "heading" => {
                 for (key, e) in named {
                     match (key.as_str(), self.eval(e, 0)) {
@@ -1339,6 +1351,7 @@ $ e = m c^2 $
             heading_above: 20.0,
             heading_below: 6.5,
             page_numbers: false,
+            line_numbers: true,
             header: Running {
                 left: "Report 12/3 [draft] — {authors}".into(),
                 center: "{section}".into(),

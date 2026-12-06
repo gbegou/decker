@@ -121,6 +121,10 @@ pub struct Layout {
     /// Pages are numbered at the foot.
     #[serde(default = "yes")]
     pub page_numbers: bool,
+    /// The lines of the text are numbered in the margin, through the
+    /// document: what journals ask of manuscripts sent for review.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub line_numbers: bool,
     /// The running header, printed on every page but the first.
     #[serde(default, skip_serializing_if = "Running::is_empty")]
     pub header: Running,
@@ -196,6 +200,7 @@ impl Default for Layout {
             heading_above: heading_above(),
             heading_below: heading_below(),
             page_numbers: true,
+            line_numbers: false,
             header: Running::default(),
             footer: Running::default(),
             table_caption_above: true,

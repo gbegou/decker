@@ -2639,6 +2639,25 @@ mod tests {
     }
 
     #[test]
+    fn line_numbers_leave_the_lines_of_the_caret_as_they_are() {
+        let mut paper = Paper::sample(2);
+        let engine = Engine::new();
+        let plain = engine.typeset_paper(&paper).unwrap();
+        paper.layout.line_numbers = true;
+        assert!(engine.paper_source(&paper).contains("set par.line(numbering: \"1\")"));
+        let numbered = engine.typeset_paper(&paper).unwrap();
+        assert!(numbered.errors.is_empty(), "{:?}", numbered.errors);
+        check_lines(&numbered);
+        // The same lines, at the same places: the numbers are in the margin.
+        for block in &paper.blocks {
+            let (a, b) = (plain.block(block.id), numbered.block(block.id));
+            assert_eq!(a.map(|g| g.lines.len()), b.map(|g| g.lines.len()), "{}", block.id);
+        }
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("37 38 39 ") && shown.contains("40 41 42 "), "numbered through the pages: {shown}");
+    }
+
+    #[test]
     fn links_are_typeset_and_shown_as_source_around_the_caret() {
         let mut paper = Paper::default();
         let text = "Read [the guide](https://example.org/guide) or www.example.com today.";

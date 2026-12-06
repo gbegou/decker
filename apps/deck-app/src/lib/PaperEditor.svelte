@@ -1561,6 +1561,7 @@
           </select>
         </label>
         <label class="check"><input type="checkbox" checked={l.page_numbers} onchange={(e) => setLayout({ page_numbers: e.currentTarget.checked })} />Page numbers</label>
+        <label class="check" title="Numbers every line in the margin, as journals ask of a manuscript sent for review"><input type="checkbox" checked={l.line_numbers ?? false} onchange={(e) => setLayout({ line_numbers: e.currentTarget.checked })} />Line numbers</label>
       </div>
       <h3>Text</h3>
       <label>Font<input placeholder="The default (New Computer Modern)" value={l.font ?? ""} onchange={(e) => setLayout({ font: e.currentTarget.value.trim() || null })} /></label>

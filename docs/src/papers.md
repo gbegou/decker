@@ -557,6 +557,7 @@ center = "{page} / {pages}"
 | `heading_numbers`, `heading_numbering` | Whether headings are numbered, and how: `1.1`, `1.1.`, `I.A.1`, `A.1` |
 | `heading_font`, `heading_sizes`, `heading_bold`, `heading_above`, `heading_below` | The headings: font, sizes of levels 1 to 3, weight, space above and below |
 | `page_numbers` | Page numbers at the foot |
+| `line_numbers` | Every line numbered in the margin, as journals ask of a manuscript sent for review (the **Line numbers** box of the Layout tab). The LaTeX export loads `lineno` and the Word export turns on Word's line numbering; both imports read it back |
 | `[layout.header]`, `[layout.footer]` (`left`, `center`, `right`) | The running header (every page but the first) and footer. `{title}`, `{authors}`, `{section}`, `{page}` and `{pages}` are filled in. A footer replaces the page number: write `{page}` in it |
 | `table_caption_above` | A table's caption above it (a figure's is always below) |
 | `equations_by_section` | Equations numbered (2.1), (2.2)… within sections |

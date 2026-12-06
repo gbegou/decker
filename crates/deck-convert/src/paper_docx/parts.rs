@@ -56,6 +56,10 @@ pub fn section(layout: &Layout, columns: u8, first: bool, continuous: bool) -> S
         twips(head),
         twips(foot)
     );
+    if layout.line_numbers {
+        // Numbered through the document, as Typst does.
+        out += "<w:lnNumType w:countBy=\"1\" w:restart=\"continuous\"/>";
+    }
     if columns >= 2 {
         let _ = write!(out, "<w:cols w:num=\"{columns}\" w:space=\"{}\"/>", twips(layout.gutter));
     } else {

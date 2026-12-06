@@ -213,6 +213,20 @@ fn two_columns_keep_the_title_across_them() {
 }
 
 #[test]
+fn line_numbers_are_word_line_numbers_and_come_back() {
+    let mut paper = everything("");
+    let (parts, _) = exported(&paper, "no-line-numbers");
+    assert!(!text(&parts, "word/document.xml").contains("lnNumType"));
+    paper.layout.line_numbers = true;
+    let (parts, _) = exported(&paper, "line-numbers");
+    assert!(text(&parts, "word/document.xml").contains("<w:lnNumType w:countBy=\"1\""));
+    let (dir, _) = folders("docx-line-numbers-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    assert!(crate::paper_from_docx::read_docx(&file).unwrap().paper.layout.line_numbers);
+}
+
+#[test]
 fn author_year_citations_are_text() {
     let mut paper = everything("");
     if let Some(b) = &mut paper.bibliography {
