@@ -41,6 +41,30 @@ class PaperTest(unittest.TestCase):
                                             "to": {"block": self.p.blocks()[block]["id"], "offset": 100000}})
 
 
+class Recovering(unittest.TestCase):
+    def test_a_document_never_saved_is_offered_at_startup(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        config = Path(tmp.name) / "config"
+        (config / "recovery").mkdir(parents=True)
+        (config / "recovery" / "0123456789abcdef.md").write_text("+++\ntitle = \"Lost draft\"\n+++\n\nWords typed for an hour.\n")
+        (config / "recovery" / "0123456789abcdef.json").write_text(
+            '{"key": "0123456789abcdef", "title": "Lost draft", "file": "/nowhere/Untitled/paper.md", "placed": false, "time": 1796000000}')
+        driver = decker_app.Driver("", DECKER_CONFIG_DIR=str(config))
+        self.addCleanup(driver.close)
+        p = decker_app.Paper(APP, wait=".recover")
+        self.addCleanup(p.s.quit)
+        self.assertIn("Lost draft", p.s.js("return document.querySelector('.recover').innerText"))
+        p.button("Recover")
+        p.s.wait("return !!document.querySelector('.page')")
+        view = p.view()
+        self.assertTrue(view["dirty"])
+        self.assertEqual(view["meta"]["title"], "Lost draft")
+        block = view["blocks"][-1]["id"]
+        self.assertEqual(p.s.call("paper_text", {"from": {"block": block, "offset": 0}, "to": {"block": block, "offset": 1000}}),
+                         "Words typed for an hour.")
+
+
 class Writing(PaperTest):
     def test_typing_selecting_and_undoing(self):
         p = self.p

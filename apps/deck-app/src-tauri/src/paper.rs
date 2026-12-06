@@ -746,15 +746,22 @@ impl PaperState {
         let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
         let paper = markdown::from_markdown(&text).map_err(|e| format!("{}: {e}", file.display()))?;
         self.load(paper, file, true);
-        // Changes lost when decker stopped: offered back when newer than the file.
-        if let Some(config) = self.config() {
-            match crate::recovery::find(config, &self.file) {
-                Some(r) if r.time >= crate::recovery::modified(&self.file) => self.offered = Some(r),
-                Some(r) => crate::recovery::forget(config, &r.key),
-                None => {}
-            }
-        }
+        self.offer_recovery();
         Ok(())
+    }
+
+    /// Changes lost when decker stopped: offered back when their copy is
+    /// newer than the file.
+    fn offer_recovery(&mut self) {
+        let Some(config) = self.config() else { return };
+        if !self.placed || self.paper.is_none() || self.dirty {
+            return;
+        }
+        match crate::recovery::find(config, &self.file) {
+            Some(r) if r.time >= crate::recovery::modified(&self.file) => self.offered = Some(r),
+            Some(r) => crate::recovery::forget(config, &r.key),
+            None => {}
+        }
     }
 
     /// Saves the document, to a new folder when `to` is given (the files
@@ -2066,6 +2073,8 @@ impl PaperState {
     pub fn set_config_dir(&mut self, dir: PathBuf) {
         self.spelling.config = Some(dir);
         self.spelling.language = None;
+        // A document opened at startup, before the folder was known.
+        self.offer_recovery();
     }
 
     /// The word at `found` and what the dictionary would put in its place.

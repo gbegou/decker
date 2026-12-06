@@ -96,7 +96,7 @@ pub fn list(config: &Path) -> Vec<Recovery> {
             read(config, key).map(|(r, _)| r)
         })
         .collect();
-    out.sort_by(|a, b| b.time.cmp(&a.time));
+    out.sort_by_key(|r| std::cmp::Reverse(r.time));
     out
 }
 
