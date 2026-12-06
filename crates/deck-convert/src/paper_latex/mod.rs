@@ -241,6 +241,7 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
         colors: false,
         links: false,
         lines: false,
+        alt: false,
         indexed: false,
         change_authors: vec![],
         math_packages: vec![],
@@ -356,6 +357,9 @@ struct Writer<'a> {
     links: bool,
     /// A text is underlined or struck: ulem.
     lines: bool,
+    /// A picture has an alternative text: graphicx's `alt` key, made
+    /// known to the LaTeX that predates it.
+    alt: bool,
     /// The text has entries of the index, or the index is printed: makeidx.
     indexed: bool,
     /// The authors of the tracked changes, in the order met: `\added[id=a1]`
@@ -447,6 +451,9 @@ impl Writer<'_> {
         }
         if listings {
             lines.push(LISTINGS_SETUP.into());
+        }
+        if self.alt {
+            lines.push("\\makeatletter\\@ifundefined{KV@Gin@alt}{\\define@key{Gin}{alt}{}}{}\\makeatother".into());
         }
         let styles = style_setup(self.paper);
         if !styles.is_empty() {
@@ -962,7 +969,7 @@ impl Writer<'_> {
                     }
                     let _ = write!(out, "\\end{{{environment}}}\n\n");
                 }
-                BlockKind::Figure { src, caption, label, width, panels } => {
+                BlockKind::Figure { src, caption, label, width, panels, alt } => {
                     let _ = writeln!(out, "\\begin{{figure}}{}\n  \\centering", self.class.float_placement());
                     if panels.is_empty() {
                         let natural = width.is_none();
@@ -970,7 +977,7 @@ impl Writer<'_> {
                             Some(w) => format!("{w:.2}\\linewidth"),
                             None => "\\linewidth".to_string(),
                         };
-                        out.push_str(&self.graphic(sources, src, &width, natural));
+                        out.push_str(&self.graphic(sources, src, &width, natural, alt));
                     } else {
                         // Panels: subfigures of subcaption, side by side.
                         let whole = width.filter(|w| *w > 0.0 && *w < 1.0).unwrap_or(1.0);
@@ -981,7 +988,7 @@ impl Writer<'_> {
                                 out.push_str(if k % row == 0 { "\n" } else { "\\hfill\n" });
                             }
                             let _ = writeln!(out, "  \\begin{{subfigure}}[b]{{{each:.2}\\linewidth}}\n  \\centering");
-                            out.push_str(&self.graphic(sources, &panel.src, "\\linewidth", false));
+                            out.push_str(&self.graphic(sources, &panel.src, "\\linewidth", false, ""));
                             let text = self.runs(&panel.caption, false);
                             let _ = writeln!(out, "  \\caption{{{}}}", text.trim());
                             if !panel.label.is_empty() {
@@ -1112,15 +1119,22 @@ impl Writer<'_> {
 
     /// The caption and label lines of a float.
     /// The picture of a figure, its file included at a width.
-    fn graphic(&mut self, sources: &Sources, src: &str, width: &str, natural: bool) -> String {
+    fn graphic(&mut self, sources: &Sources, src: &str, width: &str, natural: bool, alt: &str) -> String {
         let missing = Err("no file is given for it".to_string());
+        let alt = if alt.trim().is_empty() {
+            String::new()
+        } else {
+            self.alt = true;
+            format!(",alt={{{}}}", escape(alt.trim()))
+        };
         match sources.figures.get(src).unwrap_or(&missing) {
             // A drawing or an SVG picture without a width has its own
             // size, as on the page, unless the line is narrower.
             Ok(file) if natural && (file.ends_with("-drawing.pdf") || file.ends_with("-svg.pdf")) => format!(
-                "  \\sbox0{{\\includegraphics{{{file}}}}}\\ifdim\\wd0>\\linewidth\\includegraphics[width=\\linewidth]{{{file}}}\\else\\usebox0\\fi\n"
+                "  \\sbox0{{\\includegraphics[{}]{{{file}}}}}\\ifdim\\wd0>\\linewidth\\includegraphics[width=\\linewidth{alt}]{{{file}}}\\else\\usebox0\\fi\n",
+                alt.trim_start_matches(',')
             ),
-            Ok(file) => format!("  \\includegraphics[width={width}]{{{file}}}\n"),
+            Ok(file) => format!("  \\includegraphics[width={width}{alt}]{{{file}}}\n"),
             Err(why) => {
                 self.warn(format!("figure {src}: {why}: a frame takes its place"));
                 format!("  \\fbox{{\\parbox{{{width}}}{{\\centering\\texttt{{{}}}}}}}\n", escape(src))

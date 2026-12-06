@@ -705,13 +705,14 @@ impl<'a> Reader<'a> {
                         continue;
                     };
                     self.flush(&mut paragraph);
-                    let (src, width) = (self.picture(file), self.width(options));
+                    let (src, width, alt) = (self.picture(file), self.width(options), self.alt(options));
                     self.paper.push(BlockKind::Figure {
                         src,
                         caption: vec![],
                         label: String::new(),
                         width,
                         panels: vec![],
+                        alt,
                     });
                     i = s.at;
                 }
@@ -1071,7 +1072,14 @@ impl<'a> Reader<'a> {
                 .unwrap_or_default();
             let caption = text::tidy(self.inline(&caption));
             let label = main_label.map(|m| labels[m].1.clone()).unwrap_or_default();
-            self.paper.push(BlockKind::Figure { src: String::new(), caption, label, width: None, panels });
+            self.paper.push(BlockKind::Figure {
+                src: String::new(),
+                caption,
+                label,
+                width: None,
+                panels,
+                alt: String::new(),
+            });
             return;
         }
         if pictures.len() > 1 {
@@ -1097,13 +1105,14 @@ impl<'a> Reader<'a> {
             let label = labels.iter().enumerate().find(|(n, l)| own(l.0, *n, main_label)).map(|(_, l)| l.1.clone());
             let caption = caption.map(|c| text::take_labels(c).0).unwrap_or_default();
             let caption = text::tidy(self.inline(&caption));
-            let (src, width) = (self.picture(file), self.width(options));
+            let (src, width, alt) = (self.picture(file), self.width(options), self.alt(options));
             self.paper.push(BlockKind::Figure {
                 src,
                 caption,
                 label: label.unwrap_or_default(),
                 width,
                 panels: vec![],
+                alt,
             });
         }
         // Labels of the parts that are not kept stand for the figure.
@@ -1125,6 +1134,15 @@ impl<'a> Reader<'a> {
     }
 
     /// The width `\includegraphics` is given, as a share of the text's.
+    /// The alternative text of a picture: `alt={…}` (LaTeX 2023 and later).
+    fn alt(&mut self, options: &str) -> String {
+        let pairs = key_values(options);
+        let Some(alt) = value(&pairs, "alt") else { return String::new() };
+        let alt = alt.trim().trim_start_matches('{').trim_end_matches('}').to_string();
+        let runs = self.inline(&alt);
+        runs.iter().map(|r| r.text.as_str()).collect::<String>().trim().to_string()
+    }
+
     fn width(&self, options: &str) -> Option<f64> {
         let pairs = key_values(options);
         let width = value(&pairs, "width")?.trim();

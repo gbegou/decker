@@ -597,7 +597,7 @@ Blocks are separated by an empty line:
 | Paragraph | one line of text; a line `{align=center}` (or `right`, `justify`) before it for another alignment |
 | List item | `- text` or `1. text`, two spaces deeper per level |
 | Equation | `$$ source $$ {#eq:name}`; several lines between two `$$` lines; `{-}` for no number |
-| Figure | `![caption](file){#fig:name width=60%}`; the width is a share of the text width |
+| Figure | `![caption](file){#fig:name width=60%}`; the width is a share of the text width; `fig-alt="…"` its alternative text |
 | Figure of panels | `::: {.subfigures #fig:name width=90%}`, a line `![caption](file){#fig:panel}` per panel, an empty line, the caption, then `:::` (as pandoc-crossref reads subfigures) |
 | Table | rows written with `\|`, a row of dashes under the header row (`:-:` a centred column, `--:` a right one), then `Table: caption {#tab:name}` on the next line (`{align=lcr}` there for a table without a header); merged cells as ranges there, `{#tab:name span=B1:C1,A2:A3}`, and the widths of the columns, `widths=30%,auto` |
 | Theorem | `::: {.theorem #thm:name name="Stokes"}`, its text on the next line, then `:::` (`.lemma`, `.definition`, `.proof`…) |
@@ -683,6 +683,13 @@ replaced and removed in the figure's panel; a figure left with one picture is a 
 figure again. The LaTeX export writes them as `subfigure`s of the subcaption package, the
 Word export as a table without borders with the letters under the pictures, the export for
 pandoc as pandoc-crossref's subfigures.
+
+**Alternative text.** What a picture shows, for readers who cannot see it, is typed in the
+figure's panel (*Alternative text*): screen readers read it out. It is the picture's `alt` in
+Typst (and so in the tagged PDF), `alt={…}` of `\includegraphics` in LaTeX (a key LaTeX knows
+since 2023; the export makes it known to older ones, which ignore it), the description of the
+picture in Word, and `fig-alt` for pandoc; it is written `fig-alt="…"` in `paper.md`. It comes
+back from each (Word's description unless it is only the name of the picture's file).
 
 The elements are those of a slide (see [The deck format](format.md)). The drawing is drawn
 by the renderer of the slides: its text is in the document's font and size unless it sets

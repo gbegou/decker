@@ -1028,13 +1028,20 @@ impl<'p> Reader<'p> {
 
     /// The figures of the pictures of a paragraph.
     fn pictures(&mut self, pictures: &[(String, f64, String)]) {
-        for (part, width, _description) in pictures {
+        for (part, width, description) in pictures {
             let Some(src) = self.picture_file(part) else { continue };
             let fraction = (width / self.text_width).clamp(0.05, 1.0);
             let width = ((fraction * 100.0).round() / 100.0).min(1.0);
             let (caption, bookmarks) = self.pending_caption.take().unwrap_or_default();
             self.push(
-                BlockKind::Figure { src, caption, label: String::new(), width: Some(width), panels: vec![] },
+                BlockKind::Figure {
+                    src,
+                    caption,
+                    label: String::new(),
+                    width: Some(width),
+                    panels: vec![],
+                    alt: alt_text(description),
+                },
                 bookmarks,
             );
         }
@@ -1265,8 +1272,14 @@ impl<'p> Reader<'p> {
             if let Some((runs, more)) = self.pending_caption.take() {
                 self.push(BlockKind::Paragraph(Paragraph { runs, ..Default::default() }), more);
             }
-            let figure =
-                BlockKind::Figure { src: String::new(), caption: vec![], label: String::new(), width: None, panels };
+            let figure = BlockKind::Figure {
+                src: String::new(),
+                caption: vec![],
+                label: String::new(),
+                width: None,
+                panels,
+                alt: String::new(),
+            };
             let id = self.push(figure, vec![]);
             for (b, k) in marks {
                 self.panel_bookmarks.entry(b).or_insert((id, k));
@@ -2582,6 +2595,20 @@ fn shown_text(text: &str) -> String {
     }
     out.push_str(rest);
     out
+}
+
+/// The alternative text of a picture: its description, unless that is
+/// only the name of its file.
+fn alt_text(description: &str) -> String {
+    let d = description.trim();
+    let file = !d.contains(' ')
+        && d.rsplit_once('.')
+            .is_some_and(|(_, e)| (1..=5).contains(&e.len()) && e.chars().all(|c| c.is_ascii_alphanumeric()));
+    if file {
+        String::new()
+    } else {
+        d.to_string()
+    }
 }
 
 /// A cell of a table: its pictures (part, width, description), its text

@@ -817,7 +817,10 @@ impl Markdown {
             return None;
         };
         let width = attrs.get("width").and_then(|w| w.trim_end_matches('%').parse::<f64>().ok()).map(|w| w / 100.0);
-        let options = width.map(|w| format!("[width={w}\\linewidth]")).unwrap_or_default();
+        let alt = attrs.get("fig-alt").map(|a| self.inline(a)).filter(|a| !a.trim().is_empty());
+        let mut options: Vec<String> = width.map(|w| format!("width={w}\\linewidth")).into_iter().collect();
+        options.extend(alt.map(|a| format!("alt={{{a}}}")));
+        let options = if options.is_empty() { String::new() } else { format!("[{}]", options.join(",")) };
         let caption = self.inline(caption);
         let label = if attrs.id.is_empty() { String::new() } else { format!("\\label{{{}}}", attrs.id) };
         Some(match panel {

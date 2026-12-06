@@ -1307,7 +1307,7 @@ impl<'a> Writer<'a> {
                         table += "<w:tr>";
                         for (c, panel) in chunk.iter().enumerate() {
                             let k = r * row + c;
-                            let picture = match self.picture(&panel.src, Some(fraction), column) {
+                            let picture = match self.picture(&panel.src, Some(fraction), column, "") {
                                 Ok(drawing) => drawing,
                                 Err(e) => {
                                     self.warn(format!("figure {}: {e}: its place is kept", panel.src));
@@ -1333,9 +1333,9 @@ impl<'a> Writer<'a> {
                     out += &table;
                     out += &self.caption(block.id, Kind::Figure, figures, label, caption);
                 }
-                BlockKind::Figure { src, caption, label, width, .. } => {
+                BlockKind::Figure { src, caption, label, width, alt, .. } => {
                     figures += 1;
-                    match self.picture(src, *width, column) {
+                    match self.picture(src, *width, column, alt) {
                         Ok(drawing) => out += &Self::paragraph("Figure", "", &drawing),
                         Err(e) => {
                             self.warn(format!("figure {src}: {e}: its place is kept"));
@@ -1731,7 +1731,7 @@ impl<'a> Writer<'a> {
     // ----- pictures -----
 
     /// The drawing of a figure's file, `fraction` of the column wide.
-    fn picture(&mut self, src: &str, fraction: Option<f64>, column: f64) -> Result<String, String> {
+    fn picture(&mut self, src: &str, fraction: Option<f64>, column: f64, alt: &str) -> Result<String, String> {
         let relative = Path::new(src);
         if src.is_empty() || !relative.components().all(|c| matches!(c, Component::Normal(_))) {
             return Err("its file is not in the document's folder".into());
@@ -1780,7 +1780,7 @@ impl<'a> Writer<'a> {
         let (cx, cy) = (emu(width), emu(height));
         Ok(format!(
             "<w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:docPr id=\"{id}\" name=\"Picture {id}\" descr=\"{}\"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect=\"1\"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr><pic:cNvPr id=\"{id}\" name=\"{}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rIdImage{index}\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>",
-            xml(src),
+            xml(if alt.trim().is_empty() { src } else { alt.trim() }),
             xml(src),
         ))
     }

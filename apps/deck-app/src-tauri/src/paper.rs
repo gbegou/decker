@@ -309,6 +309,8 @@ pub struct BlockInfo {
     /// A figure's file and width (a fraction of the text width, 0 for the layout's).
     src: String,
     width: f64,
+    /// What a figure's picture shows, for those who cannot see it.
+    alt: String,
     /// A figure's panels, side by side, when it has some.
     panels: Vec<PanelInfo>,
     /// A table's cells, whether its first row is a header, how its columns are aligned.
@@ -522,6 +524,8 @@ pub enum Op {
         block: u64,
         path: Option<String>,
         width: Option<f64>,
+        #[serde(default)]
+        alt: Option<String>,
     },
     /// A panel of a figure: a picture added (`index` none, `path` given),
     /// or a panel's picture, caption or label changed, the panel moved or
@@ -694,8 +698,9 @@ fn info(block: &Block) -> BlockInfo {
         BlockKind::Styled { style, .. } => out.style = style.clone(),
         BlockKind::Theorem { kind, name, .. } => (out.theorem, out.name) = (kind.clone(), name.clone()),
         BlockKind::Equation { source, numbered, .. } => (out.source, out.numbered) = (source.clone(), *numbered),
-        BlockKind::Figure { src, caption, width, panels, .. } => {
+        BlockKind::Figure { src, caption, width, panels, alt, .. } => {
             (out.src, out.caption, out.width) = (src.clone(), runs_text(caption), width.unwrap_or(0.0));
+            out.alt = alt.clone();
             out.panels = panels
                 .iter()
                 .map(|p| PanelInfo { src: p.src.clone(), caption: runs_text(&p.caption), label: p.label.clone() })
@@ -1233,6 +1238,7 @@ impl PaperState {
                         label: String::new(),
                         width: None,
                         panels: vec![],
+                        alt: String::new(),
                     },
                     other => return Err(format!("unknown block: {other}")),
                 };
@@ -1323,8 +1329,8 @@ impl PaperState {
                 }
                 out.2 = Some(block);
             }
-            Op::Figure { block, width, .. } => {
-                if let Some(BlockKind::Figure { src, width: w, .. }) =
+            Op::Figure { block, width, alt, .. } => {
+                if let Some(BlockKind::Figure { src, width: w, alt: a, .. }) =
                     paper.blocks.iter_mut().find(|b| b.id == block).map(|b| &mut b.kind)
                 {
                     if let Some(path) = adopted {
@@ -1332,6 +1338,9 @@ impl PaperState {
                     }
                     if let Some(width) = width {
                         *w = (width > 0.0).then_some(width.clamp(0.05, 1.0));
+                    }
+                    if let Some(alt) = alt {
+                        *a = alt.trim().to_string();
                     }
                 }
                 out.2 = Some(block);

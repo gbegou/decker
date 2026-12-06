@@ -610,6 +610,24 @@ class Writing(PaperTest):
         p.settle(1.0)
         self.assertEqual(p.blocks()[table]["spans"], [])
 
+    def test_a_figure_takes_an_alternative_text(self):
+        p = self.p
+        figure = self.index("figure")
+        p.click_text(figure, 3)
+        p.settle(0.5)
+        p.s.js("const t = document.querySelector('textarea[aria-label=\"Alternative text\"]');"
+               "t.value = 'A long tank, a wavemaker at one end';"
+               "t.dispatchEvent(new Event('change', { bubbles: true })); return true")
+        p.settle(1.0)
+        self.assertEqual(p.blocks()[figure]["alt"], "A long tank, a wavemaker at one end")
+        self.assertEqual(p.view()["errors"], [])
+        p.chord(CTRL, "s")
+        saved = (self.dir / "paper.md").read_text()
+        self.assertIn('fig-alt="A long tank, a wavemaker at one end"', saved)
+        p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
+        main = (self.dir / "latex" / "main.tex").read_text()
+        self.assertIn("alt={A long tank, a wavemaker at one end}", main)
+
     def test_a_figure_of_two_panels(self):
         p = self.p
         figure = self.index("figure")

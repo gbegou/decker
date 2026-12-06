@@ -359,7 +359,7 @@ impl Writer<'_> {
                     }
                     let _ = writeln!(out, "\n{}\n:::\n", self.runs(caption));
                 }
-                BlockKind::Figure { src, caption, label, width, .. } => {
+                BlockKind::Figure { src, caption, label, width, alt, .. } => {
                     let caption = self.runs(caption);
                     match self.sources.figures.get(src) {
                         Some(Ok(file)) => {
@@ -369,6 +369,13 @@ impl Writer<'_> {
                             }
                             if let Some(w) = width {
                                 attributes.push(format!("width={}%", (w * 100.0).round()));
+                            }
+                            // pandoc's alternative text, which its writers keep.
+                            if !alt.trim().is_empty() {
+                                attributes.push(format!(
+                                    "fig-alt=\"{}\"",
+                                    alt.trim().replace('\\', "\\\\").replace('"', "\\\"")
+                                ));
                             }
                             let attributes = if attributes.is_empty() {
                                 String::new()
@@ -943,7 +950,7 @@ mod tests {
             "- first\n    1. sub one\n    1. sub two\n- second\n1. numbered\n        - deep\n",
             "$$E = m c^2$$ {#eq:energy}",
             "\\begin{aligned}",
-            "![The tank, 50% full.](assets/tank.png){#fig:tank width=80%}",
+            "![The tank, 50% full.](assets/tank.png){#fig:tank width=80% fig-alt=\"A tank of water, 50% full & calm\"}",
             "::: {#fig:panels .subfigures}\n![Calm.](assets/tank.png){#fig:calm}\n",
             "\nTwo panels.\n:::\n",
             "Panel @fig:calm of @fig:panels.",

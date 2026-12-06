@@ -51,6 +51,8 @@ export interface BlockInfo {
   latex: string;
   src: string;
   width: number;
+  /** What a figure's picture shows, for those who cannot see it. */
+  alt?: string;
   /** A figure's panels, (a), (b)…, side by side; empty for one picture. */
   panels: PanelInfo[];
   rows: string[][];

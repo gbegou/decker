@@ -912,7 +912,14 @@ impl Reader {
         // Panels side by side: a grid of pictures (or of figures of them).
         if let Some(grid) = positional.first().copied().and_then(find_grid) {
             if let Some(panels) = self.panels(grid) {
-                self.push(BlockKind::Figure { src: String::new(), caption, label: String::new(), width, panels });
+                self.push(BlockKind::Figure {
+                    src: String::new(),
+                    caption,
+                    label: String::new(),
+                    width,
+                    panels,
+                    alt: String::new(),
+                });
                 return;
             }
         }
@@ -926,7 +933,7 @@ impl Reader {
             // A figure drawn in Typst, in a file of its own.
             Some(Expr::ModuleInclude(include)) => string(include.source()).map(|file| {
                 let src = self.figure_file(&file);
-                BlockKind::Figure { src, caption, label: String::new(), width, panels: vec![] }
+                BlockKind::Figure { src, caption, label: String::new(), width, panels: vec![], alt: String::new() }
             }),
             Some(Expr::FuncCall(c)) if callee(c) == "table" => self.table(c, caption),
             Some(Expr::Raw(raw)) if raw.block() => {
@@ -951,7 +958,8 @@ impl Reader {
         let file = positional.first().and_then(|e| string(*e))?;
         let src = self.asset(&file);
         let width = named(&args, "width").and_then(fraction);
-        Some(BlockKind::Figure { src, caption, label: String::new(), width, panels: vec![] })
+        let alt = named(&args, "alt").and_then(string).unwrap_or_default();
+        Some(BlockKind::Figure { src, caption, label: String::new(), width, panels: vec![], alt })
     }
 
     /// The panels of a grid: each cell a picture, or a figure of one, with

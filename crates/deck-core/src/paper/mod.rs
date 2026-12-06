@@ -129,6 +129,10 @@ pub enum BlockKind {
         /// label, instead of `src`; the caption is the whole figure's.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         panels: Vec<Panel>,
+        /// What the picture shows, for those who cannot see it: read out
+        /// by screen readers, kept in tagged PDFs, Word and HTML.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        alt: String,
     },
     /// A simple table: rows of cells of text; the first row is the header
     /// when `header`.

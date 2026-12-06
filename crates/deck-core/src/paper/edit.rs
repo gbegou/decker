@@ -1909,6 +1909,7 @@ mod panel_tests {
             label: "fig:ab".into(),
             width: None,
             panels: vec![],
+            alt: String::new(),
         });
         assert!(p.add_panel(f, "assets/b.png"));
         let block = p.block(f).unwrap();

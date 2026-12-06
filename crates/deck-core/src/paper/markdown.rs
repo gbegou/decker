@@ -148,8 +148,11 @@ fn write_block(out: &mut String, kind: &BlockKind) {
             push_attrs(out, &attrs);
             out.push('\n');
         }
-        BlockKind::Figure { src, caption, label, width, panels } => {
+        BlockKind::Figure { src, caption, label, width, panels, alt } => {
             let mut attrs = numbering_attrs(true, label);
+            if !alt.is_empty() {
+                attrs.push(attr("fig-alt", alt));
+            }
             if let Some(width) = width {
                 let percent = format!("{}", width * 100.0);
                 if percent.parse::<f64>().map(|p| p / 100.0) == Ok(*width) {
@@ -1034,7 +1037,15 @@ fn figure(line: &str) -> Option<BlockKind> {
         Some(percent) => percent.parse::<f64>().ok().map(|p| p / 100.0),
         None => w.parse().ok(),
     });
-    Some(BlockKind::Figure { src, caption: parse_inline(&body[..close]), label: attrs.label(), width, panels: vec![] })
+    let alt = attrs.get("fig-alt").unwrap_or("").to_string();
+    Some(BlockKind::Figure {
+        src,
+        caption: parse_inline(&body[..close]),
+        label: attrs.label(),
+        width,
+        panels: vec![],
+        alt,
+    })
 }
 
 /// The cells of a table's row.
@@ -1265,7 +1276,8 @@ fn read_blocks(lines: &[&str]) -> Vec<BlockKind> {
             });
             let caption = parse_inline(&text);
             let label = attrs.label();
-            blocks.push(BlockKind::Figure { src: String::new(), caption, label, width, panels });
+            let alt = attrs.get("fig-alt").unwrap_or("").to_string();
+            blocks.push(BlockKind::Figure { src: String::new(), caption, label, width, panels, alt });
         } else if line.starts_with('>') {
             // A quotation: its lines after `>`.
             let mut text = String::new();
@@ -1604,6 +1616,7 @@ mod tests {
             label: "fig:tank".into(),
             width: Some(0.6),
             panels: vec![],
+            alt: String::new(),
         });
         paper.push(BlockKind::Table {
             align: vec![],
@@ -1853,6 +1866,7 @@ Table: Measured speeds. {#tab:speeds}
                 label: "fig:tank".into(),
                 width,
                 panels: vec![],
+                alt: String::new(),
             });
         }
         paper.push(BlockKind::Figure {
@@ -1861,6 +1875,7 @@ Table: Measured speeds. {#tab:speeds}
             label: String::new(),
             width: None,
             panels: vec![],
+            alt: String::new(),
         });
         paper.push(BlockKind::Figure {
             src: " odd (name) [1] \\ $x$ {a}.png ".into(),
@@ -1868,6 +1883,7 @@ Table: Measured speeds. {#tab:speeds}
             label: "odd label".into(),
             width: None,
             panels: vec![],
+            alt: String::new(),
         });
         for header in [true, false] {
             for (caption, label) in [(vec![], ""), (runs.clone(), ""), (vec![], "tab:a"), (runs.clone(), "tab:b")] {
@@ -1984,6 +2000,7 @@ Table: Measured speeds. {#tab:speeds}
                 label: "fig:ab".into(),
                 width: Some(0.9),
                 panels,
+                alt: String::new(),
             });
         }
         let cell = |t: &str| vec![Run::plain(t)];
@@ -2198,6 +2215,7 @@ Table: Measured speeds. {#tab:speeds}
                 label: text.into(),
                 width: None,
                 panels: vec![],
+                alt: String::new(),
             });
             paper.push(BlockKind::Table {
                 align: vec![],
@@ -2276,13 +2294,21 @@ Table: Measured speeds. {#tab:speeds}
                 paragraph(runs.clone()),
                 BlockKind::Heading { level: 2, runs: runs.clone(), numbered: true, label: text(6), appendix: false },
                 BlockKind::ListItem { level: 1, ordered: true, runs: runs.clone() },
-                BlockKind::Figure { src: text(8), caption: runs.clone(), label: text(6), width: None, panels: vec![] },
+                BlockKind::Figure {
+                    src: text(8),
+                    caption: runs.clone(),
+                    label: text(6),
+                    width: None,
+                    panels: vec![],
+                    alt: String::new(),
+                },
                 BlockKind::Figure {
                     src: String::new(),
                     caption: runs.clone(),
                     label: text(6),
                     width: None,
                     panels: vec![Panel { src: text(8), caption: runs.clone(), label: text(6) }],
+                    alt: String::new(),
                 },
                 BlockKind::Table {
                     align: vec![],
@@ -2497,6 +2523,7 @@ $$\nnot closed";
                 label: String::new(),
                 width: None,
                 panels: vec![],
+                alt: String::new(),
             },
             BlockKind::Figure {
                 src: "assets/b.png".into(),
@@ -2504,6 +2531,7 @@ $$\nnot closed";
                 label: "fig:b".into(),
                 width: Some(0.5),
                 panels: vec![],
+                alt: String::new(),
             },
             BlockKind::Table {
                 align: vec![Align::Left, Align::Right],

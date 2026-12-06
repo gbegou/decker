@@ -1665,6 +1665,11 @@
               {#if ![0, 0.25, 0.33, 0.5, 0.6, 0.75, 1].includes(b.width)}<option value={String(b.width)}>{Math.round(b.width * 100)}%</option>{/if}
             </select>
           </label>
+          {#if !b.panels.length}
+            <label title="What the picture shows, for readers who cannot see it: read out by screen readers, kept in the PDF, LaTeX (alt), Word and pandoc">Alternative text
+              <textarea rows="2" aria-label="Alternative text" placeholder="A long tank, a wavemaker at one end…" value={b.alt ?? ""} onchange={(e) => { const alt = e.currentTarget.value; edit(() => ({ op: "figure", block: b.id, alt })); }}></textarea>
+            </label>
+          {/if}
         {/if}
         {#if b.kind === "table"}
           <div class="grid" style:grid-template-columns="repeat({b.rows[0]?.length ?? 1}, 1fr)">

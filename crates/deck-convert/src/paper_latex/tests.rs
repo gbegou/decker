@@ -106,6 +106,7 @@ pub(crate) fn everything(class: &str) -> Paper {
         label: label.into(),
         width: Some(0.8),
         panels: vec![],
+        alt: if label.is_empty() { String::new() } else { "A tank of water, 50% full & calm".into() },
     };
     p.push(figure("assets/tank.png", "fig:tank"));
     p.push(figure("assets/plot.svg", ""));
@@ -126,6 +127,7 @@ pub(crate) fn everything(class: &str) -> Paper {
             },
             deck_core::paper::Panel { src: "assets/plot.svg".into(), caption: vec![], label: String::new() },
         ],
+        alt: String::new(),
     });
     p.paragraph("Panel @fig:calm of @fig:panels.");
     p.push(BlockKind::Table {
@@ -334,6 +336,34 @@ pub(crate) fn same_styles(back: &Paper, paper: &Paper) {
     let mut styles = back.paragraph_styles();
     styles.sort();
     assert_eq!(styles, ["key-point", "note", "term"], "{}", back.math_preamble);
+}
+
+/// The alternative text of a picture goes to LaTeX (`alt`, known to older
+/// LaTeX too) and Typst, and comes back from each.
+#[cfg(feature = "typst")]
+#[test]
+fn pictures_keep_their_alternative_text() {
+    let alt = "A tank of water, 50% full & calm";
+    let tex = "\\documentclass{article}\\usepackage{graphicx}\\begin{document}\n\\begin{figure}\n\\includegraphics[width=0.5\\linewidth,alt={A tank of water, 50\\% full \\& calm}]{tank.png}\n\\caption{Tank.}\n\\end{figure}\n\\end{document}\n";
+    let import = crate::paper_from_latex::read_latex(tex, std::path::Path::new("/nowhere")).unwrap();
+    let Some(BlockKind::Figure { alt: read, .. }) =
+        import.paper.blocks.iter().map(|b| &b.kind).find(|k| matches!(k, BlockKind::Figure { .. }))
+    else {
+        panic!("{:?}", import.paper.blocks)
+    };
+    assert_eq!(read, alt);
+    let source = deck_typst::Engine::new().paper_source(&import.paper);
+    assert!(source.contains(&format!("alt: \"{alt}\"")), "{source}");
+    let (dir, out) = folders("alt-typst");
+    let _ = deck_typst::Engine::for_deck(&dir).export_paper_project(&import.paper, &out);
+    let project = std::fs::read_to_string(out.join("main.typ")).unwrap();
+    let back = crate::paper_from_typst::read_typst(&project, &out).unwrap();
+    assert!(
+        back.paper.blocks.iter().any(|b| matches!(&b.kind, BlockKind::Figure { alt: a, .. } if a == alt)),
+        "{:?} {:?}",
+        back.paper.blocks,
+        back.warnings
+    );
 }
 
 #[test]
@@ -880,7 +910,7 @@ fn check_everything(class: &str) -> (String, LatexExport, PathBuf) {
             "\\begin{equation*}\n  \\begin{aligned}\n",
             " \\\\\n",
             "\n  \\end{aligned}\n\\end{equation*}",
-            "\\includegraphics[width=0.80\\linewidth]{assets/tank.png}\n  \\caption{The tank, 50\\% full.}\n  \\label{fig:tank}\n\\end{figure}",
+            "\\includegraphics[width=0.80\\linewidth,alt={A tank of water, 50\\% full \\& calm}]{assets/tank.png}\n  \\caption{The tank, 50\\% full.}\n  \\label{fig:tank}\n\\end{figure}",
             if typst { "{assets/plot-svg.pdf}" } else { "\\fbox{\\parbox{0.80\\linewidth}{\\centering\\texttt{assets/plot.svg}}}" },
             if typst { "{figures/sketch-typ.pdf}" } else { "\\texttt{figures/sketch.typ}" },
             if typst {

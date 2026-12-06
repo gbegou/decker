@@ -136,7 +136,7 @@ fn string(s: &str) -> String {
 
 /// The picture of a figure's file: an image, a decker drawing (the
 /// picture the slide renderer makes of it) or a Typst source, at a width.
-fn picture(src: &str, width: Option<&str>) -> String {
+fn picture(src: &str, width: Option<&str>, alt: &str) -> String {
     let path = format!("/{}", src.trim_start_matches("./").trim_start_matches('/'));
     if src.ends_with(".typ") {
         let width = width.map(|w| format!("width: {w}")).unwrap_or_default();
@@ -144,7 +144,8 @@ fn picture(src: &str, width: Option<&str>) -> String {
     }
     let path = if is_drawing(src) { drawing_picture(&path) } else { path };
     let width = width.map(|w| format!(", width: {w}")).unwrap_or_default();
-    format!("#block[#image({}{width})]", string(&path))
+    let alt = if alt.trim().is_empty() { String::new() } else { format!(", alt: {}", string(alt.trim())) };
+    format!("#block[#image({}{width}{alt})]", string(&path))
 }
 
 /// What a figure is called in a language, as Typst calls it.
@@ -686,14 +687,14 @@ impl<'a> Writer<'a> {
                 self.out.push_str("\n\n");
             }
             BlockKind::Figure { src, .. } if failed => self.failure(block, if src.is_empty() { "figure" } else { src }),
-            BlockKind::Figure { src, caption, label, width, panels } => {
+            BlockKind::Figure { src, caption, label, width, panels, alt } => {
                 let width = width.map(|w| format!("{}%", (w.clamp(0.01, 1.0) * 100.0).round()));
                 let mark = format!("<{BODY_LABEL}{}>", block.id);
                 self.begin(block.id);
                 self.track = false;
                 self.out.push_str("#figure(kind: image, ");
                 if panels.is_empty() {
-                    self.out.push_str(&format!("[{} {mark}]", picture(src, width.as_deref())));
+                    self.out.push_str(&format!("[{} {mark}]", picture(src, width.as_deref(), alt)));
                     self.caption(block, caption, label);
                     return;
                 }
@@ -722,7 +723,7 @@ impl<'a> Writer<'a> {
                     self.out.push_str(&format!(
                         "[#figure(kind: \"subfigure\", supplement: {supplement}, numbering: n => {numbering}, \
                          outlined: false, [{}])",
-                        picture(&panel.src, Some("100%"))
+                        picture(&panel.src, Some("100%"), "")
                     ));
                     if self.panel_labels.remove(panel.label.as_str()) {
                         self.out.push_str(&format!(" <{}>", panel.label));
@@ -2604,6 +2605,7 @@ mod tests {
             label: label.into(),
             width: None,
             panels,
+            alt: String::new(),
         };
         let table = |label: &str| BlockKind::Table {
             rows: vec![vec![vec![Run::plain("x")]]],
@@ -3147,6 +3149,7 @@ mod tests {
             label: "fig:first".into(),
             width: None,
             panels: vec![],
+            alt: String::new(),
         });
         let panel = |src: &str, caption: &str, label: &str| deck_core::paper::Panel {
             src: src.into(),
@@ -3163,6 +3166,7 @@ mod tests {
                 panel("figures/plot.typ", "Storm.", "fig:storm"),
                 panel("assets/tank.svg", "", "fig:first"),
             ],
+            alt: String::new(),
         });
         let shown = printed(&engine, &paper);
         assert!(shown.contains("See Figure 2a, Figure 2b and Figure 2."), "{shown}");
@@ -3205,6 +3209,7 @@ mod tests {
             label: label.into(),
             width,
             panels: vec![],
+            alt: String::new(),
         };
         paper.paragraph("See @fig:tank, @fig:plot and @fig:drawing.");
         let tank = paper.push(figure("assets/tank.svg", "The tank.", "fig:tank", Some(0.5)));
@@ -3485,6 +3490,7 @@ mod tests {
             label: "fig:tank".into(),
             width: Some(0.5),
             panels: vec![],
+            alt: String::new(),
         });
         paper.equation("speed = 1", "eq:c");
         paper.paragraph("See @fig:tank and @eq:c, as @doe says.");
