@@ -1291,10 +1291,10 @@
     if (!view?.path) return saveAs();
     await enqueue(async () => { status = `Saved ${await paper.save()}`; accept(await paper.view(known(), false)); });
   }
-  async function exportAs(kind: "pdf" | "latex" | "typst" | "docx" | "markdown" | "pandoc") {
+  async function exportAs(kind: "pdf" | "pdf-accepted" | "latex" | "typst" | "docx" | "markdown" | "pandoc") {
     const name = view?.name || "document";
     const picked = await saveDialog(
-      kind === "pdf" ? { defaultPath: `${name}.pdf`, filters: [{ name: "PDF", extensions: ["pdf"] }] }
+      kind === "pdf" || kind === "pdf-accepted" ? { defaultPath: `${name}.pdf`, filters: [{ name: "PDF", extensions: ["pdf"] }] }
       : kind === "docx" ? { defaultPath: `${name}.docx`, filters: [{ name: "Word", extensions: ["docx"] }] }
       : kind === "markdown" ? { defaultPath: `${name}.md`, filters: [{ name: "Markdown", extensions: ["md"] }] }
       : kind === "typst" ? { defaultPath: `${name}-typst`, title: "A folder for the Typst project (main.typ, figures, bibliography)" }
@@ -1411,6 +1411,7 @@
           <button role="menuitem" onclick={() => fileAction(saveAs)}>Save as… <kbd>Ctrl+Shift+S</kbd></button>
           <hr />
           <button role="menuitem" onclick={() => fileAction(() => exportAs("pdf"))}>Export PDF…</button>
+          {#if view?.changes}<button role="menuitem" title="A clean copy: the text as it would be with every tracked change accepted (the document keeps them)" onclick={() => fileAction(() => exportAs("pdf-accepted"))}>Export PDF with the changes accepted…</button>{/if}
           <button role="menuitem" title="A folder with main.tex, the figures and the bibliography" onclick={() => fileAction(() => exportAs("latex"))}>Export LaTeX…</button>
           <button role="menuitem" title="The export compiled by the LaTeX of this computer, shown here" onclick={() => fileAction(previewLatex)}>Preview with LaTeX…</button>
           <button role="menuitem" title="A folder with main.typ and what it reads, to compile with Typst" onclick={() => fileAction(() => exportAs("typst"))}>Export Typst…</button>

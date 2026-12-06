@@ -2210,6 +2210,13 @@ impl PaperState {
                 std::fs::write(out, engine.paper_pdf(paper).map_err(err)?).map_err(err)?;
                 Ok(vec![])
             }
+            // A clean copy: the text as it would be with every tracked change accepted.
+            "pdf-accepted" => {
+                let mut clean = paper.clone();
+                clean.resolve_changes(None, true);
+                std::fs::write(out, engine.paper_pdf(&clean).map_err(err)?).map_err(err)?;
+                Ok(vec![])
+            }
             "latex" => Ok(deck_convert::paper_latex::export_latex(paper, &self.dir(), out)?.warnings),
             "docx" => Ok(deck_convert::paper_docx::export_docx(paper, &self.dir(), out)?.warnings),
             "pandoc" => Ok(deck_convert::paper_pandoc::export_pandoc(paper, &self.dir(), out)?.warnings),
@@ -2821,6 +2828,12 @@ mod tests {
         assert_eq!(view.changes, 2);
         let next = s.paper.as_ref().unwrap().next_change(at(0), false).unwrap();
         assert_eq!(next, (at(2), at(3)));
+        // A clean PDF leaves the document's changes as they are.
+        let pdf = std::env::temp_dir().join(format!("decker-accepted-{}.pdf", std::process::id()));
+        s.export("pdf-accepted", &pdf).unwrap();
+        assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF"));
+        let _ = std::fs::remove_file(&pdf);
+        assert_eq!(s.view(&[], false).changes, 2);
         // All accepted: the text as edited.
         s.apply(Op::Changes { from: None, to: None, accept: true }).unwrap();
         assert_eq!(text(&s), "Dep colwater.");

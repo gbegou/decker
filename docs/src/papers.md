@@ -217,7 +217,8 @@ typed over a selection goes after the struck words, and deleting text you insert
 away. Joining or splitting paragraphs, styles and blocks are not tracked. **Changes** in the
 toolbar (with how many there are) selects the next or previous change, accepts or rejects the
 one at the caret or in the selection (then goes to the next), or all of them. Struck words
-are neither counted nor spell-checked; the page and the PDF show the changes. The document
+are neither counted nor spell-checked. The page and the PDF show the changes; **File ▸ Export
+PDF with the changes accepted** makes a clean copy, the document keeping them. The document
 remembers that tracking is on (`track_changes = true`), and each change keeps its author and
 date: `[warm]{deletion author="Ana" date=2026-12-01T10:00:00Z}[cold]{insertion …}`. Word
 gets them as its own revisions (`w:ins`, `w:del`, with *Track Changes* on when it is on
