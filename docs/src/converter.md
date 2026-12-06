@@ -51,6 +51,7 @@ See [Written documents](papers.md).
 | `deck-convert paper-latex report/ [-o report-latex]` | A document to a LaTeX project: `main.tex`, bibliography, notations, figures |
 | `deck-convert paper-docx report/ [-o report.docx]` | A document to a Word file: styles, editable equations, cross-references, figures |
 | `deck-convert paper-typst report/ [-o report-typst]` | A document to a Typst project: `main.typ` and the files it reads |
+| `deck-convert paper-import article.tex [-o article/]` | A LaTeX document to a document folder: text, formulas converted to Typst, figures, tables, title block, bibliography; the commands of its formulas become notations (see [Coming from LaTeX](papers.md#coming-from-latex)) |
 | `deck-convert paper-layout` | Lists the built-in layouts |
 | `deck-convert paper-layout <source> [-o x.tex\|x.typ] [--into report/]` | Reads a layout from a built-in name, a LaTeX file, a Typst template (`.typ`) or a document folder; writes it as a LaTeX preamble or a Typst template (`-o`, by the extension), or into a document (`--into`) |
 

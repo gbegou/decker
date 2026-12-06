@@ -1,0 +1,1186 @@
+//! A LaTeX document read into a written document: the text of a `.tex`
+//! file (with the files it inputs) becomes headings, paragraphs, lists,
+//! equations, figures and tables; its title block becomes the document's;
+//! its class and preamble become the layout; the commands its formulas
+//! use become notations; its bibliography and pictures are copied.
+//!
+//! The formulas are converted to Typst. What the structure does not
+//! describe (a TikZ picture, an unknown environment) is kept as LaTeX for
+//! the export, with a note on the page, and reported.
+
+mod math;
+mod text;
+mod title;
+
+#[cfg(test)]
+mod tests;
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
+use deck_core::cite::Bibliography;
+use deck_core::model::{Paragraph, Run};
+use deck_core::notations::{NotationSet, NotationUse};
+use deck_core::paper::{BlockKind, Paper, PAPER_FILE};
+
+use crate::latex_notations::{
+    definitions, import_latex, key_values, strip_comments, value, Formulas, ImportOptions, Scanner,
+};
+
+/// What reading a LaTeX document gives.
+#[derive(Debug)]
+pub struct LatexImport {
+    pub paper: Paper,
+    /// The notations made of the commands of the formulas, if any.
+    pub notations: Option<NotationSet>,
+    /// The files to copy: their path in the document's folder, and where
+    /// they are.
+    pub files: Vec<(String, PathBuf)>,
+    /// The files to write: their path in the document's folder, and
+    /// their text.
+    pub written: Vec<(String, String)>,
+    /// What was not carried, or is to check, one sentence each.
+    pub warnings: Vec<String>,
+}
+
+/// Reads the LaTeX document `tex` and writes it as a document folder in
+/// `out` (which must not hold a document already).
+pub fn import_document(tex: &Path, out: &Path) -> Result<LatexImport, String> {
+    let bytes = std::fs::read(tex).map_err(|e| format!("{}: {e}", tex.display()))?;
+    let source = String::from_utf8_lossy(&bytes);
+    let dir = tex.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let import = read_latex(&source, dir)?;
+    if out.join(PAPER_FILE).exists() {
+        return Err(format!("{} already holds a document", out.display()));
+    }
+    let write = |name: &str, bytes: &[u8]| -> Result<(), String> {
+        let path = out.join(name);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+        }
+        std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))
+    };
+    std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
+    for (name, from) in &import.files {
+        let bytes = std::fs::read(from).map_err(|e| format!("{}: {e}", from.display()))?;
+        write(name, &bytes)?;
+    }
+    for (name, text) in &import.written {
+        write(name, text.as_bytes())?;
+    }
+    if let Some(set) = &import.notations {
+        set.save(out).map_err(|e| e.to_string())?;
+    }
+    write(PAPER_FILE, deck_core::paper::markdown::to_markdown(&import.paper).as_bytes())?;
+    Ok(import)
+}
+
+/// Reads a LaTeX document whose files (inputs, pictures, bibliography)
+/// are in `dir`.
+pub fn read_latex(source: &str, dir: &Path) -> Result<LatexImport, String> {
+    if !source.contains('\\') {
+        return Err("This does not look like LaTeX: no command was found.".into());
+    }
+    let source = with_inputs(&strip_comments(source), dir, 0);
+    let mut reader = Reader::new(dir);
+
+    // The layout: the class, the page, the fonts.
+    if source.contains("\\documentclass") {
+        match crate::latex_layout::from_latex(&source) {
+            Ok((layout, warnings)) => {
+                reader.paper.layout = layout;
+                reader.warnings.extend(warnings.into_iter().map(|w| format!("layout: {w}")));
+            }
+            Err(e) => reader.warn(format!("layout: {e}")),
+        }
+    }
+
+    // The commands of the formulas become notations; the others are
+    // replaced by what they stand for.
+    let defined = definitions(&source);
+    // Commands that open and close environments first: the formulas are
+    // found by their environments.
+    let opening: Vec<(String, u8, String)> =
+        defined.iter().filter(|(_, _, of)| of.contains("\\begin") || of.contains("\\end")).cloned().collect();
+    let source = text::expand(&source, &opening);
+    let body_at = source.find("\\begin{document}").unwrap_or(0);
+    let symbols = math::symbols(&defined, &source[body_at..]);
+    let mut set = NotationSet::default();
+    let options = ImportOptions { only: Some(symbols), ..Default::default() };
+    let imported = import_latex(&source, &mut set, &options).map(|r| r.imported).unwrap_or_default();
+    let has_notations = !set.notations.is_empty() || !set.acronyms.is_empty() || !set.styles.is_empty();
+    if has_notations {
+        let commands = set.notations.len() + set.styles.len();
+        if commands > 0 {
+            reader.warn(format!(
+                "{commands} command{} of the formulas {} now notation{} (Notations ▸ Manage notations…): {} to write",
+                if commands == 1 { "" } else { "s" },
+                if commands == 1 { "is" } else { "are" },
+                if commands == 1 { "" } else { "s" },
+                if commands == 1 { "its description is" } else { "their descriptions are" },
+            ));
+        }
+        reader.acronyms = set.acronym_names();
+        reader.formulas = Formulas::new(Some(&set));
+        reader.paper.notations = Some(NotationUse::default());
+    }
+    // The others, but those that set up LaTeX itself (a `\\section` defined
+    // again, internals written with `@`).
+    let others: Vec<(String, u8, String)> = defined
+        .into_iter()
+        .filter(|(name, _, of)| !imported.contains(name) && !of.contains('@') && !text::known(name))
+        .collect();
+    let source = text::expand(&source, &others);
+
+    reader.theorems(&source);
+    reader.graphics_path(&source);
+    reader.language(&source);
+    reader.title_block(&source);
+
+    let body = match source.find("\\begin{document}") {
+        Some(start) => {
+            let from = start + "\\begin{document}".len();
+            let to = source[from..].find("\\end{document}").map_or(source.len(), |e| from + e);
+            &source[from..to]
+        }
+        None => source.as_str(),
+    };
+    reader.chapters = text::occurrences(body, "chapter").next().is_some();
+    let body = text::without(body, title::COMMANDS);
+    reader.blocks(&body);
+    reader.finish(&source);
+
+    Ok(LatexImport {
+        paper: reader.paper,
+        notations: has_notations.then_some(set),
+        files: reader.files,
+        written: reader.written,
+        warnings: reader.warnings,
+    })
+}
+
+/// The text with the files it inputs in their place.
+fn with_inputs(text: &str, dir: &Path, depth: usize) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut from = 0;
+    let mut places: Vec<(usize, usize, &str)> = vec![];
+    for name in ["input", "include", "subfile"] {
+        for at in text::occurrences(text, name) {
+            let mut s = Scanner { text, at };
+            if let Some(file) = s.group() {
+                places.push((at - name.len() - 1, s.at, file.trim()));
+            }
+        }
+    }
+    places.sort_by_key(|p| p.0);
+    for (start, end, file) in places {
+        if start < from || depth > 8 {
+            continue;
+        }
+        let path = [dir.join(file), dir.join(format!("{file}.tex"))].into_iter().find(|p| p.is_file());
+        let Some(bytes) = path.and_then(|p| std::fs::read(p).ok()) else { continue };
+        let inner = strip_comments(&String::from_utf8_lossy(&bytes));
+        // A file with a document of its own (subfiles) gives its body.
+        let inner = match inner.find("\\begin{document}") {
+            Some(b) => {
+                let b = b + "\\begin{document}".len();
+                let e = inner[b..].find("\\end{document}").map_or(inner.len(), |e| b + e);
+                inner[b..e].to_string()
+            }
+            None => inner,
+        };
+        out.push_str(&text[from..start]);
+        out.push_str(&with_inputs(&inner, dir, depth + 1));
+        from = end;
+    }
+    out.push_str(&text[from..]);
+    out
+}
+
+/// The environments of display formulas.
+const EQUATIONS: [&str; 8] =
+    ["equation", "align", "gather", "multline", "eqnarray", "displaymath", "flalign", "alignat"];
+/// The environments of a table's cells.
+const TABULARS: [&str; 6] = ["tabular", "tabularx", "tabulary", "longtable", "supertabular", "tabular*"];
+/// The environments of lists.
+const LISTS: [&str; 6] = ["itemize", "enumerate", "description", "compactitem", "compactenum", "inparaenum"];
+/// Environments whose content is read as if they were not there, with
+/// their number of arguments.
+const TRANSPARENT: [(&str, usize); 22] = [
+    ("center", 0),
+    ("flushleft", 0),
+    ("flushright", 0),
+    ("quote", 0),
+    ("quotation", 0),
+    ("minipage", 1),
+    ("multicols", 1),
+    ("spacing", 1),
+    ("adjustwidth", 2),
+    ("small", 0),
+    ("footnotesize", 0),
+    ("sloppypar", 0),
+    ("singlespace", 0),
+    ("doublespace", 0),
+    ("onehalfspace", 0),
+    ("frontmatter", 0),
+    ("mainmatter", 0),
+    ("backmatter", 0),
+    ("landscape", 0),
+    ("titlepage", 0),
+    ("subequations", 0),
+    ("widetext", 0),
+];
+
+/// Packages the export loads or replaces itself: they are not kept from
+/// the preamble of a document read.
+const MANAGED: [&str; 52] = [
+    "geometry",
+    "fontenc",
+    "inputenc",
+    "babel",
+    "polyglossia",
+    "hyperref",
+    "natbib",
+    "biblatex",
+    "cite",
+    "graphicx",
+    "graphics",
+    "amsmath",
+    "amssymb",
+    "amsfonts",
+    "amsthm",
+    "authblk",
+    "setspace",
+    "titlesec",
+    "fancyhdr",
+    "parskip",
+    "multicol",
+    "booktabs",
+    "lmodern",
+    "times",
+    "mathptmx",
+    "newtxtext",
+    "newtxmath",
+    "helvet",
+    "palatino",
+    "mathpazo",
+    "fontspec",
+    "unicode-math",
+    "microtype",
+    "caption",
+    "subcaption",
+    "float",
+    "xcolor",
+    "color",
+    "nomencl",
+    "acro",
+    "glossaries",
+    "lineno",
+    "url",
+    "enumitem",
+    "indentfirst",
+    "textcomp",
+    "csquotes",
+    "footmisc",
+    "abstract",
+    "titling",
+    "appendix",
+    "cleveref",
+];
+
+struct Reader<'a> {
+    dir: &'a Path,
+    paper: Paper,
+    formulas: Formulas,
+    acronyms: Vec<String>,
+    warnings: Vec<String>,
+    files: Vec<(String, PathBuf)>,
+    written: Vec<(String, String)>,
+    /// Where pictures are looked for, beside the document's folder.
+    picture_dirs: Vec<String>,
+    /// Theorem-like environments and the word they print.
+    theorem_names: HashMap<String, String>,
+    /// The item being read: its level, whether its list is numbered, and
+    /// whether its first paragraph is still to come.
+    item: Option<(u8, bool, bool)>,
+    /// What the next paragraph starts with (a run-in title).
+    lead: Vec<Run>,
+    /// Labels that are not kept, and the label that stands for each.
+    aliases: Vec<(String, String)>,
+    bib_files: Vec<String>,
+    bib_style: String,
+    /// The entries of a `thebibliography`, as BibTeX.
+    bib_items: String,
+    /// `\chapter` is the first level.
+    chapters: bool,
+    abstract_text: String,
+}
+
+impl<'a> Reader<'a> {
+    fn new(dir: &'a Path) -> Self {
+        Self {
+            dir,
+            paper: Paper::default(),
+            formulas: Formulas::new(None),
+            acronyms: vec![],
+            warnings: vec![],
+            files: vec![],
+            written: vec![],
+            picture_dirs: vec![],
+            theorem_names: HashMap::new(),
+            item: None,
+            lead: vec![],
+            aliases: vec![],
+            bib_files: vec![],
+            bib_style: String::new(),
+            bib_items: String::new(),
+            chapters: false,
+            abstract_text: String::new(),
+        }
+    }
+
+    fn warn(&mut self, warning: String) {
+        if !self.warnings.contains(&warning) {
+            self.warnings.push(warning);
+        }
+    }
+
+    /// `\newtheorem{thm}{Theorem}`: the environments that are theorems.
+    fn theorems(&mut self, source: &str) {
+        for (name, word) in [
+            ("theorem", "Theorem"),
+            ("lemma", "Lemma"),
+            ("proposition", "Proposition"),
+            ("corollary", "Corollary"),
+            ("definition", "Definition"),
+            ("remark", "Remark"),
+            ("example", "Example"),
+            ("conjecture", "Conjecture"),
+            ("proof", "Proof"),
+        ] {
+            self.theorem_names.insert(name.into(), word.into());
+        }
+        for at in text::occurrences(source, "newtheorem") {
+            let mut s = Scanner { text: source, at };
+            let Some(name) = s.group() else { continue };
+            let _ = s.optional();
+            if let Some(word) = s.group() {
+                self.theorem_names.insert(name.trim().to_string(), word.trim().to_string());
+            }
+        }
+    }
+
+    /// `\graphicspath{{figures/}{plots/}}`.
+    fn graphics_path(&mut self, source: &str) {
+        for at in text::occurrences(source, "graphicspath") {
+            let mut s = Scanner { text: source, at };
+            let Some(list) = s.group() else { continue };
+            let mut inner = Scanner { text: list, at: 0 };
+            while let Some(dir) = inner.group() {
+                self.picture_dirs.push(dir.trim().to_string());
+            }
+        }
+    }
+
+    /// The language babel or polyglossia is given.
+    fn language(&mut self, source: &str) {
+        let mut names: Vec<String> = vec![];
+        for at in text::occurrences(source, "usepackage") {
+            let mut s = Scanner { text: source, at };
+            let options = s.optional().unwrap_or("");
+            if s.group().is_some_and(|p| p.trim() == "babel") {
+                names.extend(options.split(',').map(|o| o.trim().to_string()));
+            }
+        }
+        for at in text::occurrences(source, "setmainlanguage").chain(text::occurrences(source, "setdefaultlanguage")) {
+            let mut s = Scanner { text: source, at };
+            let _ = s.optional();
+            names.extend(s.group().map(|n| n.trim().to_string()));
+        }
+        let code = match names.last().map(String::as_str) {
+            Some("french" | "francais" | "frenchb") => "fr",
+            Some("german" | "ngerman" | "austrian") => "de",
+            Some("spanish") => "es",
+            Some("italian") => "it",
+            Some("portuguese" | "brazilian") => "pt",
+            Some("dutch") => "nl",
+            _ => "",
+        };
+        self.paper.meta.language = code.to_string();
+    }
+
+    // ------------------------------------------------------------ blocks
+
+    /// Ends the paragraph being read.
+    fn flush(&mut self, paragraph: &mut String) {
+        let source = std::mem::take(paragraph);
+        let mut runs = std::mem::take(&mut self.lead);
+        if !runs.is_empty() && !source.trim().is_empty() {
+            runs.push(Run::plain(" "));
+        }
+        runs.extend(self.inline(&source));
+        let runs = text::tidy(runs);
+        if runs.is_empty() {
+            return;
+        }
+        // "Keywords: a, b" written as a paragraph.
+        if self.paper.meta.keywords.is_empty() && self.item.is_none() {
+            let all: String = runs.iter().map(|r| r.text.as_str()).collect();
+            let lower = all.to_lowercase();
+            let word =
+                ["keywords", "key words", "mots-clés", "mots clés", "schlagwörter", "palabras clave", "parole chiave"]
+                    .iter()
+                    .find(|w| lower.starts_with(*w));
+            if let Some(word) = word.filter(|_| runs[0].bold || runs[0].italic) {
+                let list = all[word.len()..].trim_start_matches([' ', '\u{a0}', ':', '.', '—', '–', '-']).to_string();
+                self.paper.meta.keywords = list
+                    .split(if list.contains(';') { ';' } else { ',' })
+                    .map(|k| k.trim().trim_end_matches('.').to_string())
+                    .filter(|k| !k.is_empty())
+                    .collect();
+                return;
+            }
+        }
+        match &mut self.item {
+            Some((level, ordered, first)) if *first => {
+                *first = false;
+                let kind = BlockKind::ListItem { level: *level, ordered: *ordered, runs };
+                self.paper.push(kind);
+            }
+            _ => {
+                self.paper.push(BlockKind::Paragraph(Paragraph { runs, ..Default::default() }));
+            }
+        }
+    }
+
+    /// Reads text as blocks, added to the document.
+    fn blocks(&mut self, text: &str) {
+        let mut paragraph = String::new();
+        let mut i = 0;
+        while i < text.len() {
+            let rest = &text[i..];
+            if let Some(after) = rest.strip_prefix("$$") {
+                if let Some(end) = after.find("$$") {
+                    self.flush(&mut paragraph);
+                    self.equation(&after[..end], false);
+                    i += end + 4;
+                    continue;
+                }
+            }
+            if let Some(line) = rest.strip_prefix('\n') {
+                if line.trim_start_matches([' ', '\t', '\r']).starts_with('\n') {
+                    self.flush(&mut paragraph);
+                } else {
+                    paragraph.push(' ');
+                }
+                i += 1;
+                continue;
+            }
+            if !rest.starts_with('\\') {
+                let c = rest.chars().next().unwrap_or(' ');
+                paragraph.push(c);
+                i += c.len_utf8();
+                continue;
+            }
+            let (name, len) = text::command(rest);
+            let mut s = Scanner { text, at: i + len };
+            let star = text[s.at..].starts_with('*');
+            match name {
+                "" => {
+                    if rest.starts_with("\\[") {
+                        if let Some(end) = rest.find("\\]") {
+                            self.flush(&mut paragraph);
+                            self.equation(&rest[2..end], false);
+                            i += end + 2;
+                            continue;
+                        }
+                    }
+                    let n = rest[1..].chars().next().map_or(0, char::len_utf8);
+                    paragraph.push_str(&rest[..1 + n]);
+                    i += 1 + n;
+                }
+                "par" | "item" => {
+                    self.flush(&mut paragraph);
+                    i += len;
+                }
+                "part" | "chapter" | "section" | "subsection" | "subsubsection" => {
+                    s.at += usize::from(star);
+                    let _ = s.optional();
+                    let Some(title) = s.group() else {
+                        i += len;
+                        continue;
+                    };
+                    self.flush(&mut paragraph);
+                    let level = match name {
+                        "part" | "chapter" => 1,
+                        "section" => 1,
+                        "subsection" => 2,
+                        _ => 3,
+                    } + u8::from(self.chapters && !matches!(name, "part" | "chapter"));
+                    let runs = text::tidy(self.inline(title));
+                    self.paper.push(BlockKind::Heading { level, runs, numbered: !star, label: String::new() });
+                    i = s.at;
+                }
+                "paragraph" | "subparagraph" => {
+                    s.at += usize::from(star);
+                    let Some(title) = s.group() else {
+                        i += len;
+                        continue;
+                    };
+                    self.flush(&mut paragraph);
+                    let mut runs = vec![];
+                    self.inline_into(title, true, false, &mut runs);
+                    self.lead = text::tidy(runs);
+                    i = s.at;
+                }
+                "label" => {
+                    let Some(label) = s.group() else {
+                        i += len;
+                        continue;
+                    };
+                    if paragraph.trim().is_empty() {
+                        if let Some(BlockKind::Heading { label: of, .. }) =
+                            self.paper.blocks.last_mut().map(|b| &mut b.kind)
+                        {
+                            if of.is_empty() {
+                                *of = text::label(label);
+                            }
+                        }
+                    }
+                    i = s.at;
+                }
+                "begin" => {
+                    let Some(env) = s.group() else {
+                        i += len;
+                        continue;
+                    };
+                    let env = env.trim();
+                    let Some((end, after)) = text::env_end(text, s.at, env) else {
+                        self.warn(format!("environment {env} is not closed: its text is read as it comes"));
+                        i = s.at;
+                        continue;
+                    };
+                    if env == "math" {
+                        paragraph.push_str(&format!("${}$", &text[s.at..end]));
+                    } else {
+                        self.flush(&mut paragraph);
+                        self.environment(env, &text[s.at..end], &text[i..after]);
+                    }
+                    i = after;
+                }
+                "end" => {
+                    let _ = s.group();
+                    i = s.at;
+                }
+                "bibliography" | "addbibresource" => {
+                    if let Some(names) = s.group() {
+                        self.bib_files.extend(names.split(',').map(|n| n.trim().to_string()));
+                    }
+                    i = s.at;
+                }
+                "bibliographystyle" => {
+                    self.bib_style = s.group().unwrap_or("").trim().to_string();
+                    i = s.at;
+                }
+                "appendix" | "appendices" => {
+                    self.warn("appendices are sections like the others: their letters are not kept".into());
+                    i += len;
+                }
+                "includegraphics" => {
+                    s.at += usize::from(star);
+                    let options = s.optional().unwrap_or("");
+                    let Some(file) = s.group() else {
+                        i += len;
+                        continue;
+                    };
+                    self.flush(&mut paragraph);
+                    let (src, width) = (self.picture(file), self.width(options));
+                    self.paper.push(BlockKind::Figure { src, caption: vec![], label: String::new(), width });
+                    i = s.at;
+                }
+                "acknowledgments" | "acknowledgements" | "acknowledgment" | "acknowledgement" => {
+                    self.flush(&mut paragraph);
+                    self.acknowledgements();
+                    i += len;
+                }
+                "abstract" if text[s.at..].trim_start().starts_with('{') => {
+                    if let Some(content) = s.group() {
+                        self.abstract_text = content.to_string();
+                    }
+                    i = s.at;
+                }
+                "input" | "include" | "subfile" => {
+                    if let Some(file) = s.group() {
+                        self.warn(format!("{}: the file is not found: its text is missing", file.trim()));
+                    }
+                    i = s.at;
+                }
+                _ => {
+                    paragraph.push_str(&rest[..len]);
+                    i += len;
+                }
+            }
+        }
+        self.flush(&mut paragraph);
+    }
+
+    fn acknowledgements(&mut self) {
+        let runs = vec![Run::plain("Acknowledgements")];
+        self.paper.push(BlockKind::Heading { level: 1, runs, numbered: false, label: String::new() });
+    }
+
+    /// An environment: `content` is what it holds, `whole` the
+    /// environment with its `\begin` and `\end`.
+    fn environment(&mut self, env: &str, content: &str, whole: &str) {
+        let base = env.trim_end_matches('*');
+        let star = env.ends_with('*');
+        if EQUATIONS.contains(&base) {
+            let content = if base == "alignat" { text::after_groups(content, 1) } else { content };
+            return self.equation(content, !star && base != "displaymath");
+        }
+        if let Some((_, arguments)) = TRANSPARENT.iter().find(|(name, _)| *name == base) {
+            let mut s = Scanner { text: content, at: 0 };
+            if *arguments > 0 {
+                while s.optional().is_some() {}
+            }
+            return self.blocks(text::after_groups(&content[s.at..], *arguments));
+        }
+        if LISTS.contains(&base) {
+            return self.list(content, base);
+        }
+        if TABULARS.contains(&env) {
+            return self.table(whole, whole);
+        }
+        match base {
+            "document" => self.blocks(content),
+            "abstract" => self.abstract_text = content.to_string(),
+            "keywords" | "keyword" | "IEEEkeywords" => self.keywords(content),
+            "comment" => {}
+            "figure" | "wrapfigure" | "SCfigure" => self.figure(content, whole),
+            "table" | "sidewaystable" => self.table(content, whole),
+            "thebibliography" => self.bibliography_items(content),
+            "acknowledgments" | "acknowledgements" | "acknowledgment" | "acknowledgement" | "acks" => {
+                self.acknowledgements();
+                self.blocks(content);
+            }
+            "verbatim" | "Verbatim" | "lstlisting" | "minted" => {
+                let code = if base == "minted" { text::after_groups(content, 1) } else { content };
+                let code = code.trim_matches('\n');
+                let fence = if code.contains("```") { "`````" } else { "```" };
+                self.paper
+                    .push(BlockKind::Raw { typst: format!("{fence}\n{code}\n{fence}"), latex: whole.to_string() });
+            }
+            _ => match self.theorem_names.get(base).cloned() {
+                Some(word) => {
+                    let mut s = Scanner { text: content, at: 0 };
+                    let name = s.optional().map(|n| self.plain(n));
+                    let proof = base == "proof";
+                    let title = match name {
+                        Some(name) if proof => format!("{name}."),
+                        Some(name) => format!("{word} ({name})."),
+                        None => format!("{word}."),
+                    };
+                    self.lead = vec![Run { text: title, bold: !proof, italic: proof, ..Default::default() }];
+                    if !proof {
+                        self.warn(
+                            "theorems are paragraphs that start with their name: their numbers are not kept".into(),
+                        );
+                    }
+                    self.blocks(&content[s.at..]);
+                }
+                None => {
+                    self.warn(format!("environment {env}: kept as LaTeX for the export, with a note on the page"));
+                    self.raw(whole, env);
+                }
+            },
+        }
+    }
+
+    /// LaTeX the document does not describe: kept for the export, with a
+    /// note on the page.
+    fn raw(&mut self, latex: &str, what: &str) {
+        let typst = format!(
+            "#block(width: 100%, inset: 8pt, radius: 2pt, stroke: 0.5pt + gray)[#text(fill: gray)[LaTeX: {} (kept for the LaTeX export)]]",
+            what.replace(['[', ']', '#', '*', '_', '$', '\\', '@', '<', '`'], " ")
+        );
+        self.paper.push(BlockKind::Raw { typst, latex: latex.trim().to_string() });
+    }
+
+    /// A display formula.
+    fn equation(&mut self, content: &str, numbered: bool) {
+        let (latex, labels) = text::take_labels(content);
+        if latex.trim().is_empty() {
+            return;
+        }
+        let source = self.math(&latex);
+        let mut labels = labels.into_iter();
+        let label = labels.next().unwrap_or_default();
+        self.aliases.extend(labels.map(|other| (other, label.clone())));
+        self.paper.push(BlockKind::Equation { source, numbered, label });
+    }
+
+    /// The items of a list.
+    fn list(&mut self, content: &str, env: &str) {
+        let level = self.item.map_or(0, |(level, _, _)| level + 1);
+        let ordered = matches!(env, "enumerate" | "compactenum" | "inparaenum");
+        let outer = self.item;
+        // The items of this list: not those of the lists inside.
+        let mut starts: Vec<usize> = vec![];
+        let mut depth = 0usize;
+        let mut i = 0;
+        while let Some(found) = content[i..].find('\\') {
+            let at = i + found;
+            let (name, len) = text::command(&content[at..]);
+            match name {
+                "begin" | "end" => {
+                    let mut s = Scanner { text: content, at: at + len };
+                    if s.group().is_some_and(|e| LISTS.contains(&e.trim())) {
+                        depth = if name == "begin" { depth + 1 } else { depth.saturating_sub(1) };
+                    }
+                }
+                "item" if depth == 0 => starts.push(at),
+                _ => {}
+            }
+            i = at + len;
+        }
+        for (k, start) in starts.iter().enumerate() {
+            let end = starts.get(k + 1).copied().unwrap_or(content.len());
+            let mut s = Scanner { text: content, at: start + "\\item".len() };
+            let term = s.optional();
+            self.item = Some((level, ordered, true));
+            if let Some(term) = term.filter(|t| !t.trim().is_empty()) {
+                let mut runs = vec![];
+                self.inline_into(term, true, false, &mut runs);
+                self.lead = text::tidy(runs);
+            }
+            self.blocks(&content[s.at.min(end)..end]);
+        }
+        self.item = outer;
+    }
+
+    /// A figure environment: one figure per picture.
+    fn figure(&mut self, content: &str, whole: &str) {
+        let mut pictures: Vec<(usize, &str, &str)> = vec![];
+        for at in text::occurrences(content, "includegraphics") {
+            let mut s = Scanner { text: content, at };
+            if content[s.at..].starts_with('*') {
+                s.at += 1;
+            }
+            let options = s.optional().unwrap_or("");
+            if let Some(file) = s.group() {
+                pictures.push((at, options, file));
+            }
+        }
+        // A picture measured, then drawn: once.
+        let mut seen: Vec<&str> = vec![];
+        pictures.retain(|(_, _, file)| {
+            let new = !seen.contains(&file.trim());
+            seen.push(file.trim());
+            new
+        });
+        if pictures.is_empty() {
+            if TABULARS.iter().any(|t| content.contains(&format!("\\begin{{{t}}}"))) {
+                return self.table(content, whole);
+            }
+            self.warn("a figure without a picture file (drawn with LaTeX): kept as LaTeX for the export, with a note on the page".into());
+            return self.raw(whole, "figure");
+        }
+        let mut captions: Vec<(usize, &str)> = vec![];
+        for at in text::occurrences(content, "caption") {
+            let mut s = Scanner { text: content, at };
+            if content[s.at..].starts_with('*') {
+                s.at += 1;
+            }
+            let _ = s.optional();
+            if let Some(caption) = s.group() {
+                captions.push((at, caption));
+            }
+        }
+        let mut labels: Vec<(usize, String)> = vec![];
+        for at in text::occurrences(content, "label") {
+            let mut s = Scanner { text: content, at };
+            if let Some(label) = s.group() {
+                labels.push((at, text::label(label)));
+            }
+        }
+        if pictures.len() > 1 {
+            self.warn(format!(
+                "a figure of {} pictures is now {} figures, the caption under the last one",
+                pictures.len(),
+                pictures.len()
+            ));
+        }
+        let main_caption = captions.len().checked_sub(1);
+        let main_label = labels.len().checked_sub(1);
+        for (k, (at, options, file)) in pictures.iter().enumerate() {
+            let last = k + 1 == pictures.len();
+            let next = pictures.get(k + 1).map_or(content.len(), |p| p.0);
+            let own = |position: usize, index: usize, main: Option<usize>| {
+                if last {
+                    Some(index) == main
+                } else {
+                    Some(index) != main && position > *at && position < next
+                }
+            };
+            let caption = captions.iter().enumerate().find(|(n, c)| own(c.0, *n, main_caption)).map(|(_, c)| c.1);
+            let label = labels.iter().enumerate().find(|(n, l)| own(l.0, *n, main_label)).map(|(_, l)| l.1.clone());
+            let caption = caption.map(|c| text::take_labels(c).0).unwrap_or_default();
+            let caption = text::tidy(self.inline(&caption));
+            let (src, width) = (self.picture(file), self.width(options));
+            self.paper.push(BlockKind::Figure { src, caption, label: label.unwrap_or_default(), width });
+        }
+        // Labels of the parts that are not kept stand for the figure.
+        if let Some(main) = main_label {
+            let kept: Vec<&str> = self
+                .paper
+                .blocks
+                .iter()
+                .rev()
+                .take(pictures.len())
+                .map(|b| b.label())
+                .filter(|l| !l.is_empty())
+                .collect();
+            let main = labels[main].1.clone();
+            let lost: Vec<String> =
+                labels.iter().map(|l| l.1.clone()).filter(|l| !kept.contains(&l.as_str())).collect();
+            self.aliases.extend(lost.into_iter().map(|l| (l, main.clone())));
+        }
+    }
+
+    /// The width `\includegraphics` is given, as a share of the text's.
+    fn width(&self, options: &str) -> Option<f64> {
+        let pairs = key_values(options);
+        let width = value(&pairs, "width")?.trim();
+        for unit in ["\\textwidth", "\\linewidth", "\\columnwidth", "\\hsize"] {
+            if let Some(share) = width.strip_suffix(unit) {
+                let share = if share.trim().is_empty() { 1.0 } else { share.trim().parse::<f64>().ok()? };
+                return Some(share.clamp(0.05, 1.0));
+            }
+        }
+        let points = [("cm", 28.3465), ("mm", 2.83465), ("in", 72.0), ("pt", 1.0)].iter().find_map(|(unit, pt)| {
+            width.strip_suffix(unit).and_then(|n| n.trim().parse::<f64>().ok()).map(|n| n * pt)
+        })?;
+        let text = self.paper.layout.text_width();
+        (text > 0.0).then(|| (points / text).clamp(0.05, 1.0))
+    }
+
+    /// The picture `\includegraphics` names, copied to the document's
+    /// `assets/`: its path in the document's folder.
+    fn picture(&mut self, name: &str) -> String {
+        let name = name.trim().trim_matches('"');
+        let mut found = None;
+        let dirs: Vec<String> = [String::new()].into_iter().chain(self.picture_dirs.iter().cloned()).collect();
+        'search: for dir in &dirs {
+            let base = self.dir.join(dir).join(name);
+            if base.is_file() {
+                found = Some(base);
+                break;
+            }
+            for extension in ["pdf", "png", "jpg", "jpeg", "svg", "eps", "PDF", "PNG", "JPG"] {
+                let path = PathBuf::from(format!("{}.{extension}", base.display()));
+                if path.is_file() {
+                    found = Some(path);
+                    break 'search;
+                }
+            }
+        }
+        let Some(path) = found else {
+            self.warn(format!("picture {name}: the file is not found: its figure is empty"));
+            let file = Path::new(name).file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+            return format!("assets/{file}");
+        };
+        if let Some((kept, _)) = self.files.iter().find(|(_, from)| *from == path) {
+            return kept.clone();
+        }
+        let file = path.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+        if path.extension().is_some_and(|x| x.eq_ignore_ascii_case("eps") || x.eq_ignore_ascii_case("ps")) {
+            self.warn(format!("picture {file}: an EPS picture is not shown on the page: convert it to PDF"));
+        }
+        let (stem, extension) = file.rsplit_once('.').unwrap_or((&file, ""));
+        let mut kept = format!("assets/{file}");
+        let mut n = 2;
+        while self.files.iter().any(|(name, _)| *name == kept) {
+            kept = format!("assets/{stem}-{n}.{extension}");
+            n += 1;
+        }
+        self.files.push((kept.clone(), path));
+        kept
+    }
+
+    /// A table: `content` holds its cells' environment, its caption and
+    /// its label.
+    fn table(&mut self, content: &str, whole: &str) {
+        let Some((env, start)) = TABULARS
+            .iter()
+            .filter_map(|t| content.find(&format!("\\begin{{{t}}}")).map(|at| (*t, at)))
+            .min_by_key(|(_, at)| *at)
+        else {
+            if text::occurrences(content, "includegraphics").next().is_some() {
+                return self.figure(content, whole);
+            }
+            self.warn("a table without cells (tabular): kept as LaTeX for the export, with a note on the page".into());
+            return self.raw(whole, "table");
+        };
+        let open = start + format!("\\begin{{{env}}}").len();
+        let Some((end, _)) = text::env_end(content, open, env) else { return self.raw(whole, "table") };
+        // The caption and the label are around the cells, or among them (longtable).
+        let (mut caption, mut label) = (String::new(), String::new());
+        let mut cells = content[open..end].to_string();
+        for part in [&content[..start], &content[end..], &content[open..end]] {
+            for at in text::occurrences(part, "caption") {
+                let mut s = Scanner { text: part, at };
+                let _ = s.optional();
+                if let Some(text) = s.group() {
+                    let (text, labels) = text::take_labels(text);
+                    caption = text;
+                    label = labels.into_iter().next().unwrap_or(label);
+                }
+            }
+            for at in text::occurrences(part, "label") {
+                let mut s = Scanner { text: part, at };
+                if let (Some(name), true) = (s.group(), label.is_empty()) {
+                    label = text::label(name);
+                }
+            }
+        }
+        cells = text::without(&cells, &[("caption", 1), ("label", 1)]);
+        // The arguments: a width (tabularx, tabular*), a position, the columns.
+        let mut s = Scanner { text: &cells, at: 0 };
+        if matches!(env, "tabularx" | "tabulary" | "tabular*") {
+            let _ = s.group();
+        }
+        let _ = s.optional();
+        let _ = s.group();
+        let cells = text::without(
+            &cells[s.at..],
+            &[
+                ("hline", 0),
+                ("toprule", 0),
+                ("midrule", 0),
+                ("bottomrule", 0),
+                ("cline", 1),
+                ("cmidrule", 1),
+                ("addlinespace", 0),
+                ("noalign", 1),
+                ("endhead", 0),
+                ("endfirsthead", 0),
+                ("endfoot", 0),
+                ("endlastfoot", 0),
+                ("centering", 0),
+                ("rowcolor", 1),
+            ],
+        );
+        let mut rows: Vec<Vec<Vec<Run>>> = vec![];
+        for row in text::split_rows(&cells) {
+            if row.trim().is_empty() {
+                continue;
+            }
+            let mut out: Vec<Vec<Run>> = vec![];
+            for cell in text::split_top(&row, '&') {
+                let cell = cell.trim();
+                let mut span = 1;
+                let mut inner = cell;
+                if let Some(rest) = cell.strip_prefix("\\multicolumn") {
+                    let mut s = Scanner { text: rest, at: 0 };
+                    span = s.group().and_then(|n| n.trim().parse::<usize>().ok()).unwrap_or(1).clamp(1, 50);
+                    let _ = s.group();
+                    inner = s.group().unwrap_or("");
+                }
+                let inner = inner.trim();
+                let inner = match inner.strip_prefix("\\multirow") {
+                    Some(rest) => {
+                        let mut s = Scanner { text: rest, at: 0 };
+                        let _ = (s.group(), s.optional(), s.group());
+                        s.group().unwrap_or("")
+                    }
+                    None => inner,
+                };
+                let runs = text::tidy(self.inline(inner));
+                out.push(if runs.is_empty() { vec![Run::plain("")] } else { runs });
+                out.extend((1..span).map(|_| vec![Run::plain("")]));
+            }
+            rows.push(out);
+        }
+        let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
+        if columns == 0 {
+            return self.raw(whole, "table");
+        }
+        for row in &mut rows {
+            row.resize(columns, vec![Run::plain("")]);
+        }
+        let caption = text::tidy(self.inline(&caption));
+        self.paper.push(BlockKind::Table { rows, header: true, caption, label });
+    }
+
+    /// `\bibitem` entries, kept as the notes of BibTeX entries.
+    fn bibliography_items(&mut self, content: &str) {
+        let starts: Vec<usize> = text::occurrences(content, "bibitem").collect();
+        for (k, at) in starts.iter().enumerate() {
+            let end = starts.get(k + 1).map_or(content.len(), |next| next - "\\bibitem".len());
+            let mut s = Scanner { text: content, at: *at };
+            let _ = s.optional();
+            let Some(key) = s.group() else { continue };
+            let entry = self.plain(&content[s.at.min(end)..end].replace("\\newblock", " "));
+            let entry: String = entry.chars().filter(|c| !matches!(c, '{' | '}' | '\\')).collect();
+            self.bib_items.push_str(&format!("@misc{{{},\n  note = {{{}}},\n}}\n\n", key.trim(), entry.trim()));
+        }
+        if !starts.is_empty() {
+            self.warn("the references written in the document (thebibliography) are kept as they are printed, in typst/references.bib: their authors, titles and years are not told apart".into());
+        }
+    }
+
+    // ------------------------------------------------------------ the end
+
+    /// The bibliography, the title block, the labels that were merged.
+    fn finish(&mut self, source: &str) {
+        // The bibliography may be named before the document starts.
+        for name in ["bibliography", "addbibresource"] {
+            for at in text::occurrences(source, name) {
+                let mut s = Scanner { text: source, at };
+                let _ = s.optional();
+                for file in s.group().unwrap_or("").split(',') {
+                    if !self.bib_files.iter().any(|f| f == file.trim()) {
+                        self.bib_files.push(file.trim().to_string());
+                    }
+                }
+            }
+        }
+        if self.bib_style.is_empty() {
+            if let Some(at) = text::occurrences(source, "bibliographystyle").next() {
+                self.bib_style = Scanner { text: source, at }.group().unwrap_or("").trim().to_string();
+            }
+        }
+        let mut found: Vec<PathBuf> = vec![];
+        for file in std::mem::take(&mut self.bib_files) {
+            if file.is_empty() {
+                continue;
+            }
+            let path = [self.dir.join(&file), self.dir.join(format!("{file}.bib"))].into_iter().find(|p| p.is_file());
+            match path {
+                Some(path) => found.push(path),
+                None => self.warn(format!("bibliography {file}: the file is not found: its citations stay as text")),
+            }
+        }
+        let style = self.style();
+        let file = match (found.as_slice(), self.bib_items.is_empty()) {
+            ([], true) => None,
+            ([one], true) => {
+                let name = one.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+                self.files.push((format!("typst/{name}"), one.clone()));
+                Some(name)
+            }
+            _ => {
+                let mut all = String::new();
+                for path in &found {
+                    all.push_str(&String::from_utf8_lossy(&std::fs::read(path).unwrap_or_default()));
+                    all.push_str("\n\n");
+                }
+                all.push_str(&self.bib_items);
+                self.written.push(("typst/references.bib".into(), all));
+                Some("references.bib".to_string())
+            }
+        };
+        self.paper.bibliography = file.map(|file| Bibliography { file, style });
+
+        // The class's files, for the export to find them.
+        if let Ok(entries) = std::fs::read_dir(self.dir) {
+            let mut entries: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
+            entries.sort();
+            for path in entries {
+                let extension = path.extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
+                if path.is_file() && ["cls", "bst", "clo", "sty", "bbx", "cbx"].contains(&extension.as_str()) {
+                    let name = path.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+                    self.files.push((format!("{}/{name}", crate::paper_latex::LATEX_DIR), path));
+                }
+            }
+        }
+
+        self.kept_packages(source);
+
+        self.paper.meta.abstract_text = {
+            let source = std::mem::take(&mut self.abstract_text);
+            let source = text::take_labels(&source).0;
+            self.plain(&source)
+        };
+
+        // A label that was not kept is the one that stands for it.
+        let aliases = std::mem::take(&mut self.aliases);
+        if !aliases.is_empty() {
+            let rename = |runs: &mut Vec<Run>| {
+                for run in runs {
+                    for (from, to) in &aliases {
+                        run.text = text::rename_reference(&run.text, from, to);
+                    }
+                }
+            };
+            for block in &mut self.paper.blocks {
+                match &mut block.kind {
+                    BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => rename(runs),
+                    BlockKind::Paragraph(p) => rename(&mut p.runs),
+                    BlockKind::Figure { caption, .. } => rename(caption),
+                    BlockKind::Table { caption, rows, .. } => {
+                        rename(caption);
+                        rows.iter_mut().flatten().for_each(rename);
+                    }
+                    BlockKind::Equation { .. } | BlockKind::Raw { .. } => {}
+                }
+            }
+        }
+    }
+
+    /// The packages of the preamble that LaTeX kept as it is may need
+    /// (TikZ, listings…): they go to the layout's LaTeX preamble, which
+    /// the export writes. A journal's class keeps its whole preamble
+    /// already.
+    fn kept_packages(&mut self, source: &str) {
+        let kept =
+            self.paper.blocks.iter().any(|b| matches!(&b.kind, BlockKind::Raw { latex, .. } if !latex.is_empty()));
+        if !kept || self.paper.layout.latex_class.is_some() {
+            return;
+        }
+        let preamble = &source[..source.find("\\begin{document}").unwrap_or(0)];
+        let mut lines: Vec<(usize, String)> = vec![];
+        for at in text::occurrences(preamble, "usepackage") {
+            let mut s = Scanner { text: preamble, at };
+            let options = s.optional().map(|o| format!("[{o}]")).unwrap_or_default();
+            let Some(names) = s.group() else { continue };
+            let names: Vec<&str> =
+                names.split(',').map(str::trim).filter(|n| !n.is_empty() && !MANAGED.contains(n)).collect();
+            if !names.is_empty() {
+                lines.push((at, format!("\\usepackage{options}{{{}}}", names.join(","))));
+            }
+        }
+        for name in ["usetikzlibrary", "usepgfplotslibrary", "pgfplotsset", "tikzset", "lstset", "sisetup"] {
+            for at in text::occurrences(preamble, name) {
+                if let Some(group) = (Scanner { text: preamble, at }).group() {
+                    lines.push((at, format!("\\{name}{{{group}}}")));
+                }
+            }
+        }
+        if lines.is_empty() {
+            return;
+        }
+        lines.sort();
+        let preamble = lines.into_iter().map(|(_, line)| line).collect::<Vec<_>>().join("\n");
+        self.paper.layout.latex_class =
+            Some(deck_core::paper::LatexClass { name: "article".into(), options: vec![], preamble });
+    }
+
+    /// The citation style that looks like the BibTeX style.
+    fn style(&self) -> String {
+        let name = self.bib_style.to_lowercase();
+        let has = |words: &[&str]| words.iter().any(|w| name.contains(w));
+        if has(&["nature"]) {
+            "nature"
+        } else if has(&["aps", "revtex"]) {
+            "american-physics-society"
+        } else if has(&["chicago"]) {
+            "chicago-author-date"
+        } else if has(&["nat", "apa", "harv", "agsm", "jfm", "authoryear", "author-year", "alpha"]) {
+            "apa"
+        } else {
+            "ieee"
+        }
+        .to_string()
+    }
+}

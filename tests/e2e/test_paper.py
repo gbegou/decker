@@ -406,6 +406,46 @@ class Preview(PaperTest):
         self.assertTrue(self.text(self.index("paragraph")).startswith("Typed. More. "))
 
 
+class Import(unittest.TestCase):
+    def test_a_latex_document_is_imported(self):
+        # The application opened on a LaTeX file reads it into a folder of its name.
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        shutil.copytree(ROOT / "examples" / "latex-article", Path(tmp.name) / "article")
+        folder = str(Path(tmp.name) / "article" / "article")
+        driver = decker_app.Driver(str(Path(tmp.name) / "article" / "article.tex"))
+        self.addCleanup(driver.close)
+        p = decker_app.Paper(APP)
+        self.addCleanup(p.s.quit)
+        p.s.wait("return !!document.querySelector('.dialog.imported')")
+        report = p.s.js("return document.querySelector('.dialog.imported').innerText")
+        self.assertIn(folder, report)
+        self.assertIn("3 commands of the formulas are now notations", report)
+        p.button("Close")
+        p.settle()
+        self.assertFalse(p.s.js("return !!document.querySelector('.dialog.imported')"))
+        # The same from the File menu, for another document.
+        p.button("File")
+        self.assertTrue(p.s.js("return [...document.querySelectorAll('.context-menu.file button')].some(b => b.innerText === 'Import LaTeX…')"))
+        p.button("File")
+        view = p.view()
+        self.assertEqual(view["meta"]["title"], "Waves in a stratified fluid: an example")
+        self.assertEqual(view["errors"], [])
+        self.assertEqual(len(view["pages"]), 2)
+        kinds = [b["kind"] for b in p.blocks()]
+        for kind in ("heading", "equation", "list_item", "figure", "table"):
+            self.assertIn(kind, kinds)
+        self.assertEqual([o["text"] for o in view["outline"]][:2], ["Introduction", "Method"])
+        self.assertTrue((Path(folder) / "paper.md").is_file() and (Path(folder) / "assets" / "tank.png").is_file())
+        # The document is the open one: typing goes into it, and saving writes its folder.
+        p.click_text(kinds.index("paragraph"), 0)
+        p.type("Read. ")
+        p.chord(CTRL, "s")
+        p.settle()
+        self.assertFalse(p.view()["dirty"])
+        self.assertIn("Read. Internal waves", (Path(folder) / "paper.md").read_text())
+
+
 class FromTheDeckEditor(unittest.TestCase):
     def test_a_new_document_and_back(self):
         driver = decker_app.Driver(os.devnull)

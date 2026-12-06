@@ -51,6 +51,18 @@ pub struct PaperState {
     /// What was last copied here: its plain text, as the clipboard has
     /// it, and its blocks. Pasting that text pastes the blocks.
     clip: Option<(String, Vec<BlockKind>)>,
+    /// What the import that made the document reported, until the window
+    /// has shown it.
+    imported: Option<ImportReport>,
+}
+
+/// What reading a LaTeX document gave: where it was, the folder of the
+/// document made of it, and what is to check.
+#[derive(Debug, Clone, Serialize)]
+pub struct ImportReport {
+    pub tex: String,
+    pub folder: String,
+    pub warnings: Vec<String>,
 }
 
 /// A block of formatted text pasted from another program, read from the
@@ -1460,6 +1472,36 @@ pub fn paper_open(app: AppHandle, state: Shared, path: String) -> Result<PaperVi
     Ok(s.view(&[], true))
 }
 
+impl PaperState {
+    /// Reads the LaTeX document `tex` into a new document folder, and
+    /// opens it. What was not carried, or is to check, is kept for the
+    /// window to show.
+    pub fn import_latex(&mut self, tex: &Path, folder: &Path) -> Result<(), String> {
+        let import = deck_convert::paper_from_latex::import_document(tex, folder)?;
+        self.open(folder)?;
+        self.imported = Some(ImportReport {
+            tex: tex.to_string_lossy().into_owned(),
+            folder: folder.to_string_lossy().into_owned(),
+            warnings: import.warnings,
+        });
+        Ok(())
+    }
+}
+
+#[tauri::command]
+pub fn paper_import_latex(app: AppHandle, state: Shared, tex: String, folder: String) -> Result<PaperView, String> {
+    let mut s = state.lock().map_err(err)?;
+    s.import_latex(Path::new(&tex), Path::new(&folder))?;
+    emit(&app);
+    Ok(s.view(&[], true))
+}
+
+/// The report of the import that made the document, once.
+#[tauri::command]
+pub fn paper_import_report(state: Shared) -> Result<Option<ImportReport>, String> {
+    Ok(state.lock().map_err(err)?.imported.take())
+}
+
 #[tauri::command]
 pub fn paper_save(state: Shared, path: Option<String>) -> Result<String, String> {
     state.lock().map_err(err)?.save(path.as_deref().map(Path::new))
@@ -1941,6 +1983,32 @@ mod tests {
         s.apply(Op::Table { block: table, rows, header: true }).unwrap();
         let BlockKind::Table { rows, .. } = &s.paper.as_ref().unwrap().block(table).unwrap().kind else { panic!() };
         assert!(rows[0][0][0].text == "changed" && rows[0][1].iter().any(|r| r.bold && r.text == "x"), "{rows:?}");
+    }
+
+    #[test]
+    fn a_latex_document_is_imported_and_typeset() {
+        let dir = std::env::temp_dir().join(format!("decker-paper-import-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let tex = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/latex-article/article.tex");
+        let mut s = PaperState::default();
+        s.import_latex(&tex, &dir).unwrap();
+        let report = s.imported.take().unwrap();
+        assert_eq!(report.warnings.len(), 1, "{:?}", report.warnings);
+        assert_eq!(report.folder, dir.to_string_lossy());
+        let view = s.view(&[], true);
+        assert!(view.open && !view.dirty && view.errors.is_empty(), "{:?}", view.errors);
+        assert_eq!(view.pages.len(), 2);
+        assert_eq!(view.meta.title, "Waves in a stratified fluid: an example");
+        let kinds: Vec<&str> = view.blocks.iter().map(|b| b.kind).collect();
+        for kind in ["heading", "paragraph", "equation", "list_item", "figure", "table"] {
+            assert!(kinds.contains(&kind), "{kind}: {kinds:?}");
+        }
+        // The notations made of its commands are the document's.
+        let names: Vec<String> = s.notations_info().entries.iter().map(|n| n.name.clone()).collect();
+        assert_eq!(names, ["Fr", "bu", "pd"]);
+        // The folder holds a document now: it is not written over.
+        assert!(s.import_latex(&tex, &dir).unwrap_err().contains("already holds a document"));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

@@ -6,7 +6,7 @@
   import { listen } from "@tauri-apps/api/event";
   import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
   import { htmlBlocks } from "./pasteHtml";
-  import { paper, caretOf, selectionRects, type PaperView, type Pos, type BlockGeometry, type BlockInfo, type Op, type Move, type Kind, type Meta, type Layout, type PageRect, type Found } from "./paper";
+  import { paper, pickLatexImport, type ImportReport, caretOf, selectionRects, type PaperView, type Pos, type BlockGeometry, type BlockInfo, type Op, type Move, type Kind, type Meta, type Layout, type PageRect, type Found } from "./paper";
   import MenuButton from "./MenuButton.svelte";
   import Bibliography from "./Bibliography.svelte";
   import NotationManager from "./NotationManager.svelte";
@@ -784,6 +784,14 @@
     const picked = await openDialog({ multiple: false, filters: [{ name: "Document (paper.md)", extensions: ["md"] }] });
     if (typeof picked === "string") await load(() => paper.open(picked), `Opened ${picked}`);
   }
+  /** What an import from LaTeX reported, shown until it is closed. */
+  let imported = $state<ImportReport | null>(null);
+  async function importLatex() {
+    const picked = await pickLatexImport();
+    if (!picked) return;
+    await load(() => paper.importLatex(picked.tex, picked.folder), `Imported ${picked.tex}`);
+    imported = await paper.importReport();
+  }
   async function saveAs() {
     const picked = await saveDialog({ defaultPath: view?.path ? undefined : "report", title: "A folder for the document (paper.md and its figures)" });
     if (!picked) return;
@@ -840,6 +848,7 @@
 
   onMount(() => {
     load(() => paper.view([], true), "").then(() => { if (focus !== null) goto(focus); });
+    paper.importReport().then((report) => (imported = report)).catch(() => {});
     const un = listen("close-requested", () => { pending = { action: paper.quit }; });
     return () => { un.then((f) => f()); };
   });
@@ -885,6 +894,7 @@
         <div class="context-menu file" role="menu">
           <button role="menuitem" onclick={() => fileAction(() => guarded(newDocument))}>New document <kbd>Ctrl+N</kbd></button>
           <button role="menuitem" title="The paper.md of a document's folder" onclick={() => fileAction(() => guarded(openDocument))}>Open document… <kbd>Ctrl+O</kbd></button>
+          <button role="menuitem" title="A LaTeX document (.tex) read into a new document: text, formulas, figures, tables, bibliography" onclick={() => fileAction(() => guarded(importLatex))}>Import LaTeX…</button>
           <hr />
           <button role="menuitem" onclick={() => fileAction(save)}>Save <kbd>Ctrl+S</kbd></button>
           <button role="menuitem" onclick={() => fileAction(saveAs)}>Save as… <kbd>Ctrl+Shift+S</kbd></button>
@@ -1241,6 +1251,24 @@
     <Bibliography backend={paper} onclose={() => { bibOpen = false; refresh(); focusInput(); }} oncite={cite} onstatus={(t) => (status = t)} />
   {/if}
 
+  {#if imported}
+    <div class="modal">
+      <div class="dialog imported" role="dialog" aria-modal="true" aria-label="Imported from LaTeX">
+        <h3>Imported from LaTeX</h3>
+        <p>The document is in <span class="path">{imported.folder}</span>; the LaTeX files are untouched.</p>
+        {#if imported.warnings.length}
+          <p>To check:</p>
+          <ul>{#each imported.warnings as w}<li>{w}</li>{/each}</ul>
+        {:else}
+          <p>Everything was carried.</p>
+        {/if}
+        <div class="row">
+          <button class="primary" onclick={() => (imported = null)}>Close</button>
+          <button title="The document as the LaTeX of this computer typesets it, to compare" onclick={() => { imported = null; previewLatex(); }}>Preview with LaTeX…</button>
+        </div>
+      </div>
+    </div>
+  {/if}
   {#if pending}
     <div class="modal">
       <div class="dialog confirm">
@@ -1342,6 +1370,10 @@
   .completion button.on .what { color: white; }
 
   .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 60; }
+  .dialog.imported { width: 520px; max-height: 80vh; }
+  .dialog.imported ul { margin: 0; padding-left: 18px; overflow-y: auto; font-size: 13px; }
+  .dialog.imported li { margin-bottom: 6px; overflow-wrap: anywhere; }
+  .dialog.imported .path { font-family: ui-monospace, monospace; font-size: 12px; overflow-wrap: anywhere; }
   .dialog { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; width: 360px; display: flex; flex-direction: column; gap: 12px; }
   .dialog h3 { margin: 0; font-size: 14px; text-transform: none; letter-spacing: 0; color: var(--fg); }
   .dialog p { margin: 0; }

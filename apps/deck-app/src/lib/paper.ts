@@ -3,6 +3,7 @@ import type { Pasted } from "./pasteHtml";
 // The pages are typeset by Typst after every edit; the geometry of the
 // blocks (lines of characters with their x positions) places the caret.
 import { invoke } from "@tauri-apps/api/core";
+import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import type { BibEntry, BibInfo, NotationEdit, NotationSet, NotationsInfo } from "./api";
 
 /** A place in the text: a block and an offset in characters. */
@@ -141,9 +142,24 @@ export interface Found { block: number; start: number; end: number }
 
 export type Move = "left" | "right" | "up" | "down" | "home" | "end" | "word_left" | "word_right" | "start" | "finish";
 
+/** What reading a LaTeX document reported. */
+export interface ImportReport { tex: string; folder: string; warnings: string[] }
+
+/** Asks for a LaTeX document and for the folder of the document made of it. */
+export async function pickLatexImport(): Promise<{ tex: string; folder: string } | null> {
+  const tex = await openDialog({ multiple: false, title: "The main .tex file of a LaTeX document", filters: [{ name: "LaTeX", extensions: ["tex", "ltx"] }] });
+  if (typeof tex !== "string") return null;
+  const folder = await saveDialog({ defaultPath: tex.replace(/\.[^./\\]+$/, ""), title: "A folder for the document (paper.md, its figures and its bibliography)" });
+  return folder ? { tex, folder } : null;
+}
+
 export const paper = {
   create: () => invoke<PaperView>("paper_new"),
   open: (path: string) => invoke<PaperView>("paper_open", { path }),
+  /** Reads the LaTeX document `tex` into the new document folder `folder`, and opens it. */
+  importLatex: (tex: string, folder: string) => invoke<PaperView>("paper_import_latex", { tex, folder }),
+  /** The report of the import that made the document: given once. */
+  importReport: () => invoke<ImportReport | null>("paper_import_report"),
   save: (path?: string) => invoke<string>("paper_save", { path: path ?? null }),
   close: () => invoke<void>("paper_close"),
   view: (known: string[], fresh: boolean) => invoke<PaperView>("paper_view", { known, fresh }),

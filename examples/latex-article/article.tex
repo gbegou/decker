@@ -1,0 +1,111 @@
+% A LaTeX article to try decker's import on:
+%   deck-convert paper-import examples/latex-article/article.tex -o waves/
+% or File > Import LaTeX... in the application.
+\documentclass[11pt,a4paper]{article}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{authblk}
+\usepackage{natbib}
+
+% Commands of the formulas: they become notations.
+\newcommand{\Fr}{\mathit{Fr}}
+\newcommand{\bu}{\boldsymbol{u}}
+\newcommand{\pd}[2]{\frac{\partial #1}{\partial #2}}
+% A shorthand of the text: it is replaced by what it stands for.
+\newcommand{\eg}{e.g.\ }
+
+\title{Waves in a stratified fluid: an \emph{example}}
+\author[1]{Ada Lovelace\thanks{Corresponding author: \texttt{ada@example.org}}}
+\author[1,2]{Joseph Fourier}
+\affil[1]{Department of Waves, University of Somewhere}
+\affil[2]{Institute of Heat}
+\date{March 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We study internal waves in a tank at a Froude number $\Fr = 0.3$, and
+compare their speed with the linear theory.
+\end{abstract}
+
+\noindent\textbf{Keywords:} internal waves, stratification, mixing
+
+\section{Introduction}\label{sec:intro}
+
+Internal waves~\citep{lighthill1978,phillips1977} carry energy through
+the ocean --- \eg from the tides to the small scales --- and they are
+\textbf{slow}: a few centimetres per second in a laboratory
+tank\footnote{The tank of Fig.~\ref{fig:tank} is 2~m long.}. Their speed
+is measured here and compared with equation~(\ref{eq:momentum}).
+
+\section{Method}
+
+\subsection{Governing equations}
+
+The velocity $\bu(x, z, t)$ of an inviscid fluid of density $\rho$
+follows
+\begin{equation}
+  \pd{\bu}{t} + (\bu \cdot \nabla) \bu = -\frac{1}{\rho}\nabla p + \boldsymbol{g} ,
+  \label{eq:momentum}
+\end{equation}
+and the fluid is incompressible. For small amplitudes,
+\begin{align}
+  \omega^2 &= N^2 \cos^2\theta , \label{eq:dispersion} \\
+  c_g &= \frac{N}{k} \sin\theta ,
+\end{align}
+where $N$ is the buoyancy frequency and
+\[
+  \Fr = \begin{cases}
+    U / (N h) & \text{in the tank,} \\
+    0 & \text{at rest.}
+  \end{cases}
+\]
+
+\subsection{The tank}
+
+The tank of Fig.~\ref{fig:tank} is filled in two steps:
+\begin{enumerate}
+  \item a layer of salt water, of density $\rho_2$;
+  \item a layer of fresh water on top of it, poured slowly:
+  \begin{itemize}
+    \item through a sponge,
+    \item over two hours.
+  \end{itemize}
+\end{enumerate}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.7\textwidth]{figures/tank}
+  \caption{The tank, with a wave on the interface at $\Fr = 0.3$.}
+  \label{fig:tank}
+\end{figure}
+
+\section{Results}
+
+Table~\ref{tab:runs} lists the runs; the speeds follow
+Eq.~\eqref{eq:dispersion} within 5\%.
+
+\begin{table}[ht]
+  \centering
+  \caption{The runs.}
+  \label{tab:runs}
+  \begin{tabular}{lcc}
+    \toprule
+    Run & $N$ (s$^{-1}$) & $\Fr$ \\
+    \midrule
+    A & 1.2 & 0.10 \\
+    B & 0.8 & 0.30 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section*{Acknowledgements}
+
+We thank the workshop for the tank.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\end{document}

@@ -47,6 +47,10 @@ pub struct ImportOptions {
     pub group: String,
     #[serde(default)]
     pub acronym_group: String,
+    /// When given, the only commands to import; the others are left
+    /// without a word. (Acronyms are all imported.)
+    #[serde(default)]
+    pub only: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -76,20 +80,20 @@ struct Parsed {
 }
 
 /// Reads the arguments that follow a command.
-struct Scanner<'a> {
-    text: &'a str,
-    at: usize,
+pub(crate) struct Scanner<'a> {
+    pub(crate) text: &'a str,
+    pub(crate) at: usize,
 }
 
 impl<'a> Scanner<'a> {
-    fn skip_spaces(&mut self) {
+    pub(crate) fn skip_spaces(&mut self) {
         while self.text[self.at..].starts_with(char::is_whitespace) {
             self.at += self.text[self.at..].chars().next().map(char::len_utf8).unwrap_or(1);
         }
     }
 
     /// `open … close` (braces balanced inside); `None` if it is not next.
-    fn balanced(&mut self, open: char, close: char) -> Option<&'a str> {
+    pub(crate) fn balanced(&mut self, open: char, close: char) -> Option<&'a str> {
         self.skip_spaces();
         if !self.text[self.at..].starts_with(open) {
             return None;
@@ -118,11 +122,11 @@ impl<'a> Scanner<'a> {
         None
     }
 
-    fn group(&mut self) -> Option<&'a str> {
+    pub(crate) fn group(&mut self) -> Option<&'a str> {
         self.balanced('{', '}')
     }
 
-    fn optional(&mut self) -> Option<&'a str> {
+    pub(crate) fn optional(&mut self) -> Option<&'a str> {
         self.balanced('[', ']')
     }
 
@@ -145,7 +149,7 @@ impl<'a> Scanner<'a> {
 }
 
 /// `key = value, key = {value, with commas}`.
-fn key_values(text: &str) -> Vec<(String, String)> {
+pub(crate) fn key_values(text: &str) -> Vec<(String, String)> {
     let mut out = vec![];
     let (mut depth, mut start) = (0i32, 0usize);
     let bytes: Vec<(usize, char)> = text.char_indices().chain([(text.len(), ',')]).collect();
@@ -169,12 +173,12 @@ fn key_values(text: &str) -> Vec<(String, String)> {
     out
 }
 
-fn value<'a>(pairs: &'a [(String, String)], key: &str) -> Option<&'a str> {
+pub(crate) fn value<'a>(pairs: &'a [(String, String)], key: &str) -> Option<&'a str> {
     pairs.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
 }
 
 /// The text without its comments (`%` to the end of the line, unless escaped).
-fn strip_comments(text: &str) -> String {
+pub(crate) fn strip_comments(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for line in text.lines() {
         let mut escaped = false;
@@ -420,7 +424,7 @@ const UNITS: [(&str, &str); 28] = [
 
 /// `\si{\metre\per\second\squared}` as Typst text (`m/s#super[2]`);
 /// `None` when it holds something unknown.
-fn siunitx(text: &str) -> Option<String> {
+pub(crate) fn siunitx(text: &str) -> Option<String> {
     let t = text.trim();
     let inner = ["\\si", "\\unit", "\\SI"].iter().find_map(|c| {
         let rest = t.strip_prefix(c)?;
@@ -664,6 +668,62 @@ impl Converter {
     }
 }
 
+/// The commands a LaTeX text defines (`\\newcommand`, `\\def`,
+/// `\\DeclareMathOperator`…): their name, their number of arguments and
+/// their definition, the last of each name.
+pub(crate) fn definitions(text: &str) -> Vec<(String, u8, String)> {
+    parse(text).macros.into_iter().map(|m| (m.name, m.arguments, m.body)).collect()
+}
+
+/// Reads the formulas of a LaTeX text written with the commands of a
+/// set of notations: a command of the set becomes the notation's name.
+pub struct Formulas(Converter);
+
+impl Formulas {
+    pub fn new(set: Option<&NotationSet>) -> Self {
+        let Some(set) = set else { return Self(Converter { plain: vec![], functions: vec![] }) };
+        let mut plain: Vec<String> =
+            set.notations.iter().filter(|n| n.arguments == 0).map(|n| n.name.clone()).collect();
+        plain.sort_by_key(|n| std::cmp::Reverse(n.len()));
+        let mut functions: Vec<(String, u8)> = set.styles.iter().map(|s| (s.name.clone(), 1)).collect();
+        functions.extend(set.notations.iter().filter(|n| n.arguments > 0).map(|n| (n.name.clone(), n.arguments)));
+        functions.sort_by_key(|(n, _)| std::cmp::Reverse(n.len()));
+        Self(Converter { plain, functions })
+    }
+
+    /// Whether `name` is a command of the set, and its number of arguments.
+    pub fn arguments(&self, name: &str) -> Option<u8> {
+        if self.0.plain.iter().any(|n| n == name) {
+            return Some(0);
+        }
+        self.0.functions.iter().find(|(n, _)| n == name).map(|(_, a)| *a)
+    }
+
+    /// LaTeX math as the Typst math of a document; `None` when it cannot
+    /// be written.
+    pub fn typst(&self, latex: &str) -> Option<String> {
+        let typst = self.0.math(latex, "")?;
+        // A notation is called by its name in a document.
+        let mut out = String::new();
+        let mut rest = typst.as_str();
+        while let Some(i) = rest.find("@{") {
+            let after = &rest[i + 2..];
+            let end = after.find('}')?;
+            out.push_str(&rest[..i]);
+            if out.ends_with(|c: char| c.is_alphanumeric()) {
+                out.push(' ');
+            }
+            out.push_str(&after[..end]);
+            rest = &after[end + 1..];
+            if rest.starts_with(|c: char| c.is_alphanumeric()) {
+                out.push(' ');
+            }
+        }
+        out.push_str(rest);
+        Some(out)
+    }
+}
+
 /// Adds to `result.review` the imported notations and styles whose Typst
 /// side does not typeset: `typesets` says whether a formula does, with the
 /// set's Typst module in scope.
@@ -743,6 +803,9 @@ pub fn import_latex(text: &str, set: &mut NotationSet, options: &ImportOptions) 
     };
     let mut macros: Vec<Macro> = vec![];
     for m in &parsed.macros {
+        if options.only.as_ref().is_some_and(|only| !only.contains(&m.name)) {
+            continue;
+        }
         let owner = format!("command \\{}", m.name);
         if !deck_core::notations::valid_name(&m.name) {
             result.skipped.push(format!("{owner}: its name must be two letters or more, letters only"));

@@ -44,6 +44,9 @@ Drawings are made and edited from the document, with the tools of the slides.
 Captions and the cells of tables are typed on the page. The preview with LaTeX shows the
 document as the LaTeX of the computer typesets it.
 
+A LaTeX document is imported: text, formulas, figures, tables, the title block, the
+bibliography, its commands as notations; what is not described is kept as LaTeX.
+
 Stages, each merged when it works:
 
 1. A prototype answering the main risk: a 30-page document retypeset fast enough to type
@@ -57,8 +60,9 @@ Stages, each merged when it works:
    *Done. A Typst template applied as it is, instead of read into a layout, is to come.*
 6. Two columns, footnotes, appendices, more journal classes. *Two columns and footnotes
    are done.*
-7. Word export, then imports. *The Word export is done; the nomenclature and acronym
-   lists are not in it yet.*
+7. Word export, then imports. *The Word export is done (the nomenclature and acronym
+   lists are not in it yet), and so is the import of LaTeX documents. Importing a Word file
+   is to come.*
 
-Not planned at first: tracked changes and comments, collaborative editing, a full Word
-import, free page layout.
+Not planned at first: tracked changes and comments, collaborative editing, free page
+layout.

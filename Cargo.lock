@@ -984,6 +984,7 @@ dependencies = [
  "serde_json",
  "tex2typst-rs",
  "typst-syntax",
+ "unicode-normalization",
  "zip",
 ]
 

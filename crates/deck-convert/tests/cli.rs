@@ -908,3 +908,102 @@ fn the_latex_export_is_compiled_on_request() {
     assert!(is_pdf(&latex.join("main.pdf")));
     std::fs::remove_dir_all(base).unwrap();
 }
+
+/// The example article: from LaTeX into a document, then to the PDF and
+/// back to LaTeX; and the example report, exported to LaTeX and read back.
+#[test]
+fn a_latex_article_is_imported_and_goes_back_to_latex() {
+    let base = folder("import");
+    let article = root().join("examples/latex-article/article.tex");
+    let waves = base.join("waves");
+    let (out, err) = ok(&["paper-import", s(&article), "-o", s(&waves)]);
+    assert!(out.contains("22 blocks, 2 files copied"), "{out}");
+    assert!(
+        err.starts_with("warning: 3 commands of the formulas are now notations") && err.lines().count() == 1,
+        "{err}"
+    );
+    let paper = read_paper(&waves);
+    assert_eq!(paper.meta.title, "Waves in a stratified fluid: an example");
+    assert_eq!(paper.meta.keywords, ["internal waves", "stratification", "mixing"]);
+    assert_eq!(paper.meta.authors.len(), 2);
+    assert_eq!(paper.labels(), ["sec:intro", "eq:momentum", "eq:dispersion", "fig:tank", "tab:runs"]);
+    assert!(waves.join("assets/tank.png").is_file() && waves.join("typst/refs.bib").is_file());
+    let notations = std::fs::read_to_string(waves.join("notations.toml")).unwrap();
+    assert!(notations.contains("[notations.Fr]") && notations.contains("[notations.pd]"), "{notations}");
+    let text = std::fs::read_to_string(waves.join(PAPER_FILE)).unwrap();
+    for part in [
+        "Internal waves\u{a0}@lighthill1978 @phillips1977 carry energy through the ocean — e.g. from the tides",
+        "tank^[The tank of @fig:tank is 2\u{a0}m long.]. Their speed is measured here and compared with @eq:momentum.",
+        "$$ pd(bu, t) + (bu dot.op gradient) bu = - 1/rho gradient p + bold(g), $$ {#eq:momentum}",
+        "$$ Fr = cases(U \\/(N h) & \"in the tank,\", 0 & \"at rest.\") $$ {-}",
+        "![The tank, with a wave on the interface at $Fr = 0.3$.](assets/tank.png){#fig:tank width=70%}",
+        "Table: The runs. {#tab:runs}",
+        "# Acknowledgements {-}",
+    ] {
+        assert!(text.contains(part), "{part}\n{text}");
+    }
+    // A folder that holds a document is not written over; a file that is not LaTeX is refused.
+    assert!(fails(&["paper-import", s(&article), "-o", s(&waves)]).contains("already holds a document"));
+    std::fs::write(base.join("notes.tex"), "Just words.").unwrap();
+    assert!(fails(&["paper-import", s(&base.join("notes.tex"))]).contains("does not look like LaTeX"));
+
+    // The imported document typesets, and its LaTeX export compiles.
+    if TYPST {
+        let pdf = base.join("waves.pdf");
+        let (_, err) = ok(&["paper-pdf", s(&waves), "-o", s(&pdf)]);
+        assert!(err.is_empty(), "every block typesets: {err}");
+        if let Some(words) = pdf_text(&pdf) {
+            for part in ["Waves in a stratified fluid", "Figure 1: The tank", "Table 1: The runs", "Lighthill"] {
+                assert!(words.contains(part), "{part}\n{words}");
+            }
+        }
+    }
+    let latex = base.join("latex");
+    let (_, err) = ok(&["paper-latex", s(&waves), "-o", s(&latex)]);
+    assert!(err.is_empty(), "{err}");
+    let tex = std::fs::read_to_string(latex.join("main.tex")).unwrap();
+    for part in [
+        "\\pd{\\bu}{t} + (\\bu \\cdot \\nabla) \\bu",
+        "\\begin{cases}",
+        "\\includegraphics[width=0.70\\linewidth]{assets/tank.png}",
+        "\\bibliography{refs}",
+    ] {
+        assert!(tex.contains(part), "{part}\n{tex}");
+    }
+    if installed("pdflatex", "the LaTeX export of an imported document") {
+        pdflatex(&latex, true);
+    }
+
+    // The other way round: the example report, exported, is read back as it was.
+    let report = base.join("report");
+    copy_example(&report);
+    let original = read_paper(&report);
+    let exported = base.join("report-latex");
+    ok(&["paper-latex", s(&report), "-o", s(&exported)]);
+    let back = base.join("back");
+    ok(&["paper-import", s(&exported.join("main.tex")), "-o", s(&back)]);
+    let read = read_paper(&back);
+    assert_eq!(read.meta.title, original.meta.title);
+    assert_eq!(read.meta.authors, original.meta.authors);
+    assert_eq!(read.meta.affiliations, original.meta.affiliations);
+    assert_eq!(read.meta.abstract_text, original.meta.abstract_text);
+    assert_eq!(read.meta.keywords, original.meta.keywords);
+    let kinds = |paper: &Paper| -> Vec<String> {
+        paper
+            .blocks
+            .iter()
+            .filter(|b| TYPST || !matches!(b.kind, deck_core::paper::BlockKind::Figure { .. }))
+            .map(|b| match &b.kind {
+                // Formulas come back in the converter's hand, pictures under other names.
+                deck_core::paper::BlockKind::Equation { label, numbered, .. } => format!("equation {label} {numbered}"),
+                deck_core::paper::BlockKind::Figure { label, caption, .. } => {
+                    format!("figure {label} {}", caption.iter().map(|r| r.text.as_str()).collect::<String>())
+                }
+                _ => b.text(),
+            })
+            .collect()
+    };
+    assert_eq!(kinds(&read), kinds(&original));
+    assert_eq!(read.labels(), original.labels());
+    std::fs::remove_dir_all(base).unwrap();
+}

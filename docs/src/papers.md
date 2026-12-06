@@ -120,6 +120,61 @@ anywhere, and **File ▸ Export** writes:
 The same from the command line: `deck-convert paper-pdf`, `paper-latex`, `paper-typst`,
 `paper-docx`.
 
+## Coming from LaTeX
+
+**File ▸ Import LaTeX…** reads a LaTeX document into a new document: choose its main
+`.tex` file, then a folder for the document. The LaTeX files are left as they are. A report
+lists what is to check, and **Preview with LaTeX…** shows the result typeset by LaTeX, to
+compare with the original. From the command line:
+
+```sh
+deck-convert paper-import article.tex -o article/
+```
+
+`examples/latex-article/article.tex` is an article to try it on. What is read:
+
+- **The text**: sections (starred ones are not numbered) with their labels, paragraphs,
+  bold and italic, lists inside lists, footnotes, accents (`\'e`, `\c{c}`), quotes and dashes.
+  The files the document reads with `\input` and `\include` are read in its place.
+- **Formulas**, converted to Typst: `$…$`, `\(…\)`, `\[…\]`, `equation`, `align`, `gather`,
+  `multline`, `eqnarray`, with their labels; `cases`, matrices and aligned lines inside. A
+  formula that cannot be converted is shown as its LaTeX source and reported: it is to
+  write again.
+- **Your commands**: a command used in formulas (`\newcommand{\Rey}{\mathit{Re}}`,
+  `\newcommand{\pd}[2]{…}`) becomes a [notation](notations.md) of the document, and the
+  formulas go on using its name (`Rey`, `pd(u, t)`): the LaTeX export writes it back as a
+  command. A shorthand of the text (`\newcommand{\eg}{e.g.\ }`) is replaced by what it
+  stands for. Acronyms (`\newacronym`, `\DeclareAcronym`) are imported, and `\gls{dns}` or
+  `\ac{dns}` is `@dns`.
+- **Figures**: one figure per `\includegraphics`, with its caption, its label and its width;
+  the picture is copied into `assets/` (looked for as LaTeX does, with `\graphicspath` and
+  without its extension). A figure of several pictures becomes several figures.
+- **Tables**: `tabular` (also `tabularx`, `longtable`) with its caption and label; cells that
+  span columns are spread, rules are dropped.
+- **References and citations**: `\ref`, `\eqref`, `\autoref`, `\cref` become `@label`, and
+  the word before them goes (`Fig.~\ref{fig:tank}` is `@fig:tank`, which prints
+  Figure 1); `\cite`, `\citep`, `\citet` and biblatex's commands become `@key`. The `.bib`
+  file of `\bibliography` or `\addbibresource` is copied, with the citation style nearest to
+  the BibTeX style. References written in the document (`thebibliography`) are kept as they
+  are printed.
+- **The title block**: title, authors with their affiliations and addresses as `article`
+  (with authblk), `jfm`, `elsarticle`, `revtex` and `llncs` write them, date, abstract,
+  keywords.
+- **The layout**: the class, the page, the margins and the fonts of the preamble (see
+  [Layouts](#layouts)). A journal's class is kept with its preamble for the LaTeX export; the
+  `.cls`, `.bst` and `.sty` files beside the document are copied to the document's `latex`
+  folder.
+
+What the structure of a document does not describe is **kept as LaTeX**: a TikZ picture, a
+listing, an environment the import does not know become a block that shows a note on the
+page and that the LaTeX export writes as it was (the packages it needs are kept in the
+layout's LaTeX preamble). Theorems become paragraphs that start with their name, without a
+number; appendices are sections like the others. Commands the import does not know are left
+out, their text kept, and listed in the report.
+
+An article exported to LaTeX by decker is read back as it was: titles, text, labels,
+notations, the bibliography.
+
 ## A document is a folder
 
 ```text
@@ -234,6 +289,8 @@ closed, is an error.
   text at the foot of the page (`\footnote{…}` in LaTeX). It stays within one style: making
   part of it bold cuts it.
 - A backslash makes the next character plain: `\*`, `\$`, or `\#` at the start of a line.
+- Two dollar signs in a paragraph would hold a formula between them: write a price as
+  `$dollar$5` (the import from LaTeX does it for `\$`).
 
 ### Figures
 

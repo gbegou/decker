@@ -9,6 +9,7 @@
 //! deck-convert paper-pdf report/ -o report.pdf  # a written document → PDF
 //! deck-convert paper-docx report/ -o report.docx # a written document → Word
 //! deck-convert paper-typst report/ -o typst/     # a written document → a Typst project
+//! deck-convert paper-import article.tex -o report/ # a LaTeX document → a written document
 //! deck-convert paper-layout thesis.tex --into report/   # a LaTeX layout → a document
 //! ```
 
@@ -151,6 +152,17 @@ enum Command {
         #[arg(short, long)]
         out: Option<PathBuf>,
     },
+    /// Read a LaTeX document (its `.tex` file, with the files it inputs)
+    /// into a written document: text, formulas (converted to Typst),
+    /// figures, tables, title block, bibliography; the commands of its
+    /// formulas become notations, its class and preamble the layout.
+    PaperImport {
+        /// The main `.tex` file.
+        tex: PathBuf,
+        /// The folder of the new document (default: the file's name).
+        #[arg(short, long)]
+        out: Option<PathBuf>,
+    },
     /// Write a written document (a folder with `paper.md`) as a Word
     /// file: styles, numbered headings, editable equations, references
     /// that follow their targets, figures, tables and the list of works cited.
@@ -264,8 +276,13 @@ fn main() -> Result<()> {
                     .map_err(|e| anyhow::anyhow!("{e}"))?,
                 None => Default::default(),
             };
-            let options =
-                deck_convert::latex_notations::ImportOptions { language, styles: style, group, acronym_group };
+            let options = deck_convert::latex_notations::ImportOptions {
+                language,
+                styles: style,
+                group,
+                acronym_group,
+                only: None,
+            };
             let text = std::fs::read_to_string(&tex)?;
             #[allow(unused_mut)]
             let mut result = deck_convert::latex_notations::import_latex(&text, &mut set, &options)
@@ -430,6 +447,21 @@ fn main() -> Result<()> {
                     _ => bail!("{program} did not typeset the document: see {}", out.join("main.log").display()),
                 }
             }
+        }
+        Command::PaperImport { tex, out } => {
+            let out = out.unwrap_or_else(|| tex.with_extension(""));
+            let import =
+                deck_convert::paper_from_latex::import_document(&tex, &out).map_err(|e| anyhow::anyhow!("{e}"))?;
+            for w in &import.warnings {
+                eprintln!("warning: {w}");
+            }
+            println!(
+                "{}: {} blocks, {} files copied, written to {}",
+                tex.display(),
+                import.paper.blocks.len(),
+                import.files.len() + import.written.len(),
+                out.display()
+            );
         }
         Command::PaperDocx { paper, out } => {
             let out = out.unwrap_or_else(|| paper.with_extension("docx"));
