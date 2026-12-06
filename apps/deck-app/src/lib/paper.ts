@@ -119,7 +119,11 @@ export type Op =
   | { op: "caption"; block: number; text: string }
   | { op: "meta"; meta: Meta }
   | { op: "layout"; layout: Layout }
+  | { op: "replace"; query: string; with: string; case: boolean; only: Found | null }
   | { op: "preset"; name: string };
+
+/** An occurrence of a searched text: offsets in characters in a block's text. */
+export interface Found { block: number; start: number; end: number }
 
 export type Move = "left" | "right" | "up" | "down" | "home" | "end" | "word_left" | "word_right" | "start" | "finish";
 
@@ -138,6 +142,7 @@ export const paper = {
   word: (at: Pos) => invoke<[number, number]>("paper_word", { at }),
   styleInfo: (from: Pos, to: Pos) => invoke<{ bold: boolean; italic: boolean }>("paper_style_info", { from, to }),
   text: (from: Pos, to: Pos) => invoke<string>("paper_text", { from, to }),
+  find: (query: string, matchCase: boolean) => invoke<Found[]>("paper_find", { query, case: matchCase }),
   /** `pdf` and `markdown` write a file, `latex` and `typst` a folder; returns warnings. */
   export: (kind: "pdf" | "latex" | "typst" | "markdown", path: string) => invoke<string[]>("paper_export", { kind, path }),
   bibInfo: () => invoke<BibInfo>("paper_bib_info"),

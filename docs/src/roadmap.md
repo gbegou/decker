@@ -36,10 +36,10 @@ papers and reports that must also leave as **LaTeX with a journal class**. Agree
 Done so far (see [Written documents](papers.md)): the Markdown file, typesetting with caret
 positions (a 30-page document is retypeset in about 70 ms after a keystroke), the editor (a
 page view to type in, block styles, equations, figures, tables, footnotes, the title
-block, the bibliography and notation managers, completion of `@` names, layouts, undo, the outline), the PDF, the LaTeX export with converted formulas, the Typst project
+block, the bibliography and notation managers, find and replace, completion of `@` names, layouts, undo, the outline), the PDF, the LaTeX export with converted formulas, the Typst project
 export, layouts to and from LaTeX and Typst.
 
-Next in the editor: find and replace, rich copy and paste, typing in table cells and captions on the page, decker drawings as figures, then
+Next in the editor: rich copy and paste, typing in table cells and captions on the page, decker drawings as figures, then
 the preview with LaTeX.
 
 Stages, each merged when it works:

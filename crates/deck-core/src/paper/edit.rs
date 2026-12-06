@@ -10,6 +10,14 @@ use crate::model::{Paragraph, Run};
 use crate::text::{self, StyleChange, StyleInfo};
 
 /// A place in the document's text.
+/// An occurrence of a searched text: a block and offsets in characters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Found {
+    pub block: u64,
+    pub start: usize,
+    pub end: usize,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Pos {
     pub block: u64,
@@ -474,6 +482,57 @@ impl Paper {
         }
     }
 
+    /// Where `query` occurs in the text of the blocks (formulas, captions
+    /// and raw markup included), in the order of the document. Occurrences
+    /// do not overlap.
+    pub fn find(&self, query: &str, case: bool) -> Vec<Found> {
+        let fold = |c: char| if case { c } else { c.to_lowercase().next().unwrap_or(c) };
+        let needle: Vec<char> = query.chars().map(fold).collect();
+        let mut out = vec![];
+        if needle.is_empty() {
+            return out;
+        }
+        for block in &self.blocks {
+            let text: Vec<char> = block.text().chars().map(fold).collect();
+            let mut i = 0;
+            while i + needle.len() <= text.len() {
+                if text[i..i + needle.len()] == needle[..] {
+                    out.push(Found { block: block.id, start: i, end: i + needle.len() });
+                    i += needle.len();
+                } else {
+                    i += 1;
+                }
+            }
+        }
+        out
+    }
+
+    /// Replaces occurrences of `query`: the one at `only`, when it still is
+    /// one, or all of them. The new text takes the style of what it
+    /// replaces. Returns how many were replaced.
+    pub fn replace(&mut self, query: &str, with: &str, case: bool, only: Option<Found>) -> usize {
+        let mut found = self.find(query, case);
+        if let Some(only) = only {
+            found.retain(|f| *f == only);
+        }
+        let line = with.replace(['\n', '\r'], " ");
+        let added = line.chars().count();
+        // From the end: the offsets before stay true.
+        for f in found.iter().rev() {
+            let Some(i) = self.index_of(f.block) else { continue };
+            // Typed after the first character replaced, the new text takes its style.
+            match body(&mut self.blocks[i].kind) {
+                Body::Runs(runs) => {
+                    with_runs(runs, |p| text::insert(p, f.start + 1, &line));
+                }
+                Body::Source(source) => source.insert_str(byte_at(source, f.start + 1), &line),
+            }
+            self.delete_range(Pos::new(f.block, f.start + 1 + added), Pos::new(f.block, f.end + added));
+            self.delete_range(Pos::new(f.block, f.start), Pos::new(f.block, f.start + 1));
+        }
+        found.len()
+    }
+
     /// The headings, for the outline: block, level, text.
     pub fn outline(&self) -> Vec<(u64, u8, String)> {
         self.blocks
@@ -596,6 +655,31 @@ mod tests {
         let q = p.equation("", "");
         let at = p.backspace(Pos::new(q, 0));
         assert_eq!((p.index_of(q), at.block), (None, e));
+    }
+
+    #[test]
+    fn find_and_replace() {
+        let (mut p, h, a, b) = paper();
+        let eq = p.equation("First = x", "");
+        let hits = p.find("first", false);
+        assert_eq!(hits, [Found { block: a, start: 0, end: 5 }, Found { block: eq, start: 0, end: 5 }]);
+        assert_eq!(p.find("first", true), []);
+        assert_eq!(p.find("", false), []);
+        assert_eq!(p.find("aa", false).len(), 0);
+        // One occurrence, then the rest; a stale one replaces nothing.
+        assert_eq!(p.replace("first", "Last", false, Some(hits[1])), 1);
+        assert_eq!(p.block(eq).unwrap().text(), "Last = x");
+        assert_eq!(p.replace("first", "Last", false, Some(hits[1])), 0);
+        p.style(Pos::new(a, 0), Pos::new(a, 5), &StyleChange { bold: Some(true), ..Default::default() });
+        assert_eq!(p.replace("FIRST", "The 1st", false, None), 1);
+        let text = p.block(a).unwrap().text();
+        assert!(text.starts_with("The 1st"), "{text}");
+        assert!(p.style_info(Pos::new(a, 0), Pos::new(a, 7)).bold, "the style of what was replaced");
+        // A replacement that holds the query does not loop.
+        let n = p.find("t", false).len();
+        assert_eq!(p.replace("t", "tt", false, None), n);
+        assert_eq!(p.find("tt", false).len(), n);
+        let _ = (h, b);
     }
 
     #[test]

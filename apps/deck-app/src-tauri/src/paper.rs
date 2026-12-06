@@ -9,7 +9,7 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, State};
 
-use deck_core::paper::edit::{Kind, Pos};
+use deck_core::paper::edit::{Found, Kind, Pos};
 use deck_core::paper::{markdown, presets, Block, BlockKind, Layout, Meta, Paper, PAPER_FILE};
 use deck_core::text::{StyleChange, StyleInfo};
 use deck_core::{Paragraph, Run};
@@ -205,6 +205,15 @@ pub enum Op {
     },
     Layout {
         layout: Layout,
+    },
+    /// Replaces the occurrences of a text: the one at `only`, or all.
+    Replace {
+        query: String,
+        with: String,
+        #[serde(default)]
+        case: bool,
+        #[serde(default)]
+        only: Option<Found>,
     },
     Preset {
         name: String,
@@ -599,6 +608,9 @@ impl PaperState {
             }
             Op::Meta { meta } => paper.meta = meta,
             Op::Layout { layout } => paper.layout = layout,
+            Op::Replace { query, with, case, only } => {
+                paper.replace(&query, &with, case, only);
+            }
             Op::Preset { name } => {
                 paper.layout =
                     presets().into_iter().find(|l| l.name == name).ok_or(format!("no layout named {name}"))?;
@@ -1220,6 +1232,13 @@ pub fn paper_word(state: Shared, at: Pos) -> Result<(usize, usize), String> {
 pub fn paper_style_info(state: Shared, from: Pos, to: Pos) -> Result<StyleInfo, String> {
     let s = state.lock().map_err(err)?;
     Ok(s.paper.as_ref().map(|p| p.style_info(from, to)).unwrap_or_default())
+}
+
+/// Where a text occurs in the document.
+#[tauri::command]
+pub fn paper_find(state: Shared, query: String, case: Option<bool>) -> Result<Vec<Found>, String> {
+    let s = state.lock().map_err(err)?;
+    Ok(s.paper.as_ref().map(|p| p.find(&query, case.unwrap_or(false))).unwrap_or_default())
 }
 
 /// The text between two places, for the clipboard.

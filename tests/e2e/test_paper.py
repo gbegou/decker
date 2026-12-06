@@ -111,6 +111,37 @@ class Writing(PaperTest):
         p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
         self.assertIn("\\begin{document}", (self.dir / "latex" / "main.tex").read_text())
 
+    def test_find_and_replace(self):
+        p = self.p
+        first = self.index("paragraph")
+        p.click_text(first, 0)
+        count = len(p.s.call("paper_find", {"query": "wave", "case": False}))
+        self.assertGreater(count, 2)
+        p.chord(CTRL, "f")
+        p.s.wait("return document.activeElement?.getAttribute('aria-label') === 'Find'")
+        p.type("wave")
+        shown = lambda: p.s.js("return document.querySelector('.find-bar .count').innerText")  # noqa: E731
+        self.assertEqual(shown(), f"1 of {count}")
+        self.assertEqual(p.s.js("return document.querySelectorAll('.found-mark').length >= 1"), True)
+        p.keys(ENTER)
+        self.assertEqual(shown(), f"2 of {count}")
+        p.chord(SHIFT, ENTER)
+        self.assertEqual(shown(), f"1 of {count}")
+        # One occurrence replaced, then the rest; one undo brings them back.
+        p.s.js("document.querySelector('.find-bar input[aria-label=\"Replace with\"]').focus()")
+        p.type("swell")
+        p.keys(ENTER)
+        self.assertEqual(len(p.s.call("paper_find", {"query": "wave", "case": False})), count - 1)
+        self.assertEqual(shown(), f"1 of {count - 1}")
+        p.button("Replace all")
+        self.assertEqual(p.s.call("paper_find", {"query": "wave", "case": False}), [])
+        self.assertEqual(len(p.s.call("paper_find", {"query": "swell", "case": False})), count)
+        self.assertEqual(p.view()["errors"], [])
+        p.keys(decker_app.ESCAPE)
+        self.assertIsNone(p.s.js("return document.querySelector('.find-bar')"))
+        p.chord(CTRL, "z")
+        self.assertEqual(len(p.s.call("paper_find", {"query": "wave", "case": False})), count - 1)
+
 
 class Scholarly(PaperTest):
     def test_names_notes_and_the_bibliography(self):

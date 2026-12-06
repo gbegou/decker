@@ -5,7 +5,7 @@
   import { onMount, tick } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
-  import { paper, caretOf, selectionRects, type PaperView, type Pos, type BlockGeometry, type BlockInfo, type Op, type Move, type Kind, type Meta, type Layout, type PageRect } from "./paper";
+  import { paper, caretOf, selectionRects, type PaperView, type Pos, type BlockGeometry, type BlockInfo, type Op, type Move, type Kind, type Meta, type Layout, type PageRect, type Found } from "./paper";
   import MenuButton from "./MenuButton.svelte";
   import Bibliography from "./Bibliography.svelte";
   import NotationManager from "./NotationManager.svelte";
@@ -33,6 +33,9 @@
   import ZoomIn from "@lucide/svelte/icons/zoom-in";
   import ZoomOut from "@lucide/svelte/icons/zoom-out";
   import FileDown from "@lucide/svelte/icons/file-down";
+  import Search from "@lucide/svelte/icons/search";
+  import ChevronUp from "@lucide/svelte/icons/chevron-up";
+  import X from "@lucide/svelte/icons/x";
 
   let { onleave }: { /** Back to the presentations. */ onleave: () => void } = $props();
 
@@ -131,8 +134,16 @@
   /** What the overlay of a page draws: the selection, the caret, the selected block, the blocks in error. */
   const marks = $derived.by(() => {
     void geoRev;
-    const out = pages.map(() => ({ selection: [] as PageRect[], caret: null as null | { x: number; y: number; height: number }, block: [] as PageRect[], errors: [] as PageRect[] }));
+    const out = pages.map(() => ({ selection: [] as PageRect[], caret: null as null | { x: number; y: number; height: number }, block: [] as PageRect[], errors: [] as PageRect[], found: [] as PageRect[] }));
     if (!view) return out;
+    const whole = new Set<number>();
+    for (const [i, f] of founds.entries()) {
+      const g = geo.get(f.block);
+      // The occurrence shown is the selection.
+      if (!g || i === foundAt) continue;
+      if (info(f.block)?.text) for (const rect of selectionRects(g, f.start, f.end)) out[rect.page]?.found.push(rect);
+      else if (!whole.has(f.block)) { whole.add(f.block); for (const rect of g.rects) out[rect.page]?.found.push(rect); }
+    }
     const r = range();
     if (r) {
       for (const b of view.blocks.slice(indexOf(r[0].block), indexOf(r[1].block) + 1)) {
@@ -169,6 +180,113 @@
     if (!c) return;
     paper.styleInfo(a ?? c, c).then((s) => (style = s)).catch(() => {});
   });
+
+  // ----- find and replace -----
+  let finding = $state<{ query: string; replacement: string; matchCase: boolean } | null>(null);
+  let founds = $state<Found[]>([]);
+  let foundAt = $state(-1);
+  let findInput: HTMLInputElement | undefined = $state();
+  let replaceInput: HTMLInputElement | undefined = $state();
+  /** Where a search starts from: the start of the selection, the caret, the selected block. */
+  function searchFrom(): Pos | null {
+    if (selected !== null) return { block: selected, offset: 0 };
+    return range()?.[0] ?? caret;
+  }
+  /** The first occurrence at or after a place (before it when going back); wraps around. */
+  function nearest(list: Found[], from: Pos | null, back = false): number {
+    if (!list.length) return -1;
+    if (!from) return back ? list.length - 1 : 0;
+    const at = indexOf(from.block);
+    const after = (f: Found) => { const i = indexOf(f.block); return i > at || (i === at && f.start >= from.offset); };
+    if (!back) { const i = list.findIndex(after); return i < 0 ? 0 : i; }
+    const i = list.findIndex(after);
+    return i < 0 ? list.length - 1 : (i + list.length - 1) % list.length;
+  }
+  /** The occurrence the selection is on, or -1. */
+  function onFound(list: Found[]): number {
+    const r = range();
+    return list.findIndex((f) => (selected === f.block && !info(f.block)?.text) || (!!r && r[0].block === f.block && r[1].block === f.block && r[0].offset === f.start && r[1].offset === f.end));
+  }
+  function showFound(i: number) {
+    foundAt = i;
+    const f = founds[i];
+    if (!f) return;
+    if (info(f.block)?.text) { anchor = { block: f.block, offset: f.start }; caret = { block: f.block, offset: f.end }; selected = null; }
+    else { selected = f.block; caret = anchor = null; tab = "block"; }
+    tick().then(() => scroller?.querySelector(".selection-mark, .block-mark")?.scrollIntoView({ block: "center", inline: "nearest" }));
+  }
+  /** Searches again; `jump` goes to the first occurrence from where the caret is. */
+  let searches = 0;
+  let jumping = false;
+  async function research(jump: boolean) {
+    const f = finding;
+    const turn = ++searches;
+    jumping ||= jump;
+    if (!f || !f.query) { founds = []; foundAt = -1; jumping = false; return; }
+    const list = await paper.find(f.query, f.matchCase);
+    // Only the latest search counts: the answers may come in any order.
+    if (turn !== searches) return;
+    founds = list;
+    if (jumping) { jumping = false; showFound(nearest(list, searchFrom())); }
+    else foundAt = onFound(list);
+  }
+  $effect(() => {
+    // The occurrences follow the text as it changes.
+    void view;
+    if (finding) research(false).catch(() => {});
+  });
+  async function openFind(replace: boolean) {
+    const r = range();
+    let query = finding?.query ?? "";
+    if (r && r[0].block === r[1].block && r[1].offset - r[0].offset <= 200) query = await paper.text(r[0], r[1]);
+    finding = { query, replacement: finding?.replacement ?? "", matchCase: finding?.matchCase ?? false };
+    await tick();
+    const field = replace ? replaceInput : findInput;
+    field?.focus();
+    field?.select();
+    await research(false);
+  }
+  function closeFind() {
+    finding = null;
+    founds = [];
+    foundAt = -1;
+    focusInput();
+  }
+  function step(dir: 1 | -1) {
+    const n = founds.length;
+    if (!n) { if (finding?.query) status = `"${finding.query}" is not in the document`; return; }
+    const on = onFound(founds);
+    showFound(on >= 0 ? (on + dir + n) % n : nearest(founds, searchFrom(), dir < 0));
+  }
+  function replaceOne() {
+    const f = finding;
+    if (!f || !founds.length) return step(1);
+    const on = onFound(founds);
+    if (on < 0) return step(1);
+    const only = founds[on];
+    enqueue(async () => {
+      accept(await paper.edit({ op: "replace", query: f.query, with: f.replacement, case: f.matchCase, only }, known()));
+      const next = { block: only.block, offset: only.start + [...f.replacement].length };
+      founds = await paper.find(f.query, f.matchCase);
+      if (founds.length) showFound(nearest(founds, next));
+      else { foundAt = -1; if (info(only.block)?.text) { caret = next; anchor = null; selected = null; } status = "Replaced: no other occurrence"; }
+    });
+  }
+  function replaceAll() {
+    const f = finding;
+    if (!f || !founds.length) return step(1);
+    const n = founds.length;
+    enqueue(async () => {
+      accept(await paper.edit({ op: "replace", query: f.query, with: f.replacement, case: f.matchCase, only: null }, known()));
+      anchor = null;
+      if (caret) caret = { block: caret.block, offset: Math.min(caret.offset, geo.get(caret.block)?.chars ?? 0) };
+      status = `${n} occurrence${n > 1 ? "s" : ""} replaced`;
+    });
+  }
+  function findKey(e: KeyboardEvent, replace: boolean) {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeFind(); }
+    else if (e.key === "Enter") { e.preventDefault(); if (replace) replaceOne(); else step(e.shiftKey ? -1 : 1); }
+  }
 
   // ----- completing @names -----
   /** What is typed after an `@`, while names are offered for it. */
@@ -387,10 +505,14 @@
     if (k === "s") { e.preventDefault(); e.shiftKey ? saveAs() : save(); }
     else if (k === "n" && !e.shiftKey) { e.preventDefault(); guarded(newDocument); }
     else if (k === "o") { e.preventDefault(); guarded(openDocument); }
+    else if (k === "f" && view?.open) { e.preventDefault(); openFind(false); }
+    else if (k === "h" && view?.open) { e.preventDefault(); openFind(true); }
   }
 
   // ----- the mouse -----
   let dragging = false;
+  /** The mouse button is down on the pages. */
+  let held = false;
   let hitting = false;
   let latest: { page: number; x: number; y: number } | null = null;
   function pagePoint(e: PointerEvent): { page: number; x: number; y: number } | null {
@@ -411,6 +533,7 @@
     if (!p) return;
     const whole = blockAt(p);
     if (whole) return selectBlock(whole.id);
+    held = true;
     const pos = await paper.hit(p.page, p.x, p.y);
     if (!pos) return;
     const b = info(pos.block);
@@ -428,7 +551,8 @@
       if (e.shiftKey && caret) anchor ??= caret;
       else anchor = pos;
       caret = pos;
-      dragging = true;
+      // The button may be up again before the place is known: no drag then.
+      dragging = held;
     }
     blink++;
   }
@@ -446,6 +570,7 @@
     hitting = false;
   }
   function pointerup() {
+    held = false;
     dragging = false;
     if (caret && anchor && caret.block === anchor.block && caret.offset === anchor.offset) anchor = null;
   }
@@ -704,6 +829,8 @@
     <button title="A picture or a Typst figure, with a caption" onclick={insertFigure}><ImageIcon />Figure</button>
     <button title="A table with a caption" onclick={() => insert("table")}><TableIcon />Table</button>
     <button title="Typst markup typeset as it is, with what LaTeX gets in its place" onclick={() => insert("raw")}><Code />Typst</button>
+    <span class="sep"></span>
+    <button class="icon" class:on={!!finding} title="Find and replace (Ctrl+F, Ctrl+H)" aria-label="Find and replace" onclick={() => (finding ? closeFind() : openFind(false))}><Search /></button>
     <span class="spacer"></span>
     <button title="Export the document as a PDF file" onclick={() => exportAs("pdf")}><FileDown />PDF</button>
   </header>
@@ -737,6 +864,7 @@
         <svg class="sheet" viewBox="0 0 {page.width} {page.height}" aria-hidden="true">{@html page.svg}</svg>
         <svg class="marks" viewBox="0 0 {page.width} {page.height}" aria-hidden="true">
           {#each marks[i]?.errors ?? [] as r}<rect class="error-mark" x={r.x - 2} y={r.y - 2} width={r.width + 4} height={r.height + 4} />{/each}
+          {#each marks[i]?.found ?? [] as r}<rect class="found-mark" x={r.x} y={r.y} width={Math.max(r.width, 2)} height={r.height} />{/each}
           {#each marks[i]?.selection ?? [] as r}<rect class="selection-mark" x={r.x} y={r.y} width={Math.max(r.width, 2)} height={r.height} />{/each}
           {#each marks[i]?.block ?? [] as r}<rect class="block-mark" x={r.x - 3} y={r.y - 3} width={r.width + 6} height={r.height + 6} rx="2" />{/each}
           {#if marks[i]?.caret}
@@ -747,6 +875,24 @@
       </div>
     {/each}
   </div>
+
+  {#if finding}
+    <div class="find-bar" role="search">
+      <div class="line">
+        <input bind:this={findInput} placeholder="Find" aria-label="Find" spellcheck="false" bind:value={finding.query} oninput={() => research(true)} onkeydown={(e) => findKey(e, false)} />
+        <span class="count" aria-live="polite">{founds.length ? `${foundAt >= 0 ? foundAt + 1 : "–"} of ${founds.length}` : finding.query ? "None" : ""}</span>
+        <button class="icon" class:on={finding.matchCase} title="Match case" aria-label="Match case" aria-pressed={finding.matchCase} onclick={() => { if (finding) finding.matchCase = !finding.matchCase; research(true); }}>Aa</button>
+        <button class="icon" title="Previous (Shift+Enter)" aria-label="Previous" onclick={() => step(-1)}><ChevronUp /></button>
+        <button class="icon" title="Next (Enter)" aria-label="Next" onclick={() => step(1)}><ChevronDown /></button>
+        <button class="icon" title="Close (Esc)" aria-label="Close find" onclick={closeFind}><X /></button>
+      </div>
+      <div class="line">
+        <input bind:this={replaceInput} placeholder="Replace with" aria-label="Replace with" spellcheck="false" bind:value={finding.replacement} onkeydown={(e) => findKey(e, true)} />
+        <button title="Replaces this occurrence and goes to the next (Enter)" disabled={!founds.length} onclick={replaceOne}>Replace</button>
+        <button title="Replaces every occurrence, as one step to undo" disabled={!founds.length} onclick={replaceAll}>Replace all</button>
+      </div>
+    </div>
+  {/if}
 
   <aside class="panel">
     <div class="tabs" role="tablist">
@@ -1055,6 +1201,12 @@
   .page svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-select: none; }
   .marks { pointer-events: none; }
   .selection-mark { fill: rgba(60, 120, 255, 0.3); }
+  .found-mark { fill: rgba(255, 196, 0, 0.4); }
+  .find-bar { grid-area: pages; align-self: start; justify-self: end; z-index: 5; margin: 10px 26px; padding: 8px; display: flex; flex-direction: column; gap: 6px; background: var(--panel, #24262c); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5); }
+  .find-bar .line { display: flex; gap: 4px; align-items: center; }
+  .find-bar input { width: 220px; flex: 1; }
+  .find-bar .count { min-width: 64px; text-align: center; font-size: 12px; color: var(--muted); }
+  .find-bar button.icon { width: 26px; height: 26px; font-size: 12px; }
   .block-mark { fill: rgba(60, 120, 255, 0.07); stroke: #3c78ff; stroke-width: 1; }
   .error-mark { fill: rgba(255, 60, 60, 0.07); stroke: #e04848; stroke-width: 0.8; stroke-dasharray: 3 2; }
   .caret-mark { fill: #111; animation: blink 1.1s steps(1) infinite; }

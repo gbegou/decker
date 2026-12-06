@@ -29,6 +29,7 @@ Click in the text and type.
 | Ctrl+Alt+1, 2, 3, Ctrl+Alt+0 | Section, subsection, subsubsection; back to a paragraph |
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste (as plain text; pasted lines become paragraphs) |
 | Ctrl+Z, Ctrl+Y | Undo, redo: a word typed is one step |
+| Ctrl+F, Ctrl+H | Find, find and replace |
 | Ctrl+S, Ctrl+Shift+S | Save, save as |
 
 In the text, `$x^2$` is a formula, `@eq:dispersion` a reference to a labelled block,
@@ -37,6 +38,14 @@ In the text, `$x^2$` is a formula, `@eq:dispersion` a reference to a labelled bl
 the arrows choose, Enter or Tab takes one, Escape closes the list. A formula, a footnote or
 a name is typeset as soon as it is closed, and shows as its source again, in blue, while the
 caret is inside it.
+
+**Find and replace** (Ctrl+F, or the magnifying glass): the occurrences are marked on the
+pages as you type what to find, Enter goes to the next one and Shift+Enter to the one
+before, **Aa** tells capitals from small letters. The search reads the text as it is in the
+file, so it also finds in formulas, captions and Typst blocks (the block is then selected,
+its source on the right), and `@fig:` finds the references to figures. **Replace** changes
+the occurrence shown and goes to the next; **Replace all** changes them all, as one step to
+undo. The new text takes the style of what it replaces. The title block is not searched.
 
 The toolbar's first menu says what the block under the caret is and changes it: paragraph,
 section, subsection, list, equation. **Equation**, **Figure**, **Table** and **Typst** add a
