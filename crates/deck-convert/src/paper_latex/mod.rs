@@ -13,6 +13,7 @@
 //! notation (`{\name}`).
 
 pub mod class;
+mod journals;
 pub(crate) mod text;
 
 #[cfg(test)]
@@ -187,7 +188,8 @@ fn latex_files(dir: &Path, prefix: &str, out: &mut Vec<(String, std::path::PathB
 /// The document as LaTeX (`main.tex`), with what could not be carried.
 pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
     let class_name = paper.layout.latex_class.as_ref().map(|c| c.name.as_str()).unwrap_or("");
-    let class = class_named(class_name);
+    let class_options = paper.layout.latex_class.as_ref().map(|c| c.options.as_slice()).unwrap_or(&[]);
+    let class = class_named(class_name, class_options);
     let style = paper.bibliography.as_ref().map(|b| b.style.as_str()).unwrap_or("");
     let mut labels = HashMap::new();
     for block in &paper.blocks {
@@ -354,6 +356,9 @@ impl Writer<'_> {
             if !loads(&out, p.name) && !lines.contains(&p.line()) {
                 lines.push(p.line());
             }
+        }
+        if (self.cited || self.sources.bibliography.is_some()) && !self.citations.setup.is_empty() {
+            lines.push(self.citations.setup.into());
         }
         if self.sources.notations.is_some() {
             // What the notation file asks for before it is read.

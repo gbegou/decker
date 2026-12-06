@@ -334,14 +334,16 @@ for the Typst project.
 ## Layouts
 
 A layout is the look of a document: page, margins, columns, fonts, sizes, line and paragraph
-spacing, heading numbers and sizes, running header and footer. Five are built in:
+spacing, heading numbers and sizes, running header and footer. Nine are built in:
 
 ```sh
 deck-convert paper-layout
 ```
 
 lists them: `A4 article` (the default), `US Letter article`, `Two-column article`,
-`Technical report` and `JFM`.
+`Technical report`, and the journals' `JFM`, `Elsevier article`, `IEEE journal`,
+`APS (REVTeX)` and `Springer LNCS`, whose page is approximate and whose LaTeX export uses the
+publisher's class.
 
 Layouts travel **to and from LaTeX and Typst**, for technical reports as well as journals:
 
@@ -493,9 +495,11 @@ Typst's, close to it but not the same.
   (author–date styles such as APA).
 - **Figures**: PNG, JPEG, PDF and EPS pictures are copied; SVG pictures, Typst figures and
   drawings made with decker are converted to PDF (by a `deck-convert` built with Typst).
-- **Classes**: `article` and the standard classes; `jfm` as an example of a journal class
-  (title block with `\aff`, natbib). Other class names are written like `article` under their
-  name: tell us which ones you use.
+- **Classes**: `article` and the standard classes, and the classes of publishers, each with
+  its title block as the publisher's template writes it and its bibliography style: `jfm`
+  (Cambridge), `elsarticle` (Elsevier), `revtex4-2` (APS, AIP), `IEEEtran` (IEEE, journal or
+  with the option `conference`), `llncs` (Springer's Lecture Notes) and `amsart` (AMS).
+  Other class names are written like `article` under their name: tell us which ones you use.
 
 Everything that could not be carried is listed as a warning. A few things to know:
 

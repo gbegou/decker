@@ -253,9 +253,136 @@ fn the_sample_for_jfm() {
 
 #[test]
 fn an_unknown_class_is_written_like_article() {
-    let (tex, _) = main_tex(&with_class(Paper::sample(1), "elsarticle"), &Sources::default());
-    assert!(tex.lines().any(|l| l.starts_with("\\documentclass") && l.ends_with("{elsarticle}")), "{tex}");
+    let (tex, _) = main_tex(&with_class(Paper::sample(1), "scrartcl"), &Sources::default());
+    assert!(tex.lines().any(|l| l.starts_with("\\documentclass") && l.ends_with("{scrartcl}")), "{tex}");
     in_order(&tex, &["\\author[1]{Ada Lovelace", "\\affil[1]{", "\\begin{document}", "\\maketitle"]);
+}
+
+#[test]
+fn the_sample_for_elsevier() {
+    let (tex, _) = main_tex(&with_class(Paper::sample(1), "elsarticle"), &Sources::default());
+    in_order(
+        &tex,
+        &[
+            "{elsarticle}",
+            "\\begin{document}",
+            "\\begin{frontmatter}",
+            "\\title{Waves in a tank}",
+            "\\author[1]{Ada Lovelace\\corref{cor}}\n\\ead{ada@example.org}",
+            "\\author[1,2]{Joseph Fourier}",
+            "\\cortext[cor]{Corresponding author}",
+            "\\address[1]{Department of Waves, University of Somewhere}\n\\address[2]{Institute of Heat}",
+            "\\begin{abstract}",
+            "\\end{abstract}",
+            "\\begin{keyword}\nsurface waves \\sep dispersion\n\\end{keyword}",
+            "\\end{frontmatter}",
+            "\\section{Section 1}",
+        ],
+    );
+    assert!(!tex.contains("authblk") && !tex.contains("\\maketitle"), "{tex}");
+    // An author–date style asks the class for it.
+    let mut paper = with_class(Paper::sample(1), "elsarticle");
+    paper.bibliography = Some(Bibliography { file: "refs.bib".into(), style: "apa".into() });
+    paper.paragraph("As @smith2020 shows.");
+    let sources =
+        Sources { bib_keys: vec!["smith2020".into()], bibliography: Some("refs".into()), ..Default::default() };
+    let (tex, _) = main_tex(&paper, &sources);
+    in_order(
+        &tex,
+        &[
+            "\\biboptions{authoryear}",
+            "\\begin{document}",
+            "\\citep{smith2020}",
+            "\\bibliographystyle{elsarticle-harv}",
+        ],
+    );
+    assert!(!tex.contains("{natbib}"), "the class brings natbib:\n{tex}");
+}
+
+#[test]
+fn the_sample_for_revtex() {
+    let mut paper = with_class(Paper::sample(1), "revtex4-2");
+    paper.layout.latex_class.as_mut().unwrap().options = vec!["aps".into(), "prl".into(), "reprint".into()];
+    let (tex, _) = main_tex(&paper, &Sources::default());
+    in_order(
+        &tex,
+        &[
+            "\\documentclass[aps,prl,reprint]{revtex4-2}",
+            "\\begin{document}",
+            "\\title{Waves in a tank}",
+            "\\author{Ada Lovelace}\n\\email[Corresponding author: ]{ada@example.org}\n\\affiliation{Department of Waves, University of Somewhere}",
+            "\\author{Joseph Fourier}\n\\affiliation{Department of Waves, University of Somewhere}\n\\affiliation{Institute of Heat}",
+            "\\begin{abstract}",
+            "\\end{abstract}\n\\keywords{surface waves, dispersion}\n\\maketitle",
+            "\\section{Section 1}",
+        ],
+    );
+    assert!(!tex.contains("authblk"), "{tex}");
+}
+
+#[test]
+fn the_sample_for_ieee() {
+    let (tex, _) = main_tex(&with_class(Paper::sample(1), "IEEEtran"), &Sources::default());
+    in_order(
+        &tex,
+        &[
+            "{IEEEtran}",
+            "\\title{Waves in a tank}",
+            "\\author{Ada Lovelace and Joseph Fourier%\n\\thanks{Ada Lovelace is with Department of Waves, University of Somewhere (e-mail: ada@example.org).}%\n\\thanks{Joseph Fourier is with Department of Waves, University of Somewhere, and with Institute of Heat.}}",
+            "\\begin{document}",
+            "\\maketitle",
+            "\\begin{abstract}",
+            "\\begin{IEEEkeywords}\nsurface waves, dispersion\n\\end{IEEEkeywords}",
+            "\\begin{table}[!t]",
+        ],
+    );
+    let mut paper = with_class(Paper::sample(1), "IEEEtran");
+    paper.layout.latex_class.as_mut().unwrap().options = vec!["conference".into()];
+    let (tex, _) = main_tex(&paper, &Sources::default());
+    in_order(
+        &tex,
+        &[
+            "\\documentclass[conference]{IEEEtran}",
+            "\\author{\\IEEEauthorblockN{Ada Lovelace\\IEEEauthorrefmark{1} and Joseph Fourier\\IEEEauthorrefmark{1}\\IEEEauthorrefmark{2}}",
+            "\\IEEEauthorblockA{\\IEEEauthorrefmark{1}Department of Waves, University of Somewhere}",
+            "\\IEEEauthorblockA{\\IEEEauthorrefmark{2}Institute of Heat}",
+            "\\IEEEauthorblockA{ada@example.org}}",
+        ],
+    );
+    assert!(!tex.contains("\\thanks"), "{tex}");
+}
+
+#[test]
+fn the_sample_for_springer_and_the_ams() {
+    let (tex, _) = main_tex(&with_class(Paper::sample(1), "llncs"), &Sources::default());
+    in_order(
+        &tex,
+        &[
+            "{llncs}",
+            "\\title{Waves in a tank}",
+            "\\author{Ada Lovelace\\inst{1} \\and\n  Joseph Fourier\\inst{1,2}}",
+            "\\institute{Department of Waves, University of Somewhere\\\\\n  \\email{ada@example.org} \\and\n  Institute of Heat}",
+            "\\begin{document}",
+            "\\maketitle",
+            "\\begin{abstract}",
+            "\\keywords{surface waves \\and dispersion}\n\\end{abstract}",
+        ],
+    );
+    let (tex, _) = main_tex(&with_class(Paper::sample(1), "amsart"), &Sources::default());
+    in_order(
+        &tex,
+        &[
+            "{amsart}",
+            "\\title{Waves in a tank}",
+            "\\author{Ada Lovelace}\n\\address{Department of Waves, University of Somewhere}\n\\email{ada@example.org}",
+            "\\author{Joseph Fourier}\n\\address{Department of Waves, University of Somewhere}\n\\address{Institute of Heat}",
+            "\\keywords{surface waves, dispersion}",
+            "\\begin{document}",
+            "\\begin{abstract}",
+            "\\end{abstract}\n\\maketitle",
+        ],
+    );
+    assert!(!tex.contains("authblk"), "{tex}");
 }
 
 /// What the export of [`everything`] holds whatever the class.
@@ -497,6 +624,52 @@ fn the_article_compiles_with_pdflatex() {
     let log = std::fs::read_to_string(headed_out.join("main.log")).unwrap();
     assert!(!log.contains("headheight is too small") && !log.contains("LastPage' on page"), "{log}");
     std::fs::remove_dir_all(out.parent().unwrap()).unwrap();
+}
+
+/// The exports for the publishers' classes compile, where the class is
+/// installed, and their references and citations resolve.
+#[test]
+fn the_journal_classes_compile_with_pdflatex() {
+    let found = |program: &str| std::process::Command::new(program).arg("--version").output().is_ok();
+    if !found("pdflatex") || !found("bibtex") || !found("kpsewhich") {
+        eprintln!("pdflatex is not installed: the compilation is not checked");
+        return;
+    }
+    let latex = ["-interaction=nonstopmode", "-halt-on-error", "main.tex"];
+    let classes: [(&str, &[&str]); 7] = [
+        ("elsarticle", &[]),
+        ("revtex4-2", &["aps", "prl", "reprint"]),
+        ("revtex4-2", &["aip", "preprint"]),
+        ("IEEEtran", &[]),
+        ("IEEEtran", &["conference"]),
+        ("llncs", &[]),
+        ("amsart", &[]),
+    ];
+    for (rank, (class, options)) in classes.into_iter().enumerate() {
+        let installed = std::process::Command::new("kpsewhich").arg(format!("{class}.cls")).output().unwrap();
+        if !installed.status.success() {
+            eprintln!("{class}.cls is not installed: its export is not compiled");
+            continue;
+        }
+        let (dir, out) = folders(&format!("journal-{rank}"));
+        for style in ["ieee", "apa"] {
+            let mut paper = everything(class);
+            paper.layout.latex_class.as_mut().unwrap().options = options.iter().map(|o| o.to_string()).collect();
+            paper.bibliography.as_mut().unwrap().style = style.into();
+            let out = out.join(style);
+            export_latex(&paper, &dir, &out).unwrap();
+            let what = format!("{class} {options:?} citing as {style}");
+            run("pdflatex", &latex, &out).unwrap_or_else(|log| panic!("pdflatex fails for {what}:\n{log}"));
+            run("bibtex", &["main"], &out).unwrap_or_else(|log| panic!("bibtex fails for {what}:\n{log}"));
+            run("pdflatex", &latex, &out)
+                .unwrap_or_else(|log| panic!("pdflatex fails after bibtex for {what}:\n{log}"));
+            run("pdflatex", &latex, &out).unwrap_or_else(|log| panic!("the last run fails for {what}:\n{log}"));
+            let log = std::fs::read_to_string(out.join("main.log")).unwrap();
+            assert!(!log.contains("undefined"), "references and citations resolve for {what}:\n{log}");
+            assert!(out.join("main.pdf").is_file());
+        }
+        std::fs::remove_dir_all(out.parent().unwrap()).unwrap();
+    }
 }
 
 /// What the document's `latex` folder holds goes beside the main file.

@@ -25,7 +25,7 @@ papers and reports that must also leave as **LaTeX with a journal class**. Agree
   the flow of the text with a caption and a label; shapes placed freely on a page are not
   planned at first. Simple tables are Markdown tables, others a decker table in a file.
 - **Notations, acronyms and the bibliography** work as in decks, with the same managers.
-- **LaTeX export**: `main.tex` for a journal class (`article` and `jfm` first), the notations
+- **LaTeX export**: `main.tex` for a journal class (`article`, `jfm`, `elsarticle`, `revtex4-2`, `IEEEtran`, `llncs`, `amsart`), the notations
   as commands, the `.bib`, figures as files; maths converted from Typst.
 - **Layouts go both ways**: a layout (page, margins, columns, fonts, headings) is exported
   to and imported from a Typst template and a LaTeX class or preamble, for technical

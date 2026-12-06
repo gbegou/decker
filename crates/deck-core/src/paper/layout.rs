@@ -278,7 +278,65 @@ pub fn presets() -> Vec<Layout> {
         latex_class: Some(LatexClass { name: "jfm".into(), options: Vec::new(), preamble: String::new() }),
         ..a4.clone()
     };
-    vec![a4, letter, two_columns, report, jfm]
+    // The classes of other publishers, as their templates set them: the
+    // page is approximate, the LaTeX export is the class's own.
+    let class = |name: &str, options: &[&str]| {
+        Some(LatexClass {
+            name: name.into(),
+            options: options.iter().map(|o| o.to_string()).collect(),
+            preamble: String::new(),
+        })
+    };
+    let journal = Layout {
+        size: 10.0,
+        leading: 0.526,
+        indent: 10.0,
+        heading_sizes: [12.0, 10.0, 10.0],
+        heading_above: 18.0,
+        heading_below: 9.0,
+        ..a4.clone()
+    };
+    let elsevier = Layout {
+        name: "Elsevier article".into(),
+        margins: Margins { top: 113.45, bottom: 138.66, left: 103.37, right: 103.37 },
+        size: 12.0,
+        leading: 0.534,
+        indent: 12.0,
+        heading_sizes: [12.0, 12.0, 12.0],
+        latex_class: class("elsarticle", &["preprint", "12pt"]),
+        ..journal.clone()
+    };
+    let ieee = Layout {
+        name: "IEEE journal".into(),
+        width: 612.0,
+        height: 792.0,
+        margins: Margins { top: 54.0, bottom: 72.0, left: 45.0, right: 45.0 },
+        columns: 2,
+        gutter: 11.96,
+        font: Some("Times New Roman".into()),
+        font_fallback: vec!["TeX Gyre Termes".into(), "Libertinus Serif".into()],
+        heading_sizes: [10.0, 10.0, 10.0],
+        latex_class: class("IEEEtran", &["journal"]),
+        ..journal.clone()
+    };
+    let revtex = Layout {
+        name: "APS (REVTeX)".into(),
+        width: 612.0,
+        height: 792.0,
+        margins: Margins { top: 72.0, bottom: 72.0, left: 54.0, right: 54.0 },
+        columns: 2,
+        gutter: 18.0,
+        heading_sizes: [10.0, 10.0, 10.0],
+        latex_class: class("revtex4-2", &["aps", "reprint"]),
+        ..journal.clone()
+    };
+    let lncs = Layout {
+        name: "Springer LNCS".into(),
+        margins: Margins { top: 132.66, bottom: 162.14, left: 124.72, right: 124.72 },
+        latex_class: class("llncs", &[]),
+        ..journal
+    };
+    vec![a4, letter, two_columns, report, jfm, elsevier, ieee, revtex, lncs]
 }
 
 #[cfg(test)]
@@ -290,8 +348,22 @@ mod tests {
         let all = presets();
         assert_eq!(all[0], Layout::default());
         let names: Vec<&str> = all.iter().map(|l| l.name.as_str()).collect();
-        assert_eq!(names, ["A4 article", "US Letter article", "Two-column article", "Technical report", "JFM"]);
-        assert_eq!(all[4].latex_class.as_ref().map(|c| c.name.as_str()), Some("jfm"));
+        assert_eq!(
+            names,
+            [
+                "A4 article",
+                "US Letter article",
+                "Two-column article",
+                "Technical report",
+                "JFM",
+                "Elsevier article",
+                "IEEE journal",
+                "APS (REVTeX)",
+                "Springer LNCS"
+            ]
+        );
+        let classes: Vec<&str> = all.iter().filter_map(|l| l.latex_class.as_ref()).map(|c| c.name.as_str()).collect();
+        assert_eq!(classes, ["jfm", "elsarticle", "IEEEtran", "revtex4-2", "llncs"]);
         for l in &all {
             assert!(l.text_width() > 300.0, "{}", l.name);
         }

@@ -1,9 +1,10 @@
 //! What a LaTeX class wants: how its title block is written, where
 //! `\maketitle` goes, how it cites, how its floats are laid out. One
 //! [`DocumentClass`] per class; [`class_named`] picks it. A new class
-//! (`elsarticle`, `report`…) is a type implementing the trait and a line
-//! in [`class_named`].
+//! is a type implementing the trait and a line in [`class_named`]; the
+//! journal classes are in [`super::journals`].
 
+use super::journals::{Amsart, Elsarticle, Ieeetran, Llncs, Revtex};
 use super::text::escape;
 
 /// An author, ready to be written.
@@ -72,6 +73,14 @@ pub struct Citations {
     pub command: &'static str,
     /// The BibTeX style (`\bibliographystyle`).
     pub style: &'static str,
+    /// A line of the preamble citing needs (`\biboptions{authoryear}`);
+    /// empty for none.
+    pub setup: &'static str,
+}
+
+/// The document's style puts authors and years in the text, not numbers.
+pub(super) fn author_date(style: &str) -> bool {
+    matches!(style, "apa" | "chicago-author-date" | "chicago-notes" | "mla" | "harvard-cite-them-right")
 }
 
 /// What a block refers to: the word a class may want before its number.
@@ -158,9 +167,14 @@ pub trait DocumentClass {
 
 /// The class of a name: the ones known, else one written like `article`
 /// under that name.
-pub fn class_named(name: &str) -> Box<dyn DocumentClass> {
+pub fn class_named(name: &str, options: &[String]) -> Box<dyn DocumentClass> {
     match name {
         "jfm" => Box::new(Jfm),
+        "elsarticle" => Box::new(Elsarticle),
+        "revtex4" | "revtex4-1" | "revtex4-2" => Box::new(Revtex { name: name.into() }),
+        "IEEEtran" => Box::new(Ieeetran { conference: options.iter().any(|o| o.trim() == "conference") }),
+        "llncs" => Box::new(Llncs),
+        "amsart" | "amsproc" => Box::new(Amsart { name: name.into() }),
         "" => Box::new(Article { name: "article".into() }),
         other => Box::new(Article { name: other.into() }),
     }
@@ -177,7 +191,7 @@ fn keywords_word(language: &str) -> &'static str {
     }
 }
 
-fn numbers(list: &[usize]) -> String {
+pub(super) fn numbers(list: &[usize]) -> String {
     list.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(",")
 }
 
@@ -204,11 +218,12 @@ impl DocumentClass for Article {
     /// Numbered styles cite with LaTeX's `\cite`; author–date ones with
     /// natbib's `\citep`.
     fn citations(&self, style: &str) -> Citations {
-        let natbib = |style| Citations { package: Some(Package::with("natbib", "round")), command: "citep", style };
-        let numbered = |style| Citations { package: None, command: "cite", style };
+        let natbib =
+            |style| Citations { package: Some(Package::with("natbib", "round")), command: "citep", style, setup: "" };
+        let numbered = |style| Citations { package: None, command: "cite", style, setup: "" };
         match style {
             "apa" => natbib("apalike"),
-            "chicago-author-date" | "chicago-notes" | "mla" | "harvard-cite-them-right" => natbib("plainnat"),
+            other if author_date(other) => natbib("plainnat"),
             "ieee" => numbered("ieeetr"),
             _ => numbered("unsrt"),
         }
@@ -269,7 +284,7 @@ pub struct Jfm;
 
 impl Jfm {
     /// `A. Lovelace` for `Ada Lovelace`: the running head's names.
-    fn short_name(name: &str) -> String {
+    pub(super) fn short_name(name: &str) -> String {
         let words: Vec<&str> = name.split_whitespace().collect();
         let Some((last, first)) = words.split_last() else { return String::new() };
         let mut out = String::new();
@@ -286,7 +301,7 @@ impl Jfm {
 
     /// Names in a sentence: `A, B and C`, with what goes between two names
     /// and before the last one.
-    fn enumerate(names: &[String], comma: &str, and: &str) -> String {
+    pub(super) fn enumerate(names: &[String], comma: &str, and: &str) -> String {
         match names.split_last() {
             None => String::new(),
             Some((last, [])) => last.clone(),
@@ -314,7 +329,7 @@ impl DocumentClass for Jfm {
 
     /// The journal's own style, whatever the document's.
     fn citations(&self, _style: &str) -> Citations {
-        Citations { package: Some(Package::new("natbib")), command: "citep", style: "jfm" }
+        Citations { package: Some(Package::new("natbib")), command: "citep", style: "jfm", setup: "" }
     }
 
     fn title(&self, title: &TitleBlock) -> String {
