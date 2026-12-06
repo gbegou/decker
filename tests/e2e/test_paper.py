@@ -366,6 +366,33 @@ class Writing(PaperTest):
         p.chord(CTRL, "s")
         self.assertIn("[depth](https://example.org/tank)", (self.dir / "paper.md").read_text())
 
+    def test_changes_lost_when_decker_stops_are_recovered(self):
+        p = self.p
+        para = self.index("paragraph")
+        before = self.text(para)
+        p.click_text(para, 0)
+        p.type("Kept ")
+        p.settle(0.5)
+        p.s.call("paper_autosave", {})
+        # decker stops with the changes not saved.
+        self.driver.close()
+        config = Path(self.tmp.name) / "config"
+        self.driver = decker_app.Driver(str(self.dir), DECKER_CONFIG_DIR=str(config))
+        self.addCleanup(self.driver.close)
+        p = self.p = decker_app.Paper(APP)
+        self.addCleanup(p.s.quit)
+        # The document opened again offers them back.
+        p.s.wait("return !!document.querySelector('.dialog.recovery')")
+        self.assertEqual(self.text(para), before)
+        p.button("Restore them")
+        p.settle(0.8)
+        self.assertEqual(self.text(para), "Kept " + before)
+        self.assertTrue(p.view()["dirty"])
+        p.chord(CTRL, "s")
+        p.settle(0.5)
+        self.assertIn("Kept " + before[:20], (self.dir / "paper.md").read_text())
+        self.assertEqual(list((config / "recovery").glob("*.md")), [], "saved: no copy is left")
+
     def test_appendices_start_at_a_section(self):
         p = self.p
         sections = [i for i, b in enumerate(p.blocks()) if b["kind"] == "heading" and b["level"] == 1 and b["numbered"]]

@@ -90,6 +90,8 @@ export interface PaperView {
   name: string;
   path: string;
   dirty: boolean;
+  /** A recovery copy newer than the file, offered back: when it was written (seconds since 1970). */
+  recovery?: number | null;
   can_undo: boolean;
   can_redo: boolean;
   pages: PaperPage[];
@@ -126,6 +128,9 @@ export interface StyleChange { toggle_bold?: boolean; toggle_italic?: boolean; b
 export interface Reply { text: string; author?: string; date?: string }
 /** A comment on a passage of the text, with where the passage is now (null: its words changed). */
 export interface CommentInfo { quote: string; occurrence?: number; text: string; author?: string; date?: string; replies?: Reply[]; resolved?: boolean; place: Found | null }
+
+/** A copy of changes lost when decker stopped. */
+export interface Recovery { key: string; title: string; file: string; placed: boolean; time: number }
 
 export type Op =
   | { op: "comment"; from: Pos; to: Pos; text: string; author: string; date: string }
@@ -204,6 +209,13 @@ export const paper = {
   spellingAccept: (word: string, save: boolean) => invoke<void>("paper_spelling_accept", { word, save }),
   /** A Hunspell dictionary (.dic with its .aff) added to the user's; returns its name. */
   addDictionary: (path: string) => invoke<string>("paper_add_dictionary", { path }),
+  /** Keeps a recovery copy of the changes not saved. */
+  autosave: () => invoke<void>("paper_autosave"),
+  /** Takes the recovery copy offered, or deletes it. */
+  restore: (restore: boolean) => invoke<PaperView>("paper_restore", { restore }),
+  recoveries: () => invoke<Recovery[]>("paper_recoveries"),
+  /** Opens the document of a recovery copy (`open`), or deletes the copy. */
+  recover: (key: string, open: boolean) => invoke<PaperView | null>("paper_recover", { key, open }),
   /** `pdf`, `docx` and `markdown` write a file, `latex` and `typst` a folder; returns warnings. */
   export: (kind: "pdf" | "latex" | "typst" | "docx" | "markdown", path: string) => invoke<string[]>("paper_export", { kind, path }),
   /** Typesets the document with the LaTeX of the computer; takes seconds. */

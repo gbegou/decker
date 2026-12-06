@@ -1064,7 +1064,9 @@
     const un = listen("close-requested", () => { pending = { action: paper.quit }; });
     // The document changed from elsewhere (a command of another window, a test): shown again.
     const changed = listen("paper-changed", () => refresh());
-    return () => { un.then((f) => f()); changed.then((f) => f()); };
+    // A recovery copy of the changes not saved, every 20 seconds.
+    const keep = setInterval(() => { if (view?.dirty) enqueue(() => paper.autosave()).catch(() => {}); }, 20000);
+    return () => { un.then((f) => f()); changed.then((f) => f()); clearInterval(keep); };
   });
 
   const KINDS = [
@@ -1609,6 +1611,19 @@
       </div>
     </div>
   {/if}
+  {#if view?.recovery && !pending}
+    <div class="modal">
+      <div class="dialog confirm recovery">
+        <h3>Changes not saved</h3>
+        <p>decker stopped on {new Date(view.recovery * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })} with changes to this document that were not saved. A copy was kept.</p>
+        <div class="row">
+          <button class="primary" onclick={() => load(() => paper.restore(true), "Changes restored: save to keep them")}>Restore them</button>
+          <button onclick={() => load(() => paper.restore(false), "")}>Discard them</button>
+        </div>
+      </div>
+    </div>
+  {/if}
+
   {#if pending}
     <div class="modal">
       <div class="dialog confirm">

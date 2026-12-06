@@ -7,6 +7,8 @@
 
 #[cfg(feature = "typst")]
 mod paper;
+#[cfg(feature = "typst")]
+mod recovery;
 mod scripts;
 mod state;
 
@@ -62,6 +64,10 @@ mod paper {
         paper_spelling_suggest,
         paper_spelling_accept,
         paper_add_dictionary,
+        paper_autosave,
+        paper_restore,
+        paper_recoveries,
+        paper_recover,
         paper_citation_style,
         paper_bib_put,
         paper_bib_remove,
@@ -1694,6 +1700,10 @@ pub fn run() {
             paper::paper_spelling_suggest,
             paper::paper_spelling_accept,
             paper::paper_add_dictionary,
+            paper::paper_autosave,
+            paper::paper_restore,
+            paper::paper_recoveries,
+            paper::paper_recover,
             paper::paper_citation_style,
             paper::paper_bib_put,
             paper::paper_bib_remove,

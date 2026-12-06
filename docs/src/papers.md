@@ -116,6 +116,12 @@ fills. The **Layout** tab holds the layout: one of
 the built-in ones, or your own page size, margins, columns, font, headings and running
 heads. The outline on the left lists the sections with their pages; a click goes there.
 
+**Changes are not lost**: while a document has changes not saved, decker keeps a copy of
+its text every 20 seconds in the `recovery` folder of its settings (never in your file).
+If decker stops before you save, opening the document again offers the changes back
+(**Restore them**: an undo returns to the file as it was saved), and a document never saved
+is offered when decker starts. Saving, or closing without saving, deletes the copy.
+
 **Links**: select words and press **Link** (Ctrl+K), then type the address (`example.org`
 is taken for `https://example.org`) and Enter. With the caret in a link, Ctrl+K shows its
 text and address to change, or **Remove link** to keep only the text.

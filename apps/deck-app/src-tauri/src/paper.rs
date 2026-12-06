@@ -57,6 +57,9 @@ pub struct PaperState {
     /// The dictionary of the document's language and the user's words:
     /// kept from one document to the next.
     spelling: Spelling,
+    /// A recovery copy of the document newer than its file, offered back
+    /// until the user answers (no copy is written meanwhile).
+    offered: Option<crate::recovery::Recovery>,
 }
 
 /// Spell checking: the dictionary of a language, loaded when a document
@@ -326,6 +329,8 @@ pub struct PaperView {
     /// none for that language.
     misspelled: Vec<Found>,
     dictionary: Option<String>,
+    /// When the recovery copy offered was written (seconds since 1970).
+    recovery: Option<u64>,
     /// The comments, each with where its passage is (`None`: its words
     /// changed).
     comments: Vec<CommentInfo>,
@@ -646,6 +651,81 @@ impl PaperState {
         self.reload_engine();
     }
 
+    /// The app's settings folder, where recovery copies are kept.
+    fn config(&self) -> Option<&Path> {
+        self.spelling.config.as_deref()
+    }
+
+    /// Keeps a recovery copy of the document while it has changes not
+    /// saved; deletes it when it has none.
+    pub fn autosave(&mut self) -> Result<(), String> {
+        let (Some(config), Some(paper)) = (self.config(), self.paper.as_ref()) else { return Ok(()) };
+        if self.offered.is_some() {
+            return Ok(());
+        }
+        if self.dirty {
+            let text = markdown::to_markdown(paper);
+            crate::recovery::write(config, &self.file, self.placed, &paper.meta.title, &text).map_err(err)?;
+        } else {
+            crate::recovery::remove(config, &self.file);
+        }
+        Ok(())
+    }
+
+    /// Takes the recovery copy offered in place of the document as it was
+    /// read (an undo goes back to that).
+    pub fn restore(&mut self) -> Result<(), String> {
+        let offered = self.offered.take().ok_or("no recovery copy is offered")?;
+        let config = self.config().ok_or("no settings folder")?.to_path_buf();
+        let (_, text) = crate::recovery::read(&config, &offered.key).ok_or("the recovery copy is gone")?;
+        let recovered = markdown::from_markdown(&text).map_err(|e| format!("the recovery copy: {e}"))?;
+        self.checkpoint("restore", false);
+        self.paper = Some(recovered);
+        self.last_edit = None;
+        self.reload_engine();
+        Ok(())
+    }
+
+    /// Declines the recovery copy offered: it is deleted.
+    pub fn discard_recovery(&mut self) {
+        if let (Some(offered), Some(config)) = (self.offered.take(), self.config()) {
+            crate::recovery::forget(config, &offered.key);
+        }
+    }
+
+    /// The recovery copies of documents other than the one open.
+    pub fn recoveries(&self) -> Vec<crate::recovery::Recovery> {
+        let Some(config) = self.config() else { return vec![] };
+        let open = self.paper.is_some().then(|| crate::recovery::key(&self.file));
+        crate::recovery::list(config).into_iter().filter(|r| Some(&r.key) != open.as_ref()).collect()
+    }
+
+    /// Opens the document of a recovery copy with the copy's text: in its
+    /// folder when that is still there, else in a new working folder.
+    pub fn recover(&mut self, key: &str) -> Result<(), String> {
+        let config = self.config().ok_or("no settings folder")?.to_path_buf();
+        let (recovery, text) = crate::recovery::read(&config, key).ok_or("the recovery copy is gone")?;
+        let paper = markdown::from_markdown(&text).map_err(|e| format!("the recovery copy: {e}"))?;
+        let file = PathBuf::from(&recovery.file);
+        if file.parent().is_some_and(Path::is_dir) {
+            self.load(paper, file, recovery.placed);
+        } else {
+            self.new_document()?;
+            self.paper = Some(paper);
+            self.reload_engine();
+            crate::recovery::forget(&config, key);
+        }
+        self.dirty = true;
+        self.autosave()
+    }
+
+    /// Deletes a recovery copy without opening it.
+    pub fn forget_recovery(&self, key: &str) {
+        if let Some(config) = self.config() {
+            crate::recovery::forget(config, key);
+        }
+    }
+
     /// A new document in a working folder, with a title and a first paragraph.
     pub fn new_document(&mut self) -> Result<(), String> {
         let nanos =
@@ -666,12 +746,21 @@ impl PaperState {
         let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
         let paper = markdown::from_markdown(&text).map_err(|e| format!("{}: {e}", file.display()))?;
         self.load(paper, file, true);
+        // Changes lost when decker stopped: offered back when newer than the file.
+        if let Some(config) = self.config() {
+            match crate::recovery::find(config, &self.file) {
+                Some(r) if r.time >= crate::recovery::modified(&self.file) => self.offered = Some(r),
+                Some(r) => crate::recovery::forget(config, &r.key),
+                None => {}
+            }
+        }
         Ok(())
     }
 
     /// Saves the document, to a new folder when `to` is given (the files
     /// of the folder it was in go with it).
     pub fn save(&mut self, to: Option<&Path>) -> Result<String, String> {
+        let before = self.file.clone();
         if let Some(to) = to {
             let old = self.dir();
             let file = if to.extension().is_some_and(|e| e.eq_ignore_ascii_case("md")) {
@@ -704,11 +793,22 @@ impl PaperState {
         std::fs::write(&self.file, text).map_err(|e| format!("{}: {e}", self.file.display()))?;
         self.dirty = false;
         self.last_edit = None;
+        // Saved: no copy to recover, and none of the text as it was read.
+        self.offered = None;
+        if let Some(config) = self.config() {
+            crate::recovery::remove(config, &before);
+            crate::recovery::remove(config, &self.file);
+        }
         Ok(self.file.display().to_string())
     }
 
+    /// Closes the document, its changes discarded: so is its recovery copy.
     pub fn close(&mut self) {
-        *self = PaperState::default();
+        if let (Some(config), true) = (self.config(), self.paper.is_some()) {
+            crate::recovery::remove(config, &self.file);
+        }
+        let spelling = std::mem::take(&mut self.spelling);
+        *self = PaperState { spelling, ..PaperState::default() };
     }
 
     fn checkpoint(&mut self, kind: &str, merge: bool) {
@@ -1145,6 +1245,7 @@ impl PaperState {
             name: dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
             path: if self.placed { self.file.display().to_string() } else { String::new() },
             dirty: self.dirty,
+            recovery: self.offered.as_ref().map(|r| r.time),
             can_undo: !self.undo.is_empty(),
             can_redo: !self.redo.is_empty(),
             pages: typeset.pages.clone(),
@@ -1818,6 +1919,44 @@ pub fn paper_save(state: Shared, path: Option<String>) -> Result<String, String>
     state.lock().map_err(err)?.save(path.as_deref().map(Path::new))
 }
 
+/// Keeps a recovery copy of the document's changes not saved.
+#[tauri::command]
+pub fn paper_autosave(state: Shared) -> Result<(), String> {
+    state.lock().map_err(err)?.autosave()
+}
+
+/// Takes the recovery copy offered (`restore`), or deletes it.
+#[tauri::command]
+pub fn paper_restore(app: AppHandle, state: Shared, restore: bool) -> Result<PaperView, String> {
+    let mut s = state.lock().map_err(err)?;
+    if restore {
+        s.restore()?;
+    } else {
+        s.discard_recovery();
+    }
+    emit(&app);
+    Ok(s.view(&[], true))
+}
+
+/// The recovery copies of documents lost when decker stopped.
+#[tauri::command]
+pub fn paper_recoveries(state: Shared) -> Result<Vec<crate::recovery::Recovery>, String> {
+    Ok(state.lock().map_err(err)?.recoveries())
+}
+
+/// Opens the document of a recovery copy (`open`), or deletes the copy.
+#[tauri::command]
+pub fn paper_recover(app: AppHandle, state: Shared, key: String, open: bool) -> Result<Option<PaperView>, String> {
+    let mut s = state.lock().map_err(err)?;
+    if !open {
+        s.forget_recovery(&key);
+        return Ok(None);
+    }
+    s.recover(&key)?;
+    emit(&app);
+    Ok(Some(s.view(&[], true)))
+}
+
 #[tauri::command]
 pub fn paper_close(state: Shared) -> Result<(), String> {
     state.lock().map_err(err)?.close();
@@ -2389,6 +2528,59 @@ mod tests {
         assert!(s.view(&[], true).pages[0].width > 500.0);
         assert!(s.add_template(&base.join("tpl/style.typ")).unwrap_err().contains("no `template` function"));
         std::fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn lost_changes_are_offered_back() {
+        let base = std::env::temp_dir().join(format!("decker-paper-recovery-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (config, doc) = (base.join("config"), base.join("doc"));
+        let text = |s: &PaperState| markdown::to_markdown(s.paper.as_ref().unwrap());
+        let mut s = PaperState::default();
+        s.set_config_dir(config.clone());
+        s.new_document().unwrap();
+        s.save(Some(&doc)).unwrap();
+        s.checkpoint("type", false);
+        s.paper.as_mut().unwrap().paragraph("Lost words.");
+        s.autosave().unwrap();
+        assert_eq!(crate::recovery::list(&config).len(), 1);
+        // decker stopped: the document opened again offers them back.
+        let mut t = PaperState::default();
+        t.set_config_dir(config.clone());
+        t.open(&doc).unwrap();
+        assert!(t.offered.is_some() && !text(&t).contains("Lost words."));
+        t.restore().unwrap();
+        assert!(t.dirty && text(&t).contains("Lost words."));
+        t.undo(false).unwrap();
+        assert!(!text(&t).contains("Lost words."), "an undo goes back to the file");
+        t.undo(true).unwrap();
+        t.save(None).unwrap();
+        assert!(crate::recovery::list(&config).is_empty(), "saved: no copy");
+        // Declined, the copy goes.
+        t.checkpoint("type", false);
+        t.autosave().unwrap();
+        let mut u = PaperState::default();
+        u.set_config_dir(config.clone());
+        u.open(&doc).unwrap();
+        u.discard_recovery();
+        assert!(crate::recovery::list(&config).is_empty());
+        // A document never saved: recovered from the list.
+        let mut v = PaperState::default();
+        v.set_config_dir(config.clone());
+        v.new_document().unwrap();
+        v.checkpoint("type", false);
+        v.paper.as_mut().unwrap().paragraph("A draft.");
+        v.autosave().unwrap();
+        let mut w = PaperState::default();
+        w.set_config_dir(config.clone());
+        let list = w.recoveries();
+        assert_eq!((list.len(), list[0].placed, list[0].title.as_str()), (1, false, "Untitled"));
+        w.recover(&list[0].key).unwrap();
+        assert!(w.dirty && !w.placed && text(&w).contains("A draft."));
+        assert!(w.recoveries().is_empty(), "the open document's copy is not offered");
+        w.close();
+        assert!(crate::recovery::list(&config).is_empty(), "closed without saving: discarded");
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
