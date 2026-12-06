@@ -195,3 +195,21 @@ pub fn file_stem(name: &str) -> String {
         stem
     }
 }
+
+/// An address as the argument of `\url` or `\href`: `%` and `#` escaped,
+/// braces and spaces percent-encoded.
+pub fn url_escape(url: &str) -> String {
+    let mut out = String::new();
+    for c in url.chars() {
+        match c {
+            '%' => out.push_str("\\%"),
+            '#' => out.push_str("\\#"),
+            '{' => out.push_str("\\%7B"),
+            '}' => out.push_str("\\%7D"),
+            ' ' => out.push_str("\\%20"),
+            '\\' => out.push_str("\\%5C"),
+            c => out.push(c),
+        }
+    }
+    out
+}

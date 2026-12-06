@@ -25,7 +25,7 @@ use typst::layout::{Frame, FrameItem, PagedDocument, Point};
 use typst::syntax::{FileId, Source, Span, SyntaxNode, VirtualPath};
 
 use deck_core::paper::drawing::{drawing_picture, inline_pictures, is_drawing, Drawing};
-use deck_core::paper::{notes, Block, BlockKind, Paper};
+use deck_core::paper::{notes, Block, BlockKind, Linked, Paper};
 use deck_core::{Align, Run};
 
 use crate::{Binaries, Engine, Error, Sandbox};
@@ -70,6 +70,8 @@ const REF_LABEL: &str = "dkr-";
 const ERROR_COLOR: &str = "#b3261e";
 /// The color of a formula, a note or a name shown as its source while
 /// the caret is in it.
+/// The color of links, as hyperref's `linkcolor`/`urlcolor` blue.
+const LINK_COLOR: &str = "#1F4E9A";
 const SOURCE_COLOR: &str = "#3b5bdb";
 
 /// How the glyphs of a piece of source map to characters of a block.
@@ -341,11 +343,37 @@ impl<'a> Writer<'a> {
         self.lead = 0;
     }
 
+    /// Writes a link, `[label](url)` or an address: the whole of it is
+    /// one mark for the caret, shown as its source when the caret is in it.
+    fn link(&mut self, source: &str, label: Option<&str>, url: &str) {
+        let chars = source.chars().count();
+        if self.around_caret(chars) {
+            return self.source(source);
+        }
+        let (track, mark) = (self.track, self.out.len());
+        self.track = false;
+        self.out.push_str(&format!("#link({})[", string(&deck_core::paper::link_target(url))));
+        match label {
+            Some(label) => self.text(label),
+            None => url.chars().for_each(|c| self.character(c)),
+        }
+        self.out.push_str("];");
+        self.track = track;
+        let code = self.out.split_off(mark);
+        self.piece(&code, chars, Piece::Unit);
+        self.lead = 0;
+    }
+
     /// Writes text with its formulas, `$…$`.
     fn parts(&mut self, text: &str) {
         for (math, part) in crate::inline_math(text) {
             if !math {
-                self.text(part);
+                for piece in deck_core::paper::links(part) {
+                    match piece {
+                        Linked::Text(text) => self.text(text),
+                        Linked::Link { source, label, url } => self.link(source, label, url),
+                    }
+                }
             } else if self.around_caret(part.chars().count() + 2) {
                 self.source(&format!("${part}$"));
             } else {
@@ -820,6 +848,16 @@ fn build(
     if !language.is_empty() && language.chars().all(|c| c.is_ascii_alphabetic()) {
         w.out.push_str(&format!("#set text(lang: {})\n", string(&language.to_ascii_lowercase())));
     }
+    // Links in the color of hyperref's.
+    if paper.blocks.iter().any(|b| {
+        deck_core::paper::notes(&b.text()).iter().any(|(_, part)| {
+            crate::inline_math(part)
+                .into_iter()
+                .any(|(math, t)| !math && deck_core::paper::links(t).iter().any(|l| matches!(l, Linked::Link { .. })))
+        })
+    }) {
+        w.out.push_str(&format!("#show link: set text(fill: rgb(\"{LINK_COLOR}\"))\n"));
+    }
     if notations {
         w.out.push_str(&format!("#import \"/{}\": *\n", deck_core::notations::NOTATIONS_MODULE));
     }
@@ -863,7 +901,7 @@ fn build(
     Built { text: w.out, blocks: w.blocks, segments: w.segments }
 }
 
-/// The formula, the footnote or the `@name` of `text` that character
+/// The formula, the footnote, the link or the `@name` of `text` that character
 /// offset `offset` is inside (not at its ends), as a range of characters:
 /// what may be shown as its source there.
 fn source_piece(text: &str, offset: usize) -> Option<Range<usize>> {
@@ -888,9 +926,20 @@ fn source_piece(text: &str, offset: usize) -> Option<Range<usize>> {
                     return Some(range);
                 }
             } else {
-                for (a, b, _) in deck_core::cite::citations(piece, &|_| true) {
-                    if let Some(range) = inside(at(piece) + a, &piece[a..b]) {
-                        return Some(range);
+                for linked in deck_core::paper::links(piece) {
+                    match linked {
+                        Linked::Link { source, .. } => {
+                            if let Some(range) = inside(at(source), source) {
+                                return Some(range);
+                            }
+                        }
+                        Linked::Text(plain) => {
+                            for (a, b, _) in deck_core::cite::citations(plain, &|_| true) {
+                                if let Some(range) = inside(at(plain) + a, &plain[a..b]) {
+                                    return Some(range);
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -2587,6 +2636,34 @@ mod tests {
         assert!(!changes(at(2), at(5)) && !changes(at(note), at(note + 3)) && !changes(None, at(0)));
         assert!(changes(at(2), at(note)) && changes(at(note), at(formula)) && changes(at(formula), None));
         assert!(!changes(at(note), at(note + 6)), "the name inside the note is part of the note");
+    }
+
+    #[test]
+    fn links_are_typeset_and_shown_as_source_around_the_caret() {
+        let mut paper = Paper::default();
+        let text = "Read [the guide](https://example.org/guide) or www.example.com today.";
+        let id = paper.paragraph(text);
+        let engine = Engine::new();
+        let source = engine.paper_source(&paper);
+        assert!(source.contains("#link(\"https://example.org/guide\")[the guide];"), "{source}");
+        assert!(source.contains("#link(\"https://www.example.com\")[www.example.com];"), "{source}");
+        assert!(source.contains("#show link: set text(fill:"), "{source}");
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert!(pages.errors.is_empty(), "{:?}", pages.errors);
+        check_lines(&pages);
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("Read the guide or www.example.com today."), "{shown}");
+        let at = |offset| Some(TextPosition { block: id, offset });
+        let inside = text.find("guide]").unwrap();
+        let width = |caret| {
+            let pages = engine.typeset_paper_at(&paper, &[], caret).unwrap();
+            check_lines(&pages);
+            let lines = &pages.block(id).unwrap().lines;
+            lines.iter().map(|l| l.xs[l.xs.len() - 1] - l.xs[0]).sum::<f32>()
+        };
+        assert!(width(at(inside)) > width(None) + 20.0, "the link shows its address");
+        let changes = |a, b| Engine::caret_changes_pages(&paper, a, b);
+        assert!(changes(at(2), at(inside)) && !changes(at(inside), at(inside + 2)));
     }
 
     #[test]

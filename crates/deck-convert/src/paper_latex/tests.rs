@@ -191,6 +191,22 @@ fn footnotes_become_footnotes() {
 }
 
 #[test]
+fn links_are_hrefs_or_urls() {
+    let mut paper = Paper::default();
+    paper.paragraph("Read [the guide](https://x.org/a#b_c%20d) or www.y.org, [50% off](https://z.org).");
+    let tex = main_tex(&paper, &Sources::default()).0;
+    assert!(
+        tex.contains("Read \\href{https://x.org/a\\#b_c\\%20d}{the guide} or \\href{https://www.y.org}{\\nolinkurl{www.y.org}}, \\href{https://z.org}{50\\% off}."),
+        "{tex}"
+    );
+    assert!(tex.contains("\\usepackage{hyperref}"), "{tex}");
+    // A class without hyperref: the address in a footnote, with url.
+    let tex = main_tex(&with_class(paper, "jfm"), &Sources::default()).0;
+    assert!(tex.contains("Read the guide\\footnote{\\url{https://x.org/a\\#b_c\\%20d}}"), "{tex}");
+    assert!(tex.contains("\\usepackage{url}"), "{tex}");
+}
+
+#[test]
 fn cuts_display_formulas_into_lines_and_cells() {
     assert_eq!(equation_rows("E = m c^2"), [["E = m c^2"]]);
     assert_eq!(equation_rows("a &= b \\\n &= c \\"), [["a", "= b"], ["", "= c"]]);

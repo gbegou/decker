@@ -25,10 +25,10 @@ use std::path::{Component, Path};
 
 use deck_core::model::{Align, Color, Run};
 use deck_core::notations::{flat_name, LatexTarget, NotationSet};
-use deck_core::paper::{BlockKind, Paper};
+use deck_core::paper::{BlockKind, Linked, Paper};
 
 pub use class::{class_named, Citations, DocumentClass, Package, Referred, TitleAuthor, TitleBlock};
-use text::{equation_rows, escape, file_stem, inline_math, label_name, typst_names};
+use text::{equation_rows, escape, file_stem, inline_math, label_name, typst_names, url_escape};
 
 /// The export's main file.
 pub const MAIN_FILE: &str = "main.tex";
@@ -214,6 +214,7 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
         labels,
         warnings: vec![],
         colors: false,
+        links: false,
         math_packages: vec![],
         cited: false,
     };
@@ -298,6 +299,8 @@ struct Writer<'a> {
     warnings: Vec<String>,
     /// A text is colored: xcolor is needed.
     colors: bool,
+    /// The text has links: hyperref, or url where the class has no hyperref.
+    links: bool,
     /// The packages the converted formulas need.
     math_packages: Vec<&'static str>,
     /// The text cites.
@@ -351,6 +354,9 @@ impl Writer<'_> {
         }
         if self.colors {
             packages.push(Package::new("xcolor"));
+        }
+        if self.links && !self.class.hyperref() {
+            packages.push(Package::new("url"));
         }
         packages.extend(self.class.packages(title));
         if self.cited || self.sources.bibliography.is_some() {
@@ -474,12 +480,35 @@ impl Writer<'_> {
             for (math, part) in inline_math(piece) {
                 if math {
                     let _ = write!(out, "${}$", self.math(&typst_names(part)));
-                } else {
-                    out.push_str(&self.references(part));
+                    continue;
+                }
+                for linked in deck_core::paper::links(part) {
+                    match linked {
+                        Linked::Text(text) => out.push_str(&self.references(text)),
+                        Linked::Link { label, url, .. } => {
+                            self.links = true;
+                            out.push_str(&self.link(label, url));
+                        }
+                    }
                 }
             }
         }
         out
+    }
+
+    /// A link: `\href` with hyperref, else its label and the address in
+    /// a footnote, which print keeps.
+    fn link(&mut self, label: Option<&str>, url: &str) -> String {
+        let target = url_escape(&deck_core::paper::link_target(url));
+        match (label, self.class.hyperref()) {
+            // `www.…` as it is written, going to `https://www.…`.
+            (None, true) if target != url_escape(url) => {
+                format!("\\href{{{target}}}{{\\nolinkurl{{{}}}}}", url_escape(url))
+            }
+            (None, _) => format!("\\url{{{}}}", url_escape(url)),
+            (Some(label), true) => format!("\\href{{{target}}}{{{}}}", self.references(label)),
+            (Some(label), false) => format!("{}\\footnote{{\\url{{{target}}}}}", self.references(label)),
+        }
     }
 
     /// Text without formulas as LaTeX.

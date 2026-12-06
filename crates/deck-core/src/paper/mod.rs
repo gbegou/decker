@@ -350,6 +350,114 @@ pub fn notes(text: &str) -> Vec<(bool, &str)> {
     out
 }
 
+/// A piece of text: plain, or a link.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Linked<'a> {
+    Text(&'a str),
+    /// `[label](url)`, or an address written as it is (`label` is `None`).
+    Link {
+        source: &'a str,
+        label: Option<&'a str>,
+        url: &'a str,
+    },
+}
+
+/// Whether `url` is an address a link can go to: `https://…`,
+/// `mailto:…`, `www.…`, or another scheme followed by `//`.
+pub fn is_url(url: &str) -> bool {
+    if url.is_empty() || url.chars().any(char::is_whitespace) {
+        return false;
+    }
+    if url.starts_with("www.") || url.starts_with("mailto:") || url.starts_with("doi:") {
+        return true;
+    }
+    url.split_once("://").is_some_and(|(scheme, rest)| {
+        !rest.is_empty()
+            && scheme.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+            && scheme.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
+    })
+}
+
+/// Where a link's address goes in a document: `www.` gets its `https://`.
+pub fn link_target(url: &str) -> String {
+    if url.starts_with("www.") {
+        format!("https://{url}")
+    } else {
+        url.to_string()
+    }
+}
+
+/// Splits text (outside formulas: one part of [`notes`] and of the
+/// formulas) at its links: `[label](url)`, and addresses written as they
+/// are (`https://…`, `www.…`), without the punctuation that ends a
+/// sentence.
+pub fn links(text: &str) -> Vec<Linked<'_>> {
+    let mut out = vec![];
+    let mut start = 0;
+    let mut i = 0;
+    while i < text.len() {
+        if !text.is_char_boundary(i) {
+            i += 1;
+            continue;
+        }
+        let rest = &text[i..];
+        let found = if rest.starts_with('[') {
+            // `[label](url)`: the label on one line, the address whole.
+            rest[1..].find(']').and_then(|close| {
+                let label = &rest[1..1 + close];
+                let after = &rest[1 + close + 1..];
+                let url = after.strip_prefix('(')?.split(')').next()?;
+                let ok = !label.trim().is_empty() && !label.contains(['\n', '[']) && is_url(url.trim());
+                let len = 1 + close + 1 + 1 + url.len() + 1;
+                (ok && after.len() > url.len() + 1).then(|| Linked::Link {
+                    source: &text[i..i + len],
+                    label: Some(label),
+                    url: url.trim(),
+                })
+            })
+        } else if (rest.starts_with("https://") || rest.starts_with("http://") || rest.starts_with("www."))
+            && !text[..i].chars().next_back().is_some_and(|c| c.is_alphanumeric() || matches!(c, '/' | '.' | '@'))
+        {
+            let mut end = rest.find(char::is_whitespace).unwrap_or(rest.len());
+            // Not the punctuation after it, nor a closing bracket it does not open.
+            while end > 0 {
+                let last = rest[..end].chars().next_back().unwrap_or(' ');
+                let unopened = rest[..end].matches(')').count() > rest[..end].matches('(').count();
+                let trailing = matches!(last, '.' | ',' | ';' | ':' | '!' | '?' | '"' | '\'' | ']' | '}')
+                    || (last == ')' && unopened);
+                if !trailing {
+                    break;
+                }
+                end -= last.len_utf8();
+            }
+            let url = &rest[..end];
+            (is_url(url) && (!url.starts_with("www.") || url[4..].contains('.'))).then(|| Linked::Link {
+                source: url,
+                label: None,
+                url,
+            })
+        } else {
+            None
+        };
+        match found {
+            Some(link) => {
+                let Linked::Link { source, .. } = link else { unreachable!() };
+                if start < i {
+                    out.push(Linked::Text(&text[start..i]));
+                }
+                out.push(link);
+                i += source.len();
+                start = i;
+            }
+            None => i += 1,
+        }
+    }
+    if start < text.len() {
+        out.push(Linked::Text(&text[start..]));
+    }
+    out
+}
+
 fn runs_text(runs: &[Run]) -> String {
     runs.iter().map(|r| r.text.as_str()).collect()
 }
@@ -630,6 +738,31 @@ impl Paper {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn links_in_the_text() {
+        use super::Linked::{Link, Text};
+        assert_eq!(
+            links("See [the site](https://x.org/a_(b)) and https://y.org/p?q=1. Or (www.z.com), me@w.org."),
+            [
+                Text("See "),
+                Link { source: "[the site](https://x.org/a_(b)", label: Some("the site"), url: "https://x.org/a_(b" },
+                Text(") and "),
+                Link { source: "https://y.org/p?q=1", label: None, url: "https://y.org/p?q=1" },
+                Text(". Or ("),
+                Link { source: "www.z.com", label: None, url: "www.z.com" },
+                Text("), me@w.org."),
+            ]
+        );
+        // Not links: brackets of text, an address of nothing.
+        assert_eq!(links("[a] (b) [c](not a url) http://"), [Text("[a] (b) [c](not a url) http://")]);
+        assert_eq!(
+            links("[mail](mailto:a@b.org)")[0],
+            Link { source: "[mail](mailto:a@b.org)", label: Some("mail"), url: "mailto:a@b.org" }
+        );
+        assert_eq!(link_target("www.z.com"), "https://www.z.com");
+        assert!(is_url("doi:10.1/x") && !is_url("x y://z") && !is_url("1a://b"));
+    }
 
     #[test]
     fn the_lists_of_notations_are_recognised() {
