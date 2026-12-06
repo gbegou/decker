@@ -1,0 +1,394 @@
+//! The parts of the Word package besides the text: the page, the styles,
+//! the numbering, the relationships, and the zip.
+
+use std::fmt::Write as _;
+use std::io::Write as _;
+use std::path::Path;
+
+use deck_core::paper::{Layout, Paper};
+
+use super::{twips, Picture};
+use crate::typst_omml::xml;
+
+const HEAD: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
+const W: &str = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"";
+
+pub const DOCUMENT_START: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><w:body>";
+
+pub const RELS: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/></Relationships>";
+
+pub const SETTINGS: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:settings xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"><w:updateFields w:val=\"false\"/><w:footnotePr><w:footnote w:id=\"-1\"/><w:footnote w:id=\"0\"/></w:footnotePr><m:mathPr><m:mathFont m:val=\"Cambria Math\"/><m:dispDef/><m:defJc m:val=\"centerGroup\"/></m:mathPr><w:compat><w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"/></w:compat></w:settings>";
+
+/// The font of the text: the layout's, else one every Word has.
+fn font(layout: &Layout) -> String {
+    layout.font.clone().filter(|f| !f.trim().is_empty()).unwrap_or_else(|| "Cambria".to_string())
+}
+
+/// The properties of a section: the page, its margins, its columns, its
+/// running head and foot. `first`: the section the document starts with,
+/// whose first page has no header.
+pub fn section(layout: &Layout, columns: u8, first: bool, continuous: bool) -> String {
+    let m = layout.margins;
+    let mut out = String::from("<w:sectPr>");
+    out += "<w:headerReference w:type=\"default\" r:id=\"rIdHeader\"/><w:footerReference w:type=\"default\" r:id=\"rIdFooter\"/>";
+    let title_page = first && !layout.header.is_empty();
+    if title_page {
+        out += "<w:footerReference w:type=\"first\" r:id=\"rIdFooter\"/>";
+    }
+    if continuous {
+        out += "<w:type w:val=\"continuous\"/>";
+    }
+    let _ = write!(out, "<w:pgSz w:w=\"{}\" w:h=\"{}\"", twips(layout.width), twips(layout.height));
+    if layout.width > layout.height {
+        out += " w:orient=\"landscape\"";
+    }
+    out += "/>";
+    // Where Typst sets the head and the foot: at 30% of the margin from the text.
+    let head = (0.7 * m.top - 1.2 * layout.size).max(10.0);
+    let foot = (0.7 * m.bottom - 1.2 * layout.size).max(10.0);
+    let _ = write!(
+        out,
+        "<w:pgMar w:top=\"{}\" w:right=\"{}\" w:bottom=\"{}\" w:left=\"{}\" w:header=\"{}\" w:footer=\"{}\" w:gutter=\"0\"/>",
+        twips(m.top),
+        twips(m.right),
+        twips(m.bottom),
+        twips(m.left),
+        twips(head),
+        twips(foot)
+    );
+    if columns >= 2 {
+        let _ = write!(out, "<w:cols w:num=\"{columns}\" w:space=\"{}\"/>", twips(layout.gutter));
+    } else {
+        out += "<w:cols w:space=\"708\"/>";
+    }
+    if title_page {
+        out += "<w:titlePg/>";
+    }
+    out += "</w:sectPr>";
+    out
+}
+
+pub fn content_types(pictures: &[Picture]) -> String {
+    let mut out = format!("{HEAD}<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>");
+    let mut extensions: Vec<&str> = pictures.iter().filter_map(|p| p.name.rsplit_once('.').map(|(_, e)| e)).collect();
+    extensions.sort_unstable();
+    extensions.dedup();
+    for extension in extensions {
+        let _ = write!(out, "<Default Extension=\"{extension}\" ContentType=\"image/{extension}\"/>");
+    }
+    for (part, kind) in [
+        ("word/document.xml", "wordprocessingml.document.main"),
+        ("word/styles.xml", "wordprocessingml.styles"),
+        ("word/numbering.xml", "wordprocessingml.numbering"),
+        ("word/settings.xml", "wordprocessingml.settings"),
+        ("word/footnotes.xml", "wordprocessingml.footnotes"),
+        ("word/header1.xml", "wordprocessingml.header"),
+        ("word/footer1.xml", "wordprocessingml.footer"),
+    ] {
+        let _ = write!(
+            out,
+            "<Override PartName=\"/{part}\" ContentType=\"application/vnd.openxmlformats-officedocument.{kind}+xml\"/>"
+        );
+    }
+    out += "<Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/></Types>";
+    out
+}
+
+pub fn document_rels(pictures: &[Picture]) -> String {
+    let base = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    let mut out =
+        format!("{HEAD}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">");
+    for (id, kind, target) in [
+        ("rIdStyles", "styles", "styles.xml"),
+        ("rIdNumbering", "numbering", "numbering.xml"),
+        ("rIdSettings", "settings", "settings.xml"),
+        ("rIdFootnotes", "footnotes", "footnotes.xml"),
+        ("rIdHeader", "header", "header1.xml"),
+        ("rIdFooter", "footer", "footer1.xml"),
+    ] {
+        let _ = write!(out, "<Relationship Id=\"{id}\" Type=\"{base}/{kind}\" Target=\"{target}\"/>");
+    }
+    for (i, picture) in pictures.iter().enumerate() {
+        let _ = write!(
+            out,
+            "<Relationship Id=\"rIdImage{}\" Type=\"{base}/image\" Target=\"media/{}\"/>",
+            i + 1,
+            picture.name
+        );
+    }
+    out += "</Relationships>";
+    out
+}
+
+pub fn core(paper: &Paper) -> String {
+    let authors = paper.meta.authors.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", ");
+    format!(
+        "{HEAD}<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:dcterms=\"http://purl.org/dc/terms/\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"><dc:title>{}</dc:title><dc:creator>{}</dc:creator></cp:coreProperties>",
+        xml(&paper.meta.title),
+        xml(&authors)
+    )
+}
+
+/// The header or the footer part (`hdr` or `ftr`).
+pub fn running_part(tag: &str, content: &str) -> String {
+    let content = if content.is_empty() { "<w:p/>" } else { content };
+    format!("{HEAD}<w:{tag} {W}>{content}</w:{tag}>")
+}
+
+pub fn footnotes(notes: &[String]) -> String {
+    let mut out = format!(
+        "{HEAD}<w:footnotes {W} xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"><w:footnote w:type=\"separator\" w:id=\"-1\"><w:p><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/><w:ind w:firstLine=\"0\"/></w:pPr><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/><w:ind w:firstLine=\"0\"/></w:pPr><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>"
+    );
+    for (i, note) in notes.iter().enumerate() {
+        let _ = write!(
+            out,
+            "<w:footnote w:id=\"{}\"><w:p><w:pPr><w:pStyle w:val=\"FootnoteText\"/></w:pPr><w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteRef/></w:r><w:r><w:t xml:space=\"preserve\"> </w:t></w:r>{note}</w:p></w:footnote>",
+            i + 1
+        );
+    }
+    out += "</w:footnotes>";
+    out
+}
+
+/// The styles: the text of the layout, the title block, the headings,
+/// the captions, the lists, the notes.
+pub fn styles(layout: &Layout) -> String {
+    let font = xml(&font(layout));
+    let size = layout.size;
+    let half = |points: f64| (points * 2.0).round() as i64;
+    // The distance between two lines of text.
+    let pitch = (0.67 + layout.leading) * size;
+    let after = layout.paragraph_spacing() * size;
+    let fonts =
+        |name: &str| format!("<w:rFonts w:ascii=\"{name}\" w:hAnsi=\"{name}\" w:cs=\"{name}\" w:eastAsia=\"{name}\"/>");
+    let mut out = format!(
+        "{HEAD}<w:styles {W}><w:docDefaults><w:rPrDefault><w:rPr>{}<w:sz w:val=\"{}\"/><w:szCs w:val=\"{}\"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after=\"0\" w:line=\"{}\" w:lineRule=\"atLeast\"/></w:pPr></w:pPrDefault></w:docDefaults>",
+        fonts(&font),
+        half(size),
+        half(size),
+        twips(pitch),
+    );
+    let mut style = |id: &str, name: &str, based: &str, next: &str, paragraph: &str, run: &str| {
+        let based = if based.is_empty() { String::new() } else { format!("<w:basedOn w:val=\"{based}\"/>") };
+        let next = if next.is_empty() { String::new() } else { format!("<w:next w:val=\"{next}\"/>") };
+        let default = if id == "Normal" { " w:default=\"1\"" } else { "" };
+        let paragraph = if paragraph.is_empty() { String::new() } else { format!("<w:pPr>{paragraph}</w:pPr>") };
+        let run = if run.is_empty() { String::new() } else { format!("<w:rPr>{run}</w:rPr>") };
+        let _ = write!(
+            out,
+            "<w:style w:type=\"paragraph\"{default} w:styleId=\"{id}\"><w:name w:val=\"{name}\"/>{based}{next}<w:qFormat/>{paragraph}{run}</w:style>"
+        );
+    };
+    let justify = if layout.justify { "<w:jc w:val=\"both\"/>" } else { "" };
+    let indent =
+        if layout.indent > 0.0 { format!("<w:ind w:firstLine=\"{}\"/>", twips(layout.indent)) } else { String::new() };
+    style("Normal", "Normal", "", "", &format!("<w:spacing w:after=\"{}\"/>{indent}{justify}", twips(after)), "");
+    let plain = "<w:ind w:firstLine=\"0\"/><w:jc w:val=\"center\"/>";
+    style(
+        "Title",
+        "Title",
+        "Normal",
+        "Normal",
+        &format!("<w:spacing w:before=\"0\" w:after=\"{}\"/>{plain}", twips(size)),
+        &format!("<w:b/><w:sz w:val=\"{}\"/>", half(1.6 * size)),
+    );
+    style(
+        "Author",
+        "Author",
+        "Normal",
+        "Normal",
+        &format!("<w:spacing w:after=\"{}\"/>{plain}", twips(0.6 * size)),
+        "",
+    );
+    style(
+        "Affiliation",
+        "Affiliation",
+        "Normal",
+        "Normal",
+        &format!("<w:spacing w:after=\"0\"/>{plain}"),
+        &format!("<w:sz w:val=\"{}\"/>", half(0.9 * size)),
+    );
+    style(
+        "Date",
+        "Date",
+        "Normal",
+        "Normal",
+        &format!("<w:spacing w:before=\"{}\" w:after=\"{}\"/>{plain}", twips(0.8 * size), twips(0.8 * size)),
+        "",
+    );
+    style(
+        "Abstract",
+        "Abstract",
+        "Normal",
+        "Normal",
+        &format!(
+            "<w:spacing w:after=\"{}\"/><w:ind w:left=\"{}\" w:right=\"{}\" w:firstLine=\"0\"/>",
+            twips(0.6 * size),
+            twips(2.0 * size),
+            twips(2.0 * size)
+        ),
+        &format!("<w:sz w:val=\"{}\"/>", half(0.95 * size)),
+    );
+    let heading_font =
+        layout.heading_font.clone().filter(|f| !f.trim().is_empty()).map(|f| fonts(&xml(&f))).unwrap_or_default();
+    let bold = if layout.heading_bold { "<w:b/>" } else { "" };
+    for level in 1..=3usize {
+        let numbering = if layout.heading_numbers {
+            format!("<w:numPr><w:ilvl w:val=\"{}\"/><w:numId w:val=\"1\"/></w:numPr>", level - 1)
+        } else {
+            String::new()
+        };
+        style(
+            &format!("Heading{level}"),
+            &format!("heading {level}"),
+            "Normal",
+            "Normal",
+            &format!(
+                "<w:keepNext/><w:keepLines/>{numbering}<w:spacing w:before=\"{}\" w:after=\"{}\"/><w:ind w:left=\"0\" w:firstLine=\"0\"/><w:jc w:val=\"left\"/><w:outlineLvl w:val=\"{}\"/>",
+                twips(layout.heading_above),
+                twips(layout.heading_below),
+                level - 1
+            ),
+            &format!("{heading_font}{bold}<w:sz w:val=\"{}\"/>", half(layout.heading_sizes[level - 1])),
+        );
+    }
+    let centred = format!("<w:spacing w:before=\"{}\" w:after=\"{}\"/>{plain}", twips(0.5 * size), twips(0.5 * size));
+    style("Equation", "Equation", "Normal", "Normal", &centred, "");
+    style(
+        "Figure",
+        "Figure",
+        "Normal",
+        "Caption",
+        &format!("<w:keepNext/><w:spacing w:before=\"{}\" w:after=\"{}\"/>{plain}", twips(size), twips(0.4 * size)),
+        "",
+    );
+    style(
+        "Caption",
+        "caption",
+        "Normal",
+        "Normal",
+        &format!("<w:spacing w:before=\"{}\" w:after=\"{}\"/>{plain}", twips(0.4 * size), twips(size)),
+        "",
+    );
+    style(
+        "TableText",
+        "Table Text",
+        "Normal",
+        "",
+        "<w:spacing w:before=\"40\" w:after=\"40\"/><w:ind w:firstLine=\"0\"/><w:jc w:val=\"left\"/>",
+        "",
+    );
+    style(
+        "ListParagraph",
+        "List Paragraph",
+        "Normal",
+        "",
+        &format!(
+            "<w:spacing w:after=\"{}\"/><w:ind w:firstLine=\"0\"/><w:contextualSpacing/>",
+            twips(0.5 * after.max(0.3 * size))
+        ),
+        "",
+    );
+    style(
+        "FootnoteText",
+        "footnote text",
+        "Normal",
+        "",
+        "<w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/><w:ind w:firstLine=\"0\"/>",
+        &format!("<w:sz w:val=\"{}\"/>", half(0.85 * size)),
+    );
+    style(
+        "Bibliography",
+        "Bibliography",
+        "Normal",
+        "",
+        &format!(
+            "<w:tabs><w:tab w:val=\"left\" w:pos=\"{0}\"/></w:tabs><w:spacing w:after=\"{1}\"/><w:ind w:left=\"{0}\" w:hanging=\"{0}\"/><w:jc w:val=\"left\"/>",
+            twips(2.4 * size),
+            twips(0.4 * size)
+        ),
+        "",
+    );
+    let width = layout.text_width();
+    let tabs = format!(
+        "<w:tabs><w:tab w:val=\"center\" w:pos=\"{}\"/><w:tab w:val=\"right\" w:pos=\"{}\"/></w:tabs><w:spacing w:after=\"0\"/><w:ind w:firstLine=\"0\"/><w:jc w:val=\"left\"/>",
+        twips(width / 2.0),
+        twips(width)
+    );
+    style("Header", "header", "Normal", "", &tabs, "");
+    style("Footer", "footer", "Normal", "", &tabs, "");
+    out += "<w:style w:type=\"character\" w:styleId=\"FootnoteReference\"><w:name w:val=\"footnote reference\"/><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr></w:style>";
+    out += "</w:styles>";
+    out
+}
+
+/// The numbering: the headings (1), the bullets (2), and one instance
+/// for each ordered list, which starts at 1.
+pub fn numbering(layout: &Layout, ordered_lists: usize) -> String {
+    let mut out = format!("{HEAD}<w:numbering {W}>");
+    // The headings: 1, 1.1, 1.1.1, with the full stop of the layout.
+    let stop = if layout.heading_numbering.trim().ends_with('.') { "." } else { "" };
+    out += "<w:abstractNum w:abstractNumId=\"0\"><w:multiLevelType w:val=\"multilevel\"/>";
+    for level in 0..3 {
+        let text: String = (1..=level + 1).map(|i| format!("%{i}")).collect::<Vec<_>>().join(".");
+        let _ = write!(
+            out,
+            "<w:lvl w:ilvl=\"{level}\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:pStyle w:val=\"Heading{}\"/><w:suff w:val=\"space\"/><w:lvlText w:val=\"{text}{stop}\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"0\" w:firstLine=\"0\"/></w:pPr></w:lvl>",
+            level + 1
+        );
+    }
+    out += "</w:abstractNum>";
+    let step = 1.6 * layout.size;
+    let indent = |level: usize| {
+        format!(
+            "<w:pPr><w:ind w:left=\"{}\" w:hanging=\"{}\"/></w:pPr>",
+            twips(step * (level as f64 + 1.0)),
+            twips(step)
+        )
+    };
+    out += "<w:abstractNum w:abstractNumId=\"1\"><w:multiLevelType w:val=\"hybridMultilevel\"/>";
+    for level in 0..6usize {
+        let mark = ["•", "‣", "–"][level % 3];
+        let _ = write!(
+            out,
+            "<w:lvl w:ilvl=\"{level}\"><w:start w:val=\"1\"/><w:numFmt w:val=\"bullet\"/><w:lvlText w:val=\"{mark}\"/><w:lvlJc w:val=\"left\"/>{}</w:lvl>",
+            indent(level)
+        );
+    }
+    out += "</w:abstractNum><w:abstractNum w:abstractNumId=\"2\"><w:multiLevelType w:val=\"hybridMultilevel\"/>";
+    for level in 0..6usize {
+        let _ = write!(
+            out,
+            "<w:lvl w:ilvl=\"{level}\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%{}.\"/><w:lvlJc w:val=\"left\"/>{}</w:lvl>",
+            level + 1,
+            indent(level)
+        );
+    }
+    out += "</w:abstractNum>";
+    out += "<w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num><w:num w:numId=\"2\"><w:abstractNumId w:val=\"1\"/></w:num>";
+    for i in 0..ordered_lists {
+        let _ = write!(out, "<w:num w:numId=\"{}\"><w:abstractNumId w:val=\"2\"/>", super::FIRST_ORDERED + i);
+        for level in 0..6 {
+            let _ = write!(out, "<w:lvlOverride w:ilvl=\"{level}\"><w:startOverride w:val=\"1\"/></w:lvlOverride>");
+        }
+        out += "</w:num>";
+    }
+    out += "</w:numbering>";
+    out
+}
+
+/// Writes the parts as a zip, the content types first.
+pub fn write_package(out: &Path, files: &[(String, Vec<u8>)]) -> Result<(), String> {
+    if let Some(parent) = out.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    }
+    let file = std::fs::File::create(out).map_err(|e| format!("{}: {e}", out.display()))?;
+    let mut zip = zip::ZipWriter::new(file);
+    let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    for (name, bytes) in files {
+        zip.start_file(name.as_str(), options).map_err(|e| e.to_string())?;
+        zip.write_all(bytes).map_err(|e| e.to_string())?;
+    }
+    zip.finish().map_err(|e| e.to_string())?;
+    Ok(())
+}

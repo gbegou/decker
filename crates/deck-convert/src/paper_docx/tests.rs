@@ -1,0 +1,160 @@
+//! The Word export on the document with every kind of block: the
+//! package holds together and each thing is written as Word expects it.
+
+use std::collections::HashMap;
+use std::io::Read;
+
+use deck_core::paper::Paper;
+
+use super::*;
+use crate::paper_latex::tests::{everything, folders};
+
+/// The parts of a written package, by name.
+fn parts(file: &Path) -> HashMap<String, Vec<u8>> {
+    let mut archive = zip::ZipArchive::new(std::fs::File::open(file).unwrap()).unwrap();
+    let mut out = HashMap::new();
+    for i in 0..archive.len() {
+        let mut part = archive.by_index(i).unwrap();
+        let mut bytes = Vec::new();
+        part.read_to_end(&mut bytes).unwrap();
+        out.insert(part.name().to_string(), bytes);
+    }
+    out
+}
+
+fn text(parts: &HashMap<String, Vec<u8>>, name: &str) -> String {
+    String::from_utf8(parts.get(name).unwrap_or_else(|| panic!("no part {name}")).clone()).unwrap()
+}
+
+/// Exports a document and checks the package: every XML part parses,
+/// every relationship has its part and every part its content type.
+fn exported(paper: &Paper, name: &str) -> (HashMap<String, Vec<u8>>, DocxExport) {
+    let (dir, out) = folders(&format!("docx-{name}"));
+    let file = out.with_extension("docx");
+    let report = export_docx(paper, &dir, &file).unwrap();
+    let parts = parts(&file);
+    for (name, bytes) in &parts {
+        if name.ends_with(".xml") || name.ends_with(".rels") {
+            let text = std::str::from_utf8(bytes).unwrap();
+            roxmltree::Document::parse(text).unwrap_or_else(|e| panic!("{name}: {e}\n{text}"));
+        }
+    }
+    let types = text(&parts, "[Content_Types].xml");
+    let rels = text(&parts, "word/_rels/document.xml.rels");
+    let rels = roxmltree::Document::parse(&rels).unwrap();
+    let document = text(&parts, "word/document.xml");
+    for rel in rels.descendants().filter(|n| n.has_tag_name("Relationship")) {
+        let target = format!("word/{}", rel.attribute("Target").unwrap());
+        assert!(parts.contains_key(&target), "{target} is missing");
+        let extension = target.rsplit('.').next().unwrap();
+        let part = format!("/{target}");
+        assert!(
+            types.contains(&format!("PartName=\"{part}\"")) || types.contains(&format!("Extension=\"{extension}\"")),
+            "{target} has no content type"
+        );
+    }
+    // Every picture, header and footer the text names has its relationship.
+    let ids: Vec<&str> =
+        rels.descendants().filter(|n| n.has_tag_name("Relationship")).filter_map(|n| n.attribute("Id")).collect();
+    for (at, _) in document.match_indices("r:embed=\"").chain(document.match_indices("r:id=\"")) {
+        let rest = &document[at..];
+        let id = rest.split('"').nth(1).unwrap();
+        assert!(ids.contains(&id), "no relationship {id}");
+    }
+    // Bookmarks have distinct names and ids, and every reference its bookmark.
+    let tree = roxmltree::Document::parse(&document).unwrap();
+    let mut names = Vec::new();
+    for b in tree.descendants().filter(|n| n.has_tag_name("bookmarkStart")) {
+        let name = b.attributes().find(|a| a.name() == "name").unwrap().value().to_string();
+        assert!(!names.contains(&name), "bookmark {name} twice");
+        assert!(name.len() <= 40, "bookmark {name} is too long for Word");
+        names.push(name);
+    }
+    for field in tree.descendants().filter(|n| n.has_tag_name("instrText")) {
+        let code = field.text().unwrap_or_default().trim().to_string();
+        if let Some(rest) = code.strip_prefix("REF ") {
+            let name = rest.split_whitespace().next().unwrap();
+            assert!(names.iter().any(|n| n == name), "REF to {name}, which is no bookmark");
+        }
+    }
+    let begins = document.matches("w:fldCharType=\"begin\"").count();
+    assert_eq!(begins, document.matches("w:fldCharType=\"end\"").count());
+    assert_eq!(begins, document.matches("w:fldCharType=\"separate\"").count());
+    (parts, report)
+}
+
+#[test]
+fn the_sample_is_a_whole_package() {
+    let (parts, report) = exported(&Paper::sample(3), "sample");
+    assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+    for part in ["[Content_Types].xml", "_rels/.rels", "word/document.xml", "word/styles.xml", "word/numbering.xml"] {
+        assert!(parts.contains_key(part), "{part}");
+    }
+    let document = text(&parts, "word/document.xml");
+    assert!(document.contains("<w:pStyle w:val=\"Title\"/>"));
+    assert!(document.contains("<w:pStyle w:val=\"Heading1\"/>"));
+    assert!(document.contains("<m:oMath>"));
+}
+
+#[test]
+fn everything_is_written_as_word_expects() {
+    let (parts, report) = exported(&everything(""), "everything");
+    let document = text(&parts, "word/document.xml");
+    // Awkward text is escaped, never markup.
+    assert!(document.contains("100% of A&amp;B, a_b, #1, $5, {braces}, ~tilde, ^hat, back\\slash, &lt;x&gt;."));
+    // Styled runs.
+    assert!(document.contains("<w:b/>") && document.contains("<w:i/>"));
+    assert!(document.contains("<w:color w:val=\"CC0000\"/>"));
+    assert!(document.contains("<w:sz w:val=\"16\"/>"));
+    assert!(document.contains("Comic Sans MS"));
+    assert!(document.contains("<w:br/>"));
+    // References are fields on bookmarks, with the text Word would compute.
+    assert!(document.contains("SEQ Figure") && document.contains("SEQ Table"));
+    assert!(document.contains(" REF _Ref"));
+    // A numbered equation, and one of two lines.
+    assert!(document.contains("SEQ Equation") && document.contains("<m:eqArr>"));
+    // Lists carry their numbering; headings their styles.
+    assert!(document.contains("<w:numPr><w:ilvl w:val=\"1\"/>"));
+    assert!(document.contains("<w:pStyle w:val=\"Heading2\"/>"));
+    assert!(document.contains("Lists &amp; more"));
+    // The table: a header row and a short last row.
+    assert!(document.contains("<w:tblHeader/>") && document.contains("A&amp;B"));
+    // Works cited, in the order they are cited.
+    assert!(document.contains("Smith") && document.contains("Tanks"));
+    // Pictures: the PNG as it is; drawings as pictures when Typst is there.
+    assert!(parts.contains_key("word/media/image1.png"));
+    assert!(document.contains("r:embed=\"rIdImage1\""));
+    #[cfg(feature = "typst")]
+    assert!(parts.keys().filter(|k| k.starts_with("word/media/")).count() >= 3, "{:?}", parts.keys());
+    // What cannot go to Word is said.
+    let warnings = report.warnings.join("\n");
+    assert!(warnings.contains("missing.png"), "{warnings}");
+    assert!(warnings.contains("fig.json") && warnings.contains("anim.gif"), "{warnings}");
+    // The running parts and the numbering.
+    assert!(text(&parts, "word/numbering.xml").contains("w:abstractNum"));
+    assert!(text(&parts, "word/styles.xml").contains("w:styleId=\"Heading1\""));
+    let core = text(&parts, "docProps/core.xml");
+    assert!(core.contains("Costs &amp; benefits of 100% wave_tanks"));
+}
+
+#[test]
+fn two_columns_keep_the_title_across_them() {
+    let mut paper = everything("");
+    paper.layout.columns = 2;
+    let (parts, _) = exported(&paper, "columns");
+    let document = text(&parts, "word/document.xml");
+    assert_eq!(document.matches("<w:sectPr>").count(), 2);
+    assert!(document.contains("<w:cols w:num=\"2\""));
+    assert!(document.contains("<w:type w:val=\"continuous\"/>"));
+}
+
+#[test]
+fn author_year_citations_are_text() {
+    let mut paper = everything("");
+    if let Some(b) = &mut paper.bibliography {
+        b.style = "apa".into();
+    }
+    let (parts, _) = exported(&paper, "apa");
+    let document = text(&parts, "word/document.xml");
+    assert!(document.contains("Smith") && document.contains("2020"), "{document}");
+}

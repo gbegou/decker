@@ -82,9 +82,11 @@ anywhere, and **File ▸ Export** writes:
 - a **Typst project**: `main.typ` and everything it reads (pictures, figures, bibliography,
   notations, fonts), which `typst compile main.typ` typesets exactly as decker shows it,
   and which you can go on writing in Typst;
+- a **Word file** (see [Word export](#word-export)), to hand to someone who works in Word;
 - a copy of the **Markdown** file.
 
-The same from the command line: `deck-convert paper-pdf`, `paper-latex`, `paper-typst`.
+The same from the command line: `deck-convert paper-pdf`, `paper-latex`, `paper-typst`,
+`paper-docx`.
 
 ## A document is a folder
 
@@ -104,6 +106,7 @@ report/
 deck-convert paper-pdf examples/report -o report.pdf
 deck-convert paper-latex examples/report -o report-latex
 deck-convert paper-typst examples/report -o report-typst
+deck-convert paper-docx examples/report -o report.docx
 ```
 
 Without `-o`, the PDF is written next to the folder under its name (`report.pdf`) and the
@@ -296,6 +299,35 @@ center = "{page} / {pages}"
 Fonts are the ones bundled with decker (see [Text](text.md#fonts)) and those of the
 document's `fonts/` folder; a font that is not there falls back on the next of
 `font_fallback`.
+
+## Word export
+
+**File ▸ Export Word…** (or `deck-convert paper-docx report/ -o report.docx`) writes a
+`.docx` file made to be worked on in Word, not a picture of the pages:
+
+- **styles**: the title, authors, affiliations, abstract, headings, captions, table text
+  and references each have their Word style, set from the layout (fonts, sizes, spaces,
+  page, margins, columns, running heads and feet). Changing a style in Word changes the
+  whole document;
+- **headings** are numbered by Word, so they renumber when sections move;
+- **equations** are Word equations (editable in Word's equation editor), converted from
+  their Typst source, notations expanded. A numbered equation sits in a borderless
+  three-column table, the usual way to number equations in Word;
+- **figures, tables and equations** are numbered with Word fields, and each reference in
+  the text is a cross-reference field to its target: select all and press F9 in Word to
+  renumber after an edit;
+- **footnotes** are real footnotes; lists are Word lists;
+- **citations** are written as text (numbers or author–year, after the bibliography
+  style), linked to the list of works cited at the end. They are not tied to a reference
+  manager;
+- **pictures** are embedded: PNG, JPEG and GIF as they are, SVG pictures and Typst figures
+  drawn as pictures.
+
+What Word has no place for is said in the export's warnings: raw Typst or LaTeX blocks are
+left out, and a figure whose file cannot be read keeps its place and caption. Drawings
+made with decker (`.fig.json`) are not exported yet. The files are checked by reading
+them back with pandoc and LibreOffice, not yet with Word itself: tell us what Word makes
+of yours. LibreOffice shows stray symbols at the alignment points of multi-line equations.
 
 ## LaTeX export
 

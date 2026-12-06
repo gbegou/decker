@@ -13,10 +13,10 @@
 //! notation (`{\name}`).
 
 pub mod class;
-mod text;
+pub(crate) mod text;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use std::collections::HashMap;
 use std::fmt::Write as _;

@@ -34,7 +34,7 @@ fn with_class(mut paper: Paper, class: &str) -> Paper {
 
 /// A document with every kind of block, styled and awkward text,
 /// references of every kind and figures of every kind of file.
-fn everything(class: &str) -> Paper {
+pub(crate) fn everything(class: &str) -> Paper {
     let meta = Meta {
         title: "Costs & benefits of 100% wave_tanks".into(),
         authors: vec![
@@ -117,7 +117,7 @@ fn everything(class: &str) -> Paper {
 }
 
 /// A folder for the document of [`everything`], and one to export to.
-fn folders(name: &str) -> (PathBuf, PathBuf) {
+pub(crate) fn folders(name: &str) -> (PathBuf, PathBuf) {
     let base = std::env::temp_dir().join(format!("decker-paper-latex-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let dir = base.join("paper");

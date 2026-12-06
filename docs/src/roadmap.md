@@ -37,7 +37,7 @@ Done so far (see [Written documents](papers.md)): the Markdown file, typesetting
 positions (a 30-page document is retypeset in about 70 ms after a keystroke), the editor (a
 page view to type in, block styles, equations, figures, tables, footnotes, the title
 block, the bibliography and notation managers, find and replace, completion of `@` names, layouts, undo, the outline), the PDF, the LaTeX export with converted formulas, the Typst project
-export, layouts to and from LaTeX and Typst.
+export, the Word export with editable equations, layouts to and from LaTeX and Typst.
 
 Next in the editor: rich copy and paste, typing in table cells and captions on the page, decker drawings as figures, then
 the preview with LaTeX.
@@ -56,7 +56,8 @@ Stages, each merged when it works:
    into a layout, is to come.*
 6. Two columns, footnotes, appendices, more journal classes. *Two columns and footnotes
    are done.*
-7. Word export, then imports.
+7. Word export, then imports. *The Word export is done; the nomenclature and acronym
+   lists and decker drawings are not in it yet.*
 
 Not planned at first: tracked changes and comments, collaborative editing, a full Word
 import, free page layout.

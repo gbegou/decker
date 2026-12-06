@@ -1,0 +1,1155 @@
+//! A written document as a Word file (`.docx`), for those who work with
+//! Word: a document to go on writing there, not a picture of the pages.
+//!
+//! - The text keeps its structure: styles for the title block, the
+//!   headings (numbered by Word when the layout numbers them), the lists,
+//!   the captions; real footnotes; the page, the columns, the fonts and
+//!   the running head and foot of the layout.
+//! - The formulas are Word equations ([`crate::typst_omml`]).
+//! - Equations, figures and tables are numbered with `SEQ` fields, and
+//!   `@label` is a `REF` field to a bookmark: Word renumbers them.
+//! - Citations and the reference list are written as text, numbered or
+//!   by author and year: Word has no citation styles to hand them to.
+//!
+//! Pictures that Word does not read (SVG, a Typst figure) are drawn as
+//! PNG by the Typst engine, when the crate is built with it.
+
+mod parts;
+
+use std::collections::HashMap;
+use std::fmt::Write as _;
+use std::path::{Component, Path};
+
+use deck_core::bib::{BibFile, Entry};
+use deck_core::notations::{flat_name, NotationSet};
+use deck_core::paper::{BlockKind, Paper, Running};
+use deck_core::{Color, Run};
+
+use crate::paper_latex::text::{inline_math, typst_names};
+use crate::typst_omml::{to_omml, xml, Definition};
+
+/// What an export wrote.
+#[derive(Debug, Default, Clone)]
+pub struct DocxExport {
+    pub warnings: Vec<String>,
+}
+
+/// Twentieths of a point, Word's unit of length.
+fn twips(points: f64) -> i64 {
+    (points * 20.0).round() as i64
+}
+
+/// English Metric Units, the unit of drawings.
+fn emu(points: f64) -> i64 {
+    (points * 12700.0).round() as i64
+}
+
+/// The words Word prints, in the document's language: abstract, keywords,
+/// references, and what a reference calls a section, an equation, a
+/// figure and a table.
+struct Words {
+    abstract_title: &'static str,
+    keywords: &'static str,
+    references: &'static str,
+    section: &'static str,
+    equation: &'static str,
+    figure: &'static str,
+    table: &'static str,
+}
+
+fn words(language: &str) -> Words {
+    match language.split(['-', '_']).next().unwrap_or("") {
+        "fr" => Words {
+            abstract_title: "Résumé",
+            keywords: "Mots-clés :",
+            references: "Références",
+            section: "Section",
+            equation: "Équation",
+            figure: "Figure",
+            table: "Tableau",
+        },
+        "de" => Words {
+            abstract_title: "Zusammenfassung",
+            keywords: "Schlagwörter:",
+            references: "Literatur",
+            section: "Abschnitt",
+            equation: "Gleichung",
+            figure: "Abbildung",
+            table: "Tabelle",
+        },
+        "es" => Words {
+            abstract_title: "Resumen",
+            keywords: "Palabras clave:",
+            references: "Referencias",
+            section: "Sección",
+            equation: "Ecuación",
+            figure: "Figura",
+            table: "Tabla",
+        },
+        _ => Words {
+            abstract_title: "Abstract",
+            keywords: "Keywords:",
+            references: "References",
+            section: "Section",
+            equation: "Equation",
+            figure: "Figure",
+            table: "Table",
+        },
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Section,
+    Equation,
+    Figure,
+    Table,
+}
+
+/// A labelled block: what `@label` prints and the bookmark it links to.
+#[derive(Clone)]
+struct Target {
+    kind: Kind,
+    number: String,
+    bookmark: String,
+}
+
+/// A picture ready for the package.
+struct Picture {
+    /// Its part in `word/media/`.
+    name: String,
+    bytes: Vec<u8>,
+}
+
+struct Writer<'a> {
+    paper: &'a Paper,
+    dir: &'a Path,
+    words: Words,
+    notations: Option<NotationSet>,
+    bibliography: Option<BibFile>,
+    /// Citations by author and year, instead of numbers.
+    author_year: bool,
+    /// The keys cited, in the order of their first citation.
+    cited: Vec<String>,
+    /// The acronyms already written in full.
+    expanded: Vec<String>,
+    labels: HashMap<String, Target>,
+    footnotes: Vec<String>,
+    pictures: Vec<Picture>,
+    /// The numbering instances of the ordered lists (each starts at 1).
+    ordered_lists: usize,
+    bookmarks: usize,
+    drawings: usize,
+    warnings: Vec<String>,
+    #[cfg(feature = "typst")]
+    engine: Option<deck_typst::Engine>,
+}
+
+/// The first numbering instance of an ordered list (1 numbers the
+/// headings, 2 is the bullets).
+const FIRST_ORDERED: usize = 3;
+
+/// Writes `paper`, whose folder is `paper_dir`, as the Word file `out`.
+pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxExport, String> {
+    let mut writer = Writer::new(paper, paper_dir);
+    let body = writer.body();
+    let references = writer.reference_list();
+    let title = writer.title_block();
+    let layout = &paper.layout;
+    // The title block spans the columns: a section of its own.
+    let split = layout.columns >= 2 && !title.is_empty();
+    let section = parts::section(layout, layout.columns, !split, split);
+    let mut document = String::from(parts::DOCUMENT_START);
+    document += &title;
+    if split {
+        let _ = write!(document, "<w:p><w:pPr>{}</w:pPr></w:p>", parts::section(layout, 1, true, false));
+    }
+    document += &body;
+    document += &references;
+    document += &section;
+    document += "</w:body></w:document>";
+
+    let header = writer.running(&paper.layout.header.clone(), "Header");
+    let footer = match (&paper.layout.footer, paper.layout.page_numbers) {
+        (footer, _) if !footer.is_empty() => writer.running(&footer.clone(), "Footer"),
+        (_, true) => writer.running(&Running { center: "{page}".into(), ..Running::default() }, "Footer"),
+        _ => String::new(),
+    };
+
+    let mut files: Vec<(String, Vec<u8>)> = vec![
+        ("[Content_Types].xml".into(), parts::content_types(&writer.pictures).into_bytes()),
+        ("_rels/.rels".into(), parts::RELS.into()),
+        ("docProps/core.xml".into(), parts::core(paper).into_bytes()),
+        ("word/document.xml".into(), document.into_bytes()),
+        ("word/styles.xml".into(), parts::styles(&paper.layout).into_bytes()),
+        ("word/numbering.xml".into(), parts::numbering(&paper.layout, writer.ordered_lists).into_bytes()),
+        ("word/settings.xml".into(), parts::SETTINGS.into()),
+        ("word/footnotes.xml".into(), parts::footnotes(&writer.footnotes).into_bytes()),
+        ("word/_rels/document.xml.rels".into(), parts::document_rels(&writer.pictures).into_bytes()),
+        ("word/header1.xml".into(), parts::running_part("hdr", &header).into_bytes()),
+        ("word/footer1.xml".into(), parts::running_part("ftr", &footer).into_bytes()),
+    ];
+    for picture in std::mem::take(&mut writer.pictures) {
+        files.push((format!("word/media/{}", picture.name), picture.bytes));
+    }
+    parts::write_package(out, &files)?;
+    Ok(DocxExport { warnings: writer.warnings })
+}
+
+impl<'a> Writer<'a> {
+    fn new(paper: &'a Paper, dir: &'a Path) -> Self {
+        let mut warnings = vec![];
+        let notations = match crate::paper_latex::read_notations(paper, dir) {
+            Ok(found) => found.map(|(set, _)| set),
+            Err(e) => {
+                warnings.push(format!("notations: {e}: their names stay as text"));
+                None
+            }
+        };
+        let mut author_year = false;
+        let bibliography = paper.bibliography.as_ref().and_then(|bib| {
+            let style = bib.style.to_lowercase();
+            author_year = ["apa", "harvard", "author-date", "mla", "psychological"].iter().any(|s| style.contains(s));
+            let path = dir.join("typst").join(&bib.file);
+            if !bib.file.to_lowercase().ends_with(".bib") {
+                warnings
+                    .push(format!("bibliography {}: only .bib files are read: its citations stay as text", bib.file));
+                return None;
+            }
+            match std::fs::read_to_string(&path) {
+                Ok(text) => Some(BibFile::parse(&text)),
+                Err(e) => {
+                    warnings.push(format!("bibliography {}: {e}: its citations stay as text", bib.file));
+                    None
+                }
+            }
+        });
+        let mut writer = Self {
+            paper,
+            dir,
+            words: words(&paper.meta.language),
+            notations,
+            bibliography,
+            author_year,
+            cited: vec![],
+            expanded: vec![],
+            labels: HashMap::new(),
+            footnotes: vec![],
+            pictures: vec![],
+            ordered_lists: 0,
+            bookmarks: 0,
+            drawings: 0,
+            warnings,
+            #[cfg(feature = "typst")]
+            engine: None,
+        };
+        writer.number();
+        writer
+    }
+
+    fn warn(&mut self, warning: String) {
+        if !self.warnings.contains(&warning) {
+            self.warnings.push(warning);
+        }
+    }
+
+    /// Numbers the labelled blocks, as Typst does.
+    fn number(&mut self) {
+        let layout = &self.paper.layout;
+        let mut sections = [0usize; 6];
+        let (mut equations, mut figures, mut tables) = (0, 0, 0);
+        for block in &self.paper.blocks {
+            let (kind, number, label) = match &block.kind {
+                BlockKind::Heading { level, numbered, label, .. } => {
+                    let level = (*level).clamp(1, 6) as usize;
+                    let mut number = String::new();
+                    if *numbered && layout.heading_numbers {
+                        sections[level - 1] += 1;
+                        sections[level..].iter_mut().for_each(|n| *n = 0);
+                        number = sections[..level].iter().map(|n| n.to_string()).collect::<Vec<_>>().join(".");
+                        if level == 1 && layout.equations_by_section {
+                            equations = 0;
+                        }
+                    }
+                    (Kind::Section, number, label)
+                }
+                BlockKind::Equation { numbered: true, label, .. } => {
+                    equations += 1;
+                    let number = if layout.equations_by_section {
+                        format!("{}.{equations}", sections[0])
+                    } else {
+                        equations.to_string()
+                    };
+                    (Kind::Equation, number, label)
+                }
+                BlockKind::Figure { label, .. } => {
+                    figures += 1;
+                    (Kind::Figure, figures.to_string(), label)
+                }
+                BlockKind::Table { label, .. } => {
+                    tables += 1;
+                    (Kind::Table, tables.to_string(), label)
+                }
+                _ => continue,
+            };
+            if label.is_empty() || self.labels.contains_key(label) {
+                continue;
+            }
+            let safe: String =
+                label.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).take(24).collect();
+            let bookmark = format!("_Ref{}_{safe}", self.labels.len() + 1);
+            self.labels.insert(label.clone(), Target { kind, number, bookmark });
+        }
+    }
+
+    // ----- inline text -----
+
+    /// The properties of a run of text.
+    fn properties(&mut self, run: &Run) -> String {
+        let mut out = String::new();
+        if let Some(font) = &run.font {
+            let font = xml(font);
+            let _ = write!(out, "<w:rFonts w:ascii=\"{font}\" w:hAnsi=\"{font}\" w:cs=\"{font}\"/>");
+        }
+        if run.bold {
+            out += "<w:b/>";
+        }
+        if run.italic {
+            out += "<w:i/>";
+        }
+        if let Some(color) = run.color.filter(|c| *c != Color::BLACK) {
+            let _ = write!(out, "<w:color w:val=\"{}\"/>", color.to_hex().trim_start_matches('#').to_uppercase());
+        }
+        if let Some(size) = run.size {
+            let _ = write!(out, "<w:sz w:val=\"{}\"/>", (size * 2.0).round() as i64);
+        }
+        out
+    }
+
+    /// Styled text as the runs of a paragraph.
+    fn runs(&mut self, runs: &[Run]) -> String {
+        let mut out = String::new();
+        for run in runs {
+            let properties = self.properties(run);
+            if run.math {
+                out += &self.math(&run.text, false);
+                continue;
+            }
+            for (i, piece) in run.text.split('\n').enumerate() {
+                if i > 0 {
+                    out += "<w:r><w:br/></w:r>";
+                }
+                out += &self.inline(piece, &properties);
+            }
+        }
+        out
+    }
+
+    /// A run of plain text.
+    fn text(text: &str, properties: &str) -> String {
+        if text.is_empty() {
+            return String::new();
+        }
+        let properties = if properties.is_empty() { String::new() } else { format!("<w:rPr>{properties}</w:rPr>") };
+        format!("<w:r>{properties}<w:t xml:space=\"preserve\">{}</w:t></w:r>", xml(text))
+    }
+
+    /// Text with its `$…$` formulas, its `@name` references, citations and
+    /// acronyms, and its `^[…]` footnotes.
+    fn inline(&mut self, text: &str, properties: &str) -> String {
+        let mut out = String::new();
+        for (note, piece) in deck_core::paper::notes(text) {
+            if note {
+                let content = self.inline(&piece[2..piece.len() - 1], "");
+                self.footnotes.push(content);
+                let _ = write!(
+                    out,
+                    "<w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteReference w:id=\"{}\"/></w:r>",
+                    self.footnotes.len()
+                );
+                continue;
+            }
+            for (math, part) in inline_math(piece) {
+                if math {
+                    out += &self.math(&typst_names(part), false);
+                } else {
+                    out += &self.references(part, properties);
+                }
+            }
+        }
+        out
+    }
+
+    /// A field, with the text it shows until Word updates it.
+    fn field(instruction: &str, shown: &str, properties: &str) -> String {
+        let properties = if properties.is_empty() { String::new() } else { format!("<w:rPr>{properties}</w:rPr>") };
+        format!(
+            "<w:r>{properties}<w:fldChar w:fldCharType=\"begin\"/></w:r><w:r>{properties}<w:instrText xml:space=\"preserve\"> {instruction} </w:instrText></w:r><w:r>{properties}<w:fldChar w:fldCharType=\"separate\"/></w:r><w:r>{properties}<w:t xml:space=\"preserve\">{}</w:t></w:r><w:r>{properties}<w:fldChar w:fldCharType=\"end\"/></w:r>",
+            xml(shown)
+        )
+    }
+
+    fn bookmark(&mut self, name: &str, content: &str) -> String {
+        self.bookmarks += 1;
+        let id = self.bookmarks;
+        format!("<w:bookmarkStart w:id=\"{id}\" w:name=\"{}\"/>{content}<w:bookmarkEnd w:id=\"{id}\"/>", xml(name))
+    }
+
+    /// What a name after `@` stands for.
+    fn known(&self, name: &str) -> bool {
+        self.labels.contains_key(name)
+            || self.bibliography.as_ref().is_some_and(|b| b.entry(name).is_some())
+            || self.notations.as_ref().is_some_and(|set| set.acronyms.iter().any(|a| a.name == name))
+    }
+
+    /// Text without formulas: its references, citations and acronyms.
+    fn references(&mut self, text: &str, properties: &str) -> String {
+        let mut spans: Vec<(usize, usize, String, bool)> = deck_core::cite::citations(text, &|k| self.known(k))
+            .into_iter()
+            .map(|(start, end, key)| (start, end, key.to_string(), false))
+            .collect();
+        // `@{name}`: an acronym or a notation.
+        let mut from = 0;
+        while let Some(i) = text[from..].find("@{") {
+            let start = from + i;
+            from = start + 2;
+            let Some(len) = text[from..].find('}') else { break };
+            let name = &text[from..from + len];
+            let notation = self.notations.as_ref().is_some_and(|set| set.notations.iter().any(|n| n.name == name));
+            if self.known(name) || notation {
+                from += len + 1;
+                spans.push((start, from, name.to_string(), true));
+            }
+        }
+        spans.sort_by_key(|s| s.0);
+
+        let mut out = String::new();
+        let mut at = 0;
+        let mut i = 0;
+        while i < spans.len() {
+            let (start, end, name, _) = spans[i].clone();
+            if start < at {
+                i += 1;
+                continue;
+            }
+            out += &Self::text(&text[at..start], properties);
+            at = end;
+            i += 1;
+            if let Some(target) = self.labels.get(&name).cloned() {
+                let word = match target.kind {
+                    Kind::Section => self.words.section,
+                    Kind::Equation => self.words.equation,
+                    Kind::Figure => self.words.figure,
+                    Kind::Table => self.words.table,
+                };
+                match target.kind {
+                    // The bookmark of a figure or a table holds its word and its number.
+                    Kind::Figure | Kind::Table => {
+                        let shown = format!("{word} {}", target.number);
+                        out += &Self::field(&format!("REF {} \\h", target.bookmark), &shown, properties);
+                    }
+                    Kind::Section if target.number.is_empty() => {
+                        out += &Self::field(&format!("REF {} \\h", target.bookmark), word, properties);
+                    }
+                    Kind::Section => {
+                        out += &Self::text(&format!("{word}\u{a0}"), properties);
+                        out += &Self::field(&format!("REF {} \\r \\h", target.bookmark), &target.number, properties);
+                    }
+                    Kind::Equation => {
+                        out += &Self::text(&format!("{word}\u{a0}"), properties);
+                        out += &Self::field(&format!("REF {} \\h", target.bookmark), &target.number, properties);
+                    }
+                }
+            } else if self.bibliography.as_ref().is_some_and(|b| b.entry(&name).is_some()) {
+                // Citations that follow each other are one.
+                let mut keys = vec![name];
+                while let Some((next_start, next_end, next, false)) = spans.get(i).cloned() {
+                    let gap = &text[at..next_start.max(at)];
+                    let cites = self.bibliography.as_ref().is_some_and(|b| b.entry(&next).is_some());
+                    if !cites || self.labels.contains_key(&next) || !gap.chars().all(char::is_whitespace) {
+                        break;
+                    }
+                    keys.push(next);
+                    at = next_end;
+                    i += 1;
+                }
+                out += &self.citation(&keys, properties);
+            } else if let Some(acronym) =
+                self.notations.as_ref().and_then(|set| set.acronyms.iter().find(|a| a.name == name)).cloned()
+            {
+                let set = self.notations.as_ref().unwrap();
+                let (language, default) = (self.paper.meta.language.as_str(), set.default_language().to_string());
+                let form = |t: &deck_core::notations::Translated| {
+                    t.resolve(language, &default).map(|r| r.typst.clone()).unwrap_or_default()
+                };
+                let (short, long) = (form(&acronym.short), form(&acronym.long));
+                let first = !acronym.abbreviation && !long.is_empty() && !self.expanded.contains(&name);
+                let shown = if first {
+                    self.expanded.push(name.clone());
+                    format!("{long} ({short})")
+                } else {
+                    short
+                };
+                out += &self.inline(&shown, properties);
+            } else {
+                // A notation in the text: its symbol.
+                out += &self.math(&name, false);
+            }
+        }
+        out += &Self::text(&text[at..], properties);
+        out
+    }
+
+    /// The family name of an entry's first author, and whether there are more.
+    fn authors_short(entry: &Entry) -> String {
+        let people = entry.get("author").or_else(|| entry.get("editor")).unwrap_or("");
+        let count = people.split(" and ").filter(|p| !p.trim().is_empty()).count();
+        let first = entry.first_author();
+        match count {
+            0 => entry.key.clone(),
+            1 => first,
+            2 => {
+                let second = Entry {
+                    fields: vec![deck_core::bib::Field {
+                        name: "author".into(),
+                        value: people.split(" and ").nth(1).unwrap_or("").to_string(),
+                        raw: false,
+                    }],
+                    ..Entry::default()
+                }
+                .first_author();
+                format!("{first} and {second}")
+            }
+            _ => format!("{first} et al."),
+        }
+    }
+
+    /// Citations as text, linked to their entries in the list.
+    fn citation(&mut self, keys: &[String], properties: &str) -> String {
+        let mut parts = vec![];
+        for key in keys {
+            if !self.cited.contains(key) {
+                self.cited.push(key.clone());
+            }
+            let shown = if self.author_year {
+                let entry = self.bibliography.as_ref().and_then(|b| b.entry(key)).cloned().unwrap_or_default();
+                let year = clean(entry.get("year").or_else(|| entry.get("date")).unwrap_or("n.d."));
+                format!("{}, {}", Self::authors_short(&entry), year.chars().take(4).collect::<String>())
+            } else {
+                (self.cited.iter().position(|k| k == key).unwrap_or(0) + 1).to_string()
+            };
+            parts.push(format!(
+                "<w:hyperlink w:anchor=\"{}\" w:history=\"0\">{}</w:hyperlink>",
+                xml(&cite_bookmark(key)),
+                Self::text(&shown, properties)
+            ));
+        }
+        let (open, separator, close) = if self.author_year { ("(", "; ", ")") } else { ("[", ", ", "]") };
+        format!(
+            "{}{}{}",
+            Self::text(open, properties),
+            parts.join(&Self::text(separator, properties)),
+            Self::text(close, properties)
+        )
+    }
+
+    // ----- maths -----
+
+    fn definition(set: &NotationSet, name: &str) -> Option<Definition> {
+        // `@{name}` in a definition is the notation of that name.
+        let named = |text: &str| {
+            let mut out = String::new();
+            let mut rest = text;
+            while let Some(i) = rest.find("@{") {
+                let Some(len) = rest[i + 2..].find('}') else { break };
+                out.push_str(&rest[..i]);
+                out.push(' ');
+                out.push_str(&rest[i + 2..i + 2 + len]);
+                out.push(' ');
+                rest = &rest[i + 3 + len..];
+            }
+            out + rest
+        };
+        if let Some(n) = set.notations.iter().find(|n| n.name == name || flat_name(&n.name) == name) {
+            return Some(Definition {
+                arguments: n.arguments as usize,
+                source: named(&n.symbol.typst),
+                style: (!n.style.is_empty()).then(|| n.style.clone()),
+            });
+        }
+        let style = set.styles.iter().find(|s| s.name == name || flat_name(&s.name) == name)?;
+        Some(Definition { arguments: 1, source: named(&style.template.typst), style: None })
+    }
+
+    /// A formula as a Word equation: in the line, or displayed.
+    fn math(&mut self, source: &str, display: bool) -> String {
+        let converted = {
+            let set = self.notations.as_ref();
+            to_omml(source, &|name| set.and_then(|set| Self::definition(set, name)))
+        };
+        match converted {
+            Ok(omml) if display => format!("<m:oMathPara><m:oMath>{omml}</m:oMath></m:oMathPara>"),
+            Ok(omml) => format!("<m:oMath>{omml}</m:oMath>"),
+            Err(e) => {
+                let short: String = source.chars().take(40).collect();
+                self.warn(format!("the formula {short} is written as its source: {e}"));
+                Self::text(source, "<w:rFonts w:ascii=\"Consolas\" w:hAnsi=\"Consolas\"/>")
+            }
+        }
+    }
+
+    // ----- blocks -----
+
+    fn paragraph(style: &str, extra: &str, content: &str) -> String {
+        let style = if style.is_empty() { String::new() } else { format!("<w:pStyle w:val=\"{style}\"/>") };
+        let properties =
+            if style.is_empty() && extra.is_empty() { String::new() } else { format!("<w:pPr>{style}{extra}</w:pPr>") };
+        format!("<w:p>{properties}{content}</w:p>")
+    }
+
+    /// The title, the authors with their affiliations, the date, the
+    /// abstract and the keywords.
+    fn title_block(&mut self) -> String {
+        let meta = &self.paper.meta;
+        let mut out = String::new();
+        if !meta.title.trim().is_empty() {
+            let content = self.inline(meta.title.trim(), "");
+            out += &Self::paragraph("Title", "", &content);
+        }
+        if !meta.authors.is_empty() {
+            let several = meta.affiliations.len() > 1;
+            let mut content = String::new();
+            for (i, author) in meta.authors.iter().enumerate() {
+                if i > 0 {
+                    content += &Self::text(", ", "");
+                }
+                content += &self.inline(&author.name, "");
+                let mut marks: Vec<String> = vec![];
+                if several {
+                    marks.extend(
+                        author
+                            .affiliations
+                            .iter()
+                            .filter(|&&a| a < meta.affiliations.len())
+                            .map(|a| (a + 1).to_string()),
+                    );
+                }
+                if author.corresponding && !author.email.is_empty() {
+                    marks.push("*".into());
+                }
+                content += &Self::text(&marks.join(","), "<w:vertAlign w:val=\"superscript\"/>");
+            }
+            out += &Self::paragraph("Author", "", &content);
+            for (i, affiliation) in meta.affiliations.iter().enumerate() {
+                let mut content = String::new();
+                if several {
+                    content += &Self::text(&(i + 1).to_string(), "<w:vertAlign w:val=\"superscript\"/>");
+                }
+                content += &self.inline(affiliation, "");
+                out += &Self::paragraph("Affiliation", "", &content);
+            }
+            for author in meta.authors.iter().filter(|a| a.corresponding && !a.email.is_empty()) {
+                let content = Self::text("*", "<w:vertAlign w:val=\"superscript\"/>") + &Self::text(&author.email, "");
+                out += &Self::paragraph("Affiliation", "", &content);
+            }
+        }
+        if !meta.date.trim().is_empty() {
+            let content = self.inline(meta.date.trim(), "");
+            out += &Self::paragraph("Date", "", &content);
+        }
+        if !meta.abstract_text.trim().is_empty() {
+            let content = Self::text(&format!("{}. ", self.words.abstract_title), "<w:b/>")
+                + &self.inline(meta.abstract_text.trim(), "");
+            out += &Self::paragraph("Abstract", "", &content);
+        }
+        if !meta.keywords.is_empty() {
+            let content = Self::text(&format!("{} ", self.words.keywords), "<w:b/>")
+                + &self.inline(&meta.keywords.join(", "), "");
+            out += &Self::paragraph("Abstract", "", &content);
+        }
+        out
+    }
+
+    /// The caption of a figure or a table: its word and number (a `SEQ`
+    /// field in the bookmark `@label` refers to), then its text.
+    fn caption(&mut self, kind: Kind, number: usize, label: &str, caption: &[Run]) -> String {
+        let (word, sequence) = match kind {
+            Kind::Table => (self.words.table, "Table"),
+            _ => (self.words.figure, "Figure"),
+        };
+        let mut name = Self::text(&format!("{word} "), "")
+            + &Self::field(&format!("SEQ {sequence} \\* ARABIC"), &number.to_string(), "");
+        if let Some(target) = self.labels.get(label).cloned() {
+            name = self.bookmark(&target.bookmark, &name);
+        }
+        let text = self.runs(caption);
+        let separator = if text.is_empty() { "" } else { ": " };
+        Self::paragraph("Caption", "", &format!("{name}{}{text}", Self::text(separator, "")))
+    }
+
+    /// A paragraph that parts two tables, as small as Word allows.
+    const SPACER: &'static str = "<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/><w:rPr><w:sz w:val=\"2\"/></w:rPr></w:pPr></w:p>";
+
+    fn body(&mut self) -> String {
+        let paper = self.paper;
+        let layout = &paper.layout;
+        let column = if layout.columns >= 2 {
+            (layout.text_width() - layout.gutter * (f64::from(layout.columns) - 1.0)) / f64::from(layout.columns)
+        } else {
+            layout.text_width()
+        };
+        let mut out = String::new();
+        let (mut figures, mut tables) = (0, 0);
+        // The numbering instance of the list being written.
+        let mut list: Option<usize> = None;
+        // Whether the last thing written is a table: two tables would merge.
+        let mut table_last = false;
+        for block in &paper.blocks {
+            if !matches!(block.kind, BlockKind::ListItem { ordered: true, .. }) {
+                list = None;
+            }
+            let was_table = std::mem::replace(&mut table_last, false);
+            match &block.kind {
+                BlockKind::Heading { level, runs, numbered, label } => {
+                    let level = (*level).clamp(1, 3);
+                    let mut content = self.runs(runs);
+                    if let Some(target) = self.labels.get(label).cloned() {
+                        content = self.bookmark(&target.bookmark, &content);
+                    }
+                    // A heading out of the numbering.
+                    let extra = if layout.heading_numbers && !numbered {
+                        "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"0\"/></w:numPr>"
+                    } else {
+                        ""
+                    };
+                    out += &Self::paragraph(&format!("Heading{level}"), extra, &content);
+                }
+                BlockKind::Paragraph(paragraph) => {
+                    let content = self.runs(&paragraph.runs);
+                    out += &Self::paragraph("", "", &content);
+                }
+                BlockKind::ListItem { level, ordered, runs } => {
+                    let instance = if *ordered {
+                        *list.get_or_insert_with(|| {
+                            self.ordered_lists += 1;
+                            FIRST_ORDERED + self.ordered_lists - 1
+                        })
+                    } else {
+                        2
+                    };
+                    let extra = format!(
+                        "<w:numPr><w:ilvl w:val=\"{}\"/><w:numId w:val=\"{instance}\"/></w:numPr>",
+                        (*level).min(5)
+                    );
+                    let content = self.runs(runs);
+                    out += &Self::paragraph("ListParagraph", &extra, &content);
+                }
+                BlockKind::Equation { source, numbered, label } => {
+                    let math = self.math(source, true);
+                    let target = self.labels.get(label).cloned();
+                    if !*numbered {
+                        out += &Self::paragraph("Equation", "", &math);
+                        continue;
+                    }
+                    // The number at the right: a row of three cells.
+                    let number = match &target {
+                        Some(target) => target.number.clone(),
+                        None => self.equation_number(block.id),
+                    };
+                    let mut shown = if layout.equations_by_section {
+                        Self::text(&number, "")
+                    } else {
+                        Self::field("SEQ Equation \\* ARABIC", &number, "")
+                    };
+                    if let Some(target) = target {
+                        shown = self.bookmark(&target.bookmark, &shown);
+                    }
+                    let side = twips(column * 0.12);
+                    let middle = twips(column) - 2 * side;
+                    let cell = |width: i64, content: String| {
+                        format!("<w:tc><w:tcPr><w:tcW w:w=\"{width}\" w:type=\"dxa\"/><w:vAlign w:val=\"center\"/></w:tcPr>{content}</w:tc>")
+                    };
+                    if was_table {
+                        out += Self::SPACER;
+                    }
+                    let _ = write!(
+                        out,
+                        "<w:tbl><w:tblPr><w:tblW w:w=\"{}\" w:type=\"dxa\"/><w:tblLayout w:type=\"fixed\"/><w:tblCellMar><w:left w:w=\"0\" w:type=\"dxa\"/><w:right w:w=\"0\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w=\"{side}\"/><w:gridCol w:w=\"{middle}\"/><w:gridCol w:w=\"{side}\"/></w:tblGrid><w:tr>{}{}{}</w:tr></w:tbl>",
+                        twips(column),
+                        cell(side, Self::paragraph("Equation", "", "")),
+                        cell(middle, Self::paragraph("Equation", "", &math)),
+                        cell(
+                            side,
+                            Self::paragraph(
+                                "Equation",
+                                "<w:jc w:val=\"right\"/>",
+                                &format!("{}{shown}{}", Self::text("(", ""), Self::text(")", ""))
+                            )
+                        ),
+                    );
+                    table_last = true;
+                }
+                BlockKind::Figure { src, caption, label, width } => {
+                    figures += 1;
+                    match self.picture(src, *width, column) {
+                        Ok(drawing) => out += &Self::paragraph("Figure", "", &drawing),
+                        Err(e) => {
+                            self.warn(format!("figure {src}: {e}: its place is kept"));
+                            out += &Self::paragraph("Figure", "", &Self::text(&format!("[{src}]"), "<w:i/>"));
+                        }
+                    }
+                    out += &self.caption(Kind::Figure, figures, label, caption);
+                }
+                BlockKind::Table { rows, header, caption, label } => {
+                    tables += 1;
+                    let caption = self.caption(Kind::Table, tables, label, caption);
+                    if layout.table_caption_above {
+                        out += &caption;
+                    } else if was_table {
+                        out += Self::SPACER;
+                    }
+                    let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
+                    let mut table = String::from(
+                        "<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/><w:jc w:val=\"center\"/><w:tblBorders><w:top w:val=\"single\" w:sz=\"8\" w:space=\"0\" w:color=\"000000\"/><w:bottom w:val=\"single\" w:sz=\"8\" w:space=\"0\" w:color=\"000000\"/></w:tblBorders><w:tblCellMar><w:left w:w=\"120\" w:type=\"dxa\"/><w:right w:w=\"120\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr><w:tblGrid>",
+                    );
+                    for _ in 0..columns {
+                        table += "<w:gridCol w:w=\"1800\"/>";
+                    }
+                    table += "</w:tblGrid>";
+                    for (i, row) in rows.iter().enumerate() {
+                        let head = *header && i == 0 && rows.len() > 1;
+                        table += if head { "<w:tr><w:trPr><w:tblHeader/></w:trPr>" } else { "<w:tr>" };
+                        for column in 0..columns {
+                            let content = row.get(column).map(|cell| self.runs(cell)).unwrap_or_default();
+                            let border = if head {
+                                "<w:tcBorders><w:bottom w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"000000\"/></w:tcBorders>"
+                            } else {
+                                ""
+                            };
+                            let _ = write!(
+                                table,
+                                "<w:tc><w:tcPr><w:tcW w:w=\"0\" w:type=\"auto\"/>{border}</w:tcPr>{}</w:tc>",
+                                Self::paragraph("TableText", "", &content)
+                            );
+                        }
+                        table += "</w:tr>";
+                    }
+                    table += "</w:tbl>";
+                    out += &table;
+                    if layout.table_caption_above {
+                        table_last = true;
+                    } else {
+                        out += &caption;
+                    }
+                }
+                BlockKind::Raw { .. } => {
+                    self.warn("a block of Typst markup is left out: Word has nothing to read it".into());
+                }
+            }
+        }
+        if table_last {
+            out += Self::SPACER;
+        }
+        out
+    }
+
+    /// The number of a numbered equation without a label.
+    fn equation_number(&self, id: u64) -> String {
+        let layout = &self.paper.layout;
+        let (mut section, mut count) = (0, 0);
+        for block in &self.paper.blocks {
+            match &block.kind {
+                BlockKind::Heading { level: 1, numbered: true, .. } if layout.heading_numbers => {
+                    section += 1;
+                    if layout.equations_by_section {
+                        count = 0;
+                    }
+                }
+                BlockKind::Equation { numbered: true, .. } => count += 1,
+                _ => {}
+            }
+            if block.id == id {
+                break;
+            }
+        }
+        if layout.equations_by_section {
+            format!("{section}.{count}")
+        } else {
+            count.to_string()
+        }
+    }
+
+    /// The reference list: the entries cited, numbered in the order of
+    /// their citation, or by author.
+    fn reference_list(&mut self) -> String {
+        let Some(bibliography) = self.bibliography.clone() else { return String::new() };
+        if self.cited.is_empty() {
+            return String::new();
+        }
+        self.warn(format!(
+            "the citations and the reference list are written as text, {}: Word has no citation styles",
+            if self.author_year { "by author and year" } else { "numbered" }
+        ));
+        let mut keys = self.cited.clone();
+        if self.author_year {
+            keys.sort_by_key(|key| {
+                bibliography.entry(key).map(|e| e.first_author().to_lowercase()).unwrap_or_default()
+            });
+        }
+        let extra = "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"0\"/></w:numPr>";
+        let mut out = Self::paragraph("Heading1", extra, &Self::text(self.words.references, ""));
+        for (i, key) in keys.iter().enumerate() {
+            let Some(entry) = bibliography.entry(key) else { continue };
+            let mut content = String::new();
+            if !self.author_year {
+                content += &Self::text(&format!("[{}]\t", i + 1), "");
+            }
+            for (text, italic) in reference(entry) {
+                content += &Self::text(&text, if italic { "<w:i/>" } else { "" });
+            }
+            let content = self.bookmark(&cite_bookmark(key), &content);
+            out += &Self::paragraph("Bibliography", "", &content);
+        }
+        out
+    }
+
+    /// A running head or foot: its three parts at the left, the centre
+    /// and the right, its fields as Word's.
+    fn running(&mut self, running: &Running, style: &str) -> String {
+        if running.is_empty() {
+            return String::new();
+        }
+        let meta = &self.paper.meta;
+        let authors = meta.authors.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", ");
+        let part = |text: &str| {
+            let mut out = String::new();
+            let mut rest = text;
+            let mut plain = String::new();
+            'text: while !rest.is_empty() {
+                for (field, value) in [
+                    ("{title}", Ok(meta.title.as_str())),
+                    ("{authors}", Ok(authors.as_str())),
+                    ("{section}", Err("STYLEREF \"heading 1\"")),
+                    ("{pages}", Err("NUMPAGES")),
+                    ("{page}", Err("PAGE")),
+                ] {
+                    if let Some(after) = rest.strip_prefix(field) {
+                        match value {
+                            Ok(text) => plain.push_str(text),
+                            Err(instruction) => {
+                                out += &Self::text(&plain, "");
+                                plain.clear();
+                                out += &Self::field(instruction, if field == "{section}" { "" } else { "1" }, "");
+                            }
+                        }
+                        rest = after;
+                        continue 'text;
+                    }
+                }
+                let c = rest.chars().next().unwrap_or(' ');
+                plain.push(c);
+                rest = &rest[c.len_utf8()..];
+            }
+            out + &Self::text(&plain, "")
+        };
+        let tab = "<w:r><w:tab/></w:r>";
+        let content = format!("{}{tab}{}{tab}{}", part(&running.left), part(&running.center), part(&running.right));
+        Self::paragraph(style, "", &content)
+    }
+
+    // ----- pictures -----
+
+    /// The drawing of a figure's file, `fraction` of the column wide.
+    fn picture(&mut self, src: &str, fraction: Option<f64>, column: f64) -> Result<String, String> {
+        let relative = Path::new(src);
+        if src.is_empty() || !relative.components().all(|c| matches!(c, Component::Normal(_))) {
+            return Err("its file is not in the document's folder".into());
+        }
+        let source = self.dir.join(relative);
+        if !source.is_file() {
+            return Err("its file is missing".into());
+        }
+        let name = src.to_lowercase();
+        let extension = name.rsplit_once('.').map(|(_, e)| e).unwrap_or("");
+        let (bytes, extension, natural) = match extension {
+            "png" | "jpg" | "jpeg" | "gif" => {
+                let bytes = std::fs::read(&source).map_err(|e| e.to_string())?;
+                let (w, h) = deck_core::transfer::image_size(&bytes).ok_or("its size cannot be read")?;
+                (bytes, if extension == "jpg" { "jpeg" } else { extension }, (f64::from(w), f64::from(h)))
+            }
+            "svg" | "typ" => {
+                let text = std::fs::read_to_string(&source).map_err(|e| e.to_string())?;
+                // A Typst figure is typeset in the width it is given, as on the page.
+                let room = if extension == "typ" { column * fraction.unwrap_or(1.0).clamp(0.01, 1.0) } else { column };
+                let (bytes, w, h) = self.drawn(extension, &text, room)?;
+                (bytes, "png", (w, h))
+            }
+            _ if name.ends_with(".fig.json") => return Err("decker drawings are not exported to Word yet".into()),
+            other => {
+                return Err(format!("Word reads no .{other} picture here (PNG, JPEG, GIF, SVG and Typst figures)"))
+            }
+        };
+        if natural.0 <= 0.0 || natural.1 <= 0.0 {
+            return Err("it is empty".into());
+        }
+        let width = match fraction {
+            Some(_) if extension == "png" && name.ends_with(".typ") => natural.0.min(column),
+            Some(fraction) => column * fraction.clamp(0.01, 1.0),
+            None => natural.0.min(column),
+        };
+        let height = width * natural.1 / natural.0;
+        let index = self.pictures.len() + 1;
+        self.pictures.push(Picture { name: format!("image{index}.{extension}"), bytes });
+        self.drawings += 1;
+        let id = self.drawings;
+        let (cx, cy) = (emu(width), emu(height));
+        Ok(format!(
+            "<w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:docPr id=\"{id}\" name=\"Picture {id}\" descr=\"{}\"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect=\"1\"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr><pic:cNvPr id=\"{id}\" name=\"{}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rIdImage{index}\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>",
+            xml(src),
+            xml(src),
+        ))
+    }
+
+    #[cfg(not(feature = "typst"))]
+    fn drawn(&mut self, extension: &str, _text: &str, _column: f64) -> Result<(Vec<u8>, f64, f64), String> {
+        Err(format!(
+            "Word reads no .{extension} file, and this build cannot draw it (deck-convert's typst feature does)"
+        ))
+    }
+
+    /// An SVG picture or a Typst figure as a PNG, with its size in points.
+    #[cfg(feature = "typst")]
+    fn drawn(&mut self, extension: &str, text: &str, column: f64) -> Result<(Vec<u8>, f64, f64), String> {
+        let layout = &self.paper.layout;
+        let engine = self.engine.get_or_insert_with(|| deck_typst::Engine::for_deck(self.dir));
+        let svg = if extension == "typ" {
+            let defaults = deck_core::TextDefaults { font: layout.font.clone(), size: Some(layout.size), color: None };
+            let image = engine
+                .render_figure(&self.paper.math_preamble, text, column.max(72.0), &defaults)
+                .map_err(|e| format!("Typst cannot typeset it ({e})"))?;
+            format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{}</svg>"#,
+                image.content,
+                w = image.width,
+                h = image.height
+            )
+        } else {
+            text.to_string()
+        };
+        let literal = svg.replace('\\', "\\\\").replace('"', "\\\"");
+        let page = format!(
+            "#set page(width: auto, height: auto, margin: 0pt, fill: none)\n#image(bytes(\"{literal}\"), format: \"svg\")\n"
+        );
+        engine.render_png(&page).map_err(|e| format!("it cannot be drawn ({e})"))
+    }
+}
+
+/// The bookmark of an entry of the reference list.
+fn cite_bookmark(key: &str) -> String {
+    let safe: String = key.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).take(30).collect();
+    format!("_Cite_{safe}")
+}
+
+/// A BibTeX value as text: without braces and the usual TeX escapes.
+fn clean(value: &str) -> String {
+    let mut out = String::new();
+    let mut chars = value.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '{' | '}' => {}
+            '~' => out.push('\u{a0}'),
+            '-' if chars.peek() == Some(&'-') => {
+                chars.next();
+                if chars.peek() == Some(&'-') {
+                    chars.next();
+                    out.push('—');
+                } else {
+                    out.push('–');
+                }
+            }
+            '\\' => match chars.peek() {
+                Some(&next) if "&%$#_{}".contains(next) => {
+                    out.push(next);
+                    chars.next();
+                }
+                // An accent command (`\'e`): the letter is kept.
+                Some(&next) if "'`^\"~=.".contains(next) => {
+                    chars.next();
+                }
+                _ => {}
+            },
+            c => out.push(c),
+        }
+    }
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The names of a BibTeX list of people, given name first.
+fn people(value: &str) -> String {
+    let names: Vec<String> = value
+        .split(" and ")
+        .map(|name| match name.split_once(',') {
+            Some((family, given)) => format!("{} {}", clean(given), clean(family)),
+            None => clean(name),
+        })
+        .filter(|name| !name.trim().is_empty())
+        .collect();
+    match names.as_slice() {
+        [] => String::new(),
+        [one] => one.clone(),
+        [first @ .., last] => format!("{} and {last}", first.join(", ")),
+    }
+}
+
+/// An entry of the reference list, as pieces of text with whether each
+/// is in italics.
+fn reference(entry: &Entry) -> Vec<(String, bool)> {
+    let get = |name: &str| entry.get(name).map(clean).filter(|v| !v.is_empty());
+    let mut out: Vec<(String, bool)> = vec![];
+    if let Some(authors) = entry.get("author").or_else(|| entry.get("editor")).map(people).filter(|a| !a.is_empty()) {
+        out.push((format!("{authors}. "), false));
+    }
+    let container = get("journal").or_else(|| get("booktitle")).or_else(|| get("series"));
+    if let Some(title) = get("title") {
+        // A book's title is the work; an article's is in its journal.
+        out.push((format!("{title}. "), container.is_none()));
+    }
+    let mut details = vec![];
+    if let Some(volume) = get("volume") {
+        details.push(match get("number") {
+            Some(number) => format!("{volume}({number})"),
+            None => volume,
+        });
+    }
+    if let Some(pages) = get("pages") {
+        details.push(pages);
+    }
+    for field in ["publisher", "school", "institution", "address"] {
+        details.extend(get(field));
+    }
+    details.extend(get("year").or_else(|| get("date")));
+    match container {
+        Some(container) => {
+            out.push((container, true));
+            if !details.is_empty() {
+                out.push((format!(", {}.", details.join(", ")), false));
+            } else {
+                out.push((".".into(), false));
+            }
+        }
+        None if !details.is_empty() => out.push((format!("{}.", details.join(", ")), false)),
+        None => {}
+    }
+    if let Some(doi) = get("doi") {
+        out.push((format!(" doi:{doi}"), false));
+    } else if let Some(url) = get("url") {
+        out.push((format!(" {url}"), false));
+    }
+    if out.is_empty() {
+        out.push((entry.key.clone(), false));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests;

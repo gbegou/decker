@@ -20,7 +20,8 @@ typst = ["dep:deck-typst"]
 
 [dependencies]
 deck-core = { path = "../../../crates/deck-core" }
-deck-convert = { path = "../../../crates/deck-convert" }
+# With Typst: the Word export draws SVG pictures and Typst figures with it.
+deck-convert = { path = "../../../crates/deck-convert", features = ["typst"] }
 deck-present = { path = "../../../crates/deck-present" }
 deck-typst = { path = "../../../crates/deck-typst", optional = true }
 tauri.workspace = true

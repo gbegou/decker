@@ -249,17 +249,17 @@ fn escape_text(text: &str) -> String {
 
 /// The arguments of a call.
 #[derive(Default)]
-struct Arguments<'a> {
+pub(crate) struct Arguments<'a> {
     /// The positional ones, outside of rows.
-    positional: Vec<&'a SyntaxNode>,
+    pub(crate) positional: Vec<&'a SyntaxNode>,
     /// The rows (`a, b; c, d`), with their cells, possibly empty.
-    rows: Vec<Vec<Option<&'a SyntaxNode>>>,
+    pub(crate) rows: Vec<Vec<Option<&'a SyntaxNode>>>,
     /// The named ones, with their value.
-    named: Vec<(String, &'a SyntaxNode)>,
+    pub(crate) named: Vec<(String, &'a SyntaxNode)>,
 }
 
 impl<'a> Arguments<'a> {
-    fn read(function: &str, node: &'a SyntaxNode) -> Result<Self, String> {
+    pub(crate) fn read(function: &str, node: &'a SyntaxNode) -> Result<Self, String> {
         let mut arguments = Arguments::default();
         for child in node.children() {
             match child.kind() {
@@ -303,14 +303,14 @@ impl<'a> Arguments<'a> {
     }
 
     /// The positional arguments, which must be `count`.
-    fn exactly(&self, function: &str, count: usize) -> Result<&[&'a SyntaxNode], String> {
+    pub(crate) fn exactly(&self, function: &str, count: usize) -> Result<&[&'a SyntaxNode], String> {
         if self.positional.len() != count || !self.rows.is_empty() {
             return Err(format!("{function} takes {count} argument(s)"));
         }
         Ok(&self.positional)
     }
 
-    fn named(&self, name: &str) -> Option<&'a SyntaxNode> {
+    pub(crate) fn named(&self, name: &str) -> Option<&'a SyntaxNode> {
         self.named.iter().find(|(key, _)| key == name).map(|(_, value)| *value)
     }
 
@@ -1064,7 +1064,7 @@ fn notation_command(name: &str) -> String {
 
 /// The character of a symbol of Typst (`alpha.alt`, `arrow.r.long`), with
 /// its modifiers in any order.
-fn resolve(name: &str) -> Option<&'static str> {
+pub(crate) fn resolve(name: &str) -> Option<&'static str> {
     let name = name.strip_prefix("sym.").unwrap_or(name);
     let (base, modifiers) = name.split_once('.').unwrap_or((name, ""));
     let codex::Def::Symbol(symbol) = codex::SYM.get(base)?.def else { return None };

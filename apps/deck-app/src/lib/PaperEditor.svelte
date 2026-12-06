@@ -714,10 +714,11 @@
     if (!view?.path) return saveAs();
     await enqueue(async () => { status = `Saved ${await paper.save()}`; accept(await paper.view(known(), false)); });
   }
-  async function exportAs(kind: "pdf" | "latex" | "typst" | "markdown") {
+  async function exportAs(kind: "pdf" | "latex" | "typst" | "docx" | "markdown") {
     const name = view?.name || "document";
     const picked = await saveDialog(
       kind === "pdf" ? { defaultPath: `${name}.pdf`, filters: [{ name: "PDF", extensions: ["pdf"] }] }
+      : kind === "docx" ? { defaultPath: `${name}.docx`, filters: [{ name: "Word", extensions: ["docx"] }] }
       : kind === "markdown" ? { defaultPath: `${name}.md`, filters: [{ name: "Markdown", extensions: ["md"] }] }
       : kind === "typst" ? { defaultPath: `${name}-typst`, title: "A folder for the Typst project (main.typ, figures, bibliography)" }
       : { defaultPath: `${name}-latex`, title: "A folder for the LaTeX project (main.tex, figures, bibliography)" },
@@ -812,6 +813,7 @@
           <button role="menuitem" onclick={() => fileAction(() => exportAs("pdf"))}>Export PDF…</button>
           <button role="menuitem" title="A folder with main.tex, the figures and the bibliography" onclick={() => fileAction(() => exportAs("latex"))}>Export LaTeX…</button>
           <button role="menuitem" title="A folder with main.typ and what it reads, to compile with Typst" onclick={() => fileAction(() => exportAs("typst"))}>Export Typst…</button>
+          <button role="menuitem" title="A Word file: styles, editable equations, references that follow their targets" onclick={() => fileAction(() => exportAs("docx"))}>Export Word…</button>
           <button role="menuitem" title="A copy of the document's Markdown file" onclick={() => fileAction(() => exportAs("markdown"))}>Export Markdown…</button>
           <hr />
           <button role="menuitem" title="Back to the presentations" onclick={() => fileAction(() => guarded(closeDocument))}>Close document</button>

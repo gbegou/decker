@@ -49,6 +49,7 @@ See [Written documents](papers.md).
 | --- | --- |
 | `deck-convert paper-pdf report/ [-o report.pdf]` | A document (a folder with `paper.md`) to PDF |
 | `deck-convert paper-latex report/ [-o report-latex]` | A document to a LaTeX project: `main.tex`, bibliography, notations, figures |
+| `deck-convert paper-docx report/ [-o report.docx]` | A document to a Word file: styles, editable equations, cross-references, figures |
 | `deck-convert paper-typst report/ [-o report-typst]` | A document to a Typst project: `main.typ` and the files it reads |
 | `deck-convert paper-layout` | Lists the built-in layouts |
 | `deck-convert paper-layout <source> [-o x.tex\|x.typ] [--into report/]` | Reads a layout from a built-in name, a LaTeX file, a Typst template (`.typ`) or a document folder; writes it as a LaTeX preamble or a Typst template (`-o`, by the extension), or into a document (`--into`) |
@@ -57,7 +58,7 @@ See [Written documents](papers.md).
 
 Built without the `typst` feature, `pdf`, `typst`, `paper-pdf` and `paper-typst` are not available,
 `paper-layout` neither reads nor writes Typst templates, `export` writes formula sources
-instead of pictures, `render` draws formulas as their source, and `paper-latex` cannot
-convert SVG and Typst figures to PDF.
+instead of pictures, `render` draws formulas as their source, and `paper-latex` and
+`paper-docx` cannot convert SVG and Typst figures.
 
 Python macros run on a deck folder with `python -m decker run`; see [Python](python.md).

@@ -143,8 +143,8 @@ export const paper = {
   styleInfo: (from: Pos, to: Pos) => invoke<{ bold: boolean; italic: boolean }>("paper_style_info", { from, to }),
   text: (from: Pos, to: Pos) => invoke<string>("paper_text", { from, to }),
   find: (query: string, matchCase: boolean) => invoke<Found[]>("paper_find", { query, case: matchCase }),
-  /** `pdf` and `markdown` write a file, `latex` and `typst` a folder; returns warnings. */
-  export: (kind: "pdf" | "latex" | "typst" | "markdown", path: string) => invoke<string[]>("paper_export", { kind, path }),
+  /** `pdf`, `docx` and `markdown` write a file, `latex` and `typst` a folder; returns warnings. */
+  export: (kind: "pdf" | "latex" | "typst" | "docx" | "markdown", path: string) => invoke<string[]>("paper_export", { kind, path }),
   bibInfo: () => invoke<BibInfo>("paper_bib_info"),
   newBibliography: () => invoke<void>("paper_new_bibliography"),
   importBibliography: (path: string) => invoke<number>("paper_import_bibliography", { path }),

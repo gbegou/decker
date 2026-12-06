@@ -176,6 +176,12 @@ fn the_example_report_goes_to_pdf_and_latex() {
         }
     }
 
+    // To a Word file, next to the folder: a package Word opens.
+    let (out, err) = ok(&["paper-docx", s(&report)]);
+    assert!(out.starts_with("written to ") && err.is_empty(), "{out}{err}");
+    let docx = std::fs::read(base.join("report.docx")).unwrap();
+    assert!(docx.starts_with(b"PK") && docx.len() > 4000);
+
     // To a PDF, next to the folder.
     if TYPST {
         let (out, err) = ok(&["paper-pdf", s(&report)]);

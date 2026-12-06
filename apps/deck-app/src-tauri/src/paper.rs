@@ -1134,6 +1134,7 @@ impl PaperState {
                 Ok(vec![])
             }
             "latex" => Ok(deck_convert::paper_latex::export_latex(paper, &self.dir(), out)?.warnings),
+            "docx" => Ok(deck_convert::paper_docx::export_docx(paper, &self.dir(), out)?.warnings),
             "typst" => {
                 engine.export_paper_project(paper, out).map_err(err)?;
                 Ok(vec![])
@@ -1521,6 +1522,9 @@ mod tests {
         let pdf = target.join("out.pdf");
         s.export("pdf", &pdf).unwrap();
         assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF"));
+        let docx = target.join("out.docx");
+        s.export("docx", &docx).unwrap();
+        assert!(std::fs::read(&docx).unwrap().starts_with(b"PK"));
         s.export("latex", &target.join("latex")).unwrap();
         assert!(target.join("latex/main.tex").exists());
         // Opening the folder again gives the same document.

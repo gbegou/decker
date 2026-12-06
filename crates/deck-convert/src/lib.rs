@@ -3,6 +3,8 @@
 pub mod archive;
 pub mod latex_layout;
 pub mod latex_notations;
+pub mod paper_docx;
 pub mod paper_latex;
 pub mod pptx;
 pub mod typst_math;
+pub mod typst_omml;
