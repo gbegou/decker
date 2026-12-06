@@ -11,6 +11,8 @@ deck-core = { path = "../deck-core" }
 typst = "0.14"
 typst-svg = "0.14"
 typst-pdf = "0.14"
+# Reads the number of pages of a PDF shown page by page (the reader Typst uses).
+hayro-syntax = "0.4"
 typst-assets = { version = "0.14", features = ["fonts"] }
 thiserror.workspace = true
 serde.workspace = true

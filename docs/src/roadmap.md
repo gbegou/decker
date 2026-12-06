@@ -41,9 +41,8 @@ export, the Word export with editable equations, layouts to and from LaTeX and T
 
 Drawings are made and edited from the document, with the tools of the slides.
 
-Captions and the cells of tables are typed on the page.
-
-Next in the editor: the preview with LaTeX.
+Captions and the cells of tables are typed on the page. The preview with LaTeX shows the
+document as the LaTeX of the computer typesets it.
 
 Stages, each merged when it works:
 
@@ -55,8 +54,7 @@ Stages, each merged when it works:
    cross-references, citations, notations. *Done; decker drawings are figures, made and edited with the tools of the slides.*
 4. LaTeX export, checked by compiling it. *Done.*
 5. The preview with LaTeX; layouts imported and exported (Typst templates, LaTeX classes).
-   *Layouts are done; the preview is not. A Typst template applied as it is, instead of read
-   into a layout, is to come.*
+   *Done. A Typst template applied as it is, instead of read into a layout, is to come.*
 6. Two columns, footnotes, appendices, more journal classes. *Two columns and footnotes
    are done.*
 7. Word export, then imports. *The Word export is done; the nomenclature and acronym

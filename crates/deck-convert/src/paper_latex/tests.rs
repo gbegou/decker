@@ -498,3 +498,22 @@ fn the_article_compiles_with_pdflatex() {
     assert!(!log.contains("headheight is too small") && !log.contains("LastPage' on page"), "{log}");
     std::fs::remove_dir_all(out.parent().unwrap()).unwrap();
 }
+
+/// What the document's `latex` folder holds goes beside the main file.
+#[test]
+fn the_files_of_the_latex_folder_are_copied() {
+    let (dir, out) = folders("beside");
+    std::fs::create_dir_all(dir.join("latex/logos")).unwrap();
+    std::fs::write(dir.join("latex/journal.cls"), "% a class\n").unwrap();
+    std::fs::write(dir.join("latex/logos/mark.txt"), "mark\n").unwrap();
+    std::fs::write(dir.join("latex/main.tex"), "% not this one\n").unwrap();
+    std::fs::write(dir.join("latex/.hidden"), "").unwrap();
+    let export = export_latex(&Paper::sample(1), &dir, &out).unwrap();
+    assert!(export.files.iter().any(|f| f == "journal.cls") && export.files.iter().any(|f| f == "logos/mark.txt"));
+    assert_eq!(std::fs::read_to_string(out.join("journal.cls")).unwrap(), "% a class\n");
+    assert_eq!(std::fs::read_to_string(out.join("logos/mark.txt")).unwrap(), "mark\n");
+    assert!(std::fs::read_to_string(out.join(MAIN_FILE)).unwrap().contains("\\documentclass"));
+    assert!(export.warnings.iter().any(|w| w.contains("latex/main.tex")), "{:?}", export.warnings);
+    assert!(!out.join(".hidden").exists());
+    std::fs::remove_dir_all(out.parent().unwrap()).unwrap();
+}

@@ -884,3 +884,27 @@ deck.save()
     assert_eq!(native::load(&dir).unwrap(), deck);
     std::fs::remove_dir_all(&base).unwrap();
 }
+
+/// `paper-latex --compile` typesets the project with the LaTeX installed,
+/// where there is one.
+#[test]
+fn the_latex_export_is_compiled_on_request() {
+    if !deck_convert::latex_run::found("pdflatex") {
+        eprintln!("pdflatex is not installed: --compile is not checked");
+        return;
+    }
+    let base = folder("compile");
+    let report = base.join("report");
+    copy_example(&report);
+    if !TYPST {
+        // Without the engine the drawing is not converted: the figure is left out.
+        let text = std::fs::read_to_string(report.join(PAPER_FILE)).unwrap();
+        let kept: Vec<&str> = text.lines().filter(|l| !l.contains("tank.fig.json")).collect();
+        std::fs::write(report.join(PAPER_FILE), kept.join("\n")).unwrap();
+    }
+    let latex = base.join("latex");
+    let (out, _) = ok(&["paper-latex", s(&report), "-o", s(&latex), "--compile"]);
+    assert!(out.contains("main.pdf (pdflatex, "), "{out}");
+    assert!(is_pdf(&latex.join("main.pdf")));
+    std::fs::remove_dir_all(base).unwrap();
+}

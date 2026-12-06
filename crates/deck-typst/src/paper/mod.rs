@@ -2633,6 +2633,21 @@ mod tests {
     }
 
     #[test]
+    fn the_pages_of_a_pdf_are_drawn() {
+        let engine = Engine::new();
+        let paper = Paper::sample(3);
+        let pages = engine.typeset_paper(&paper).unwrap();
+        let drawn = engine.pdf_pages(engine.paper_pdf(&paper).unwrap()).unwrap();
+        assert_eq!(drawn.len(), pages.pages.len());
+        assert!(drawn.len() >= 2);
+        for (page, original) in drawn.iter().zip(&pages.pages) {
+            assert!((page.width - original.width).abs() < 0.5 && (page.height - original.height).abs() < 0.5);
+            assert!(page.svg.len() > 1000 && !page.svg.starts_with("<svg"), "{}", &page.svg[..page.svg.len().min(200)]);
+        }
+        assert!(engine.pdf_pages(b"not a pdf".to_vec()).is_err());
+    }
+
+    #[test]
     fn only_the_pages_an_edit_changes_are_drawn_again() {
         let mut paper = Paper::sample(6);
         let engine = Engine::new();

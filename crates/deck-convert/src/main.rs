@@ -5,7 +5,7 @@
 //! deck-convert export talk.deck -o talk.pptx     # native folder → PPTX
 //! deck-convert render talk.deck -o svg/          # one SVG per slide
 //! deck-convert info talk.deck                    # slide titles and counts
-//! deck-convert paper-latex report/ -o latex/     # a written document → LaTeX
+//! deck-convert paper-latex report/ -o latex/     # a written document → LaTeX (--compile: and its PDF)
 //! deck-convert paper-pdf report/ -o report.pdf  # a written document → PDF
 //! deck-convert paper-docx report/ -o report.docx # a written document → Word
 //! deck-convert paper-typst report/ -o typst/     # a written document → a Typst project
@@ -138,6 +138,10 @@ enum Command {
         /// Output folder (default: the document's name with a -latex suffix).
         #[arg(short, long)]
         out: Option<PathBuf>,
+        /// Typeset the project with the LaTeX installed here (pdflatex, the
+        /// bibliography, again until the references settle): `main.pdf`.
+        #[arg(long)]
+        compile: bool,
     },
     /// Write a written document (a folder with `paper.md`) as a Typst
     /// project: `main.typ` and the files it reads, to compile with Typst.
@@ -393,7 +397,7 @@ fn main() -> Result<()> {
             let n = deck_convert::archive::unpack(&archive, &out)?;
             println!("{}: {n} files unpacked into {}", archive.display(), out.display());
         }
-        Command::PaperLatex { paper, out } => {
+        Command::PaperLatex { paper, out, compile } => {
             let stem = paper.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "paper".into());
             let out = out.unwrap_or_else(|| paper.with_file_name(format!("{stem}-latex")));
             let file = paper.join(deck_core::paper::PAPER_FILE);
@@ -406,6 +410,26 @@ fn main() -> Result<()> {
                 eprintln!("warning: {w}");
             }
             println!("{} files written to {} (pdflatex main, bibtex main)", report.files.len(), out.display());
+            if compile {
+                use deck_convert::{latex_run, paper_latex::MAIN_FILE};
+                let tex = std::fs::read_to_string(out.join(MAIN_FILE))?;
+                let Some(program) = latex_run::program_for(&tex) else {
+                    bail!("no LaTeX program (pdflatex, lualatex, xelatex) is installed");
+                };
+                let run = latex_run::compile(&out, MAIN_FILE, program).map_err(|e| anyhow::anyhow!("{e}"))?;
+                for w in &run.warnings {
+                    eprintln!("warning: {w}");
+                }
+                for e in &run.errors {
+                    eprintln!("error: {e}");
+                }
+                match &run.pdf {
+                    Some(pdf) if run.errors.is_empty() => {
+                        println!("{} ({}, {} runs, {:.1} s)", pdf.display(), run.program, run.runs, run.seconds)
+                    }
+                    _ => bail!("{program} did not typeset the document: see {}", out.join("main.log").display()),
+                }
+            }
         }
         Command::PaperDocx { paper, out } => {
             let out = out.unwrap_or_else(|| paper.with_extension("docx"));

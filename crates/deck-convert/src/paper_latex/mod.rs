@@ -142,10 +142,46 @@ pub fn export_latex(paper: &Paper, paper_dir: &Path, out_dir: &Path) -> Result<L
         sources.figures.insert(src.clone(), file);
     }
 
+    // What LaTeX needs beside the main file and the installation lacks: the
+    // class of a journal, its bibliography style, a logo.
+    let mut beside = vec![];
+    latex_files(&paper_dir.join(LATEX_DIR), "", &mut beside);
+    for (name, path) in beside {
+        if export.files.contains(&name) {
+            export.warnings.push(format!("{LATEX_DIR}/{name}: the export writes a file of that name: not copied"));
+            continue;
+        }
+        let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        write(&name, &bytes)?;
+        export.files.push(name);
+    }
+
     let (tex, warnings) = main_tex(paper, &sources);
     write(MAIN_FILE, tex.as_bytes())?;
     export.warnings.extend(warnings);
     Ok(export)
+}
+
+/// The folder of a document whose files are copied beside the main file
+/// of its LaTeX export.
+pub const LATEX_DIR: &str = "latex";
+
+/// The files of `dir` and of its folders, with their path from it.
+fn latex_files(dir: &Path, prefix: &str, out: &mut Vec<(String, std::path::PathBuf)>) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    let mut entries: Vec<_> = entries.flatten().collect();
+    entries.sort_by_key(std::fs::DirEntry::file_name);
+    for entry in entries {
+        let name = format!("{prefix}{}", entry.file_name().to_string_lossy());
+        if name.starts_with('.') {
+            continue;
+        }
+        if entry.path().is_dir() {
+            latex_files(&entry.path(), &format!("{name}/"), out);
+        } else {
+            out.push((name, entry.path()));
+        }
+    }
 }
 
 /// The document as LaTeX (`main.tex`), with what could not be carried.

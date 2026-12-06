@@ -378,6 +378,34 @@ class Drawings(PaperTest):
         self.assertNotIn('"kind": "rectangle"', file.read_text())
 
 
+class Preview(PaperTest):
+    def test_the_preview_with_latex(self):
+        p = self.p
+        # What is typed and not saved is in the preview too.
+        p.click_text(self.index("paragraph"), 0)
+        p.type("Typed. ")
+        p.button("LaTeX")
+        p.s.wait("return !!document.querySelector('.latex-preview')")
+        p.s.wait("return !document.querySelector('.latex-preview header').innerText.includes('running')", 120)
+        text = p.s.js("return document.querySelector('.latex-preview').innerText")
+        if "No LaTeX on this computer" in text:
+            print("no LaTeX here: the pages of the preview are not checked")
+        else:
+            self.assertRegex(text, r"(pdf|lua|xe)latex · \d+ pages? · ")
+            self.assertGreaterEqual(p.s.js("return document.querySelectorAll('.latex-preview .sheet svg image').length"), 1)
+            self.assertNotIn("LaTeX stopped on", text)
+            folder = Path(p.s.js("return document.querySelector('.latex-preview .folder').innerText"))
+            self.assertIn("Typed. In shallow water", (folder / "main.tex").read_text())
+            p.button("Refresh")
+            p.s.wait("return !document.querySelector('.latex-preview header').innerText.includes('running')", 120)
+            self.assertTrue(p.s.js("return !!document.querySelector('.latex-preview .sheet')"))
+        # Back to the document, where typing goes on.
+        p.button("Close")
+        self.assertFalse(p.s.js("return !!document.querySelector('.latex-preview')"))
+        p.type("More. ")
+        self.assertTrue(self.text(self.index("paragraph")).startswith("Typed. More. "))
+
+
 class FromTheDeckEditor(unittest.TestCase):
     def test_a_new_document_and_back(self):
         driver = decker_app.Driver(os.devnull)

@@ -129,6 +129,7 @@ report/
   figures/          drawings made with decker (.fig.json) and Typst figures (.typ)
   typst/            the bibliography (.bib) and Typst modules
   fonts/            optional: .ttf and .otf files usable by name
+  latex/            optional: what LaTeX needs beside main.tex (a journal's class, its .bst)
   notations.toml    optional: notations and acronyms, as in a deck
 ```
 
@@ -397,7 +398,34 @@ of yours. LibreOffice shows stray symbols at the alignment points of multi-line 
 
 `deck-convert paper-latex report/ -o report-latex` writes `main.tex`, the bibliography, the
 notations (`notations.tex`) and the figures. Compile it with `pdflatex main`, `bibtex main`,
-then `pdflatex main` twice.
+then `pdflatex main` twice; `--compile` does it for you with the LaTeX installed on the
+computer, and tells what LaTeX stopped on or left unresolved.
+
+The files of the document's `latex` folder are copied beside `main.tex`, with their
+folders: put there what your LaTeX installation lacks, such as the class of a journal
+(`jfm.cls`), its bibliography style (`.bst`) or a package of your own.
+
+### Preview with LaTeX
+
+**LaTeX**, in the toolbar (or **File ▸ Preview with LaTeX…**), shows the document as LaTeX
+typesets it: the export is written to a temporary folder, compiled by the LaTeX of the
+computer, and the pages of its PDF are shown in place of the editor. This is the check to
+make before sending an article in a journal's class: the page view of the editor is
+Typst's, close to it but not the same.
+
+- It needs a TeX distribution (MiKTeX, TeX Live, MacTeX): `pdflatex` is used, or
+  `lualatex` or `xelatex` when it is missing or when the layout's preamble loads system
+  fonts (`fontspec`). The bibliography is run with `bibtex` (`biber` for biblatex), and
+  LaTeX again until the references settle. The first preview of a document takes a few
+  runs; the next ones are shorter, as LaTeX's own files are kept.
+- The panel on the right lists what LaTeX **stopped on** (the message of its log, with the
+  line of `main.tex`) and what is **to check**: what the export could not carry, references
+  and citations LaTeX could not resolve, characters the font lacks. LaTeX often makes pages
+  despite an error: they are shown, to see where it went wrong.
+- **Refresh** (F5) exports the document as it is now, unsaved changes included, and runs
+  LaTeX again. Escape goes back to the document.
+- The folder of the project is given in the panel: `main.tex`, `main.log` and `main.pdf`
+  are there to look at.
 
 - **Formulas** are converted from Typst to LaTeX (amsmath, amssymb, bm): fractions, roots,
   scripts, matrices, cases, aligned lines, accents, the symbols of Typst. Notations become the

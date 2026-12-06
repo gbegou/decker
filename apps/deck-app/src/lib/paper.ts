@@ -14,6 +14,16 @@ export interface CharLine { page: number; start: number; y: number; height: numb
 export interface BlockGeometry { id: number; page: number; rects: PageRect[]; chars: number; lines: CharLine[]; pieces?: number[] }
 export interface PaperPage { width: number; height: number; hash: string; columns: [number, number][]; svg: string | null }
 
+/** The document as LaTeX typesets it; `program` is null when no LaTeX is installed. */
+export interface LatexPreview {
+  program: string | null;
+  pages: { width: number; height: number; svg: string }[];
+  errors: string[];
+  warnings: string[];
+  seconds: number;
+  folder: string;
+}
+
 export type BlockKindName = "heading" | "paragraph" | "list_item" | "equation" | "figure" | "table" | "raw";
 export interface BlockInfo {
   id: number;
@@ -149,6 +159,8 @@ export const paper = {
   find: (query: string, matchCase: boolean) => invoke<Found[]>("paper_find", { query, case: matchCase }),
   /** `pdf`, `docx` and `markdown` write a file, `latex` and `typst` a folder; returns warnings. */
   export: (kind: "pdf" | "latex" | "typst" | "docx" | "markdown", path: string) => invoke<string[]>("paper_export", { kind, path }),
+  /** Typesets the document with the LaTeX of the computer; takes seconds. */
+  latexPreview: () => invoke<LatexPreview>("paper_latex_preview"),
   bibInfo: () => invoke<BibInfo>("paper_bib_info"),
   newBibliography: () => invoke<void>("paper_new_bibliography"),
   importBibliography: (path: string) => invoke<number>("paper_import_bibliography", { path }),

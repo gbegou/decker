@@ -35,6 +35,8 @@
   import ZoomIn from "@lucide/svelte/icons/zoom-in";
   import ZoomOut from "@lucide/svelte/icons/zoom-out";
   import FileDown from "@lucide/svelte/icons/file-down";
+  import ScanEye from "@lucide/svelte/icons/scan-eye";
+  import LatexPreview from "./LatexPreview.svelte";
   import Search from "@lucide/svelte/icons/search";
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import X from "@lucide/svelte/icons/x";
@@ -729,6 +731,9 @@
   // ----- the notations -----
   let notations = $state<NotationsInfo | null>(null);
   let notationsOpen = $state(false);
+  /** The preview with LaTeX is shown; what is being typed is applied first. */
+  let latexOpen = $state(false);
+  const previewLatex = () => enqueue(async () => { latexOpen = true; });
   let notationFilter = $state("");
   /** The notations again, and the pages they changed. */
   const renotate = (done = "") => enqueue(async () => { notations = await paper.notationsInfo(); accept(await paper.view(known(), false)); if (done) status = done; });
@@ -886,6 +891,7 @@
           <hr />
           <button role="menuitem" onclick={() => fileAction(() => exportAs("pdf"))}>Export PDF…</button>
           <button role="menuitem" title="A folder with main.tex, the figures and the bibliography" onclick={() => fileAction(() => exportAs("latex"))}>Export LaTeX…</button>
+          <button role="menuitem" title="The export compiled by the LaTeX of this computer, shown here" onclick={() => fileAction(previewLatex)}>Preview with LaTeX…</button>
           <button role="menuitem" title="A folder with main.typ and what it reads, to compile with Typst" onclick={() => fileAction(() => exportAs("typst"))}>Export Typst…</button>
           <button role="menuitem" title="A Word file: styles, editable equations, references that follow their targets" onclick={() => fileAction(() => exportAs("docx"))}>Export Word…</button>
           <button role="menuitem" title="A copy of the document's Markdown file" onclick={() => fileAction(() => exportAs("markdown"))}>Export Markdown…</button>
@@ -909,6 +915,7 @@
     <span class="sep"></span>
     <button class="icon" class:on={!!finding} title="Find and replace (Ctrl+F, Ctrl+H)" aria-label="Find and replace" onclick={() => (finding ? closeFind() : openFind(false))}><Search /></button>
     <span class="spacer"></span>
+    <button title="The document as LaTeX typesets it, with the class of its layout: the export is compiled by the LaTeX of this computer" onclick={previewLatex}><ScanEye />LaTeX</button>
     <button title="Export the document as a PDF file" onclick={() => exportAs("pdf")}><FileDown />PDF</button>
   </header>
 
@@ -1224,6 +1231,9 @@
     </div>
   {/if}
 
+  {#if latexOpen}
+    <LatexPreview onclose={() => { latexOpen = false; focusInput(); }} />
+  {/if}
   {#if notationsOpen}
     <NotationManager backend={paper} onclose={() => { notationsOpen = false; renotate(); focusInput(); }} oninsert={cite} onstatus={(t) => (status = t)} onimport={() => { notationsOpen = false; importNotations(); }} />
   {/if}

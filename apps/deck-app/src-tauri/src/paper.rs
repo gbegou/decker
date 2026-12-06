@@ -1383,6 +1383,63 @@ impl PaperState {
     }
 }
 
+/// The document as LaTeX typesets it.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct LatexPreview {
+    /// The program that ran (`pdflatex`…); `None` when none is installed.
+    pub program: Option<String>,
+    pub pages: Vec<deck_typst::PdfPage>,
+    /// What stopped LaTeX, as its log tells it.
+    pub errors: Vec<String>,
+    /// What the export could not carry, then what LaTeX left unresolved.
+    pub warnings: Vec<String>,
+    pub seconds: f64,
+    /// The folder of the project that was compiled.
+    pub folder: String,
+}
+
+impl PaperState {
+    /// Writes the document as a LaTeX project in a folder of its own among
+    /// the temporary files, kept from one preview to the next (what LaTeX
+    /// leaves there shortens the next run); returns it with the warnings
+    /// of the export.
+    pub fn latex_project(&self) -> Result<(PathBuf, Vec<String>), String> {
+        use std::hash::{Hash, Hasher};
+        let paper = self.paper.as_ref().ok_or("no document is open")?;
+        let dir = self.dir();
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        dir.hash(&mut hasher);
+        let out = std::env::temp_dir().join("decker-latex-preview").join(format!("{:016x}", hasher.finish()));
+        let export = deck_convert::paper_latex::export_latex(paper, &dir, &out)?;
+        Ok((out, export.warnings))
+    }
+}
+
+/// Typesets an exported project with the LaTeX of the computer and draws
+/// the pages of its PDF.
+pub fn latex_preview(folder: &Path, mut warnings: Vec<String>) -> Result<LatexPreview, String> {
+    use deck_convert::{latex_run, paper_latex::MAIN_FILE};
+    let tex = std::fs::read_to_string(folder.join(MAIN_FILE)).map_err(err)?;
+    let shown = folder.to_string_lossy().into_owned();
+    let Some(program) = latex_run::program_for(&tex) else {
+        return Ok(LatexPreview { warnings, folder: shown, ..Default::default() });
+    };
+    let run = latex_run::compile(folder, MAIN_FILE, program)?;
+    let pages = match &run.pdf {
+        Some(pdf) => deck_typst::Engine::new().pdf_pages(std::fs::read(pdf).map_err(err)?).map_err(err)?,
+        None => vec![],
+    };
+    warnings.extend(run.warnings);
+    Ok(LatexPreview {
+        program: Some(run.program),
+        pages,
+        errors: run.errors,
+        warnings,
+        seconds: run.seconds,
+        folder: shown,
+    })
+}
+
 fn emit(app: &AppHandle) {
     let _ = app.emit("paper-changed", ());
 }
@@ -1529,6 +1586,14 @@ pub fn paper_text(state: Shared, from: Pos, to: Pos) -> Result<String, String> {
 #[tauri::command]
 pub fn paper_export(state: Shared, kind: String, path: String) -> Result<Vec<String>, String> {
     state.lock().map_err(err)?.export(&kind, Path::new(&path))
+}
+
+/// (Off the main thread: LaTeX takes seconds, and the window stays alive.)
+#[tauri::command(async)]
+pub fn paper_latex_preview(state: Shared) -> Result<LatexPreview, String> {
+    // The document is only held while its project is written.
+    let (folder, warnings) = state.lock().map_err(err)?.latex_project()?;
+    latex_preview(&folder, warnings)
 }
 
 #[tauri::command]
@@ -1876,6 +1941,29 @@ mod tests {
         s.apply(Op::Table { block: table, rows, header: true }).unwrap();
         let BlockKind::Table { rows, .. } = &s.paper.as_ref().unwrap().block(table).unwrap().kind else { panic!() };
         assert!(rows[0][0][0].text == "changed" && rows[0][1].iter().any(|r| r.bold && r.text == "x"), "{rows:?}");
+    }
+
+    #[test]
+    fn the_preview_with_latex_draws_the_pages() {
+        let mut s = PaperState::default();
+        s.open(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/report")).unwrap();
+        let (folder, warnings) = s.latex_project().unwrap();
+        assert!(folder.join("main.tex").is_file() && folder.starts_with(std::env::temp_dir()));
+        // The same folder the next time: what LaTeX left there is used again.
+        assert_eq!(s.latex_project().unwrap().0, folder);
+        let preview = latex_preview(&folder, warnings).unwrap();
+        assert_eq!(preview.folder, folder.to_string_lossy());
+        if !deck_convert::latex_run::found("pdflatex") {
+            eprintln!("pdflatex is not installed: the preview is not checked further");
+            return;
+        }
+        assert_eq!(preview.program.as_deref(), Some("pdflatex"));
+        assert!(preview.errors.is_empty(), "{:?}", preview.errors);
+        assert!(!preview.pages.is_empty() && preview.pages[0].svg.len() > 1000);
+        assert!((preview.pages[0].width - 595.0).abs() < 20.0, "{}", preview.pages[0].width);
+        if deck_convert::latex_run::found("bibtex") {
+            assert!(preview.warnings.iter().all(|w| !w.contains("undefined")), "{:?}", preview.warnings);
+        }
     }
 
     #[test]

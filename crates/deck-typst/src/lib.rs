@@ -818,6 +818,33 @@ impl Engine {
         Ok(document.pages.len())
     }
 
+    /// The pages of a PDF, drawn: what another program typeset (LaTeX),
+    /// shown as the pages of the editor are.
+    pub fn pdf_pages(&self, pdf: Vec<u8>) -> Result<Vec<PdfPage>, Error> {
+        let data: std::sync::Arc<dyn AsRef<[u8]> + Send + Sync> = std::sync::Arc::new(pdf.clone());
+        let count =
+            hayro_syntax::Pdf::new(data).map_err(|_| Error::Typst("the PDF cannot be read".into()))?.pages().len();
+        let mut text = String::from("#set page(margin: 0pt, width: auto, height: auto)\n");
+        for page in 1..=count {
+            text.push_str(&format!("#page(image(\"/preview.pdf\", page: {page}))\n"));
+        }
+        let main_id = FileId::new(None, VirtualPath::new("/main.typ"));
+        let mut binaries = Binaries::new();
+        binaries.insert(FileId::new(None, VirtualPath::new("/preview.pdf")), Bytes::new(pdf));
+        let world = Sandbox { shared: &self.inner, main: Source::new(main_id, text), binaries: &binaries };
+        let document: PagedDocument =
+            typst::compile(&world).output.map_err(|errors| Error::Typst(describe(&errors)))?;
+        Ok(document
+            .pages
+            .iter()
+            .map(|page| PdfPage {
+                width: page.frame.width().to_pt(),
+                height: page.frame.height().to_pt(),
+                svg: svg_children(&typst_svg::svg(page)),
+            })
+            .collect())
+    }
+
     /// The first page of a document as a PNG at 3 pixels per point, with
     /// its size in points: a picture for formats that take no vectors.
     pub fn render_png(&self, text: &str) -> Result<(Vec<u8>, f64, f64), Error> {
@@ -843,6 +870,14 @@ impl Engine {
         let height = page.frame.height().to_pt();
         Ok(MathImage { content: svg_children(&svg), width, height })
     }
+}
+
+/// A page of a PDF: its size in points and the content of its SVG.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct PdfPage {
+    pub width: f64,
+    pub height: f64,
+    pub svg: String,
 }
 
 /// A character's box in the typeset text: `x` is its left edge, `right`
