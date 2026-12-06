@@ -121,6 +121,14 @@ fn everything_is_written_as_word_expects() {
     assert!(document.contains("<w:tblHeader/>") && document.contains("A&amp;B"));
     // Works cited, in the order they are cited.
     assert!(document.contains("Smith") && document.contains("Tanks"));
+    // Each citation is also a field as Zotero and Mendeley write it, with its works.
+    let at = document.find("ADDIN ZOTERO_ITEM CSL_CITATION ").expect("a citation field");
+    let rest = &document[at..];
+    let instruction = &rest[..rest.find("</w:instrText>").unwrap()];
+    let instruction =
+        instruction.replace("&quot;", "\"").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">");
+    let items = crate::paper_from_docx::cite::csl_citation(&instruction).expect("works in the field");
+    assert!(items.iter().any(|i| i["citation-key"] == "smith2020" && i["type"] == "article-journal"), "{items:?}");
     // Pictures: the PNG as it is; drawings as pictures when Typst is there.
     assert!(parts.contains_key("word/media/image1.png"));
     assert!(document.contains("r:embed=\"rIdImage1\""));

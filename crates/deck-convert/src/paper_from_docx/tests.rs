@@ -48,8 +48,8 @@ fn decker_s_word_export_comes_back() {
         &markdown,
         &[
             "# Introduction {#sec:intro}",
-            // The key of a citation is its bookmark's, which has no colon.
-            "See @sec:intro, @eq:energy, @fig:tank and @tab:data; cited in @smith2020 @doe_book_1.",
+            // The citations keep their keys, which their fields hold.
+            "See @sec:intro, @eq:energy, @fig:tank and @tab:data; cited in @smith2020 @doe:book-1.",
             "## Lists & more",
             "- first",
             "  1. sub one",
@@ -65,7 +65,9 @@ fn decker_s_word_export_comes_back() {
     let bib = import.files.iter().find(|(f, _)| f == "typst/references.bib").expect("a bibliography");
     let bib = String::from_utf8(bib.1.clone()).unwrap();
     let keys = deck_core::cite::bib_keys(&bib);
-    assert!(keys.contains(&"smith2020".to_string()), "{bib}");
+    assert!(keys.contains(&"smith2020".to_string()) && keys.contains(&"doe:book-1".to_string()), "{bib}");
+    // The works are read from the fields, not from the printed list.
+    assert!(!bib.contains("@misc"), "{bib}");
 }
 
 /// A Word package from the body of its document, with styles and
@@ -236,6 +238,18 @@ fn an_author_year_list_is_cited_by_names_and_years() {
     assert!(markdown.contains("Waves @smith2020 @jones2021 and tanks @jones2021a, as Doe (2019) says."), "{markdown}");
     assert_eq!(import.paper.bibliography.as_ref().unwrap().style, "apa");
     assert!(import.warnings.iter().any(|w| w.starts_with("1 of the 4 references")), "{:?}", import.warnings);
+    std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn word_s_own_equation_numbers() {
+    // Word 365 numbers an equation with `#(1)` at its end.
+    let body = r#"<w:p><m:oMathPara><m:oMath><m:r><m:t>E=mc#(1)</m:t></m:r></m:oMath></m:oMathPara></w:p>"#;
+    let path = docx("hash", body, &[]);
+    let import = read_docx(&path).unwrap();
+    let markdown = to_markdown(&import.paper);
+    assert!(markdown.contains("$$ E = m c $$\n"), "{markdown}");
+    assert!(!markdown.contains("{-}"), "{markdown}");
     std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
 }
 

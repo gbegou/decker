@@ -65,6 +65,11 @@ fn names(item: &Value, role: &str) -> Vec<String> {
 /// A key for a work: the first author's family name and the year
 /// (`lovelace1843`), made unique among `taken` with a letter.
 pub fn key(item: &Value, taken: &[String]) -> String {
+    // The key the work had (decker's Word export, Better BibTeX).
+    let own = text(item, "citation-key");
+    if !own.is_empty() && !taken.contains(&own) && own.chars().all(|c| c.is_alphanumeric() || "_-:.".contains(c)) {
+        return own;
+    }
     let family = item
         .get("author")
         .or_else(|| item.get("editor"))

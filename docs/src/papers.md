@@ -494,8 +494,10 @@ document's `fonts/` folder; a font that is not there falls back on the next of
 - **footnotes** are real footnotes; lists are Word lists;
 - **the lists of symbols and acronyms** are tables, their symbols Word equations;
 - **citations** are written as text (numbers or author–year, after the bibliography
-  style), linked to the list of works cited at the end. They are not tied to a reference
-  manager;
+  style), linked to the list of works cited at the end. Each is also a citation field of the
+  kind Zotero and Mendeley write, holding the data of its works: their Word plugins see the
+  citations (as works of the document, not of your library), and decker's Word import
+  reads them back with their keys;
 - **pictures** are embedded: PNG, JPEG and GIF as they are, SVG pictures, Typst figures
   and drawings made with decker drawn as pictures.
 

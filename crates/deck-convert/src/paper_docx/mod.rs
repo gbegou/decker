@@ -566,11 +566,51 @@ impl<'a> Writer<'a> {
             ));
         }
         let (open, separator, close) = if self.author_year { ("(", "; ", ")") } else { ("[", ", ", "]") };
-        format!(
+        let shown = format!(
             "{}{}{}",
             Self::text(open, properties),
             parts.join(&Self::text(separator, properties)),
             Self::text(close, properties)
+        );
+        // The citation is also a field of the kind Zotero and Mendeley
+        // write, with the data of its works: their plugins take it over,
+        // and decker's import reads the works back.
+        let items: Vec<serde_json::Value> = keys
+            .iter()
+            .filter_map(|key| self.bibliography.as_ref().and_then(|b| b.entry(key)))
+            .map(|entry| serde_json::json!({ "id": entry.key, "itemData": csl(entry) }))
+            .collect();
+        if items.is_empty() {
+            return shown;
+        }
+        let plain: String = {
+            let numbers: Vec<String> = keys
+                .iter()
+                .map(|key| (self.cited.iter().position(|k| k == key).unwrap_or(0) + 1).to_string())
+                .collect();
+            if self.author_year {
+                let parts: Vec<String> = keys
+                    .iter()
+                    .map(|key| {
+                        let entry = self.bibliography.as_ref().and_then(|b| b.entry(key)).cloned().unwrap_or_default();
+                        let year = clean(entry.get("year").or_else(|| entry.get("date")).unwrap_or("n.d."));
+                        format!("{}, {}", Self::authors_short(&entry), year.chars().take(4).collect::<String>())
+                    })
+                    .collect();
+                format!("({})", parts.join("; "))
+            } else {
+                format!("[{}]", numbers.join(", "))
+            }
+        };
+        let field = serde_json::json!({
+            "citationID": format!("decker-{}", keys.join("-")),
+            "properties": { "formattedCitation": plain, "plainCitation": plain, "noteIndex": 0 },
+            "citationItems": items,
+            "schema": "https://github.com/citation-style-language/schema/raw/master/csl-citation.json",
+        });
+        format!(
+            "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> ADDIN ZOTERO_ITEM CSL_CITATION {} </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>{shown}<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>",
+            xml(&field.to_string())
         )
     }
 
@@ -1185,6 +1225,77 @@ fn clean(value: &str) -> String {
         }
     }
     out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// A BibTeX entry as a CSL item, the data Zotero and Mendeley keep in a
+/// citation.
+fn csl(entry: &Entry) -> serde_json::Value {
+    use serde_json::{json, Map, Value};
+    let kind = match entry.kind.as_str() {
+        "article" => "article-journal",
+        "book" | "booklet" => "book",
+        "inproceedings" | "conference" | "proceedings" => "paper-conference",
+        "incollection" | "inbook" => "chapter",
+        "phdthesis" | "mastersthesis" | "thesis" => "thesis",
+        "techreport" | "report" => "report",
+        "online" | "electronic" => "webpage",
+        _ => "document",
+    };
+    let mut item = Map::new();
+    item.insert("id".into(), json!(entry.key));
+    item.insert("type".into(), json!(kind));
+    item.insert("citation-key".into(), json!(entry.key));
+    for role in ["author", "editor"] {
+        let Some(value) = entry.get(role) else { continue };
+        let names: Vec<Value> = value
+            .split(" and ")
+            .map(str::trim)
+            .filter(|n| !n.is_empty())
+            .map(|name| {
+                if name.starts_with('{') && name.ends_with('}') {
+                    return json!({ "literal": clean(name) });
+                }
+                match name.split_once(',') {
+                    Some((family, given)) => json!({ "family": clean(family), "given": clean(given) }),
+                    None => match name.rsplit_once(' ') {
+                        Some((given, family)) => json!({ "family": clean(family), "given": clean(given) }),
+                        None => json!({ "family": clean(name) }),
+                    },
+                }
+            })
+            .collect();
+        item.insert(role.into(), Value::Array(names));
+    }
+    let container = if kind == "article-journal" { "journal" } else { "booktitle" };
+    for (bib, csl) in [
+        ("title", "title"),
+        (container, "container-title"),
+        ("volume", "volume"),
+        ("number", "issue"),
+        ("pages", "page"),
+        ("publisher", "publisher"),
+        ("address", "publisher-place"),
+        ("school", "publisher"),
+        ("institution", "publisher"),
+        ("doi", "DOI"),
+        ("url", "URL"),
+        ("isbn", "ISBN"),
+        ("note", "note"),
+        ("howpublished", "container-title"),
+    ] {
+        if let Some(value) = entry.get(bib) {
+            let value = clean(value);
+            if !value.is_empty() && !item.contains_key(csl) {
+                item.insert(csl.into(), json!(if csl == "page" { value.replace(['–', '—'], "-") } else { value }));
+            }
+        }
+    }
+    let year = clean(entry.get("year").or_else(|| entry.get("date")).unwrap_or(""));
+    let year: String = year.chars().take_while(char::is_ascii_digit).collect();
+    if let Ok(year) = year.parse::<i64>() {
+        item.insert("issued".into(), json!({ "date-parts": [[year]] }));
+    }
+    Value::Object(item)
 }
 
 /// The names of a BibTeX list of people, given name first.
