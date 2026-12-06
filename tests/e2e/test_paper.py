@@ -259,16 +259,26 @@ class Writing(PaperTest):
         time.sleep(1.0)
         view = p.view()
         self.assertEqual((view["layout"]["columns"], len(view["pages"][0]["columns"])), (2, 2))
+        # The lines numbered in the margin.
+        p.s.js("const box = [...document.querySelectorAll('.panel label.check')]"
+               ".find(l => l.textContent.trim() === 'Line numbers').querySelector('input');"
+               "box.click(); return true")
+        time.sleep(1.0)
+        self.assertTrue(p.view()["layout"].get("line_numbers"))
+        self.assertEqual(p.view()["errors"], [])
         # Ctrl+S writes the Markdown file; the exports write theirs.
         p.chord(CTRL, "s")
         saved = (self.dir / "paper.md").read_text()
         self.assertIn(" + 1 $$", saved.replace("\n", " "))
         self.assertIn("columns = 2", saved)
+        self.assertIn("line_numbers = true", saved)
         self.assertFalse(p.view()["dirty"])
         p.s.call("paper_export", {"kind": "pdf", "path": str(self.dir / "out.pdf")})
         self.assertTrue((self.dir / "out.pdf").read_bytes().startswith(b"%PDF"))
         p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
-        self.assertIn("\\begin{document}", (self.dir / "latex" / "main.tex").read_text())
+        main = (self.dir / "latex" / "main.tex").read_text()
+        self.assertIn("\\begin{document}", main)
+        self.assertIn("\\linenumbers", main)
 
     def test_a_table_of_contents_from_the_toolbar(self):
         p = self.p
