@@ -5,6 +5,7 @@ pub mod latex_layout;
 pub mod latex_notations;
 pub mod latex_run;
 pub mod paper_docx;
+pub mod paper_from_docx;
 pub mod paper_from_latex;
 pub mod paper_latex;
 pub mod pptx;

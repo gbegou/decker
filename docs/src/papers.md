@@ -185,6 +185,43 @@ out, their text kept, and listed in the report.
 An article exported to LaTeX by decker is read back as it was: titles, text, labels,
 notations, the bibliography.
 
+## Coming from Word
+
+**File ▸ Import Word…** reads a Word document (`.docx`) into a new document the same way:
+choose the file, then a folder; the Word file is left as it is and a report lists what is
+to check. From the command line, `deck-convert paper-import report.docx -o report/`. What
+is read:
+
+- **The text**: headings by their level (Word's *Heading 1*, *Heading 2*… or any style with
+  an outline level), numbered when Word numbers them or when their number is typed
+  (`2.1 Method`, the number then left to decker); paragraphs with bold, italic, colours and
+  sizes; bulleted and numbered lists with their levels; footnotes and endnotes as footnotes;
+  page breaks. Text boxes are read as paragraphs where they are anchored.
+- **Equations**: Word equations are converted to Typst, those of their own paragraph as
+  displayed equations (numbered when a number `(1)` follows them, after a tab or in a table
+  as Word users lay them out), the others inside the text. Superscripts and subscripts of
+  the text keep their place.
+- **Pictures** become figures, copied into `assets/` with their width on the page; the
+  caption next to them (style *Caption*) is theirs, without its "Figure 1:", which decker
+  writes. Tables keep their caption, their header row and their merged cells.
+- **Cross-references** (Word's *Insert ▸ Cross-reference*) become `@label`, and the word
+  before them goes, as from LaTeX: "see Figure 2" is `see @fig:1`.
+- **Citations of Zotero and Mendeley** become `@key` (`lovelace1843`), and their works
+  `typst/references.bib`; the bibliography Zotero writes at the end is left out, decker
+  writes its own. A list of references typed as text (under *References*, *Bibliography*…)
+  becomes entries that keep their printed text, and `[1]`, `[2, 3]` or `[4–6]` in the text
+  cite them.
+- **The title block**: the title (style *Title*, else the file's properties), the authors,
+  affiliations and date as decker's Word export writes them, the abstract (a section or a
+  paragraph *Abstract*) and the keywords (*Keywords:*, *Index Terms—*).
+- **The layout**: the page, the margins, the columns, the font, its size and the language.
+
+Not read, and reported: charts and SmartArt (paste them as pictures), citations of
+EndNote and of Word's own manager (their text is kept), a table of contents, tracked changes
+(taken as accepted), EMF and WMF pictures (kept, but to replace by PNG or SVG). A document
+exported to Word by decker comes back with its title block, sections, labels, equations,
+figures and tables.
+
 ## A document is a folder
 
 ```text

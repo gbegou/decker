@@ -6,7 +6,7 @@
   import { listen } from "@tauri-apps/api/event";
   import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
   import { htmlBlocks } from "./pasteHtml";
-  import { paper, pickLatexImport, type ImportReport, caretOf, selectionRects, type PaperView, type Pos, type BlockGeometry, type BlockInfo, type Op, type Move, type Kind, type Meta, type Layout, type PageRect, type Found } from "./paper";
+  import { paper, pickImport, type ImportReport, caretOf, selectionRects, type PaperView, type Pos, type BlockGeometry, type BlockInfo, type Op, type Move, type Kind, type Meta, type Layout, type PageRect, type Found } from "./paper";
   import MenuButton from "./MenuButton.svelte";
   import Bibliography from "./Bibliography.svelte";
   import NotationManager from "./NotationManager.svelte";
@@ -784,12 +784,12 @@
     const picked = await openDialog({ multiple: false, filters: [{ name: "Document (paper.md)", extensions: ["md"] }] });
     if (typeof picked === "string") await load(() => paper.open(picked), `Opened ${picked}`);
   }
-  /** What an import from LaTeX reported, shown until it is closed. */
+  /** What an import from LaTeX or Word reported, shown until it is closed. */
   let imported = $state<ImportReport | null>(null);
-  async function importLatex() {
-    const picked = await pickLatexImport();
+  async function importDocument(kind: "latex" | "word") {
+    const picked = await pickImport(kind);
     if (!picked) return;
-    await load(() => paper.importLatex(picked.tex, picked.folder), `Imported ${picked.tex}`);
+    await load(() => paper.importDocument(picked.source, picked.folder), `Imported ${picked.source}`);
     imported = await paper.importReport();
   }
   async function saveAs() {
@@ -894,7 +894,8 @@
         <div class="context-menu file" role="menu">
           <button role="menuitem" onclick={() => fileAction(() => guarded(newDocument))}>New document <kbd>Ctrl+N</kbd></button>
           <button role="menuitem" title="The paper.md of a document's folder" onclick={() => fileAction(() => guarded(openDocument))}>Open document… <kbd>Ctrl+O</kbd></button>
-          <button role="menuitem" title="A LaTeX document (.tex) read into a new document: text, formulas, figures, tables, bibliography" onclick={() => fileAction(() => guarded(importLatex))}>Import LaTeX…</button>
+          <button role="menuitem" title="A LaTeX document (.tex) read into a new document: text, formulas, figures, tables, bibliography" onclick={() => fileAction(() => guarded(() => importDocument("latex")))}>Import LaTeX…</button>
+          <button role="menuitem" title="A Word document (.docx) read into a new document: text, equations, pictures, tables, citations of Zotero and Mendeley" onclick={() => fileAction(() => guarded(() => importDocument("word")))}>Import Word…</button>
           <hr />
           <button role="menuitem" onclick={() => fileAction(save)}>Save <kbd>Ctrl+S</kbd></button>
           <button role="menuitem" onclick={() => fileAction(saveAs)}>Save as… <kbd>Ctrl+Shift+S</kbd></button>
@@ -1261,9 +1262,9 @@
 
   {#if imported}
     <div class="modal">
-      <div class="dialog imported" role="dialog" aria-modal="true" aria-label="Imported from LaTeX">
-        <h3>Imported from LaTeX</h3>
-        <p>The document is in <span class="path">{imported.folder}</span>; the LaTeX files are untouched.</p>
+      <div class="dialog imported" role="dialog" aria-modal="true" aria-label={imported.kind === "word" ? "Imported from Word" : "Imported from LaTeX"}>
+        <h3>{imported.kind === "word" ? "Imported from Word" : "Imported from LaTeX"}</h3>
+        <p>The document is in <span class="path">{imported.folder}</span>; the {imported.kind === "word" ? "Word file is" : "LaTeX files are"} untouched.</p>
         {#if imported.warnings.length}
           <p>To check:</p>
           <ul>{#each imported.warnings as w}<li>{w}</li>{/each}</ul>

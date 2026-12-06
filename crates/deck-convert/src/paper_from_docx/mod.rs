@@ -1,0 +1,1897 @@
+//! Word documents (`.docx`) read into written documents.
+//!
+//! The body of `word/document.xml` is read paragraph by paragraph, after
+//! the styles the paragraphs use:
+//!
+//! - headings by their outline level (`heading 1`…), numbered when Word
+//!   numbers them; lettered ones, or titled "Appendix", start the
+//!   appendices;
+//! - `Title`, and the title block decker's Word export writes (`Author`,
+//!   `Affiliation`, `Date`, `Abstract`); a paragraph starting with
+//!   "Abstract" or "Keywords" fills the title block too;
+//! - lists by their numbering (bullets or numbers, with their levels);
+//! - equations (`m:oMathPara`, alone or numbered with "(1)" after a tab
+//!   or in a table, as Word writes them) converted to Typst, and the
+//!   formulas in the text;
+//! - pictures as figures, with the caption next to them (`Caption`),
+//!   tables likewise;
+//! - footnotes as `^[…]`, cross-references (`REF` fields to bookmarks) as
+//!   `@label`;
+//! - citations of Zotero and Mendeley as `@key` with their entries in
+//!   `typst/references.bib`; a reference list typed as text becomes
+//!   entries that keep their text, and its numbers `[1]` in the text
+//!   citations;
+//! - the page (size, margins, columns), the font and the language.
+//!
+//! What has no place in the structure (text boxes, charts, a table of
+//! contents) is reported.
+
+pub mod cite;
+pub mod omml;
+
+use std::collections::{HashMap, HashSet};
+use std::path::Path;
+
+use roxmltree::{Document, Node};
+
+use deck_core::cite::Bibliography;
+use deck_core::model::{Align, Color, Paragraph, Run};
+use deck_core::paper::{BlockKind, Paper, PAPER_FILE};
+
+use crate::pptx::package::Package;
+use omml::{Converter, NS_M, NS_W};
+
+const NS_R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const NS_A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
+const NS_WP: &str = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
+const NS_V: &str = "urn:schemas-microsoft-com:vml";
+const DOCUMENT: &str = "word/document.xml";
+const EMU_PER_PT: f64 = 12700.0;
+
+/// The start and the end of a reference or a citation in a text, until
+/// the labels and the keys are known: `\u{E000}R name \u{E002} shown
+/// \u{E001}`, `\u{E000}C key \u{E001}`.
+const OPEN: char = '\u{E000}';
+const CLOSE: char = '\u{E001}';
+const SHOWN: char = '\u{E002}';
+
+/// What a Word document became.
+#[derive(Debug, Default)]
+pub struct DocxImport {
+    pub paper: Paper,
+    /// The files to write in the document's folder: pictures, the
+    /// bibliography.
+    pub files: Vec<(String, Vec<u8>)>,
+    /// What was not carried, or is to check, one sentence each.
+    pub warnings: Vec<String>,
+}
+
+/// Reads the Word document `docx` and writes it as a document folder in
+/// `out` (which must not hold a document already).
+pub fn import_document(docx: &Path, out: &Path) -> Result<DocxImport, String> {
+    let import = read_docx(docx)?;
+    if out.join(PAPER_FILE).exists() {
+        return Err(format!("{} already holds a document", out.display()));
+    }
+    std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
+    for (name, bytes) in &import.files {
+        let path = out.join(name);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+        }
+        std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    std::fs::write(out.join(PAPER_FILE), deck_core::paper::markdown::to_markdown(&import.paper))
+        .map_err(|e| format!("{}: {e}", out.display()))?;
+    Ok(import)
+}
+
+/// Reads a Word document.
+pub fn read_docx(docx: &Path) -> Result<DocxImport, String> {
+    let package = Package::open(docx).map_err(|e| format!("{e:#}"))?;
+    let xml =
+        package.xml(DOCUMENT).map_err(|_| "This is not a Word document: it has no word/document.xml.".to_string())?;
+    let document = Document::parse(&xml).map_err(|e| format!("word/document.xml: {e}"))?;
+    let mut reader = Reader::new(&package);
+    reader.footnotes(&package);
+    let body = document
+        .root_element()
+        .children()
+        .find(|n| n.has_tag_name((NS_W, "body")))
+        .ok_or("word/document.xml has no body")?;
+    reader.layout(body);
+    reader.blocks(body);
+    reader.finish();
+    Ok(DocxImport { paper: reader.paper, files: reader.files, warnings: reader.warnings })
+}
+
+/// A paragraph style, as far as the import needs it.
+#[derive(Debug, Clone, Default)]
+struct Style {
+    /// Lower case (`heading 1`, `caption`, `title`).
+    name: String,
+    based_on: Option<String>,
+    /// 0 for a first-level heading.
+    outline: Option<u8>,
+    /// Its numbering: `(numId, ilvl)`.
+    numbering: Option<(String, u8)>,
+}
+
+/// A field being read: its instruction, then what it shows.
+#[derive(Debug, Default)]
+struct Field {
+    instruction: String,
+    shown: Vec<Run>,
+    showing: bool,
+}
+
+/// What a paragraph holds, read.
+#[derive(Debug, Default)]
+struct Inline {
+    runs: Vec<Run>,
+    bookmarks: Vec<String>,
+    /// Displayed formulas (`m:oMathPara`), as Typst.
+    display: Vec<String>,
+    /// Pictures: their file in the package, their width in points and
+    /// their description.
+    pictures: Vec<(String, f64, String)>,
+    page_break: bool,
+    /// Paragraphs of text boxes, read after this one.
+    boxes: Vec<String>,
+}
+
+impl Inline {
+    fn text(&self) -> String {
+        self.runs.iter().map(|r| r.text.as_str()).collect()
+    }
+}
+
+struct Reader<'p> {
+    package: &'p Package,
+    paper: Paper,
+    files: Vec<(String, Vec<u8>)>,
+    warnings: Vec<String>,
+    styles: HashMap<String, Style>,
+    /// `numId` → the format of each level (`decimal`, `bullet`…).
+    numbering: HashMap<String, HashMap<u8, String>>,
+    /// The relationships of the document: id → part.
+    relationships: HashMap<String, String>,
+    footnotes: HashMap<String, String>,
+    endnotes: HashMap<String, String>,
+    /// The fields open, from a paragraph to a later one.
+    fields: Vec<Field>,
+    /// Bookmark → the block it is in.
+    bookmarks: HashMap<String, u64>,
+    /// Bookmarks seen before the paragraph they mark.
+    pending_bookmarks: Vec<String>,
+    /// A caption read before its table.
+    pending_caption: Option<(Vec<Run>, Vec<String>)>,
+    /// The id of the block the last paragraph or table made.
+    last_block: Option<u64>,
+    /// Works cited by a reference manager: key and entry.
+    works: Vec<(String, String)>,
+    /// A reference manager's work id → its key.
+    work_keys: HashMap<String, String>,
+    /// The reference list typed as text: key and entry.
+    typed_references: Vec<(String, String)>,
+    /// Inside the list of references (after its heading, or in a
+    /// reference manager's bibliography field).
+    in_references: bool,
+    /// Inside the abstract (after its heading).
+    in_abstract: bool,
+    /// Headings: block id, numbered by Word, numbered by hand.
+    headings: Vec<(u64, bool, bool)>,
+    /// The section that starts the appendices.
+    appendix: Option<u64>,
+    /// The text width, in points, for the widths of pictures.
+    text_width: f64,
+    /// Pictures written, by part.
+    written: HashMap<String, String>,
+    said: HashSet<&'static str>,
+}
+
+impl<'p> Reader<'p> {
+    fn new(package: &'p Package) -> Self {
+        let mut reader = Reader {
+            package,
+            paper: Paper::default(),
+            files: vec![],
+            warnings: vec![],
+            styles: HashMap::new(),
+            numbering: HashMap::new(),
+            relationships: HashMap::new(),
+            footnotes: HashMap::new(),
+            endnotes: HashMap::new(),
+            fields: vec![],
+            bookmarks: HashMap::new(),
+            pending_bookmarks: vec![],
+            pending_caption: None,
+            last_block: None,
+            works: vec![],
+            work_keys: HashMap::new(),
+            typed_references: vec![],
+            in_references: false,
+            in_abstract: false,
+            headings: vec![],
+            appendix: None,
+            text_width: 450.0,
+            written: HashMap::new(),
+            said: HashSet::new(),
+        };
+        reader.paper.layout.name = "Word document".into();
+        reader.read_styles();
+        reader.read_numbering();
+        if let Ok(rels) = package.rels(DOCUMENT) {
+            reader.relationships = rels.into_iter().map(|r| (r.id, r.target)).collect();
+        }
+        reader
+    }
+
+    fn warn(&mut self, warning: String) {
+        if !self.warnings.contains(&warning) {
+            self.warnings.push(warning);
+        }
+    }
+
+    /// Warns once about a kind of thing.
+    fn once(&mut self, what: &'static str, warning: &str) {
+        if self.said.insert(what) {
+            self.warnings.push(warning.to_string());
+        }
+    }
+
+    // ----- the parts besides the body -----
+
+    fn read_styles(&mut self) {
+        let Ok(xml) = self.package.xml("word/styles.xml") else { return };
+        let Ok(doc) = Document::parse(&xml) else { return };
+        let root = doc.root_element();
+        // The defaults: the font, its size, the language.
+        if let Some(rpr) = root.descendants().find(|n| n.has_tag_name((NS_W, "rPrDefault"))) {
+            self.run_defaults(rpr);
+        }
+        for style in root.children().filter(|n| n.has_tag_name((NS_W, "style"))) {
+            let Some(id) = attr(style, "styleId") else { continue };
+            let name = child(style, "name").and_then(|n| attr(n, "val")).unwrap_or(id).to_lowercase();
+            let based_on = child(style, "basedOn").and_then(|n| attr(n, "val")).map(str::to_string);
+            let ppr = child(style, "pPr");
+            let outline =
+                ppr.and_then(|p| child(p, "outlineLvl")).and_then(|n| attr(n, "val")).and_then(|v| v.parse().ok());
+            let numbering = ppr.and_then(|p| child(p, "numPr")).and_then(num_pr);
+            if attr(style, "type") == Some("paragraph") && attr(style, "default") == Some("1") {
+                if let Some(rpr) = child(style, "rPr") {
+                    self.run_defaults(rpr);
+                }
+            }
+            self.styles.insert(id.to_string(), Style { name, based_on, outline, numbering });
+        }
+    }
+
+    /// The document's font, size and language from run properties.
+    fn run_defaults(&mut self, node: Node) {
+        if let Some(fonts) = node.descendants().find(|n| n.has_tag_name((NS_W, "rFonts"))) {
+            if let Some(font) = attr(fonts, "ascii").or_else(|| attr(fonts, "hAnsi")) {
+                self.paper.layout.font = Some(font.to_string());
+            }
+        }
+        if let Some(size) = node.descendants().find(|n| n.has_tag_name((NS_W, "sz"))).and_then(|n| attr(n, "val")) {
+            if let Ok(half) = size.parse::<f64>() {
+                self.paper.layout.size = half / 2.0;
+            }
+        }
+        if let Some(lang) = node.descendants().find(|n| n.has_tag_name((NS_W, "lang"))).and_then(|n| attr(n, "val")) {
+            self.paper.meta.language = lang.split('-').next().unwrap_or("").to_lowercase();
+        }
+    }
+
+    fn read_numbering(&mut self) {
+        let Ok(xml) = self.package.xml("word/numbering.xml") else { return };
+        let Ok(doc) = Document::parse(&xml) else { return };
+        let mut abstracts: HashMap<String, HashMap<u8, String>> = HashMap::new();
+        for a in doc.root_element().children().filter(|n| n.has_tag_name((NS_W, "abstractNum"))) {
+            let Some(id) = attr(a, "abstractNumId") else { continue };
+            let levels = a
+                .children()
+                .filter(|n| n.has_tag_name((NS_W, "lvl")))
+                .filter_map(|l| {
+                    let level = attr(l, "ilvl")?.parse().ok()?;
+                    let format = child(l, "numFmt").and_then(|n| attr(n, "val")).unwrap_or("decimal");
+                    Some((level, format.to_string()))
+                })
+                .collect();
+            abstracts.insert(id.to_string(), levels);
+        }
+        for num in doc.root_element().children().filter(|n| n.has_tag_name((NS_W, "num"))) {
+            let (Some(id), Some(of)) = (attr(num, "numId"), child(num, "abstractNumId").and_then(|n| attr(n, "val")))
+            else {
+                continue;
+            };
+            if let Some(levels) = abstracts.get(of) {
+                self.numbering.insert(id.to_string(), levels.clone());
+            }
+        }
+    }
+
+    /// The format of a level of a numbering: `bullet`, `decimal`,
+    /// `upperLetter`…
+    fn format(&self, numbering: &(String, u8)) -> Option<&str> {
+        if numbering.0 == "0" {
+            return None;
+        }
+        self.numbering.get(&numbering.0).and_then(|levels| levels.get(&numbering.1)).map(String::as_str)
+    }
+
+    fn footnotes(&mut self, package: &Package) {
+        for (part, endnotes) in [("word/footnotes.xml", false), ("word/endnotes.xml", true)] {
+            let Ok(xml) = package.xml(part) else { continue };
+            let Ok(doc) = Document::parse(&xml) else { continue };
+            let tag = if endnotes { "endnote" } else { "footnote" };
+            for note in doc.root_element().children().filter(|n| n.has_tag_name((NS_W, tag))) {
+                if attr(note, "type").is_some_and(|t| t != "normal") {
+                    continue;
+                }
+                let Some(id) = attr(note, "id") else { continue };
+                let mut text = String::new();
+                for p in note.children().filter(|n| n.has_tag_name((NS_W, "p"))) {
+                    let mut inline = Inline::default();
+                    self.inline(p, &mut inline);
+                    let piece = inline.text();
+                    if !piece.trim().is_empty() {
+                        if !text.is_empty() {
+                            text.push(' ');
+                        }
+                        text.push_str(piece.trim());
+                    }
+                }
+                let target = if endnotes { &mut self.endnotes } else { &mut self.footnotes };
+                target.insert(id.to_string(), text);
+            }
+        }
+    }
+
+    /// The page, its margins and columns, from the body's last section.
+    fn layout(&mut self, body: Node) {
+        let Some(section) = body.children().rfind(|n| n.has_tag_name((NS_W, "sectPr"))) else { return };
+        let twips = |node: Option<Node>, name: &str| -> Option<f64> {
+            node.and_then(|n| attr(n, name)).and_then(|v| v.parse::<f64>().ok()).map(|v| v / 20.0)
+        };
+        let layout = &mut self.paper.layout;
+        let size = child(section, "pgSz");
+        if let (Some(w), Some(h)) = (twips(size, "w"), twips(size, "h")) {
+            (layout.width, layout.height) = (w, h);
+        }
+        let margins = child(section, "pgMar");
+        for (name, value) in [("top", &mut layout.margins.top), ("bottom", &mut layout.margins.bottom)] {
+            if let Some(v) = twips(margins, name) {
+                *value = v.abs();
+            }
+        }
+        for (names, value) in
+            [(["left", "start"], &mut layout.margins.left), (["right", "end"], &mut layout.margins.right)]
+        {
+            if let Some(v) = names.iter().find_map(|n| twips(margins, n)) {
+                *value = v;
+            }
+        }
+        if let Some(columns) = child(section, "cols") {
+            let count: u8 = attr(columns, "num").and_then(|v| v.parse().ok()).unwrap_or(1);
+            layout.columns = count.clamp(1, 2);
+            if let Some(space) = twips(Some(columns), "space") {
+                layout.gutter = space;
+            }
+            if count > 2 {
+                self.warnings.push(format!("the document has {count} columns: it is set in two"));
+            }
+        }
+        self.text_width = (self.paper.layout.width - self.paper.layout.margins.left - self.paper.layout.margins.right)
+            / f64::from(self.paper.layout.columns);
+    }
+
+    // ----- the body -----
+
+    fn blocks(&mut self, node: Node) {
+        for n in node.children().filter(|n| n.is_element()) {
+            match (n.tag_name().namespace(), n.tag_name().name()) {
+                (Some(NS_W), "p") => self.paragraph(n),
+                (Some(NS_W), "tbl") => self.table(n),
+                (Some(NS_W), "sdt") => {
+                    if let Some(content) = child(n, "sdtContent") {
+                        // A table of contents Word made.
+                        let gallery = n.descendants().find(|d| d.has_tag_name((NS_W, "docPartGallery")));
+                        if gallery.and_then(|g| attr(g, "val")).is_some_and(|v| v.contains("Table of Contents")) {
+                            self.once("contents", "the table of contents is left out: decker makes none yet");
+                            continue;
+                        }
+                        self.blocks(content);
+                    }
+                }
+                (Some(NS_W), "customXml" | "smartTag") => self.blocks(n),
+                (Some(NS_W), "bookmarkStart") => {
+                    if let Some(name) = attr(n, "name") {
+                        self.pending_bookmarks.push(name.to_string());
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// The style of a paragraph and the styles it is based on, nearest first.
+    fn style_chain(&self, id: Option<&str>) -> Vec<&Style> {
+        let mut out = vec![];
+        let mut next = id.map(str::to_string);
+        while let Some(id) = next {
+            let Some(style) = self.styles.get(&id) else { break };
+            if out.len() > 10 {
+                break;
+            }
+            out.push(style);
+            next = style.based_on.clone();
+        }
+        out
+    }
+
+    fn paragraph(&mut self, p: Node) {
+        let ppr = child(p, "pPr");
+        let style_id = ppr.and_then(|n| child(n, "pStyle")).and_then(|n| attr(n, "val"));
+        let chain = self.style_chain(style_id);
+        let style_name = chain.first().map(|s| s.name.clone()).unwrap_or_default();
+        let outline = ppr
+            .and_then(|n| child(n, "outlineLvl"))
+            .and_then(|n| attr(n, "val"))
+            .and_then(|v| v.parse::<u8>().ok())
+            .or_else(|| chain.iter().find_map(|s| s.outline))
+            .or_else(|| style_name.strip_prefix("heading ").and_then(|l| l.parse::<u8>().ok()).map(|l| l - 1));
+        let numbering = ppr
+            .and_then(|n| child(n, "numPr"))
+            .and_then(num_pr)
+            .or_else(|| chain.iter().find_map(|s| s.numbering.clone()));
+        let align = match ppr.and_then(|n| child(n, "jc")).and_then(|n| attr(n, "val")) {
+            Some("center") => Align::Center,
+            Some("right" | "end") => Align::Right,
+            Some("both" | "distribute") => Align::Justify,
+            _ => Align::Left,
+        };
+
+        let mut inline = Inline::default();
+        // A field that spans paragraphs (a table of contents, a reference
+        // manager's bibliography) hides what it shows.
+        let hidden_before = self.hiding();
+        self.inline(p, &mut inline);
+        let hidden = hidden_before && self.hiding() || hidden_before && inline.text().trim().is_empty();
+        let mut bookmarks = std::mem::take(&mut self.pending_bookmarks);
+        bookmarks.extend(std::mem::take(&mut inline.bookmarks));
+        if hidden || style_name.starts_with("toc ") {
+            if style_name.starts_with("toc ") {
+                self.once("contents", "the table of contents is left out: decker makes none yet");
+            }
+            return;
+        }
+        if inline.page_break
+            && inline.text().trim().is_empty()
+            && inline.display.is_empty()
+            && inline.pictures.is_empty()
+        {
+            self.push(BlockKind::Raw { typst: "#pagebreak()".into(), latex: "\\newpage".into() }, bookmarks);
+            return;
+        }
+        let text = inline.text();
+        let trimmed = text.trim();
+
+        // Headings.
+        if let Some(level) = outline.filter(|l| *l < 9).map(|l| l + 1) {
+            if !trimmed.is_empty() {
+                self.heading(level, inline, numbering, bookmarks);
+                return;
+            }
+        }
+        match style_name.as_str() {
+            "title" => {
+                let title = plain(&text);
+                let meta = &mut self.paper.meta;
+                meta.title = if meta.title.is_empty() { title } else { format!("{} {title}", meta.title) };
+                return;
+            }
+            "subtitle" if !self.paper.meta.title.is_empty() => {
+                self.paper.meta.title = format!("{}: {}", self.paper.meta.title, plain(&text));
+                return;
+            }
+            "author" => return self.authors(p),
+            // pandoc's abstract: its title, then its paragraphs.
+            "abstract title" | "abstracttitle" => return,
+            "abstract" if !trimmed.is_empty() => {
+                // "Abstract. …" and "Keywords: …" in the style of the abstract.
+                if self.title_part(&style_name, trimmed) {
+                    return;
+                }
+                let meta = &mut self.paper.meta;
+                if !meta.abstract_text.is_empty() {
+                    meta.abstract_text.push_str("\n\n");
+                }
+                meta.abstract_text.push_str(&runs_text(&inline.runs));
+                return;
+            }
+            "affiliation" => return self.affiliation(p),
+            "date" => {
+                self.paper.meta.date = plain(&text);
+                return;
+            }
+            // Word's `caption`, pandoc's `Image Caption` and `Table Caption`.
+            name if name.ends_with("caption") => {
+                self.caption(inline.runs, bookmarks);
+                return;
+            }
+            _ => {}
+        }
+        // The title block, written as text.
+        if self.title_part(&style_name, trimmed) {
+            return;
+        }
+        if self.in_references {
+            if !trimmed.is_empty() {
+                self.reference(trimmed, &bookmarks, numbering.as_ref());
+            }
+            return;
+        }
+        if self.in_abstract && !trimmed.is_empty() {
+            let meta = &mut self.paper.meta;
+            if !meta.abstract_text.is_empty() {
+                meta.abstract_text.push_str("\n\n");
+            }
+            meta.abstract_text.push_str(&runs_text(&inline.runs));
+            return;
+        }
+
+        // Equations: a paragraph that is a displayed formula, maybe with its number.
+        if !inline.display.is_empty() {
+            let number = trimmed.trim_matches(|c: char| c.is_whitespace());
+            if number.is_empty() || is_number(number) {
+                let source = inline.display.join(" \\\n");
+                self.equation(&source, !number.is_empty(), bookmarks);
+                self.pictures(&inline.pictures);
+                return;
+            }
+            // Text with a displayed formula in it: the formula is inline.
+            for formula in &inline.display {
+                inline.runs.push(Run::plain(format!(" ${formula}$ ")));
+            }
+        }
+        let pictures = std::mem::take(&mut inline.pictures);
+        let picture_bookmarks = if pictures.is_empty() { vec![] } else { bookmarks.clone() };
+        let boxes = std::mem::take(&mut inline.boxes);
+        if !trimmed.is_empty() {
+            let runs = merge(inline.runs);
+            match numbering.as_ref().and_then(|n| self.format(n).map(|f| (f.to_string(), n.1))) {
+                Some((format, level)) if format != "none" => {
+                    let ordered = format != "bullet";
+                    self.push(BlockKind::ListItem { level: level.min(8), ordered, runs: strip_runs(runs) }, bookmarks);
+                }
+                _ => {
+                    let runs = strip_runs(runs);
+                    self.push(BlockKind::Paragraph(Paragraph { runs, align, bullet: None }), bookmarks);
+                }
+            }
+        } else if !bookmarks.is_empty() && pictures.is_empty() {
+            self.pending_bookmarks = bookmarks.clone();
+        }
+        self.pictures(&pictures);
+        if !pictures.is_empty() {
+            // A bookmark of the paragraph of a picture marks the figure.
+            if let Some(id) = self.last_block {
+                for b in &picture_bookmarks {
+                    self.bookmarks.entry(b.clone()).or_insert(id);
+                }
+            }
+        }
+        for text in boxes {
+            self.once("boxes", "the text of text boxes is read as paragraphs where the box is anchored");
+            self.push(BlockKind::Paragraph(Paragraph::plain(text)), vec![]);
+        }
+    }
+
+    /// Whether a field open from an earlier paragraph hides its text.
+    fn hiding(&self) -> bool {
+        self.fields.iter().any(|f| {
+            let i = f.instruction.trim_start().to_uppercase();
+            i.starts_with("TOC") || i.contains("BIBLIOGRAPHY") || i.contains("ZOTERO_BIBL")
+        })
+    }
+
+    fn push(&mut self, kind: BlockKind, bookmarks: Vec<String>) -> u64 {
+        let id = self.paper.push(kind);
+        for b in bookmarks {
+            self.bookmarks.entry(b).or_insert(id);
+        }
+        self.last_block = Some(id);
+        id
+    }
+
+    fn heading(&mut self, level: u8, inline: Inline, numbering: Option<(String, u8)>, bookmarks: Vec<String>) {
+        let mut text = plain(&runs_text(&inline.runs));
+        let lower = text.to_lowercase();
+        let lower = lower.trim_end_matches([':', '.']);
+        self.in_abstract = false;
+        self.in_references = false;
+        // The sections the title block or the bibliography stand for.
+        if matches!(lower, "abstract" | "summary" | "résumé" | "zusammenfassung" | "resumen")
+            && self.headings.is_empty()
+        {
+            self.in_abstract = true;
+            return;
+        }
+        if REFERENCE_TITLES.contains(&lower) {
+            self.in_references = true;
+            return;
+        }
+        let format = numbering.as_ref().and_then(|n| self.format(n)).map(str::to_string);
+        let mut numbered = format.as_deref().is_some_and(|f| f != "none" && f != "bullet");
+        let mut by_hand = false;
+        if !numbered {
+            if let Some(rest) = strip_number(&text) {
+                text = rest;
+                by_hand = true;
+            }
+        }
+        let appendix_word = APPENDIX_WORDS.iter().find(|w| lower.starts_with(*w));
+        let lettered = format.as_deref() == Some("upperLetter");
+        if level == 1 && self.appendix.is_none() && (lettered || appendix_word.is_some()) {
+            if let Some(word) = appendix_word {
+                // "Appendix A. Derivation", "Appendix: Derivation".
+                let rest = text[word.len()..].trim_start();
+                let rest = rest
+                    .strip_prefix(|c: char| c.is_ascii_uppercase())
+                    .filter(|r| r.is_empty() || r.starts_with([' ', '.', ':', '–', '—', '-']))
+                    .unwrap_or(rest);
+                let rest = rest.trim_start_matches([' ', '.', ':', '–', '—', '-']).trim();
+                if !rest.is_empty() {
+                    text = rest.to_string();
+                }
+                numbered = true;
+            }
+            let runs = vec![Run::plain(text)];
+            let id = self
+                .push(BlockKind::Heading { level, runs, numbered, label: String::new(), appendix: true }, bookmarks);
+            self.appendix = Some(id);
+            self.headings.push((id, numbered, by_hand));
+            return;
+        }
+        let runs = if by_hand || text != plain(&runs_text(&inline.runs)) {
+            vec![Run::plain(text)]
+        } else {
+            strip_runs(merge(inline.runs))
+        };
+        let runs: Vec<Run> =
+            runs.into_iter().map(|r| Run { bold: false, size: None, font: None, color: None, ..r }).collect();
+        let id =
+            self.push(BlockKind::Heading { level, runs, numbered, label: String::new(), appendix: false }, bookmarks);
+        self.headings.push((id, numbered, by_hand));
+    }
+
+    /// A paragraph of the title block written as text: "Abstract. …",
+    /// "Keywords: …". Returns whether it was one.
+    fn title_part(&mut self, style: &str, text: &str) -> bool {
+        let lower = text.to_lowercase();
+        for word in ["abstract", "summary", "résumé"] {
+            if let Some(rest) = lower.strip_prefix(word) {
+                if self.headings.is_empty()
+                    && rest.starts_with(['.', ':', '—', '–', '-', ' '])
+                    && (style == "abstract" || !rest.trim().is_empty())
+                {
+                    let at = text.len() - rest.len();
+                    let rest = text[at..].trim_start_matches(['.', ':', '—', '–', '-', ' ']).trim();
+                    if rest.is_empty() {
+                        return false;
+                    }
+                    self.paper.meta.abstract_text = rest.to_string();
+                    return true;
+                }
+            }
+        }
+        for word in KEYWORD_WORDS {
+            if let Some(rest) = lower.strip_prefix(word) {
+                if rest.starts_with(['.', ':', '—', '–', '-', ' ']) {
+                    let at = text.len() - rest.len();
+                    let rest = text[at..].trim_start_matches(['.', ':', '—', '–', '-', ' ']);
+                    let separator = if rest.contains(';') { ';' } else { ',' };
+                    let words: Vec<String> = rest
+                        .split(separator)
+                        .map(|w| w.trim().trim_end_matches('.').to_string())
+                        .filter(|w| !w.is_empty())
+                        .collect();
+                    if words.is_empty() {
+                        return false;
+                    }
+                    self.paper.meta.keywords = words;
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    /// The authors as decker's Word export writes them: names separated by
+    /// commas, the marks of their affiliations in superscript.
+    fn authors(&mut self, p: Node) {
+        let mut authors: Vec<deck_core::paper::Author> = vec![];
+        let mut marks: Vec<String> = vec![];
+        for (text, superscript) in scripted_text(p) {
+            if superscript {
+                if let Some(last) = marks.last_mut() {
+                    last.push_str(&text);
+                }
+                continue;
+            }
+            for (i, name) in text.split(',').enumerate() {
+                let name = name.trim();
+                if i == 0
+                    && !name.is_empty()
+                    && authors.last().is_some_and(|_| marks.last().is_some_and(|m| m.is_empty()))
+                {
+                    // The name goes on, after a run break.
+                    let last = authors.last_mut().unwrap();
+                    last.name.push_str(name);
+                    continue;
+                }
+                if !name.is_empty() {
+                    authors.push(deck_core::paper::Author { name: name.to_string(), ..Default::default() });
+                    marks.push(String::new());
+                }
+            }
+        }
+        for (author, marks) in authors.iter_mut().zip(&marks) {
+            for mark in marks.split(',').map(str::trim) {
+                if mark == "*" {
+                    author.corresponding = true;
+                } else if let Ok(n) = mark.parse::<usize>() {
+                    author.affiliations.push(n.saturating_sub(1));
+                }
+            }
+        }
+        self.paper.meta.authors.extend(authors);
+    }
+
+    /// An affiliation (`¹Department…`), or the address of the
+    /// corresponding author (`*ada@example.org`).
+    fn affiliation(&mut self, p: Node) {
+        let parts = scripted_text(p);
+        let mark: String = parts.iter().take_while(|(_, s)| *s).map(|(t, _)| t.as_str()).collect();
+        let text: String =
+            parts.iter().skip_while(|(_, s)| *s).map(|(t, _)| t.as_str()).collect::<String>().trim().to_string();
+        let meta = &mut self.paper.meta;
+        if mark.trim() == "*" {
+            if let Some(author) = meta.authors.iter_mut().find(|a| a.corresponding && a.email.is_empty()) {
+                author.email = text;
+            }
+            return;
+        }
+        meta.affiliations.push(text);
+        // One affiliation, no marks: every author's.
+        if mark.is_empty() && meta.affiliations.len() == 1 {
+            for a in meta.authors.iter_mut().filter(|a| a.affiliations.is_empty()) {
+                a.affiliations.push(0);
+            }
+        }
+    }
+
+    fn equation(&mut self, source: &str, numbered: bool, bookmarks: Vec<String>) {
+        let mut source = source.trim().to_string();
+        let mut numbered = numbered;
+        // Word's own numbering: `formula#(1)`.
+        if let Some(at) = source.rfind(" \\# ") {
+            if is_number(source[at + 4..].trim()) {
+                source.truncate(at);
+                numbered = true;
+            }
+        }
+        let source = self.checked(&source);
+        self.push(BlockKind::Equation { source, numbered, label: String::new() }, bookmarks);
+    }
+
+    /// A formula that typesets, or its text in quotes, reported.
+    fn checked(&mut self, typst: &str) -> String {
+        let none = |_: &str| -> Option<usize> { None };
+        match crate::typst_math::convert(typst, &none) {
+            Ok(_) => typst.to_string(),
+            Err(e) => {
+                let short: String = typst.chars().take(60).collect();
+                self.warn(format!("a formula is not converted ({e}) and shows its text: {short}"));
+                format!("\"{}\"", typst.replace('\\', "\\\\").replace('"', "\\\""))
+            }
+        }
+    }
+
+    /// The figures of the pictures of a paragraph.
+    fn pictures(&mut self, pictures: &[(String, f64, String)]) {
+        for (part, width, _description) in pictures {
+            let Some(src) = self.picture_file(part) else { continue };
+            let fraction = (width / self.text_width).clamp(0.05, 1.0);
+            let width = ((fraction * 100.0).round() / 100.0).min(1.0);
+            let (caption, bookmarks) = self.pending_caption.take().unwrap_or_default();
+            self.push(BlockKind::Figure { src, caption, label: String::new(), width: Some(width) }, bookmarks);
+        }
+    }
+
+    /// The file of a picture in the document's folder, written once.
+    fn picture_file(&mut self, part: &str) -> Option<String> {
+        if let Some(name) = self.written.get(part) {
+            return Some(name.clone());
+        }
+        let bytes = self.package.part(part).ok()?.to_vec();
+        let file = part.rsplit('/').next().unwrap_or(part).to_string();
+        let extension = file.rsplit('.').next().unwrap_or("").to_lowercase();
+        if matches!(extension.as_str(), "emf" | "wmf" | "tif" | "tiff") {
+            self.warn(format!(
+                "picture {file} is in a format decker cannot show ({extension}): replace it with a PNG, JPEG or SVG"
+            ));
+        }
+        let mut name = format!("assets/{file}");
+        let mut n = 2;
+        while self.files.iter().any(|(f, _)| *f == name) {
+            name = format!("assets/{n}-{file}");
+            n += 1;
+        }
+        self.files.push((name.clone(), bytes));
+        self.written.insert(part.to_string(), name.clone());
+        Some(name)
+    }
+
+    /// A caption: of the figure or the table just before, or of the next
+    /// table or figure.
+    fn caption(&mut self, runs: Vec<Run>, bookmarks: Vec<String>) {
+        let runs = strip_runs(strip_caption_name(merge(runs)));
+        let last = self.last_block.and_then(|id| self.paper.blocks.iter_mut().find(|b| b.id == id));
+        if let Some(block) = last {
+            if let BlockKind::Figure { caption, .. } | BlockKind::Table { caption, .. } = &mut block.kind {
+                if caption.is_empty() {
+                    *caption = runs;
+                    let id = block.id;
+                    for b in bookmarks {
+                        self.bookmarks.entry(b).or_insert(id);
+                    }
+                    // A caption after this one belongs to the next block.
+                    self.last_block = None;
+                    return;
+                }
+            }
+        }
+        self.pending_caption = Some((runs, bookmarks));
+    }
+
+    fn table(&mut self, table: Node) {
+        let rows: Vec<Node> = table.children().filter(|n| n.has_tag_name((NS_W, "tr"))).collect();
+        // A numbered equation, as Word lays it out: the formula and its
+        // number in the cells of one row.
+        if rows.len() == 1 {
+            let cells: Vec<Node> = rows[0].children().filter(|n| n.has_tag_name((NS_W, "tc"))).collect();
+            let formula = cells.iter().find_map(|c| {
+                c.descendants().find(|n| n.has_tag_name((NS_M, "oMathPara")) || n.has_tag_name((NS_M, "oMath")))
+            });
+            if let Some(formula) = formula {
+                let mut bookmarks = vec![];
+                let mut number = String::new();
+                for cell in &cells {
+                    let mut inline = Inline::default();
+                    for p in cell.children().filter(|n| n.has_tag_name((NS_W, "p"))) {
+                        self.inline(p, &mut inline);
+                    }
+                    number.push_str(inline.text().trim());
+                    bookmarks.extend(inline.bookmarks);
+                }
+                if number.is_empty() || is_number(&number) {
+                    let source = Converter::formula(formula);
+                    self.equation(&source, !number.is_empty(), bookmarks);
+                    return;
+                }
+            }
+        }
+        let mut out: Vec<Vec<Vec<Run>>> = vec![];
+        let mut header = false;
+        let mut pictures = vec![];
+        let mut bookmarks = vec![];
+        for (r, row) in rows.iter().enumerate() {
+            if r == 0 {
+                header = child(*row, "trPr").is_some_and(|p| child(p, "tblHeader").is_some());
+            }
+            let mut cells = vec![];
+            for cell in row.children().filter(|n| n.has_tag_name((NS_W, "tc"))) {
+                let tcpr = child(cell, "tcPr");
+                let span: usize = tcpr
+                    .and_then(|p| child(p, "gridSpan"))
+                    .and_then(|n| attr(n, "val"))
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(1);
+                let continued =
+                    tcpr.and_then(|p| child(p, "vMerge")).is_some_and(|m| attr(m, "val") != Some("restart"));
+                let mut inline = Inline::default();
+                for (k, p) in cell.children().filter(|n| n.has_tag_name((NS_W, "p"))).enumerate() {
+                    if k > 0 {
+                        inline.runs.push(Run::plain(" "));
+                    }
+                    self.inline(p, &mut inline);
+                }
+                for formula in &inline.display {
+                    inline.runs.push(Run::plain(format!("${formula}$")));
+                }
+                pictures.extend(std::mem::take(&mut inline.pictures));
+                bookmarks.extend(std::mem::take(&mut inline.bookmarks));
+                let runs = if continued { vec![] } else { strip_runs(merge(inline.runs)) };
+                cells.push(runs);
+                for _ in 1..span.max(1) {
+                    cells.push(vec![]);
+                }
+            }
+            out.push(cells);
+        }
+        let text: usize = out.iter().flatten().flatten().map(|r| r.text.trim().len()).sum();
+        // A table that lays out pictures: its pictures.
+        if !pictures.is_empty() && text < 200 {
+            self.pictures(&pictures);
+            return;
+        }
+        if r#out.is_empty() {
+            return;
+        }
+        if !header {
+            header =
+                out[0].iter().all(|cell| !cell.is_empty() && cell.iter().all(|r| r.bold || r.text.trim().is_empty()));
+        }
+        // The header's bold is the table's, not its text's.
+        if header {
+            for cell in &mut out[0] {
+                for run in cell.iter_mut() {
+                    run.bold = false;
+                }
+            }
+        }
+        let (caption, more) = self.pending_caption.take().unwrap_or_default();
+        bookmarks.extend(more);
+        self.push(BlockKind::Table { rows: out, header, caption, label: String::new() }, bookmarks);
+        self.pictures(&pictures);
+    }
+
+    /// A paragraph of the list of references.
+    fn reference(&mut self, text: &str, bookmarks: &[String], numbering: Option<&(String, u8)>) {
+        // decker's own export: the bookmark is the key.
+        let own = bookmarks.iter().find_map(|b| b.strip_prefix("_Cite_")).map(str::to_string);
+        let mut text = text.to_string();
+        let number = if let Some(rest) = text.strip_prefix('[') {
+            let end = rest.find(']').unwrap_or(0);
+            let n = rest[..end].trim().parse::<usize>().ok();
+            if n.is_some() {
+                text = rest[end + 1..].trim().to_string();
+            }
+            n
+        } else if numbering.is_some() {
+            Some(self.typed_references.len() + 1)
+        } else {
+            None
+        };
+        let key = own.unwrap_or_else(|| match number {
+            Some(n) => format!("ref{n}"),
+            None => format!("ref{}", self.typed_references.len() + 1),
+        });
+        self.typed_references.push((key, text));
+    }
+
+    // ----- the text -----
+
+    /// Reads what a paragraph (or any run container) holds into `out`.
+    fn inline(&mut self, node: Node, out: &mut Inline) {
+        for n in node.children().filter(|n| n.is_element()) {
+            let ns = n.tag_name().namespace();
+            let name = n.tag_name().name();
+            if ns == Some(NS_M) {
+                match name {
+                    "oMathPara" => out.display.push(Converter::formula(n)),
+                    "oMath" => {
+                        let formula = Converter::formula(n);
+                        let formula = self.checked(&formula);
+                        self.emit(out, Run::plain(format!("${formula}$")));
+                    }
+                    _ => {}
+                }
+                continue;
+            }
+            if ns != Some(NS_W) {
+                continue;
+            }
+            match name {
+                "r" => self.run(n, out),
+                "hyperlink" => {
+                    let anchor = attr(n, "anchor").unwrap_or("");
+                    if let Some(key) = anchor.strip_prefix("_Cite_") {
+                        self.emit(out, Run::plain(format!("{OPEN}C{key}{CLOSE}")));
+                    } else {
+                        self.inline(n, out);
+                    }
+                }
+                "fldSimple" => {
+                    let instruction = attr(n, "instr").unwrap_or("").to_string();
+                    self.fields.push(Field { instruction, shown: vec![], showing: true });
+                    self.inline(n, out);
+                    self.end_field(out);
+                }
+                "bookmarkStart" => {
+                    if let Some(name) = attr(n, "name") {
+                        if name != "_GoBack" {
+                            out.bookmarks.push(name.to_string());
+                        }
+                    }
+                }
+                "ins" | "smartTag" | "customXml" | "sdtContent" | "moveTo" => self.inline(n, out),
+                "sdt" => {
+                    if let Some(content) = child(n, "sdtContent") {
+                        self.inline(content, out);
+                    }
+                }
+                "del" | "moveFrom" => self.once("changes", "tracked changes are taken as accepted"),
+                _ => {}
+            }
+        }
+    }
+
+    /// Puts a run where it goes: in the field being shown, or in the text.
+    fn emit(&mut self, out: &mut Inline, run: Run) {
+        match self.fields.last_mut() {
+            Some(field) if field.showing => field.shown.push(run),
+            Some(_) => {}
+            None => out.runs.push(run),
+        }
+    }
+
+    fn run(&mut self, r: Node, out: &mut Inline) {
+        let rpr = child(r, "rPr");
+        let on = |name: &str| {
+            rpr.and_then(|p| child(p, name)).is_some_and(|n| !matches!(attr(n, "val"), Some("0" | "false" | "off")))
+        };
+        let vertical = rpr.and_then(|p| child(p, "vertAlign")).and_then(|n| attr(n, "val")).unwrap_or("");
+        let style = Run {
+            bold: on("b"),
+            italic: on("i"),
+            color: rpr
+                .and_then(|p| child(p, "color"))
+                .and_then(|n| attr(n, "val"))
+                .filter(|v| *v != "auto" && *v != "000000")
+                .and_then(|v| Color::from_hex(&format!("#{v}")).ok()),
+            size: rpr
+                .and_then(|p| child(p, "sz"))
+                .and_then(|n| attr(n, "val"))
+                .and_then(|v| v.parse::<f64>().ok())
+                .map(|h| h / 2.0)
+                .filter(|s| (s - self.paper.layout.size).abs() > 0.25),
+            ..Run::default()
+        };
+        let symbol_font = rpr
+            .and_then(|p| child(p, "rFonts"))
+            .and_then(|n| attr(n, "ascii"))
+            .is_some_and(|f| f.eq_ignore_ascii_case("symbol"));
+        let mut text = String::new();
+        let flush = |reader: &mut Self, out: &mut Inline, text: &mut String| {
+            if text.is_empty() {
+                return;
+            }
+            let shown = match vertical {
+                "superscript" => script_text(text, true),
+                "subscript" => script_text(text, false),
+                _ => escape(text),
+            };
+            reader.emit(out, Run { text: shown, ..style.clone() });
+            text.clear();
+        };
+        for n in r.children().filter(|n| n.is_element()) {
+            match (n.tag_name().namespace(), n.tag_name().name()) {
+                (Some(NS_W), "t") => {
+                    let t = n.text().unwrap_or("");
+                    if symbol_font {
+                        text.extend(t.chars().map(symbol));
+                    } else {
+                        text.push_str(t);
+                    }
+                }
+                (Some(NS_W), "tab") | (Some(NS_W), "ptab") => text.push(' '),
+                (Some(NS_W), "noBreakHyphen") => text.push('-'),
+                (Some(NS_W), "sym") => {
+                    let code = attr(n, "char").and_then(|c| u32::from_str_radix(c, 16).ok()).unwrap_or(0);
+                    let code = if code >= 0xF000 { code - 0xF000 } else { code };
+                    if let Some(c) = char::from_u32(code) {
+                        text.push(if attr(n, "font").is_some_and(|f| f.eq_ignore_ascii_case("symbol")) {
+                            symbol(c)
+                        } else {
+                            c
+                        });
+                    }
+                }
+                (Some(NS_W), "br") => match attr(n, "type") {
+                    Some("page") => out.page_break = true,
+                    Some("column") => {}
+                    _ => {
+                        flush(self, out, &mut text);
+                        self.emit(out, Run::plain("\n"));
+                    }
+                },
+                (Some(NS_W), "cr") => {
+                    flush(self, out, &mut text);
+                    self.emit(out, Run::plain("\n"));
+                }
+                (Some(NS_W), "lastRenderedPageBreak") => {}
+                (Some(NS_W), "fldChar") => {
+                    flush(self, out, &mut text);
+                    match attr(n, "fldCharType") {
+                        Some("begin") => self.fields.push(Field::default()),
+                        Some("separate") => {
+                            if let Some(field) = self.fields.last_mut() {
+                                field.showing = true;
+                            }
+                        }
+                        Some("end") => self.end_field(out),
+                        _ => {}
+                    }
+                }
+                (Some(NS_W), "instrText") => {
+                    if let Some(field) = self.fields.last_mut() {
+                        if !field.showing {
+                            field.instruction.push_str(n.text().unwrap_or(""));
+                        }
+                    }
+                }
+                (Some(NS_W), "footnoteReference") | (Some(NS_W), "endnoteReference") => {
+                    flush(self, out, &mut text);
+                    let id = attr(n, "id").unwrap_or("");
+                    let endnote = n.tag_name().name() == "endnoteReference";
+                    if endnote {
+                        self.once("endnotes", "endnotes are footnotes in decker");
+                    }
+                    let note = if endnote { self.endnotes.get(id) } else { self.footnotes.get(id) };
+                    if let Some(note) = note.cloned() {
+                        self.emit(out, Run::plain(format!("^[{note}]")));
+                    }
+                }
+                (Some(NS_W), "drawing") => {
+                    flush(self, out, &mut text);
+                    self.drawing(n, out);
+                }
+                (Some(NS_W), "pict") | (Some(NS_W), "object") => {
+                    flush(self, out, &mut text);
+                    self.vml(n, out);
+                }
+                (Some(NS_M), "oMath") => {
+                    flush(self, out, &mut text);
+                    let formula = Converter::formula(n);
+                    let formula = self.checked(&formula);
+                    self.emit(out, Run::plain(format!("${formula}$")));
+                }
+                _ => {}
+            }
+        }
+        flush(self, out, &mut text);
+        // Text boxes in a drawing of this run.
+        for content in r.descendants().filter(|n| n.has_tag_name((NS_W, "txbxContent"))) {
+            for p in content.children().filter(|n| n.has_tag_name((NS_W, "p"))) {
+                let mut inner = Inline::default();
+                self.inline(p, &mut inner);
+                let text = inner.text();
+                if !text.trim().is_empty() {
+                    out.boxes.push(text.trim().to_string());
+                }
+            }
+        }
+    }
+
+    /// Ends the innermost field: what it shows goes in the text, as it is
+    /// or as what its instruction stands for.
+    fn end_field(&mut self, out: &mut Inline) {
+        let Some(field) = self.fields.pop() else { return };
+        let instruction = field.instruction.trim().to_string();
+        let word = instruction.split_whitespace().next().unwrap_or("").to_uppercase();
+        let shown: String = field.shown.iter().map(|r| r.text.as_str()).collect();
+        let runs: Vec<Run> = match word.as_str() {
+            "REF" => {
+                let target = instruction.split_whitespace().nth(1).unwrap_or("").to_string();
+                vec![Run::plain(format!("{OPEN}R{target}{SHOWN}{shown}{CLOSE}"))]
+            }
+            "ADDIN" if instruction.contains("CSL_CITATION") => match cite::csl_citation(&instruction) {
+                Some(items) => {
+                    let mut text = String::new();
+                    for item in items {
+                        let id = item.get("id").map(|v| v.to_string()).unwrap_or_default();
+                        let key = match self.work_keys.get(&id) {
+                            Some(key) => key.clone(),
+                            None => {
+                                let taken: Vec<String> = self.works.iter().map(|(k, _)| k.clone()).collect();
+                                let key = cite::key(&item, &taken);
+                                self.works.push((key.clone(), cite::bibtex(&item, &key)));
+                                if !id.is_empty() {
+                                    self.work_keys.insert(id, key.clone());
+                                }
+                                key
+                            }
+                        };
+                        text.push_str(&format!("{OPEN}C{key}{CLOSE}"));
+                    }
+                    vec![Run::plain(text)]
+                }
+                None => field.shown,
+            },
+            "ADDIN" if instruction.contains("EN.CITE") => {
+                self.once(
+                    "endnote",
+                    "citations of EndNote stay as their text: export them from EndNote as BibTeX to cite them",
+                );
+                field.shown
+            }
+            "CITATION" => {
+                self.once("word citations", "citations of Word's own manager stay as their text");
+                field.shown
+            }
+            "TOC" | "BIBLIOGRAPHY" => vec![],
+            "ADDIN" if instruction.contains("BIBL") || instruction.contains("BIBLIOGRAPHY") => vec![],
+            _ => field.shown,
+        };
+        for run in runs {
+            self.emit(out, run);
+        }
+    }
+
+    /// The picture of a DrawingML drawing, with its width.
+    fn drawing(&mut self, drawing: Node, out: &mut Inline) {
+        let blip = drawing.descendants().find(|n| n.has_tag_name((NS_A, "blip")));
+        let id = blip.and_then(|b| b.attribute((NS_R, "embed")).or_else(|| b.attribute((NS_R, "link"))));
+        let Some(part) = id.and_then(|id| self.relationships.get(id)).cloned() else {
+            if drawing.descendants().any(|n| n.tag_name().name() == "chart") {
+                self.once("charts", "charts are left out: decker cannot read them (paste them as pictures)");
+            } else if drawing.descendants().any(|n| n.tag_name().name() == "relIds") {
+                self.once("smartart", "SmartArt is left out: decker cannot read it");
+            }
+            return;
+        };
+        let width = drawing
+            .descendants()
+            .find(|n| n.has_tag_name((NS_WP, "extent")))
+            .and_then(|e| e.attribute("cx"))
+            .and_then(|cx| cx.parse::<f64>().ok())
+            .map(|cx| cx / EMU_PER_PT)
+            .unwrap_or(self.text_width * 0.8);
+        let description = drawing
+            .descendants()
+            .find(|n| n.has_tag_name((NS_WP, "docPr")))
+            .and_then(|d| d.attribute("descr"))
+            .unwrap_or("")
+            .to_string();
+        out.pictures.push((part, width, description));
+    }
+
+    /// A picture of the older VML kind.
+    fn vml(&mut self, node: Node, out: &mut Inline) {
+        let Some(data) = node.descendants().find(|n| n.has_tag_name((NS_V, "imagedata"))) else { return };
+        let Some(part) = data.attribute((NS_R, "id")).and_then(|id| self.relationships.get(id)).cloned() else {
+            return;
+        };
+        let width = node
+            .descendants()
+            .find(|n| n.has_tag_name((NS_V, "shape")))
+            .and_then(|s| s.attribute("style"))
+            .and_then(|style| style.split(';').find_map(|p| p.trim().strip_prefix("width:")))
+            .and_then(|w| w.trim().strip_suffix("pt").and_then(|v| v.parse::<f64>().ok()))
+            .unwrap_or(self.text_width * 0.8);
+        if node.has_tag_name((NS_W, "object")) {
+            self.once("objects", "embedded objects (old equations, OLE) are read as their pictures");
+        }
+        out.pictures.push((part, width, String::new()));
+    }
+
+    // ----- the end -----
+
+    fn finish(&mut self) {
+        // Headings: numbered when Word or the author numbers them.
+        let numbered_somewhere = self.headings.iter().any(|(_, word, hand)| *word || *hand);
+        self.paper.layout.heading_numbers = numbered_somewhere;
+        if numbered_somewhere {
+            let unnumbered: HashSet<u64> =
+                self.headings.iter().filter(|(_, w, h)| !w && !h).map(|(id, _, _)| *id).collect();
+            for block in &mut self.paper.blocks {
+                let id = block.id;
+                if let BlockKind::Heading { numbered, appendix, .. } = &mut block.kind {
+                    *numbered = !unnumbered.contains(&id) || *appendix;
+                }
+            }
+        } else {
+            for block in &mut self.paper.blocks {
+                if let BlockKind::Heading { numbered, .. } = &mut block.kind {
+                    *numbered = true;
+                }
+            }
+        }
+
+        // Labels for what the text refers to, and for the bookmarks of decker's export.
+        let mut referred: HashSet<String> = HashSet::new();
+        for block in &self.paper.blocks {
+            for text in block_texts(&block.kind) {
+                let mut rest = text;
+                while let Some(at) = rest.find(OPEN) {
+                    let after = &rest[at + OPEN.len_utf8()..];
+                    if let Some(name) = after.strip_prefix('R') {
+                        let end = name.find(SHOWN).unwrap_or(name.len());
+                        referred.insert(name[..end].to_string());
+                    }
+                    rest = after;
+                }
+            }
+        }
+        let mut labels: HashMap<String, String> = HashMap::new();
+        let mut used: HashSet<String> = HashSet::new();
+        let mut names: Vec<(String, u64)> = self.bookmarks.iter().map(|(b, id)| (b.clone(), *id)).collect();
+        names.sort_by_key(|(b, id)| (*id, b.clone()));
+        let mut counts: HashMap<&str, usize> = HashMap::new();
+        for (bookmark, id) in names {
+            let own = own_label(&bookmark);
+            if own.is_none() && !referred.contains(&bookmark) {
+                continue;
+            }
+            let Some(block) = self.paper.blocks.iter_mut().find(|b| b.id == id) else { continue };
+            let prefix = match &block.kind {
+                BlockKind::Heading { .. } => "sec",
+                BlockKind::Equation { .. } => "eq",
+                BlockKind::Figure { .. } => "fig",
+                BlockKind::Table { .. } => "tab",
+                _ => continue,
+            };
+            let existing = block.label().to_string();
+            let label = if !existing.is_empty() {
+                existing
+            } else {
+                let mut label = own.unwrap_or_else(|| {
+                    let n = counts.entry(prefix).or_insert(0);
+                    *n += 1;
+                    format!("{prefix}:{n}")
+                });
+                while used.contains(&label) {
+                    label.push('x');
+                }
+                match &mut block.kind {
+                    BlockKind::Heading { label: l, .. }
+                    | BlockKind::Equation { label: l, .. }
+                    | BlockKind::Figure { label: l, .. }
+                    | BlockKind::Table { label: l, .. } => *l = label.clone(),
+                    _ => {}
+                }
+                label
+            };
+            // An equation referred to needs its number.
+            if let BlockKind::Equation { numbered, .. } = &mut block.kind {
+                *numbered = true;
+            }
+            used.insert(label.clone());
+            labels.insert(bookmark, label);
+        }
+
+        // The bibliography: the works of a reference manager, or the list typed as text.
+        let mut keys: Vec<String> = vec![];
+        let mut bib = String::new();
+        for (key, entry) in &self.works {
+            keys.push(key.clone());
+            bib.push_str(entry);
+            bib.push('\n');
+        }
+        let typed = std::mem::take(&mut self.typed_references);
+        let numbered_list = !typed.is_empty() && self.works.is_empty();
+        if numbered_list {
+            for (key, text) in &typed {
+                keys.push(key.clone());
+                let text = text.replace(['{', '}'], "");
+                bib.push_str(&format!("@misc{{{key},\n  note = {{{text}}},\n}}\n\n"));
+            }
+            self.warn("the references typed in the document are kept as they are printed, in typst/references.bib: their authors, titles and years are not told apart".into());
+        }
+        if !bib.is_empty() {
+            self.files.push(("typst/references.bib".into(), bib.into_bytes()));
+            // Numbers, as most documents typed in Word cite.
+            self.paper.bibliography = Some(Bibliography { file: "references.bib".into(), style: "ieee".into() });
+        }
+
+        // The texts: references, citations.
+        let numbers: HashMap<String, String> =
+            typed.iter().filter_map(|(k, _)| k.strip_prefix("ref").map(|n| (n.to_string(), k.clone()))).collect();
+        let kinds: HashMap<String, &'static str> = self
+            .paper
+            .blocks
+            .iter()
+            .filter(|b| !b.label().is_empty())
+            .map(|b| {
+                let kind = match &b.kind {
+                    BlockKind::Equation { .. } => "eq",
+                    _ => "other",
+                };
+                (b.label().to_string(), kind)
+            })
+            .collect();
+        let fix = |text: &str| -> String {
+            let text = resolve(text, &labels, &kinds);
+            if numbered_list {
+                numbered_citations(&text, &numbers)
+            } else {
+                text
+            }
+        };
+        for block in &mut self.paper.blocks {
+            match &mut block.kind {
+                BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => fix_runs(runs, &fix),
+                BlockKind::Paragraph(p) => fix_runs(&mut p.runs, &fix),
+                BlockKind::Figure { caption, .. } => fix_runs(caption, &fix),
+                BlockKind::Table { rows, caption, .. } => {
+                    fix_runs(caption, &fix);
+                    for cell in rows.iter_mut().flatten() {
+                        fix_runs(cell, &fix);
+                    }
+                }
+                _ => {}
+            }
+        }
+        let meta = &mut self.paper.meta;
+        meta.abstract_text = fix(&meta.abstract_text);
+        if meta.title.is_empty() {
+            if let Some(title) = core_title(self.package) {
+                meta.title = title;
+            }
+        }
+        if self.paper.blocks.is_empty() {
+            self.paper.paragraph("");
+        }
+    }
+}
+
+/// The texts of a block where references may be.
+fn block_texts(kind: &BlockKind) -> Vec<&str> {
+    match kind {
+        BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => {
+            runs.iter().map(|r| r.text.as_str()).collect()
+        }
+        BlockKind::Paragraph(p) => p.runs.iter().map(|r| r.text.as_str()).collect(),
+        BlockKind::Figure { caption, .. } => caption.iter().map(|r| r.text.as_str()).collect(),
+        BlockKind::Table { rows, caption, .. } => {
+            caption.iter().chain(rows.iter().flatten().flatten()).map(|r| r.text.as_str()).collect()
+        }
+        _ => vec![],
+    }
+}
+
+fn fix_runs(runs: &mut [Run], fix: &dyn Fn(&str) -> String) {
+    for run in runs.iter_mut() {
+        if run.text.contains(OPEN) || run.text.contains('[') {
+            run.text = fix(&run.text);
+        }
+    }
+}
+
+/// The label decker's Word export gave a bookmark (`_Ref3_eq_dispersion`
+/// is `eq:dispersion`).
+fn own_label(bookmark: &str) -> Option<String> {
+    let rest = bookmark.strip_prefix("_Ref")?;
+    let at = rest.find('_')?;
+    if !rest[..at].chars().all(|c| c.is_ascii_digit()) || at == 0 {
+        return None;
+    }
+    let name = &rest[at + 1..];
+    if name.is_empty() {
+        return None;
+    }
+    for prefix in ["eq", "fig", "tab", "sec"] {
+        if let Some(after) = name.strip_prefix(prefix).and_then(|r| r.strip_prefix('_')) {
+            return Some(format!("{prefix}:{after}"));
+        }
+    }
+    Some(name.to_string())
+}
+
+/// The words that name what a reference points to, which Typst writes
+/// itself (`Figure 2`): left out before a reference.
+const DESIGNATORS: &[&str] = &[
+    "section",
+    "sections",
+    "sect.",
+    "sec.",
+    "§",
+    "equation",
+    "equations",
+    "eq.",
+    "eqs.",
+    "eqn.",
+    "figure",
+    "figures",
+    "fig.",
+    "figs.",
+    "table",
+    "tables",
+    "tab.",
+    "appendix",
+    "chapter",
+    "abschnitt",
+    "gleichung",
+    "abbildung",
+    "abb.",
+    "tabelle",
+    "anhang",
+    "équation",
+    "tableau",
+    "annexe",
+    "sección",
+    "ecuación",
+    "figura",
+    "tabla",
+    "apéndice",
+];
+
+/// A text with its references and citations written as `@name`.
+fn resolve(text: &str, labels: &HashMap<String, String>, kinds: &HashMap<String, &str>) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find(OPEN) {
+        let before = &rest[..at];
+        let after = &rest[at + OPEN.len_utf8()..];
+        let Some(end) = after.find(CLOSE) else { break };
+        let inner = &after[..end];
+        rest = &after[end + CLOSE.len_utf8()..];
+        if let Some(key) = inner.strip_prefix('C') {
+            out.push_str(before);
+            out.push_str(&format!("{OPEN}@{key}{CLOSE}"));
+            continue;
+        }
+        let inner = &inner[1..];
+        let (name, shown) = inner.split_once(SHOWN).unwrap_or((inner, ""));
+        match labels.get(name) {
+            Some(label) => {
+                // "see Figure 2": the word goes, Typst writes it.
+                let mut before = before.to_string();
+                let trimmed = before.trim_end_matches([' ', '\u{a0}']);
+                let lower = trimmed.to_lowercase();
+                if let Some(word) = DESIGNATORS.iter().find(|w| lower.ends_with(*w)) {
+                    let cut = trimmed.len() - word.len();
+                    let boundary = cut == 0 || !trimmed[..cut].chars().last().is_some_and(char::is_alphanumeric);
+                    if boundary {
+                        before.truncate(cut);
+                    }
+                }
+                // "(3)": an equation's parentheses are Typst's too.
+                let equation = kinds.get(label) == Some(&"eq");
+                if equation && before.ends_with('(') && rest.starts_with(')') {
+                    before.pop();
+                    rest = &rest[1..];
+                }
+                out.push_str(&before);
+                out.push('@');
+                out.push_str(label);
+                // A letter after a reference would lengthen its name.
+                if rest.starts_with(|c: char| c.is_alphanumeric() || c == '_' || c == ':') {
+                    out.push('\u{200B}');
+                }
+            }
+            None => {
+                out.push_str(before);
+                out.push_str(&escape(shown));
+            }
+        }
+    }
+    out.push_str(rest);
+    citations(&out)
+}
+
+/// Citations next to each other, with what Word wrote around them
+/// (`[1, 2]`, `(Lovelace, 1843; Fourier, 1822)`), as `@a @b`.
+fn citations(text: &str) -> String {
+    let marked = |s: &str| s.starts_with(OPEN) && s[OPEN.len_utf8()..].starts_with('@');
+    let mut out = String::new();
+    let chars: Vec<(usize, char)> = text.char_indices().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        let (at, c) = chars[i];
+        if c == OPEN && marked(&text[at..]) {
+            // A group: citations separated by commas, semicolons or spaces.
+            let mut keys = vec![];
+            let mut k = i;
+            loop {
+                let (p, _) = chars[k];
+                let Some(end) = text[p..].find(CLOSE) else { break };
+                keys.push(text[p + OPEN.len_utf8() + 1..p + end].to_string());
+                k = chars.iter().position(|(q, _)| *q == p + end + CLOSE.len_utf8()).unwrap_or(chars.len());
+                let mut j = k;
+                while j < chars.len() && matches!(chars[j].1, ',' | ';' | ' ' | '\u{a0}') {
+                    j += 1;
+                }
+                if j < chars.len() && chars[j].1 == OPEN && marked(&text[chars[j].0..]) {
+                    k = j;
+                    continue;
+                }
+                break;
+            }
+            // The brackets around the group are Typst's to write.
+            let trimmed = out.trim_end_matches(' ').len();
+            if out[..trimmed].ends_with(['[', '(']) && k < chars.len() && matches!(chars[k].1, ']' | ')') {
+                out.truncate(trimmed - 1);
+                if !out.is_empty() && !out.ends_with(' ') {
+                    out.push(' ');
+                }
+                k += 1;
+            }
+            out.push_str(&keys.iter().map(|key| format!("@{key}")).collect::<Vec<_>>().join(" "));
+            if k < chars.len() && (chars[k].1.is_alphanumeric() || chars[k].1 == '_') {
+                out.push('\u{200B}');
+            }
+            i = k;
+            continue;
+        }
+        out.push(c);
+        i += 1;
+    }
+    out
+}
+
+/// `[1]`, `[1, 3]`, `[2–4]` as citations of the numbered references.
+fn numbered_citations(text: &str, numbers: &HashMap<String, String>) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find('[') {
+        out.push_str(&rest[..at]);
+        let after = &rest[at + 1..];
+        let Some(end) = after.find(']') else {
+            out.push('[');
+            rest = after;
+            continue;
+        };
+        let inside = &after[..end];
+        let mut keys = vec![];
+        let mut ok = !inside.trim().is_empty();
+        for part in inside.split([',', ';']) {
+            let part = part.trim();
+            let range: Vec<&str> = part.split(['–', '-', '—']).map(str::trim).collect();
+            match range.as_slice() {
+                [one] => match numbers.get(*one) {
+                    Some(key) => keys.push(key.clone()),
+                    None => ok = false,
+                },
+                [from, to] => match (from.parse::<usize>(), to.parse::<usize>()) {
+                    (Ok(a), Ok(b)) if a <= b && b - a < 50 => {
+                        for n in a..=b {
+                            match numbers.get(&n.to_string()) {
+                                Some(key) => keys.push(key.clone()),
+                                None => ok = false,
+                            }
+                        }
+                    }
+                    _ => ok = false,
+                },
+                _ => ok = false,
+            }
+        }
+        if ok {
+            out.push_str(&keys.iter().map(|k| format!("@{k}")).collect::<Vec<_>>().join(" "));
+        } else {
+            out.push('[');
+            out.push_str(inside);
+            out.push(']');
+        }
+        rest = &after[end + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Text from Word, written for the document: a dollar is not a formula.
+fn escape(text: &str) -> String {
+    text.replace('$', "$dollar$")
+}
+
+/// A superscript or a subscript: Unicode's characters where they all
+/// have one, else a formula.
+fn script_text(text: &str, up: bool) -> String {
+    const UP: (&str, &str) = ("0123456789+-=()ni", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ");
+    const DOWN: (&str, &str) = ("0123456789+-=()", "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎");
+    let (from, to) = if up { UP } else { DOWN };
+    let mapped: Option<String> =
+        text.chars().map(|c| from.chars().position(|f| f == c).and_then(|i| to.chars().nth(i))).collect();
+    match mapped {
+        Some(s) if !text.trim().is_empty() => s,
+        _ => {
+            let quoted = text.replace('\\', "\\\\").replace('"', "\\\"");
+            format!("$\"\"{}\"{quoted}\"$", if up { "^" } else { "_" })
+        }
+    }
+}
+
+/// A character of the Symbol font, as Unicode.
+fn symbol(c: char) -> char {
+    const FROM: &str = "abgdezhqiklmnxoprstuvwcyjfABGDEZHQIKLMNXOPRSTUWCYF";
+    const TO: &str = "αβγδεζηθικλμνξοπρστυϖωχψϕφΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΩΧΨΦ";
+    match FROM.chars().position(|f| f == c) {
+        Some(i) => TO.chars().nth(i).unwrap_or(c),
+        None => c,
+    }
+}
+
+/// Runs of the same style as one.
+fn merge(runs: Vec<Run>) -> Vec<Run> {
+    let mut out: Vec<Run> = vec![];
+    for run in runs {
+        if run.text.is_empty() {
+            continue;
+        }
+        match out.last_mut() {
+            Some(last)
+                if last.bold == run.bold
+                    && last.italic == run.italic
+                    && last.color == run.color
+                    && last.size == run.size
+                    && last.font == run.font
+                    && last.math == run.math =>
+            {
+                last.text.push_str(&run.text)
+            }
+            _ => out.push(run),
+        }
+    }
+    out
+}
+
+/// Runs without the spaces at their ends, nor the marks of references
+/// still unresolved (they are resolved in `finish`).
+fn strip_runs(mut runs: Vec<Run>) -> Vec<Run> {
+    if let Some(first) = runs.first_mut() {
+        first.text = first.text.trim_start().to_string();
+    }
+    if let Some(last) = runs.last_mut() {
+        last.text = last.text.trim_end().to_string();
+    }
+    runs.retain(|r| !r.text.is_empty());
+    runs
+}
+
+/// `Figure 2: ` or `Table 1. ` at the start of a caption: Typst writes it.
+fn strip_caption_name(mut runs: Vec<Run>) -> Vec<Run> {
+    let text: String = runs.iter().map(|r| r.text.as_str()).collect();
+    let trimmed = text.trim_start();
+    let lead = text.len() - trimmed.len();
+    let word_end = trimmed.find(|c: char| c.is_whitespace() || c == '\u{a0}').unwrap_or(0);
+    if word_end == 0 {
+        return runs;
+    }
+    let after_word = trimmed[word_end..].trim_start_matches([' ', '\u{a0}']);
+    let number_end =
+        after_word.find(|c: char| !(c.is_ascii_alphanumeric() || c == '.' || c == '-')).unwrap_or(after_word.len());
+    let number = after_word[..number_end].trim_end_matches('.');
+    if number.is_empty()
+        || !number.chars().any(|c| c.is_ascii_digit())
+            && !(number.len() == 1 && number.chars().all(|c| c.is_ascii_uppercase()))
+    {
+        return runs;
+    }
+    let rest = &after_word[number_end..];
+    let rest = rest.trim_start_matches([' ', '\u{a0}', ':', '.', '–', '—', '-', '|']);
+    let mut cut = lead + (trimmed.len() - rest.len());
+    for run in runs.iter_mut() {
+        let len = run.text.len();
+        if cut >= len {
+            run.text.clear();
+            cut -= len;
+        } else {
+            run.text = run.text[cut..].to_string();
+            break;
+        }
+    }
+    runs.retain(|r| !r.text.is_empty());
+    runs
+}
+
+/// The text of runs, its styles left out (for the title block).
+fn runs_text(runs: &[Run]) -> String {
+    runs.iter().map(|r| r.text.as_str()).collect::<String>()
+}
+
+/// Text as one line.
+fn plain(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// `(1)`, `(2.3)`, `(A.1)`: the number of an equation.
+fn is_number(text: &str) -> bool {
+    let text = text.trim();
+    let Some(inner) = text.strip_prefix('(').and_then(|t| t.strip_suffix(')')) else { return false };
+    !inner.is_empty() && inner.len() < 12 && inner.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
+}
+
+/// A heading's number typed by hand (`2.1 Method`, `3. Results`): the
+/// title without it.
+fn strip_number(text: &str) -> Option<String> {
+    let end = text.find(|c: char| !(c.is_ascii_digit() || c == '.')).unwrap_or(text.len());
+    let number = &text[..end];
+    if number.is_empty() || !number.starts_with(|c: char| c.is_ascii_digit()) {
+        return None;
+    }
+    // A year is not a number of a section.
+    if !number.contains('.') && number.parse::<u32>().map_or(true, |n| n > 99) {
+        return None;
+    }
+    let rest = &text[end..];
+    if !rest.starts_with([' ', '\u{a0}', '\t']) {
+        return None;
+    }
+    let rest = rest.trim();
+    (!rest.is_empty()).then(|| rest.to_string())
+}
+
+/// The texts of a paragraph, with whether each is superscript.
+fn scripted_text(p: Node) -> Vec<(String, bool)> {
+    let mut out: Vec<(String, bool)> = vec![];
+    for r in p.descendants().filter(|n| n.has_tag_name((NS_W, "r"))) {
+        let superscript = child(r, "rPr")
+            .and_then(|p| child(p, "vertAlign"))
+            .and_then(|n| attr(n, "val"))
+            .is_some_and(|v| v == "superscript");
+        let text: String = r.children().filter(|n| n.has_tag_name((NS_W, "t"))).filter_map(|n| n.text()).collect();
+        if text.is_empty() {
+            continue;
+        }
+        match out.last_mut() {
+            Some((last, s)) if *s == superscript => last.push_str(&text),
+            _ => out.push((text, superscript)),
+        }
+    }
+    out
+}
+
+/// The title in the document's properties.
+fn core_title(package: &Package) -> Option<String> {
+    let xml = package.xml("docProps/core.xml").ok()?;
+    let doc = Document::parse(&xml).ok()?;
+    let title = doc.descendants().find(|n| n.tag_name().name() == "title")?.text()?.trim().to_string();
+    (!title.is_empty()).then_some(title)
+}
+
+fn num_pr(node: Node) -> Option<(String, u8)> {
+    let id = child(node, "numId").and_then(|n| attr(n, "val"))?.to_string();
+    let level = child(node, "ilvl").and_then(|n| attr(n, "val")).and_then(|v| v.parse().ok()).unwrap_or(0);
+    Some((id, level))
+}
+
+fn child<'a, 'i>(node: Node<'a, 'i>, name: &str) -> Option<Node<'a, 'i>> {
+    node.children().find(|c| c.has_tag_name((NS_W, name)))
+}
+
+/// A `w:` attribute.
+fn attr<'a>(node: Node<'a, '_>, name: &str) -> Option<&'a str> {
+    node.attribute((NS_W, name)).or_else(|| node.attribute(name))
+}
+
+const REFERENCE_TITLES: &[&str] = &[
+    "references",
+    "reference",
+    "bibliography",
+    "literature",
+    "literature cited",
+    "works cited",
+    "references cited",
+    "références",
+    "références bibliographiques",
+    "bibliographie",
+    "literatur",
+    "literaturverzeichnis",
+    "referencias",
+    "bibliografía",
+    "riferimenti",
+    "bibliografia",
+];
+
+const APPENDIX_WORDS: &[&str] = &["appendix", "annexe", "anhang", "apéndice", "appendice", "annex"];
+
+const KEYWORD_WORDS: &[&str] = &[
+    "keywords",
+    "key words",
+    "key-words",
+    "index terms",
+    "mots-clés",
+    "mots clés",
+    "mots-clefs",
+    "schlüsselwörter",
+    "schlagwörter",
+    "palabras clave",
+];
+
+#[cfg(test)]
+mod tests;

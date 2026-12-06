@@ -1,0 +1,232 @@
+//! The Word import, on decker's own Word export and on documents as Word
+//! writes them.
+
+use std::io::Write;
+
+use deck_core::paper::markdown::to_markdown;
+
+use super::*;
+use crate::paper_docx::export_docx;
+use crate::paper_latex::tests::{everything, folders};
+
+/// decker's Word export of the document with everything, read back.
+fn round_trip(name: &str) -> (DocxImport, String) {
+    let (dir, out) = folders(&format!("docx-in-{name}"));
+    let file = out.with_extension("docx");
+    export_docx(&everything("article"), &dir, &file).unwrap();
+    let import = read_docx(&file).unwrap();
+    let markdown = to_markdown(&import.paper);
+    std::fs::remove_dir_all(out.parent().unwrap()).unwrap();
+    (import, markdown)
+}
+
+fn in_order(text: &str, parts: &[&str]) {
+    let mut at = 0;
+    for part in parts {
+        match text[at..].find(part) {
+            Some(i) => at += i + part.len(),
+            None => panic!("{part:?} is missing, or out of order, in\n{text}"),
+        }
+    }
+}
+
+#[test]
+fn decker_s_word_export_comes_back() {
+    let (import, markdown) = round_trip("own");
+    let meta = &import.paper.meta;
+    assert_eq!(meta.title, "Costs & benefits of 100% wave_tanks");
+    let names: Vec<&str> = meta.authors.iter().map(|a| a.name.as_str()).collect();
+    assert_eq!(names, ["Jean-Pierre O'Neil", "Ada Lovelace", "Joseph Fourier"]);
+    assert_eq!(meta.authors[0].affiliations, [0, 1]);
+    assert!(meta.authors[0].corresponding);
+    assert_eq!(meta.authors[0].email, "jp_oneil@example.org");
+    assert_eq!(meta.affiliations[1], "Institute #2");
+    assert_eq!(meta.date, "June 2026");
+    assert_eq!(meta.keywords, ["waves", "R&D"]);
+    assert!(meta.abstract_text.contains("@smith2020"), "{}", meta.abstract_text);
+    in_order(
+        &markdown,
+        &[
+            "# Introduction {#sec:intro}",
+            // The key of a citation is its bookmark's, which has no colon.
+            "See @sec:intro, @eq:energy, @fig:tank and @tab:data; cited in @smith2020 @doe_book_1.",
+            "## Lists & more",
+            "- first",
+            "  1. sub one",
+            "E = m c^2",
+            "{#eq:energy}",
+            "![The tank, 50% full.](assets/image1.png){#fig:tank width=80%}",
+            "{#tab:data}",
+            "# Acknowledgements",
+            "Thanks.",
+        ],
+    );
+    assert!(import.files.iter().any(|(f, _)| f.ends_with(".png")), "the picture is kept");
+    let bib = import.files.iter().find(|(f, _)| f == "typst/references.bib").expect("a bibliography");
+    let bib = String::from_utf8(bib.1.clone()).unwrap();
+    let keys = deck_core::cite::bib_keys(&bib);
+    assert!(keys.contains(&"smith2020".to_string()), "{bib}");
+}
+
+/// A Word package from the body of its document, with styles and
+/// numbering as Word writes them.
+fn docx(name: &str, body: &str, extra: &[(&str, &str)]) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("decker-docx-in-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("in.docx");
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+    let options = zip::write::SimpleFileOptions::default();
+    let document = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="{NS_W}" xmlns:m="{NS_M}" xmlns:r="{NS_R}" xmlns:wp="{NS_WP}" xmlns:a="{NS_A}"><w:body>{body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1134" w:bottom="1440" w:left="1134"/><w:cols w:num="2" w:space="567"/></w:sectPr></w:body></w:document>"#
+    );
+    let styles = format!(
+        r#"<w:styles xmlns:w="{NS_W}"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Cambria"/><w:sz w:val="22"/><w:lang w:val="fr-FR"/></w:rPr></w:rPrDefault></w:docDefaults>
+<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr><w:outlineLvl w:val="0"/></w:pPr></w:style>
+<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Heading1"/><w:pPr><w:numPr><w:numId w:val="1"/><w:ilvl w:val="1"/></w:numPr><w:outlineLvl w:val="1"/></w:pPr></w:style>
+<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/></w:style>
+<w:style w:type="paragraph" w:styleId="Caption"><w:name w:val="caption"/></w:style>
+<w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/></w:style></w:styles>"#
+    );
+    let numbering = format!(
+        r#"<w:numbering xmlns:w="{NS_W}"><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/></w:lvl><w:lvl w:ilvl="1"><w:numFmt w:val="decimal"/></w:lvl></w:abstractNum><w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num></w:numbering>"#
+    );
+    let rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/></Relationships>"#;
+    let mut parts = vec![
+        ("word/document.xml", document),
+        ("word/styles.xml", styles),
+        ("word/numbering.xml", numbering),
+        ("word/_rels/document.xml.rels", rels.to_string()),
+    ];
+    for (name, text) in extra {
+        parts.push((name, text.to_string()));
+    }
+    for (name, text) in parts {
+        zip.start_file(name, options).unwrap();
+        zip.write_all(text.as_bytes()).unwrap();
+    }
+    zip.start_file("word/media/image1.png", options).unwrap();
+    zip.write_all(b"\x89PNG\r\n\x1a\n").unwrap();
+    zip.finish().unwrap();
+    path
+}
+
+fn p(style: &str, inner: &str) -> String {
+    let style = if style.is_empty() { String::new() } else { format!(r#"<w:pPr><w:pStyle w:val="{style}"/></w:pPr>"#) };
+    format!("<w:p>{style}{inner}</w:p>")
+}
+
+fn r(text: &str) -> String {
+    format!(r#"<w:r><w:t xml:space="preserve">{text}</w:t></w:r>"#)
+}
+
+#[test]
+fn a_document_as_word_writes_it() {
+    let picture = r#"<w:r><w:drawing><wp:inline><wp:extent cx="2286000" cy="1143000"/><wp:docPr id="1" name="Picture 1"/><a:graphic><a:graphicData><a:blip r:embed="rId9"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"#;
+    let field = |instruction: &str, shown: &str| {
+        format!(
+            r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> {instruction} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{}<w:r><w:fldChar w:fldCharType="end"/></w:r>"#,
+            r(shown)
+        )
+    };
+    let zotero = r#"ADDIN ZOTERO_ITEM CSL_CITATION {&quot;citationItems&quot;:[{&quot;id&quot;:3,&quot;itemData&quot;:{&quot;id&quot;:3,&quot;type&quot;:&quot;book&quot;,&quot;title&quot;:&quot;Th&#233;orie&quot;,&quot;author&quot;:[{&quot;family&quot;:&quot;Fourier&quot;,&quot;given&quot;:&quot;Joseph&quot;}],&quot;issued&quot;:{&quot;date-parts&quot;:[[1822]]}}}]}"#;
+    let formula = r#"<m:oMathPara><m:oMath><m:r><m:t>E=m</m:t></m:r><m:sSup><m:e><m:r><m:t>c</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup></m:oMath></m:oMathPara>"#;
+    let body = [
+        p("Title", &r("Waves in a tank")),
+        p("", &r("Abstract. We measure waves.")),
+        p("", &r("Keywords: waves; tanks")),
+        p("Heading1", &format!(r#"<w:bookmarkStart w:id="1" w:name="_Ref100"/>{}<w:bookmarkEnd w:id="1"/>"#, r("Method"))),
+        p(
+            "",
+            &format!(
+                "{}{}{}{}{}{}<w:r><w:footnoteReference w:id=\"2\"/></w:r>{}",
+                r("As in Section "),
+                field("REF _Ref100 \\h", "1"),
+                r(" and Figure "),
+                field("REF _Ref200 \\h", "1"),
+                r(", see "),
+                field(zotero, "(Fourier, 1822)"),
+                r(" at 5$ a litre."),
+            ),
+        ),
+        format!(r#"<w:p>{formula}<w:r><w:tab/><w:t>(1)</w:t></w:r></w:p>"#),
+        p("", picture),
+        p("Caption", &format!(r#"<w:bookmarkStart w:id="2" w:name="_Ref200"/>{}<w:bookmarkEnd w:id="2"/>"#, r("Figure 1: The tank."))),
+        format!(r#"<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr></w:pPr>{}</w:p>"#, r("a point")),
+        p("Heading2", &r("Results")),
+        r#"<w:tbl><w:tr><w:trPr><w:tblHeader/></w:trPr><w:tc><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>x</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>y</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:p><w:r><w:t>1</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>2</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#.to_string(),
+        p("Heading1", &r("References")),
+        p("", &r("[1] A. Smith, Waves, 2020.")),
+    ]
+    .concat();
+    let footnotes = format!(
+        r#"<w:footnotes xmlns:w="{NS_W}"><w:footnote w:type="separator" w:id="0"><w:p/></w:footnote><w:footnote w:id="2"><w:p><w:r><w:footnoteRef/></w:r>{}</w:p></w:footnote></w:footnotes>"#,
+        r(" A note.")
+    );
+    let path = docx("word", &body, &[("word/footnotes.xml", &footnotes)]);
+    let import = read_docx(&path).unwrap();
+    let markdown = to_markdown(&import.paper);
+    let paper = &import.paper;
+    assert_eq!(paper.meta.title, "Waves in a tank");
+    assert_eq!(paper.meta.abstract_text, "We measure waves.");
+    assert_eq!(paper.meta.keywords, ["waves", "tanks"]);
+    assert_eq!(paper.meta.language, "fr");
+    assert_eq!(paper.layout.font.as_deref(), Some("Cambria"));
+    assert_eq!(paper.layout.size, 11.0);
+    assert_eq!(paper.layout.columns, 2);
+    assert!((paper.layout.width - 595.3).abs() < 0.1);
+    assert!(paper.layout.heading_numbers);
+    in_order(
+        &markdown,
+        &[
+            "# Method {#sec:1}",
+            // "Section" and "Figure" are written by Typst.
+            "As in @sec:1 and @fig:1, see @fourier1822^[A note.] at 5$dollar$ a litre.",
+            "$$ E = m c^2 $$",
+            "The tank.",
+            "{#fig:1",
+            "- a point",
+            "## Results",
+            "| x | y |",
+        ],
+    );
+    assert!(!markdown.contains("References"), "{markdown}");
+    let bib =
+        String::from_utf8(import.files.iter().find(|(f, _)| f == "typst/references.bib").unwrap().1.clone()).unwrap();
+    assert!(bib.contains("@book{fourier1822"), "{bib}");
+    assert!(import.files.iter().any(|(f, _)| f == "assets/image1.png"));
+    std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn typed_references_are_cited_by_their_numbers() {
+    let body = [
+        p("", &r("Waves [1, 2] and tanks [2–3].")),
+        p("Heading1", &r("References")),
+        p("", &r("[1] A. Smith, Waves, 2020.")),
+        p("", &r("[2] B. Jones, Tanks, 2021.")),
+        p("", &r("[3] C. Doe, More, 2022.")),
+    ]
+    .concat();
+    let path = docx("typed", &body, &[]);
+    let import = read_docx(&path).unwrap();
+    let markdown = to_markdown(&import.paper);
+    assert!(markdown.contains("Waves @ref1 @ref2 and tanks @ref2 @ref3."), "{markdown}");
+    let bib =
+        String::from_utf8(import.files.iter().find(|(f, _)| f == "typst/references.bib").unwrap().1.clone()).unwrap();
+    assert!(bib.contains("@misc{ref2,\n  note = {B. Jones, Tanks, 2021.},"), "{bib}");
+    std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn helpers() {
+    assert_eq!(own_label("_Ref3_eq_dispersion").as_deref(), Some("eq:dispersion"));
+    assert_eq!(own_label("_Ref123456"), None);
+    assert_eq!(strip_number("2.1 Method").as_deref(), Some("Method"));
+    assert_eq!(strip_number("2021 was"), None);
+    assert!(is_number("(A.1)"));
+    assert_eq!(script_text("2", true), "²");
+    assert_eq!(script_text("th", true), "$\"\"^\"th\"$");
+    assert_eq!(symbol('a'), 'α');
+}

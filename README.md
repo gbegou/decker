@@ -14,7 +14,7 @@ A free, fast, modern alternative to PowerPoint, written in Rust, for Linux and W
 - **Automate** with Python macros and a command-line converter.
 - In progress: a word processor for papers and reports, in the same application: readable
   Markdown files, export to LaTeX (with a journal's class), Typst, Word and PDF, import of
-  LaTeX documents.
+  LaTeX and Word documents.
 
 Status: first draft, no release yet; build from source.
 

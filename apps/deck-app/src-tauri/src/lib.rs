@@ -52,7 +52,7 @@ mod paper {
         paper_drawing,
         paper_export,
         paper_latex_preview,
-        paper_import_latex,
+        paper_import,
         paper_import_report,
         paper_bib_info,
         paper_new_bibliography,
@@ -1481,11 +1481,11 @@ pub fn run() {
     let mut written = paper::PaperState::default();
     if let Ok(path) = std::env::var("DECKER_OPEN") {
         let path = PathBuf::from(path);
-        if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("tex")) {
-            // A LaTeX document: read into a folder of its name beside it,
-            // or that folder's document if it was read before.
+        if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("tex")) || paper::is_word(&path) {
+            // A LaTeX or Word document: read into a folder of its name
+            // beside it, or that folder's document if it was read before.
             let folder = path.with_extension("");
-            let done = if is_paper(&folder) { written.open(&folder) } else { written.import_latex(&path, &folder) };
+            let done = if is_paper(&folder) { written.open(&folder) } else { written.import(&path, &folder) };
             if let Err(e) = done {
                 eprintln!("cannot import {}: {e}", path.display());
             }
@@ -1674,7 +1674,7 @@ pub fn run() {
             paper::paper_drawing,
             paper::paper_export,
             paper::paper_latex_preview,
-            paper::paper_import_latex,
+            paper::paper_import,
             paper::paper_import_report,
             paper::paper_bib_info,
             paper::paper_new_bibliography,

@@ -478,6 +478,38 @@ class Import(unittest.TestCase):
         self.assertFalse(p.view()["dirty"])
         self.assertIn("Read. Internal waves", (Path(folder) / "paper.md").read_text())
 
+    def test_a_word_document_is_imported(self):
+        # The article, read from LaTeX and written as Word, then opened as a Word file.
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        shutil.copytree(ROOT / "examples" / "latex-article", Path(tmp.name) / "article")
+        driver = decker_app.Driver(str(Path(tmp.name) / "article" / "article.tex"))
+        p = decker_app.Paper(APP)
+        p.s.wait("return !!document.querySelector('.dialog.imported')")
+        docx = Path(tmp.name) / "article.docx"
+        p.s.call("paper_export", {"kind": "docx", "path": str(docx)})
+        p.s.quit()
+        driver.close()
+        driver = decker_app.Driver(str(docx))
+        self.addCleanup(driver.close)
+        p = decker_app.Paper(APP)
+        self.addCleanup(p.s.quit)
+        p.s.wait("return !!document.querySelector('.dialog.imported')")
+        report = p.s.js("return document.querySelector('.dialog.imported').innerText")
+        self.assertIn("Imported from Word", report)
+        self.assertIn(str(Path(tmp.name) / "article"), report)
+        p.button("Close")
+        p.settle()
+        view = p.view()
+        self.assertEqual(view["meta"]["title"], "Waves in a stratified fluid: an example")
+        self.assertEqual(view["errors"], [])
+        kinds = [b["kind"] for b in p.blocks()]
+        for kind in ("heading", "equation", "list_item", "figure", "table"):
+            self.assertIn(kind, kinds)
+        p.button("File")
+        self.assertTrue(p.s.js("return [...document.querySelectorAll('.context-menu.file button')].some(b => b.innerText === 'Import Word…')"))
+        p.button("File")
+
 
 class FromTheDeckEditor(unittest.TestCase):
     def test_a_new_document_and_back(self):

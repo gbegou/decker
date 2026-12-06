@@ -153,11 +153,13 @@ enum Command {
         out: Option<PathBuf>,
     },
     /// Read a LaTeX document (its `.tex` file, with the files it inputs)
-    /// into a written document: text, formulas (converted to Typst),
-    /// figures, tables, title block, bibliography; the commands of its
-    /// formulas become notations, its class and preamble the layout.
+    /// or a Word document (`.docx`) into a written document: text,
+    /// formulas (converted to Typst), figures, tables, title block,
+    /// bibliography. The commands of a LaTeX document's formulas become
+    /// notations, its class and preamble the layout; a Word document's
+    /// page, font and language are the layout.
     PaperImport {
-        /// The main `.tex` file.
+        /// The main `.tex` file, or the `.docx` file.
         tex: PathBuf,
         /// The folder of the new document (default: the file's name).
         #[arg(short, long)]
@@ -450,18 +452,20 @@ fn main() -> Result<()> {
         }
         Command::PaperImport { tex, out } => {
             let out = out.unwrap_or_else(|| tex.with_extension(""));
-            let import =
-                deck_convert::paper_from_latex::import_document(&tex, &out).map_err(|e| anyhow::anyhow!("{e}"))?;
-            for w in &import.warnings {
+            let word = tex.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("docx"));
+            let (blocks, files, warnings) = if word {
+                let import =
+                    deck_convert::paper_from_docx::import_document(&tex, &out).map_err(|e| anyhow::anyhow!("{e}"))?;
+                (import.paper.blocks.len(), import.files.len(), import.warnings)
+            } else {
+                let import =
+                    deck_convert::paper_from_latex::import_document(&tex, &out).map_err(|e| anyhow::anyhow!("{e}"))?;
+                (import.paper.blocks.len(), import.files.len() + import.written.len(), import.warnings)
+            };
+            for w in &warnings {
                 eprintln!("warning: {w}");
             }
-            println!(
-                "{}: {} blocks, {} files copied, written to {}",
-                tex.display(),
-                import.paper.blocks.len(),
-                import.files.len() + import.written.len(),
-                out.display()
-            );
+            println!("{}: {blocks} blocks, {files} files copied, written to {}", tex.display(), out.display());
         }
         Command::PaperDocx { paper, out } => {
             let out = out.unwrap_or_else(|| paper.with_extension("docx"));

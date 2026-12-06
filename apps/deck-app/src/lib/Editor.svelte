@@ -18,7 +18,7 @@
   import PlaceholderFields from "./PlaceholderFields.svelte";
   import TablePanel from "./TablePanel.svelte";
   import Help from "./Help.svelte";
-  import { paper as paperApi, pickLatexImport } from "./paper";
+  import { paper as paperApi, pickImport } from "./paper";
   import Steps from "./Steps.svelte";
   import Undo2 from "@lucide/svelte/icons/undo-2";
   import Redo2 from "@lucide/svelte/icons/redo-2";
@@ -479,12 +479,12 @@
     if (typeof picked === "string") await run("Document", () => onpaper(picked));
   }
 
-  /** A LaTeX document read into a new written document, then shown. */
-  async function importLatex() {
-    const picked = await pickLatexImport();
+  /** A LaTeX or Word document read into a new written document, then shown. */
+  async function importDocument(kind: "latex" | "word") {
+    const picked = await pickImport(kind);
     if (!picked) return;
     await run("Document", async () => {
-      await paperApi.importLatex(picked.tex, picked.folder);
+      await paperApi.importDocument(picked.source, picked.folder);
       await onpaper(picked.folder);
     });
   }
@@ -1540,7 +1540,8 @@
           <hr />
           <button role="menuitem" title="A written document: a report, an article" onclick={() => fileAction(() => run("Document", () => onpaper(null)))}>New document</button>
           <button role="menuitem" title="The paper.md of a written document's folder" onclick={() => fileAction(openDocument)}>Open document…</button>
-          <button role="menuitem" title="A LaTeX document (.tex) read into a new written document" onclick={() => fileAction(importLatex)}>Import LaTeX document…</button>
+          <button role="menuitem" title="A LaTeX document (.tex) read into a new written document" onclick={() => fileAction(() => importDocument("latex"))}>Import LaTeX document…</button>
+          <button role="menuitem" title="A Word document (.docx) read into a new written document" onclick={() => fileAction(() => importDocument("word"))}>Import Word document…</button>
           <hr />
           <button role="menuitem" disabled={!view?.slide_count} onclick={() => fileAction(save)}>Save <kbd>Ctrl+S</kbd></button>
           <button role="menuitem" disabled={!view?.slide_count} onclick={() => fileAction(saveAs)}>Save as… <kbd>Ctrl+Shift+S</kbd></button>
@@ -2206,7 +2207,8 @@
       <div class="row">
         <button title="A written document: a report, an article" onclick={() => run("Document", () => onpaper(null))}><FileText />New document</button>
         <button title="The paper.md of a written document's folder" onclick={openDocument}>Open document…</button>
-        <button title="A LaTeX document (.tex) read into a new written document" onclick={importLatex}>Import LaTeX…</button>
+        <button title="A LaTeX document (.tex) read into a new written document" onclick={() => importDocument("latex")}>Import LaTeX…</button>
+        <button title="A Word document (.docx) read into a new written document" onclick={() => importDocument("word")}>Import Word…</button>
       </div>
       <p class="muted">Ctrl+N · Ctrl+O · F1 for the commands and keys</p>
     </div>

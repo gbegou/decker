@@ -4,7 +4,7 @@ What is not there yet, roughly in order of usefulness:
 
 1. Python: `decker-slides` on PyPI: the workflow is ready; the project owner's one-time
    PyPI setup (see [Contributing](development.md#releases)) and a first tag remain.
-2. Word documents: importing a `.docx` into the word processor (see below).
+2. Word documents: Word's own citation manager and EndNote's citations, charts.
 
 ## Written documents
 
@@ -45,7 +45,9 @@ Captions and the cells of tables are typed on the page. The preview with LaTeX s
 document as the LaTeX of the computer typesets it.
 
 A LaTeX document is imported: text, formulas, figures, tables, the title block, the
-bibliography, its commands as notations; what is not described is kept as LaTeX.
+bibliography, its commands as notations; what is not described is kept as LaTeX. So is a
+Word document: equations converted to Typst, pictures, tables, cross-references, the
+citations of Zotero and Mendeley.
 
 Stages, each merged when it works:
 
@@ -60,8 +62,8 @@ Stages, each merged when it works:
    *Done. A Typst template applied as it is, instead of read into a layout, is to come.*
 6. Two columns, footnotes, appendices, more journal classes. *Done, with the classes of
    Elsevier, APS, IEEE, Springer (LNCS and journals), the AMS and the ACM.*
-7. Word export, then imports. *The Word export is done, with the lists of notations and
-   acronyms, and so is the import of LaTeX documents. Importing a Word file is to come.*
+7. Word export, then imports. *Done: the Word export with the lists of notations and
+   acronyms, the imports of LaTeX and Word documents.*
 
 Not planned at first: tracked changes and comments, collaborative editing, free page
 layout.

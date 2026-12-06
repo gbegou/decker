@@ -56,11 +56,13 @@ pub struct PaperState {
     imported: Option<ImportReport>,
 }
 
-/// What reading a LaTeX document gave: where it was, the folder of the
-/// document made of it, and what is to check.
+/// What reading a LaTeX or Word document gave: where it was, the folder
+/// of the document made of it, what it was, and what is to check.
 #[derive(Debug, Clone, Serialize)]
 pub struct ImportReport {
-    pub tex: String,
+    pub source: String,
+    /// `latex` or `word`.
+    pub kind: &'static str,
     pub folder: String,
     pub warnings: Vec<String>,
 }
@@ -1501,25 +1503,36 @@ pub fn paper_open(app: AppHandle, state: Shared, path: String) -> Result<PaperVi
 }
 
 impl PaperState {
-    /// Reads the LaTeX document `tex` into a new document folder, and
-    /// opens it. What was not carried, or is to check, is kept for the
-    /// window to show.
-    pub fn import_latex(&mut self, tex: &Path, folder: &Path) -> Result<(), String> {
-        let import = deck_convert::paper_from_latex::import_document(tex, folder)?;
+    /// Reads the LaTeX document (`.tex`) or the Word document (`.docx`)
+    /// `source` into a new document folder, and opens it. What was not
+    /// carried, or is to check, is kept for the window to show.
+    pub fn import(&mut self, source: &Path, folder: &Path) -> Result<(), String> {
+        let word = is_word(source);
+        let warnings = if word {
+            deck_convert::paper_from_docx::import_document(source, folder)?.warnings
+        } else {
+            deck_convert::paper_from_latex::import_document(source, folder)?.warnings
+        };
         self.open(folder)?;
         self.imported = Some(ImportReport {
-            tex: tex.to_string_lossy().into_owned(),
+            source: source.to_string_lossy().into_owned(),
+            kind: if word { "word" } else { "latex" },
             folder: folder.to_string_lossy().into_owned(),
-            warnings: import.warnings,
+            warnings,
         });
         Ok(())
     }
 }
 
+/// Whether a file is a Word document, by its extension.
+pub fn is_word(path: &Path) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("docx"))
+}
+
 #[tauri::command]
-pub fn paper_import_latex(app: AppHandle, state: Shared, tex: String, folder: String) -> Result<PaperView, String> {
+pub fn paper_import(app: AppHandle, state: Shared, source: String, folder: String) -> Result<PaperView, String> {
     let mut s = state.lock().map_err(err)?;
-    s.import_latex(Path::new(&tex), Path::new(&folder))?;
+    s.import(Path::new(&source), Path::new(&folder))?;
     emit(&app);
     Ok(s.view(&[], true))
 }
@@ -2019,7 +2032,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let tex = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/latex-article/article.tex");
         let mut s = PaperState::default();
-        s.import_latex(&tex, &dir).unwrap();
+        s.import(&tex, &dir).unwrap();
         let report = s.imported.take().unwrap();
         assert_eq!(report.warnings.len(), 1, "{:?}", report.warnings);
         assert_eq!(report.folder, dir.to_string_lossy());
@@ -2035,8 +2048,33 @@ mod tests {
         let names: Vec<String> = s.notations_info().entries.iter().map(|n| n.name.clone()).collect();
         assert_eq!(names, ["Fr", "bu", "pd"]);
         // The folder holds a document now: it is not written over.
-        assert!(s.import_latex(&tex, &dir).unwrap_err().contains("already holds a document"));
+        assert!(s.import(&tex, &dir).unwrap_err().contains("already holds a document"));
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_word_document_is_imported_and_typeset() {
+        let base = std::env::temp_dir().join(format!("decker-paper-word-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        // The example report, through decker's Word export.
+        let report = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/report");
+        let paper = markdown::from_markdown(&std::fs::read_to_string(report.join(PAPER_FILE)).unwrap()).unwrap();
+        let docx = base.join("report.docx");
+        deck_convert::paper_docx::export_docx(&paper, &report, &docx).unwrap();
+        let mut s = PaperState::default();
+        let folder = base.join("report");
+        s.import(&docx, &folder).unwrap();
+        let imported = s.imported.take().unwrap();
+        assert_eq!(imported.kind, "word");
+        let view = s.view(&[], true);
+        assert!(view.open && view.errors.is_empty(), "{:?}", view.errors);
+        assert_eq!(view.meta.title, paper.meta.title);
+        let kinds: Vec<&str> = view.blocks.iter().map(|b| b.kind).collect();
+        for kind in ["heading", "paragraph", "equation"] {
+            assert!(kinds.contains(&kind), "{kind}: {kinds:?}");
+        }
+        std::fs::remove_dir_all(base).unwrap();
     }
 
     #[test]

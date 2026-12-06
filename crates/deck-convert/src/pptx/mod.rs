@@ -8,7 +8,7 @@
 
 pub mod export;
 pub mod import;
-mod package;
+pub(crate) mod package;
 
 pub use export::{export, export_with};
 pub use import::import;

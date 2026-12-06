@@ -1014,5 +1014,26 @@ fn a_latex_article_is_imported_and_goes_back_to_latex() {
     if TYPST {
         assert_eq!(read.labels(), original.labels());
     }
+
+    // And through Word: the title block, the sections and their labels come back.
+    let docx = base.join("report.docx");
+    ok(&["paper-docx", s(&report), "-o", s(&docx)]);
+    let back = base.join("from-word");
+    let (out, _) = ok(&["paper-import", s(&docx), "-o", s(&back)]);
+    assert!(out.contains("written to"), "{out}");
+    let read = read_paper(&back);
+    assert_eq!(read.meta.title, original.meta.title);
+    assert_eq!(read.meta.authors, original.meta.authors);
+    assert_eq!(read.meta.affiliations, original.meta.affiliations);
+    assert_eq!(read.meta.keywords, original.meta.keywords);
+    let headings = |paper: &Paper| -> Vec<String> {
+        paper
+            .blocks
+            .iter()
+            .filter(|b| matches!(b.kind, deck_core::paper::BlockKind::Heading { .. }))
+            .map(|b| format!("{} {}", b.text(), b.label()))
+            .collect()
+    };
+    assert_eq!(headings(&read), headings(&original));
     std::fs::remove_dir_all(base).unwrap();
 }
