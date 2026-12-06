@@ -442,12 +442,14 @@ already Typst, so they come as they are. What is read:
   picture copied to `assets/`; a figure of a `table(…)` is a table (its `table.header`, its
   columns and their alignment), one of code a listing.
 - **The text**: `*strong*`, `_emphasis_`, `#underline`, `#strike`, `#smallcaps`,
-  `#super`, `#sub`, inline formulas and code, links, footnotes, references `@fig:tank`
+  `#super`, `#sub`, `#text(…)` with its weight, style, size, `fill` and font, inline formulas and code, links, footnotes, references `@fig:tank`
   (with their supplement `@fig:tank[Fig.]`) and citations (`@key`, `#cite(<key>,
   supplement: [p. 3])`), with `#bibliography("refs.bib", style: "apa")` for the
   bibliography and its style.
 - **The title block**: the arguments of `#show: template.with(title: …, authors: …,
-  abstract: …, keywords: …, date: …)` and of `#set document(…)`.
+  abstract: …, keywords: …, date: …)` and of `#set document(…)`. A Typst project that
+  decker exported comes back whole: its title block with the authors' affiliations and the
+  corresponding author's email, and its blocks as they were.
 - **The layout**: the `set` and `show` rules of the document and of the template it
   imports, read as a [Typst template](#layouts) is, and the language of `set text(lang: …)`.
 - **The files it `#include`s** are read in their place: a thesis of one file per

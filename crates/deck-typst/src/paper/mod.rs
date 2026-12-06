@@ -1211,7 +1211,8 @@ fn source_piece(text: &str, offset: usize) -> Option<Range<usize>> {
 fn project_source(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
-    // `#box[#ref(label("x"))]<dkr-3-52>` is `#ref(label("x"))`.
+    // `#box[#ref(label("x"))]<dkr-3-52>` is `#ref(label("x"));`: the
+    // semicolon ends the call, so text after it (a `;`, a `(`) stays text.
     let (open, close) = ("#box[#ref(", format!("]<{REF_LABEL}"));
     while let Some(at) = rest.find(open) {
         let Some(end) = rest[at..].find(&close) else { break };
@@ -1219,6 +1220,7 @@ fn project_source(text: &str) -> String {
         let Some(tail) = rest[after..].find('>') else { break };
         out.push_str(&rest[..at]);
         out.push_str(&rest[at + "#box[".len()..at + end]);
+        out.push(';');
         rest = &rest[after + tail + 1..];
     }
     out.push_str(rest);
@@ -3286,7 +3288,7 @@ mod tests {
         assert_eq!(files, ["assets/tank.svg", "main.typ", "notations.typ", "refs.bib"]);
         let main = std::fs::read_to_string(out.join("main.typ")).unwrap();
         assert!(!main.contains("dkb-") && !main.contains("dkr-") && !main.contains("#box["), "{main}");
-        assert!(main.contains("See #ref(label(\"fig:tank\")) and #ref(label(\"eq:c\")), as"), "{main}");
+        assert!(main.contains("See #ref(label(\"fig:tank\")); and #ref(label(\"eq:c\"));, as"), "{main}");
         assert!(
             main.contains("[#block[#image(\"/assets/tank.svg\", width: 50%)]], caption: [The tank.]) <fig:tank>"),
             "{main}"

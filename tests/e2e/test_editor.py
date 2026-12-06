@@ -336,7 +336,8 @@ class FileMenu(EditorTest):
         items = e.s.js("return [...document.querySelectorAll('.context-menu.file button')].map(b => b.textContent.trim())")
         self.assertEqual([i.split(" Ctrl")[0] for i in items],
                          ["New", "Open file…", "Open .deck folder…", "New document", "Open document…",
-                          "Import LaTeX document…", "Import Word document…", "Import Markdown document…", "Save", "Save as…",
+                          "Import LaTeX document…", "Import Word document…", "Import Markdown document…", "Import Typst document…",
+                          "Save", "Save as…",
                           "Insert slides from deck…",
                           "Export PowerPoint…", "Export PDF…", "Export Typst…"])
         e.escape()

@@ -206,3 +206,51 @@ fn what_is_not_there_is_reported() {
     assert!(matches!(&import.paper.blocks[0].kind, BlockKind::Equation { numbered: false, .. }));
     assert!(import.warnings.iter().any(|w| w.contains("gone.png")), "{:?}", import.warnings);
 }
+
+/// decker's Typst project of a document with everything comes back as
+/// the same document, but for what Typst itself evens out.
+#[cfg(feature = "typst")]
+#[test]
+fn decker_s_typst_project_comes_back() {
+    let (dir, out) = crate::paper_latex::tests::folders("typst-roundtrip");
+    let paper = crate::paper_latex::tests::everything("article");
+    deck_typst::Engine::for_deck(&dir).export_paper_project(&paper, &out).unwrap();
+    let source = std::fs::read_to_string(out.join("main.typ")).unwrap();
+    let back = read_typst(&source, &out).unwrap();
+    assert_eq!(back.paper.blocks.len(), paper.blocks.len());
+    for (wanted, got) in paper.blocks.iter().zip(back.paper.blocks.iter()) {
+        match (&wanted.kind, &got.kind) {
+            // A list nested two levels down at once is one level down in Typst.
+            (BlockKind::ListItem { level: 2, .. }, BlockKind::ListItem { level, .. }) => assert_eq!(*level, 1),
+            // A drawing is its picture.
+            (BlockKind::Figure { src, .. }, BlockKind::Figure { src: picture, .. }) if src.ends_with(".fig.json") => {
+                assert_eq!(picture, "assets/drawing.fig.svg")
+            }
+            // A short row is filled with empty cells.
+            (BlockKind::Table { rows, .. }, BlockKind::Table { rows: full, .. }) => {
+                for (row, filled) in rows.iter().zip(full) {
+                    assert_eq!(&filled[..row.len()], &row[..]);
+                    assert!(filled[row.len()..].iter().all(|c| c.is_empty()));
+                }
+            }
+            // A formula is `$…$` in the text.
+            (BlockKind::Paragraph(w), BlockKind::Paragraph(g)) => {
+                let formulas = |runs: &[Run]| {
+                    let runs = runs.iter().map(|r| match r.math {
+                        true => Run { text: format!("${}$", r.text), math: false, ..r.clone() },
+                        false => r.clone(),
+                    });
+                    tidy(runs.collect())
+                };
+                assert_eq!(formulas(&g.runs), formulas(&w.runs));
+                assert_eq!(g.align, w.align);
+            }
+            (w, g) => assert_eq!(g, w),
+        }
+    }
+    // An affiliation that is not in the list is not shown.
+    let mut meta = paper.meta.clone();
+    meta.authors[2].affiliations.clear();
+    assert_eq!(back.paper.meta, meta);
+    assert_eq!(back.paper.math_preamble.trim(), paper.math_preamble.trim());
+}

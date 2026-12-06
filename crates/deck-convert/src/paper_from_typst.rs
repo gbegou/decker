@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 use deck_core::cite::Bibliography;
 use deck_core::model::{Align, Paragraph, Run, Script};
-use deck_core::paper::{Author, BlockKind, Paper};
+use deck_core::paper::{Author, BlockKind, Panel, Paper};
 use typst_syntax::ast::{self, AstNode, Expr};
 
 use crate::paper_from_latex::LatexImport;
@@ -80,6 +80,9 @@ struct Style {
     strike: bool,
     smallcaps: bool,
     script: Script,
+    size: Option<f64>,
+    color: Option<deck_core::model::Color>,
+    font: Option<String>,
 }
 
 impl Style {
@@ -92,6 +95,9 @@ impl Style {
             strike: self.strike,
             smallcaps: self.smallcaps,
             script: self.script,
+            size: self.size,
+            color: self.color,
+            font: self.font.clone(),
             ..Run::default()
         }
     }
@@ -174,27 +180,74 @@ fn file_in(dir: &Path, file: &str) -> PathBuf {
     dir.join(file.trim_start_matches('/'))
 }
 
-/// The one thing wrapped in content, a `#block` or a `#box`: `[#block[#image(…)]]`.
-fn unwrap(e: Expr) -> Expr {
+/// The one thing wrapped in content, a `#block` or a `#box`
+/// (`[#block(width: 80%)[#image(…)]]`), and the width given there.
+fn unwrap(e: Expr) -> (Expr, Option<f64>) {
     let mut e = e;
+    let mut width = None;
     for _ in 0..8 {
+        if let Expr::FuncCall(c) = e {
+            if matches!(callee(c).as_str(), "block" | "box") {
+                width = width.or_else(|| named(&arguments(c).1, "width").and_then(fraction));
+            }
+        }
         e = match e {
             Expr::ContentBlock(b) => {
                 let inner: Vec<Expr> =
                     b.body().exprs().filter(|e| !matches!(e, Expr::Space(_) | Expr::Parbreak(_))).collect();
                 match inner.as_slice() {
                     [one] => *one,
-                    _ => return e,
+                    _ => return (e, width),
                 }
             }
             Expr::FuncCall(c) if matches!(callee(c).as_str(), "block" | "box") => match arguments(c).0.as_slice() {
                 [one] => *one,
-                _ => return e,
+                _ => return (e, width),
             },
-            _ => return e,
+            _ => return (e, width),
         };
     }
-    e
+    (e, width)
+}
+
+/// A colour: `rgb("#cc0000")`, `rgb(204, 0, 0)` or a named one.
+fn color(e: Expr) -> Option<deck_core::model::Color> {
+    use deck_core::model::Color;
+    let named = |r, g, b| Some(Color { r, g, b });
+    match e {
+        Expr::FuncCall(c) if callee(c) == "rgb" => {
+            let (positional, _) = arguments(c);
+            match positional.as_slice() {
+                [one] => Color::from_hex(&string(*one)?).ok(),
+                [r, g, b, ..] => {
+                    let part = |e: &Expr| match e {
+                        Expr::Int(n) => u8::try_from(n.get()).ok(),
+                        Expr::Numeric(n) => match n.get() {
+                            (v, ast::Unit::Percent) => Some((v * 2.55).round().clamp(0.0, 255.0) as u8),
+                            _ => None,
+                        },
+                        _ => None,
+                    };
+                    named(part(r)?, part(g)?, part(b)?)
+                }
+                _ => None,
+            }
+        }
+        Expr::Ident(i) => match i.get().as_str() {
+            "black" => named(0, 0, 0),
+            "white" => named(255, 255, 255),
+            "gray" => named(0xaa, 0xaa, 0xaa),
+            "red" => named(0xff, 0x41, 0x36),
+            "green" => named(0x2e, 0xcc, 0x40),
+            "blue" => named(0x00, 0x74, 0xd9),
+            "navy" => named(0x00, 0x1f, 0x3f),
+            "maroon" => named(0x85, 0x14, 0x4b),
+            "orange" => named(0xff, 0x85, 0x1b),
+            "purple" => named(0xb1, 0x0d, 0xc9),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 /// A width as a fraction of the text's: `80%`.
@@ -233,6 +286,12 @@ fn tidy(runs: Vec<Run>) -> Vec<Run> {
                 last.text.push_str(&run.text)
             }
             _ => out.push(run),
+        }
+    }
+    // No space after a line break (it is the source's line's end).
+    for run in out.iter_mut().filter(|r| !r.math) {
+        while run.text.contains("\n ") {
+            run.text = run.text.replace("\n ", "\n");
         }
     }
     // No space at the ends.
@@ -493,6 +552,29 @@ impl Reader {
                 if let Some(s) = named(&args, "style").and_then(string) {
                     style.italic = s == "italic" || s == "oblique";
                 }
+                // A size in points (one relative to the text's is the text's).
+                if let Some(Expr::Numeric(n)) = named(&args, "size") {
+                    style.size = match n.get() {
+                        (v, ast::Unit::Pt) => Some(v),
+                        (v, ast::Unit::Mm) => Some(v * 72.0 / 25.4),
+                        (v, ast::Unit::Cm) => Some(v * 72.0 / 2.54),
+                        (v, ast::Unit::In) => Some(v * 72.0),
+                        _ => style.size,
+                    };
+                }
+                if let Some(fill) = named(&args, "fill") {
+                    style.color = color(fill).or(style.color);
+                }
+                // A font, or the first of a list of them.
+                let font = match named(&args, "font") {
+                    Some(Expr::Array(a)) => a.items().find_map(|i| match i {
+                        ast::ArrayItem::Pos(e) => string(e),
+                        _ => None,
+                    }),
+                    Some(e) => string(e),
+                    None => None,
+                };
+                style.font = font.or(style.font);
                 self.call_body(&positional, &style, out)
             }
             "highlight" | "box" | "align" => self.call_body(&positional, style, out),
@@ -644,7 +726,7 @@ impl Reader {
     /// bold words. (The title and the authors are `set document`'s.)
     fn decker_title(&mut self, positional: &[Expr]) {
         let Some(markup) = positional.iter().rev().find_map(|e| content(*e)) else { return };
-        let mut part = String::new();
+        let mut part = vec![];
         let mut parts = vec![];
         for e in markup.exprs() {
             match e {
@@ -655,21 +737,84 @@ impl Reader {
                     self.paper.meta.date = plain(&runs);
                 }
                 Expr::SetRule(_) => {}
-                _ => {
-                    let mut runs = vec![];
-                    self.inline_one(e, &Style::default(), &mut runs);
-                    part += &runs.iter().map(|r| r.text.clone()).collect::<String>();
-                }
+                _ => self.inline_one(e, &Style::default(), &mut part),
             }
         }
         parts.push(part);
-        for part in parts {
-            let part = part.trim();
+        for runs in parts {
+            let text: String = runs.iter().map(|r| r.text.as_str()).collect();
+            let part = text.trim();
             if let Some(text) = part.strip_prefix("Abstract.") {
                 self.paper.meta.abstract_text = text.trim().to_string();
             } else if let Some(words) = part.split_once(':').filter(|(w, _)| !w.contains(' ') && w.len() < 20) {
                 self.paper.meta.keywords =
                     words.1.split(',').map(|k| k.trim().to_string()).filter(|k| !k.is_empty()).collect();
+            } else if runs.first().is_some_and(|r| r.script == Script::Super) {
+                self.title_affiliations(&runs);
+            } else {
+                self.title_authors(&runs);
+            }
+        }
+    }
+
+    /// decker's line of authors, `Ada#super[1,*], Joseph`: the marks after
+    /// each name are its affiliations and `*` the corresponding author.
+    fn title_authors(&mut self, runs: &[Run]) {
+        let names: Vec<String> = self.paper.meta.authors.iter().map(|a| a.name.clone()).collect();
+        let plain: String = runs.iter().filter(|r| r.script != Script::Super).map(|r| r.text.as_str()).collect();
+        if names.is_empty() || plain.trim() != names.join(", ") {
+            return;
+        }
+        // A mark follows the author whose name ends the text so far.
+        let mut before = String::new();
+        for run in runs {
+            if run.script != Script::Super {
+                before.push_str(&run.text);
+                continue;
+            }
+            let Some(at) = (1..=names.len()).rev().find(|&n| names[..n].join(", ") == before.trim()) else { continue };
+            let author = &mut self.paper.meta.authors[at - 1];
+            for mark in run.text.split(',').map(str::trim) {
+                match mark.parse::<usize>() {
+                    Ok(n) if n > 0 => author.affiliations.push(n - 1),
+                    _ if mark == "*" => author.corresponding = true,
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    /// decker's affiliations, `#super[1]Lab \ #super[*]#link(…)[mail]`.
+    fn title_affiliations(&mut self, runs: &[Run]) {
+        let mut marked: Vec<(String, String)> = vec![];
+        for run in runs {
+            if run.script == Script::Super {
+                marked.push((run.text.trim().to_string(), String::new()));
+            } else if let Some((_, text)) = marked.last_mut() {
+                text.push_str(&run.text);
+            }
+        }
+        for (mark, text) in marked {
+            let text = text.trim().trim_end_matches('\\').trim();
+            // A link is `[text](url)` in text.
+            let text = match text.strip_prefix('[').and_then(|t| t.split_once("](")) {
+                Some((shown, _)) => shown,
+                None => text,
+            };
+            match mark.parse::<usize>() {
+                Ok(n) if n > 0 => {
+                    let list = &mut self.paper.meta.affiliations;
+                    if list.len() < n {
+                        list.resize(n, String::new());
+                    }
+                    list[n - 1] = text.to_string();
+                }
+                _ if mark == "*" => {
+                    if let Some(a) = self.paper.meta.authors.iter_mut().find(|a| a.corresponding) {
+                        a.email = text.to_string();
+                    }
+                }
+                _ => {}
             }
         }
     }
@@ -713,9 +858,29 @@ impl Reader {
             None => vec![],
         };
         // The figure's body: its first argument, maybe wrapped.
-        let body = positional.first().copied().map(unwrap);
+        let (body, width) = match positional.first().copied().map(unwrap) {
+            Some((body, width)) => (Some(body), width),
+            None => (None, None),
+        };
+        // Panels side by side: a grid of pictures (or of figures of them).
+        if let Some(grid) = positional.first().copied().and_then(find_grid) {
+            if let Some(panels) = self.panels(grid) {
+                self.push(BlockKind::Figure { src: String::new(), caption, label: String::new(), width, panels });
+                return;
+            }
+        }
         let kind = match body {
-            Some(Expr::FuncCall(c)) if callee(c) == "image" => self.image(c, caption),
+            Some(Expr::FuncCall(c)) if callee(c) == "image" => self.image(c, caption).map(|mut figure| {
+                if let BlockKind::Figure { width: w, .. } = &mut figure {
+                    *w = w.or(width);
+                }
+                figure
+            }),
+            // A figure drawn in Typst, in a file of its own.
+            Some(Expr::ModuleInclude(include)) => string(include.source()).map(|file| {
+                let src = self.figure_file(&file);
+                BlockKind::Figure { src, caption, label: String::new(), width, panels: vec![] }
+            }),
             Some(Expr::FuncCall(c)) if callee(c) == "table" => self.table(c, caption),
             Some(Expr::Raw(raw)) if raw.block() => {
                 let source = raw.lines().map(|l| l.get().to_string()).collect::<Vec<_>>().join("\n");
@@ -740,6 +905,86 @@ impl Reader {
         let src = self.asset(&file);
         let width = named(&args, "width").and_then(fraction);
         Some(BlockKind::Figure { src, caption, label: String::new(), width, panels: vec![] })
+    }
+
+    /// The panels of a grid: each cell a picture, or a figure of one, with
+    /// its label and its caption (the figure's, or the text after it,
+    /// without its letter).
+    fn panels(&mut self, grid: ast::FuncCall) -> Option<Vec<Panel>> {
+        let mut panels = vec![];
+        for cell in arguments(grid).0 {
+            let Expr::ContentBlock(b) = cell else { continue };
+            let mut panel: Option<Panel> = None;
+            let mut text = vec![];
+            for e in b.body().exprs() {
+                match (e, &mut panel) {
+                    (Expr::FuncCall(c), None) if callee(c) == "image" => {
+                        let BlockKind::Figure { src, .. } = self.image(c, vec![])? else { return None };
+                        panel = Some(Panel { src, caption: vec![], label: String::new() });
+                    }
+                    (Expr::FuncCall(c), None) if callee(c) == "figure" => {
+                        let (inner, args) = arguments(c);
+                        let (Expr::FuncCall(image), _) = unwrap(*inner.first()?) else { return None };
+                        if callee(image) != "image" {
+                            return None;
+                        }
+                        let BlockKind::Figure { src, .. } = self.image(image, vec![])? else { return None };
+                        let mut caption = vec![];
+                        if let Some(e) = named(&args, "caption") {
+                            self.call_body(&[e], &Style::default(), &mut caption);
+                        }
+                        panel = Some(Panel { src, caption: tidy(caption), label: String::new() });
+                    }
+                    (Expr::Label(l), Some(p)) if p.label.is_empty() => p.label = l.get().to_string(),
+                    (Expr::FuncCall(c), Some(_)) if matches!(callee(c).as_str(), "block" | "box" | "text") => {
+                        for inner in arguments(c).0 {
+                            if let Expr::ContentBlock(b) = inner {
+                                for e in b.body().exprs().filter(|e| !matches!(e, Expr::Contextual(_))) {
+                                    self.inline_one(e, &Style::default(), &mut text);
+                                }
+                            }
+                        }
+                    }
+                    (Expr::Contextual(_) | Expr::Space(_), _) => {}
+                    (other, Some(_)) => self.inline_one(other, &Style::default(), &mut text),
+                    _ => {}
+                }
+            }
+            let mut panel = panel?;
+            if panel.caption.is_empty() {
+                // "(a) Calm.": the letter is the panel's own.
+                let caption = tidy(text);
+                let shown = plain(&caption);
+                let rest = shown.strip_prefix("()").or_else(|| {
+                    shown
+                        .strip_prefix('(')
+                        .and_then(|r| r.split_once(')'))
+                        .filter(|(l, _)| l.len() <= 2)
+                        .map(|(_, r)| r)
+                });
+                panel.caption = match rest {
+                    Some(rest) => tidy(vec![Run::plain(rest.trim_start_matches(['\u{a0}', ' ']))]),
+                    None => caption,
+                };
+            }
+            panels.push(panel);
+        }
+        (panels.len() > 1).then_some(panels)
+    }
+
+    /// A figure's Typst file, copied into `figures/` with the files of its folder.
+    fn figure_file(&mut self, file: &str) -> String {
+        let path = file_in(&self.dir, file);
+        let name = Path::new(file).file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+        let kept = format!("figures/{name}");
+        if !path.is_file() {
+            self.warn(format!("figure {file}: the file is not found: the figure is empty"));
+            return kept;
+        }
+        if !self.files.iter().any(|(k, _)| *k == kept) {
+            self.files.push((kept.clone(), path));
+        }
+        kept
     }
 
     /// A file of the document's, copied into `assets/`.
@@ -1099,6 +1344,28 @@ impl Reader {
         if !lets.is_empty() {
             self.paper.math_preamble = lets.join("\n");
         }
+    }
+}
+
+/// The grid of a figure's body, inside its blocks: `[#block[#grid(…)]]`.
+fn find_grid(e: Expr) -> Option<ast::FuncCall> {
+    match e {
+        Expr::FuncCall(c) if callee(c) == "grid" => Some(c),
+        Expr::FuncCall(c) if matches!(callee(c).as_str(), "block" | "box" | "align") => {
+            arguments(c).0.into_iter().find_map(find_grid)
+        }
+        Expr::ContentBlock(b) => {
+            let inner: Vec<Expr> = b
+                .body()
+                .exprs()
+                .filter(|e| !matches!(e, Expr::Space(_) | Expr::Parbreak(_) | Expr::Contextual(_)))
+                .collect();
+            match inner.as_slice() {
+                [one] => find_grid(*one),
+                _ => None,
+            }
+        }
+        _ => None,
     }
 }
 
