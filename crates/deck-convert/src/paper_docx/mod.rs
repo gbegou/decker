@@ -14,6 +14,7 @@
 //! Pictures that Word does not read (SVG, a Typst figure) are drawn as
 //! PNG by the Typst engine, when the crate is built with it.
 
+mod comments;
 mod parts;
 
 use std::collections::HashMap;
@@ -148,6 +149,11 @@ struct Writer<'a> {
     ordered_lists: usize,
     bookmarks: usize,
     drawings: usize,
+    /// The comments' passages in each block (by id): where they start and
+    /// end, and the ids of the comment and its replies.
+    marks: HashMap<u64, Vec<(usize, usize, Vec<usize>)>>,
+    /// The comments written, with their ids.
+    commented: Vec<(usize, Vec<usize>)>,
     warnings: Vec<String>,
     #[cfg(feature = "typst")]
     engine: Option<deck_typst::Engine>,
@@ -196,7 +202,10 @@ pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxEx
         parts::SETTINGS.to_string()
     };
     let mut files: Vec<(String, Vec<u8>)> = vec![
-        ("[Content_Types].xml".into(), parts::content_types(&writer.pictures).into_bytes()),
+        (
+            "[Content_Types].xml".into(),
+            parts::content_types(&writer.pictures, !writer.commented.is_empty()).into_bytes(),
+        ),
         ("_rels/.rels".into(), parts::RELS.into()),
         ("docProps/core.xml".into(), parts::core(paper).into_bytes()),
         ("word/document.xml".into(), document.into_bytes()),
@@ -204,10 +213,22 @@ pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxEx
         ("word/numbering.xml".into(), parts::numbering(&paper.layout, writer.ordered_lists).into_bytes()),
         ("word/settings.xml".into(), settings.into_bytes()),
         ("word/footnotes.xml".into(), parts::footnotes(&writer.footnotes).into_bytes()),
-        ("word/_rels/document.xml.rels".into(), parts::document_rels(&writer.pictures).into_bytes()),
+        (
+            "word/_rels/document.xml.rels".into(),
+            parts::document_rels(&writer.pictures, !writer.commented.is_empty()).into_bytes(),
+        ),
         ("word/header1.xml".into(), parts::running_part("hdr", &header).into_bytes()),
         ("word/footer1.xml".into(), parts::running_part("ftr", &footer).into_bytes()),
     ];
+    if !writer.commented.is_empty() {
+        let numbered: Vec<comments::Numbered> = writer
+            .commented
+            .iter()
+            .map(|(index, ids)| comments::Numbered { comment: &paper.comments[*index], ids: ids.clone() })
+            .collect();
+        files.push(("word/comments.xml".into(), comments::part(&numbered).into_bytes()));
+        files.push(("word/commentsExtended.xml".into(), comments::extended(&numbered).into_bytes()));
+    }
     for picture in std::mem::take(&mut writer.pictures) {
         files.push((format!("word/media/{}", picture.name), picture.bytes));
     }
@@ -260,11 +281,14 @@ impl<'a> Writer<'a> {
             ordered_lists: 0,
             bookmarks: 0,
             drawings: 0,
+            marks: HashMap::new(),
+            commented: vec![],
             warnings,
             #[cfg(feature = "typst")]
             engine: None,
         };
         writer.number();
+        writer.place_comments();
         writer
     }
 
@@ -328,6 +352,90 @@ impl<'a> Writer<'a> {
             let bookmark = format!("_Ref{}_{safe}", self.labels.len() + 1);
             self.labels.insert(label.clone(), Target { kind, number, bookmark });
         }
+    }
+
+    /// Finds the comments' passages and numbers the comments.
+    fn place_comments(&mut self) {
+        let mut next = 0;
+        let mut lost = 0;
+        for (index, comment) in self.paper.comments.iter().enumerate() {
+            let Some(place) = self.paper.comment_place(comment) else {
+                lost += 1;
+                continue;
+            };
+            let ids: Vec<usize> = (next..=next + comment.replies.len()).collect();
+            next += ids.len();
+            self.marks.entry(place.block).or_default().push((place.start, place.end, ids.clone()));
+            self.commented.push((index, ids));
+        }
+        if lost > 0 {
+            self.warn(format!("{lost} comment(s) on words no longer in the text are left out"));
+        }
+    }
+
+    /// Styled text with the passages of its comments.
+    fn marked_runs(&mut self, block: u64, runs: &[Run]) -> String {
+        self.marked_piece(block, 0, runs)
+    }
+
+    /// A piece of a block's text, from `base` in [`Block::text`], with the
+    /// passages of its comments that are within it (a table's caption
+    /// and each of its cells is one).
+    fn marked_piece(&mut self, block: u64, base: usize, runs: &[Run]) -> String {
+        let len: usize = runs.iter().map(|r| r.text.chars().count()).sum();
+        let Some(all) = self.marks.remove(&block) else { return self.runs(runs) };
+        let (marks, rest): (Vec<_>, Vec<_>) =
+            all.into_iter().partition(|(start, end, _)| *start >= base && *end <= base + len);
+        if !rest.is_empty() {
+            self.marks.insert(block, rest);
+        }
+        let marks: Vec<_> = marks.into_iter().map(|(start, end, ids)| (start - base, end - base, ids)).collect();
+        if marks.is_empty() {
+            return self.runs(runs);
+        }
+        let safe = comments::safe_points(runs);
+        // The places where a passage starts or ends, in order: ends first.
+        let mut points: Vec<(usize, bool, &[usize])> = vec![];
+        for (start, end, ids) in &marks {
+            let (start, end) = comments::widen(&safe, *start, *end);
+            points.push((start, true, ids));
+            points.push((end, false, ids));
+        }
+        points.sort_by_key(|(at, start, _)| (*at, *start));
+        let mut out = String::new();
+        let mut at = 0;
+        for (point, start, ids) in points {
+            if point > at {
+                out += &self.runs(&comments::slice(runs, at, point));
+                at = point;
+            }
+            out += &if start { comments::range_start(ids) } else { comments::range_end(ids) };
+        }
+        out += &self.runs(&comments::slice(runs, at, usize::MAX));
+        out
+    }
+
+    /// Marks the whole of what a block wrote (from `from` in `out`) as
+    /// the passage of its comments.
+    fn mark_block(&mut self, block: u64, out: &mut String, from: usize) {
+        let Some(marks) = self.marks.remove(&block) else { return };
+        let ids: Vec<usize> = marks.into_iter().flat_map(|(_, _, ids)| ids).collect();
+        let end = comments::range_end(&ids);
+        match out[from..].rfind("</w:p>") {
+            Some(last) => out.insert_str(from + last, &end),
+            None => *out += &Self::paragraph("", "", &end),
+        }
+        // In the first paragraph, after its properties: Word and
+        // LibreOffice read a passage that starts there.
+        let start = comments::range_start(&ids);
+        let at = out[from..].find("<w:p>").or_else(|| out[from..].find("<w:p ")).map(|p| {
+            let open = from + p + out[from + p..].find('>').map_or(0, |e| e + 1);
+            match out[open..].starts_with("<w:pPr>") {
+                true => out[open..].find("</w:pPr>").map_or(open, |e| open + e + "</w:pPr>".len()),
+                false => open,
+            }
+        });
+        out.insert_str(at.unwrap_or(from), &start);
     }
 
     // ----- inline text -----
@@ -741,7 +849,7 @@ impl<'a> Writer<'a> {
 
     /// The caption of a figure or a table: its word and number (a `SEQ`
     /// field in the bookmark `@label` refers to), then its text.
-    fn caption(&mut self, kind: Kind, number: usize, label: &str, caption: &[Run]) -> String {
+    fn caption(&mut self, block: u64, kind: Kind, number: usize, label: &str, caption: &[Run]) -> String {
         let (word, sequence) = match kind {
             Kind::Table => (self.words.table, "Table"),
             _ => (self.words.figure, "Figure"),
@@ -751,7 +859,7 @@ impl<'a> Writer<'a> {
         if let Some(target) = self.labels.get(label).cloned() {
             name = self.bookmark(&target.bookmark, &name);
         }
-        let text = self.runs(caption);
+        let text = self.marked_runs(block, caption);
         let separator = if text.is_empty() { "" } else { ": " };
         Self::paragraph("Caption", "", &format!("{name}{}{text}", Self::text(separator, "")))
     }
@@ -774,7 +882,13 @@ impl<'a> Writer<'a> {
         // Whether the last thing written is a table: two tables would merge.
         let mut appendices = false;
         let mut table_last = false;
+        // The block written last, and where it starts: its comments wrap it.
+        let mut last: Option<(u64, usize)> = None;
         for block in &paper.blocks {
+            if let Some((id, from)) = last.take() {
+                self.mark_block(id, &mut out, from);
+            }
+            last = Some((block.id, out.len()));
             if !matches!(block.kind, BlockKind::ListItem { ordered: true, .. }) {
                 list = None;
             }
@@ -783,7 +897,7 @@ impl<'a> Writer<'a> {
                 BlockKind::Heading { level, runs, numbered, label, appendix } => {
                     appendices |= *appendix && *level == 1;
                     let level = (*level).clamp(1, 3);
-                    let mut content = self.runs(runs);
+                    let mut content = self.marked_runs(block.id, runs);
                     if let Some(target) = self.labels.get(label).cloned() {
                         content = self.bookmark(&target.bookmark, &content);
                     }
@@ -799,7 +913,7 @@ impl<'a> Writer<'a> {
                     out += &Self::paragraph(&format!("Heading{level}"), &extra, &content);
                 }
                 BlockKind::Paragraph(paragraph) => {
-                    let content = self.runs(&paragraph.runs);
+                    let content = self.marked_runs(block.id, &paragraph.runs);
                     out += &Self::paragraph("", "", &content);
                 }
                 BlockKind::ListItem { level, ordered, runs } => {
@@ -815,7 +929,7 @@ impl<'a> Writer<'a> {
                         "<w:numPr><w:ilvl w:val=\"{}\"/><w:numId w:val=\"{instance}\"/></w:numPr>",
                         (*level).min(5)
                     );
-                    let content = self.runs(runs);
+                    let content = self.marked_runs(block.id, runs);
                     out += &Self::paragraph("ListParagraph", &extra, &content);
                 }
                 BlockKind::Equation { source, numbered, label } => {
@@ -872,11 +986,12 @@ impl<'a> Writer<'a> {
                             out += &Self::paragraph("Figure", "", &Self::text(&format!("[{src}]"), "<w:i/>"));
                         }
                     }
-                    out += &self.caption(Kind::Figure, figures, label, caption);
+                    out += &self.caption(block.id, Kind::Figure, figures, label, caption);
                 }
                 BlockKind::Table { rows, header, caption, label } => {
                     tables += 1;
-                    let caption = self.caption(Kind::Table, tables, label, caption);
+                    let caption_len = caption.iter().map(|r| r.text.chars().count()).sum::<usize>();
+                    let caption = self.caption(block.id, Kind::Table, tables, label, caption);
                     if layout.table_caption_above {
                         out += &caption;
                     } else if was_table {
@@ -890,11 +1005,21 @@ impl<'a> Writer<'a> {
                         table += "<w:gridCol w:w=\"1800\"/>";
                     }
                     table += "</w:tblGrid>";
+                    // Where each cell starts in the table's text.
+                    let mut at = caption_len;
                     for (i, row) in rows.iter().enumerate() {
                         let head = *header && i == 0 && rows.len() > 1;
                         table += if head { "<w:tr><w:trPr><w:tblHeader/></w:trPr>" } else { "<w:tr>" };
                         for column in 0..columns {
-                            let content = row.get(column).map(|cell| self.runs(cell)).unwrap_or_default();
+                            let content = match row.get(column) {
+                                Some(cell) => {
+                                    at += 1;
+                                    let content = self.marked_piece(block.id, at, cell);
+                                    at += cell.iter().map(|r| r.text.chars().count()).sum::<usize>();
+                                    content
+                                }
+                                None => String::new(),
+                            };
                             let border = if head {
                                 "<w:tcBorders><w:bottom w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"000000\"/></w:tcBorders>"
                             } else {
@@ -922,6 +1047,9 @@ impl<'a> Writer<'a> {
                     _ => self.warn("a block of Typst markup is left out: Word has nothing to read it".into()),
                 },
             }
+        }
+        if let Some((id, from)) = last {
+            self.mark_block(id, &mut out, from);
         }
         if table_last {
             out += Self::SPACER;

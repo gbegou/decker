@@ -31,6 +31,7 @@
 
 mod chart;
 pub mod cite;
+mod comments;
 pub mod omml;
 mod smartart;
 
@@ -205,6 +206,8 @@ struct Reader<'p> {
     text_width: f64,
     /// Pictures written, by part.
     written: HashMap<String, String>,
+    /// The number of the marks of each comment, by its Word id.
+    comment_numbers: HashMap<String, usize>,
     said: HashSet<&'static str>,
 }
 
@@ -239,6 +242,7 @@ impl<'p> Reader<'p> {
             appendix: None,
             text_width: 450.0,
             written: HashMap::new(),
+            comment_numbers: HashMap::new(),
             said: HashSet::new(),
         };
         reader.paper.layout.name = "Word document".into();
@@ -1165,6 +1169,16 @@ impl<'p> Reader<'p> {
                         }
                     }
                 }
+                "commentRangeStart" | "commentRangeEnd" => {
+                    let id = attr(n, "id").unwrap_or("").to_string();
+                    let count = self.comment_numbers.len();
+                    let number = *self.comment_numbers.entry(id).or_insert(count);
+                    let mark =
+                        if name == "commentRangeStart" { comments::start(number) } else { comments::end(number) };
+                    if let Some(mark) = mark {
+                        self.emit(out, Run::plain(mark.to_string()));
+                    }
+                }
                 "ins" | "smartTag" | "customXml" | "sdtContent" | "moveTo" => self.inline(n, out),
                 "sdt" => {
                     if let Some(content) = child(n, "sdtContent") {
@@ -1652,6 +1666,19 @@ impl<'p> Reader<'p> {
         }
         if self.paper.blocks.is_empty() {
             self.paper.paragraph("");
+        }
+        // The comments, once the text is final.
+        let lost = comments::place(&mut self.paper, comments::read(self.package), &self.comment_numbers);
+        let meta = &mut self.paper.meta;
+        meta.title = comments::strip(&meta.title);
+        meta.abstract_text = comments::strip(&meta.abstract_text);
+        for affiliation in &mut meta.affiliations {
+            *affiliation = comments::strip(affiliation);
+        }
+        if lost > 0 {
+            self.warnings.push(format!(
+                "{lost} comment(s) are on no words decker could find: they are kept, detached from the text"
+            ));
         }
     }
 }

@@ -277,3 +277,88 @@ fn zip_parts(parts: &HashMap<String, Vec<u8>>) -> Vec<u8> {
     }
     zip.finish().unwrap().into_inner()
 }
+
+/// A word of a block of the document: the first one of at least four letters.
+fn some_word(paper: &Paper, kind: fn(&BlockKind) -> bool) -> String {
+    let block = paper.blocks.iter().find(|b| kind(&b.kind)).unwrap();
+    block.text().split(|c: char| !c.is_alphabetic()).find(|w| w.chars().count() >= 4).unwrap().to_string()
+}
+
+/// The document with comments: on a word of a paragraph (answered and
+/// done with), on a figure's caption, and on words no longer there.
+pub(crate) fn commented() -> Paper {
+    use deck_core::paper::{Comment, Reply};
+    let mut paper = everything("");
+    let word = some_word(&paper, |k| matches!(k, BlockKind::Paragraph(_)));
+    let caption = paper.blocks.iter().find(|b| matches!(b.kind, BlockKind::Figure { .. })).unwrap().text();
+    paper.comments = vec![
+        Comment {
+            quote: word,
+            text: "Is this the right word?\nOr another one".into(),
+            author: "Ada Lovelace".into(),
+            date: "2026-12-01T10:00:00Z".into(),
+            replies: vec![Reply { text: "It is.".into(), author: "Alan Turing".into(), date: String::new() }],
+            resolved: true,
+            ..Comment::default()
+        },
+        Comment { quote: caption, text: "A larger figure & a better caption".into(), ..Comment::default() },
+        Comment { quote: "alone".into(), text: "In a cell".into(), ..Comment::default() },
+        Comment { quote: "words that are not there".into(), text: "lost".into(), ..Comment::default() },
+    ];
+    paper
+}
+
+#[test]
+fn comments_are_word_comments() {
+    let paper = commented();
+    let (parts, report) = exported(&paper, "comments");
+    let document = text(&parts, "word/document.xml");
+    for id in 0..4 {
+        assert!(document.contains(&format!("<w:commentRangeStart w:id=\"{id}\"/>")), "{document}");
+        assert!(document.contains(&format!("<w:commentReference w:id=\"{id}\"/>")));
+    }
+    assert!(!document.contains("<w:commentRangeStart w:id=\"4\"/>"));
+    // The passage is the word itself, between the marks.
+    let quote = &paper.comments[0].quote;
+    let start = document.find("<w:commentRangeStart w:id=\"0\"/>").unwrap();
+    let end = document.find("<w:commentRangeEnd w:id=\"0\"/>").unwrap();
+    assert!(document[start..end].contains(&format!(">{quote}</w:t>")), "{}", &document[start..end]);
+    let comments = text(&parts, "word/comments.xml");
+    assert!(comments.contains("w:author=\"Ada Lovelace\" w:initials=\"AL\" w:date=\"2026-12-01T10:00:00Z\""));
+    assert!(comments.contains(">Or another one<") && comments.contains("A larger figure &amp; a better"));
+    let extended = text(&parts, "word/commentsExtended.xml");
+    assert!(extended.contains("w15:paraIdParent=") && extended.contains("w15:done=\"1\""), "{extended}");
+    assert!(text(&parts, "[Content_Types].xml").contains("/word/comments.xml"));
+    assert!(text(&parts, "word/_rels/document.xml.rels").contains("Target=\"comments.xml\""));
+    assert!(report.warnings.iter().any(|w| w.contains("1 comment(s)")), "{:?}", report.warnings);
+}
+
+#[test]
+fn comments_come_back_from_word() {
+    let paper = commented();
+    let (parts, _) = exported(&paper, "comments-back");
+    let (dir, _) = folders("docx-comments-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap();
+    let comments = &back.paper.comments;
+    assert_eq!(comments.len(), 3, "{comments:#?}");
+    assert_eq!((comments[2].quote.as_str(), comments[2].text.as_str()), ("alone", "In a cell"));
+    let (first, second) = (&comments[0], &comments[1]);
+    assert_eq!(first.quote, paper.comments[0].quote);
+    assert_eq!(first.text, "Is this the right word?\nOr another one");
+    assert_eq!((first.author.as_str(), first.date.as_str()), ("Ada Lovelace", "2026-12-01T10:00:00Z"));
+    assert!(first.resolved && !second.resolved);
+    assert_eq!(first.replies.len(), 1);
+    assert_eq!((first.replies[0].text.as_str(), first.replies[0].author.as_str()), ("It is.", "Alan Turing"));
+    // The figure's comment names its caption, whole.
+    assert_eq!(second.quote, paper.comments[1].quote);
+    assert_eq!(second.text, "A larger figure & a better caption");
+    // And each finds its words, with no marks left in the text.
+    for comment in comments {
+        assert!(back.paper.comment_place(comment).is_some(), "{comment:?}");
+    }
+    for block in &back.paper.blocks {
+        assert!(!block.text().chars().any(|c| (0xF0000..=0xFFFFD).contains(&(c as u32))), "{}", block.text());
+    }
+}

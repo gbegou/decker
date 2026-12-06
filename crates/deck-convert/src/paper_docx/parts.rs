@@ -68,7 +68,7 @@ pub fn section(layout: &Layout, columns: u8, first: bool, continuous: bool) -> S
     out
 }
 
-pub fn content_types(pictures: &[Picture]) -> String {
+pub fn content_types(pictures: &[Picture], comments: bool) -> String {
     let mut out = format!("{HEAD}<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>");
     let mut extensions: Vec<&str> = pictures.iter().filter_map(|p| p.name.rsplit_once('.').map(|(_, e)| e)).collect();
     extensions.sort_unstable();
@@ -90,11 +90,14 @@ pub fn content_types(pictures: &[Picture]) -> String {
             "<Override PartName=\"/{part}\" ContentType=\"application/vnd.openxmlformats-officedocument.{kind}+xml\"/>"
         );
     }
+    if comments {
+        out += "<Override PartName=\"/word/comments.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml\"/><Override PartName=\"/word/commentsExtended.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtended+xml\"/>";
+    }
     out += "<Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/></Types>";
     out
 }
 
-pub fn document_rels(pictures: &[Picture]) -> String {
+pub fn document_rels(pictures: &[Picture], comments: bool) -> String {
     let base = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     let mut out =
         format!("{HEAD}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">");
@@ -114,6 +117,12 @@ pub fn document_rels(pictures: &[Picture]) -> String {
             "<Relationship Id=\"rIdImage{}\" Type=\"{base}/image\" Target=\"media/{}\"/>",
             i + 1,
             picture.name
+        );
+    }
+    if comments {
+        let _ = write!(
+            out,
+            "<Relationship Id=\"rIdComments\" Type=\"{base}/comments\" Target=\"comments.xml\"/><Relationship Id=\"rIdCommentsExtended\" Type=\"http://schemas.microsoft.com/office/2011/relationships/commentsExtended\" Target=\"commentsExtended.xml\"/>"
         );
     }
     out += "</Relationships>";
@@ -361,6 +370,15 @@ pub fn styles(layout: &Layout, language: &str) -> String {
     );
     style("Header", "header", "Normal", "", &tabs, "");
     style("Footer", "footer", "Normal", "", &tabs, "");
+    style(
+        "CommentText",
+        "annotation text",
+        "Normal",
+        "",
+        "<w:spacing w:after=\"0\"/><w:ind w:firstLine=\"0\"/>",
+        "<w:sz w:val=\"20\"/>",
+    );
+    out += "<w:style w:type=\"character\" w:styleId=\"CommentReference\"><w:name w:val=\"annotation reference\"/><w:rPr><w:sz w:val=\"16\"/></w:rPr></w:style>";
     out += "<w:style w:type=\"character\" w:styleId=\"FootnoteReference\"><w:name w:val=\"footnote reference\"/><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr></w:style>";
     out += "</w:styles>";
     out

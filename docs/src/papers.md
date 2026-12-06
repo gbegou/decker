@@ -257,6 +257,9 @@ is read:
 - **The layout**: the page, the margins, the columns, the font, its size and the language.
 - **A table of contents**, a list of figures or of tables Word made becomes decker's, under
   its title.
+- **Comments** become decker's, on the same words, with their author, date, replies and
+  whether they are resolved. A comment whose words are not in decker's text (on an
+  equation, in a text box) is kept without a place, and the report says how many.
 
 Not read, and reported: other kinds of charts (radar, stock, surface…: paste them as
 pictures), tracked changes
@@ -567,6 +570,10 @@ document's `fonts/` folder; a font that is not there falls back on the next of
 - **a table of contents** (or list of figures, of tables) is Word's own field: it shows the
   headings until Word, opening the file, offers to update the fields and adds the pages;
 - **the language** of the document is the text's in Word, for its spelling and hyphenation;
+- **comments** are Word comments on the same words, with their author, date, replies (as a
+  thread) and whether they are resolved; a passage that would cut a formula, a footnote or a
+  reference takes it whole, and a comment whose words are no longer in the text is left out
+  (the warnings count them);
 - **citations** are written as text (numbers or author–year, after the bibliography
   style), linked to the list of works cited at the end. Each is also a citation field of the
   kind Zotero and Mendeley write, holding the data of its works: their Word plugins see the
