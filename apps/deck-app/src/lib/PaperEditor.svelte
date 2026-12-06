@@ -156,8 +156,17 @@
   /** What the overlay of a page draws: the selection, the caret, the selected block, the blocks in error. */
   const marks = $derived.by(() => {
     void geoRev;
-    const out = pages.map(() => ({ selection: [] as PageRect[], caret: null as null | { x: number; y: number; height: number }, block: [] as PageRect[], errors: [] as PageRect[], found: [] as PageRect[], spelling: [] as PageRect[], comments: [] as (PageRect & { on: boolean })[] }));
+    const out = pages.map(() => ({ selection: [] as PageRect[], caret: null as null | { x: number; y: number; height: number }, block: [] as PageRect[], errors: [] as PageRect[], found: [] as PageRect[], spelling: [] as PageRect[], comments: [] as (PageRect & { on: boolean })[], breaks: [] as { y: number; left: number; right: number }[] }));
     if (!view) return out;
+    // Page breaks: a dashed line where the page ends, on the screen only.
+    const layout = view.layout;
+    for (const [i, b] of view.blocks.entries()) {
+      if (b.kind !== "raw" || !isPageBreak(b.source) || i === 0) continue;
+      // The break takes no room: its line goes under the block before it.
+      const rects = geo.get(view.blocks[i - 1].id)?.rects ?? [];
+      const rect = rects[rects.length - 1];
+      if (rect && out[rect.page]) out[rect.page].breaks.push({ y: rect.y + rect.height, left: layout.margins.left, right: pages[rect.page].width - layout.margins.right });
+    }
     // The passages commented on (not those resolved), the current one darker.
     for (const [i, c] of (view.comments ?? []).entries()) {
       const g = c.place && !c.resolved ? geo.get(c.place.block) : undefined;
@@ -425,6 +434,16 @@
     });
     enqueue(async () => { if (completion) await complete(); });
   }
+  /** Whether the Typst of a raw block is a page break. */
+  const isPageBreak = (typst: string) => /^#pagebreak\((weak:true)?\)$/.test(typst.replace(/\s+/g, ""));
+  /** Ctrl+Enter: the text after the caret starts a new page. */
+  function pageBreak() {
+    edit(() => {
+      if (!caret) return null;
+      const r = range() ?? [caret, caret];
+      return { op: "page_break", from: r[0], to: r[1] };
+    });
+  }
   function setKind(kind: Kind) {
     edit(() => { const blocks = touched(); return blocks.length ? { op: "kind", blocks, kind } : null; });
     focusInput();
@@ -517,6 +536,7 @@
       if (key === "ArrowRight") { handled(); return move("word_right", e.shiftKey); }
       if (key === "Home") { handled(); return move("start", e.shiftKey); }
       if (key === "End") { handled(); return move("finish", e.shiftKey); }
+      if (key === "Enter") { handled(); return pageBreak(); }
       if (key === "Backspace") { handled(); return void erase(false, true); }
       if (key === "Delete") { handled(); return void erase(true, true); }
       return;
@@ -1127,6 +1147,7 @@
     { value: "contents", label: "Table of contents", title: "The sections with their pages, after the block of the caret (\\tableofcontents in LaTeX, a field Word fills)" },
     { value: "figures-list", label: "List of figures", title: "The captions of the figures with their pages (\\listoffigures in LaTeX)" },
     { value: "tables-list", label: "List of tables", title: "The captions of the tables with their pages (\\listoftables in LaTeX)" },
+    { value: "pagebreak", label: "Page break", title: "The text after the caret starts a new page (Ctrl+Enter; \\clearpage in LaTeX, a page break in Word)" },
   ];
   function pickKind(value: string) {
     setKind(
@@ -1191,7 +1212,7 @@
     <button title="Typst markup typeset as it is, with what LaTeX gets in its place" onclick={() => insert("raw")}><Code />Typst</button>
     <button title="Link the selected words to an address, or change the link the caret is in (Ctrl+K)" onclick={startLink}><LinkIcon />Link</button>
     <button title="Comment on the selected words, or the word at the caret (Ctrl+Alt+M)" onclick={startComment}><MessageSquarePlus />Comment</button>
-    <MenuButton label="Contents" icon={ListTree} title="A table of contents, a list of figures or of tables" items={CONTENTS} onpick={(v) => insert(v as "contents" | "figures-list" | "tables-list")} />
+    <MenuButton label="Contents" icon={ListTree} title="A table of contents, a list of figures or of tables, a page break" items={CONTENTS} onpick={(v) => (v === "pagebreak" ? pageBreak() : insert(v as "contents" | "figures-list" | "tables-list"))} />
     <span class="sep"></span>
     <button class="icon" class:on={!!finding} title="Find and replace (Ctrl+F, Ctrl+H)" aria-label="Find and replace" onclick={() => (finding ? closeFind() : openFind(false))}><Search /></button>
     <span class="spacer"></span>
@@ -1232,6 +1253,10 @@
           {#each marks[i]?.found ?? [] as r}<rect class="found-mark" x={r.x} y={r.y} width={Math.max(r.width, 2)} height={r.height} />{/each}
           {#each marks[i]?.spelling ?? [] as r}<path class="spell-mark" d={squiggle(r)} />{/each}
           {#each marks[i]?.selection ?? [] as r}<rect class="selection-mark" x={r.x} y={r.y} width={Math.max(r.width, 2)} height={r.height} />{/each}
+          {#each marks[i]?.breaks ?? [] as b}
+            <line class="break-mark" x1={b.left} x2={b.right} y1={b.y + 6} y2={b.y + 6} />
+            <text class="break-label" x={(b.left + b.right) / 2} y={b.y + 9}>Page break</text>
+          {/each}
           {#each marks[i]?.block ?? [] as r}<rect class="block-mark" x={r.x - 3} y={r.y - 3} width={r.width + 6} height={r.height + 6} rx="2" />{/each}
           {#if marks[i]?.caret}
             {@const c = marks[i].caret}
@@ -1820,6 +1845,8 @@
   .dialog.imported ul { margin: 0; padding-left: 18px; overflow-y: auto; font-size: 13px; }
   .dialog.imported li { margin-bottom: 6px; overflow-wrap: anywhere; }
   .dialog.imported .path { font-family: ui-monospace, monospace; font-size: 12px; overflow-wrap: anywhere; }
+  .break-mark { stroke: #6b7bb8; stroke-width: 0.6; stroke-dasharray: 3 2; }
+  .break-label { fill: #6b7bb8; font: 6px system-ui, sans-serif; text-anchor: middle; paint-order: stroke; stroke: white; stroke-width: 2px; }
   footer .count { background: none; border: none; color: inherit; font: inherit; padding: 0 4px; cursor: pointer; }
   footer .count:hover { text-decoration: underline; }
   .dialog.word-count { width: 420px; }

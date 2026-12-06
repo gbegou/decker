@@ -447,6 +447,11 @@ impl Paper {
         if i == 0 {
             return at;
         }
+        // After a page break: the break goes.
+        if matches!(&self.blocks[i - 1].kind, BlockKind::Raw { typst, .. } if super::is_page_break(typst)) {
+            self.blocks.remove(i - 1);
+            return at;
+        }
         let empty = self.blocks[i].text().is_empty();
         let previous = Pos::new(self.blocks[i - 1].id, self.blocks[i - 1].text().chars().count());
         if flows(&self.blocks[i].kind) && flows(&self.blocks[i - 1].kind) {
@@ -474,6 +479,11 @@ impl Paper {
             return self.delete_range(Pos::new(at.block, offset), Pos::new(at.block, offset + 1));
         }
         if i + 1 >= self.blocks.len() {
+            return at;
+        }
+        // Before a page break: the break goes.
+        if matches!(&self.blocks[i + 1].kind, BlockKind::Raw { typst, .. } if super::is_page_break(typst)) {
+            self.blocks.remove(i + 1);
             return at;
         }
         if flows(&self.blocks[i].kind) && flows(&self.blocks[i + 1].kind) {
@@ -583,6 +593,42 @@ impl Paper {
             out.extend(text.chars().skip(x).take(y.saturating_sub(x)));
         }
         out
+    }
+
+    /// Ctrl+Enter: a page break at `at`. In the middle of a paragraph or
+    /// a list item, the block is split around it; at the start of one, it
+    /// goes before; elsewhere, after the block, followed by an empty
+    /// paragraph when no text follows. Returns where the caret goes: the
+    /// start of the text after the break.
+    pub fn insert_page_break(&mut self, at: Pos) -> Pos {
+        let Some((i, offset)) = self.clamp(at) else { return at };
+        let block = &self.blocks[i];
+        let text = matches!(block.kind, BlockKind::Paragraph(_) | BlockKind::ListItem { .. });
+        let heading = matches!(block.kind, BlockKind::Heading { .. });
+        let length = block.text().chars().count();
+        if (text || heading) && offset == 0 && length > 0 {
+            let before = i.checked_sub(1).map(|k| self.blocks[k].id);
+            self.insert_block(before, super::page_break());
+            return Pos::new(at.block, 0);
+        }
+        if text && offset < length {
+            let next = self.split_block(at);
+            self.insert_block(Some(at.block), super::page_break());
+            return next;
+        }
+        let id = self.insert_block(Some(at.block), super::page_break());
+        let following = self.index_of(id).and_then(|k| self.blocks.get(k + 1));
+        match following {
+            Some(b)
+                if matches!(
+                    b.kind,
+                    BlockKind::Paragraph(_) | BlockKind::Heading { .. } | BlockKind::ListItem { .. }
+                ) =>
+            {
+                Pos::new(b.id, 0)
+            }
+            _ => Pos::new(self.insert_block(Some(id), BlockKind::Paragraph(Paragraph::plain(""))), 0),
+        }
     }
 
     /// Adds a block after another (at the start for `None`); returns its id.
@@ -974,6 +1020,42 @@ mod tests {
 
     fn texts(p: &Paper) -> Vec<String> {
         p.blocks.iter().map(Block::text).collect()
+    }
+
+    #[test]
+    fn page_breaks_split_or_go_around_the_block() {
+        let mut p = Paper::default();
+        let a = p.paragraph("First second");
+        let h = p.heading(1, "Results");
+        let breaks = |p: &Paper| {
+            p.blocks
+                .iter()
+                .filter(|b| matches!(&b.kind, BlockKind::Raw { typst, .. } if super::super::is_page_break(typst)))
+                .count()
+        };
+        // In the middle: split, the caret after the break.
+        let caret = p.insert_page_break(Pos::new(a, 5));
+        assert_eq!(texts(&p)[0], "First");
+        assert_eq!(p.blocks[1].kind, super::super::page_break());
+        assert_eq!((texts(&p)[2].as_str(), caret.offset), (" second", 0));
+        // At the start of a heading: before it.
+        let caret = p.insert_page_break(Pos::new(h, 0));
+        assert_eq!((caret, breaks(&p)), (Pos::new(h, 0), 2));
+        assert_eq!(p.blocks[p.index_of(h).unwrap() - 1].kind, super::super::page_break());
+        // At the end of the last block: an empty paragraph after the break.
+        let caret = p.insert_page_break(Pos::new(h, 7));
+        assert_eq!(p.blocks.last().map(|b| b.id), Some(caret.block));
+        assert!(texts(&p).last().unwrap().is_empty());
+        let text = crate::paper::markdown::to_markdown(&p);
+        assert_eq!(crate::paper::markdown::from_markdown(&text).unwrap().blocks.len(), p.blocks.len());
+        assert!(super::super::is_page_break(" #pagebreak( weak: true )"));
+        // Backspace after a break, or Delete before one, takes it away.
+        let second = p.blocks[2].id;
+        assert_eq!(p.backspace(Pos::new(second, 0)), Pos::new(second, 0));
+        assert_eq!(texts(&p)[..2], ["First".to_string(), " second".to_string()]);
+        let before = p.blocks[p.index_of(h).unwrap() - 1].id;
+        p.delete_forward(Pos::new(before, 7));
+        assert_eq!(breaks(&p), 1);
     }
 
     #[test]

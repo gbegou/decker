@@ -32,6 +32,7 @@ Click in the text and type.
 | Ctrl+Z, Ctrl+Y | Undo, redo: a word typed is one step |
 | Ctrl+F, Ctrl+H | Find, find and replace |
 | Ctrl+S, Ctrl+Shift+S | Save, save as |
+| Ctrl+Enter | A page break: the text after the caret starts a new page |
 | Ctrl+Shift+G | Word count |
 
 In the text, `$x^2$` is a formula, `@eq:dispersion` a reference to a labelled block,
@@ -121,7 +122,12 @@ filled with the pages as the document is typeset: a block of Typst markup too
 (`#outline()`, `#outline(title: [List of Figures], target: figure.where(kind: image))`;
 `title:` changes the title, which follows the document's language), written for LaTeX as
 `\tableofcontents`, `\listoffigures` or `\listoftables` and for Word as a field Word
-fills. The **Layout** tab holds the layout: one of
+fills. A **page break** (Ctrl+Enter, or **Contents ▸ Page break**) makes the text after
+the caret start a new page: it splits the paragraph the caret is in, or goes before a title
+or a paragraph whose start the caret is at. On the screen a dashed line marked *Page
+break* shows it (it is not printed); Backspace just after it, or Delete just before it,
+takes it away. It is the Typst block `#pagebreak()`, `\clearpage` in LaTeX and a page
+break in Word. The **Layout** tab holds the layout: one of
 the built-in ones, or your own page size, margins, columns, font, headings and running
 heads. The outline on the left lists the sections with their pages; a click goes there.
 
@@ -218,6 +224,8 @@ deck-convert paper-import article.tex -o article/
   are printed.
 - **Tables of contents**: `\tableofcontents`, `\listoffigures` and `\listoftables` become
   decker's.
+- **Page breaks**: `\newpage`, `\clearpage` and `\cleardoublepage` become page breaks
+  (`\pagebreak`, a hint in a paragraph, is left out).
 - **The title block**: title, authors with their affiliations and addresses as `article`
   (with authblk), `jfm`, `elsarticle`, `revtex` and `llncs` write them, date, abstract,
   keywords.
@@ -249,7 +257,8 @@ is read:
   (`2.1 Method`, the number then left to decker); a bold paragraph numbered like a section
   is taken for a heading too, and the report says so; paragraphs with bold, italic, colours and
   sizes; bulleted and numbered lists with their levels; footnotes and endnotes as footnotes;
-  page breaks. Text boxes are read as paragraphs where they are anchored.
+  page breaks, those inside a paragraph and those of paragraphs set to start a page
+  included. Text boxes are read as paragraphs where they are anchored.
 - **Equations**: Word equations are converted to Typst, those of their own paragraph as
   displayed equations (numbered when a number `(1)` follows them, after a tab or in a table
   as Word users lay them out), the others inside the text. Superscripts and subscripts of
@@ -594,7 +603,7 @@ document's `fonts/` folder; a font that is not there falls back on the next of
   the text is a cross-reference field to its target: select all and press F9 in Word to
   renumber after an edit;
 - **footnotes** are real footnotes; lists are Word lists; **links** are Word's hyperlink
-  fields, in the *Hyperlink* style;
+  fields, in the *Hyperlink* style; page breaks are Word's;
 - **the lists of symbols and acronyms** are tables, their symbols Word equations;
 - **a table of contents** (or list of figures, of tables) is Word's own field: it shows the
   headings until Word, opening the file, offers to update the fields and adds the pages;

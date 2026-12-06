@@ -603,6 +603,17 @@ impl<'a> Reader<'a> {
                     self.paper.push(kind.block(None, &language));
                     i += len;
                 }
+                "newpage" | "clearpage" | "cleardoublepage" => {
+                    self.flush(&mut paragraph);
+                    let last = self.paper.blocks.last();
+                    let twice = last.is_some_and(
+                        |b| matches!(&b.kind, BlockKind::Raw { typst, .. } if deck_core::paper::is_page_break(typst)),
+                    );
+                    if !twice {
+                        self.paper.push(deck_core::paper::page_break());
+                    }
+                    i += len;
+                }
                 "appendix" | "appendices" => {
                     self.flush(&mut paragraph);
                     self.appendix = true;

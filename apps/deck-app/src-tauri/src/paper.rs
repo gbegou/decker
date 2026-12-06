@@ -369,6 +369,11 @@ pub enum Op {
         from: Pos,
         to: Pos,
     },
+    /// Ctrl+Enter: a page break, the selection replaced.
+    PageBreak {
+        from: Pos,
+        to: Pos,
+    },
     /// Tab in a cell of a table: to the next cell, or the one before.
     Cell {
         at: Pos,
@@ -968,6 +973,10 @@ impl PaperState {
             Op::Enter { from, to } => {
                 let at = if from == to { from } else { paper.delete_range(from, to) };
                 out.0 = Some(paper.split_block(at));
+            }
+            Op::PageBreak { from, to } => {
+                let at = if from == to { from } else { paper.delete_range(from, to) };
+                out.0 = Some(paper.insert_page_break(at));
             }
             Op::Cell { at, back } => out.0 = Some(paper.next_cell(at, back)),
             Op::Backspace { at } => {

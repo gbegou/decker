@@ -145,6 +145,9 @@ struct Inline {
     /// their description.
     pictures: Vec<(String, f64, String)>,
     page_break: bool,
+    /// The page break came after some text: the next page starts after
+    /// the paragraph.
+    break_after_text: bool,
     /// Paragraphs of text boxes, read after this one.
     boxes: Vec<String>,
 }
@@ -211,6 +214,8 @@ struct Reader<'p> {
     hyperlinks: HashMap<String, String>,
     /// The number of the marks of each comment, by its Word id.
     comment_numbers: HashMap<String, usize>,
+    /// The paragraph read ends with a page break.
+    break_after: bool,
     said: HashSet<&'static str>,
 }
 
@@ -246,6 +251,7 @@ impl<'p> Reader<'p> {
             text_width: 450.0,
             written: HashMap::new(),
             comment_numbers: HashMap::new(),
+            break_after: false,
             hyperlinks: HashMap::new(),
             said: HashSet::new(),
         };
@@ -485,6 +491,14 @@ impl<'p> Reader<'p> {
     }
 
     fn paragraph(&mut self, p: Node) {
+        self.break_after = false;
+        self.paragraph_blocks(p);
+        if std::mem::take(&mut self.break_after) {
+            self.push(deck_core::paper::page_break(), vec![]);
+        }
+    }
+
+    fn paragraph_blocks(&mut self, p: Node) {
         let ppr = child(p, "pPr");
         let style_id = ppr.and_then(|n| child(n, "pStyle")).and_then(|n| attr(n, "val"));
         let chain = self.style_chain(style_id);
@@ -524,14 +538,20 @@ impl<'p> Reader<'p> {
         if hidden || style_name.starts_with("toc ") || style_name == "table of figures" {
             return;
         }
-        if inline.page_break
-            && inline.text().trim().is_empty()
-            && inline.display.is_empty()
-            && inline.pictures.is_empty()
-        {
-            self.push(BlockKind::Raw { typst: "#pagebreak()".into(), latex: "\\newpage".into() }, bookmarks);
+        let alone = inline.text().trim().is_empty() && inline.display.is_empty() && inline.pictures.is_empty();
+        if inline.page_break && alone {
+            self.push(deck_core::paper::page_break(), bookmarks);
             return;
         }
+        // A break in a paragraph, or a paragraph set to start a page: a
+        // page break before it.
+        let before = ppr
+            .and_then(|n| child(n, "pageBreakBefore"))
+            .is_some_and(|n| attr(n, "val").is_none_or(|v| v != "0" && v != "false"));
+        if inline.page_break && !inline.break_after_text || before {
+            self.push(deck_core::paper::page_break(), vec![]);
+        }
+        self.break_after = inline.page_break && inline.break_after_text;
         let text = inline.text();
         let trimmed = text.trim();
 
@@ -1281,7 +1301,11 @@ impl<'p> Reader<'p> {
                     }
                 }
                 (Some(NS_W), "br") => match attr(n, "type") {
-                    Some("page") => out.page_break = true,
+                    Some("page") => {
+                        flush(self, out, &mut text);
+                        out.break_after_text |= !out.text().trim().is_empty();
+                        out.page_break = true;
+                    }
                     Some("column") => {}
                     _ => {
                         flush(self, out, &mut text);

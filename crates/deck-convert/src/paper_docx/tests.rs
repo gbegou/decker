@@ -227,6 +227,23 @@ fn line_numbers_are_word_line_numbers_and_come_back() {
 }
 
 #[test]
+fn page_breaks_are_word_page_breaks_and_come_back() {
+    let mut paper = Paper::default();
+    paper.paragraph("Before.");
+    paper.push(deck_core::paper::page_break());
+    paper.paragraph("After.");
+    let (parts, _) = exported(&paper, "page-break");
+    assert!(text(&parts, "word/document.xml").contains("<w:br w:type=\"page\"/>"));
+    let (dir, _) = folders("docx-page-break-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
+    let kinds: Vec<&BlockKind> = back.blocks.iter().map(|b| &b.kind).collect();
+    assert_eq!(kinds.len(), 3, "{kinds:#?}");
+    assert_eq!(kinds[1], &deck_core::paper::page_break());
+}
+
+#[test]
 fn author_year_citations_are_text() {
     let mut paper = everything("");
     if let Some(b) = &mut paper.bibliography {
@@ -266,8 +283,13 @@ fn tables_of_contents_are_fields_word_fills() {
     let file = dir.join("back.docx");
     std::fs::write(&file, zip_parts(&parts)).unwrap();
     let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
-    let raw: Vec<&BlockKind> =
-        back.blocks.iter().map(|b| &b.kind).filter(|k| matches!(k, BlockKind::Raw { .. })).collect();
+    // (The document's page break comes back too, after them.)
+    let raw: Vec<&BlockKind> = back
+        .blocks
+        .iter()
+        .map(|b| &b.kind)
+        .filter(|k| matches!(k, BlockKind::Raw { typst, .. } if !deck_core::paper::is_page_break(typst)))
+        .collect();
     assert_eq!(raw.len(), 3, "{raw:?}");
     for (list, back) in lists.iter().zip(raw) {
         assert_eq!(list, back);

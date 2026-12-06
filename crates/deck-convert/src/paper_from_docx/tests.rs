@@ -434,3 +434,27 @@ fn links_become_links() {
         "Read [the guide](https://x.org/guide), https://y.org/a, [a (field)](https://z.org/b%20c) and a place."
     );
 }
+
+#[test]
+fn page_breaks_in_and_around_paragraphs() {
+    let br = r#"<w:r><w:br w:type="page"/></w:r>"#;
+    let body = [
+        p("", &format!("{}{br}", r("Ends a page."))),
+        p("", &format!("{br}{}", r("Starts one."))),
+        r#"<w:p><w:pPr><w:pageBreakBefore/></w:pPr><w:r><w:t>Set to start one.</w:t></w:r></w:p>"#.to_string(),
+        p("", br),
+        p("", &r("Last.")),
+    ]
+    .concat();
+    let read = crate::paper_from_docx::read_docx(&docx("page-breaks", &body, &[])).unwrap();
+    let shown: Vec<String> = read
+        .paper
+        .blocks
+        .iter()
+        .map(|b| match &b.kind {
+            BlockKind::Raw { typst, .. } if deck_core::paper::is_page_break(typst) => "|".to_string(),
+            _ => b.text(),
+        })
+        .collect();
+    assert_eq!(shown, ["Ends a page.", "|", "|", "Starts one.", "|", "Set to start one.", "|", "Last."]);
+}

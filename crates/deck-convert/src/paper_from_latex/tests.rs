@@ -533,3 +533,19 @@ fn links_are_read() {
         "See [the guide](https://x.org/a#b_c), https://y.org/p and [ftp://z.org/f](ftp://z.org/f), a file, [mail](mailto:a@b.org)."
     );
 }
+
+#[test]
+fn page_breaks_are_blocks() {
+    let import = body("One.\n\\clearpage\n\\newpage\nTwo \\pagebreak three.\n\\cleardoublepage\nFour.");
+    let shown: Vec<String> = import
+        .paper
+        .blocks
+        .iter()
+        .map(|b| match &b.kind {
+            BlockKind::Raw { typst, .. } if deck_core::paper::is_page_break(typst) => "|".to_string(),
+            _ => b.text(),
+        })
+        .collect();
+    // Two breaks in a row make one; \pagebreak is a hint inside the text.
+    assert_eq!(shown, ["One.", "|", "Two three.", "|", "Four."]);
+}

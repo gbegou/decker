@@ -166,6 +166,7 @@ export type Op =
   | { op: "comment_remove"; index: number }
   | { op: "type"; from: Pos; to: Pos; text: string }
   | { op: "enter"; from: Pos; to: Pos }
+  | { op: "page_break"; from: Pos; to: Pos }
   | { op: "cell"; at: Pos; back: boolean }
   | { op: "backspace"; at: Pos }
   | { op: "delete_forward"; at: Pos }

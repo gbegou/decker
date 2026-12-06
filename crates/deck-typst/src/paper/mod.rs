@@ -2424,6 +2424,21 @@ mod tests {
     }
 
     #[test]
+    fn page_breaks_start_a_page_in_one_or_two_columns() {
+        for columns in [1, 2] {
+            let mut paper = Paper::default();
+            paper.layout.columns = columns;
+            paper.meta.title = "Title".into();
+            paper.paragraph("Before.");
+            paper.push(deck_core::paper::page_break());
+            let after = paper.paragraph("After.");
+            let pages = Engine::new().typeset_paper(&paper).unwrap();
+            assert_eq!(pages.pages.len(), 2, "{columns} column(s)");
+            assert_eq!(pages.blocks.iter().find(|b| b.id == after).unwrap().page, 1);
+        }
+    }
+
+    #[test]
     fn a_click_finds_its_character_across_a_page_break() {
         let mut paper = Paper::default();
         let sentence = "Long waves feel the bottom first, and a tank of finite depth shows both regimes. ";

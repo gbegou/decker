@@ -427,6 +427,35 @@ class Writing(PaperTest):
         p.settle(0.5)
         self.assertEqual(p.s.js("return document.querySelector('.word-count tbody tr th').textContent"), "Text")
 
+    def test_a_page_break_from_the_keyboard(self):
+        p = self.p
+        pages = len(p.view()["pages"])
+        para = self.index("paragraph")
+        text = self.text(para)
+        middle = text.index(" ", len(text) // 2)
+        p.click_text(para, middle)
+        p.chord(CTRL, ENTER)
+        p.settle(1.0)
+        blocks = p.blocks()
+        self.assertEqual((blocks[para + 1]["kind"], blocks[para + 1]["source"]), ("raw", "#pagebreak()"))
+        self.assertEqual(self.text(para) + self.text(para + 2), text)
+        # The text after it starts the next page, at its top.
+        first = blocks[para]["geometry"]["rects"][0]
+        after = blocks[para + 2]["geometry"]["rects"][0]
+        self.assertEqual(after["page"], blocks[para]["geometry"]["rects"][-1]["page"] + 1)
+        self.assertLess(after["y"], 100)
+        self.assertGreater(first["y"], 0)
+        self.assertEqual(p.s.js("return document.querySelectorAll('.break-label').length"), 1)
+        self.assertEqual(p.view()["errors"], [])
+        if os.environ.get("DECKER_SHOTS"):
+            p.s.screenshot(os.path.join(os.environ["DECKER_SHOTS"], "page-break.png"))
+        # Backspace at the start of the text after it takes it away.
+        p.keys(BACKSPACE)
+        p.settle(1.0)
+        self.assertEqual(len(p.view()["pages"]), pages)
+        self.assertEqual(self.text(para) + self.text(para + 1), text)
+        self.assertEqual(p.s.js("return document.querySelectorAll('.break-label').length"), 0)
+
     def test_changes_lost_when_decker_stops_are_recovered(self):
         p = self.p
         para = self.index("paragraph")

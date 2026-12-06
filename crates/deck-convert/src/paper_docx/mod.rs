@@ -1052,6 +1052,9 @@ impl<'a> Writer<'a> {
                         out += &caption;
                     }
                 }
+                BlockKind::Raw { typst, .. } if deck_core::paper::is_page_break(typst) => {
+                    out += "<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>";
+                }
                 BlockKind::Raw { typst, .. } => match (deck_core::paper::notation_list(typst), contents_list(typst)) {
                     (Some((notations, title)), _) => out += &self.notation_list(notations, title),
                     (_, Some((kind, title))) => out += &self.contents(kind, title),

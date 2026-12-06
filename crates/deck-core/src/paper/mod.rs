@@ -164,6 +164,22 @@ pub const NOMENCLATURE_LATEX: &str = "\\notationnomenclature\\printnomenclature"
 pub const ACRONYMS_TYPST: &str = "#notation-acronyms()";
 pub const ACRONYMS_LATEX: &str = "\\notationacronyms";
 
+/// A page break, as the raw block that holds it: the text after it starts
+/// a new page (`\clearpage` in LaTeX, a page break in Word).
+pub const PAGE_BREAK_TYPST: &str = "#pagebreak()";
+pub const PAGE_BREAK_LATEX: &str = "\\clearpage";
+
+/// Whether a raw block's Typst is a page break.
+pub fn is_page_break(typst: &str) -> bool {
+    let t: String = typst.chars().filter(|c| !c.is_whitespace()).collect();
+    t == "#pagebreak()" || t == "#pagebreak(weak:true)"
+}
+
+/// The raw block of a page break.
+pub fn page_break() -> BlockKind {
+    BlockKind::Raw { typst: PAGE_BREAK_TYPST.into(), latex: PAGE_BREAK_LATEX.into() }
+}
+
 /// Which list of the notations a raw block holds: `Some(true)` for the
 /// notations, `Some(false)` for the acronyms, with the title given to
 /// it (`title: [Symbols]`, `title: none`) as Typst markup when there is one.
