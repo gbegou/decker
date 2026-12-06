@@ -472,6 +472,26 @@ class Writing(PaperTest):
         p.chord(CTRL, "s")
         self.assertIn("--:|", (self.dir / "paper.md").read_text())
 
+    def test_a_row_and_a_column_at_a_cell(self):
+        p = self.p
+        table = self.index("table")
+        before = p.blocks()[table]["rows"]
+        # The caret in the last cell, on the page: the panel acts there.
+        p.click_text(table, len(self.text(table)) - 2)
+        p.settle(0.5)
+        self.assertTrue(p.s.js("return [...document.querySelectorAll('.panel button')].some((b) => b.title == 'Remove column 2')"))
+        pick = ("document.querySelector('.panel input[aria-label=\"Row %d, column %d\"]')"
+                ".dispatchEvent(new MouseEvent('mousedown', {bubbles: true}));")
+        press = "[...document.querySelectorAll('.panel button')].find((b) => b.title == '%s').click(); return true"
+        p.s.js(pick % (1, 1) + press % "Add a row under row 1")
+        p.settle(1.0)
+        rows = p.blocks()[table]["rows"]
+        self.assertEqual(rows, [before[0], ["", ""]] + before[1:])
+        p.s.js(pick % (1, 1) + press % "Remove column 1")
+        p.settle(1.0)
+        self.assertEqual(p.blocks()[table]["rows"], [[r[1]] for r in rows])
+        self.assertEqual(p.view()["errors"], [])
+
     def test_two_cells_are_merged_and_split(self):
         p = self.p
         table = self.index("table")

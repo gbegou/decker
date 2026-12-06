@@ -61,7 +61,10 @@ Backspace and Delete too: a selection over several cells empties them and keeps 
 What a spreadsheet copies (cells separated by tabs, a line per row) is pasted over the
 cells from the caret on, in new rows when the table is too short; what is past its last
 column is left out. Rows and columns are added and removed in the panel on the right, which
-shows the table while the caret is in it, and where each column is aligned left, centred or
+shows the table while the caret is in it: at the cell of the caret (or one clicked in the panel), a row is
+added under that cell's row and a column right of its column, and **−** removes its row or its
+column (at the end of the table when no cell is picked); merged cells follow, and grow over a
+row or a column added across them. The panel also shows where each column is aligned left, centred or
 right (numbers read best on the right): `l`, `c`, `r` columns in LaTeX, justified cells in
 Word, colons in Markdown, read back from LaTeX's column specification and Word's cells.
 **Merged cells**: in the panel, click a cell then shift-click another to pick the cells

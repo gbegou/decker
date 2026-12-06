@@ -364,6 +364,59 @@ pub fn merge_cells(rows: &mut [Vec<Vec<Run>>], spans: &mut Vec<Span>, merge: Spa
     true
 }
 
+/// Inserts an empty row (or a column, for `column`) at index `at` of a
+/// table: the merges after it move, those across it grow over it.
+pub fn insert_line(rows: &mut Vec<Vec<Vec<Run>>>, spans: &mut [Span], at: usize, column: bool) {
+    let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
+    if column {
+        for row in rows.iter_mut() {
+            row.resize(columns, vec![]);
+            row.insert(at.min(columns), vec![]);
+        }
+    } else {
+        rows.insert(at.min(rows.len()), vec![vec![]; columns.max(1)]);
+    }
+    for s in spans.iter_mut() {
+        let (start, len) = if column { (&mut s.column, &mut s.columns) } else { (&mut s.row, &mut s.rows) };
+        if *start >= at {
+            *start += 1;
+        } else if at < *start + *len {
+            *len += 1;
+        }
+    }
+}
+
+/// Removes row (or column, for `column`) `at` of a table, when it has
+/// another: the merges after it move, those across it shrink.
+pub fn remove_line(rows: &mut Vec<Vec<Vec<Run>>>, spans: &mut Vec<Span>, at: usize, column: bool) -> bool {
+    let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
+    let count = if column { columns } else { rows.len() };
+    if at >= count || count < 2 {
+        return false;
+    }
+    if column {
+        for row in rows.iter_mut() {
+            if at < row.len() {
+                row.remove(at);
+            }
+        }
+    } else {
+        rows.remove(at);
+    }
+    for s in spans.iter_mut() {
+        let (start, len) = if column { (&mut s.column, &mut s.columns) } else { (&mut s.row, &mut s.rows) };
+        if *start > at {
+            *start -= 1;
+        } else if at < *start + *len {
+            *len -= 1;
+        }
+    }
+    spans.retain(|s| s.rows > 0 && s.columns > 0);
+    let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
+    *spans = tidy_spans(spans, rows.len(), columns);
+    true
+}
+
 /// Splits the merge that holds the cell at `row` and `column`, if one does.
 pub fn split_cells(spans: &mut Vec<Span>, row: usize, column: usize) -> bool {
     let before = spans.len();
@@ -1035,6 +1088,25 @@ impl Paper {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rows_and_columns_are_inserted_and_removed_around_merges() {
+        let cell = |t: &str| vec![Run::plain(t)];
+        let mut rows = vec![vec![cell("a"), cell("b"), cell("c")], vec![cell("d"), cell("e"), cell("f")]];
+        let mut spans = vec![Span::parse("A1:B1").unwrap(), Span::parse("C1:C2").unwrap()];
+        insert_line(&mut rows, &mut spans, 1, true);
+        assert_eq!(spans, [Span::parse("A1:C1").unwrap(), Span::parse("D1:D2").unwrap()]);
+        assert_eq!(rows[1].len(), 4);
+        insert_line(&mut rows, &mut spans, 0, false);
+        assert_eq!(spans, [Span::parse("A2:C2").unwrap(), Span::parse("D2:D3").unwrap()]);
+        assert!(remove_line(&mut rows, &mut spans, 2, false));
+        assert_eq!(spans, [Span::parse("A2:C2").unwrap()]);
+        assert!(remove_line(&mut rows, &mut spans, 0, true));
+        assert_eq!(spans, [Span::parse("A2:B2").unwrap()]);
+        let text = |r: usize, c: usize| rows[r][c].iter().map(|r| r.text.as_str()).collect::<String>();
+        assert_eq!((rows.len(), text(1, 0), text(1, 2)), (2, String::new(), "c".to_string()));
+        assert!(!remove_line(&mut rows, &mut spans, 5, false));
+    }
 
     #[test]
     fn cells_are_merged_and_split() {

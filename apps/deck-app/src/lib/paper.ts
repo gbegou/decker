@@ -213,6 +213,7 @@ export type Op =
   | { op: "panel"; block: number; index?: number | null; path?: string | null; caption?: string | null; label?: string | null; shift?: number; remove?: boolean }
   | { op: "table"; block: number; rows: string[][]; header: boolean; align?: ColumnAlign[] }
   | { op: "merge"; block: number; span: Span; split?: boolean }
+  | { op: "line"; block: number; at: number; column?: boolean; remove?: boolean }
   | { op: "caption"; block: number; text: string }
   | { op: "meta"; meta: Meta }
   | { op: "layout"; layout: Layout }

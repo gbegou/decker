@@ -2,7 +2,7 @@
   // The editor of a written document: the pages as Typst typesets them,
   // with a caret in their text. Every edit goes to the Rust side, which
   // typesets again and sends the pages that changed.
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
   import { htmlBlocks } from "./pasteHtml";
@@ -808,6 +808,28 @@
     const s = pickedSpan(b);
     return !!s && s.rows * s.columns > 1 && inSpan(s, r, c);
   }
+  /** The cell of a table the caret is in, on the page: the panel acts on it. */
+  $effect(() => {
+    const at = caret;
+    if (!at) return;
+    const b = view?.blocks.find((x) => x.id === at.block);
+    if (b?.kind !== "table") return;
+    const starts = [0, ...(geo.get(b.id)?.pieces ?? [])];
+    let k = starts.filter((s) => s <= at.offset).length - 2;
+    if (k < 0) return;
+    for (const [row, cells] of b.rows.entries()) {
+      if (k < cells.length) {
+        untrack(() => pickCell(b, row, k, false));
+        return;
+      }
+      k -= cells.length;
+    }
+  });
+  /** Inserts or removes a row (a column) of a table: at the picked cell, or at the end. */
+  function tableLine(b: BlockInfo, at: number, column: boolean, remove: boolean) {
+    edit(() => ({ op: "line", block: b.id, at, column, remove }));
+    picked = null;
+  }
   function mergeCells(b: BlockInfo, split: boolean) {
     const span = pickedSpan(b);
     if (!span) return;
@@ -1489,11 +1511,12 @@
               </select>
             {/each}
           </div>
+          {@const at = picked?.block === b.id ? picked : null}
           <div class="row">
-            <button title="Add a row" onclick={() => setTable(b, [...b.rows, b.rows[0].map(() => "")])}><Plus />Row</button>
-            <button title="Remove the last row" disabled={b.rows.length < 2} onclick={() => setTable(b, b.rows.slice(0, -1))}><Minus />Row</button>
-            <button title="Add a column" onclick={() => setTable(b, b.rows.map((r) => [...r, ""]))}><Plus />Column</button>
-            <button title="Remove the last column" disabled={(b.rows[0]?.length ?? 0) < 2} onclick={() => setTable(b, b.rows.map((r) => r.slice(0, -1)))}><Minus />Column</button>
+            <button title={at ? `Add a row under row ${at.row + 1}` : "Add a row at the end"} onclick={() => tableLine(b, at ? at.row + 1 : b.rows.length, false, false)}><Plus />Row</button>
+            <button title={at ? `Remove row ${at.row + 1}` : "Remove the last row"} disabled={b.rows.length < 2} onclick={() => tableLine(b, at ? at.row : b.rows.length - 1, false, true)}><Minus />Row</button>
+            <button title={at ? `Add a column right of column ${at.column + 1}` : "Add a column at the end"} onclick={() => tableLine(b, at ? at.column + 1 : (b.rows[0]?.length ?? 0), true, false)}><Plus />Column</button>
+            <button title={at ? `Remove column ${at.column + 1}` : "Remove the last column"} disabled={(b.rows[0]?.length ?? 0) < 2} onclick={() => tableLine(b, at ? at.column : (b.rows[0]?.length ?? 1) - 1, true, true)}><Minus />Column</button>
           </div>
           <div class="row">
             <button title="Merge the picked cells into one (click a cell, then shift-click another)" disabled={(pickedSpan(b)?.rows ?? 0) * (pickedSpan(b)?.columns ?? 0) < 2}

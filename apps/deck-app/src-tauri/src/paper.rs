@@ -512,6 +512,16 @@ pub enum Op {
         #[serde(default)]
         split: bool,
     },
+    /// Inserts an empty row of a table at index `at` (a column, for
+    /// `column`), or removes that row (`remove`).
+    Line {
+        block: u64,
+        at: usize,
+        #[serde(default)]
+        column: bool,
+        #[serde(default)]
+        remove: bool,
+    },
     Caption {
         block: u64,
         text: String,
@@ -1019,7 +1029,7 @@ impl PaperState {
             Op::Source { block, .. } => format!("source-{block}"),
             Op::Caption { block, .. } => format!("caption-{block}"),
             Op::Label { block, .. } => format!("label-{block}"),
-            Op::Table { block, .. } | Op::Merge { block, .. } => format!("table-{block}"),
+            Op::Table { block, .. } | Op::Merge { block, .. } | Op::Line { block, .. } => format!("table-{block}"),
             Op::Figure { block, path: None, .. } => format!("width-{block}"),
             Op::Panel { block, index: Some(k), caption: Some(_), .. } => format!("panel-{block}-{k}"),
             Op::Meta { .. } => "meta".to_string(),
@@ -1294,6 +1304,27 @@ impl PaperState {
                 };
                 if !done {
                     return Err(if split { "no merged cells there" } else { "these cells cannot be merged" }.into());
+                }
+                out.2 = Some(block);
+            }
+            Op::Line { block, at, column, remove } => {
+                let Some(BlockKind::Table { rows, spans, align, .. }) =
+                    paper.blocks.iter_mut().find(|b| b.id == block).map(|b| &mut b.kind)
+                else {
+                    return Err("no such table".into());
+                };
+                if remove {
+                    if !deck_core::paper::remove_line(rows, spans, at, column) {
+                        return Err("a table keeps one row and one column".into());
+                    }
+                    if column && at < align.len() {
+                        align.remove(at);
+                    }
+                } else {
+                    deck_core::paper::insert_line(rows, spans, at, column);
+                    if column && at < align.len() {
+                        align.insert(at, deck_core::model::Align::Left);
+                    }
                 }
                 out.2 = Some(block);
             }
@@ -2782,6 +2813,12 @@ mod tests {
         let info = s.view(&[], true).blocks.into_iter().find(|b| b.id == table).unwrap();
         assert_eq!(info.spans, [span]);
         assert!(info.rows[0][0].starts_with("changed") && info.rows[0][1].is_empty(), "{:?}", info.rows);
+        // A column inserted before the merge moves it; removed, it comes back.
+        s.apply(Op::Line { block: table, at: 0, column: true, remove: false }).unwrap();
+        let info = s.view(&[], true).blocks.into_iter().find(|b| b.id == table).unwrap();
+        assert_eq!((info.spans[0].column, info.rows[0].len()), (1, 3));
+        s.apply(Op::Line { block: table, at: 0, column: true, remove: true }).unwrap();
+        assert!(s.apply(Op::Line { block: table, at: 9, column: false, remove: true }).is_err());
         // The caret passes over the hidden cell.
         let block = s.paper.as_ref().unwrap().block(table).unwrap();
         let (start, len) = block.cell_piece(0, 0).unwrap();
