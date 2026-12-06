@@ -1670,6 +1670,7 @@
               <textarea rows="2" aria-label="Alternative text" placeholder="A long tank, a wavemaker at one end…" value={b.alt ?? ""} onchange={(e) => { const alt = e.currentTarget.value; edit(() => ({ op: "figure", block: b.id, alt })); }}></textarea>
             </label>
           {/if}
+          <label class="check" title="A wide figure on a page of its own, turned sideways (landscape in LaTeX, a landscape section in Word)"><input type="checkbox" aria-label="Landscape page" checked={b.landscape} onchange={(e) => { const on = e.currentTarget.checked; edit(() => ({ op: "landscape", block: b.id, on })); }} />On a landscape page</label>
         {/if}
         {#if b.kind === "table"}
           <div class="grid" style:grid-template-columns="repeat({b.rows[0]?.length ?? 1}, 1fr)">
@@ -1712,6 +1713,7 @@
                     onclick={() => mergeCells(b, true)}>Split cells</button>
           </div>
           <label class="check"><input type="checkbox" checked={b.header} onchange={(e) => setTable(b, b.rows, e.currentTarget.checked)} />The first row is a header</label>
+          <label class="check" title="A wide table on a page of its own, turned sideways (landscape in LaTeX, a landscape section in Word)"><input type="checkbox" aria-label="Landscape page" checked={b.landscape} onchange={(e) => { const on = e.currentTarget.checked; edit(() => ({ op: "landscape", block: b.id, on })); }} />On a landscape page</label>
         {/if}
         {#if b.kind === "theorem"}
           <label>Kind

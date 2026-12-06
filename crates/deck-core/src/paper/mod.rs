@@ -133,6 +133,9 @@ pub enum BlockKind {
         /// by screen readers, kept in tagged PDFs, Word and HTML.
         #[serde(default, skip_serializing_if = "String::is_empty")]
         alt: String,
+        /// On a page of its own turned sideways, for a wide picture.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        landscape: bool,
     },
     /// A simple table: rows of cells of text; the first row is the header
     /// when `header`.
@@ -154,6 +157,9 @@ pub enum BlockKind {
         caption: Vec<Run>,
         #[serde(default, skip_serializing_if = "String::is_empty")]
         label: String,
+        /// On a page of its own turned sideways, for a wide table.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        landscape: bool,
     },
     /// A listing of code, shown as it is in a monospace font: a program,
     /// an algorithm, a configuration file, with its caption ("Listing 1").
@@ -1006,6 +1012,11 @@ impl Block {
         self.pieces().get(k + 1).copied()
     }
 
+    /// Whether the block is on a page of its own turned sideways.
+    pub fn landscape(&self) -> bool {
+        matches!(self.kind, BlockKind::Figure { landscape: true, .. } | BlockKind::Table { landscape: true, .. })
+    }
+
     /// The runs of that text, when the block has styled text.
     pub fn runs(&self) -> Option<&[Run]> {
         match &self.kind {
@@ -1221,6 +1232,7 @@ impl Paper {
                     label: "tab:speeds".into(),
                     spans: vec![],
                     widths: vec![],
+                    landscape: false,
                 });
             } else {
                 p.equation("c = sqrt(g h)", "");

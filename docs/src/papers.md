@@ -597,7 +597,7 @@ Blocks are separated by an empty line:
 | Paragraph | one line of text; a line `{align=center}` (or `right`, `justify`) before it for another alignment |
 | List item | `- text` or `1. text`, two spaces deeper per level |
 | Equation | `$$ source $$ {#eq:name}`; several lines between two `$$` lines; `{-}` for no number |
-| Figure | `![caption](file){#fig:name width=60%}`; the width is a share of the text width; `fig-alt="…"` its alternative text |
+| Figure | `![caption](file){#fig:name width=60%}`; the width is a share of the text width; `fig-alt="…"` its alternative text; `landscape` for a page turned sideways (tables too) |
 | Figure of panels | `::: {.subfigures #fig:name width=90%}`, a line `![caption](file){#fig:panel}` per panel, an empty line, the caption, then `:::` (as pandoc-crossref reads subfigures) |
 | Table | rows written with `\|`, a row of dashes under the header row (`:-:` a centred column, `--:` a right one), then `Table: caption {#tab:name}` on the next line (`{align=lcr}` there for a table without a header); merged cells as ranges there, `{#tab:name span=B1:C1,A2:A3}`, and the widths of the columns, `widths=30%,auto` |
 | Theorem | `::: {.theorem #thm:name name="Stokes"}`, its text on the next line, then `:::` (`.lemma`, `.definition`, `.proof`…) |
@@ -683,6 +683,15 @@ replaced and removed in the figure's panel; a figure left with one picture is a 
 figure again. The LaTeX export writes them as `subfigure`s of the subcaption package, the
 Word export as a table without borders with the letters under the pictures, the export for
 pandoc as pandoc-crossref's subfigures.
+
+**Landscape pages.** *On a landscape page*, in the panel of a figure or a table, puts it on a
+page of its own turned sideways, for a table too wide for the page upright: the text goes on
+on the next page, upright. The LaTeX export writes the `landscape` environment of pdflscape
+around it (PDF viewers show the page turned), the Word export a section of its own with
+landscape pages; the export for pandoc, which has none, says it keeps them upright. It is
+written `landscape` among the attributes in `paper.md` (`{#tab:wide landscape}`), and comes
+back from LaTeX (`landscape`, rotating's `sidewaystable` and `sidewaysfigure`), Word (a
+landscape section in an upright document) and Typst (`#page(flipped: true)[…]`).
 
 **Alternative text.** What a picture shows, for readers who cannot see it, is typed in the
 figure's panel (*Alternative text*): screen readers read it out. It is the picture's `alt` in

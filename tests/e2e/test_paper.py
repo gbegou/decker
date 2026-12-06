@@ -187,6 +187,24 @@ class Writing(PaperTest):
         blocks = p.blocks()
         self.assertEqual((len(blocks), blocks[table + 1]["kind"], self.text(table + 1)), (count + 1, "paragraph", "After."))
 
+    def test_a_wide_table_goes_on_a_landscape_page(self):
+        p = self.p
+        table = self.index("table")
+        p.click_text(table, 3)
+        p.settle(0.5)
+        p.s.js("const c = document.querySelector('input[aria-label=\"Landscape page\"]'); c.click(); return true")
+        p.settle(1.5)
+        self.assertTrue(p.blocks()[table]["landscape"])
+        view = p.view()
+        self.assertEqual(view["errors"], [])
+        self.assertTrue(any(page["width"] > page["height"] for page in view["pages"]))
+        p.chord(CTRL, "s")
+        saved = (self.dir / "paper.md").read_text()
+        self.assertIn("Table: Measured speeds. {#tab:speeds landscape}", saved)
+        p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
+        main = (self.dir / "latex" / "main.tex").read_text()
+        self.assertIn("\\begin{landscape}", main)
+
     def test_typing_in_the_cells_of_a_table(self):
         p = self.p
         table = self.index("table")

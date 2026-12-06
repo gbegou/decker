@@ -53,6 +53,8 @@ export interface BlockInfo {
   width: number;
   /** What a figure's picture shows, for those who cannot see it. */
   alt?: string;
+  /** A figure or a table on a page of its own turned sideways. */
+  landscape?: boolean;
   /** A figure's panels, (a), (b)…, side by side; empty for one picture. */
   panels: PanelInfo[];
   rows: string[][];
@@ -227,6 +229,7 @@ export type Op =
   | { op: "type"; from: Pos; to: Pos; text: string }
   | { op: "enter"; from: Pos; to: Pos }
   | { op: "page_break"; from: Pos; to: Pos }
+  | { op: "landscape"; block: number; on: boolean }
   | { op: "cell"; at: Pos; back: boolean }
   | { op: "backspace"; at: Pos }
   | { op: "delete_forward"; at: Pos }
@@ -244,7 +247,7 @@ export type Op =
   | { op: "appendix"; block: number; on: boolean }
   | { op: "theorem_name"; block: number; name: string }
   | { op: "source"; block: number; typst: string; latex?: string | null; language?: string | null }
-  | { op: "figure"; block: number; path?: string | null; width?: number | null }
+  | { op: "figure"; block: number; path?: string | null; width?: number | null; alt?: string }
   | { op: "panel"; block: number; index?: number | null; path?: string | null; caption?: string | null; label?: string | null; shift?: number; remove?: boolean }
   | { op: "table"; block: number; rows: string[][]; header: boolean; align?: ColumnAlign[]; widths?: number[] }
   | { op: "merge"; block: number; span: Span; split?: boolean }

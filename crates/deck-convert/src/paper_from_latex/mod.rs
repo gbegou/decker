@@ -243,7 +243,7 @@ const TABULARS: [&str; 6] = ["tabular", "tabularx", "tabulary", "longtable", "su
 const LISTS: [&str; 6] = ["itemize", "enumerate", "description", "compactitem", "compactenum", "inparaenum"];
 /// Environments whose content is read as if they were not there, with
 /// their number of arguments.
-const TRANSPARENT: [(&str, usize); 20] = [
+const TRANSPARENT: [(&str, usize); 19] = [
     ("center", 0),
     ("flushleft", 0),
     ("flushright", 0),
@@ -260,7 +260,6 @@ const TRANSPARENT: [(&str, usize); 20] = [
     ("frontmatter", 0),
     ("mainmatter", 0),
     ("backmatter", 0),
-    ("landscape", 0),
     ("titlepage", 0),
     ("subequations", 0),
     ("widetext", 0),
@@ -713,6 +712,7 @@ impl<'a> Reader<'a> {
                         width,
                         panels: vec![],
                         alt,
+                        landscape: false,
                     });
                     i = s.at;
                 }
@@ -785,7 +785,22 @@ impl<'a> Reader<'a> {
                 }
             }
             "figure" | "wrapfigure" | "SCfigure" => self.figure(content, whole),
-            "table" | "sidewaystable" => self.table(content, whole),
+            "table" => self.table(content, whole),
+            // Pages turned sideways (pdflscape's, rotating's floats): their
+            // figures and tables are on landscape pages.
+            "landscape" | "sidewaystable" | "sidewaysfigure" => {
+                let first = self.paper.blocks.len();
+                match base {
+                    "sidewaystable" => self.table(content, whole),
+                    "sidewaysfigure" => self.figure(content, whole),
+                    _ => self.blocks(content),
+                }
+                for block in &mut self.paper.blocks[first..] {
+                    if let BlockKind::Figure { landscape, .. } | BlockKind::Table { landscape, .. } = &mut block.kind {
+                        *landscape = true;
+                    }
+                }
+            }
             "thebibliography" => self.bibliography_items(content),
             "acknowledgments" | "acknowledgements" | "acknowledgment" | "acknowledgement" | "acks" => {
                 self.acknowledgements();
@@ -1079,6 +1094,7 @@ impl<'a> Reader<'a> {
                 width: None,
                 panels,
                 alt: String::new(),
+                landscape: false,
             });
             return;
         }
@@ -1113,6 +1129,7 @@ impl<'a> Reader<'a> {
                 width,
                 panels: vec![],
                 alt,
+                landscape: false,
             });
         }
         // Labels of the parts that are not kept stand for the figure.
@@ -1313,7 +1330,16 @@ impl<'a> Reader<'a> {
         }
         let caption = text::tidy(self.inline(&caption));
         let spans = tidy_spans(&spans, rows.len(), columns);
-        self.paper.push(BlockKind::Table { rows, header: true, align, spans, widths, caption, label });
+        self.paper.push(BlockKind::Table {
+            rows,
+            header: true,
+            align,
+            spans,
+            widths,
+            caption,
+            label,
+            landscape: false,
+        });
     }
 
     /// `\bibitem` entries, kept as the notes of BibTeX entries.

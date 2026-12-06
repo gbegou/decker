@@ -107,6 +107,7 @@ pub(crate) fn everything(class: &str) -> Paper {
         width: Some(0.8),
         panels: vec![],
         alt: if label.is_empty() { String::new() } else { "A tank of water, 50% full & calm".into() },
+        landscape: false,
     };
     p.push(figure("assets/tank.png", "fig:tank"));
     p.push(figure("assets/plot.svg", ""));
@@ -128,6 +129,7 @@ pub(crate) fn everything(class: &str) -> Paper {
             deck_core::paper::Panel { src: "assets/plot.svg".into(), caption: vec![], label: String::new() },
         ],
         alt: String::new(),
+        landscape: false,
     });
     p.paragraph("Panel @fig:calm of @fig:panels.");
     p.push(BlockKind::Table {
@@ -142,6 +144,7 @@ pub(crate) fn everything(class: &str) -> Paper {
         label: "tab:data".into(),
         spans: vec![],
         widths: vec![],
+        landscape: false,
     });
     p.push(BlockKind::Raw { typst: "#pagebreak()".into(), latex: "\\clearpage".into() });
     p.push(BlockKind::Raw { typst: "#circle(radius: 1cm)".into(), latex: String::new() });
@@ -290,6 +293,53 @@ pub fn listings() -> Paper {
     });
     paper.paragraph("After.");
     paper
+}
+
+/// A document with a wide table on a landscape page between paragraphs.
+pub fn sideways() -> Paper {
+    let mut paper = Paper::default();
+    paper.paragraph("Before the table.");
+    let cell = |t: &str| vec![Run::plain(t)];
+    paper.push(BlockKind::Table {
+        rows: vec![vec![cell("Depth"), cell("Speed")], vec![cell("2"), cell("0.44")]],
+        header: true,
+        align: vec![],
+        spans: vec![],
+        widths: vec![],
+        caption: vec![Run::plain("Wide.")],
+        label: "tab:wide".into(),
+        landscape: true,
+    });
+    paper.paragraph("After the table.");
+    paper
+}
+
+/// Which blocks of a document are on landscape pages.
+pub(crate) fn turned(paper: &Paper) -> Vec<(String, bool)> {
+    paper
+        .blocks
+        .iter()
+        .map(|b| (b.text().lines().next().unwrap_or("").to_string(), b.landscape()))
+        .filter(|(t, _)| !t.trim().is_empty())
+        .collect()
+}
+
+#[test]
+fn landscape_pages_are_pdflscape_s() {
+    let paper = sideways();
+    let tex = main_tex(&paper, &Sources::default()).0;
+    assert!(tex.contains("\\usepackage{pdflscape}"), "{tex}");
+    assert!(tex.contains("\\begin{landscape}\n\\begin{table}"), "{tex}");
+    assert!(tex.contains("\\end{table}\n\n\\end{landscape}"), "{tex}");
+    let back = crate::paper_from_latex::read_latex(&tex, std::path::Path::new("/nowhere")).unwrap().paper;
+    assert_eq!(turned(&back), turned(&paper));
+    let rotated = "\\begin{document}\nText.\n\\begin{sidewaystable}\n\\begin{tabular}{ll}a & b\\\\\\end{tabular}\n\\caption{Turned.}\n\\end{sidewaystable}\n\\end{document}";
+    let back = crate::paper_from_latex::read_latex(rotated, std::path::Path::new("/nowhere")).unwrap().paper;
+    assert!(
+        back.blocks.iter().any(|b| matches!(b.kind, BlockKind::Table { landscape: true, .. })),
+        "{:?}",
+        back.blocks
+    );
 }
 
 /// A document with quotations: two paragraphs of one, with italics, and
@@ -1026,6 +1076,7 @@ fn brackets_are_not_read_as_arguments() {
         label: String::new(),
         spans: vec![],
         widths: vec![],
+        landscape: false,
     });
     paper.push(BlockKind::Equation { source: "x".into(), numbered: false, label: "eq:x".into() });
     let (tex, warnings) = main_tex(&paper, &Sources::default());
@@ -1084,6 +1135,10 @@ fn the_article_compiles_with_pdflatex() {
     }
     let log = std::fs::read_to_string(appendices.join("main.log")).unwrap();
     assert!(!log.contains("undefined"), "{log}");
+
+    let turned = out.with_file_name("landscape");
+    export_latex(&sideways(), &dir, &turned).unwrap();
+    run("pdflatex", &latex, &turned).unwrap_or_else(|log| panic!("pdflatex fails on a landscape page:\n{log}"));
 
     let styles = out.with_file_name("styles");
     export_latex(&styled(), &dir, &styles).unwrap();
@@ -1238,6 +1293,7 @@ fn aligned_columns_go_to_latex_word_and_pandoc_and_come_back() {
         label: "tab:runs".into(),
         spans: vec![],
         widths: vec![0.3],
+        landscape: false,
     });
     let tex = main_tex(&paper, &Sources::default()).0;
     assert!(tex.contains("\\begin{tabular}{>{\\raggedright\\arraybackslash}p{0.3\\linewidth}cr}"), "{tex}");
@@ -1269,6 +1325,7 @@ fn merged_cells_go_to_latex_and_come_back() {
         label: String::new(),
         spans: spans.clone(),
         widths: vec![],
+        landscape: false,
     });
     let tex = main_tex(&paper, &Sources::default()).0;
     assert!(tex.contains("\\usepackage{multirow}"), "{tex}");

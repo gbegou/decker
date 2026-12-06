@@ -296,6 +296,12 @@ impl Writer<'_> {
             if appendix == Some(index) {
                 out += "```{=latex}\n\\appendix\n```\n\n";
             }
+            if block.landscape() {
+                self.warn_once(
+                    "landscape",
+                    "pages turned sideways are not exported for pandoc: their figures and tables are upright",
+                );
+            }
             match &block.kind {
                 BlockKind::Heading { level, runs, numbered, label, .. } => {
                     let mut attributes = vec![];

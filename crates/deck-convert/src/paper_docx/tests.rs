@@ -352,6 +352,20 @@ fn the_front_matter_is_a_section_numbered_in_roman_numerals() {
 }
 
 #[test]
+fn landscape_pages_are_sections_of_their_own() {
+    let paper = crate::paper_latex::tests::sideways();
+    let (parts, _) = exported(&paper, "sideways");
+    let document = text(&parts, "word/document.xml");
+    assert_eq!(document.matches("<w:sectPr>").count(), 3, "{document}");
+    assert!(document.contains(r#"w:orient="landscape""#), "{document}");
+    let (dir, _) = folders("docx-sideways-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
+    assert_eq!(crate::paper_latex::tests::turned(&back), crate::paper_latex::tests::turned(&paper));
+}
+
+#[test]
 fn paragraph_styles_are_word_styles() {
     let paper = crate::paper_latex::tests::styled();
     let (parts, _) = exported(&paper, "styled");
@@ -598,6 +612,7 @@ fn aligned_columns_are_justified_cells_and_come_back() {
         label: String::new(),
         spans: vec![],
         widths: vec![0.0, 0.25],
+        landscape: false,
     });
     let (parts, _) = exported(&paper, "aligned");
     let document = text(&parts, "word/document.xml");
@@ -630,6 +645,7 @@ fn merged_cells_are_spanned_and_come_back() {
         label: String::new(),
         spans: spans.clone(),
         widths: vec![],
+        landscape: false,
     });
     let (parts, _) = exported(&paper, "merged");
     let document = text(&parts, "word/document.xml");
@@ -659,6 +675,7 @@ fn tables_are_named_and_numbered_as_the_layout_says() {
             widths: vec![],
             caption: vec![Run::plain("Runs.")],
             label: label.into(),
+            landscape: false,
         });
     }
     let (parts, _) = exported(&paper, "named");
@@ -693,6 +710,7 @@ fn tables_are_numbered_by_section() {
         widths: vec![],
         caption: vec![Run::plain("Runs.")],
         label: label.into(),
+        landscape: false,
     };
     paper.heading(1, "One");
     paper.push(table("tab:a"));
@@ -738,6 +756,7 @@ fn locators_and_other_words_of_references() {
         widths: vec![],
         caption: vec![Run::plain("Runs.")],
         label: "tab:a".into(),
+        landscape: false,
     });
     paper.paragraph("See @smith2020[p. 12] @doe:book-1, @tab:a[Tab.] and row 2 of @tab:a[].");
     let (parts, _) = exported(&paper, "locators");

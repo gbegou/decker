@@ -242,6 +242,7 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
         links: false,
         lines: false,
         alt: false,
+        landscape: false,
         indexed: false,
         change_authors: vec![],
         math_packages: vec![],
@@ -360,6 +361,8 @@ struct Writer<'a> {
     /// A picture has an alternative text: graphicx's `alt` key, made
     /// known to the LaTeX that predates it.
     alt: bool,
+    /// A block is on a page turned sideways: pdflscape.
+    landscape: bool,
     /// The text has entries of the index, or the index is printed: makeidx.
     indexed: bool,
     /// The authors of the tracked changes, in the order met: `\added[id=a1]`
@@ -434,6 +437,9 @@ impl Writer<'_> {
         }
         if self.links && !self.class.hyperref() {
             packages.push(Package::new("url"));
+        }
+        if self.landscape {
+            packages.push(Package::new("pdflscape"));
         }
         if self.lines {
             // normalem: \emph stays italic.
@@ -893,6 +899,12 @@ impl Writer<'_> {
                 // The main matter, on a page of its own, numbered from 1.
                 out.push_str("\\cleardoublepage\n\\pagenumbering{arabic}\n\n");
             }
+            // A page of its own turned sideways: pdflscape's.
+            let sideways = block.landscape();
+            if sideways {
+                self.landscape = true;
+                out.push_str("\\begin{landscape}\n");
+            }
             match &block.kind {
                 BlockKind::Heading { level, runs, numbered, label, appendix } => {
                     if *appendix && *level == 1 && !std::mem::replace(&mut appendices, true) {
@@ -969,7 +981,7 @@ impl Writer<'_> {
                     }
                     let _ = write!(out, "\\end{{{environment}}}\n\n");
                 }
-                BlockKind::Figure { src, caption, label, width, panels, alt } => {
+                BlockKind::Figure { src, caption, label, width, panels, alt, .. } => {
                     let _ = writeln!(out, "\\begin{{figure}}{}\n  \\centering", self.class.float_placement());
                     if panels.is_empty() {
                         let natural = width.is_none();
@@ -1001,7 +1013,7 @@ impl Writer<'_> {
                     out.push_str(&self.caption(caption, label));
                     out.push_str("\\end{figure}\n\n");
                 }
-                BlockKind::Table { rows, header, align, spans, widths, caption, label } => {
+                BlockKind::Table { rows, header, align, spans, widths, caption, label, .. } => {
                     let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
                     // A merged cell does not cross the rule under the header.
                     let spans: Vec<&deck_core::paper::Span> =
@@ -1111,6 +1123,9 @@ impl Writer<'_> {
                         let _ = write!(out, "{}\n\n", latex.trim_end());
                     }
                 }
+            }
+            if sideways {
+                out.push_str("\\end{landscape}\n\n");
             }
         }
         close(&mut out, &mut lists, 0);

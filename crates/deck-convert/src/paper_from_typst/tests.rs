@@ -272,3 +272,16 @@ fn decker_s_typst_project_comes_back() {
     assert!(back.paper.layout.roman_front_matter);
     assert!(back.paper.layout.page_numbers);
 }
+
+/// A table on a landscape page comes back from decker's Typst project.
+#[cfg(feature = "typst")]
+#[test]
+fn landscape_pages_come_back_from_typst() {
+    let paper = crate::paper_latex::tests::sideways();
+    let (dir, out) = crate::paper_latex::tests::folders("typst-sideways");
+    deck_typst::Engine::for_deck(&dir).export_paper_project(&paper, &out).unwrap();
+    let main = std::fs::read_to_string(out.join("main.typ")).unwrap();
+    assert!(main.contains("#page(flipped: true"), "{main}");
+    let back = read_typst(&main, &out).unwrap();
+    assert_eq!(crate::paper_latex::tests::turned(&back.paper), crate::paper_latex::tests::turned(&paper));
+}

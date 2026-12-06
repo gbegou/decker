@@ -659,6 +659,26 @@ impl Reader {
                 None => self.raw(format!("#{}", src(e))),
             },
             "pagebreak" | "colbreak" => self.push(deck_core::paper::page_break()),
+            // `#page(flipped: true)[…]`: its figures and tables on pages
+            // turned sideways.
+            "page" if positional.len() == 1 && content(positional[0]).is_some() => {
+                self.flush();
+                let flipped = named(&args, "flipped").is_some_and(|e| src(e).trim() == "true");
+                let first = self.paper.blocks.len();
+                if let Some(markup) = content(positional[0]) {
+                    self.blocks(markup);
+                }
+                self.flush();
+                if flipped {
+                    for block in &mut self.paper.blocks[first..] {
+                        if let BlockKind::Figure { landscape, .. } | BlockKind::Table { landscape, .. } =
+                            &mut block.kind
+                        {
+                            *landscape = true;
+                        }
+                    }
+                }
+            }
             "outline" => {
                 let typst = format!("#{}", src(e));
                 match deck_core::paper::contents_list(&typst) {
@@ -919,6 +939,7 @@ impl Reader {
                     width,
                     panels,
                     alt: String::new(),
+                    landscape: false,
                 });
                 return;
             }
@@ -933,7 +954,15 @@ impl Reader {
             // A figure drawn in Typst, in a file of its own.
             Some(Expr::ModuleInclude(include)) => string(include.source()).map(|file| {
                 let src = self.figure_file(&file);
-                BlockKind::Figure { src, caption, label: String::new(), width, panels: vec![], alt: String::new() }
+                BlockKind::Figure {
+                    src,
+                    caption,
+                    label: String::new(),
+                    width,
+                    panels: vec![],
+                    alt: String::new(),
+                    landscape: false,
+                }
             }),
             Some(Expr::FuncCall(c)) if callee(c) == "table" => self.table(c, caption),
             Some(Expr::Raw(raw)) if raw.block() => {
@@ -959,7 +988,7 @@ impl Reader {
         let src = self.asset(&file);
         let width = named(&args, "width").and_then(fraction);
         let alt = named(&args, "alt").and_then(string).unwrap_or_default();
-        Some(BlockKind::Figure { src, caption, label: String::new(), width, panels: vec![], alt })
+        Some(BlockKind::Figure { src, caption, label: String::new(), width, panels: vec![], alt, landscape: false })
     }
 
     /// The panels of a grid: each cell a picture, or a figure of one, with
@@ -1130,6 +1159,7 @@ impl Reader {
             widths: vec![],
             caption,
             label: String::new(),
+            landscape: false,
         })
     }
 

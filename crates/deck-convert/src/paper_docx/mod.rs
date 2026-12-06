@@ -197,6 +197,11 @@ pub(crate) const APPENDICES: usize = 1000;
 /// front matter is written there.
 const MAIN_MATTER: &str = "<!--decker main matter-->";
 
+/// Where a page turned sideways starts and ends: the section before it
+/// ends there, then its own, written once the sections are known.
+const SIDEWAYS: &str = "<!--decker landscape-->";
+const UPRIGHT: &str = "<!--decker portrait-->";
+
 /// The paragraph styles of the document's own its paragraphs are in.
 fn own_styles(paper: &Paper) -> Vec<&str> {
     let mut out: Vec<&str> = vec![];
@@ -262,6 +267,36 @@ pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxEx
         &format!("<w:p><w:pPr>{}</w:pPr></w:p>", numbered(parts::section(layout, layout.columns, !split, split), true)),
         1,
     );
+    // Pages turned sideways: the section before ends where one starts, its
+    // own where it ends, numbered on (in the style of the front matter
+    // before the main matter's start).
+    let mut turned = String::with_capacity(body.len());
+    let mut rest = body.as_str();
+    let mut in_front = front;
+    let sideways = {
+        let mut l = layout.clone();
+        (l.width, l.height) = (layout.height.max(layout.width), layout.width.min(layout.height));
+        l
+    };
+    while let Some((at, marker)) =
+        [SIDEWAYS, UPRIGHT].into_iter().filter_map(|m| rest.find(m).map(|i| (i, m))).min_by_key(|(i, _)| *i)
+    {
+        let (before, after) = rest.split_at(at);
+        if in_front && before.contains("w:start=\"1\"") {
+            in_front = false;
+        }
+        turned.push_str(before);
+        let (page, columns) = if marker == SIDEWAYS { (layout, layout.columns) } else { (&sideways, 1) };
+        let mut section = parts::section(page, columns, false, false);
+        if front {
+            let format = if in_front { "lowerRoman" } else { "decimal" };
+            section = parts::page_numbers(&section, &format!("<w:pgNumType w:fmt=\"{format}\"/>"));
+        }
+        let _ = write!(turned, "<w:p><w:pPr>{section}</w:pPr></w:p>");
+        rest = &after[marker.len()..];
+    }
+    turned.push_str(rest);
+    let body = turned;
     document += &body;
     document += &references;
     document += &section;
@@ -1190,9 +1225,17 @@ impl<'a> Writer<'a> {
         // The block written last, and where it starts: its comments wrap it.
         let mut last: Option<(u64, usize)> = None;
         let main_matter = paper.main_matter_start().map(|i| paper.blocks[i].id);
+        let mut sideways = false;
         for block in &paper.blocks {
             if let Some((id, from)) = last.take() {
                 self.mark_block(id, &mut out, from);
+            }
+            if std::mem::take(&mut sideways) {
+                out.push_str(UPRIGHT);
+            }
+            if block.landscape() {
+                out.push_str(SIDEWAYS);
+                sideways = true;
             }
             if main_matter == Some(block.id) {
                 // The front matter's section ends here (written once the
@@ -1344,7 +1387,7 @@ impl<'a> Writer<'a> {
                     }
                     out += &self.caption(block.id, Kind::Figure, figures, label, caption);
                 }
-                BlockKind::Table { rows, header, align, spans, widths, caption, label } => {
+                BlockKind::Table { rows, header, align, spans, widths, caption, label, .. } => {
                     tables += 1;
                     let caption_len = caption.iter().map(|r| r.text.chars().count()).sum::<usize>();
                     let caption = self.caption(block.id, Kind::Table, tables, label, caption);
@@ -1492,6 +1535,9 @@ impl<'a> Writer<'a> {
         }
         if table_last {
             out += Self::SPACER;
+        }
+        if sideways {
+            out.push_str(UPRIGHT);
         }
         out
     }

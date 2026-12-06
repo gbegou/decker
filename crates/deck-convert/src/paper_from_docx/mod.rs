@@ -200,6 +200,8 @@ struct Reader<'p> {
     panel_bookmarks: HashMap<String, (u64, usize)>,
     /// Bookmarks seen before the paragraph they mark.
     pending_bookmarks: Vec<String>,
+    /// The first block of the section being read.
+    section_start: usize,
     /// A caption read before its table.
     pending_caption: Option<(Vec<Run>, Vec<String>)>,
     /// A table of contents whose field just started, to place.
@@ -261,6 +263,7 @@ impl<'p> Reader<'p> {
             bookmarks: HashMap::new(),
             panel_bookmarks: HashMap::new(),
             pending_bookmarks: vec![],
+            section_start: 0,
             pending_caption: None,
             pending_contents: None,
             pending_index: false,
@@ -490,7 +493,24 @@ impl<'p> Reader<'p> {
     fn blocks(&mut self, node: Node) {
         for n in node.children().filter(|n| n.is_element()) {
             match (n.tag_name().namespace(), n.tag_name().name()) {
-                (Some(NS_W), "p") => self.paragraph(n),
+                (Some(NS_W), "p") => {
+                    self.paragraph(n);
+                    // The end of a section: one turned sideways, in a document
+                    // upright, puts its figures and tables on landscape pages.
+                    if let Some(section) = child(n, "pPr").and_then(|p| child(p, "sectPr")) {
+                        let upright = self.paper.layout.width <= self.paper.layout.height;
+                        if upright && sideways(section) {
+                            for block in &mut self.paper.blocks[self.section_start..] {
+                                if let BlockKind::Figure { landscape, .. } | BlockKind::Table { landscape, .. } =
+                                    &mut block.kind
+                                {
+                                    *landscape = true;
+                                }
+                            }
+                        }
+                        self.section_start = self.paper.blocks.len();
+                    }
+                }
                 (Some(NS_W), "tbl") => self.table(n),
                 (Some(NS_W), "sdt") => {
                     if let Some(content) = child(n, "sdtContent") {
@@ -1041,6 +1061,7 @@ impl<'p> Reader<'p> {
                     width: Some(width),
                     panels: vec![],
                     alt: alt_text(description),
+                    landscape: false,
                 },
                 bookmarks,
             );
@@ -1279,6 +1300,7 @@ impl<'p> Reader<'p> {
                 width: None,
                 panels,
                 alt: String::new(),
+                landscape: false,
             };
             let id = self.push(figure, vec![]);
             for (b, k) in marks {
@@ -1319,7 +1341,16 @@ impl<'p> Reader<'p> {
         }
         let spans = tidy_spans(&spans, out.len(), columns);
         self.push(
-            BlockKind::Table { rows: out, header, align, spans, caption, label: String::new(), widths: vec![] },
+            BlockKind::Table {
+                rows: out,
+                header,
+                align,
+                spans,
+                caption,
+                label: String::new(),
+                widths: vec![],
+                landscape: false,
+            },
             bookmarks,
         );
         self.pictures(&pictures);
@@ -2595,6 +2626,13 @@ fn shown_text(text: &str) -> String {
     }
     out.push_str(rest);
     out
+}
+
+/// Whether a section's pages are turned sideways.
+fn sideways(section: Node) -> bool {
+    let Some(size) = child(section, "pgSz") else { return false };
+    let number = |name: &str| attr(size, name).and_then(|v| v.parse::<f64>().ok());
+    attr(size, "orient") == Some("landscape") || matches!((number("w"), number("h")), (Some(w), Some(h)) if w > h)
 }
 
 /// The alternative text of a picture: its description, unless that is

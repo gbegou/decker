@@ -687,7 +687,7 @@ impl<'a> Writer<'a> {
                 self.out.push_str("\n\n");
             }
             BlockKind::Figure { src, .. } if failed => self.failure(block, if src.is_empty() { "figure" } else { src }),
-            BlockKind::Figure { src, caption, label, width, panels, alt } => {
+            BlockKind::Figure { src, caption, label, width, panels, alt, .. } => {
                 let width = width.map(|w| format!("{}%", (w.clamp(0.01, 1.0) * 100.0).round()));
                 let mark = format!("<{BODY_LABEL}{}>", block.id);
                 self.begin(block.id);
@@ -748,7 +748,7 @@ impl<'a> Writer<'a> {
                 self.caption(block, caption, label);
             }
             BlockKind::Table { .. } if failed => self.failure(block, "table"),
-            BlockKind::Table { rows, header, align, spans, widths, caption, label } => {
+            BlockKind::Table { rows, header, align, spans, widths, caption, label, .. } => {
                 let columns = rows.iter().map(Vec::len).max().unwrap_or(0).max(1);
                 // Each column as wide as its text, or a share of the text's width.
                 let sizes = if widths.is_empty() {
@@ -1141,6 +1141,12 @@ fn build(
             w.list(&items, 0, 0);
             w.out.push('\n');
             i += items.len();
+        } else if block.landscape() {
+            // A page of its own, turned sideways, in one column.
+            w.out.push_str("#page(flipped: true, columns: 1)[\n");
+            w.block(block);
+            w.out.push_str("]\n\n");
+            i += 1;
         } else {
             w.block(block);
             i += 1;
@@ -2502,6 +2508,7 @@ mod tests {
             label: String::new(),
             spans: vec![],
             widths: vec![],
+            landscape: false,
         });
         assert!(source(&paper).contains("table(columns: 3, align: (left, center, right,), "));
         let pages = engine.typeset_paper(&paper).unwrap();
@@ -2538,6 +2545,7 @@ mod tests {
             caption: vec![],
             label: String::new(),
             widths: vec![0.2],
+            landscape: false,
         });
         let typst = source(&paper);
         assert!(typst.contains("table.cell(colspan: 2, rowspan: 1)[Wide head]"), "{typst}");
@@ -2570,6 +2578,7 @@ mod tests {
                 widths: vec![],
                 caption: vec![Run::plain("Runs.")],
                 label: label.into(),
+                landscape: false,
             });
         }
         assert!(source(&paper).contains("set figure(supplement: \"Fig.\")"));
@@ -2606,6 +2615,7 @@ mod tests {
             width: None,
             panels,
             alt: String::new(),
+            landscape: false,
         };
         let table = |label: &str| BlockKind::Table {
             rows: vec![vec![vec![Run::plain("x")]]],
@@ -2615,6 +2625,7 @@ mod tests {
             widths: vec![],
             caption: vec![Run::plain("Runs.")],
             label: label.into(),
+            landscape: false,
         };
         paper.push(heading("One", false));
         paper.push(figure("fig:a", vec![]));
@@ -2824,6 +2835,32 @@ mod tests {
         let note = pages.block(paper.blocks[1].id).unwrap();
         assert_eq!(note.chars, "Mind the gap.".len());
         assert!(note.lines.iter().all(|l| !l.xs.is_empty()));
+    }
+
+    #[test]
+    fn a_wide_table_is_on_a_landscape_page() {
+        let engine = Engine::new();
+        let mut paper = Paper::default();
+        paper.paragraph("Before.");
+        let cell = |t: &str| vec![Run::plain(t)];
+        let table = paper.push(BlockKind::Table {
+            rows: vec![vec![cell("Depth"), cell("Speed")], vec![cell("2"), cell("0.44")]],
+            header: true,
+            align: vec![],
+            spans: vec![],
+            widths: vec![],
+            caption: vec![Run::plain("Wide.")],
+            label: "tab:wide".into(),
+            landscape: true,
+        });
+        paper.paragraph("After, see @tab:wide.");
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert_eq!(pages.errors, vec![]);
+        let sizes: Vec<bool> = pages.pages.iter().map(|p| p.width > p.height).collect();
+        assert_eq!(sizes, [false, true, false]);
+        // Its cells take the caret on that page.
+        assert!(pages.block(table).is_some());
+        assert!(printed(&engine, &paper).contains("see Table 1"));
     }
 
     #[test]
@@ -3150,6 +3187,7 @@ mod tests {
             width: None,
             panels: vec![],
             alt: String::new(),
+            landscape: false,
         });
         let panel = |src: &str, caption: &str, label: &str| deck_core::paper::Panel {
             src: src.into(),
@@ -3167,6 +3205,7 @@ mod tests {
                 panel("assets/tank.svg", "", "fig:first"),
             ],
             alt: String::new(),
+            landscape: false,
         });
         let shown = printed(&engine, &paper);
         assert!(shown.contains("See Figure 2a, Figure 2b and Figure 2."), "{shown}");
@@ -3210,6 +3249,7 @@ mod tests {
             width,
             panels: vec![],
             alt: String::new(),
+            landscape: false,
         };
         paper.paragraph("See @fig:tank, @fig:plot and @fig:drawing.");
         let tank = paper.push(figure("assets/tank.svg", "The tank.", "fig:tank", Some(0.5)));
@@ -3491,6 +3531,7 @@ mod tests {
             width: Some(0.5),
             panels: vec![],
             alt: String::new(),
+            landscape: false,
         });
         paper.equation("speed = 1", "eq:c");
         paper.paragraph("See @fig:tank and @eq:c, as @doe says.");
@@ -3620,6 +3661,7 @@ mod tests {
             label: String::new(),
             spans: vec![],
             widths: vec![],
+            landscape: false,
         };
         let mut paper = Paper::default();
         paper.paragraph("Before the table.");
