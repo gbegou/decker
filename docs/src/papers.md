@@ -106,7 +106,13 @@ list of Symbols** or **Acronyms** puts the list after the block of the caret: th
 with their descriptions and units, or the acronyms with their long forms, by group. It is a
 block of Typst markup (`#notation-nomenclature()`, `#notation-acronyms()`; give it another
 title with `title: [Symbols]`, or none with `title: none`), written for LaTeX as nomencl's
-and acro's lists and for Word as a table. The **Layout** tab holds the layout: one of
+and acro's lists and for Word as a table. **Contents** in the toolbar puts a **table of
+contents**, a **list of figures** or a **list of tables** after the block of the caret,
+filled with the pages as the document is typeset: a block of Typst markup too
+(`#outline()`, `#outline(title: [List of Figures], target: figure.where(kind: image))`;
+`title:` changes the title, which follows the document's language), written for LaTeX as
+`\tableofcontents`, `\listoffigures` or `\listoftables` and for Word as a field Word
+fills. The **Layout** tab holds the layout: one of
 the built-in ones, or your own page size, margins, columns, font, headings and running
 heads. The outline on the left lists the sections with their pages; a click goes there.
 
@@ -167,6 +173,8 @@ deck-convert paper-import article.tex -o article/
   file of `\bibliography` or `\addbibresource` is copied, with the citation style nearest to
   the BibTeX style. References written in the document (`thebibliography`) are kept as they
   are printed.
+- **Tables of contents**: `\tableofcontents`, `\listoffigures` and `\listoftables` become
+  decker's.
 - **The title block**: title, authors with their affiliations and addresses as `article`
   (with authblk), `jfm`, `elsarticle`, `revtex` and `llncs` write them, date, abstract,
   keywords.
@@ -225,9 +233,11 @@ is read:
   affiliations and date as decker's Word export writes them, the abstract (a section or a
   paragraph *Abstract*) and the keywords (*Keywords:*, *Index Terms—*).
 - **The layout**: the page, the margins, the columns, the font, its size and the language.
+- **A table of contents**, a list of figures or of tables Word made becomes decker's, under
+  its title.
 
 Not read, and reported: other kinds of charts (radar, stock, surface…: paste them as
-pictures), a table of contents, tracked changes
+pictures), tracked changes
 (taken as accepted), EMF and WMF pictures (kept, but to replace by PNG or SVG). A document
 exported to Word by decker comes back with its title block, sections, labels, equations,
 figures and tables.
@@ -531,6 +541,9 @@ document's `fonts/` folder; a font that is not there falls back on the next of
   renumber after an edit;
 - **footnotes** are real footnotes; lists are Word lists;
 - **the lists of symbols and acronyms** are tables, their symbols Word equations;
+- **a table of contents** (or list of figures, of tables) is Word's own field: it shows the
+  headings until Word, opening the file, offers to update the fields and adds the pages;
+- **the language** of the document is the text's in Word, for its spelling and hyphenation;
 - **citations** are written as text (numbers or author–year, after the bibliography
   style), linked to the list of works cited at the end. Each is also a citation field of the
   kind Zotero and Mendeley write, holding the data of its works: their Word plugins see the

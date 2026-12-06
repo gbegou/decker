@@ -729,6 +729,10 @@ impl PaperState {
                         typst: deck_core::paper::NOMENCLATURE_TYPST.into(),
                         latex: deck_core::paper::NOMENCLATURE_LATEX.into(),
                     },
+                    // Tables of contents: `#outline` on the page.
+                    "contents" => deck_core::paper::Contents::Sections.block(None, &paper.meta.language),
+                    "figures-list" => deck_core::paper::Contents::Figures.block(None, &paper.meta.language),
+                    "tables-list" => deck_core::paper::Contents::Tables.block(None, &paper.meta.language),
                     "acronyms" => BlockKind::Raw {
                         typst: deck_core::paper::ACRONYMS_TYPST.into(),
                         latex: deck_core::paper::ACRONYMS_LATEX.into(),

@@ -506,3 +506,19 @@ fn references_written_in_the_document_are_kept() {
 fn what_is_not_latex_is_refused() {
     assert!(read_latex("Just text.", Path::new(".")).is_err());
 }
+
+#[test]
+fn tables_of_contents_are_blocks() {
+    let import = body("\\tableofcontents\n\\listoffigures\\listoftables\n\\section{Intro}\nText.");
+    let kinds: Vec<_> = import
+        .paper
+        .blocks
+        .iter()
+        .filter_map(|b| match &b.kind {
+            BlockKind::Raw { typst, .. } => deck_core::paper::contents_list(typst).map(|(kind, _)| kind),
+            _ => None,
+        })
+        .collect();
+    use deck_core::paper::Contents;
+    assert_eq!(kinds, vec![Contents::Sections, Contents::Figures, Contents::Tables]);
+}

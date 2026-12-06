@@ -22,7 +22,7 @@ use std::path::{Component, Path};
 
 use deck_core::bib::{BibFile, Entry};
 use deck_core::notations::{flat_name, NotationSet};
-use deck_core::paper::{BlockKind, Paper, Running};
+use deck_core::paper::{contents_list, BlockKind, Contents, Paper, Running};
 use deck_core::{Color, Run};
 
 use crate::paper_latex::text::{inline_math, typst_names};
@@ -187,14 +187,22 @@ pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxEx
         _ => String::new(),
     };
 
+    // Word fills a table of contents when it opens the file, asking first.
+    let contents =
+        paper.blocks.iter().any(|b| matches!(&b.kind, BlockKind::Raw { typst, .. } if contents_list(typst).is_some()));
+    let settings = if contents {
+        parts::SETTINGS.replace("<w:updateFields w:val=\"false\"/>", "<w:updateFields w:val=\"true\"/>")
+    } else {
+        parts::SETTINGS.to_string()
+    };
     let mut files: Vec<(String, Vec<u8>)> = vec![
         ("[Content_Types].xml".into(), parts::content_types(&writer.pictures).into_bytes()),
         ("_rels/.rels".into(), parts::RELS.into()),
         ("docProps/core.xml".into(), parts::core(paper).into_bytes()),
         ("word/document.xml".into(), document.into_bytes()),
-        ("word/styles.xml".into(), parts::styles(&paper.layout).into_bytes()),
+        ("word/styles.xml".into(), parts::styles(&paper.layout, &paper.meta.language).into_bytes()),
         ("word/numbering.xml".into(), parts::numbering(&paper.layout, writer.ordered_lists).into_bytes()),
-        ("word/settings.xml".into(), parts::SETTINGS.into()),
+        ("word/settings.xml".into(), settings.into_bytes()),
         ("word/footnotes.xml".into(), parts::footnotes(&writer.footnotes).into_bytes()),
         ("word/_rels/document.xml.rels".into(), parts::document_rels(&writer.pictures).into_bytes()),
         ("word/header1.xml".into(), parts::running_part("hdr", &header).into_bytes()),
@@ -908,9 +916,10 @@ impl<'a> Writer<'a> {
                         out += &caption;
                     }
                 }
-                BlockKind::Raw { typst, .. } => match deck_core::paper::notation_list(typst) {
-                    Some((notations, title)) => out += &self.notation_list(notations, title),
-                    None => self.warn("a block of Typst markup is left out: Word has nothing to read it".into()),
+                BlockKind::Raw { typst, .. } => match (deck_core::paper::notation_list(typst), contents_list(typst)) {
+                    (Some((notations, title)), _) => out += &self.notation_list(notations, title),
+                    (_, Some((kind, title))) => out += &self.contents(kind, title),
+                    _ => self.warn("a block of Typst markup is left out: Word has nothing to read it".into()),
                 },
             }
         }
@@ -983,6 +992,65 @@ impl<'a> Writer<'a> {
             }
             let content = self.bookmark(&cite_bookmark(key), &content);
             out += &Self::paragraph("Bibliography", "", &content);
+        }
+        out
+    }
+
+    /// A table of contents, or the list of the figures or of the tables:
+    /// a `TOC` field under its title, showing the headings (the captions)
+    /// without their pages until Word updates it.
+    fn contents(&mut self, kind: Contents, title: Option<String>) -> String {
+        let title = title.unwrap_or_else(|| kind.title(&self.paper.meta.language).to_string());
+        let mut out = String::new();
+        if !title.trim().is_empty() {
+            let content = self.inline(title.trim(), "");
+            out += &Self::paragraph("TOCHeading", "", &content);
+        }
+        let instruction = match kind {
+            Contents::Sections => "TOC \\o \"1-3\" \\h \\z \\u",
+            Contents::Figures => "TOC \\h \\z \\c \"Figure\"",
+            Contents::Tables => "TOC \\h \\z \\c \"Table\"",
+        };
+        let (mut figures, mut tables) = (0, 0);
+        let mut entries: Vec<(String, String)> = vec![];
+        for block in &self.paper.blocks {
+            match (&block.kind, kind) {
+                (BlockKind::Heading { level, .. }, Contents::Sections) if *level <= 3 => {
+                    entries.push((format!("TOC{level}"), block.text()));
+                }
+                (BlockKind::Figure { .. }, _) => {
+                    figures += 1;
+                    if kind == Contents::Figures {
+                        entries.push((
+                            "TableofFigures".into(),
+                            format!("{} {figures}: {}", self.words.figure, block.text()),
+                        ));
+                    }
+                }
+                (BlockKind::Table { caption, .. }, _) => {
+                    tables += 1;
+                    if kind == Contents::Tables {
+                        let caption: String = caption.iter().map(|r| r.text.as_str()).collect();
+                        entries.push(("TableofFigures".into(), format!("{} {tables}: {caption}", self.words.table)));
+                    }
+                }
+                _ => {}
+            }
+        }
+        if entries.is_empty() {
+            entries.push(("TOC1".into(), String::new()));
+        }
+        let begin = format!(
+            "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> {instruction} </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>"
+        );
+        let last = entries.len() - 1;
+        for (i, (style, text)) in entries.iter().enumerate() {
+            let mut content = if i == 0 { begin.clone() } else { String::new() };
+            content += &Self::text(text.trim(), "");
+            if i == last {
+                content += "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+            }
+            out += &Self::paragraph(style, "", &content);
         }
         out
     }

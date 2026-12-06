@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use deck_core::cite::Bibliography;
 use deck_core::model::{Paragraph, Run};
 use deck_core::notations::{NotationSet, NotationUse};
-use deck_core::paper::{BlockKind, Paper, PAPER_FILE};
+use deck_core::paper::{BlockKind, Contents, Paper, PAPER_FILE};
 
 use crate::latex_notations::{
     definitions, import_latex, key_values, strip_comments, value, Formulas, ImportOptions, Scanner,
@@ -591,6 +591,17 @@ impl<'a> Reader<'a> {
                 "bibliographystyle" => {
                     self.bib_style = s.group().unwrap_or("").trim().to_string();
                     i = s.at;
+                }
+                "tableofcontents" | "listoffigures" | "listoftables" => {
+                    self.flush(&mut paragraph);
+                    let kind = match name {
+                        "tableofcontents" => Contents::Sections,
+                        "listoffigures" => Contents::Figures,
+                        _ => Contents::Tables,
+                    };
+                    let language = self.paper.meta.language.clone();
+                    self.paper.push(kind.block(None, &language));
+                    i += len;
                 }
                 "appendix" | "appendices" => {
                     self.flush(&mut paragraph);

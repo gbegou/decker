@@ -245,6 +245,22 @@ class Writing(PaperTest):
         p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
         self.assertIn("\\begin{document}", (self.dir / "latex" / "main.tex").read_text())
 
+    def test_a_table_of_contents_from_the_toolbar(self):
+        p = self.p
+        first = self.index("heading")
+        p.click_text(first, 2)
+        p.button("Contents")
+        p.button("Table of contents")
+        p.button("Contents")
+        p.button("List of figures")
+        sources = [b["source"] for b in p.blocks() if b["kind"] == "raw"]
+        self.assertIn("#outline()", sources)
+        self.assertTrue(any(s.startswith("#outline(title: [List of Figures]") for s in sources), sources)
+        self.assertEqual(p.view()["errors"], [])
+        p.chord(CTRL, "s")
+        saved = (self.dir / "paper.md").read_text()
+        self.assertIn("```typst\n#outline()\n```\n```latex\n\\tableofcontents\n```", saved)
+
     def test_appendices_start_at_a_section(self):
         p = self.p
         sections = [i for i, b in enumerate(p.blocks()) if b["kind"] == "heading" and b["level"] == 1 and b["numbered"]]

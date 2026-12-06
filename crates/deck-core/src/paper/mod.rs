@@ -184,6 +184,114 @@ pub fn notation_list(typst: &str) -> Option<(bool, Option<String>)> {
     (!title.contains(['[', ']'])).then(|| (notations, Some(title.to_string())))
 }
 
+/// What a table of contents lists: the sections, the figures or the
+/// tables. It is a raw block too: `#outline(…)` on the page,
+/// `\tableofcontents`, `\listoffigures` or `\listoftables` in LaTeX, a
+/// `TOC` field in Word.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Contents {
+    Sections,
+    Figures,
+    Tables,
+}
+
+impl Contents {
+    /// The raw block of the list, under `title` (Typst markup; the
+    /// default title of the language when `None`).
+    pub fn block(self, title: Option<&str>, language: &str) -> BlockKind {
+        let title = match (self, title) {
+            (_, Some(title)) => Some(title.to_string()),
+            (Contents::Sections, None) => None,
+            (_, None) => Some(self.title(language).to_string()),
+        };
+        let mut arguments = vec![];
+        if let Some(title) = title {
+            arguments.push(if title.trim().is_empty() {
+                "title: none".to_string()
+            } else {
+                format!("title: [{title}]")
+            });
+        }
+        match self {
+            Contents::Sections => {}
+            Contents::Figures => arguments.push("target: figure.where(kind: image)".into()),
+            Contents::Tables => arguments.push("target: figure.where(kind: table)".into()),
+        }
+        BlockKind::Raw { typst: format!("#outline({})", arguments.join(", ")), latex: self.latex().into() }
+    }
+
+    pub fn latex(self) -> &'static str {
+        match self {
+            Contents::Sections => "\\tableofcontents",
+            Contents::Figures => "\\listoffigures",
+            Contents::Tables => "\\listoftables",
+        }
+    }
+
+    /// The title of the list in the text's language.
+    pub fn title(self, language: &str) -> &'static str {
+        let language = language.split(['-', '_']).next().unwrap_or("");
+        match (self, language) {
+            (Contents::Sections, "fr") => "Table des matières",
+            (Contents::Sections, "de") => "Inhaltsverzeichnis",
+            (Contents::Sections, "es") => "Índice",
+            (Contents::Sections, "it") => "Indice",
+            (Contents::Sections, "pt") => "Sumário",
+            (Contents::Sections, _) => "Contents",
+            (Contents::Figures, "fr") => "Liste des figures",
+            (Contents::Figures, "de") => "Abbildungsverzeichnis",
+            (Contents::Figures, "es") => "Índice de figuras",
+            (Contents::Figures, "it") => "Elenco delle figure",
+            (Contents::Figures, "pt") => "Lista de figuras",
+            (Contents::Figures, _) => "List of Figures",
+            (Contents::Tables, "fr") => "Liste des tableaux",
+            (Contents::Tables, "de") => "Tabellenverzeichnis",
+            (Contents::Tables, "es") => "Índice de tablas",
+            (Contents::Tables, "it") => "Elenco delle tabelle",
+            (Contents::Tables, "pt") => "Lista de tabelas",
+            (Contents::Tables, _) => "List of Tables",
+        }
+    }
+}
+
+/// Which table of contents a raw block holds, with its title as Typst
+/// markup when one is given (empty for `title: none`).
+pub fn contents_list(typst: &str) -> Option<(Contents, Option<String>)> {
+    let arguments = typst.trim().strip_prefix("#outline(")?.strip_suffix(')')?;
+    let mut kind = Contents::Sections;
+    let mut title = None;
+    let mut rest = arguments.trim();
+    while !rest.is_empty() {
+        if let Some(after) = rest.strip_prefix("title:") {
+            let after = after.trim_start();
+            if let Some(after) = after.strip_prefix("none") {
+                title = Some(String::new());
+                rest = after;
+            } else {
+                let after = after.strip_prefix('[')?;
+                let end = after.find(']')?;
+                if after[..end].contains('[') {
+                    return None;
+                }
+                title = Some(after[..end].to_string());
+                rest = &after[end + 1..];
+            }
+        } else {
+            let after = rest.strip_prefix("target:")?.trim_start();
+            if let Some(after) = after.strip_prefix("figure.where(kind: image)") {
+                kind = Contents::Figures;
+                rest = after;
+            } else {
+                kind = Contents::Tables;
+                rest = after.strip_prefix("figure.where(kind: table)")?;
+            }
+        }
+        rest = rest.trim_start();
+        rest = rest.strip_prefix(',').unwrap_or(rest).trim_start();
+    }
+    Some((kind, title))
+}
+
 /// The mark of the `n`th appendix, from 1: A, B… Z, AA, AB…
 pub fn appendix_letter(n: usize) -> String {
     let mut n = n;
@@ -488,6 +596,26 @@ mod tests {
         for other in ["#notation-nomenclature(columns: 2)", "#rect()", "#notation-acronyms(title: [a [b]])"] {
             assert_eq!(notation_list(other), None, "{other}");
         }
+    }
+
+    #[test]
+    fn tables_of_contents_are_recognised() {
+        for kind in [Contents::Sections, Contents::Figures, Contents::Tables] {
+            for title in [None, Some(""), Some("Inhalt")] {
+                let BlockKind::Raw { typst, latex } = kind.block(title, "fr") else { panic!() };
+                let expected = match (kind, title) {
+                    (Contents::Sections, None) => None,
+                    (_, None) => Some(kind.title("fr").to_string()),
+                    (_, Some(t)) => Some(t.to_string()),
+                };
+                assert_eq!(contents_list(&typst), Some((kind, expected)), "{typst}");
+                assert_eq!(latex, kind.latex());
+            }
+        }
+        assert_eq!(contents_list("#outline()"), Some((Contents::Sections, None)));
+        assert_eq!(contents_list("#outline(depth: 2)"), None);
+        assert_eq!(contents_list("#outline(target: heading.where(level: 1))"), None);
+        assert_eq!(Contents::Figures.title("de-CH"), "Abbildungsverzeichnis");
     }
 
     #[test]

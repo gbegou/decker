@@ -25,8 +25,9 @@
 //!   citations;
 //! - the page (size, margins, columns), the font and the language.
 //!
-//! What has no place in the structure (text boxes, a table of contents)
-//! is reported.
+//! A table of contents (or list of figures, of tables) Word made becomes
+//! decker's, which Typst fills. What has no place in the structure (text
+//! boxes) is reported.
 
 mod chart;
 pub mod cite;
@@ -40,7 +41,7 @@ use roxmltree::{Document, Node};
 
 use deck_core::cite::Bibliography;
 use deck_core::model::{Align, Color, Paragraph, Run};
-use deck_core::paper::{BlockKind, Paper, PAPER_FILE};
+use deck_core::paper::{contents_list, BlockKind, Contents, Paper, PAPER_FILE};
 
 use crate::pptx::package::Package;
 use omml::{Converter, NS_M, NS_W};
@@ -172,6 +173,10 @@ struct Reader<'p> {
     pending_bookmarks: Vec<String>,
     /// A caption read before its table.
     pending_caption: Option<(Vec<Run>, Vec<String>)>,
+    /// A table of contents whose field just started, to place.
+    pending_contents: Option<Contents>,
+    /// The title over the next table of contents (style `TOC Heading`).
+    contents_title: Option<String>,
     /// The id of the block the last paragraph or table made.
     last_block: Option<u64>,
     /// Works cited by a reference manager: key and entry.
@@ -219,6 +224,8 @@ impl<'p> Reader<'p> {
             bookmarks: HashMap::new(),
             pending_bookmarks: vec![],
             pending_caption: None,
+            pending_contents: None,
+            contents_title: None,
             last_block: None,
             works: vec![],
             work_keys: HashMap::new(),
@@ -422,13 +429,18 @@ impl<'p> Reader<'p> {
                 (Some(NS_W), "tbl") => self.table(n),
                 (Some(NS_W), "sdt") => {
                     if let Some(content) = child(n, "sdtContent") {
-                        // A table of contents Word made.
+                        // A table of contents Word made: its field is read in
+                        // it, else it is one all the same.
                         let gallery = n.descendants().find(|d| d.has_tag_name((NS_W, "docPartGallery")));
-                        if gallery.and_then(|g| attr(g, "val")).is_some_and(|v| v.contains("Table of Contents")) {
-                            self.once("contents", "the table of contents is left out: decker makes none yet");
-                            continue;
-                        }
+                        let before = self.paper.blocks.len();
                         self.blocks(content);
+                        if gallery.and_then(|g| attr(g, "val")).is_some_and(|v| v.contains("Table of Contents"))
+                            && !self.paper.blocks[before..].iter().any(
+                                |b| matches!(&b.kind, BlockKind::Raw { typst, .. } if contents_list(typst).is_some()),
+                            )
+                        {
+                            self.contents(Contents::Sections);
+                        }
                     }
                 }
                 (Some(NS_W), "customXml" | "smartTag") => self.blocks(n),
@@ -484,13 +496,17 @@ impl<'p> Reader<'p> {
         // manager's bibliography) hides what it shows.
         let hidden_before = self.hiding();
         self.inline(p, &mut inline);
+        if let Some(kind) = self.pending_contents.take() {
+            self.contents(kind);
+        }
         let hidden = hidden_before && self.hiding() || hidden_before && inline.text().trim().is_empty();
         let mut bookmarks = std::mem::take(&mut self.pending_bookmarks);
         bookmarks.extend(std::mem::take(&mut inline.bookmarks));
-        if hidden || style_name.starts_with("toc ") {
-            if style_name.starts_with("toc ") {
-                self.once("contents", "the table of contents is left out: decker makes none yet");
-            }
+        if style_name == "toc heading" && !inline.text().trim().is_empty() {
+            self.contents_title = Some(plain(&inline.text()));
+            return;
+        }
+        if hidden || style_name.starts_with("toc ") || style_name == "table of figures" {
             return;
         }
         if inline.page_break
@@ -642,6 +658,41 @@ impl<'p> Reader<'p> {
             let i = f.instruction.trim_start().to_uppercase();
             i.starts_with("TOC") || i.contains("BIBLIOGRAPHY") || i.contains("ZOTERO_BIBL") || i.contains("EN.REFLIST")
         })
+    }
+
+    /// A table of contents (or list of figures or tables), under the
+    /// title of style `TOC Heading` or the heading typed just before it.
+    fn contents(&mut self, kind: Contents) {
+        let mut title = self.contents_title.take();
+        if title.is_none() {
+            if let Some(BlockKind::Heading { runs, .. }) = self.paper.blocks.last().map(|b| &b.kind) {
+                let text = plain(&runs_text(runs));
+                let lower = text.to_lowercase();
+                let words = [
+                    "content",
+                    "figures",
+                    "tables",
+                    "list of",
+                    "sommaire",
+                    "matières",
+                    "inhalt",
+                    "verzeichnis",
+                    "índice",
+                    "indice",
+                    "sumário",
+                    "liste",
+                    "elenco",
+                    "lista",
+                ];
+                if words.iter().any(|w| lower.contains(w)) {
+                    self.paper.blocks.pop();
+                    title = Some(text);
+                }
+            }
+        }
+        let language = self.paper.meta.language.clone();
+        let title = title.filter(|t| t.trim() != kind.title(&language));
+        self.push(kind.block(title.as_deref(), &language), vec![]);
     }
 
     fn push(&mut self, kind: BlockKind, bookmarks: Vec<String>) -> u64 {
@@ -1231,6 +1282,10 @@ impl<'p> Reader<'p> {
                         Some("separate") => {
                             if let Some(field) = self.fields.last_mut() {
                                 field.showing = true;
+                                let instruction = field.instruction.trim();
+                                if instruction.to_uppercase().starts_with("TOC") {
+                                    self.pending_contents = Some(toc_kind(instruction));
+                                }
                             }
                         }
                         Some("end") => self.end_field(out),
@@ -1602,6 +1657,23 @@ impl<'p> Reader<'p> {
 }
 
 /// The texts of a block where references may be.
+/// What a `TOC` field lists: the captions of figures or tables with
+/// `\c "Figure"` (by its word), else the headings.
+fn toc_kind(instruction: &str) -> Contents {
+    let mut words = instruction.split_whitespace();
+    while let Some(word) = words.next() {
+        if word == "\\c" {
+            let label = words.next().unwrap_or("").trim_matches('"').to_lowercase();
+            return if label.starts_with("tab") || label.starts_with("tav") {
+                Contents::Tables
+            } else {
+                Contents::Figures
+            };
+        }
+    }
+    Contents::Sections
+}
+
 fn block_texts(kind: &BlockKind) -> Vec<&str> {
     match kind {
         BlockKind::Heading { runs, .. } | BlockKind::ListItem { runs, .. } => {

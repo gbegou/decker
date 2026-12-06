@@ -152,7 +152,9 @@ pub fn footnotes(notes: &[String]) -> String {
 
 /// The styles: the text of the layout, the title block, the headings,
 /// the captions, the lists, the notes.
-pub fn styles(layout: &Layout) -> String {
+/// The styles, in the document's font and `language` (a tag such as
+/// `fr` or `en-GB`, for Word's spelling and hyphenation).
+pub fn styles(layout: &Layout, language: &str) -> String {
     let font = xml(&font(layout));
     let size = layout.size;
     let half = |points: f64| (points * 2.0).round() as i64;
@@ -162,10 +164,11 @@ pub fn styles(layout: &Layout) -> String {
     let fonts =
         |name: &str| format!("<w:rFonts w:ascii=\"{name}\" w:hAnsi=\"{name}\" w:cs=\"{name}\" w:eastAsia=\"{name}\"/>");
     let mut out = format!(
-        "{HEAD}<w:styles {W}><w:docDefaults><w:rPrDefault><w:rPr>{}<w:sz w:val=\"{}\"/><w:szCs w:val=\"{}\"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after=\"0\" w:line=\"{}\" w:lineRule=\"atLeast\"/></w:pPr></w:pPrDefault></w:docDefaults>",
+        "{HEAD}<w:styles {W}><w:docDefaults><w:rPrDefault><w:rPr>{}<w:sz w:val=\"{}\"/><w:szCs w:val=\"{}\"/>{}</w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after=\"0\" w:line=\"{}\" w:lineRule=\"atLeast\"/></w:pPr></w:pPrDefault></w:docDefaults>",
         fonts(&font),
         half(size),
         half(size),
+        word_language(language).map(|l| format!("<w:lang w:val=\"{l}\"/>")).unwrap_or_default(),
         twips(pitch),
     );
     let mut style = |id: &str, name: &str, based: &str, next: &str, paragraph: &str, run: &str| {
@@ -315,11 +318,76 @@ pub fn styles(layout: &Layout) -> String {
         twips(width / 2.0),
         twips(width)
     );
+    // Tables of contents: the title, not in the contents itself, and the
+    // entries by level, with a dotted leader to the page.
+    style(
+        "TOCHeading",
+        "TOC Heading",
+        "Normal",
+        "Normal",
+        &format!(
+            "<w:keepNext/><w:spacing w:before=\"{}\" w:after=\"{}\"/><w:ind w:firstLine=\"0\"/><w:jc w:val=\"left\"/>",
+            twips(layout.heading_above),
+            twips(layout.heading_below)
+        ),
+        &format!("{heading_font}{bold}<w:sz w:val=\"{}\"/>", half(layout.heading_sizes[0])),
+    );
+    let leader =
+        format!("<w:tabs><w:tab w:val=\"right\" w:leader=\"dot\" w:pos=\"{}\"/></w:tabs>", twips(layout.text_width()));
+    for level in 1..=3usize {
+        style(
+            &format!("TOC{level}"),
+            &format!("toc {level}"),
+            "Normal",
+            "Normal",
+            &format!(
+                "{leader}<w:spacing w:after=\"{}\"/><w:ind w:left=\"{}\" w:firstLine=\"0\"/><w:jc w:val=\"left\"/>",
+                twips(0.3 * size),
+                twips(1.5 * size * (level - 1) as f64)
+            ),
+            "",
+        );
+    }
+    style(
+        "TableofFigures",
+        "table of figures",
+        "Normal",
+        "Normal",
+        &format!(
+            "{leader}<w:spacing w:after=\"{}\"/><w:ind w:firstLine=\"0\"/><w:jc w:val=\"left\"/>",
+            twips(0.3 * size)
+        ),
+        "",
+    );
     style("Header", "header", "Normal", "", &tabs, "");
     style("Footer", "footer", "Normal", "", &tabs, "");
     out += "<w:style w:type=\"character\" w:styleId=\"FootnoteReference\"><w:name w:val=\"footnote reference\"/><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr></w:style>";
     out += "</w:styles>";
     out
+}
+
+/// A language tag as Word writes it, with its region: `fr` is `fr-FR`.
+fn word_language(language: &str) -> Option<String> {
+    let mut parts = language.trim().split(['-', '_']);
+    let main = parts.next().filter(|p| (2..=3).contains(&p.len()) && p.chars().all(|c| c.is_ascii_alphabetic()))?;
+    let main = main.to_lowercase();
+    let region = match parts.next() {
+        Some(region) if region.len() == 2 && region.chars().all(|c| c.is_ascii_alphabetic()) => region.to_uppercase(),
+        _ => match main.as_str() {
+            "en" => "US".into(),
+            "pt" => "BR".into(),
+            "sv" => "SE".into(),
+            "da" => "DK".into(),
+            "ja" => "JP".into(),
+            "zh" => "CN".into(),
+            "ko" => "KR".into(),
+            "el" => "GR".into(),
+            "cs" => "CZ".into(),
+            "uk" => "UA".into(),
+            other => other.to_uppercase(),
+        },
+    };
+    Some(format!("{main}-{region}"))
 }
 
 /// The numbering: the headings (1), the bullets (2), and one instance

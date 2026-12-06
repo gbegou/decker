@@ -13,6 +13,7 @@
   import type { NotationsInfo } from "./api";
   import Undo2 from "@lucide/svelte/icons/undo-2";
   import Redo2 from "@lucide/svelte/icons/redo-2";
+  import ListTree from "@lucide/svelte/icons/list-tree";
   import Bold from "@lucide/svelte/icons/bold";
   import Italic from "@lucide/svelte/icons/italic";
   import Sigma from "@lucide/svelte/icons/sigma";
@@ -705,7 +706,7 @@
 
   // ----- inserting -----
   const after = () => selected ?? caret?.block ?? view?.blocks[view.blocks.length - 1]?.id ?? null;
-  function insert(what: "equation" | "table" | "raw" | "nomenclature" | "acronyms") {
+  function insert(what: "equation" | "table" | "raw" | "nomenclature" | "acronyms" | "contents" | "figures-list" | "tables-list") {
     edit(() => ({ op: "insert", after: after(), what }));
   }
   const PICTURES = ["png", "jpg", "jpeg", "gif", "svg", "webp", "typ"];
@@ -871,6 +872,11 @@
     { value: "numbers", label: "Numbered list", icon: ListOrdered },
     { value: "equation", label: "Equation", icon: Sigma, title: "The paragraph's text becomes a display equation" },
   ];
+  const CONTENTS = [
+    { value: "contents", label: "Table of contents", title: "The sections with their pages, after the block of the caret (\\tableofcontents in LaTeX, a field Word fills)" },
+    { value: "figures-list", label: "List of figures", title: "The captions of the figures with their pages (\\listoffigures in LaTeX)" },
+    { value: "tables-list", label: "List of tables", title: "The captions of the tables with their pages (\\listoftables in LaTeX)" },
+  ];
   function pickKind(value: string) {
     setKind(
       value === "paragraph" ? { type: "paragraph" }
@@ -932,6 +938,7 @@
     <button title="A drawing made with the shapes, arrows, text and formulas of the slides, as a figure" onclick={insertDrawing}><PenTool />Drawing</button>
     <button title="A table with a caption" onclick={() => insert("table")}><TableIcon />Table</button>
     <button title="Typst markup typeset as it is, with what LaTeX gets in its place" onclick={() => insert("raw")}><Code />Typst</button>
+    <MenuButton label="Contents" icon={ListTree} title="A table of contents, a list of figures or of tables" items={CONTENTS} onpick={(v) => insert(v as "contents" | "figures-list" | "tables-list")} />
     <span class="sep"></span>
     <button class="icon" class:on={!!finding} title="Find and replace (Ctrl+F, Ctrl+H)" aria-label="Find and replace" onclick={() => (finding ? closeFind() : openFind(false))}><Search /></button>
     <span class="spacer"></span>

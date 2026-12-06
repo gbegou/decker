@@ -222,3 +222,58 @@ fn author_year_citations_are_text() {
     let document = text(&parts, "word/document.xml");
     assert!(document.contains("Smith") && document.contains("2020"), "{document}");
 }
+
+#[test]
+fn tables_of_contents_are_fields_word_fills() {
+    let mut paper = everything("");
+    paper.meta.language = "fr".into();
+    let lists = [
+        Contents::Sections.block(None, "fr"),
+        Contents::Figures.block(None, "fr"),
+        Contents::Tables.block(Some("Tableaux"), "fr"),
+    ];
+    for (i, list) in lists.iter().enumerate() {
+        paper.blocks.insert(i, deck_core::paper::Block { id: 9000 + i as u64, kind: list.clone() });
+    }
+    let (parts, _) = exported(&paper, "contents");
+    let document = text(&parts, "word/document.xml");
+    assert!(
+        document.contains(r#"TOC \o "1-3" \h \z \u"#) && document.contains(r#"TOC \h \z \c "Figure""#),
+        "{document}"
+    );
+    assert!(document.contains("Table des matières") && document.contains("Liste des figures"), "{document}");
+    assert!(
+        document.contains("<w:pStyle w:val=\"TOC1\"/>") && document.contains("<w:pStyle w:val=\"TableofFigures\"/>")
+    );
+    assert!(text(&parts, "word/settings.xml").contains("<w:updateFields w:val=\"true\"/>"));
+    assert!(text(&parts, "word/styles.xml").contains("w:styleId=\"TOCHeading\""));
+    // Read back, they are the same lists: the text Word shows is not the document's.
+    let (dir, _) = folders("docx-contents-back");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
+    let raw: Vec<&BlockKind> =
+        back.blocks.iter().map(|b| &b.kind).filter(|k| matches!(k, BlockKind::Raw { .. })).collect();
+    assert_eq!(raw.len(), 3, "{raw:?}");
+    for (list, back) in lists.iter().zip(raw) {
+        assert_eq!(list, back);
+    }
+    // Nor are their titles headings or paragraphs.
+    assert!(back
+        .blocks
+        .iter()
+        .filter(|b| !matches!(b.kind, BlockKind::Raw { .. }))
+        .all(|b| !b.text().contains("Liste des figures") && !b.text().contains("Tableaux")));
+    assert_eq!(back.meta.language, "fr");
+}
+
+/// The parts as a package again.
+fn zip_parts(parts: &HashMap<String, Vec<u8>>) -> Vec<u8> {
+    use std::io::Write;
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for (name, bytes) in parts {
+        zip.start_file(name.as_str(), zip::write::SimpleFileOptions::default()).unwrap();
+        zip.write_all(bytes).unwrap();
+    }
+    zip.finish().unwrap().into_inner()
+}
