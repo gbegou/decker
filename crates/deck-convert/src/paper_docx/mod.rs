@@ -164,6 +164,8 @@ struct Writer<'a> {
     /// The acronyms already written in full.
     expanded: Vec<String>,
     labels: HashMap<String, Target>,
+    /// The numbers of figures and tables numbered within sections (`2.1`), by block id.
+    numbers: HashMap<u64, String>,
     footnotes: Vec<String>,
     pictures: Vec<Picture>,
     /// The numbering instances of the ordered lists (each starts at 1).
@@ -307,6 +309,7 @@ impl<'a> Writer<'a> {
             cited: vec![],
             expanded: vec![],
             labels: HashMap::new(),
+            numbers: HashMap::new(),
             footnotes: vec![],
             pictures: vec![],
             ordered_lists: 0,
@@ -353,6 +356,9 @@ impl<'a> Writer<'a> {
                         if level == 1 && layout.equations_by_section {
                             equations = 0;
                         }
+                        if level == 1 && layout.figures_by_section {
+                            (figures, tables) = (0, 0);
+                        }
                     }
                     (if appendices { Kind::Appendix } else { Kind::Section }, number, label)
                 }
@@ -367,6 +373,13 @@ impl<'a> Writer<'a> {
                 }
                 BlockKind::Figure { label, panels, .. } => {
                     figures += 1;
+                    let shown = if layout.figures_by_section {
+                        let number = format!("{}.{figures}", first(sections[0]));
+                        self.numbers.insert(block.id, number.clone());
+                        number
+                    } else {
+                        figures.to_string()
+                    };
                     // The panels: "Figure 2a" links to the letter of each.
                     for (k, panel) in panels.iter().enumerate() {
                         if panel.label.is_empty() || self.labels.contains_key(&panel.label) {
@@ -379,14 +392,19 @@ impl<'a> Writer<'a> {
                             .take(24)
                             .collect();
                         let bookmark = format!("_Ref{}_{safe}", self.labels.len() + 1);
-                        let number = format!("{figures}{}", panel_letter(k));
+                        let number = format!("{shown}{}", panel_letter(k));
                         self.labels.insert(panel.label.clone(), Target { kind: Kind::Panel, number, bookmark });
                     }
-                    (Kind::Figure, figures.to_string(), label)
+                    (Kind::Figure, shown, label)
                 }
                 BlockKind::Table { label, .. } => {
                     tables += 1;
-                    let number = if layout.roman_tables { deck_core::paper::roman(tables) } else { tables.to_string() };
+                    let mut number =
+                        if layout.roman_tables { deck_core::paper::roman(tables) } else { tables.to_string() };
+                    if layout.figures_by_section {
+                        number = format!("{}.{number}", first(sections[0]));
+                        self.numbers.insert(block.id, number.clone());
+                    }
                     (Kind::Table, number, label)
                 }
                 BlockKind::Code { label, .. } => {
@@ -954,8 +972,12 @@ impl<'a> Writer<'a> {
         let roman = kind == Kind::Table && self.paper.layout.roman_tables;
         let (format, shown) =
             if roman { ("ROMAN", deck_core::paper::roman(number)) } else { ("ARABIC", number.to_string()) };
-        let mut name =
-            Self::text(&format!("{word} "), "") + &Self::field(&format!("SEQ {sequence} \\* {format}"), &shown, "");
+        // Numbered within sections: the number as it is, as equations are.
+        let number = match self.numbers.get(&block) {
+            Some(within) if kind != Kind::Listing => Self::text(within, ""),
+            _ => Self::field(&format!("SEQ {sequence} \\* {format}"), &shown, ""),
+        };
+        let mut name = Self::text(&format!("{word} "), "") + &number;
         if let Some(target) = self.labels.get(label).cloned() {
             name = self.bookmark(&target.bookmark, &name);
         }

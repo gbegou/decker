@@ -204,6 +204,19 @@ impl Writer<'_> {
         if layout.roman_tables {
             out += "tblLabels: Roman\n";
         }
+        // pandoc-crossref numbers all of them within level 1 sections, or none.
+        let (equations, figures) = (layout.equations_by_section, layout.figures_by_section);
+        if equations || figures {
+            out += "chapters: true\nchaptersDepth: 1\n";
+        }
+        if equations != figures {
+            let warning = if figures {
+                "pandoc-crossref numbers equations within sections too, as it does figures and tables"
+            } else {
+                "pandoc-crossref numbers figures and tables within sections too, as it does equations"
+            };
+            self.warn_once("by section", warning);
+        }
         out += "---\n\n";
         out
     }

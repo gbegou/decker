@@ -241,16 +241,14 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
     // What captions call figures and tables, and how tables are numbered
     // (after `\\begin{document}`, where babel sets its words).
     let layout = &paper.layout;
-    let mut names = String::new();
+    let mut names = crate::latex_layout::within_sections(layout);
     if !layout.figure_name.trim().is_empty() {
         let _ = writeln!(names, "\\renewcommand{{\\figurename}}{{{}}}", escape(layout.figure_name.trim()));
     }
     if !layout.table_name.trim().is_empty() {
         let _ = writeln!(names, "\\renewcommand{{\\tablename}}{{{}}}", escape(layout.table_name.trim()));
     }
-    if layout.roman_tables {
-        names.push_str("\\renewcommand{\\thetable}{\\Roman{table}}\n");
-    }
+    names.push_str(&crate::latex_layout::roman_tables(layout));
     if !names.is_empty() {
         out.push_str(&names);
         out.push('\n');

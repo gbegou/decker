@@ -1814,6 +1814,8 @@
         <label title="What captions and references call a table; empty: the word of the document's language">Tables are called<input placeholder="Table" value={l.table_name ?? ""} onchange={(e) => setLayout({ table_name: e.currentTarget.value.trim() })} /></label>
       </div>
       <label class="check" title="As IEEE journals number them"><input type="checkbox" checked={l.roman_tables ?? false} onchange={(e) => setLayout({ roman_tables: e.currentTarget.checked })} />Tables numbered I, II, III</label>
+      <label class="check" title="Figure 2.1, Table 2.1: numbered again in each section, as theses and reports do"><input type="checkbox" checked={l.figures_by_section ?? false} onchange={(e) => setLayout({ figures_by_section: e.currentTarget.checked })} />Figures and tables numbered by section</label>
+      <label class="check" title="Equations (2.1), (2.2)…: numbered again in each section"><input type="checkbox" checked={l.equations_by_section ?? false} onchange={(e) => setLayout({ equations_by_section: e.currentTarget.checked })} />Equations numbered by section</label>
       <h3>Running head and foot</h3>
       {#each ["header", "footer"] as const as where}
         <div class="row" title="{'{title}'}, {'{authors}'}, {'{page}'}, {'{pages}'}, {'{date}'} stand for the document's">

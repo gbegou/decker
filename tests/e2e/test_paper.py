@@ -276,6 +276,12 @@ class Writing(PaperTest):
         layout = p.view()["layout"]
         self.assertEqual((layout.get("table_name"), layout.get("roman_tables")), ("Tab.", True))
         self.assertEqual(p.view()["errors"], [])
+        # Figures and tables numbered by section: Table 2.I.
+        p.s.js("[...document.querySelectorAll('.panel label.check')].find(l => l.textContent.trim() === 'Figures and tables numbered by section')"
+               ".querySelector('input').click(); return true")
+        time.sleep(1.0)
+        self.assertTrue(p.view()["layout"].get("figures_by_section"))
+        self.assertEqual(p.view()["errors"], [])
         # Ctrl+S writes the Markdown file; the exports write theirs.
         p.chord(CTRL, "s")
         saved = (self.dir / "paper.md").read_text()
@@ -289,7 +295,8 @@ class Writing(PaperTest):
         main = (self.dir / "latex" / "main.tex").read_text()
         self.assertIn("\\begin{document}", main)
         self.assertIn("\\linenumbers", main)
-        self.assertIn("\\renewcommand{\\thetable}{\\Roman{table}}", main)
+        self.assertIn("\\counterwithin{figure}{section}", main)
+        self.assertIn("\\renewcommand{\\thetable}{\\thesection.\\Roman{table}}", main)
         p.s.call("paper_export", {"kind": "pandoc", "path": str(self.dir / "pandoc")})
         md = (self.dir / "pandoc" / "paper.md").read_text()
         self.assertTrue(md.startswith("---\n"))

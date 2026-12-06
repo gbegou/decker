@@ -102,6 +102,8 @@ export interface Layout {
   table_name?: string;
   /** Tables numbered I, II, III… */
   roman_tables?: boolean;
+  equations_by_section?: boolean;
+  figures_by_section?: boolean;
   typst_template?: string | null;
   [other: string]: unknown;
 }

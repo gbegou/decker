@@ -689,20 +689,41 @@ pub fn to_latex(layout: &Layout) -> String {
 /// What captions call figures and tables, and Roman table numbers: set
 /// at the start of the document, where babel would set its own words.
 fn names_setup(layout: &Layout) -> String {
-    let mut names = String::new();
+    let mut names = within_sections(layout).replace('\n', "");
     if !layout.figure_name.trim().is_empty() {
         names += &format!("\\renewcommand{{\\figurename}}{{{}}}", layout.figure_name.trim());
     }
     if !layout.table_name.trim().is_empty() {
         names += &format!("\\renewcommand{{\\tablename}}{{{}}}", layout.table_name.trim());
     }
-    if layout.roman_tables {
-        names += "\\renewcommand{\\thetable}{\\Roman{table}}";
-    }
+    names += &roman_tables(layout).replace('\n', "");
     if names.is_empty() {
         String::new()
     } else {
         format!("\\AtBeginDocument{{{names}}}\n")
+    }
+}
+
+/// Equations, figures and tables numbered within sections (2.1), with
+/// the kernel's `\counterwithin`.
+pub(crate) fn within_sections(layout: &Layout) -> String {
+    let mut out = String::new();
+    if layout.equations_by_section {
+        out += "\\counterwithin{equation}{section}\n";
+    }
+    if layout.figures_by_section {
+        out += "\\counterwithin{figure}{section}\n\\counterwithin{table}{section}\n";
+    }
+    out
+}
+
+/// Tables numbered I, II, III (2.I within sections), after
+/// `\counterwithin`, which sets `\thetable` too.
+pub(crate) fn roman_tables(layout: &Layout) -> String {
+    match (layout.roman_tables, layout.figures_by_section) {
+        (true, true) => "\\renewcommand{\\thetable}{\\thesection.\\Roman{table}}\n".into(),
+        (true, false) => "\\renewcommand{\\thetable}{\\Roman{table}}\n".into(),
+        _ => String::new(),
     }
 }
 
@@ -1521,6 +1542,8 @@ struct Importer<'a> {
     figure_name: String,
     table_name: String,
     roman_tables: bool,
+    equations_by_section: bool,
+    figures_by_section: bool,
     roman: Option<&'static str>,
     sans: Option<&'static str>,
     sans_text: bool,
@@ -1571,6 +1594,8 @@ impl<'a> Importer<'a> {
             figure_name: String::new(),
             table_name: String::new(),
             roman_tables: false,
+            equations_by_section: false,
+            figures_by_section: false,
             roman: None,
             sans: None,
             sans_text: false,
@@ -2142,7 +2167,10 @@ impl<'a> Importer<'a> {
             }
             "figurename" => self.figure_name = unbrace(body).trim().to_string(),
             "tablename" => self.table_name = unbrace(body).trim().to_string(),
-            "thetable" => self.roman_tables = body.contains("\\Roman"),
+            "thetable" => {
+                self.roman_tables = body.contains("\\Roman");
+                self.figures_by_section |= body.contains("\\thesection") || body.contains("\\thechapter");
+            }
             "baselinestretch" => {
                 if let Ok(stretch) = unbrace(body).parse::<f64>() {
                     self.stretch = stretch;
@@ -2266,17 +2294,56 @@ impl<'a> Importer<'a> {
                 self.redefine(&target, &body);
             }
             "linenumbers" => self.line_numbers = true,
+            // Counters numbered within sections (or chapters).
+            "counterwithin" | "numberwithin" => {
+                if sc.peek() == Some('*') {
+                    sc.bump();
+                }
+                while sc.optional().is_some() {}
+                let counter = sc.group().unwrap_or_default();
+                let within = sc.group().unwrap_or_default();
+                if matches!(within.trim(), "section" | "chapter") {
+                    match counter.trim() {
+                        "equation" => self.equations_by_section = true,
+                        "figure" | "table" => self.figures_by_section = true,
+                        _ => {}
+                    }
+                }
+            }
             // Words set when the document starts (where babel sets its own).
             "AtBeginDocument" => {
                 let body = sc.group().unwrap_or_default();
                 let mut inner = Scanner::new(&body);
+                // Whether the layout says all it does: then a class kept
+                // as it is does not keep it in its preamble too.
+                let mut known = true;
                 while let Some(c) = inner.bump() {
                     if c == '\\' {
                         let name = inner.name();
-                        if matches!(name.as_str(), "renewcommand" | "def") {
+                        if matches!(name.as_str(), "renewcommand" | "def" | "counterwithin" | "numberwithin") {
+                            let at = inner.pos;
+                            let target = inner.argument().unwrap_or_default();
+                            inner.pos = at;
+                            let target = unbrace(&target).trim_start_matches('\\').to_string();
+                            known &= matches!(
+                                target.as_str(),
+                                "figurename" | "tablename" | "thetable" | "equation" | "figure" | "table" | "*"
+                            );
                             self.command(&mut inner, &name, start);
+                        } else {
+                            known = false;
                         }
+                    } else if !c.is_whitespace() {
+                        known = false;
                     }
+                }
+                if known {
+                    let rest = &self.src[sc.pos..];
+                    let line_end = rest.find('\n').map_or(rest.len(), |i| i + 1);
+                    if rest[..line_end].trim().is_empty() {
+                        sc.pos += line_end;
+                    }
+                    self.dropped.push((start, sc.pos));
                 }
             }
             "pagestyle" => {
@@ -2655,6 +2722,8 @@ impl<'a> Importer<'a> {
             figure_name: self.figure_name,
             table_name: self.table_name,
             roman_tables: self.roman_tables,
+            equations_by_section: self.equations_by_section,
+            figures_by_section: self.figures_by_section,
             header: self.header,
             footer,
             heading_above: markers.heading_above.unwrap_or(defaults.heading_above),
@@ -2761,6 +2830,10 @@ mod tests {
             (&got.figure_name, &got.table_name, got.roman_tables),
             (&wanted.figure_name, &wanted.table_name, wanted.roman_tables)
         );
+        assert_eq!(
+            (got.equations_by_section, got.figures_by_section),
+            (wanted.equations_by_section, wanted.figures_by_section)
+        );
         assert_eq!(got.latex_class, wanted.latex_class);
     }
 
@@ -2805,6 +2878,8 @@ mod tests {
                 figure_name: "Fig.".into(),
                 table_name: "Tab.".into(),
                 roman_tables: true,
+                equations_by_section: true,
+                figures_by_section: true,
                 ..Layout::default()
             },
             Layout {

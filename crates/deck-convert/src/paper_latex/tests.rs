@@ -1061,3 +1061,26 @@ fn figures_and_tables_are_named_as_the_layout_says() {
     let (md, _) = crate::paper_pandoc::markdown(&paper, &crate::paper_pandoc::Sources::default());
     assert!(md.contains("figPrefix: \"Fig.\"\n") && md.contains("tblLabels: Roman\n"), "{md}");
 }
+
+#[test]
+fn figures_tables_and_equations_are_numbered_by_section() {
+    let mut paper = Paper::default();
+    paper.layout.heading_numbers = true;
+    paper.layout.roman_tables = true;
+    paper.layout.equations_by_section = true;
+    paper.layout.figures_by_section = true;
+    paper.paragraph("Text.");
+    let tex = main_tex(&paper, &Sources::default()).0;
+    let after = tex.split("\\begin{document}").nth(1).unwrap();
+    assert!(
+        after.contains("\\counterwithin{equation}{section}\n\\counterwithin{figure}{section}\n\\counterwithin{table}{section}\n\\renewcommand{\\thetable}{\\thesection.\\Roman{table}}\n"),
+        "{tex}"
+    );
+    let back = crate::paper_from_latex::read_latex(&tex, std::path::Path::new("/nowhere")).unwrap().paper;
+    assert!(back.layout.equations_by_section && back.layout.figures_by_section && back.layout.roman_tables);
+    let (md, warnings) = crate::paper_pandoc::markdown(&paper, &crate::paper_pandoc::Sources::default());
+    assert!(md.contains("chapters: true\nchaptersDepth: 1\n") && warnings.is_empty(), "{md} {warnings:?}");
+    paper.layout.equations_by_section = false;
+    let (_, warnings) = crate::paper_pandoc::markdown(&paper, &crate::paper_pandoc::Sources::default());
+    assert!(warnings.iter().any(|w| w.contains("equations within sections")), "{warnings:?}");
+}

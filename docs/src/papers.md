@@ -363,7 +363,7 @@ document, as the LaTeX and Word imports do; from the command line,
 
 - **The metadata** between `---` lines: the title, the authors (names, or maps with
   `name`, `email`, `corresponding` and `affiliation`, one or a list), the date, the abstract, keywords, the language, `bibliography`, and pandoc-crossref's
-  `numbersections`, `figPrefix`, `tblPrefix` and `tblLabels`.
+  `numbersections`, `figPrefix`, `tblPrefix`, `tblLabels` and `chapters` (numbering within sections).
 - **The blocks**: headings (`#` and underlined), paragraphs, lists, quotes, code blocks,
   pipe tables with their caption (`Table: …` or `: …`), pictures alone in their paragraph
   as figures (`![caption](tank.png){#fig:tank width=60%}`), and figures of several pictures
@@ -675,7 +675,8 @@ center = "{page} / {pages}"
 | `table_caption_above` | A table's caption above it (a figure's is always below) |
 | `figure_name`, `table_name` | What captions and references call figures and tables, as a journal asks (`"Fig."` prints *Fig. 1*); empty for the word of the document's language. The **Figures and tables** part of the Layout tab sets them; they are Typst's `supplement`, LaTeX's `\figurename` and `\tablename`, Word's captions and references, pandoc-crossref's `figPrefix` and `tblPrefix`, and come back from Typst templates and LaTeX preambles |
 | `roman_tables` | Tables numbered I, II, III… (as IEEE journals do): `\Roman{table}` in LaTeX, a `ROMAN` field in Word, `tblLabels: Roman` for pandoc-crossref |
-| `equations_by_section` | Equations numbered (2.1), (2.2)… within sections |
+| `equations_by_section` | Equations numbered (2.1), (2.2)… within level 1 sections, (A.1) in the appendices: `\counterwithin{equation}{section}` in LaTeX (read back from a preamble, as `\numberwithin` is), the number as text in Word. **Equations numbered by section** in the Layout tab |
+| `figures_by_section` | Figures and tables numbered 2.1, 2.2… within level 1 sections (panels 2.1a, tables 2.I when they are Roman), as theses and reports number them: `\counterwithin{figure}{section}` in LaTeX, the number as text in Word captions and references, `chapters: true` for pandoc-crossref (which then numbers equations so too, and the export says so when they are not). **Figures and tables numbered by section** in the Layout tab |
 | `[layout.latex_class]` (`name`, `options`, `preamble`) | The LaTeX class the layout stands for |
 
 Fonts are the ones bundled with decker (see [Text](text.md#fonts)) and those of the

@@ -149,6 +149,10 @@ pub struct Layout {
     /// instead of (1), (2)… through the document.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub equations_by_section: bool,
+    /// Figures and tables are numbered within level 1 sections, Figure 2.1,
+    /// Table 2.1…, as theses and reports number them.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub figures_by_section: bool,
     /// The LaTeX class it stands for, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub latex_class: Option<LatexClass>,
@@ -218,6 +222,7 @@ impl Default for Layout {
             table_name: String::new(),
             roman_tables: false,
             equations_by_section: false,
+            figures_by_section: false,
             latex_class: None,
             typst_template: None,
         }

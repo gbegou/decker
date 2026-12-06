@@ -584,3 +584,31 @@ fn tables_are_named_and_numbered_as_the_layout_says() {
         .collect();
     assert_eq!(captions, ["Runs.", "Runs."]);
 }
+
+#[test]
+fn tables_are_numbered_by_section() {
+    let mut paper = Paper::default();
+    paper.layout.heading_numbers = true;
+    paper.layout.figures_by_section = true;
+    let table = |label: &str| BlockKind::Table {
+        rows: vec![vec![vec![Run::plain("x")]]],
+        header: false,
+        align: vec![],
+        spans: vec![],
+        widths: vec![],
+        caption: vec![Run::plain("Runs.")],
+        label: label.into(),
+    };
+    paper.heading(1, "One");
+    paper.push(table("tab:a"));
+    paper.heading(1, "Two");
+    paper.push(table("tab:b"));
+    paper.push(table("tab:c"));
+    paper.paragraph("See @tab:a and @tab:c.");
+    let (parts, _) = exported(&paper, "by-section");
+    let document = text(&parts, "word/document.xml");
+    assert!(!document.contains("SEQ Table"), "{document}");
+    for number in [">1.1<", ">2.1<", ">2.2<"] {
+        assert!(document.contains(number), "{number} in {document}");
+    }
+}

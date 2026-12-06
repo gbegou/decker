@@ -68,6 +68,10 @@ pub fn read_pandoc(source: &str, dir: &Path) -> Result<LatexImport, String> {
         layout.table_name = first_word(&name.list());
     }
     layout.roman_tables = meta.get("tblLabels").is_some_and(|v| v.text().trim() == "Roman");
+    if meta.get("chapters").is_some_and(|v| v.text().trim() == "true") {
+        layout.equations_by_section = true;
+        layout.figures_by_section = true;
+    }
     import.paper.layout = layout;
     authors(&meta, &mut import.paper.meta);
     if let Some(date) = meta.get("date") {

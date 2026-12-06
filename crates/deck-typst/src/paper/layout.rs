@@ -273,9 +273,20 @@ fn rules(l: &Layout) -> Vec<String> {
 
     if l.equations_by_section {
         out.push("set math.equation(numbering: n => numbering(\"(1.1)\", counter(heading).get().first(), n))".into());
-        out.push("show heading.where(level: 1): it => { counter(math.equation).update(0); it }".into());
     } else {
         out.push("set math.equation(numbering: \"(1)\")".into());
+    }
+    // The counters numbered within sections start again at each.
+    let mut reset = vec![];
+    if l.equations_by_section {
+        reset.push("counter(math.equation).update(0)");
+    }
+    if l.figures_by_section {
+        reset.push("counter(figure.where(kind: image)).update(0)");
+        reset.push("counter(figure.where(kind: table)).update(0)");
+    }
+    if !reset.is_empty() {
+        out.push(format!("show heading.where(level: 1): it => {{ {}; it }}", reset.join("; ")));
     }
     // Equations and figures keep their distance from the text when
     // paragraphs are close to one another.
@@ -285,23 +296,37 @@ fn rules(l: &Layout) -> Vec<String> {
         out.push("show figure.where(kind: table): set figure.caption(position: top)".into());
     }
     // What captions and references call figures and tables, how tables are numbered.
+    let mut figure = vec![];
     if !l.figure_name.trim().is_empty() {
-        out.push(format!(
-            "show figure.where(kind: image): set figure(supplement: {})",
-            typst_string(l.figure_name.trim())
-        ));
+        figure.push(format!("supplement: {}", typst_string(l.figure_name.trim())));
+    }
+    if l.figures_by_section {
+        figure.push(by_section("1.1", "1"));
+    }
+    if !figure.is_empty() {
+        out.push(format!("show figure.where(kind: image): set figure({})", figure.join(", ")));
     }
     let mut table = vec![];
     if !l.table_name.trim().is_empty() {
         table.push(format!("supplement: {}", typst_string(l.table_name.trim())));
     }
-    if l.roman_tables {
-        table.push("numbering: \"I\"".into());
+    match (l.roman_tables, l.figures_by_section) {
+        (true, false) => table.push("numbering: \"I\"".into()),
+        (true, true) => table.push(by_section("1.I", "1")),
+        (false, true) => table.push(by_section("1.1", "1")),
+        (false, false) => {}
     }
     if !table.is_empty() {
         out.push(format!("show figure.where(kind: table): set figure({})", table.join(", ")));
     }
     out
+}
+
+/// A numbering by level 1 section: `pattern` numbers the section and the
+/// thing, `first` how the section is counted (`A` in the appendices).
+fn by_section(pattern: &str, first: &str) -> String {
+    let pattern = pattern.replacen('1', first, 1);
+    format!("numbering: n => numbering({pattern:?}, counter(heading).get().first(), n)")
 }
 
 /// A running header or footer as a three-cell grid.
@@ -1070,7 +1095,9 @@ impl<'a> Reader<'a> {
                 }
             }
             // Equations numbered again from each section.
-            (Some(_), None) if squeezed(transform).contains("counter(math.equation).update(0)") => {}
+            (Some(_), None)
+                if squeezed(transform).contains("counter(math.equation).update(0)")
+                    || squeezed(transform).contains("counter(figure.where(kind:image)).update(0)") => {}
             (Some(_), None) => self.note(format!(
                 "`show {on}`: the headings are styled by a function, which is not read; only `set` rules are."
             )),
@@ -1099,7 +1126,15 @@ impl<'a> Reader<'a> {
                                 self.l.figure_name = name;
                             }
                         }
-                        "numbering" if table => self.l.roman_tables = squeezed(e) == "\"I\"",
+                        "numbering" => {
+                            let numbering = squeezed(e);
+                            if numbering.contains("counter(heading)") {
+                                self.l.figures_by_section = true;
+                            }
+                            if table {
+                                self.l.roman_tables = numbering == "\"I\"" || numbering.contains("\"1.I\"");
+                            }
+                        }
                         _ => self.foreign("set figure", &key),
                     }
                 }
@@ -1323,6 +1358,11 @@ pub(crate) fn appendix_rules(l: &Layout, language: &str) -> String {
     if l.equations_by_section {
         out.push_str("#set math.equation(numbering: n => numbering(\"(A.1)\", counter(heading).get().first(), n))\n");
     }
+    if l.figures_by_section {
+        out.push_str(&format!("#show figure.where(kind: image): set figure({})\n", by_section("1.1", "A")));
+        let table = if l.roman_tables { "1.I" } else { "1.1" };
+        out.push_str(&format!("#show figure.where(kind: table): set figure({})\n", by_section(table, "A")));
+    }
     out.push('\n');
     out
 }
@@ -1404,6 +1444,7 @@ $ e = m c^2 $
             table_name: "Tab.".into(),
             roman_tables: true,
             equations_by_section: true,
+            figures_by_section: true,
             latex_class: Some(LatexClass {
                 name: "elsarticle".into(),
                 options: vec!["twocolumn".into(), "10pt".into()],

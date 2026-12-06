@@ -183,6 +183,9 @@ struct Writer<'a> {
     language: String,
     /// What the layout calls a figure, or the language's word.
     figure_name: String,
+    /// How a figure's number starts when figures are numbered by section:
+    /// `1`, then `A` in the appendices; empty when they are not.
+    figure_section: &'static str,
     blocks: Vec<BlockSpan>,
     segments: Vec<Segment>,
     names: &'a Names,
@@ -549,6 +552,9 @@ impl<'a> Writer<'a> {
                 if *appendix && *level == 1 {
                     // Once: the sections are lettered from here on.
                     self.out.push_str(&std::mem::take(&mut self.appendix_rules));
+                    if !self.figure_section.is_empty() {
+                        self.figure_section = "A";
+                    }
                 }
                 let numbering = if *numbered { "" } else { ", numbering: none" };
                 self.out.push_str(&format!("#heading(level: {}{numbering})[", (*level).clamp(1, 6)));
@@ -632,6 +638,14 @@ impl<'a> Writer<'a> {
                 // reads wherever it stands.
                 let width = width.map(|w| format!("(width: {w})")).unwrap_or_default();
                 let supplement = string(&self.figure_name);
+                let numbering = if self.figure_section.is_empty() {
+                    "numbering(\"1a\", calc.quo(n, 100), calc.rem(n, 100))".to_string()
+                } else {
+                    format!(
+                        "numbering(\"{}.1a\", counter(heading).get().first(), calc.quo(n, 100), calc.rem(n, 100))",
+                        self.figure_section
+                    )
+                };
                 self.out.push_str(&format!(
                     "[#block{width}[#context counter(figure.where(kind: \"subfigure\")).update(\
                      counter(figure.where(kind: image)).get().first() * 100)#grid(columns: {}, \
@@ -641,8 +655,7 @@ impl<'a> Writer<'a> {
                 let pieces = block.pieces();
                 for (k, panel) in panels.iter().enumerate() {
                     self.out.push_str(&format!(
-                        "[#figure(kind: \"subfigure\", supplement: {supplement}, numbering: n => \
-                         numbering(\"1a\", calc.quo(n, 100), calc.rem(n, 100)), \
+                        "[#figure(kind: \"subfigure\", supplement: {supplement}, numbering: n => {numbering}, \
                          outlined: false, [{}])",
                         picture(&panel.src, Some("100%"))
                     ));
@@ -993,6 +1006,7 @@ fn build(
             "" => figure_word(&paper.meta.language),
             name => name.to_string(),
         },
+        figure_section: if paper.layout.figures_by_section { "1" } else { "" },
         blocks: Vec::with_capacity(paper.blocks.len()),
         segments: vec![],
         names,
@@ -2377,6 +2391,65 @@ mod tests {
         let shown = printed(&engine, &paper);
         assert!(shown.contains("See Tab. I and Tab. II."), "{shown}");
         assert!(shown.contains("Tab. II: Runs."), "{shown}");
+    }
+
+    /// Figures and tables numbered within sections: 2.1 in section 2,
+    /// A.1 in the first appendix, panels 2.1a.
+    #[test]
+    fn figures_and_tables_are_numbered_by_section() {
+        let dir = folder("by-section");
+        std::fs::write(
+            dir.join("assets/tank.svg"),
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\"><rect width=\"200\" height=\"100\"/></svg>",
+        )
+        .unwrap();
+        let engine = Engine::for_deck(&dir);
+        let mut paper = Paper::default();
+        paper.layout.heading_numbers = true;
+        paper.layout.figures_by_section = true;
+        let heading = |text: &str, appendix| BlockKind::Heading {
+            level: 1,
+            runs: vec![Run::plain(text)],
+            numbered: true,
+            label: String::new(),
+            appendix,
+        };
+        let figure = |label: &str, panels: Vec<deck_core::paper::Panel>| BlockKind::Figure {
+            src: if panels.is_empty() { "assets/tank.svg".into() } else { String::new() },
+            caption: vec![Run::plain("Tank.")],
+            label: label.into(),
+            width: None,
+            panels,
+        };
+        let table = |label: &str| BlockKind::Table {
+            rows: vec![vec![vec![Run::plain("x")]]],
+            header: false,
+            align: vec![],
+            spans: vec![],
+            widths: vec![],
+            caption: vec![Run::plain("Runs.")],
+            label: label.into(),
+        };
+        paper.push(heading("One", false));
+        paper.push(figure("fig:a", vec![]));
+        paper.push(table("tab:a"));
+        paper.push(heading("Two", false));
+        let panel = deck_core::paper::Panel { src: "assets/tank.svg".into(), caption: vec![], label: "fig:p".into() };
+        paper.push(figure("fig:b", vec![panel]));
+        paper.push(table("tab:b"));
+        paper.push(heading("Extra", true));
+        paper.push(figure("fig:c", vec![]));
+        paper.paragraph("See @fig:a, @tab:a, @fig:b, @fig:p, @tab:b and @fig:c.");
+        let shown = printed(&engine, &paper);
+        assert!(
+            shown.contains("See Figure 1.1, Table 1.1, Figure 2.1, Figure 2.1a, Table 2.1 and Figure A.1."),
+            "{shown}"
+        );
+        assert!(shown.contains("Table 2.1: Runs."), "{shown}");
+        paper.layout.roman_tables = true;
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("Table 2.I"), "{shown}");
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
