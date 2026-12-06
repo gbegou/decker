@@ -611,4 +611,17 @@ fn tables_are_numbered_by_section() {
     for number in [">1.1<", ">2.1<", ">2.2<"] {
         assert!(document.contains(number), "{number} in {document}");
     }
+    let (dir, _) = folders("docx-by-section-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
+    assert!(back.layout.figures_by_section);
+    let captions = back
+        .blocks
+        .iter()
+        .filter(
+            |b| matches!(&b.kind, BlockKind::Table { caption, .. } if caption.len() == 1 && caption[0].text == "Runs."),
+        )
+        .count();
+    assert_eq!(captions, 3);
 }

@@ -1036,7 +1036,17 @@ impl<'p> Reader<'p> {
     /// A caption: of the figure or the table just before, or of the next
     /// table or figure.
     fn caption(&mut self, runs: Vec<Run>, bookmarks: Vec<String>) {
-        let runs = strip_runs(strip_caption_name(merge(runs)));
+        let (runs, number) = strip_caption_name(merge(runs));
+        let runs = strip_runs(runs);
+        // `Figure 2.1`: numbered within sections.
+        if let Some((section, within)) = number.split_once('.') {
+            let section_like = section.chars().all(|c| c.is_ascii_digit())
+                || section.len() == 1 && section.chars().all(|c| c.is_ascii_uppercase());
+            let number_like = !within.is_empty() && within.chars().all(|c| c.is_ascii_digit() || "IVXLCDM".contains(c));
+            if !section.is_empty() && section_like && number_like {
+                self.paper.layout.figures_by_section = true;
+            }
+        }
         let last = self.last_block.and_then(|id| self.paper.blocks.iter_mut().find(|b| b.id == id));
         if let Some(block) = last {
             if let BlockKind::Figure { caption, .. }
@@ -2333,14 +2343,15 @@ fn strip_runs(mut runs: Vec<Run>) -> Vec<Run> {
     runs
 }
 
-/// `Figure 2: `, `Table 1. ` or `Table IV. ` at the start of a caption: Typst writes it.
-fn strip_caption_name(mut runs: Vec<Run>) -> Vec<Run> {
+/// `Figure 2: `, `Table 1. ` or `Table IV. ` at the start of a caption:
+/// Typst writes it. The caption without it, and its number (`2`, `2.1`).
+fn strip_caption_name(mut runs: Vec<Run>) -> (Vec<Run>, String) {
     let text: String = runs.iter().map(|r| r.text.as_str()).collect();
     let trimmed = text.trim_start();
     let lead = text.len() - trimmed.len();
     let word_end = trimmed.find(|c: char| c.is_whitespace() || c == '\u{a0}').unwrap_or(0);
     if word_end == 0 {
-        return runs;
+        return (runs, String::new());
     }
     let after_word = trimmed[word_end..].trim_start_matches([' ', '\u{a0}']);
     let number_end =
@@ -2353,8 +2364,9 @@ fn strip_caption_name(mut runs: Vec<Run>) -> Vec<Run> {
             && !(number.len() == 1 && number.chars().all(|c| c.is_ascii_uppercase()))
             && !roman
     {
-        return runs;
+        return (runs, String::new());
     }
+    let number = number.to_string();
     let rest = &after_word[number_end..];
     let rest = rest.trim_start_matches([' ', '\u{a0}', ':', '.', '–', '—', '-', '|']);
     let mut cut = lead + (trimmed.len() - rest.len());
@@ -2369,7 +2381,7 @@ fn strip_caption_name(mut runs: Vec<Run>) -> Vec<Run> {
         }
     }
     runs.retain(|r| !r.text.is_empty());
-    runs
+    (runs, number)
 }
 
 /// A theorem as Word shows it: its head in bold (`Theorem 2 (Stokes). `,

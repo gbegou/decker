@@ -319,7 +319,8 @@ is read:
   the text keep their place.
 - **Pictures** become figures, copied into `assets/` with their width on the page; the
   caption next to them (style *Caption*) is theirs, without its "Figure 1:", which decker
-  writes. Tables keep their caption, their header row and their merged cells. A table that
+  writes (captions numbered "Figure 2.1" set the layout to number figures and tables by
+  section). Tables keep their caption, their header row and their merged cells. A table that
   lays out pictures, each with its letter under it (*(a) Calm.*), followed by a caption is a
   figure of panels, as decker's Word export writes it.
 - **Charts** (columns, bars, lines, areas, points and bubbles, pies and doughnuts, radar
