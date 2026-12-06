@@ -238,6 +238,23 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
     let preamble = writer.preamble(&title);
     let mut out = preamble;
     out.push_str("\\begin{document}\n\n");
+    // What captions call figures and tables, and how tables are numbered
+    // (after `\\begin{document}`, where babel sets its words).
+    let layout = &paper.layout;
+    let mut names = String::new();
+    if !layout.figure_name.trim().is_empty() {
+        let _ = writeln!(names, "\\renewcommand{{\\figurename}}{{{}}}", escape(layout.figure_name.trim()));
+    }
+    if !layout.table_name.trim().is_empty() {
+        let _ = writeln!(names, "\\renewcommand{{\\tablename}}{{{}}}", escape(layout.table_name.trim()));
+    }
+    if layout.roman_tables {
+        names.push_str("\\renewcommand{\\thetable}{\\Roman{table}}\n");
+    }
+    if !names.is_empty() {
+        out.push_str(&names);
+        out.push('\n');
+    }
     let front = writer.class.front(&title);
     if out.contains("\\fancypagestyle{plain}") && !front.contains("\\maketitle") {
         // Without a title too, the first page has no header.

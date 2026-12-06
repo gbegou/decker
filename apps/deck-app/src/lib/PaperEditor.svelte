@@ -1807,6 +1807,12 @@
       <h3>Headings</h3>
       <label class="check"><input type="checkbox" checked={l.heading_numbers} onchange={(e) => setLayout({ heading_numbers: e.currentTarget.checked })} />Numbered</label>
       <label class="check"><input type="checkbox" checked={l.heading_bold} onchange={(e) => setLayout({ heading_bold: e.currentTarget.checked })} />Bold</label>
+      <h3>Figures and tables</h3>
+      <div class="row">
+        <label title="What captions and references call a figure, as the journal asks (Fig. 1); empty: the word of the document's language">Figures are called<input placeholder="Figure" value={l.figure_name ?? ""} onchange={(e) => setLayout({ figure_name: e.currentTarget.value.trim() })} /></label>
+        <label title="What captions and references call a table; empty: the word of the document's language">Tables are called<input placeholder="Table" value={l.table_name ?? ""} onchange={(e) => setLayout({ table_name: e.currentTarget.value.trim() })} /></label>
+      </div>
+      <label class="check" title="As IEEE journals number them"><input type="checkbox" checked={l.roman_tables ?? false} onchange={(e) => setLayout({ roman_tables: e.currentTarget.checked })} />Tables numbered I, II, III</label>
       <h3>Running head and foot</h3>
       {#each ["header", "footer"] as const as where}
         <div class="row" title="{'{title}'}, {'{authors}'}, {'{page}'}, {'{pages}'}, {'{date}'} stand for the document's">

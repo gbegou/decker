@@ -581,6 +581,7 @@ pub fn to_latex(layout: &Layout) -> String {
         );
         push_block(&mut out, &c.preamble);
         out += &line_numbers_setup(layout);
+        out += &names_setup(layout);
         return out;
     }
     let (class_name, extra, preamble) = match class {
@@ -680,8 +681,29 @@ pub fn to_latex(layout: &Layout) -> String {
 
     out += &running_setup(layout);
     out += &line_numbers_setup(layout);
+    out += &names_setup(layout);
     push_block(&mut out, preamble);
     out
+}
+
+/// What captions call figures and tables, and Roman table numbers: set
+/// at the start of the document, where babel would set its own words.
+fn names_setup(layout: &Layout) -> String {
+    let mut names = String::new();
+    if !layout.figure_name.trim().is_empty() {
+        names += &format!("\\renewcommand{{\\figurename}}{{{}}}", layout.figure_name.trim());
+    }
+    if !layout.table_name.trim().is_empty() {
+        names += &format!("\\renewcommand{{\\tablename}}{{{}}}", layout.table_name.trim());
+    }
+    if layout.roman_tables {
+        names += "\\renewcommand{\\thetable}{\\Roman{table}}";
+    }
+    if names.is_empty() {
+        String::new()
+    } else {
+        format!("\\AtBeginDocument{{{names}}}\n")
+    }
 }
 
 /// Line numbers in the margin, with lineno (`\linenumbers` works in the
@@ -1496,6 +1518,9 @@ struct Importer<'a> {
     heading_numbers: bool,
     page_numbers: bool,
     line_numbers: bool,
+    figure_name: String,
+    table_name: String,
+    roman_tables: bool,
     roman: Option<&'static str>,
     sans: Option<&'static str>,
     sans_text: bool,
@@ -1543,6 +1568,9 @@ impl<'a> Importer<'a> {
             heading_numbers: true,
             page_numbers: true,
             line_numbers: false,
+            figure_name: String::new(),
+            table_name: String::new(),
+            roman_tables: false,
             roman: None,
             sans: None,
             sans_text: false,
@@ -2112,6 +2140,9 @@ impl<'a> Importer<'a> {
                     }
                 }
             }
+            "figurename" => self.figure_name = unbrace(body).trim().to_string(),
+            "tablename" => self.table_name = unbrace(body).trim().to_string(),
+            "thetable" => self.roman_tables = body.contains("\\Roman"),
             "baselinestretch" => {
                 if let Ok(stretch) = unbrace(body).parse::<f64>() {
                     self.stretch = stretch;
@@ -2235,6 +2266,19 @@ impl<'a> Importer<'a> {
                 self.redefine(&target, &body);
             }
             "linenumbers" => self.line_numbers = true,
+            // Words set when the document starts (where babel sets its own).
+            "AtBeginDocument" => {
+                let body = sc.group().unwrap_or_default();
+                let mut inner = Scanner::new(&body);
+                while let Some(c) = inner.bump() {
+                    if c == '\\' {
+                        let name = inner.name();
+                        if matches!(name.as_str(), "renewcommand" | "def") {
+                            self.command(&mut inner, &name, start);
+                        }
+                    }
+                }
+            }
             "pagestyle" => {
                 if let Some(style) = sc.group() {
                     self.page_numbers = style.trim() != "empty";
@@ -2608,6 +2652,9 @@ impl<'a> Importer<'a> {
             heading_sizes,
             page_numbers,
             line_numbers: self.line_numbers,
+            figure_name: self.figure_name,
+            table_name: self.table_name,
+            roman_tables: self.roman_tables,
             header: self.header,
             footer,
             heading_above: markers.heading_above.unwrap_or(defaults.heading_above),
@@ -2709,6 +2756,11 @@ mod tests {
             near("heading size", got.heading_sizes[i], wanted.heading_sizes[i], 0.02);
         }
         assert_eq!(got.page_numbers, wanted.page_numbers);
+        assert_eq!(got.line_numbers, wanted.line_numbers);
+        assert_eq!(
+            (&got.figure_name, &got.table_name, got.roman_tables),
+            (&wanted.figure_name, &wanted.table_name, wanted.roman_tables)
+        );
         assert_eq!(got.latex_class, wanted.latex_class);
     }
 
@@ -2750,6 +2802,9 @@ mod tests {
                 indent: 15.75,
                 heading_sizes: [18.0, 15.0, 12.5],
                 line_numbers: true,
+                figure_name: "Fig.".into(),
+                table_name: "Tab.".into(),
+                roman_tables: true,
                 ..Layout::default()
             },
             Layout {

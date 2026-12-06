@@ -2333,7 +2333,7 @@ fn strip_runs(mut runs: Vec<Run>) -> Vec<Run> {
     runs
 }
 
-/// `Figure 2: ` or `Table 1. ` at the start of a caption: Typst writes it.
+/// `Figure 2: `, `Table 1. ` or `Table IV. ` at the start of a caption: Typst writes it.
 fn strip_caption_name(mut runs: Vec<Run>) -> Vec<Run> {
     let text: String = runs.iter().map(|r| r.text.as_str()).collect();
     let trimmed = text.trim_start();
@@ -2346,9 +2346,12 @@ fn strip_caption_name(mut runs: Vec<Run>) -> Vec<Run> {
     let number_end =
         after_word.find(|c: char| !(c.is_ascii_alphanumeric() || c == '.' || c == '-')).unwrap_or(after_word.len());
     let number = after_word[..number_end].trim_end_matches('.');
+    // A number, a letter (appendix A), or Roman numerals (Table IV).
+    let roman = number.len() <= 8 && number.chars().all(|c| "IVXLCDM".contains(c));
     if number.is_empty()
         || !number.chars().any(|c| c.is_ascii_digit())
             && !(number.len() == 1 && number.chars().all(|c| c.is_ascii_uppercase()))
+            && !roman
     {
         return runs;
     }

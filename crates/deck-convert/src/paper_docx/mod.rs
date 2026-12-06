@@ -56,8 +56,8 @@ struct Words {
     section: &'static str,
     appendix: &'static str,
     equation: &'static str,
-    figure: &'static str,
-    table: &'static str,
+    figure: String,
+    table: String,
     listing: &'static str,
 }
 
@@ -70,8 +70,8 @@ fn words(language: &str) -> Words {
             section: "Section",
             appendix: deck_core::paper::appendix_word(language),
             equation: "Équation",
-            figure: "Figure",
-            table: "Tableau",
+            figure: "Figure".into(),
+            table: "Tableau".into(),
             listing: "Listing",
         },
         "de" => Words {
@@ -81,8 +81,8 @@ fn words(language: &str) -> Words {
             section: "Abschnitt",
             appendix: deck_core::paper::appendix_word(language),
             equation: "Gleichung",
-            figure: "Abbildung",
-            table: "Tabelle",
+            figure: "Abbildung".into(),
+            table: "Tabelle".into(),
             listing: "Listing",
         },
         "es" => Words {
@@ -92,8 +92,8 @@ fn words(language: &str) -> Words {
             section: "Sección",
             appendix: deck_core::paper::appendix_word(language),
             equation: "Ecuación",
-            figure: "Figura",
-            table: "Tabla",
+            figure: "Figura".into(),
+            table: "Tabla".into(),
             listing: "Listado",
         },
         _ => Words {
@@ -103,8 +103,8 @@ fn words(language: &str) -> Words {
             section: "Section",
             appendix: deck_core::paper::appendix_word(language),
             equation: "Equation",
-            figure: "Figure",
-            table: "Table",
+            figure: "Figure".into(),
+            table: "Table".into(),
             listing: "Listing",
         },
     }
@@ -289,7 +289,17 @@ impl<'a> Writer<'a> {
         let mut writer = Self {
             paper,
             dir,
-            words: words(&paper.meta.language),
+            words: {
+                // The layout may name figures and tables otherwise ("Fig.").
+                let mut words = words(&paper.meta.language);
+                if !paper.layout.figure_name.trim().is_empty() {
+                    words.figure = paper.layout.figure_name.trim().to_string();
+                }
+                if !paper.layout.table_name.trim().is_empty() {
+                    words.table = paper.layout.table_name.trim().to_string();
+                }
+                words
+            },
             notations,
             notation_language,
             bibliography,
@@ -376,7 +386,8 @@ impl<'a> Writer<'a> {
                 }
                 BlockKind::Table { label, .. } => {
                     tables += 1;
-                    (Kind::Table, tables.to_string(), label)
+                    let number = if layout.roman_tables { deck_core::paper::roman(tables) } else { tables.to_string() };
+                    (Kind::Table, number, label)
                 }
                 BlockKind::Code { label, .. } => {
                     listings += 1;
@@ -647,12 +658,12 @@ impl<'a> Writer<'a> {
                     Kind::Section => self.words.section,
                     Kind::Appendix => self.words.appendix,
                     Kind::Equation => self.words.equation,
-                    Kind::Figure => self.words.figure,
-                    Kind::Table => self.words.table,
+                    Kind::Figure | Kind::Panel => &self.words.figure,
+                    Kind::Table => &self.words.table,
                     Kind::Listing => self.words.listing,
                     Kind::Theorem => "",
-                    Kind::Panel => self.words.figure,
-                };
+                }
+                .to_string();
                 match target.kind {
                     // A panel's bookmark holds its letter: a link to it.
                     Kind::Panel => {
@@ -671,7 +682,7 @@ impl<'a> Writer<'a> {
                         out += &Self::field(&format!("REF {} \\h", target.bookmark), &shown, properties);
                     }
                     Kind::Section | Kind::Appendix if target.number.is_empty() => {
-                        out += &Self::field(&format!("REF {} \\h", target.bookmark), word, properties);
+                        out += &Self::field(&format!("REF {} \\h", target.bookmark), &word, properties);
                     }
                     Kind::Section | Kind::Appendix => {
                         out += &Self::text(&format!("{word}\u{a0}"), properties);
@@ -936,12 +947,15 @@ impl<'a> Writer<'a> {
     /// field in the bookmark `@label` refers to), then its text.
     fn caption(&mut self, block: u64, kind: Kind, number: usize, label: &str, caption: &[Run]) -> String {
         let (word, sequence) = match kind {
-            Kind::Table => (self.words.table, "Table"),
-            Kind::Listing => (self.words.listing, "Listing"),
-            _ => (self.words.figure, "Figure"),
+            Kind::Table => (self.words.table.clone(), "Table"),
+            Kind::Listing => (self.words.listing.to_string(), "Listing"),
+            _ => (self.words.figure.clone(), "Figure"),
         };
-        let mut name = Self::text(&format!("{word} "), "")
-            + &Self::field(&format!("SEQ {sequence} \\* ARABIC"), &number.to_string(), "");
+        let roman = kind == Kind::Table && self.paper.layout.roman_tables;
+        let (format, shown) =
+            if roman { ("ROMAN", deck_core::paper::roman(number)) } else { ("ARABIC", number.to_string()) };
+        let mut name =
+            Self::text(&format!("{word} "), "") + &Self::field(&format!("SEQ {sequence} \\* {format}"), &shown, "");
         if let Some(target) = self.labels.get(label).cloned() {
             name = self.bookmark(&target.bookmark, &name);
         }

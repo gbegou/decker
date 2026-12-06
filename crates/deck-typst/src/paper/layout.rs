@@ -284,6 +284,23 @@ fn rules(l: &Layout) -> Vec<String> {
     if l.table_caption_above {
         out.push("show figure.where(kind: table): set figure.caption(position: top)".into());
     }
+    // What captions and references call figures and tables, how tables are numbered.
+    if !l.figure_name.trim().is_empty() {
+        out.push(format!(
+            "show figure.where(kind: image): set figure(supplement: {})",
+            typst_string(l.figure_name.trim())
+        ));
+    }
+    let mut table = vec![];
+    if !l.table_name.trim().is_empty() {
+        table.push(format!("supplement: {}", typst_string(l.table_name.trim())));
+    }
+    if l.roman_tables {
+        table.push("numbering: \"I\"".into());
+    }
+    if !table.is_empty() {
+        out.push(format!("show figure.where(kind: table): set figure({})", table.join(", ")));
+    }
     out
 }
 
@@ -365,6 +382,11 @@ impl Value {
 fn round(v: f64, digits: i32) -> f64 {
     let k = 10f64.powi(digits);
     (v * k).round() / k
+}
+
+/// A string as a Typst string literal.
+fn typst_string(s: &str) -> String {
+    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', " "))
 }
 
 /// The source text of an expression.
@@ -1063,6 +1085,25 @@ impl<'a> Reader<'a> {
                     }
                 }
             }
+            (None, Some((target, named)))
+                if target == "figure" && (on == "figure.where(kind:image)" || on == "figure.where(kind:table)") =>
+            {
+                let table = on.ends_with("table)");
+                for (key, e) in named {
+                    match key.as_str() {
+                        "supplement" => {
+                            let name = self.cell(e, "supplement");
+                            if table {
+                                self.l.table_name = name;
+                            } else {
+                                self.l.figure_name = name;
+                            }
+                        }
+                        "numbering" if table => self.l.roman_tables = squeezed(e) == "\"I\"",
+                        _ => self.foreign("set figure", &key),
+                    }
+                }
+            }
             // The space around equations and figures is not a layout's.
             (None, Some((target, _))) if target == "block" && (on == "figure" || on.starts_with("math.equation")) => {}
             _ => {
@@ -1359,6 +1400,9 @@ $ e = m c^2 $
             },
             footer: Running { left: "{title}".into(), center: String::new(), right: "{page} of {pages}".into() },
             table_caption_above: false,
+            figure_name: "Fig.".into(),
+            table_name: "Tab.".into(),
+            roman_tables: true,
             equations_by_section: true,
             latex_class: Some(LatexClass {
                 name: "elsarticle".into(),

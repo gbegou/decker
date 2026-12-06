@@ -266,6 +266,16 @@ class Writing(PaperTest):
         time.sleep(1.0)
         self.assertTrue(p.view()["layout"].get("line_numbers"))
         self.assertEqual(p.view()["errors"], [])
+        # Tables called "Tab." and numbered I, II…
+        p.s.js("const el = [...document.querySelectorAll('.panel label')].find(l => l.textContent.startsWith('Tables are called'))"
+               ".querySelector('input'); el.value = 'Tab.'; el.dispatchEvent(new Event('change', {bubbles: true})); return true")
+        time.sleep(1.0)
+        p.s.js("[...document.querySelectorAll('.panel label.check')].find(l => l.textContent.trim() === 'Tables numbered I, II, III')"
+               ".querySelector('input').click(); return true")
+        time.sleep(1.0)
+        layout = p.view()["layout"]
+        self.assertEqual((layout.get("table_name"), layout.get("roman_tables")), ("Tab.", True))
+        self.assertEqual(p.view()["errors"], [])
         # Ctrl+S writes the Markdown file; the exports write theirs.
         p.chord(CTRL, "s")
         saved = (self.dir / "paper.md").read_text()
@@ -279,6 +289,7 @@ class Writing(PaperTest):
         main = (self.dir / "latex" / "main.tex").read_text()
         self.assertIn("\\begin{document}", main)
         self.assertIn("\\linenumbers", main)
+        self.assertIn("\\renewcommand{\\thetable}{\\Roman{table}}", main)
         p.s.call("paper_export", {"kind": "pandoc", "path": str(self.dir / "pandoc")})
         md = (self.dir / "pandoc" / "paper.md").read_text()
         self.assertTrue(md.startswith("---\n"))

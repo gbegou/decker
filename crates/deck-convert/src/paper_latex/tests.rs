@@ -1047,3 +1047,17 @@ fn merged_cells_go_to_latex_and_come_back() {
     let (_, warnings) = crate::paper_pandoc::markdown(&paper, &crate::paper_pandoc::Sources::default());
     assert!(warnings.iter().any(|w| w.contains("merged")), "{warnings:?}");
 }
+
+#[test]
+fn figures_and_tables_are_named_as_the_layout_says() {
+    let mut paper = Paper::default();
+    paper.layout.figure_name = "Fig.".into();
+    paper.layout.table_name = "Tab.".into();
+    paper.layout.roman_tables = true;
+    paper.paragraph("Text.");
+    let tex = main_tex(&paper, &Sources::default()).0;
+    let after = tex.split("\\begin{document}").nth(1).unwrap();
+    assert!(after.contains("\\renewcommand{\\figurename}{Fig.}\n\\renewcommand{\\tablename}{Tab.}\n\\renewcommand{\\thetable}{\\Roman{table}}\n"), "{tex}");
+    let (md, _) = crate::paper_pandoc::markdown(&paper, &crate::paper_pandoc::Sources::default());
+    assert!(md.contains("figPrefix: \"Fig.\"\n") && md.contains("tblLabels: Roman\n"), "{md}");
+}

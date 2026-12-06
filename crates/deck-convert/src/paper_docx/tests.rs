@@ -548,3 +548,39 @@ fn merged_cells_are_spanned_and_come_back() {
     assert_eq!(back_spans, &spans);
     assert_eq!(rows.iter().map(Vec::len).collect::<Vec<_>>(), [3, 3, 3]);
 }
+
+#[test]
+fn tables_are_named_and_numbered_as_the_layout_says() {
+    let mut paper = Paper::default();
+    paper.layout.table_name = "Tab.".into();
+    paper.layout.roman_tables = true;
+    paper.paragraph("See @tab:b.");
+    for label in ["tab:a", "tab:b"] {
+        paper.push(BlockKind::Table {
+            rows: vec![vec![vec![Run::plain("x")]]],
+            header: false,
+            align: vec![],
+            spans: vec![],
+            widths: vec![],
+            caption: vec![Run::plain("Runs.")],
+            label: label.into(),
+        });
+    }
+    let (parts, _) = exported(&paper, "named");
+    let document = text(&parts, "word/document.xml");
+    assert!(document.contains("SEQ Table \\* ROMAN"), "{document}");
+    assert!(document.contains(">Tab. II<"), "{document}");
+    let (dir, _) = folders("docx-named-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
+    let captions: Vec<String> = back
+        .blocks
+        .iter()
+        .filter_map(|b| match &b.kind {
+            BlockKind::Table { caption, .. } => Some(caption.iter().map(|r| r.text.as_str()).collect()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(captions, ["Runs.", "Runs."]);
+}

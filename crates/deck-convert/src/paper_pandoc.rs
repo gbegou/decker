@@ -191,6 +191,19 @@ impl Writer<'_> {
         if self.paper.layout.heading_numbers {
             out += "numbersections: true\n";
         }
+        // What the layout calls figures and tables, for pandoc-crossref.
+        let layout = &self.paper.layout;
+        if !layout.figure_name.trim().is_empty() {
+            let name = yaml_string(layout.figure_name.trim());
+            let _ = writeln!(out, "figureTitle: {name}\nfigPrefix: {name}");
+        }
+        if !layout.table_name.trim().is_empty() {
+            let name = yaml_string(layout.table_name.trim());
+            let _ = writeln!(out, "tableTitle: {name}\ntblPrefix: {name}");
+        }
+        if layout.roman_tables {
+            out += "tblLabels: Roman\n";
+        }
         out += "---\n\n";
         out
     }

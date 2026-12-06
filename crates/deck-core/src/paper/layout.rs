@@ -135,6 +135,16 @@ pub struct Layout {
     /// The caption of a table is above it (a figure's is always below).
     #[serde(default = "yes")]
     pub table_caption_above: bool,
+    /// What captions and references call a figure ("Fig."); empty for
+    /// the word of the document's language ("Figure").
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub figure_name: String,
+    /// What they call a table; empty for the language's word.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub table_name: String,
+    /// Tables are numbered I, II, III… (as IEEE journals do).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub roman_tables: bool,
     /// Equations are numbered within level 1 sections, (2.1), (2.2)…,
     /// instead of (1), (2)… through the document.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -204,11 +214,44 @@ impl Default for Layout {
             header: Running::default(),
             footer: Running::default(),
             table_caption_above: true,
+            figure_name: String::new(),
+            table_name: String::new(),
+            roman_tables: false,
             equations_by_section: false,
             latex_class: None,
             typst_template: None,
         }
     }
+}
+
+/// A number in capital Roman numerals: 4 is IV (0 is written as it is).
+pub fn roman(n: usize) -> String {
+    if n == 0 || n >= 4000 {
+        return n.to_string();
+    }
+    let mut n = n;
+    let mut out = String::new();
+    for (value, letters) in [
+        (1000, "M"),
+        (900, "CM"),
+        (500, "D"),
+        (400, "CD"),
+        (100, "C"),
+        (90, "XC"),
+        (50, "L"),
+        (40, "XL"),
+        (10, "X"),
+        (9, "IX"),
+        (5, "V"),
+        (4, "IV"),
+        (1, "I"),
+    ] {
+        while n >= value {
+            out.push_str(letters);
+            n -= value;
+        }
+    }
+    out
 }
 
 impl Layout {
@@ -346,6 +389,12 @@ pub fn presets() -> Vec<Layout> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn numbers_in_roman_numerals() {
+        let all: Vec<String> = [1, 4, 9, 14, 40, 1994].into_iter().map(super::roman).collect();
+        assert_eq!(all, ["I", "IV", "IX", "XIV", "XL", "MCMXCIV"]);
+    }
+
     use super::*;
 
     #[test]

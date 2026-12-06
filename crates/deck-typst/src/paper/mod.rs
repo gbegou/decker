@@ -181,6 +181,8 @@ struct Writer<'a> {
     out: String,
     /// The language of the document: the words of theorems.
     language: String,
+    /// What the layout calls a figure, or the language's word.
+    figure_name: String,
     blocks: Vec<BlockSpan>,
     segments: Vec<Segment>,
     names: &'a Names,
@@ -629,7 +631,7 @@ impl<'a> Writer<'a> {
                 // figure's number times 100 plus theirs, which a reference
                 // reads wherever it stands.
                 let width = width.map(|w| format!("(width: {w})")).unwrap_or_default();
-                let supplement = string(&figure_word(&self.language));
+                let supplement = string(&self.figure_name);
                 self.out.push_str(&format!(
                     "[#block{width}[#context counter(figure.where(kind: \"subfigure\")).update(\
                      counter(figure.where(kind: image)).get().first() * 100)#grid(columns: {}, \
@@ -987,6 +989,10 @@ fn build(
     let mut w = Writer {
         out: if template.is_some() { String::new() } else { layout::setup(&paper.layout) },
         language: paper.meta.language.clone(),
+        figure_name: match paper.layout.figure_name.trim() {
+            "" => figure_word(&paper.meta.language),
+            name => name.to_string(),
+        },
         blocks: Vec::with_capacity(paper.blocks.len()),
         segments: vec![],
         names,
@@ -2346,6 +2352,31 @@ mod tests {
         let b = pages.block(table).unwrap();
         let text = paper.blocks[0].text();
         assert!(b.caret(text.rfind('f').unwrap()).is_some());
+    }
+
+    #[test]
+    fn tables_are_named_and_numbered_as_the_layout_says() {
+        let engine = Engine::new();
+        let mut paper = Paper::default();
+        paper.layout.table_name = "Tab.".into();
+        paper.layout.roman_tables = true;
+        paper.layout.figure_name = "Fig.".into();
+        paper.paragraph("See @tab:a and @tab:b.");
+        for label in ["tab:a", "tab:b"] {
+            paper.push(BlockKind::Table {
+                rows: vec![vec![vec![Run::plain("x")]]],
+                header: false,
+                align: vec![],
+                spans: vec![],
+                widths: vec![],
+                caption: vec![Run::plain("Runs.")],
+                label: label.into(),
+            });
+        }
+        assert!(source(&paper).contains("set figure(supplement: \"Fig.\")"));
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("See Tab. I and Tab. II."), "{shown}");
+        assert!(shown.contains("Tab. II: Runs."), "{shown}");
     }
 
     #[test]

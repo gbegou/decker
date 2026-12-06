@@ -97,6 +97,11 @@ export interface Layout {
   line_numbers?: boolean;
   header?: Running;
   footer?: Running;
+  /** What captions and references call figures and tables ("Fig."); absent: the language's word. */
+  figure_name?: string;
+  table_name?: string;
+  /** Tables numbered I, II, III… */
+  roman_tables?: boolean;
   typst_template?: string | null;
   [other: string]: unknown;
 }

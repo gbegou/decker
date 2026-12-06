@@ -650,6 +650,8 @@ center = "{page} / {pages}"
 | `line_numbers` | Every line numbered in the margin, as journals ask of a manuscript sent for review (the **Line numbers** box of the Layout tab). The LaTeX export loads `lineno` and the Word export turns on Word's line numbering; both imports read it back |
 | `[layout.header]`, `[layout.footer]` (`left`, `center`, `right`) | The running header (every page but the first) and footer. `{title}`, `{authors}`, `{section}`, `{page}` and `{pages}` are filled in. A footer replaces the page number: write `{page}` in it |
 | `table_caption_above` | A table's caption above it (a figure's is always below) |
+| `figure_name`, `table_name` | What captions and references call figures and tables, as a journal asks (`"Fig."` prints *Fig. 1*); empty for the word of the document's language. The **Figures and tables** part of the Layout tab sets them; they are Typst's `supplement`, LaTeX's `\figurename` and `\tablename`, Word's captions and references, pandoc-crossref's `figPrefix` and `tblPrefix`, and come back from Typst templates and LaTeX preambles |
+| `roman_tables` | Tables numbered I, II, III… (as IEEE journals do): `\Roman{table}` in LaTeX, a `ROMAN` field in Word, `tblLabels: Roman` for pandoc-crossref |
 | `equations_by_section` | Equations numbered (2.1), (2.2)… within sections |
 | `[layout.latex_class]` (`name`, `options`, `preamble`) | The LaTeX class the layout stands for |
 
