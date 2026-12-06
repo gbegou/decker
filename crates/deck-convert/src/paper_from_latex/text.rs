@@ -1,7 +1,7 @@
 //! The text of a LaTeX document: its commands found, cut and replaced,
 //! and its running text read into styled runs.
 
-use deck_core::model::Run;
+use deck_core::model::{Run, Script};
 use unicode_normalization::UnicodeNormalization;
 
 use super::Reader;
@@ -213,7 +213,9 @@ pub(super) fn tidy(runs: Vec<Run>) -> Vec<Run> {
             continue;
         }
         match out.last_mut() {
-            Some(last) if last.bold == run.bold && last.italic == run.italic => last.text.push_str(&text),
+            Some(last) if Run { text: String::new(), ..last.clone() } == Run { text: String::new(), ..run.clone() } => {
+                last.text.push_str(&text)
+            }
             _ => out.push(Run { text, ..run }),
         }
     }
@@ -665,9 +667,19 @@ fn put(out: &mut Vec<Run>, text: &str, bold: bool, italic: bool) {
     if text.is_empty() {
         return;
     }
+    let plain = |r: &Run| !r.underline && !r.strike && r.script == Script::Normal && !r.smallcaps;
     match out.last_mut() {
-        Some(last) if last.bold == bold && last.italic == italic => last.text.push_str(text),
+        Some(last) if last.bold == bold && last.italic == italic && plain(last) => last.text.push_str(text),
         _ => out.push(Run { text: text.to_string(), bold, italic, ..Default::default() }),
+    }
+}
+
+/// Adds a run, joined to the last one when they have the same style.
+fn append(out: &mut Vec<Run>, run: Run) {
+    let style = |r: &Run| Run { text: String::new(), ..r.clone() };
+    match out.last_mut() {
+        Some(last) if style(last) == style(&run) => last.text.push_str(&run.text),
+        _ => out.push(run),
     }
 }
 
@@ -880,6 +892,26 @@ impl Reader<'_> {
             put(out, sign, b, it);
             return spaces(s.at);
         }
+        // Underlined, struck, raised, lowered, in small capitals: the text
+        // of the argument with that style.
+        let decoration: Option<fn(&mut Run)> = match name {
+            "underline" | "uline" | "ul" => Some(|r| r.underline = true),
+            "sout" | "st" => Some(|r| r.strike = true),
+            "textsc" => Some(|r| r.smallcaps = true),
+            "textsuperscript" => Some(|r| r.script = Script::Super),
+            "textsubscript" => Some(|r| r.script = Script::Sub),
+            _ => None,
+        };
+        if let Some(decorate) = decoration {
+            let Some(inner) = s.group() else { return after };
+            let mut runs = vec![];
+            self.inline_into(inner, b, it, &mut runs);
+            for mut run in runs {
+                decorate(&mut run);
+                append(out, run);
+            }
+            return s.at;
+        }
         if PLAIN.contains(&name) {
             return match s.group() {
                 Some(inner) if name == "url" => {
@@ -1022,17 +1054,6 @@ impl Reader<'_> {
                 let Some(inner) = s.group() else { return after };
                 let math = self.math_inline(inner);
                 put(out, &math, b, it);
-                s.at
-            }
-            "textsuperscript" | "textsubscript" => {
-                let Some(inner) = s.group() else { return after };
-                let raised = name == "textsuperscript";
-                let inner = self.plain(inner);
-                let text = script(&inner, raised).unwrap_or_else(|| {
-                    let quoted = inner.replace('\\', "\\\\").replace('"', "\\\"");
-                    format!("$zws{}(\"{quoted}\")$", if raised { '^' } else { '_' })
-                });
-                put(out, &text, b, it);
                 s.at
             }
             "si" | "unit" | "SI" | "qty" | "num" => {

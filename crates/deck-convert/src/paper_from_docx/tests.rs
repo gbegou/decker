@@ -391,8 +391,6 @@ fn helpers() {
     assert_eq!(strip_number("2.1 Method").as_deref(), Some("Method"));
     assert_eq!(strip_number("2021 was"), None);
     assert!(is_number("(A.1)"));
-    assert_eq!(script_text("2", true), "²");
-    assert_eq!(script_text("th", true), "$\"\"^\"th\"$");
     assert_eq!(symbol('a'), 'α');
     assert_eq!(author_year("Ångström, A. (1850). Light."), Some(("Ångström".into(), "1850".into())));
     assert_eq!(ascii_key("Ångström"), "angstrom");

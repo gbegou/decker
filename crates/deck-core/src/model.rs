@@ -1259,6 +1259,26 @@ pub struct Run {
     /// When set, `text` is Typst math source, rendered inline.
     #[serde(default, skip_serializing_if = "is_default")]
     pub math: bool,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub underline: bool,
+    /// Struck through.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub strike: bool,
+    /// Raised or lowered, smaller (superscript, subscript).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub script: Script,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub smallcaps: bool,
+}
+
+/// Where a run sits on the line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Script {
+    #[default]
+    Normal,
+    Super,
+    Sub,
 }
 
 impl Run {

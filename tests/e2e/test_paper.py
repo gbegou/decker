@@ -456,6 +456,31 @@ class Writing(PaperTest):
         self.assertEqual(self.text(para) + self.text(para + 1), text)
         self.assertEqual(p.s.js("return document.querySelectorAll('.break-label').length"), 0)
 
+    def test_character_styles_from_the_keyboard_and_the_toolbar(self):
+        p = self.p
+        para = self.index("paragraph")
+        text = self.text(para)
+        start = text.index("depth")
+        p.click_text(para, start)
+        for _ in range(5):
+            p.chord(SHIFT, RIGHT)
+        p.chord(CTRL, "u")
+        p.settle(0.6)
+        self.assertEqual(p.s.js("return document.querySelector('button[aria-label=Underline]').classList.contains('on')"), True)
+        p.s.js("document.querySelector('button[aria-label=Superscript]').click(); return true")
+        p.settle(0.8)
+        self.assertEqual(p.s.js("return document.querySelector('button[aria-label=Superscript]').classList.contains('on')"), True)
+        if os.environ.get("DECKER_SHOTS"):
+            p.s.screenshot(os.path.join(os.environ["DECKER_SHOTS"], "character-styles.png"))
+        # Ctrl+= lowers it instead; again, it is back on the line.
+        p.chord(CTRL, "=")
+        p.chord(CTRL, "=")
+        p.chord(CTRL, SHIFT, "x")
+        self.assertEqual(p.view()["errors"], [])
+        p.chord(CTRL, "s")
+        saved = (self.dir / "paper.md").read_text()
+        self.assertIn("[depth]{underline strike}", saved)
+
     def test_changes_lost_when_decker_stops_are_recovered(self):
         p = self.p
         para = self.index("paragraph")

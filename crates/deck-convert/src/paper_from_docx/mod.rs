@@ -41,7 +41,7 @@ use std::path::Path;
 use roxmltree::{Document, Node};
 
 use deck_core::cite::Bibliography;
-use deck_core::model::{Align, Color, Paragraph, Run};
+use deck_core::model::{Align, Color, Paragraph, Run, Script};
 use deck_core::paper::{contents_list, BlockKind, Contents, Paper, PAPER_FILE};
 
 use crate::pptx::package::Package;
@@ -1247,6 +1247,16 @@ impl<'p> Reader<'p> {
         let style = Run {
             bold: on("b"),
             italic: on("i"),
+            underline: rpr
+                .and_then(|p| child(p, "u"))
+                .is_some_and(|n| !matches!(attr(n, "val"), Some("none" | "0" | "false"))),
+            strike: on("strike") || on("dstrike"),
+            smallcaps: on("smallCaps"),
+            script: match vertical {
+                "superscript" => Script::Super,
+                "subscript" => Script::Sub,
+                _ => Script::Normal,
+            },
             color: rpr
                 .and_then(|p| child(p, "color"))
                 .and_then(|n| attr(n, "val"))
@@ -1269,12 +1279,7 @@ impl<'p> Reader<'p> {
             if text.is_empty() {
                 return;
             }
-            let shown = match vertical {
-                "superscript" => script_text(text, true),
-                "subscript" => script_text(text, false),
-                _ => escape(text),
-            };
-            reader.emit(out, Run { text: shown, ..style.clone() });
+            reader.emit(out, Run { text: escape(text), ..style.clone() });
             text.clear();
         };
         for n in r.children().filter(|n| n.is_element()) {
@@ -2111,23 +2116,6 @@ fn escape(text: &str) -> String {
     text.replace('$', "$dollar$")
 }
 
-/// A superscript or a subscript: Unicode's characters where they all
-/// have one, else a formula.
-fn script_text(text: &str, up: bool) -> String {
-    const UP: (&str, &str) = ("0123456789+-=()ni", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ");
-    const DOWN: (&str, &str) = ("0123456789+-=()", "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎");
-    let (from, to) = if up { UP } else { DOWN };
-    let mapped: Option<String> =
-        text.chars().map(|c| from.chars().position(|f| f == c).and_then(|i| to.chars().nth(i))).collect();
-    match mapped {
-        Some(s) if !text.trim().is_empty() => s,
-        _ => {
-            let quoted = text.replace('\\', "\\\\").replace('"', "\\\"");
-            format!("$\"\"{}\"{quoted}\"$", if up { "^" } else { "_" })
-        }
-    }
-}
-
 /// A character of the Symbol font, as Unicode.
 fn symbol(c: char) -> char {
     const FROM: &str = "abgdezhqiklmnxoprstuvwcyjfABGDEZHQIKLMNXOPRSTUWCYF";
@@ -2146,14 +2134,7 @@ fn merge(runs: Vec<Run>) -> Vec<Run> {
             continue;
         }
         match out.last_mut() {
-            Some(last)
-                if last.bold == run.bold
-                    && last.italic == run.italic
-                    && last.color == run.color
-                    && last.size == run.size
-                    && last.font == run.font
-                    && last.math == run.math =>
-            {
+            Some(last) if Run { text: String::new(), ..last.clone() } == Run { text: String::new(), ..run.clone() } => {
                 last.text.push_str(&run.text)
             }
             _ => out.push(run),

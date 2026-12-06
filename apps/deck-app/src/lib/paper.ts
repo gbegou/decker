@@ -124,10 +124,21 @@ export type Kind =
   | { type: "list_item"; ordered: boolean }
   | { type: "equation" };
 
-export interface StyleChange { toggle_bold?: boolean; toggle_italic?: boolean; bold?: boolean; italic?: boolean; color?: string; size?: number }
+export interface StyleChange { toggle_bold?: boolean; toggle_italic?: boolean; toggle_underline?: boolean; toggle_strike?: boolean; toggle_smallcaps?: boolean; toggle_script?: "super" | "sub"; bold?: boolean; italic?: boolean; color?: string; size?: number }
 
 /** A reply to a comment. */
 export interface Reply { text: string; author?: string; date?: string }
+/** The style of the selected text: each is on when all of it has it. */
+export interface CharacterStyle {
+  bold: boolean;
+  italic: boolean;
+  underline?: boolean;
+  strike?: boolean;
+  smallcaps?: boolean;
+  /** Raised or lowered when all of it is. */
+  script?: "normal" | "super" | "sub";
+}
+
 /** Words and characters (spaces included, and not). */
 export interface Tally {
   words: number;
@@ -227,7 +238,7 @@ export const paper = {
   caret: (caret: Pos | null) => invoke<boolean>("paper_caret", { caret }),
   hit: (page: number, x: number, y: number) => invoke<Pos | null>("paper_hit", { page, x, y }),
   word: (at: Pos) => invoke<[number, number]>("paper_word", { at }),
-  styleInfo: (from: Pos, to: Pos) => invoke<{ bold: boolean; italic: boolean }>("paper_style_info", { from, to }),
+  styleInfo: (from: Pos, to: Pos) => invoke<CharacterStyle>("paper_style_info", { from, to }),
   text: (from: Pos, to: Pos) => invoke<string>("paper_text", { from, to }),
   find: (query: string, matchCase: boolean) => invoke<Found[]>("paper_find", { query, case: matchCase }),
   /** The misspelled word at `found`, and what could replace it. */

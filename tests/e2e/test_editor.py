@@ -855,7 +855,7 @@ class NotationManager(EditorTest):
         click("Acronym")
         self.wait(lambda: len(data()["acronyms"]) == 1, "an acronym")
         e.s.js(field, "name", "cfd")
-        self.wait(lambda: data()["acronyms"][0]["name"] == "cfd", "named")
+        self.wait(lambda: [a["name"] for a in data()["acronyms"]] == ["cfd"], "named")
         e.s.call("set_text", {"element": 1, "text": "Speed $velocity$ with @cfd"})
         e.s.js(field, "name", "mfn")
         self.wait(lambda: self.view()["elements"][1]["text"] == "Speed $velocity$ with @mfn", "the deck's text follows")

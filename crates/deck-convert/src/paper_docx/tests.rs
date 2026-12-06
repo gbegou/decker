@@ -244,6 +244,27 @@ fn page_breaks_are_word_page_breaks_and_come_back() {
 }
 
 #[test]
+fn character_styles_are_word_s_and_come_back() {
+    let paper = crate::paper_latex::tests::character_styles();
+    let (parts, _) = exported(&paper, "character-styles");
+    let document = text(&parts, "word/document.xml");
+    for expected in [
+        "<w:vertAlign w:val=\"superscript\"/>",
+        "<w:vertAlign w:val=\"subscript\"/>",
+        "<w:u w:val=\"single\"/>",
+        "<w:b/><w:strike/>",
+        "<w:smallCaps/>",
+    ] {
+        assert!(document.contains(expected), "{expected}: {document}");
+    }
+    let (dir, _) = folders("docx-character-styles-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
+    assert_eq!(back.blocks[0].runs(), paper.blocks[0].runs());
+}
+
+#[test]
 fn author_year_citations_are_text() {
     let mut paper = everything("");
     if let Some(b) = &mut paper.bibliography {

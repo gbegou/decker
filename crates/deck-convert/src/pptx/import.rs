@@ -1759,7 +1759,7 @@ fn paragraph(p: Node) -> (Paragraph, bool) {
                 size: r_pr.and_then(|r| r.attribute("sz")).and_then(|s| s.parse::<f64>().ok()).map(|s| s / 100.0),
                 color: r_pr.and_then(solid_fill),
                 font,
-                math: false,
+                ..Run::default()
             });
         } else if n.has_tag_name((NS_A, "br")) {
             runs.push(Run::plain("\n"));

@@ -21,7 +21,8 @@
 //!   counterpart: raw markup.
 //!
 //! In a text, `**bold**`, `*italic*`, and `[text]{color=#FF0000 size=14
-//! font="Fira Sans"}` for the other styles; `$…$` is maths and is left as
+//! font="Fira Sans"}` for the other styles (also `underline`, `strike`,
+//! `sup`, `sub` and `smallcaps`); `$…$` is maths and is left as
 //! it is; elsewhere a backslash makes the next character plain text.
 //!
 //! Block ids are not saved: reading numbers the blocks from 1.
@@ -30,7 +31,7 @@ use serde::Serialize;
 use toml::{Table, Value};
 
 use super::{BlockKind, Layout, Meta, Paper};
-use crate::model::{Align, Color, Paragraph, Run};
+use crate::model::{Align, Color, Paragraph, Run, Script};
 
 /// The line that opens and closes the front matter.
 const FRONT: &str = "+++";
@@ -348,6 +349,17 @@ fn inline(runs: &[Run], extra: &str) -> String {
         }
         if let Some(font) = &run.font {
             attrs.push(attr("font", font));
+        }
+        for (on, name) in [
+            (run.underline, "underline"),
+            (run.strike, "strike"),
+            (run.script == Script::Super, "sup"),
+            (run.script == Script::Sub, "sub"),
+            (run.smallcaps, "smallcaps"),
+        ] {
+            if on {
+                attrs.push(name.into());
+            }
         }
         let style = Some((bold, italic));
         if attrs.is_empty() && !run.math && !run.text.is_empty() && open != style {
@@ -1131,6 +1143,16 @@ fn span(s: &str) -> Option<(Run, usize)> {
     run.size = attrs.get("size").and_then(|s| s.parse().ok());
     run.color = attrs.get("color").and_then(|c| Color::from_hex(c).ok());
     run.font = attrs.get("font").map(str::to_string);
+    run.underline = attrs.has("underline");
+    run.strike = attrs.has("strike");
+    run.smallcaps = attrs.has("smallcaps");
+    run.script = if attrs.has("sup") {
+        Script::Super
+    } else if attrs.has("sub") {
+        Script::Sub
+    } else {
+        Script::Normal
+    };
     run.math = attrs.has("math");
     if run.math && attrs.get("math").is_none() {
         let inner = run.text.strip_prefix('$').and_then(|t| t.strip_suffix('$')).map(str::to_string);
@@ -1410,6 +1432,10 @@ Table: Measured speeds. {#tab:speeds}
             color: Some(Color::rgb(0, 128, 255)),
             font: Some("Fira Sans".into()),
             math: false,
+            underline: true,
+            strike: true,
+            script: crate::model::Script::Super,
+            smallcaps: true,
         };
         let runs = vec![
             Run::plain("Plain, "),
@@ -1577,7 +1603,10 @@ Table: Measured speeds. {#tab:speeds}
             }
         }
         let md = round_trip(&paper);
-        assert!(md.contains("[fancy]{color=#0080FF size=13.5 font=\"Fira Sans\"}"), "{md}");
+        assert!(
+            md.contains("[fancy]{color=#0080FF size=13.5 font=\"Fira Sans\" underline strike sup smallcaps}"),
+            "{md}"
+        );
         assert!(md.contains("[$x^2 + [a, b]$]{math}"), "{md}");
         assert!(md.contains("\n{align=right bullet=3}\n"), "{md}");
         assert!(md.contains("\n# Plain, **bold*both**italic*** spaced **next[same style]{}[]{}***["), "{md}");
@@ -1709,6 +1738,14 @@ Table: Measured speeds. {#tab:speeds}
                     color: (style == 9).then_some(Color::rgb(1, 2, 3)),
                     font: (style == 10).then(|| text(6)),
                     math: style == 11,
+                    underline: style == 5,
+                    strike: style == 6,
+                    script: match style {
+                        7 => crate::model::Script::Super,
+                        3 => crate::model::Script::Sub,
+                        _ => crate::model::Script::Normal,
+                    },
+                    smallcaps: style == 4,
                 });
             }
             let single = text(12).replace(['\n', '\t'], " ");

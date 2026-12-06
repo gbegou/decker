@@ -193,13 +193,21 @@ pub enum Pasted {
     },
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 pub struct PastedRun {
     text: String,
     #[serde(default)]
     bold: bool,
     #[serde(default)]
     italic: bool,
+    #[serde(default)]
+    underline: bool,
+    #[serde(default)]
+    strike: bool,
+    #[serde(default)]
+    script: deck_core::model::Script,
+    #[serde(default)]
+    smallcaps: bool,
 }
 
 impl Pasted {
@@ -207,7 +215,15 @@ impl Pasted {
         let runs = |runs: Vec<PastedRun>| -> Vec<Run> {
             runs.into_iter()
                 .filter(|r| !r.text.is_empty())
-                .map(|r| Run { bold: r.bold, italic: r.italic, ..Run::plain(r.text) })
+                .map(|r| Run {
+                    bold: r.bold,
+                    italic: r.italic,
+                    underline: r.underline,
+                    strike: r.strike,
+                    script: r.script,
+                    smallcaps: r.smallcaps,
+                    ..Run::plain(r.text)
+                })
                 .collect()
         };
         match self {
@@ -2410,7 +2426,7 @@ mod tests {
         s.apply(paste("one\ntwo", Pos::new(p, 0), false)).unwrap();
         assert_eq!(texts(&s).len(), before + 1);
         // Formatted text from another program: headings, lists and tables.
-        let run = |text: &str, bold: bool| PastedRun { text: text.into(), bold, italic: false };
+        let run = |text: &str, bold: bool| PastedRun { text: text.into(), bold, ..PastedRun::default() };
         let blocks = vec![
             Pasted::Heading { level: 5, runs: vec![run("Title", true)] },
             Pasted::ListItem { level: 1, ordered: true, runs: vec![run("item", false)] },

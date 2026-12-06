@@ -6,7 +6,7 @@
   import { listen } from "@tauri-apps/api/event";
   import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
   import { htmlBlocks } from "./pasteHtml";
-  import { paper, pickImport, type ImportReport, caretOf, selectionRects, type PaperView, type Pos, type BlockGeometry, type BlockInfo, type Op, type Move, type Kind, type Meta, type Layout, type PageRect, type Found, type WordCount } from "./paper";
+  import { paper, pickImport, type ImportReport, caretOf, selectionRects, type PaperView, type Pos, type BlockGeometry, type BlockInfo, type Op, type Move, type Kind, type Meta, type Layout, type PageRect, type Found, type WordCount, type CharacterStyle } from "./paper";
   import MenuButton from "./MenuButton.svelte";
   import Bibliography from "./Bibliography.svelte";
   import NotationManager from "./NotationManager.svelte";
@@ -18,6 +18,11 @@
   import LinkIcon from "@lucide/svelte/icons/link";
   import Bold from "@lucide/svelte/icons/bold";
   import Italic from "@lucide/svelte/icons/italic";
+  import UnderlineIcon from "@lucide/svelte/icons/underline";
+  import Strikethrough from "@lucide/svelte/icons/strikethrough";
+  import SuperscriptIcon from "@lucide/svelte/icons/superscript";
+  import SubscriptIcon from "@lucide/svelte/icons/subscript";
+  import SmallCaps from "@lucide/svelte/icons/a-large-small";
   import Sigma from "@lucide/svelte/icons/sigma";
   import ImageIcon from "@lucide/svelte/icons/image";
   import PenTool from "@lucide/svelte/icons/pen-tool";
@@ -76,7 +81,7 @@
   let status = $state("");
   let zoom = $state(1.3);
   let blink = $state(0);
-  let style = $state({ bold: false, italic: false });
+  let style = $state<CharacterStyle>({ bold: false, italic: false });
   let tab = $state<"block" | "document" | "layout" | "comments">("block");
   let fileMenu = $state(false);
   let input: HTMLTextAreaElement | undefined = $state();
@@ -448,11 +453,20 @@
     edit(() => { const blocks = touched(); return blocks.length ? { op: "kind", blocks, kind } : null; });
     focusInput();
   }
-  function setStyle(which: "bold" | "italic") {
+  const TOGGLES = {
+    bold: { toggle_bold: true },
+    italic: { toggle_italic: true },
+    underline: { toggle_underline: true },
+    strike: { toggle_strike: true },
+    smallcaps: { toggle_smallcaps: true },
+    super: { toggle_script: "super" },
+    sub: { toggle_script: "sub" },
+  } as const;
+  function setStyle(which: keyof typeof TOGGLES) {
     edit(() => {
       const r = range();
       if (!r) return null;
-      return { op: "style", from: r[0], to: r[1], change: which === "bold" ? { toggle_bold: true } : { toggle_italic: true } };
+      return { op: "style", from: r[0], to: r[1], change: TOGGLES[which] };
     });
     focusInput();
   }
@@ -523,7 +537,12 @@
     if (ctrl) {
       const k = key.toLowerCase();
       if (k === "b") { handled(); return setStyle("bold"); }
+      if (k === "k" && e.shiftKey) { handled(); return setStyle("smallcaps"); }
       if (k === "k") { handled(); return void startLink(); }
+      if (k === "u") { handled(); return setStyle("underline"); }
+      if (k === "x" && e.shiftKey) { handled(); return setStyle("strike"); }
+      if (key === "+" || (key === "=" && e.shiftKey)) { handled(); return setStyle("super"); }
+      if (key === "=") { handled(); return setStyle("sub"); }
       if (k === "i") { handled(); return setStyle("italic"); }
       if (k === "a") { handled(); return selectAll(); }
       if (k === "g" && e.shiftKey) { handled(); return void showCount(); }
@@ -1204,20 +1223,25 @@
     <MenuButton label={kindLabel ?? "Paragraph"} title="What the block is" items={KINDS} onpick={pickKind} />
     <button class="icon" class:on={style.bold} title="Bold (Ctrl+B)" aria-label="Bold" onclick={() => setStyle("bold")}><Bold /></button>
     <button class="icon" class:on={style.italic} title="Italic (Ctrl+I)" aria-label="Italic" onclick={() => setStyle("italic")}><Italic /></button>
+    <button class="icon" class:on={style.underline} title="Underline (Ctrl+U)" aria-label="Underline" onclick={() => setStyle("underline")}><UnderlineIcon /></button>
+    <button class="icon" class:on={style.strike} title="Strikethrough (Ctrl+Shift+X)" aria-label="Strikethrough" onclick={() => setStyle("strike")}><Strikethrough /></button>
+    <button class="icon" class:on={style.script === "super"} title="Superscript (Ctrl+Shift+=)" aria-label="Superscript" onclick={() => setStyle("super")}><SuperscriptIcon /></button>
+    <button class="icon" class:on={style.script === "sub"} title="Subscript (Ctrl+=)" aria-label="Subscript" onclick={() => setStyle("sub")}><SubscriptIcon /></button>
+    <button class="icon" class:on={style.smallcaps} title="Small capitals (Ctrl+Shift+K)" aria-label="Small capitals" onclick={() => setStyle("smallcaps")}><SmallCaps /></button>
     <span class="sep"></span>
-    <button title="A display equation, in Typst math syntax" onclick={() => insert("equation")}><Sigma />Equation</button>
-    <button title="A picture or a Typst figure, with a caption" onclick={insertFigure}><ImageIcon />Figure</button>
-    <button title="A drawing made with the shapes, arrows, text and formulas of the slides, as a figure" onclick={insertDrawing}><PenTool />Drawing</button>
-    <button title="A table with a caption" onclick={() => insert("table")}><TableIcon />Table</button>
-    <button title="Typst markup typeset as it is, with what LaTeX gets in its place" onclick={() => insert("raw")}><Code />Typst</button>
-    <button title="Link the selected words to an address, or change the link the caret is in (Ctrl+K)" onclick={startLink}><LinkIcon />Link</button>
-    <button title="Comment on the selected words, or the word at the caret (Ctrl+Alt+M)" onclick={startComment}><MessageSquarePlus />Comment</button>
+    <button aria-label="Equation" title="A display equation, in Typst math syntax" onclick={() => insert("equation")}><Sigma /><span class="label">Equation</span></button>
+    <button aria-label="Figure" title="A picture or a Typst figure, with a caption" onclick={insertFigure}><ImageIcon /><span class="label">Figure</span></button>
+    <button aria-label="Drawing" title="A drawing made with the shapes, arrows, text and formulas of the slides, as a figure" onclick={insertDrawing}><PenTool /><span class="label">Drawing</span></button>
+    <button aria-label="Table" title="A table with a caption" onclick={() => insert("table")}><TableIcon /><span class="label">Table</span></button>
+    <button aria-label="Typst" title="Typst markup typeset as it is, with what LaTeX gets in its place" onclick={() => insert("raw")}><Code /><span class="label">Typst</span></button>
+    <button aria-label="Link" title="Link the selected words to an address, or change the link the caret is in (Ctrl+K)" onclick={startLink}><LinkIcon /><span class="label">Link</span></button>
+    <button aria-label="Comment" title="Comment on the selected words, or the word at the caret (Ctrl+Alt+M)" onclick={startComment}><MessageSquarePlus /><span class="label">Comment</span></button>
     <MenuButton label="Contents" icon={ListTree} title="A table of contents, a list of figures or of tables, a page break" items={CONTENTS} onpick={(v) => (v === "pagebreak" ? pageBreak() : insert(v as "contents" | "figures-list" | "tables-list"))} />
     <span class="sep"></span>
     <button class="icon" class:on={!!finding} title="Find and replace (Ctrl+F, Ctrl+H)" aria-label="Find and replace" onclick={() => (finding ? closeFind() : openFind(false))}><Search /></button>
     <span class="spacer"></span>
-    <button title="The document as LaTeX typesets it, with the class of its layout: the export is compiled by the LaTeX of this computer" onclick={previewLatex}><ScanEye />LaTeX</button>
-    <button title="Export the document as a PDF file" onclick={() => exportAs("pdf")}><FileDown />PDF</button>
+    <button aria-label="LaTeX" title="The document as LaTeX typesets it, with the class of its layout: the export is compiled by the LaTeX of this computer" onclick={previewLatex}><ScanEye /><span class="label">LaTeX</span></button>
+    <button aria-label="PDF" title="Export the document as a PDF file" onclick={() => exportAs("pdf")}><FileDown /><span class="label">PDF</span></button>
   </header>
 
   <nav class="outline" aria-label="Outline">
@@ -1741,6 +1765,8 @@
 <style>
   .paper-editor { display: grid; grid-template: "head head head" auto "outline pages panel" 1fr "foot foot foot" auto / 220px 1fr 300px; height: 100%; }
   header { grid-area: head; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border-bottom: 1px solid var(--border); align-items: center; }
+  /* A narrow window: the buttons that insert keep their icons and tooltips. */
+  @media (max-width: 1560px) { header .label { display: none; } }
   header .sep { width: 1px; align-self: stretch; background: var(--border); margin: 2px 4px; }
   .spacer, .grow { flex: 1; }
   button.icon { width: 30px; height: 30px; padding: 0; }

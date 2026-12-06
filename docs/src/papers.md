@@ -25,7 +25,9 @@ Click in the text and type.
 | Enter | A new paragraph; after a section title, a paragraph; on an empty list item, out of the list |
 | Backspace at the start of a block | Joins it to the one before (a title or a list item first becomes a paragraph) |
 | Tab, Shift+Tab | In a list: one level deeper, or back. In a table: the next cell, or the one before |
-| Ctrl+B, Ctrl+I | Bold, italic |
+| Ctrl+B, Ctrl+I, Ctrl+U | Bold, italic, underline |
+| Ctrl+Shift+=, Ctrl+= | Superscript, subscript |
+| Ctrl+Shift+X, Ctrl+Shift+K | Strikethrough, small capitals |
 | Ctrl+Alt+1, 2, 3, Ctrl+Alt+0 | Section, subsection, subsubsection; back to a paragraph |
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste, with the formatting (see below) |
 | Ctrl+Shift+V | Paste as plain text: pasted lines become paragraphs |
@@ -70,12 +72,12 @@ Several pasted blocks split the paragraph the caret is in: the first joins what 
 the caret, the last what is after it. Pasted in an empty paragraph, a title stays a title.
 
 To other programs, the clipboard carries both formatted text (titles, bold and italic,
-colours, lists and tables, read by Word, LibreOffice, mail programs) and plain text, with
+underline, strikethrough, superscripts and subscripts, small capitals, colours, lists and tables, read by Word, LibreOffice, mail programs) and plain text, with
 formulas as their source between dollars and table cells separated by tabs, as a
 spreadsheet reads them.
 
-From other programs (Word, a web page, a spreadsheet), titles, lists, tables, bold and
-italic are kept; fonts, sizes, colours and pictures are not, so that the text takes the
+From other programs (Word, a web page, a spreadsheet), titles, lists, tables, bold,
+italic, underline, strikethrough, superscripts, subscripts and small capitals are kept; fonts, sizes, colours and pictures are not, so that the text takes the
 layout of the document. Ctrl+Shift+V pastes the text only.
 
 **Word count**: the status bar shows the pages and the words of the text; a click on it
@@ -198,7 +200,8 @@ deck-convert paper-import article.tex -o article/
 `examples/latex-article/article.tex` is an article to try it on. What is read:
 
 - **The text**: sections (starred ones are not numbered) with their labels, paragraphs,
-  bold and italic, lists inside lists, footnotes, accents (`\'e`, `\c{c}`), quotes and dashes,
+  bold and italic, underline (`\underline`, `\uline`, `\ul`), strikethrough (`\sout`,
+  `\st`), `\textsuperscript`, `\textsubscript` and `\textsc`, lists inside lists, footnotes, accents (`\'e`, `\c{c}`), quotes and dashes,
   links (`\href`, `\url`).
   The files the document reads with `\input` and `\include` are read in its place.
 - **Formulas**, converted to Typst: `$…$`, `\(…\)`, `\[…\]`, `equation`, `align`, `gather`,
@@ -255,7 +258,8 @@ is read:
   cross-references); headings by their level (Word's *Heading 1*, *Heading 2*… or any style with
   an outline level), numbered when Word numbers them or when their number is typed
   (`2.1 Method`, the number then left to decker); a bold paragraph numbered like a section
-  is taken for a heading too, and the report says so; paragraphs with bold, italic, colours and
+  is taken for a heading too, and the report says so; paragraphs with bold, italic, underline, strikethrough, superscripts, subscripts,
+  small capitals, colours and
   sizes; bulleted and numbered lists with their levels; footnotes and endnotes as footnotes;
   page breaks, those inside a paragraph and those of paragraphs set to start a page
   included. Text boxes are read as paragraphs where they are anchored.
@@ -405,7 +409,10 @@ closed, is an error.
 ### In the text
 
 - `**bold**` and `*italic*`; `[text]{color=#FF0000 size=14 font="Fira Sans"}` for other
-  styles.
+  styles, and `[text]{underline}`, `{strike}`, `{sup}`, `{sub}` and `{smallcaps}` (several
+  go together: `[CO]{smallcaps underline}`). They are `#underline`, `#strike`, `#super`,
+  `#sub` and `#smallcaps` in Typst; `\uline` and `\sout` (with ulem), `\textsuperscript`,
+  `\textsubscript` and `\textsc` in LaTeX; Word's own run styles in Word.
 - `$…$` is inline maths in Typst syntax.
 - `@name` refers to a labelled block (it prints Section 1, Figure 2, Table 3 or Equation 1),
   cites a key of the bibliography, or prints an acronym of the notations, as on slides. The

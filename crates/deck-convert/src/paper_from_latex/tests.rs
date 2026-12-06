@@ -549,3 +549,21 @@ fn page_breaks_are_blocks() {
     // Two breaks in a row make one; \pagebreak is a hint inside the text.
     assert_eq!(shown, ["One.", "|", "Two three.", "|", "Four."]);
 }
+
+#[test]
+fn character_styles_come_back() {
+    let paper = crate::paper_latex::tests::character_styles();
+    let tex = crate::paper_latex::main_tex(&paper, &crate::paper_latex::Sources::default()).0;
+    let import = read(&tex);
+    let back = import.paper.blocks.iter().find_map(|b| match &b.kind {
+        BlockKind::Paragraph(p) => Some(p.runs.clone()),
+        _ => None,
+    });
+    assert_eq!(back.unwrap(), paper.blocks[0].runs().unwrap());
+    // \underline and \st too.
+    let runs = match &body("\\underline{a} \\st{b}").paper.blocks[0].kind {
+        BlockKind::Paragraph(p) => p.runs.clone(),
+        _ => vec![],
+    };
+    assert!(runs[0].underline && runs[2].strike, "{runs:?}");
+}

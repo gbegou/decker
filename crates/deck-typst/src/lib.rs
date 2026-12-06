@@ -1104,11 +1104,36 @@ fn run_markup(run: &Run) -> String {
             .map(|(math, part)| if math { format!("${}$", latex_names(part)) } else { typst_markup(part) })
             .collect()
     };
+    let mut body = body;
+    for decoration in run_decorations(run).iter().rev() {
+        body = format!("#{decoration}[{body}]");
+    }
     if args.is_empty() {
         body
     } else {
         format!("#text({})[{body}]", args.join(", "))
     }
+}
+
+/// The Typst functions that wrap a run, outermost first: underline,
+/// strike, superscript or subscript, small capitals.
+fn run_decorations(run: &Run) -> Vec<&'static str> {
+    let mut out = vec![];
+    if run.underline {
+        out.push("underline");
+    }
+    if run.strike {
+        out.push("strike");
+    }
+    match run.script {
+        deck_core::model::Script::Super => out.push("super"),
+        deck_core::model::Script::Sub => out.push("sub"),
+        deck_core::model::Script::Normal => {}
+    }
+    if run.smallcaps {
+        out.push("smallcaps");
+    }
+    out
 }
 
 /// Splits text into plain parts and inline formulas typed as `$...$`

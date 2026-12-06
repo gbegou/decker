@@ -206,6 +206,38 @@ fn links_are_hrefs_or_urls() {
     assert!(tex.contains("\\usepackage{url}"), "{tex}");
 }
 
+/// A paragraph with every character style.
+pub fn character_styles() -> Paper {
+    use deck_core::model::{Paragraph, Script};
+    let mut paper = Paper::default();
+    let runs = vec![
+        Run::plain("E = mc"),
+        Run { text: "2".into(), script: Script::Super, ..Run::default() },
+        Run::plain(", H"),
+        Run { text: "2".into(), script: Script::Sub, ..Run::default() },
+        Run::plain("O, "),
+        Run { text: "under".into(), underline: true, ..Run::default() },
+        Run::plain(" and "),
+        Run { text: "struck".into(), strike: true, bold: true, ..Run::default() },
+        Run::plain(" in "),
+        Run { text: "Small Caps".into(), smallcaps: true, ..Run::default() },
+        Run::plain("."),
+    ];
+    paper.push(BlockKind::Paragraph(Paragraph { runs, ..Default::default() }));
+    paper
+}
+
+#[test]
+fn character_styles_are_latex_commands() {
+    let tex = main_tex(&character_styles(), &Sources::default()).0;
+    assert!(
+        tex.contains("E = mc\\textsuperscript{2}, H\\textsubscript{2}O, \\uline{under} and \\sout{\\textbf{struck}} in \\textsc{Small Caps}."),
+        "{tex}"
+    );
+    assert!(tex.contains("\\usepackage[normalem]{ulem}"), "{tex}");
+    assert!(!main_tex(&everything(""), &Sources::default()).0.contains("ulem"));
+}
+
 #[test]
 fn cuts_display_formulas_into_lines_and_cells() {
     assert_eq!(equation_rows("E = m c^2"), [["E = m c^2"]]);

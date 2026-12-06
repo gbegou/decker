@@ -22,6 +22,7 @@ use std::fmt::Write as _;
 use std::path::{Component, Path};
 
 use deck_core::bib::{BibFile, Entry};
+use deck_core::model::Script;
 use deck_core::notations::{flat_name, NotationSet};
 use deck_core::paper::{contents_list, BlockKind, Contents, Linked, Paper, Running};
 use deck_core::{Color, Run};
@@ -453,11 +454,26 @@ impl<'a> Writer<'a> {
         if run.italic {
             out += "<w:i/>";
         }
+        // In the order of Word's schema.
+        if run.smallcaps {
+            out += "<w:smallCaps/>";
+        }
+        if run.strike {
+            out += "<w:strike/>";
+        }
         if let Some(color) = run.color.filter(|c| *c != Color::BLACK) {
             let _ = write!(out, "<w:color w:val=\"{}\"/>", color.to_hex().trim_start_matches('#').to_uppercase());
         }
         if let Some(size) = run.size {
             let _ = write!(out, "<w:sz w:val=\"{}\"/>", (size * 2.0).round() as i64);
+        }
+        if run.underline {
+            out += "<w:u w:val=\"single\"/>";
+        }
+        match run.script {
+            Script::Super => out += "<w:vertAlign w:val=\"superscript\"/>",
+            Script::Sub => out += "<w:vertAlign w:val=\"subscript\"/>",
+            Script::Normal => {}
         }
         out
     }

@@ -402,6 +402,10 @@ impl<'a> Writer<'a> {
             if !style.is_empty() {
                 self.out.push_str(&format!("#text({})[", style.join(", ")));
             }
+            let decorations = crate::run_decorations(run);
+            for decoration in &decorations {
+                self.out.push_str(&format!("#{decoration}["));
+            }
             self.lead = 1;
             if run.math {
                 self.math(&run.text);
@@ -413,6 +417,9 @@ impl<'a> Writer<'a> {
                         self.parts(part);
                     }
                 }
+            }
+            for _ in &decorations {
+                self.out.push_str("];");
             }
             if !style.is_empty() {
                 self.out.push_str("];");
@@ -2421,6 +2428,33 @@ mod tests {
         // An error in no block fails.
         paper.math_preamble = "#let x = ".into();
         assert!(engine.typeset_paper(&paper).is_err());
+    }
+
+    #[test]
+    fn character_styles_are_typeset_with_their_carets() {
+        use deck_core::model::Script;
+        let mut paper = Paper::default();
+        let runs = vec![
+            Run::plain("E = mc"),
+            Run { text: "2".into(), script: Script::Super, ..Run::default() },
+            Run::plain(", H"),
+            Run { text: "2".into(), script: Script::Sub, ..Run::default() },
+            Run::plain("O, "),
+            Run { text: "under".into(), underline: true, bold: true, ..Run::default() },
+            Run { text: " struck".into(), strike: true, ..Run::default() },
+            Run { text: " Small Caps".into(), smallcaps: true, ..Run::default() },
+        ];
+        paper.push(BlockKind::Paragraph(deck_core::model::Paragraph { runs, ..Default::default() }));
+        let text = source(&paper);
+        for expected in ["#super[", "#sub[", "#text(weight: \"bold\")[#underline[", "#strike[", "#smallcaps["] {
+            assert!(text.contains(expected), "{expected} in {text}");
+        }
+        let pages = Engine::new().typeset_paper(&paper).unwrap();
+        check_lines(&pages);
+        let b = &pages.blocks[0];
+        // The superscript sits higher than the text around it.
+        let (base, raised) = (b.caret(5).unwrap(), b.caret(6).unwrap());
+        assert!(raised.x > base.x);
     }
 
     #[test]

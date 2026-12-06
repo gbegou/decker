@@ -2,7 +2,7 @@
 //! joined by `\n`, runs are concatenated, a formula run counts as its
 //! source characters. Edits keep the runs' styles.
 
-use crate::model::{Align, Color, Paragraph, Run};
+use crate::model::{Align, Color, Paragraph, Run, Script};
 use serde::{Deserialize, Serialize};
 
 /// The flat text of paragraphs, `\n` between paragraphs.
@@ -203,6 +203,16 @@ pub struct StyleChange {
     #[serde(default)]
     pub toggle_italic: bool,
     #[serde(default)]
+    pub toggle_underline: bool,
+    #[serde(default)]
+    pub toggle_strike: bool,
+    #[serde(default)]
+    pub toggle_smallcaps: bool,
+    /// Raises or lowers the text, unless all of it is already: then it
+    /// goes back on the line.
+    #[serde(default)]
+    pub toggle_script: Option<Script>,
+    #[serde(default)]
     pub size: Option<f64>,
     #[serde(default)]
     pub color: Option<String>,
@@ -226,6 +236,15 @@ pub struct ParagraphChange {
 pub struct StyleInfo {
     pub bold: bool,
     pub italic: bool,
+    #[serde(default)]
+    pub underline: bool,
+    #[serde(default)]
+    pub strike: bool,
+    #[serde(default)]
+    pub smallcaps: bool,
+    /// The place of the text when it is all the same, else normal.
+    #[serde(default)]
+    pub script: Script,
     pub size: Option<f64>,
     pub color: Option<Color>,
     pub font: Option<String>,
@@ -306,6 +325,10 @@ fn same_style(a: &Run, b: &Run) -> bool {
         && a.color == b.color
         && a.font == b.font
         && a.math == b.math
+        && a.underline == b.underline
+        && a.strike == b.strike
+        && a.script == b.script
+        && a.smallcaps == b.smallcaps
 }
 
 /// Applies `change` to the runs in `from..to` (the whole paragraph set
@@ -318,6 +341,11 @@ pub fn apply_style(paragraphs: &mut [Paragraph], from: usize, to: usize, change:
     };
     let all_bold = targets.iter().all(|&(pi, ri)| paragraphs[pi].runs[ri].bold);
     let all_italic = targets.iter().all(|&(pi, ri)| paragraphs[pi].runs[ri].italic);
+    let all = |f: &dyn Fn(&Run) -> bool| targets.iter().all(|&(pi, ri)| f(&paragraphs[pi].runs[ri]));
+    let all_underline = all(&|r| r.underline);
+    let all_strike = all(&|r| r.strike);
+    let all_smallcaps = all(&|r| r.smallcaps);
+    let script = change.toggle_script.map(|s| if all(&|r| r.script == s) { Script::Normal } else { s });
     for (pi, ri) in targets {
         let r = &mut paragraphs[pi].runs[ri];
         if let Some(b) = change.bold {
@@ -331,6 +359,18 @@ pub fn apply_style(paragraphs: &mut [Paragraph], from: usize, to: usize, change:
         }
         if change.toggle_italic {
             r.italic = !all_italic;
+        }
+        if change.toggle_underline {
+            r.underline = !all_underline;
+        }
+        if change.toggle_strike {
+            r.strike = !all_strike;
+        }
+        if change.toggle_smallcaps {
+            r.smallcaps = !all_smallcaps;
+        }
+        if let Some(script) = script {
+            r.script = script;
         }
         if let Some(size) = change.size {
             r.size = if size > 0.0 { Some(size) } else { None };
@@ -380,6 +420,13 @@ pub fn style_info(paragraphs: &[Paragraph], from: usize, to: usize) -> StyleInfo
     StyleInfo {
         bold: !targets.is_empty() && targets.iter().all(|&(pi, ri)| copy[pi].runs[ri].bold),
         italic: !targets.is_empty() && targets.iter().all(|&(pi, ri)| copy[pi].runs[ri].italic),
+        underline: !targets.is_empty() && targets.iter().all(|&(pi, ri)| copy[pi].runs[ri].underline),
+        strike: !targets.is_empty() && targets.iter().all(|&(pi, ri)| copy[pi].runs[ri].strike),
+        smallcaps: !targets.is_empty() && targets.iter().all(|&(pi, ri)| copy[pi].runs[ri].smallcaps),
+        script: match first.as_ref().map(|r| r.script) {
+            Some(s) if targets.iter().all(|&(pi, ri)| copy[pi].runs[ri].script == s) => s,
+            _ => Script::Normal,
+        },
         size: first.as_ref().and_then(|r| r.size),
         color: first.as_ref().and_then(|r| r.color),
         font: first.as_ref().and_then(|r| r.font.clone()),
@@ -443,6 +490,29 @@ mod tests {
         let mut empty = vec![];
         insert(&mut empty, 0, "a\nb");
         assert_eq!(flat_text(&empty), "a\nb");
+    }
+
+    #[test]
+    fn character_styles_toggle() {
+        use crate::model::Script;
+        let mut p = sample(); // "Hello world\nsecond"
+        let sup = StyleChange { toggle_script: Some(Script::Super), ..Default::default() };
+        apply_style(&mut p, 0, 5, &sup);
+        assert_eq!((p[0].runs[0].text.as_str(), p[0].runs[0].script), ("Hello", Script::Super));
+        assert_eq!(style_info(&p, 0, 5).script, Script::Super);
+        assert_eq!(style_info(&p, 0, 8).script, Script::Normal, "not all raised");
+        let sub = StyleChange { toggle_script: Some(Script::Sub), ..Default::default() };
+        apply_style(&mut p, 0, 5, &sub);
+        assert_eq!(p[0].runs[0].script, Script::Sub, "from raised to lowered");
+        apply_style(&mut p, 0, 5, &sub);
+        assert_eq!(p[0].runs[0].script, Script::Normal, "and back");
+        let underline =
+            StyleChange { toggle_underline: true, toggle_strike: true, toggle_smallcaps: true, ..Default::default() };
+        apply_style(&mut p, 0, 2, &underline);
+        let info = style_info(&p, 0, 2);
+        assert!(info.underline && info.strike && info.smallcaps);
+        apply_style(&mut p, 0, 2, &underline);
+        assert_eq!(p[0].runs[0].text, "Hello ", "the same style again: one run");
     }
 
     #[test]

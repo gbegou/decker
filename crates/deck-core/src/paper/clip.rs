@@ -62,6 +62,20 @@ fn runs_html(runs: &[Run]) -> String {
         if !style.is_empty() {
             text = format!("<span style=\"{style}\">{text}</span>");
         }
+        match run.script {
+            crate::model::Script::Super => text = format!("<sup>{text}</sup>"),
+            crate::model::Script::Sub => text = format!("<sub>{text}</sub>"),
+            crate::model::Script::Normal => {}
+        }
+        if run.smallcaps {
+            text = format!("<span style=\"font-variant:small-caps;\">{text}</span>");
+        }
+        if run.strike {
+            text = format!("<s>{text}</s>");
+        }
+        if run.underline {
+            text = format!("<u>{text}</u>");
+        }
         if run.italic {
             text = format!("<i>{text}</i>");
         }
@@ -152,6 +166,17 @@ pub fn fragment_html(blocks: &[BlockKind]) -> String {
 mod tests {
     use super::*;
     use crate::model::{Color, Paragraph};
+
+    #[test]
+    fn character_styles_in_html() {
+        use crate::model::Script;
+        let runs = vec![
+            Run { text: "2".into(), script: Script::Super, underline: true, ..Run::default() },
+            Run { text: "x".into(), strike: true, smallcaps: true, ..Run::default() },
+        ];
+        let html = fragment_html(&[BlockKind::Paragraph(crate::model::Paragraph { runs, ..Default::default() })]);
+        assert!(html.contains("<u><sup>2</sup></u><s><span style=\"font-variant:small-caps;\">x</span></s>"), "{html}");
+    }
 
     #[test]
     fn text_and_html_of_copied_blocks() {

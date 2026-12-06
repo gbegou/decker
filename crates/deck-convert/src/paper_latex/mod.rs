@@ -23,7 +23,7 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::path::{Component, Path};
 
-use deck_core::model::{Align, Color, Run};
+use deck_core::model::{Align, Color, Run, Script};
 use deck_core::notations::{flat_name, LatexTarget, NotationSet};
 use deck_core::paper::{BlockKind, Linked, Paper};
 
@@ -215,6 +215,7 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
         warnings: vec![],
         colors: false,
         links: false,
+        lines: false,
         math_packages: vec![],
         cited: false,
     };
@@ -301,6 +302,8 @@ struct Writer<'a> {
     colors: bool,
     /// The text has links: hyperref, or url where the class has no hyperref.
     links: bool,
+    /// A text is underlined or struck: ulem.
+    lines: bool,
     /// The packages the converted formulas need.
     math_packages: Vec<&'static str>,
     /// The text cites.
@@ -357,6 +360,10 @@ impl Writer<'_> {
         }
         if self.links && !self.class.hyperref() {
             packages.push(Package::new("url"));
+        }
+        if self.lines {
+            // normalem: \emph stays italic.
+            packages.push(Package::with("ulem", "normalem"));
         }
         packages.extend(self.class.packages(title));
         if self.cited || self.sources.bibliography.is_some() {
@@ -582,6 +589,22 @@ impl Writer<'_> {
         }
         if run.italic {
             body = format!("\\textit{{{body}}}");
+        }
+        if run.smallcaps {
+            body = format!("\\textsc{{{body}}}");
+        }
+        match run.script {
+            Script::Super => body = format!("\\textsuperscript{{{body}}}"),
+            Script::Sub => body = format!("\\textsubscript{{{body}}}"),
+            Script::Normal => {}
+        }
+        if run.strike {
+            self.lines = true;
+            body = format!("\\sout{{{body}}}");
+        }
+        if run.underline {
+            self.lines = true;
+            body = format!("\\uline{{{body}}}");
         }
         if let Some(font) = &run.font {
             let name = font.to_lowercase();
