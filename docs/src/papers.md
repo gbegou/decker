@@ -101,7 +101,12 @@ or **Import…** (a `.toml` file, copied as the document's `notations.toml`), th
 entries (a click types a notation as `$name$`, an acronym as `@name`, at the caret), the
 language and the tags the document reads them with, and **Manage notations…**, the same
 [manager](notations.md) as in a deck (notations, acronyms, styles, groups, languages, import
-from and export to LaTeX). Renaming an entry there renames it in the text. The **Layout** tab holds the layout: one of
+from and export to LaTeX). Renaming an entry there renames it in the text. **Insert the
+list of Symbols** or **Acronyms** puts the list after the block of the caret: the notations
+with their descriptions and units, or the acronyms with their long forms, by group. It is a
+block of Typst markup (`#notation-nomenclature()`, `#notation-acronyms()`; give it another
+title with `title: [Symbols]`, or none with `title: none`), written for LaTeX as nomencl's
+and acro's lists and for Word as a table. The **Layout** tab holds the layout: one of
 the built-in ones, or your own page size, margins, columns, font, headings and running
 heads. The outline on the left lists the sections with their pages; a click goes there.
 
@@ -448,6 +453,7 @@ document's `fonts/` folder; a font that is not there falls back on the next of
   the text is a cross-reference field to its target: select all and press F9 in Word to
   renumber after an edit;
 - **footnotes** are real footnotes; lists are Word lists;
+- **the lists of symbols and acronyms** are tables, their symbols Word equations;
 - **citations** are written as text (numbers or author–year, after the bibliography
   style), linked to the list of works cited at the end. They are not tied to a reference
   manager;

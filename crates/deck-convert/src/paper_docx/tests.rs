@@ -139,6 +139,32 @@ fn everything_is_written_as_word_expects() {
 }
 
 #[test]
+fn the_lists_of_notations_are_tables() {
+    use deck_core::paper::{ACRONYMS_LATEX, ACRONYMS_TYPST, NOMENCLATURE_LATEX, NOMENCLATURE_TYPST};
+    let mut paper = Paper::sample(1);
+    paper.push(BlockKind::Raw { typst: NOMENCLATURE_TYPST.into(), latex: NOMENCLATURE_LATEX.into() });
+    paper.push(BlockKind::Raw {
+        typst: "#notation-acronyms(title: [Abbreviations])".into(),
+        latex: ACRONYMS_LATEX.into(),
+    });
+    paper.push(BlockKind::Raw { typst: ACRONYMS_TYPST.replace("()", "(title: none)"), latex: String::new() });
+    let (parts, report) = exported(&paper, "lists");
+    let document = text(&parts, "word/document.xml");
+    assert!(!report.warnings.iter().any(|w| w.contains("Typst markup") || w.contains("list")), "{:?}", report.warnings);
+    let at = document.find(">Nomenclature<").expect("the title of the list");
+    let rest = &document[at..];
+    // The symbol is a Word equation, beside its description.
+    assert!(rest.contains("<m:oMath>") && rest.contains("<w:tbl>"), "{rest}");
+    let abbreviations = rest.find(">Abbreviations<").expect("its own title");
+    let acronyms = &rest[abbreviations..];
+    assert!(acronyms.contains(">CFD<") && acronyms.contains("computational fluid dynamics"), "{acronyms}");
+    assert!(acronyms.contains(">BL<") && acronyms.contains("boundary layer"), "{acronyms}");
+    // Without a title, no heading: two lists of acronyms, one title.
+    assert_eq!(document.matches(">Abbreviations<").count(), 1);
+    assert_eq!(document.matches(">computational fluid dynamics").count(), 2, "{document}");
+}
+
+#[test]
 fn appendices_are_lettered() {
     let mut paper = crate::paper_latex::tests::with_appendices("");
     let (parts, _) = exported(&paper, "appendices");

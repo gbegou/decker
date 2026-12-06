@@ -4,8 +4,7 @@ What is not there yet, roughly in order of usefulness:
 
 1. Python: `decker-slides` on PyPI: the workflow is ready; the project owner's one-time
    PyPI setup (see [Contributing](development.md#releases)) and a first tag remain.
-2. Notations: the Word export of the nomenclature and acronym lists (with the word
-   processor below).
+2. Word documents: importing a `.docx` into the word processor (see below).
 
 ## Written documents
 
@@ -61,9 +60,8 @@ Stages, each merged when it works:
    *Done. A Typst template applied as it is, instead of read into a layout, is to come.*
 6. Two columns, footnotes, appendices, more journal classes. *Done, with the classes of
    Elsevier, APS, IEEE, Springer (LNCS and journals), the AMS and the ACM.*
-7. Word export, then imports. *The Word export is done (the nomenclature and acronym
-   lists are not in it yet), and so is the import of LaTeX documents. Importing a Word file
-   is to come.*
+7. Word export, then imports. *The Word export is done, with the lists of notations and
+   acronyms, and so is the import of LaTeX documents. Importing a Word file is to come.*
 
 Not planned at first: tracked changes and comments, collaborative editing, free page
 layout.

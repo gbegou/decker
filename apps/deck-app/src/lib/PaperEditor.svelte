@@ -705,7 +705,7 @@
 
   // ----- inserting -----
   const after = () => selected ?? caret?.block ?? view?.blocks[view.blocks.length - 1]?.id ?? null;
-  function insert(what: "equation" | "table" | "raw") {
+  function insert(what: "equation" | "table" | "raw" | "nomenclature" | "acronyms") {
     edit(() => ({ op: "insert", after: after(), what }));
   }
   const PICTURES = ["png", "jpg", "jpeg", "gif", "svg", "webp", "typ"];
@@ -1021,7 +1021,7 @@
         {#if b.kind === "figure"}
           <div class="row"><span class="grow file" title={b.src}>{b.src}</span>{#if isDrawing(b.src)}<button class="primary" title="Opens the drawing with the tools of the slides (also a double click on it)" onclick={() => draw(b.id)}>Edit drawing…</button>{/if}<button onclick={() => replaceFigure(b.id)}>Replace…</button></div>
           <label>Width
-            <select value={String(b.width)} onchange={(e) => edit(() => ({ op: "figure", block: b.id, width: Number(e.currentTarget.value) }))}>
+            <select value={String(b.width)} onchange={(e) => { const width = Number(e.currentTarget.value); edit(() => ({ op: "figure", block: b.id, width })); }}>
               <option value="0">As the layout sets it</option>
               {#each [0.25, 0.33, 0.5, 0.6, 0.75, 1] as w}<option value={String(w)}>{Math.round(w * 100)}% of the text width</option>{/each}
               {#if ![0, 0.25, 0.33, 0.5, 0.6, 0.75, 1].includes(b.width)}<option value={String(b.width)}>{Math.round(b.width * 100)}%</option>{/if}
@@ -1053,15 +1053,15 @@
           </label>
         {/if}
         {#if b.kind === "heading" || b.kind === "equation"}
-          <label class="check"><input type="checkbox" checked={b.numbered} onchange={(e) => edit(() => ({ op: "numbered", block: b.id, on: e.currentTarget.checked }))} />Numbered</label>
+          <label class="check"><input type="checkbox" checked={b.numbered} onchange={(e) => { const on = e.currentTarget.checked; edit(() => ({ op: "numbered", block: b.id, on })); }} />Numbered</label>
         {/if}
         {#if b.kind === "heading" && b.level === 1}
-          <label class="check" title="This section and the next ones are lettered: Appendix A, B…"><input type="checkbox" checked={b.appendix} onchange={(e) => edit(() => ({ op: "appendix", block: b.id, on: e.currentTarget.checked }))} />Appendices start here</label>
+          <label class="check" title="This section and the next ones are lettered: Appendix A, B…"><input type="checkbox" checked={b.appendix} onchange={(e) => { const on = e.currentTarget.checked; edit(() => ({ op: "appendix", block: b.id, on })); }} />Appendices start here</label>
         {/if}
         {#if b.kind === "heading" || b.kind === "equation" || b.kind === "figure" || b.kind === "table"}
           <label>Label
             <input placeholder={{ heading: "sec:method", equation: "eq:dispersion", figure: "fig:tank", table: "tab:speeds" }[b.kind]} value={b.label}
-                   onchange={(e) => edit(() => ({ op: "label", block: b.id, label: e.currentTarget.value }))} />
+                   onchange={(e) => { const label = e.currentTarget.value; edit(() => ({ op: "label", block: b.id, label })); }} />
           </label>
           <p class="muted">{b.label ? `Type @${b.label} in the text to refer to it.` : "With a label, @label in the text refers to it by its number."}</p>
         {/if}
@@ -1159,6 +1159,11 @@
             {/each}
           </div>
         {/if}
+        <div class="row">
+          <span class="muted">Insert the list of</span>
+          <button title="The notations with their descriptions and units, by group, after the block of the caret (nomencl in LaTeX, a table in Word)" onclick={() => insert("nomenclature")}>Symbols</button>
+          <button title="The acronyms and abbreviations with their long forms, by group, after the block of the caret (acro in LaTeX, a table in Word)" onclick={() => insert("acronyms")}>Acronyms</button>
+        </div>
         <div class="row">
           <button class="primary" title="Create and edit the notations, acronyms, styles, groups and languages" onclick={() => (notationsOpen = true)}>Manage notations…</button>
           <button title="Another notation file (.toml) replaces these" onclick={importNotations}>Replace…</button>

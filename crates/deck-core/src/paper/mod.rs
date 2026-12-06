@@ -154,6 +154,36 @@ pub struct Block {
     pub kind: BlockKind,
 }
 
+/// The list of the notations (symbol, description, units), as the raw
+/// block that holds it: Typst on the page, nomencl in LaTeX, a table in
+/// Word.
+pub const NOMENCLATURE_TYPST: &str = "#notation-nomenclature()";
+pub const NOMENCLATURE_LATEX: &str = "\\notationnomenclature\\printnomenclature";
+/// The list of the acronyms and abbreviations, likewise (acro in LaTeX).
+pub const ACRONYMS_TYPST: &str = "#notation-acronyms()";
+pub const ACRONYMS_LATEX: &str = "\\notationacronyms";
+
+/// Which list of the notations a raw block holds: `Some(true)` for the
+/// notations, `Some(false)` for the acronyms, with the title given to
+/// it (`title: [Symbols]`, `title: none`) as Typst markup when there is one.
+pub fn notation_list(typst: &str) -> Option<(bool, Option<String>)> {
+    let source = typst.trim();
+    let (notations, arguments) = match source.strip_prefix("#notation-nomenclature(") {
+        Some(rest) => (true, rest),
+        None => (false, source.strip_prefix("#notation-acronyms(")?),
+    };
+    let arguments = arguments.strip_suffix(')')?.trim();
+    if arguments.is_empty() {
+        return Some((notations, None));
+    }
+    let title = arguments.strip_prefix("title:")?.trim();
+    if title == "none" {
+        return Some((notations, Some(String::new())));
+    }
+    let title = title.strip_prefix('[')?.strip_suffix(']')?;
+    (!title.contains(['[', ']'])).then(|| (notations, Some(title.to_string())))
+}
+
 /// The mark of the `n`th appendix, from 1: A, B… Z, AA, AB…
 pub fn appendix_letter(n: usize) -> String {
     let mut n = n;
@@ -449,6 +479,16 @@ impl Paper {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_lists_of_notations_are_recognised() {
+        assert_eq!(notation_list(NOMENCLATURE_TYPST), Some((true, None)));
+        assert_eq!(notation_list(" #notation-acronyms(title: none) "), Some((false, Some(String::new()))));
+        assert_eq!(notation_list("#notation-nomenclature(title: [Symbols])"), Some((true, Some("Symbols".into()))));
+        for other in ["#notation-nomenclature(columns: 2)", "#rect()", "#notation-acronyms(title: [a [b]])"] {
+            assert_eq!(notation_list(other), None, "{other}");
+        }
+    }
 
     #[test]
     fn footnotes_are_found_outside_formulas() {

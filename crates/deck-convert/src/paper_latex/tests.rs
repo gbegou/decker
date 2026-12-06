@@ -700,6 +700,22 @@ fn the_article_compiles_with_pdflatex() {
     let log = std::fs::read_to_string(appendices.join("main.log")).unwrap();
     assert!(!log.contains("undefined"), "{log}");
 
+    // The lists of the notations, from the blocks the editor inserts.
+    let mut listed = everything("article");
+    for (typst, latex) in [
+        (deck_core::paper::NOMENCLATURE_TYPST, deck_core::paper::NOMENCLATURE_LATEX),
+        (deck_core::paper::ACRONYMS_TYPST, deck_core::paper::ACRONYMS_LATEX),
+    ] {
+        listed.push(BlockKind::Raw { typst: typst.into(), latex: latex.into() });
+    }
+    let lists = out.with_file_name("lists");
+    export_latex(&listed, &dir, &lists).unwrap();
+    let tex = std::fs::read_to_string(lists.join(MAIN_FILE)).unwrap();
+    in_order(&tex, &["\\notationnomenclature\\printnomenclature", "\\notationacronyms", "\\end{document}"]);
+    for _ in 0..2 {
+        run("pdflatex", &latex, &lists).unwrap_or_else(|log| panic!("pdflatex fails with the lists:\n{log}"));
+    }
+
     // A layout with a running head and foot: the title, the authors, the section, the pages.
     let mut headed = Paper::sample(2);
     headed.meta.title = "Waves & tanks".into();

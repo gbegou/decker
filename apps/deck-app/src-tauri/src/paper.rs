@@ -718,6 +718,15 @@ impl PaperState {
                     "paragraph" => BlockKind::Paragraph(Paragraph::plain("")),
                     "equation" => BlockKind::Equation { source: String::new(), numbered: true, label: String::new() },
                     "raw" => BlockKind::Raw { typst: String::new(), latex: String::new() },
+                    // The lists of the notations: the same block for every writer.
+                    "nomenclature" => BlockKind::Raw {
+                        typst: deck_core::paper::NOMENCLATURE_TYPST.into(),
+                        latex: deck_core::paper::NOMENCLATURE_LATEX.into(),
+                    },
+                    "acronyms" => BlockKind::Raw {
+                        typst: deck_core::paper::ACRONYMS_TYPST.into(),
+                        latex: deck_core::paper::ACRONYMS_LATEX.into(),
+                    },
                     "table" => {
                         let cell = |t: &str| vec![Run::plain(t)];
                         BlockKind::Table {

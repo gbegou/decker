@@ -124,7 +124,7 @@ export type Op =
   | { op: "kind"; blocks: number[]; kind: Kind }
   | { op: "indent"; blocks: number[]; deeper: boolean }
   | { op: "style"; from: Pos; to: Pos; change: StyleChange }
-  | { op: "insert"; after: number | null; what: "paragraph" | "equation" | "table" | "raw" | "figure" | "drawing"; path?: string | null }
+  | { op: "insert"; after: number | null; what: "paragraph" | "equation" | "table" | "raw" | "figure" | "drawing" | "nomenclature" | "acronyms"; path?: string | null }
   | { op: "remove"; block: number }
   | { op: "move"; block: number; up: boolean }
   | { op: "label"; block: number; label: string }

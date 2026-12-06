@@ -132,6 +132,8 @@ struct Writer<'a> {
     dir: &'a Path,
     words: Words,
     notations: Option<NotationSet>,
+    /// The language of the notations' texts (the document's unless it says another).
+    notation_language: String,
     bibliography: Option<BibFile>,
     /// Citations by author and year, instead of numbers.
     author_year: bool,
@@ -208,11 +210,12 @@ pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxEx
 impl<'a> Writer<'a> {
     fn new(paper: &'a Paper, dir: &'a Path) -> Self {
         let mut warnings = vec![];
-        let notations = match crate::paper_latex::read_notations(paper, dir) {
-            Ok(found) => found.map(|(set, _)| set),
+        let (notations, notation_language) = match crate::paper_latex::read_notations(paper, dir) {
+            Ok(Some((set, language))) => (Some(set), language),
+            Ok(None) => (None, String::new()),
             Err(e) => {
                 warnings.push(format!("notations: {e}: their names stay as text"));
-                None
+                (None, String::new())
             }
         };
         let mut author_year = false;
@@ -238,6 +241,7 @@ impl<'a> Writer<'a> {
             dir,
             words: words(&paper.meta.language),
             notations,
+            notation_language,
             bibliography,
             author_year,
             cited: vec![],
@@ -495,7 +499,7 @@ impl<'a> Writer<'a> {
                 self.notations.as_ref().and_then(|set| set.acronyms.iter().find(|a| a.name == name)).cloned()
             {
                 let set = self.notations.as_ref().unwrap();
-                let (language, default) = (self.paper.meta.language.as_str(), set.default_language().to_string());
+                let (language, default) = (self.notation_language.as_str(), set.default_language().to_string());
                 let form = |t: &deck_core::notations::Translated| {
                     t.resolve(language, &default).map(|r| r.typst.clone()).unwrap_or_default()
                 };
@@ -864,9 +868,10 @@ impl<'a> Writer<'a> {
                         out += &caption;
                     }
                 }
-                BlockKind::Raw { .. } => {
-                    self.warn("a block of Typst markup is left out: Word has nothing to read it".into());
-                }
+                BlockKind::Raw { typst, .. } => match deck_core::paper::notation_list(typst) {
+                    Some((notations, title)) => out += &self.notation_list(notations, title),
+                    None => self.warn("a block of Typst markup is left out: Word has nothing to read it".into()),
+                },
             }
         }
         if table_last {
@@ -939,6 +944,68 @@ impl<'a> Writer<'a> {
             let content = self.bookmark(&cite_bookmark(key), &content);
             out += &Self::paragraph("Bibliography", "", &content);
         }
+        out
+    }
+
+    /// The list of the notations (symbol, description, units) or of the
+    /// acronyms (short and long forms), by group, under its title: a
+    /// table without borders, as the page shows it.
+    fn notation_list(&mut self, notations: bool, title: Option<String>) -> String {
+        let Some(set) = self.notations.clone() else {
+            self.warn("a list of notations is left out: the document has no notations".into());
+            return String::new();
+        };
+        let (language, default) = (self.notation_language.clone(), set.default_language().to_string());
+        let text = |t: &deck_core::notations::Translated| {
+            t.resolve(&language, &default).map(|r| r.typst.clone()).unwrap_or_default()
+        };
+        let mut out = String::new();
+        let title = title.unwrap_or_else(|| if notations { "Nomenclature" } else { "Acronyms" }.into());
+        if !title.trim().is_empty() {
+            let extra = "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"0\"/></w:numPr>";
+            let content = self.inline(title.trim(), "");
+            out += &Self::paragraph("Heading1", extra, &content);
+        }
+        let cell = |content: &str, span: usize| {
+            let span = if span > 1 { format!("<w:gridSpan w:val=\"{span}\"/>") } else { String::new() };
+            format!(
+                "<w:tc><w:tcPr><w:tcW w:w=\"0\" w:type=\"auto\"/>{span}</w:tcPr>{}</w:tc>",
+                Self::paragraph("TableText", "", content)
+            )
+        };
+        let mut rows = String::new();
+        for section in set.list(notations) {
+            let heading = section.title.map(&text).unwrap_or_default();
+            if !heading.trim().is_empty() {
+                let style = if section.depth == 0 { "<w:b/>" } else { "<w:i/>" };
+                let content = self.inline(heading.trim(), style);
+                rows += &format!("<w:tr>{}</w:tr>", cell(&content, 3));
+            }
+            for n in section.notations {
+                let mut call = flat_name(&n.name);
+                if n.arguments > 0 {
+                    call = format!("{call}({})", vec!["dot.c"; n.arguments as usize].join(", "));
+                }
+                let symbol = self.math(&call, false);
+                let description = self.inline(text(&n.description).trim(), "");
+                let units = self.inline(n.units.typst.trim(), "");
+                rows += &format!("<w:tr>{}{}{}</w:tr>", cell(&symbol, 1), cell(&description, 1), cell(&units, 1));
+            }
+            for a in section.acronyms {
+                let short = self.inline(text(&a.short).trim(), "");
+                let (long, about) = (text(&a.long), text(&a.description));
+                let long = if about.trim().is_empty() { long } else { format!("{}: {}", long.trim(), about.trim()) };
+                let long = self.inline(long.trim(), "");
+                rows += &format!("<w:tr>{}{}</w:tr>", cell(&short, 1), cell(&long, 2));
+            }
+        }
+        if rows.is_empty() {
+            return out;
+        }
+        out += "<w:tbl><w:tblPr><w:tblW w:w=\"5000\" w:type=\"pct\"/><w:tblCellMar><w:left w:w=\"0\" w:type=\"dxa\"/><w:right w:w=\"240\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w=\"1400\"/><w:gridCol w:w=\"6000\"/><w:gridCol w:w=\"1400\"/></w:tblGrid>";
+        out += &rows;
+        out += "</w:tbl>";
+        out += Self::SPACER;
         out
     }
 

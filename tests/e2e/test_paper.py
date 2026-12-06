@@ -258,9 +258,8 @@ class Writing(PaperTest):
         time.sleep(0.8)
         self.assertTrue(p.blocks()[last]["appendix"])
         self.assertEqual(p.view()["errors"], [])
-        # A subsection does not offer it.
-        sub = next(i for i, b in enumerate(p.blocks()) if b["kind"] == "heading" and b["level"] == 2)
-        p.click_text(sub, 2)
+        # A paragraph does not offer it.
+        p.click_text(self.index("paragraph"), 2)
         time.sleep(0.3)
         self.assertFalse(p.s.js(check + "return !!l"))
         p.chord(CTRL, "s")
@@ -347,6 +346,17 @@ class Scholarly(PaperTest):
             p.s.js("document.querySelectorAll('.notation-list button')[arguments[0]].click()", i)
             p.settle(0.8)
         self.assertEqual(self.text(first), "$speed$@cfd" + before)
+        self.assertEqual(p.view()["errors"], [])
+        # The lists of the notations, one after the other from the block of the caret, typeset on the page.
+        count = len(p.blocks())
+        p.button("Symbols")
+        p.settle(0.8)
+        p.button("Acronyms")
+        p.settle(0.8)
+        blocks = p.blocks()
+        self.assertEqual(len(blocks), count + 2)
+        self.assertEqual([b["source"] for b in blocks[first + 1:first + 3]],
+                         ["#notation-nomenclature()", "#notation-acronyms()"])
         self.assertEqual(p.view()["errors"], [])
         # The manager opens on the document's notations.
         p.button("Manage notations…")
