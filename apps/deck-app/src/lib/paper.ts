@@ -257,7 +257,7 @@ export const paper = {
   /** Opens the document of a recovery copy (`open`), or deletes the copy. */
   recover: (key: string, open: boolean) => invoke<PaperView | null>("paper_recover", { key, open }),
   /** `pdf`, `docx` and `markdown` write a file, `latex` and `typst` a folder; returns warnings. */
-  export: (kind: "pdf" | "latex" | "typst" | "docx" | "markdown", path: string) => invoke<string[]>("paper_export", { kind, path }),
+  export: (kind: "pdf" | "latex" | "typst" | "docx" | "markdown" | "pandoc", path: string) => invoke<string[]>("paper_export", { kind, path }),
   /** Typesets the document with the LaTeX of the computer; takes seconds. */
   latexPreview: () => invoke<LatexPreview>("paper_latex_preview"),
   bibInfo: () => invoke<BibInfo>("paper_bib_info"),

@@ -279,6 +279,10 @@ class Writing(PaperTest):
         main = (self.dir / "latex" / "main.tex").read_text()
         self.assertIn("\\begin{document}", main)
         self.assertIn("\\linenumbers", main)
+        p.s.call("paper_export", {"kind": "pandoc", "path": str(self.dir / "pandoc")})
+        md = (self.dir / "pandoc" / "paper.md").read_text()
+        self.assertTrue(md.startswith("---\n"))
+        self.assertIn("$$", md)
 
     def test_a_table_of_contents_from_the_toolbar(self):
         p = self.p

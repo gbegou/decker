@@ -1836,6 +1836,7 @@ impl PaperState {
             }
             "latex" => Ok(deck_convert::paper_latex::export_latex(paper, &self.dir(), out)?.warnings),
             "docx" => Ok(deck_convert::paper_docx::export_docx(paper, &self.dir(), out)?.warnings),
+            "pandoc" => Ok(deck_convert::paper_pandoc::export_pandoc(paper, &self.dir(), out)?.warnings),
             "typst" => {
                 engine.export_paper_project(paper, out).map_err(err)?;
                 Ok(vec![])

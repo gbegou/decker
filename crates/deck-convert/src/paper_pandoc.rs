@@ -1,0 +1,747 @@
+//! A written document as pandoc's Markdown: a folder with `paper.md`, its
+//! pictures and its bibliography, which pandoc turns into HTML, EPUB, ODT,
+//! Word, LaTeX and the rest, and other Markdown tools read.
+//!
+//! Formulas are LaTeX between dollars, the notations `\newcommand`s pandoc
+//! expands; citations are `[@key]`, read by pandoc's citeproc from the
+//! bibliography named in the metadata; references to labelled blocks are
+//! `@fig:tank`, numbered by the pandoc-crossref filter (`{#fig:tank}`,
+//! `{#tab:…}`, `{#eq:…}`, `{#sec:…}` mark the blocks). What only LaTeX or
+//! only Typst prints is kept as raw blocks for that output.
+
+use std::collections::{HashMap, HashSet};
+use std::fmt::Write;
+use std::path::{Component, Path};
+
+use deck_core::model::{Run, Script};
+use deck_core::notations::{flat_name, LatexTarget, NotationSet};
+use deck_core::paper::{is_page_break, links, notes, BlockKind, Linked, Paper};
+
+use crate::paper_latex::text::{equation_rows, inline_math, typst_names};
+
+/// The Markdown file of the folder.
+pub const MAIN_FILE: &str = "paper.md";
+
+/// What the export wrote, and what it could not carry.
+#[derive(Debug, Default)]
+pub struct PandocExport {
+    pub files: Vec<String>,
+    pub warnings: Vec<String>,
+}
+
+/// What the text refers to besides itself.
+#[derive(Default)]
+pub struct Sources {
+    /// The bibliography's file in the output folder.
+    pub bibliography: Option<String>,
+    pub bib_keys: Vec<String>,
+    /// The notations, in the language of the texts.
+    pub notations: Option<(NotationSet, String)>,
+    /// For a figure's `src`, its file in the output folder, or why there
+    /// is none.
+    pub figures: HashMap<String, Result<String, String>>,
+}
+
+/// Writes the folder: `paper.md`, the bibliography, the pictures.
+pub fn export_pandoc(paper: &Paper, paper_dir: &Path, out_dir: &Path) -> Result<PandocExport, String> {
+    let write = |name: &str, bytes: &[u8]| -> Result<(), String> {
+        let path = out_dir.join(name);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+        }
+        std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))
+    };
+    std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
+    let mut export = PandocExport { files: vec![MAIN_FILE.to_string()], warnings: vec![] };
+    let mut sources = Sources::default();
+
+    if let Some(bib) = &paper.bibliography {
+        match std::fs::read_to_string(paper_dir.join("typst").join(&bib.file)) {
+            Err(e) => export.warnings.push(format!("bibliography {}: {e}: its citations stay as keys", bib.file)),
+            Ok(text) => {
+                sources.bib_keys = deck_core::cite::bib_keys(&text);
+                let name = Path::new(&bib.file).file_name().unwrap_or_default().to_string_lossy().into_owned();
+                write(&name, text.as_bytes())?;
+                export.files.push(name.clone());
+                sources.bibliography = Some(name);
+            }
+        }
+    }
+    match crate::paper_latex::read_notations(paper, paper_dir) {
+        Err(e) => export.warnings.push(format!("notations: {e}: not exported")),
+        Ok(None) => {}
+        Ok(Some((set, language))) => sources.notations = Some((set, language)),
+    }
+    let mut pictures = Pictures {
+        paper,
+        paper_dir,
+        out_dir,
+        #[cfg(feature = "typst")]
+        engine: None,
+    };
+    for block in &paper.blocks {
+        if let BlockKind::Figure { src, .. } = &block.kind {
+            if !sources.figures.contains_key(src) {
+                let file = pictures.file(src);
+                if let Ok(name) = &file {
+                    export.files.push(name.clone());
+                }
+                sources.figures.insert(src.clone(), file);
+            }
+        }
+    }
+    let (text, warnings) = markdown(paper, &sources);
+    export.warnings.extend(warnings);
+    write(MAIN_FILE, text.as_bytes())?;
+    Ok(export)
+}
+
+/// The text of `paper.md`.
+pub fn markdown(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
+    let mut writer = Writer {
+        paper,
+        sources,
+        labels: paper.blocks.iter().map(|b| b.label()).filter(|l| !l.is_empty()).collect(),
+        warnings: vec![],
+        expanded: HashSet::new(),
+        once: HashSet::new(),
+    };
+    let mut out = writer.metadata();
+    out += &writer.macros();
+    out += &writer.body();
+    (out, writer.warnings)
+}
+
+struct Writer<'a> {
+    paper: &'a Paper,
+    sources: &'a Sources,
+    labels: HashSet<&'a str>,
+    warnings: Vec<String>,
+    /// The acronyms already written in full.
+    expanded: HashSet<String>,
+    /// The warnings given once.
+    once: HashSet<&'static str>,
+}
+
+impl Writer<'_> {
+    fn warn_once(&mut self, key: &'static str, warning: &str) {
+        if self.once.insert(key) {
+            self.warnings.push(warning.to_string());
+        }
+    }
+
+    // ----- the metadata -----
+
+    /// The YAML block: title, authors, date, abstract, keywords, language,
+    /// bibliography.
+    fn metadata(&mut self) -> String {
+        let meta = &self.paper.meta;
+        let mut out = String::from("---\n");
+        let block = |out: &mut String, indent: &str, key: &str, text: &str| {
+            let _ = writeln!(out, "{indent}{key}: |");
+            for line in text.lines() {
+                let _ = writeln!(out, "{indent}  {line}");
+            }
+        };
+        if !meta.title.trim().is_empty() {
+            let title = self.inline(&meta.title);
+            block(&mut out, "", "title", &title);
+        }
+        if !meta.authors.is_empty() {
+            out += "author:\n";
+            for author in &meta.authors {
+                let _ = writeln!(out, "  - name: {}", yaml_string(&author.name));
+                let affiliations: Vec<&str> =
+                    author.affiliations.iter().filter_map(|i| meta.affiliations.get(*i)).map(String::as_str).collect();
+                if !affiliations.is_empty() {
+                    out += "    affiliation:\n";
+                    for a in affiliations {
+                        let _ = writeln!(out, "      - {}", yaml_string(a));
+                    }
+                }
+                if !author.email.is_empty() {
+                    let _ = writeln!(out, "    email: {}", yaml_string(&author.email));
+                }
+                if author.corresponding {
+                    out += "    corresponding: true\n";
+                }
+            }
+        }
+        if !meta.date.trim().is_empty() {
+            let _ = writeln!(out, "date: {}", yaml_string(&meta.date));
+        }
+        if !meta.abstract_text.trim().is_empty() {
+            let text = self.inline(&meta.abstract_text);
+            block(&mut out, "", "abstract", &text);
+        }
+        if !meta.keywords.is_empty() {
+            let keywords: Vec<String> = meta.keywords.iter().map(|k| yaml_string(k)).collect();
+            let _ = writeln!(out, "keywords: [{}]", keywords.join(", "));
+        }
+        if !meta.language.is_empty() {
+            let _ = writeln!(out, "lang: {}", yaml_string(&meta.language));
+        }
+        if let Some(file) = &self.sources.bibliography {
+            let _ = writeln!(out, "bibliography: {}", yaml_string(file));
+            out += "link-citations: true\n";
+        }
+        if self.paper.layout.heading_numbers {
+            out += "numbersections: true\n";
+        }
+        out += "---\n\n";
+        out
+    }
+
+    /// The notations as `\newcommand`s: pandoc expands them in the
+    /// formulas, and keeps them for LaTeX.
+    fn macros(&mut self) -> String {
+        let Some((set, language)) = &self.sources.notations else { return String::new() };
+        let Ok(tex) = set.to_latex(language, LatexTarget::NomenclAcro, "newcommand") else { return String::new() };
+        // The styles and notations: one definition a line, after their
+        // heading and up to a blank line (the lists' commands follow).
+        let lines: Vec<String> = tex
+            .lines()
+            .skip_while(|l| *l != "% Styles and notations")
+            .skip(1)
+            .take_while(|l| !l.trim().is_empty())
+            .filter(|l| l.starts_with("\\newcommand{"))
+            .map(|l| {
+                // `\ensuremath{…}` is for text; in maths it is the body alone.
+                match l.find("{\\ensuremath{") {
+                    Some(i) if l.ends_with("}}") => format!("{}{{{}}}", &l[..i], &l[i + 13..l.len() - 2]),
+                    _ => l.to_string(),
+                }
+            })
+            .collect();
+        if lines.is_empty() {
+            String::new()
+        } else {
+            format!("{}\n\n", lines.join("\n"))
+        }
+    }
+
+    // ----- the blocks -----
+
+    fn body(&mut self) -> String {
+        let paper = self.paper;
+        let mut out = String::new();
+        let mut in_list = false;
+        let appendix = paper.appendix_start();
+        for (index, block) in paper.blocks.iter().enumerate() {
+            let item = matches!(block.kind, BlockKind::ListItem { .. });
+            if in_list && !item {
+                out.push('\n');
+            }
+            in_list = item;
+            if appendix == Some(index) {
+                out += "```{=latex}\n\\appendix\n```\n\n";
+            }
+            match &block.kind {
+                BlockKind::Heading { level, runs, numbered, label, .. } => {
+                    let mut attributes = vec![];
+                    if !label.is_empty() {
+                        attributes.push(format!("#{}", crossref_label(label, "sec")));
+                    }
+                    if !numbered {
+                        attributes.push(".unnumbered".into());
+                    }
+                    let attributes =
+                        if attributes.is_empty() { String::new() } else { format!(" {{{}}}", attributes.join(" ")) };
+                    let _ = writeln!(
+                        out,
+                        "{} {}{attributes}\n",
+                        "#".repeat(usize::from(*level).clamp(1, 6)),
+                        self.runs(runs)
+                    );
+                }
+                BlockKind::Paragraph(p) => {
+                    let text = self.runs(&p.runs);
+                    if !text.trim().is_empty() {
+                        let _ = writeln!(out, "{text}\n");
+                    }
+                }
+                BlockKind::ListItem { level, ordered, runs } => {
+                    let marker = if *ordered { "1." } else { "-" };
+                    let text = self.runs(runs).replace('\n', &format!("\n{}", "    ".repeat(usize::from(*level) + 1)));
+                    let _ = writeln!(out, "{}{marker} {text}", "    ".repeat(usize::from(*level)));
+                }
+                BlockKind::Equation { source, label, .. } => {
+                    let latex = self.equation(source);
+                    let label =
+                        if label.is_empty() { String::new() } else { format!(" {{#{}}}", crossref_label(label, "eq")) };
+                    let _ = writeln!(out, "$${latex}$${label}\n");
+                }
+                BlockKind::Figure { src, caption, label, width } => {
+                    let caption = self.runs(caption);
+                    match self.sources.figures.get(src) {
+                        Some(Ok(file)) => {
+                            let mut attributes = vec![];
+                            if !label.is_empty() {
+                                attributes.push(format!("#{}", crossref_label(label, "fig")));
+                            }
+                            if let Some(w) = width {
+                                attributes.push(format!("width={}%", (w * 100.0).round()));
+                            }
+                            let attributes = if attributes.is_empty() {
+                                String::new()
+                            } else {
+                                format!("{{{}}}", attributes.join(" "))
+                            };
+                            let _ = writeln!(out, "![{caption}]({}){attributes}\n", file.replace(' ', "%20"));
+                        }
+                        other => {
+                            let why = match other {
+                                Some(Err(e)) => e.clone(),
+                                _ => "its file is not known".into(),
+                            };
+                            self.warnings.push(format!("figure {src}: {why}: its caption is written alone"));
+                            if !caption.trim().is_empty() {
+                                let _ = writeln!(out, "{caption}\n");
+                            }
+                        }
+                    }
+                }
+                BlockKind::Table { rows, header, caption, label } => out += &self.table(rows, *header, caption, label),
+                BlockKind::Raw { typst, latex } => {
+                    if is_page_break(typst) {
+                        out += "```{=latex}\n\\newpage\n```\n\n";
+                        continue;
+                    }
+                    if deck_core::paper::notation_list(typst).is_some() {
+                        self.warn_once("lists", "the lists of notations and acronyms are not exported to Markdown");
+                        continue;
+                    }
+                    if !latex.trim().is_empty() {
+                        let _ = writeln!(out, "```{{=latex}}\n{}\n```\n", latex.trim_end());
+                    }
+                    if !typst.trim().is_empty() {
+                        let _ = writeln!(out, "```{{=typst}}\n{}\n```\n", typst.trim_end());
+                    }
+                }
+            }
+        }
+        while out.ends_with("\n\n") {
+            out.pop();
+        }
+        out
+    }
+
+    /// A pipe table, its caption after it.
+    fn table(&mut self, rows: &[Vec<Vec<Run>>], header: bool, caption: &[Run], label: &str) -> String {
+        let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
+        if columns == 0 {
+            return String::new();
+        }
+        let line = |cells: Vec<String>| format!("| {} |\n", cells.join(" | "));
+        let mut cells: Vec<Vec<String>> = rows
+            .iter()
+            .map(|row| {
+                (0..columns)
+                    .map(|c| {
+                        row.get(c)
+                            .map(|cell| self.runs(cell).replace('|', "\\|").replace('\n', " "))
+                            .unwrap_or_default()
+                    })
+                    .collect()
+            })
+            .collect();
+        let head = if header && !cells.is_empty() { cells.remove(0) } else { vec![String::new(); columns] };
+        let mut out = line(head);
+        out += &line(vec!["---".into(); columns]);
+        for row in cells {
+            out += &line(row);
+        }
+        let caption = self.runs(caption);
+        if !caption.trim().is_empty() || !label.is_empty() {
+            let label =
+                if label.is_empty() { String::new() } else { format!(" {{#{}}}", crossref_label(label, "tab")) };
+            let _ = write!(out, "\n: {caption}{label}\n");
+        }
+        out.push('\n');
+        out
+    }
+
+    /// A display formula as LaTeX: lines in `aligned` or `gathered`.
+    fn equation(&mut self, source: &str) -> String {
+        let rows = equation_rows(source);
+        if let [row] = rows.as_slice() {
+            if let [cell] = row.as_slice() {
+                return self.math(cell);
+            }
+        }
+        let environment = if rows.iter().any(|r| r.len() > 1) { "aligned" } else { "gathered" };
+        let lines: Vec<String> = rows
+            .iter()
+            .map(|row| {
+                let cells: Vec<String> =
+                    row.iter().map(|c| if c.is_empty() { String::new() } else { self.math(c) }).collect();
+                cells.join(" & ").trim().to_string()
+            })
+            .collect();
+        format!("\\begin{{{environment}}}\n{}\n\\end{{{environment}}}", lines.join(" \\\\\n"))
+    }
+
+    /// A formula in Typst syntax as LaTeX.
+    fn math(&mut self, source: &str) -> String {
+        let notations = self.sources.notations.as_ref().map(|(set, _)| set);
+        let arguments = |name: &str| {
+            let found = notations?.notations.iter().find(|n| n.name == name)?;
+            Some(found.arguments as usize)
+        };
+        match crate::typst_math::convert(source, &arguments) {
+            Ok(converted) => converted.latex.replace('\n', " "),
+            Err(e) => {
+                self.warnings.push(format!("formula {source}: {e}: kept as it is"));
+                format!("\\text{{{}}}", source.replace(['{', '}'], ""))
+            }
+        }
+    }
+
+    // ----- the text -----
+
+    /// Styled runs.
+    fn runs(&mut self, runs: &[Run]) -> String {
+        let mut out = String::new();
+        for run in runs {
+            if run.math {
+                let _ = write!(out, "${}$", self.math(&run.text));
+                continue;
+            }
+            let mut body = self.inline(&run.text);
+            if body.is_empty() {
+                continue;
+            }
+            if run.smallcaps {
+                body = wrap(&body, "[", "]{.smallcaps}");
+            }
+            match run.script {
+                // Spaces end a superscript: they are escaped inside.
+                Script::Super => body = wrap(&body.replace(' ', "\\ "), "^", "^"),
+                Script::Sub => body = wrap(&body.replace(' ', "\\ "), "~", "~"),
+                Script::Normal => {}
+            }
+            if run.underline {
+                body = wrap(&body, "[", "]{.underline}");
+            }
+            if run.strike {
+                body = wrap(&body, "~~", "~~");
+            }
+            if run.italic {
+                body = wrap(&body, "*", "*");
+            }
+            if run.bold {
+                body = wrap(&body, "**", "**");
+            }
+            out += &body;
+        }
+        out
+    }
+
+    /// Text with its formulas, footnotes, links, references, citations and
+    /// acronyms.
+    fn inline(&mut self, text: &str) -> String {
+        let mut out = String::new();
+        for (note, piece) in notes(text) {
+            if note {
+                let inner = self.inline(&piece[2..piece.len() - 1]);
+                let _ = write!(out, "^[{inner}]");
+                continue;
+            }
+            for (math, part) in inline_math(piece) {
+                if math {
+                    let _ = write!(out, "${}$", self.math(&typst_names(part)));
+                    continue;
+                }
+                for linked in links(part) {
+                    match linked {
+                        Linked::Text(t) => out += &self.references(t),
+                        Linked::Link { label, url, .. } => {
+                            let target = deck_core::paper::link_target(url);
+                            match label {
+                                Some(label) => {
+                                    let _ = write!(out, "[{}]({})", escape(label), target.replace(' ', "%20"));
+                                }
+                                None => {
+                                    let _ = write!(out, "<{target}>");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    fn is_acronym(&self, name: &str) -> bool {
+        self.sources.notations.as_ref().is_some_and(|(set, _)| set.acronyms.iter().any(|a| a.name == name))
+    }
+
+    /// Text without formulas: `@` names as pandoc reads them.
+    fn references(&mut self, text: &str) -> String {
+        let cites = |k: &str| self.sources.bib_keys.iter().any(|b| b == k);
+        let known = |k: &str| self.labels.contains(k) || cites(k) || self.is_acronym(k);
+        let mut spans: Vec<(usize, usize, String)> = deck_core::cite::citations(text, &known)
+            .into_iter()
+            .map(|(start, end, key)| (start, end, key.to_string()))
+            .collect();
+        // `@{name}`: an acronym or a notation.
+        let mut from = 0;
+        while let Some(i) = text[from..].find("@{") {
+            let start = from + i;
+            from = start + 2;
+            let Some(len) = text[from..].find('}') else { break };
+            let name = text[from..from + len].to_string();
+            from += len + 1;
+            spans.push((start, from, name));
+        }
+        spans.sort_by_key(|s| s.0);
+
+        let mut out = String::new();
+        let mut at = 0;
+        let mut i = 0;
+        while i < spans.len() {
+            let (start, end, name) = spans[i].clone();
+            i += 1;
+            if start < at {
+                continue;
+            }
+            out += &escape(&text[at..start]);
+            at = end;
+            if self.labels.contains(name.as_str()) {
+                let kind = self.paper.blocks.iter().find(|b| b.label() == name).map(|b| match b.kind {
+                    BlockKind::Figure { .. } => "fig",
+                    BlockKind::Table { .. } => "tab",
+                    BlockKind::Equation { .. } => "eq",
+                    _ => "sec",
+                });
+                let _ = write!(out, "@{}", crossref_label(&name, kind.unwrap_or("sec")));
+            } else if cites(&name) {
+                // Citations that follow each other are one.
+                let mut keys = vec![format!("@{name}")];
+                while let Some((next_start, next_end, next)) = spans.get(i).cloned() {
+                    let gap = &text[at..next_start.max(at)];
+                    if !cites(&next) || self.labels.contains(next.as_str()) || !gap.chars().all(char::is_whitespace) {
+                        break;
+                    }
+                    keys.push(format!("@{next}"));
+                    at = next_end;
+                    i += 1;
+                }
+                let _ = write!(out, "[{}]", keys.join("; "));
+            } else if self.is_acronym(&name) {
+                let (set, language) = self.sources.notations.as_ref().expect("acronyms come with notations");
+                let acronym = set.acronyms.iter().find(|a| a.name == name).expect("a known acronym").clone();
+                let default = set.default_language().to_string();
+                let form = |t: &deck_core::notations::Translated| {
+                    t.resolve(language, &default).map(|r| r.typst.clone()).unwrap_or_default()
+                };
+                let (short, long) = (form(&acronym.short), form(&acronym.long));
+                let shown = if !acronym.abbreviation && !long.is_empty() && self.expanded.insert(name.clone()) {
+                    format!("{long} ({short})")
+                } else {
+                    short
+                };
+                out += &self.inline(&shown);
+            } else {
+                // A notation in the text: its symbol.
+                let _ = write!(out, "$\\{}$", flat_name(&name));
+            }
+        }
+        out += &escape(&text[at..]);
+        out
+    }
+}
+
+/// A label as pandoc-crossref reads it: `fig:`, `tab:`, `eq:` or `sec:`
+/// before it, as decker's labels usually have.
+fn crossref_label(label: &str, prefix: &str) -> String {
+    if label.starts_with(&format!("{prefix}:")) {
+        label.to_string()
+    } else {
+        format!("{prefix}:{label}")
+    }
+}
+
+/// Marks around text, its spaces at the ends left outside them.
+fn wrap(body: &str, open: &str, close: &str) -> String {
+    let trimmed = body.trim_start();
+    let lead = &body[..body.len() - trimmed.len()];
+    let inner = trimmed.trim_end();
+    let tail = &trimmed[inner.len()..];
+    if inner.is_empty() {
+        return body.to_string();
+    }
+    format!("{lead}{open}{inner}{close}{tail}")
+}
+
+/// Plain text, what Markdown would read as markup escaped.
+fn escape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '\\' | '*' | '_' | '`' | '[' | ']' | '<' | '>' | '#' | '~' | '^' | '$' | '@' | '|' => {
+                out.push('\\');
+                out.push(c);
+            }
+            '\n' => out.push_str("\\\n"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// A string as YAML writes it in double quotes.
+fn yaml_string(text: &str) -> String {
+    format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+/// The files of the figures: pictures copied, decker drawings and Typst
+/// figures drawn as SVG.
+struct Pictures<'a> {
+    #[cfg_attr(not(feature = "typst"), allow(dead_code))]
+    paper: &'a Paper,
+    paper_dir: &'a Path,
+    out_dir: &'a Path,
+    #[cfg(feature = "typst")]
+    engine: Option<deck_typst::Engine>,
+}
+
+impl Pictures<'_> {
+    fn file(&mut self, src: &str) -> Result<String, String> {
+        let relative = Path::new(src);
+        if src.is_empty() || !relative.components().all(|c| matches!(c, Component::Normal(_))) {
+            return Err("its file is not in the document's folder".into());
+        }
+        let source = self.paper_dir.join(relative);
+        if !source.is_file() {
+            return Err("its file is missing".into());
+        }
+        let lower = src.to_lowercase();
+        let copy = |target: &str| -> Result<(), String> {
+            let path = self.out_dir.join(target);
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+            }
+            std::fs::copy(&source, &path).map(|_| ()).map_err(|e| format!("{src}: {e}"))
+        };
+        let extension = lower.rsplit_once('.').map(|(_, e)| e).unwrap_or("");
+        match extension {
+            "png" | "jpg" | "jpeg" | "gif" | "svg" | "webp" | "pdf" => {
+                copy(src)?;
+                Ok(src.replace('\\', "/"))
+            }
+            "typ" | "json" if extension == "typ" || lower.ends_with(".fig.json") => {
+                let stem = src.strip_suffix(".fig.json").or_else(|| src.strip_suffix(".typ")).unwrap_or(src);
+                let target = format!("{stem}{}.svg", if extension == "typ" { "-typ" } else { "-drawing" });
+                let text = std::fs::read_to_string(&source).map_err(|e| e.to_string())?;
+                let svg = self.drawn(extension, &text)?;
+                let path = self.out_dir.join(&target);
+                if let Some(parent) = path.parent() {
+                    std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+                }
+                std::fs::write(&path, svg).map_err(|e| format!("{}: {e}", path.display()))?;
+                Ok(target.replace('\\', "/"))
+            }
+            other => Err(format!("a .{other} file is not a picture")),
+        }
+    }
+
+    #[cfg(not(feature = "typst"))]
+    fn drawn(&mut self, _extension: &str, _text: &str) -> Result<String, String> {
+        Err("this build cannot draw decker drawings and Typst figures (deck-convert's typst feature does)".into())
+    }
+
+    /// A decker drawing or a Typst figure as SVG.
+    #[cfg(feature = "typst")]
+    fn drawn(&mut self, extension: &str, text: &str) -> Result<String, String> {
+        let layout = &self.paper.layout;
+        let engine = self.engine.get_or_insert_with(|| deck_typst::Engine::for_deck(self.paper_dir));
+        if extension == "json" {
+            let dir = self.paper_dir;
+            return engine.drawing_svg(self.paper, text, |name| std::fs::read(dir.join(name)).ok());
+        }
+        let defaults = deck_core::TextDefaults { font: layout.font.clone(), size: Some(layout.size), color: None };
+        let width = (layout.width - layout.margins.left - layout.margins.right).max(72.0);
+        let image = engine
+            .render_figure(&self.paper.math_preamble, text, width, &defaults)
+            .map_err(|e| format!("Typst cannot typeset it ({e})"))?;
+        Ok(format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{}</svg>"#,
+            image.content,
+            w = image.width,
+            h = image.height
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::paper_latex::tests::{everything, folders};
+
+    #[test]
+    fn everything_as_pandoc_markdown() {
+        let (dir, out) = folders("pandoc");
+        let mut paper = everything("");
+        paper.notations = Some(deck_core::notations::NotationUse::default());
+        let export = export_pandoc(&paper, &dir, &out).unwrap();
+        let md = std::fs::read_to_string(out.join(MAIN_FILE)).unwrap();
+        for expected in [
+            "title: |\n  Costs & benefits of 100% wave\\_tanks\n",
+            "  - name: \"Jean-Pierre O'Neil\"\n    affiliation:\n      - \"Waves & Tanks Lab, Somewhere\"",
+            "abstract: |\n  We test everything, with $x^2$ and [@smith2020], at 50% cost.",
+            "bibliography: \"refs.bib\"",
+            "# Introduction {#sec:intro}\n",
+            "See @sec:intro, @eq:energy, @fig:tank and @tab:data; cited in [@smith2020; @doe:book-1].",
+            "- first\n    1. sub one\n    1. sub two\n- second\n1. numbered\n        - deep\n",
+            "$$E = m c^2$$ {#eq:energy}",
+            "\\begin{aligned}",
+            "![The tank, 50% full.](assets/tank.png){#fig:tank width=80%}",
+            "| Name\\_1 | Share |\n| --- | --- |\n| A&B | 50% |\n| alone |  |\n\n: Data & more. {#tab:data}",
+            "```{=latex}\n\\newpage\n```",
+            "```{=typst}\n#circle(radius: 1cm)\n```",
+            "# Acknowledgements {.unnumbered}",
+        ] {
+            assert!(md.contains(expected), "{expected}\n---\n{md}");
+        }
+        assert!(out.join("refs.bib").is_file() && out.join("assets/tank.png").is_file());
+        assert!(export.warnings.iter().any(|w| w.contains("missing.png")), "{:?}", export.warnings);
+        if cfg!(feature = "typst") {
+            assert!(out.join("figures/drawing-drawing.svg").is_file() && out.join("figures/sketch-typ.svg").is_file());
+        }
+        // pandoc reads it, when it is installed.
+        for to in ["html", "latex"] {
+            let Ok(run) = std::process::Command::new("pandoc")
+                .current_dir(&out)
+                .args([MAIN_FILE, "--citeproc", "-s", "-t", to, "-o", &format!("out.{to}")])
+                .output()
+            else {
+                return;
+            };
+            assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+        }
+        let html = std::fs::read_to_string(out.join("out.html")).unwrap();
+        assert!(html.contains("<strong>bold</strong>") && html.contains("Smith"), "{html}");
+    }
+
+    #[test]
+    fn character_styles_are_pandoc_s() {
+        let paper = crate::paper_latex::tests::character_styles();
+        let (md, _) = markdown(&paper, &Sources::default());
+        assert!(
+            md.trim_end()
+                .ends_with("E = mc^2^, H~2~O, [under]{.underline} and **~~struck~~** in [Small Caps]{.smallcaps}."),
+            "{md}"
+        );
+    }
+
+    #[test]
+    fn helpers() {
+        assert_eq!(wrap(" bold words ", "**", "**"), " **bold words** ");
+        assert_eq!(escape("a*b_[c]#$1 @x"), "a\\*b\\_\\[c\\]\\#\\$1 \\@x");
+        assert_eq!(crossref_label("fig:tank", "fig"), "fig:tank");
+        assert_eq!(crossref_label("intro", "sec"), "sec:intro");
+        assert_eq!(yaml_string("A \"quoted\" title"), "\"A \\\"quoted\\\" title\"");
+    }
+}

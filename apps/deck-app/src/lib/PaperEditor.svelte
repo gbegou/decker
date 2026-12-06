@@ -1097,13 +1097,14 @@
     if (!view?.path) return saveAs();
     await enqueue(async () => { status = `Saved ${await paper.save()}`; accept(await paper.view(known(), false)); });
   }
-  async function exportAs(kind: "pdf" | "latex" | "typst" | "docx" | "markdown") {
+  async function exportAs(kind: "pdf" | "latex" | "typst" | "docx" | "markdown" | "pandoc") {
     const name = view?.name || "document";
     const picked = await saveDialog(
       kind === "pdf" ? { defaultPath: `${name}.pdf`, filters: [{ name: "PDF", extensions: ["pdf"] }] }
       : kind === "docx" ? { defaultPath: `${name}.docx`, filters: [{ name: "Word", extensions: ["docx"] }] }
       : kind === "markdown" ? { defaultPath: `${name}.md`, filters: [{ name: "Markdown", extensions: ["md"] }] }
       : kind === "typst" ? { defaultPath: `${name}-typst`, title: "A folder for the Typst project (main.typ, figures, bibliography)" }
+      : kind === "pandoc" ? { defaultPath: `${name}-pandoc`, title: "A folder for pandoc (paper.md, figures, bibliography)" }
       : { defaultPath: `${name}-latex`, title: "A folder for the LaTeX project (main.tex, figures, bibliography)" },
     );
     if (!picked) return;
@@ -1212,6 +1213,7 @@
           <button role="menuitem" title="A folder with main.typ and what it reads, to compile with Typst" onclick={() => fileAction(() => exportAs("typst"))}>Export Typst…</button>
           <button role="menuitem" title="A Word file: styles, editable equations, references that follow their targets" onclick={() => fileAction(() => exportAs("docx"))}>Export Word…</button>
           <button role="menuitem" title="A copy of the document's Markdown file" onclick={() => fileAction(() => exportAs("markdown"))}>Export Markdown…</button>
+          <button role="menuitem" title="A folder for pandoc: standard Markdown with LaTeX formulas, the pictures and the bibliography, to convert to HTML, EPUB, ODT… (pandoc-crossref numbers the references)" onclick={() => fileAction(() => exportAs("pandoc"))}>Export for pandoc…</button>
           <hr />
           <button role="menuitem" title="Back to the presentations" onclick={() => fileAction(() => guarded(closeDocument))}>Close document</button>
         </div>

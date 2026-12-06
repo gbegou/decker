@@ -181,10 +181,12 @@ anywhere, and **File ▸ Export** writes:
   notations, fonts), which `typst compile main.typ` typesets exactly as decker shows it,
   and which you can go on writing in Typst;
 - a **Word file** (see [Word export](#word-export)), to hand to someone who works in Word;
-- a copy of the **Markdown** file.
+- a copy of the **Markdown** file;
+- a **folder for pandoc** (see [Export for pandoc](#export-for-pandoc)), to reach HTML,
+  EPUB, OpenDocument and the other formats of pandoc.
 
 The same from the command line: `deck-convert paper-pdf`, `paper-latex`, `paper-typst`,
-`paper-docx`.
+`paper-docx`, `paper-pandoc`.
 
 ## Coming from LaTeX
 
@@ -591,6 +593,33 @@ center = "{page} / {pages}"
 Fonts are the ones bundled with decker (see [Text](text.md#fonts)) and those of the
 document's `fonts/` folder; a font that is not there falls back on the next of
 `font_fallback`.
+
+## Export for pandoc
+
+decker's own `paper.md` writes formulas in Typst, which other Markdown tools do not read.
+**File ▸ Export for pandoc…** (or `deck-convert paper-pandoc report/ -o report-pandoc/`)
+writes a folder of standard [pandoc](https://pandoc.org) Markdown instead:
+
+- `paper.md`: the title block as YAML metadata (title, authors with their affiliations,
+  date, abstract, keywords, language), the text with **LaTeX formulas** (`$…$`, display
+  equations as `$$…$$`), footnotes as `^[…]`, `@key` citations, and the notations defined
+  as `\newcommand`s in the formulas' preamble;
+- labels in the syntax of [pandoc-crossref](https://github.com/lierdakil/pandoc-crossref):
+  `{#sec:…}`, `{#eq:…}`, `{#fig:…}`, `{#tab:…}`, with references as `@fig:wave`;
+- the pictures, and the drawings and Typst figures drawn as SVG;
+- the bibliography, named in the metadata for `--citeproc`.
+
+Acronyms are written long (short) the first time and short after; character styles become
+`**bold**`, `*italic*`, `~~struck~~`, `^super^`, `~sub~`, `[underlined]{.underline}` and
+`[small capitals]{.smallcaps}`; a page break is a raw LaTeX `\newpage`, and raw LaTeX or Typst
+blocks are kept as raw blocks of their format. Then, for instance:
+
+```bash
+pandoc paper.md --filter pandoc-crossref --citeproc --mathjax -s -o paper.html
+```
+
+Without pandoc-crossref, references to sections, equations, figures and tables are left
+as unresolved citations.
 
 ## Word export
 

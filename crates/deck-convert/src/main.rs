@@ -9,6 +9,7 @@
 //! deck-convert paper-pdf report/ -o report.pdf  # a written document → PDF
 //! deck-convert paper-docx report/ -o report.docx # a written document → Word
 //! deck-convert paper-typst report/ -o typst/     # a written document → a Typst project
+//! deck-convert paper-pandoc report/ -o md/       # a written document → Markdown for pandoc
 //! deck-convert paper-import article.tex -o report/ # a LaTeX document → a written document
 //! deck-convert paper-layout thesis.tex --into report/   # a LaTeX layout → a document
 //! ```
@@ -149,6 +150,15 @@ enum Command {
     PaperTypst {
         paper: PathBuf,
         /// Output folder (default: the document's name with a -typst suffix).
+        #[arg(short, long)]
+        out: Option<PathBuf>,
+    },
+    /// Write a written document (a folder with `paper.md`) as Markdown for
+    /// pandoc: LaTeX formulas, `@key` citations, pandoc-crossref labels,
+    /// the pictures and the bibliography beside it.
+    PaperPandoc {
+        paper: PathBuf,
+        /// Output folder (default: the document's name with a -pandoc suffix).
         #[arg(short, long)]
         out: Option<PathBuf>,
     },
@@ -479,6 +489,25 @@ fn main() -> Result<()> {
                 eprintln!("warning: {w}");
             }
             println!("written to {}", out.display());
+        }
+        Command::PaperPandoc { paper, out } => {
+            let stem = paper.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "paper".into());
+            let out = out.unwrap_or_else(|| paper.with_file_name(format!("{stem}-pandoc")));
+            let file = paper.join(deck_core::paper::PAPER_FILE);
+            let text = std::fs::read_to_string(&file).with_context(|| file.display().to_string())?;
+            let document = deck_core::paper::markdown::from_markdown(&text)
+                .map_err(|e| anyhow::anyhow!("{}: {e}", file.display()))?;
+            let report = deck_convert::paper_pandoc::export_pandoc(&document, &paper, &out)
+                .map_err(|e| anyhow::anyhow!("{e}"))?;
+            for w in &report.warnings {
+                eprintln!("warning: {w}");
+            }
+            println!(
+                "{} files written to {} (pandoc {} --citeproc --mathjax -s -o paper.html)",
+                report.files.len(),
+                out.display(),
+                deck_convert::paper_pandoc::MAIN_FILE
+            );
         }
         Command::PaperTypst { paper, out } => {
             #[cfg(feature = "typst")]
