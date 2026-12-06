@@ -49,6 +49,15 @@ panel on the right. That section and the next ones are lettered (A, B…, their 
 A.1, A.2…), a reference to them reads *Appendix A*, and equations numbered by section
 become (A.1). The exports follow: `\appendix` in LaTeX, lettered headings in Word.
 
+**Front matter**: a thesis or a book numbers its first pages (the title page, the abstract,
+the acknowledgements, the contents) i, ii, iii… and its main matter 1, 2, 3…. Tick *Front
+matter numbered i, ii, iii* in the Layout tab: the main matter starts at the first level 1
+heading that is numbered (give the headings of the front matter no number), on a page of its
+own, numbered 1. Tables of contents and the index show the pages so numbered. LaTeX gets
+`\pagenumbering{roman}` and `\pagenumbering{arabic}` (and the import reads them, or a book's
+`\frontmatter` and `\mainmatter`, back); Word a section for the front matter, numbered in
+roman numerals; pandoc has no such numbering, and its export says so.
+
 A click on the **caption** of a figure or a table puts the caret in it: it is typed,
 selected and styled like any text (Enter goes on in a paragraph after the block). A click
 elsewhere on a figure selects it, with its settings on the right; a caption that is still
@@ -769,6 +778,7 @@ center = "{page} / {pages}"
 | `equations_by_section` | Equations numbered (2.1), (2.2)… within level 1 sections, (A.1) in the appendices: `\counterwithin{equation}{section}` in LaTeX (read back from a preamble, as `\numberwithin` is), the number as text in Word. **Equations numbered by section** in the Layout tab |
 | `figures_by_section` | Figures and tables numbered 2.1, 2.2… within level 1 sections (panels 2.1a, tables 2.I when they are Roman), as theses and reports number them: `\counterwithin{figure}{section}` in LaTeX, the number as text in Word captions and references, `chapters: true` for pandoc-crossref (which then numbers equations so too, and the export says so when they are not). **Figures and tables numbered by section** in the Layout tab |
 | `chapters` | Level 1 headings are chapters, as theses, reports and books have them: each starts a page, under *Chapter 1* (*Chapitre 1* in French…), and references to one say *Chapter 1*. Equations, figures and tables numbered by section are numbered by chapter. `\chapter` in LaTeX, with the `report` class for an article (a journal class without chapters keeps sections, with a warning); the *Heading 1* style starts a page in Word, numbered *Chapter 1*; `documentclass: report` for pandoc. **Level 1 headings are chapters** in the Layout tab |
+| `roman_front_matter` | The pages before the main matter are numbered i, ii, iii…, and the main matter, from the first numbered level 1 heading, 1, 2, 3… on a page of its own: `numbering: "i"` then `counter(page).update(1)` in Typst (read back from a template), `\pagenumbering` in LaTeX, a section numbered in lower roman numerals in Word. **Front matter numbered i, ii, iii** in the Layout tab |
 | `[layout.latex_class]` (`name`, `options`, `preamble`) | The LaTeX class the layout stands for |
 
 Fonts are the ones bundled with decker (see [Text](text.md#fonts)) and those of the

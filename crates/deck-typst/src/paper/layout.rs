@@ -217,7 +217,7 @@ fn rules(l: &Layout) -> Vec<String> {
         }
     ));
     page.push(format!("columns: {}", l.columns.max(1)));
-    page.push(format!("numbering: {}", if l.page_numbers { "\"1\"" } else { "none" }));
+    page.push(format!("numbering: {}", page_numbering(l, l.roman_front_matter)));
     if !l.header.is_empty() {
         // Not on the first page, which has the title.
         page.push(format!(
@@ -899,6 +899,11 @@ impl<'a> Reader<'a> {
                 }
                 ("columns", Value::Num(n)) => self.set_columns(*n),
                 ("numbering", Value::None) => self.l.page_numbers = false,
+                // Roman numerals first: a front matter so numbered.
+                ("numbering", Value::Str(n)) if n == "i" || n == "I" => {
+                    self.l.page_numbers = true;
+                    self.l.roman_front_matter = true;
+                }
                 ("numbering", _) => self.l.page_numbers = true,
                 ("header", _) => self.l.header = self.running(e, "header"),
                 ("footer", _) => self.l.footer = self.running(e, "footer"),
@@ -1360,6 +1365,22 @@ fn arithmetic(op: BinOp, a: Value, b: Value) -> Value {
 /// The rules that start the appendices: the sections are counted again
 /// and lettered (`A.1` for `1.1`), a reference calls them appendices,
 /// and equations numbered by section take the letter.
+/// How the pages are numbered: `"i"` in a front matter numbered in roman
+/// numerals (when the pages show a number, or a footer that may show it).
+fn page_numbering(l: &Layout, front: bool) -> &'static str {
+    match (l.page_numbers || !l.footer.is_empty(), front) {
+        (true, true) => "\"i\"",
+        _ if l.page_numbers => "\"1\"",
+        _ => "none",
+    }
+}
+
+/// Where the main matter starts after a front matter numbered i, ii…: on a
+/// page of its own, numbered 1.
+pub(crate) fn main_matter_rules(l: &Layout) -> String {
+    format!("#set page(numbering: {})\n#counter(page).update(1)\n", page_numbering(l, false))
+}
+
 pub(crate) fn appendix_rules(l: &Layout, language: &str) -> String {
     if !l.heading_numbers {
         return String::new();
@@ -1477,6 +1498,7 @@ $ e = m c^2 $
             }),
             typst_template: None,
             chapters: true,
+            roman_front_matter: false,
         });
         all.push(Layout {
             name: "Varied: plain".into(),

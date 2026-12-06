@@ -1960,6 +1960,7 @@
       <label class="check"><input type="checkbox" checked={l.heading_numbers} onchange={(e) => setLayout({ heading_numbers: e.currentTarget.checked })} />Numbered</label>
       <label class="check"><input type="checkbox" checked={l.heading_bold} onchange={(e) => setLayout({ heading_bold: e.currentTarget.checked })} />Bold</label>
       <label class="check" title="For theses, reports and books: each level 1 heading starts a page under &quot;Chapter 1&quot; (\chapter in LaTeX, with the report class for an article)"><input type="checkbox" checked={l.chapters ?? false} onchange={(e) => setLayout({ chapters: e.currentTarget.checked })} />Level 1 headings are chapters</label>
+      <label class="check" title="For theses and books: the title page, the abstract and the contents are numbered i, ii, iii…, and the pages from the first numbered level 1 heading 1, 2, 3… (\pagenumbering in LaTeX, sections in Word)"><input type="checkbox" checked={l.roman_front_matter ?? false} onchange={(e) => setLayout({ roman_front_matter: e.currentTarget.checked })} />Front matter numbered i, ii, iii</label>
       <h3>Figures and tables</h3>
       <div class="row">
         <label title="What captions and references call a figure, as the journal asks (Fig. 1); empty: the word of the document's language">Figures are called<input placeholder="Figure" value={l.figure_name ?? ""} onchange={(e) => setLayout({ figure_name: e.currentTarget.value.trim() })} /></label>

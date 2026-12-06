@@ -213,7 +213,9 @@ fn what_is_not_there_is_reported() {
 #[test]
 fn decker_s_typst_project_comes_back() {
     let (dir, out) = crate::paper_latex::tests::folders("typst-roundtrip");
-    let paper = crate::paper_latex::tests::everything("article");
+    let mut paper = crate::paper_latex::tests::everything("article");
+    paper.layout.roman_front_matter = true;
+    paper.layout.page_numbers = true;
     deck_typst::Engine::for_deck(&dir).export_paper_project(&paper, &out).unwrap();
     let source = std::fs::read_to_string(out.join("main.typ")).unwrap();
     let back = read_typst(&source, &out).unwrap();
@@ -253,4 +255,6 @@ fn decker_s_typst_project_comes_back() {
     meta.authors[2].affiliations.clear();
     assert_eq!(back.paper.meta, meta);
     assert_eq!(back.paper.math_preamble.trim(), paper.math_preamble.trim());
+    assert!(back.paper.layout.roman_front_matter);
+    assert!(back.paper.layout.page_numbers);
 }

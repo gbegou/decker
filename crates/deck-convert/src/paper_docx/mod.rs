@@ -193,6 +193,10 @@ const FIRST_ORDERED: usize = 3;
 /// The numbering instance of the sections of the appendices (A, A.1…).
 pub(crate) const APPENDICES: usize = 1000;
 
+/// Where the main matter starts in the body, until the section of the
+/// front matter is written there.
+const MAIN_MATTER: &str = "<!--decker main matter-->";
+
 /// Writes `paper`, whose folder is `paper_dir`, as the Word file `out`.
 pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxExport, String> {
     let mut writer = Writer::new(paper, paper_dir);
@@ -202,12 +206,26 @@ pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxEx
     let layout = &paper.layout;
     // The title block spans the columns: a section of its own.
     let split = layout.columns >= 2 && !title.is_empty();
-    let section = parts::section(layout, layout.columns, !split, split);
+    // A front matter numbered i, ii…: the sections before the main matter
+    // are so numbered, the main matter's starts at 1.
+    let front = body.contains(MAIN_MATTER);
+    let numbered = |section: String, roman: bool| match (front, roman) {
+        (false, _) => section,
+        (true, true) => parts::page_numbers(&section, "<w:pgNumType w:fmt=\"lowerRoman\"/>"),
+        (true, false) => parts::page_numbers(&section, "<w:pgNumType w:fmt=\"decimal\" w:start=\"1\"/>"),
+    };
+    let section = numbered(parts::section(layout, layout.columns, !split && !front, split && !front), false);
     let mut document = String::from(parts::DOCUMENT_START);
     document += &title;
     if split {
-        let _ = write!(document, "<w:p><w:pPr>{}</w:pPr></w:p>", parts::section(layout, 1, true, false));
+        let _ =
+            write!(document, "<w:p><w:pPr>{}</w:pPr></w:p>", numbered(parts::section(layout, 1, true, false), true));
     }
+    let body = body.replacen(
+        MAIN_MATTER,
+        &format!("<w:p><w:pPr>{}</w:pPr></w:p>", numbered(parts::section(layout, layout.columns, !split, split), true)),
+        1,
+    );
     document += &body;
     document += &references;
     document += &section;
@@ -1120,9 +1138,15 @@ impl<'a> Writer<'a> {
         let mut table_last = false;
         // The block written last, and where it starts: its comments wrap it.
         let mut last: Option<(u64, usize)> = None;
+        let main_matter = paper.main_matter_start().map(|i| paper.blocks[i].id);
         for block in &paper.blocks {
             if let Some((id, from)) = last.take() {
                 self.mark_block(id, &mut out, from);
+            }
+            if main_matter == Some(block.id) {
+                // The front matter's section ends here (written once the
+                // sections are known).
+                out.push_str(MAIN_MATTER);
             }
             last = Some((block.id, out.len()));
             if !matches!(block.kind, BlockKind::ListItem { ordered: true, .. }) {

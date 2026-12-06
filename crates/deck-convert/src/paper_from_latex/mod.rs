@@ -157,8 +157,21 @@ pub fn read_latex(source: &str, dir: &Path) -> Result<LatexImport, String> {
     if reader.chapters {
         crate::latex_layout::with_chapters(&mut reader.paper.layout);
     }
+    // A front matter numbered i, ii…: `\pagenumbering{roman}`, or a book's
+    // `\frontmatter` before its `\mainmatter`.
+    let roman = text::occurrences(body, "pagenumbering")
+        .any(|at| matches!(body[at..].trim_start().get(..7), Some("{roman}" | "{Roman}")));
+    let front = text::occurrences(body, "frontmatter").next().is_some()
+        && text::occurrences(body, "mainmatter").next().is_some();
+    reader.paper.layout.roman_front_matter = roman || front;
     let body = text::without(body, title::COMMANDS);
     reader.blocks(&body);
+    // The main matter starts a page: no page break is needed before it.
+    if let Some(at) = reader.paper.layout.roman_front_matter.then(|| reader.paper.main_matter_start()).flatten() {
+        if at > 0 && reader.paper.blocks[at - 1].kind == deck_core::paper::page_break() {
+            reader.paper.blocks.remove(at - 1);
+        }
+    }
     reader.finish(&source);
 
     Ok(LatexImport {

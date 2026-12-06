@@ -72,6 +72,14 @@ pub fn section(layout: &Layout, columns: u8, first: bool, continuous: bool) -> S
     out
 }
 
+/// A section's properties with how its pages are numbered (`<w:pgNumType…/>`).
+pub fn page_numbers(section: &str, numbering: &str) -> String {
+    match section.find("<w:cols") {
+        Some(at) => format!("{}{numbering}{}", &section[..at], &section[at..]),
+        None => section.to_string(),
+    }
+}
+
 pub fn content_types(pictures: &[Picture], comments: bool) -> String {
     let mut out = format!("{HEAD}<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>");
     let mut extensions: Vec<&str> = pictures.iter().filter_map(|p| p.name.rsplit_once('.').map(|(_, e)| e)).collect();

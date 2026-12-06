@@ -157,6 +157,11 @@ pub struct Layout {
     /// each starts a page, under "Chapter 1".
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub chapters: bool,
+    /// The pages before the main matter (the title page, the abstract, the
+    /// contents) are numbered i, ii, iii…, and the main matter from 1 again.
+    /// It starts at the first level 1 heading that is numbered.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub roman_front_matter: bool,
     /// The LaTeX class it stands for, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub latex_class: Option<LatexClass>,
@@ -230,6 +235,7 @@ impl Default for Layout {
             chapters: false,
             latex_class: None,
             typst_template: None,
+            roman_front_matter: false,
         }
     }
 }

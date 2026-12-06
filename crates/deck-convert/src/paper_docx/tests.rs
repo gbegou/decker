@@ -314,6 +314,43 @@ fn chapters_start_pages_in_word() {
     assert_eq!(kinds(&back).len(), kinds(&paper).len());
 }
 
+/// A front matter numbered i, ii…: a section of its own in lower roman
+/// numerals, the main matter's from 1; read back, the same.
+#[test]
+fn the_front_matter_is_a_section_numbered_in_roman_numerals() {
+    for columns in [1, 2] {
+        let mut paper = crate::paper_latex::tests::with_appendices("");
+        paper.layout.roman_front_matter = true;
+        paper.layout.page_numbers = true;
+        paper.layout.columns = columns;
+        paper.blocks.insert(
+            0,
+            deck_core::paper::Block {
+                id: 999,
+                kind: BlockKind::Heading {
+                    level: 1,
+                    runs: vec![deck_core::model::Run::plain("Preface")],
+                    numbered: false,
+                    label: String::new(),
+                    appendix: false,
+                },
+            },
+        );
+        let (parts, _) = exported(&paper, &format!("front-matter-{columns}"));
+        let document = text(&parts, "word/document.xml");
+        let roman = document.rfind(r#"<w:pgNumType w:fmt="lowerRoman"/>"#).expect("a roman section");
+        let preface = document.find("Preface").unwrap();
+        let main = document.find(r#"<w:pgNumType w:fmt="decimal" w:start="1"/>"#).expect("the main section");
+        assert!(preface < roman && roman < document.find("Section 1").unwrap() && main > roman, "{document}");
+        let (dir, _) = folders(&format!("docx-front-matter-read-{columns}"));
+        let file = dir.join("back.docx");
+        std::fs::write(&file, zip_parts(&parts)).unwrap();
+        let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
+        assert!(back.layout.roman_front_matter);
+        assert_eq!(back.blocks.len(), paper.blocks.len());
+    }
+}
+
 #[test]
 fn quotations_are_in_the_quote_style() {
     let paper = crate::paper_latex::tests::quotations();

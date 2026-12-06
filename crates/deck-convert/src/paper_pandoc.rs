@@ -216,6 +216,12 @@ impl Writer<'_> {
             let class = if crate::latex_layout::has_chapters(class) { class } else { "report" };
             let _ = writeln!(out, "documentclass: {class}");
         }
+        if self.paper.main_matter_start().is_some() {
+            self.warn_once(
+                "front matter",
+                "the front matter numbered i, ii… is not exported to Markdown: pandoc numbers all pages alike",
+            );
+        }
         // What the layout calls figures and tables, for pandoc-crossref.
         let layout = &self.paper.layout;
         if !layout.figure_name.trim().is_empty() {

@@ -711,6 +711,27 @@ class Writing(PaperTest):
         self.assertIn("{report}", main)
         self.assertIn("\\chapter{", main)
 
+    def test_the_front_matter_is_numbered_in_roman_numerals(self):
+        p = self.p
+        pages = len(p.view()["pages"])
+        p.button("Layout")
+        p.s.js("[...document.querySelectorAll('.panel label.check')].find(l => l.textContent.trim() === 'Front matter numbered i, ii, iii')"
+               ".querySelector('input').click(); return true")
+        p.settle(1.5)
+        view = p.view()
+        self.assertTrue(view["layout"].get("roman_front_matter"))
+        self.assertEqual(view["errors"], [])
+        # The main matter starts a page: the title is on a page of its own.
+        self.assertGreaterEqual(len(view["pages"]), pages)
+        first = next(b for b in view["blocks"] if b["kind"] == "heading" and b["level"] == 1)
+        self.assertEqual(first["geometry"]["lines"][0]["page"], 1)
+        p.chord(CTRL, "s")
+        self.assertIn("roman_front_matter = true", (self.dir / "paper.md").read_text())
+        p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
+        main = (self.dir / "latex" / "main.tex").read_text()
+        self.assertIn("\\pagenumbering{roman}", main)
+        self.assertIn("\\pagenumbering{arabic}", main)
+
     def test_a_paragraph_becomes_a_quotation(self):
         p = self.p
         para = self.index("paragraph", 1)

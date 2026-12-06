@@ -67,6 +67,12 @@ const BODY_LABEL: &str = "dkb-";
 /// The label of the box a reference is in, followed by its block and its
 /// offset there: what a reference prints does not say where it comes from.
 const REF_LABEL: &str = "dkr-";
+/// The label of an entry of a table of contents (or of a list of figures):
+/// what it shows is a copy of a heading's text (or a caption's), which is
+/// not where the caret goes.
+const ENTRY_LABEL: &str = "dko";
+/// The rule that labels them, for the editor only.
+const ENTRY_RULE: &str = "#show outline.entry: it => [#block(it) <dko>]\n";
 /// The color of a block shown as its source because it does not compile.
 const ERROR_COLOR: &str = "#b3261e";
 /// The color of a formula, a note or a name shown as its source while
@@ -214,6 +220,8 @@ struct Writer<'a> {
     raw: Option<TextPosition>,
     /// What starts the appendices; empty once written.
     appendix_rules: String,
+    /// The block where the main matter starts, numbered from 1 again.
+    main_matter: Option<(u64, String)>,
 }
 
 impl<'a> Writer<'a> {
@@ -578,6 +586,10 @@ impl<'a> Writer<'a> {
         self.unlabelled = self.duplicates.contains(&block.id);
         match &block.kind {
             BlockKind::Heading { level, runs, numbered, label, appendix } => {
+                if let Some((_, rules)) = self.main_matter.take_if(|(id, _)| *id == block.id) {
+                    // The pages are numbered 1, 2… from here on.
+                    self.out.push_str(&rules);
+                }
                 if *appendix && *level == 1 {
                     // Once: the sections are lettered from here on.
                     self.out.push_str(&std::mem::take(&mut self.appendix_rules));
@@ -1056,6 +1068,7 @@ fn build(
         unlabelled: false,
         raw,
         appendix_rules: layout::appendix_rules(&paper.layout, &paper.meta.language),
+        main_matter: paper.main_matter_start().map(|i| (paper.blocks[i].id, layout::main_matter_rules(&paper.layout))),
     };
     let meta = &paper.meta;
     let authors: String = meta.authors.iter().map(|a| format!("{}, ", string(&a.name))).collect();
@@ -1088,6 +1101,10 @@ fn build(
     if paper.blocks.iter().any(|b| matches!(&b.kind, BlockKind::Raw { typst, .. } if deck_core::paper::is_index(typst)))
     {
         w.out.push_str(&index_function(&paper.meta.language));
+    }
+
+    if paper.blocks.iter().any(|b| matches!(&b.kind, BlockKind::Raw { typst, .. } if typst.contains("outline("))) {
+        w.out.push_str(ENTRY_RULE);
     }
 
     let mut i = 0;
@@ -1134,7 +1151,8 @@ fn index_function(language: &str) -> String {
         r#"#let decker-index(title: [{title}]) = context {{
   let entries = (:)
   for m in query(<decker-index>) {{
-    let page = counter(page).at(m.location()).first()
+    let shown = m.location().page-numbering()
+    let page = numbering(if shown == none {{ "1" }} else {{ shown }}, ..counter(page).at(m.location()))
     let found = entries.at(m.value, default: ())
     if found.all(f => f.at(0) != page) {{ found.push((page, m.location())) }}
     entries.insert(m.value, found)
@@ -1210,7 +1228,8 @@ fn source_piece(text: &str, offset: usize) -> Option<Range<usize>> {
 /// that mark a figure's body and the boxes around references.
 fn project_source(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
-    let mut rest = text;
+    let text = text.replacen(ENTRY_RULE, "", 1);
+    let mut rest = text.as_str();
     // `#box[#ref(label("x"))]<dkr-3-52>` is `#ref(label("x"));`: the
     // semicolon ends the call, so text after it (a `;`, a `(`) stays text.
     let (open, close) = ("#box[#ref(", format!("]<{REF_LABEL}"));
@@ -1659,6 +1678,8 @@ impl<'a> Reader<'a> {
             let p = Point::new(offset.x + pos.x, offset.y + pos.y);
             let (x, y) = (p.x.to_pt(), p.y.to_pt());
             match item {
+                // What an entry of a table of contents shows is a copy.
+                FrameItem::Group(g) if g.label.is_some_and(|l| l.resolve().as_str() == ENTRY_LABEL) => {}
                 FrameItem::Group(g) => {
                     // Only the translation of the transform matters here.
                     let p = Point::new(p.x + g.transform.tx, p.y + g.transform.ty);
@@ -2566,6 +2587,52 @@ mod tests {
         assert_eq!(engine.typeset_paper(&paper).unwrap().pages.len(), 1);
     }
 
+    /// A front matter numbered i, ii… before the main matter, numbered
+    /// from 1 on a page of its own.
+    #[test]
+    fn the_front_matter_is_numbered_in_roman_numerals() {
+        let engine = Engine::new();
+        let mut paper = Paper::default();
+        paper.meta.title = "Waves".into();
+        paper.layout.page_numbers = true;
+        paper.layout.heading_numbers = true;
+        paper.layout.roman_front_matter = true;
+        let heading = |text: &str, numbered| BlockKind::Heading {
+            level: 1,
+            runs: vec![Run::plain(text)],
+            numbered,
+            label: String::new(),
+            appendix: false,
+        };
+        paper.push(heading("Acknowledgements", false));
+        paper.paragraph("Thanks.");
+        paper.paragraph("Contents.");
+        paper.push(heading("Introduction", true));
+        paper.paragraph("Waves.");
+        let source = engine.paper_source(&paper);
+        assert!(source.contains("numbering: \"i\""), "{source}");
+        assert!(
+            source.contains("#set page(numbering: \"1\")\n#counter(page).update(1)\n#heading(level: 1)[Introduction]"),
+            "{source}"
+        );
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert!(pages.errors.is_empty(), "{:?}", pages.errors);
+        assert_eq!(pages.pages.len(), 2);
+        assert_eq!(pages.blocks[3].lines[0].page, 1);
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("Contents.i 1Introduction"), "{shown}");
+        // A heading listed in the contents is where it is, not there.
+        let mut listed = Paper::default();
+        listed.push(BlockKind::Raw { typst: "#outline()".into(), latex: String::new() });
+        listed.push(deck_core::paper::page_break());
+        listed.push(heading("Introduction", true));
+        let pages = engine.typeset_paper(&listed).unwrap();
+        assert_eq!(pages.blocks[2].lines[0].page, 1);
+        // Without a numbered section, no main matter.
+        paper.blocks.truncate(3);
+        assert_eq!(engine.typeset_paper(&paper).unwrap().pages.len(), 1);
+    }
+
     /// Terms marked in the text are listed at the index with their pages.
     #[test]
     fn quotations_are_block_quotes() {
@@ -2641,6 +2708,11 @@ mod tests {
         }
         let pages = engine.typeset_paper(&paper).unwrap();
         assert!(pages.errors.is_empty(), "{:?}", pages.errors);
+        // Pages numbered i, ii… are so in the index.
+        paper.layout.page_numbers = true;
+        paper.layout.roman_front_matter = true;
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("Bores, ii"), "{shown}");
     }
 
     #[test]

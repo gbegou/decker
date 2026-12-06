@@ -710,6 +710,48 @@ fn chapters_are_chapters_of_a_report() {
     assert_eq!(levels, [1, 2]);
 }
 
+/// A front matter numbered i, ii…, the main matter from 1 on a page of
+/// its own; read back, from a book's `\frontmatter` too.
+#[test]
+fn the_front_matter_is_numbered_in_roman_numerals() {
+    let mut paper = with_appendices("");
+    paper.layout.roman_front_matter = true;
+    paper.blocks.insert(
+        0,
+        deck_core::paper::Block {
+            id: 999,
+            kind: BlockKind::Heading {
+                level: 1,
+                runs: vec![Run::plain("Preface")],
+                numbered: false,
+                label: String::new(),
+                appendix: false,
+            },
+        },
+    );
+    let (tex, warnings) = main_tex(&paper, &Sources::default());
+    assert!(warnings.is_empty(), "{warnings:?}");
+    in_order(
+        &tex,
+        &[
+            "\\begin{document}",
+            "\\pagenumbering{roman}",
+            "\\section*{Preface}",
+            "\\cleardoublepage\n\\pagenumbering{arabic}\n\n\\section{Section 1}",
+        ],
+    );
+    let back = crate::paper_from_latex::read_latex(&tex, std::path::Path::new("/nowhere")).unwrap();
+    assert!(back.paper.layout.roman_front_matter);
+    assert_eq!(back.paper.blocks.len(), paper.blocks.len(), "{:?}", back.paper.blocks);
+    let book = "\\documentclass{book}\n\\begin{document}\n\\frontmatter\n\\chapter*{Preface}\nHello.\n\\mainmatter\n\\chapter{Waves}\n\\end{document}\n";
+    let back = crate::paper_from_latex::read_latex(book, std::path::Path::new("/nowhere")).unwrap();
+    assert!(back.paper.layout.roman_front_matter);
+    assert_eq!(back.paper.blocks.len(), 3, "{:?}", back.paper.blocks);
+    // Without it, no numbering.
+    paper.layout.roman_front_matter = false;
+    assert!(!main_tex(&paper, &Sources::default()).0.contains("pagenumbering"));
+}
+
 #[test]
 fn appendices_follow_the_command_of_the_class() {
     let (tex, _) = main_tex(&with_appendices(""), &Sources::default());

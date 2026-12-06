@@ -460,6 +460,15 @@ impl<'p> Reader<'p> {
                 self.warnings.push(format!("the document has {count} columns: it is set in two"));
             }
         }
+        // A front matter numbered i, ii…: a section before the last one
+        // numbered in roman numerals, the last one not.
+        let roman = |section: Node| {
+            child(section, "pgNumType")
+                .and_then(|n| attr(n, "fmt"))
+                .is_some_and(|f| f.eq_ignore_ascii_case("lowerRoman") || f.eq_ignore_ascii_case("upperRoman"))
+        };
+        let earlier = body.descendants().filter(|n| n.has_tag_name((NS_W, "sectPr")) && *n != section);
+        self.paper.layout.roman_front_matter = !roman(section) && earlier.into_iter().any(roman);
         self.text_width = (self.paper.layout.width - self.paper.layout.margins.left - self.paper.layout.margins.right)
             / f64::from(self.paper.layout.columns);
     }

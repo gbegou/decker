@@ -1143,6 +1143,18 @@ impl Paper {
         self.blocks.iter().position(|b| matches!(b.kind, BlockKind::Heading { level: 1, appendix: true, .. }))
     }
 
+    /// The index of the block where the main matter starts when the front
+    /// matter is numbered in roman numerals: the first level 1 heading that
+    /// is numbered (and is not an appendix).
+    pub fn main_matter_start(&self) -> Option<usize> {
+        if !self.layout.roman_front_matter {
+            return None;
+        }
+        self.blocks
+            .iter()
+            .position(|b| matches!(b.kind, BlockKind::Heading { level: 1, numbered: true, appendix: false, .. }))
+    }
+
     /// The labels of the document's blocks, in order.
     pub fn labels(&self) -> Vec<&str> {
         self.blocks.iter().flat_map(Block::labels).collect()

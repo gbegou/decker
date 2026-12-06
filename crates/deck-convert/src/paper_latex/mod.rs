@@ -277,6 +277,10 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
         out.push_str(&names);
         out.push('\n');
     }
+    if paper.main_matter_start().is_some() {
+        // The front matter, numbered i, ii…
+        out.push_str("\\pagenumbering{roman}\n\n");
+    }
     let front = writer.class.front(&title);
     if out.contains("\\fancypagestyle{plain}") && !front.contains("\\maketitle") {
         // Without a title too, the first page has no header.
@@ -866,9 +870,14 @@ impl Writer<'_> {
             }
         }
         let mut appendices = false;
+        let main_matter = paper.main_matter_start().map(|i| paper.blocks[i].id);
         for block in &paper.blocks {
             if !matches!(block.kind, BlockKind::ListItem { .. }) && !lists.is_empty() {
                 close(&mut out, &mut lists, 0);
+            }
+            if main_matter == Some(block.id) {
+                // The main matter, on a page of its own, numbered from 1.
+                out.push_str("\\cleardoublepage\n\\pagenumbering{arabic}\n\n");
             }
             match &block.kind {
                 BlockKind::Heading { level, runs, numbered, label, appendix } => {

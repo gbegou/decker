@@ -622,6 +622,9 @@ impl Reader {
         match name.as_str() {
             // decker's title block, before the text.
             "align" | "pad" if self.decker && self.paper.blocks.is_empty() => self.decker_title(&positional),
+            // The main matter after a front matter numbered i, ii…: the
+            // layout says so.
+            "counter(page).update" if self.rules.contains("numbering: \"i\"") => {}
             "figure" => self.figure(&positional, &args, e),
             "image" => {
                 if let Some(figure) = self.image(call, vec![]) {

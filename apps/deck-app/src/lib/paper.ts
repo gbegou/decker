@@ -108,6 +108,8 @@ export interface Layout {
   figures_by_section?: boolean;
   /** Level 1 headings are chapters, each starting a page. */
   chapters?: boolean;
+  /** The pages before the first numbered level 1 heading are numbered i, ii…, the main matter from 1. */
+  roman_front_matter?: boolean;
   typst_template?: string | null;
   [other: string]: unknown;
 }
