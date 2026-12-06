@@ -186,7 +186,12 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
     let preamble = writer.preamble(&title);
     let mut out = preamble;
     out.push_str("\\begin{document}\n\n");
-    out.push_str(&writer.class.front(&title));
+    let front = writer.class.front(&title);
+    if out.contains("\\fancypagestyle{plain}") && !front.contains("\\maketitle") {
+        // Without a title too, the first page has no header.
+        out.push_str("\\thispagestyle{plain}\n\n");
+    }
+    out.push_str(&front);
     out.push_str(&body);
     if let Some(file) = &sources.bibliography {
         let _ = write!(out, "\\bibliographystyle{{{}}}\n\\bibliography{{{file}}}\n", writer.citations.style);
@@ -327,6 +332,14 @@ impl Writer<'_> {
         }
         if self.class.hyperref() && !loads(&out, "hyperref") {
             lines.push("\\usepackage{hyperref}".into());
+        }
+        // What the layout's running head prints of the title block.
+        if out.contains("\\providecommand{\\deckertitle}") {
+            lines.push(format!("\\renewcommand{{\\deckertitle}}{{{}}}", title.title));
+        }
+        if out.contains("\\providecommand{\\deckerauthors}") {
+            let names: Vec<&str> = title.authors.iter().map(|a| a.name.as_str()).collect();
+            lines.push(format!("\\renewcommand{{\\deckerauthors}}{{{}}}", names.join(", ")));
         }
         out.push_str(&lines.join("\n"));
         out.push_str("\n\n");

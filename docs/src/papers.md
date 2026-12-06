@@ -237,8 +237,10 @@ deck-convert paper-layout report/ -o template.typ
 `--into` replaces the `[layout]` of the document's `paper.md`. What a format cannot say is
 listed as notes when reading. From LaTeX, decker reads the class and its options, `geometry`,
 the usual lengths, line spacing (`setspace`, `\linespread`), font packages, heading
-definitions (`titlesec`, KOMA, memoir) and whether pages are numbered (headers and footers set
-with `fancyhdr` are not kept); from Typst, the `set` and `show` rules of the template (page,
+definitions (`titlesec`, KOMA, memoir), whether pages are numbered, and the headers and
+footers set with `fancyhdr` (`\fancyhead`, `\fancyfoot`, `\lhead`…: those of the odd pages,
+with `\thepage`, `\leftmark` and `\pageref{LastPage}` read as `{page}`, `{section}` and
+`{pages}`); from Typst, the `set` and `show` rules of the template (page,
 text, par, heading, columns).
 
 **A journal's or an institution's class** (anything but `article`, `report`, `book`, KOMA or
@@ -317,7 +319,9 @@ then `pdflatex main` twice.
 Everything that could not be carried is listed as a warning. A few things to know:
 
 - Typst writes `epsilon` and `phi` as ε and φ, so they become `\varepsilon` and `\varphi`.
-- The headers and footers of a layout are not exported to LaTeX yet.
+- The running header and footer are written with `fancyhdr` (and `lastpage` for `{pages}`),
+  at the place Typst sets them; the space around the headings is the layout's. With a
+  journal's class, the class keeps its own.
 - The `math_preamble` is not exported: define the same commands in the LaTeX preamble (the
   layout's `latex_class` has a `preamble` for that).
 - A raw Typst block without a ` ```latex ` counterpart is written as a comment.

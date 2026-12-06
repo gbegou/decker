@@ -50,7 +50,7 @@ Stages, each merged when it works:
    PDF export. *Done.*
 3. Scientific content: numbered equations, figures and tables with captions,
    cross-references, citations, notations. *Done; decker drawings as figures are to come in the editor.*
-4. LaTeX export, checked by compiling it. *Done; headers and footers are not exported yet.*
+4. LaTeX export, checked by compiling it. *Done.*
 5. The preview with LaTeX; layouts imported and exported (Typst templates, LaTeX classes).
    *Layouts are done; the preview is not. A Typst template applied as it is, instead of read
    into a layout, is to come.*

@@ -462,5 +462,29 @@ fn the_article_compiles_with_pdflatex() {
     let sample = out.with_file_name("sample");
     export_latex(&Paper::sample(2), &dir, &sample).unwrap();
     run("pdflatex", &latex, &sample).unwrap_or_else(|log| panic!("pdflatex fails on the sample:\n{log}"));
+
+    // A layout with a running head and foot: the title, the authors, the section, the pages.
+    let mut headed = Paper::sample(2);
+    headed.meta.title = "Waves & tanks".into();
+    headed.layout =
+        deck_core::paper::presets().into_iter().find(|l| !l.header.is_empty() && l.latex_class.is_none()).unwrap();
+    headed.layout.header.center = "{authors}: {section}".into();
+    headed.layout.footer.right = "{page} of {pages}".into();
+    let headed_out = out.with_file_name("headed");
+    export_latex(&headed, &dir, &headed_out).unwrap();
+    let tex = std::fs::read_to_string(headed_out.join(MAIN_FILE)).unwrap();
+    in_order(
+        &tex,
+        &[
+            "\\pagestyle{fancy}",
+            "\\renewcommand{\\deckertitle}{Waves \\& tanks}",
+            "\\renewcommand{\\deckerauthors}{",
+            "\\begin{document}",
+        ],
+    );
+    run("pdflatex", &latex, &headed_out).unwrap_or_else(|log| panic!("pdflatex fails with a running head:\n{log}"));
+    run("pdflatex", &latex, &headed_out).unwrap();
+    let log = std::fs::read_to_string(headed_out.join("main.log")).unwrap();
+    assert!(!log.contains("headheight is too small") && !log.contains("LastPage' on page"), "{log}");
     std::fs::remove_dir_all(out.parent().unwrap()).unwrap();
 }

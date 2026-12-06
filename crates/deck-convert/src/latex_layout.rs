@@ -29,7 +29,7 @@
 //! Comment lines `% decker: key = value` keep what LaTeX cannot say (the
 //! layout's name, the exact name of a font); the import reads them.
 
-use deck_core::paper::{LatexClass, Layout, Margins};
+use deck_core::paper::{LatexClass, Layout, Margins, Running};
 
 /// One TeX point in layout points.
 const PT: f64 = 72.0 / 72.27;
@@ -625,7 +625,16 @@ pub fn to_latex(layout: &Layout) -> String {
         bp(m.top),
         bp(m.bottom)
     );
-    if layout.page_numbers && m.bottom < 45.0 {
+    let running = !layout.header.is_empty() || !layout.footer.is_empty();
+    if running {
+        // Where Typst sets them: at 30% of the margin from the text.
+        geometry += &format!(
+            ",headheight={},headsep={},footskip={}",
+            bp(1.4 * size),
+            bp(0.3 * m.top),
+            bp(0.3 * m.bottom + 0.7 * size)
+        );
+    } else if layout.page_numbers && m.bottom < 45.0 {
         geometry += &format!(",footskip={}", bp(m.bottom / 2.0));
     }
     out += &format!("\\usepackage[{geometry}]{{geometry}}\n");
@@ -666,10 +675,217 @@ pub fn to_latex(layout: &Layout) -> String {
         let depth = if has_chapters(class_name) { -1 } else { 0 };
         out += &format!("\\setcounter{{secnumdepth}}{{{depth}}}\n");
     }
-    out += &heading_setup(layout, family);
+    out += &heading_setup(layout, family, size, baseline(size) * stretch.max(0.1));
 
-    out += if layout.page_numbers { "\\pagestyle{plain}\n" } else { "\\pagestyle{empty}\n" };
+    out += &running_setup(layout);
     push_block(&mut out, preamble);
+    out
+}
+
+/// The fields of a running head, and the LaTeX that prints each.
+const RUNNING_FIELDS: [(&str, &str); 5] = [
+    ("{title}", "\\deckertitle{}"),
+    ("{authors}", "\\deckerauthors{}"),
+    ("{section}", "\\leftmark{}"),
+    ("{pages}", "\\pageref{LastPage}"),
+    ("{page}", "\\thepage{}"),
+];
+
+/// The text of a running head as LaTeX: its fields as commands, the rest
+/// escaped.
+fn running_latex(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    'text: while !rest.is_empty() {
+        for (field, code) in RUNNING_FIELDS {
+            if let Some(after) = rest.strip_prefix(field) {
+                out.push_str(code);
+                rest = after;
+                continue 'text;
+            }
+        }
+        let c = rest.chars().next().unwrap_or(' ');
+        match c {
+            '\\' => out.push_str("\\textbackslash{}"),
+            '^' => out.push_str("\\textasciicircum{}"),
+            '~' => out.push_str("\\textasciitilde{}"),
+            '{' | '}' | '%' | '&' | '#' | '$' | '_' => {
+                out.push('\\');
+                out.push(c);
+            }
+            // Two hyphens are not a dash.
+            '-' if out.ends_with('-') => out.push_str("{}-"),
+            c if c.is_control() => out.push(' '),
+            c => out.push(c),
+        }
+        rest = &rest[c.len_utf8()..];
+    }
+    out
+}
+
+/// The text of a running head from its LaTeX, with its fields as
+/// `{page}`…, and whether a command in it was not understood.
+fn running_text(latex: &str) -> (String, bool) {
+    const SWITCHES: [&str; 22] = [
+        "small",
+        "footnotesize",
+        "scriptsize",
+        "tiny",
+        "normalsize",
+        "large",
+        "Large",
+        "itshape",
+        "bfseries",
+        "scshape",
+        "sffamily",
+        "rmfamily",
+        "ttfamily",
+        "normalfont",
+        "upshape",
+        "mdseries",
+        "slshape",
+        "em",
+        "it",
+        "bf",
+        "sc",
+        "sl",
+    ];
+    const WRAPPERS: [&str; 12] = [
+        "textit",
+        "textbf",
+        "textsc",
+        "textsf",
+        "textrm",
+        "textsl",
+        "texttt",
+        "emph",
+        "nouppercase",
+        "MakeUppercase",
+        "uppercase",
+        "textup",
+    ];
+    let chars: Vec<char> = latex.chars().collect();
+    let mut out = String::new();
+    let mut unknown = false;
+    let mut i = 0;
+    // `{}` after a command ends its name.
+    let skip_empty = |i: &mut usize| {
+        if chars.get(*i) == Some(&'{') && chars.get(*i + 1) == Some(&'}') {
+            *i += 2;
+        }
+    };
+    while i < chars.len() {
+        let c = chars[i];
+        i += 1;
+        match c {
+            '\\' => {
+                let start = i;
+                while i < chars.len() && (chars[i].is_ascii_alphabetic() || chars[i] == '@') {
+                    i += 1;
+                }
+                if i == start {
+                    // A character on its own: `\%`, `\&`, `\ `…
+                    if let Some(&c) = chars.get(i) {
+                        out.push(if c == ',' || c == ';' { ' ' } else { c });
+                        i += 1;
+                    }
+                    continue;
+                }
+                let name: String = chars[start..i].iter().collect();
+                let field = match name.as_str() {
+                    "thepage" => Some("{page}"),
+                    "leftmark" | "rightmark" => Some("{section}"),
+                    "deckertitle" | "@title" => Some("{title}"),
+                    "deckerauthors" | "@author" => Some("{authors}"),
+                    "textbackslash" => Some("\\"),
+                    "textasciicircum" => Some("^"),
+                    "textasciitilde" => Some("~"),
+                    "textendash" => Some("–"),
+                    "textemdash" => Some("—"),
+                    _ => None,
+                };
+                if let Some(field) = field {
+                    out.push_str(field);
+                    skip_empty(&mut i);
+                    continue;
+                }
+                if name == "pageref" {
+                    if chars.get(i) == Some(&'*') {
+                        i += 1;
+                    }
+                    let end = chars[i..].iter().position(|&c| c == '}').map(|n| i + n + 1).unwrap_or(chars.len());
+                    let label: String = chars[i..end].iter().filter(|c| !matches!(c, '{' | '}')).collect();
+                    if label.trim() == "LastPage" {
+                        out.push_str("{pages}");
+                    } else {
+                        unknown = true;
+                    }
+                    i = end;
+                    continue;
+                }
+                if SWITCHES.contains(&name.as_str()) {
+                    skip_empty(&mut i);
+                    while chars.get(i) == Some(&' ') {
+                        i += 1;
+                    }
+                } else if !WRAPPERS.contains(&name.as_str()) {
+                    unknown = true;
+                }
+            }
+            '{' | '}' => {}
+            '~' => out.push(' '),
+            '-' if chars.get(i) == Some(&'-') && chars.get(i + 1) == Some(&'-') => {
+                out.push('—');
+                i += 2;
+            }
+            '-' if chars.get(i) == Some(&'-') => {
+                out.push('–');
+                i += 1;
+            }
+            '\n' | '\r' | '\t' => out.push(' '),
+            c => out.push(c),
+        }
+    }
+    (out.split_whitespace().collect::<Vec<_>>().join(" "), unknown)
+}
+
+/// The page style: the running head and foot with fancyhdr, else the
+/// class's `plain` or `empty`.
+fn running_setup(layout: &Layout) -> String {
+    let (h, f) = (&layout.header, &layout.footer);
+    if h.is_empty() && f.is_empty() {
+        return if layout.page_numbers { "\\pagestyle{plain}\n" } else { "\\pagestyle{empty}\n" }.into();
+    }
+    let texts = [&h.left, &h.center, &h.right, &f.left, &f.center, &f.right];
+    let uses = |field: &str| texts.iter().any(|t| t.contains(field));
+    let mut out = String::from("% The running head and foot.\n\\usepackage{fancyhdr}\n");
+    if uses("{pages}") {
+        out += "\\usepackage{lastpage}\n";
+    }
+    if uses("{title}") {
+        out += "\\providecommand{\\deckertitle}{}\n";
+    }
+    if uses("{authors}") {
+        out += "\\providecommand{\\deckerauthors}{}\n";
+    }
+    out += "\\pagestyle{fancy}\n\\fancyhf{}\n\\renewcommand{\\headrulewidth}{0pt}\n";
+    if uses("{section}") {
+        out += "\\renewcommand{\\sectionmark}[1]{\\markboth{#1}{}}\n";
+    }
+    for (command, running) in [("fancyhead", h), ("fancyfoot", f)] {
+        for (side, text) in [("L", &running.left), ("C", &running.center), ("R", &running.right)] {
+            if !text.is_empty() {
+                out += &format!("\\{command}[{side}]{{{}}}\n", running_latex(text));
+            }
+        }
+    }
+    if f.is_empty() && layout.page_numbers {
+        out += "\\fancyfoot[C]{\\thepage{}}\n";
+    }
+    out += "% The first page, with the title, has no header.\n\\fancypagestyle{plain}{\\fancyhead{}}\n";
+    if !layout.page_numbers {
+        out += "% decker: page-numbers = no\n";
+    }
     out
 }
 
@@ -705,8 +921,15 @@ fn font_setup(font: Option<&str>) -> String {
 }
 
 /// The preamble lines that set the size and the font of the headings.
-fn heading_setup(layout: &Layout, family: Family) -> String {
+fn heading_setup(layout: &Layout, family: Family, size: f64, line: f64) -> String {
     let mut out = String::new();
+    let defaults = Layout::default();
+    let spaced = (layout.heading_above - defaults.heading_above).abs() > 0.005
+        || (layout.heading_below - defaults.heading_below).abs() > 0.005;
+    if spaced {
+        out += &format!("% decker: heading-above = {}\n", num(layout.heading_above, 2));
+        out += &format!("% decker: heading-below = {}\n", num(layout.heading_below, 2));
+    }
     let mut switch = String::new();
     if let Some(font) = layout.heading_font.as_deref().map(one_line).filter(|f| !f.is_empty()) {
         out += &format!("% decker: heading-font = {font}\n");
@@ -722,11 +945,22 @@ fn heading_setup(layout: &Layout, family: Family) -> String {
     let names = ["section", "subsection", "subsubsection"];
     match family {
         Family::Standard => {
-            let spaces = [
-                ("-3.5ex \\@plus -1ex \\@minus -.2ex", "2.3ex \\@plus .2ex"),
-                ("-3.25ex \\@plus -1ex \\@minus -.2ex", "1.5ex \\@plus .2ex"),
-                ("-3.25ex \\@plus -1ex \\@minus -.2ex", "1.5ex \\@plus .2ex"),
+            let mut spaces = [
+                ("-3.5ex \\@plus -1ex \\@minus -.2ex".to_string(), "2.3ex \\@plus .2ex".to_string()),
+                ("-3.25ex \\@plus -1ex \\@minus -.2ex".to_string(), "1.5ex \\@plus .2ex".to_string()),
+                ("-3.25ex \\@plus -1ex \\@minus -.2ex".to_string(), "1.5ex \\@plus .2ex".to_string()),
             ];
+            if spaced {
+                // The layout's spaces are between the heading and the
+                // text around it; LaTeX's skips are between their lines.
+                for (i, space) in spaces.iter_mut().enumerate() {
+                    let heading = layout.heading_sizes[i];
+                    let before = (layout.heading_above + CAP * heading - 1.2 * heading).max(1.0);
+                    let after = (layout.heading_below + CAP * size - line).max(1.0);
+                    *space =
+                        (format!("-{} \\@plus -1ex \\@minus -.2ex", bp(before)), format!("{} \\@plus .2ex", bp(after)));
+                }
+            }
             out += "\\makeatletter\n";
             for (i, name) in names.iter().enumerate() {
                 out += &format!(
@@ -1256,6 +1490,8 @@ struct Importer<'a> {
     named_sans: Option<String>,
     heading_sizes: [Option<f64>; 3],
     heading_font: Option<HeadingFont>,
+    header: Running,
+    footer: Running,
     unknown_packages: Vec<String>,
 }
 
@@ -1300,6 +1536,8 @@ impl<'a> Importer<'a> {
             named_sans: None,
             heading_sizes: [None; 3],
             heading_font: None,
+            header: Running::default(),
+            footer: Running::default(),
             unknown_packages: Vec::new(),
         };
         importer.set_class("article", &[]);
@@ -1681,6 +1919,71 @@ impl<'a> Importer<'a> {
         *slot = if add { *slot + value } else { value };
     }
 
+    /// A fancyhdr command: `\fancyhead[LO,RE]{text}`, `\lhead{text}`…
+    /// The pages printed on one side (the odd ones) are the ones read.
+    fn running(&mut self, command: &str, places: &str, text: &str) {
+        let (text, unknown) = running_text(text);
+        if unknown {
+            self.note(format!(
+                "A command in the running head or foot is not understood: check \"{text}\" in the layout's header and footer."
+            ));
+        }
+        let mut set = |head: bool, side: char| {
+            let running = if head { &mut self.header } else { &mut self.footer };
+            match side {
+                'L' => running.left = text.clone(),
+                'C' => running.center = text.clone(),
+                _ => running.right = text.clone(),
+            }
+        };
+        match command {
+            "lhead" => set(true, 'L'),
+            "chead" => set(true, 'C'),
+            "rhead" => set(true, 'R'),
+            "lfoot" => set(false, 'L'),
+            "cfoot" => set(false, 'C'),
+            "rfoot" => set(false, 'R'),
+            _ => {
+                let places = places.to_uppercase();
+                let mut any = false;
+                for place in places.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+                    // Even pages only: a two-sided layout, which is not kept.
+                    if place.contains('E') && !place.contains('O') {
+                        any = true;
+                        continue;
+                    }
+                    let heads: &[bool] = match (command, place.contains('H'), place.contains('F')) {
+                        ("fancyhead", ..) => &[true],
+                        ("fancyfoot", ..) => &[false],
+                        (_, true, false) => &[true],
+                        (_, false, true) => &[false],
+                        _ => &[true, false],
+                    };
+                    let sides: Vec<char> = place.chars().filter(|c| matches!(c, 'L' | 'C' | 'R')).collect();
+                    let sides = if sides.is_empty() { vec!['L', 'C', 'R'] } else { sides };
+                    for &head in heads {
+                        for &side in &sides {
+                            set(head, side);
+                        }
+                    }
+                    any = true;
+                }
+                if !any {
+                    let heads: &[bool] = match command {
+                        "fancyhead" => &[true],
+                        "fancyfoot" => &[false],
+                        _ => &[true, false],
+                    };
+                    for &head in heads {
+                        for side in ['L', 'C', 'R'] {
+                            set(head, side);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     fn is_standard(&self) -> bool {
         self.class.as_deref().is_none_or(|c| family(c).is_some())
     }
@@ -1714,10 +2017,7 @@ impl<'a> Importer<'a> {
                 let g = &mut self.geometry;
                 (g.left, g.right, g.top, g.bottom) = (Some(margin), Some(margin), Some(margin), Some(margin));
             }
-            "fancyhdr" => self.note(
-                "The headers and footers set with fancyhdr are not read: set the layout's header and footer by hand."
-                    .into(),
-            ),
+            "fancyhdr" | "lastpage" => {}
             _ => {
                 if let Some(entry) = FONTS.iter().find(|f| f.packages.contains(&name)) {
                     if entry.sans {
@@ -1924,6 +2224,18 @@ impl<'a> Importer<'a> {
                 if let Some(style) = sc.group() {
                     self.page_numbers = style.trim() != "empty";
                 }
+            }
+            "fancyhf" | "fancyhead" | "fancyfoot" | "lhead" | "chead" | "rhead" | "lfoot" | "cfoot" | "rfoot" => {
+                let places = sc.optional().unwrap_or_default();
+                // The old commands take the text of the even pages first.
+                let text = sc.group().unwrap_or_default();
+                self.running(name, &places, &text);
+            }
+            "fancypagestyle" => {
+                // Another page style (the first page's): not the running one.
+                sc.group();
+                while sc.optional().is_some() {}
+                sc.group();
             }
             "pagenumbering" => {
                 if sc.group().is_some_and(|s| s.trim() == "gobble") {
@@ -2255,6 +2567,15 @@ impl<'a> Importer<'a> {
                 }
             }
         });
+        let defaults = Layout::default();
+        // A footer that only numbers the pages is the layout's page numbers.
+        let numbers_only = Running { center: "{page}".into(), ..Running::default() };
+        let mut footer = std::mem::take(&mut self.footer);
+        let mut page_numbers = markers.page_numbers.unwrap_or(self.page_numbers);
+        if footer == numbers_only {
+            footer = Running::default();
+            page_numbers = true;
+        }
         let layout = Layout {
             name,
             width: round(width, 2),
@@ -2270,9 +2591,13 @@ impl<'a> Importer<'a> {
             heading_numbers: self.heading_numbers,
             heading_font,
             heading_sizes,
-            page_numbers: self.page_numbers,
+            page_numbers,
+            header: self.header,
+            footer,
+            heading_above: markers.heading_above.unwrap_or(defaults.heading_above),
+            heading_below: markers.heading_below.unwrap_or(defaults.heading_below),
             latex_class,
-            ..Layout::default()
+            ..defaults
         };
         (layout, self.notes)
     }
@@ -2291,6 +2616,9 @@ struct Markers {
     name: Option<String>,
     font: Option<String>,
     heading_font: Option<String>,
+    heading_above: Option<f64>,
+    heading_below: Option<f64>,
+    page_numbers: Option<bool>,
 }
 
 impl Markers {
@@ -2308,6 +2636,9 @@ impl Markers {
                 "layout" => markers.name = Some(value),
                 "font" => markers.font = Some(value),
                 "heading-font" => markers.heading_font = Some(value),
+                "heading-above" => markers.heading_above = value.parse().ok().filter(|v: &f64| *v >= 0.0),
+                "heading-below" => markers.heading_below = value.parse().ok().filter(|v: &f64| *v >= 0.0),
+                "page-numbers" => markers.page_numbers = Some(value != "no"),
                 _ => {}
             }
         }
@@ -2568,7 +2899,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "bug: latex_layout::to_latex writes neither the running heads (header, footer) nor the space around headings of a layout, which the Typst template does: the Technical report and Two-column layouts lose them through LaTeX, and their LaTeX pages differ from their Typst pages"]
     fn the_built_in_layouts_keep_their_running_heads_and_heading_spaces() {
         for layout in deck_core::paper::presets().into_iter().filter(|l| l.latex_class.is_none()) {
             let source = to_latex(&layout);
@@ -2822,10 +3152,9 @@ mod tests {
             (class.name.as_str(), class.options.as_slice(), class.preamble.as_str()),
             ("report", &["twoside".to_string()][..], "")
         );
-        assert_eq!(notes.len(), 3, "{notes:?}");
-        assert!(notes[0].contains("fancyhdr"));
-        assert!(notes[1].contains("macros"));
-        assert!(notes[2].contains("mystyle"));
+        assert_eq!(notes.len(), 2, "{notes:?}");
+        assert!(notes[0].contains("macros"));
+        assert!(notes[1].contains("mystyle"));
         assert!(to_latex(&layout).contains("\\documentclass[10pt,a4paper,twocolumn,twoside]{report}\n"));
     }
 
@@ -3054,6 +3383,81 @@ University Press\aff{2}DAMTP, Centre for Mathematical Sciences}
     /// installed. A class or a package the installation lacks skips the
     /// layout.
     #[test]
+    fn running_heads_go_both_ways() {
+        let layout = Layout {
+            header: Running {
+                left: "{title}".into(),
+                center: "50% & more_or-less -- {x}".into(),
+                right: "{section}".into(),
+            },
+            footer: Running { left: "{authors}".into(), center: String::new(), right: "{page} / {pages}".into() },
+            page_numbers: false,
+            heading_above: 30.0,
+            heading_below: 4.0,
+            ..Layout::default()
+        };
+        let source = to_latex(&layout);
+        for line in [
+            "\\usepackage{fancyhdr}",
+            "\\usepackage{lastpage}",
+            "\\fancyhead[L]{\\deckertitle{}}",
+            "\\fancyhead[C]{50\\% \\& more\\_or-less -{}- \\{x\\}}",
+            "\\fancyhead[R]{\\leftmark{}}",
+            "\\fancyfoot[R]{\\thepage{} / \\pageref{LastPage}}",
+            "% decker: page-numbers = no",
+            "% decker: heading-above = 30",
+        ] {
+            assert!(source.lines().any(|l| l == line), "{line} is not in:\n{source}");
+        }
+        assert!(source.contains("headsep=") && source.contains("footskip="));
+        let (back, notes) = import(&source);
+        assert!(notes.is_empty(), "{notes:?}");
+        assert_eq!((&back.header, &back.footer), (&layout.header, &layout.footer));
+        assert_eq!((back.page_numbers, back.heading_above, back.heading_below), (false, 30.0, 4.0));
+        assert_eq!(to_latex(&back), source);
+
+        // A header alone keeps the page numbers, in the footer.
+        let numbered =
+            Layout { header: Running { right: "{title}".into(), ..Running::default() }, ..Layout::default() };
+        let source = to_latex(&numbered);
+        assert!(source.contains("\\fancyfoot[C]{\\thepage{}}\n"), "{source}");
+        let (back, _) = import(&source);
+        assert!(back.page_numbers && back.footer.is_empty());
+        assert_eq!(back.header, numbered.header);
+    }
+
+    #[test]
+    fn headers_written_by_hand_are_read() {
+        let source = r"\documentclass[twoside]{article}
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[LE,RO]{\small\thepage}
+\fancyhead[RE]{\textit{Not kept: even pages}}
+\fancyhead[LO]{\textsc{Annual Report} --- \nouppercase{\leftmark}}
+\fancyfoot[C]{Page~\thepage\ of \pageref*{LastPage}}
+\rfoot{\today}
+\begin{document}
+";
+        let (layout, notes) = import(source);
+        assert_eq!(
+            layout.header,
+            Running { left: "Annual Report — {section}".into(), center: String::new(), right: "{page}".into() }
+        );
+        assert_eq!(layout.footer.center, "Page {page} of {pages}");
+        assert_eq!(layout.footer.right, "");
+        assert_eq!(notes.len(), 1, "{notes:?}");
+        assert!(notes[0].contains("running head or foot"), "{notes:?}");
+
+        let (old, notes) = import(
+            "\\documentclass{article}\\usepackage{fancyhdr}\\pagestyle{fancy}\\lhead{Draft}\\chead{}\\cfoot{\\thepage}",
+        );
+        assert!(notes.is_empty(), "{notes:?}");
+        assert_eq!(old.header.left, "Draft");
+        assert!(old.footer.is_empty() && old.page_numbers);
+    }
+
+    #[test]
     fn exports_compile_with_pdflatex() {
         use std::process::Command;
         if Command::new("pdflatex").arg("--version").output().is_err() {
@@ -3064,6 +3468,8 @@ University Press\aff{2}DAMTP, Centre for Mathematical Sciences}
         std::fs::create_dir_all(&folder).unwrap();
         let mut layouts = varied();
         layouts.push(jfm());
+        // The built-in layouts, for their running heads.
+        layouts.extend(deck_core::paper::presets().into_iter().filter(|l| l.latex_class.is_none()));
         let mut compiled = 0;
         for (i, layout) in layouts.iter().enumerate() {
             let source = format!(
@@ -3087,6 +3493,7 @@ University Press\aff{2}DAMTP, Centre for Mathematical Sciences}
             assert!(run.status.success(), "{} does not compile:\n{source}\n{log}", layout.name);
             // The sizes asked for are the sizes set.
             assert!(!log.contains("Size substitutions"), "{}: sizes were replaced:\n{source}\n{log}", layout.name);
+            assert!(!log.contains("headheight is too small"), "{}: no room for the header:\n{log}", layout.name);
             compiled += 1;
         }
         eprintln!("{compiled} of {} exported preambles compiled with pdflatex", layouts.len());
