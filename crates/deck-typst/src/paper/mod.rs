@@ -2841,6 +2841,34 @@ mod tests {
     }
 
     #[test]
+    fn a_long_table_goes_on_over_the_pages() {
+        let engine = Engine::new();
+        let mut paper = Paper::default();
+        let cell = |t: String| vec![Run::plain(t)];
+        let mut rows = vec![vec![cell("n".into()), cell("n squared".into())]];
+        rows.extend((1..=120).map(|n| vec![cell(n.to_string()), cell((n * n).to_string())]));
+        let table = paper.push(BlockKind::Table {
+            rows,
+            header: true,
+            align: vec![],
+            spans: vec![],
+            widths: vec![],
+            caption: vec![Run::plain("Squares.")],
+            label: String::new(),
+            landscape: false,
+        });
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert_eq!(pages.errors, vec![]);
+        assert!(pages.pages.len() >= 3, "{} pages", pages.pages.len());
+        // Its last rows are on the last page, within it.
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("14400"), "{shown}");
+        let geometry = pages.block(table).unwrap();
+        let last = geometry.lines.last().unwrap();
+        assert_eq!(last.page, pages.pages.len() - 1);
+    }
+
+    #[test]
     fn a_reference_to_a_page_prints_its_number() {
         let engine = Engine::new();
         let mut paper = Paper::default();

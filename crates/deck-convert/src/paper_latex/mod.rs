@@ -243,6 +243,7 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
         lines: false,
         alt: false,
         landscape: false,
+        long_tables: false,
         indexed: false,
         change_authors: vec![],
         math_packages: vec![],
@@ -363,6 +364,8 @@ struct Writer<'a> {
     alt: bool,
     /// A block is on a page turned sideways: pdflscape.
     landscape: bool,
+    /// A table goes on over the pages: longtable.
+    long_tables: bool,
     /// The text has entries of the index, or the index is printed: makeidx.
     indexed: bool,
     /// The authors of the tracked changes, in the order met: `\added[id=a1]`
@@ -440,6 +443,9 @@ impl Writer<'_> {
         }
         if self.landscape {
             packages.push(Package::new("pdflscape"));
+        }
+        if self.long_tables {
+            packages.push(Package::new("longtable"));
         }
         if self.lines {
             // normalem: \emph stays italic.
@@ -896,7 +902,11 @@ impl Writer<'_> {
         }
         let mut appendices = false;
         let main_matter = paper.main_matter_start().map(|i| paper.blocks[i].id);
+        let mut sideways = false;
         for block in &paper.blocks {
+            if std::mem::take(&mut sideways) {
+                out.push_str("\\end{landscape}\n\n");
+            }
             if !matches!(block.kind, BlockKind::ListItem { .. }) && !lists.is_empty() {
                 close(&mut out, &mut lists, 0);
             }
@@ -905,7 +915,7 @@ impl Writer<'_> {
                 out.push_str("\\cleardoublepage\n\\pagenumbering{arabic}\n\n");
             }
             // A page of its own turned sideways: pdflscape's.
-            let sideways = block.landscape();
+            sideways = block.landscape();
             if sideways {
                 self.landscape = true;
                 out.push_str("\\begin{landscape}\n");
@@ -1028,8 +1038,53 @@ impl Writer<'_> {
                         continue;
                     }
                     let float = !caption.is_empty() || !label.is_empty();
-                    let caption = self.caption(caption, label);
                     let above = self.class.table_caption_above();
+                    // A table longer than a page: longtable's, which goes on
+                    // over the pages with its header repeated (in one column).
+                    if rows.len() > LONG_TABLE && self.paper.layout.columns < 2 {
+                        self.long_tables = true;
+                        let spec = column_widths(&column_spec(align, columns), widths);
+                        let mut lines = vec![];
+                        for (i, row) in rows.iter().enumerate() {
+                            let mut cells: Vec<String> =
+                                row.iter().map(|cell| self.runs(cell, false).trim().to_string()).collect();
+                            cells.resize(columns, String::new());
+                            cells[0] = guarded(&cells[0]);
+                            if !spans.is_empty() {
+                                cells = merged(&spans, i, cells, &letters);
+                            }
+                            lines.push(format!("  {} \\\\\n", cells.join(" & ")));
+                        }
+                        let caption = if float {
+                            let text = self.runs(caption, false);
+                            let label = if label.is_empty() {
+                                String::new()
+                            } else {
+                                format!("\\label{{{}}}", label_name(label))
+                            };
+                            format!("  \\caption{{{}}}{label}\\\\\n", text.trim())
+                        } else {
+                            String::new()
+                        };
+                        let _ = writeln!(out, "\\begin{{longtable}}{{{spec}}}");
+                        if above {
+                            out.push_str(&caption);
+                        }
+                        let head = if *header && rows.len() > 1 { lines.remove(0) } else { String::new() };
+                        let _ = write!(
+                            out,
+                            "  \\toprule\n{head}{}  \\endfirsthead\n  \\toprule\n{head}{}  \\endhead\n  \\bottomrule\n  \\endlastfoot\n",
+                            if head.is_empty() { "" } else { "  \\midrule\n" },
+                            if head.is_empty() { "" } else { "  \\midrule\n" },
+                        );
+                        lines.iter().for_each(|l| out.push_str(l));
+                        if !above {
+                            out.push_str(&caption);
+                        }
+                        out.push_str("\\end{longtable}\n\n");
+                        continue;
+                    }
+                    let caption = self.caption(caption, label);
                     if float {
                         let _ = writeln!(out, "\\begin{{table}}{}\n  \\centering", self.class.float_placement());
                         if above {
@@ -1129,9 +1184,9 @@ impl Writer<'_> {
                     }
                 }
             }
-            if sideways {
-                out.push_str("\\end{landscape}\n\n");
-            }
+        }
+        if sideways {
+            out.push_str("\\end{landscape}\n\n");
         }
         close(&mut out, &mut lists, 0);
         out
@@ -1286,6 +1341,9 @@ fn style_setup(paper: &Paper) -> String {
     out += "\\makeatother";
     out
 }
+
+/// The rows past which a table goes on over the pages in LaTeX.
+const LONG_TABLE: usize = 30;
 
 /// The command of a character style: `\term`, or `\csname key-point\endcsname`
 /// for a name that is not all letters.

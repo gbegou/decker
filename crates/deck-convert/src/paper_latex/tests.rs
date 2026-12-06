@@ -370,6 +370,37 @@ fn references_to_pages_are_pagerefs() {
     assert_eq!(back.blocks[0].text(), "See @tab:far, on @tab:far[page].");
 }
 
+/// A document with a table of 41 rows, longer than a page.
+pub fn long_table() -> Paper {
+    let mut paper = Paper::default();
+    paper.paragraph("See @tab:squares.");
+    let cell = |t: String| vec![Run::plain(t)];
+    let mut rows = vec![vec![cell("n".into()), cell("Square".into())]];
+    rows.extend((1..=40).map(|n: u32| vec![cell(n.to_string()), cell((n * n).to_string())]));
+    paper.push(BlockKind::Table {
+        rows,
+        header: true,
+        align: vec![],
+        spans: vec![],
+        widths: vec![],
+        caption: vec![Run::plain("Squares.")],
+        label: "tab:squares".into(),
+        landscape: false,
+    });
+    paper
+}
+
+#[test]
+fn long_tables_are_longtables() {
+    let paper = long_table();
+    let tex = main_tex(&paper, &Sources::default()).0;
+    assert!(tex.contains("\\usepackage{longtable}"), "{tex}");
+    assert!(tex.contains("\\begin{longtable}{ll}\n  \\caption{Squares.}\\label{tab:squares}\\\\\n  \\toprule\n  n & Square \\\\\n  \\midrule\n  \\endfirsthead"), "{tex}");
+    let back = crate::paper_from_latex::read_latex(&tex, std::path::Path::new("/nowhere")).unwrap().paper;
+    let table = |p: &Paper| p.blocks.iter().find(|b| matches!(b.kind, BlockKind::Table { .. })).map(|b| b.kind.clone());
+    assert_eq!(table(&back), table(&paper));
+}
+
 /// A document with quotations: two paragraphs of one, with italics, and
 /// a short one.
 pub fn quotations() -> Paper {
@@ -1171,6 +1202,12 @@ fn the_article_compiles_with_pdflatex() {
     }
     let log = std::fs::read_to_string(pages.join("main.log")).unwrap();
     assert!(!log.contains("undefined"), "{log}");
+
+    let long = out.with_file_name("long");
+    export_latex(&long_table(), &dir, &long).unwrap();
+    for _ in 0..2 {
+        run("pdflatex", &latex, &long).unwrap_or_else(|log| panic!("pdflatex fails on a long table:\n{log}"));
+    }
 
     let turned = out.with_file_name("landscape");
     export_latex(&sideways(), &dir, &turned).unwrap();

@@ -697,6 +697,14 @@ written `landscape` among the attributes in `paper.md` (`{#tab:wide landscape}`)
 back from LaTeX (`landscape`, rotating's `sidewaystable` and `sidewaysfigure`), Word (a
 landscape section in an upright document) and Typst (`#page(flipped: true)[…]`).
 
+**Long tables.** A table longer than the page goes on over the next pages instead of
+being pushed whole to the next one: the PDF breaks it between rows. The LaTeX export writes a
+table of more than 30 rows, in a one-column layout, as a `longtable` (the longtable package),
+its header row repeated at the top of each page, its caption kept; shorter tables stay floats.
+The Word export marks the header row as one to repeat on each page. A `longtable` read from
+LaTeX comes back as one table: the head written again for the following pages and the feet
+are left out.
+
 **Alternative text.** What a picture shows, for readers who cannot see it, is typed in the
 figure's panel (*Alternative text*): screen readers read it out. It is the picture's `alt` in
 Typst (and so in the tagged PDF), `alt={…}` of `\includegraphics` in LaTeX (a key LaTeX knows

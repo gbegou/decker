@@ -1264,8 +1264,9 @@ impl<'a> Reader<'a> {
         let _ = s.optional();
         let spec = s.group().unwrap_or("");
         let (align, widths) = (column_alignment(spec), column_widths(spec));
+        let body = longtable_body(&cells[s.at..]);
         let cells = text::without(
-            &cells[s.at..],
+            &body,
             &[
                 ("hline", 0),
                 ("toprule", 0),
@@ -1588,6 +1589,32 @@ fn spec_columns(spec: &str) -> Vec<(deck_core::model::Align, f32)> {
                 }
             }
             _ => {}
+        }
+    }
+    out
+}
+
+/// The rows of a longtable without its repeated parts: the head written again
+/// for the following pages (between `\\endfirsthead` and `\\endhead`) and the
+/// feet (the rows before `\\endfoot` and `\\endlastfoot`).
+fn longtable_body(cells: &str) -> String {
+    let find =
+        |text: &str, name: &str| text::occurrences(text, name).next().map(|after| (after - name.len() - 1, after));
+    let mut out = cells.to_string();
+    if let (Some((_, first)), Some((head, end))) = (find(&out, "endfirsthead"), find(&out, "endhead")) {
+        if first <= head {
+            out.replace_range(first..end, "");
+        }
+    }
+    for foot in ["endfoot", "endlastfoot"] {
+        if let Some((at, end)) = find(&out, foot) {
+            // The foot runs from the last head marker (or the start) to its marker.
+            let from = ["endhead", "endfirsthead", "endfoot", "endlastfoot"]
+                .iter()
+                .filter_map(|m| text::occurrences(&out[..at], m).last())
+                .max()
+                .unwrap_or(0);
+            out.replace_range(from..end, "");
         }
     }
     out
