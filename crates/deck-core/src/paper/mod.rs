@@ -135,6 +135,9 @@ pub enum BlockKind {
         /// How each column is aligned: left where not given.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         align: Vec<crate::model::Align>,
+        /// Cells merged into one, across columns or rows.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        spans: Vec<Span>,
         #[serde(default)]
         caption: Vec<Run>,
         #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -215,6 +218,157 @@ pub fn theorem_word(kind: &str, language: &str) -> String {
         }
     };
     word.to_string()
+}
+
+/// Cells of a table merged into one: the cell at `row` and `column`
+/// spans `rows` rows and `columns` columns; the cells it covers are not
+/// shown (their text is kept, empty as a rule).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Span {
+    pub row: usize,
+    pub column: usize,
+    pub rows: usize,
+    pub columns: usize,
+}
+
+impl Span {
+    /// Whether the cell at `row` and `column` is in it.
+    pub fn contains(&self, row: usize, column: usize) -> bool {
+        (self.row..self.row + self.rows).contains(&row) && (self.column..self.column + self.columns).contains(&column)
+    }
+
+    /// Whether it hides the cell at `row` and `column`: one of its cells
+    /// but the first.
+    pub fn covers(&self, row: usize, column: usize) -> bool {
+        self.contains(row, column) && (row, column) != (self.row, self.column)
+    }
+
+    /// As a spreadsheet writes a range: `A1:B2`.
+    pub fn range(&self) -> String {
+        let name = |row: usize, column: usize| format!("{}{}", column_name(column), row + 1);
+        format!("{}:{}", name(self.row, self.column), name(self.row + self.rows - 1, self.column + self.columns - 1))
+    }
+
+    /// A range `A1:B2` (or `B2:A1`).
+    pub fn parse(range: &str) -> Option<Span> {
+        let cell = |s: &str| -> Option<(usize, usize)> {
+            let letters = s.chars().take_while(char::is_ascii_alphabetic).count();
+            let column =
+                s[..letters].chars().try_fold(0usize, |n, c| Some(n * 26 + (c.to_ascii_uppercase() as usize - 64)))?;
+            let row: usize = s[letters..].parse().ok()?;
+            (letters > 0 && row > 0).then(|| (row - 1, column - 1))
+        };
+        let (a, b) = range.trim().split_once(':')?;
+        let ((r1, c1), (r2, c2)) = (cell(a.trim())?, cell(b.trim())?);
+        let (row, column) = (r1.min(r2), c1.min(c2));
+        Some(Span { row, column, rows: r1.max(r2) - row + 1, columns: c1.max(c2) - column + 1 })
+    }
+}
+
+/// The name of a column as a spreadsheet names it: A, B… Z, AA…
+pub fn column_name(column: usize) -> String {
+    let mut n = column + 1;
+    let mut name = String::new();
+    while n > 0 {
+        name.insert(0, char::from(b'A' + ((n - 1) % 26) as u8));
+        n = (n - 1) / 26;
+    }
+    name
+}
+
+/// The merged cells of a table that stand in it: inside the table, more
+/// than one cell, not over one another (the first kept), in reading order.
+pub fn tidy_spans(spans: &[Span], rows: usize, columns: usize) -> Vec<Span> {
+    let mut out: Vec<Span> = vec![];
+    for span in spans {
+        let inside = span.rows >= 1
+            && span.columns >= 1
+            && span.row + span.rows <= rows
+            && span.column + span.columns <= columns
+            && span.rows * span.columns > 1;
+        let free = !out.iter().any(|o| {
+            o.row < span.row + span.rows
+                && span.row < o.row + o.rows
+                && o.column < span.column + span.columns
+                && span.column < o.column + o.columns
+        });
+        if inside && free {
+            out.push(*span);
+        }
+    }
+    out.sort_by_key(|s| (s.row, s.column));
+    out
+}
+
+/// The merged cells of a table that has been made `rows` by `columns`:
+/// each cut to the table, then tidied.
+pub fn fit_spans(spans: &[Span], rows: usize, columns: usize) -> Vec<Span> {
+    let cut: Vec<Span> = spans
+        .iter()
+        .filter(|s| s.row < rows && s.column < columns)
+        .map(|s| Span { rows: s.rows.min(rows - s.row), columns: s.columns.min(columns - s.column), ..*s })
+        .collect();
+    tidy_spans(&cut, rows, columns)
+}
+
+/// Merges the cells of `merge`: those it covers give their text to its
+/// first cell, separated by spaces, and are left empty; the merges it
+/// overlaps are undone. Nothing when it is a single cell or outside.
+pub fn merge_cells(rows: &mut [Vec<Vec<Run>>], spans: &mut Vec<Span>, merge: Span) -> bool {
+    let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
+    if merge.rows * merge.columns < 2 || merge.row + merge.rows > rows.len() || merge.column + merge.columns > columns {
+        return false;
+    }
+    let overlaps = |o: &Span| {
+        o.row < merge.row + merge.rows
+            && merge.row < o.row + o.rows
+            && o.column < merge.column + merge.columns
+            && merge.column < o.column + o.columns
+    };
+    // It grows over the merges it overlaps.
+    let mut merge = merge;
+    while let Some(o) = spans
+        .iter()
+        .find(|o| overlaps(o) && !(0..o.rows).all(|r| (0..o.columns).all(|c| merge.contains(o.row + r, o.column + c))))
+    {
+        let (row, column) = (merge.row.min(o.row), merge.column.min(o.column));
+        let bottom = (merge.row + merge.rows).max(o.row + o.rows);
+        let right = (merge.column + merge.columns).max(o.column + o.columns);
+        merge = Span { row, column, rows: bottom - row, columns: right - column };
+    }
+    spans.retain(|o| !overlaps(o));
+    let mut moved = vec![];
+    for r in merge.row..merge.row + merge.rows {
+        for c in merge.column..merge.column + merge.columns {
+            if (r, c) == (merge.row, merge.column) {
+                continue;
+            }
+            if let Some(cell) = rows.get_mut(r).and_then(|row| row.get_mut(c)) {
+                let runs = std::mem::take(cell);
+                if runs.iter().any(|run| !run.text.trim().is_empty()) {
+                    moved.push(runs);
+                }
+            }
+        }
+    }
+    if let Some(first) = rows.get_mut(merge.row).and_then(|row| row.get_mut(merge.column)) {
+        for runs in moved {
+            if first.iter().any(|run| !run.text.trim().is_empty()) {
+                first.push(Run::plain(" "));
+            }
+            first.extend(runs);
+        }
+    }
+    spans.push(merge);
+    *spans = tidy_spans(spans, rows.len(), columns);
+    true
+}
+
+/// Splits the merge that holds the cell at `row` and `column`, if one does.
+pub fn split_cells(spans: &mut Vec<Span>, row: usize, column: usize) -> bool {
+    let before = spans.len();
+    spans.retain(|s| !s.contains(row, column));
+    spans.len() != before
 }
 
 /// A panel of a figure: (a), (b)…
@@ -867,6 +1021,7 @@ impl Paper {
                     header: true,
                     caption: vec![Run::plain("Measured speeds.")],
                     label: "tab:speeds".into(),
+                    spans: vec![],
                 });
             } else {
                 p.equation("c = sqrt(g h)", "");
@@ -880,6 +1035,41 @@ impl Paper {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cells_are_merged_and_split() {
+        let cell = |t: &str| vec![Run::plain(t)];
+        let mut rows = vec![vec![cell("a"), cell("b"), cell("c")], vec![cell("d"), cell(""), cell("f")]];
+        let mut spans = vec![Span::parse("C1:C2").unwrap()];
+        assert!(!merge_cells(&mut rows, &mut spans, Span::parse("A1:A1").unwrap()));
+        assert!(merge_cells(&mut rows, &mut spans, Span::parse("A1:B2").unwrap()));
+        assert_eq!(spans, [Span::parse("A1:B2").unwrap(), Span::parse("C1:C2").unwrap()]);
+        let text = |r: usize, c: usize| rows[r][c].iter().map(|r| r.text.as_str()).collect::<String>();
+        assert_eq!((text(0, 0), text(0, 1), text(1, 0)), ("a b d".into(), String::new(), String::new()));
+        // A merge over another takes it in.
+        assert!(merge_cells(&mut rows, &mut spans, Span::parse("B2:C2").unwrap()));
+        assert_eq!(spans, [Span::parse("A1:C2").unwrap()]);
+        assert!(split_cells(&mut spans, 1, 2));
+        assert!(spans.is_empty());
+        // A table made smaller cuts its merges.
+        let fitted = fit_spans(&[Span::parse("A1:C3").unwrap(), Span::parse("D1:D2").unwrap()], 2, 3);
+        assert_eq!(fitted, [Span::parse("A1:C2").unwrap()]);
+    }
+
+    #[test]
+    fn spans_are_ranges_and_stand_in_their_table() {
+        let span = Span { row: 1, column: 0, rows: 2, columns: 27 };
+        assert_eq!(span.range(), "A2:AA3");
+        assert_eq!(Span::parse("AA3:a2"), Some(span));
+        assert_eq!(Span::parse("A0:B1"), None);
+        assert!(span.covers(2, 26) && !span.covers(1, 0) && span.contains(1, 0) && !span.contains(3, 0));
+        let one = Span { row: 0, column: 0, rows: 1, columns: 1 };
+        let wide = Span { row: 0, column: 0, rows: 1, columns: 2 };
+        let over = Span { row: 0, column: 1, rows: 2, columns: 1 };
+        let out = Span { row: 2, column: 0, rows: 2, columns: 1 };
+        let low = Span { row: 1, column: 1, rows: 2, columns: 1 };
+        assert_eq!(tidy_spans(&[low, one, wide, over, out], 3, 2), [wide, low]);
+    }
 
     #[test]
     fn links_in_the_text() {

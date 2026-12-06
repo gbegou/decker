@@ -365,6 +365,9 @@ impl Writer<'_> {
         if has(|k| matches!(k, BlockKind::Table { .. })) {
             packages.push(Package::new("booktabs"));
         }
+        if has(|k| matches!(k, BlockKind::Table { spans, .. } if spans.iter().any(|s| s.rows > 1))) {
+            packages.push(Package::new("multirow"));
+        }
         let listings = has(|k| matches!(k, BlockKind::Code { .. }));
         if listings {
             packages.push(Package::new("listings"));
@@ -839,8 +842,12 @@ impl Writer<'_> {
                     out.push_str(&self.caption(caption, label));
                     out.push_str("\\end{figure}\n\n");
                 }
-                BlockKind::Table { rows, header, align, caption, label } => {
+                BlockKind::Table { rows, header, align, spans, caption, label } => {
                     let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
+                    // A merged cell does not cross the rule under the header.
+                    let spans: Vec<&deck_core::paper::Span> =
+                        spans.iter().filter(|s| !*header || s.row > 0 || s.rows == 1).collect();
+                    let letters: Vec<char> = column_spec(align, columns).chars().collect();
                     if columns == 0 {
                         continue;
                     }
@@ -861,6 +868,9 @@ impl Writer<'_> {
                             row.iter().map(|cell| self.runs(cell, false).trim().to_string()).collect();
                         cells.resize(columns, String::new());
                         cells[0] = guarded(&cells[0]);
+                        if !spans.is_empty() {
+                            cells = merged(&spans, i, cells, &letters);
+                        }
                         let _ = writeln!(out, "    {} \\\\", cells.join(" & "));
                         if i == 0 && *header && rows.len() > 1 {
                             out.push_str("    \\midrule\n");
@@ -964,6 +974,36 @@ impl Writer<'_> {
         }
         out
     }
+}
+
+/// The cells of row `row` of a table with merged cells: the first cell
+/// of a merge in `\multicolumn` and `\multirow`, the other cells of its
+/// row left out, those below it left empty.
+fn merged(spans: &[&deck_core::paper::Span], row: usize, cells: Vec<String>, letters: &[char]) -> Vec<String> {
+    let mut out = vec![];
+    for (c, cell) in cells.into_iter().enumerate() {
+        let letter = |c: usize| letters.get(c).copied().unwrap_or('l');
+        if let Some(s) = spans.iter().find(|s| s.contains(row, c)) {
+            if c != s.column {
+                continue;
+            }
+            let text = if row != s.row {
+                String::new()
+            } else if s.rows > 1 {
+                format!("\\multirow{{{}}}{{*}}{{{cell}}}", s.rows)
+            } else {
+                cell
+            };
+            out.push(if s.columns > 1 {
+                format!("\\multicolumn{{{}}}{{{}}}{{{text}}}", s.columns, letter(c))
+            } else {
+                text
+            });
+        } else {
+            out.push(cell);
+        }
+    }
+    out
 }
 
 /// The columns of a tabular: `l`, `c` or `r` each.

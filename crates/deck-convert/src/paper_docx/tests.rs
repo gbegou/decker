@@ -501,6 +501,7 @@ fn aligned_columns_are_justified_cells_and_come_back() {
         header: true,
         caption: vec![],
         label: String::new(),
+        spans: vec![],
     });
     let (parts, _) = exported(&paper, "aligned");
     let document = text(&parts, "word/document.xml");
@@ -511,4 +512,35 @@ fn aligned_columns_are_justified_cells_and_come_back() {
     let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
     let BlockKind::Table { align, .. } = &back.blocks[0].kind else { panic!("{:?}", back.blocks) };
     assert_eq!(align, &[Align::Left, Align::Center, Align::Right]);
+}
+
+#[test]
+fn merged_cells_are_spanned_and_come_back() {
+    use deck_core::paper::Span;
+    let mut paper = Paper::default();
+    let cell = |t: &str| vec![Run::plain(t)];
+    let spans = vec![Span::parse("B1:C1").unwrap(), Span::parse("A2:A3").unwrap()];
+    paper.push(BlockKind::Table {
+        align: vec![],
+        rows: vec![
+            vec![cell("Run"), cell("Values"), cell("")],
+            vec![cell("tall"), cell("2"), cell("1.4")],
+            vec![cell(""), cell("3"), cell("1.6")],
+        ],
+        header: true,
+        caption: vec![],
+        label: String::new(),
+        spans: spans.clone(),
+    });
+    let (parts, _) = exported(&paper, "merged");
+    let document = text(&parts, "word/document.xml");
+    assert!(document.contains("<w:gridSpan w:val=\"2\"/>"), "{document}");
+    assert!(document.contains("<w:vMerge w:val=\"restart\"/>"), "{document}");
+    let (dir, _) = folders("docx-merged-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
+    let BlockKind::Table { spans: back_spans, rows, .. } = &back.blocks[0].kind else { panic!("{:?}", back.blocks) };
+    assert_eq!(back_spans, &spans);
+    assert_eq!(rows.iter().map(Vec::len).collect::<Vec<_>>(), [3, 3, 3]);
 }

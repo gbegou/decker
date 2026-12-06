@@ -405,23 +405,29 @@ impl Paper {
     /// for `back`), in a new row after the last cell. Elsewhere, `at`.
     pub fn next_cell(&mut self, at: Pos, back: bool) -> Pos {
         let Some((i, offset)) = self.clamp(at) else { return at };
-        let Some((row, column)) = self.blocks[i].cell_at(offset) else { return at };
-        let BlockKind::Table { rows, .. } = &mut self.blocks[i].kind else { return at };
-        let (row, column) = if back {
-            match (row, column) {
-                (0, 0) => return at,
-                (_, 0) => (row - 1, rows[row - 1].len().saturating_sub(1)),
-                _ => (row, column - 1),
+        let Some((mut row, mut column)) = self.blocks[i].cell_at(offset) else { return at };
+        let BlockKind::Table { rows, spans, .. } = &mut self.blocks[i].kind else { return at };
+        // The cells merged into another are passed over.
+        loop {
+            (row, column) = if back {
+                match (row, column) {
+                    (0, 0) => return at,
+                    (_, 0) => (row - 1, rows[row - 1].len().saturating_sub(1)),
+                    _ => (row, column - 1),
+                }
+            } else if column + 1 < rows[row].len() {
+                (row, column + 1)
+            } else {
+                if row + 1 >= rows.len() {
+                    let columns = rows.iter().map(Vec::len).max().unwrap_or(1);
+                    rows.push(vec![vec![]; columns]);
+                }
+                (row + 1, 0)
+            };
+            if !spans.iter().any(|s| s.covers(row, column)) {
+                break;
             }
-        } else if column + 1 < rows[row].len() {
-            (row, column + 1)
-        } else {
-            if row + 1 >= rows.len() {
-                let columns = rows.iter().map(Vec::len).max().unwrap_or(1);
-                rows.push(vec![vec![]; columns]);
-            }
-            (row + 1, 0)
-        };
+        }
         self.blocks[i].cell_piece(row, column).map(|(start, len)| Pos::new(at.block, start + len)).unwrap_or(at)
     }
 
@@ -1228,6 +1234,7 @@ mod tests {
             header: true,
             caption: vec![Run::plain("Speeds.")],
             label: String::new(),
+            spans: vec![],
         })
     }
 

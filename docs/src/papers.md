@@ -63,7 +63,15 @@ cells from the caret on, in new rows when the table is too short; what is past i
 column is left out. Rows and columns are added and removed in the panel on the right, which
 shows the table while the caret is in it, and where each column is aligned left, centred or
 right (numbers read best on the right): `l`, `c`, `r` columns in LaTeX, justified cells in
-Word, colons in Markdown, read back from LaTeX's column specification and Word's cells. Escape, from the text of a table or of a figure,
+Word, colons in Markdown, read back from LaTeX's column specification and Word's cells.
+**Merged cells**: in the panel, click a cell then shift-click another to pick the cells
+between them, and **Merge cells** makes them one cell over several rows and columns (their
+text goes into the first, the others are emptied; a merge over another takes it in);
+**Split cells**, on a merged cell, undoes it. The caret, Tab and the arrows pass over the cells merged into another. In Markdown the merges are written as
+spreadsheet ranges on the caption line (`{span=B1:C1,A2:A3}`); they are `table.cell(colspan,
+rowspan)` in Typst, `\multicolumn` and `\multirow` in LaTeX, merged cells in Word, and come
+back from LaTeX and Word. A merge does not cross the line under the header row on the page.
+Escape, from the text of a table or of a figure,
 selects the block itself: Ctrl+C then copies it whole, and Delete removes it.
 
 **Copy and paste** keep what is copied. Inside decker, a selection goes with its styles,
@@ -249,7 +257,7 @@ deck-convert paper-import article.tex -o article/
   `\subcaptionbox`, or pictures with captions of their own in one figure) become a figure of
   panels; a figure of several pictures under one caption becomes several figures.
 - **Tables**: `tabular` (also `tabularx`, `longtable`) with its caption and label; cells that
-  span columns are spread, rules are dropped.
+  span columns or rows (`\multicolumn`, `\multirow`) are merged cells, rules are dropped.
 - **References and citations**: `\ref`, `\eqref`, `\autoref`, `\cref` become `@label`, and
   the word before them goes (`Fig.~\ref{fig:tank}` is `@fig:tank`, which prints
   Figure 1); `\cite`, `\citep`, `\citet` and biblatex's commands become `@key`. The `.bib`
@@ -437,7 +445,7 @@ Blocks are separated by an empty line:
 | Equation | `$$ source $$ {#eq:name}`; several lines between two `$$` lines; `{-}` for no number |
 | Figure | `![caption](file){#fig:name width=60%}`; the width is a share of the text width |
 | Figure of panels | `::: {.subfigures #fig:name width=90%}`, a line `![caption](file){#fig:panel}` per panel, an empty line, the caption, then `:::` (as pandoc-crossref reads subfigures) |
-| Table | rows written with `\|`, a row of dashes under the header row (`:-:` a centred column, `--:` a right one), then `Table: caption {#tab:name}` on the next line (`{align=lcr}` there for a table without a header) |
+| Table | rows written with `\|`, a row of dashes under the header row (`:-:` a centred column, `--:` a right one), then `Table: caption {#tab:name}` on the next line (`{align=lcr}` there for a table without a header); merged cells as ranges there, `{#tab:name span=B1:C1,A2:A3}` |
 | Theorem | `::: {.theorem #thm:name name="Stokes"}`, its text on the next line, then `:::` (`.lemma`, `.definition`, `.proof`…) |
 | Listing | a fenced block of its language (` ```python `; ` ```text ` for plain text, ` ```{.latex} ` for a listing of LaTeX or Typst), then `Listing: caption {#lst:name}` on the next line |
 | Raw Typst | a fenced block ` ```typst `, optionally followed by a ` ```latex ` block: what the LaTeX export writes in its place |
@@ -662,7 +670,8 @@ writes a folder of standard [pandoc](https://pandoc.org) Markdown instead:
 Acronyms are written long (short) the first time and short after; character styles become
 `**bold**`, `*italic*`, `~~struck~~`, `^super^`, `~sub~`, `[underlined]{.underline}` and
 `[small capitals]{.smallcaps}`; a page break is a raw LaTeX `\newpage`, and raw LaTeX or Typst
-blocks are kept as raw blocks of their format. Then, for instance:
+blocks are kept as raw blocks of their format. A Markdown table has no merged cells: the
+text of a merge is in its first cell, the others empty, and a warning says so. Then, for instance:
 
 ```bash
 pandoc paper.md --filter pandoc-crossref --citeproc --mathjax -s -o paper.html

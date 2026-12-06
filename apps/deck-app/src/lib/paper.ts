@@ -25,6 +25,8 @@ export interface LatexPreview {
   folder: string;
 }
 
+/** Merged cells of a table: the cell at `row`, `column` spans `rows` rows and `columns` columns. */
+export interface Span { row: number; column: number; rows: number; columns: number }
 export type ColumnAlign = "left" | "center" | "right" | "justify";
 export type BlockKindName = "heading" | "paragraph" | "list_item" | "theorem" | "equation" | "figure" | "table" | "code" | "raw";
 export interface BlockInfo {
@@ -53,6 +55,8 @@ export interface BlockInfo {
   header: boolean;
   /** How each column of a table is aligned (left where not given). */
   align: ColumnAlign[];
+  /** A table's merged cells. */
+  spans: Span[];
   caption: string;
   /** `null` when unchanged since the last view. */
   geometry: BlockGeometry | null;
@@ -208,6 +212,7 @@ export type Op =
   | { op: "figure"; block: number; path?: string | null; width?: number | null }
   | { op: "panel"; block: number; index?: number | null; path?: string | null; caption?: string | null; label?: string | null; shift?: number; remove?: boolean }
   | { op: "table"; block: number; rows: string[][]; header: boolean; align?: ColumnAlign[] }
+  | { op: "merge"; block: number; span: Span; split?: boolean }
   | { op: "caption"; block: number; text: string }
   | { op: "meta"; meta: Meta }
   | { op: "layout"; layout: Layout }

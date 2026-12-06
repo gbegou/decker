@@ -137,6 +137,7 @@ pub(crate) fn everything(class: &str) -> Paper {
         header: true,
         caption: vec![run("Data & more.")],
         label: "tab:data".into(),
+        spans: vec![],
     });
     p.push(BlockKind::Raw { typst: "#pagebreak()".into(), latex: "\\clearpage".into() });
     p.push(BlockKind::Raw { typst: "#circle(radius: 1cm)".into(), latex: String::new() });
@@ -807,6 +808,7 @@ fn brackets_are_not_read_as_arguments() {
         header: true,
         caption: vec![],
         label: String::new(),
+        spans: vec![],
     });
     paper.push(BlockKind::Equation { source: "x".into(), numbered: false, label: "eq:x".into() });
     let (tex, warnings) = main_tex(&paper, &Sources::default());
@@ -998,6 +1000,7 @@ fn aligned_columns_go_to_latex_word_and_pandoc_and_come_back() {
         header: true,
         caption: cell("Runs."),
         label: "tab:runs".into(),
+        spans: vec![],
     });
     let tex = main_tex(&paper, &Sources::default()).0;
     assert!(tex.contains("\\begin{tabular}{lcr}"), "{tex}");
@@ -1006,4 +1009,34 @@ fn aligned_columns_go_to_latex_word_and_pandoc_and_come_back() {
     assert_eq!(align, &[Align::Left, Align::Center, Align::Right]);
     let (md, _) = crate::paper_pandoc::markdown(&paper, &crate::paper_pandoc::Sources::default());
     assert!(md.contains("| --- | :-: | --: |"), "{md}");
+}
+
+#[test]
+fn merged_cells_go_to_latex_and_come_back() {
+    use deck_core::paper::Span;
+    let mut paper = Paper::default();
+    let cell = |t: &str| vec![Run::plain(t)];
+    let spans = vec![Span::parse("B1:C1").unwrap(), Span::parse("A2:A3").unwrap(), Span::parse("B3:C3").unwrap()];
+    paper.push(BlockKind::Table {
+        align: vec![],
+        rows: vec![
+            vec![cell("Run"), cell("Values"), cell("")],
+            vec![cell("tall"), cell("2"), cell("1.4")],
+            vec![cell(""), cell("wide"), cell("")],
+        ],
+        header: true,
+        caption: vec![],
+        label: String::new(),
+        spans: spans.clone(),
+    });
+    let tex = main_tex(&paper, &Sources::default()).0;
+    assert!(tex.contains("\\usepackage{multirow}"), "{tex}");
+    assert!(tex.contains("Run & \\multicolumn{2}{l}{Values} \\\\"), "{tex}");
+    assert!(tex.contains("\\multirow{2}{*}{tall} & 2 & 1.4 \\\\"), "{tex}");
+    assert!(tex.contains("    & \\multicolumn{2}{l}{wide} \\\\"), "{tex}");
+    let back = crate::paper_from_latex::read_latex(&tex, std::path::Path::new("/nowhere")).unwrap().paper;
+    let BlockKind::Table { spans: back_spans, .. } = &back.blocks[0].kind else { panic!("{:?}", back.blocks) };
+    assert_eq!(back_spans, &spans);
+    let (_, warnings) = crate::paper_pandoc::markdown(&paper, &crate::paper_pandoc::Sources::default());
+    assert!(warnings.iter().any(|w| w.contains("merged")), "{warnings:?}");
 }

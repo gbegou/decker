@@ -1119,7 +1119,7 @@ impl<'a> Writer<'a> {
                     }
                     out += &self.caption(block.id, Kind::Figure, figures, label, caption);
                 }
-                BlockKind::Table { rows, header, align, caption, label } => {
+                BlockKind::Table { rows, header, align, spans, caption, label } => {
                     tables += 1;
                     let caption_len = caption.iter().map(|r| r.text.chars().count()).sum::<usize>();
                     let caption = self.caption(block.id, Kind::Table, tables, label, caption);
@@ -1151,6 +1151,20 @@ impl<'a> Writer<'a> {
                                 }
                                 None => String::new(),
                             };
+                            let merge = spans.iter().find(|s| s.contains(i, column));
+                            if merge.is_some_and(|s| column != s.column) {
+                                continue;
+                            }
+                            let mut merged = String::new();
+                            if let Some(s) = merge {
+                                if s.columns > 1 {
+                                    let _ = write!(merged, "<w:gridSpan w:val=\"{}\"/>", s.columns);
+                                }
+                                if s.rows > 1 {
+                                    merged += if i == s.row { "<w:vMerge w:val=\"restart\"/>" } else { "<w:vMerge/>" };
+                                }
+                            }
+                            let content = if merge.is_some_and(|s| i != s.row) { String::new() } else { content };
                             let border = if head {
                                 "<w:tcBorders><w:bottom w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"000000\"/></w:tcBorders>"
                             } else {
@@ -1158,7 +1172,7 @@ impl<'a> Writer<'a> {
                             };
                             let _ = write!(
                                 table,
-                                "<w:tc><w:tcPr><w:tcW w:w=\"0\" w:type=\"auto\"/>{border}</w:tcPr>{}</w:tc>",
+                                "<w:tc><w:tcPr><w:tcW w:w=\"0\" w:type=\"auto\"/>{merged}{border}</w:tcPr>{}</w:tc>",
                                 Self::paragraph(
                                     "TableText",
                                     match align.get(column) {

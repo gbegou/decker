@@ -35,7 +35,7 @@
 use serde::Serialize;
 use toml::{Table, Value};
 
-use super::{BlockKind, Layout, Meta, Panel, Paper};
+use super::{BlockKind, Layout, Meta, Panel, Paper, Span};
 use crate::model::{Align, Color, Paragraph, Run, Script};
 
 /// The line that opens and closes the front matter.
@@ -185,7 +185,7 @@ fn write_block(out: &mut String, kind: &BlockKind) {
             }
             out.push('\n');
         }
-        BlockKind::Table { rows, header, align, caption, label } => {
+        BlockKind::Table { rows, header, align, spans, caption, label } => {
             write_rows(out, rows, *header, align);
             let mut attrs = numbering_attrs(true, label);
             if rows.is_empty() && !header {
@@ -194,6 +194,10 @@ fn write_block(out: &mut String, kind: &BlockKind) {
             // Without a header, no rule says how the columns are aligned.
             if !align.is_empty() && (!header || rows.is_empty()) {
                 attrs.push(format!("align={}", align.iter().map(|a| align_letter(*a)).collect::<String>()));
+            }
+            // Merged cells, as ranges: `span=A1:B1,C2:C3`.
+            if !spans.is_empty() {
+                attrs.push(format!("span={}", spans.iter().map(Span::range).collect::<Vec<_>>().join(",")));
             }
             if rows.is_empty() || !caption.is_empty() || !attrs.is_empty() {
                 out.push_str("Table:");
@@ -1146,12 +1150,16 @@ fn read_blocks(lines: &[&str]) -> Vec<BlockKind> {
                 i += 1;
             }
             let (mut caption, mut label) = (vec![], String::new());
+            let mut spans = vec![];
             if let Some(rest) = lines.get(i).and_then(|l| trim(l).strip_prefix("Table:")) {
                 let (text, attrs) = split_attrs(trim(rest));
                 caption = parse_inline(text);
                 label = attrs.label();
                 if rows.is_empty() {
                     header = !attrs.has("noheader");
+                }
+                if let Some(ranges) = attrs.get("span") {
+                    spans = ranges.split(',').filter_map(Span::parse).collect();
                 }
                 if let Some(letters) = attrs.get("align") {
                     align = letters
@@ -1169,7 +1177,9 @@ fn read_blocks(lines: &[&str]) -> Vec<BlockKind> {
             while align.last() == Some(&Align::Left) {
                 align.pop();
             }
-            blocks.push(BlockKind::Table { align, rows, header, caption, label });
+            let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
+            let spans = super::tidy_spans(&spans, rows.len(), columns);
+            blocks.push(BlockKind::Table { align, rows, header, caption, label, spans });
         } else if let Some((_, attrs)) = theorem_open(line).filter(|(kind, _)| kind == "subfigures") {
             // A figure of panels: their pictures, then its caption, to the line `:::`.
             let mut panels = vec![];
@@ -1500,6 +1510,7 @@ mod tests {
             header: true,
             caption: vec![Run::plain("Measured speeds.")],
             label: "tab:speeds".into(),
+            spans: vec![],
         });
         paper.push(BlockKind::Raw { typst: "#pagebreak()".into(), latex: "\\newpage".into() });
         paper.push(BlockKind::Heading {
@@ -1766,14 +1777,23 @@ Table: Measured speeds. {#tab:speeds}
                     header,
                     caption: caption.clone(),
                     label: label.into(),
+                    spans: vec![],
                 });
-                paper.push(BlockKind::Table { align: vec![], rows: vec![], header, caption, label: label.into() });
+                paper.push(BlockKind::Table {
+                    align: vec![],
+                    rows: vec![],
+                    header,
+                    caption,
+                    label: label.into(),
+                    spans: vec![],
+                });
                 paper.push(BlockKind::Table {
                     align: vec![],
                     rows: vec![vec![], vec![cell("-")]],
                     header,
                     caption: vec![],
                     label: String::new(),
+                    spans: vec![],
                 });
                 paper.push(BlockKind::Table {
                     align: vec![],
@@ -1781,6 +1801,7 @@ Table: Measured speeds. {#tab:speeds}
                     header,
                     caption: vec![],
                     label: String::new(),
+                    spans: vec![],
                 });
             }
         }
@@ -1825,8 +1846,16 @@ Table: Measured speeds. {#tab:speeds}
                     align: align.clone(),
                     caption: vec![],
                     label: String::new(),
+                    spans: vec![],
                 });
-                paper.push(BlockKind::Table { rows: vec![], header, align, caption: vec![], label: String::new() });
+                paper.push(BlockKind::Table {
+                    rows: vec![],
+                    header,
+                    align,
+                    caption: vec![],
+                    label: String::new(),
+                    spans: vec![],
+                });
             }
         }
         for caption in [vec![], vec![Run::plain("::: Both *waves*.")], vec![Run::default()]] {
@@ -1843,7 +1872,24 @@ Table: Measured speeds. {#tab:speeds}
                 panels,
             });
         }
+        let cell = |t: &str| vec![Run::plain(t)];
+        paper.push(BlockKind::Table {
+            rows: vec![
+                vec![cell("Run"), cell("Speed"), vec![]],
+                vec![cell("a"), cell("1"), cell("2")],
+                vec![vec![], cell("3"), cell("4")],
+            ],
+            header: true,
+            align: vec![],
+            spans: vec![
+                Span { row: 0, column: 1, rows: 1, columns: 2 },
+                Span { row: 1, column: 0, rows: 2, columns: 1 },
+            ],
+            caption: vec![],
+            label: String::new(),
+        });
         let md = round_trip(&paper);
+        assert!(md.contains("Table: {span=B1:C1,A2:A3}\n"), "{md}");
         assert!(md.contains("\n::: {.subfigures #fig:ab width=90%}\n![Before.](assets/a b.png){#fig:a}\n"), "{md}");
         assert!(md.contains("| a | b | c |\n|---|:-:|--:|\n| 1 | 2 | 3 |\n"), "{md}");
         assert!(md.contains("| a | b | c |\n| 1 | 2 | 3 |\nTable: {align=r}\n"), "{md}");
@@ -1943,6 +1989,7 @@ Table: Measured speeds. {#tab:speeds}
                 header: false,
                 caption: runs.clone(),
                 label: text.into(),
+                spans: vec![],
             });
             paper.push(BlockKind::Heading {
                 level: 1,
@@ -2023,6 +2070,7 @@ Table: Measured speeds. {#tab:speeds}
                     header: true,
                     caption: runs.clone(),
                     label: text(6),
+                    spans: vec![],
                 },
                 BlockKind::Equation { source: text(14), numbered: false, label: text(6) },
                 BlockKind::Raw { typst: text(14), latex: text(14) },
@@ -2242,6 +2290,7 @@ $$\nnot closed";
                 header: true,
                 caption: vec![],
                 label: String::new(),
+                spans: vec![],
             },
             BlockKind::Table {
                 align: vec![],
@@ -2249,6 +2298,7 @@ $$\nnot closed";
                 header: true,
                 caption: plain("Too far to be its caption"),
                 label: String::new(),
+                spans: vec![],
             },
             BlockKind::Table {
                 align: vec![],
@@ -2256,6 +2306,7 @@ $$\nnot closed";
                 header: false,
                 caption: plain("Close"),
                 label: "tab:x".into(),
+                spans: vec![],
             },
             BlockKind::Raw { typst: "no language".into(), latex: "its counterpart".into() },
             BlockKind::Heading { level: 1, runs: plain("Raw"), numbered: true, label: String::new(), appendix: false },

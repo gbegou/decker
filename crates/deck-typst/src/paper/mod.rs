@@ -667,8 +667,11 @@ impl<'a> Writer<'a> {
                 self.caption(block, caption, label);
             }
             BlockKind::Table { .. } if failed => self.failure(block, "table"),
-            BlockKind::Table { rows, header, align, caption, label } => {
+            BlockKind::Table { rows, header, align, spans, caption, label } => {
                 let columns = rows.iter().map(Vec::len).max().unwrap_or(0).max(1);
+                // A merged cell does not cross the line under the header.
+                let spans: Vec<&deck_core::paper::Span> =
+                    spans.iter().filter(|s| !*header || s.row > 0 || s.rows == 1).collect();
                 self.begin(block.id);
                 self.track = false;
                 let align = if align.is_empty() {
@@ -695,8 +698,17 @@ impl<'a> Writer<'a> {
                         self.out.push_str("table.header(");
                     }
                     for c in 0..columns {
-                        self.out.push('[');
-                        if let (Some(cell), Some((start, len))) = (row.get(c), piece.next()) {
+                        let this = piece.next();
+                        if spans.iter().any(|s| s.covers(r, c)) {
+                            continue;
+                        }
+                        match spans.iter().find(|s| (s.row, s.column) == (r, c)) {
+                            Some(s) => {
+                                self.out.push_str(&format!("table.cell(colspan: {}, rowspan: {})[", s.columns, s.rows))
+                            }
+                            None => self.out.push('['),
+                        }
+                        if let (Some(cell), Some((start, len))) = (row.get(c), this) {
                             self.track = true;
                             self.pos = *start;
                             if *len == 0 {
@@ -716,7 +728,8 @@ impl<'a> Writer<'a> {
                 let span = self.blocks.iter_mut().rev().find(|b| b.id == block.id);
                 if let Some(span) = span {
                     span.pieces = pieces.iter().skip(1).map(|p| p.0).collect();
-                    span.columns = if rows.iter().all(|row| row.len() == columns) { columns } else { 0 };
+                    let even = spans.is_empty() && rows.iter().all(|row| row.len() == columns);
+                    span.columns = if even { columns } else { 0 };
                 }
             }
             BlockKind::Code { .. } if failed => self.failure(block, "listing"),
@@ -2270,6 +2283,7 @@ mod tests {
             align: vec![Align::Left, Align::Center, Align::Right],
             caption: vec![],
             label: String::new(),
+            spans: vec![],
         });
         assert!(source(&paper).contains("table(columns: 3, align: (left, center, right,), "));
         let pages = engine.typeset_paper(&paper).unwrap();
@@ -2285,6 +2299,38 @@ mod tests {
         assert!((x(a) - left).abs() < 1.0, "left");
         assert!(x(bb) > depth_left + 5.0, "centred");
         assert!((x(c + 1) - speed_end).abs() < 1.0, "right");
+    }
+
+    #[test]
+    fn merged_cells_span_rows_and_columns() {
+        let engine = Engine::new();
+        let mut paper = Paper::default();
+        let cell = |t: &str| vec![Run::plain(t)];
+        let rows = vec![
+            vec![cell("Run"), cell("Wide head"), cell("")],
+            vec![cell("tall"), cell("b"), cell("c")],
+            vec![cell(""), cell("e"), cell("f")],
+        ];
+        let span = |range: &str| deck_core::paper::Span::parse(range).unwrap();
+        let table = paper.push(BlockKind::Table {
+            rows,
+            header: true,
+            align: vec![],
+            spans: vec![span("B1:C1"), span("A2:A3"), span("A1:A2")],
+            caption: vec![],
+            label: String::new(),
+        });
+        let typst = source(&paper);
+        assert!(typst.contains("table.cell(colspan: 2, rowspan: 1)[Wide head]"), "{typst}");
+        assert!(typst.contains("table.cell(colspan: 1, rowspan: 2)[tall]"), "{typst}");
+        // The span across the header is left out.
+        assert!(!typst.contains("rowspan: 2)[Run]"), "{typst}");
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert!(pages.errors.is_empty(), "{:?}", pages.errors);
+        // The caret still reaches the cells after the merged ones.
+        let b = pages.block(table).unwrap();
+        let text = paper.blocks[0].text();
+        assert!(b.caret(text.rfind('f').unwrap()).is_some());
     }
 
     #[test]
@@ -3023,6 +3069,7 @@ mod tests {
             header: true,
             caption: cell(caption),
             label: String::new(),
+            spans: vec![],
         };
         let mut paper = Paper::default();
         paper.paragraph("Before the table.");

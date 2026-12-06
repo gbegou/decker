@@ -252,7 +252,7 @@ impl Pasted {
                         cells
                     })
                     .collect();
-                BlockKind::Table { rows, header, align: vec![], caption: vec![], label: String::new() }
+                BlockKind::Table { rows, header, align: vec![], caption: vec![], label: String::new(), spans: vec![] }
             }
         }
     }
@@ -303,6 +303,8 @@ pub struct BlockInfo {
     rows: Vec<Vec<String>>,
     header: bool,
     align: Vec<deck_core::model::Align>,
+    /// A table's merged cells.
+    spans: Vec<deck_core::paper::Span>,
     /// The caption of a figure or a table.
     caption: String,
     /// Where it is on the pages; `None` when unchanged since the last view.
@@ -502,6 +504,14 @@ pub enum Op {
         #[serde(default)]
         align: Option<Vec<deck_core::model::Align>>,
     },
+    /// Merges the cells of a table (`span`), or splits the merge that
+    /// holds its first cell (`split`).
+    Merge {
+        block: u64,
+        span: deck_core::paper::Span,
+        #[serde(default)]
+        split: bool,
+    },
     Caption {
         block: u64,
         text: String,
@@ -619,8 +629,8 @@ fn info(block: &Block) -> BlockInfo {
                 .map(|p| PanelInfo { src: p.src.clone(), caption: runs_text(&p.caption), label: p.label.clone() })
                 .collect();
         }
-        BlockKind::Table { rows, header, align, caption, .. } => {
-            out.align = align.clone();
+        BlockKind::Table { rows, header, align, spans, caption, .. } => {
+            (out.align, out.spans) = (align.clone(), spans.clone());
             out.rows = rows.iter().map(|r| r.iter().map(|c| runs_text(c)).collect()).collect();
             (out.header, out.caption) = (*header, runs_text(caption));
         }
@@ -1009,7 +1019,7 @@ impl PaperState {
             Op::Source { block, .. } => format!("source-{block}"),
             Op::Caption { block, .. } => format!("caption-{block}"),
             Op::Label { block, .. } => format!("label-{block}"),
-            Op::Table { block, .. } => format!("table-{block}"),
+            Op::Table { block, .. } | Op::Merge { block, .. } => format!("table-{block}"),
             Op::Figure { block, path: None, .. } => format!("width-{block}"),
             Op::Panel { block, index: Some(k), caption: Some(_), .. } => format!("panel-{block}-{k}"),
             Op::Meta { .. } => "meta".to_string(),
@@ -1112,6 +1122,7 @@ impl PaperState {
                             header: true,
                             caption: vec![],
                             label: String::new(),
+                            spans: vec![],
                         }
                     }
                     "figure" | "drawing" => BlockKind::Figure {
@@ -1241,7 +1252,7 @@ impl PaperState {
                 out.2 = Some(block);
             }
             Op::Table { block, rows, header, align } => {
-                if let Some(BlockKind::Table { rows: r, header: h, align: a, .. }) =
+                if let Some(BlockKind::Table { rows: r, header: h, align: a, spans, .. }) =
                     paper.blocks.iter_mut().find(|b| b.id == block).map(|b| &mut b.kind)
                 {
                     // A cell whose text stays keeps its styles.
@@ -1265,6 +1276,24 @@ impl PaperState {
                     }
                     let columns = r.iter().map(Vec::len).max().unwrap_or(0);
                     a.truncate(columns);
+                    // Merges stay in the table, made smaller if it is.
+                    *spans = deck_core::paper::fit_spans(spans, r.len(), columns);
+                }
+                out.2 = Some(block);
+            }
+            Op::Merge { block, span, split } => {
+                let Some(BlockKind::Table { rows, spans, .. }) =
+                    paper.blocks.iter_mut().find(|b| b.id == block).map(|b| &mut b.kind)
+                else {
+                    return Err("no such table".into());
+                };
+                let done = if split {
+                    deck_core::paper::split_cells(spans, span.row, span.column)
+                } else {
+                    deck_core::paper::merge_cells(rows, spans, span)
+                };
+                if !done {
+                    return Err(if split { "no merged cells there" } else { "these cells cannot be merged" }.into());
                 }
                 out.2 = Some(block);
             }
@@ -1497,11 +1526,28 @@ impl PaperState {
         let allowed = |id: u64| text_ids.contains(&id);
         let on_page = |p: TextPosition| Pos::new(p.block, p.offset);
         let position = TextPosition { block: from.block, offset };
+        // The cells merged into another are not on the page: passed over.
+        let block = paper.block(from.block)?;
+        let hidden = |k: usize| match (&block.kind, block.cell_at(k)) {
+            (BlockKind::Table { spans, .. }, Some((r, c))) => spans.iter().any(|s| s.covers(r, c)),
+            _ => false,
+        };
         match how {
-            "left" if offset > 0 => Some(Pos::new(from.block, offset - 1)),
+            "left" | "right" if offset > 0 || how == "right" => {
+                let mut k = offset;
+                loop {
+                    match how {
+                        "left" if k > 0 => k -= 1,
+                        "right" if k < len => k += 1,
+                        "left" => return previous(),
+                        _ => return next(),
+                    }
+                    if !hidden(k) {
+                        return Some(Pos::new(from.block, k));
+                    }
+                }
+            }
             "left" => previous(),
-            "right" if offset < len => Some(Pos::new(from.block, offset + 1)),
-            "right" => next(),
             "up" | "down" => self.pages.as_ref()?.vertical(position, x, how == "down", &allowed).map(on_page),
             "home" | "end" => self.pages.as_ref()?.line_edge(position, how == "end").map(on_page),
             "word_left" | "word_right" => {
@@ -2729,6 +2775,25 @@ mod tests {
         s.apply(Op::Table { block: table, rows, header: true, align: None }).unwrap();
         let BlockKind::Table { rows, .. } = &s.paper.as_ref().unwrap().block(table).unwrap().kind else { panic!() };
         assert!(rows[0][0][0].text == "changed" && rows[0][1].iter().any(|r| r.bold && r.text == "x"), "{rows:?}");
+
+        // Two cells merged: one piece of text, a span; undo takes it back.
+        let span = deck_core::paper::Span { row: 0, column: 0, rows: 1, columns: 2 };
+        s.apply(Op::Merge { block: table, span, split: false }).unwrap();
+        let info = s.view(&[], true).blocks.into_iter().find(|b| b.id == table).unwrap();
+        assert_eq!(info.spans, [span]);
+        assert!(info.rows[0][0].starts_with("changed") && info.rows[0][1].is_empty(), "{:?}", info.rows);
+        // The caret passes over the hidden cell.
+        let block = s.paper.as_ref().unwrap().block(table).unwrap();
+        let (start, len) = block.cell_piece(0, 0).unwrap();
+        let (below, _) = block.cell_piece(1, 0).unwrap();
+        assert_eq!(s.moved(Pos::new(table, start + len), "right", None), Some(Pos::new(table, below)));
+        assert_eq!(s.moved(Pos::new(table, below), "left", None), Some(Pos::new(table, start + len)));
+        assert!(s.apply(Op::Merge { block: table, span, split: true }).is_ok());
+        assert!(s.apply(Op::Merge { block: table, span, split: true }).is_err());
+        s.undo(false).unwrap();
+        s.undo(false).unwrap();
+        let info = s.view(&[], true).blocks.into_iter().find(|b| b.id == table).unwrap();
+        assert!(info.spans.is_empty() && !info.rows[0][1].is_empty(), "{:?}", info.rows);
     }
 
     #[test]

@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use deck_core::cite::Bibliography;
 use deck_core::model::{Paragraph, Run};
 use deck_core::notations::{NotationSet, NotationUse};
-use deck_core::paper::{BlockKind, Contents, Panel, Paper, PAPER_FILE};
+use deck_core::paper::{tidy_spans, BlockKind, Contents, Panel, Paper, Span, PAPER_FILE};
 
 use crate::latex_notations::{
     definitions, import_latex, key_values, strip_comments, value, Formulas, ImportOptions, Scanner,
@@ -1148,6 +1148,7 @@ impl<'a> Reader<'a> {
             ],
         );
         let mut rows: Vec<Vec<Vec<Run>>> = vec![];
+        let mut spans: Vec<Span> = vec![];
         for row in text::split_rows(&cells) {
             if row.trim().is_empty() {
                 continue;
@@ -1164,14 +1165,19 @@ impl<'a> Reader<'a> {
                     inner = s.group().unwrap_or("");
                 }
                 let inner = inner.trim();
+                let mut tall = 1;
                 let inner = match inner.strip_prefix("\\multirow") {
                     Some(rest) => {
                         let mut s = Scanner { text: rest, at: 0 };
-                        let _ = (s.group(), s.optional(), s.group());
+                        tall = s.group().and_then(|n| n.trim().parse::<usize>().ok()).unwrap_or(1).clamp(1, 50);
+                        let _ = (s.optional(), s.group());
                         s.group().unwrap_or("")
                     }
                     None => inner,
                 };
+                if span > 1 || tall > 1 {
+                    spans.push(Span { row: rows.len(), column: out.len(), rows: tall, columns: span });
+                }
                 let runs = text::tidy(self.inline(inner));
                 out.push(if runs.is_empty() { vec![Run::plain("")] } else { runs });
                 out.extend((1..span).map(|_| vec![Run::plain("")]));
@@ -1186,7 +1192,8 @@ impl<'a> Reader<'a> {
             row.resize(columns, vec![Run::plain("")]);
         }
         let caption = text::tidy(self.inline(&caption));
-        self.paper.push(BlockKind::Table { rows, header: true, align, caption, label });
+        let spans = tidy_spans(&spans, rows.len(), columns);
+        self.paper.push(BlockKind::Table { rows, header: true, align, spans, caption, label });
     }
 
     /// `\bibitem` entries, kept as the notes of BibTeX entries.

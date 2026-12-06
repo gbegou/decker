@@ -6,7 +6,7 @@
   import { listen } from "@tauri-apps/api/event";
   import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
   import { htmlBlocks } from "./pasteHtml";
-  import { paper, pickImport, type ImportReport, caretOf, selectionRects, type PaperView, type Pos, type BlockGeometry, type BlockInfo, type Op, type Move, type Kind, type Meta, type Layout, type PageRect, type Found, type WordCount, type CharacterStyle, type ColumnAlign } from "./paper";
+  import { paper, pickImport, type ImportReport, caretOf, selectionRects, type PaperView, type Pos, type BlockGeometry, type BlockInfo, type Op, type Move, type Kind, type Meta, type Layout, type PageRect, type Found, type WordCount, type CharacterStyle, type ColumnAlign, type Span } from "./paper";
   import MenuButton from "./MenuButton.svelte";
   import Bibliography from "./Bibliography.svelte";
   import NotationManager from "./NotationManager.svelte";
@@ -786,6 +786,34 @@
   function setTable(b: BlockInfo, rows: string[][], header = b.header, align?: ColumnAlign[]) {
     edit(() => ({ op: "table", block: b.id, rows, header, align }));
   }
+  // ----- merged cells -----
+  /** The cells picked in a table's panel: from a cell, shift-click to another. */
+  let picked = $state<{ block: number; row: number; column: number; row2: number; column2: number } | null>(null);
+  function pickCell(b: BlockInfo, row: number, column: number, extend: boolean) {
+    if (extend && picked?.block === b.id) picked = { ...picked, row2: row, column2: column };
+    else picked = { block: b.id, row, column, row2: row, column2: column };
+  }
+  /** The picked cells as a range (the merge grows over the merges it touches). */
+  function pickedSpan(b: BlockInfo): Span | null {
+    if (picked?.block !== b.id) return null;
+    return {
+      row: Math.min(picked.row, picked.row2), column: Math.min(picked.column, picked.column2),
+      rows: Math.abs(picked.row2 - picked.row) + 1, columns: Math.abs(picked.column2 - picked.column) + 1,
+    };
+  }
+  const inSpan = (s: Span, r: number, c: number) => r >= s.row && r < s.row + s.rows && c >= s.column && c < s.column + s.columns;
+  const covered = (b: BlockInfo, r: number, c: number) => b.spans.some((s) => inSpan(s, r, c) && (s.row !== r || s.column !== c));
+  const spanAt = (b: BlockInfo, r: number, c: number) => b.spans.find((s) => s.row === r && s.column === c);
+  function isPicked(b: BlockInfo, r: number, c: number) {
+    const s = pickedSpan(b);
+    return !!s && s.rows * s.columns > 1 && inSpan(s, r, c);
+  }
+  function mergeCells(b: BlockInfo, split: boolean) {
+    const span = pickedSpan(b);
+    if (!span) return;
+    edit(() => ({ op: "merge", block: b.id, span, split }));
+    picked = null;
+  }
   function alignColumn(b: BlockInfo, column: number, to: ColumnAlign) {
     const columns = b.rows[0]?.length ?? 0;
     const align = Array.from({ length: columns }, (_, c) => (c === column ? to : b.align[c] ?? "left"));
@@ -1443,8 +1471,15 @@
           <div class="grid" style:grid-template-columns="repeat({b.rows[0]?.length ?? 1}, 1fr)">
             {#each b.rows as row, r}
               {#each row as cell, c}
-                <input class:head={b.header && r === 0} aria-label="Row {r + 1}, column {c + 1}" value={cell}
-                       onchange={(e) => setTable(b, b.rows.map((row, i) => row.map((v, j) => (i === r && j === c ? e.currentTarget.value : v))))} />
+                {#if !covered(b, r, c)}
+                  {@const span = spanAt(b, r, c)}
+                  <input class:head={b.header && r === 0} class:picked={isPicked(b, r, c)} aria-label="Row {r + 1}, column {c + 1}" value={cell}
+                         style:grid-column={span ? `span ${span.columns}` : undefined} style:grid-row={span ? `span ${span.rows}` : undefined}
+                         title={span ? "Merged cells (shift-click another cell to pick a range)" : "Shift-click another cell to pick a range"}
+                         onfocus={() => pickCell(b, r, c, false)}
+                         onmousedown={(e) => { if (e.shiftKey) e.preventDefault(); pickCell(b, r, c, e.shiftKey); }}
+                         onchange={(e) => setTable(b, b.rows.map((row, i) => row.map((v, j) => (i === r && j === c ? e.currentTarget.value : v))))} />
+                {/if}
               {/each}
             {/each}
             {#each b.rows[0] ?? [] as _, c}
@@ -1459,6 +1494,12 @@
             <button title="Remove the last row" disabled={b.rows.length < 2} onclick={() => setTable(b, b.rows.slice(0, -1))}><Minus />Row</button>
             <button title="Add a column" onclick={() => setTable(b, b.rows.map((r) => [...r, ""]))}><Plus />Column</button>
             <button title="Remove the last column" disabled={(b.rows[0]?.length ?? 0) < 2} onclick={() => setTable(b, b.rows.map((r) => r.slice(0, -1)))}><Minus />Column</button>
+          </div>
+          <div class="row">
+            <button title="Merge the picked cells into one (click a cell, then shift-click another)" disabled={(pickedSpan(b)?.rows ?? 0) * (pickedSpan(b)?.columns ?? 0) < 2}
+                    onclick={() => mergeCells(b, false)}>Merge cells</button>
+            <button title="Split the merged cells of the picked cell" disabled={!pickedSpan(b) || !b.spans.some((s) => inSpan(s, pickedSpan(b)!.row, pickedSpan(b)!.column))}
+                    onclick={() => mergeCells(b, true)}>Split cells</button>
           </div>
           <label class="check"><input type="checkbox" checked={b.header} onchange={(e) => setTable(b, b.rows, e.currentTarget.checked)} />The first row is a header</label>
         {/if}
@@ -1941,6 +1982,7 @@
   .grid { display: grid; gap: 3px; }
   .grid input { padding: 4px 5px; font-size: 12.5px; min-width: 0; }
   .grid input.head { font-weight: 600; }
+  .grid input.picked { outline: 2px solid var(--accent); outline-offset: -1px; }
   .author { display: flex; flex-direction: column; gap: 4px; padding: 6px; border: 1px solid var(--border); border-radius: 6px; }
 
   footer { grid-area: foot; padding: 2px 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; min-height: 26px; display: flex; align-items: center; gap: 12px; }

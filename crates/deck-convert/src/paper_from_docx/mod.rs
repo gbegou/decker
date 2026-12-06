@@ -42,7 +42,7 @@ use roxmltree::{Document, Node};
 
 use deck_core::cite::Bibliography;
 use deck_core::model::{Align, Color, Paragraph, Run, Script};
-use deck_core::paper::{contents_list, BlockKind, Contents, Panel, Paper, PAPER_FILE};
+use deck_core::paper::{contents_list, tidy_spans, BlockKind, Contents, Panel, Paper, Span, PAPER_FILE};
 
 use crate::pptx::package::Package;
 use omml::{Converter, NS_M, NS_W};
@@ -1093,6 +1093,8 @@ impl<'p> Reader<'p> {
         let mut bookmarks = vec![];
         // Each cell's pictures, text and bookmarks: panels, maybe.
         let mut cell_parts: Vec<CellParts> = vec![];
+        // The merged cells, across (gridSpan) and down (vMerge).
+        let mut spans: Vec<Span> = vec![];
         for (r, row) in rows.iter().enumerate() {
             if r == 0 {
                 header = child(*row, "trPr").is_some_and(|p| child(p, "tblHeader").is_some());
@@ -1119,6 +1121,14 @@ impl<'p> Reader<'p> {
                     .unwrap_or(1);
                 let continued =
                     tcpr.and_then(|p| child(p, "vMerge")).is_some_and(|m| attr(m, "val") != Some("restart"));
+                let column = cells.len();
+                let span = span.clamp(1, 50);
+                let above = spans.iter_mut().find(|s| s.column == column && s.row + s.rows == r);
+                match above {
+                    Some(above) if continued => above.rows += 1,
+                    _ if continued && r > 0 => spans.push(Span { row: r - 1, column, rows: 2, columns: span }),
+                    _ => spans.push(Span { row: r, column, rows: 1, columns: span }),
+                }
                 let mut inline = Inline::default();
                 for (k, p) in cell.children().filter(|n| n.has_tag_name((NS_W, "p"))).enumerate() {
                     if k > 0 {
@@ -1214,7 +1224,12 @@ impl<'p> Reader<'p> {
         while align.last() == Some(&deck_core::model::Align::Left) {
             align.pop();
         }
-        self.push(BlockKind::Table { rows: out, header, align, caption, label: String::new() }, bookmarks);
+        let columns = out.iter().map(Vec::len).max().unwrap_or(0);
+        for row in &mut out {
+            row.resize(columns, vec![]);
+        }
+        let spans = tidy_spans(&spans, out.len(), columns);
+        self.push(BlockKind::Table { rows: out, header, align, spans, caption, label: String::new() }, bookmarks);
         self.pictures(&pictures);
     }
 

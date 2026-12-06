@@ -472,6 +472,32 @@ class Writing(PaperTest):
         p.chord(CTRL, "s")
         self.assertIn("--:|", (self.dir / "paper.md").read_text())
 
+    def test_two_cells_are_merged_and_split(self):
+        p = self.p
+        table = self.index("table")
+        p.click_text(table, 3)
+        p.settle(0.5)
+        # A cell, then shift-click on the next one: both picked, merged.
+        p.s.js("document.querySelector('.panel input[aria-label=\"Row 1, column 1\"]').focus();"
+               "document.querySelector('.panel input[aria-label=\"Row 1, column 2\"]')"
+               ".dispatchEvent(new MouseEvent('mousedown', {bubbles: true, shiftKey: true})); return true")
+        p.settle(0.3)
+        p.s.js("[...document.querySelectorAll('.panel button')].find((b) => b.textContent.trim() == 'Merge cells').click(); return true")
+        p.settle(1.0)
+        b = p.blocks()[table]
+        self.assertEqual(b["spans"], [{"row": 0, "column": 0, "rows": 1, "columns": 2}])
+        self.assertEqual(b["rows"][0][1], "")
+        self.assertEqual(p.view()["errors"], [])
+        # The merged cell is one input over two columns.
+        self.assertFalse(p.s.js("return !!document.querySelector('.panel input[aria-label=\"Row 1, column 2\"]')"))
+        p.chord(CTRL, "s")
+        self.assertIn("span=A1:B1", (self.dir / "paper.md").read_text())
+        p.s.js("document.querySelector('.panel input[aria-label=\"Row 1, column 1\"]')"
+               ".dispatchEvent(new MouseEvent('mousedown', {bubbles: true}));"
+               "[...document.querySelectorAll('.panel button')].find((b) => b.textContent.trim() == 'Split cells').click(); return true")
+        p.settle(1.0)
+        self.assertEqual(p.blocks()[table]["spans"], [])
+
     def test_a_figure_of_two_panels(self):
         p = self.p
         figure = self.index("figure")

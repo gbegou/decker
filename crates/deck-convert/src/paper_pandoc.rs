@@ -332,7 +332,13 @@ impl Writer<'_> {
                         }
                     }
                 }
-                BlockKind::Table { rows, header, align, caption, label } => {
+                BlockKind::Table { rows, header, align, spans, caption, label } => {
+                    if !spans.is_empty() {
+                        self.warn_once(
+                            "spans",
+                            "merged table cells: a Markdown table has none, each merge is written in its first cell, the others left empty",
+                        );
+                    }
                     out += &self.table(rows, *header, align, caption, label)
                 }
                 BlockKind::Theorem { kind, name, runs, label } => {
