@@ -1055,6 +1055,9 @@
         {#if b.kind === "heading" || b.kind === "equation"}
           <label class="check"><input type="checkbox" checked={b.numbered} onchange={(e) => edit(() => ({ op: "numbered", block: b.id, on: e.currentTarget.checked }))} />Numbered</label>
         {/if}
+        {#if b.kind === "heading" && b.level === 1}
+          <label class="check" title="This section and the next ones are lettered: Appendix A, B…"><input type="checkbox" checked={b.appendix} onchange={(e) => edit(() => ({ op: "appendix", block: b.id, on: e.currentTarget.checked }))} />Appendices start here</label>
+        {/if}
         {#if b.kind === "heading" || b.kind === "equation" || b.kind === "figure" || b.kind === "table"}
           <label>Label
             <input placeholder={{ heading: "sec:method", equation: "eq:dispersion", figure: "fig:tank", table: "tab:speeds" }[b.kind]} value={b.label}

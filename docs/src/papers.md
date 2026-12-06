@@ -40,6 +40,11 @@ the arrows choose, Enter or Tab takes one, Escape closes the list. A formula, a 
 a name is typeset as soon as it is closed, and shows as its source again, in blue, while the
 caret is inside it.
 
+**Appendices**: with the caret in a section title, tick *Appendices start here* in the
+panel on the right. That section and the next ones are lettered (A, B…, their subsections
+A.1, A.2…), a reference to them reads *Appendix A*, and equations numbered by section
+become (A.1). The exports follow: `\appendix` in LaTeX, lettered headings in Word.
+
 A click on the **caption** of a figure or a table puts the caret in it: it is typed,
 selected and styled like any text (Enter goes on in a paragraph after the block). A click
 elsewhere on a figure selects it, with its settings on the right; a caption that is still
@@ -169,7 +174,7 @@ What the structure of a document does not describe is **kept as LaTeX**: a TikZ 
 listing, an environment the import does not know become a block that shows a note on the
 page and that the LaTeX export writes as it was (the packages it needs are kept in the
 layout's LaTeX preamble). Theorems become paragraphs that start with their name, without a
-number; appendices are sections like the others. Commands the import does not know are left
+number; the sections after `\appendix` are the appendices. Commands the import does not know are left
 out, their text kept, and listed in the report.
 
 An article exported to LaTeX by decker is read back as it was: titles, text, labels,
@@ -264,7 +269,7 @@ Blocks are separated by an empty line:
 
 | Block | Written as |
 |---|---|
-| Heading | `# Title`, `## Title`…; `{-}` after the title for no number, `{#sec:name}` for a label, `{- #sec:name}` for both |
+| Heading | `# Title`, `## Title`…; `{-}` after the title for no number, `{#sec:name}` for a label, `{- #sec:name}` for both; `{.appendix}` on the section where the appendices start |
 | Paragraph | one line of text; a line `{align=center}` (or `right`, `justify`) before it for another alignment |
 | List item | `- text` or `1. text`, two spaces deeper per level |
 | Equation | `$$ source $$ {#eq:name}`; several lines between two `$$` lines; `{-}` for no number |
@@ -434,7 +439,8 @@ document's `fonts/` folder; a font that is not there falls back on the next of
   and references each have their Word style, set from the layout (fonts, sizes, spaces,
   page, margins, columns, running heads and feet). Changing a style in Word changes the
   whole document;
-- **headings** are numbered by Word, so they renumber when sections move;
+- **headings** are numbered by Word, so they renumber when sections move; those of the
+  appendices are lettered;
 - **equations** are Word equations (editable in Word's equation editor), converted from
   their Typst source, notations expanded. A numbered equation sits in a borderless
   three-column table, the usual way to number equations in Word;
@@ -490,7 +496,8 @@ Typst's, close to it but not the same.
   scripts, matrices, cases, aligned lines, accents, the symbols of Typst. Notations become the
   commands of `notations.tex` (`velocity` → `\velocity`, `blq.thickness` → `\blqthickness`).
   A formula that cannot be converted is reported and written as its source.
-- **References** are `\ref` with their name (`Section~\ref{…}`), `\eqref` for equations;
+- **References** are `\ref` with their name (`Section~\ref{…}`, `Appendix~\ref{…}` after
+  `\appendix`), `\eqref` for equations;
   citations are `\cite`, or natbib's `\citep` where the class or the style wants it
   (author–date styles such as APA).
 - **Figures**: PNG, JPEG, PDF and EPS pictures are copied; SVG pictures, Typst figures and

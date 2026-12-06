@@ -81,6 +81,10 @@ pub enum BlockKind {
         /// What `@label` refers to it by (`sec:method`); empty for none.
         #[serde(default, skip_serializing_if = "String::is_empty")]
         label: String,
+        /// The appendices start here: this section and the next ones are
+        /// lettered (Appendix A, B…).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        appendix: bool,
     },
     /// A paragraph. (Its `bullet` is not used: see `ListItem`.)
     Paragraph(Paragraph),
@@ -148,6 +152,29 @@ pub struct Block {
     pub id: u64,
     #[serde(flatten)]
     pub kind: BlockKind,
+}
+
+/// The mark of the `n`th appendix, from 1: A, B… Z, AA, AB…
+pub fn appendix_letter(n: usize) -> String {
+    let mut n = n;
+    let mut out = vec![];
+    while n > 0 {
+        n -= 1;
+        out.push((b'A' + (n % 26) as u8) as char);
+        n /= 26;
+    }
+    out.iter().rev().collect()
+}
+
+/// What a reference calls an appendix, in the text's language.
+pub fn appendix_word(language: &str) -> &'static str {
+    match language.split(['-', '_']).next().unwrap_or("") {
+        "fr" => "Annexe",
+        "de" => "Anhang",
+        "es" => "Apéndice",
+        "it" => "Appendice",
+        _ => "Appendix",
+    }
 }
 
 /// Splits text at its footnotes, `^[…]` outside formulas: whether a part
@@ -341,7 +368,13 @@ impl Paper {
     }
 
     pub fn heading(&mut self, level: u8, text: &str) -> u64 {
-        self.push(BlockKind::Heading { level, runs: vec![Run::plain(text)], numbered: true, label: String::new() })
+        self.push(BlockKind::Heading {
+            level,
+            runs: vec![Run::plain(text)],
+            numbered: true,
+            label: String::new(),
+            appendix: false,
+        })
     }
 
     pub fn paragraph(&mut self, text: &str) -> u64 {
@@ -350,6 +383,12 @@ impl Paper {
 
     pub fn equation(&mut self, source: &str, label: &str) -> u64 {
         self.push(BlockKind::Equation { source: source.into(), numbered: true, label: label.into() })
+    }
+
+    /// The index of the block where the appendices start: the first
+    /// section marked so. The sections from there on are lettered.
+    pub fn appendix_start(&self) -> Option<usize> {
+        self.blocks.iter().position(|b| matches!(b.kind, BlockKind::Heading { level: 1, appendix: true, .. }))
     }
 
     /// The labels of the document's blocks, in order.

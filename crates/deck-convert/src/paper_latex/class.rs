@@ -87,6 +87,8 @@ pub(super) fn author_date(style: &str) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Referred {
     Section,
+    /// A section of the appendices.
+    Appendix,
     Equation,
     Figure,
     Table,
@@ -139,6 +141,11 @@ pub trait DocumentClass {
         }
     }
 
+    /// What starts the appendices, before their first section.
+    fn appendix(&self) -> &'static str {
+        "\\appendix"
+    }
+
     /// Where floats may go (`[htbp]`); empty for the class's own choice.
     fn float_placement(&self) -> &'static str {
         "[htbp]"
@@ -157,6 +164,7 @@ pub trait DocumentClass {
         let word = match to {
             Referred::Equation => return format!("\\eqref{{{label}}}"),
             Referred::Section => "Section",
+            Referred::Appendix => deck_core::paper::appendix_word(language),
             Referred::Figure => "Figure",
             Referred::Table if french => "Tableau",
             Referred::Table => "Table",

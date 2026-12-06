@@ -139,6 +139,35 @@ fn everything_is_written_as_word_expects() {
 }
 
 #[test]
+fn appendices_are_lettered() {
+    let mut paper = crate::paper_latex::tests::with_appendices("");
+    let (parts, _) = exported(&paper, "appendices");
+    let document = text(&parts, "word/document.xml");
+    let numbering = text(&parts, "word/numbering.xml");
+    assert!(numbering.contains("upperLetter") && numbering.contains("<w:num w:numId=\"1000\">"), "{numbering}");
+    // The two sections and the subsection of the appendices, not the section before.
+    assert_eq!(document.matches("<w:numId w:val=\"1000\"/>").count(), 3, "{document}");
+    assert!(document.contains("<w:ilvl w:val=\"1\"/><w:numId w:val=\"1000\"/>"), "{document}");
+    let plain: String = {
+        let mut out = String::new();
+        let mut inside = false;
+        for c in document.chars() {
+            match c {
+                '<' => inside = true,
+                '>' => inside = false,
+                c if !inside => out.push(c),
+                _ => {}
+            }
+        }
+        out
+    };
+    assert!(plain.contains("Appendix\u{a0}") && plain.contains("B and Equation"), "{plain}");
+    paper.layout.equations_by_section = true;
+    let (parts, _) = exported(&paper, "appendices-by-section");
+    assert!(text(&parts, "word/document.xml").contains("A.1"));
+}
+
+#[test]
 fn two_columns_keep_the_title_across_them() {
     let mut paper = everything("");
     paper.layout.columns = 2;

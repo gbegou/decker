@@ -52,6 +52,7 @@ struct Words {
     keywords: &'static str,
     references: &'static str,
     section: &'static str,
+    appendix: &'static str,
     equation: &'static str,
     figure: &'static str,
     table: &'static str,
@@ -64,6 +65,7 @@ fn words(language: &str) -> Words {
             keywords: "Mots-clés :",
             references: "Références",
             section: "Section",
+            appendix: deck_core::paper::appendix_word(language),
             equation: "Équation",
             figure: "Figure",
             table: "Tableau",
@@ -73,6 +75,7 @@ fn words(language: &str) -> Words {
             keywords: "Schlagwörter:",
             references: "Literatur",
             section: "Abschnitt",
+            appendix: deck_core::paper::appendix_word(language),
             equation: "Gleichung",
             figure: "Abbildung",
             table: "Tabelle",
@@ -82,6 +85,7 @@ fn words(language: &str) -> Words {
             keywords: "Palabras clave:",
             references: "Referencias",
             section: "Sección",
+            appendix: deck_core::paper::appendix_word(language),
             equation: "Ecuación",
             figure: "Figura",
             table: "Tabla",
@@ -91,6 +95,7 @@ fn words(language: &str) -> Words {
             keywords: "Keywords:",
             references: "References",
             section: "Section",
+            appendix: deck_core::paper::appendix_word(language),
             equation: "Equation",
             figure: "Figure",
             table: "Table",
@@ -101,6 +106,7 @@ fn words(language: &str) -> Words {
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
     Section,
+    Appendix,
     Equation,
     Figure,
     Table,
@@ -148,6 +154,9 @@ struct Writer<'a> {
 /// The first numbering instance of an ordered list (1 numbers the
 /// headings, 2 is the bullets).
 const FIRST_ORDERED: usize = 3;
+
+/// The numbering instance of the sections of the appendices (A, A.1…).
+pub(crate) const APPENDICES: usize = 1000;
 
 /// Writes `paper`, whose folder is `paper_dir`, as the Word file `out`.
 pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxExport, String> {
@@ -258,25 +267,32 @@ impl<'a> Writer<'a> {
         let layout = &self.paper.layout;
         let mut sections = [0usize; 6];
         let (mut equations, mut figures, mut tables) = (0, 0, 0);
-        for block in &self.paper.blocks {
+        let start = self.paper.appendix_start();
+        for (index, block) in self.paper.blocks.iter().enumerate() {
+            let appendices = start.is_some_and(|start| index >= start);
+            let first = |n: usize| if appendices { deck_core::paper::appendix_letter(n) } else { n.to_string() };
             let (kind, number, label) = match &block.kind {
                 BlockKind::Heading { level, numbered, label, .. } => {
+                    if start == Some(index) {
+                        sections = [0; 6];
+                    }
                     let level = (*level).clamp(1, 6) as usize;
                     let mut number = String::new();
                     if *numbered && layout.heading_numbers {
                         sections[level - 1] += 1;
                         sections[level..].iter_mut().for_each(|n| *n = 0);
-                        number = sections[..level].iter().map(|n| n.to_string()).collect::<Vec<_>>().join(".");
+                        let rest = sections[1..level].iter().map(|n| format!(".{n}")).collect::<String>();
+                        number = format!("{}{rest}", first(sections[0]));
                         if level == 1 && layout.equations_by_section {
                             equations = 0;
                         }
                     }
-                    (Kind::Section, number, label)
+                    (if appendices { Kind::Appendix } else { Kind::Section }, number, label)
                 }
                 BlockKind::Equation { numbered: true, label, .. } => {
                     equations += 1;
                     let number = if layout.equations_by_section {
-                        format!("{}.{equations}", sections[0])
+                        format!("{}.{equations}", first(sections[0]))
                     } else {
                         equations.to_string()
                     };
@@ -438,6 +454,7 @@ impl<'a> Writer<'a> {
             if let Some(target) = self.labels.get(&name).cloned() {
                 let word = match target.kind {
                     Kind::Section => self.words.section,
+                    Kind::Appendix => self.words.appendix,
                     Kind::Equation => self.words.equation,
                     Kind::Figure => self.words.figure,
                     Kind::Table => self.words.table,
@@ -448,10 +465,10 @@ impl<'a> Writer<'a> {
                         let shown = format!("{word} {}", target.number);
                         out += &Self::field(&format!("REF {} \\h", target.bookmark), &shown, properties);
                     }
-                    Kind::Section if target.number.is_empty() => {
+                    Kind::Section | Kind::Appendix if target.number.is_empty() => {
                         out += &Self::field(&format!("REF {} \\h", target.bookmark), word, properties);
                     }
-                    Kind::Section => {
+                    Kind::Section | Kind::Appendix => {
                         out += &Self::text(&format!("{word}\u{a0}"), properties);
                         out += &Self::field(&format!("REF {} \\r \\h", target.bookmark), &target.number, properties);
                     }
@@ -703,6 +720,7 @@ impl<'a> Writer<'a> {
         // The numbering instance of the list being written.
         let mut list: Option<usize> = None;
         // Whether the last thing written is a table: two tables would merge.
+        let mut appendices = false;
         let mut table_last = false;
         for block in &paper.blocks {
             if !matches!(block.kind, BlockKind::ListItem { ordered: true, .. }) {
@@ -710,7 +728,8 @@ impl<'a> Writer<'a> {
             }
             let was_table = std::mem::replace(&mut table_last, false);
             match &block.kind {
-                BlockKind::Heading { level, runs, numbered, label } => {
+                BlockKind::Heading { level, runs, numbered, label, appendix } => {
+                    appendices |= *appendix && *level == 1;
                     let level = (*level).clamp(1, 3);
                     let mut content = self.runs(runs);
                     if let Some(target) = self.labels.get(label).cloned() {
@@ -718,11 +737,14 @@ impl<'a> Writer<'a> {
                     }
                     // A heading out of the numbering.
                     let extra = if layout.heading_numbers && !numbered {
-                        "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"0\"/></w:numPr>"
+                        "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"0\"/></w:numPr>".to_string()
+                    } else if layout.heading_numbers && appendices {
+                        // Lettered: the numbering of the appendices.
+                        format!("<w:numPr><w:ilvl w:val=\"{}\"/><w:numId w:val=\"{APPENDICES}\"/></w:numPr>", level - 1)
                     } else {
-                        ""
+                        String::new()
                     };
-                    out += &Self::paragraph(&format!("Heading{level}"), extra, &content);
+                    out += &Self::paragraph(&format!("Heading{level}"), &extra, &content);
                 }
                 BlockKind::Paragraph(paragraph) => {
                     let content = self.runs(&paragraph.runs);
@@ -857,7 +879,12 @@ impl<'a> Writer<'a> {
     fn equation_number(&self, id: u64) -> String {
         let layout = &self.paper.layout;
         let (mut section, mut count) = (0, 0);
-        for block in &self.paper.blocks {
+        let start = self.paper.appendix_start();
+        let mut appendices = false;
+        for (index, block) in self.paper.blocks.iter().enumerate() {
+            if start == Some(index) {
+                (section, appendices) = (0, true);
+            }
             match &block.kind {
                 BlockKind::Heading { level: 1, numbered: true, .. } if layout.heading_numbers => {
                     section += 1;
@@ -872,7 +899,9 @@ impl<'a> Writer<'a> {
                 break;
             }
         }
-        if layout.equations_by_section {
+        if layout.equations_by_section && appendices {
+            format!("{}.{count}", deck_core::paper::appendix_letter(section))
+        } else if layout.equations_by_section {
             format!("{section}.{count}")
         } else {
             count.to_string()

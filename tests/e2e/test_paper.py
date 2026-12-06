@@ -245,6 +245,29 @@ class Writing(PaperTest):
         p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
         self.assertIn("\\begin{document}", (self.dir / "latex" / "main.tex").read_text())
 
+    def test_appendices_start_at_a_section(self):
+        p = self.p
+        sections = [i for i, b in enumerate(p.blocks()) if b["kind"] == "heading" and b["level"] == 1 and b["numbered"]]
+        last = sections[-1]
+        p.click_text(last, 2)
+        time.sleep(0.3)
+        check = ("const l = [...document.querySelectorAll('.panel label.check')]"
+                 ".find(l => l.textContent.trim() === 'Appendices start here');")
+        self.assertTrue(p.s.js(check + "if (!l) return false; l.querySelector('input').click(); return true"),
+                        "a section offers to start the appendices")
+        time.sleep(0.8)
+        self.assertTrue(p.blocks()[last]["appendix"])
+        self.assertEqual(p.view()["errors"], [])
+        # A subsection does not offer it.
+        sub = next(i for i, b in enumerate(p.blocks()) if b["kind"] == "heading" and b["level"] == 2)
+        p.click_text(sub, 2)
+        time.sleep(0.3)
+        self.assertFalse(p.s.js(check + "return !!l"))
+        p.chord(CTRL, "s")
+        self.assertIn(".appendix}", (self.dir / "paper.md").read_text())
+        p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
+        self.assertIn("\\appendix\n", (self.dir / "latex" / "main.tex").read_text())
+
     def test_find_and_replace(self):
         p = self.p
         first = self.index("paragraph")

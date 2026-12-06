@@ -56,7 +56,13 @@ pub(crate) fn everything(class: &str) -> Paper {
     let mut p = with_class(Paper { meta, ..Default::default() }, class);
     p.bibliography = Some(Bibliography { file: "refs.bib".into(), style: "ieee".into() });
     let run = |text: &str| Run::plain(text);
-    p.push(BlockKind::Heading { level: 1, runs: vec![run("Introduction")], numbered: true, label: "sec:intro".into() });
+    p.push(BlockKind::Heading {
+        level: 1,
+        runs: vec![run("Introduction")],
+        numbered: true,
+        label: "sec:intro".into(),
+        appendix: false,
+    });
     p.paragraph(AWKWARD);
     p.push(BlockKind::Paragraph(Paragraph {
         runs: vec![
@@ -77,7 +83,13 @@ pub(crate) fn everything(class: &str) -> Paper {
         "See @sec:intro, @eq:energy, @fig:tank and @tab:data; cited in @smith2020 @doe:book-1. A @cfd run with @blq.bl and @{velocity}; mail me@smith2020.org or @unknown.",
     );
     p.push(BlockKind::Paragraph(Paragraph { align: Align::Center, ..Paragraph::plain("Centred.") }));
-    p.push(BlockKind::Heading { level: 2, runs: vec![run("Lists & more")], numbered: true, label: String::new() });
+    p.push(BlockKind::Heading {
+        level: 2,
+        runs: vec![run("Lists & more")],
+        numbered: true,
+        label: String::new(),
+        appendix: false,
+    });
     let item = |level: u8, ordered: bool, text: &str| BlockKind::ListItem { level, ordered, runs: vec![run(text)] };
     p.push(item(0, false, "first"));
     p.push(item(1, true, "sub one"));
@@ -111,7 +123,13 @@ pub(crate) fn everything(class: &str) -> Paper {
     });
     p.push(BlockKind::Raw { typst: "#pagebreak()".into(), latex: "\\clearpage".into() });
     p.push(BlockKind::Raw { typst: "#circle(radius: 1cm)".into(), latex: String::new() });
-    p.push(BlockKind::Heading { level: 1, runs: vec![run("Acknowledgements")], numbered: false, label: String::new() });
+    p.push(BlockKind::Heading {
+        level: 1,
+        runs: vec![run("Acknowledgements")],
+        numbered: false,
+        label: String::new(),
+        appendix: false,
+    });
     p.paragraph("Thanks.");
     p
 }
@@ -385,6 +403,45 @@ fn the_sample_for_springer_and_the_ams() {
     assert!(!tex.contains("authblk"), "{tex}");
 }
 
+/// A document with a section, then two appendices referred to.
+pub(crate) fn with_appendices(class: &str) -> Paper {
+    let mut paper = with_class(Paper::sample(1), class);
+    let heading = |text: &str, level, label: &str, appendix| BlockKind::Heading {
+        level,
+        runs: vec![Run::plain(text)],
+        numbered: true,
+        label: label.into(),
+        appendix,
+    };
+    paper.push(heading("Derivation", 1, "sec:derivation", true));
+    paper.push(heading("First step", 2, "", false));
+    paper.push(BlockKind::Equation { source: "a = b".into(), numbered: true, label: "eq:step".into() });
+    paper.push(heading("Data", 1, "sec:data", false));
+    paper.paragraph("See @sec:derivation, @sec:data and @eq:step.");
+    paper
+}
+
+#[test]
+fn appendices_follow_the_command_of_the_class() {
+    let (tex, _) = main_tex(&with_appendices(""), &Sources::default());
+    in_order(
+        &tex,
+        &[
+            "\\section{Section 1}",
+            "\\appendix\n\n\\section{Derivation}\\label{sec:derivation}",
+            "\\subsection{First step}",
+            "\\section{Data}\\label{sec:data}",
+            "See Appendix~\\ref{sec:derivation}, Appendix~\\ref{sec:data} and \\eqref{eq:step}.",
+        ],
+    );
+    assert_eq!(tex.matches("\\appendix").count(), 1, "{tex}");
+    let (tex, _) = main_tex(&with_appendices("IEEEtran"), &Sources::default());
+    assert!(tex.contains("\\appendices\n\n\\section{Derivation}"), "{tex}");
+    let mut french = with_appendices("");
+    french.meta.language = "fr".into();
+    assert!(main_tex(&french, &Sources::default()).0.contains("Annexe~\\ref{sec:data}"));
+}
+
 /// What the export of [`everything`] holds whatever the class.
 fn check_everything(class: &str) -> (String, LatexExport, PathBuf) {
     let (dir, out) = folders(if class.is_empty() { "default" } else { class });
@@ -600,6 +657,14 @@ fn the_article_compiles_with_pdflatex() {
     export_latex(&Paper::sample(2), &dir, &sample).unwrap();
     run("pdflatex", &latex, &sample).unwrap_or_else(|log| panic!("pdflatex fails on the sample:\n{log}"));
 
+    let appendices = out.with_file_name("appendices");
+    export_latex(&with_appendices(""), &dir, &appendices).unwrap();
+    for _ in 0..2 {
+        run("pdflatex", &latex, &appendices).unwrap_or_else(|log| panic!("pdflatex fails on appendices:\n{log}"));
+    }
+    let log = std::fs::read_to_string(appendices.join("main.log")).unwrap();
+    assert!(!log.contains("undefined"), "{log}");
+
     // A layout with a running head and foot: the title, the authors, the section, the pages.
     let mut headed = Paper::sample(2);
     headed.meta.title = "Waves & tanks".into();
@@ -667,6 +732,14 @@ fn the_journal_classes_compile_with_pdflatex() {
             let log = std::fs::read_to_string(out.join("main.log")).unwrap();
             assert!(!log.contains("undefined"), "references and citations resolve for {what}:\n{log}");
             assert!(out.join("main.pdf").is_file());
+        }
+        let mut paper = with_appendices(class);
+        paper.layout.latex_class.as_mut().unwrap().options = options.iter().map(|o| o.to_string()).collect();
+        let out = out.join("appendices");
+        export_latex(&paper, &dir, &out).unwrap();
+        for _ in 0..2 {
+            run("pdflatex", &latex, &out)
+                .unwrap_or_else(|log| panic!("pdflatex fails on the appendices of {class} {options:?}:\n{log}"));
         }
         std::fs::remove_dir_all(out.parent().unwrap()).unwrap();
     }

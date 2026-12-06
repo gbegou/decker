@@ -501,15 +501,23 @@ impl Paper {
             (_, BlockKind::Figure { .. } | BlockKind::Table { .. } | BlockKind::Raw { .. }) => return,
             (Kind::Paragraph, BlockKind::Paragraph(_)) => return,
             (Kind::Paragraph, _) => BlockKind::Paragraph(Paragraph { runs: runs(), ..Default::default() }),
-            (Kind::Heading { level }, BlockKind::Heading { runs, numbered, label, .. }) => BlockKind::Heading {
-                level: level.clamp(1, 6),
-                runs: runs.clone(),
-                numbered: *numbered,
-                label: label.clone(),
-            },
-            (Kind::Heading { level }, _) => {
-                BlockKind::Heading { level: level.clamp(1, 6), runs: runs(), numbered: true, label: String::new() }
+            (Kind::Heading { level }, BlockKind::Heading { runs, numbered, label, appendix, .. }) => {
+                BlockKind::Heading {
+                    level: level.clamp(1, 6),
+                    runs: runs.clone(),
+                    numbered: *numbered,
+                    label: label.clone(),
+                    // Only a section starts the appendices.
+                    appendix: *appendix && level <= 1,
+                }
             }
+            (Kind::Heading { level }, _) => BlockKind::Heading {
+                level: level.clamp(1, 6),
+                runs: runs(),
+                numbered: true,
+                label: String::new(),
+                appendix: false,
+            },
             (Kind::ListItem { ordered }, BlockKind::ListItem { level, runs, .. }) => {
                 BlockKind::ListItem { level: *level, ordered, runs: runs.clone() }
             }
@@ -630,6 +638,20 @@ impl Paper {
         if let Some(block) = self.blocks.iter_mut().find(|b| b.id == id) {
             if let BlockKind::Heading { numbered, .. } | BlockKind::Equation { numbered, .. } = &mut block.kind {
                 *numbered = on;
+            }
+        }
+    }
+
+    /// Starts the appendices at the section `id` (the sections from there
+    /// on are lettered), or has no appendices. There is one start.
+    pub fn set_appendix(&mut self, id: u64, on: bool) {
+        let section = |b: &Block| matches!(b.kind, BlockKind::Heading { level: 1, .. });
+        if on && !self.blocks.iter().any(|b| b.id == id && section(b)) {
+            return;
+        }
+        for block in &mut self.blocks {
+            if let BlockKind::Heading { appendix, .. } = &mut block.kind {
+                *appendix = on && block.id == id;
             }
         }
     }
@@ -930,6 +952,33 @@ mod tests {
 
     fn texts(p: &Paper) -> Vec<String> {
         p.blocks.iter().map(Block::text).collect()
+    }
+
+    #[test]
+    fn the_appendices_start_at_one_section() {
+        let mut p = Paper::default();
+        let a = p.heading(1, "Method");
+        let sub = p.heading(2, "Details");
+        let b = p.heading(1, "Proofs");
+        let c = p.heading(1, "Data");
+        assert_eq!(p.appendix_start(), None);
+        p.set_appendix(sub, true);
+        assert_eq!(p.appendix_start(), None, "a subsection does not start them");
+        p.set_appendix(c, true);
+        p.set_appendix(b, true);
+        assert_eq!(p.appendix_start(), Some(2));
+        let marked = p.blocks.iter().filter(|b| matches!(b.kind, BlockKind::Heading { appendix: true, .. })).count();
+        assert_eq!(marked, 1, "one start");
+        let text = crate::paper::markdown::to_markdown(&p);
+        assert!(text.contains("# Proofs {.appendix}"), "{text}");
+        assert_eq!(crate::paper::markdown::from_markdown(&text).unwrap().appendix_start(), Some(2));
+        // Made a subsection, the section does not start them any more.
+        p.set_kind(b, Kind::Heading { level: 2 });
+        assert_eq!(p.appendix_start(), None);
+        p.set_appendix(a, true);
+        p.set_appendix(a, false);
+        assert_eq!(p.appendix_start(), None);
+        assert_eq!((crate::paper::appendix_letter(1), crate::paper::appendix_letter(27)), ("A".into(), "AA".into()));
     }
 
     fn paper() -> (Paper, u64, u64, u64) {

@@ -159,7 +159,13 @@ mod tests {
             |level: u8, ordered: bool, text: &str| BlockKind::ListItem { level, ordered, runs: vec![Run::plain(text)] };
         let cell = |text: &str| vec![Run::plain(text)];
         let blocks = vec![
-            BlockKind::Heading { level: 2, runs: vec![Run::plain("A & B")], numbered: true, label: String::new() },
+            BlockKind::Heading {
+                level: 2,
+                runs: vec![Run::plain("A & B")],
+                numbered: true,
+                label: String::new(),
+                appendix: false,
+            },
             BlockKind::Paragraph(Paragraph {
                 runs: vec![
                     Run { bold: true, ..Run::plain("bold") },

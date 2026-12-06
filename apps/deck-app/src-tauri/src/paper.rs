@@ -113,7 +113,13 @@ impl Pasted {
             Pasted::Heading { level, runs: r } => {
                 // A heading's own weight is not a style of its text.
                 let plain = runs(r).into_iter().map(|r| Run { bold: false, ..r }).collect();
-                BlockKind::Heading { level: level.clamp(1, 3), runs: plain, numbered: true, label: String::new() }
+                BlockKind::Heading {
+                    level: level.clamp(1, 3),
+                    runs: plain,
+                    numbered: true,
+                    label: String::new(),
+                    appendix: false,
+                }
             }
             Pasted::ListItem { level, ordered, runs: r } => {
                 BlockKind::ListItem { level: level.min(5), ordered, runs: runs(r) }
@@ -158,6 +164,8 @@ pub struct BlockInfo {
     level: u8,
     ordered: bool,
     numbered: bool,
+    /// The appendices start at this section.
+    appendix: bool,
     label: String,
     /// The source of an equation or of raw Typst.
     source: String,
@@ -283,6 +291,11 @@ pub enum Op {
         block: u64,
         on: bool,
     },
+    /// The appendices start at this section, or there are none.
+    Appendix {
+        block: u64,
+        on: bool,
+    },
     Source {
         block: u64,
         typst: String,
@@ -366,7 +379,9 @@ fn info(block: &Block) -> BlockInfo {
         ..Default::default()
     };
     match &block.kind {
-        BlockKind::Heading { level, numbered, .. } => (out.level, out.numbered) = (*level, *numbered),
+        BlockKind::Heading { level, numbered, appendix, .. } => {
+            (out.level, out.numbered, out.appendix) = (*level, *numbered, *appendix)
+        }
         BlockKind::ListItem { level, ordered, .. } => (out.level, out.ordered) = (*level, *ordered),
         BlockKind::Paragraph(_) => {}
         BlockKind::Equation { source, numbered, .. } => (out.source, out.numbered) = (source.clone(), *numbered),
@@ -749,6 +764,10 @@ impl PaperState {
             }
             Op::Numbered { block, on } => {
                 paper.set_numbered(block, on);
+                out.2 = Some(block);
+            }
+            Op::Appendix { block, on } => {
+                paper.set_appendix(block, on);
                 out.2 = Some(block);
             }
             Op::Source { block, typst, latex } => {

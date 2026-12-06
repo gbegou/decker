@@ -365,6 +365,17 @@ pub fn numbering(layout: &Layout, ordered_lists: usize) -> String {
         );
     }
     out += "</w:abstractNum>";
+    // The sections of the appendices: A, A.1, A.1.1.
+    out += "<w:abstractNum w:abstractNumId=\"3\"><w:multiLevelType w:val=\"multilevel\"/>";
+    for level in 0..3 {
+        let text: String = (1..=level + 1).map(|i| format!("%{i}")).collect::<Vec<_>>().join(".");
+        let format = if level == 0 { "upperLetter" } else { "decimal" };
+        let _ = write!(
+            out,
+            "<w:lvl w:ilvl=\"{level}\"><w:start w:val=\"1\"/><w:numFmt w:val=\"{format}\"/><w:suff w:val=\"space\"/><w:lvlText w:val=\"{text}{stop}\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"0\" w:firstLine=\"0\"/></w:pPr></w:lvl>"
+        );
+    }
+    out += "</w:abstractNum>";
     out += "<w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num><w:num w:numId=\"2\"><w:abstractNumId w:val=\"1\"/></w:num>";
     for i in 0..ordered_lists {
         let _ = write!(out, "<w:num w:numId=\"{}\"><w:abstractNumId w:val=\"2\"/>", super::FIRST_ORDERED + i);
@@ -373,6 +384,7 @@ pub fn numbering(layout: &Layout, ordered_lists: usize) -> String {
         }
         out += "</w:num>";
     }
+    let _ = write!(out, "<w:num w:numId=\"{}\"><w:abstractNumId w:val=\"3\"/></w:num>", super::APPENDICES);
     out += "</w:numbering>";
     out
 }

@@ -34,6 +34,8 @@ export interface BlockInfo {
   level: number;
   ordered: boolean;
   numbered: boolean;
+  /** The appendices start at this section. */
+  appendix: boolean;
   label: string;
   source: string;
   latex: string;
@@ -127,6 +129,7 @@ export type Op =
   | { op: "move"; block: number; up: boolean }
   | { op: "label"; block: number; label: string }
   | { op: "numbered"; block: number; on: boolean }
+  | { op: "appendix"; block: number; on: boolean }
   | { op: "source"; block: number; typst: string; latex?: string | null }
   | { op: "figure"; block: number; path?: string | null; width?: number | null }
   | { op: "table"; block: number; rows: string[][]; header: boolean }

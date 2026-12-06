@@ -166,6 +166,8 @@ struct Writer<'a> {
     /// Where the caret is: a formula, a note or a name around it is
     /// written as its source, to be edited.
     raw: Option<TextPosition>,
+    /// What starts the appendices; empty once written.
+    appendix_rules: String,
 }
 
 impl<'a> Writer<'a> {
@@ -468,7 +470,11 @@ impl<'a> Writer<'a> {
         let failed = self.failed.contains_key(&block.id);
         self.unlabelled = self.duplicates.contains(&block.id);
         match &block.kind {
-            BlockKind::Heading { level, runs, numbered, label } => {
+            BlockKind::Heading { level, runs, numbered, label, appendix } => {
+                if *appendix && *level == 1 {
+                    // Once: the sections are lettered from here on.
+                    self.out.push_str(&std::mem::take(&mut self.appendix_rules));
+                }
                 let numbering = if *numbered { "" } else { ", numbering: none" };
                 self.out.push_str(&format!("#heading(level: {}{numbering})[", (*level).clamp(1, 6)));
                 self.body(block, runs);
@@ -724,6 +730,7 @@ fn build(
         duplicates,
         unlabelled: false,
         raw,
+        appendix_rules: layout::appendix_rules(&paper.layout, &paper.meta.language),
     };
     let meta = &paper.meta;
     let authors: String = meta.authors.iter().map(|a| format!("{}, ", string(&a.name))).collect();
@@ -1997,12 +2004,14 @@ mod tests {
             runs: vec![Run::plain("Method")],
             numbered: true,
             label: "sec:method".into(),
+            appendix: false,
         });
         paper.push(BlockKind::Heading {
             level: 2,
             runs: vec![Run::plain("Thanks")],
             numbered: false,
             label: "sec:thanks".into(),
+            appendix: false,
         });
         paper.push(BlockKind::Paragraph(Paragraph {
             runs: vec![
@@ -2621,6 +2630,50 @@ mod tests {
         assert!(!shown.contains("4Acknowledgements"), "an unnumbered heading: {shown}");
         let again =
             deck_core::paper::markdown::from_markdown(&deck_core::paper::markdown::to_markdown(&paper)).unwrap();
+        assert_eq!(engine.paper_source(&again), engine.paper_source(&paper));
+    }
+
+    /// From the section where the appendices start, the sections are
+    /// lettered, a reference says Appendix, equations by section take
+    /// the letter; the file keeps the mark.
+    #[test]
+    fn appendices_are_lettered() {
+        let engine = Engine::new();
+        let mut paper = Paper::sample(1);
+        let heading = |text: &str, level, label: &str, appendix| BlockKind::Heading {
+            level,
+            runs: vec![Run::plain(text)],
+            numbered: true,
+            label: label.into(),
+            appendix,
+        };
+        paper.push(heading("Derivation", 1, "sec:derivation", true));
+        paper.push(heading("First step", 2, "", false));
+        paper.push(BlockKind::Equation { source: "a = b".into(), numbered: true, label: "eq:step".into() });
+        paper.push(heading("Data", 1, "sec:data", false));
+        paper.paragraph("See @sec:derivation, @sec:data and @eq:step.");
+        let shown = printed(&engine, &paper);
+        for part in
+            ["1Section 1", "ADerivation", "A.1First step", "BData", "See Appendix A, Appendix B and Equation 2."]
+        {
+            assert!(shown.contains(part), "`{part}` is missing in: {shown}");
+        }
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert!(pages.errors.is_empty(), "{:?}", pages.errors);
+        check_lines(&pages);
+
+        paper.layout = deck_core::paper::presets().into_iter().find(|l| l.name == "JFM").unwrap();
+        let shown = printed(&engine, &paper);
+        for part in ["A.Derivation", "A.1.First step", "(A.1)", "B.Data", "and Equation (A.1)."] {
+            assert!(shown.contains(part), "`{part}` is missing in: {shown}");
+        }
+        paper.meta.language = "fr".into();
+        assert!(printed(&engine, &paper).contains("Annexe A"));
+
+        let text = deck_core::paper::markdown::to_markdown(&paper);
+        assert!(text.contains("# Derivation {#sec:derivation .appendix}"), "{text}");
+        let again = deck_core::paper::markdown::from_markdown(&text).unwrap();
+        assert_eq!(again.appendix_start(), paper.appendix_start());
         assert_eq!(engine.paper_source(&again), engine.paper_source(&paper));
     }
 

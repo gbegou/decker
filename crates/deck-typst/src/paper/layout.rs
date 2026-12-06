@@ -1244,6 +1244,36 @@ fn arithmetic(op: BinOp, a: Value, b: Value) -> Value {
     }
 }
 
+/// The rules that start the appendices: the sections are counted again
+/// and lettered (`A.1` for `1.1`), a reference calls them appendices,
+/// and equations numbered by section take the letter.
+pub(crate) fn appendix_rules(l: &Layout, language: &str) -> String {
+    if !l.heading_numbers {
+        return String::new();
+    }
+    // The first counting symbol of the pattern becomes a capital letter.
+    let mut lettered = false;
+    let pattern: String = l
+        .heading_numbering
+        .chars()
+        .map(|c| {
+            if !lettered && matches!(c, '1' | 'a' | 'A' | 'i' | 'I') {
+                lettered = true;
+                'A'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let word = deck_core::paper::appendix_word(language);
+    let mut out = format!("#counter(heading).update(0)\n#set heading(numbering: {pattern:?}, supplement: [{word}])\n");
+    if l.equations_by_section {
+        out.push_str("#set math.equation(numbering: n => numbering(\"(A.1)\", counter(heading).get().first(), n))\n");
+    }
+    out.push('\n');
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use deck_core::paper::layout::presets;

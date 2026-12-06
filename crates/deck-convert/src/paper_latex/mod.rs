@@ -192,8 +192,10 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
     let class = class_named(class_name, class_options);
     let style = paper.bibliography.as_ref().map(|b| b.style.as_str()).unwrap_or("");
     let mut labels = HashMap::new();
-    for block in &paper.blocks {
+    let appendices = paper.appendix_start().unwrap_or(usize::MAX);
+    for (index, block) in paper.blocks.iter().enumerate() {
         let to = match &block.kind {
+            BlockKind::Heading { .. } if index >= appendices => Referred::Appendix,
             BlockKind::Heading { .. } => Referred::Section,
             BlockKind::Equation { .. } => Referred::Equation,
             BlockKind::Figure { .. } => Referred::Figure,
@@ -653,12 +655,16 @@ impl Writer<'_> {
                 out.push('\n');
             }
         }
+        let mut appendices = false;
         for block in &paper.blocks {
             if !matches!(block.kind, BlockKind::ListItem { .. }) && !lists.is_empty() {
                 close(&mut out, &mut lists, 0);
             }
             match &block.kind {
-                BlockKind::Heading { level, runs, numbered, label } => {
+                BlockKind::Heading { level, runs, numbered, label, appendix } => {
+                    if *appendix && *level == 1 && !std::mem::replace(&mut appendices, true) {
+                        let _ = write!(out, "{}\n\n", self.class.appendix());
+                    }
                     let title = self.runs(runs, false);
                     if title.trim().is_empty() {
                         continue;

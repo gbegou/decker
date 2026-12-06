@@ -431,19 +431,16 @@ Centred \unknowncommand{text}.
     let BlockKind::Raw { typst, .. } = &import.paper.blocks[1].kind else { panic!() };
     assert_eq!(typst, "```\nx = 1\n```");
     let rest = written(&Paper { blocks: import.paper.blocks[2..].to_vec(), ..Default::default() });
-    assert_eq!(rest, "**Theorem (Stokes).** A statement.\n\n*Proof.* Clear.\n\nCentred text.\n\n# More");
+    assert_eq!(rest, "**Theorem (Stokes).** A statement.\n\n*Proof.* Clear.\n\nCentred text.\n\n# More {.appendix}");
     // The packages the kept LaTeX may need go with the layout, for the export.
     let class = import.paper.layout.latex_class.as_ref().unwrap();
     assert_eq!(
         (class.name.as_str(), class.preamble.as_str()),
         ("article", "\\usepackage{tikz}\n\\usetikzlibrary{arrows}")
     );
-    for start in [
-        "environment tikzpicture: kept as LaTeX",
-        "theorems are paragraphs",
-        "command \\unknowncommand is not known",
-        "appendices are sections",
-    ] {
+    for start in
+        ["environment tikzpicture: kept as LaTeX", "theorems are paragraphs", "command \\unknowncommand is not known"]
+    {
         assert!(import.warnings.iter().any(|w| w.starts_with(start)), "{start}: {:?}", import.warnings);
     }
 }

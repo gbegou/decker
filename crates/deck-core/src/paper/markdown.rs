@@ -8,7 +8,8 @@
 //! the maths preamble, the bibliography, the notations), then holds the
 //! blocks, separated by blank lines:
 //!
-//! - `## Title {- #sec:label}`: a heading, `{-}` when unnumbered;
+//! - `## Title {- #sec:label}`: a heading, `{-}` when unnumbered,
+//!   `{.appendix}` where the appendices start;
 //! - a line of text: a paragraph, after a line `{align=center}` when it
 //!   has properties of its own;
 //! - `- text`, `1. text`: list items, two spaces deeper per level;
@@ -95,11 +96,14 @@ fn push_after_space(out: &mut String, text: &str) {
 
 fn write_block(out: &mut String, kind: &BlockKind) {
     match kind {
-        BlockKind::Heading { level, runs, numbered, label } => {
+        BlockKind::Heading { level, runs, numbered, label, appendix } => {
             let plain = (1..=6).contains(level);
             out.push_str(&"#".repeat(if plain { *level as usize } else { 1 }));
             push_after_space(out, &inline(runs, ""));
             let mut attrs = numbering_attrs(*numbered, label);
+            if *appendix {
+                attrs.push(".appendix".into());
+            }
             if !plain {
                 attrs.push(format!("level={level}"));
             }
@@ -987,7 +991,8 @@ fn read_blocks(lines: &[&str]) -> Vec<BlockKind> {
             let (text, attrs) = split_attrs(trim(&line[hashes..]));
             let level = attrs.get("level").and_then(|l| l.parse().ok()).unwrap_or(hashes.min(255) as u8);
             let (numbered, label) = (attrs.numbered(), attrs.label());
-            blocks.push(BlockKind::Heading { level, runs: parse_inline(text), numbered, label });
+            let appendix = attrs.has(".appendix");
+            blocks.push(BlockKind::Heading { level, runs: parse_inline(text), numbered, label, appendix });
             i += 1;
         } else if line.starts_with('|') || line.starts_with("Table:") {
             let mut rows = vec![];
@@ -1255,6 +1260,7 @@ mod tests {
             runs: vec![Run::plain("Method")],
             numbered: true,
             label: "sec:method".into(),
+            appendix: false,
         });
         paper.push(paragraph(vec![
             Run::plain("Speed is $c = sqrt(g h)$ [@lamb1932], "),
@@ -1296,6 +1302,7 @@ mod tests {
             runs: vec![Run::plain("Thanks")],
             numbered: false,
             label: "sec:thanks".into(),
+            appendix: false,
         });
         let expected = r#"+++
 title = "Waves in a tank"
@@ -1443,14 +1450,27 @@ Table: Measured speeds. {#tab:speeds}
             runs: runs.clone(),
             numbered,
             label: label.into(),
+            appendix: false,
         };
         paper.push(heading(1, true, ""));
         paper.push(heading(3, false, "sec:x"));
         paper.push(heading(6, false, "a label with spaces, {braces} and $"));
         paper.push(heading(0, true, ""));
         paper.push(heading(9, true, "sec:deep"));
-        paper.push(BlockKind::Heading { level: 2, runs: vec![], numbered: true, label: "sec:empty".into() });
-        paper.push(BlockKind::Heading { level: 2, runs: vec![], numbered: true, label: String::new() });
+        paper.push(BlockKind::Heading {
+            level: 2,
+            runs: vec![],
+            numbered: true,
+            label: "sec:empty".into(),
+            appendix: false,
+        });
+        paper.push(BlockKind::Heading {
+            level: 2,
+            runs: vec![],
+            numbered: true,
+            label: String::new(),
+            appendix: false,
+        });
         paper.push(paragraph(runs.clone()));
         for align in [Align::Left, Align::Center, Align::Right, Align::Justify] {
             for bullet in [None, Some(0), Some(3)] {
@@ -1632,7 +1652,13 @@ Table: Measured speeds. {#tab:speeds}
                 caption: runs.clone(),
                 label: text.into(),
             });
-            paper.push(BlockKind::Heading { level: 1, runs: runs.clone(), numbered: false, label: text.into() });
+            paper.push(BlockKind::Heading {
+                level: 1,
+                runs: runs.clone(),
+                numbered: false,
+                label: text.into(),
+                appendix: false,
+            });
             paper.push(BlockKind::Equation { source: text.into(), numbered: true, label: text.into() });
             paper.push(BlockKind::Raw { typst: text.into(), latex: text.into() });
             paper.meta.title = text.into();
@@ -1681,7 +1707,7 @@ Table: Measured speeds. {#tab:speeds}
             let single = text(12).replace(['\n', '\t'], " ");
             let paper = of(vec![
                 paragraph(runs.clone()),
-                BlockKind::Heading { level: 2, runs: runs.clone(), numbered: true, label: text(6) },
+                BlockKind::Heading { level: 2, runs: runs.clone(), numbered: true, label: text(6), appendix: false },
                 BlockKind::ListItem { level: 1, ordered: true, runs: runs.clone() },
                 BlockKind::Figure { src: text(8), caption: runs.clone(), label: text(6), width: None },
                 BlockKind::Table {
@@ -1852,7 +1878,13 @@ $$\nnot closed";
         let plain = |text: &str| vec![Run::plain(text)];
         let cells = |texts: &[&str]| texts.iter().map(|t| plain(t)).collect::<Vec<_>>();
         let expected = of(vec![
-            BlockKind::Heading { level: 1, runs: plain("Intro"), numbered: true, label: "sec:intro".into() },
+            BlockKind::Heading {
+                level: 1,
+                runs: plain("Intro"),
+                numbered: true,
+                label: "sec:intro".into(),
+                appendix: false,
+            },
             paragraph(plain("A paragraph wrapped by hand, on three lines.")),
             paragraph(vec![
                 Run::plain("Another with "),
@@ -1865,7 +1897,13 @@ $$\nnot closed";
                 Run { text: "span".into(), bold: true, color: Some(Color::rgb(0, 255, 0)), ..Default::default() },
                 Run::plain(" and [a link](http://x.org)."),
             ]),
-            BlockKind::Heading { level: 7, runs: plain("Deep"), numbered: false, label: String::new() },
+            BlockKind::Heading {
+                level: 7,
+                runs: plain("Deep"),
+                numbered: false,
+                label: String::new(),
+                appendix: false,
+            },
             paragraph(plain("#NoSpace is text")),
             item(0, false, "a star"),
             item(0, false, "a plus"),
@@ -1907,7 +1945,7 @@ $$\nnot closed";
                 label: "tab:x".into(),
             },
             BlockKind::Raw { typst: "no language".into(), latex: "its counterpart".into() },
-            BlockKind::Heading { level: 1, runs: plain("Raw"), numbered: true, label: String::new() },
+            BlockKind::Heading { level: 1, runs: plain("Raw"), numbered: true, label: String::new(), appendix: false },
             BlockKind::Raw { typst: String::new(), latex: "alone".into() },
             paragraph(plain("~~~ not a fence ~~~")),
             BlockKind::Paragraph(Paragraph { runs: plain("Right."), align: Align::Right, bullet: None }),

@@ -25,8 +25,9 @@ papers and reports that must also leave as **LaTeX with a journal class**. Agree
   the flow of the text with a caption and a label; shapes placed freely on a page are not
   planned at first. Simple tables are Markdown tables, others a decker table in a file.
 - **Notations, acronyms and the bibliography** work as in decks, with the same managers.
-- **LaTeX export**: `main.tex` for a journal class (`article`, `jfm`, `elsarticle`, `revtex4-2`, `IEEEtran`, `llncs`, `amsart`), the notations
-  as commands, the `.bib`, figures as files; maths converted from Typst.
+- **LaTeX export**: `main.tex` for a journal class (`article`, `jfm`, `elsarticle`,
+  `revtex4-2`, `IEEEtran`, `llncs`, `amsart`), the notations as commands, the `.bib`,
+  figures as files; maths converted from Typst.
 - **Layouts go both ways**: a layout (page, margins, columns, fonts, headings) is exported
   to and imported from a Typst template and a LaTeX class or preamble, for technical
   reports as well as journals. A layout may also name a LaTeX class used as it is.
@@ -58,8 +59,8 @@ Stages, each merged when it works:
 4. LaTeX export, checked by compiling it. *Done.*
 5. The preview with LaTeX; layouts imported and exported (Typst templates, LaTeX classes).
    *Done. A Typst template applied as it is, instead of read into a layout, is to come.*
-6. Two columns, footnotes, appendices, more journal classes. *Two columns and footnotes
-   are done.*
+6. Two columns, footnotes, appendices, more journal classes. *Done, with the classes of
+   Elsevier, APS, IEEE, Springer (LNCS) and the AMS.*
 7. Word export, then imports. *The Word export is done (the nomenclature and acronym
    lists are not in it yet), and so is the import of LaTeX documents. Importing a Word file
    is to come.*

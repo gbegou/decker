@@ -313,6 +313,8 @@ struct Reader<'a> {
     bib_items: String,
     /// `\chapter` is the first level.
     chapters: bool,
+    /// `\\appendix` was read: the next section starts the appendices.
+    appendix: bool,
     abstract_text: String,
 }
 
@@ -335,6 +337,7 @@ impl<'a> Reader<'a> {
             bib_style: String::new(),
             bib_items: String::new(),
             chapters: false,
+            appendix: false,
             abstract_text: String::new(),
         }
     }
@@ -518,7 +521,14 @@ impl<'a> Reader<'a> {
                         _ => 3,
                     } + u8::from(self.chapters && !matches!(name, "part" | "chapter"));
                     let runs = text::tidy(self.inline(title));
-                    self.paper.push(BlockKind::Heading { level, runs, numbered: !star, label: String::new() });
+                    self.paper.push(BlockKind::Heading {
+                        level,
+                        runs,
+                        numbered: !star,
+                        label: String::new(),
+                        // The first section after `\\appendix` starts the appendices.
+                        appendix: level == 1 && std::mem::take(&mut self.appendix),
+                    });
                     i = s.at;
                 }
                 "paragraph" | "subparagraph" => {
@@ -583,7 +593,8 @@ impl<'a> Reader<'a> {
                     i = s.at;
                 }
                 "appendix" | "appendices" => {
-                    self.warn("appendices are sections like the others: their letters are not kept".into());
+                    self.flush(&mut paragraph);
+                    self.appendix = true;
                     i += len;
                 }
                 "includegraphics" => {
@@ -626,7 +637,7 @@ impl<'a> Reader<'a> {
 
     fn acknowledgements(&mut self) {
         let runs = vec![Run::plain("Acknowledgements")];
-        self.paper.push(BlockKind::Heading { level: 1, runs, numbered: false, label: String::new() });
+        self.paper.push(BlockKind::Heading { level: 1, runs, numbered: false, label: String::new(), appendix: false });
     }
 
     /// An environment: `content` is what it holds, `whole` the

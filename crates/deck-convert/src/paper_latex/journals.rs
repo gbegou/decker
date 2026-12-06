@@ -217,6 +217,11 @@ impl DocumentClass for Ieeetran {
     fn float_placement(&self) -> &'static str {
         "[!t]"
     }
+
+    /// Lettered appendices, each with its title.
+    fn appendix(&self) -> &'static str {
+        "\\appendices"
+    }
 }
 
 /// Springer's Lecture Notes in Computer Science (`llncs`): authors with
