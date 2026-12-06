@@ -498,6 +498,11 @@ closed, is an error.
 - `@name` refers to a labelled block (it prints Section 1, Figure 2, Table 3 or Equation 1),
   cites a key of the bibliography, or prints an acronym of the notations, as on slides. The
   references are listed at the end of the document when it cites.
+- Brackets right after the name, as in Typst, add to it: `@smith2020[p. 12]` cites page 12
+  (*[1, p. 12]*; `\cite[p.~12]{smith2020}` in LaTeX, `[@smith2020, p. 12]` for pandoc, the
+  locator of the Zotero field in Word, read back by the imports); `@fig:tank[Fig.]` calls the
+  figure *Fig. 2* in that place, and `@fig:tank[]` prints its number alone (*Figures 2 and 3*
+  as `Figures @fig:a[] and @fig:b[]`).
 - `^[A remark, with $x$ or @eq:one if needed.]` is a footnote: its number in the line, its
   text at the foot of the page (`\footnote{…}` in LaTeX). It stays within one style: making
   part of it bold cuts it.

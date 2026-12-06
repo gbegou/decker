@@ -661,17 +661,43 @@ impl Writer<'_> {
                         BlockKind::Equation { .. } => "eq",
                         _ => "sec",
                     });
-                let _ = write!(out, "@{}", crossref_label(&name, kind.unwrap_or("sec")));
+                let label = crossref_label(&name, kind.unwrap_or("sec"));
+                match deck_core::cite::supplement(text, end) {
+                    // Another word, or none: pandoc-crossref's number alone after it.
+                    Some((after, word)) => {
+                        at = after;
+                        if !word.is_empty() {
+                            out += &escape(word);
+                            out.push('\u{a0}');
+                        }
+                        let _ = write!(out, "[-@{label}]");
+                    }
+                    None => {
+                        let _ = write!(out, "@{label}");
+                    }
+                }
             } else if cites(&name) {
-                // Citations that follow each other are one.
-                let mut keys = vec![format!("@{name}")];
+                // Citations that follow each other are one; a locator
+                // follows its key (`[@smith, p. 12]`).
+                let located = |key: &str, end: usize, at: &mut usize| match deck_core::cite::supplement(text, end) {
+                    Some((after, locator)) if !locator.is_empty() => {
+                        *at = after;
+                        format!("@{key}, {locator}")
+                    }
+                    _ => format!("@{key}"),
+                };
+                let mut keys = vec![located(&name, end, &mut at)];
                 while let Some((next_start, next_end, next)) = spans.get(i).cloned() {
-                    let gap = &text[at..next_start.max(at)];
+                    if next_start < at {
+                        i += 1;
+                        continue;
+                    }
+                    let gap = &text[at..next_start];
                     if !cites(&next) || self.labels.contains(next.as_str()) || !gap.chars().all(char::is_whitespace) {
                         break;
                     }
-                    keys.push(format!("@{next}"));
                     at = next_end;
+                    keys.push(located(&next, next_end, &mut at));
                     i += 1;
                 }
                 let _ = write!(out, "[{}]", keys.join("; "));

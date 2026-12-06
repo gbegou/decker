@@ -846,6 +846,12 @@ class Scholarly(PaperTest):
         self.assertIn(["waves.csl", "Journal of Waves (waves.csl)"], view["styles"])
         self.assertTrue((self.dir / "typst" / "waves.csl").is_file())
         self.assertEqual(view["errors"], [])
+        # A citation of a page, typed in the text.
+        at = {"block": p.blocks()[first]["id"], "offset": 0}
+        p.s.call("paper_edit", {"op": {"op": "type", "from": at, "to": at, "text": "Cf. @doe[p. 3]. "}, "known": []})
+        p.settle(0.8)
+        self.assertTrue(self.text(first).startswith("Cf. @doe[p. 3]. "))
+        self.assertEqual(p.view()["errors"], [])
 
     def test_notations(self):
         p = self.p

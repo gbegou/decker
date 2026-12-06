@@ -68,7 +68,7 @@ Cited \cite{knuth1984,lamport1994}, \citep[see][p.~3]{knuth1984} and Smith\citet
     assert_eq!(
         text_of(&p.runs),
         "See @fig:tank, @tab:runs, @eq:ns, @eq:ns and @eq:two, @sec:one, (@eq:ns) and @fig:tank\u{200b}a. \
-         Cited @knuth1984 @lamport1994, @knuth1984 and Smith @lamport1994."
+         Cited @knuth1984 @lamport1994, @knuth1984[p. 3] and Smith @lamport1994."
     );
 }
 

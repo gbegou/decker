@@ -603,26 +603,45 @@ impl Writer<'_> {
         };
         let mut at = 0;
         for (start, end, name, target) in spans {
+            if start < at {
+                continue;
+            }
             let gap = &text[at..start];
-            at = end;
-            if matches!(target, Target::Citation) && !keys.is_empty() && gap.chars().all(char::is_whitespace) {
+            // `@key[p. 12]`, `@fig:a[Fig.]`, `@fig:a[]`.
+            let supplement = match target {
+                Target::Citation | Target::Block(_) => deck_core::cite::supplement(text, end),
+                _ => None,
+            };
+            at = supplement.map_or(end, |(after, _)| after);
+            let alone = supplement.is_none();
+            if matches!(target, Target::Citation) && alone && !keys.is_empty() && gap.chars().all(char::is_whitespace) {
                 keys.push(name);
                 continue;
             }
             flush(&mut keys, &mut out);
             out.push_str(&escape(gap));
-            match target {
-                Target::Citation => {
+            match (target, supplement) {
+                (Target::Citation, Some((_, locator))) => {
+                    self.cited = true;
+                    let _ = write!(out, "\\{command}[{}]{{{name}}}", escape(locator).replace(". ", ".~"));
+                }
+                (Target::Citation, None) => {
                     self.cited = true;
                     keys.push(name);
                 }
-                Target::Block(to) => {
+                (Target::Block(to), Some((_, word))) => {
+                    let number = if matches!(to, Referred::Equation) { "eqref" } else { "ref" };
+                    let word = escape(word);
+                    let space = if word.is_empty() { "" } else { "~" };
+                    let _ = write!(out, "{word}{space}\\{number}{{{}}}", label_name(name));
+                }
+                (Target::Block(to), None) => {
                     out.push_str(&self.class.reference(to, &label_name(name), &self.paper.meta.language))
                 }
-                Target::Acronym => {
+                (Target::Acronym, _) => {
                     let _ = write!(out, "\\ac{{{}}}", flat_name(name));
                 }
-                Target::Notation => {
+                (Target::Notation, _) => {
                     let _ = write!(out, "{{\\{}}}", flat_name(name));
                 }
             }

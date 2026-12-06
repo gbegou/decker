@@ -119,6 +119,20 @@ pub fn bib_keys(text: &str) -> Vec<String> {
     keys
 }
 
+/// The supplement written right after an `@name` that ends at byte
+/// `end`, as Typst writes it: `@smith2020[p. 12]` cites page 12,
+/// `@fig:tank[Fig.]` calls the figure *Fig. 2*, `@fig:tank[]` prints its
+/// number alone. The end of the brackets and their text.
+pub fn supplement(text: &str, end: usize) -> Option<(usize, &str)> {
+    let rest = text.get(end..)?.strip_prefix('[')?;
+    let close = rest.find(']')?;
+    let inner = &rest[..close];
+    if inner.contains(['[', '\n']) || inner.chars().count() > 60 {
+        return None;
+    }
+    Some((end + 1 + close + 1, inner))
+}
+
 /// Characters a citation key may hold after `@`.
 fn key_char(c: char) -> bool {
     c.is_alphanumeric() || "_-:./".contains(c)
@@ -274,6 +288,17 @@ impl Deck {
 mod tests {
     use super::*;
     use crate::model::*;
+
+    #[test]
+    fn supplements_follow_their_name() {
+        let text = "See @smith[p. 12], @fig:a[] and @b [x].";
+        let end = text.find("[p").unwrap();
+        assert_eq!(supplement(text, end), Some((end + 7, "p. 12")));
+        let end = text.find("[]").unwrap();
+        assert_eq!(supplement(text, end), Some((end + 2, "")));
+        assert_eq!(supplement(text, text.find(" [x]").unwrap()), None);
+        assert_eq!(supplement("@a[open", 2), None);
+    }
 
     #[test]
     fn csl_files_are_read_for_their_kind_and_title() {

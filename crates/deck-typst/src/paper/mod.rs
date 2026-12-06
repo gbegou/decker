@@ -316,23 +316,36 @@ impl<'a> Writer<'a> {
                 self.character(c);
                 continue;
             };
+            // `@key[p. 12]`, `@fig:a[Fig.]`: the supplement goes with the name.
+            let named = self.name(key);
+            let (end, supplement) = match deck_core::cite::supplement(part, end) {
+                Some((after, text)) if !matches!(named, Some(Name::Acronym)) => (after, Some(text)),
+                _ => (end, None),
+            };
+            let supplement = match supplement {
+                Some("") => ", supplement: none".to_string(),
+                Some(text) => format!(", supplement: {}", string(text)),
+                None => String::new(),
+            };
             if self.around_caret(part[at..end].chars().count()) {
                 self.source(&part[at..end]);
                 while chars.next_if(|(b, _)| *b < end).is_some() {}
                 continue;
             }
-            let code = match self.name(key) {
+            let code = match named {
                 Some(Name::Label) if self.track => format!(
-                    "#box[#ref(label({}))]<{REF_LABEL}{}-{}>",
+                    "#box[#ref(label({}){supplement})]<{REF_LABEL}{}-{}>",
                     string(key),
                     self.blocks.last().map(|b| b.id).unwrap_or(0),
                     self.pos
                 ),
-                Some(Name::Label) => format!("#ref(label({}));", string(key)),
+                Some(Name::Label) => format!("#ref(label({}){supplement});", string(key)),
                 Some(Name::Acronym) => format!("#{key};"),
                 _ => {
                     self.cited = true;
-                    format!("#cite(label({}));", string(key))
+                    // A citation's supplement is its locator: no supplement is none.
+                    let supplement = if supplement.ends_with("none") { String::new() } else { supplement };
+                    format!("#cite(label({}){supplement});", string(key))
                 }
             };
             self.piece(&code, part[at..end].chars().count(), Piece::Unit);
@@ -2654,6 +2667,11 @@ mod tests {
         let pages = engine.typeset_paper(&paper).unwrap();
         assert!(pages.errors.is_empty());
         check_lines(&pages);
+        // Another word, or the number alone.
+        let id = paper.paragraph("In @tab:speeds[Tab.], row 2 of @tab:speeds[] and @eq:dispersion[Eq.].");
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("In Tab. 1, row 2 of 1 and Eq. 1."), "{shown}");
+        paper.blocks.retain(|b| b.id != id);
         // A label two blocks have is the first one's; a citation without a
         // bibliography file is text.
         paper.equation("x = 1", "eq:dispersion");
@@ -2695,6 +2713,11 @@ mod tests {
         let shown = printed(&engine, &paper);
         assert!(shown.contains("With computational fluid dynamics (CFD), as [1] says of"), "{shown}");
         assert!(shown.contains("; CFD again, [2] not."), "{shown}");
+        // A locator: the page cited.
+        let located = paper.paragraph("Page @smith2020[p. 12] and @cfd[x].");
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("Page [1, p. 12] and CFD[x]."), "{shown}");
+        paper.blocks.retain(|b| b.id != located);
         assert!(shown.contains("Bibliography") && shown.contains("Smith") && shown.contains("Tanks"), "{shown}");
         let pages = engine.typeset_paper(&paper).unwrap();
         check_lines(&pages);

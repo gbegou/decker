@@ -1276,15 +1276,27 @@ fn inline(notes: &HashMap<String, String>, text: &str, warnings: &mut Vec<String
                     };
                     i += used + rest[..close].chars().count() + 2;
                 } else if inner.contains('@') && !citation_keys(inner).is_empty() {
-                    // `[@a; @b]`: citations, or references to labels.
-                    let keys = citation_keys(inner);
-                    let (labels, cited): (Vec<String>, Vec<String>) = keys.into_iter().partition(|k| is_label(k));
+                    // `[@a, p. 3; @b]`: citations (with their locators), or
+                    // references to labels (`[-@fig:a]`: the number alone).
                     let mut parts = vec![];
-                    if !cited.is_empty() {
-                        parts.push(format!("\\cite{{{}}}", cited.join(",")));
+                    let mut plain: Vec<String> = vec![];
+                    for item in inner.split(';') {
+                        let Some(key) = citation_keys(item).into_iter().next() else { continue };
+                        let at = item.find(&format!("@{key}")).unwrap_or(0);
+                        let bare = item[..at].trim_end().ends_with('-');
+                        let locator = item[at + 1 + key.len()..].trim().trim_start_matches(',').trim();
+                        if is_label(&key) {
+                            parts.push(if bare { format!("@{key}[]") } else { format!("\\ref{{{key}}}") });
+                        } else if locator.is_empty() {
+                            plain.push(key);
+                        } else {
+                            parts.push(format!("\\cite[{}]{{{key}}}", locator.replace(['[', ']'], "")));
+                        }
                     }
-                    parts.extend(labels.iter().map(|l| format!("\\ref{{{l}}}")));
-                    out += &parts.join(", ");
+                    if !plain.is_empty() {
+                        parts.insert(0, format!("\\cite{{{}}}", plain.join(",")));
+                    }
+                    out += &parts.join(" ");
                     i += used;
                 } else {
                     out += &format!("[{}]", inline(notes, inner, warnings));

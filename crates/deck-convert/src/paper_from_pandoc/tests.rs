@@ -204,7 +204,10 @@ fn a_document_written_for_pandoc() {
     assert_eq!(text_of(runs), "Overview");
     let BlockKind::Paragraph(first) = &paper.blocks[1].kind else { panic!("{kinds:?}") };
     let first_text = text_of(&first.runs);
-    assert!(first_text.starts_with("As shown by @smith2020 @doe2021 and @knuth84, see @fig:wave"), "{first_text}");
+    assert!(
+        first_text.starts_with("As shown by @smith2020 @doe2021[p. 3] and @knuth84, see @fig:wave"),
+        "{first_text}"
+    );
     let BlockKind::Paragraph(styles) = &paper.blocks[2].kind else { panic!("{kinds:?}") };
     let run =
         |t: &str| styles.runs.iter().find(|r| r.text.contains(t)).unwrap_or_else(|| panic!("{t}: {:?}", styles.runs));

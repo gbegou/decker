@@ -11,6 +11,10 @@ pub struct Work {
     pub bibtex: String,
 }
 
+/// The key of a work's data that holds the place cited, read from the
+/// citation (`p. 12`).
+pub const LOCATOR: &str = "x-decker-locator";
+
 /// The works of a citation field's instruction (`ADDIN ZOTERO_ITEM
 /// CSL_CITATION {…}`, `ADDIN CSL_CITATION {…}`), in their order; `None`
 /// when the instruction holds none.
@@ -19,7 +23,26 @@ pub fn csl_citation(instruction: &str) -> Option<Vec<Value>> {
     let end = instruction.rfind('}')?;
     let json: Value = serde_json::from_str(&instruction[at..=end]).ok()?;
     let items = json.get("citationItems")?.as_array()?;
-    let data: Vec<Value> = items.iter().filter_map(|i| i.get("itemData").cloned()).collect();
+    let data: Vec<Value> = items
+        .iter()
+        .filter_map(|i| {
+            let mut data = i.get("itemData").cloned()?;
+            // The place cited (`"locator": "12", "label": "page"`), as `p. 12`.
+            if let (Some(locator), Some(object)) =
+                (i.get("locator").and_then(Value::as_str).filter(|l| !l.trim().is_empty()), data.as_object_mut())
+            {
+                let label = match i.get("label").and_then(Value::as_str).unwrap_or("page") {
+                    "page" if locator.contains(['-', '–', ',']) => "pp.".to_string(),
+                    "page" => "p.".to_string(),
+                    "chapter" => "chap.".to_string(),
+                    "section" => "sec.".to_string(),
+                    other => other.to_string(),
+                };
+                object.insert(LOCATOR.into(), Value::String(format!("{label} {}", locator.trim())));
+            }
+            Some(data)
+        })
+        .collect();
     (!data.is_empty()).then_some(data)
 }
 

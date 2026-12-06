@@ -1561,6 +1561,9 @@ impl<'p> Reader<'p> {
                 }
             };
             text.push_str(&format!("{OPEN}C{key}{CLOSE}"));
+            if let Some(locator) = item.get(cite::LOCATOR).and_then(serde_json::Value::as_str) {
+                text.push_str(&format!("[{}]", locator.replace(['[', ']'], "")));
+            }
         }
         vec![Run::plain(text)]
     }

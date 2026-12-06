@@ -964,10 +964,22 @@ impl Reader<'_> {
                     | "Textcite"
             );
         if cites {
-            while text[s.at..].trim_start().starts_with('[') && s.optional().is_some() {}
+            // `\cite[p.~3]{key}`, `\citep[see][p.~3]{key}`: the last
+            // optional argument is the locator, `@key[p. 3]`.
+            let mut locator = None;
+            while text[s.at..].trim_start().starts_with('[') {
+                let Some(o) = s.optional() else { break };
+                locator = Some(o);
+            }
             let Some(keys) = s.group() else { return s.at };
-            let names: Vec<String> =
+            let mut names: Vec<String> =
                 keys.split(',').map(str::trim).filter(|k| !k.is_empty()).map(|k| format!("@{k}")).collect();
+            let locator = locator
+                .map(|l| l.replace('~', " ").replace(['{', '}'], "").replace("\\,", " ").trim().to_string())
+                .filter(|l| !l.is_empty() && !l.contains(['[', ']', '\\']));
+            if let (Some(locator), Some(last)) = (locator, names.last_mut()) {
+                last.push_str(&format!("[{locator}]"));
+            }
             before_name(out, b, it);
             put(out, &names.join(" "), b, it);
             return s.at;

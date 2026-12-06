@@ -671,7 +671,19 @@ impl<'a> Writer<'a> {
             out += &Self::text(&text[at..start], properties);
             at = end;
             i += 1;
-            if let Some(target) = self.labels.get(&name).cloned() {
+            let supplement = deck_core::cite::supplement(text, end);
+            if let (Some(target), Some((after, word))) = (self.labels.get(&name).cloned(), supplement) {
+                // Another word, or none: the number, linked to the block.
+                at = after;
+                if !word.is_empty() {
+                    out += &Self::text(&format!("{word}\u{a0}"), properties);
+                }
+                out += &format!(
+                    "<w:hyperlink w:anchor=\"{}\" w:history=\"0\">{}</w:hyperlink>",
+                    xml(&target.bookmark),
+                    Self::text(&target.number, properties)
+                );
+            } else if let Some(target) = self.labels.get(&name).cloned() {
                 let word = match target.kind {
                     Kind::Section => self.words.section,
                     Kind::Appendix => self.words.appendix,
@@ -712,16 +724,28 @@ impl<'a> Writer<'a> {
                     }
                 }
             } else if self.bibliography.as_ref().is_some_and(|b| b.entry(&name).is_some()) {
-                // Citations that follow each other are one.
-                let mut keys = vec![name];
+                // Citations that follow each other are one; a locator
+                // (`@smith[p. 12]`) goes with its key.
+                let locator = |end: usize, at: &mut usize| match deck_core::cite::supplement(text, end) {
+                    Some((after, locator)) => {
+                        *at = after;
+                        locator.to_string()
+                    }
+                    None => String::new(),
+                };
+                let mut keys = vec![(name, locator(end, &mut at))];
                 while let Some((next_start, next_end, next, false)) = spans.get(i).cloned() {
-                    let gap = &text[at..next_start.max(at)];
+                    if next_start < at {
+                        i += 1;
+                        continue;
+                    }
+                    let gap = &text[at..next_start];
                     let cites = self.bibliography.as_ref().is_some_and(|b| b.entry(&next).is_some());
                     if !cites || self.labels.contains_key(&next) || !gap.chars().all(char::is_whitespace) {
                         break;
                     }
-                    keys.push(next);
                     at = next_end;
+                    keys.push((next, locator(next_end, &mut at)));
                     i += 1;
                 }
                 out += &self.citation(&keys, properties);
@@ -776,9 +800,11 @@ impl<'a> Writer<'a> {
     }
 
     /// Citations as text, linked to their entries in the list.
-    fn citation(&mut self, keys: &[String], properties: &str) -> String {
+    fn citation(&mut self, located: &[(String, String)], properties: &str) -> String {
+        let keys: Vec<String> = located.iter().map(|(key, _)| key.clone()).collect();
+        let keys = keys.as_slice();
         let mut parts = vec![];
-        for key in keys {
+        for (key, locator) in located {
             if !self.cited.contains(key) {
                 self.cited.push(key.clone());
             }
@@ -790,9 +816,10 @@ impl<'a> Writer<'a> {
                 (self.cited.iter().position(|k| k == key).unwrap_or(0) + 1).to_string()
             };
             parts.push(format!(
-                "<w:hyperlink w:anchor=\"{}\" w:history=\"0\">{}</w:hyperlink>",
+                "<w:hyperlink w:anchor=\"{}\" w:history=\"0\">{}</w:hyperlink>{}",
                 xml(&cite_bookmark(key)),
-                Self::text(&shown, properties)
+                Self::text(&shown, properties),
+                if locator.is_empty() { String::new() } else { Self::text(&format!(", {locator}"), properties) }
             ));
         }
         let (open, separator, close) = if self.author_year { ("(", "; ", ")") } else { ("[", ", ", "]") };
@@ -805,10 +832,17 @@ impl<'a> Writer<'a> {
         // The citation is also a field of the kind Zotero and Mendeley
         // write, with the data of its works: their plugins take it over,
         // and decker's import reads the works back.
-        let items: Vec<serde_json::Value> = keys
+        let items: Vec<serde_json::Value> = located
             .iter()
-            .filter_map(|key| self.bibliography.as_ref().and_then(|b| b.entry(key)))
-            .map(|entry| serde_json::json!({ "id": entry.key, "itemData": csl(entry) }))
+            .filter_map(|(key, locator)| Some((self.bibliography.as_ref().and_then(|b| b.entry(key))?, locator)))
+            .map(|(entry, locator)| {
+                let mut item = serde_json::json!({ "id": entry.key, "itemData": csl(entry) });
+                if let Some((label, place)) = csl_locator(locator) {
+                    item["label"] = label.into();
+                    item["locator"] = place.into();
+                }
+                item
+            })
             .collect();
         if items.is_empty() {
             return shown;
@@ -1624,6 +1658,23 @@ impl<'a> Writer<'a> {
 }
 
 /// The bookmark of an entry of the reference list.
+/// A locator as CSL has it: `p. 12` is page `12`, `chap. 3` chapter `3`;
+/// other text is a page given as it is. `None` for none.
+fn csl_locator(locator: &str) -> Option<(&'static str, String)> {
+    let locator = locator.trim();
+    if locator.is_empty() {
+        return None;
+    }
+    for (prefix, label) in
+        [("pp.", "page"), ("p.", "page"), ("chap.", "chapter"), ("sec.", "section"), ("§", "section")]
+    {
+        if let Some(rest) = locator.strip_prefix(prefix) {
+            return Some((label, rest.trim().to_string()));
+        }
+    }
+    Some(("page", locator.to_string()))
+}
+
 fn cite_bookmark(key: &str) -> String {
     let safe: String = key.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).take(30).collect();
     format!("_Cite_{safe}")

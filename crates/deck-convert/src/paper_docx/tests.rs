@@ -625,3 +625,53 @@ fn tables_are_numbered_by_section() {
         .count();
     assert_eq!(captions, 3);
 }
+
+/// `@key[p. 12]` cites a page; `@tab:a[Tab.]` and `@tab:a[]` print
+/// another word or the number alone. Word, LaTeX and pandoc write them,
+/// and the Word import reads the page back from the citation field.
+#[test]
+fn locators_and_other_words_of_references() {
+    let mut paper = Paper {
+        bibliography: Some(deck_core::cite::Bibliography { file: "refs.bib".into(), style: "ieee".into() }),
+        ..Paper::default()
+    };
+    paper.push(BlockKind::Table {
+        rows: vec![vec![vec![Run::plain("x")]]],
+        header: false,
+        align: vec![],
+        spans: vec![],
+        widths: vec![],
+        caption: vec![Run::plain("Runs.")],
+        label: "tab:a".into(),
+    });
+    paper.paragraph("See @smith2020[p. 12] @doe:book-1, @tab:a[Tab.] and row 2 of @tab:a[].");
+    let (parts, _) = exported(&paper, "locators");
+    let document = text(&parts, "word/document.xml");
+    assert!(document.contains(", p. 12<"), "{document}");
+    assert!(document.contains("&quot;locator&quot;:&quot;12&quot;"), "{document}");
+    assert!(document.contains(">Tab.\u{a0}<") && document.contains("row 2 of <"), "{document}");
+    let (dir, _) = crate::paper_latex::tests::folders("docx-locators-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
+    let texts: Vec<String> = back.blocks.iter().map(|b| b.text()).collect();
+    assert!(texts.iter().any(|t| t.contains("[p. 12]")), "{texts:?}");
+
+    let sources = crate::paper_latex::Sources {
+        bib_keys: vec!["smith2020".into(), "doe:book-1".into()],
+        bibliography: Some("refs".into()),
+        ..Default::default()
+    };
+    let tex = crate::paper_latex::main_tex(&paper, &sources).0;
+    assert!(
+        tex.contains("\\cite[p.~12]{smith2020}\\cite{doe:book-1}")
+            || tex.contains("\\cite[p.~12]{smith2020} \\cite{doe:book-1}"),
+        "{tex}"
+    );
+    assert!(tex.contains("Tab.~\\ref{tab:a} and row 2 of \\ref{tab:a}."), "{tex}");
+    let sources =
+        crate::paper_pandoc::Sources { bib_keys: vec!["smith2020".into(), "doe:book-1".into()], ..Default::default() };
+    let (md, _) = crate::paper_pandoc::markdown(&paper, &sources);
+    assert!(md.contains("[@smith2020, p. 12; @doe:book-1]"), "{md}");
+    assert!(md.contains("Tab.\u{a0}[-@tab:a] and row 2 of [-@tab:a]."), "{md}");
+}
