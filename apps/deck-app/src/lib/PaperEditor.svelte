@@ -742,6 +742,30 @@
     tab = "block";
     tick().then(() => document.querySelector<HTMLTextAreaElement>(".panel textarea.source")?.focus());
   }
+  // ----- sections, from the outline -----
+  /** The heading of the section the caret is in. */
+  const currentSection = $derived.by(() => {
+    if (!view) return null;
+    const at = selected ?? caret?.block;
+    let last: number | null = null;
+    for (const b of view.blocks) {
+      if (b.kind === "heading") last = b.id;
+      if (b.id === at) break;
+    }
+    return last;
+  });
+  /** The section being dragged in the outline, and where it would go (`-1`: the end). */
+  let dragged = $state<number | null>(null);
+  let dropAt = $state<number | null>(null);
+  function section(block: number, change: { before?: number | null; step?: number; level?: number }, done: string) {
+    edit(() => ({ op: "section", block, ...change }), done);
+  }
+  function dropSection(before: number | null) {
+    const block = dragged;
+    dragged = null;
+    dropAt = null;
+    if (block !== null && block !== before) section(block, { before }, "Section moved");
+  }
   function goto(id: number) {
     const b = info(id);
     if (!b) return;
@@ -1348,10 +1372,25 @@
     {#if view}
       <button class="entry title" title="The title block: see Document" onclick={() => { tab = "document"; scroller?.scrollTo({ top: 0, behavior: "smooth" }); }}>{view.meta.title || "Untitled"}</button>
       {#each view.outline as item}
-        <button class="entry" class:on={(selected ?? caret?.block) === item.id} style:padding-left="{8 + (item.level - 1) * 14}px" onclick={() => goto(item.id)}>
-          <span class="grow">{item.text || "(empty)"}</span><span class="page-no">{item.page + 1}</span>
-        </button>
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="section-row" class:drop={dropAt === item.id} ondragover={(e) => { if (dragged !== null) { e.preventDefault(); dropAt = item.id; } }} ondragleave={() => { if (dropAt === item.id) dropAt = null; }} ondrop={(e) => { e.preventDefault(); dropSection(item.id); }}>
+          <button class="entry" class:on={(selected ?? caret?.block) === item.id} class:current={currentSection === item.id} draggable="true" title="Drag to move the section, with its subsections" style:padding-left="{8 + (item.level - 1) * 14}px" ondragstart={(e) => { dragged = item.id; e.dataTransfer?.setData("text/plain", String(item.id)); }} ondragend={() => { dragged = null; dropAt = null; }} onclick={() => goto(item.id)}>
+            <span class="grow">{item.text || "(empty)"}</span><span class="page-no">{item.page + 1}</span>
+          </button>
+          {#if currentSection === item.id}
+            <span class="section-tools">
+              <button title="Move the section before the one above" onclick={() => section(item.id, { step: -1 }, "Section moved up")}>↑</button>
+              <button title="Move the section after the one below" onclick={() => section(item.id, { step: 1 }, "Section moved down")}>↓</button>
+              <button title="A level up: its subsections too" onclick={() => section(item.id, { level: -1 }, "Section a level up")}>←</button>
+              <button title="A level down: its subsections too" onclick={() => section(item.id, { level: 1 }, "Section a level down")}>→</button>
+            </span>
+          {/if}
+        </div>
       {/each}
+      {#if dragged !== null}
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="section-end" class:drop={dropAt === -1} ondragover={(e) => { e.preventDefault(); dropAt = -1; }} ondrop={(e) => { e.preventDefault(); dropSection(null); }}>At the end</div>
+      {/if}
       {#if view.errors.length}
         <h3 class="problems">Problems</h3>
         {#each view.errors as e}
@@ -1971,6 +2010,12 @@
   .entry .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .entry.title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
   .entry.on { background: var(--on); color: var(--accent); }
+  .entry.current { font-weight: 600; }
+  .section-row { display: flex; flex-direction: column; border-top: 2px solid transparent; }
+  .section-row.drop, .section-end.drop { border-top-color: var(--accent); }
+  .section-tools { display: flex; gap: 2px; padding: 0 8px 2px; }
+  .section-tools button { font-size: 11px; padding: 0 6px; line-height: 18px; }
+  .section-end { font-size: 12px; color: var(--muted); padding: 6px 8px; border-top: 2px solid transparent; }
   .entry.error { color: #ff8f8f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
   .page-no { color: var(--muted); font-size: 11px; }
 

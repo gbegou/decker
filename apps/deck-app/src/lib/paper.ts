@@ -213,6 +213,7 @@ export type Op =
   | { op: "insert"; after: number | null; what: "paragraph" | "equation" | "table" | "code" | "raw" | "figure" | "drawing" | "nomenclature" | "acronyms" | "contents" | "figures-list" | "tables-list"; path?: string | null }
   | { op: "remove"; block: number }
   | { op: "move"; block: number; up: boolean }
+  | { op: "section"; block: number; before?: number | null; step?: number; level?: number }
   | { op: "label"; block: number; label: string }
   | { op: "numbered"; block: number; on: boolean }
   | { op: "appendix"; block: number; on: boolean }

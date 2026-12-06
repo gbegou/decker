@@ -457,6 +457,19 @@ pub enum Op {
         block: u64,
         up: bool,
     },
+    /// The section heading `block` starts, with its subsections: before
+    /// block `before` (`None`: at the end), or a step past its sibling
+    /// section (`step`: −1 up, +1 down), or its headings a level up or
+    /// down (`level`: −1, +1).
+    Section {
+        block: u64,
+        #[serde(default)]
+        before: Option<u64>,
+        #[serde(default)]
+        step: i8,
+        #[serde(default)]
+        level: i8,
+    },
     Label {
         block: u64,
         label: String,
@@ -1179,6 +1192,23 @@ impl PaperState {
             Op::Move { block, up } => {
                 paper.move_block(block, up);
                 out.2 = Some(block);
+            }
+            Op::Section { block, before, step, level } => {
+                let moved = if level != 0 {
+                    paper.shift_section(block, level)
+                } else if step != 0 {
+                    paper.step_section(block, step < 0)
+                } else {
+                    paper.move_section(block, before)
+                };
+                if !moved {
+                    return Err(if level != 0 {
+                        "headings go from level 1 to 6".into()
+                    } else {
+                        "the section cannot go there".into()
+                    });
+                }
+                out.0 = Some(Pos::new(block, 0));
             }
             Op::Label { block, label } => {
                 if !paper.set_label(block, &label) {
@@ -2860,6 +2890,49 @@ mod tests {
 
     fn first_text(s: &PaperState) -> u64 {
         s.paper.as_ref().unwrap().blocks.iter().find(|b| matches!(b.kind, BlockKind::Paragraph(_))).unwrap().id
+    }
+
+    #[test]
+    fn sections_are_moved_and_shifted_and_undone() {
+        let mut s = state();
+        let headings = |s: &PaperState| -> Vec<(u8, String)> {
+            s.paper
+                .as_ref()
+                .unwrap()
+                .blocks
+                .iter()
+                .filter_map(|b| match &b.kind {
+                    BlockKind::Heading { level, .. } => Some((*level, b.text())),
+                    _ => None,
+                })
+                .collect()
+        };
+        let paper = s.paper.as_mut().unwrap();
+        paper.heading(1, "Method");
+        paper.paragraph("How.");
+        let before = headings(&s);
+        assert!(before.len() >= 2, "{before:?}");
+        let ids: Vec<u64> = s
+            .paper
+            .as_ref()
+            .unwrap()
+            .blocks
+            .iter()
+            .filter(|b| matches!(b.kind, BlockKind::Heading { .. }))
+            .map(|b| b.id)
+            .collect();
+        let last = *ids.last().unwrap();
+        s.apply(Op::Section { block: last, before: Some(ids[0]), step: 0, level: 0 }).unwrap();
+        assert_eq!(headings(&s)[0], *before.last().unwrap());
+        s.undo(false).unwrap();
+        assert_eq!(headings(&s), before);
+        s.apply(Op::Section { block: ids[0], before: None, step: 1, level: 0 }).unwrap();
+        assert_eq!(headings(&s)[1], before[0]);
+        s.undo(false).unwrap();
+        let level = before[0].0;
+        s.apply(Op::Section { block: ids[0], before: None, step: 0, level: 1 }).unwrap();
+        assert_eq!(headings(&s)[0].0, level + 1);
+        assert!(s.apply(Op::Section { block: ids[0], before: Some(ids[0]), step: 0, level: 0 }).is_err());
     }
 
     #[test]

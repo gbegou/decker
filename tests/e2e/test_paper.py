@@ -803,6 +803,46 @@ class Writing(PaperTest):
         self.assertEqual(len(p.s.call("paper_find", {"query": "wave", "case": False})), count - 1)
 
 
+class Sections(PaperTest):
+    def test_a_section_is_moved_and_shifted_from_the_outline(self):
+        p = self.p
+        outline = lambda: [(o["level"], o["text"]) for o in p.view()["outline"]]
+        before = outline()
+        self.assertEqual([t for _, t in before][:3], ["Introduction", "Method", "Results"])
+        # The caret in Results: its tools show; ↑ puts it before Method, with its text.
+        p.s.js("[...document.querySelectorAll('.outline .entry')].find(b => b.textContent.startsWith('Results')).click(); return true")
+        p.settle()
+        tools = "[...document.querySelectorAll('.section-tools button')].find(b => b.title.startsWith(arguments[0])).click(); return true"
+        p.s.js(tools, "Move the section before")
+        p.settle(0.8)
+        self.assertEqual([t for _, t in outline()][:3], ["Introduction", "Results", "Method"])
+        # → makes it a subsection of Introduction; ← back.
+        p.s.js(tools, "A level down")
+        p.settle(0.8)
+        self.assertEqual(outline()[1], (2, "Results"))
+        p.s.js(tools, "A level up")
+        p.settle(0.8)
+        self.assertEqual(outline()[1], (1, "Results"))
+        # Dragged onto Introduction: first.
+        p.s.js("""
+            const entries = [...document.querySelectorAll('.outline .entry')];
+            const from = entries.find(b => b.textContent.startsWith('Results'));
+            const to = entries.find(b => b.textContent.startsWith('Introduction')).parentElement;
+            const data = new DataTransfer();
+            from.dispatchEvent(new DragEvent('dragstart', {bubbles: true, dataTransfer: data}));
+            to.dispatchEvent(new DragEvent('dragover', {bubbles: true, cancelable: true, dataTransfer: data}));
+            to.dispatchEvent(new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer: data}));
+            return true""")
+        p.settle(0.8)
+        self.assertEqual([t for _, t in outline()][:3], ["Results", "Introduction", "Method"])
+        self.assertEqual(p.view()["errors"], [])
+        # Each move is one step to undo.
+        for _ in range(4):
+            p.chord(CTRL, "z")
+            p.settle(0.5)
+        self.assertEqual(outline(), before)
+
+
 class Scholarly(PaperTest):
     def test_names_notes_and_the_bibliography(self):
         p = self.p

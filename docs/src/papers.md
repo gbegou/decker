@@ -175,6 +175,10 @@ takes it away. It is the Typst block `#pagebreak()`, `\clearpage` in LaTeX and a
 break in Word. The **Layout** tab holds the layout: one of
 the built-in ones, or your own page size, margins, columns, font, headings and running
 heads. The outline on the left lists the sections with their pages; a click goes there.
+It also **reorganizes the document**: drag a section onto another to put it before that one
+(or onto *At the end*), with its text, figures and subsections; the section of the caret
+shows four buttons, ↑ and ↓ to move it past the section before or after it of its level,
+← and → to make it a level higher or lower, its subsections with it. Each is one step to undo.
 
 **Changes are not lost**: while a document has changes not saved, decker keeps a copy of
 its text every 20 seconds in the `recovery` folder of its settings (never in your file).

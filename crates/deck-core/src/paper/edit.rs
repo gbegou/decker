@@ -712,6 +712,87 @@ impl Paper {
         }
     }
 
+    /// The blocks of the section heading `id` starts: from it to the next
+    /// heading of its level or higher (its subsections are in it).
+    pub fn section_range(&self, id: u64) -> Option<std::ops::Range<usize>> {
+        let start = self.index_of(id)?;
+        let BlockKind::Heading { level, .. } = self.blocks[start].kind else { return None };
+        let end = self.blocks[start + 1..]
+            .iter()
+            .position(|b| matches!(b.kind, BlockKind::Heading { level: l, .. } if l <= level))
+            .map_or(self.blocks.len(), |k| start + 1 + k);
+        Some(start..end)
+    }
+
+    /// Moves the section heading `id` starts, with its subsections, before
+    /// block `before` (to the end for `None`). False when it cannot go
+    /// there: inside itself, or `id` is no heading.
+    pub fn move_section(&mut self, id: u64, before: Option<u64>) -> bool {
+        let Some(range) = self.section_range(id) else { return false };
+        let target = match before {
+            Some(b) => match self.index_of(b) {
+                Some(t) => t,
+                None => return false,
+            },
+            None => self.blocks.len(),
+        };
+        // Into itself, or where it is already.
+        if range.contains(&target) || target == range.end {
+            return false;
+        }
+        let moved: Vec<Block> = self.blocks.drain(range.clone()).collect();
+        let at = if target > range.start { target - moved.len() } else { target };
+        self.blocks.splice(at..at, moved);
+        true
+    }
+
+    /// Moves a section before the one before it of its level, or after the
+    /// one after it (`up` false). False at either end.
+    pub fn step_section(&mut self, id: u64, up: bool) -> bool {
+        let Some(range) = self.section_range(id) else { return false };
+        let BlockKind::Heading { level, .. } = self.blocks[range.start].kind else { return false };
+        let sibling = |b: &Block| matches!(b.kind, BlockKind::Heading { level: l, .. } if l == level);
+        let parent = |b: &Block| matches!(b.kind, BlockKind::Heading { level: l, .. } if l < level);
+        if up {
+            // The heading of the section before, if it is a sibling (not a parent).
+            let Some(previous) = self.blocks[..range.start].iter().rposition(|b| sibling(b) || parent(b)) else {
+                return false;
+            };
+            if !sibling(&self.blocks[previous]) {
+                return false;
+            }
+            let before = self.blocks[previous].id;
+            self.move_section(id, Some(before))
+        } else {
+            let Some(next) = self.blocks.get(range.end).filter(|b| sibling(b)).map(|b| b.id) else { return false };
+            let after = self.section_range(next).map_or(self.blocks.len(), |r| r.end);
+            let before = self.blocks.get(after).map(|b| b.id);
+            self.move_section(id, before)
+        }
+    }
+
+    /// Raises (`by` −1) or lowers (+1) the level of the heading `id` and of
+    /// the headings of its subsections; false when one would leave 1 to 6.
+    pub fn shift_section(&mut self, id: u64, by: i8) -> bool {
+        let Some(range) = self.section_range(id) else { return false };
+        let levels: Vec<i16> = self.blocks[range.clone()]
+            .iter()
+            .filter_map(|b| match b.kind {
+                BlockKind::Heading { level, .. } => Some(i16::from(level) + i16::from(by)),
+                _ => None,
+            })
+            .collect();
+        if levels.iter().any(|l| !(1..=6).contains(l)) {
+            return false;
+        }
+        for block in &mut self.blocks[range] {
+            if let BlockKind::Heading { level, .. } = &mut block.kind {
+                *level = (i16::from(*level) + i16::from(by)) as u8;
+            }
+        }
+        true
+    }
+
     /// Sets what `@label` refers to a block by; false when another block
     /// has that label already (nothing changes then).
     pub fn set_label(&mut self, id: u64, label: &str) -> bool {
@@ -1540,6 +1621,62 @@ mod tests {
         assert_eq!(p.backspace(Pos::new(a, 0)), Pos::new(eq, 1));
         assert_eq!(p.blocks.len(), 4);
         assert_eq!(p.remove_block(eq), Some(Pos::new(a, 0)));
+    }
+}
+
+#[cfg(test)]
+mod section_tests {
+    use super::*;
+
+    fn headings(p: &Paper) -> Vec<String> {
+        p.blocks
+            .iter()
+            .map(|b| match &b.kind {
+                BlockKind::Heading { level, runs, .. } => {
+                    format!(
+                        "{}{}",
+                        "#".repeat(*level as usize),
+                        runs.iter().map(|r| r.text.as_str()).collect::<String>()
+                    )
+                }
+                _ => b.text(),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn sections_move_whole_and_change_level() {
+        let mut p = Paper::default();
+        let a = p.heading(1, "A");
+        p.paragraph("a");
+        let b = p.heading(1, "B");
+        let b1 = p.heading(2, "B1");
+        p.paragraph("b1");
+        let b2 = p.heading(2, "B2");
+        let c = p.heading(1, "C");
+        p.paragraph("c");
+        assert_eq!(p.section_range(b), Some(2..6));
+        assert_eq!(p.section_range(b1), Some(3..5));
+        // B, with its subsections, before A; then back to the end.
+        assert!(p.move_section(b, Some(a)));
+        assert_eq!(headings(&p), ["#B", "##B1", "b1", "##B2", "#A", "a", "#C", "c"]);
+        assert!(p.move_section(b, None));
+        assert_eq!(headings(&p), ["#A", "a", "#C", "c", "#B", "##B1", "b1", "##B2"]);
+        // Not into itself, nor where it is.
+        assert!(!p.move_section(b, Some(b1)) && !p.move_section(c, Some(b)));
+        // A step: past its sibling, never out of its parent.
+        assert!(p.step_section(b, true));
+        assert_eq!(headings(&p), ["#A", "a", "#B", "##B1", "b1", "##B2", "#C", "c"]);
+        assert!(p.step_section(b2, true) && !p.step_section(b2, true));
+        assert_eq!(headings(&p), ["#A", "a", "#B", "##B2", "##B1", "b1", "#C", "c"]);
+        assert!(p.step_section(b2, false) && !p.step_section(b2, false));
+        assert!(p.step_section(a, false));
+        assert_eq!(headings(&p), ["#B", "##B1", "b1", "##B2", "#A", "a", "#C", "c"]);
+        // Levels: the subsections follow; none goes above 1.
+        assert!(p.shift_section(b, 1));
+        assert_eq!(headings(&p)[..4], ["##B", "###B1", "b1", "###B2"]);
+        assert!(!p.shift_section(a, -1) && p.shift_section(b, -1));
+        assert!(!p.move_section(p.blocks[2].id, None), "a paragraph is no section");
     }
 }
 
