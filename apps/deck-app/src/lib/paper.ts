@@ -109,7 +109,7 @@ export type Op =
   | { op: "kind"; blocks: number[]; kind: Kind }
   | { op: "indent"; blocks: number[]; deeper: boolean }
   | { op: "style"; from: Pos; to: Pos; change: StyleChange }
-  | { op: "insert"; after: number | null; what: "paragraph" | "equation" | "table" | "raw" | "figure"; path?: string | null }
+  | { op: "insert"; after: number | null; what: "paragraph" | "equation" | "table" | "raw" | "figure" | "drawing"; path?: string | null }
   | { op: "remove"; block: number }
   | { op: "move"; block: number; up: boolean }
   | { op: "label"; block: number; label: string }
@@ -171,6 +171,12 @@ export const paper = {
     const copied = await invoke<{ text: string; html: string }>("paper_copy", { from, to, block });
     await invoke<void>("copy_html", copied);
   },
+  /** Opens the drawing of a figure in the slide editor; its file. */
+  editDrawing: (block: number) => invoke<string>("paper_edit_drawing", { block }),
+  /** Leaves the drawing for the document, saving it or not. */
+  closeDrawing: (save: boolean) => invoke<void>("paper_close_drawing", { save }),
+  /** The file of the drawing being edited in the slide editor, if one is. */
+  drawing: () => invoke<string | null>("paper_drawing"),
   copyText: (text: string) => invoke<void>("copy_text", { text }),
   clipboardText: () => invoke<string>("clipboard_text"),
   /** What a path opens as. */

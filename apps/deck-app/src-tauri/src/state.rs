@@ -60,6 +60,11 @@ pub struct AppState {
     /// What the last snapshot was taken for: consecutive typing in one
     /// box merges into a single undo step.
     last_edit: Option<String>,
+    /// The drawing of a written document being edited as a deck of one
+    /// slide: its `.fig.json` file. Saving writes that file.
+    pub drawing: Option<PathBuf>,
+    /// The presentation that was open before the drawing, to come back to.
+    stash: Option<(Deck, PathBuf, Option<PathBuf>)>,
 }
 
 /// A placeholder's default text style (see [`AppState::style_placeholder`]);
@@ -825,7 +830,69 @@ impl AppState {
         self.assets.clear();
     }
 
+    /// Opens a drawing of a written document (as the deck `deck`, see
+    /// `Drawing::to_deck`) in place of the presentation, which is kept to
+    /// come back to. `dir` is the document's folder: the drawing's
+    /// pictures are files of it.
+    pub fn open_drawing(&mut self, deck: Deck, dir: PathBuf, file: PathBuf) -> Result<(), String> {
+        if self.drawing.is_some() {
+            if self.dirty {
+                self.save_drawing()?;
+            }
+        } else {
+            if self.dirty && self.deck.is_some() {
+                return Err(
+                    "the presentation open in the other editor has changes that are not saved: save it first".into()
+                );
+            }
+            self.stash = self.deck.take().map(|d| (d, self.dir.clone(), self.archive.clone()));
+        }
+        self.load(deck, dir);
+        self.archive = None;
+        self.drawing = Some(file);
+        Ok(())
+    }
+
+    /// Writes the drawing being edited to its file: the first slide, on
+    /// the canvas of the deck's size.
+    pub fn save_drawing(&mut self) -> Result<String, String> {
+        let file = self.drawing.clone().ok_or("no drawing is open")?;
+        let deck = self.deck.as_ref().ok_or("no drawing is open")?;
+        let drawing = deck_core::paper::drawing::Drawing::from_deck(deck);
+        if let Some(parent) = file.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+        }
+        std::fs::write(&file, drawing.to_json()).map_err(|e| format!("{}: {e}", file.display()))?;
+        self.dirty = false;
+        Ok(file.display().to_string())
+    }
+
+    /// Leaves the drawing, saved or not, for the presentation that was
+    /// open before it.
+    pub fn close_drawing(&mut self, save: bool) -> Result<(), String> {
+        if self.drawing.is_none() {
+            return Ok(());
+        }
+        if save && self.dirty {
+            self.save_drawing()?;
+        }
+        self.drawing = None;
+        match self.stash.take() {
+            Some((deck, dir, archive)) => {
+                self.load(deck, dir);
+                self.archive = archive;
+            }
+            None => {
+                self.load(Deck::default(), PathBuf::new());
+                self.deck = None;
+            }
+        }
+        Ok(())
+    }
+
     pub fn load(&mut self, deck: Deck, dir: PathBuf) {
+        // Whatever is loaded is a presentation, unless `open_drawing` says otherwise.
+        self.drawing = None;
         self.cell = None;
         self.dirty = false;
         self.editor_all = true;
@@ -2296,6 +2363,20 @@ impl AppState {
 
     pub fn set_notes(&mut self, notes: String) -> Result<(), String> {
         self.slide_mut()?.notes = notes;
+        Ok(())
+    }
+
+    /// The size of a drawing's canvas (a presentation keeps its size).
+    pub fn set_canvas(&mut self, width: f64, height: f64) -> Result<(), String> {
+        if self.drawing.is_none() {
+            return Err("only a drawing's canvas is resized".into());
+        }
+        if !(width.is_finite() && height.is_finite()) {
+            return Err("not a size".into());
+        }
+        let deck = self.deck.as_mut().ok_or("no deck")?;
+        deck.width = width.clamp(10.0, 5000.0);
+        deck.height = height.clamp(10.0, 5000.0);
         Ok(())
     }
 

@@ -47,6 +47,9 @@ mod paper {
         paper_text,
         paper_find,
         paper_copy,
+        paper_edit_drawing,
+        paper_close_drawing,
+        paper_drawing,
         paper_export,
         paper_bib_info,
         paper_new_bibliography,
@@ -223,6 +226,10 @@ fn save(app: AppHandle, state: Shared, path: Option<String>) -> Result<String, S
 
 fn save_deck(state: Shared, path: Option<String>) -> Result<String, String> {
     let mut s = state.lock().map_err(err)?;
+    // A drawing of a written document is saved as its file, where it is.
+    if s.drawing.is_some() {
+        return s.save_drawing();
+    }
     // Saving to a `.deckz` name: the working folder is saved, then packed
     // into that file; a plain Save of a deck opened from one does the same.
     let chosen = path.map(PathBuf::from);
@@ -1300,6 +1307,19 @@ fn set_notes(app: AppHandle, state: Shared, notes: String) -> Result<View, Strin
     Ok(view)
 }
 
+/// The size of the canvas of the drawing being edited.
+#[tauri::command]
+fn set_canvas(app: AppHandle, state: Shared, width: f64, height: f64) -> Result<View, String> {
+    let view = {
+        let mut s = state.lock().map_err(err)?;
+        s.checkpoint("set_canvas", true);
+        s.set_canvas(width, height)?;
+        s.view()
+    };
+    edited(&app);
+    Ok(view)
+}
+
 #[tauri::command]
 fn add_slide(app: AppHandle, state: Shared) -> Result<View, String> {
     let view = {
@@ -1559,6 +1579,7 @@ pub fn run() {
             set_rect,
             set_text,
             set_notes,
+            set_canvas,
             set_image,
             text_layout,
             text_edit,
@@ -1637,6 +1658,9 @@ pub fn run() {
             paper::paper_text,
             paper::paper_find,
             paper::paper_copy,
+            paper::paper_edit_drawing,
+            paper::paper_close_drawing,
+            paper::paper_drawing,
             paper::paper_export,
             paper::paper_bib_info,
             paper::paper_new_bibliography,

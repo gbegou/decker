@@ -296,6 +296,53 @@ class Scholarly(PaperTest):
         self.assertIn("speed", p.s.js("return document.body.innerText"))
 
 
+class Drawings(PaperTest):
+    def test_a_drawing_is_made_and_edited_with_the_slide_tools(self):
+        p = self.p
+        count = len(p.blocks())
+        p.click_text(self.index("paragraph"), 0)
+        p.button("Drawing")
+        # The slide editor, on the drawing alone.
+        p.s.wait("return !!document.querySelector('.drawing-bar')")
+        p.settle()
+        file = self.dir / "figures" / "drawing-1.fig.json"
+        self.assertTrue(file.exists())
+        self.assertTrue(p.s.call("paper_drawing", {}).endswith("drawing-1.fig.json"))
+        self.assertFalse(p.s.js("return !!document.querySelector('.page')"))
+        p.invoke("add_shape", {"kind": "ellipse"})
+        self.assertIn("Discard changes", p.s.js("return document.body.innerText"))
+        # What only a presentation has is not offered; the canvas has a size.
+        text = p.s.js("return document.body.innerText")
+        self.assertNotIn("Present", text)
+        self.assertNotIn("Animations", text)
+        # (The tab's button closes the panel when it shows that tab already.)
+        shown = lambda: "CANVAS" in p.s.js("return document.body.innerText").upper()
+        for _ in range(3):
+            if not shown():
+                p.button("Drawing")
+        self.assertTrue(shown())
+        p.invoke("set_canvas", {"width": 300, "height": 120})
+        # Going back saves the drawing and shows the document with its figure.
+        p.button("Back to the document")
+        p.s.wait("return !!document.querySelector('.page')")
+        p.settle()
+        self.assertIn('"kind": "ellipse"', file.read_text())
+        self.assertIn('"width": 300.0,\n  "height": 120.0', file.read_text())
+        blocks = p.blocks()
+        self.assertEqual(len(blocks), count + 1)
+        figure = [b for b in blocks if b["kind"] == "figure" and b.get("src", "").endswith("drawing-1.fig.json")]
+        self.assertEqual(len(figure), 1)
+        self.assertIsNone(p.s.call("paper_drawing", {}))
+        # Again from the figure's panel; what is discarded is not saved.
+        p.button("Edit drawing…")
+        p.s.wait("return !!document.querySelector('.drawing-bar')")
+        p.settle()
+        p.invoke("add_shape", {"kind": "rectangle"})
+        p.button("Discard changes")
+        p.s.wait("return !!document.querySelector('.page')")
+        self.assertNotIn('"kind": "rectangle"', file.read_text())
+
+
 class FromTheDeckEditor(unittest.TestCase):
     def test_a_new_document_and_back(self):
         driver = decker_app.Driver(os.devnull)

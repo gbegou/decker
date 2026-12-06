@@ -20,6 +20,19 @@
   // The editor window shows a presentation or a written document.
   let written = $state(false);
   if (label === "editor") paper.view([], true).then((v) => (written = v.open)).catch(() => {});
+  // A drawing of the document, edited with the tools of the slides: its file.
+  let drawing = $state<string | null>(null);
+  if (label === "editor") paper.drawing().then((d) => (drawing = d ?? null)).catch(() => {});
+  /** The figure of that drawing, shown again on the way back. */
+  let drawn = $state<number | null>(null);
+  async function editDrawing(block: number) {
+    drawing = await paper.editDrawing(block);
+    drawn = block;
+  }
+  async function leaveDrawing(save: boolean) {
+    await paper.closeDrawing(save);
+    drawing = null;
+  }
   /** Opens a written document (a new one for no path) and shows its editor. */
   async function openPaper(path: string | null) {
     await (path === null ? paper.create() : paper.open(path));
@@ -31,8 +44,8 @@
   <Audience />
 {:else if label === "presenter"}
   <Presenter />
-{:else if written}
-  <PaperEditor onleave={() => (written = false)} />
+{:else if written && drawing === null}
+  <PaperEditor onleave={() => { written = false; drawn = null; }} ondraw={editDrawing} focus={drawn} />
 {:else}
-  <Editor onpaper={openPaper} />
+  <Editor onpaper={openPaper} {drawing} ondrawn={leaveDrawing} />
 {/if}

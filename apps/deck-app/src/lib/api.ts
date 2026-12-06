@@ -245,6 +245,8 @@ export const api = {
   arrange: (indices: number[], op: string) => invoke<number[]>("arrange", { indices, op }),
   setText: (element: number, text: string) => invoke<View>("set_text", { element, text }),
   setNotes: (notes: string) => invoke<View>("set_notes", { notes }),
+  /** The size of a drawing's canvas, in points. */
+  setCanvas: (width: number, height: number) => invoke<View>("set_canvas", { width, height }),
   setImage: (element: number, crop: Crop, mask: Mask) => invoke<View>("set_image", { element, crop, mask }),
   textLayout: (element: number) => invoke<TextLayout | null>("text_layout", { element }),
   setCaret: (element: number | null, caret: number) => invoke<boolean>("set_caret", { element, caret }),

@@ -573,6 +573,40 @@ impl PaperState {
         Ok(format!("assets/{name}"))
     }
 
+    /// A new, empty drawing in the document's `figures/` folder; its path
+    /// in the folder.
+    fn new_drawing(&self) -> Result<String, String> {
+        let figures = self.dir().join("figures");
+        std::fs::create_dir_all(&figures).map_err(err)?;
+        let name = (1..)
+            .map(|n| format!("drawing-{n}{}", deck_core::paper::drawing::DRAWING_EXTENSION))
+            .find(|name| !figures.join(name).exists())
+            .unwrap_or_default();
+        let drawing = deck_core::paper::drawing::Drawing::default();
+        std::fs::write(figures.join(&name), drawing.to_json()).map_err(err)?;
+        Ok(format!("figures/{name}"))
+    }
+
+    /// The drawing a figure shows, as a deck of one slide to edit: its
+    /// file, the deck and the document's folder.
+    pub fn drawing(&self, block: u64) -> Result<(PathBuf, deck_core::Deck, PathBuf), String> {
+        let paper = self.paper.as_ref().ok_or("no document is open")?;
+        let src = match paper.block(block).map(|b| &b.kind) {
+            Some(BlockKind::Figure { src, .. }) if deck_core::paper::drawing::is_drawing(src) => src,
+            _ => return Err("this figure is not a drawing".into()),
+        };
+        let relative = Path::new(src);
+        if !relative.components().all(|c| matches!(c, std::path::Component::Normal(_))) {
+            return Err("the drawing is not in the document's folder".into());
+        }
+        let file = self.dir().join(relative);
+        let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let drawing = deck_core::paper::drawing::Drawing::from_json(&text).map_err(|e| format!("{src}: {e}"))?;
+        let mut deck = drawing.to_deck(Some(paper));
+        deck.title = relative.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        Ok((file, deck, self.dir()))
+    }
+
     /// Applies an edit; returns the caret, the selection's other end and
     /// the block to select.
     pub fn apply(&mut self, op: Op) -> Result<After, String> {
@@ -594,6 +628,7 @@ impl PaperState {
         let merge = !label.is_empty() && !matches!(&op, Op::Type { text, .. } if text == " ");
         // Files are copied before the document changes.
         let adopted = match &op {
+            Op::Insert { what, .. } if what == "drawing" => Some(self.new_drawing()?),
             Op::Insert { path: Some(path), .. } | Op::Figure { path: Some(path), .. } => Some(self.adopt(path)?),
             _ => None,
         };
@@ -649,7 +684,7 @@ impl PaperState {
                             label: String::new(),
                         }
                     }
-                    "figure" => BlockKind::Figure {
+                    "figure" | "drawing" => BlockKind::Figure {
                         src: adopted.clone().ok_or("a figure needs a file")?,
                         caption: vec![],
                         label: String::new(),
@@ -1405,6 +1440,40 @@ pub fn paper_style_info(state: Shared, from: Pos, to: Pos) -> Result<StyleInfo, 
     Ok(s.paper.as_ref().map(|p| p.style_info(from, to)).unwrap_or_default())
 }
 
+/// Opens the drawing of a figure in the slide editor; returns its file.
+#[tauri::command]
+pub fn paper_edit_drawing(
+    app: AppHandle,
+    state: Shared,
+    decks: State<Mutex<crate::state::AppState>>,
+    block: u64,
+) -> Result<String, String> {
+    let (file, deck, dir) = state.lock().map_err(err)?.drawing(block)?;
+    decks.lock().map_err(err)?.open_drawing(deck, dir, file.clone())?;
+    let _ = app.emit("view-changed", ());
+    let _ = app.emit("deck-changed", ());
+    Ok(file.display().to_string())
+}
+
+/// Leaves the drawing for the document, saving it or not.
+#[tauri::command]
+pub fn paper_close_drawing(
+    app: AppHandle,
+    decks: State<Mutex<crate::state::AppState>>,
+    save: bool,
+) -> Result<(), String> {
+    decks.lock().map_err(err)?.close_drawing(save)?;
+    let _ = app.emit("view-changed", ());
+    let _ = app.emit("deck-changed", ());
+    Ok(())
+}
+
+/// The file of the drawing being edited in the slide editor, if one is.
+#[tauri::command]
+pub fn paper_drawing(decks: State<Mutex<crate::state::AppState>>) -> Result<Option<String>, String> {
+    Ok(decks.lock().map_err(err)?.drawing.as_ref().map(|f| f.display().to_string()))
+}
+
 /// Copies the selection, or a selected block: remembered with what it is
 /// (styles, headings, equations, figures, tables) for pasting here, and
 /// returned as text and HTML for the clipboard.
@@ -1528,6 +1597,56 @@ pub fn paper_bib_merge(state: Shared, text: String) -> Result<Vec<String>, Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_drawing_is_made_edited_as_a_deck_and_saved() {
+        use crate::state::AppState;
+        use deck_core::paper::drawing::Drawing;
+        let mut s = state();
+        let p = first_text(&s);
+        let (_, _, select) = s.apply(Op::Insert { after: Some(p), what: "drawing".into(), path: None }).unwrap();
+        let block = select.unwrap();
+        let view = s.view(&[], true);
+        let info = view.blocks.iter().find(|b| b.id == block).unwrap();
+        assert_eq!((info.kind, info.src.as_str()), ("figure", "figures/drawing-1.fig.json"));
+        assert!(view.errors.is_empty(), "an empty drawing is drawn: {:?}", view.errors);
+        // A second one takes the next name.
+        s.apply(Op::Insert { after: Some(block), what: "drawing".into(), path: None }).unwrap();
+        assert!(s.dir().join("figures/drawing-2.fig.json").is_file());
+        // As a deck: one slide, the canvas, the document's folder for its pictures.
+        let (file, deck, dir) = s.drawing(block).unwrap();
+        assert_eq!((deck.slides.len(), deck.width, deck.height), (1, 360.0, 200.0));
+        assert_eq!((file.clone(), dir.clone()), (s.dir().join("figures/drawing-1.fig.json"), s.dir()));
+        assert!(s.drawing(p).is_err(), "a paragraph is no drawing");
+        // The slide editor takes it in place of the presentation, which is kept.
+        let mut decks = AppState::default();
+        let mut talk = deck_core::Deck::new("Talk");
+        talk.slides.push(Default::default());
+        decks.load(talk, PathBuf::from("/somewhere/talk.deck"));
+        decks.open_drawing(deck, dir, file.clone()).unwrap();
+        assert_eq!(decks.dir, s.dir());
+        let shape =
+            deck_core::Shape { rect: deck_core::Rect { x: 10.0, y: 10.0, w: 50.0, h: 30.0 }, ..Default::default() };
+        decks.deck.as_mut().unwrap().slides[0].elements.push(deck_core::Element::Shape(shape));
+        decks.set_canvas(360.0, 100.0).unwrap();
+        assert!(decks.set_canvas(f64::NAN, 100.0).is_err());
+        decks.dirty = true;
+        // Leaving it saves the file; the presentation is back.
+        decks.close_drawing(true).unwrap();
+        let saved = Drawing::from_json(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!((saved.elements.len(), saved.height), (1, 100.0));
+        assert_eq!(decks.deck.as_ref().unwrap().title, "Talk");
+        assert!(decks.drawing.is_none() && !decks.dirty && decks.dir == std::path::Path::new("/somewhere/talk.deck"));
+        assert!(decks.set_canvas(100.0, 100.0).is_err(), "a presentation keeps its size");
+        // The page follows the file.
+        let view = s.view(&[], true);
+        let rect = view.blocks.iter().find(|b| b.id == block).unwrap().geometry.as_ref().unwrap().rects[0];
+        assert!((rect.height - 100.0).abs() < 1.0, "{rect:?}");
+        // A presentation with unsaved changes is not put aside.
+        decks.dirty = true;
+        let (file, deck, dir) = s.drawing(block).unwrap();
+        assert!(decks.open_drawing(deck, dir, file).unwrap_err().contains("not saved"));
+    }
 
     #[test]
     fn copy_and_paste_keep_what_is_copied() {

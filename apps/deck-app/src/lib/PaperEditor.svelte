@@ -17,6 +17,7 @@
   import Italic from "@lucide/svelte/icons/italic";
   import Sigma from "@lucide/svelte/icons/sigma";
   import ImageIcon from "@lucide/svelte/icons/image";
+  import PenTool from "@lucide/svelte/icons/pen-tool";
   import TableIcon from "@lucide/svelte/icons/table";
   import Code from "@lucide/svelte/icons/code";
   import Pilcrow from "@lucide/svelte/icons/pilcrow";
@@ -38,7 +39,22 @@
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import X from "@lucide/svelte/icons/x";
 
-  let { onleave }: { /** Back to the presentations. */ onleave: () => void } = $props();
+  let { onleave, ondraw, focus = null }: {
+    /** The block shown and selected at first: the figure whose drawing was just edited. */ focus?: number | null;
+    /** Back to the presentations. */ onleave: () => void;
+    /** Opens the drawing of a figure with the tools of the slides. */ ondraw: (block: number) => Promise<void>;
+  } = $props();
+  const isDrawing = (src: string | undefined) => !!src && src.toLowerCase().endsWith(".fig.json");
+  /** Edits a figure's drawing: what is being typed is applied first. */
+  function draw(block: number) {
+    enqueue(() => ondraw(block));
+  }
+  function insertDrawing() {
+    enqueue(async () => {
+      accept(await paper.edit({ op: "insert", after: after(), what: "drawing" }, known()));
+      if (selected !== null) await ondraw(selected);
+    });
+  }
 
   let view = $state<PaperView | null>(null);
   /** The pages with their drawings (those the backend did not send again come from `svgs`). */
@@ -559,7 +575,11 @@
     focusInput();
     if (!p) return;
     const whole = blockAt(p);
-    if (whole) return selectBlock(whole.id);
+    if (whole) {
+      selectBlock(whole.id);
+      if (e.detail === 2 && isDrawing(whole.src)) draw(whole.id);
+      return;
+    }
     held = true;
     const pos = await paper.hit(p.page, p.x, p.y);
     if (!pos) return;
@@ -787,7 +807,7 @@
   }
 
   onMount(() => {
-    load(() => paper.view([], true), "");
+    load(() => paper.view([], true), "").then(() => { if (focus !== null) goto(focus); });
     const un = listen("close-requested", () => { pending = { action: paper.quit }; });
     return () => { un.then((f) => f()); };
   });
@@ -856,6 +876,7 @@
     <span class="sep"></span>
     <button title="A display equation, in Typst math syntax" onclick={() => insert("equation")}><Sigma />Equation</button>
     <button title="A picture or a Typst figure, with a caption" onclick={insertFigure}><ImageIcon />Figure</button>
+    <button title="A drawing made with the shapes, arrows, text and formulas of the slides, as a figure" onclick={insertDrawing}><PenTool />Drawing</button>
     <button title="A table with a caption" onclick={() => insert("table")}><TableIcon />Table</button>
     <button title="Typst markup typeset as it is, with what LaTeX gets in its place" onclick={() => insert("raw")}><Code />Typst</button>
     <span class="sep"></span>
@@ -954,7 +975,7 @@
           {/if}
         {/if}
         {#if b.kind === "figure"}
-          <div class="row"><span class="grow file" title={b.src}>{b.src}</span><button onclick={() => replaceFigure(b.id)}>Replace…</button></div>
+          <div class="row"><span class="grow file" title={b.src}>{b.src}</span>{#if isDrawing(b.src)}<button class="primary" title="Opens the drawing with the tools of the slides (also a double click on it)" onclick={() => draw(b.id)}>Edit drawing…</button>{/if}<button onclick={() => replaceFigure(b.id)}>Replace…</button></div>
           <label>Width
             <select value={String(b.width)} onchange={(e) => edit(() => ({ op: "figure", block: b.id, width: Number(e.currentTarget.value) }))}>
               <option value="0">As the layout sets it</option>

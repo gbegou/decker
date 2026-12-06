@@ -39,8 +39,9 @@ page view to type in, block styles, equations, figures, tables, footnotes, the t
 block, the bibliography and notation managers, find and replace, copy and paste with formatting (to and from Word and browsers), completion of `@` names, layouts, undo, the outline), the PDF, the LaTeX export with converted formulas, the Typst project
 export, the Word export with editable equations, layouts to and from LaTeX and Typst.
 
-Next in the editor: making and editing drawings from the document (they are drawn and
-exported already), typing in table cells on the page (captions are done), then the preview
+Drawings are made and edited from the document, with the tools of the slides.
+
+Next in the editor: typing in table cells on the page (captions are done), then the preview
 with LaTeX.
 
 Stages, each merged when it works:
@@ -50,7 +51,7 @@ Stages, each merged when it works:
 2. The core editor: page view, headings, lists, styles, undo, outline, the Markdown file,
    PDF export. *Done.*
 3. Scientific content: numbered equations, figures and tables with captions,
-   cross-references, citations, notations. *Done; decker drawings are figures, drawn and exported; editing them from the document is to come.*
+   cross-references, citations, notations. *Done; decker drawings are figures, made and edited with the tools of the slides.*
 4. LaTeX export, checked by compiling it. *Done.*
 5. The preview with LaTeX; layouts imported and exported (Typst templates, LaTeX classes).
    *Layouts are done; the preview is not. A Typst template applied as it is, instead of read

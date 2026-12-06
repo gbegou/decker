@@ -70,7 +70,7 @@ the occurrence shown and goes to the next; **Replace all** changes them all, as 
 undo. The new text takes the style of what it replaces. The title block is not searched.
 
 The toolbar's first menu says what the block under the caret is and changes it: paragraph,
-section, subsection, list, equation. **Equation**, **Figure**, **Table** and **Typst** add a
+section, subsection, list, equation. **Equation**, **Figure**, **Drawing**, **Table** and **Typst** add a
 block after the caret. These blocks are selected with a click and changed in the **Block**
 tab on the right: the source of an equation (Typst math, typeset as you type), a figure's
 file, width and caption, a table's cells, the label `@…` refers to, the numbering. A block
@@ -229,8 +229,18 @@ closed, is an error.
 A figure is a file of the folder: a picture (PNG, JPEG, PDF, SVG), a Typst source
 (`figures/plot.typ`) or a **drawing** made with decker's shapes (`figures/tank.fig.json`).
 
-A drawing holds what a slide holds (shapes, arrows, text boxes, formulas, pictures) on a
-canvas of its own size, in points:
+**Drawing**, in the toolbar, adds a figure with a new drawing (`figures/drawing-1.fig.json`)
+and opens it with the tools of the slides: shapes, arrows, text boxes, formulas, tables,
+pictures, Typst figures, with the same keys, alignment guides and undo. **Back to the
+document** saves the drawing and shows the page again, the figure selected; **Discard
+changes** goes back without saving what was changed since the last save (Ctrl+S saves
+without leaving). A drawing is opened again by a double click on it, or by **Edit drawing…**
+in the figure's panel. The **Drawing** tab of the panel holds the size of the canvas; what
+belongs to a presentation only (slides, layouts, animations, notes, videos) is not offered.
+A presentation open in the same window is put aside while the drawing is edited; with
+unsaved changes it has to be saved first.
+
+A drawing holds what a slide holds on a canvas of its own size, in points:
 
 ```json
 {

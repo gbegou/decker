@@ -465,7 +465,15 @@
     return () => { un.then((f) => f()); };
   });
 
-  let { onpaper }: { /** Opens a written document (a new one for no path) in its own editor. */ onpaper: (path: string | null) => Promise<void> } = $props();
+  let { onpaper, drawing = null, ondrawn }: {
+    /** Opens a written document (a new one for no path) in its own editor. */ onpaper: (path: string | null) => Promise<void>;
+    /** The file of the document's drawing being edited here as one slide, if one is. */ drawing?: string | null;
+    /** Leaves the drawing for its document, saving it or not. */ ondrawn?: (save: boolean) => Promise<void>;
+  } = $props();
+  const drawingName = $derived(drawing ? drawing.replace(/\\/g, "/").split("/").pop() ?? "" : "");
+  async function leaveDrawing(save: boolean) {
+    await run(save ? "Drawing saved" : "Drawing left as it was", async () => { await ondrawn?.(save); });
+  }
   async function openDocument() {
     const picked = await openDialog({ multiple: false, filters: [{ name: "Document (paper.md)", extensions: ["md"] }] });
     if (typeof picked === "string") await run("Document", () => onpaper(picked));
@@ -1354,7 +1362,7 @@
     if (pathMode !== null || pathEdit !== null) return;
     if (e.key === "F1") { help = !help; e.preventDefault(); return; }
     // Presenting, from anywhere: F5 from the first slide, Shift+F5 from this one.
-    if (e.key === "F5" && view?.slide_count) {
+    if (e.key === "F5" && view?.slide_count && !drawing) {
       (document.activeElement as HTMLElement | null)?.blur?.();
       present(!e.shiftKey);
       e.preventDefault();
@@ -1364,9 +1372,10 @@
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
       const k = e.key.toLowerCase();
       const file: Record<string, (() => unknown) | undefined> = {
-        n: e.shiftKey ? undefined : () => guarded(() => run("New deck", api.newDeck)),
-        o: e.shiftKey ? undefined : () => guarded(openFile),
-        s: view?.slide_count ? (e.shiftKey ? saveAs : save) : undefined,
+        // A drawing is saved where it is; other files are opened from its document.
+        n: e.shiftKey || drawing ? undefined : () => guarded(() => run("New deck", api.newDeck)),
+        o: e.shiftKey || drawing ? undefined : () => guarded(openFile),
+        s: view?.slide_count ? (e.shiftKey && !drawing ? saveAs : save) : undefined,
       };
       const f = file[k];
       if (f) { e.preventDefault(); fileMenu = false; f(); return; }
@@ -1499,9 +1508,16 @@
                onpointermove={(e) => { thumbMove(e); resizeSlides(e); }}
                onpointerup={() => { thumbUp(); resizingSlides = null; }} onpointercancel={() => { thumbUp(); resizingSlides = null; }} />
 
-<div class="editor" style:grid-template-columns="{slidesOpen ? `${slidesWidth}px` : '36px'} 1fr {panelOpen ? '300px' : '36px'}">
+<div class="editor" class:drawing={!!drawing} style:grid-template-columns="{drawing ? '0px' : slidesOpen ? `${slidesWidth}px` : '36px'} 1fr {panelOpen ? '300px' : '36px'}">
   <header>
-    <div class="file-menu">
+    {#if drawing}
+      <div class="drawing-bar">
+        <button class="primary" title="Saves the drawing and goes back to the document" onclick={() => leaveDrawing(true)}><Undo2 />Back to the document</button>
+        <span class="banner" title={drawing}>Drawing <b>{drawingName}</b>{#if view?.dirty}<span class="dirty" title="Unsaved changes (Ctrl+S saves)" aria-label="Unsaved changes"></span>{/if}</span>
+        {#if view?.dirty}<button title="Goes back to the document without saving what was changed since the last save" onclick={() => leaveDrawing(false)}>Discard changes</button>{/if}
+      </div>
+    {/if}
+    <div class="file-menu" style:display={drawing ? "none" : null}>
       <button aria-haspopup="menu" aria-expanded={fileMenu} onclick={() => (fileMenu = !fileMenu)}>File{#if view?.dirty}<span class="dirty" title="Unsaved changes (Ctrl+S saves)" aria-label="Unsaved changes"></span>{/if}<ChevronDown class="caret" /></button>
       {#if fileMenu}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -1530,7 +1546,7 @@
     <button class="end icon" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!view?.can_undo} onclick={() => undoRedo(false)}><Undo2 /></button>
     <button class="end icon" title="Redo (Ctrl+Y)" aria-label="Redo" disabled={!view?.can_redo} onclick={() => undoRedo(true)}><Redo2 /></button>
     <button class="end icon" title="Commands and keys (F1)" aria-label="Commands and keys" onclick={() => (help = !help)}><CircleHelp /></button>
-    {#if view?.slide_count}
+    {#if view?.slide_count && !drawing}
       <div class="views" role="group" aria-label="View">
         <button class:on={!editingTemplate} title="Edit the slides" onclick={() => { if (editingTemplate) exitDesign(); }}><Layers />Slides</button>
         <button class:on={editingTemplate} title="Edit the themes and layouts: backgrounds, shared elements, placeholders, fonts and colors" onclick={() => { if (!editingTemplate) enterDesign(); }}><Palette />Design</button>
@@ -1559,16 +1575,18 @@
       <button title="A text box" onclick={() => run("Added text", api.addText)}><Type />Text</button>
       <MenuButton label="Shape" icon={Shapes} title="Add a shape, or draw a path" items={SHAPES} onpick={addShapeOf} />
       <button onclick={() => enqueue(() => run("Added table", () => api.addTable(3, 3)).then(selectAdded))} title="A table of 3 by 3 cells with a header row; edit it in the panel"><TableIcon />Table</button>
-      <button onclick={addMedia} title="A video or an animated GIF; images and clips can also be pasted or dropped"><Film />Video…</button>
+      {#if !drawing}<button onclick={addMedia} title="A video or an animated GIF; images and clips can also be pasted or dropped"><Film />Video…</button>{/if}
       <button onclick={() => run("Added figure", api.addFigure)} title="A Typst figure: CeTZ drawings and plots, edited as source in the panel"><ChartLine />Figure</button>
       {#if selection.length >= 2}<button onclick={groupSelection} title="Group the selected elements (Ctrl+G)"><Group />Group</button>{/if}
       {#if sel?.kind === "group"}<button onclick={ungroupSelection} title="Ungroup (Ctrl+Shift+G)"><Ungroup />Ungroup</button>{/if}
+      {#if !drawing}
       {#if view.presenting}
         <button class="primary" onclick={() => api.stopPresentation()}><Square />Stop (Esc)</button>
       {:else}
         <MenuButton label="Present" icon={Play} primary align="right" title="Start the presentation"
                     items={[{ value: "here", label: "From this slide", key: "Shift+F5" }, { value: "start", label: "From the first slide", key: "F5" }]}
                     onpick={(k) => present(k === "start")} />
+      {/if}
       {/if}
     {/if}
   </header>
@@ -1764,7 +1782,7 @@
         </div>
       </div>
       <div class="steps">
-        {#if editingTemplate}{view.editing_theme !== null ? `Theme “${view.editing_theme}”` : `Layout “${view.editing_layout}”`}{:else}Slide {view.slide + 1} / {view.slide_count}{/if}
+        {#if editingTemplate}{view.editing_theme !== null ? `Theme “${view.editing_theme}”` : `Layout “${view.editing_layout}”`}{:else if drawing}{Math.round(view.width)} × {Math.round(view.height)} pt{:else}Slide {view.slide + 1} / {view.slide_count}{/if}
         {#if !editingTemplate && (view.last_step > 0 || view.step > 0)}
           <span class="clicks" title="The slide at a click of its animation, or with every element shown for editing">
             <button class:on={view.all} title="Every element shown, for editing" onclick={() => api.goto(view!.slide)}>All</button>
@@ -1773,12 +1791,12 @@
             <button class="icon" title="Next click (from All: the slide as it opens)" aria-label="Next click" disabled={!view.all && view.step >= view.last_step} onclick={() => api.goto(view!.slide, view!.all ? 0 : view!.step + 1)}><ChevronRight /></button>
           </span>
         {/if}
-        {#if !editingTemplate}
+        {#if !editingTemplate && !drawing}
           <span class="spacer"></span>
           <button class="fold" aria-expanded={notesOpen} onclick={() => (notesOpen = !notesOpen)}>Notes{#if notesOpen}<ChevronDown class="caret" />{:else}<ChevronRight class="caret" />{/if}</button>
         {/if}
       </div>
-      {#if !editingTemplate && notesOpen}
+      {#if !editingTemplate && !drawing && notesOpen}
         <textarea class="notes" rows="3" placeholder="Speaker notes for this slide: shown in the presenter view and the handout"
                   value={view.notes} onchange={(e) => api.setNotes(e.currentTarget.value)}></textarea>
       {/if}
@@ -1787,8 +1805,8 @@
     <aside class="props" class:collapsed={!panelOpen} onfocusin={trackVarTarget}>
       <div class="tabs" class:vertical={!panelOpen}>
         <button class:on={panelOpen && panelTab === "element"} title="The selected element: name, position, its own settings" aria-label="Element" onclick={() => showTab("element")}>{#if panelOpen}Element{:else}<SquareMousePointer />{/if}</button>
-        <button class:on={panelOpen && panelTab === "slide"} title="The slide: section, layout, theme, fonts and colors, macros" onclick={() => showTab("slide")}>{#if panelOpen}{view.editing_theme !== null ? "Theme" : view.editing_layout !== null ? "Layout" : "Slide"}{:else}<Presentation />{/if}</button>
-        {#if !editingTemplate}
+        <button class:on={panelOpen && panelTab === "slide"} title={drawing ? "The drawing: the size of its canvas" : "The slide: section, layout, theme, fonts and colors, macros"} aria-label={drawing ? "Drawing" : "Slide"} onclick={() => showTab("slide")}>{#if panelOpen}{drawing ? "Drawing" : view.editing_theme !== null ? "Theme" : view.editing_layout !== null ? "Layout" : "Slide"}{:else}<Presentation />{/if}</button>
+        {#if !editingTemplate && !drawing}
           <button class:on={panelOpen && panelTab === "anim"} title="Animations: the timeline of the slide's clicks" onclick={() => showTab("anim")}>{#if panelOpen}Animations{:else}<Sparkles />{/if}</button>
         {/if}
         {#if panelOpen}<button class="collapse" title="Collapse the panel: more room for the slide" aria-label="Collapse the panel" onclick={() => (panelOpen = false)}><PanelRightClose /></button>{/if}
@@ -1923,6 +1941,20 @@
       {:else}
         <p class="muted">Nothing selected. Click an element, or drag on the slide to select several. <button class="link" onclick={() => (help = true)}>Keys…</button></p>
       {/if}
+      {:else if drawing}
+      <h3>Canvas</h3>
+      <div class="row">
+        <label>width (pt)
+          <input type="number" min="10" max="5000" step="10" value={view.width}
+                 onchange={(e) => run("Canvas resized", () => api.setCanvas(Number(e.currentTarget.value), view!.height))} />
+        </label>
+        <label>height (pt)
+          <input type="number" min="10" max="5000" step="10" value={view.height}
+                 onchange={(e) => run("Canvas resized", () => api.setCanvas(view!.width, Number(e.currentTarget.value)))} />
+        </label>
+      </div>
+      <p class="muted">The drawing keeps these proportions in the document. Without a width set on its figure it is drawn at this size, in points (72 to the inch), and no wider than the text; its text is in the document's font, at the size of the document's text when the figure is not scaled.</p>
+      <p class="muted">Formulas use the notations of the document. Pictures placed here are copied into the document's <code>assets</code> folder.</p>
       {:else}
       {#if !editingTemplate}
       <h3>Section</h3>
@@ -2258,7 +2290,7 @@
       {#if selection.length === 1 && !editingTemplate}
         <button role="menuitem" onclick={() => onElement(() => animateSelection(true))}>Appear on next click</button>
         <button role="menuitem" onclick={() => onElement(() => animateSelection(false))}>Disappear on next click</button>
-        <button role="menuitem" onclick={() => onElement(() => { panelOpen = true; panelTab = "anim"; })}>Animations…</button>
+        {#if !drawing}<button role="menuitem" onclick={() => onElement(() => { panelOpen = true; panelTab = "anim"; })}>Animations…</button>{/if}
       {/if}
       {#if sel.shape === "path"}<button role="menuitem" onclick={() => onElement(() => startEdit(sel!.index))}>Edit points</button>{/if}
     </div>
@@ -2397,6 +2429,9 @@
   header button { white-space: nowrap; min-height: 30px; }
   header button.icon { width: 32px; padding: 0; }
   .spacer { flex: 1; }
+  /* A drawing is one canvas: no stack of slides. */
+  .editor.drawing aside.slides { display: none; }
+  .drawing-bar { display: flex; align-items: center; gap: 8px; margin-right: 8px; }
   .banner { color: var(--muted); display: flex; align-items: center; gap: 6px; }
   .layout-name { width: 160px; padding: 3px 6px; }
   .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
