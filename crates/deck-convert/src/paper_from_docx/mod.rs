@@ -289,6 +289,14 @@ impl<'p> Reader<'p> {
         };
         reader.paper.layout.name = "Word document".into();
         reader.read_styles();
+        // Endnotes only: the layout's notes are endnotes. Both: footnotes.
+        if let Ok(document) = package.xml("word/document.xml") {
+            let (foot, end) = (document.contains("footnoteReference"), document.contains("endnoteReference"));
+            reader.paper.layout.endnotes = end && !foot;
+            if end && foot {
+                reader.warn("the document has both footnotes and endnotes: all are footnotes".into());
+            }
+        }
         // Word's own citation manager keeps its sources in a part of their own.
         for name in package.names() {
             if name.starts_with("customXml/item") && !name.contains("Props") && name.ends_with(".xml") {
@@ -1642,9 +1650,6 @@ impl<'p> Reader<'p> {
                     flush(self, out, &mut text);
                     let id = attr(n, "id").unwrap_or("");
                     let endnote = n.tag_name().name() == "endnoteReference";
-                    if endnote {
-                        self.once("endnotes", "endnotes are footnotes in decker");
-                    }
                     let note = if endnote { self.endnotes.get(id) } else { self.footnotes.get(id) };
                     if let Some(note) = note.cloned() {
                         self.emit(out, Run::plain(format!("^[{note}]")));

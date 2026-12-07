@@ -1502,6 +1502,7 @@ $ e = m c^2 $
             chapters: true,
             roman_front_matter: false,
             pdf_standard: String::new(),
+            endnotes: false,
         });
         all.push(Layout {
             name: "Varied: plain".into(),

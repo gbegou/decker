@@ -171,6 +171,8 @@ struct Writer<'a> {
     /// The numbers of figures and tables numbered within sections (`2.1`), by block id.
     numbers: HashMap<u64, String>,
     footnotes: Vec<String>,
+    /// The notes are endnotes (the layout's): `footnotes` holds them.
+    endnotes: bool,
     pictures: Vec<Picture>,
     /// The numbering instances of the ordered lists (each starts at 1).
     ordered_lists: usize,
@@ -350,7 +352,14 @@ pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxEx
             parts::numbering(&paper.layout, &paper.meta.language, writer.ordered_lists).into_bytes(),
         ),
         ("word/settings.xml".into(), settings.into_bytes()),
-        ("word/footnotes.xml".into(), parts::footnotes(&writer.footnotes).into_bytes()),
+        (
+            "word/footnotes.xml".into(),
+            parts::footnotes(if writer.endnotes { &[] } else { &writer.footnotes }).into_bytes(),
+        ),
+        (
+            "word/endnotes.xml".into(),
+            parts::endnotes(if writer.endnotes { &writer.footnotes } else { &[] }).into_bytes(),
+        ),
         (
             "word/_rels/document.xml.rels".into(),
             parts::document_rels(&writer.pictures, !writer.commented.is_empty()).into_bytes(),
@@ -427,6 +436,7 @@ impl<'a> Writer<'a> {
             labels: HashMap::new(),
             numbers: HashMap::new(),
             footnotes: vec![],
+            endnotes: paper.layout.endnotes,
             pictures: vec![],
             ordered_lists: 0,
             bookmarks: 0,
@@ -777,9 +787,10 @@ impl<'a> Writer<'a> {
             if note {
                 let content = self.inline(&piece[2..piece.len() - 1], "");
                 self.footnotes.push(content);
+                let (kind, style) = if self.endnotes { ("endnote", "Endnote") } else { ("footnote", "Footnote") };
                 let _ = write!(
                     out,
-                    "<w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteReference w:id=\"{}\"/></w:r>",
+                    "<w:r><w:rPr><w:rStyle w:val=\"{style}Reference\"/></w:rPr><w:{kind}Reference w:id=\"{}\"/></w:r>",
                     self.footnotes.len()
                 );
                 continue;

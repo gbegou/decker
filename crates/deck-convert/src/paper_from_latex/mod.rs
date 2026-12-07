@@ -680,6 +680,11 @@ impl<'a> Reader<'a> {
                     i += len;
                 }
                 "makeindex" => i += len,
+                // The endnotes package's notes, printed here: the layout's.
+                "theendnotes" => {
+                    self.paper.layout.endnotes = true;
+                    i += len;
+                }
                 "newpage" | "clearpage" | "cleardoublepage" => {
                     self.flush(&mut paragraph);
                     let last = self.paper.blocks.last();

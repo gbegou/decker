@@ -162,6 +162,11 @@ pub struct Layout {
     /// It starts at the first level 1 heading that is numbered.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub roman_front_matter: bool,
+    /// The notes are endnotes: numbered in the text, printed together
+    /// under *Notes* at the end of the document, as some journals and the
+    /// humanities have them.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub endnotes: bool,
     /// The standard the PDF conforms to, as Typst names them: `a-2b` (for
     /// archives: PDF/A), `ua-1` (accessible: PDF/UA); empty for none.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -240,6 +245,7 @@ impl Default for Layout {
             latex_class: None,
             typst_template: None,
             roman_front_matter: false,
+            endnotes: false,
             pdf_standard: String::new(),
         }
     }

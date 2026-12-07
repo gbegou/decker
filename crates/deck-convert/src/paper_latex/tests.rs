@@ -1220,6 +1220,17 @@ fn the_article_compiles_with_pdflatex() {
     export_latex(&styled(), &dir, &styles).unwrap();
     run("pdflatex", &latex, &styles).unwrap_or_else(|log| panic!("pdflatex fails on paragraph styles:\n{log}"));
 
+    let notes = out.with_file_name("endnotes");
+    let mut paper = everything("article");
+    paper.layout.endnotes = true;
+    paper.push(BlockKind::Paragraph(deck_core::model::Paragraph {
+        runs: vec![Run::plain("Deep water^[A note with $x^2$ and @fig:tank.] is far.")],
+        ..Default::default()
+    }));
+    export_latex(&paper, &dir, &notes).unwrap();
+    assert!(std::fs::read_to_string(notes.join("main.tex")).unwrap().contains("\\theendnotes"));
+    run("pdflatex", &latex, &notes).unwrap_or_else(|log| panic!("pdflatex fails on endnotes:\n{log}"));
+
     let characters = out.with_file_name("characters");
     export_latex(&character_styles(), &dir, &characters).unwrap();
     run("pdflatex", &latex, &characters).unwrap_or_else(|log| panic!("pdflatex fails on character styles:\n{log}"));
@@ -1495,4 +1506,27 @@ fn index_entries_are_index_commands() {
     let tex = main_tex(&paper, &Sources::default()).0;
     assert!(tex.contains("Deep waves\\index{waves} and tides\\index{tide\"!spring}."), "{tex}");
     in_order(&tex, &["\\usepackage{makeidx}", "\\makeindex", "\\begin{document}", "\\printindex"]);
+}
+
+/// Endnotes: the endnotes package's `\\endnote`, printed by `\\theendnotes`
+/// before the references; they come back as notes, the layout's endnotes on.
+#[test]
+fn endnotes_are_the_endnotes_package_s() {
+    let mut paper =
+        deck_core::paper::markdown::from_markdown("Deep water^[First note.] is far^[Second note.].\n").unwrap();
+    paper.layout.endnotes = true;
+    paper.meta.language = "de".into();
+    let tex = main_tex(&paper, &Sources::default()).0;
+    assert!(tex.contains("Deep water\\endnote{First note.} is far"), "{tex}");
+    assert!(tex.contains("\\usepackage{endnotes}"), "{tex}");
+    assert!(tex.contains("\\renewcommand{\\notesname}{Anmerkungen}\n\\begin{document}"), "{tex}");
+    assert!(tex.contains("\\theendnotes\n\n\\end{document}"), "{tex}");
+    let back = crate::paper_from_latex::read_latex(&tex, Path::new(".")).unwrap().paper;
+    assert!(back.layout.endnotes);
+    let texts: Vec<String> = back.blocks.iter().map(|b| b.text()).collect();
+    assert_eq!(texts, vec![paper.blocks[0].text()]);
+    // Without notes, no package.
+    let mut plain = deck_core::paper::markdown::from_markdown("No note.\n").unwrap();
+    plain.layout.endnotes = true;
+    assert!(!main_tex(&plain, &Sources::default()).0.contains("endnotes"));
 }

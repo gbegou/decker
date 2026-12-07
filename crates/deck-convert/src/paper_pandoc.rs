@@ -127,6 +127,9 @@ pub fn markdown(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
     let mut out = writer.metadata();
     out += &writer.macros();
     out += &writer.body();
+    if paper.layout.endnotes && out.contains("^[") {
+        writer.warn_once("endnotes", "the notes are pandoc's notes: its writers place them (at the end in HTML, at the foot of the page in LaTeX and Word)");
+    }
     (out, writer.warnings)
 }
 

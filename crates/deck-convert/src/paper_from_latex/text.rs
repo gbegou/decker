@@ -429,7 +429,7 @@ const SILENT: [(&str, usize); 73] = [
 /// Whether the reader gives `name` a meaning of its own: a definition of
 /// that name in the document sets up LaTeX, and is not a shorthand.
 pub(super) fn known(name: &str) -> bool {
-    const STRUCTURE: [&str; 46] = [
+    const STRUCTURE: [&str; 47] = [
         "part",
         "chapter",
         "section",
@@ -447,6 +447,7 @@ pub(super) fn known(name: &str) -> bool {
         "citep",
         "citet",
         "footnote",
+        "endnote",
         "includegraphics",
         "bibliography",
         "bibliographystyle",
@@ -1131,7 +1132,8 @@ impl Reader<'_> {
                 deck_core::paper::mark_last_word(out, &term);
                 s.at
             }
-            "footnote" => {
+            // A note: the endnotes package's too.
+            "footnote" | "endnote" => {
                 let _ = s.optional();
                 let Some(inner) = s.group() else { return after };
                 let mut note = self.plain(inner);

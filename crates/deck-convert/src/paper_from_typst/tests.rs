@@ -334,3 +334,21 @@ fn a_long_table_comes_back() {
     assert_eq!(kinds, paper.blocks.iter().map(|b| b.kind.clone()).collect::<Vec<_>>());
     assert!(!format!("{:?}", back.paper.layout).contains("breakable"));
 }
+
+/// decker's endnotes come back as notes, the layout's endnotes on.
+#[cfg(feature = "typst")]
+#[test]
+fn endnotes_come_back() {
+    let (dir, out) = crate::paper_latex::tests::folders("typst-endnotes");
+    let mut paper =
+        deck_core::paper::markdown::from_markdown("Deep water^[First note.] is far^[Second note.].\n").unwrap();
+    paper.layout.endnotes = true;
+    deck_typst::Engine::for_deck(&dir).export_paper_project(&paper, &out).unwrap();
+    let source = std::fs::read_to_string(out.join("main.typ")).unwrap();
+    assert!(source.contains("#decker-endnote[First note.]"), "{source}");
+    let back = read_typst(&source, &out).unwrap();
+    assert!(back.paper.layout.endnotes);
+    assert_eq!(back.paper.blocks.len(), 1, "{:?}", back.paper.blocks);
+    assert_eq!(back.paper.blocks[0].text(), paper.blocks[0].text());
+    assert!(!back.paper.math_preamble.contains("endnote"), "{}", back.paper.math_preamble);
+}

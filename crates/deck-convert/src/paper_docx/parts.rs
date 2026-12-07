@@ -17,7 +17,7 @@ pub const DOCUMENT_START: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" stand
 
 pub const RELS: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/></Relationships>";
 
-pub const SETTINGS: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:settings xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"><w:updateFields w:val=\"false\"/><w:footnotePr><w:footnote w:id=\"-1\"/><w:footnote w:id=\"0\"/></w:footnotePr><m:mathPr><m:mathFont m:val=\"Cambria Math\"/><m:dispDef/><m:defJc m:val=\"centerGroup\"/></m:mathPr><w:compat><w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"/></w:compat></w:settings>";
+pub const SETTINGS: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:settings xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"><w:updateFields w:val=\"false\"/><w:footnotePr><w:footnote w:id=\"-1\"/><w:footnote w:id=\"0\"/></w:footnotePr><w:endnotePr><w:endnote w:id=\"-1\"/><w:endnote w:id=\"0\"/></w:endnotePr><m:mathPr><m:mathFont m:val=\"Cambria Math\"/><m:dispDef/><m:defJc m:val=\"centerGroup\"/></m:mathPr><w:compat><w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"/></w:compat></w:settings>";
 
 /// The font of the text: the layout's, else one every Word has.
 fn font(layout: &Layout) -> String {
@@ -94,6 +94,7 @@ pub fn content_types(pictures: &[Picture], comments: bool) -> String {
         ("word/numbering.xml", "wordprocessingml.numbering"),
         ("word/settings.xml", "wordprocessingml.settings"),
         ("word/footnotes.xml", "wordprocessingml.footnotes"),
+        ("word/endnotes.xml", "wordprocessingml.endnotes"),
         ("word/header1.xml", "wordprocessingml.header"),
         ("word/footer1.xml", "wordprocessingml.footer"),
     ] {
@@ -118,6 +119,7 @@ pub fn document_rels(pictures: &[Picture], comments: bool) -> String {
         ("rIdNumbering", "numbering", "numbering.xml"),
         ("rIdSettings", "settings", "settings.xml"),
         ("rIdFootnotes", "footnotes", "footnotes.xml"),
+        ("rIdEndnotes", "endnotes", "endnotes.xml"),
         ("rIdHeader", "header", "header1.xml"),
         ("rIdFooter", "footer", "footer1.xml"),
     ] {
@@ -157,17 +159,29 @@ pub fn running_part(tag: &str, content: &str) -> String {
 }
 
 pub fn footnotes(notes: &[String]) -> String {
+    notes_part(notes, "footnote", "Footnote")
+}
+
+/// The endnotes (Word prints them at the end of the document).
+pub fn endnotes(notes: &[String]) -> String {
+    notes_part(notes, "endnote", "Endnote")
+}
+
+/// The part of the footnotes or the endnotes: `kind` is `footnote` or
+/// `endnote`, `style` the start of their styles' names.
+fn notes_part(notes: &[String], kind: &str, style: &str) -> String {
+    let rule = "<w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/><w:ind w:firstLine=\"0\"/></w:pPr>";
     let mut out = format!(
-        "{HEAD}<w:footnotes {W} xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"><w:footnote w:type=\"separator\" w:id=\"-1\"><w:p><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/><w:ind w:firstLine=\"0\"/></w:pPr><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/><w:ind w:firstLine=\"0\"/></w:pPr><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>"
+        "{HEAD}<w:{kind}s {W} xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"><w:{kind} w:type=\"separator\" w:id=\"-1\"><w:p>{rule}<w:r><w:separator/></w:r></w:p></w:{kind}><w:{kind} w:type=\"continuationSeparator\" w:id=\"0\"><w:p>{rule}<w:r><w:continuationSeparator/></w:r></w:p></w:{kind}>"
     );
     for (i, note) in notes.iter().enumerate() {
         let _ = write!(
             out,
-            "<w:footnote w:id=\"{}\"><w:p><w:pPr><w:pStyle w:val=\"FootnoteText\"/></w:pPr><w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteRef/></w:r><w:r><w:t xml:space=\"preserve\"> </w:t></w:r>{note}</w:p></w:footnote>",
+            "<w:{kind} w:id=\"{}\"><w:p><w:pPr><w:pStyle w:val=\"{style}Text\"/></w:pPr><w:r><w:rPr><w:rStyle w:val=\"{style}Reference\"/></w:rPr><w:{kind}Ref/></w:r><w:r><w:t xml:space=\"preserve\"> </w:t></w:r>{note}</w:p></w:{kind}>",
             i + 1
         );
     }
-    out += "</w:footnotes>";
+    let _ = write!(out, "</w:{kind}s>");
     out
 }
 
@@ -339,6 +353,14 @@ pub fn styles(layout: &Layout, language: &str, own: &[&str], chars: &[(String, S
         &format!("<w:sz w:val=\"{}\"/>", half(0.85 * size)),
     );
     style(
+        "EndnoteText",
+        "endnote text",
+        "Normal",
+        "",
+        "<w:spacing w:after=\"60\" w:line=\"240\" w:lineRule=\"auto\"/><w:ind w:firstLine=\"0\"/>",
+        &format!("<w:sz w:val=\"{}\"/>", half(0.85 * size)),
+    );
+    style(
         "Bibliography",
         "Bibliography",
         "Normal",
@@ -410,6 +432,7 @@ pub fn styles(layout: &Layout, language: &str, own: &[&str], chars: &[(String, S
     out += "<w:style w:type=\"character\" w:styleId=\"Hyperlink\"><w:name w:val=\"Hyperlink\"/><w:uiPriority w:val=\"99\"/><w:unhideWhenUsed/><w:rPr><w:color w:val=\"1F4E9A\"/><w:u w:val=\"single\"/></w:rPr></w:style>";
     out += "<w:style w:type=\"character\" w:styleId=\"CommentReference\"><w:name w:val=\"annotation reference\"/><w:rPr><w:sz w:val=\"16\"/></w:rPr></w:style>";
     out += "<w:style w:type=\"character\" w:styleId=\"FootnoteReference\"><w:name w:val=\"footnote reference\"/><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr></w:style>";
+    out += "<w:style w:type=\"character\" w:styleId=\"EndnoteReference\"><w:name w:val=\"endnote reference\"/><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr></w:style>";
     // The paragraph styles of the document's own, as they are in Normal:
     // the look is the document's (its Typst), Word's is set in Word.
     for id in own {

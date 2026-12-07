@@ -782,6 +782,29 @@ class Writing(PaperTest):
         self.assertIn("\\pagenumbering{roman}", main)
         self.assertIn("\\pagenumbering{arabic}", main)
 
+    def test_the_notes_become_endnotes(self):
+        p = self.p
+        para = self.index("paragraph")
+        p.click_text(para, 3)
+        p.type("x^[A side remark.")
+        p.type("] ")
+        self.assertIn("^[A side remark.]", self.text(para))
+        p.button("Layout")
+        p.s.js("[...document.querySelectorAll('.panel label.check')].find(l => l.textContent.trim() === 'Endnotes instead of footnotes')"
+               ".querySelector('input').click(); return true")
+        p.settle(1.5)
+        view = p.view()
+        self.assertTrue(view["layout"].get("endnotes"))
+        self.assertEqual(view["errors"], [])
+        p.chord(CTRL, "s")
+        self.assertIn("endnotes = true", (self.dir / "paper.md").read_text())
+        p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
+        main = (self.dir / "latex" / "main.tex").read_text()
+        self.assertIn("\\endnote{A side remark.}", main)
+        self.assertIn("\\theendnotes", main)
+        p.s.call("paper_export", {"kind": "typst", "path": str(self.dir / "typst")})
+        self.assertIn("#decker-endnotes(", (self.dir / "typst" / "main.typ").read_text())
+
     def test_a_paragraph_takes_a_style_of_the_document_s_own(self):
         p = self.p
         p.button("Layout")

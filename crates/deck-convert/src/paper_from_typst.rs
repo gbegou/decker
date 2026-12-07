@@ -38,6 +38,7 @@ pub fn read_typst(source: &str, dir: &Path) -> Result<LatexImport, String> {
         return Err("This does not look like Typst: it does not parse.".into());
     }
     let mut reader = Reader {
+        endnotes: false,
         dir: dir.to_path_buf(),
         paper: Paper::default(),
         files: vec![],
@@ -110,6 +111,8 @@ impl Style {
 }
 
 struct Reader {
+    /// decker's endnotes are used (`#decker-endnote`).
+    endnotes: bool,
     dir: PathBuf,
     paper: Paper,
     files: Vec<(String, PathBuf)>,
@@ -609,7 +612,8 @@ impl Reader {
             }
             "linebreak" => out.push(style.run("\n")),
             "h" => out.push(style.run(" ")),
-            "footnote" => {
+            "footnote" | "decker-endnote" => {
+                self.endnotes |= name == "decker-endnote";
                 let mut runs = vec![];
                 self.call_body(&positional, &Style::default(), &mut runs);
                 out.push(style.run(format!("^[{}]", plain(&runs))));
@@ -667,6 +671,8 @@ impl Reader {
             // layout says so.
             "counter(page).update" if self.rules.contains("numbering: \"i\"") => {}
             "figure" => self.figure(&positional, &args, e),
+            // Where decker prints its endnotes: the layout's.
+            "decker-endnotes" => self.endnotes = true,
             "image" => {
                 if let Some(figure) = self.image(call, vec![]) {
                     self.push(figure);
@@ -791,7 +797,7 @@ impl Reader {
             }
             // Inline functions start or go on with a paragraph.
             "strong" | "emph" | "underline" | "strike" | "smallcaps" | "super" | "sub" | "text" | "highlight"
-            | "footnote" | "link" | "cite" | "ref" | "h" | "linebreak" | "box" => {
+            | "footnote" | "decker-endnote" | "link" | "cite" | "ref" | "h" | "linebreak" | "box" => {
                 let mut runs = std::mem::take(&mut self.para);
                 self.inline_call(call, &Style::default(), &mut runs);
                 self.para = runs;
@@ -1408,6 +1414,10 @@ impl Reader {
             },
             _ => String::new(),
         };
+        // decker's endnotes, written again on export.
+        if name == "decker-endnote" || name == "decker-endnotes" {
+            return;
+        }
         self.lets.push((name, format!("#{}", src(e))));
     }
 
@@ -1448,6 +1458,7 @@ impl Reader {
                 self.warn(format!("layout: {note}"));
             }
         }
+        self.paper.layout.endnotes |= self.endnotes;
         // At the top of the document: for the formulas and the blocks of
         // Typst that use them.
         let lets: Vec<&str> = self

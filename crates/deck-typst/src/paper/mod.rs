@@ -234,6 +234,10 @@ struct Writer<'a> {
     styles: Vec<String>,
     /// Formulas carry their source as their alternative text (PDF/UA).
     alt_maths: bool,
+    /// The notes are endnotes (`#decker-endnote`).
+    endnotes: bool,
+    /// A note was written.
+    noted: bool,
 }
 
 impl<'a> Writer<'a> {
@@ -407,7 +411,8 @@ impl<'a> Writer<'a> {
         }
         let (track, mark) = (self.track, self.out.len());
         self.track = false;
-        self.out.push_str("#footnote[");
+        self.noted = true;
+        self.out.push_str(if self.endnotes { "#decker-endnote[" } else { "#footnote[" });
         self.parts(&part[2..part.len() - 1]);
         self.out.push_str("];");
         self.track = track;
@@ -1120,6 +1125,8 @@ fn build(
         raw,
         appendix_rules: layout::appendix_rules(&paper.layout, &paper.meta.language),
         styles: paper.paragraph_styles(),
+        endnotes: paper.layout.endnotes,
+        noted: false,
         alt_maths: paper.layout.pdf_standard.trim().to_ascii_lowercase().starts_with("ua"),
         main_matter: paper.main_matter_start().map(|i| (paper.blocks[i].id, layout::main_matter_rules(&paper.layout))),
     };
@@ -1164,6 +1171,10 @@ fn build(
         w.out.push_str(ENTRY_RULE);
     }
 
+    if paper.layout.endnotes {
+        w.out.push_str(ENDNOTES);
+    }
+
     let mut i = 0;
     while i < paper.blocks.len() {
         let block = &paper.blocks[i];
@@ -1189,6 +1200,11 @@ fn build(
             i += 1;
         }
     }
+    // The endnotes, after the text, before the references.
+    if w.endnotes && w.noted {
+        w.out
+            .push_str(&format!("#decker-endnotes(title: [{}])\n\n", deck_core::cite::notes_word(&paper.meta.language)));
+    }
     if w.cited {
         if let Some(bib) = &paper.bibliography {
             w.out.push_str(&format!(
@@ -1205,6 +1221,26 @@ fn build(
     }
     Built { text: w.out, blocks: w.blocks, segments: w.segments }
 }
+
+/// Endnotes: `#decker-endnote[…]` puts its number in the text (a link to
+/// the note) and keeps the note, `#decker-endnotes()` prints them all,
+/// each number a link back to its place.
+const ENDNOTES: &str = r#"#let decker-endnote(body) = {
+  counter("decker-endnote").step()
+  context {
+    let n = str(counter("decker-endnote").get().first())
+    [#link(label("decker-endnote-" + n), super(n))#metadata(none)#label("decker-endnote-back-" + n)]
+  }
+  [#metadata(body)<decker-endnote>]
+}
+#let decker-endnotes(title: [Notes]) = {
+  heading(numbering: none, title)
+  context for (i, note) in query(<decker-endnote>).enumerate() {
+    let n = str(i + 1)
+    par(hanging-indent: 1.2em, first-line-indent: 0pt)[#metadata(none)#label("decker-endnote-" + n)#link(label("decker-endnote-back-" + n), super(n)) #note.value]
+  }
+}
+"#;
 
 /// `#decker-index()`: the terms marked in the text (`<decker-index>`
 /// metadata), sorted, under their initials, with their pages linked.
@@ -2924,6 +2960,28 @@ mod tests {
         let note = pages.block(paper.blocks[1].id).unwrap();
         assert_eq!(note.chars, "Mind the gap.".len());
         assert!(note.lines.iter().all(|l| !l.xs.is_empty()));
+    }
+
+    /// Endnotes: numbered in the text, printed under *Notes* at the end,
+    /// before the references.
+    #[test]
+    fn endnotes_are_printed_at_the_end() {
+        let engine = Engine::new();
+        let mut paper = deck_core::paper::markdown::from_markdown(
+            "Deep water^[First note.] is far^[Second note.].\n\n# Last\n\nThe end.\n",
+        )
+        .unwrap();
+        let shown = printed(&engine, &paper);
+        assert!(!shown.contains("Notes"), "{shown}");
+        paper.layout.endnotes = true;
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert_eq!(pages.errors, vec![]);
+        let shown = printed(&engine, &paper);
+        let (end, notes) = (shown.find("The end.").unwrap(), shown.find("Notes").unwrap());
+        assert!(end < notes && notes < shown.find("First note.").unwrap(), "{shown}");
+        assert!(shown.find("First note.").unwrap() < shown.find("Second note.").unwrap(), "{shown}");
+        paper.meta.language = "de".into();
+        assert!(printed(&engine, &paper).contains("Anmerkungen"));
     }
 
     #[test]

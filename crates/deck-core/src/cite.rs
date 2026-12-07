@@ -153,6 +153,21 @@ pub fn page_word(language: &str) -> &'static str {
     }
 }
 
+/// The title of the endnotes, in a language.
+pub fn notes_word(language: &str) -> &'static str {
+    match language.split(['-', '_']).next().unwrap_or("") {
+        "de" => "Anmerkungen",
+        "es" | "pt" => "Notas",
+        "it" => "Note",
+        "nl" => "Noten",
+        "sv" => "Noter",
+        "da" | "nb" | "nn" => "Noter",
+        "pl" => "Przypisy",
+        "ru" => "Примечания",
+        _ => "Notes",
+    }
+}
+
 /// Characters a citation key may hold after `@`.
 fn key_char(c: char) -> bool {
     c.is_alphanumeric() || "_-:./".contains(c)

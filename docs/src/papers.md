@@ -400,7 +400,8 @@ is read:
   (`2.1 Method`, the number then left to decker); a bold paragraph numbered like a section
   is taken for a heading too, and the report says so; paragraphs with bold, italic, underline, strikethrough, superscripts, subscripts,
   small capitals, highlighting (any colour, or a shaded run), colours and
-  sizes; bulleted and numbered lists with their levels; footnotes and endnotes as footnotes;
+  sizes; bulleted and numbered lists with their levels; footnotes, and endnotes (the
+  layout's endnotes when the document has no footnotes);
   page breaks, those inside a paragraph and those of paragraphs set to start a page
   included. Text boxes are read as paragraphs where they are anchored.
 - **Theorems**: a paragraph that starts with a bold *Theorem 2 (Stokes).*, *Lemma 3.*,
@@ -644,7 +645,13 @@ closed, is an error.
   to the figure instead, and says so. The imports read each back.
 - `^[A remark, with $x$ or @eq:one if needed.]` is a footnote: its number in the line, its
   text at the foot of the page (`\footnote{…}` in LaTeX). It stays within one style: making
-  part of it bold cuts it.
+  part of it bold cuts it. With **Endnotes instead of footnotes** (the Layout tab,
+  `endnotes = true`), as some journals and the humanities have them, the notes are numbered
+  in the text and printed together under *Notes* (in the document's language) after the
+  text, before the references, each number a link to its note and back: the endnotes
+  package's `\endnote` and `\theendnotes` in LaTeX, Word's own endnotes. LaTeX's
+  `\endnote`s and a Word document's endnotes come back so; pandoc has no endnotes, and its
+  writers place the notes.
 - `[the guide](https://example.org/guide)` is a link: its text, going to the address. An
   address written as it is (`https://example.org`, `www.example.org`) is a link too, without
   the full stop after it; `mailto:` and `doi:` addresses are linked between brackets. Links
@@ -853,6 +860,7 @@ center = "{page} / {pages}"
 | `chapters` | Level 1 headings are chapters, as theses, reports and books have them: each starts a page, under *Chapter 1* (*Chapitre 1* in French…), and references to one say *Chapter 1*. Equations, figures and tables numbered by section are numbered by chapter. `\chapter` in LaTeX, with the `report` class for an article (a journal class without chapters keeps sections, with a warning); the *Heading 1* style starts a page in Word, numbered *Chapter 1*; `documentclass: report` for pandoc. **Level 1 headings are chapters** in the Layout tab |
 | `pdf_standard` | The standard the exported PDF conforms to, as Typst names them: `a-2b` or `a-3b` for PDF/A, which archives and universities ask theses in, `ua-1` for PDF/UA, the accessible PDF (the **Standard** of the Layout tab's *PDF*); the export says what stands in the way, if anything does |
 | `roman_front_matter` | The pages before the main matter are numbered i, ii, iii…, and the main matter, from the first numbered level 1 heading, 1, 2, 3… on a page of its own: `numbering: "i"` then `counter(page).update(1)` in Typst (read back from a template), `\pagenumbering` in LaTeX, a section numbered in lower roman numerals in Word. **Front matter numbered i, ii, iii** in the Layout tab |
+| `endnotes` | The notes are endnotes, printed under *Notes* after the text: **Endnotes instead of footnotes** in the Layout tab |
 | `[layout.latex_class]` (`name`, `options`, `preamble`) | The LaTeX class the layout stands for |
 
 Fonts are the ones bundled with decker (see [Text](text.md#fonts)) and those of the
@@ -907,7 +915,7 @@ as unresolved citations.
 - **figures, tables and equations** are numbered with Word fields, and each reference in
   the text is a cross-reference field to its target: select all and press F9 in Word to
   renumber after an edit;
-- **footnotes** are real footnotes; lists are Word lists; **links** are Word's hyperlink
+- **footnotes** are real footnotes (or endnotes, when the layout says so); lists are Word lists; **links** are Word's hyperlink
   fields, in the *Hyperlink* style; page breaks are Word's;
 - **the lists of symbols and acronyms** are tables, their symbols Word equations;
 - **a table of contents** (or list of figures, of tables) is Word's own field: it shows the

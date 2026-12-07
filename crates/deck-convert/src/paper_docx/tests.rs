@@ -869,3 +869,24 @@ fn tracked_changes_are_word_s_and_come_back() {
     assert!(text(&parts, "word/settings.xml").contains("<w:trackRevisions/><w:updateFields"));
     assert!(back.meta.track_changes);
 }
+
+/// Endnotes are Word's endnotes, and come back as the layout's endnotes.
+#[test]
+fn endnotes_are_word_s_and_come_back() {
+    let mut paper =
+        deck_core::paper::markdown::from_markdown("Deep water^[First note.] is far^[Second note.].\n").unwrap();
+    paper.layout.endnotes = true;
+    let (parts, _) = exported(&paper, "endnotes");
+    let document = text(&parts, "word/document.xml");
+    assert!(document.contains("<w:endnoteReference w:id=\"1\"/>") && !document.contains("footnoteReference"));
+    assert!(text(&parts, "word/endnotes.xml").contains("Second note."));
+    assert!(!text(&parts, "word/footnotes.xml").contains("Second note."));
+    assert!(text(&parts, "word/_rels/document.xml.rels").contains("endnotes.xml"));
+    let (dir, _) = folders("docx-endnotes-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap();
+    assert!(back.paper.layout.endnotes);
+    assert_eq!(back.paper.blocks[0].text(), paper.blocks[0].text());
+    assert!(back.warnings.iter().all(|w| !w.contains("endnote")), "{:?}", back.warnings);
+}

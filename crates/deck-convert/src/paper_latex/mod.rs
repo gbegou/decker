@@ -242,6 +242,8 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
         links: false,
         lines: false,
         highlights: false,
+        endnotes: paper.layout.endnotes,
+        noted: false,
         alt: false,
         landscape: false,
         long_tables: false,
@@ -265,6 +267,13 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
     }
     let preamble = writer.preamble(&title);
     let mut out = preamble;
+    if writer.endnotes && writer.noted {
+        // The title of the notes (the endnotes package's word is English).
+        let word = deck_core::cite::notes_word(&paper.meta.language);
+        if word != "Notes" {
+            let _ = writeln!(out, "\\renewcommand{{\\notesname}}{{{word}}}");
+        }
+    }
     out.push_str("\\begin{document}\n\n");
     // What captions call figures and tables, and how tables are numbered
     // (after `\\begin{document}`, where babel sets its words).
@@ -292,6 +301,10 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
     }
     out.push_str(&front);
     out.push_str(&body);
+    if writer.endnotes && writer.noted {
+        // The notes, after the text, before the references.
+        out.push_str("\\theendnotes\n\n");
+    }
     if let Some(file) = &sources.bibliography {
         let _ = write!(out, "\\bibliographystyle{{{}}}\n\\bibliography{{{file}}}\n", writer.citations.style);
     }
@@ -362,6 +375,10 @@ struct Writer<'a> {
     lines: bool,
     /// A text is highlighted: soul's `\hl`.
     highlights: bool,
+    /// The notes are endnotes.
+    endnotes: bool,
+    /// A note was written.
+    noted: bool,
     /// A picture has an alternative text: graphicx's `alt` key, made
     /// known to the LaTeX that predates it.
     alt: bool,
@@ -443,6 +460,9 @@ impl Writer<'_> {
         }
         if self.highlights {
             packages.push(Package::new("soul"));
+        }
+        if self.endnotes && self.noted {
+            packages.push(Package::new("endnotes"));
         }
         if self.links && !self.class.hyperref() {
             packages.push(Package::new("url"));
@@ -608,8 +628,10 @@ impl Writer<'_> {
         let mut out = String::new();
         for (note, piece) in deck_core::paper::notes(text) {
             if note {
-                // `^[text]` is a footnote.
-                let _ = write!(out, "\\footnote{{{}}}", self.inline(&piece[2..piece.len() - 1]));
+                // `^[text]` is a footnote, or an endnote (the endnotes package).
+                let command = if self.endnotes { "endnote" } else { "footnote" };
+                self.noted = true;
+                let _ = write!(out, "\\{command}{{{}}}", self.inline(&piece[2..piece.len() - 1]));
                 continue;
             }
             for (math, part) in inline_math(piece) {
