@@ -4,7 +4,7 @@
 // underline, strikethrough, superscripts, subscripts and small capitals.
 
 type Script = "normal" | "super" | "sub";
-export interface PastedRun { text: string; bold?: boolean; italic?: boolean; underline?: boolean; strike?: boolean; script?: Script; smallcaps?: boolean }
+export interface PastedRun { text: string; bold?: boolean; italic?: boolean; underline?: boolean; strike?: boolean; script?: Script; smallcaps?: boolean; highlight?: boolean }
 export type Pasted =
   | { kind: "paragraph"; runs: PastedRun[] }
   | { kind: "heading"; level: number; runs: PastedRun[] }
@@ -12,12 +12,12 @@ export type Pasted =
   | { kind: "table"; rows: string[][]; header: boolean };
 
 type Shape = { kind: "paragraph" } | { kind: "heading"; level: number } | { kind: "list_item"; level: number; ordered: boolean };
-interface Style { bold: boolean; italic: boolean; underline: boolean; strike: boolean; script: Script; smallcaps: boolean; pre: boolean }
+interface Style { bold: boolean; italic: boolean; underline: boolean; strike: boolean; script: Script; smallcaps: boolean; highlight: boolean; pre: boolean }
 
 /** Whether a run has a style: the text pasted next to it joins it. */
 const same = (run: PastedRun, style: Style) =>
   !!run.bold === style.bold && !!run.italic === style.italic && !!run.underline === style.underline &&
-  !!run.strike === style.strike && (run.script ?? "normal") === style.script && !!run.smallcaps === style.smallcaps;
+  !!run.strike === style.strike && (run.script ?? "normal") === style.script && !!run.smallcaps === style.smallcaps && !!run.highlight === style.highlight;
 
 const SKIPPED = new Set(["style", "script", "head", "title", "meta", "link", "template", "noscript", "svg", "img", "picture", "video", "audio", "iframe", "object", "button", "select", "textarea", "input"]);
 const BLOCKS = new Set(["p", "div", "section", "article", "aside", "main", "nav", "blockquote", "pre", "li", "ul", "ol", "dl", "dt", "dd", "header", "footer", "figure", "figcaption", "address", "hr", "tr", "td", "th", "table", "caption", "center", "form", "fieldset"]);
@@ -50,7 +50,7 @@ export function htmlBlocks(html: string): Pasted[] {
     if (!style.pre && text.startsWith(" ") && (!last || last.text.endsWith(" "))) text = text.slice(1);
     if (!text) return;
     if (last && same(last, style)) last.text += text;
-    else runs.push({ text, bold: style.bold, italic: style.italic, underline: style.underline, strike: style.strike, script: style.script, smallcaps: style.smallcaps });
+    else runs.push({ text, bold: style.bold, italic: style.italic, underline: style.underline, strike: style.strike, script: style.script, smallcaps: style.smallcaps, highlight: style.highlight });
   };
 
   const table = (el: HTMLTableElement, style: Style, depth: number, ordered: boolean) => {
@@ -106,6 +106,9 @@ export function htmlBlocks(html: string): Pasted[] {
     const align = /vertical-align:\s*([a-z]+)/.exec(css)?.[1];
     if (align === "super" || align === "sub") next.script = align;
     if (/font-variant(?:-caps)?:\s*small-caps/.test(css)) next.smallcaps = true;
+    // <mark>, or a span with a background (Word's and the browsers' highlighting).
+    const background = /background(?:-color)?:\s*([^;]+)/.exec(css)?.[1]?.trim().toLowerCase();
+    if (tag === "mark" || (tag === "span" && background && !/^(transparent|none|initial|inherit|white|#fff(fff)?|rgba?\(255,\s*255,\s*255(,\s*1)?\)|rgba\(.*,\s*0\))$/.test(background))) next.highlight = true;
 
     const heading = /^h([1-6])$/.exec(tag);
     const block = BLOCKS.has(tag) || !!heading;
@@ -128,7 +131,7 @@ export function htmlBlocks(html: string): Pasted[] {
     if (block) flush();
   };
 
-  walk(doc.body, { bold: false, italic: false, underline: false, strike: false, script: "normal", smallcaps: false, pre: false }, 0, false);
+  walk(doc.body, { bold: false, italic: false, underline: false, strike: false, script: "normal", smallcaps: false, highlight: false, pre: false }, 0, false);
   flush();
   return out;
 }

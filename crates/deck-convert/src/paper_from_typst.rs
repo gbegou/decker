@@ -80,6 +80,7 @@ struct Style {
     underline: bool,
     strike: bool,
     smallcaps: bool,
+    highlight: bool,
     script: Script,
     size: Option<f64>,
     color: Option<deck_core::model::Color>,
@@ -97,6 +98,7 @@ impl Style {
             underline: self.underline,
             strike: self.strike,
             smallcaps: self.smallcaps,
+            highlight: self.highlight,
             script: self.script,
             size: self.size,
             color: self.color,
@@ -598,7 +600,8 @@ impl Reader {
                 style.font = font.or(style.font);
                 self.call_body(&positional, &style, out)
             }
-            "highlight" | "box" | "align" => self.call_body(&positional, style, out),
+            "highlight" => self.call_body(&positional, &Style { highlight: true, ..style.clone() }, out),
+            "box" | "align" => self.call_body(&positional, style, out),
             // A function of the document's own of one argument: a
             // character style.
             name if args.is_empty() && positional.len() == 1 && self.own_style(name) => {

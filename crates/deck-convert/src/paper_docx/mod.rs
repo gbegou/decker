@@ -665,6 +665,9 @@ impl<'a> Writer<'a> {
         if let Some(size) = run.size {
             let _ = write!(out, "<w:sz w:val=\"{}\"/>", (size * 2.0).round() as i64);
         }
+        if run.highlight {
+            out += "<w:highlight w:val=\"yellow\"/>";
+        }
         if run.underline {
             out += "<w:u w:val=\"single\"/>";
         }

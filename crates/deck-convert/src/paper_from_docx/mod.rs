@@ -1510,6 +1510,15 @@ impl<'p> Reader<'p> {
                 .is_some_and(|n| !matches!(attr(n, "val"), Some("none" | "0" | "false"))),
             strike: on("strike") || on("dstrike"),
             smallcaps: on("smallCaps"),
+            // Highlighted in any colour, or shaded as Word's "text
+            // highlight" of other programs.
+            highlight: rpr
+                .and_then(|p| child(p, "highlight"))
+                .is_some_and(|n| !matches!(attr(n, "val"), Some("none") | None))
+                || rpr
+                    .and_then(|p| child(p, "shd"))
+                    .and_then(|n| attr(n, "fill"))
+                    .is_some_and(|f| !matches!(f.to_ascii_lowercase().as_str(), "auto" | "ffffff" | "")),
             script: match vertical {
                 "superscript" => Script::Super,
                 "subscript" => Script::Sub,

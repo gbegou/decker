@@ -82,6 +82,9 @@ fn runs_html(runs: &[Run]) -> String {
         if run.smallcaps {
             text = format!("<span style=\"font-variant:small-caps;\">{text}</span>");
         }
+        if run.highlight {
+            text = format!("<mark>{text}</mark>");
+        }
         if run.strike {
             text = format!("<s>{text}</s>");
         }

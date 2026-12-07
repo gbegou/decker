@@ -210,6 +210,8 @@ pub struct PastedRun {
     script: deck_core::model::Script,
     #[serde(default)]
     smallcaps: bool,
+    #[serde(default)]
+    highlight: bool,
 }
 
 impl Pasted {
@@ -224,6 +226,7 @@ impl Pasted {
                     strike: r.strike,
                     script: r.script,
                     smallcaps: r.smallcaps,
+                    highlight: r.highlight,
                     ..Run::plain(r.text)
                 })
                 .collect()

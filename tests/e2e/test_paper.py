@@ -817,6 +817,25 @@ class Writing(PaperTest):
         self.assertIn("::: {custom-style=note}\nSo " + text, saved)
         self.assertIn("#let note(body)", saved)
 
+    def test_words_are_highlighted_and_no_longer(self):
+        p = self.p
+        para = self.index("paragraph")
+        text = self.text(para)
+        start = text.index("depth")
+        p.click_text(para, start)
+        for _ in range(5):
+            p.chord(SHIFT, RIGHT)
+        p.button("Highlight")
+        p.settle(1.0)
+        self.assertEqual(p.view()["errors"], [])
+        self.assertTrue(p.s.js("return document.querySelector('button[aria-label=\"Highlight\"]').classList.contains('on')"))
+        p.chord(CTRL, "s")
+        self.assertIn("[depth]{.mark}", (self.dir / "paper.md").read_text())
+        # The shortcut takes it off again.
+        p.chord(CTRL, SHIFT, "h")
+        p.chord(CTRL, "s")
+        self.assertNotIn("{.mark}", (self.dir / "paper.md").read_text())
+
     def test_words_take_a_character_style_of_the_document_s_own(self):
         p = self.p
         p.button("Layout")

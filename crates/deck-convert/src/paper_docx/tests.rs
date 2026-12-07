@@ -257,6 +257,7 @@ fn character_styles_are_word_s_and_come_back() {
         "<w:u w:val=\"single\"/>",
         "<w:b/><w:strike/>",
         "<w:smallCaps/>",
+        "<w:highlight w:val=\"yellow\"/>",
     ] {
         assert!(document.contains(expected), "{expected}: {document}");
     }

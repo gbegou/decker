@@ -215,6 +215,8 @@ pub struct StyleChange {
     pub toggle_strike: bool,
     #[serde(default)]
     pub toggle_smallcaps: bool,
+    #[serde(default)]
+    pub toggle_highlight: bool,
     /// Makes the text an entry of the index (`""`: under its own words,
     /// else under the term given), or no longer one (`None` inside).
     #[serde(default, deserialize_with = "present")]
@@ -294,6 +296,8 @@ pub struct StyleInfo {
     pub strike: bool,
     #[serde(default)]
     pub smallcaps: bool,
+    #[serde(default)]
+    pub highlight: bool,
     /// The index term of the first run, when it is an entry.
     #[serde(default)]
     pub index: Option<String>,
@@ -387,6 +391,7 @@ fn same_style(a: &Run, b: &Run) -> bool {
         && a.strike == b.strike
         && a.script == b.script
         && a.smallcaps == b.smallcaps
+        && a.highlight == b.highlight
         && a.index == b.index
         && a.style == b.style
         // One change goes on from second to second: its first date stays.
@@ -407,6 +412,7 @@ pub fn apply_style(paragraphs: &mut [Paragraph], from: usize, to: usize, change:
     let all_underline = all(&|r| r.underline);
     let all_strike = all(&|r| r.strike);
     let all_smallcaps = all(&|r| r.smallcaps);
+    let all_highlight = all(&|r| r.highlight);
     let script = change.toggle_script.map(|s| if all(&|r| r.script == s) { Script::Normal } else { s });
     for (pi, ri) in targets {
         let r = &mut paragraphs[pi].runs[ri];
@@ -430,6 +436,9 @@ pub fn apply_style(paragraphs: &mut [Paragraph], from: usize, to: usize, change:
         }
         if change.toggle_smallcaps {
             r.smallcaps = !all_smallcaps;
+        }
+        if change.toggle_highlight {
+            r.highlight = !all_highlight;
         }
         if let Some(style) = &change.style {
             r.style = style.as_ref().map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
@@ -491,6 +500,7 @@ pub fn style_info(paragraphs: &[Paragraph], from: usize, to: usize) -> StyleInfo
         underline: !targets.is_empty() && targets.iter().all(|&(pi, ri)| copy[pi].runs[ri].underline),
         strike: !targets.is_empty() && targets.iter().all(|&(pi, ri)| copy[pi].runs[ri].strike),
         smallcaps: !targets.is_empty() && targets.iter().all(|&(pi, ri)| copy[pi].runs[ri].smallcaps),
+        highlight: !targets.is_empty() && targets.iter().all(|&(pi, ri)| copy[pi].runs[ri].highlight),
         // At a caret, the entry it is in.
         index: match &first {
             Some(r) => r.index.clone(),
@@ -596,11 +606,16 @@ mod tests {
         assert_eq!(p[0].runs[0].script, Script::Sub, "from raised to lowered");
         apply_style(&mut p, 0, 5, &sub);
         assert_eq!(p[0].runs[0].script, Script::Normal, "and back");
-        let underline =
-            StyleChange { toggle_underline: true, toggle_strike: true, toggle_smallcaps: true, ..Default::default() };
+        let underline = StyleChange {
+            toggle_underline: true,
+            toggle_strike: true,
+            toggle_smallcaps: true,
+            toggle_highlight: true,
+            ..Default::default()
+        };
         apply_style(&mut p, 0, 2, &underline);
         let info = style_info(&p, 0, 2);
-        assert!(info.underline && info.strike && info.smallcaps);
+        assert!(info.underline && info.strike && info.smallcaps && info.highlight);
         apply_style(&mut p, 0, 2, &underline);
         assert_eq!(p[0].runs[0].text, "Hello ", "the same style again: one run");
     }

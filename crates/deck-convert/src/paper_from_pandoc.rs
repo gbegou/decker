@@ -1309,6 +1309,8 @@ fn inline(notes: &HashMap<String, String>, text: &str, warnings: &mut Vec<String
                         format!("\\underline{{{text}}}")
                     } else if attrs.has("smallcaps") {
                         format!("\\textsc{{{text}}}")
+                    } else if attrs.has("mark") {
+                        format!("\\hl{{{text}}}")
                     } else if attrs.has("insertion") || attrs.has("deletion") {
                         // A tracked change (pandoc's, from Word): the changes
                         // package's, its author as its id.

@@ -24,6 +24,7 @@
   import SuperscriptIcon from "@lucide/svelte/icons/superscript";
   import SubscriptIcon from "@lucide/svelte/icons/subscript";
   import SmallCaps from "@lucide/svelte/icons/a-large-small";
+  import Highlighter from "@lucide/svelte/icons/highlighter";
   import Sigma from "@lucide/svelte/icons/sigma";
   import ImageIcon from "@lucide/svelte/icons/image";
   import PenTool from "@lucide/svelte/icons/pen-tool";
@@ -472,6 +473,7 @@
     underline: { toggle_underline: true },
     strike: { toggle_strike: true },
     smallcaps: { toggle_smallcaps: true },
+    highlight: { toggle_highlight: true },
     super: { toggle_script: "super" },
     sub: { toggle_script: "sub" },
   } as const;
@@ -559,6 +561,7 @@
       if (k === "e" && e.shiftKey) { handled(); return toggleTracking(); }
       if (k === "b") { handled(); return setStyle("bold"); }
       if (k === "k" && e.shiftKey) { handled(); return setStyle("smallcaps"); }
+      if (k === "h" && e.shiftKey) { handled(); return setStyle("highlight"); }
       if (k === "k") { handled(); return void startLink(); }
       if (k === "u") { handled(); return setStyle("underline"); }
       if (k === "x" && e.shiftKey) { handled(); return setStyle("strike"); }
@@ -1454,6 +1457,7 @@
     <button class="icon" class:on={style.script === "super"} title="Superscript (Ctrl+Shift+=)" aria-label="Superscript" onclick={() => setStyle("super")}><SuperscriptIcon /></button>
     <button class="icon" class:on={style.script === "sub"} title="Subscript (Ctrl+=)" aria-label="Subscript" onclick={() => setStyle("sub")}><SubscriptIcon /></button>
     <button class="icon" class:on={style.smallcaps} title="Small capitals (Ctrl+Shift+K)" aria-label="Small capitals" onclick={() => setStyle("smallcaps")}><SmallCaps /></button>
+    <button class="icon" class:on={style.highlight} title="Highlight, as with a marker pen (Ctrl+Shift+H)" aria-label="Highlight" onclick={() => setStyle("highlight")}><Highlighter /></button>
     {#if view?.paragraph_styles.length}
       <MenuButton label={style.style ?? "Character style"} title="Put the selected words in a style of the document's Typst definitions, a function of one argument (#let term(it) = …)" items={CHAR_STYLES} onpick={setCharStyle} />
     {/if}

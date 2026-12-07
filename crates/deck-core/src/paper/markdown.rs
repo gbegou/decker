@@ -27,7 +27,7 @@
 //!
 //! In a text, `**bold**`, `*italic*`, and `[text]{color=#FF0000 size=14
 //! font="Fira Sans"}` for the other styles (also `underline`, `strike`,
-//! `sup`, `sub` and `smallcaps`); `$…$` is maths and is left as
+//! `sup`, `sub`, `smallcaps` and pandoc's `.mark`, highlighted); `$…$` is maths and is left as
 //! it is; elsewhere a backslash makes the next character plain text.
 //!
 //! Block ids are not saved: reading numbers the blocks from 1.
@@ -487,6 +487,7 @@ fn inline(runs: &[Run], extra: &str) -> String {
             (run.script == Script::Super, "sup"),
             (run.script == Script::Sub, "sub"),
             (run.smallcaps, "smallcaps"),
+            (run.highlight, ".mark"),
         ] {
             if on {
                 attrs.push(name.into());
@@ -1441,6 +1442,8 @@ fn span(s: &str) -> Option<(Run, usize)> {
     run.underline = attrs.has("underline");
     run.strike = attrs.has("strike");
     run.smallcaps = attrs.has("smallcaps");
+    // pandoc's highlighted text.
+    run.highlight = attrs.has(".mark") || attrs.has("mark");
     run.index = attrs.get("index").map(str::to_string).or_else(|| attrs.has("index").then(String::new));
     run.style = attrs.get("custom-style").filter(|s| super::is_style_name(s)).map(str::to_string);
     let kind = if attrs.has("insertion") {
@@ -1753,6 +1756,7 @@ Table: Measured speeds. {#tab:speeds}
             strike: true,
             script: crate::model::Script::Super,
             smallcaps: true,
+            highlight: true,
             index: None,
             revision: None,
             style: None,
@@ -2054,7 +2058,7 @@ Table: Measured speeds. {#tab:speeds}
             "{md}"
         );
         assert!(
-            md.contains("[fancy]{color=#0080FF size=13.5 font=\"Fira Sans\" underline strike sup smallcaps}"),
+            md.contains("[fancy]{color=#0080FF size=13.5 font=\"Fira Sans\" underline strike sup smallcaps .mark}"),
             "{md}"
         );
         assert!(md.contains("[$x^2 + [a, b]$]{math}"), "{md}");
@@ -2322,6 +2326,7 @@ Table: Measured speeds. {#tab:speeds}
                     index: None,
                     revision: None,
                     style: None,
+                    highlight: false,
                 });
             }
             let single = text(12).replace(['\n', '\t'], " ");

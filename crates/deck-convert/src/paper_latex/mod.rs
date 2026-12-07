@@ -241,6 +241,7 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
         colors: false,
         links: false,
         lines: false,
+        highlights: false,
         alt: false,
         landscape: false,
         long_tables: false,
@@ -359,6 +360,8 @@ struct Writer<'a> {
     links: bool,
     /// A text is underlined or struck: ulem.
     lines: bool,
+    /// A text is highlighted: soul's `\hl`.
+    highlights: bool,
     /// A picture has an alternative text: graphicx's `alt` key, made
     /// known to the LaTeX that predates it.
     alt: bool,
@@ -435,8 +438,11 @@ impl Writer<'_> {
         if listings {
             packages.push(Package::new("listings"));
         }
-        if self.colors {
+        if self.colors || self.highlights {
             packages.push(Package::new("xcolor"));
+        }
+        if self.highlights {
+            packages.push(Package::new("soul"));
         }
         if self.links && !self.class.hyperref() {
             packages.push(Package::new("url"));
@@ -729,6 +735,11 @@ impl Writer<'_> {
     fn styled(&mut self, run: &Run, mut body: String) -> String {
         if body.is_empty() {
             return body;
+        }
+        // Innermost: soul's \hl does not take other commands' arguments.
+        if run.highlight {
+            self.highlights = true;
+            body = format!("\\hl{{{body}}}");
         }
         if run.bold {
             body = format!("\\textbf{{{body}}}");

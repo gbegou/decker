@@ -171,7 +171,7 @@ export type Kind =
   | { type: "quote" }
   | { type: "styled"; style: string };
 
-export interface StyleChange { toggle_bold?: boolean; toggle_italic?: boolean; toggle_underline?: boolean; toggle_strike?: boolean; toggle_smallcaps?: boolean; toggle_script?: "super" | "sub"; bold?: boolean; italic?: boolean; color?: string; size?: number; index?: string | null; style?: string | null }
+export interface StyleChange { toggle_bold?: boolean; toggle_italic?: boolean; toggle_underline?: boolean; toggle_strike?: boolean; toggle_smallcaps?: boolean; toggle_highlight?: boolean; toggle_script?: "super" | "sub"; bold?: boolean; italic?: boolean; color?: string; size?: number; index?: string | null; style?: string | null }
 
 /** A reply to a comment. */
 export interface Reply { text: string; author?: string; date?: string }
@@ -182,6 +182,7 @@ export interface CharacterStyle {
   underline?: boolean;
   strike?: boolean;
   smallcaps?: boolean;
+  highlight?: boolean;
   /** Raised or lowered when all of it is. */
   script?: "normal" | "super" | "sub";
   /** The term of the index entry it is in ("": its own words). */

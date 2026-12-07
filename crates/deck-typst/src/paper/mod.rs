@@ -3495,10 +3495,13 @@ mod tests {
             Run { text: "under".into(), underline: true, bold: true, ..Run::default() },
             Run { text: " struck".into(), strike: true, ..Run::default() },
             Run { text: " Small Caps".into(), smallcaps: true, ..Run::default() },
+            Run { text: " Marked".into(), highlight: true, ..Run::default() },
         ];
         paper.push(BlockKind::Paragraph(deck_core::model::Paragraph { runs, ..Default::default() }));
         let text = source(&paper);
-        for expected in ["#super[", "#sub[", "#text(weight: \"bold\")[#underline[", "#strike[", "#smallcaps["] {
+        for expected in
+            ["#super[", "#sub[", "#text(weight: \"bold\")[#underline[", "#strike[", "#smallcaps[", "#highlight["]
+        {
             assert!(text.contains(expected), "{expected} in {text}");
         }
         let pages = Engine::new().typeset_paper(&paper).unwrap();

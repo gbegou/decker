@@ -705,6 +705,7 @@ fn put(out: &mut Vec<Run>, text: &str, bold: bool, italic: bool) {
             && !r.strike
             && r.script == Script::Normal
             && !r.smallcaps
+            && !r.highlight
             && r.index.is_none()
             && r.style.is_none()
             && r.revision.is_none()
@@ -972,6 +973,8 @@ impl Reader<'_> {
             "underline" | "uline" | "ul" => Some(|r| r.underline = true),
             "sout" | "st" => Some(|r| r.strike = true),
             "textsc" => Some(|r| r.smallcaps = true),
+            // soul's and lua-ul's highlighting.
+            "hl" | "highLight" => Some(|r| r.highlight = true),
             "textsuperscript" => Some(|r| r.script = Script::Super),
             "textsubscript" => Some(|r| r.script = Script::Sub),
             _ => None,

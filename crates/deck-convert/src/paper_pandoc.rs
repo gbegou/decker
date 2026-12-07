@@ -594,6 +594,10 @@ impl Writer<'_> {
             if run.smallcaps {
                 body = wrap(&body, "[", "]{.smallcaps}");
             }
+            // Highlighted: pandoc's `mark` (HTML's <mark>).
+            if run.highlight {
+                body = wrap(&body, "[", "]{.mark}");
+            }
             // A character style: pandoc's, which its Word writer makes a
             // character style of.
             if let Some(style) = &run.style {
@@ -999,7 +1003,7 @@ mod tests {
         let (md, _) = markdown(&paper, &Sources::default());
         assert!(
             md.trim_end()
-                .ends_with("E = mc^2^, H~2~O, [under]{.underline} and **~~struck~~** in [Small Caps]{.smallcaps}."),
+                .ends_with("E = mc^2^, H~2~O, [under]{.underline} and **~~struck~~** in [Small Caps]{.smallcaps}, [marked]{.mark}."),
             "{md}"
         );
     }

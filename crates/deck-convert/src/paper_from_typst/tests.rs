@@ -36,7 +36,7 @@ const DOCUMENT: &str = r#"#import "template.typ": template
 
 = Introduction <sec:intro>
 In shallow water the speed is $c = sqrt(g h)$, *bold* and _italic_ text,
-#underline[underlined], #smallcaps[Caps], x#super[2] and a note#footnote[A note.].
+#underline[underlined], #smallcaps[Caps], #highlight[marked], x#super[2] and a note#footnote[A note.].
 See @sec:intro, @eq:energy and @fig:tank; cited in @smith2020 and #cite(<doe>, supplement: [p. 3]).
 Visit https://typst.app or #link("https://example.org")[the site].
 
@@ -131,6 +131,7 @@ fn a_typst_document_is_read_into_its_structure() {
     assert!(p.runs.iter().any(|r| r.italic && r.text == "italic"));
     assert!(p.runs.iter().any(|r| r.underline && r.text == "underlined"));
     assert!(p.runs.iter().any(|r| r.smallcaps && r.text == "Caps"));
+    assert!(p.runs.iter().any(|r| r.highlight && r.text == "marked"));
     assert!(p.runs.iter().any(|r| r.script == Script::Super && r.text == "2"));
     assert_eq!(
         at.next(),

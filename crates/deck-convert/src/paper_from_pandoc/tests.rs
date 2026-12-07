@@ -182,7 +182,7 @@ As shown by [@smith2020; @doe2021, p. 3] and @knuth84, see [@fig:wave], with a n
 [^long]: A note written
     apart.
 
-~~struck~~, H~2~O, x^3^, [under]{.underline}, [Caps]{.smallcaps}, `code_x`, [a link](https://example.org/a_b#c) and <https://example.org>.
+~~struck~~, H~2~O, x^3^, [under]{.underline}, [Caps]{.smallcaps}, [marked]{.mark}, `code_x`, [a link](https://example.org/a_b#c) and <https://example.org>.
 
 > Quoted *text*.
 
@@ -246,7 +246,7 @@ fn a_document_written_for_pandoc() {
     let BlockKind::Paragraph(styles) = &paper.blocks[2].kind else { panic!("{kinds:?}") };
     let run =
         |t: &str| styles.runs.iter().find(|r| r.text.contains(t)).unwrap_or_else(|| panic!("{t}: {:?}", styles.runs));
-    assert!(run("struck").strike && run("under").underline && run("Caps").smallcaps);
+    assert!(run("struck").strike && run("under").underline && run("Caps").smallcaps && run("marked").highlight);
     assert_eq!((run("2").script, run("3").script), (Script::Sub, Script::Super));
     assert!(text_of(&styles.runs).contains("[a link](https://example.org/a_b#c)"), "{:?}", styles.runs);
     let theorem = all(paper, |k| match k {

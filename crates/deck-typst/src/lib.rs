@@ -1133,6 +1133,9 @@ fn run_decorations(run: &Run) -> Vec<&'static str> {
     if run.smallcaps {
         out.push("smallcaps");
     }
+    if run.highlight {
+        out.push("highlight");
+    }
     out
 }
 

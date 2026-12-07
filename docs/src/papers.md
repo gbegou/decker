@@ -28,6 +28,7 @@ Click in the text and type.
 | Ctrl+B, Ctrl+I, Ctrl+U | Bold, italic, underline |
 | Ctrl+Shift+=, Ctrl+= | Superscript, subscript |
 | Ctrl+Shift+X, Ctrl+Shift+K | Strikethrough, small capitals |
+| Ctrl+Shift+H | Highlight, as with a marker pen (the **Highlight** button) |
 | Ctrl+Alt+1, 2, 3, Ctrl+Alt+0 | Section, subsection, subsubsection; back to a paragraph |
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste, with the formatting (see below) |
 | Ctrl+Shift+V | Paste as plain text: pasted lines become paragraphs |
@@ -97,12 +98,12 @@ Several pasted blocks split the paragraph the caret is in: the first joins what 
 the caret, the last what is after it. Pasted in an empty paragraph, a title stays a title.
 
 To other programs, the clipboard carries both formatted text (titles, bold and italic,
-underline, strikethrough, superscripts and subscripts, small capitals, colours, lists and tables, read by Word, LibreOffice, mail programs) and plain text, with
+underline, strikethrough, superscripts and subscripts, small capitals, highlighting, colours, lists and tables, read by Word, LibreOffice, mail programs) and plain text, with
 formulas as their source between dollars and table cells separated by tabs, as a
 spreadsheet reads them.
 
 From other programs (Word, a web page, a spreadsheet), titles, lists, tables, bold,
-italic, underline, strikethrough, superscripts, subscripts and small capitals are kept; fonts, sizes, colours and pictures are not, so that the text takes the
+italic, underline, strikethrough, superscripts, subscripts, small capitals and highlighting are kept; fonts, sizes, colours and pictures are not, so that the text takes the
 layout of the document. Ctrl+Shift+V pastes the text only.
 
 **Word count**: the status bar shows the pages and the words of the text; a click on it
@@ -333,7 +334,7 @@ deck-convert paper-import article.tex -o article/
 - **The text**: chapters and sections (starred ones are not numbered) with their labels,
   a document with `\chapter`s having chapters in its layout, paragraphs,
   bold and italic, underline (`\underline`, `\uline`, `\ul`), strikethrough (`\sout`,
-  `\st`), `\textsuperscript`, `\textsubscript` and `\textsc`, lists inside lists, footnotes, accents (`\'e`, `\c{c}`), quotes and dashes,
+  `\st`), `\textsuperscript`, `\textsubscript`, `\textsc` and `\hl` (soul's highlighting), lists inside lists, footnotes, accents (`\'e`, `\c{c}`), quotes and dashes,
   links (`\href`, `\url`).
   The files the document reads with `\input` and `\include` are read in its place.
 - **Formulas**, converted to Typst: `$…$`, `\(…\)`, `\[…\]`, `equation`, `align`, `gather`,
@@ -398,7 +399,7 @@ is read:
   an outline level), numbered when Word numbers them or when their number is typed
   (`2.1 Method`, the number then left to decker); a bold paragraph numbered like a section
   is taken for a heading too, and the report says so; paragraphs with bold, italic, underline, strikethrough, superscripts, subscripts,
-  small capitals, colours and
+  small capitals, highlighting (any colour, or a shaded run), colours and
   sizes; bulleted and numbered lists with their levels; footnotes and endnotes as footnotes;
   page breaks, those inside a paragraph and those of paragraphs set to start a page
   included. Text boxes are read as paragraphs where they are anchored.
@@ -466,7 +467,7 @@ document, as the LaTeX and Word imports do; from the command line,
   in a `:::` div; equations between `$$` with a label `{#eq:energy}`; theorem, lemma,
   definition and proof divs (`::: {#thm:stokes .theorem}`).
 - **The text**: emphasis, strikethrough, `~sub~` and `^super^`, footnotes (`^[…]` and
-  `[^1]`), links, `[text]{.underline}` and `{.smallcaps}`, inline code and `$…$` formulas;
+  `[^1]`), links, `[text]{.underline}`, `{.smallcaps}` and `{.mark}` (highlighted), inline code and `$…$` formulas;
   citations (`[@key, p. 3]`, `@key`) and pandoc-crossref's references (`@fig:tank`,
   `@tbl:…`, `@sec:…`, `@eq:…`).
 - **Raw blocks**: `\newcommand` lines become notations; a ```` ```{=typst} ```` block is
@@ -489,7 +490,7 @@ already Typst, so they come as they are. What is read:
 - **Figures**: `#figure(image("tank.png", width: 80%), caption: […]) <fig:tank>`, the
   picture copied to `assets/`; a figure of a `table(…)` is a table (its `table.header`, its
   columns and their alignment), one of code a listing.
-- **The text**: `*strong*`, `_emphasis_`, `#underline`, `#strike`, `#smallcaps`,
+- **The text**: `*strong*`, `_emphasis_`, `#underline`, `#strike`, `#smallcaps`, `#highlight`,
   `#super`, `#sub`, `#text(…)` with its weight, style, size, `fill` and font, inline formulas and code, links, footnotes, references `@fig:tank`
   (with their supplement `@fig:tank[Fig.]`) and citations (`@key`, `#cite(<key>,
   supplement: [p. 3])`), with `#bibliography("refs.bib", style: "apa")` for the
@@ -618,10 +619,11 @@ closed, is an error.
 ### In the text
 
 - `**bold**` and `*italic*`; `[text]{color=#FF0000 size=14 font="Fira Sans"}` for other
-  styles, and `[text]{underline}`, `{strike}`, `{sup}`, `{sub}` and `{smallcaps}` (several
-  go together: `[CO]{smallcaps underline}`). They are `#underline`, `#strike`, `#super`,
-  `#sub` and `#smallcaps` in Typst; `\uline` and `\sout` (with ulem), `\textsuperscript`,
-  `\textsubscript` and `\textsc` in LaTeX; Word's own run styles in Word.
+  styles, and `[text]{underline}`, `{strike}`, `{sup}`, `{sub}`, `{smallcaps}` and pandoc's
+  `{.mark}` for highlighted text (several go together: `[CO]{smallcaps underline}`). They
+  are `#underline`, `#strike`, `#super`, `#sub`, `#smallcaps` and `#highlight` in Typst;
+  `\uline` and `\sout` (with ulem), `\textsuperscript`, `\textsubscript`, `\textsc` and
+  soul's `\hl` in LaTeX; Word's own run styles in Word (yellow highlighting there).
 - `[cold]{insertion author="Ana" date=…}` and `[warm]{deletion …}` are tracked changes.
 - `[internal waves]{index}` is an entry of the index under its own words,
   `[tanks]{index="Tanks, stratified"}` under the term given.
@@ -876,7 +878,7 @@ writes a folder of standard [pandoc](https://pandoc.org) Markdown instead:
 
 Acronyms are written long (short) the first time and short after; character styles become
 `**bold**`, `*italic*`, `~~struck~~`, `^super^`, `~sub~`, `[underlined]{.underline}` and
-`[small capitals]{.smallcaps}`; a page break is a raw LaTeX `\newpage`, and raw LaTeX or Typst
+`[small capitals]{.smallcaps}` and `[highlighted]{.mark}`; a page break is a raw LaTeX `\newpage`, and raw LaTeX or Typst
 blocks are kept as raw blocks of their format. Pandoc has no index: the index and its
 entries are left out, with a warning. A Markdown table has no merged cells: the
 text of a merge is in its first cell, the others empty, and a warning says so. Then, for instance:

@@ -246,6 +246,8 @@ pub fn character_styles() -> Paper {
         Run { text: "struck".into(), strike: true, bold: true, ..Run::default() },
         Run::plain(" in "),
         Run { text: "Small Caps".into(), smallcaps: true, ..Run::default() },
+        Run::plain(", "),
+        Run { text: "marked".into(), highlight: true, ..Run::default() },
         Run::plain("."),
     ];
     paper.push(BlockKind::Paragraph(Paragraph { runs, ..Default::default() }));
@@ -572,11 +574,12 @@ fn listings_are_lstlistings() {
 fn character_styles_are_latex_commands() {
     let tex = main_tex(&character_styles(), &Sources::default()).0;
     assert!(
-        tex.contains("E = mc\\textsuperscript{2}, H\\textsubscript{2}O, \\uline{under} and \\sout{\\textbf{struck}} in \\textsc{Small Caps}."),
+        tex.contains("E = mc\\textsuperscript{2}, H\\textsubscript{2}O, \\uline{under} and \\sout{\\textbf{struck}} in \\textsc{Small Caps}, \\hl{marked}."),
         "{tex}"
     );
     assert!(tex.contains("\\usepackage[normalem]{ulem}"), "{tex}");
     assert!(!main_tex(&everything(""), &Sources::default()).0.contains("ulem"));
+    assert!(tex.contains("\\usepackage{soul}") && tex.contains("\\usepackage{xcolor}"), "{tex}");
 }
 
 #[test]
@@ -1216,6 +1219,10 @@ fn the_article_compiles_with_pdflatex() {
     let styles = out.with_file_name("styles");
     export_latex(&styled(), &dir, &styles).unwrap();
     run("pdflatex", &latex, &styles).unwrap_or_else(|log| panic!("pdflatex fails on paragraph styles:\n{log}"));
+
+    let characters = out.with_file_name("characters");
+    export_latex(&character_styles(), &dir, &characters).unwrap();
+    run("pdflatex", &latex, &characters).unwrap_or_else(|log| panic!("pdflatex fails on character styles:\n{log}"));
 
     let chapters = out.with_file_name("chapters");
     let mut book = with_appendices("");
