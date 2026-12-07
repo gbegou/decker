@@ -1,0 +1,330 @@
+//! Blocks: the pieces a document is made of.
+
+use decker_text::{Revision, Text};
+
+use crate::figure::Figure;
+use crate::table::Table;
+
+/// The identity of a block while the document is open.
+///
+/// Positions, comments and operations name a block by its id, never by its rank in the
+/// document, so that they stay right when blocks are added or moved around it. An id is
+/// given by the document ([`crate::Document::insert`]) and never used twice.
+///
+/// `BlockId(pub u64)` is a "newtype": a number wrapped in a type of its own, so that the
+/// compiler refuses a block id where another number is expected, and the reverse.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct BlockId(pub u64);
+
+/// A block: a paragraph, a heading, a figure… with what every block may have.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Block {
+    /// Its identity.
+    pub id: BlockId,
+    /// What any kind of block may have.
+    pub attrs: BlockAttrs,
+    /// What the block is, with what belongs to that kind.
+    pub kind: BlockKind,
+}
+
+/// What any block may have, whatever its kind.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct BlockAttrs {
+    /// The label cross-references name the block by: `fig:tank`. `None` for a block
+    /// nothing refers to.
+    pub label: Option<String>,
+    /// The block belongs to the one before it: a second paragraph of a theorem, an
+    /// equation inside a list item, the next paragraph of a quotation. The document stays
+    /// a flat list of blocks; this is all the nesting there is.
+    ///
+    /// It has a meaning after a [`Theorem`], a [`Quote`], a [`Styled`] block or a
+    /// [`ListItem`], and after another block that continues one of those.
+    pub continues: bool,
+    /// On a page of its own turned sideways, for a wide table or figure.
+    pub landscape: bool,
+    /// Across all the columns of a page in columns.
+    pub wide: bool,
+    /// The tracked change the whole block is part of: it was added or removed by someone,
+    /// and that is still to accept or reject.
+    pub revision: Option<Revision>,
+}
+
+/// What a block is.
+///
+/// Each kind is a structure of its own, with a default value, so that a field added to one
+/// kind touches that structure, its reading and writing in the file, and the outputs that
+/// print it; nothing else.
+#[derive(Debug, Clone, PartialEq)]
+pub enum BlockKind {
+    /// A paragraph of text.
+    Paragraph(Paragraph),
+    /// The title of a section.
+    Heading(Heading),
+    /// An item of a list.
+    ListItem(ListItem),
+    /// A displayed formula.
+    Equation(Equation),
+    /// A figure: one picture or several, with a caption.
+    Figure(Figure),
+    /// A table.
+    Table(Table),
+    /// A listing of code.
+    Code(Code),
+    /// A theorem, a lemma, a definition, a proof…
+    Theorem(Theorem),
+    /// A quotation set off from the text.
+    Quote(Quote),
+    /// A paragraph in a named style of the document.
+    Styled(Styled),
+    /// The page ends here.
+    PageBreak,
+    /// A list built from the document: its table of contents, its figures, its index…
+    Listing(Listing),
+    /// Markup the model does not describe, given for each output.
+    Raw(Raw),
+}
+
+/// A paragraph.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Paragraph {
+    /// Its text.
+    pub text: Text,
+}
+
+/// The title of a section.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Heading {
+    /// 1 for a section (or a chapter, when the layout has chapters), 2 for a subsection,
+    /// and so on.
+    pub level: u8,
+    /// The title.
+    pub text: Text,
+    /// Whether it takes a number. Not so for "Acknowledgements" or "References".
+    pub numbered: bool,
+    /// The appendices start here: this section and the following ones are lettered
+    /// (Appendix A, B…).
+    pub appendix: bool,
+}
+
+impl Default for Heading {
+    /// A numbered section title, empty.
+    ///
+    /// `Default` is written by hand here because the derived one would give level 0 and
+    /// no number, which is not what a new heading is.
+    fn default() -> Heading {
+        Heading { level: 1, text: Text::new(), numbered: true, appendix: false }
+    }
+}
+
+/// An item of a list. Items that follow each other make the list; a deeper `level` makes a
+/// list inside the item before.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ListItem {
+    /// 0 for the outermost list.
+    pub level: u8,
+    /// Numbered (1., 2.…) rather than bulleted.
+    pub ordered: bool,
+    /// The number of a numbered item that does not follow the one before (a list that
+    /// starts at 4); the next items count on from it.
+    pub start: Option<u32>,
+    /// The text of the item.
+    pub text: Text,
+}
+
+/// A displayed formula.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Equation {
+    /// The formula in Typst's math syntax.
+    pub source: String,
+    /// Whether it takes a number.
+    pub numbered: bool,
+}
+
+impl Default for Equation {
+    /// An empty numbered formula.
+    fn default() -> Equation {
+        Equation { source: String::new(), numbered: true }
+    }
+}
+
+/// A listing of code, shown as it is in a monospaced font.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Code {
+    /// The code.
+    pub source: String,
+    /// Its language (`python`, `rust`…), for the colours of its syntax; empty for plain
+    /// text.
+    pub language: String,
+    /// Its caption ("Listing 1: …"); empty for none.
+    pub caption: Text,
+}
+
+/// A statement of mathematics: a theorem, a lemma, a definition… or a proof. Blocks that
+/// follow with [`BlockAttrs::continues`] belong to it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Theorem {
+    /// What it is: `theorem`, `lemma`, `proposition`, `corollary`, `definition`, `remark`,
+    /// `example`, `proof`, or a kind the layout defines.
+    pub kind: String,
+    /// Its name, printed in brackets after its number ("Stokes"); empty for none.
+    pub name: String,
+    /// Its first paragraph.
+    pub text: Text,
+}
+
+impl Default for Theorem {
+    /// An empty theorem.
+    fn default() -> Theorem {
+        Theorem { kind: String::from("theorem"), name: String::new(), text: Text::new() }
+    }
+}
+
+/// A quotation set off from the text.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Quote {
+    /// Its first paragraph.
+    pub text: Text,
+}
+
+/// A paragraph in a style of the document's own (a warning box, a key point).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Styled {
+    /// The name of the paragraph style, defined in the layout.
+    pub style: String,
+    /// Its first paragraph.
+    pub text: Text,
+}
+
+/// A list the document builds from itself, printed where this block stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Listing {
+    /// The table of contents.
+    Contents,
+    /// The list of figures.
+    Figures,
+    /// The list of tables.
+    Tables,
+    /// The list of code listings.
+    Codes,
+    /// The index.
+    Index,
+    /// The list of symbols, from the notations.
+    Symbols,
+    /// The list of acronyms.
+    Acronyms,
+    /// The works cited.
+    Bibliography,
+}
+
+/// Markup the model does not describe, written by hand for each output.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Raw {
+    /// Typst markup, typeset as it is.
+    pub typst: String,
+    /// What the LaTeX export writes in its place; when empty the block is left out of that
+    /// export, with a warning.
+    pub latex: String,
+}
+
+/// Which text of a block: a block can hold several (a figure has a caption and one per
+/// picture, a table has one per cell).
+///
+/// With a block id and an offset, a part makes a [`crate::Position`].
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Part {
+    /// The text of a paragraph, heading, list item, theorem, quotation or styled block.
+    Body,
+    /// The caption of a figure, a table or a listing.
+    Caption,
+    /// The text of a table cell. Rows and columns count from 0.
+    Cell {
+        /// The row.
+        row: usize,
+        /// The column.
+        column: usize,
+    },
+    /// The caption of one picture of a figure, counting from 0.
+    Picture(usize),
+    /// The content of the note whose mark stands at offset `at` of the text `of`.
+    ///
+    /// `Box` puts the inner part behind a pointer: a type cannot contain itself directly,
+    /// since its size would have no end.
+    Note {
+        /// The text the note's mark stands in.
+        of: Box<Part>,
+        /// The offset of the mark in that text.
+        at: usize,
+    },
+}
+
+impl BlockKind {
+    /// The text of a part, when the kind has that part.
+    pub fn text(&self, part: &Part) -> Option<&Text> {
+        match (self, part) {
+            (BlockKind::Paragraph(paragraph), Part::Body) => Some(&paragraph.text),
+            (BlockKind::Heading(heading), Part::Body) => Some(&heading.text),
+            (BlockKind::ListItem(item), Part::Body) => Some(&item.text),
+            (BlockKind::Theorem(theorem), Part::Body) => Some(&theorem.text),
+            (BlockKind::Quote(quote), Part::Body) => Some(&quote.text),
+            (BlockKind::Styled(styled), Part::Body) => Some(&styled.text),
+            (BlockKind::Code(code), Part::Caption) => Some(&code.caption),
+            (BlockKind::Figure(figure), Part::Caption) => Some(&figure.caption),
+            (BlockKind::Figure(figure), Part::Picture(number)) => figure.pictures.get(*number).map(|p| &p.caption),
+            (BlockKind::Table(table), Part::Caption) => Some(&table.caption),
+            (BlockKind::Table(table), Part::Cell { row, column }) => table.cell(*row, *column),
+            (_, Part::Note { of, at }) => match &self.text(of)?.at(*at)?.kind {
+                decker_text::InlineKind::Note(note) => Some(&note.content),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// The text of a part, lent for changing.
+    pub fn text_mut(&mut self, part: &Part) -> Option<&mut Text> {
+        match (self, part) {
+            (BlockKind::Paragraph(paragraph), Part::Body) => Some(&mut paragraph.text),
+            (BlockKind::Heading(heading), Part::Body) => Some(&mut heading.text),
+            (BlockKind::ListItem(item), Part::Body) => Some(&mut item.text),
+            (BlockKind::Theorem(theorem), Part::Body) => Some(&mut theorem.text),
+            (BlockKind::Quote(quote), Part::Body) => Some(&mut quote.text),
+            (BlockKind::Styled(styled), Part::Body) => Some(&mut styled.text),
+            (BlockKind::Code(code), Part::Caption) => Some(&mut code.caption),
+            (BlockKind::Figure(figure), Part::Caption) => Some(&mut figure.caption),
+            (BlockKind::Figure(figure), Part::Picture(number)) => {
+                figure.pictures.get_mut(*number).map(|picture| &mut picture.caption)
+            }
+            (BlockKind::Table(table), Part::Caption) => Some(&mut table.caption),
+            (BlockKind::Table(table), Part::Cell { row, column }) => table.cell_mut(*row, *column),
+            (kind, Part::Note { of, at }) => match kind.text_mut(of)?.atom_at_mut(*at)? {
+                decker_text::InlineKind::Note(note) => Some(&mut note.content),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// The parts the block has, in reading order. Notes are not listed: they are reached
+    /// through the text their mark stands in.
+    pub fn parts(&self) -> Vec<Part> {
+        match self {
+            BlockKind::Paragraph(_) | BlockKind::Heading(_) | BlockKind::ListItem(_) => vec![Part::Body],
+            BlockKind::Theorem(_) | BlockKind::Quote(_) | BlockKind::Styled(_) => vec![Part::Body],
+            BlockKind::Code(_) => vec![Part::Caption],
+            BlockKind::Figure(figure) => {
+                let mut parts: Vec<Part> = (0..figure.pictures.len()).map(Part::Picture).collect();
+                parts.push(Part::Caption);
+                parts
+            }
+            BlockKind::Table(table) => {
+                let mut parts = Vec::new();
+                for row in 0..table.rows.len() {
+                    parts.extend((0..table.columns.len()).map(|column| Part::Cell { row, column }));
+                }
+                parts.push(Part::Caption);
+                parts
+            }
+            BlockKind::Equation(_) | BlockKind::PageBreak | BlockKind::Listing(_) | BlockKind::Raw(_) => Vec::new(),
+        }
+    }
+}

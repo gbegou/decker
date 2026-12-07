@@ -35,10 +35,17 @@ Done:
   changes, and inline Markdown read and written, one sentence per line. A link is a
   character style, not an element: the design's section 4 is to be updated to say so.
 
+- `decker-doc`, so far: the model (blocks as named structures, shared attributes,
+  figures, tables, metadata, comments) and the operations with their inverses and
+  transactions. A property test undoes random sequences of operations.
+
 Next:
 
+- `decker-doc`: the file format `document.md` (each block kind read and written, the TOML
+  header, one sentence per line); the editing commands that build transactions (typing,
+  split, merge, styles, lists, tables), with tracked changes; `diff`.
 - `decker-science`: notations, acronyms, bibliography (carried over from the old
   `deck-core`, cleaned), with the completion queries.
-- `decker-doc`: blocks, positions, operations with inverses, transactions, comments,
-  `document.md`, `diff`.
-- The recipes of stage 2 in `docs/dev/recipes.md`, and the page of each crate.
+- The recipes of stage 2 in `docs/dev/recipes.md`.
+- To decide in stage 8: tables and figures are in `decker-doc`; slides need the same
+  structures, so they may move down to `decker-text`.

@@ -21,6 +21,7 @@
 //! | an acronym | `@dns`; a given form `[@dns]{.short}`, `{.long}`, `{.plural}` |
 //! | an index mark | `[]{.index entry="tide!spring"}` |
 //! | a tracked change | `[text]{.insertion author="Ana" date="…"}`, `{.deletion …}` |
+//! | the passage of a comment | `[text]{.comment id="3"}` |
 //! | a line break | a backslash at the end of the line; `<br>` where all is on one line |
 //!
 //! A character that would be read as markup takes a backslash: `\*`, `\[`, `\$`, `\@`.

@@ -64,7 +64,7 @@ pub enum TextError {
 /// # Normal form
 ///
 /// A text never holds an empty run, nor two neighbouring runs with the same style and the
-/// same tracked change: they are merged. A run holds no new-line character: each is a
+/// same tracked change and comments: they are merged. A run holds no new-line character: each is a
 /// [`InlineKind::LineBreak`] of its own. Two texts that read the same are therefore equal
 /// (`==`). The elements are private so that this always holds; [`Text::inlines`] reads
 /// them and [`Text::from_inlines`] builds a text from any list.
@@ -267,6 +267,7 @@ fn split(inlines: Vec<Inline>, offset: usize) -> (Vec<Inline>, Vec<Inline>) {
             let part = |text: &str| Inline {
                 kind: InlineKind::Run(Run { text: text.to_string(), style: run.style.clone() }),
                 revision: inline.revision.clone(),
+                comments: inline.comments.clone(),
             };
             before.push(part(head));
             after.push(part(tail));
@@ -287,7 +288,7 @@ fn normalised(inlines: Vec<Inline>) -> Vec<Inline> {
         // `last_mut` lends the last element pushed, if there is one, for changing.
         if let (Some(last), InlineKind::Run(run)) = (result.last_mut(), &inline.kind) {
             if let InlineKind::Run(previous) = &mut last.kind {
-                if previous.style == run.style && last.revision == inline.revision {
+                if previous.style == run.style && last.revision == inline.revision && last.comments == inline.comments {
                     previous.text.push_str(&run.text);
                     continue;
                 }
@@ -310,10 +311,10 @@ fn without_new_lines(inline: Inline) -> Vec<Inline> {
     // `split` gives the pieces between the new lines; `enumerate` numbers them from 0.
     for (number, piece) in run.text.split('\n').enumerate() {
         if number > 0 {
-            pieces.push(Inline { kind: InlineKind::LineBreak, revision: inline.revision.clone() });
+            pieces.push(Inline { kind: InlineKind::LineBreak, ..inline.clone() });
         }
         let kind = InlineKind::Run(Run { text: piece.to_string(), style: run.style.clone() });
-        pieces.push(Inline { kind, revision: inline.revision.clone() });
+        pieces.push(Inline { kind, ..inline.clone() });
     }
     pieces
 }

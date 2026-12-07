@@ -24,7 +24,8 @@ impl Reader<'_> {
                     let target = self.unescaped(close + 2, paren);
                     scope.flush();
                     let style = CharStyle { link: Some(target), ..scope.style() };
-                    scope.out.extend(self.parse(at + 1, close, &style, &scope.revision));
+                    let inside = Scope::new(&style, &scope.revision, &scope.comments);
+                    scope.out.extend(self.parse(at + 1, close, &inside));
                     return paren + 1;
                 }
             }
@@ -55,8 +56,15 @@ impl Reader<'_> {
             return;
         }
         let revision = revision_of(attrs).or_else(|| scope.revision.clone());
-        let style = styled(scope.style(), attrs);
-        scope.out.extend(self.parse(start, close, &style, &revision));
+        let mut comments = scope.comments.clone();
+        // `{.comment id="3"}`: the inside is the passage of comment 3.
+        if let Some(id) = attrs.get("id").filter(|_| attrs.has("comment")).and_then(|id| id.parse().ok()) {
+            comments.push(id);
+            comments.sort_unstable();
+            comments.dedup();
+        }
+        let inside = Scope::new(&styled(scope.style(), attrs), &revision, &comments);
+        scope.out.extend(self.parse(start, close, &inside));
         if attrs.has("index") {
             // `[]{.index entry="tide!spring"}`; with no entry given, the words of the span
             // are the entry, which is how one marks a word that is in the text.

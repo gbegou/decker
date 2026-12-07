@@ -112,7 +112,8 @@ A link is a character style (like bold), not an element around text: the caret m
 through it as through any text, and offsets stay flat.
 
 A **revision** (inserted or deleted, by whom, when) can be attached to any inline element,
-and to a block or an attribute change as well, so structure is tracked like text.
+and to a block as well, so structure is tracked like text. An element also carries the ids
+of the comments it is in the passage of.
 
 ## 5. The document
 
@@ -132,13 +133,18 @@ and to a block or an attribute change as well, so structure is tracked like text
 - **Positions.** A place in the text is `(block, part, offset)`: the part names which text
   of the block (its body, its caption, a cell, a panel's caption), the offset counts
   characters in that text. No flattened pseudo-text.
-- **Operations.** `Operation` is an enumeration of everything that can be done (insert
-  text, delete a range, set a style, split a block, move blocks, set an attribute, edit a
-  cell, change the layout, edit metadata…). `apply(operation)` returns the inverse
-  operation. A user action is a **transaction** (a few operations with a name: "Typing",
-  "Merge cells"). Undo applies the inverses. Tracked changes are a mode of `apply`.
-- **Comments** point at a range by block id and offsets, moved by operations as text
-  changes.
+- **Operations.** `Operation` is a short enumeration of primitive changes: replace a
+  range of a text, insert, remove or move a block, set a block's content or attributes, set
+  the metadata, put or remove a comment. `apply(operation)` returns the inverse operation.
+  What a person does (typing, splitting a paragraph, merging cells, making words bold) is a
+  **command** that builds a **transaction**: a few operations with a name ("Typing",
+  "Merge cells"). Undo applies the inverses. Tracked changes turn an operation into its
+  tracked form in one place.
+- **Comments** are kept in the document (who said what, the replies); the passage a comment
+  is about is carried by the text itself, as a tracked change is, so it follows its words
+  through edits, undo and merges without offsets to keep in step.
+- **Nesting.** The blocks are a flat list. A block that belongs to the one before it (the
+  second paragraph of a theorem, an equation in a list item) is marked as continuing it.
 - **Difference.** `diff(before, after)` gives the operations that turn one document into
   the other, matching blocks first (moved, changed, added, removed), then the words inside
   the changed ones. Applied in tracked-changes mode with an author, it shows someone's

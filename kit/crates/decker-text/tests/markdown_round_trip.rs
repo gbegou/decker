@@ -109,7 +109,13 @@ fn inline(depth: u32) -> impl Strategy<Value = Inline> {
         let text = if hugging { words } else { characters };
         Inline::run(&text, style).kind
     });
-    (prop_oneof![3 => run, 1 => atom(depth)], revision()).prop_map(|(kind, revision)| Inline { kind, revision })
+    // The comments the element is in the passage of: none, mostly; ids are kept in order.
+    let comments = prop_oneof![6 => Just(vec![]), 1 => Just(vec![1]), 1 => Just(vec![2]), 1 => Just(vec![1, 2])];
+    (prop_oneof![3 => run, 1 => atom(depth)], revision(), comments).prop_map(|(kind, revision, comments)| Inline {
+        kind,
+        revision,
+        comments,
+    })
 }
 
 /// A random text.

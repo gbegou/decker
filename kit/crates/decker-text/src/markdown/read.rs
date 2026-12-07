@@ -25,6 +25,8 @@ pub(super) struct Scope {
     base: CharStyle,
     /// The tracked change everything in the scope is part of.
     pub revision: Option<Revision>,
+    /// The comments everything in the scope is part of the passage of.
+    pub comments: Vec<u64>,
     /// Whether `**` is open.
     bold: bool,
     /// Whether `*` is open.
@@ -37,12 +39,13 @@ pub(super) struct Scope {
 
 impl Scope {
     /// A scope with nothing read.
-    pub fn new(base: &CharStyle, revision: &Option<Revision>) -> Scope {
+    pub fn new(base: &CharStyle, revision: &Option<Revision>, comments: &[u64]) -> Scope {
         Scope {
             out: Vec::new(),
             buffer: String::new(),
             base: base.clone(),
             revision: revision.clone(),
+            comments: comments.to_vec(),
             bold: false,
             italic: false,
             strike: false,
@@ -66,9 +69,14 @@ impl Scope {
     pub fn flush(&mut self) {
         if !self.buffer.is_empty() {
             let run = Inline::run(&self.buffer, self.style());
-            self.out.push(Inline { revision: self.revision.clone(), ..run });
+            self.out.push(self.tagged(run.kind));
             self.buffer.clear();
         }
+    }
+
+    /// An element with the tracked change and the comments of the scope.
+    fn tagged(&self, kind: InlineKind) -> Inline {
+        Inline { kind, revision: self.revision.clone(), comments: self.comments.clone() }
     }
 
     /// Adds ordinary characters.
@@ -79,13 +87,13 @@ impl Scope {
     /// Adds an atom.
     pub fn atom(&mut self, kind: InlineKind) {
         self.flush();
-        self.out.push(Inline { kind, revision: self.revision.clone() });
+        self.out.push(self.tagged(kind));
     }
 
     /// Adds characters with another style than the current one (code).
     fn run(&mut self, text: &str, style: CharStyle) {
         self.flush();
-        self.out.push(Inline { revision: self.revision.clone(), ..Inline::run(text, style) });
+        self.out.push(self.tagged(Inline::run(text, style).kind));
     }
 }
 
@@ -105,13 +113,14 @@ impl Reader<'_> {
     /// Reads a whole source.
     pub fn read(source: &str, names: &Names) -> Text {
         let reader = Reader { chars: source.chars().collect(), names };
-        Text::from_inlines(reader.parse(0, reader.chars.len(), &CharStyle::default(), &None))
+        Text::from_inlines(reader.parse(0, reader.chars.len(), &Scope::new(&CharStyle::default(), &None, &[])))
     }
 
-    /// Reads the characters from `start` to `end` as elements in a style and a tracked
-    /// change.
-    pub fn parse(&self, start: usize, end: usize, base: &CharStyle, revision: &Option<Revision>) -> Vec<Inline> {
-        let mut scope = Scope::new(base, revision);
+    /// Reads the characters from `start` to `end` as elements. `around` gives the style,
+    /// the tracked change and the comments they are read in; what it has read already is
+    /// not looked at.
+    pub fn parse(&self, start: usize, end: usize, around: &Scope) -> Vec<Inline> {
+        let mut scope = Scope::new(&around.base, &around.revision, &around.comments);
         let mut at = start;
         while at < end {
             at = self.step(&mut scope, at, end);
@@ -296,7 +305,7 @@ impl Reader<'_> {
             if let Some(close) = self.matching(at + 1, end, '[', ']') {
                 // A note starts afresh: it has neither the style nor the tracked change
                 // of the text its mark stands in.
-                let content = self.parse(at + 2, close, &CharStyle::default(), &None);
+                let content = self.parse(at + 2, close, &Scope::new(&CharStyle::default(), &None, &[]));
                 scope.atom(Inline::note(Text::from_inlines(content)).kind);
                 return close + 1;
             }

@@ -29,6 +29,8 @@ const SEPARATOR: &str = "[]{}";
 enum Mark {
     /// A tracked change: `[…]{.insertion author="…"}`.
     Revision(Revision),
+    /// The passage of a comment: `[…]{.comment id="3"}`.
+    Comment(u64),
     /// A link: `[…](target)`.
     Link(String),
     /// A span with attributes, already written: `[…]{.underline}`.
@@ -49,13 +51,13 @@ impl Mark {
     /// Whether the mark is written with brackets. The others are written with the same
     /// sign before and after, and must hug the text: no space just inside them.
     fn is_bracket(&self) -> bool {
-        matches!(self, Mark::Revision(_) | Mark::Link(_) | Mark::Span(_))
+        matches!(self, Mark::Revision(_) | Mark::Comment(_) | Mark::Link(_) | Mark::Span(_))
     }
 
     /// What opens the mark.
     fn opener(&self) -> &'static str {
         match self {
-            Mark::Revision(_) | Mark::Link(_) | Mark::Span(_) => "[",
+            Mark::Revision(_) | Mark::Comment(_) | Mark::Link(_) | Mark::Span(_) => "[",
             Mark::Bold => "**",
             Mark::Italic => "*",
             Mark::Strike => "~~",
@@ -68,6 +70,7 @@ impl Mark {
     fn closer(&self) -> String {
         match self {
             Mark::Revision(revision) => format!("]{}", revision_attrs(revision).write()),
+            Mark::Comment(id) => format!("]{{.comment id=\"{id}\"}}"),
             Mark::Link(target) => format!("]({})", atoms::escape(target, &['(', ')'])),
             Mark::Span(attrs) => format!("]{attrs}"),
             _ => self.opener().to_string(),
@@ -91,13 +94,14 @@ fn revision_attrs(revision: &Revision) -> Attrs {
     attrs
 }
 
-/// The marks of a run, as its bracket marks (outermost first) and its other marks.
+/// The marks of an element in a style, as its bracket marks (outermost first) and its other marks.
 /// `code_as_class` says the run's code look is written as a class of its span, which is
 /// the case when its text cannot stand between backticks.
-fn marks_of(style: &CharStyle, revision: &Option<Revision>, code_as_class: bool) -> (Vec<Mark>, Vec<Mark>) {
+fn marks_of(style: &CharStyle, inline: &Inline, code_as_class: bool) -> (Vec<Mark>, Vec<Mark>) {
     let mut brackets = Vec::new();
     // `extend` adds each item of what it is given; an `Option` gives one item or none.
-    brackets.extend(revision.clone().map(Mark::Revision));
+    brackets.extend(inline.revision.clone().map(Mark::Revision));
+    brackets.extend(inline.comments.iter().map(|id| Mark::Comment(*id)));
     brackets.extend(style.link.clone().map(Mark::Link));
     let mut attrs = Attrs::default();
     for (on, class) in [(style.underline, "underline"), (style.small_caps, "smallcaps"), (code_as_class, "code")] {
@@ -173,7 +177,7 @@ impl Writer {
     pub fn write(mut self, text: &Text) -> String {
         for inline in text.inlines() {
             match &inline.kind {
-                InlineKind::Run(run) => self.run(run, &inline.revision),
+                InlineKind::Run(run) => self.run(run, inline),
                 _ => self.atom(inline),
             }
         }
@@ -183,10 +187,10 @@ impl Writer {
     }
 
     /// Writes a run of characters.
-    fn run(&mut self, run: &Run, revision: &Option<Revision>) {
+    fn run(&mut self, run: &Run, inline: &Inline) {
         // Code is written between backticks, exactly as it is, when it holds none.
         let backticks = run.style.code && !run.text.contains('`');
-        let (brackets, others) = marks_of(&run.style, revision, run.style.code && !backticks);
+        let (brackets, others) = marks_of(&run.style, inline, run.style.code && !backticks);
         if backticks {
             self.transition(&brackets, &others, "");
             self.put(&format!("`{}`", run.text));
@@ -231,7 +235,7 @@ impl Writer {
 
     /// Writes an atom.
     fn atom(&mut self, inline: &Inline) {
-        let (brackets, _) = marks_of(&CharStyle::default(), &inline.revision, false);
+        let (brackets, _) = marks_of(&CharStyle::default(), inline, false);
         self.transition(&brackets, &[], "");
         match &inline.kind {
             InlineKind::Run(_) => {}

@@ -1,12 +1,36 @@
 //! The document: the model decker Write edits.
 //!
-//! A document is a list of blocks (headings, paragraphs, equations, figures, tables, lists
-//! and the rest), each with an identity. Every change is an `Operation`; applying one gives
-//! back its inverse, which is what undo, tracked changes and the comparison of two versions
-//! are built on. The crate also reads and writes the file format, `document.md`: Markdown
-//! with a TOML header, one sentence per line.
+//! A [`Document`] is a list of [`Block`]s (headings, paragraphs, equations, figures,
+//! tables, lists and the rest), each with an identity, plus its [`Metadata`] and its
+//! [`Comment`]s. The texts inside blocks are [`decker_text::Text`]s.
+//!
+//! The list is flat: a block that belongs to the one before it (the second paragraph of a
+//! theorem, an equation in a list item) says so with [`BlockAttrs::continues`].
 //!
 //! It knows nothing of Typst or of windows.
 //!
-//! *Not built yet: this crate is written in stage 2 of the rebuild (see
-//! `docs/design/design.md`, section 16, and `docs/dev/progress.md`).*
+//! Every change is an [`Operation`], and applying one gives back its inverse
+//! ([`Document::apply`]).
+//!
+//! *Being built (stage 2 of the rebuild): the model and the operations are here; the
+//! editing commands, the file format `document.md` and the comparison of two documents
+//! follow.*
+
+mod block;
+mod comment;
+mod document;
+mod figure;
+mod meta;
+mod operation;
+mod table;
+
+pub use block::{
+    Block, BlockAttrs, BlockId, BlockKind, Code, Equation, Heading, ListItem, Listing, Paragraph, Part, Quote, Raw,
+    Styled, Theorem,
+};
+pub use comment::{Comment, CommentId, Note};
+pub use document::{Document, Position};
+pub use figure::{Crop, Figure, Picture};
+pub use meta::{Author, Metadata};
+pub use operation::{Operation, OperationError, Transaction};
+pub use table::{Align, Column, Merge, Table};

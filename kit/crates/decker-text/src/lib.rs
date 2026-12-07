@@ -15,6 +15,7 @@
 
 mod inline;
 pub mod markdown;
+mod marks;
 mod revise;
 mod style;
 mod text;

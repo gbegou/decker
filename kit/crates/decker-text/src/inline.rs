@@ -11,6 +11,10 @@ pub struct Inline {
     /// The tracked change the element is part of: it was inserted or deleted by someone,
     /// and that is still to accept or reject. `None` for ordinary content.
     pub revision: Option<Revision>,
+    /// The comments whose passage this element is part of, by their ids, in increasing
+    /// order. The comments themselves (who said what) belong to the document; the text only
+    /// carries where they apply, so that a passage follows its words through every edit.
+    pub comments: Vec<u64>,
 }
 
 /// What an inline element is.
@@ -174,7 +178,7 @@ pub enum Change {
 impl Inline {
     /// An element without a tracked change.
     pub fn new(kind: InlineKind) -> Inline {
-        Inline { kind, revision: None }
+        Inline { kind, revision: None, comments: Vec::new() }
     }
 
     /// A run of characters with a style.
