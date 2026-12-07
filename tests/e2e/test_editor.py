@@ -825,7 +825,7 @@ class NotationManager(EditorTest):
                    el.value = arguments[1];
                    el.dispatchEvent(new Event('change', {bubbles: true})); return true"""
         # Once the form shows the field (it renders after the entry is made).
-        set_field = lambda *a: self.wait(lambda: set_field(*a), f"the field {a[0]}")
+        set_field = lambda *a: self.wait(lambda: e.s.js(field, *a), f"the field {a[0]}")
         data = lambda: e.s.call("notations_data")["set"]
         e.s.js("const b = document.querySelectorAll('.tabs button')[1]; if (!b.classList.contains('on')) b.click(); return true")
         e.settle(0.6)
