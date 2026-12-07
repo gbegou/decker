@@ -820,8 +820,12 @@ class NotationManager(EditorTest):
         click = lambda text: e.s.js("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === arguments[0]).click(); return true", text)
         # The input of the form's label starting with `label` (the n-th such), changed to `value`.
         field = """const ls = [...document.querySelectorAll('.manager .form label')].filter(l => l.textContent.trim().startsWith(arguments[0]));
-                   const el = ls[arguments[2] || 0].querySelector('input, select'); el.value = arguments[1];
+                   const l = ls[arguments[2] || 0]; const el = l && l.querySelector('input, select');
+                   if (!el) return false;
+                   el.value = arguments[1];
                    el.dispatchEvent(new Event('change', {bubbles: true})); return true"""
+        # Once the form shows the field (it renders after the entry is made).
+        set_field = lambda *a: self.wait(lambda: set_field(*a), f"the field {a[0]}")
         data = lambda: e.s.call("notations_data")["set"]
         e.s.js("const b = document.querySelectorAll('.tabs button')[1]; if (!b.classList.contains('on')) b.click(); return true")
         e.settle(0.6)
@@ -832,36 +836,36 @@ class NotationManager(EditorTest):
         # A style, then a notation that uses it.
         click("Style")
         self.wait(lambda: len(data()["styles"]) == 1, "a style")
-        e.s.js(field, "name", "vect")
+        set_field("name", "vect")
         self.wait(lambda: data()["styles"][0]["name"] == "vect", "the style is renamed")
-        e.s.js(field, "template", "bold(#1)")
+        set_field("template", "bold(#1)")
         self.wait(lambda: data()["styles"][0]["template"] == {"latex": "bold(#1)", "typst": "bold(#1)"}, "LaTeX follows Typst while they are the same")
-        e.s.js(field, "LaTeX", "\\boldsymbol{#1}")
+        set_field("LaTeX", "\\boldsymbol{#1}")
         self.wait(lambda: data()["styles"][0]["template"]["latex"] == "\\boldsymbol{#1}", "then its own LaTeX")
         click("Notation")
         self.wait(lambda: len(data()["notations"]) == 1, "a notation")
-        e.s.js(field, "name", "velocity")
+        set_field("name", "velocity")
         self.wait(lambda: data()["notations"][0]["name"] == "velocity", "named")
-        e.s.js(field, "symbol", "u")
-        e.s.js(field, "style", "vect")
-        e.s.js(field, "description", "Velocity")
+        set_field("symbol", "u")
+        set_field("style", "vect")
+        set_field("description", "Velocity")
         self.wait(lambda: data()["notations"][0]["description"] == [["en", {"latex": "Velocity", "typst": "Velocity"}]], "described")
         self.wait(lambda: e.s.js("return !!document.querySelector('.manager .preview svg')"), "the symbol is previewed")
         # An invalid change says why and changes nothing.
-        e.s.js(field, "symbol", "@{nothing}")
+        set_field("symbol", "@{nothing}")
         self.wait(lambda: "nothing" in (e.s.js("return document.querySelector('.manager .error')?.textContent") or ""), "the problem is named")
         self.assertEqual(data()["notations"][0]["symbol"]["typst"], "u")
-        e.s.js(field, "symbol", "u")
+        set_field("symbol", "u")
         self.wait(lambda: not e.s.js("return document.querySelector('.manager .error')?.textContent"), "the symbol is right again")
         # An acronym, used in the deck, renamed with its uses.
         click("Acronym")
         self.wait(lambda: len(data()["acronyms"]) == 1, "an acronym")
         # Its form shown (not the notation's) before it is named.
         self.wait(lambda: e.s.js("return !!document.querySelector('.manager .form label.check')"), "the acronym's form")
-        e.s.js(field, "name", "cfd")
+        set_field("name", "cfd")
         self.wait(lambda: [a["name"] for a in data()["acronyms"]] == ["cfd"], "named")
         e.s.call("set_text", {"element": 1, "text": "Speed $velocity$ with @cfd"})
-        e.s.js(field, "name", "mfn")
+        set_field("name", "mfn")
         self.wait(lambda: self.view()["elements"][1]["text"] == "Speed $velocity$ with @mfn", "the deck's text follows")
         # Groups and languages.
         click("Groups and languages")
@@ -878,7 +882,7 @@ class NotationManager(EditorTest):
         # A name with a prefix is used behind it: blq.thickness.
         click("Notation")
         self.wait(lambda: len(data()["notations"]) == 2, "a second notation")
-        e.s.js(field, "name", "blq.thickness")
+        set_field("name", "blq.thickness")
         self.wait(lambda: data()["notations"][1]["name"] == "blq.thickness", "a prefixed name")
         e.s.call("set_text", {"element": 1, "text": "Thickness $blq.thickness$ and $velocity$"})
         e.settle(1.5)
