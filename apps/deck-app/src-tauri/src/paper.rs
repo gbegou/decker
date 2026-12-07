@@ -1960,6 +1960,17 @@ impl PaperState {
         styles
     }
 
+    /// Takes the layout of a file: a LaTeX document or class, a Typst
+    /// template, a Word document or template. Returns notes on what was not
+    /// read.
+    pub fn layout_from(&mut self, path: &Path) -> Result<Vec<String>, String> {
+        let (layout, notes) = deck_convert::layout_file::layout_from_file(path)?;
+        self.checkpoint("", false);
+        self.paper()?.layout = layout;
+        self.reload_engine();
+        Ok(notes)
+    }
+
     /// Copies a CSL style (a journal's, from the Zotero style repository)
     /// into the folder's `typst/` and cites with it. Returns its title.
     pub fn add_citation_style(&mut self, path: &Path) -> Result<String, String> {
@@ -2774,6 +2785,13 @@ pub fn paper_new_bibliography(state: Shared) -> Result<(), String> {
 #[tauri::command]
 pub fn paper_import_bibliography(state: Shared, path: String) -> Result<usize, String> {
     state.lock().map_err(err)?.import_bibliography(Path::new(&path))
+}
+
+#[tauri::command]
+pub fn paper_layout_from(app: AppHandle, state: Shared, path: String) -> Result<Vec<String>, String> {
+    let notes = state.lock().map_err(err)?.layout_from(Path::new(&path))?;
+    emit(&app);
+    Ok(notes)
 }
 
 #[tauri::command]

@@ -194,13 +194,16 @@ enum Command {
     },
     /// Read the layout of a written document from a built-in layout's
     /// name, a LaTeX file (`.tex`: its class and preamble), a Typst
-    /// template (`.typ`) or a document folder, and write it as LaTeX
-    /// (`-o x.tex`), as a Typst template (`-o x.typ`) or into a document
-    /// (`--into folder`). Without a source, lists the built-in layouts.
+    /// template (`.typ`), a Word document or template (`.docx`, `.dotx`)
+    /// or a document folder, and write it as LaTeX (`-o x.tex`), as a
+    /// Typst template (`-o x.typ`), as a Word template (`-o x.dotx`) or
+    /// into a document (`--into folder`). Without a source, lists the
+    /// built-in layouts.
     PaperLayout {
-        /// A built-in layout's name, a `.tex` or `.typ` file, or a document folder.
+        /// A built-in layout's name, a `.tex`, `.typ`, `.docx` or `.dotx` file, or a document folder.
         source: Option<String>,
-        /// The file to write: `.tex` (a LaTeX preamble) or `.typ` (a Typst template).
+        /// The file to write: `.tex` (a LaTeX preamble), `.typ` (a Typst
+        /// template), `.dotx` or `.docx` (a Word template).
         #[arg(short, long)]
         out: Option<PathBuf>,
         /// The document folder whose layout is replaced.
@@ -570,25 +573,13 @@ fn main() -> Result<()> {
                 markdown::from_markdown(&text).map_err(|e| anyhow::anyhow!("{}: {e}", file.display()))
             };
             let path = PathBuf::from(&source);
-            let extension = path.extension().and_then(|e| e.to_str()).map(str::to_lowercase);
             let (layout, notes) =
                 if let Some(preset) = presets().into_iter().find(|l| l.name.eq_ignore_ascii_case(&source)) {
                     (preset, vec![])
                 } else if path.is_dir() {
                     (read_paper(&path)?.layout, vec![])
                 } else {
-                    let text = std::fs::read_to_string(&path).with_context(|| path.display().to_string())?;
-                    match extension.as_deref() {
-                        Some("typ") => {
-                            #[cfg(feature = "typst")]
-                            {
-                                deck_typst::paper::layout::from_template(&text)
-                            }
-                            #[cfg(not(feature = "typst"))]
-                            anyhow::bail!("reading a Typst template needs a build with the typst feature");
-                        }
-                        _ => deck_convert::latex_layout::from_latex(&text).map_err(|e| anyhow::anyhow!("{e}"))?,
-                    }
+                    deck_convert::layout_file::layout_from_file(&path).map_err(|e| anyhow::anyhow!("{e}"))?
                 };
             for note in &notes {
                 eprintln!("note: {note}");
@@ -605,7 +596,17 @@ fn main() -> Result<()> {
                 layout.size,
                 layout.columns
             );
-            if let Some(out) = out {
+            let word = out
+                .as_ref()
+                .and_then(|o| o.extension())
+                .is_some_and(|e| e.eq_ignore_ascii_case("docx") || e.eq_ignore_ascii_case("dotx"));
+            if let Some(out) = out.as_ref().filter(|_| word) {
+                // A Word template: the layout's styles, page, heads and feet.
+                let paper = deck_core::paper::Paper { layout: layout.clone(), ..Default::default() };
+                let dir = std::env::temp_dir();
+                deck_convert::paper_docx::export_docx(&paper, &dir, out).map_err(|e| anyhow::anyhow!("{e}"))?;
+                println!("written to {}", out.display());
+            } else if let Some(out) = out {
                 let text = match out.extension().and_then(|e| e.to_str()).map(str::to_lowercase).as_deref() {
                     Some("typ") => {
                         #[cfg(feature = "typst")]

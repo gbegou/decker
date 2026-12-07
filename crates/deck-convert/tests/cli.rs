@@ -490,6 +490,16 @@ fn layouts_go_through_latex_and_typst_into_a_document() {
             assert!(!typ.exists());
         }
     }
+    // To a Word template, and back from it.
+    let dotx = base.join("house.dotx");
+    let (out, _) = ok(&["paper-layout", "Two-column article", "-o", s(&dotx)]);
+    assert!(out.contains("written to "), "{out}");
+    let (out, _) = ok(&["paper-layout", s(&dotx), "--into", s(&document)]);
+    assert!(out.starts_with("house: ") && out.contains(" replaced"), "{out}");
+    let two = presets().into_iter().find(|l| l.name == "Two-column article").unwrap();
+    let read = read_paper(&document);
+    assert_eq!((read.layout.columns, read.layout.size), (two.columns, two.size));
+    same_page(&read.layout, &two, "Two-column article through Word");
     // What is neither a layout's name nor a file; a folder that is not a document.
     assert!(fails(&["paper-layout", "No such layout"]).contains("No such layout"));
     let (out, _) = ok(&["paper-layout", "JFM"]);

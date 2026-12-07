@@ -942,6 +942,26 @@ class Writing(PaperTest):
         p.s.call("paper_export", {"kind": "typst", "path": str(self.dir / "typst")})
         self.assertIn("set text(hyphenate: false)", (self.dir / "typst" / "main.typ").read_text())
 
+    def test_the_layout_comes_from_a_word_template(self):
+        p = self.p
+        p.button("Layout")
+        p.s.js("const t = document.querySelector('input[aria-label=\"Hyphenated\"]');"
+               "t.click(); return true")
+        p.settle(1.0)
+        # A Word template of this layout, then another layout, then the template's again.
+        template = self.dir.parent / "house.dotx"
+        p.s.call("paper_export", {"kind": "docx", "path": str(template)})
+        p.s.call("paper_layout_from", {"path": str(template)})
+        p.settle(1.5)
+        view = p.view()
+        self.assertEqual(view["layout"]["name"], "house")
+        self.assertIs(view["layout"].get("hyphenate"), False)
+        self.assertEqual(view["errors"], [])
+        # Undone as one edit.
+        p.chord(CTRL, "z")
+        p.settle(1.0)
+        self.assertNotEqual(p.view()["layout"]["name"], "house")
+
     def test_a_watermark_crosses_every_page(self):
         p = self.p
         p.button("Layout")

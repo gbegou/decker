@@ -1215,6 +1215,16 @@
     await enqueue(async () => { const title = await paper.addCitationStyle(picked); status = `Citation style: ${title}`; });
     refresh();
   }
+  /** The layout of a LaTeX document or class, a Typst template, a Word document or template. */
+  async function layoutFrom() {
+    const picked = await openDialog({ multiple: false, title: "The layout of a LaTeX, Typst or Word file", filters: [{ name: "LaTeX, Typst, Word", extensions: ["tex", "cls", "sty", "typ", "docx", "dotx"] }] });
+    if (typeof picked !== "string") return;
+    await enqueue(async () => {
+      const notes = await paper.layoutFrom(picked);
+      status = notes.length ? `Layout read; not read: ${notes.join("; ")}` : "Layout read";
+    });
+    refresh();
+  }
   /** A Typst template of the user's, copied into the document and applied. */
   async function addTemplate() {
     const picked = await openDialog({ multiple: false, title: "A Typst template: a .typ file defining a function `template`", filters: [{ name: "Typst", extensions: ["typ"] }] });
@@ -1948,6 +1958,7 @@
           {#each view.presets as p}<option value={p}>{p}</option>{/each}
         </select>
       </label>
+      <button title="Take the layout of a LaTeX document or class, a Typst template, or a Word document or template (.dotx)" onclick={layoutFrom}>From a file…</button>
       <h3>Typst template</h3>
       <div class="row">
         <label class="grow" title="A template of the document's typst folder typesets the document instead of the settings below: its function `template` receives the title, authors, affiliations, abstract, keywords and date">Template

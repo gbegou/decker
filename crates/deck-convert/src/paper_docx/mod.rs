@@ -390,7 +390,16 @@ pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxEx
     let mut files: Vec<(String, Vec<u8>)> = vec![
         (
             "[Content_Types].xml".into(),
-            parts::content_types(&writer.pictures, !writer.commented.is_empty()).into_bytes(),
+            {
+                let types = parts::content_types(&writer.pictures, !writer.commented.is_empty());
+                // A Word template (`.dotx`): its main part is a template's.
+                if out.extension().is_some_and(|e| e.eq_ignore_ascii_case("dotx")) {
+                    types.replace("wordprocessingml.document.main", "wordprocessingml.template.main")
+                } else {
+                    types
+                }
+            }
+            .into_bytes(),
         ),
         ("_rels/.rels".into(), parts::RELS.into()),
         ("docProps/core.xml".into(), parts::core(paper).into_bytes()),

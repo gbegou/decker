@@ -757,7 +757,7 @@ lists them: `A4 article` (the default), `US Letter article`, `Two-column article
 `APS (REVTeX)` and `Springer LNCS`, whose page is approximate and whose LaTeX export uses the
 publisher's class.
 
-Layouts travel **to and from LaTeX and Typst**, for technical reports as well as journals:
+Layouts travel **to and from LaTeX, Typst and Word**, for technical reports as well as journals:
 
 ```sh
 # Use a built-in layout in a document
@@ -769,10 +769,19 @@ deck-convert paper-layout thesis.tex --into report/
 # Read the layout of a Typst template
 deck-convert paper-layout template.typ --into report/
 
+# Read the layout of a Word template or document (an institution's .dotx)
+deck-convert paper-layout house.dotx --into report/
+
 # Write a document's layout as a LaTeX preamble, or as a Typst template
 deck-convert paper-layout report/ -o layout.tex
 deck-convert paper-layout report/ -o template.typ
+
+# …or as a Word template, whose styles are the layout's
+deck-convert paper-layout report/ -o house.dotx
 ```
+
+In the app, **From a file…** beside the layout's name in the Layout tab takes the layout of
+any of these files (one edit, undone at once).
 
 `--into` replaces the `[layout]` of the document's `paper.md`. What a format cannot say is
 listed as notes when reading. From LaTeX, decker reads the class and its options, `geometry`,
@@ -782,7 +791,11 @@ footers set with `fancyhdr` (`\fancyhead`, `\fancyfoot`, `\lhead`…: those of t
 with `\thepage`, `\leftmark` and `\pageref{LastPage}` read as `{page}`, `{section}` and
 `{pages}`); from Typst, the `set` and `show` rules of the template (page,
 text, par, heading, columns), a rule that starts a page before each level 1 heading being
-read as chapters.
+read as chapters; from Word, what its import reads of the page, the styles (Normal's font,
+size and spacing, the headings'), the sections' columns, heads and feet, and the settings
+(two-sided, hyphenation, footnote numerals), the headings' numbering being that of the
+*Heading 1* style when there is no heading yet. A layout read so is named after its file.
+The Word export writes a template (`.dotx`) when the file it is given is named so.
 
 **A journal's or an institution's class** (anything but `article`, `report`, `book`, KOMA or
 memoir) is kept as it is: the layout remembers the class, its options and the preamble, and the

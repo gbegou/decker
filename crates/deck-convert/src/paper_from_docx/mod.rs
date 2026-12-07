@@ -2011,6 +2011,15 @@ impl<'p> Reader<'p> {
             let (prefix, suffix) = first.split_once("%1").unwrap_or(("", "."));
             self.paper.layout.list_numbering = deck_core::paper::Layout::list_pattern(prefix, &symbols, suffix);
         }
+        // A template without headings: numbered as its Heading 1 style is.
+        let template_numbered = self.headings.is_empty()
+            && match self.styles.values().find(|s| s.name == "heading 1").and_then(|s| s.numbering.clone()) {
+                Some((id, _)) if self.format(&(id.clone(), 0)).is_some_and(|f| f != "none") => {
+                    self.heading_numbering.get_or_insert(id);
+                    true
+                }
+                _ => false,
+            };
         // How the headings are numbered: the numerals of Word's levels.
         if let Some(levels) = self.heading_numbering.as_ref().and_then(|id| self.numbering.get(id)) {
             let symbol = |level: u8| match levels.get(&level).map(String::as_str) {
@@ -2035,7 +2044,7 @@ impl<'p> Reader<'p> {
             self.paper.layout.heading_numbering = pattern;
         }
         // Headings: numbered when Word or the author numbers them.
-        let numbered_somewhere = self.headings.iter().any(|(_, word, hand)| *word || *hand);
+        let numbered_somewhere = template_numbered || self.headings.iter().any(|(_, word, hand)| *word || *hand);
         self.paper.layout.heading_numbers = numbered_somewhere;
         if numbered_somewhere {
             let unnumbered: HashSet<u64> =

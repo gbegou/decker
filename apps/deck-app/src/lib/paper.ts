@@ -356,6 +356,7 @@ export const paper = {
   /** `null` drops the bibliography (its file stays). */
   citationStyle: (style: string | null) => invoke<void>("paper_citation_style", { style }),
   /** Copies a CSL file into the document's `typst/` and cites with it; its title. */
+  layoutFrom: (path: string) => invoke<string[]>("paper_layout_from", { path }),
   addCitationStyle: (path: string) => invoke<string>("paper_add_citation_style", { path }),
   bibPut: (old: string | null, entry: BibEntry) => invoke<void>("paper_bib_put", { old, entry }),
   bibDrop: (key: string) => invoke<void>("paper_bib_remove", { key }),
