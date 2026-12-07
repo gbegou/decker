@@ -1,0 +1,217 @@
+//! Editing commands: what a person does to a document, as transactions.
+//!
+//! An [`Operation`] is a small, exact change; a command is what a key or a menu asks for:
+//! "type this here", "split the paragraph", "add a row". A command looks at the document,
+//! works out the operations, applies them together and gives back a [`Change`]: the
+//! transaction that undoes it, and where the caret goes.
+//!
+//! The commands are methods of [`Editor`], grouped in files by what they act on:
+//!
+//! | File | Commands |
+//! |---|---|
+//! | `typing.rs` | typing, deleting, replacing a selection, character styles |
+//! | `structure.rs` | splitting and joining blocks, changing their kind, lists, adding, removing and moving blocks |
+//! | `tables.rs` | rows, columns, merged cells |
+//! | `review.rs` | accepting and rejecting tracked changes, comments |
+//!
+//! # Tracked changes
+//!
+//! When the document tracks changes ([`crate::Metadata::track_changes`]), text typed is
+//! marked as inserted and text deleted stays, marked as deleted; a block added or removed
+//! is marked as a whole. Changes of structure (a paragraph split in two, a row added to a
+//! table) and of formatting are made directly and are not tracked.
+//!
+//! ```
+//! use decker_doc::edit::{Editor, Stamp};
+//! use decker_doc::{BlockKind, Document, Paragraph, Part, Position};
+//! use decker_text::Text;
+//!
+//! let mut document = Document::new();
+//! let block = document.push(BlockKind::Paragraph(Paragraph { text: Text::plain("Deep water") }));
+//!
+//! let mut editor = Editor::new(&mut document, Stamp::default());
+//! let change = editor.insert(&Position::body(block, 4), Text::plain(" cold"))?;
+//! assert_eq!(change.caret, Some(Position::body(block, 9)));
+//! assert_eq!(document.text(block, &Part::Body).unwrap().to_plain(), "Deep cold water");
+//!
+//! // Undoing is applying the transaction the command gave back.
+//! document.apply_all(change.undo)?;
+//! assert_eq!(document.text(block, &Part::Body).unwrap().to_plain(), "Deep water");
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+
+mod review;
+mod structure;
+mod tables;
+mod typing;
+
+use decker_text::{Change as Tracked, Revision, Text, TextError};
+
+use crate::block::{Block, BlockId, Part};
+use crate::comment::CommentId;
+use crate::document::{Document, Position};
+use crate::operation::{Operation, OperationError, Transaction};
+
+pub use review::{Decision, Scope};
+pub use structure::{Direction, Shape};
+
+/// Who is editing and when: what a tracked change or a comment is signed with.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Stamp {
+    /// The name of the person.
+    pub author: String,
+    /// The date and time, as ISO 8601 in UTC (`2026-12-07T14:30:00Z`).
+    pub date: String,
+}
+
+impl Stamp {
+    /// The tracked change this person makes now.
+    fn revision(&self, change: Tracked) -> Revision {
+        Revision { change, author: self.author.clone(), date: self.date.clone() }
+    }
+}
+
+/// A stretch of one text: a selection that stays inside a paragraph, a cell, a caption.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Span {
+    /// The block.
+    pub block: BlockId,
+    /// Which text of the block.
+    pub part: Part,
+    /// The offset where the stretch starts.
+    pub start: usize,
+    /// The offset where it ends, not before `start`.
+    pub end: usize,
+}
+
+impl Span {
+    /// A stretch of the body of a block.
+    pub fn body(block: BlockId, start: usize, end: usize) -> Span {
+        Span { block, part: Part::Body, start, end }
+    }
+
+    /// The empty stretch at a position: a caret.
+    pub fn at(position: &Position) -> Span {
+        Span { block: position.block, part: position.part.clone(), start: position.offset, end: position.offset }
+    }
+
+    /// A position in the same text.
+    fn position(&self, offset: usize) -> Position {
+        Position { block: self.block, part: self.part.clone(), offset }
+    }
+}
+
+/// What a command did.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Change {
+    /// The transaction that undoes the command. Applying it gives, in turn, the
+    /// transaction that does the command again.
+    pub undo: Transaction,
+    /// Where the caret goes after the command; `None` when the command does not say (the
+    /// selection then stays where it was).
+    pub caret: Option<Position>,
+}
+
+/// Why a command could not be done. Nothing is changed then.
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+pub enum EditError {
+    /// An operation could not be applied.
+    #[error(transparent)]
+    Operation(#[from] OperationError),
+    /// A range is not inside its text.
+    #[error(transparent)]
+    Text(#[from] TextError),
+    /// The document has no such block.
+    #[error("the document has no block {0:?}")]
+    NoBlock(BlockId),
+    /// The block has no such text.
+    #[error("the block {block:?} has no text {part:?}")]
+    NoText {
+        /// The block.
+        block: BlockId,
+        /// The text asked for.
+        part: Part,
+    },
+    /// The command works on the body of a block, and was asked for another text (a
+    /// caption, a cell).
+    #[error("this is done in the text of a paragraph, not in {0:?}")]
+    NotBody(Part),
+    /// There is nothing to join the block with.
+    #[error("the block {0:?} has nothing to be joined with")]
+    NothingToJoin(BlockId),
+    /// The block cannot go further that way.
+    #[error("the block {0:?} cannot be moved further")]
+    CannotMove(BlockId),
+    /// The block is not a list item.
+    #[error("the block {0:?} is not a list item")]
+    NotAnItem(BlockId),
+    /// The block is not a table.
+    #[error("the block {0:?} is not a table")]
+    NotATable(BlockId),
+    /// The row, the column or the cells named are not in the table.
+    #[error("the table {0:?} has no such row, column or cells")]
+    OutOfTable(BlockId),
+    /// A selection across blocks must start before it ends.
+    #[error("the selection ends before it starts")]
+    Backwards,
+    /// The document has no such comment.
+    #[error("the document has no comment {0:?}")]
+    NoComment(CommentId),
+}
+
+/// Edits a document: holds it for the time of a few commands, with who is editing.
+///
+/// `&'a mut Document` is an exclusive loan: while the editor lives, nothing else can read
+/// or change the document. Make one, call its commands, and let it go.
+pub struct Editor<'a> {
+    /// The document being edited.
+    document: &'a mut Document,
+    /// Who is editing, and when.
+    stamp: Stamp,
+}
+
+impl<'a> Editor<'a> {
+    /// An editor of a document, for a person at a time.
+    pub fn new(document: &'a mut Document, stamp: Stamp) -> Editor<'a> {
+        Editor { document, stamp }
+    }
+
+    /// Whether changes are tracked.
+    fn tracking(&self) -> bool {
+        self.document.meta.track_changes
+    }
+
+    /// A block and its rank.
+    fn find(&self, id: BlockId) -> Result<(usize, &Block), EditError> {
+        let index = self.document.index_of(id).ok_or(EditError::NoBlock(id))?;
+        Ok((index, &self.document.blocks()[index]))
+    }
+
+    /// A text of a block.
+    fn text(&self, block: BlockId, part: &Part) -> Result<&Text, EditError> {
+        let (_, found) = self.find(block)?;
+        found.kind.text(part).ok_or_else(|| EditError::NoText { block, part: part.clone() })
+    }
+
+    /// Applies the operations of a command together and gives what the command did.
+    fn commit(&mut self, name: &str, operations: Vec<Operation>, caret: Option<Position>) -> Result<Change, EditError> {
+        let undo = self.document.apply_all(Transaction { name: name.to_string(), operations })?;
+        Ok(Change { undo, caret })
+    }
+
+    /// The operation that takes a block away: for good, or, when changes are tracked, by
+    /// marking it as deleted. A block someone added and that is still pending goes for
+    /// good; one already marked as deleted needs nothing (`None`).
+    fn removal(&self, block: &Block) -> Option<Operation> {
+        let pending = block.attrs.revision.as_ref().map(|revision| revision.change);
+        match (self.tracking(), pending) {
+            (false, _) | (true, Some(Tracked::Inserted)) => Some(Operation::RemoveBlock { block: block.id }),
+            (true, Some(Tracked::Deleted)) => None,
+            (true, None) => {
+                let mut attrs = block.attrs.clone();
+                attrs.revision = Some(self.stamp.revision(Tracked::Deleted));
+                Some(Operation::SetAttrs { block: block.id, attrs })
+            }
+        }
+    }
+}

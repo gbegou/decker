@@ -12,19 +12,22 @@
 //! Every change is an [`Operation`], and applying one gives back its inverse
 //! ([`Document::apply`]).
 //!
-//! A document is saved as `document.md` ([`mod@format`]).
+//! A document is saved as `document.md` ([`mod@format`]). What a person does to it (typing,
+//! splitting a paragraph, adding a row) is a command of [`edit::Editor`], which builds
+//! the operations.
 //!
-//! *Being built (stage 2 of the rebuild): the model, the operations and the file format
-//! are here; the editing commands and the comparison of two documents follow.*
+//! *Being built (stage 2 of the rebuild): the comparison of two documents follows.*
 
 mod block;
 mod comment;
 mod document;
+pub mod edit;
 mod figure;
 pub mod format;
 mod meta;
 mod operation;
 mod table;
+mod table_edit;
 
 pub use block::{
     Block, BlockAttrs, BlockId, BlockKind, Code, Equation, Heading, ListItem, Listing, Paragraph, Part, Quote, Raw,

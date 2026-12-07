@@ -258,6 +258,12 @@ pub enum Part {
 }
 
 impl BlockKind {
+    /// Whether blocks can continue a block of this kind ([`BlockAttrs::continues`]): so
+    /// it is for a theorem, a quotation, a styled paragraph and a list item.
+    pub fn holds_blocks(&self) -> bool {
+        matches!(self, BlockKind::Theorem(_) | BlockKind::Quote(_) | BlockKind::Styled(_) | BlockKind::ListItem(_))
+    }
+
     /// The text of a part, when the kind has that part.
     pub fn text(&self, part: &Part) -> Option<&Text> {
         match (self, part) {

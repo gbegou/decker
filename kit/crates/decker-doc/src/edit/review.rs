@@ -1,0 +1,169 @@
+//! Commands of review: accepting and rejecting tracked changes, comments.
+
+use decker_text::{Change as Tracked, InlineKind, Text};
+
+use crate::block::{Block, BlockId};
+use crate::comment::{Comment, CommentId, Note};
+use crate::operation::Operation;
+
+use super::typing::replace_text;
+use super::{Change, EditError, Editor, Span};
+
+/// What is decided of a tracked change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Decision {
+    /// The change is made: what was inserted stays, what was deleted goes.
+    Accept,
+    /// The change is taken back: what was inserted goes, what was deleted stays.
+    Reject,
+}
+
+/// Which tracked changes a decision is about.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Scope {
+    /// All those of the document.
+    All,
+    /// Those of a block: its texts, and the block itself when it was added or removed.
+    Block(BlockId),
+    /// Those of a stretch of text.
+    Span(Span),
+}
+
+impl Decision {
+    /// A text with its tracked changes decided; those of its notes are not looked at.
+    fn settle(self, text: Text) -> Text {
+        match self {
+            Decision::Accept => text.accepted(),
+            Decision::Reject => text.rejected(),
+        }
+    }
+
+    /// Whether a block that was added (or removed) as a whole stays in the document.
+    fn keeps(self, change: Tracked) -> bool {
+        matches!((self, change), (Decision::Accept, Tracked::Inserted) | (Decision::Reject, Tracked::Deleted))
+    }
+}
+
+/// Changes a text and, first, the texts of the notes inside it.
+///
+/// `&dyn Fn(Text) -> Text` is a loan of "some function from a text to a text", whichever
+/// it is: `dyn` lets this function call itself for the notes without knowing more.
+fn deep(text: &Text, change: &dyn Fn(Text) -> Text) -> Text {
+    let mut inlines = text.inlines().to_vec();
+    for inline in &mut inlines {
+        if let InlineKind::Note(note) = &mut inline.kind {
+            note.content = deep(&note.content, change);
+        }
+    }
+    change(Text::from_inlines(inlines))
+}
+
+/// The operations that change every text of a block that `change` changes.
+fn in_texts(block: &Block, change: &dyn Fn(Text) -> Text, operations: &mut Vec<Operation>) {
+    for part in block.kind.parts() {
+        let Some(text) = block.kind.text(&part) else { continue };
+        let new = deep(text, change);
+        if new != *text {
+            operations.push(Operation::ReplaceText { block: block.id, part, start: 0, end: text.len(), with: new });
+        }
+    }
+}
+
+impl Editor<'_> {
+    /// Accepts or rejects tracked changes.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError`] if the block or the stretch named is not in the document.
+    pub fn decide(&mut self, scope: &Scope, decision: Decision) -> Result<Change, EditError> {
+        let mut operations = Vec::new();
+        match scope {
+            Scope::Span(span) => {
+                let old = self.text(span.block, &span.part)?.slice(span.start..span.end)?;
+                operations.push(replace_text(span, deep(&old, &|text| decision.settle(text))));
+            }
+            Scope::Block(id) => decide_block(self.find(*id)?.1, decision, &mut operations),
+            Scope::All => {
+                self.document.blocks().iter().for_each(|block| decide_block(block, decision, &mut operations))
+            }
+        }
+        let name = match decision {
+            Decision::Accept => "Accept changes",
+            Decision::Reject => "Reject changes",
+        };
+        self.commit(name, operations, None)
+    }
+
+    /// Adds a comment on a stretch of text, and gives its id.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError`] if the stretch is not in the document.
+    pub fn add_comment(&mut self, span: &Span, words: &str) -> Result<(CommentId, Change), EditError> {
+        let passage = self.text(span.block, &span.part)?.slice(span.start..span.end)?;
+        let id = self.document.new_comment_id();
+        let comment = Comment { id, note: self.note(words), replies: Vec::new(), resolved: false };
+        let operations = vec![Operation::PutComment { comment }, replace_text(span, passage.with_comment(id.0))];
+        Ok((id, self.commit("Comment", operations, None)?))
+    }
+
+    /// Removes a comment, and its mark from the passage it was on.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::NoComment`] if the document has no such comment.
+    pub fn remove_comment(&mut self, id: CommentId) -> Result<Change, EditError> {
+        self.comment(id)?;
+        let mut operations = vec![Operation::RemoveComment { id }];
+        for block in self.document.blocks() {
+            in_texts(block, &|text| text.without_comment(id.0), &mut operations);
+        }
+        self.commit("Delete comment", operations, None)
+    }
+
+    /// Adds a reply to a comment.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::NoComment`] if the document has no such comment.
+    pub fn reply(&mut self, id: CommentId, words: &str) -> Result<Change, EditError> {
+        let mut comment = self.comment(id)?.clone();
+        comment.replies.push(self.note(words));
+        self.commit("Reply", vec![Operation::PutComment { comment }], None)
+    }
+
+    /// Marks a comment as dealt with, or as open again.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::NoComment`] if the document has no such comment.
+    pub fn set_resolved(&mut self, id: CommentId, resolved: bool) -> Result<Change, EditError> {
+        let comment = Comment { resolved, ..self.comment(id)?.clone() };
+        self.commit("Resolve comment", vec![Operation::PutComment { comment }], None)
+    }
+
+    /// A comment by its id.
+    fn comment(&self, id: CommentId) -> Result<&Comment, EditError> {
+        self.document.comments.iter().find(|comment| comment.id == id).ok_or(EditError::NoComment(id))
+    }
+
+    /// Words signed by who is editing.
+    fn note(&self, words: &str) -> Note {
+        Note { text: words.to_string(), author: self.stamp.author.clone(), date: self.stamp.date.clone() }
+    }
+}
+
+/// The operations that decide the tracked changes of a block: of the block as a whole,
+/// then of its texts if it stays.
+fn decide_block(block: &Block, decision: Decision, operations: &mut Vec<Operation>) {
+    if let Some(revision) = &block.attrs.revision {
+        if !decision.keeps(revision.change) {
+            operations.push(Operation::RemoveBlock { block: block.id });
+            return;
+        }
+        let mut attrs = block.attrs.clone();
+        attrs.revision = None;
+        operations.push(Operation::SetAttrs { block: block.id, attrs });
+    }
+    in_texts(block, &|text| decision.settle(text), operations);
+}

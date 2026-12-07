@@ -28,11 +28,6 @@ impl Reader<'_> {
     }
 }
 
-/// Whether a kind of block can have blocks that continue it.
-fn is_head(kind: &BlockKind) -> bool {
-    matches!(kind, BlockKind::Theorem(_) | BlockKind::Quote(_) | BlockKind::Styled(_) | BlockKind::ListItem(_))
-}
-
 /// Writes blocks as lines, with an empty line between them. With `grouped`, a block that
 /// can be continued takes the blocks that continue it inside itself; inside such a block
 /// (`grouped` false) all blocks are written one after the other, since there is one level
@@ -47,7 +42,7 @@ pub(super) fn write_blocks(blocks: &[Block], grouped: bool) -> Vec<String> {
     while at < blocks.len() {
         let head = &blocks[at];
         let continuing = blocks[at + 1..].iter().take_while(|block| block.attrs.continues).count();
-        let inner = if grouped && is_head(&head.kind) { &blocks[at + 1..at + 1 + continuing] } else { &[] };
+        let inner = if grouped && head.kind.holds_blocks() { &blocks[at + 1..at + 1 + continuing] } else { &[] };
         let lone_item = matches!(head.kind, BlockKind::ListItem(_)) && inner.is_empty() && is_plain(&head.attrs);
         if !lines.is_empty() && !(lone_item && after_item) {
             lines.push(String::new());

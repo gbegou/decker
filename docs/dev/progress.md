@@ -45,10 +45,17 @@ Done:
   module's documentation. A property test writes and reads random documents (300 000
   were run when it was written).
 
+- `decker-doc::edit`: the editing commands, as methods of `Editor` that apply a
+  transaction and give back its undo and the caret: typing and deleting (tracked when the
+  document tracks changes), character styles, splitting and joining blocks, changing
+  their kind, lists, adding, removing and moving blocks, tables (rows, columns, merged
+  cells), accepting and rejecting changes, comments. A property test runs random
+  commands, undoes and redoes each, and saves the document after every one.
+
 Next:
 
-- `decker-doc`: the editing commands that build transactions (typing, split, merge,
-  styles, lists, tables), with tracked changes; `diff`.
+- `decker-doc`: `diff(before, after)`, which gives the difference between two documents
+  as tracked changes.
 - `decker-science`: notations, acronyms, bibliography (carried over from the old
   `deck-core`, cleaned), with the completion queries.
 - The recipes of stage 2 in `docs/dev/recipes.md`.

@@ -1,6 +1,7 @@
 //! The document: its blocks, in order, and what goes with them.
 
 use std::collections::BTreeSet;
+use std::ops::Range;
 
 use decker_text::Text;
 
@@ -31,7 +32,10 @@ impl Position {
 /// The blocks are private: they change only through [`Document::insert`] and the
 /// operations (`operation.rs`), which keep every id unique. Read them with
 /// [`Document::blocks`].
-#[derive(Debug, Clone, PartialEq, Default)]
+///
+/// Two documents are equal when they say the same: the count that gives new ids is not
+/// compared, since undoing a command does not give its ids back.
+#[derive(Debug, Clone, Default)]
 pub struct Document {
     /// The title block and what applies to the whole document.
     pub meta: Metadata,
@@ -42,6 +46,16 @@ pub struct Document {
     pub comments: Vec<Comment>,
     /// The last id given to a block or a comment.
     next_id: u64,
+}
+
+impl PartialEq for Document {
+    /// Compares what the documents hold.
+    ///
+    /// `PartialEq` is written by hand here, where `#[derive(PartialEq)]` would compare
+    /// every field, `next_id` included.
+    fn eq(&self, other: &Document) -> bool {
+        self.meta == other.meta && self.blocks == other.blocks && self.comments == other.comments
+    }
 }
 
 impl Document {
@@ -108,6 +122,20 @@ impl Document {
     pub(crate) fn take_block(&mut self, id: BlockId) -> Option<(usize, Block)> {
         let index = self.index_of(id)?;
         Some((index, self.blocks.remove(index)))
+    }
+
+    /// The ranks of a block and of the blocks that continue it: what moves or goes away
+    /// together. A block that itself continues another is alone in its range.
+    ///
+    /// `Range<usize>` is the type of `3..6`: a first rank and the rank after the last.
+    pub fn group(&self, id: BlockId) -> Option<Range<usize>> {
+        let index = self.index_of(id)?;
+        let head = &self.blocks[index];
+        if head.attrs.continues || !head.kind.holds_blocks() {
+            return Some(index..index + 1);
+        }
+        let followers = self.blocks[index + 1..].iter().take_while(|block| block.attrs.continues).count();
+        Some(index..index + 1 + followers)
     }
 
     /// The text at a block and a part, when there is one.

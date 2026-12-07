@@ -1,0 +1,362 @@
+//! Commands on blocks: splitting and joining them, changing what they are, lists, adding,
+//! removing and moving them.
+
+use decker_text::{Change as Tracked, Text};
+
+use crate::block::{BlockAttrs, BlockId, BlockKind, Heading, ListItem, Paragraph, Part, Quote, Styled, Theorem};
+use crate::document::Position;
+use crate::operation::Operation;
+
+use super::{Change, EditError, Editor, Span};
+
+/// The deepest a list item can be nested.
+const DEEPEST_ITEM: u8 = 8;
+
+/// What a block with a text can be turned into, keeping its text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Shape {
+    /// A paragraph.
+    Paragraph,
+    /// A heading of a level, 1 for a section.
+    Heading(u8),
+    /// A list item.
+    Item {
+        /// Numbered rather than bulleted.
+        ordered: bool,
+    },
+    /// A quotation.
+    Quote,
+    /// A theorem of a kind: `theorem`, `proof`…
+    Theorem(String),
+    /// A paragraph in a named style.
+    Styled(String),
+}
+
+/// Which way a block moves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Direction {
+    /// Towards the start of the document.
+    Up,
+    /// Towards its end.
+    Down,
+}
+
+impl Editor<'_> {
+    /// Splits a block in two at a position of its text: the Enter key.
+    ///
+    /// What follows the position goes to a new block of the kind that suits: a paragraph
+    /// gives a paragraph, a list item an item, the end of a heading a paragraph, and
+    /// inside a theorem or a quotation the new paragraph stays inside. Enter in an empty
+    /// list item leaves the list instead. The caret goes to the start of the new block.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::NotBody`] in a caption or a cell, which do not split.
+    pub fn split(&mut self, at: &Position) -> Result<Change, EditError> {
+        if at.part != Part::Body {
+            return Err(EditError::NotBody(at.part.clone()));
+        }
+        let (index, block) = self.find(at.block)?;
+        let text = self.text(at.block, &Part::Body)?;
+        match &block.kind {
+            BlockKind::ListItem(item) if text.is_empty() => return self.leave_list(at.block, &item.clone()),
+            // Enter before a heading makes room above it and leaves the heading whole.
+            BlockKind::Heading(_) if at.offset == 0 && !text.is_empty() => {
+                let above = self.document.new_block(BlockAttrs::default(), BlockKind::Paragraph(Paragraph::default()));
+                return self.commit("New paragraph", vec![Operation::InsertBlock { index, block: above }], None);
+            }
+            _ => {}
+        }
+        let tail = text.slice(at.offset..text.len())?;
+        let cut = Operation::ReplaceText {
+            block: at.block,
+            part: Part::Body,
+            start: at.offset,
+            end: text.len(),
+            with: Text::new(),
+        };
+        // What is inside a theorem or a quotation stays inside.
+        let continues =
+            block.attrs.continues || !matches!(block.kind, BlockKind::ListItem(_)) && block.kind.holds_blocks();
+        let kind = kind_after(&block.kind, tail);
+        let new = self.document.new_block(BlockAttrs { continues, ..BlockAttrs::default() }, kind);
+        let caret = Position::body(new.id, 0);
+        self.commit("New paragraph", vec![cut, Operation::InsertBlock { index: index + 1, block: new }], Some(caret))
+    }
+
+    /// Joins a block to the one before it: the Backspace key at the start of a block.
+    ///
+    /// A list item or a heading first becomes a paragraph (a nested item first moves out
+    /// one level); a paragraph is joined to the text of the block before. The caret goes
+    /// where the two texts meet.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::NothingToJoin`] when the block is the first, or when the block before
+    /// has no text of its own (a figure, a formula) and this one is not empty.
+    pub fn join_backward(&mut self, block: BlockId) -> Result<Change, EditError> {
+        let (index, found) = self.find(block)?;
+        match &found.kind {
+            BlockKind::ListItem(item) => return self.leave_list(block, &item.clone()),
+            BlockKind::Heading(heading) => {
+                let kind = BlockKind::Paragraph(Paragraph { text: heading.text.clone() });
+                return self.set_kind("Change style", block, kind);
+            }
+            _ => {}
+        }
+        let before = index.checked_sub(1).ok_or(EditError::NothingToJoin(block))?;
+        let before = self.document.blocks()[before].id;
+        self.join(before, block)
+    }
+
+    /// Joins the block after a block to it: the Delete key at the end of a block.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::NothingToJoin`] when the block is the last, or when one of the two
+    /// has no text of its own and the other is not empty.
+    pub fn join_forward(&mut self, block: BlockId) -> Result<Change, EditError> {
+        let (index, _) = self.find(block)?;
+        let after = self.document.blocks().get(index + 1).ok_or(EditError::NothingToJoin(block))?.id;
+        self.join(block, after)
+    }
+
+    /// Moves the text of `second` to the end of `first` and removes `second`.
+    fn join(&mut self, first: BlockId, second: BlockId) -> Result<Change, EditError> {
+        let moved = self.text(second, &Part::Body).map_err(|_| EditError::NothingToJoin(second))?.clone();
+        let remove = Operation::RemoveBlock { block: second };
+        match self.text(first, &Part::Body) {
+            Ok(text) => {
+                let end = text.len();
+                let add = Operation::ReplaceText { block: first, part: Part::Body, start: end, end, with: moved };
+                self.commit("Join paragraphs", vec![add, remove], Some(Position::body(first, end)))
+            }
+            // After a figure or a formula, an empty paragraph simply goes away.
+            Err(_) if moved.is_empty() => self.commit("Join paragraphs", vec![remove], None),
+            Err(_) => Err(EditError::NothingToJoin(second)),
+        }
+    }
+
+    /// Takes an item out of its list: one level up when it is nested, to a paragraph
+    /// otherwise.
+    fn leave_list(&mut self, block: BlockId, item: &ListItem) -> Result<Change, EditError> {
+        let kind = match item.level.checked_sub(1) {
+            Some(level) => BlockKind::ListItem(ListItem { level, ..item.clone() }),
+            None => BlockKind::Paragraph(Paragraph { text: item.text.clone() }),
+        };
+        self.set_kind("Leave list", block, kind)
+    }
+
+    /// Gives a block another kind, as a command of its own, the caret at its start.
+    fn set_kind(&mut self, name: &str, block: BlockId, kind: BlockKind) -> Result<Change, EditError> {
+        self.commit(name, vec![Operation::SetKind { block, kind }], Some(Position::body(block, 0)))
+    }
+
+    /// Turns a block with a text into another kind of block with the same text: a
+    /// paragraph into a heading, a list item, a quotation…
+    ///
+    /// What the new kind shares with the old is kept: a heading that changes level stays
+    /// numbered or not, an item that changes sign stays at its level.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::NoText`] for a block with no text of its own (a figure, a table).
+    pub fn reshape(&mut self, block: BlockId, shape: &Shape) -> Result<Change, EditError> {
+        let text = self.text(block, &Part::Body)?.clone();
+        let (_, found) = self.find(block)?;
+        let kind = match (shape, &found.kind) {
+            (Shape::Paragraph, _) => BlockKind::Paragraph(Paragraph { text }),
+            (Shape::Heading(level), BlockKind::Heading(old)) => {
+                BlockKind::Heading(Heading { level: *level, text, ..old.clone() })
+            }
+            (Shape::Heading(level), _) => BlockKind::Heading(Heading { level: *level, text, ..Heading::default() }),
+            (Shape::Item { ordered }, BlockKind::ListItem(old)) => {
+                BlockKind::ListItem(ListItem { ordered: *ordered, start: None, text, ..old.clone() })
+            }
+            (Shape::Item { ordered }, _) => {
+                BlockKind::ListItem(ListItem { ordered: *ordered, text, ..ListItem::default() })
+            }
+            (Shape::Quote, _) => BlockKind::Quote(Quote { text }),
+            (Shape::Theorem(kind), BlockKind::Theorem(old)) => {
+                BlockKind::Theorem(Theorem { kind: kind.clone(), text, ..old.clone() })
+            }
+            (Shape::Theorem(kind), _) => BlockKind::Theorem(Theorem { kind: kind.clone(), name: String::new(), text }),
+            (Shape::Styled(style), _) => BlockKind::Styled(Styled { style: style.clone(), text }),
+        };
+        self.commit("Change style", vec![Operation::SetKind { block, kind }], None)
+    }
+
+    /// Nests a list item one level deeper, or brings it one level out: the Tab key in a
+    /// list. Out of the outermost level, the item becomes a paragraph.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::NotAnItem`] for another kind of block; [`EditError::CannotMove`] for
+    /// an item already as deep as items go.
+    pub fn indent(&mut self, block: BlockId, deeper: bool) -> Result<Change, EditError> {
+        let (_, found) = self.find(block)?;
+        let BlockKind::ListItem(item) = &found.kind else { return Err(EditError::NotAnItem(block)) };
+        let item = item.clone();
+        if !deeper {
+            return self.leave_list(block, &item);
+        }
+        if item.level >= DEEPEST_ITEM {
+            return Err(EditError::CannotMove(block));
+        }
+        let kind = BlockKind::ListItem(ListItem { level: item.level + 1, ..item });
+        self.commit("Indent", vec![Operation::SetKind { block, kind }], None)
+    }
+
+    /// Adds a new block after a block (first in the document when `after` is `None`):
+    /// a figure, a table, a formula… `continues` puts it inside the theorem, quotation or
+    /// list item that `after` is part of. The caret goes to the first text of the new
+    /// block, when it has one.
+    ///
+    /// When changes are tracked, the block is marked as inserted.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::NoBlock`] if `after` is not in the document.
+    pub fn insert_block(
+        &mut self,
+        after: Option<BlockId>,
+        kind: BlockKind,
+        continues: bool,
+    ) -> Result<Change, EditError> {
+        let index = match after {
+            Some(id) => self.find(id)?.0 + 1,
+            None => 0,
+        };
+        let revision = self.tracking().then(|| self.stamp.revision(Tracked::Inserted));
+        let attrs = BlockAttrs { continues, revision, ..BlockAttrs::default() };
+        let block = self.document.new_block(attrs, kind);
+        let caret = block.kind.parts().into_iter().next().map(|part| Position { block: block.id, part, offset: 0 });
+        self.commit("Insert", vec![Operation::InsertBlock { index, block }], caret)
+    }
+
+    /// Removes a block, with the blocks that continue it (a theorem goes with what is
+    /// inside it).
+    ///
+    /// When changes are tracked, the blocks stay, marked as deleted.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::NoBlock`] if the block is not in the document.
+    pub fn remove_block(&mut self, block: BlockId) -> Result<Change, EditError> {
+        let group = self.document.group(block).ok_or(EditError::NoBlock(block))?;
+        let operations = self.document.blocks()[group].iter().filter_map(|block| self.removal(block)).collect();
+        self.commit("Delete", operations, None)
+    }
+
+    /// Moves a block one place up or down, with the blocks that continue it; it steps
+    /// over the block next to it and all that continues that one. A block inside a
+    /// theorem, a quotation or a list item moves among the blocks inside.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::CannotMove`] when there is nowhere further to go.
+    pub fn move_block(&mut self, block: BlockId, direction: Direction) -> Result<Change, EditError> {
+        let (index, found) = self.find(block)?;
+        let blocks = self.document.blocks();
+        let stuck = EditError::CannotMove(block);
+        if found.attrs.continues {
+            let to = match direction {
+                Direction::Up => index.checked_sub(1),
+                Direction::Down => Some(index + 1),
+            };
+            // The neighbour must be inside too: the head itself is not stepped over.
+            let to = to.filter(|to| blocks.get(*to).is_some_and(|other| other.attrs.continues)).ok_or(stuck)?;
+            return self.commit("Move", vec![Operation::MoveBlock { block, to }], None);
+        }
+        let group = self.document.group(block).ok_or(EditError::NoBlock(block))?;
+        // Moving down is moving up the group that follows.
+        let (target, moving) = match direction {
+            Direction::Up => {
+                let above = (0..group.start).rev().find(|at| !blocks[*at].attrs.continues).ok_or(stuck)?;
+                (above, group)
+            }
+            Direction::Down => {
+                // There must be a block after the group to step over.
+                blocks.get(group.end).ok_or(stuck)?;
+                let followers = blocks[group.end + 1..].iter().take_while(|block| block.attrs.continues).count();
+                (group.start, group.end..group.end + 1 + followers)
+            }
+        };
+        let moves = blocks[moving]
+            .iter()
+            .enumerate()
+            .map(|(rank, block)| Operation::MoveBlock { block: block.id, to: target + rank });
+        let operations = moves.collect();
+        self.commit("Move", operations, None)
+    }
+
+    /// Deletes a selection that starts in the text of one block and ends in the text of
+    /// another: the end of the first, the blocks between, the start of the last, whose
+    /// rest joins the first. The caret goes where the selection started.
+    ///
+    /// When changes are tracked, all of this stays, marked as deleted, and the blocks are
+    /// not joined.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::NotBody`] if an end is in a caption or a cell;
+    /// [`EditError::Backwards`] if `to` is before `from`.
+    pub fn delete_between(&mut self, from: &Position, to: &Position) -> Result<Change, EditError> {
+        if from.block == to.block && from.part == to.part {
+            let span = Span { block: from.block, part: from.part.clone(), start: from.offset, end: to.offset };
+            return self.delete(&span);
+        }
+        for end in [from, to] {
+            if end.part != Part::Body {
+                return Err(EditError::NotBody(end.part.clone()));
+            }
+        }
+        let (first, last) = (self.find(from.block)?.0, self.find(to.block)?.0);
+        if last <= first {
+            return Err(EditError::Backwards);
+        }
+        let head = self.text(from.block, &Part::Body)?;
+        let tail = self.text(to.block, &Part::Body)?;
+        let (head_end, tail_end) = (head.len(), tail.len());
+        let between = &self.document.blocks()[first + 1..last];
+        let author = (&self.stamp.author, &self.stamp.date);
+        let mut operations = Vec::new();
+        let in_head = |with| Operation::ReplaceText {
+            block: from.block,
+            part: Part::Body,
+            start: from.offset,
+            end: head_end,
+            with,
+        };
+        if self.tracking() {
+            operations.push(in_head(head.slice(from.offset..head_end)?.deleted_by(author.0, author.1)));
+            operations.extend(between.iter().filter_map(|block| self.removal(block)));
+            let with = tail.slice(0..to.offset)?.deleted_by(author.0, author.1);
+            operations.push(Operation::ReplaceText {
+                block: to.block,
+                part: Part::Body,
+                start: 0,
+                end: to.offset,
+                with,
+            });
+        } else {
+            operations.push(in_head(tail.slice(to.offset..tail_end)?));
+            operations.extend(between.iter().map(|block| Operation::RemoveBlock { block: block.id }));
+            operations.push(Operation::RemoveBlock { block: to.block });
+        }
+        self.commit("Delete", operations, Some(from.clone()))
+    }
+}
+
+/// The kind of the block that takes what follows the caret when a block is split.
+fn kind_after(kind: &BlockKind, tail: Text) -> BlockKind {
+    match kind {
+        // A heading cut in its middle gives two headings; Enter at its end starts the
+        // text of the section.
+        BlockKind::Heading(heading) if !tail.is_empty() => {
+            BlockKind::Heading(Heading { text: tail, appendix: false, ..heading.clone() })
+        }
+        BlockKind::ListItem(item) => BlockKind::ListItem(ListItem { text: tail, start: None, ..item.clone() }),
+        _ => BlockKind::Paragraph(Paragraph { text: tail }),
+    }
+}
