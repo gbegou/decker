@@ -30,6 +30,9 @@ use decker_layout::{resolve, ResolvedLayout};
 
 use crate::source::{Content, Piece, Placed};
 
+pub(crate) use blocks::BLOCK_LABEL;
+pub(crate) use inline::{ATOM_LABEL, TEXT_LABEL};
+
 /// How tracked changes are shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Changes {
@@ -66,10 +69,25 @@ pub struct Written {
     pub blocks: Vec<(Range<usize>, BlockId)>,
     /// The texts of the document that were written: a number in [`Placed::text`] is a
     /// rank in this list.
-    pub texts: Vec<(BlockId, Part)>,
+    pub texts: Vec<WrittenText>,
     /// Where the characters of those texts went in the source, in its order.
     pub placed: Vec<Placed>,
 }
+
+/// A text of the document that was written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WrittenText {
+    /// The block it is in. The texts of the title block are under [`TITLE_BLOCK`].
+    pub block: BlockId,
+    /// Which text of the block.
+    pub part: Part,
+    /// How many places it has.
+    pub len: usize,
+}
+
+/// The id the texts of the title block are noted under, which no block has: the title
+/// as its `Body`, the abstract as its `Caption`.
+pub const TITLE_BLOCK: BlockId = BlockId(0);
 
 /// What the functions of this module share while a document is written.
 struct Writer<'a> {
@@ -84,15 +102,16 @@ struct Writer<'a> {
     /// The labels already put on a block: a label used twice stays on the first.
     labelled: BTreeSet<String>,
     /// The texts written so far.
-    texts: Vec<(BlockId, Part)>,
+    texts: Vec<WrittenText>,
     /// The blocks written so far: the tag of a region is a rank in this list.
     blocks: Vec<BlockId>,
 }
 
 impl Writer<'_> {
-    /// Gives a number to a text about to be written.
+    /// Gives a number to a text about to be written. Its length is noted when it is
+    /// ([`Writer::text`]).
     fn text_number(&mut self, block: BlockId, part: Part) -> usize {
-        self.texts.push((block, part));
+        self.texts.push(WrittenText { block, part, len: 0 });
         self.texts.len() - 1
     }
 }
@@ -109,7 +128,7 @@ impl Writer<'_> {
 /// let written = write(&document, &Options::default());
 /// assert!(written.source.ends_with("Deep water.\n\n"));
 /// assert_eq!(written.blocks.len(), 1);
-/// assert_eq!(written.texts[written.placed[0].text].0, id);
+/// assert_eq!(written.texts[written.placed[0].text].block, id);
 ///
 /// let compiled = Engine::new().compile(&written.source, &Files::none())?;
 /// assert_eq!(compiled.page_count(), 1);

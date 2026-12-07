@@ -4,11 +4,8 @@
 use decker_doc::Part;
 use decker_layout::{HeadPiece, ResolvedHeads};
 
-use super::Writer;
+use super::{Writer, TITLE_BLOCK};
 use crate::source::{Call, Value};
-
-/// The id the texts of the title block are noted under: they belong to no block.
-pub(super) const NO_BLOCK: decker_doc::BlockId = decker_doc::BlockId(0);
 
 /// The call of the template's `document` function.
 pub(super) fn document_call(writer: &mut Writer) -> Call {
@@ -140,11 +137,11 @@ fn meta(writer: &mut Writer) -> Value {
     let meta = &writer.document.meta;
     // `then` gives `Some(…)` when the condition holds and `None` otherwise.
     let title = (!meta.title.is_empty()).then(|| {
-        let number = writer.text_number(NO_BLOCK, Part::Body);
+        let number = writer.text_number(TITLE_BLOCK, Part::Body);
         Value::Content(writer.text(&meta.title, number))
     });
     let summary = (!meta.summary.is_empty()).then(|| {
-        let number = writer.text_number(NO_BLOCK, Part::Caption);
+        let number = writer.text_number(TITLE_BLOCK, Part::Caption);
         Value::Content(writer.text(&meta.summary, number))
     });
     let authors = meta.authors.iter().map(|author| {

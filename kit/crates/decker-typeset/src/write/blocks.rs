@@ -8,6 +8,10 @@ use super::inline::with_change;
 use super::{math, Writer};
 use crate::source::{Call, Content, Piece, Value};
 
+/// The start of the labels that say which block a box on the page belongs to:
+/// `decker-b-12` is block 12.
+pub(crate) const BLOCK_LABEL: &str = "decker-b-";
+
 /// The labels a cross-reference can name: those of blocks that have a number. Typst
 /// refuses a reference to anything else.
 pub(super) fn referable_labels(document: &Document) -> BTreeSet<String> {
@@ -71,7 +75,7 @@ impl Writer<'_> {
         let mut out = Content::new();
         let body = |writer: &mut Writer, text| {
             let number = writer.text_number(block.id, Part::Body);
-            writer.text(text, number)
+            writer.text_or_anchor(text, number)
         };
         match &block.kind {
             BlockKind::Paragraph(paragraph) => out = body(self, &paragraph.text),
@@ -100,7 +104,12 @@ impl Writer<'_> {
                 out.value(Call::new("decker.styled-block").arg(styled.style.as_str()).arg(whole));
             }
             BlockKind::PageBreak => out.value(Call::new("pagebreak").named("weak", true)),
-            BlockKind::Listing(listing) => out.value(Call::new("decker.listing").arg(listing_name(*listing))),
+            BlockKind::Listing(listing) => {
+                // What a list prints is made by the template: the box around it says
+                // which block it is.
+                out.value(Call::new("block").arg(Call::new("decker.listing").arg(listing_name(*listing))));
+                out.label(&format!("{BLOCK_LABEL}{}", block.id.0));
+            }
             BlockKind::Raw(raw) => out.pieces.push(Piece::Markup(raw.typst.clone())),
         }
         out
@@ -141,8 +150,11 @@ impl Writer<'_> {
                 let cut = [("left", crop.left), ("bottom", crop.bottom), ("right", crop.right), ("top", crop.top)];
                 call = call.named("crop", Value::dict(cut.map(|(side, points)| (side, Value::Pt(points)))));
             }
+            // The picture is in a box that says which block it is: a picture on the page
+            // does not say where in the source it comes from.
             let mut content = Content::new();
-            content.value(call);
+            content.value(Call::new("box").arg(call));
+            content.label(&format!("{BLOCK_LABEL}{}", block.id.0));
             pictures.push(Value::Content(content));
             if several {
                 let number = self.text_number(block.id, Part::Picture(index));

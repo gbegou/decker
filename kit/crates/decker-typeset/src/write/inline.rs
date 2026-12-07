@@ -56,6 +56,7 @@ impl Writer<'_> {
     /// Writes a text. `number` is the number the text was given
     /// ([`Writer::text_number`]): the characters written are noted under it.
     pub(super) fn text(&mut self, text: &Text, number: usize) -> Content {
+        self.texts[number].len = text.len();
         let mut out = Content::new();
         let mut offset = 0;
         for inline in text.inlines() {
@@ -71,6 +72,18 @@ impl Writer<'_> {
         out
     }
 
+    /// Writes a text one can put the caret in even when it is empty: the body of a
+    /// paragraph, a cell of a table. An empty one is written as an anchor, a box
+    /// without width that says which text it stands for.
+    pub(super) fn text_or_anchor(&mut self, text: &Text, number: usize) -> Content {
+        let mut content = self.text(text, number);
+        if content.is_empty() {
+            content.value(Call::new("decker.anchor"));
+            content.label(&format!("{TEXT_LABEL}{number}"));
+        }
+        content
+    }
+
     /// Writes one element.
     fn inline(&mut self, inline: &Inline, origin: Origin) -> Content {
         let mut atom = Content::new();
@@ -83,20 +96,29 @@ impl Writer<'_> {
             InlineKind::Math(formula) if math::is_sound(&formula.source) => atom.math(&formula.source, false),
             InlineKind::Math(formula) => atom.value(Call::new("decker.broken-math").arg(formula.source.as_str())),
             InlineKind::Note(note) => {
-                let (block, part) = self.texts[origin.text].clone();
-                let inside = Part::Note { of: Box::new(part), at: origin.offset };
+                let of = &self.texts[origin.text];
+                let (block, inside) = (of.block, Part::Note { of: Box::new(of.part.clone()), at: origin.offset });
                 let number = self.text_number(block, inside);
                 let content = self.text(&note.content, number);
                 let function = if self.layout.notes.endnotes { "decker.endnote" } else { "footnote" };
                 atom.value(Call::new(function).arg(content));
             }
-            InlineKind::Citation(citation) => self.citation(citation, &mut atom),
-            InlineKind::Reference(reference) => self.reference(reference, &mut atom),
+            InlineKind::Citation(citation) => {
+                self.citation(citation, &mut atom);
+                atom = boxed(atom, origin);
+            }
+            InlineKind::Reference(reference) => {
+                self.reference(reference, &mut atom);
+                atom = boxed(atom, origin);
+            }
             InlineKind::IndexMark(mark) => {
                 let entry = mark.entry.iter().fold(Call::new("decker.index"), |call, part| call.arg(part.as_str()));
                 atom.value(entry);
             }
-            InlineKind::Acronym(acronym) => atom.value(acronym_call(acronym)),
+            InlineKind::Acronym(acronym) => {
+                atom.value(acronym_call(acronym));
+                atom = boxed(atom, origin);
+            }
             InlineKind::LineBreak => atom.value(Call::new("linebreak")),
         }
         let mut out = Content::new();
@@ -141,6 +163,24 @@ impl Writer<'_> {
             ReferenceForm::Page => Call::new("decker.page-of").arg(label),
         });
     }
+}
+
+/// The start of the labels that say which place of which text a box on the page stands
+/// for: `decker-a-12-3` is place 3 of text 12.
+pub(crate) const ATOM_LABEL: &str = "decker-a-";
+
+/// The start of the labels of the anchors of empty texts: `decker-t-12` is text 12.
+pub(crate) const TEXT_LABEL: &str = "decker-t-";
+
+/// Puts what an atom prints in a box that says which place it stands for.
+///
+/// What Typst prints for a reference or a citation does not say where in the source it
+/// comes from; a labelled box does, and is found again on the page. A box is not cut at
+/// the end of a line, which suits these short things.
+fn boxed(content: Content, origin: Origin) -> Content {
+    let mut out = content.inside("box");
+    out.label(&format!("{ATOM_LABEL}{}-{}", origin.text, origin.offset));
+    out
 }
 
 /// The call that prints an acronym.

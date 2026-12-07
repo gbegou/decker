@@ -1,0 +1,232 @@
+//! Where things are on the pages: the box of every character and of every block.
+//!
+//! The pages Typst makes are drawings: glyphs at positions. Editing needs the way back:
+//! where to draw the caret for a place in a text, and which place a click is at.
+//! [`Geometry::read`] goes through the pages once and notes, for each place of each text
+//! of the document, the box of what is drawn there (a [`Spot`]); the questions are then
+//! answered from these notes:
+//!
+//! - [`Geometry::caret`]: where the caret stands for a position;
+//! - [`Geometry::hit`]: the position at a point of a page;
+//! - [`Geometry::line`] and [`Geometry::vertical`]: the ends of a line, the line above
+//!   and below, for the Home, End and arrow keys;
+//! - [`Geometry::block`]: the boxes of a block, to show it selected or to scroll to it.
+//!
+//! Lengths are in points, from the top left corner of the page.
+
+mod read;
+
+use std::collections::HashMap;
+
+use decker_doc::{BlockId, Part, Position};
+
+use crate::engine::Compiled;
+use crate::write::Written;
+
+/// The box of something on a page.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Spot {
+    /// The page, from 0.
+    pub page: usize,
+    /// Its left edge.
+    pub left: f64,
+    /// Its right edge.
+    pub right: f64,
+    /// Its top edge.
+    pub top: f64,
+    /// Its bottom edge.
+    pub bottom: f64,
+}
+
+/// Where the caret stands: a vertical line.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Caret {
+    /// The page, from 0.
+    pub page: usize,
+    /// Where the line is, from the left of the page.
+    pub x: f64,
+    /// Its top end.
+    pub top: f64,
+    /// Its bottom end.
+    pub bottom: f64,
+}
+
+/// The places of one text of the document.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextGeometry {
+    /// The block the text is in.
+    pub block: BlockId,
+    /// Which text of the block.
+    pub part: Part,
+    /// For each place of the text, the box of what is drawn there; `None` for a place
+    /// that draws nothing (a space dropped at the end of a line, an index mark).
+    pub spots: Vec<Option<Spot>>,
+    /// Where an empty text is: a box without width, where its caret stands.
+    pub anchor: Option<Spot>,
+}
+
+/// Where a block is: one box on each page it has something on.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BlockGeometry {
+    /// The block.
+    pub id: BlockId,
+    /// Its boxes, in the order of the pages.
+    pub boxes: Vec<Spot>,
+}
+
+/// Where everything of a typeset document is.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Geometry {
+    /// The texts, in the order they were written.
+    texts: Vec<TextGeometry>,
+    /// The blocks, in the order of the document.
+    blocks: Vec<BlockGeometry>,
+    /// The rank of each text in `texts`.
+    ///
+    /// A `HashMap` finds a value by its key without going through the list.
+    by_part: HashMap<(BlockId, Part), usize>,
+}
+
+/// How tall a caret is where nothing says: in an empty block.
+const DEFAULT_CARET: f64 = 12.0;
+
+impl Geometry {
+    /// Reads where everything is from compiled pages and what they were written from.
+    pub fn read(compiled: &Compiled, written: &Written) -> Geometry {
+        let (texts, blocks) = read::read(compiled, written);
+        let by_part = texts.iter().enumerate().map(|(rank, text)| ((text.block, text.part.clone()), rank)).collect();
+        Geometry { texts, blocks, by_part }
+    }
+
+    /// The texts, in the order they were written.
+    pub fn texts(&self) -> &[TextGeometry] {
+        &self.texts
+    }
+
+    /// Where a block is; `None` for a block that is not on the pages.
+    pub fn block(&self, id: BlockId) -> Option<&BlockGeometry> {
+        self.blocks.iter().find(|block| block.id == id)
+    }
+
+    /// The places of a text.
+    fn text(&self, block: BlockId, part: &Part) -> Option<&TextGeometry> {
+        // The key is built by cloning the part: a `HashMap` is asked with a key of the
+        // type it holds.
+        self.by_part.get(&(block, part.clone())).map(|rank| &self.texts[*rank])
+    }
+
+    /// Where the caret stands for a position; `None` when its text is not on the pages.
+    ///
+    /// The caret is at the left of what is drawn at its place. Where nothing is drawn
+    /// there (the end of the text, a space dropped at the end of a line), it is at the
+    /// right of the nearest thing drawn before, or at the left of the nearest after.
+    pub fn caret(&self, position: &Position) -> Option<Caret> {
+        let text = self.text(position.block, &position.part)?;
+        let offset = position.offset.min(text.spots.len());
+        if let Some(Some(spot)) = text.spots.get(offset) {
+            return Some(Caret { page: spot.page, x: spot.left, top: spot.top, bottom: spot.bottom });
+        }
+        // `rev` goes backwards; `flatten` skips the places that draw nothing.
+        if let Some(spot) = text.spots[..offset].iter().rev().flatten().next() {
+            return Some(Caret { page: spot.page, x: spot.right, top: spot.top, bottom: spot.bottom });
+        }
+        if let Some(spot) = text.spots[offset..].iter().flatten().next() {
+            return Some(Caret { page: spot.page, x: spot.left, top: spot.top, bottom: spot.bottom });
+        }
+        if let Some(anchor) = text.anchor {
+            return Some(Caret { page: anchor.page, x: anchor.left, top: anchor.top, bottom: anchor.bottom });
+        }
+        // A text that draws nothing: the caret is at the top left of its block.
+        let first = self.block(position.block)?.boxes.first()?;
+        let bottom = first.bottom.min(first.top + DEFAULT_CARET).max(first.top + 1.0);
+        Some(Caret { page: first.page, x: first.left, top: first.top, bottom })
+    }
+
+    /// The position at a point of a page: the place nearest to it, in the line nearest
+    /// to it. `None` for a page without text.
+    pub fn hit(&self, page: usize, x: f64, y: f64) -> Option<Position> {
+        let mut best: Option<(f64, f64, usize, usize)> = None;
+        for (rank, text) in self.texts.iter().enumerate() {
+            // An empty text is its anchor, which stands for its only place.
+            let places = text.spots.iter().chain(text.spots.is_empty().then_some(&text.anchor));
+            for (place, spot) in places.enumerate() {
+                let Some(spot) = spot.filter(|spot| spot.page == page) else { continue };
+                let (away, aside) = (distance(y, spot.top, spot.bottom), distance(x, spot.left, spot.right));
+                // The line first, then the place in the line.
+                if best.is_none_or(|(best_away, best_aside, ..)| (away, aside) < (best_away, best_aside)) {
+                    best = Some((away, aside, rank, place));
+                }
+            }
+        }
+        let (_, _, rank, place) = best?;
+        let text = &self.texts[rank];
+        let Some(spot) = text.spots.get(place).copied().flatten() else {
+            return Some(Position { block: text.block, part: text.part.clone(), offset: 0 });
+        };
+        // The right half of a character is the place after it.
+        let after = x > f64::midpoint(spot.left, spot.right);
+        Some(Position { block: text.block, part: text.part.clone(), offset: place + usize::from(after) })
+    }
+
+    /// The first and the last place of the line a position is on, in its text: where the
+    /// Home and End keys go.
+    pub fn line(&self, position: &Position) -> Option<(usize, usize)> {
+        let text = self.text(position.block, &position.part)?;
+        let caret = self.caret(position)?;
+        let on_line = |spot: &Spot| spot.page == caret.page && same_line(spot, caret.top, caret.bottom);
+        let places = || text.spots.iter().enumerate().filter_map(|(place, spot)| Some((place, spot.as_ref()?)));
+        let first = places().find(|(_, spot)| on_line(spot))?.0;
+        let last = places().rfind(|(_, spot)| on_line(spot))?.0;
+        Some((first, last + 1))
+    }
+
+    /// The position one line above or below another, as near as can be to the distance
+    /// `x` from the left of the page: where the up and down arrows go. `None` at the top
+    /// of the first page and at the bottom of the last.
+    ///
+    /// The caller keeps `x` from one press of an arrow to the next, so that going down
+    /// through a short line does not move the caret to the left for good.
+    pub fn vertical(&self, position: &Position, down: bool, x: f64) -> Option<Position> {
+        let caret = self.caret(position)?;
+        // The lines after (or before) this one: what is drawn on the same page clear of
+        // the caret's line, or on a later (earlier) page.
+        let beyond = |spot: &Spot| match (down, spot.page.cmp(&caret.page)) {
+            (true, std::cmp::Ordering::Equal) => spot.top >= caret.bottom - 0.5,
+            (false, std::cmp::Ordering::Equal) => spot.bottom <= caret.top + 0.5,
+            (true, order) => order == std::cmp::Ordering::Greater,
+            (false, order) => order == std::cmp::Ordering::Less,
+        };
+        // How far a spot is in the direction of travel: pages first, then height.
+        let rank = |spot: &Spot| {
+            let page = if down { spot.page } else { usize::MAX - spot.page };
+            (page, if down { spot.top } else { -spot.bottom })
+        };
+        let spots =
+            || self.texts.iter().flat_map(|text| text.spots.iter().chain(std::iter::once(&text.anchor)).flatten());
+        let nearest = spots()
+            .filter(|spot| beyond(spot))
+            .min_by(|a, b| rank(a).partial_cmp(&rank(b)).unwrap_or(std::cmp::Ordering::Equal))?;
+        self.hit(nearest.page, x, f64::midpoint(nearest.top, nearest.bottom))
+    }
+}
+
+/// How far a value is from a range: 0 inside it.
+fn distance(value: f64, low: f64, high: f64) -> f64 {
+    if value < low {
+        low - value
+    } else if value > high {
+        value - high
+    } else {
+        0.0
+    }
+}
+
+/// Whether a spot is on the line that spans `top..bottom`: more than half of the
+/// shorter of the two is shared.
+fn same_line(spot: &Spot, top: f64, bottom: f64) -> bool {
+    let shared = spot.bottom.min(bottom) - spot.top.max(top);
+    shared > 0.5 * (spot.bottom - spot.top).min(bottom - top)
+}
+
+#[cfg(test)]
+mod tests;

@@ -7,7 +7,8 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use decker_typeset::{write, Engine, Files, Options};
+use decker_doc::{BlockKind, Position};
+use decker_typeset::{write, Engine, Files, Geometry, Options};
 
 /// The folder of the samples.
 fn samples() -> PathBuf {
@@ -47,4 +48,39 @@ fn a_document_with_every_kind_of_block_is_typeset() {
     assert!(pages >= 2, "{pages} pages");
     assert!(source.contains("decker.missing(\"nowhere\")"), "an unknown name is printed as missing");
     assert!(source.contains("decker.broken-math(\"sqrt(a\")"), "an unsound formula is printed as its source");
+}
+
+#[test]
+fn every_place_of_the_sample_is_found_again_by_a_click_on_it() {
+    let text = std::fs::read_to_string(samples().join("everything.md")).expect("the sample is there");
+    let document = decker_doc::format::read(&text, &BTreeSet::new()).expect("the sample is a document");
+    let typeset = decker_typeset::typeset(&Engine::new(), &document, &Files::folder(&samples()), &Options::default())
+        .expect("the sample is typeset");
+    assert!(typeset.failed.is_empty(), "{:?}", typeset.failed);
+    let geometry = Geometry::read(&typeset.compiled, &typeset.written);
+    let mut places = 0;
+    for text in geometry.texts() {
+        for (offset, spot) in text.spots.iter().enumerate() {
+            let Some(spot) = spot else { continue };
+            // A click in the left half of what is drawn at a place is at that place.
+            let x = spot.left + 0.25 * (spot.right - spot.left);
+            let found = geometry.hit(spot.page, x, f64::midpoint(spot.top, spot.bottom));
+            let expected = Position { block: text.block, part: text.part.clone(), offset };
+            assert_eq!(found, Some(expected), "at {spot:?}");
+            places += 1;
+        }
+    }
+    assert!(places > 600, "{places} places were found");
+    // Every block that prints something has its box; the title of a section is where the
+    // section is, not where the table of contents copies it.
+    let contents = document.blocks().iter().find(|block| matches!(block.kind, BlockKind::Listing(_))).expect("a toc");
+    let heading =
+        document.blocks().iter().find(|block| matches!(block.kind, BlockKind::Heading(_))).expect("a heading");
+    let title = geometry.caret(&Position::body(heading.id, 0)).expect("the heading has a caret");
+    let listed = geometry.block(contents.id).expect("the contents have a box").boxes[0];
+    assert!(title.top > listed.top, "{title:?} is below {listed:?}");
+    for block in document.blocks() {
+        let printed = !matches!(block.kind, BlockKind::PageBreak);
+        assert_eq!(geometry.block(block.id).is_some(), printed, "block {:?}", block.kind);
+    }
 }

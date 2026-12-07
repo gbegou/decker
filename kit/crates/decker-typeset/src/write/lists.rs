@@ -45,7 +45,7 @@ impl Writer<'_> {
     fn item(&mut self, block: &Block, item: &ListItem, inside: &[Block]) -> Option<Item> {
         let tag = self.tag(block.id);
         let number = self.text_number(block.id, Part::Body);
-        let mut text = self.text(&item.text, number);
+        let mut text = self.text_or_anchor(&item.text, number);
         if let Some(label) = block.attrs.label.as_ref().filter(|label| self.labelled.insert((*label).clone())) {
             text.label(label);
         }

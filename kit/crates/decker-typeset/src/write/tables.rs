@@ -22,7 +22,7 @@ impl Writer<'_> {
                     ("row", row.into()),
                     ("colspan", columns.into()),
                     ("rowspan", rows.into()),
-                    ("body", Value::Content(self.text(text, number))),
+                    ("body", Value::Content(self.text_or_anchor(text, number))),
                 ]));
             }
         }

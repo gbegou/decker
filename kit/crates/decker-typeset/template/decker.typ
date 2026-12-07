@@ -51,6 +51,10 @@
 // A passage someone commented.
 #let commented(body) = highlight(fill: comment-colour, body)
 
+// Where an empty text is: a box without width, as tall as a letter, in which the caret
+// can be put.
+#let anchor() = box(width: 0pt, hide[I])
+
 // A name decker does not know: a label, a work of the bibliography, an acronym.
 #let missing(name) = text(fill: problem-colour, "[" + name + "?]")
 
@@ -289,6 +293,9 @@
 // The lists a document builds from itself.
 #let listing(kind) = context {
   let words = setup.get().layout.words
+  // What a list shows of a heading or a caption is a copy of it: it is marked as one,
+  // so that a click on it is not taken for a click in the text copied.
+  show outline.entry: it => [#block(it)<decker-copy>]
   if kind == "contents" { outline(title: words.contents) }
   else if kind == "figures" { outline(title: words.figures, target: figure.where(kind: image)) }
   else if kind == "tables" { outline(title: words.tables, target: figure.where(kind: table)) }
@@ -335,7 +342,8 @@
     context {
       // The last section title before the end of this page.
       let before = query(heading.where(level: 1)).filter(found => found.location().page() <= here().page())
-      if before.len() > 0 { before.last().body }
+      // A copy of the title, marked as one (see `listing`).
+      if before.len() > 0 [#box(before.last().body)<decker-copy>]
     }
   }
 }
