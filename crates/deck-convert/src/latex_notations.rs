@@ -201,8 +201,120 @@ pub(crate) fn strip_comments(text: &str) -> String {
 /// `\mathcal{R}`), and the words of operators written as words
 /// (`\operatorname*{\arg\!\min}` is `\operatorname*{arg min}`), as the
 /// converter reads them.
+#[cfg(test)]
 pub(crate) fn braced_arguments(latex: &str) -> String {
-    brace(&math_fonts(&plain_tex(latex)))
+    braced_arguments_but(latex, &[])
+}
+
+/// [`braced_arguments`], the commands `own` (defined by the document)
+/// left to their definitions.
+fn braced_arguments_but(latex: &str, own: &[&str]) -> String {
+    brace(&math_fonts(&package_commands(&plain_tex(latex), own)))
+}
+
+/// The commands of the physics and braket packages, and nicefrac's, as
+/// the LaTeX the converter reads: `\ket{x}` is `\left| x \right\rangle`,
+/// `\braket{a}{b}` (or `\braket{a|b}`) `\left\langle a | b
+/// \right\rangle`, `\qty(x)` `\left( x \right)`, `\nicefrac{a}{b}`
+/// `a/b`, plain TeX's `\cr` a new row.
+fn package_commands(latex: &str, own: &[&str]) -> String {
+    const NAMES: [&str; 11] =
+        ["ket", "bra", "braket", "ketbra", "expval", "ev", "qty", "abs", "norm", "nicefrac", "cr"];
+    let mut out = String::with_capacity(latex.len() + 16);
+    let mut rest = latex;
+    while let Some(at) = rest.find('\\') {
+        out.push_str(&rest[..at]);
+        let after = &rest[at + 1..];
+        let name_len = after.chars().take_while(char::is_ascii_alphabetic).count();
+        let name = &after[..name_len];
+        if name_len == 0 || !NAMES.contains(&name) || own.contains(&name) {
+            let len = 1 + name_len.max(after.chars().next().map_or(0, char::len_utf8));
+            out.push_str(&rest[at..(at + len).min(rest.len())]);
+            rest = &rest[(at + len).min(rest.len())..];
+            continue;
+        }
+        let tail = &after[name_len..];
+        // A starred form (`\qty*`, `\abs*`) is the same here.
+        let tail = tail.strip_prefix('*').unwrap_or(tail);
+        if name == "cr" {
+            out.push_str("\\\\ ");
+            rest = tail;
+            continue;
+        }
+        let blank = tail.len() - tail.trim_start().len();
+        let body = &tail[blank..];
+        let mut s = Scanner { text: body, at: 0 };
+        // `\qty(x)`, `\qty[x]`, `\qty{x}`, `\qty|x|`.
+        if name == "qty" {
+            let delimited = match body.chars().next() {
+                Some('(') => s.balanced('(', ')').map(|x| ("(", x, ")")),
+                Some('[') => s.balanced('[', ']').map(|x| ("[", x, "]")),
+                Some('{') => s.group().map(|x| ("\\{", x, "\\}")),
+                Some('|') => body[1..].find('|').map(|end| {
+                    s.at = end + 2;
+                    ("|", &body[1..end + 1], "|")
+                }),
+                _ => None,
+            };
+            match delimited {
+                Some((open, inner, close)) => {
+                    out.push_str(&format!("\\left{open} {} \\right{close}", package_commands(inner, own)));
+                    rest = &body[s.at..];
+                }
+                None => rest = tail,
+            }
+            continue;
+        }
+        let Some(first) = s.group() else {
+            out.push_str(&rest[at..at + 1 + name_len]);
+            rest = &after[name_len..];
+            continue;
+        };
+        let first = package_commands(first, own);
+        // A second argument, for the commands that take one.
+        let mut second = || -> Option<String> {
+            let save = s.at;
+            let next = body[s.at..].trim_start();
+            if !next.starts_with('{') {
+                return None;
+            }
+            s.at = body.len() - next.len();
+            match s.group() {
+                Some(g) => Some(package_commands(g, own)),
+                None => {
+                    s.at = save;
+                    None
+                }
+            }
+        };
+        let written = match name {
+            "ket" => format!("\\left| {first} \\right\\rangle"),
+            "bra" => format!("\\left\\langle {first} \\right|"),
+            "braket" => match second() {
+                Some(b) => format!("\\left\\langle {first} \\middle| {b} \\right\\rangle"),
+                None => format!("\\left\\langle {} \\right\\rangle", first.replace('|', " \\middle| ")),
+            },
+            "ketbra" => match second() {
+                Some(b) => format!("\\left| {first} \\right\\rangle\\left\\langle {b} \\right|"),
+                None => format!("\\left| {first} \\right\\rangle"),
+            },
+            "expval" | "ev" => match second() {
+                Some(b) => format!("\\left\\langle {b} \\middle| {first} \\middle| {b} \\right\\rangle"),
+                None => format!("\\left\\langle {first} \\right\\rangle"),
+            },
+            "abs" => format!("\\left| {first} \\right|"),
+            "norm" => format!("\\left\\| {first} \\right\\|"),
+            // nicefrac
+            _ => match second() {
+                Some(b) => format!("{{{first}}}/{{{b}}}"),
+                None => first,
+            },
+        };
+        out.push_str(&written);
+        rest = &body[s.at..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// The arguments of [`braced_arguments`]'s commands braced, inside groups
@@ -285,6 +397,29 @@ fn brace(latex: &str) -> String {
         }
     }
     out.push_str(rest);
+    out
+}
+
+/// A symbol of a dotted name (`arrow.r`, `tilde.op`) followed by a
+/// bracket, apart from it: `arrow.r (0, 1)` is not a call of the symbol.
+fn symbols_apart(typst: &str) -> String {
+    let mut out = String::with_capacity(typst.len() + 4);
+    let mut word = String::new();
+    let mut string = false;
+    for c in typst.chars() {
+        if c == '"' {
+            string = !string;
+        }
+        if c == '(' && !string && word.contains('.') && word.starts_with(|c: char| c.is_ascii_alphabetic()) {
+            out.push(' ');
+        }
+        if !string && (c.is_ascii_alphanumeric() || c == '.') {
+            word.push(c);
+        } else {
+            word.clear();
+        }
+        out.push(c);
+    }
     out
 }
 
@@ -460,11 +595,29 @@ pub(crate) fn plain_tex(latex: &str) -> String {
         }
         if DROPPED.contains(&name) {
             out.push(' ');
-        } else if let Some(to) = [("stackrel", "overset"), ("textsc", "text"), ("textup", "text")]
-            .iter()
-            .find_map(|(from, to)| (*from == name).then_some(to))
+        } else if let Some(to) = [
+            ("stackrel", "overset"),
+            ("textsc", "text"),
+            ("textup", "text"),
+            ("varpropto", "propto"),
+            ("dag", "dagger"),
+            ("ddag", "ddagger"),
+            ("mathds", "mathbb"),
+            ("mathbbm", "mathbb"),
+            ("shortrightarrow", "to"),
+            ("crcr", "\\"),
+        ]
+        .iter()
+        .find_map(|(from, to)| (*from == name).then_some(to))
         {
             out.push_str(&format!("\\{to}"));
+        } else if matches!(name, "phantom" | "hphantom" | "vphantom") {
+            // Room for something not shown: a space.
+            let rest_after = &after[name_len..];
+            let mut s = Scanner { text: rest_after, at: 0 };
+            out.push_str("\\ ");
+            rest = if s.group().is_some() { &rest_after[s.at..] } else { rest_after };
+            continue;
         } else if name == "mathop" {
             // `\mathop{\rm sup}`, `\mathop{\mathrm{sup}}`: an operator's word.
             let rest_after = &after[name_len..];
@@ -486,6 +639,8 @@ pub(crate) fn plain_tex(latex: &str) -> String {
         rest = &after[name_len..];
     }
     out.push_str(rest);
+    // Quotes of the text: ``a" (`''` stays two primes).
+    let out = if out.contains("``") { out.replace("``", "\\text{“}").replace('"', "\\text{”}") } else { out };
     infix_fractions(&out)
 }
 
@@ -627,6 +782,28 @@ fn math_fonts(latex: &str) -> String {
                 rest = &after[blank + s.at..];
                 continue;
             }
+        }
+        // `\rm v_{x}`: the switch for the rest of the group.
+        if let Some((_, math)) = SWITCHES.iter().find(|(n, _)| *n == name) {
+            let mut depth = 0usize;
+            let end = after
+                .char_indices()
+                .find(|&(_, c)| {
+                    match c {
+                        '{' => depth += 1,
+                        '}' if depth == 0 => return true,
+                        '}' => depth -= 1,
+                        _ => {}
+                    }
+                    false
+                })
+                .map_or(after.len(), |(i, _)| i);
+            let body = after[..end].trim();
+            if !body.is_empty() {
+                out.push_str(&format!("\\{math}{{{}}}", math_fonts(body)));
+            }
+            rest = &after[end..];
+            continue;
         }
         // Another command, or an escaped character, as it is.
         let len = 1 + name_len.max(here[1..].chars().next().map_or(0, char::len_utf8));
@@ -951,7 +1128,9 @@ impl Converter {
 
     /// LaTeX math as Typst math; `None` when it cannot be written.
     fn math(&self, latex: &str, own: &str) -> Option<String> {
-        let latex = &braced_arguments(latex);
+        let mut defined: Vec<&str> = self.names("");
+        defined.extend(self.functions.iter().map(|(n, _)| n.as_str()));
+        let latex = &braced_arguments_but(latex, &defined);
         // Arguments and imported commands travel as quoted words.
         let mut text = String::new();
         let mut chars = latex.chars().peekable();
@@ -1006,6 +1185,8 @@ impl Converter {
             .replace("\\right\\|", "\\text{ZZNORMR}")
             .replace("\\lVert", "\\|")
             .replace("\\rVert", "\\|")
+            .replace("\\middle|", "\\text{ZZMID}")
+            .replace("\\middle\\|", "\\text{ZZMIDD}")
             .replace("\\dfrac", "\\frac")
             .replace("\\tfrac", "\\frac");
         // A word in \mathit, \mathrm or \operatorname is one upright or italic word.
@@ -1043,6 +1224,8 @@ impl Converter {
             .replace("angle.l", "chevron.l")
             .replace("angle.r", "chevron.r")
             .replace("circle.small", "compose")
+            .replace("\"ZZMIDD\"", "mid(||)")
+            .replace("\"ZZMID\"", "mid(|)")
             .replace(" \"ZZSEP\" ", ", ")
             .replace("\"ZZSEP\"", ",");
         for (name, accent) in ACCENTS {
@@ -1063,7 +1246,9 @@ impl Converter {
             rest = &after[end + 1..];
         }
         out.push_str(rest);
-        (!out.contains("ZZ")).then(|| unmatched_delimiters(out.trim()))
+        // A marker left means something was not converted (`ZZ` alone is
+        // the double-struck Z).
+        (!out.contains("\"ZZ") && !out.contains("\"YY")).then(|| unmatched_delimiters(&symbols_apart(out.trim())))
     }
 
     /// LaTeX text (a description, an acronym's form) as Typst markup;
@@ -1431,9 +1616,26 @@ mod tests {
         assert_eq!(braced_arguments(r"\sin\!x =~ \big\{ a \Big)"), r"\sin x =\   \{ a  )");
         assert_eq!(braced_arguments(r"{n \choose k} + {1 \over 2}"), r"{\binom{n}{k}} + {\frac{1}{2}}");
         assert_eq!(braced_arguments(r"\tiny\pm 1"), r" \pm 1");
+        assert_eq!(braced_arguments(r"\mu\rm cos(\delta)"), r"\mu\mathrm{cos(\delta)}");
+        assert_eq!(
+            braced_arguments(r#"x_{\rm th} + \phantom{x} ``A""#),
+            "x_\\mathrm{\\text{th}} + \\  \\text{“}A\\text{”}"
+        );
+        assert_eq!(braced_arguments(r"f''(x) \varpropto \mathds{1}"), r"f''(x) \propto \mathbb{1}");
+        assert_eq!(braced_arguments(r"\ket{\psi}"), r"\left| \psi \right\rangle");
+        assert_eq!(braced_arguments(r"\braket{a}{b}"), r"\left\langle a \middle| b \right\rangle");
+        assert_eq!(braced_arguments(r"\braket{a|b}"), r"\left\langle a \middle| b \right\rangle");
+        assert_eq!(
+            braced_arguments(r"\qty(\ket{x}) \nicefrac{1}{2}"),
+            r"\left( \left| x \right\rangle \right) {1}/{2}"
+        );
         assert_eq!(
             braced_arguments(r"\check\theta \stackrel{d}{=} \mathop{\rm sup}"),
             r"\hat{\text{YYcheck}\theta} \overset{d}{=} \operatorname{sup}"
+        );
+        assert_eq!(
+            symbols_apart("x tilde.op(a) arrow.r(0, 1) f(x) \"a.b(\""),
+            "x tilde.op (a) arrow.r (0, 1) f(x) \"a.b(\""
         );
         assert_eq!(unmatched_delimiters("q in (0, 1] union [2, 3)"), r"q in \(0, 1\] union \[2, 3\)");
         assert_eq!(

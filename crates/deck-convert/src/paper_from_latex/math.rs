@@ -214,14 +214,20 @@ impl Reader<'_> {
         // What is written must be Typst that typesets: names Typst or the
         // notations know (the check of the LaTeX export, which reads it back).
         let arguments = |name: &str| self.formulas.arguments(name).map(usize::from);
-        let typst = self.math_typst(latex).filter(|typst| crate::typst_math::convert(typst, &arguments).is_ok());
-        match typst {
-            Some(typst) => typst,
-            None => {
+        let typst = self.math_typst(latex);
+        let checked = typst.as_ref().map(|typst| crate::typst_math::convert(typst, &arguments));
+        match (typst, checked) {
+            (Some(typst), Some(Ok(_))) => typst,
+            (_, checked) => {
                 let short: String = latex.split_whitespace().collect::<Vec<_>>().join(" ");
                 let short: String =
                     if short.chars().count() > 60 { short.chars().take(60).chain(['…']).collect() } else { short };
-                self.warn(format!("a formula is not converted and shows its LaTeX source: {short}"));
+                // Why, when the converted formula says it.
+                let why = match checked {
+                    Some(Err(e)) => format!(" ({e})"),
+                    _ => String::new(),
+                };
+                self.warn(format!("a formula is not converted and shows its LaTeX source{why}: {short}"));
                 format!("\"{}\"", latex.trim().replace('\\', "\\\\").replace('"', "\\\""))
             }
         }

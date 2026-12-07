@@ -339,14 +339,19 @@ deck-convert paper-import article.tex -o article/
   The files the document reads with `\input` and `\include` are read in its place.
 - **Formulas**, converted to Typst: `$…$`, `\(…\)`, `\[…\]`, `equation`, `align`, `gather`,
   `multline`, `eqnarray`, with their labels; `cases`, matrices and aligned lines inside. A
-  formula that cannot be converted is shown as its LaTeX source and reported: it is to
-  write again. Habits of older sources are understood: unbraced arguments (`\mathcal R`,
+  formula that cannot be converted is shown as its LaTeX source and reported, with the
+  reason when there is one (a name neither Typst nor the notations know): it is to write
+  again. Habits of older sources are understood: unbraced arguments (`\mathcal R`,
   `\frac12`, `\hat S`), fonts of the text or of plain TeX inside a formula (`\textbf{y}`,
   `\bf{x}`, `{\cal R}` are `\mathbf{y}`, `\mathbf{x}`, `\mathcal{R}`), text with formulas
   inside (`\mbox{if $x>0$}`), `{n \choose k}` and `{a \over b}`, `\stackrel`, `\mathop{\rm
   sup}`, `\check`, `\breve` and the other accents, sized delimiters (`\big(`, `\Bigl\{`, left
   to Typst, which sizes its own), size switches, `\!` and `~`, and half-open intervals
-  (`(0,1]`).
+  (`(0,1]`). The physics and braket packages' `\ket`, `\bra`, `\braket`, `\ketbra`,
+  `\expval`, `\qty`, `\abs`, `\norm`, and `\nicefrac`, are converted too, unless the document
+  defines a command of that name itself; so are bare font switches (`\rm cos`), `\phantom`,
+  `\middle|`, quotes of the text in a formula, and `\varpropto`, `\mathds`, `\mathbbm`,
+  `\dag`.
 - **Your commands**: a command used in formulas (`\newcommand{\Rey}{\mathit{Re}}`,
   `\newcommand{\pd}[2]{…}`) becomes a [notation](notations.md) of the document, and the
   formulas go on using its name (`Rey`, `pd(u, t)`): the LaTeX export writes it back as a

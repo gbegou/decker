@@ -147,7 +147,9 @@ fn a_formula_that_is_not_converted_shows_its_source() {
     // A string in a formula: it typesets, and shows what is to write again.
     let BlockKind::Equation { source, .. } = &import.paper.blocks[0].kind else { panic!() };
     assert_eq!(source, r#""a \\unknowncommandzz{b}""#);
-    assert_eq!(import.warnings, ["a formula is not converted and shows its LaTeX source: a \\unknowncommandzz{b}"]);
+    assert_eq!(import.warnings, [
+            "a formula is not converted and shows its LaTeX source (unknown names, neither Typst's nor notations: unknowncommandzz): a \\unknowncommandzz{b}"
+        ]);
     // A dollar in a text would open a formula: it is the symbol.
     assert_eq!(written(&import.paper).lines().last().unwrap(), "Then $x gt.double 1$ for $dollar$5.");
     let again = markdown::from_markdown(&markdown::to_markdown(&import.paper)).unwrap();
