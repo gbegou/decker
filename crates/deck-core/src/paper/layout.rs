@@ -188,6 +188,11 @@ pub struct Layout {
     /// fields have them, rather than at the right.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub equation_numbers_left: bool,
+    /// How numbered lists are numbered, as a Typst numbering pattern whose
+    /// symbols are those of the levels: `1.` (every level), `1.a.i.`,
+    /// `1)a)i)`, `(1)(a)(i)`.
+    #[serde(default = "list_numbering", skip_serializing_if = "is_default_list_numbering")]
+    pub list_numbering: String,
     /// The standard the PDF conforms to, as Typst names them: `a-2b` (for
     /// archives: PDF/A), `ua-1` (accessible: PDF/UA); empty for none.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -217,6 +222,14 @@ fn yes() -> bool {
 }
 fn heading_sizes() -> [f64; 3] {
     [14.0, 12.0, 11.0]
+}
+fn list_numbering() -> String {
+    "1.".into()
+}
+// serde hands the field itself.
+#[allow(clippy::ptr_arg)]
+fn is_default_list_numbering(pattern: &String) -> bool {
+    pattern.trim() == "1."
 }
 fn heading_numbering() -> String {
     "1.1".into()
@@ -272,6 +285,7 @@ impl Default for Layout {
             title_page: false,
             table_grid: false,
             equation_numbers_left: false,
+            list_numbering: list_numbering(),
             pdf_standard: String::new(),
         }
     }
@@ -308,6 +322,31 @@ pub fn roman(n: usize) -> String {
 }
 
 impl Layout {
+    /// The parts of the label of a numbered list's items: what comes
+    /// before the numeral, each level's numeral (`1`, `a`, `A`, `i`, `I`;
+    /// the last one for deeper levels) and what comes after, as Typst
+    /// labels nested lists (`(1)(a)` labels a second level `(a)`).
+    pub fn list_label_parts(&self) -> (String, Vec<char>, String) {
+        let pattern = self.list_numbering.trim();
+        let is_symbol = |c: char| matches!(c, '1' | 'a' | 'A' | 'i' | 'I');
+        let symbols: Vec<char> = pattern.chars().filter(|c| is_symbol(*c)).collect();
+        if symbols.is_empty() {
+            return (String::new(), vec!['1'], ".".into());
+        }
+        let first = pattern.find(is_symbol).unwrap_or(0);
+        let last = pattern.rfind(is_symbol).unwrap_or(0);
+        (pattern[..first].to_string(), symbols, pattern[last + 1..].to_string())
+    }
+
+    /// The numbering pattern of these parts (see [`Layout::list_label_parts`]).
+    pub fn list_pattern(prefix: &str, symbols: &[char], suffix: &str) -> String {
+        match symbols {
+            [] => "1.".into(),
+            [one, rest @ ..] if rest.iter().all(|s| s == one) => format!("{prefix}{one}{suffix}"),
+            _ => symbols.iter().map(|s| format!("{prefix}{s}{suffix}")).collect(),
+        }
+    }
+
     /// The space between two paragraphs, as a multiple of the text size:
     /// `par_spacing`, or the usual one for the indent.
     pub fn paragraph_spacing(&self) -> f64 {

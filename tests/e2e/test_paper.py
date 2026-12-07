@@ -900,6 +900,20 @@ class Writing(PaperTest):
         self.assertIn("\\Roman{section}", main)
         self.assertIn("leqno", main)
 
+    def test_numbered_lists_take_letters_inside(self):
+        p = self.p
+        p.button("Layout")
+        p.s.js("const t = document.querySelector('select[aria-label=\"List numbering\"]');"
+               "t.value = '(1)(a)(i)'; t.dispatchEvent(new Event('change', { bubbles: true })); return true")
+        p.settle(1.5)
+        view = p.view()
+        self.assertEqual(view["layout"].get("list_numbering"), "(1)(a)(i)")
+        self.assertEqual(view["errors"], [])
+        p.chord(CTRL, "s")
+        self.assertIn('list_numbering = "(1)(a)(i)"', (self.dir / "paper.md").read_text())
+        p.s.call("paper_export", {"kind": "typst", "path": str(self.dir / "typst")})
+        self.assertIn('set enum(numbering: "(1)(a)(i)")', (self.dir / "typst" / "main.typ").read_text())
+
     def test_a_watermark_crosses_every_page(self):
         p = self.p
         p.button("Layout")

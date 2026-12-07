@@ -2833,6 +2833,28 @@ mod tests {
         assert_eq!(engine.typeset_paper(&paper).unwrap().pages.len(), 1);
     }
 
+    /// Numbered lists numbered as the layout says: 1., then a., then i.
+    #[test]
+    fn lists_are_numbered_as_the_layout_says() {
+        let engine = Engine::new();
+        let mut paper = Paper::default();
+        let item = |level: u8, text: &str| BlockKind::ListItem {
+            level,
+            ordered: true,
+            runs: vec![Run::plain(text)],
+            start: None,
+        };
+        paper.push(item(0, "Waves"));
+        paper.push(item(1, "Deep"));
+        paper.push(item(1, "Shallow"));
+        paper.layout.list_numbering = "1)a)i)".into();
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("1)") && shown.contains("b)") && !shown.contains("2)"), "{shown}");
+        paper.layout.list_numbering = "1.".into();
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("2.") && !shown.contains("b"), "{shown}");
+    }
+
     /// A title page: the title and the authors alone on the first page,
     /// unnumbered; the abstract and the text from page 1 on the next.
     #[test]

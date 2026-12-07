@@ -144,6 +144,32 @@ pub fn markdown(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
     (out, writer.warnings)
 }
 
+impl Writer<'_> {
+    /// The marker of a numbered item at a depth, numbered `n`, in the
+    /// style of the layout's numbering as pandoc's fancy lists have them:
+    /// `1.` `a)` `(i)`; `1.` with a warning for a style they lack.
+    fn list_marker(&mut self, depth: usize, n: usize) -> String {
+        let (prefix, symbols, suffix) = self.paper.layout.list_label_parts();
+        let fancy = matches!((prefix.as_str(), suffix.as_str()), ("", "." | ")") | ("(", ")"));
+        if !fancy {
+            self.warn_once(
+                "list-numbering",
+                "the numbered lists are numbered 1., 2.: pandoc's lists have no labels such as these",
+            );
+            return format!("{n}.");
+        }
+        let numeral = match symbols.get(depth).or(symbols.last()).copied().unwrap_or('1') {
+            // Past z: numbers.
+            'a' if n <= 26 => char::from(b'a' + (n - 1) as u8).to_string(),
+            'A' if n <= 26 => char::from(b'A' + (n - 1) as u8).to_string(),
+            'i' => deck_core::paper::roman(n).to_lowercase(),
+            'I' => deck_core::paper::roman(n),
+            _ => n.to_string(),
+        };
+        format!("{prefix}{numeral}{suffix}")
+    }
+}
+
 struct Writer<'a> {
     paper: &'a Paper,
     sources: &'a Sources,
@@ -341,14 +367,23 @@ impl Writer<'_> {
                     }
                 }
                 BlockKind::ListItem { level, ordered, runs, start } => {
-                    // pandoc numbers a list from its first number.
+                    // pandoc numbers a list from its first number, in the
+                    // style of its marker (its fancy lists: `a.`, `(i)`, `1)`).
                     let marker = match (ordered, start) {
                         (false, _) => "-".to_string(),
-                        (true, Some(n)) => format!("{n}."),
-                        (true, None) => "1.".to_string(),
+                        (true, start) => self.list_marker(usize::from(*level), start.unwrap_or(1) as usize),
+                    };
+                    // `A.` wants two spaces after it, not to be read as an initial.
+                    let space = if marker.len() == 2
+                        && marker.starts_with(|c: char| c.is_ascii_uppercase())
+                        && marker.ends_with('.')
+                    {
+                        "  "
+                    } else {
+                        " "
                     };
                     let text = self.runs(runs).replace('\n', &format!("\n{}", "    ".repeat(usize::from(*level) + 1)));
-                    let _ = writeln!(out, "{}{marker} {text}", "    ".repeat(usize::from(*level)));
+                    let _ = writeln!(out, "{}{marker}{space}{text}", "    ".repeat(usize::from(*level)));
                 }
                 BlockKind::Equation { source, label, .. } => {
                     let latex = self.equation(source);

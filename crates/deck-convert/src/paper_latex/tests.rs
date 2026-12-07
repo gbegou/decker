@@ -1243,6 +1243,7 @@ fn the_article_compiles_with_pdflatex() {
     paper.layout.watermark = "Draft".into();
     paper.layout.table_grid = true;
     paper.layout.heading_numbering = "I.A.1.".into();
+    paper.layout.list_numbering = "(1)(a)(i)".into();
     paper.layout.header =
         deck_core::paper::Running { left: "{title}".into(), right: "{page}".into(), ..Default::default() };
     export_latex(&paper, &dir, &sides).unwrap();
@@ -1450,6 +1451,32 @@ fn merged_cells_go_to_latex_and_come_back() {
     assert_eq!(back_spans, &spans);
     let (_, warnings) = crate::paper_pandoc::markdown(&paper, &crate::paper_pandoc::Sources::default());
     assert!(warnings.iter().any(|w| w.contains("merged")), "{warnings:?}");
+}
+
+/// Lists inside lists numbered as on screen: 1., 1. by default, (a)
+/// when the layout says `(1)(a)`; read back; pandoc's fancy markers.
+#[test]
+fn nested_lists_are_numbered_as_on_screen() {
+    let mut paper = deck_core::paper::markdown::from_markdown("1. Waves\n    1. Deep\n    2. Shallow\n").unwrap();
+    assert!(
+        paper.blocks.iter().any(|b| matches!(b.kind, BlockKind::ListItem { level: 1, ordered: true, .. })),
+        "{:?}",
+        paper.blocks
+    );
+    let tex = main_tex(&paper, &Sources::default()).0;
+    assert!(tex.contains("\\renewcommand{\\labelenumii}{\\arabic{enumii}.}"), "{tex}");
+    paper.layout.list_numbering = "(1)(a)(i)".into();
+    let tex = main_tex(&paper, &Sources::default()).0;
+    assert!(tex.contains("\\renewcommand{\\labelenumii}{(\\alph{enumii})}"), "{tex}");
+    assert_eq!(tex.matches("{\\labelenumii}").count(), 1, "{tex}");
+    let back = crate::paper_from_latex::read_latex(&tex, std::path::Path::new("/nowhere")).unwrap().paper;
+    assert_eq!(back.layout.list_numbering, "(1)(a)(i)");
+    let (md, warnings) = crate::paper_pandoc::markdown(&paper, &crate::paper_pandoc::Sources::default());
+    assert!(md.contains("(1) Waves") && md.contains("    (a) Deep") && md.contains("    (a) Shallow"), "{md}");
+    assert!(warnings.is_empty(), "{warnings:?}");
+    // Without nested lists: LaTeX's own labels.
+    let plain = deck_core::paper::markdown::from_markdown("1. Waves\n2. Tanks\n").unwrap();
+    assert!(!main_tex(&plain, &Sources::default()).0.contains("labelenum"));
 }
 
 /// A table ruled round its cells: rules between the columns, `\hline`

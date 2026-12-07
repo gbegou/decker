@@ -1027,6 +1027,20 @@ fn equation_numbers_go_left() {
     assert!(!crate::paper_from_docx::read_docx(&file).unwrap().paper.layout.equation_numbers_left);
 }
 
+/// Numbered lists numbered 1), a), i): Word's levels so; read back.
+#[test]
+fn lists_are_numbered_as_the_layout_says() {
+    let mut paper = deck_core::paper::markdown::from_markdown("1. Waves\n    1. Deep\n").unwrap();
+    paper.layout.list_numbering = "1)a)i)".into();
+    let (parts, _) = exported(&paper, "list-numbering");
+    let numbering = text(&parts, "word/numbering.xml");
+    assert!(numbering.contains("<w:numFmt w:val=\"lowerLetter\"/><w:lvlText w:val=\"%2)\"/>"), "{numbering}");
+    let (dir, _) = folders("docx-list-numbering-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    assert_eq!(crate::paper_from_docx::read_docx(&file).unwrap().paper.layout.list_numbering, "1)a)i)");
+}
+
 /// Lists that start at 4, again at 10, with a list inside: instances of
 /// Word's numbering of their own, read back as the same starts.
 #[test]

@@ -582,11 +582,22 @@ pub fn numbering(layout: &Layout, language: &str, ordered_lists: &[[u32; 6]]) ->
         );
     }
     out += "</w:abstractNum><w:abstractNum w:abstractNumId=\"2\"><w:multiLevelType w:val=\"hybridMultilevel\"/>";
+    // Numbered lists: each level's numeral and what is around it.
+    let (prefix, symbols, suffix) = layout.list_label_parts();
     for level in 0..6usize {
+        let format = match symbols.get(level).or(symbols.last()) {
+            Some('a') => "lowerLetter",
+            Some('A') => "upperLetter",
+            Some('i') => "lowerRoman",
+            Some('I') => "upperRoman",
+            _ => "decimal",
+        };
         let _ = write!(
             out,
-            "<w:lvl w:ilvl=\"{level}\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%{}.\"/><w:lvlJc w:val=\"left\"/>{}</w:lvl>",
+            "<w:lvl w:ilvl=\"{level}\"><w:start w:val=\"1\"/><w:numFmt w:val=\"{format}\"/><w:lvlText w:val=\"{}%{}{}\"/><w:lvlJc w:val=\"left\"/>{}</w:lvl>",
+            xml(&prefix),
             level + 1,
+            xml(&suffix),
             indent(level)
         );
     }

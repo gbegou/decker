@@ -571,6 +571,12 @@ fn option_size(option: &str) -> Option<f64> {
     value.trim().parse::<f64>().ok().filter(|v| *v > 0.0 && value.chars().all(|c| c.is_ascii_digit() || c == '.'))
 }
 
+/// Whether a class is one decker sets the layout of (`article`, KOMA…),
+/// not a journal's.
+pub(crate) fn is_standard_class(name: &str) -> bool {
+    family(name.trim()).is_some()
+}
+
 /// Whether a class puts the title on a page of its own by default.
 fn titled_class(class: &str) -> bool {
     matches!(class, "report" | "book" | "extreport" | "extbook" | "scrreprt" | "scrbook" | "scrreport")
@@ -736,6 +742,9 @@ pub fn to_latex(layout: &Layout) -> String {
     out += &heading_setup(layout, family, size, baseline(size) * stretch.max(0.1));
     if layout.heading_numbers {
         out += &numbering_setup(layout, family, layout.chapters && has_chapters(class_name));
+    }
+    if layout.list_numbering.trim() != "1." {
+        out += &enumerate_labels(layout);
     }
 
     out += &running_setup(layout);
@@ -1067,6 +1076,24 @@ fn numbering_setup(layout: &Layout, family: Family, chapters: bool) -> String {
                 "\\makeatletter\n\\renewcommand\\@seccntformat[1]{\\csname the#1\\endcsname.\\quad}\n\\makeatother\n"
             }
         };
+    }
+    out
+}
+
+/// The labels of numbered lists at their four depths, as the layout
+/// numbers them (`\labelenumii` is `(\alph{enumii})` for `(1)(a)`).
+pub(crate) fn enumerate_labels(layout: &Layout) -> String {
+    let (prefix, symbols, suffix) = layout.list_label_parts();
+    let escape = |text: &str| text.replace('\\', "").replace(['{', '}'], "");
+    let mut out = String::from("% Numbered lists.\n");
+    for (depth, counter) in ["i", "ii", "iii", "iv"].iter().enumerate() {
+        let symbol = symbols.get(depth).or(symbols.last()).copied().unwrap_or('1');
+        out += &format!(
+            "\\renewcommand{{\\labelenum{counter}}}{{{}\\{}{{enum{counter}}}{}}}\n",
+            escape(&prefix),
+            counter_style(symbol),
+            escape(&suffix)
+        );
     }
     out
 }
@@ -1682,6 +1709,9 @@ struct Importer<'a> {
     numbered: Vec<(String, String)>,
     /// A dot after the numbers of headings.
     numbering_dot: bool,
+    /// The labels of numbered lists redefined at each depth: what is
+    /// before the numeral, its symbol, what is after.
+    list_labels: Vec<Option<(String, char, String)>>,
     page_numbers: bool,
     line_numbers: bool,
     figure_name: String,
@@ -1702,6 +1732,19 @@ struct Importer<'a> {
 }
 
 impl<'a> Importer<'a> {
+    /// The numbering pattern of numbered lists, from their labels
+    /// redefined: the symbols of the depths, around them what the first
+    /// has.
+    fn list_numbering(&self) -> String {
+        let Some(Some((prefix, _, suffix))) = self.list_labels.first() else { return "1.".into() };
+        // LaTeX's own labels where they are not redefined.
+        let defaults = ['1', 'a', 'i', 'A'];
+        let symbols: Vec<char> = (0..3)
+            .map(|i| self.list_labels.get(i).cloned().flatten().map_or(defaults[i], |(_, symbol, _)| symbol))
+            .collect();
+        Layout::list_pattern(prefix, &symbols, suffix)
+    }
+
     /// The numbering pattern of the headings, from the counters redefined:
     /// `I.A.1` from `\Roman{section}`, `\Alph{subsection}`…
     fn heading_numbering(&self) -> String {
@@ -1769,6 +1812,7 @@ impl<'a> Importer<'a> {
             heading_numbers: true,
             numbered: Vec::new(),
             numbering_dot: false,
+            list_labels: Vec::new(),
             page_numbers: true,
             line_numbers: false,
             figure_name: String::new(),
@@ -2369,6 +2413,30 @@ impl<'a> Importer<'a> {
                 self.numbered.push((target.trim_start_matches("the").to_string(), body.to_string()));
             }
             "@seccntformat" | "autodot" => self.numbering_dot = body.contains('.'),
+            "labelenumi" | "labelenumii" | "labelenumiii" | "labelenumiv" => {
+                let body = unbrace(body);
+                // `(\alph{enumii})`: what is around the numeral, and its style.
+                if let Some(at) = body.find('\\') {
+                    let after = body[at..].find('}').map_or(body.len(), |i| at + i + 1);
+                    let symbol = match &body[at + 1..body[at..].find('{').map_or(at + 1, |i| at + i)] {
+                        "alph" => 'a',
+                        "Alph" => 'A',
+                        "roman" => 'i',
+                        "Roman" => 'I',
+                        _ => '1',
+                    };
+                    let i = match target {
+                        "labelenumi" => 0,
+                        "labelenumii" => 1,
+                        "labelenumiii" => 2,
+                        _ => 3,
+                    };
+                    if self.list_labels.len() <= i {
+                        self.list_labels.resize(i + 1, None);
+                    }
+                    self.list_labels[i] = Some((body[..at].to_string(), symbol, body[after..].to_string()));
+                }
+            }
             "thetable" => {
                 self.roman_tables = body.contains("\\Roman");
                 self.figures_by_section |= body.contains("\\thesection") || body.contains("\\thechapter");
@@ -2931,6 +2999,7 @@ impl<'a> Importer<'a> {
             footer = Running::default();
             page_numbers = true;
         }
+        let list_numbering = self.list_numbering();
         let layout = Layout {
             name,
             width: round(width, 2),
@@ -2959,6 +3028,7 @@ impl<'a> Importer<'a> {
             watermark: self.watermark.clone().unwrap_or_default(),
             title_page: self.title_page,
             equation_numbers_left: self.equations_left,
+            list_numbering,
             header: self.header,
             footer,
             heading_above: markers.heading_above.unwrap_or(defaults.heading_above),

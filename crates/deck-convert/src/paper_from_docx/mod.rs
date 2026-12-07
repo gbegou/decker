@@ -209,8 +209,10 @@ struct Reader<'p> {
     numbering: HashMap<String, HashMap<u8, String>>,
     /// The number each level of a numbering starts at, where not 1.
     numbering_starts: HashMap<String, HashMap<u8, u32>>,
-    /// The text of the first level of each numbering (`%1.`).
-    numbering_texts: HashMap<String, String>,
+    /// The text of each level of each numbering (`%1.`).
+    numbering_texts: HashMap<String, HashMap<u8, String>>,
+    /// The numbering of the first numbered list.
+    list_numbering: Option<String>,
     /// The numbering of the first numbered heading.
     heading_numbering: Option<String>,
     /// Whether a numbered equation was read (its side is the layout's).
@@ -287,6 +289,7 @@ impl<'p> Reader<'p> {
             numbering: HashMap::new(),
             numbering_starts: HashMap::new(),
             numbering_texts: HashMap::new(),
+            list_numbering: None,
             heading_numbering: None,
             equation_side_seen: false,
             list_counts: HashMap::new(),
@@ -416,7 +419,7 @@ impl<'p> Reader<'p> {
         let Ok(doc) = Document::parse(&xml) else { return };
         let mut abstracts: HashMap<String, HashMap<u8, String>> = HashMap::new();
         let mut abstract_starts: HashMap<String, HashMap<u8, u32>> = HashMap::new();
-        let mut abstract_texts: HashMap<String, String> = HashMap::new();
+        let mut abstract_texts: HashMap<String, HashMap<u8, String>> = HashMap::new();
         let starts_of = |parent: roxmltree::Node, tag: &str, value: &str| -> HashMap<u8, u32> {
             parent
                 .children()
@@ -431,10 +434,16 @@ impl<'p> Reader<'p> {
         for a in doc.root_element().children().filter(|n| n.has_tag_name((NS_W, "abstractNum"))) {
             let Some(id) = attr(a, "abstractNumId") else { continue };
             abstract_starts.insert(id.to_string(), starts_of(a, "lvl", "start"));
-            let first = a.children().find(|n| n.has_tag_name((NS_W, "lvl")) && attr(*n, "ilvl") == Some("0"));
-            if let Some(text) = first.and_then(|l| child(l, "lvlText")).and_then(|t| attr(t, "val")) {
-                abstract_texts.insert(id.to_string(), text.to_string());
-            }
+            let texts: HashMap<u8, String> = a
+                .children()
+                .filter(|n| n.has_tag_name((NS_W, "lvl")))
+                .filter_map(|l| {
+                    let level = attr(l, "ilvl")?.parse().ok()?;
+                    let text = child(l, "lvlText").and_then(|t| attr(t, "val"))?;
+                    Some((level, text.to_string()))
+                })
+                .collect();
+            abstract_texts.insert(id.to_string(), texts);
             let levels = a
                 .children()
                 .filter(|n| n.has_tag_name((NS_W, "lvl")))
@@ -834,6 +843,9 @@ impl<'p> Reader<'p> {
             match numbering.as_ref().and_then(|n| self.format(n).map(|f| (f.to_string(), n.1))) {
                 Some((format, level)) if format != "none" => {
                     let ordered = format != "bullet";
+                    if ordered && self.list_numbering.is_none() {
+                        self.list_numbering = numbering.as_ref().map(|n| n.0.clone());
+                    }
                     // Its number in Word: the start of its level the first
                     // time, then one more; the levels inside start again.
                     let start = numbering.as_ref().filter(|_| ordered).map(|(id, _)| {
@@ -1963,6 +1975,22 @@ impl<'p> Reader<'p> {
     // ----- the end -----
 
     fn finish(&mut self) {
+        // How numbered lists are numbered: the first one's levels.
+        if let Some(id) = self.list_numbering.clone() {
+            let levels = self.numbering.get(&id).cloned().unwrap_or_default();
+            let symbols: Vec<char> = (0..3u8)
+                .map(|level| match levels.get(&level).map(String::as_str) {
+                    Some("lowerLetter") => 'a',
+                    Some("upperLetter") => 'A',
+                    Some("lowerRoman") => 'i',
+                    Some("upperRoman") => 'I',
+                    _ => '1',
+                })
+                .collect();
+            let first = self.numbering_texts.get(&id).and_then(|t| t.get(&0)).cloned().unwrap_or_else(|| "%1.".into());
+            let (prefix, suffix) = first.split_once("%1").unwrap_or(("", "."));
+            self.paper.layout.list_numbering = deck_core::paper::Layout::list_pattern(prefix, &symbols, suffix);
+        }
         // How the headings are numbered: the numerals of Word's levels.
         if let Some(levels) = self.heading_numbering.as_ref().and_then(|id| self.numbering.get(id)) {
             let symbol = |level: u8| match levels.get(&level).map(String::as_str) {
@@ -1981,7 +2009,7 @@ impl<'p> Reader<'p> {
                 format!("{}.{}.{}", symbols[0], symbols[1], symbols[2])
             };
             let first = self.heading_numbering.as_ref().and_then(|id| self.numbering_texts.get(id));
-            if first.is_some_and(|t| t.trim_end().ends_with('.')) {
+            if first.and_then(|t| t.get(&0)).is_some_and(|t| t.trim_end().ends_with('.')) {
                 pattern.push('.');
             }
             self.paper.layout.heading_numbering = pattern;

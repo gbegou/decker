@@ -1977,7 +1977,7 @@
       </div>
       <div class="row">
         <label>Columns
-          <select value={String(l.columns)} onchange={(e) => setLayout({ columns: Number(e.currentTarget.value) })}>
+          <select style="min-width: 6em" value={String(l.columns)} onchange={(e) => setLayout({ columns: Number(e.currentTarget.value) })}>
             <option value="1">One</option><option value="2">Two</option><option value="3">Three</option>
           </select>
         </label>
@@ -1995,7 +1995,15 @@
         <label title="The indent of a paragraph's first line, in points (0: the paragraphs are spaced instead)">Indent (pt)<input type="number" step="0.5" min="0" value={l.indent} onchange={(e) => setLayout({ indent: Number(e.currentTarget.value) })} /></label>
         <label title="The space between two paragraphs, as a multiple of the text size; empty: the usual one">Spacing<input type="number" step="0.1" min="0" placeholder="usual" aria-label="Paragraph spacing" value={l.par_spacing ?? ""} onchange={(e) => setLayout({ par_spacing: e.currentTarget.value === "" ? null : Number(e.currentTarget.value) })} /></label>
       </div>
-      <label class="check"><input type="checkbox" checked={l.justify} onchange={(e) => setLayout({ justify: e.currentTarget.checked })} />Justified</label>
+      <div class="row">
+        <label class="check"><input type="checkbox" checked={l.justify} onchange={(e) => setLayout({ justify: e.currentTarget.checked })} />Justified</label>
+        <label title="How numbered lists are numbered, level by level, as Typst writes it">Numbered lists
+          <select aria-label="List numbering" value={l.list_numbering ?? "1."} onchange={(e) => setLayout({ list_numbering: e.currentTarget.value })}>
+            {#each [["1.", "1. 1. 1."], ["1.a.i.", "1. a. i."], ["1)a)i)", "1) a) i)"], ["(1)(a)(i)", "(1) (a) (i)"], ["A.1.a.", "A. 1. a."]] as [pattern, shown]}<option value={pattern}>{shown}</option>{/each}
+            {#if l.list_numbering && !["1.", "1.a.i.", "1)a)i)", "(1)(a)(i)", "A.1.a."].includes(l.list_numbering)}<option value={l.list_numbering}>{l.list_numbering}</option>{/if}
+          </select>
+        </label>
+      </div>
       <h3>Headings</h3>
       <label>Font<input placeholder="The text's" aria-label="Heading font" value={l.heading_font ?? ""} onchange={(e) => setLayout({ heading_font: e.currentTarget.value.trim() || null })} /></label>
       <div class="row">

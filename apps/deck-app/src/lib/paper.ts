@@ -130,6 +130,8 @@ export interface Layout {
   title_page?: boolean;
   table_grid?: boolean;
   equation_numbers_left?: boolean;
+  /** A Typst numbering pattern for numbered lists: "1.", "1.a.i.", "1)a)i)", "(1)(a)(i)". */
+  list_numbering?: string;
   /** The standard the PDF conforms to (`a-2b`); empty for none. */
   pdf_standard?: string;
   typst_template?: string | null;

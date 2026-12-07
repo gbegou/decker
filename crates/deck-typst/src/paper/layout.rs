@@ -289,6 +289,9 @@ fn rules(l: &Layout) -> Vec<String> {
     if l.equation_numbers_left {
         out.push("set math.equation(number-align: left)".into());
     }
+    if l.list_numbering.trim() != "1." && !l.list_numbering.trim().is_empty() {
+        out.push(format!("set enum(numbering: {})", typst_string(l.list_numbering.trim())));
+    }
     // The counters numbered within sections start again at each.
     let mut reset = vec![];
     if l.equations_by_section {
@@ -872,6 +875,14 @@ impl<'a> Reader<'a> {
                 }
             }
             "columns" => self.columns(s.args()),
+            "enum" => {
+                for (key, e) in named {
+                    match (key.as_str(), self.eval(e, 0)) {
+                        ("numbering", Value::Str(pattern)) => self.l.list_numbering = pattern.to_string(),
+                        _ => self.foreign("set enum", &key),
+                    }
+                }
+            }
             "math.equation" => {
                 for (key, e) in named {
                     match key.as_str() {
@@ -1567,7 +1578,8 @@ $ e = m c^2 $
             endnotes: false,
             title_page: false,
             table_grid: false,
-            equation_numbers_left: false,
+            equation_numbers_left: true,
+            list_numbering: "(1)(a)(i)".into(),
         });
         all.push(Layout {
             name: "Varied: plain".into(),
@@ -1757,7 +1769,7 @@ $ e = m c^2 $
 
         let has = |part: &str| notes.iter().any(|n| n.contains(part));
         assert!(has("show heading") && has("function"), "{notes:?}");
-        assert!(has("`set enum(…)`"), "{notes:?}");
+        assert_eq!(l.list_numbering, "1)a)i)");
         assert!(has("`set text`: `spacing`"), "{notes:?}");
         assert!(has("show raw"), "{notes:?}");
         assert!(has("show figure.where(kind: table)"), "{notes:?}");

@@ -430,6 +430,18 @@ impl Writer<'_> {
             out.push('\n');
         }
 
+        // Numbered lists inside numbered lists: numbered as on screen
+        // (1., 1., 1. unless the layout says otherwise), not (a), i.
+        let nested = self
+            .paper
+            .blocks
+            .iter()
+            .any(|b| matches!(b.kind, BlockKind::ListItem { ordered: true, level, .. } if level > 0));
+        let standard = layout.latex_class.as_ref().is_none_or(|c| crate::latex_layout::is_standard_class(&c.name));
+        if nested && standard && !out.contains("\\labelenumii") {
+            out += &crate::latex_layout::enumerate_labels(layout);
+        }
+
         let has = |kind: fn(&BlockKind) -> bool| self.paper.blocks.iter().any(|b| kind(&b.kind));
         let mut packages = vec![Package::new("amsmath"), Package::new("amssymb")];
         packages.extend(self.math_packages.iter().map(|name| Package::new(name)));
