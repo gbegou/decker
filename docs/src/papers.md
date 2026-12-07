@@ -461,7 +461,10 @@ document, as the LaTeX and Word imports do; from the command line,
 - **The metadata** between `---` lines: the title, the authors (names, or maps with
   `name`, `email`, `corresponding` and `affiliation`, one or a list), the date, the abstract, keywords, the language, `bibliography`, and pandoc-crossref's
   `numbersections`, `figPrefix`, `tblPrefix`, `tblLabels` and `chapters` (numbering within sections),
-  and a `documentclass` with chapters (`report`, `book`, `memoir`…) for chapters.
+  and a `documentclass` with chapters (`report`, `book`, `memoir`…) for chapters;
+  the page from pandoc's LaTeX variables (`papersize`, `fontsize`, `geometry`,
+  `classoption`, `linestretch`, `mainfont`, `indent`) and the LaTeX of `header-includes`
+  (a watermark, list labels…), read as the preamble pandoc writes for them.
 - **The blocks**: headings (`#` and underlined), paragraphs, lists, quotes, code blocks,
   pipe tables with their caption (`Table: …` or `: …`), pictures alone in their paragraph
   as figures (`![caption](tank.png){#fig:tank width=60%}`), and figures of several pictures
@@ -874,7 +877,7 @@ center = "{page} / {pages}"
 | `endnotes` | The notes are endnotes, printed under *Notes* after the text: **Endnotes instead of footnotes** in the Layout tab |
 | `two_sided` | Printed on both sides and bound: the left and right margins become the inner and outer ones, swapping on left-hand pages; the running head and foot are mirrored there (left and right swapped); chapters start on a right-hand page. `inside`/`outside` margins in Typst, `twoside` (with `openright` for chapters) and `inner`/`outer` geometry in LaTeX, mirrored margins and even-page headers in Word; read back from all three. **Two-sided, for binding** in the Layout tab |
 | `title_page` | The title, the authors, their affiliations and the date alone on the first page, centred, without a running head or a number; the abstract and the text start on the next page, page 1, as theses and reports have it. A page of its own in Typst, the `titlepage` class option in LaTeX (`notitlepage` for `report` and `book`, which have one by default, so a report read without it has one), a section centred on its page in Word (LibreOffice 24 sets it at the top of its page); read back from all three. **Title on a page of its own** in the Layout tab |
-| `watermark` | A word printed faintly across every page, the title page too (`DRAFT`, `CONFIDENTIAL`): the page's `background` in Typst, the draftwatermark package in LaTeX, Word's own watermark (WordArt in the header); read back from all three. Pandoc's templates print none, and the export says so. **Watermark** in the Layout tab |
+| `watermark` | A word printed faintly across every page, the title page too (`DRAFT`, `CONFIDENTIAL`): the page's `background` in Typst, the draftwatermark package in LaTeX, Word's own watermark (WordArt in the header); read back from all three. For pandoc it is LaTeX in `header-includes`, which its other formats leave out, as the export says. **Watermark** in the Layout tab |
 | `[layout.latex_class]` (`name`, `options`, `preamble`) | The LaTeX class the layout stands for |
 
 Fonts are the ones bundled with decker (see [Text](text.md#fonts)) and those of the
@@ -896,7 +899,13 @@ writes a folder of standard [pandoc](https://pandoc.org) Markdown instead:
 - the pictures, and the drawings and Typst figures drawn as SVG; a figure of panels is a
   div of pictures followed by its caption, as pandoc-crossref reads subfigures;
 - the bibliography, named in the metadata for `--citeproc`, with the CSL file of the citation
-  style when it is one of the document's (`csl:`; the import reads it back).
+  style when it is one of the document's (`csl:`; the import reads it back);
+- **the page** as the variables of pandoc's LaTeX template: `papersize`, `fontsize`,
+  `geometry` (the margins, and `inner`/`outer` when two-sided), `classoption`
+  (`twoside`, `twocolumn`, `leqno`, `titlepage`…), `linestretch`, `mainfont` and `indent`,
+  with the watermark and the numbering of headings and lists as raw LaTeX in
+  `header-includes`; `pandoc -s -o paper.pdf` prints the pages decker does. A journal's
+  class has its own page, and none of these are written for it.
 
 Acronyms are written long (short) the first time and short after; character styles become
 `**bold**`, `*italic*`, `~~struck~~`, `^super^`, `~sub~`, `[underlined]{.underline}` and

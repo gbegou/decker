@@ -57,7 +57,36 @@ pub fn read_pandoc(source: &str, dir: &Path) -> Result<LatexImport, String> {
     let mut import = read_latex(&tex, dir)?;
     // The layout is decker's, not that of the LaTeX the text went through.
     import.warnings.retain(|w| !w.starts_with("layout:"));
-    let mut layout = Layout { heading_numbers: false, ..Layout::default() };
+    let class = meta.get("documentclass").map(|v| v.text().trim().to_string()).unwrap_or_default();
+    // The page, the size and the class's options pandoc's template takes:
+    // read as the preamble it writes for them.
+    let page_keys = ["papersize", "fontsize", "geometry", "classoption", "linestretch", "mainfont", "indent"];
+    let mut layout = if page_keys.iter().any(|k| meta.contains_key(*k)) {
+        let get = |key: &str| -> Vec<String> {
+            let values = match meta.get(key) {
+                None => vec![],
+                Some(value @ Yaml::List(_)) => value.list(),
+                Some(value) => vec![value.text().trim().to_string()],
+            };
+            if key != "header-includes" {
+                return values;
+            }
+            // Raw LaTeX, in fences or not.
+            values
+                .iter()
+                .flat_map(|v| v.lines().map(|l| l.trim().to_string()).collect::<Vec<_>>())
+                .filter(|l| !l.is_empty() && !l.starts_with("```"))
+                .collect()
+        };
+        let mut preamble = crate::latex_layout::pandoc_preamble(&class, &get);
+        preamble += "\\begin{document}\n";
+        match crate::latex_layout::from_latex(&preamble) {
+            Ok((layout, _)) => Layout { name: Layout::default().name, heading_numbers: false, ..layout },
+            Err(_) => Layout { heading_numbers: false, ..Layout::default() },
+        }
+    } else {
+        Layout { heading_numbers: false, ..Layout::default() }
+    };
     if let Some(v) = meta.get("numbersections") {
         layout.heading_numbers = v.text().trim() == "true";
     }
@@ -72,7 +101,6 @@ pub fn read_pandoc(source: &str, dir: &Path) -> Result<LatexImport, String> {
         layout.equations_by_section = true;
         layout.figures_by_section = true;
     }
-    let class = meta.get("documentclass").map(|v| v.text().trim().to_string()).unwrap_or_default();
     if crate::latex_layout::has_chapters(&class) {
         crate::latex_layout::with_chapters(&mut layout);
     }
@@ -302,7 +330,10 @@ fn yaml_list(lines: &[&str], at: &mut usize, indent: usize) -> Yaml {
         let item = line.trim_start()[1..].trim_start();
         *at += 1;
         let inner = indent + 2;
-        if let Some((key, value)) = item.split_once(':').filter(|(k, _)| !k.contains(['"', '\'', '[', '{'])) {
+        if item.starts_with('|') || item.starts_with('>') {
+            // A block of text: `- |` and the lines under it.
+            items.push(yaml_value(item, lines, at, indent));
+        } else if let Some((key, value)) = item.split_once(':').filter(|(k, _)| !k.contains(['"', '\'', '[', '{'])) {
             // A mapping, its first key on the dash's line.
             let mut fields = vec![(key.trim().to_string(), yaml_value(value.trim(), lines, at, inner))];
             if let Yaml::Map(more) = yaml_map(lines, at, inner) {

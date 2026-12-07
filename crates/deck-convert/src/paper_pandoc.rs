@@ -136,10 +136,13 @@ pub fn markdown(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
     if paper.layout.equation_numbers_left
         && paper.blocks.iter().any(|b| matches!(b.kind, BlockKind::Equation { numbered: true, .. }))
     {
-        writer.warn_once("leqno", "the equation numbers are where pandoc's writers put them (`classoption: leqno` puts them at the left in LaTeX)");
+        writer.warn_once("leqno", "the equation numbers are at the left in LaTeX (`classoption: leqno`), where pandoc's other writers put them elsewhere");
     }
     if !paper.layout.watermark.trim().is_empty() {
-        writer.warn_once("watermark", "the watermark is the layout's: pandoc's own templates print none");
+        writer.warn_once(
+            "watermark",
+            "the watermark is printed by LaTeX (`header-includes`): pandoc's other formats print none",
+        );
     }
     (out, writer.warnings)
 }
@@ -255,6 +258,33 @@ impl Writer<'_> {
             let class = self.paper.layout.latex_class.as_ref().map(|c| c.name.as_str()).unwrap_or("");
             let class = if crate::latex_layout::has_chapters(class) { class } else { "report" };
             let _ = writeln!(out, "documentclass: {class}");
+        }
+        // The page, the size, the spacing and the class's options, as
+        // pandoc's LaTeX template takes them.
+        for (key, values) in crate::latex_layout::pandoc_variables(&self.paper.layout) {
+            match (key, values.as_slice()) {
+                ("header-includes", lines) => {
+                    let _ = writeln!(out, "header-includes:\n  - |\n    ```{{=latex}}");
+                    for line in lines {
+                        let _ = writeln!(out, "    {line}");
+                    }
+                    out += "    ```\n";
+                }
+                ("geometry" | "classoption", values) => {
+                    let _ = writeln!(out, "{key}:");
+                    for value in values {
+                        let _ = writeln!(out, "  - {}", yaml_string(value));
+                    }
+                }
+                (_, [value]) => {
+                    let _ = writeln!(out, "{key}: {}", yaml_string(value));
+                }
+                _ => {}
+            }
+        }
+        if let Some(font) = self.paper.layout.font.as_deref().map(str::trim).filter(|f| !f.is_empty()) {
+            // For xelatex and lualatex (`--pdf-engine`).
+            let _ = writeln!(out, "mainfont: {}", yaml_string(font));
         }
         if self.paper.main_matter_start().is_some() {
             self.warn_once(

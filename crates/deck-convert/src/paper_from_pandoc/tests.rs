@@ -354,3 +354,65 @@ fn list_starts(paper: &Paper) -> Vec<Option<u32>> {
         })
         .collect()
 }
+
+/// The page, the size, the spacing and the class's options go to pandoc
+/// as its LaTeX template takes them, which compiles, and come back.
+#[test]
+fn the_layout_goes_to_pandoc_and_comes_back() {
+    let mut paper = crate::paper_latex::tests::quotations();
+    let layout = &mut paper.layout;
+    layout.size = 12.0;
+    layout.margins.left = 90.0;
+    layout.margins.right = 60.0;
+    layout.two_sided = true;
+    layout.columns = 2;
+    layout.equation_numbers_left = true;
+    layout.indent = 15.0;
+    layout.watermark = "DRAFT".into();
+    layout.heading_numbering = "I.A.1".into();
+    layout.list_numbering = "(1)(a)(i)".into();
+    let (md, _) = markdown(&paper, &Sources::default());
+    for part in [
+        "fontsize: \"12pt\"",
+        "papersize: \"a4\"",
+        "  - \"twoside\"",
+        "  - \"leqno\"",
+        "  - \"twocolumn\"",
+        "  - \"inner=90bp\"",
+        "indent: \"true\"",
+        "\\SetWatermarkText{DRAFT}",
+    ] {
+        assert!(md.contains(part), "{part}:\n{md}");
+    }
+    let dir = folder("layout");
+    let back = read_pandoc(&md, &dir).unwrap().paper.layout;
+    assert_eq!((back.size, back.columns, back.two_sided, back.equation_numbers_left), (12.0, 2, true, true));
+    assert_eq!((back.margins.left, back.margins.right), (90.0, 60.0));
+    assert_eq!(back.watermark, "DRAFT");
+    assert_eq!((back.heading_numbering.as_str(), back.list_numbering.as_str()), ("I.A.1", "(1)(a)(i)"));
+    assert!(back.indent > 0.0);
+    // pandoc writes it as LaTeX that pdfLaTeX compiles.
+    let found = |program: &str| std::process::Command::new(program).arg("--version").output().is_ok();
+    if found("pandoc") && found("pdflatex") {
+        std::fs::write(dir.join("paper.md"), &md).unwrap();
+        let run = std::process::Command::new("pandoc")
+            .args(["-s", "paper.md", "-o", "paper.tex"])
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+        let tex = std::fs::read_to_string(dir.join("paper.tex")).unwrap();
+        assert!(tex.contains("inner=90bp") && tex.contains("twoside"), "{tex}");
+        let run = std::process::Command::new("pdflatex")
+            .args(["-interaction=nonstopmode", "-halt-on-error", "paper.tex"])
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stdout));
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    // A layout of a journal's class: nothing of the page.
+    let mut journal = crate::paper_latex::tests::quotations();
+    journal.layout = deck_core::paper::presets().into_iter().find(|l| l.name == "JFM").unwrap();
+    assert!(!markdown(&journal, &Sources::default()).0.contains("geometry"));
+}

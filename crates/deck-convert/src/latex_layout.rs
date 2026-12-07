@@ -571,6 +571,109 @@ fn option_size(option: &str) -> Option<f64> {
     value.trim().parse::<f64>().ok().filter(|v| *v > 0.0 && value.chars().all(|c| c.is_ascii_digit() || c == '.'))
 }
 
+/// What pandoc's LaTeX template takes of a layout, as decker's own
+/// preamble sets it: `fontsize`, `papersize`, `classoption`, `geometry`,
+/// `linestretch`, `indent`, `header-includes` (the watermark), each with
+/// its values. Nothing for a journal's class, which sets them itself.
+pub(crate) fn pandoc_variables(layout: &Layout) -> Vec<(&'static str, Vec<String>)> {
+    if layout.latex_class.as_ref().is_some_and(|c| !c.name.trim().is_empty() && family(c.name.trim()).is_none()) {
+        return vec![];
+    }
+    let tex = to_latex(layout);
+    let mut out: Vec<(&'static str, Vec<String>)> = vec![];
+    let argument = |command: &str| -> Option<String> {
+        let at = tex.find(command)? + command.len();
+        let rest = tex[at..].strip_prefix('[')?;
+        let end = rest.find(']')?;
+        Some(rest[..end].to_string())
+    };
+    if let Some(options) = argument("\\documentclass") {
+        let mut class_options = vec![];
+        for option in split_top(&options, ',') {
+            let option = option.trim().to_string();
+            if option_size(&option).is_some() && !option.contains('=') {
+                out.push(("fontsize", vec![option]));
+            } else if let Some(paper) =
+                option.strip_suffix("paper").filter(|p| paper_size(&format!("{p}paper")).is_some())
+            {
+                out.push(("papersize", vec![paper.to_string()]));
+            } else if !option.is_empty() {
+                class_options.push(option);
+            }
+        }
+        if !class_options.is_empty() {
+            out.push(("classoption", class_options));
+        }
+    }
+    if let Some(geometry) = tex.find("]{geometry}").and_then(|end| {
+        let start = tex[..end].rfind("\\usepackage[")? + "\\usepackage[".len();
+        Some(tex[start..end].to_string())
+    }) {
+        out.push(("geometry", split_top(&geometry, ',').into_iter().map(|g| g.trim().to_string()).collect()));
+    }
+    if let Some(stretch) = tex.find("\\linespread{").map(|at| &tex[at + "\\linespread{".len()..]) {
+        if let Some(end) = stretch.find('}') {
+            out.push(("linestretch", vec![stretch[..end].to_string()]));
+        }
+    }
+    if layout.indent > 0.0 {
+        out.push(("indent", vec!["true".into()]));
+    }
+    let mut includes: Vec<String> = vec![];
+    if !layout.watermark.trim().is_empty() {
+        includes.extend([
+            "\\usepackage{draftwatermark}".into(),
+            format!("\\SetWatermarkText{{{}}}", running_latex(layout.watermark.trim())),
+            "\\SetWatermarkScale{1}".into(),
+            "\\SetWatermarkLightness{0.88}".into(),
+        ]);
+    }
+    // The numbering of headings and lists, as decker's preamble writes it.
+    let class = layout.latex_class.as_ref().map(|c| c.name.trim()).filter(|c| !c.is_empty()).unwrap_or("article");
+    let chapters = layout.chapters && has_chapters(class);
+    let mut numbering = String::new();
+    if layout.heading_numbers {
+        numbering += &numbering_setup(layout, family(class).unwrap_or(Family::Standard), chapters);
+    }
+    if layout.list_numbering.trim() != "1." {
+        numbering += &enumerate_labels(layout);
+    }
+    includes.extend(numbering.lines().map(str::to_string));
+    if !includes.is_empty() {
+        out.push(("header-includes", includes));
+    }
+    out
+}
+
+/// The LaTeX preamble pandoc's template writes for these variables (see
+/// [`pandoc_variables`]), to be read as a layout.
+pub(crate) fn pandoc_preamble(class: &str, get: &dyn Fn(&str) -> Vec<String>) -> String {
+    let mut options: Vec<String> = get("fontsize");
+    options.extend(get("papersize").into_iter().map(|p| format!("{}paper", p.trim_end_matches("paper"))));
+    options.extend(get("classoption"));
+    let class = if class.trim().is_empty() { "article" } else { class.trim() };
+    let mut out = document_class(class, &options);
+    let geometry = get("geometry");
+    if !geometry.is_empty() {
+        out += &format!("\\usepackage[{}]{{geometry}}\n", geometry.join(","));
+    }
+    if let Some(stretch) = get("linestretch").first() {
+        out += &format!("\\linespread{{{}}}\n", stretch.trim());
+    }
+    if let Some(font) = get("mainfont").first() {
+        out += &format!("\\usepackage{{fontspec}}\n\\setmainfont{{{}}}\n", font.trim());
+    }
+    // pandoc spaces paragraphs unless told to indent them.
+    if get("indent").first().is_none_or(|i| i.trim() != "true") {
+        out += "\\setlength{\\parindent}{0pt}\n\\setlength{\\parskip}{6pt plus 2pt minus 1pt}\n";
+    }
+    for line in get("header-includes") {
+        out += &line;
+        out.push('\n');
+    }
+    out
+}
+
 /// Whether a class is one decker sets the layout of (`article`, KOMA…),
 /// not a journal's.
 pub(crate) fn is_standard_class(name: &str) -> bool {
