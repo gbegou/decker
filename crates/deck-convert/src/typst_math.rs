@@ -86,6 +86,35 @@ enum Arity {
 
 type Notations<'a> = &'a dyn Fn(&str) -> Option<Arity>;
 
+/// The names of Typst math that neither Typst nor the notations know,
+/// all of them (where [`convert`] stops at its first error). `None` when
+/// the math does not parse.
+pub(crate) fn unknown_names(source: &str, notation: &dyn Fn(&str) -> Option<usize>) -> Option<Vec<String>> {
+    fn walk(node: &typst_syntax::SyntaxNode, known: &dyn Fn(&str) -> bool, out: &mut Vec<String>) {
+        match node.kind() {
+            SyntaxKind::MathIdent | SyntaxKind::FieldAccess => {
+                let name = node.clone().into_text().to_string();
+                let name = name.trim();
+                if !known(name) && !out.iter().any(|n| n == name) {
+                    out.push(name.to_string());
+                }
+            }
+            SyntaxKind::Str => {}
+            _ => node.children().for_each(|child| walk(child, known, out)),
+        }
+    }
+    let root = typst_syntax::parse_math(source);
+    if !root.errors().is_empty() {
+        return None;
+    }
+    let known = |name: &str| {
+        notation(name).is_some() || builtin(name).is_some() || resolve(name).is_some() || FUNCTIONS.contains(&name)
+    };
+    let mut out = vec![];
+    walk(&root, &known, &mut out);
+    Some(out)
+}
+
 fn run(source: &str, notation: Notations) -> Result<Converted, String> {
     let root = typst_syntax::parse_math(source);
     if let Some(error) = root.errors().first() {
@@ -1910,6 +1939,14 @@ mod tests {
         assert_eq!(latex("re + 1").unwrap_err(), "the notation re takes 1 argument(s)");
         // Without their number, every argument is a group.
         assert_eq!(to_latex_with("velocity(x, t)", &|name| name == "velocity").unwrap(), "\\velocity{x}{t}");
+    }
+
+    #[test]
+    fn unknown_names_are_all_found() {
+        let names = unknown_names("(x thin smash vrule h . 8 ht 1)_(thin x) + arrow.r + f(y) + \"zz\"", &|n| {
+            (n == "f").then_some(1)
+        });
+        assert_eq!(names, Some(vec!["vrule".to_string(), "ht".to_string()]));
     }
 
     #[test]

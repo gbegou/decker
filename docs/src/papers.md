@@ -356,11 +356,14 @@ deck-convert paper-import article.tex -o article/
   `\middle|`, quotes of the text in a formula, and `\varpropto`, `\mathds`, `\mathbbm`,
   `\dag`; `\xrightarrow{…}`, the physics package's `\comm` and `\acomm`, and siunitx's
   `\SI`, `\si` and `\unit` inside a formula (`\SI{3}{\meter\per\second}` is 3 m/s).
+  `\mathopen`, `\mathrel` and their kin, `\thinspace` and the named spaces, `\color{…}`
+  and `\mathchoice` (its first choice) are read as well.
 - **Your commands**: a command used in formulas (`\newcommand{\Rey}{\mathit{Re}}`,
   `\newcommand{\pd}[2]{…}`) becomes a [notation](notations.md) of the document, and the
   formulas go on using its name (`Rey`, `pd(u, t)`): the LaTeX export writes it back as a
   command. A shorthand of the text (`\newcommand{\eg}{e.g.\ }`) is replaced by what it
-  stands for. Acronyms (`\newacronym`, `\DeclareAcronym`) are imported, and `\gls{dns}` or
+  stands for. A command whose definition names what Typst does not know (`\vrule`, `\ht`)
+  is kept as its LaTeX source, reported, to write again. Acronyms (`\newacronym`, `\DeclareAcronym`) are imported, and `\gls{dns}` or
   `\ac{dns}` is `@dns`.
 - **Figures**: one figure per `\includegraphics`, with its caption, its label and its width;
   the picture is copied into `assets/` (looked for as LaTeX does, with `\graphicspath` and

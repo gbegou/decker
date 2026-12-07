@@ -473,6 +473,36 @@ fn units(latex: &str) -> String {
     out.replace(['{', '}'], "").replace('~', " ").replace('.', "·").trim().to_string()
 }
 
+/// Typst math with its references to notations (`@{name}`) as their names
+/// and its arguments (`#1`) as a letter, as the converter checks it.
+fn without_references(typst: &str) -> String {
+    let mut out = String::with_capacity(typst.len());
+    let mut rest = typst;
+    while let Some(at) = rest.find("@{") {
+        out.push_str(&rest[..at]);
+        let after = &rest[at + 2..];
+        match after.find('}') {
+            Some(end) => {
+                out.push_str(&after[..end]);
+                rest = &after[end + 1..];
+            }
+            None => rest = after,
+        }
+    }
+    out.push_str(rest);
+    let mut probe = String::with_capacity(out.len());
+    let mut chars = out.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '#' && chars.peek().is_some_and(char::is_ascii_digit) {
+            chars.next();
+            probe.push('x');
+        } else {
+            probe.push(c);
+        }
+    }
+    probe
+}
+
 /// A symbol of a dotted name (`arrow.r`, `tilde.op`) followed by a
 /// bracket, apart from it: `arrow.r (0, 1)` is not a call of the symbol.
 fn symbols_apart(typst: &str) -> String {
@@ -610,7 +640,15 @@ fn argument(rest: &str, operator: bool) -> (String, &str) {
 /// (`\mathrlap{x}`) are left out, `{a \choose b}` is `\binom{a}{b}` and
 /// `{a \over b}` is `\frac{a}{b}`.
 pub(crate) fn plain_tex(latex: &str) -> String {
-    const DROPPED: [&str; 32] = [
+    const DROPPED: [&str; 40] = [
+        "mathopen",
+        "mathclose",
+        "mathrel",
+        "mathbin",
+        "mathord",
+        "mathpunct",
+        "mathinner",
+        "protect",
         "qedhere",
         "big",
         "Big",
@@ -682,11 +720,28 @@ pub(crate) fn plain_tex(latex: &str) -> String {
             ("mathbbm", "mathbb"),
             ("shortrightarrow", "to"),
             ("crcr", "\\"),
+            ("thinspace", ","),
+            ("negthinspace", "!"),
+            ("medspace", ":"),
+            ("thickspace", ";"),
         ]
         .iter()
         .find_map(|(from, to)| (*from == name).then_some(to))
         {
             out.push_str(&format!("\\{to}"));
+        } else if matches!(name, "color" | "mathchoice") {
+            // `\color{red}`: the colour left out; `\mathchoice{a}{b}{c}{d}`: its first.
+            let rest_after = &after[name_len..];
+            let mut s = Scanner { text: rest_after, at: 0 };
+            let first = s.group().map(str::to_string);
+            if name == "mathchoice" {
+                for _ in 0..3 {
+                    let _ = s.group();
+                }
+                out.push_str(&format!("{{{}}}", first.unwrap_or_default()));
+            }
+            rest = &rest_after[s.at..];
+            continue;
         } else if matches!(name, "phantom" | "hphantom" | "vphantom") {
             // Room for something not shown: a space.
             let rest_after = &after[name_len..];
@@ -1324,7 +1379,23 @@ impl Converter {
         out.push_str(rest);
         // A marker left means something was not converted (`ZZ` alone is
         // the double-struck Z).
-        (!out.contains("\"ZZ") && !out.contains("\"YY")).then(|| unmatched_delimiters(&symbols_apart(out.trim())))
+        if out.contains("\"ZZ") || out.contains("\"YY") {
+            return None;
+        }
+        Some(unmatched_delimiters(&symbols_apart(out.trim())))
+    }
+
+    /// Whether Typst math names only what Typst or the notations know (a
+    /// LaTeX command the converter passed on as a word does not).
+    fn knows_names(&self, typst: &str) -> bool {
+        let arity = |name: &str| {
+            if self.plain.iter().any(|n| n == name) {
+                Some(0)
+            } else {
+                self.functions.iter().find(|(n, _)| n == name).map(|(_, a)| usize::from(*a))
+            }
+        };
+        crate::typst_math::unknown_names(&without_references(typst), &arity).is_some_and(|names| names.is_empty())
     }
 
     /// LaTeX text (a description, an acronym's form) as Typst markup;
@@ -1559,7 +1630,11 @@ pub fn import_latex(text: &str, set: &mut NotationSet, options: &ImportOptions) 
         if latex.is_empty() {
             return Rendered::default();
         }
-        let typst = if math { converter.math(latex, name) } else { converter.text(latex, name) };
+        let typst = if math {
+            converter.math(latex, name).filter(|typst| converter.knows_names(typst))
+        } else {
+            converter.text(latex, name)
+        };
         let typst = typst.unwrap_or_else(|| {
             review.borrow_mut().push(format!("{name}: the Typst {part} is to write (it could not be converted)"));
             // The LaTeX text as a Typst string: wrong, visibly, but it compiles.
