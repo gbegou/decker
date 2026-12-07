@@ -375,7 +375,7 @@ deck-convert paper-import article.tex -o article/
   are printed. A `.bib` file is kept as it is, but the entries Typst cannot read (a
   `year = {Oct. 2011}`, a month such as `October-November`) are mended for typesetting: the
   year keeps its number, a field that cannot be read is left out, and an entry that still
-  cannot be read is left out; the report says how many.
+  cannot be read, or has no key (`@article{,`), is left out; the report says how many.
 - **Tables of contents**: `\tableofcontents`, `\listoffigures` and `\listoftables` become
   decker's.
 - **Page breaks**: `\newpage`, `\clearpage` and `\cleardoublepage` become page breaks

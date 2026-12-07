@@ -1231,7 +1231,8 @@ pub fn deck_data_files(deck_dir: &Path) -> Vec<(String, Vec<u8>)> {
 /// stop the whole document from being typeset.
 pub fn readable_bib(text: &str) -> (String, Vec<String>) {
     use biblatex::{Bibliography, Chunk, ChunksExt, Spanned};
-    if hayagriva::io::from_biblatex_str(text).is_ok() {
+    // Typst also refuses an entry without a key (`@article{,`).
+    if hayagriva::io::from_biblatex_str(text).is_ok_and(|library| library.iter().all(|e| !e.key().trim().is_empty())) {
         return (text.to_string(), vec![]);
     }
     let parsed = match Bibliography::parse(text) {
@@ -1257,6 +1258,11 @@ pub fn readable_bib(text: &str) -> (String, Vec<String>) {
     let mut changes = vec![];
     let mut out = Bibliography::new();
     for entry in parsed.iter() {
+        if entry.key.trim().is_empty() {
+            let title = entry.fields.get("title").map(|v| v.format_verbatim()).unwrap_or_default();
+            changes.push(format!("an entry without a key ({title:?}): left out, as Typst cannot cite it"));
+            continue;
+        }
         let mut entry = entry.clone();
         let names: Vec<String> = entry.fields.keys().cloned().collect();
         for name in names {
@@ -1417,6 +1423,10 @@ mod tests {
         assert_eq!(changes.len(), 1, "{changes:?}");
         assert!(changes[0].starts_with("a: year"), "{changes:?}");
         // A readable one is untouched.
+        let keyless = "@book{c, title = {Fluids}, year = {2001}}\n@article{, title = {Nameless}, year = {1999}}\n";
+        let (text, changes) = readable_bib(keyless);
+        assert!(text.contains("Fluids") && !text.contains("Nameless"), "{text}");
+        assert_eq!(changes.len(), 1, "{changes:?}");
         let good = "@book{c, title = {Fluids}, year = {2001}}\n";
         assert_eq!(readable_bib(good), (good.to_string(), vec![]));
     }
