@@ -3,7 +3,7 @@
 The design is `docs/design/design.md`; its section 16 gives the stages. Work is on the
 branch `rebuild`, under `kit/`.
 
-## Stage 1: skeleton and rules (in progress)
+## Stage 1: skeleton and rules (done)
 
 Done:
 
@@ -20,13 +20,25 @@ Done:
 - The developer guide's frame: building and testing, architecture, rules, recipes,
   glossary.
 
+- `kit/tests/arxiv/`: the list of the 55 papers, how to fetch them, and the old converter's
+  results as the baseline.
+
+Left for the stage that builds the code they test: the old tests of the document file
+format (stage 2), of the LaTeX and Word exports and of Word math (stage 7). Their inputs
+are built in Rust, not data, so they are rewritten rather than converted.
+
+## Stage 2: text, science, document model (in progress)
+
+Done:
+
+- `decker-text`: the text model (`Text`, inline elements, character styles), tracked
+  changes, and inline Markdown read and written, one sentence per line. A link is a
+  character style, not an element: the design's section 4 is to be updated to say so.
+
 Next:
 
-- `kit/tests/arxiv/`: the list of papers, how to fetch them, and the old converter's
-  results as the baseline.
-- Not converted yet, to do with the stage that builds the code they test: the old tests of
-  the document file format (stage 2), of the LaTeX and Word exports and of Word math
-  (stage 7). Their inputs are built in Rust, not data, so they are rewritten rather than
-  converted.
-
-## Stage 2: text, science, document model (next)
+- `decker-science`: notations, acronyms, bibliography (carried over from the old
+  `deck-core`, cleaned), with the completion queries.
+- `decker-doc`: blocks, positions, operations with inverses, transactions, comments,
+  `document.md`, `diff`.
+- The recipes of stage 2 in `docs/dev/recipes.md`, and the page of each crate.

@@ -102,11 +102,14 @@ Each crate has a small public face; the rest is private.
 
 A paragraph is a list of **inline elements**, not a string with marks in it:
 
-- `Text` with its character style (bold, italic, a named style, colour…);
+- `Run`: characters with their style (bold, italic, a named style, colour, a link…);
 - `Math` (a formula in Typst math);
 - `Note` (a footnote or endnote, itself inline elements);
-- `Link`, `Citation` (keys, locator, form), `Reference` (to a label, with its wording),
+- `Citation` (keys, locator, form), `Reference` (to a label, with its wording),
   `IndexMark`, `Acronym`, `LineBreak`.
+
+A link is a character style (like bold), not an element around text: the caret moves
+through it as through any text, and offsets stay flat.
 
 A **revision** (inserted or deleted, by whom, when) can be attached to any inline element,
 and to a block or an attribute change as well, so structure is tracked like text.
