@@ -1068,6 +1068,11 @@ impl<'a> Reader<'a> {
             let content = if base == "alignat" { text::after_groups(content, 1) } else { content };
             return self.equation(content, !star && base != "displaymath");
         }
+        // The appendix package: what it holds is the appendix.
+        if base == "appendices" || base == "subappendices" {
+            self.appendix = true;
+            return self.blocks(content);
+        }
         if let Some((_, arguments)) = TRANSPARENT.iter().find(|(name, _)| *name == base) {
             let mut s = Scanner { text: content, at: 0 };
             if *arguments > 0 {

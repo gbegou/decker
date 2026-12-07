@@ -816,10 +816,10 @@ fn the_page_of_a_package_beside_the_document_is_read() {
 fn commands_of_journal_templates_are_understood() {
     let import = body(
         r"\section{About \texorpdfstring{$\alpha$}{alpha} waves}
-\onecolumngrid A\textdagger{} B \boldmath x\unboldmath \twocolumngrid",
+\onecolumngrid A\textdagger{} B \boldmath x\unboldmath \twocolumngrid \ding{51}\rlap{y}\bgroup z\egroup",
     );
     assert!(import.warnings.iter().all(|w| !w.contains("not known")), "{:?}", import.warnings);
-    assert_eq!(written(&import.paper), "# About $alpha$ waves\n\nA† B x");
+    assert_eq!(written(&import.paper), "# About $alpha$ waves\n\nA† B x✓yz");
 }
 
 #[test]
@@ -868,4 +868,11 @@ fn the_page_of_a_class_beside_the_document_is_read() {
     let tight = read("");
     assert_eq!(tight.columns, 1);
     assert!((text_width(&tight) - 140.0 * mm).abs() < 1.0, "{tight:?}");
+}
+
+#[test]
+fn the_appendices_of_the_appendix_package_are_the_appendix() {
+    let import = body("\\section{Main}\nText.\n\\begin{appendices}\n\\section{Data}\nMore.\n\\end{appendices}");
+    assert!(import.warnings.iter().all(|w| !w.contains("appendices")), "{:?}", import.warnings);
+    assert_eq!(written(&import.paper), "# Main\n\nText.\n\n# Data {.appendix}\n\nMore.");
 }

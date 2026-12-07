@@ -350,7 +350,7 @@ pub(super) fn expand(source: &str, macros: &[(String, u8, String)]) -> String {
 
 /// Commands that print nothing in the text, with their number of
 /// arguments.
-const SILENT: [(&str, usize); 84] = [
+const SILENT: [(&str, usize); 86] = [
     ("maketitle", 0),
     ("tableofcontents", 0),
     ("listoffigures", 0),
@@ -433,6 +433,8 @@ const SILENT: [(&str, usize); 84] = [
     ("raggedbottom", 0),
     ("preprint", 1),
     ("vskip", 0),
+    ("bgroup", 0),
+    ("egroup", 0),
     ("IEEEpeerreviewmaketitle", 0),
     ("IEEEoverridecommandlockouts", 0),
 ];
@@ -1207,6 +1209,32 @@ impl Reader<'_> {
                 }
                 while text[s.at..].trim_start().starts_with('[') && s.optional().is_some() {}
                 let Some(inner) = s.group() else { return s.at };
+                self.inline_into(inner, b, it, out);
+                s.at
+            }
+            // pifont's symbols: the check marks, crosses and stars papers use.
+            "ding" => {
+                let Some(number) = s.group() else { return after };
+                let sign = match number.trim() {
+                    "51" => "✓",
+                    "52" => "✔",
+                    "55" => "✗",
+                    "56" => "✘",
+                    "72" => "★",
+                    "73" => "☆",
+                    "108" => "●",
+                    "109" => "❍",
+                    "110" => "■",
+                    "113" => "❑",
+                    "117" => "◆",
+                    _ => "•",
+                };
+                put(out, sign, b, it);
+                s.at
+            }
+            // Overlaps: what they hold.
+            "rlap" | "llap" | "clap" => {
+                let Some(inner) = s.group() else { return after };
                 self.inline_into(inner, b, it, out);
                 s.at
             }

@@ -336,7 +336,9 @@ deck-convert paper-import article.tex -o article/
   bold and italic, underline (`\underline`, `\uline`, `\ul`), strikethrough (`\sout`,
   `\st`), `\textsuperscript`, `\textsubscript`, `\textsc` and `\hl` (soul's highlighting), lists inside lists, footnotes, accents (`\'e`, `\c{c}`), quotes and dashes,
   links (`\href`, `\url`), `\texorpdfstring` (the text, not the bookmark's), and the
-  commands of journal templates that only set the page (`\onecolumngrid`, `\boldmath`…).
+  commands of journal templates that only set the page (`\onecolumngrid`, `\boldmath`…),
+  pifont's check marks and crosses (`\ding{51}` is ✓, `\ding{55}` ✗), and the appendix
+  package's `appendices` environment (what it holds is the appendix).
   The files the document reads with `\input` and `\include` are read in its place.
 - **Formulas**, converted to Typst: `$…$`, `\(…\)`, `\[…\]`, `equation`, `align`, `gather`,
   `multline`, `eqnarray`, with their labels; `cases`, matrices and aligned lines inside. A
