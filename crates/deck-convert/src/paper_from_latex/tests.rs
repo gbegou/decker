@@ -115,6 +115,33 @@ Inline \(a^2\) and $\bm{u}$."#,
 }
 
 #[test]
+fn formulas_of_older_papers_are_converted() {
+    let import = read(
+        r#"\documentclass{article}
+\newcommand{\ldot}[2]{\langle #1, #2\rangle}
+\begin{document}
+Sets $T=\{\alpha:\mbox{$\alpha$ is valid}\}$, $q\in(0,1]$, $\frac12\hat S$, $\textbf{y}\in{\cal R}$,
+$\check\theta\circ g$, $\sqrt{\sup_f \ldot{a}{f}}$, ${n \choose k}$, $\mathop{\rm sup}_x\big(x\big)$.
+\end{document}"#,
+    );
+    assert!(import.warnings.iter().all(|w| !w.contains("not converted")), "{:?}", import.warnings);
+    let BlockKind::Paragraph(p) = &import.paper.blocks.last().unwrap().kind else { panic!() };
+    let text = text_of(&p.runs);
+    for part in [
+        "T = {alpha : alpha \" is valid\"}",
+        "q in\\(0, 1\\]",
+        "1/2 hat(S)",
+        "upright(bold(y)) in cal(R)",
+        "caron(theta) compose g",
+        "sqrt(sup_f ldot(a, f))",
+        "binom(n, k)",
+        "op(\"sup\")_x (x)",
+    ] {
+        assert!(text.contains(part), "{part} in {text}");
+    }
+}
+
+#[test]
 fn a_formula_that_is_not_converted_shows_its_source() {
     let import = body(r"\begin{equation} a \unknowncommandzz{b} \end{equation} Then $x \gg 1$ for \$5.");
     // A string in a formula: it typesets, and shows what is to write again.
@@ -384,6 +411,38 @@ Text.
     let meta = &llncs.paper.meta;
     assert_eq!(meta.affiliations, ["Analytical Society, London", "Cambridge"]);
     assert_eq!(meta.authors[1].affiliations, [0, 1]);
+
+    // EPL: the institutes marked with `\inst`.
+    let epl = read(
+        r#"\documentclass{epl2}
+\title{T}
+\author{Ada Lovelace\inst{2} \and Charles Babbage\inst{1}}
+\institute{\inst{1} Cambridge \\ \inst{2} Analytical Society, London}
+\begin{document}\maketitle Text.\end{document}"#,
+    );
+    let meta = &epl.paper.meta;
+    assert_eq!(meta.affiliations, ["Cambridge", "Analytical Society, London"]);
+    assert_eq!(meta.authors[0].affiliations, [1]);
+    assert_eq!(meta.authors[1].affiliations, [0]);
+
+    // IEEEtran: blocks of names and affiliations.
+    let ieee = read(
+        r#"\documentclass{IEEEtran}
+\title{T}
+\author{\IEEEauthorblockN{1\textsuperscript{st} Ada Lovelace}
+\IEEEauthorblockA{\textit{Analytical Society}\\
+ada@example.org\\
+London, UK}
+\and
+\IEEEauthorblockN{2\textsuperscript{nd} Charles Babbage}
+\IEEEauthorblockA{Cambridge, UK}}
+\begin{document}\maketitle Text.\end{document}"#,
+    );
+    let meta = &ieee.paper.meta;
+    let names: Vec<(&str, &str, &[usize])> =
+        meta.authors.iter().map(|a| (a.name.as_str(), a.email.as_str(), a.affiliations.as_slice())).collect();
+    assert_eq!(names, [("Ada Lovelace", "ada@example.org", &[0][..]), ("Charles Babbage", "", &[1][..])]);
+    assert_eq!(meta.affiliations, ["Analytical Society, London, UK", "Cambridge, UK"]);
 
     let by_hand = read(
         r#"\documentclass{article}
@@ -718,4 +777,35 @@ fn tracked_changes_come_back_from_the_export() {
     crate::paper_latex::export_latex(&paper, &dir, &out).unwrap();
     let back = import_document(&out.join("main.tex"), &folder("changes-back-in")).unwrap();
     assert_eq!(back.paper.blocks[0].runs(), paper.blocks[0].runs());
+}
+
+#[test]
+fn the_page_of_a_package_beside_the_document_is_read() {
+    let dir = folder("sty");
+    std::fs::write(
+        dir.join("preprint.sty"),
+        "% arXiv's template\n\\usepackage[verbose=true,letterpaper]{geometry}\n\\AtBeginDocument{%\n  \\newgeometry{textheight=9in, textwidth=6.5in, top=1in, headheight=12pt, headsep=25pt, footskip=30pt}\n}\n",
+    )
+    .unwrap();
+    let source = "\\documentclass{article}\n\\usepackage{preprint}\n\\textheight 1in\n\\begin{document}\nText.\n\\end{document}\n";
+    let import = read_latex(source, &dir).unwrap();
+    let layout = &import.paper.layout;
+    assert!((layout.width - 612.0).abs() < 0.1, "{layout:?} {:?}", import.warnings);
+    let text_height = layout.height - layout.margins.top - layout.margins.bottom;
+    assert!((text_height - 9.0 * 72.27 * 72.0 / 72.27).abs() < 2.0, "{text_height} {:?}", layout.margins);
+    assert!((layout.width - layout.margins.left - layout.margins.right - 6.5 * 72.0).abs() < 2.0);
+
+    // A conference's style: the lengths of the page, two columns.
+    std::fs::write(
+        dir.join("conf.sty"),
+        "\\setlength{\\paperwidth}{21cm}\n\\setlength\\topmargin{-0.5cm}\n\\setlength\\oddsidemargin{0cm}\n\\setlength\\textheight{24.7cm}\n\\setlength\\textwidth{16.0cm}\n\\setlength\\columnsep{0.6cm}\n\\def\\ruler{\\setlength\\textwidth{1cm}}\n\\flushbottom \\twocolumn \\sloppy\n",
+    )
+    .unwrap();
+    let source = "\\documentclass[11pt,a4paper]{article}\n\\usepackage[hyperref]{conf}\n\\begin{document}\nText.\n\\end{document}\n";
+    let layout = read_latex(source, &dir).unwrap().paper.layout;
+    assert_eq!(layout.columns, 2);
+    let cm = 72.0 / 2.54;
+    assert!((layout.width - layout.margins.left - layout.margins.right - 16.0 * cm).abs() < 1.0, "{layout:?}");
+    assert!((layout.height - layout.margins.top - layout.margins.bottom - 24.7 * cm).abs() < 1.0, "{layout:?}");
+    assert!((layout.gutter - 0.6 * cm).abs() < 0.5, "{}", layout.gutter);
 }

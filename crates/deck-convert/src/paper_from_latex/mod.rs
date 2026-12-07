@@ -82,6 +82,122 @@ pub fn save_import(import: &LatexImport, out: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The page the document's own packages (a `.sty` file beside it, such
+/// as arXiv's or a conference's template) set: their `geometry` options,
+/// `\geometry`, `\newgeometry`, the lengths of the page and
+/// `\twocolumn`, as lines of the preamble. They are read last, as a
+/// `\newgeometry` at the start of the document is.
+fn local_geometry(source: &str, dir: &Path) -> String {
+    let preamble = &source[..source.find("\\begin{document}").unwrap_or(source.len())];
+    let mut lines = String::new();
+    for name in ["usepackage", "RequirePackage"] {
+        for at in text::occurrences(preamble, name) {
+            let mut s = Scanner { text: preamble, at };
+            let _ = s.optional();
+            let Some(packages) = s.group() else { continue };
+            for package in packages.split(',').map(str::trim) {
+                let path = dir.join(format!("{package}.sty"));
+                if let Some(sty) = std::fs::read_to_string(&path).ok().filter(|t| t.len() < 500_000) {
+                    page_setup(&strip_comments(&sty), &mut lines);
+                }
+            }
+        }
+    }
+    lines
+}
+
+/// The commands of [`local_geometry`] in a package, outside the
+/// definitions of its commands.
+fn page_setup(sty: &str, lines: &mut String) {
+    const LENGTHS: [&str; 12] = [
+        "textwidth",
+        "textheight",
+        "topmargin",
+        "oddsidemargin",
+        "evensidemargin",
+        "columnsep",
+        "paperwidth",
+        "paperheight",
+        "headheight",
+        "headsep",
+        "footskip",
+        "marginparwidth",
+    ];
+    let bytes = sty.as_bytes();
+    let mut depth = 0usize;
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'{' => depth += 1,
+            b'}' => depth = depth.saturating_sub(1),
+            b'\\' => {
+                let name_len = sty[i + 1..].bytes().take_while(u8::is_ascii_alphabetic).count();
+                let name = &sty[i + 1..i + 1 + name_len];
+                let after = i + 1 + name_len;
+                if depth > 0 || name_len == 0 {
+                    i = after.max(i + 2);
+                    continue;
+                }
+                let mut s = Scanner { text: sty, at: after };
+                match name {
+                    "AtBeginDocument" => {
+                        if let Some(body) = s.group() {
+                            page_setup(body, lines);
+                            i = s.at;
+                            continue;
+                        }
+                    }
+                    "geometry" | "newgeometry" => {
+                        if let Some(group) = s.group() {
+                            lines.push_str(&format!("\\{name}{{{group}}}\n"));
+                            i = s.at;
+                            continue;
+                        }
+                    }
+                    "usepackage" | "RequirePackage" => {
+                        let options = s.optional();
+                        if let Some(group) = s.group() {
+                            if group.split(',').any(|p| p.trim() == "geometry") {
+                                lines.push_str(&format!("\\usepackage[{}]{{geometry}}\n", options.unwrap_or_default()));
+                            }
+                            i = s.at;
+                            continue;
+                        }
+                    }
+                    "setlength" | "addtolength" => {
+                        // `\setlength{\textwidth}{16cm}` or `\setlength\textwidth{16cm}`.
+                        let rest = sty[after..].trim_start();
+                        let register = match rest.strip_prefix('{') {
+                            Some(r) => r.split('}').next().unwrap_or(""),
+                            None => {
+                                let len =
+                                    rest.get(1..).map_or(0, |r| r.bytes().take_while(u8::is_ascii_alphabetic).count());
+                                rest.get(..len + 1).unwrap_or("")
+                            }
+                        };
+                        let consumed =
+                            sty.len() - rest.len() + register.len() + if rest.starts_with('{') { 2 } else { 0 };
+                        let mut s = Scanner { text: sty, at: consumed };
+                        if let Some(value) = s.group() {
+                            if LENGTHS.contains(&register.trim().trim_start_matches('\\')) {
+                                lines.push_str(&format!("\\{name}{{{}}}{{{value}}}\n", register.trim()));
+                            }
+                            i = s.at;
+                            continue;
+                        }
+                    }
+                    "twocolumn" => lines.push_str("\\twocolumn\n"),
+                    _ => {}
+                }
+                i = after;
+                continue;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+}
+
 /// Reads a LaTeX document whose files (inputs, pictures, bibliography)
 /// are in `dir`.
 pub fn read_latex(source: &str, dir: &Path) -> Result<LatexImport, String> {
@@ -94,7 +210,12 @@ pub fn read_latex(source: &str, dir: &Path) -> Result<LatexImport, String> {
 
     // The layout: the class, the page, the fonts.
     if source.contains("\\documentclass") {
-        match crate::latex_layout::from_latex(&source) {
+        let geometry = local_geometry(&source, dir);
+        let with_geometry = match (geometry.is_empty(), source.find("\\begin{document}")) {
+            (false, Some(at)) => format!("{}{geometry}{}", &source[..at], &source[at..]),
+            _ => source.clone(),
+        };
+        match crate::latex_layout::from_latex(&with_geometry) {
             Ok((layout, warnings)) => {
                 reader.paper.layout = layout;
                 reader.warnings.extend(warnings.into_iter().map(|w| format!("layout: {w}")));

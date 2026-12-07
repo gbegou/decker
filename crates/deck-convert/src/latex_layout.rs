@@ -2671,8 +2671,12 @@ impl<'a> Importer<'a> {
                     self.geometry(&text);
                 }
             }
+            // The margins again, from geometry's defaults; the paper stays.
             "newgeometry" => {
-                sc.group();
+                if let Some(text) = sc.group() {
+                    self.geometry = Geometry::default();
+                    self.geometry(&text);
+                }
             }
             "setlength" | "addtolength" => {
                 let register = sc.argument().unwrap_or_default();

@@ -202,21 +202,46 @@ pub(crate) fn strip_comments(text: &str) -> String {
 /// (`\operatorname*{\arg\!\min}` is `\operatorname*{arg min}`), as the
 /// converter reads them.
 pub(crate) fn braced_arguments(latex: &str) -> String {
-    let fonts = math_fonts(latex);
-    let latex = fonts.as_str();
-    const FONTS: [&str; 12] = [
-        "mathcal",
-        "mathbb",
-        "mathbf",
-        "mathrm",
-        "mathit",
-        "mathsf",
-        "mathtt",
-        "mathfrak",
-        "mathscr",
-        "boldsymbol",
-        "bm",
-        "operatorname",
+    brace(&math_fonts(&plain_tex(latex)))
+}
+
+/// The arguments of [`braced_arguments`]'s commands braced, inside groups
+/// too.
+fn brace(latex: &str) -> String {
+    // The commands and their number of arguments.
+    const COMMANDS: [(&str, usize); 32] = [
+        ("grave", 1),
+        ("mathring", 1),
+        ("mathcal", 1),
+        ("mathbb", 1),
+        ("mathbf", 1),
+        ("mathrm", 1),
+        ("mathit", 1),
+        ("mathsf", 1),
+        ("mathtt", 1),
+        ("mathfrak", 1),
+        ("mathscr", 1),
+        ("boldsymbol", 1),
+        ("bm", 1),
+        ("operatorname", 1),
+        ("frac", 2),
+        ("dfrac", 2),
+        ("tfrac", 2),
+        ("binom", 2),
+        ("sqrt", 1),
+        ("hat", 1),
+        ("widehat", 1),
+        ("tilde", 1),
+        ("widetilde", 1),
+        ("bar", 1),
+        ("overline", 1),
+        ("underline", 1),
+        ("vec", 1),
+        ("dot", 1),
+        ("ddot", 1),
+        ("check", 1),
+        ("breve", 1),
+        ("acute", 1),
     ];
     let mut out = String::with_capacity(latex.len() + 8);
     let mut rest = latex;
@@ -225,23 +250,115 @@ pub(crate) fn braced_arguments(latex: &str) -> String {
         let after = &rest[at + 1..];
         let name_len = after.chars().take_while(char::is_ascii_alphabetic).count();
         let name = &after[..name_len];
-        if name_len == 0 || !FONTS.contains(&name) {
+        let Some(&(_, arity)) = COMMANDS.iter().find(|(n, _)| *n == name) else {
             // Another command, or an escaped character: as it is.
             let len = 1 + name_len.max(after.chars().next().map_or(0, char::len_utf8));
             out.push_str(&rest[at..(at + len).min(rest.len())]);
             rest = &rest[(at + len).min(rest.len())..];
             continue;
-        }
+        };
         let star = name == "operatorname" && after[name_len..].starts_with('*');
         let head_len = 1 + name_len + usize::from(star);
-        out.push_str(&rest[at..at + head_len]);
-        let tail = &rest[at + head_len..];
-        let blank = tail.len() - tail.trim_start().len();
-        let tail_trimmed = &tail[blank..];
+        rest = &rest[at + head_len..];
+        // The accents the converter does not know travel as a marked hat.
+        if ACCENTS.iter().any(|(n, _)| *n == name) {
+            let (taken, next) = argument(rest, false);
+            let inner = taken.strip_prefix('{').and_then(|t| t.strip_suffix('}')).unwrap_or(&taken);
+            out.push_str(&format!("\\hat{{\\text{{YY{name}}}{inner}}}"));
+            rest = next;
+            continue;
+        }
+        out.push_str(&latex[latex.len() - rest.len() - head_len..latex.len() - rest.len()]);
+        // `\sqrt[3]{x}`: the optional argument as it is.
+        if name == "sqrt" && rest.trim_start().starts_with('[') {
+            let blank = rest.len() - rest.trim_start().len();
+            let mut s = Scanner { text: &rest[blank..], at: 0 };
+            if s.optional().is_some() {
+                out.push_str(&rest[blank..blank + s.at]);
+                rest = &rest[blank + s.at..];
+            }
+        }
+        for _ in 0..arity {
+            let (taken, next) = argument(rest, name == "operatorname");
+            out.push_str(&taken);
+            rest = next;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Typst math with its unmatched brackets escaped: a half-open interval
+/// `(0, 1]` is two characters, not a group Typst finds unclosed. A
+/// bracket after a name (`f(x)`, `sqrt(x)`) is a call, closed only by its
+/// own.
+fn unmatched_delimiters(typst: &str) -> String {
+    let chars: Vec<char> = typst.chars().collect();
+    let mut escaped = vec![false; chars.len()];
+    // The open brackets: their index, and whether they open a call.
+    let mut open: Vec<(usize, bool)> = vec![];
+    let mut string = false;
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        match c {
+            '\\' => i += 1,
+            '"' => string = !string,
+            _ if string => {}
+            '(' | '[' | '{' => {
+                let call = i > 0 && (chars[i - 1].is_alphanumeric() || chars[i - 1] == '.' || chars[i - 1] == ')');
+                open.push((i, call));
+            }
+            ')' | ']' | '}' => {
+                let pair = match c {
+                    ')' => '(',
+                    ']' => '[',
+                    _ => '{',
+                };
+                match open.last().copied() {
+                    Some((at, _)) if chars[at] == pair => {
+                        open.pop();
+                    }
+                    Some((at, false)) => {
+                        escaped[at] = true;
+                        escaped[i] = true;
+                        open.pop();
+                    }
+                    _ => escaped[i] = true,
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    for (at, _) in open {
+        escaped[at] = true;
+    }
+    let mut out = String::with_capacity(typst.len() + 4);
+    for (c, escape) in chars.into_iter().zip(escaped) {
+        if escape {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// The accents [`braced_arguments`] marks, and their Typst names.
+const ACCENTS: [(&str, &str); 5] =
+    [("check", "caron"), ("breve", "breve"), ("acute", "acute"), ("grave", "grave"), ("mathring", "circle")];
+
+/// The next argument of a command in `rest`, braced: `{x}` as it is,
+/// `12` gives `{1}`, `\alpha` gives `{\alpha}`; with what follows it.
+fn argument(rest: &str, operator: bool) -> (String, &str) {
+    let tail = rest;
+    let blank = tail.len() - tail.trim_start().len();
+    let tail_trimmed = &tail[blank..];
+    {
         if tail_trimmed.starts_with('{') {
             let mut s = Scanner { text: tail_trimmed, at: 0 };
             match s.group() {
-                Some(inner) if name == "operatorname" && inner.contains('\\') => {
+                Some(inner) if operator && inner.contains('\\') => {
                     // The words of the operator, its spacing commands left out.
                     let mut words = String::new();
                     let mut chars = inner.chars().peekable();
@@ -260,12 +377,11 @@ pub(crate) fn braced_arguments(latex: &str) -> String {
                             words.push_str(&command);
                         }
                     }
-                    out.push_str(&format!("{{{}}}", words.trim()));
-                    rest = &tail_trimmed[s.at..];
+                    return (format!("{{{}}}", words.trim()), &tail_trimmed[s.at..]);
                 }
-                _ => rest = tail,
+                Some(inner) => return (format!("{{{}}}", brace(inner)), &tail_trimmed[s.at..]),
+                None => return (String::new(), tail),
             }
-            continue;
         }
         // One token: a command or a character.
         let token_len = if let Some(command) = tail_trimmed.strip_prefix('\\') {
@@ -274,14 +390,153 @@ pub(crate) fn braced_arguments(latex: &str) -> String {
             tail_trimmed.chars().next().map_or(0, char::len_utf8)
         };
         if token_len == 0 {
-            rest = tail;
+            return (String::new(), tail);
+        }
+        (format!("{{{}}}", &tail_trimmed[..token_len]), &tail_trimmed[token_len..])
+    }
+}
+
+/// Plain TeX and spacing habits inside a formula, as LaTeX the converter
+/// reads: `\!` and `~` are spaces, `\big(` is `(` (Typst sizes the
+/// delimiters), size switches (`\tiny`, `\textstyle`) and overlaps
+/// (`\mathrlap{x}`) are left out, `{a \choose b}` is `\binom{a}{b}` and
+/// `{a \over b}` is `\frac{a}{b}`.
+pub(crate) fn plain_tex(latex: &str) -> String {
+    const DROPPED: [&str; 32] = [
+        "qedhere",
+        "big",
+        "Big",
+        "bigg",
+        "Bigg",
+        "bigl",
+        "bigr",
+        "Bigl",
+        "Bigr",
+        "biggl",
+        "biggr",
+        "Biggl",
+        "Biggr",
+        "bigm",
+        "Bigm",
+        "tiny",
+        "scriptsize",
+        "footnotesize",
+        "small",
+        "normalsize",
+        "large",
+        "Large",
+        "textstyle",
+        "displaystyle",
+        "scriptstyle",
+        "scriptscriptstyle",
+        "mathrlap",
+        "mathllap",
+        "mathclap",
+        "rlap",
+        "llap",
+        "nonumber",
+    ];
+    let mut out = String::with_capacity(latex.len());
+    let mut rest = latex;
+    while let Some(at) = rest.find(['\\', '~']) {
+        out.push_str(&rest[..at]);
+        if rest[at..].starts_with('~') {
+            out.push_str("\\ ");
+            rest = &rest[at + 1..];
             continue;
         }
-        out.push_str(&format!("{{{}}}", &tail_trimmed[..token_len]));
-        rest = &tail_trimmed[token_len..];
+        let after = &rest[at + 1..];
+        let name_len = after.chars().take_while(char::is_ascii_alphabetic).count();
+        let name = &after[..name_len];
+        if name_len == 0 {
+            let len = after.chars().next().map_or(0, char::len_utf8);
+            if after.starts_with('!') {
+                out.push(' ');
+            } else {
+                out.push_str(&rest[at..at + 1 + len]);
+            }
+            rest = &after[len..];
+            continue;
+        }
+        if DROPPED.contains(&name) {
+            out.push(' ');
+        } else if let Some(to) = [("stackrel", "overset"), ("textsc", "text"), ("textup", "text")]
+            .iter()
+            .find_map(|(from, to)| (*from == name).then_some(to))
+        {
+            out.push_str(&format!("\\{to}"));
+        } else if name == "mathop" {
+            // `\mathop{\rm sup}`, `\mathop{\mathrm{sup}}`: an operator's word.
+            let rest_after = &after[name_len..];
+            let mut s = Scanner { text: rest_after, at: 0 };
+            let word = s
+                .group()
+                .map(|g| g.replace("\\mathrm", "").replace("\\rm", "").replace(['{', '}'], "").trim().to_string());
+            match word.filter(|w| !w.is_empty() && w.chars().all(|c| c.is_ascii_alphabetic())) {
+                Some(word) => {
+                    out.push_str(&format!("\\operatorname{{{word}}}"));
+                    rest = &rest_after[s.at..];
+                    continue;
+                }
+                None => out.push(' '),
+            }
+        } else {
+            out.push_str(&rest[at..at + 1 + name_len]);
+        }
+        rest = &after[name_len..];
     }
     out.push_str(rest);
-    out
+    infix_fractions(&out)
+}
+
+/// `{a \choose b}`, `{a \over b}` and `{a \atop b}` as commands of two
+/// arguments.
+fn infix_fractions(latex: &str) -> String {
+    let mut text = latex.to_string();
+    for (infix, command) in [("choose", "binom"), ("over", "frac"), ("atop", "binom")] {
+        let pattern = format!("\\{infix}");
+        let mut from = 0;
+        while let Some(found) = text[from..].find(&pattern) {
+            let at = from + found;
+            let end = at + pattern.len();
+            from = end;
+            if text[end..].starts_with(|c: char| c.is_ascii_alphabetic()) {
+                continue;
+            }
+            // The group around it: the last `{` open before it.
+            let mut depth = 0usize;
+            let open = text[..at].char_indices().rev().find(|&(_, c)| {
+                match c {
+                    '}' => depth += 1,
+                    '{' if depth == 0 => return true,
+                    '{' => depth -= 1,
+                    _ => {}
+                }
+                false
+            });
+            let open = open.map(|(i, _)| i);
+            let mut depth = 0usize;
+            let close = text[end..].char_indices().find(|&(_, c)| {
+                match c {
+                    '{' => depth += 1,
+                    '}' if depth == 0 => return true,
+                    '}' => depth -= 1,
+                    _ => {}
+                }
+                false
+            });
+            let (start, stop) = match (open, close) {
+                (Some(open), Some((close, _))) => (open + 1, end + close),
+                (None, None) => (0, text.len()),
+                _ => continue,
+            };
+            let replaced = format!("\\{command}{{{}}}{{{}}}", text[start..at].trim(), text[end..stop].trim());
+            text.replace_range(start..stop, &replaced);
+            from = start + replaced.len().min(text.len() - start);
+            from = from.min(text.len());
+        }
+    }
+    text
 }
 
 /// The fonts of text and of plain TeX inside a formula as those of math:
@@ -323,7 +578,16 @@ fn math_fonts(latex: &str) -> String {
                 let mut s = Scanner { text: here, at: 0 };
                 if let Some(group) = s.group() {
                     let body = group.trim_start()[1 + name.len()..].trim();
-                    out.push_str(&format!("\\{math}{{{}}}", word(body)));
+                    // `{\rm{x}}`: the braces of the switch's argument.
+                    let body = match (Scanner { text: body, at: 0 }).group() {
+                        Some(inner) if body.ends_with('}') && inner.len() + 2 == body.len() => inner.trim(),
+                        _ => body,
+                    };
+                    if body.is_empty() {
+                        out.push(' ');
+                    } else {
+                        out.push_str(&format!("\\{math}{{{}}}", word(body)));
+                    }
                     rest = &here[s.at..];
                     continue;
                 }
@@ -336,11 +600,30 @@ fn math_fonts(latex: &str) -> String {
         let name = &here[1..1 + name_len];
         let math = SWITCHES.iter().chain(TEXT.iter()).find(|(n, _)| *n == name).map(|(_, m)| *m);
         let after = &here[1 + name_len..];
+        // `\mbox{if $x>0$}`: text, then math again.
+        if matches!(name, "mbox" | "hbox" | "text" | "textrm" | "textnormal") && after.starts_with('{') {
+            let mut s = Scanner { text: after, at: 0 };
+            if let Some(group) = s.group().filter(|g| g.contains('$')) {
+                for (rank, piece) in group.split('$').enumerate() {
+                    if rank % 2 == 1 {
+                        out.push_str(&format!(" {piece} "));
+                    } else if !piece.is_empty() {
+                        out.push_str(&format!("\\text{{{piece}}}"));
+                    }
+                }
+                rest = &after[s.at..];
+                continue;
+            }
+        }
         if let (Some(math), true) = (math, after.trim_start().starts_with('{')) {
             let blank = after.len() - after.trim_start().len();
             let mut s = Scanner { text: &after[blank..], at: 0 };
             if let Some(group) = s.group() {
-                out.push_str(&format!("\\{math}{{{}}}", word(group)));
+                if group.trim().is_empty() {
+                    out.push(' ');
+                } else {
+                    out.push_str(&format!("\\{math}{{{}}}", word(group)));
+                }
                 rest = &after[blank + s.at..];
                 continue;
             }
@@ -698,7 +981,10 @@ impl Converter {
                 out.push_str(&rest[..i]);
                 match args {
                     Some(args) => {
-                        out.push_str(&format!("\\text{{ZZREF{name}}}\\left( {} \\right)", args.join(" , ")));
+                        out.push_str(&format!(
+                            "\\text{{ZZREF{name}}}\\left( {} \\right)",
+                            args.join(" \\text{ZZSEP} ")
+                        ));
                         rest = &after[s.at..];
                     }
                     None => {
@@ -755,7 +1041,15 @@ impl Converter {
             .replace("\"ZZRMA", "upright(\"")
             .replace("ZZRMB\"", "\")")
             .replace("angle.l", "chevron.l")
-            .replace("angle.r", "chevron.r");
+            .replace("angle.r", "chevron.r")
+            .replace("circle.small", "compose")
+            .replace(" \"ZZSEP\" ", ", ")
+            .replace("\"ZZSEP\"", ",");
+        for (name, accent) in ACCENTS {
+            typst = typst
+                .replace(&format!("hat(\"YY{name}\" "), &format!("{accent}("))
+                .replace(&format!("hat(\"YY{name}\")"), &format!("{accent}(\" \")"));
+        }
         for d in '1'..='9' {
             typst = typst.replace(&format!("\"ZZARG{d}\""), &format!("#{d}"));
         }
@@ -769,7 +1063,7 @@ impl Converter {
             rest = &after[end + 1..];
         }
         out.push_str(rest);
-        (!out.contains("ZZ")).then(|| out.trim().to_string())
+        (!out.contains("ZZ")).then(|| unmatched_delimiters(out.trim()))
     }
 
     /// LaTeX text (a description, an acronym's form) as Typst markup;
@@ -1133,6 +1427,22 @@ mod tests {
             braced_arguments(r"\textbf{y} = {\cal R} + \bf{\dot{y}}"),
             r"\mathbf{y} = \mathcal{R} + \mathbf{\dot{y}}"
         );
+        assert_eq!(braced_arguments(r"\frac12 + \hat S + \sqrt[3]2"), r"\frac{1}{2} + \hat{S} + \sqrt[3]{2}");
+        assert_eq!(braced_arguments(r"\sin\!x =~ \big\{ a \Big)"), r"\sin x =\   \{ a  )");
+        assert_eq!(braced_arguments(r"{n \choose k} + {1 \over 2}"), r"{\binom{n}{k}} + {\frac{1}{2}}");
+        assert_eq!(braced_arguments(r"\tiny\pm 1"), r" \pm 1");
+        assert_eq!(
+            braced_arguments(r"\check\theta \stackrel{d}{=} \mathop{\rm sup}"),
+            r"\hat{\text{YYcheck}\theta} \overset{d}{=} \operatorname{sup}"
+        );
+        assert_eq!(unmatched_delimiters("q in (0, 1] union [2, 3)"), r"q in \(0, 1\] union \[2, 3\)");
+        assert_eq!(
+            unmatched_delimiters("sqrt([0, 1)) + f(x) + \"(\""),
+            r"sqrt(\[0, 1\)) + f(x) + ".to_string() + "\"(\""
+        );
+        assert_eq!(braced_arguments(r"{\rm{ }}a {\rm{d}}x"), r" a \mathrm{d}x");
+        assert_eq!(braced_arguments(r"\frac1{{\hat s}}"), r"\frac{1}{{\hat{s}}}");
+        assert_eq!(braced_arguments(r"\mbox{if $x>0$ and}"), r"\text{if } x>0 \text{ and}");
         assert_eq!(braced_arguments(r"\textbf{max} {\bf x} \textrm{s}"), r"\mathbf{\text{max}} \mathbf{x} \textrm{s}");
         let mut set = NotationSet::default();
         let preamble = "\\newcommand{\\mcR}{{\\mathcal R}}\n\\DeclareMathOperator*{\\argmin}{\\arg\\!\\min}\n";

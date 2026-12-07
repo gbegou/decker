@@ -46,6 +46,51 @@ fn take(text: &mut String, name: &str) -> Option<(Option<String>, String)> {
     Some((optional, group))
 }
 
+/// IEEEtran's authors, `\IEEEauthorblockN{1\textsuperscript{st} Name}
+/// \IEEEauthorblockA{Affiliation\\ name@host}`, as `Name \\ Affiliation
+/// \email{name@host} \and …`; `None` without them.
+fn ieee_blocks(group: &str) -> Option<String> {
+    let names: Vec<usize> = occurrences(group, "IEEEauthorblockN").collect();
+    if names.is_empty() {
+        return None;
+    }
+    let mut authors = vec![];
+    for (rank, &at) in names.iter().enumerate() {
+        let end = names.get(rank + 1).map_or(group.len(), |next| next - "\\IEEEauthorblockN".len());
+        let mut s = Scanner { text: &group[..end], at };
+        let Some(name) = s.group() else { continue };
+        // 1\textsuperscript{st}: the rank IEEE's template writes.
+        let mut name = name.trim().to_string();
+        if let Some(sup) = name.find("\\textsuperscript") {
+            if name[..sup].chars().all(|c| c.is_ascii_digit()) {
+                let mut s = Scanner { text: &name, at: sup + "\\textsuperscript".len() };
+                if s.group().is_some() {
+                    name = name[s.at..].trim().to_string();
+                }
+            }
+        }
+        let mut affiliation = String::new();
+        if let Some(after) = occurrences(&group[..end], "IEEEauthorblockA").find(|after| *after > at) {
+            let mut s = Scanner { text: &group[..end], at: after };
+            if let Some(a) = s.group() {
+                // An address on a line of its own is the author's.
+                let lines: Vec<&str> = a.split("\\\\").map(str::trim).filter(|l| !l.is_empty()).collect();
+                let (mails, places): (Vec<&str>, Vec<&str>) = lines.into_iter().partition(|l| {
+                    !l.contains(' ') && l.split_once('@').is_some_and(|(n, h)| !n.is_empty() && h.contains('.'))
+                        || l.starts_with("\\email")
+                });
+                affiliation = places.join(", ");
+                if let Some(mail) = mails.first() {
+                    let mail = mail.trim_start_matches("\\email").trim_matches(['{', '}']);
+                    name.push_str(&format!(" \\email{{{mail}}}"));
+                }
+            }
+        }
+        authors.push(if affiliation.is_empty() { name } else { format!("{name} \\\\ {affiliation}") });
+    }
+    Some(authors.join(" \\and "))
+}
+
 /// Cuts at `\and`.
 fn split_and(text: &str) -> Vec<&str> {
     let mut parts = vec![];
@@ -206,6 +251,8 @@ impl Reader<'_> {
         for (_, name, optional, group) in found {
             match name {
                 "author" => {
+                    let ieee = ieee_blocks(group);
+                    let group = ieee.as_deref().unwrap_or(group);
                     // "A. One\aff{1}, B. Two \and C. Three" (jfm), or "A. One, B. Two and
                     // C. Three" in the only argument: the commas separate authors too.
                     let marked = ["\\aff", "\\inst", "$^", "\\textsuperscript"].iter().any(|m| group.contains(m));
@@ -252,8 +299,12 @@ impl Reader<'_> {
                     let mut parts: Vec<&str> = vec![];
                     for part in split_and(group) {
                         let mut from = 0;
-                        for after in occurrences(part, "aff") {
-                            let at = after - "\\aff".len();
+                        let mut starts: Vec<(usize, usize)> = ["aff", "inst"]
+                            .iter()
+                            .flat_map(|name| occurrences(part, name).map(move |after| (after - name.len() - 1, after)))
+                            .collect();
+                        starts.sort();
+                        for (at, _) in starts {
                             if !part[from..at].trim().is_empty() {
                                 parts.push(&part[from..at]);
                                 from = at;
@@ -264,10 +315,12 @@ impl Reader<'_> {
                     for (rank, part) in parts.into_iter().enumerate() {
                         let mut part = part.trim().to_string();
                         let mut label = optional.map(str::to_string);
-                        if let Some((_, mark)) = take(&mut part, "aff") {
-                            label = Some(mark);
+                        for mark in ["aff", "inst"] {
+                            if let Some((_, mark)) = take(&mut part, mark) {
+                                label = Some(mark);
+                            }
                         }
-                        if name == "institute" {
+                        if name == "institute" && label.is_none() {
                             label = Some((rank + 1).to_string());
                         }
                         let text = self.affiliation(&part);

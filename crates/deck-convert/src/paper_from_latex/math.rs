@@ -228,7 +228,7 @@ impl Reader<'_> {
     }
 
     fn math_typst(&self, latex: &str) -> Option<String> {
-        let mut text = clean(latex);
+        let mut text = clean(&crate::latex_notations::plain_tex(latex));
         // The environments inside (cases, matrices), innermost first.
         let mut inside: Vec<String> = vec![];
         while let Some(start) = text.rfind("\\begin{") {

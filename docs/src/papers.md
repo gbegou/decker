@@ -341,8 +341,12 @@ deck-convert paper-import article.tex -o article/
   `multline`, `eqnarray`, with their labels; `cases`, matrices and aligned lines inside. A
   formula that cannot be converted is shown as its LaTeX source and reported: it is to
   write again. Habits of older sources are understood: unbraced arguments (`\mathcal R`,
-  `\mathbb R`), fonts of the text or of plain TeX inside a formula (`\textbf{y}`, `\bf{x}`,
-  `{\cal R}` are `\mathbf{y}`, `\mathbf{x}`, `\mathcal{R}`), `\operatorname*{\arg\!\min}`.
+  `\frac12`, `\hat S`), fonts of the text or of plain TeX inside a formula (`\textbf{y}`,
+  `\bf{x}`, `{\cal R}` are `\mathbf{y}`, `\mathbf{x}`, `\mathcal{R}`), text with formulas
+  inside (`\mbox{if $x>0$}`), `{n \choose k}` and `{a \over b}`, `\stackrel`, `\mathop{\rm
+  sup}`, `\check`, `\breve` and the other accents, sized delimiters (`\big(`, `\Bigl\{`, left
+  to Typst, which sizes its own), size switches, `\!` and `~`, and half-open intervals
+  (`(0,1]`).
 - **Your commands**: a command used in formulas (`\newcommand{\Rey}{\mathit{Re}}`,
   `\newcommand{\pd}[2]{…}`) becomes a [notation](notations.md) of the document, and the
   formulas go on using its name (`Rey`, `pd(u, t)`): the LaTeX export writes it back as a
@@ -374,10 +378,14 @@ deck-convert paper-import article.tex -o article/
 - **The index**: `\index{term}` makes the word before it an entry (`sort@shown` gives the
   shown form, `term!sub` becomes *term, sub*), and `\printindex` the index.
 - **The title block**: title, authors with their affiliations and addresses as `article`
-  (with authblk), `jfm`, `elsarticle`, `revtex` and `llncs` write them, date, abstract,
-  keywords.
+  (with authblk), `jfm`, `elsarticle`, `revtex`, `llncs`, `IEEEtran` (`\IEEEauthorblockN`,
+  `\IEEEauthorblockA`, the address on a line of its own being the author's) and EPL
+  (`\inst` in `\institute`) write them, date, abstract, keywords.
 - **The layout**: the class, the page, the margins and the fonts of the preamble (see
-  [Layouts](#layouts)). A journal's class is kept with its preamble for the LaTeX export; the
+  [Layouts](#layouts)). A package of the document's own (a `.sty` file beside it, as arXiv's
+  and conferences' templates are) gives its page too: its `geometry`, `\newgeometry` (also
+  at `\AtBeginDocument`), the lengths of the page it sets (`\setlength\textwidth{16cm}`) and
+  `\twocolumn`. A journal's class is kept with its preamble for the LaTeX export; the
   `.cls`, `.bst` and `.sty` files beside the document are copied to the document's `latex`
   folder.
 

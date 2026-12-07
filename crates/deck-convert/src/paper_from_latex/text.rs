@@ -350,7 +350,7 @@ pub(super) fn expand(source: &str, macros: &[(String, u8, String)]) -> String {
 
 /// Commands that print nothing in the text, with their number of
 /// arguments.
-const SILENT: [(&str, usize); 73] = [
+const SILENT: [(&str, usize); 76] = [
     ("maketitle", 0),
     ("tableofcontents", 0),
     ("listoffigures", 0),
@@ -424,6 +424,9 @@ const SILENT: [(&str, usize); 73] = [
     ("null", 0),
     ("phantom", 1),
     ("pdfbookmark", 2),
+    ("qedhere", 0),
+    ("IEEEpeerreviewmaketitle", 0),
+    ("IEEEoverridecommandlockouts", 0),
 ];
 
 /// Whether the reader gives `name` a meaning of its own: a definition of
@@ -813,12 +816,16 @@ impl Reader<'_> {
                     let inner = &rest[open..];
                     let mut end = None;
                     let mut chars = inner.char_indices();
+                    // A `$` inside braces (`\mbox{if $x>0$}`) is the formula's.
+                    let mut depth = 0usize;
                     while let Some((k, c)) = chars.next() {
                         match c {
                             '\\' => {
                                 chars.next();
                             }
-                            '$' => {
+                            '{' => depth += 1,
+                            '}' => depth = depth.saturating_sub(1),
+                            '$' if depth == 0 => {
                                 end = Some(k);
                                 break;
                             }
@@ -1018,6 +1025,8 @@ impl Reader<'_> {
             || matches!(
                 name,
                 "parencite"
+                    | "newcite"
+                    | "shortcite"
                     | "textcite"
                     | "autocite"
                     | "footcite"
