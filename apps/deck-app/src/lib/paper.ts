@@ -120,6 +120,7 @@ export interface Layout {
   roman_front_matter?: boolean;
   endnotes?: boolean;
   two_sided?: boolean;
+  watermark?: string;
   /** The standard the PDF conforms to (`a-2b`); empty for none. */
   pdf_standard?: string;
   typst_template?: string | null;

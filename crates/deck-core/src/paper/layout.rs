@@ -172,6 +172,10 @@ pub struct Layout {
     /// mirrored on even pages, and chapters start on an odd page.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub two_sided: bool,
+    /// A word printed faintly across every page (`DRAFT`, `CONFIDENTIAL`);
+    /// empty for none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub watermark: String,
     /// The standard the PDF conforms to, as Typst names them: `a-2b` (for
     /// archives: PDF/A), `ua-1` (accessible: PDF/UA); empty for none.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -252,6 +256,7 @@ impl Default for Layout {
             roman_front_matter: false,
             endnotes: false,
             two_sided: false,
+            watermark: String::new(),
             pdf_standard: String::new(),
         }
     }

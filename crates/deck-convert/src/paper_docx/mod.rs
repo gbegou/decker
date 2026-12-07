@@ -337,6 +337,7 @@ pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxEx
     if paper.layout.two_sided {
         settings = settings.replace("<w:updateFields ", "<w:mirrorMargins/><w:evenAndOddHeaders/><w:updateFields ");
     }
+    let mark = paper.layout.watermark.as_str();
     let mut files: Vec<(String, Vec<u8>)> = vec![
         (
             "[Content_Types].xml".into(),
@@ -375,10 +376,11 @@ pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxEx
             "word/_rels/document.xml.rels".into(),
             parts::document_rels(&writer.pictures, !writer.commented.is_empty()).into_bytes(),
         ),
-        ("word/header1.xml".into(), parts::running_part("hdr", &header).into_bytes()),
-        ("word/footer1.xml".into(), parts::running_part("ftr", &footer).into_bytes()),
-        ("word/header2.xml".into(), parts::running_part("hdr", &header_even).into_bytes()),
-        ("word/footer2.xml".into(), parts::running_part("ftr", &footer_even).into_bytes()),
+        ("word/header1.xml".into(), parts::running_part("hdr", &header, mark).into_bytes()),
+        ("word/footer1.xml".into(), parts::running_part("ftr", &footer, "").into_bytes()),
+        ("word/header2.xml".into(), parts::running_part("hdr", &header_even, mark).into_bytes()),
+        ("word/footer2.xml".into(), parts::running_part("ftr", &footer_even, "").into_bytes()),
+        ("word/header3.xml".into(), parts::running_part("hdr", "", mark).into_bytes()),
     ];
     if !writer.commented.is_empty() {
         let numbered: Vec<comments::Numbered> = writer

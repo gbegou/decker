@@ -231,6 +231,9 @@ fn rules(l: &Layout) -> Vec<String> {
     if !l.footer.is_empty() {
         page.push(format!("footer: context {}", sided(l, &l.footer)));
     }
+    if !l.watermark.trim().is_empty() {
+        page.push(format!("background: {}", watermark(&l.watermark)));
+    }
     out.push(format!("set page(\n  {},\n)", page.join(",\n  ")));
     out.push(format!("set columns(gutter: {})", pt(l.gutter)));
 
@@ -375,6 +378,11 @@ fn running(r: &Running) -> String {
     )
 }
 
+/// A word across the page, faint, at 45 degrees.
+pub fn watermark(text: &str) -> String {
+    format!("rotate(-45deg, text(72pt, fill: luma(88%), weight: \"bold\", {}))", typst_string(text.trim()))
+}
+
 /// The text of a running header as Typst markup: its fields as code,
 /// the rest escaped.
 fn running_markup(text: &str) -> String {
@@ -448,6 +456,21 @@ fn round(v: f64, digits: i32) -> f64 {
 /// A string as a Typst string literal.
 fn typst_string(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', " "))
+}
+
+/// The word of a watermark: a background that turns a string.
+fn watermark_text(e: Expr) -> Option<String> {
+    if !src(e).contains("rotate") {
+        return None;
+    }
+    // The last string: the text's body, after its named arguments.
+    fn find(node: &typst::syntax::SyntaxNode) -> Option<String> {
+        if let Some(Expr::Str(s)) = node.cast::<Expr>() {
+            return Some(s.get().to_string());
+        }
+        node.children().rev().find_map(find)
+    }
+    find(e.to_untyped()).filter(|t| !t.trim().is_empty())
 }
 
 /// The source text of an expression.
@@ -920,6 +943,10 @@ impl<'a> Reader<'a> {
                     self.l.roman_front_matter = true;
                 }
                 ("numbering", _) => self.l.page_numbers = true,
+                ("background", _) => match watermark_text(e) {
+                    Some(text) => self.l.watermark = text,
+                    None => self.foreign("set page", &key),
+                },
                 ("header", _) => self.l.header = self.running(e, "header"),
                 ("footer", _) => self.l.footer = self.running(e, "footer"),
                 ("columns", _) => self.unread("set page", &key, e),
@@ -1508,6 +1535,7 @@ $ e = m c^2 $
             page_numbers: false,
             line_numbers: true,
             two_sided: true,
+            watermark: "DRAFT \"v2\"".into(),
             header: Running {
                 left: "Report 12/3 [draft] — {authors}".into(),
                 center: "{section}".into(),

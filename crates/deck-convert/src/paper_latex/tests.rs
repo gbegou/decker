@@ -1240,11 +1240,15 @@ fn the_article_compiles_with_pdflatex() {
     let mut paper = everything("article");
     paper.layout.two_sided = true;
     paper.layout.chapters = true;
+    paper.layout.watermark = "Draft".into();
     paper.layout.header =
         deck_core::paper::Running { left: "{title}".into(), right: "{page}".into(), ..Default::default() };
     export_latex(&paper, &dir, &sides).unwrap();
     let main = std::fs::read_to_string(sides.join("main.tex")).unwrap();
-    assert!(main.contains("twoside") && main.contains("inner="), "{main}");
+    assert!(
+        main.contains("twoside") && main.contains("inner=") && main.contains("\\SetWatermarkText{Draft}"),
+        "{main}"
+    );
     run("pdflatex", &latex, &sides).unwrap_or_else(|log| panic!("pdflatex fails two-sided:\n{log}"));
 
     let characters = out.with_file_name("characters");

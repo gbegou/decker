@@ -913,6 +913,26 @@ fn two_sided_papers_mirror_their_margins() {
     assert!(back.paper.layout.two_sided);
 }
 
+/// A watermark is Word's, on every page, the title page too, and comes
+/// back.
+#[test]
+fn a_watermark_is_word_s() {
+    let mut paper = deck_core::paper::markdown::from_markdown("Deep water.\n").unwrap();
+    paper.layout.watermark = "DRAFT & co".into();
+    paper.layout.header = Running { left: "Head".into(), ..Running::default() };
+    let (parts, _) = exported(&paper, "watermark");
+    let header = text(&parts, "word/header1.xml");
+    assert!(header.contains("string=\"DRAFT &amp; co\"") && header.contains("Head"), "{header}");
+    assert!(text(&parts, "word/header3.xml").contains("PowerPlusWaterMarkObject"));
+    assert!(text(&parts, "word/document.xml").contains("w:type=\"first\" r:id=\"rIdHeaderFirst\""));
+    roxmltree::Document::parse(&header).unwrap();
+    let (dir, _) = folders("docx-watermark-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap();
+    assert_eq!(back.paper.layout.watermark, "DRAFT & co");
+}
+
 /// Lists that start at 4, again at 10, with a list inside: instances of
 /// Word's numbering of their own, read back as the same starts.
 #[test]

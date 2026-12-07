@@ -128,6 +128,19 @@ pub fn read_docx(docx: &Path) -> Result<DocxImport, String> {
                 .is_some_and(|n| !matches!(attr(n, "val"), Some("0" | "false" | "off")));
         }
     }
+    // Word's watermark: WordArt in a header, named so.
+    for part in ["word/header1.xml", "word/header2.xml", "word/header3.xml", "word/header4.xml"] {
+        let Ok(header) = package.xml(part) else { continue };
+        let Ok(header) = Document::parse(&header) else { continue };
+        let found = header.descendants().find(|n| {
+            n.tag_name().name() == "textpath"
+                && n.parent().and_then(|s| s.attribute("id")).is_some_and(|id| id.contains("WaterMark"))
+        });
+        if let Some(text) = found.and_then(|n| n.attribute("string")).filter(|t| !t.trim().is_empty()) {
+            reader.paper.layout.watermark = text.trim().to_string();
+            break;
+        }
+    }
     Ok(DocxImport { paper: reader.paper, files: reader.files, warnings: reader.warnings })
 }
 

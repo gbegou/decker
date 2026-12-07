@@ -1999,6 +1999,9 @@
       <label class="check" title="For theses and books: the title page, the abstract and the contents are numbered i, ii, iii…, and the pages from the first numbered level 1 heading 1, 2, 3… (\pagenumbering in LaTeX, sections in Word)"><input type="checkbox" checked={l.roman_front_matter ?? false} onchange={(e) => setLayout({ roman_front_matter: e.currentTarget.checked })} />Front matter numbered i, ii, iii</label>
       <label class="check" title="The notes are numbered in the text and printed together under Notes at the end of the document, as some journals and the humanities have them (the endnotes package in LaTeX, Word's endnotes)"><input type="checkbox" checked={l.endnotes ?? false} onchange={(e) => setLayout({ endnotes: e.currentTarget.checked })} />Endnotes instead of footnotes</label>
       <label class="check" title="For printing on both sides and binding: the margins inside and outside (the left margin is the inner one), the running head and foot mirrored on left-hand pages, chapters on a right-hand page (twoside in LaTeX, mirrored margins in Word)"><input type="checkbox" checked={l.two_sided ?? false} onchange={(e) => setLayout({ two_sided: e.currentTarget.checked })} />Two-sided, for binding</label>
+      <div class="row">
+        <label title="A word printed faintly across every page, as drafts and confidential documents have it (draftwatermark in LaTeX, Word's own watermark); empty for none">Watermark<input placeholder="none" aria-label="Watermark" value={l.watermark ?? ""} onchange={(e) => setLayout({ watermark: e.currentTarget.value.trim() })} /></label>
+      </div>
       <h3>Figures and tables</h3>
       <div class="row">
         <label title="What captions and references call a figure, as the journal asks (Fig. 1); empty: the word of the document's language">Figures are called<input placeholder="Figure" value={l.figure_name ?? ""} onchange={(e) => setLayout({ figure_name: e.currentTarget.value.trim() })} /></label>

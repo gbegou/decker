@@ -195,7 +195,7 @@ class Writing(PaperTest):
         p.keys(END)
         p.type(" See @tab:speeds[page].")
         p.settle(1.5)
-        self.assertTrue(self.text(para).endswith(" See @tab:speeds[page]."))
+        self.assertTrue(self.text(para).endswith(" See @tab:speeds[page]."), self.text(para)[-80:])
         self.assertEqual(p.view()["errors"], [])
         p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
         main = (self.dir / "latex" / "main.tex").read_text()
@@ -839,6 +839,20 @@ class Writing(PaperTest):
         self.assertIn("inside:", (self.dir / "typst" / "main.typ").read_text())
         p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
         self.assertIn("twoside", (self.dir / "latex" / "main.tex").read_text())
+
+    def test_a_watermark_crosses_every_page(self):
+        p = self.p
+        p.button("Layout")
+        p.s.js("const t = document.querySelector('input[aria-label=\"Watermark\"]');"
+               "t.value = 'DRAFT'; t.dispatchEvent(new Event('change', { bubbles: true })); return true")
+        p.settle(1.5)
+        view = p.view()
+        self.assertEqual(view["layout"].get("watermark"), "DRAFT")
+        self.assertEqual(view["errors"], [])
+        p.chord(CTRL, "s")
+        self.assertIn('watermark = "DRAFT"', (self.dir / "paper.md").read_text())
+        p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
+        self.assertIn("\\SetWatermarkText{DRAFT}", (self.dir / "latex" / "main.tex").read_text())
 
     def test_a_paragraph_takes_a_style_of_the_document_s_own(self):
         p = self.p

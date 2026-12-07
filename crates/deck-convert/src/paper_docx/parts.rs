@@ -38,6 +38,10 @@ pub fn section(layout: &Layout, columns: u8, first: bool, continuous: bool) -> S
     let title_page = first && !layout.header.is_empty();
     if title_page {
         out += "<w:footerReference w:type=\"first\" r:id=\"rIdFooter\"/>";
+        if !layout.watermark.trim().is_empty() {
+            // The title page has no head, but has the watermark.
+            out += "<w:headerReference w:type=\"first\" r:id=\"rIdHeaderFirst\"/>";
+        }
     }
     if continuous {
         out += "<w:type w:val=\"continuous\"/>";
@@ -103,6 +107,7 @@ pub fn content_types(pictures: &[Picture], comments: bool) -> String {
         ("word/footer1.xml", "wordprocessingml.footer"),
         ("word/header2.xml", "wordprocessingml.header"),
         ("word/footer2.xml", "wordprocessingml.footer"),
+        ("word/header3.xml", "wordprocessingml.header"),
     ] {
         let _ = write!(
             out,
@@ -130,6 +135,7 @@ pub fn document_rels(pictures: &[Picture], comments: bool) -> String {
         ("rIdFooter", "footer", "footer1.xml"),
         ("rIdHeaderEven", "header", "header2.xml"),
         ("rIdFooterEven", "footer", "footer2.xml"),
+        ("rIdHeaderFirst", "header", "header3.xml"),
     ] {
         let _ = write!(out, "<Relationship Id=\"{id}\" Type=\"{base}/{kind}\" Target=\"{target}\"/>");
     }
@@ -160,10 +166,30 @@ pub fn core(paper: &Paper) -> String {
     )
 }
 
-/// The header or the footer part (`hdr` or `ftr`).
-pub fn running_part(tag: &str, content: &str) -> String {
-    let content = if content.is_empty() { "<w:p/>" } else { content };
-    format!("{HEAD}<w:{tag} {W}>{content}</w:{tag}>")
+/// The header or the footer part (`hdr` or `ftr`), a header with the
+/// watermark, if any, in its first paragraph (where Word puts it).
+pub fn running_part(tag: &str, content: &str, watermark: &str) -> String {
+    let mut content = if content.is_empty() { "<w:p></w:p>".to_string() } else { content.to_string() };
+    let watermark = watermark.trim();
+    if tag == "hdr" && !watermark.is_empty() {
+        let at = content.find("</w:pPr>").map(|i| i + "</w:pPr>".len()).or_else(|| content.find('>').map(|i| i + 1));
+        if let Some(at) = at {
+            content.insert_str(at, &watermark_run(watermark));
+        }
+    }
+    let vml = "xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\"";
+    format!("{HEAD}<w:{tag} {W} {vml}>{content}</w:{tag}>")
+}
+
+/// Word's watermark: a word of WordArt behind the text, faint, at 45
+/// degrees, in the middle of the page.
+fn watermark_run(text: &str) -> String {
+    format!(
+        "<w:r><w:pict><v:shapetype id=\"_x0000_t136\" coordsize=\"21600,21600\" o:spt=\"136\" adj=\"10800\" path=\"m@7,l@8,m@5,21600l@6,21600e\"><v:formulas><v:f eqn=\"sum #0 0 10800\"/><v:f eqn=\"prod #0 2 1\"/><v:f eqn=\"sum 21600 0 @1\"/><v:f eqn=\"sum 0 0 @2\"/><v:f eqn=\"sum 21600 0 @3\"/><v:f eqn=\"if @0 @3 0\"/><v:f eqn=\"if @0 21600 @1\"/><v:f eqn=\"if @0 0 @2\"/><v:f eqn=\"if @0 @4 21600\"/><v:f eqn=\"mid @5 @6\"/><v:f eqn=\"mid @8 @5\"/><v:f eqn=\"mid @7 @8\"/><v:f eqn=\"mid @6 @7\"/><v:f eqn=\"sum @6 0 @5\"/></v:formulas><v:path textpathok=\"t\" o:connecttype=\"custom\" o:connectlocs=\"@9,0;@10,10800;@11,21600;@12,10800\" o:connectangles=\"270,180,90,0\"/><v:textpath on=\"t\" fitshape=\"t\"/><o:lock v:ext=\"edit\" text=\"t\" shapetype=\"t\"/></v:shapetype><v:shape id=\"PowerPlusWaterMarkObject\" o:spid=\"_x0000_s2049\" type=\"#_x0000_t136\" style=\"position:absolute;margin-left:0;margin-top:0;width:{}pt;height:96pt;rotation:315;z-index:-251655168;mso-position-horizontal:center;mso-position-horizontal-relative:margin;mso-position-vertical:center;mso-position-vertical-relative:margin\" o:allowincell=\"f\" fillcolor=\"#e0e0e0\" stroked=\"f\"><v:textpath style=\"font-family:&quot;Calibri&quot;;font-size:1pt\" string=\"{}\"/></v:shape></w:pict></w:r>",
+        // Wide enough for its letters, as Word sizes it.
+        (60 * text.chars().count()).clamp(120, 480),
+        xml(text)
+    )
 }
 
 pub fn footnotes(notes: &[String]) -> String {

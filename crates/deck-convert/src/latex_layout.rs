@@ -419,6 +419,7 @@ const QUIET_PACKAGES: &[&str] = &[
     "abstract",
     "orcidlink",
     "lastpage",
+    "draftwatermark",
     "scrlayer-scrpage",
     "typearea",
 ];
@@ -719,6 +720,12 @@ pub fn to_latex(layout: &Layout) -> String {
 
     out += &running_setup(layout);
     out += &line_numbers_setup(layout);
+    if !layout.watermark.trim().is_empty() {
+        out += &format!(
+            "% A word across every page.\n\\usepackage{{draftwatermark}}\n\\SetWatermarkText{{{}}}\n\\SetWatermarkScale{{1}}\n\\SetWatermarkLightness{{0.88}}\n",
+            running_latex(layout.watermark.trim())
+        );
+    }
     out += &names_setup(layout, layout.chapters && has_chapters(class_name));
     push_block(&mut out, preamble);
     out
@@ -1576,6 +1583,8 @@ struct Importer<'a> {
     paper: (f64, f64),
     landscape: bool,
     two_sided: bool,
+    /// The word of `draftwatermark`, when it is used.
+    watermark: Option<String>,
     columns: u8,
     columnsep: Option<f64>,
     default_gutter: f64,
@@ -1629,6 +1638,7 @@ impl<'a> Importer<'a> {
             paper: LETTER,
             landscape: false,
             two_sided: false,
+            watermark: None,
             columns: 1,
             columnsep: None,
             default_gutter: 10.0 * PT,
@@ -2144,6 +2154,15 @@ impl<'a> Importer<'a> {
                 (g.left, g.right, g.top, g.bottom) = (Some(margin), Some(margin), Some(margin), Some(margin));
             }
             "fancyhdr" | "lastpage" | "lineno" => {}
+            "draftwatermark" => {
+                // `\usepackage[text=DRAFT]{draftwatermark}`, or `DRAFT` by default.
+                let text = split_top(options, ',')
+                    .iter()
+                    .map(|o| key_value(o))
+                    .find(|(k, _)| k == "text")
+                    .map_or_else(|| "DRAFT".to_string(), |(_, v)| running_text(unbrace(&v)).0);
+                self.watermark = Some(text);
+            }
             _ => {
                 if let Some(entry) = FONTS.iter().find(|f| f.packages.contains(&name)) {
                     if entry.sans {
@@ -2404,6 +2423,19 @@ impl<'a> Importer<'a> {
                     }
                     self.dropped.push((start, sc.pos));
                 }
+            }
+            "SetWatermarkText" => {
+                if let Some(text) = sc.group() {
+                    self.watermark = Some(running_text(&text).0);
+                }
+            }
+            "SetWatermarkScale"
+            | "SetWatermarkLightness"
+            | "SetWatermarkAngle"
+            | "SetWatermarkFontSize"
+            | "SetWatermarkColor" => {
+                sc.optional();
+                sc.group();
             }
             "pagestyle" => {
                 if let Some(style) = sc.group() {
@@ -2799,6 +2831,7 @@ impl<'a> Importer<'a> {
             figures_by_section: self.figures_by_section,
             chapters,
             two_sided: self.two_sided,
+            watermark: self.watermark.clone().unwrap_or_default(),
             header: self.header,
             footer,
             heading_above: markers.heading_above.unwrap_or(defaults.heading_above),
@@ -2981,6 +3014,7 @@ mod tests {
                 heading_numbers: false,
                 latex_class: Some(report),
                 two_sided: true,
+                watermark: "Draft 50%".into(),
                 ..Layout::default()
             },
             Layout {
