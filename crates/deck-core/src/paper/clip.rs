@@ -116,7 +116,7 @@ pub fn fragment_html(blocks: &[BlockKind]) -> String {
     // The lists open at each level: true for a numbered one.
     let mut open: Vec<bool> = vec![];
     for kind in blocks {
-        if let BlockKind::ListItem { level, ordered, runs } = kind {
+        if let BlockKind::ListItem { level, ordered, runs, start } = kind {
             let depth = usize::from(*level) + 1;
             close_to(&mut out, &mut open, depth);
             if open.len() == depth && open.last() != Some(ordered) {
@@ -134,7 +134,15 @@ pub fn fragment_html(blocks: &[BlockKind]) -> String {
                 }
                 open.push(*ordered);
             }
-            let _ = write!(out, "<li>{}", runs_html(runs));
+            // An item numbered on its own: HTML's value.
+            match start.filter(|_| *ordered) {
+                Some(n) => {
+                    let _ = write!(out, "<li value=\"{n}\">{}", runs_html(runs));
+                }
+                None => {
+                    let _ = write!(out, "<li>{}", runs_html(runs));
+                }
+            }
             continue;
         }
         close_to(&mut out, &mut open, 0);
@@ -221,8 +229,12 @@ mod tests {
 
     #[test]
     fn text_and_html_of_copied_blocks() {
-        let item =
-            |level: u8, ordered: bool, text: &str| BlockKind::ListItem { level, ordered, runs: vec![Run::plain(text)] };
+        let item = |level: u8, ordered: bool, text: &str| BlockKind::ListItem {
+            level,
+            ordered,
+            runs: vec![Run::plain(text)],
+            start: None,
+        };
         let cell = |text: &str| vec![Run::plain(text)];
         let blocks = vec![
             BlockKind::Heading {

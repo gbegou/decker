@@ -484,6 +484,12 @@ fn list_item(line: &str) -> Option<(usize, bool, &str)> {
     None
 }
 
+/// The number of a numbered list item's line (`4. Four`).
+fn item_number(line: &str) -> Option<u32> {
+    let t = line.trim_start();
+    t[..t.chars().take_while(char::is_ascii_digit).count()].parse().ok()
+}
+
 fn is_table_line(line: &str) -> bool {
     line.trim_start().starts_with('|')
 }
@@ -701,7 +707,13 @@ impl Markdown {
                 while i < lines.len() {
                     let l = lines[i];
                     if let Some((indent, ordered, text)) = list_item(l) {
-                        items.push((indent, ordered, text.to_string()));
+                        // The number of the first item of a list is its start.
+                        let number = if ordered { item_number(l) } else { None };
+                        items.push((
+                            indent,
+                            ordered,
+                            number.map_or(String::new(), |n| format!("\u{0}{n}\u{0}")) + text,
+                        ));
                     } else if l.trim().is_empty() {
                         // The list goes on after a blank line when an item or an indented line follows.
                         let next = lines.get(i + 1);
@@ -1001,9 +1013,18 @@ impl Markdown {
                 let (_, o) = open.pop().unwrap_or_default();
                 out += if o { "\\end{enumerate}\n" } else { "\\end{itemize}\n" };
             }
+            // The number of a numbered item, ahead of its text.
+            let (number, text) = match text.strip_prefix('\u{0}').and_then(|t| t.split_once('\u{0}')) {
+                Some((n, rest)) => (n.parse::<u32>().ok(), rest),
+                None => (None, text.as_str()),
+            };
             if open.last().is_none_or(|(i, _)| *i < *indent) {
                 open.push((*indent, *ordered));
-                out += if *ordered { "\\begin{enumerate}\n" } else { "\\begin{itemize}\n" };
+                out += &match (ordered, number) {
+                    (true, Some(n)) if n != 1 => format!("\\begin{{enumerate}}[start={n}]\n"),
+                    (true, _) => "\\begin{enumerate}\n".to_string(),
+                    (false, _) => "\\begin{itemize}\n".to_string(),
+                };
             }
             out += &format!("\\item {}\n", self.inline(text));
         }

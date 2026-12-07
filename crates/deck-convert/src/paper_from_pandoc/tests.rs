@@ -293,7 +293,7 @@ fn a_document_written_for_pandoc() {
         )]
     );
     let items = all(paper, |k| match k {
-        BlockKind::ListItem { level, ordered, runs } => Some((*level, *ordered, text_of(runs))),
+        BlockKind::ListItem { level, ordered, runs, .. } => Some((*level, *ordered, text_of(runs))),
         _ => None,
     });
     assert_eq!(items, [(0, true, "one".to_string()), (0, true, "two".into()), (1, false, "inner".into())]);
@@ -335,4 +335,22 @@ fn a_csl_style_goes_to_pandoc_and_comes_back() {
     let tex = std::fs::read_to_string(dir.join("latex/main.tex")).unwrap();
     assert!(tex.contains("\\citep{smith2020}") && tex.contains("plainnat"), "{tex}");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// pandoc numbers a list from its first number.
+#[test]
+fn a_list_starts_at_its_first_number() {
+    let back = read_pandoc("Text.\n\n4. Four\n5. Five\n\nMore.\n\n1. One\n", std::path::Path::new(".")).unwrap();
+    assert_eq!(list_starts(&back.paper), [Some(4), None, None]);
+}
+
+fn list_starts(paper: &Paper) -> Vec<Option<u32>> {
+    paper
+        .blocks
+        .iter()
+        .filter_map(|b| match b.kind {
+            BlockKind::ListItem { start, .. } => Some(start),
+            _ => None,
+        })
+        .collect()
 }

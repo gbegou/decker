@@ -782,6 +782,25 @@ class Writing(PaperTest):
         self.assertIn("\\pagenumbering{roman}", main)
         self.assertIn("\\pagenumbering{arabic}", main)
 
+    def test_a_numbered_list_starts_at_a_number(self):
+        p = self.p
+        item = self.index("list_item")
+        p.click_text(item, 3)
+        p.button("Bulleted list")
+        p.button("Numbered list")
+        p.settle(1.0)
+        self.assertTrue(p.blocks()[item]["ordered"])
+        p.button("Block")
+        p.s.js("const t = document.querySelector('input[aria-label=\"Number from\"]');"
+               "t.value = '4'; t.dispatchEvent(new Event('change', { bubbles: true })); return true")
+        p.settle(1.0)
+        self.assertEqual(p.blocks()[item]["start"], 4)
+        self.assertEqual(p.view()["errors"], [])
+        p.chord(CTRL, "s")
+        self.assertIn("4. a wavemaker", (self.dir / "paper.md").read_text())
+        p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
+        self.assertIn("\\setcounter{enumi}{3}", (self.dir / "latex" / "main.tex").read_text())
+
     def test_the_notes_become_endnotes(self):
         p = self.p
         para = self.index("paragraph")

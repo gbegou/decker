@@ -175,7 +175,9 @@ struct Writer<'a> {
     endnotes: bool,
     pictures: Vec<Picture>,
     /// The numbering instances of the ordered lists (each starts at 1).
-    ordered_lists: usize,
+    /// The numbering instances of the numbered lists: the number each
+    /// level starts at.
+    ordered_lists: Vec<[u32; 6]>,
     bookmarks: usize,
     /// The ids of tracked changes written so far.
     revisions: usize,
@@ -349,7 +351,7 @@ pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxEx
         ),
         (
             "word/numbering.xml".into(),
-            parts::numbering(&paper.layout, &paper.meta.language, writer.ordered_lists).into_bytes(),
+            parts::numbering(&paper.layout, &paper.meta.language, &writer.ordered_lists).into_bytes(),
         ),
         ("word/settings.xml".into(), settings.into_bytes()),
         (
@@ -438,7 +440,7 @@ impl<'a> Writer<'a> {
             footnotes: vec![],
             endnotes: paper.layout.endnotes,
             pictures: vec![],
-            ordered_lists: 0,
+            ordered_lists: vec![],
             bookmarks: 0,
             revisions: 0,
             drawings: 0,
@@ -1245,6 +1247,8 @@ impl<'a> Writer<'a> {
         let (mut figures, mut tables, mut listings, mut theorems) = (0, 0, 0, 0);
         // The numbering instance of the list being written.
         let mut list: Option<usize> = None;
+        // The numbers of its items at each level, so far.
+        let mut counts = [0u32; 6];
         // Whether the last thing written is a table: two tables would merge.
         let mut appendices = false;
         let mut table_last = false;
@@ -1271,6 +1275,7 @@ impl<'a> Writer<'a> {
             last = Some((block.id, out.len()));
             if !matches!(block.kind, BlockKind::ListItem { ordered: true, .. }) {
                 list = None;
+                counts = [0; 6];
             }
             let was_table = std::mem::replace(&mut table_last, false);
             match &block.kind {
@@ -1296,15 +1301,31 @@ impl<'a> Writer<'a> {
                     let content = self.marked_runs(block.id, &paragraph.runs);
                     out += &Self::paragraph("", "", &content);
                 }
-                BlockKind::ListItem { level, ordered, runs } => {
+                BlockKind::ListItem { level, ordered, runs, start } => {
+                    let l = usize::from(*level).min(5);
                     let instance = if *ordered {
+                        if let Some(n) = start {
+                            // An instance of its own, starting there; the
+                            // levels around it go on with their numbers.
+                            let mut from = [1u32; 6];
+                            for (k, count) in counts.iter().enumerate().take(l) {
+                                from[k] = count + 1;
+                            }
+                            from[l] = *n;
+                            self.ordered_lists.push(from);
+                            list = Some(FIRST_ORDERED + self.ordered_lists.len() - 1);
+                        }
                         *list.get_or_insert_with(|| {
-                            self.ordered_lists += 1;
-                            FIRST_ORDERED + self.ordered_lists - 1
+                            self.ordered_lists.push([1; 6]);
+                            FIRST_ORDERED + self.ordered_lists.len() - 1
                         })
                     } else {
                         2
                     };
+                    if *ordered {
+                        counts[l] = start.unwrap_or(counts[l] + 1);
+                        counts[l + 1..].fill(0);
+                    }
                     let extra = format!(
                         "<w:numPr><w:ilvl w:val=\"{}\"/><w:numId w:val=\"{instance}\"/></w:numPr>",
                         (*level).min(5)

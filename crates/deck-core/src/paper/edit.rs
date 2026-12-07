@@ -376,7 +376,7 @@ impl Paper {
                 let tail = split_runs(&mut p.runs, offset);
                 (BlockKind::Paragraph(Paragraph { runs: tail, align: p.align, bullet: None }), false)
             }
-            BlockKind::ListItem { level, ordered, runs } => {
+            BlockKind::ListItem { level, ordered, runs, .. } => {
                 if total == 0 {
                     // An empty item ends the list (or steps out one level).
                     if *level > 0 {
@@ -387,7 +387,7 @@ impl Paper {
                     return Pos::new(at.block, 0);
                 }
                 let tail = split_runs(runs, offset);
-                (BlockKind::ListItem { level: *level, ordered: *ordered, runs: tail }, false)
+                (BlockKind::ListItem { level: *level, ordered: *ordered, runs: tail, start: None }, false)
             }
             // Enter in a quotation goes on with it; in an empty one, ends it.
             BlockKind::Quote { runs } => {
@@ -606,9 +606,9 @@ impl Paper {
                 appendix: false,
             },
             (Kind::ListItem { ordered }, BlockKind::ListItem { level, runs, .. }) => {
-                BlockKind::ListItem { level: *level, ordered, runs: runs.clone() }
+                BlockKind::ListItem { level: *level, ordered, runs: runs.clone(), start: None }
             }
-            (Kind::ListItem { ordered }, _) => BlockKind::ListItem { level: 0, ordered, runs: runs() },
+            (Kind::ListItem { ordered }, _) => BlockKind::ListItem { level: 0, ordered, runs: runs(), start: None },
             (Kind::Theorem { kind }, BlockKind::Theorem { name, runs, label, .. }) => {
                 BlockKind::Theorem { kind, name: name.clone(), runs: runs.clone(), label: label.clone() }
             }
@@ -1219,7 +1219,9 @@ fn slice_runs(runs: &[Run], from: usize, to: usize) -> Vec<Run> {
 /// The kind a block's text goes on with when the block is cut in two.
 fn continued(kind: &BlockKind, runs: Vec<Run>) -> BlockKind {
     match kind {
-        BlockKind::ListItem { level, ordered, .. } => BlockKind::ListItem { level: *level, ordered: *ordered, runs },
+        BlockKind::ListItem { level, ordered, .. } => {
+            BlockKind::ListItem { level: *level, ordered: *ordered, runs, start: None }
+        }
         BlockKind::Paragraph(p) => BlockKind::Paragraph(Paragraph { runs, align: p.align, bullet: None }),
         BlockKind::Styled { style, .. } => BlockKind::Styled { style: style.clone(), runs },
         _ => BlockKind::Paragraph(Paragraph { runs, ..Default::default() }),

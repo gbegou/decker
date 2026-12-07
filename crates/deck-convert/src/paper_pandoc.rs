@@ -329,8 +329,13 @@ impl Writer<'_> {
                         let _ = writeln!(out, "{text}\n");
                     }
                 }
-                BlockKind::ListItem { level, ordered, runs } => {
-                    let marker = if *ordered { "1." } else { "-" };
+                BlockKind::ListItem { level, ordered, runs, start } => {
+                    // pandoc numbers a list from its first number.
+                    let marker = match (ordered, start) {
+                        (false, _) => "-".to_string(),
+                        (true, Some(n)) => format!("{n}."),
+                        (true, None) => "1.".to_string(),
+                    };
                     let text = self.runs(runs).replace('\n', &format!("\n{}", "    ".repeat(usize::from(*level) + 1)));
                     let _ = writeln!(out, "{}{marker} {text}", "    ".repeat(usize::from(*level)));
                 }

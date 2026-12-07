@@ -245,7 +245,7 @@ impl Pasted {
                 }
             }
             Pasted::ListItem { level, ordered, runs: r } => {
-                BlockKind::ListItem { level: level.min(5), ordered, runs: runs(r) }
+                BlockKind::ListItem { level: level.min(5), ordered, runs: runs(r), start: None }
             }
             Pasted::Table { rows, header } => {
                 let columns = rows.iter().map(Vec::len).max().unwrap_or(1).max(1);
@@ -295,6 +295,8 @@ pub struct BlockInfo {
     text: bool,
     level: u8,
     ordered: bool,
+    /// A numbered item's own number, when the list starts again there.
+    start: Option<u32>,
     numbered: bool,
     /// The appendices start at this section.
     appendix: bool,
@@ -430,6 +432,13 @@ pub enum Op {
     Enter {
         from: Pos,
         to: Pos,
+    },
+    /// A numbered list item's own number (the list starts again there),
+    /// or none: it follows the item before.
+    ListStart {
+        block: u64,
+        #[serde(default)]
+        start: Option<u32>,
     },
     /// A figure or a table on a page of its own turned sideways, or not.
     Landscape {
@@ -705,7 +714,9 @@ fn info(block: &Block) -> BlockInfo {
         BlockKind::Heading { level, numbered, appendix, .. } => {
             (out.level, out.numbered, out.appendix) = (*level, *numbered, *appendix)
         }
-        BlockKind::ListItem { level, ordered, .. } => (out.level, out.ordered) = (*level, *ordered),
+        BlockKind::ListItem { level, ordered, start, .. } => {
+            (out.level, out.ordered, out.start) = (*level, *ordered, *start)
+        }
         BlockKind::Paragraph(_) | BlockKind::Quote { .. } => {}
         BlockKind::Styled { style, .. } => out.style = style.clone(),
         BlockKind::Theorem { kind, name, .. } => (out.theorem, out.name) = (kind.clone(), name.clone()),
@@ -1162,6 +1173,13 @@ impl PaperState {
             Op::Enter { from, to } => {
                 let at = if from == to { from } else { paper.delete_range(from, to) };
                 out.0 = Some(paper.split_block(at));
+            }
+            Op::ListStart { block, start: number } => {
+                match paper.blocks.iter_mut().find(|b| b.id == block).map(|b| &mut b.kind) {
+                    Some(BlockKind::ListItem { ordered: true, start, .. }) => *start = number.filter(|n| *n > 0),
+                    _ => return Err("only an item of a numbered list starts at a number".into()),
+                }
+                out.2 = Some(block);
             }
             Op::Landscape { block, on } => {
                 match paper.blocks.iter_mut().find(|b| b.id == block).map(|b| &mut b.kind) {

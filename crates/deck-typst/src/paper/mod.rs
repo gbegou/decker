@@ -601,11 +601,15 @@ impl<'a> Writer<'a> {
             let BlockKind::ListItem { ordered, .. } = items[i].0.kind else { break };
             self.out.push_str(if ordered { "#enum(\n" } else { "#list(\n" });
             while i < items.len() && items[i].1 == level {
-                let BlockKind::ListItem { ordered: o, runs, .. } = &items[i].0.kind else { break };
+                let BlockKind::ListItem { ordered: o, runs, start, .. } = &items[i].0.kind else { break };
                 if *o != ordered {
                     break;
                 }
-                self.out.push('[');
+                // An item numbered on its own: the next ones count on.
+                match start.filter(|_| ordered) {
+                    Some(n) => self.out.push_str(&format!("enum.item({n})[")),
+                    None => self.out.push('['),
+                }
                 self.body(items[i].0, runs);
                 i += 1;
                 if i < items.len() && items[i].1 > level {
@@ -2984,6 +2988,18 @@ mod tests {
         assert!(printed(&engine, &paper).contains("Anmerkungen"));
     }
 
+    /// A numbered list that starts at 4, then again at 10 further on.
+    #[test]
+    fn a_list_starts_at_its_number() {
+        let engine = Engine::new();
+        let paper = deck_core::paper::markdown::from_markdown("4. Four\n5. Five\n10. Ten\n1. Eleven\n").unwrap();
+        let shown = printed(&engine, &paper);
+        for number in ["4.", "5.", "10.", "11."] {
+            assert!(shown.contains(number), "{number}: {shown}");
+        }
+        assert!(!shown.contains("1.Four") && !shown.contains("6."), "{shown}");
+    }
+
     #[test]
     fn a_long_table_goes_on_over_the_pages() {
         let engine = Engine::new();
@@ -3226,7 +3242,7 @@ mod tests {
         }));
         for (level, ordered, text) in [(0, false, "a"), (1, true, "b"), (1, true, "c"), (0, false, "d"), (0, true, "e")]
         {
-            paper.push(BlockKind::ListItem { level, ordered, runs: vec![Run::plain(text)] });
+            paper.push(BlockKind::ListItem { level, ordered, runs: vec![Run::plain(text)], start: None });
         }
         paper.equation("a = b", "eq:one");
         paper.push(BlockKind::Equation { source: "c = d".into(), numbered: false, label: "eq:two".into() });

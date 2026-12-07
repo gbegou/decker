@@ -66,7 +66,7 @@ pub fn to_markdown(paper: &Paper) -> String {
         };
         let in_list = i > 0 && level_of(&blocks[i - 1].kind).is_some();
         match &block.kind {
-            BlockKind::ListItem { level, ordered, runs } => {
+            BlockKind::ListItem { level, ordered, runs, start } => {
                 if !in_list {
                     out.push('\n');
                     numbers.clear();
@@ -77,7 +77,11 @@ pub fn to_markdown(paper: &Paper) -> String {
                 }
                 let level = *level as usize;
                 numbers.resize(level + 1, 0);
-                numbers[level] = if *ordered { numbers[level] + 1 } else { 0 };
+                numbers[level] = match (ordered, start) {
+                    (false, _) => 0,
+                    (true, Some(n)) => *n as usize,
+                    (true, None) => numbers[level] + 1,
+                };
                 let marker = if *ordered { format!("{}.", numbers[level]) } else { "-".to_string() };
                 out.push_str(&" ".repeat(unit * level));
                 out.push_str(&marker);
@@ -980,16 +984,16 @@ fn heading(line: &str) -> Option<usize> {
 }
 
 /// Whether a list item's line is numbered, and its text.
-fn item(line: &str) -> Option<(bool, &str)> {
+fn item(line: &str) -> Option<(bool, Option<u32>, &str)> {
     fn text(rest: &str) -> Option<&str> {
         (rest.is_empty() || rest.starts_with([' ', '\t'])).then(|| trim(rest))
     }
     if let Some(rest) = line.strip_prefix(['-', '*', '+']) {
-        return text(rest).map(|t| (false, t));
+        return text(rest).map(|t| (false, None, t));
     }
     let digits = line.bytes().take_while(u8::is_ascii_digit).count();
-    let rest = line[digits..].strip_prefix(['.', ')']).filter(|_| digits > 0)?;
-    text(rest).map(|t| (true, t))
+    let rest = line[digits..].strip_prefix(['.', ')']).filter(|_| digits > 0 && digits < 10)?;
+    text(rest).map(|t| (true, line[..digits].parse().ok(), t))
 }
 
 /// The number of backticks of a fence's line, and what follows them.
@@ -1105,13 +1109,14 @@ fn read_blocks(lines: &[&str]) -> Vec<BlockKind> {
             i += 1;
             continue;
         }
-        if let Some((ordered, text)) = item(line) {
+        if let Some((ordered, number, text)) = item(line) {
             if indents.is_empty() {
                 list = blocks.len();
             }
             let indent = lines[i].chars().take_while(|c| *c == ' ' || *c == '\t');
             indents.push(indent.map(|c| if c == '\t' { 4 } else { 1 }).sum());
-            blocks.push(BlockKind::ListItem { level: 0, ordered, runs: parse_inline(text) });
+            // The number typed, made a start below where it is one.
+            blocks.push(BlockKind::ListItem { level: 0, ordered, runs: parse_inline(text), start: number });
             i += 1;
             continue;
         }
@@ -1387,6 +1392,26 @@ fn set_levels(items: &mut [BlockKind], indents: &[usize]) {
             *level = (indent / unit).min(255) as u8;
         }
     }
+    // As Markdown has it, the number of the first item of a list is its
+    // start, and the others follow it: `1.` again and again counts on. A
+    // number further on that is neither the next nor 1 starts again there.
+    let mut numbers: Vec<u32> = vec![];
+    for item in items.iter_mut() {
+        if let BlockKind::ListItem { level, ordered, start, .. } = item {
+            let level = *level as usize;
+            numbers.resize(level + 1, 0);
+            let next = numbers[level] + 1;
+            let typed = start.take();
+            numbers[level] = match (*ordered, typed) {
+                (false, _) => 0,
+                (true, Some(n)) if n != next && n != 1 => {
+                    *start = Some(n);
+                    n
+                }
+                (true, _) => next,
+            };
+        }
+    }
 }
 
 /// The character at the start of `s` and its length, with what a
@@ -1528,6 +1553,25 @@ mod tests {
     use crate::cite::Bibliography;
     use crate::notations::NotationUse;
 
+    /// A list starts at its first number; a number further on that is
+    /// neither the next nor 1 starts it again; it is written so.
+    #[test]
+    fn numbered_lists_keep_their_starts() {
+        let paper = from_markdown("4. Four\n1. Five\n10. Ten\n1. Eleven\n    3. Inner\n").unwrap();
+        let starts: Vec<Option<u32>> = paper
+            .blocks
+            .iter()
+            .map(|b| match b.kind {
+                BlockKind::ListItem { start, .. } => start,
+                _ => None,
+            })
+            .collect();
+        assert_eq!(starts, [Some(4), None, Some(10), None, Some(3)]);
+        let md = to_markdown(&paper);
+        assert!(md.contains("4. Four\n5. Five\n10. Ten\n11. Eleven\n  3. Inner\n"), "{md}");
+        assert_eq!(from_markdown(&md).unwrap().blocks, paper.blocks);
+    }
+
     /// The document read back from its Markdown, which must be itself with
     /// its blocks numbered from 1.
     fn round_trip(paper: &Paper) -> String {
@@ -1564,7 +1608,7 @@ mod tests {
     }
 
     fn item(level: u8, ordered: bool, text: &str) -> BlockKind {
-        BlockKind::ListItem { level, ordered, runs: vec![Run::plain(text)] }
+        BlockKind::ListItem { level, ordered, runs: vec![Run::plain(text)], start: None }
     }
 
     fn paragraph(runs: Vec<Run>) -> BlockKind {
@@ -1843,10 +1887,10 @@ Table: Measured speeds. {#tab:speeds}
         paper.push(paragraph(vec![styled("", true, false)]));
         paper.push(paragraph(vec![Run::plain(" ")]));
         paper.push(paragraph(vec![Run::plain("  ")]));
-        paper.push(BlockKind::ListItem { level: 0, ordered: false, runs: runs.clone() });
-        paper.push(BlockKind::ListItem { level: 1, ordered: true, runs: runs.clone() });
-        paper.push(BlockKind::ListItem { level: 2, ordered: true, runs: vec![] });
-        paper.push(BlockKind::ListItem { level: 0, ordered: true, runs: vec![Run::plain("")] });
+        paper.push(BlockKind::ListItem { level: 0, ordered: false, runs: runs.clone(), start: None });
+        paper.push(BlockKind::ListItem { level: 1, ordered: true, runs: runs.clone(), start: None });
+        paper.push(BlockKind::ListItem { level: 2, ordered: true, runs: vec![], start: None });
+        paper.push(BlockKind::ListItem { level: 0, ordered: true, runs: vec![Run::plain("")], start: None });
         paper.push(paragraph(vec![Run::plain("between two lists")]));
         paper.push(item(2, false, "a list that starts deep"));
         paper.push(item(4, true, "and goes deeper"));
@@ -2333,7 +2377,7 @@ Table: Measured speeds. {#tab:speeds}
             let paper = of(vec![
                 paragraph(runs.clone()),
                 BlockKind::Heading { level: 2, runs: runs.clone(), numbered: true, label: text(6), appendix: false },
-                BlockKind::ListItem { level: 1, ordered: true, runs: runs.clone() },
+                BlockKind::ListItem { level: 1, ordered: true, runs: runs.clone(), start: None },
                 BlockKind::Figure {
                     src: text(8),
                     caption: runs.clone(),

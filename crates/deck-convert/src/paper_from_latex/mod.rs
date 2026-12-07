@@ -182,6 +182,7 @@ pub fn read_latex(source: &str, dir: &Path) -> Result<LatexImport, String> {
         }
     }
     reader.finish(&source);
+    reader.paper.tidy_list_starts();
     let defined = deck_core::paper::define_styles(&mut reader.paper);
     if !defined.is_empty() {
         reader.warnings.push(styles_defined(&defined));
@@ -353,6 +354,8 @@ struct Reader<'a> {
     /// The item being read: its level, whether its list is numbered, and
     /// whether its first paragraph is still to come.
     item: Option<(u8, bool, bool)>,
+    /// The number of the item being read, when a counter is set before it.
+    item_number: Option<u32>,
     /// What the next paragraph starts with (a run-in title).
     lead: Vec<Run>,
     /// Labels that are not kept, and the label that stands for each.
@@ -384,6 +387,7 @@ impl<'a> Reader<'a> {
             styles: vec![],
             char_styles: vec![],
             item: None,
+            item_number: None,
             lead: vec![],
             aliases: vec![],
             bib_files: vec![],
@@ -515,7 +519,8 @@ impl<'a> Reader<'a> {
         match &mut self.item {
             Some((level, ordered, first)) if *first => {
                 *first = false;
-                let kind = BlockKind::ListItem { level: *level, ordered: *ordered, runs };
+                let start = self.item_number.take();
+                let kind = BlockKind::ListItem { level: *level, ordered: *ordered, runs, start };
                 self.paper.push(kind);
             }
             _ => {
@@ -939,17 +944,41 @@ impl<'a> Reader<'a> {
             }
             i = at + len;
         }
+        // The number of the next item: enumitem's `start=4`, or the
+        // counter set before it (`\setcounter{enumi}{3}`).
+        let mut number = None;
+        if ordered {
+            let before = &content[..starts.first().copied().unwrap_or(content.len())];
+            if before.trim_start().starts_with('[') {
+                let mut s = Scanner { text: before.trim_start(), at: 0 };
+                let options = s.optional().unwrap_or("");
+                number = crate::latex_notations::key_values(options)
+                    .into_iter()
+                    .find(|(k, _)| k.trim() == "start")
+                    .and_then(|(_, v)| v.trim().parse().ok());
+            }
+            number = counter_set(before).1.or(number);
+        }
         for (k, start) in starts.iter().enumerate() {
             let end = starts.get(k + 1).copied().unwrap_or(content.len());
             let mut s = Scanner { text: content, at: start + "\\item".len() };
             let term = s.optional();
             self.item = Some((level, ordered, true));
+            self.item_number = number.take();
+            // A counter set in this item numbers the next one.
+            let (body, next) = if ordered {
+                counter_set(&content[s.at.min(end)..end])
+            } else {
+                (content[s.at.min(end)..end].to_string(), None)
+            };
+            number = next;
             if let Some(term) = term.filter(|t| !t.trim().is_empty()) {
                 let mut runs = vec![];
                 self.inline_into(term, true, false, &mut runs);
                 self.lead = text::tidy(runs);
             }
-            self.blocks(&content[s.at.min(end)..end]);
+            self.blocks(&body);
+            self.item_number = None;
         }
         self.item = outer;
     }
@@ -1623,4 +1652,27 @@ fn longtable_body(cells: &str) -> String {
         }
     }
     out
+}
+
+/// The text without its `\\setcounter{enumi}{3}` (of any depth), and the
+/// number of the next item then: the last value set, plus one.
+fn counter_set(text: &str) -> (String, Option<u32>) {
+    let mut cuts = vec![];
+    let mut number = None;
+    // Those of the lists inside are theirs: only after the last of them.
+    let from = text::occurrences(text, "end").last().unwrap_or(0);
+    for after in text::occurrences(text, "setcounter").filter(|a| *a > from) {
+        let mut s = Scanner { text, at: after };
+        let (Some(counter), Some(value)) = (s.group(), s.group()) else { continue };
+        if !matches!(counter.trim(), "enumi" | "enumii" | "enumiii" | "enumiv") {
+            continue;
+        }
+        number = value.trim().parse::<u32>().ok().map(|n| n + 1);
+        cuts.push((after - "\\setcounter".len(), s.at));
+    }
+    let mut out = text.to_string();
+    for (from, to) in cuts.into_iter().rev() {
+        out.replace_range(from..to, "");
+    }
+    (out, number)
 }

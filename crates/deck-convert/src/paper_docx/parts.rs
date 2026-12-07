@@ -482,7 +482,7 @@ fn word_language(language: &str) -> Option<String> {
 
 /// The numbering: the headings (1), the bullets (2), and one instance
 /// for each ordered list, which starts at 1.
-pub fn numbering(layout: &Layout, language: &str, ordered_lists: usize) -> String {
+pub fn numbering(layout: &Layout, language: &str, ordered_lists: &[[u32; 6]]) -> String {
     let mut out = format!("{HEAD}<w:numbering {W}>");
     // The headings: 1, 1.1, 1.1.1, with the full stop of the layout.
     let stop = if layout.heading_numbering.trim().ends_with('.') { "." } else { "" };
@@ -539,10 +539,11 @@ pub fn numbering(layout: &Layout, language: &str, ordered_lists: usize) -> Strin
     }
     out += "</w:abstractNum>";
     out += "<w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num><w:num w:numId=\"2\"><w:abstractNumId w:val=\"1\"/></w:num>";
-    for i in 0..ordered_lists {
+    for (i, starts) in ordered_lists.iter().enumerate() {
         let _ = write!(out, "<w:num w:numId=\"{}\"><w:abstractNumId w:val=\"2\"/>", super::FIRST_ORDERED + i);
-        for level in 0..6 {
-            let _ = write!(out, "<w:lvlOverride w:ilvl=\"{level}\"><w:startOverride w:val=\"1\"/></w:lvlOverride>");
+        for (level, start) in starts.iter().enumerate() {
+            let _ =
+                write!(out, "<w:lvlOverride w:ilvl=\"{level}\"><w:startOverride w:val=\"{start}\"/></w:lvlOverride>");
         }
         out += "</w:num>";
     }

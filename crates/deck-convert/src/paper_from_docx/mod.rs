@@ -109,6 +109,7 @@ pub fn read_docx(docx: &Path) -> Result<DocxImport, String> {
     reader.layout(body);
     reader.blocks(body);
     reader.finish();
+    reader.paper.tidy_list_starts();
     let defined = deck_core::paper::define_styles(&mut reader.paper);
     if !defined.is_empty() {
         reader.warnings.push(crate::paper_from_latex::styles_defined(&defined));
@@ -188,6 +189,10 @@ struct Reader<'p> {
     styles: HashMap<String, Style>,
     /// `numId` → the format of each level (`decimal`, `bullet`…).
     numbering: HashMap<String, HashMap<u8, String>>,
+    /// The number each level of a numbering starts at, where not 1.
+    numbering_starts: HashMap<String, HashMap<u8, u32>>,
+    /// The numbers given so far at each level of each numbering.
+    list_counts: HashMap<String, [u32; 9]>,
     /// The relationships of the document: id → part.
     relationships: HashMap<String, String>,
     footnotes: HashMap<String, String>,
@@ -256,6 +261,8 @@ impl<'p> Reader<'p> {
             warnings: vec![],
             styles: HashMap::new(),
             numbering: HashMap::new(),
+            numbering_starts: HashMap::new(),
+            list_counts: HashMap::new(),
             relationships: HashMap::new(),
             footnotes: HashMap::new(),
             endnotes: HashMap::new(),
@@ -381,8 +388,21 @@ impl<'p> Reader<'p> {
         let Ok(xml) = self.package.xml("word/numbering.xml") else { return };
         let Ok(doc) = Document::parse(&xml) else { return };
         let mut abstracts: HashMap<String, HashMap<u8, String>> = HashMap::new();
+        let mut abstract_starts: HashMap<String, HashMap<u8, u32>> = HashMap::new();
+        let starts_of = |parent: roxmltree::Node, tag: &str, value: &str| -> HashMap<u8, u32> {
+            parent
+                .children()
+                .filter(|n| n.has_tag_name((NS_W, tag)))
+                .filter_map(|l| {
+                    let level = attr(l, "ilvl")?.parse().ok()?;
+                    let start = child(l, value).and_then(|n| attr(n, "val"))?.parse().ok()?;
+                    Some((level, start))
+                })
+                .collect()
+        };
         for a in doc.root_element().children().filter(|n| n.has_tag_name((NS_W, "abstractNum"))) {
             let Some(id) = attr(a, "abstractNumId") else { continue };
+            abstract_starts.insert(id.to_string(), starts_of(a, "lvl", "start"));
             let levels = a
                 .children()
                 .filter(|n| n.has_tag_name((NS_W, "lvl")))
@@ -402,6 +422,10 @@ impl<'p> Reader<'p> {
             if let Some(levels) = abstracts.get(of) {
                 self.numbering.insert(id.to_string(), levels.clone());
             }
+            // The instance's own starts over its abstract numbering's.
+            let mut starts = abstract_starts.get(of).cloned().unwrap_or_default();
+            starts.extend(starts_of(num, "lvlOverride", "startOverride"));
+            self.numbering_starts.insert(id.to_string(), starts);
         }
     }
 
@@ -767,7 +791,20 @@ impl<'p> Reader<'p> {
             match numbering.as_ref().and_then(|n| self.format(n).map(|f| (f.to_string(), n.1))) {
                 Some((format, level)) if format != "none" => {
                     let ordered = format != "bullet";
-                    self.push(BlockKind::ListItem { level: level.min(8), ordered, runs: strip_runs(runs) }, bookmarks);
+                    // Its number in Word: the start of its level the first
+                    // time, then one more; the levels inside start again.
+                    let start = numbering.as_ref().filter(|_| ordered).map(|(id, _)| {
+                        let l = usize::from(level.min(8));
+                        let first = self.numbering_starts.get(id).and_then(|s| s.get(&level)).copied().unwrap_or(1);
+                        let counts = self.list_counts.entry(id.clone()).or_insert([0; 9]);
+                        counts[l] = if counts[l] == 0 { first } else { counts[l] + 1 };
+                        counts[l + 1..].fill(0);
+                        counts[l]
+                    });
+                    self.push(
+                        BlockKind::ListItem { level: level.min(8), ordered, runs: strip_runs(runs), start },
+                        bookmarks,
+                    );
                 }
                 _ => {
                     let runs = strip_runs(runs);

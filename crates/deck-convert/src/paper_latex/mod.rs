@@ -985,7 +985,7 @@ impl Writer<'_> {
                         Align::Left | Align::Justify => write!(out, "{}\n\n", text.trim()),
                     };
                 }
-                BlockKind::ListItem { level, ordered, runs } => {
+                BlockKind::ListItem { level, ordered, runs, start } => {
                     // LaTeX nests four lists at most.
                     let level = if *level > 3 {
                         self.warn("lists nested more than four deep are flattened to four".into());
@@ -1012,6 +1012,18 @@ impl Writer<'_> {
                         lists.push((*ordered, false));
                     }
                     lists[level].1 = true;
+                    // An item numbered on its own: the counter of its depth
+                    // among the numbered lists, set to the number before.
+                    if let Some(n) = start.filter(|_| *ordered) {
+                        let depth = lists[..=level].iter().filter(|l| l.0).count();
+                        let counter = ["enumi", "enumii", "enumiii", "enumiv"][depth.clamp(1, 4) - 1];
+                        let _ = writeln!(
+                            out,
+                            "{}\\setcounter{{{counter}}}{{{}}}",
+                            "  ".repeat(level + 1),
+                            n.saturating_sub(1)
+                        );
+                    }
                     let text = self.runs(runs, true);
                     let _ = writeln!(out, "{}\\item {}", "  ".repeat(level + 1), guarded(text.trim()));
                 }

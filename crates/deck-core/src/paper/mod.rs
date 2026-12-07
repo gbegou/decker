@@ -102,6 +102,10 @@ pub enum BlockKind {
         #[serde(default)]
         ordered: bool,
         runs: Vec<Run>,
+        /// A numbered item's own number, when it does not follow the
+        /// item before (a list that starts at 4); the next ones count on.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        start: Option<u32>,
     },
     /// A display equation, in Typst math syntax.
     Equation {
@@ -1134,6 +1138,33 @@ impl Default for Paper {
 }
 
 impl Paper {
+    /// The numbers of the numbered list items, read from a file as their
+    /// `start`, kept only where they do not follow the item before: the
+    /// next number at their level, the levels counted as `paper.md` does.
+    pub fn tidy_list_starts(&mut self) {
+        let mut numbers: Vec<u32> = vec![];
+        for block in &mut self.blocks {
+            let BlockKind::ListItem { level, ordered, start, .. } = &mut block.kind else {
+                numbers.clear();
+                continue;
+            };
+            let level = usize::from(*level);
+            numbers.resize(level + 1, 0);
+            let next = numbers[level] + 1;
+            numbers[level] = match (*ordered, *start) {
+                (false, _) => 0,
+                (true, Some(n)) if n > 0 && n != next => n,
+                (true, _) => {
+                    *start = None;
+                    next
+                }
+            };
+            if !*ordered {
+                *start = None;
+            }
+        }
+    }
+
     /// Adds a block at the end; returns its id.
     pub fn push(&mut self, kind: BlockKind) -> u64 {
         let id = self.next_id.max(self.blocks.iter().map(|b| b.id + 1).max().unwrap_or(1));
@@ -1212,11 +1243,17 @@ impl Paper {
             p.paragraph(&text.repeat(3));
             p.heading(2, "Method");
             p.paragraph(&text.repeat(2));
-            p.push(BlockKind::ListItem { level: 0, ordered: false, runs: vec![Run::plain("a wavemaker at one end;")] });
+            p.push(BlockKind::ListItem {
+                level: 0,
+                ordered: false,
+                runs: vec![Run::plain("a wavemaker at one end;")],
+                start: None,
+            });
             p.push(BlockKind::ListItem {
                 level: 0,
                 ordered: false,
                 runs: vec![Run::plain("probes every metre, see @eq:dispersion.")],
+                start: None,
             });
             if s == 0 {
                 p.equation("omega^2 = g k tanh(k h)", "eq:dispersion");

@@ -36,6 +36,8 @@ export interface BlockInfo {
   text: boolean;
   level: number;
   ordered: boolean;
+  /** A numbered item's own number, when the list starts again there. */
+  start?: number | null;
   numbered: boolean;
   /** The appendices start at this section. */
   appendix: boolean;
@@ -232,6 +234,7 @@ export type Op =
   | { op: "enter"; from: Pos; to: Pos }
   | { op: "page_break"; from: Pos; to: Pos }
   | { op: "landscape"; block: number; on: boolean }
+  | { op: "list_start"; block: number; start: number | null }
   | { op: "cell"; at: Pos; back: boolean }
   | { op: "backspace"; at: Pos }
   | { op: "delete_forward"; at: Pos }

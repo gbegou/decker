@@ -383,8 +383,8 @@ impl Reader {
                 let (runs, label) = self.inline_labelled(h.body());
                 self.push(BlockKind::Heading { level, runs, numbered: true, label, appendix: false });
             }
-            Expr::ListItem(item) => self.item(item.body(), 0, false),
-            Expr::EnumItem(item) => self.item(item.body(), 0, true),
+            Expr::ListItem(item) => self.item(item.body(), 0, false, None),
+            Expr::EnumItem(item) => self.item(item.body(), 0, true, enum_number(item)),
             Expr::TermItem(item) => {
                 self.flush();
                 let bold = Style { bold: true, ..Style::default() };
@@ -456,7 +456,7 @@ impl Reader {
     }
 
     /// An item of a list, then the items inside it, a level down.
-    fn item(&mut self, body: ast::Markup, level: u8, ordered: bool) {
+    fn item(&mut self, body: ast::Markup, level: u8, ordered: bool, number: Option<u32>) {
         self.flush();
         let mut runs = vec![];
         let mut inner = vec![];
@@ -467,11 +467,12 @@ impl Reader {
                 _ => {}
             }
         }
-        self.paper.push(BlockKind::ListItem { level, ordered, runs: tidy(runs) });
+        // Its number, if written: kept where it is not the next (`finish`).
+        self.paper.push(BlockKind::ListItem { level, ordered, runs: tidy(runs), start: number });
         for e in inner {
             match e {
-                Expr::ListItem(item) => self.item(item.body(), level + 1, false),
-                Expr::EnumItem(item) => self.item(item.body(), level + 1, true),
+                Expr::ListItem(item) => self.item(item.body(), level + 1, false, None),
+                Expr::EnumItem(item) => self.item(item.body(), level + 1, true, enum_number(item)),
                 _ => {}
             }
         }
@@ -914,7 +915,23 @@ impl Reader {
     fn list_call(&mut self, call: ast::FuncCall, level: u8) {
         self.flush();
         let ordered = callee(call) == "enum";
-        for item in arguments(call).0 {
+        let (positional, args) = arguments(call);
+        // `enum(start: 4, …)`: the number of its first item.
+        let mut number = named(&args, "start").and_then(|e| src(e).trim().parse::<u32>().ok());
+        for item in positional {
+            // `enum.item(10)[…]`: an item of its own number.
+            let (item, own) = match item {
+                Expr::FuncCall(c) if callee(c) == "enum.item" => {
+                    let (inner, _) = arguments(c);
+                    let own = inner.first().and_then(|e| src(*e).trim().parse::<u32>().ok());
+                    match inner.iter().find(|e| matches!(e, Expr::ContentBlock(_))) {
+                        Some(body) => (*body, own),
+                        None => continue,
+                    }
+                }
+                other => (other, None),
+            };
+            let start = own.or(number.take());
             let Expr::ContentBlock(b) = item else { continue };
             let mut runs = vec![];
             let mut inner = vec![];
@@ -925,7 +942,7 @@ impl Reader {
                     _ => {}
                 }
             }
-            self.paper.push(BlockKind::ListItem { level, ordered, runs: tidy(runs) });
+            self.paper.push(BlockKind::ListItem { level, ordered, runs: tidy(runs), start });
             for c in inner {
                 self.list_call(c, level + 1);
             }
@@ -1459,6 +1476,7 @@ impl Reader {
             }
         }
         self.paper.layout.endnotes |= self.endnotes;
+        self.paper.tidy_list_starts();
         // At the top of the document: for the formulas and the blocks of
         // Typst that use them.
         let lets: Vec<&str> = self
@@ -1493,6 +1511,11 @@ fn find_grid(e: Expr) -> Option<ast::FuncCall> {
         }
         _ => None,
     }
+}
+
+/// The number written before an item of a numbered list (`4. Four`).
+fn enum_number(item: ast::EnumItem) -> Option<u32> {
+    item.number().and_then(|n| u32::try_from(n).ok())
 }
 
 /// Whether `e` is `show figure: set block(breakable: true)`.

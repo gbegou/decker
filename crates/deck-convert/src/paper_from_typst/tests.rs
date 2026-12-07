@@ -141,7 +141,7 @@ fn a_typst_document_is_read_into_its_structure() {
         .by_ref()
         .take(4)
         .map(|b| match b {
-            BlockKind::ListItem { level, ordered, runs } => (*level, *ordered, text_of(runs)),
+            BlockKind::ListItem { level, ordered, runs, .. } => (*level, *ordered, text_of(runs)),
             other => panic!("{other:?}"),
         })
         .collect();
@@ -351,4 +351,27 @@ fn endnotes_come_back() {
     assert_eq!(back.paper.blocks.len(), 1, "{:?}", back.paper.blocks);
     assert_eq!(back.paper.blocks[0].text(), paper.blocks[0].text());
     assert!(!back.paper.math_preamble.contains("endnote"), "{}", back.paper.math_preamble);
+}
+
+/// The numbers written before items, `enum(start: …)` and `enum.item(n)`:
+/// where they do not follow the item before, the items' starts.
+#[test]
+fn numbered_items_keep_their_numbers() {
+    let back = read_typst(
+        "4. Four\n+ Five\n10. Ten\n\nText.\n\n#enum(start: 7, [Seven], enum.item(20)[Twenty], [Twenty-one])\n",
+        Path::new("."),
+    )
+    .unwrap();
+    assert_eq!(list_starts(&back.paper), [Some(4), None, Some(10), Some(7), Some(20), None]);
+}
+
+fn list_starts(paper: &Paper) -> Vec<Option<u32>> {
+    paper
+        .blocks
+        .iter()
+        .filter_map(|b| match b.kind {
+            BlockKind::ListItem { start, .. } => Some(start),
+            _ => None,
+        })
+        .collect()
 }

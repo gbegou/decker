@@ -601,7 +601,7 @@ Blocks are separated by an empty line:
 |---|---|
 | Heading | `# Title`, `## Title`…; `{-}` after the title for no number, `{#sec:name}` for a label, `{- #sec:name}` for both; `{.appendix}` on the section where the appendices start |
 | Paragraph | one line of text; a line `{align=center}` (or `right`, `justify`) before it for another alignment |
-| List item | `- text` or `1. text`, two spaces deeper per level |
+| List item | `- text` or `1. text`, two spaces deeper per level; a numbered list starts at the number of its first item (`4. text`), and an item whose number is neither the next nor 1 starts it again there |
 | Equation | `$$ source $$ {#eq:name}`; several lines between two `$$` lines; `{-}` for no number |
 | Figure | `![caption](file){#fig:name width=60%}`; the width is a share of the text width; `fig-alt="…"` its alternative text; `landscape` for a page turned sideways (tables too) |
 | Figure of panels | `::: {.subfigures #fig:name width=90%}`, a line `![caption](file){#fig:panel}` per panel, an empty line, the caption, then `:::` (as pandoc-crossref reads subfigures) |
@@ -643,6 +643,12 @@ closed, is an error.
   `ref(form: "page")`, `page~\pageref{fig:tank}` in LaTeX, a `PAGEREF` field in Word (which
   Word fills in when it opens the file, asking first). pandoc has no pages: its export refers
   to the figure instead, and says so. The imports read each back.
+- A numbered list may start at another number than 1, or start again further on: **Number
+  from** in the Block tab of an item (empty: it follows the item before). Typst writes
+  `enum.item(4)`, LaTeX sets the counter (`\setcounter{enumi}{3}`), Word gives the list a
+  numbering of its own starting there, pandoc starts the list at its first number. They come
+  back from each: Typst's `4.`, `enum(start: …)` and `enum.item(…)`, LaTeX's counters and
+  enumitem's `start=`, Word's starts and overrides.
 - `^[A remark, with $x$ or @eq:one if needed.]` is a footnote: its number in the line, its
   text at the foot of the page (`\footnote{…}` in LaTeX). It stays within one style: making
   part of it bold cuts it. With **Endnotes instead of footnotes** (the Layout tab,

@@ -1766,6 +1766,12 @@
           </label>
           <p class="muted">{b.label ? `Type @${b.label} in the text to refer to it.` : "With a label, @label in the text refers to it by its number."}</p>
         {/if}
+        {#if b.kind === "list_item" && b.ordered}
+          <label title="The number of this item: the list starts again there, the next items count on. Empty: it follows the item before">Number from
+            <input type="number" min="1" aria-label="Number from" placeholder="follows on" value={b.start ?? ""}
+                   onchange={(e) => { const n = parseInt(e.currentTarget.value, 10); const start = Number.isFinite(n) && n > 0 ? n : null; edit(() => ({ op: "list_start", block: b.id, start })); }} />
+          </label>
+        {/if}
         {#if b.kind === "paragraph" || b.kind === "list_item"}
           <p class="muted"><code>$x^2$</code> is a formula in the line, <code>@label</code> a reference to a section, an equation, a figure or a table, <code>@key</code> a citation.</p>
           {#if view.labels.length}

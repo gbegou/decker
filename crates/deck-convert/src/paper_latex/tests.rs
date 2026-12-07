@@ -91,7 +91,12 @@ pub(crate) fn everything(class: &str) -> Paper {
         label: String::new(),
         appendix: false,
     });
-    let item = |level: u8, ordered: bool, text: &str| BlockKind::ListItem { level, ordered, runs: vec![run(text)] };
+    let item = |level: u8, ordered: bool, text: &str| BlockKind::ListItem {
+        level,
+        ordered,
+        runs: vec![run(text)],
+        start: None,
+    };
     p.push(item(0, false, "first"));
     p.push(item(1, true, "sub one"));
     p.push(item(1, true, "sub two"));
@@ -1128,7 +1133,7 @@ fn a_missing_folder_is_reported_not_fatal() {
 #[test]
 fn brackets_are_not_read_as_arguments() {
     let mut paper = Paper::default();
-    paper.push(BlockKind::ListItem { level: 0, ordered: false, runs: vec![Run::plain("[draft] item")] });
+    paper.push(BlockKind::ListItem { level: 0, ordered: false, runs: vec![Run::plain("[draft] item")], start: None });
     paper.paragraph("a\n[b]");
     paper.push(BlockKind::Table {
         align: vec![],
@@ -1529,4 +1534,33 @@ fn endnotes_are_the_endnotes_package_s() {
     let mut plain = deck_core::paper::markdown::from_markdown("No note.\n").unwrap();
     plain.layout.endnotes = true;
     assert!(!main_tex(&plain, &Sources::default()).0.contains("endnotes"));
+}
+
+/// A numbered list that starts at 4, again at 10 further on, with a list
+/// inside: the counters are set, and come back as the starts.
+#[test]
+fn lists_start_at_their_numbers() {
+    let paper = deck_core::paper::markdown::from_markdown(
+        "4. Four\n5. Five\n    1. Inner\n    2. Inner two\n10. Ten\n11. Eleven\n",
+    )
+    .unwrap();
+    let starts: Vec<Option<u32>> = paper
+        .blocks
+        .iter()
+        .map(|b| match b.kind {
+            BlockKind::ListItem { start, .. } => start,
+            _ => None,
+        })
+        .collect();
+    assert_eq!(starts, [Some(4), None, None, None, Some(10), None]);
+    let tex = main_tex(&paper, &Sources::default()).0;
+    assert!(tex.contains("\\setcounter{enumi}{3}\n  \\item Four"), "{tex}");
+    assert!(tex.contains("\\setcounter{enumi}{9}\n  \\item Ten"), "{tex}");
+    let back = crate::paper_from_latex::read_latex(&tex, Path::new(".")).unwrap().paper;
+    let kinds: Vec<_> = back.blocks.iter().map(|b| b.kind.clone()).collect();
+    assert_eq!(kinds, paper.blocks.iter().map(|b| b.kind.clone()).collect::<Vec<_>>());
+    // enumitem's start.
+    let tex = "\\documentclass{article}\\begin{document}\\begin{enumerate}[start=7]\\item Seven\\item Eight\\end{enumerate}\\end{document}";
+    let back = crate::paper_from_latex::read_latex(tex, Path::new(".")).unwrap().paper;
+    assert!(matches!(back.blocks[0].kind, BlockKind::ListItem { start: Some(7), .. }), "{:?}", back.blocks);
 }

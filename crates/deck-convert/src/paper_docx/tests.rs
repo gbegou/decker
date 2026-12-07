@@ -890,3 +890,23 @@ fn endnotes_are_word_s_and_come_back() {
     assert_eq!(back.paper.blocks[0].text(), paper.blocks[0].text());
     assert!(back.warnings.iter().all(|w| !w.contains("endnote")), "{:?}", back.warnings);
 }
+
+/// Lists that start at 4, again at 10, with a list inside: instances of
+/// Word's numbering of their own, read back as the same starts.
+#[test]
+fn lists_start_at_their_numbers_in_word() {
+    let paper = deck_core::paper::markdown::from_markdown(
+        "4. Four\n5. Five\n    1. Inner\n    2. Inner two\n10. Ten\n11. Eleven\n\nText.\n\n1. One\n",
+    )
+    .unwrap();
+    let (parts, _) = exported(&paper, "list-starts");
+    let numbering = text(&parts, "word/numbering.xml");
+    assert!(numbering.contains("<w:lvlOverride w:ilvl=\"0\"><w:startOverride w:val=\"4\"/>"), "{numbering}");
+    assert!(numbering.contains("<w:lvlOverride w:ilvl=\"0\"><w:startOverride w:val=\"10\"/>"), "{numbering}");
+    let (dir, _) = folders("docx-list-starts-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
+    let kinds: Vec<_> = back.blocks.iter().map(|b| b.kind.clone()).collect();
+    assert_eq!(kinds, paper.blocks.iter().map(|b| b.kind.clone()).collect::<Vec<_>>());
+}
