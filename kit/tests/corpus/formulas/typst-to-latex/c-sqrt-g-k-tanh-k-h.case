@@ -1,0 +1,6 @@
+Formulas.
+
+=== typst
+c = sqrt(g/k tanh(k h))
+=== latex
+c = \sqrt{\frac{g}{k} \tanh(k h)}

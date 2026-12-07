@@ -1,0 +1,6 @@
+Matrices, vectors and cases.
+
+=== typst
+abs(x) = cases(x "if" x >= 0, -x "otherwise")
+=== latex
+|x| = \begin{cases} x \text{ if } x \geq 0 \\ -x \text{ otherwise} \end{cases}

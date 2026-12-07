@@ -1,0 +1,6 @@
+Delimiters.
+
+=== typst
+lr((a + b)) lr([sum_i a_i])
+=== latex
+\left( a + b \right) \left[ \sum_i a_i \right]

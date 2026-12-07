@@ -1,0 +1,6 @@
+Accents and styles.
+
+=== typst
+overline(x + y) underline(x)
+=== latex
+\overline{x + y} \underline{x}

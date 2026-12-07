@@ -1,0 +1,6 @@
+Fractions and roots.
+
+=== typst
+binom(n, k) = n!/(k! (n-k)!)
+=== latex
+\binom{n}{k} = \frac{n!}{k! (n-k)!}

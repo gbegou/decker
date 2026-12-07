@@ -1,0 +1,6 @@
+Operators.
+
+=== typst
+max_i a_i + min_(j) b_j
+=== latex
+\max_i a_i + \min_j b_j

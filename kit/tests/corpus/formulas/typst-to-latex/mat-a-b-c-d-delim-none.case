@@ -1,0 +1,6 @@
+Matrices, vectors and cases.
+
+=== typst
+mat(a, b; c, d; delim: #none)
+=== latex
+\begin{matrix} a & b \\ c & d \end{matrix}

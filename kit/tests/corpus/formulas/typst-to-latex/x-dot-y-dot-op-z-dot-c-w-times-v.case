@@ -1,0 +1,6 @@
+Letters, numbers and symbols.
+
+=== typst
+x dot y dot.op z dot.c w times v
+=== latex
+x \cdot y \cdot z \cdot w \times v

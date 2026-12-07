@@ -1,0 +1,6 @@
+What LaTeX cannot say is an error that names it.
+
+=== typst
+sqrt
+=== error
+sqrt is a function: it needs its arguments

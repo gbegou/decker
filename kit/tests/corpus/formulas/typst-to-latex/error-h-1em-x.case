@@ -1,0 +1,6 @@
+What LaTeX cannot say is an error that names it.
+
+=== typst
+#h(1em) x
+=== error
+embedded code (#…) cannot be converted to LaTeX

@@ -1,0 +1,6 @@
+Accents and styles.
+
+=== typst
+dot.double(x) diaer(x) arrow(x)
+=== latex
+\ddot{x} \ddot{x} \vec{x}

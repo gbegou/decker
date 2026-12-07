@@ -1,0 +1,6 @@
+Attachments and primes.
+
+=== typst
+f'^2
+=== latex
+f^{\prime 2}

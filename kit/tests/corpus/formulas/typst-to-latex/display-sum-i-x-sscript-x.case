@@ -1,0 +1,6 @@
+Accents and styles.
+
+=== typst
+display(sum_i x) sscript(x)
+=== latex
+{\displaystyle \sum_i x} {\scriptscriptstyle x}

@@ -1,0 +1,8 @@
+A notation shadows a name of Typst.
+
+=== notations
+Re 0
+=== typst
+Re z
+=== latex
+\Re z

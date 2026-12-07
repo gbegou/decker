@@ -1,0 +1,6 @@
+Delimiters.
+
+=== typst
+norm(x) norm(mat(a; b))
+=== latex
+\|x\| \left\| \begin{pmatrix} a \\ b \end{pmatrix} \right\|

@@ -1,0 +1,6 @@
+What LaTeX cannot say is an error that names it.
+
+=== typst
+underbracket(x)
+=== error
+underbracket has no LaTeX equivalent in amsmath

@@ -1,0 +1,6 @@
+Fractions and roots.
+
+=== typst
+(a+b)/(c+d)
+=== latex
+\frac{a+b}{c+d}

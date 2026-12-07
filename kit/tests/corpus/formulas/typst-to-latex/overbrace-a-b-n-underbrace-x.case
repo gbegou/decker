@@ -1,0 +1,6 @@
+Spaces, braces and cancellations.
+
+=== typst
+overbrace(a + b, n) + underbrace(x)
+=== latex
+\overbrace{a + b}^{n} + \underbrace{x}

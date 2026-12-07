@@ -1,0 +1,6 @@
+Operators.
+
+=== typst
+op("arg max", limits: #true)_x f(x)
+=== latex
+\operatorname*{arg\,max}_x f(x)

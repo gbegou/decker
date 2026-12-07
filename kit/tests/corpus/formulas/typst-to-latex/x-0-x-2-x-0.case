@@ -1,0 +1,6 @@
+As in Typst, a prime after a script belongs to the script.
+
+=== typst
+x_0' + x^2' + x'_0
+=== latex
+x_{0'} + x^{2'} + x'_0

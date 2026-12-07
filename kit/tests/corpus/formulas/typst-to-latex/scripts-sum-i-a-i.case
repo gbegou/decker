@@ -1,0 +1,6 @@
+Operators.
+
+=== typst
+scripts(sum)_i a_i
+=== latex
+\sum\nolimits_i a_i

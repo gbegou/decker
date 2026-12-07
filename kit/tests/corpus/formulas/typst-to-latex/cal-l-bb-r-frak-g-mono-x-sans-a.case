@@ -1,0 +1,6 @@
+Accents and styles.
+
+=== typst
+cal(L) bb(R) frak(g) mono(x) sans(A)
+=== latex
+\mathcal{L} \mathbb{R} \mathfrak{g} \mathtt{x} \mathsf{A}

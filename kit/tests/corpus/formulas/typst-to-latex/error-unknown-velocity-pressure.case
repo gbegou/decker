@@ -1,0 +1,8 @@
+A name that is neither Typst's nor a notation is an error naming it, once.
+
+=== notations
+velocity 0
+=== typst
+velocity + pressure
+=== error
+unknown names, neither Typst's nor notations: pressure

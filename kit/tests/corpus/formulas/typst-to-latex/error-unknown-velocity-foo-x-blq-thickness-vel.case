@@ -1,0 +1,6 @@
+A name that is neither Typst's nor a notation is an error naming it, once.
+
+=== typst
+velocity + foo(x) + blq.thickness + velocity
+=== error
+unknown names, neither Typst's nor notations: velocity, foo, blq.thickness

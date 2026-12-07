@@ -1,0 +1,6 @@
+Matrices, vectors and cases.
+
+=== typst
+vec(a, b, c)
+=== latex
+\begin{pmatrix} a \\ b \\ c \end{pmatrix}

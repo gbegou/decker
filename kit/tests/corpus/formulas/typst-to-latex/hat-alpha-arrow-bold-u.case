@@ -1,0 +1,6 @@
+Accents and styles.
+
+=== typst
+hat(alpha) arrow(bold(u))
+=== latex
+\hat{\alpha} \vec{\bm{u}}

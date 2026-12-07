@@ -1,0 +1,6 @@
+Letters, numbers and symbols.
+
+=== typst
+epsilon epsilon.alt phi phi.alt theta.alt
+=== latex
+\varepsilon \epsilon \varphi \phi \vartheta

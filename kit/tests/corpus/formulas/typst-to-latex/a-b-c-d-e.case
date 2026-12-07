@@ -1,0 +1,6 @@
+Letters, numbers and symbols.
+
+=== typst
+a -> b => c <=> d |-> e
+=== latex
+a \rightarrow b \Rightarrow c \Leftrightarrow d \mapsto e

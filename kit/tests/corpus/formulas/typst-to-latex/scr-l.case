@@ -1,0 +1,6 @@
+Spaces, braces and cancellations.
+
+=== typst
+scr(L)
+=== latex
+\mathscr{L}

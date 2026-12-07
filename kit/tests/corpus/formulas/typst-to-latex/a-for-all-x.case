@@ -1,0 +1,6 @@
+Texts.
+
+=== typst
+a + "for all " x
+=== latex
+a + \text{for all } x

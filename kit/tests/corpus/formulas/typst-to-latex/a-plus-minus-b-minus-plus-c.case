@@ -1,0 +1,6 @@
+Letters, numbers and symbols.
+
+=== typst
+a plus.minus b minus.plus c
+=== latex
+a \pm b \mp c

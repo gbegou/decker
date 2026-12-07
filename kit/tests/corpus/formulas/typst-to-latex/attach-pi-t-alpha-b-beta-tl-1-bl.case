@@ -1,0 +1,6 @@
+As in Typst, a prime after a script belongs to the script.
+
+=== typst
+attach(Pi, t: alpha, b: beta, tl: 1, bl: 2)
+=== latex
+{}_{2}^{1}\Pi_{\beta}^{\alpha}

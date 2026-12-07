@@ -1,0 +1,6 @@
+Matrices, vectors and cases.
+
+=== typst
+f(x) = cases(1 &"if" x > 0, 0 &"otherwise")
+=== latex
+f(x) = \begin{cases} 1 &\text{if } x > 0 \\ 0 &\text{otherwise} \end{cases}

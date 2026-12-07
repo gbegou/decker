@@ -1,0 +1,6 @@
+Formulas.
+
+=== typst
+(partial u_i)/(partial t) + u_j (partial u_i)/(partial x_j) = -1/rho (partial p)/(partial x_i) + nu (partial^2 u_i)/(partial x_j partial x_j)
+=== latex
+\frac{\partial u_i}{\partial t} + u_j \frac{\partial u_i}{\partial x_j} = -\frac{1}{\rho} \frac{\partial p}{\partial x_i} + \nu \frac{\partial^2 u_i}{\partial x_j \partial x_j}

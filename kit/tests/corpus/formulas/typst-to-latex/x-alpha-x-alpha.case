@@ -1,0 +1,6 @@
+Attachments and primes.
+
+=== typst
+x^alpha + x_(alpha)
+=== latex
+x^\alpha + x_\alpha

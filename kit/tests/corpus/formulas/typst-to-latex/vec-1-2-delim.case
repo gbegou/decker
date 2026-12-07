@@ -1,0 +1,6 @@
+Matrices, vectors and cases.
+
+=== typst
+vec(1, 2, delim: "[")
+=== latex
+\begin{bmatrix} 1 \\ 2 \end{bmatrix}

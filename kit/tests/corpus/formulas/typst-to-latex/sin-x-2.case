@@ -1,0 +1,6 @@
+Texts.
+
+=== typst
+sin "x"
+=== latex
+\sin \text{ x}

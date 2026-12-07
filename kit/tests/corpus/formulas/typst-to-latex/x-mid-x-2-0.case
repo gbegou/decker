@@ -1,0 +1,6 @@
+Delimiters.
+
+=== typst
+{ x mid(|) x/2 > 0 }
+=== latex
+\left\{ x \middle| \frac{x}{2} > 0 \right\}

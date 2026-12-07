@@ -1,0 +1,6 @@
+Operators.
+
+=== typst
+exp(x) log x ln x det A
+=== latex
+\exp(x) \log x \ln x \det A

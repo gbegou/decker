@@ -1,0 +1,6 @@
+Accents and styles.
+
+=== typst
+hat(x) tilde(x) macron(x) dot(x)
+=== latex
+\hat{x} \tilde{x} \bar{x} \dot{x}

@@ -1,0 +1,6 @@
+Delimiters.
+
+=== typst
+abs(x) abs(a/b)
+=== latex
+|x| \left| \frac{a}{b} \right|

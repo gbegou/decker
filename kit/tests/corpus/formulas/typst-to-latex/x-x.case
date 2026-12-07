@@ -1,0 +1,6 @@
+Delimiters.
+
+=== typst
+|x| ||x||
+=== latex
+|x| \|x\|

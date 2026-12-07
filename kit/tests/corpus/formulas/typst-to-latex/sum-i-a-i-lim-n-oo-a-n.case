@@ -1,0 +1,6 @@
+Delimiters.
+
+=== typst
+(sum_i a_i) (lim_(n -> oo) a_n)
+=== latex
+\left( \sum_i a_i \right) \left( \lim_{n \rightarrow \infty} a_n \right)

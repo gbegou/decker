@@ -1,0 +1,6 @@
+What LaTeX cannot say is an error that names it.
+
+=== typst
+cases(a, b, reverse: #true)
+=== error
+cases: the argument `reverse` cannot be converted

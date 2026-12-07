@@ -1,0 +1,23 @@
+[package]
+name = "decker-cli"
+description = "The decker command line"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+# The program is called `decker`, not `decker-cli`.
+[[bin]]
+name = "decker"
+path = "src/main.rs"
+
+[dependencies]
+decker-doc.workspace = true
+decker-layout.workspace = true
+decker-typeset.workspace = true
+decker-convert.workspace = true
+decker-history.workspace = true
+
+[lints]
+workspace = true

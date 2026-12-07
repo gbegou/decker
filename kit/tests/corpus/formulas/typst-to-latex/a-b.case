@@ -1,0 +1,6 @@
+Fractions and roots.
+
+=== typst
+a/b
+=== latex
+\frac{a}{b}

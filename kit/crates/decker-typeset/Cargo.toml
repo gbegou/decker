@@ -1,0 +1,18 @@
+[package]
+name = "decker-typeset"
+description = "The Typst engine: documents and slides to pages, caret geometry, PDF"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+decker-text.workspace = true
+decker-science.workspace = true
+decker-doc.workspace = true
+decker-slides.workspace = true
+decker-layout.workspace = true
+
+[lints]
+workspace = true

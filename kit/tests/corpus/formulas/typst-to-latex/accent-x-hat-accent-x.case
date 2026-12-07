@@ -1,0 +1,6 @@
+Accents and styles.
+
+=== typst
+accent(x, hat) accent(x, "~")
+=== latex
+\hat{x} \tilde{x}

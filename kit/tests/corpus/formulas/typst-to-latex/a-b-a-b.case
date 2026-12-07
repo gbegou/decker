@@ -1,0 +1,6 @@
+Delimiters.
+
+=== typst
+(a/b) [a/b]
+=== latex
+\left( \frac{a}{b} \right) \left[ \frac{a}{b} \right]

@@ -1,0 +1,6 @@
+Spaces, braces and cancellations.
+
+=== typst
+a thin b med c thick d quad e wide f
+=== latex
+a \, b \: c \; d \quad e \qquad f

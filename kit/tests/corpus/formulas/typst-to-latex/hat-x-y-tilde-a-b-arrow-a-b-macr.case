@@ -1,0 +1,6 @@
+Accents and styles.
+
+=== typst
+hat(x y) tilde(a + b) arrow(A B) macron(z w)
+=== latex
+\widehat{x y} \widetilde{a + b} \overrightarrow{A B} \overline{z w}

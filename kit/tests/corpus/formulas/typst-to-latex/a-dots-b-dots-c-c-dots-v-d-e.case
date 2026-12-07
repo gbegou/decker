@@ -1,0 +1,6 @@
+Letters, numbers and symbols.
+
+=== typst
+a dots b dots.c c dots.v d ... e
+=== latex
+a \ldots b \cdots c \vdots d \ldots e

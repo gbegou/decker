@@ -1,0 +1,6 @@
+Letters, numbers and symbols.
+
+=== typst
+\{ a \} \# \$ \,
+=== latex
+\{ a \} \# \$ ,

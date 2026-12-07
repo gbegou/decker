@@ -1,0 +1,6 @@
+Delimiters.
+
+=== typst
+chevron.l a, b chevron.r
+=== latex
+\langle a, b \rangle

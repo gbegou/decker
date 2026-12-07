@@ -1,0 +1,6 @@
+Delimiters.
+
+=== typst
+Gamma(z) f(x, y; z)
+=== latex
+\Gamma(z) f(x, y; z)

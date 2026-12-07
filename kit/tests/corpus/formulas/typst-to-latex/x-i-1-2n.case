@@ -1,0 +1,6 @@
+Attachments and primes.
+
+=== typst
+x_(i+1)^(2n)
+=== latex
+x_{i+1}^{2n}

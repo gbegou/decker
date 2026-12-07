@@ -1,0 +1,6 @@
+Formulas.
+
+=== typst
+integral_(-oo)^(+oo) hat(f)(k) e^(i k x) dif k
+=== latex
+\int_{-\infty}^{+\infty} \hat{f}(k) e^{i k x} \,\mathrm{d} k

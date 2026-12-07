@@ -1,0 +1,6 @@
+Accents and styles.
+
+=== typst
+class("relation", plus)
+=== latex
+\mathrel{+}

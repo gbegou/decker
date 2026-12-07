@@ -1,0 +1,6 @@
+# Settings of clippy's checks for the Kit (see `[workspace.lints.clippy]` in Cargo.toml).
+
+# A function is at most about 60 lines (design, section 2).
+too-many-lines-threshold = 60
+# Tests may unwrap: a failure there is a failed test, which is what is wanted.
+allow-unwrap-in-tests = true

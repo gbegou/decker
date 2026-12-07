@@ -1,0 +1,6 @@
+Letters, numbers and symbols.
+
+=== typst
+x in RR, A subset B
+=== latex
+x \in \mathbb{R}, A \subset B

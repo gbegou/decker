@@ -1,0 +1,6 @@
+What LaTeX cannot say is an error that names it.
+
+=== typst
+x é
+=== error
+the character é has no LaTeX equivalent

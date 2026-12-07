@@ -1,0 +1,6 @@
+Delimiters.
+
+=== typst
+(a + b) [a, b) {a}
+=== latex
+(a + b) [a, b) \{a\}

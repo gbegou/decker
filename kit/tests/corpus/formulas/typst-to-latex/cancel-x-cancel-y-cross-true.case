@@ -1,0 +1,6 @@
+Spaces, braces and cancellations.
+
+=== typst
+cancel(x) + cancel(y, cross: #true)
+=== latex
+\cancel{x} + \xcancel{y}

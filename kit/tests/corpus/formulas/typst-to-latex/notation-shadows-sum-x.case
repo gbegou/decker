@@ -1,0 +1,8 @@
+A notation shadows a name of Typst.
+
+=== notations
+sum 1
+=== typst
+sum(x)
+=== latex
+\sum{x}

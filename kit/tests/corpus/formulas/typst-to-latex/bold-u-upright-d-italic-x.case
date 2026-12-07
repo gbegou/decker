@@ -1,0 +1,6 @@
+Accents and styles.
+
+=== typst
+bold(u) upright(d) italic(x)
+=== latex
+\bm{u} \mathrm{d} \mathit{x}

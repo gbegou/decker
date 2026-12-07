@@ -1,0 +1,6 @@
+Texts.
+
+=== typst
+a = b quad "and" quad c = d
+=== latex
+a = b \quad \text{and} \quad c = d

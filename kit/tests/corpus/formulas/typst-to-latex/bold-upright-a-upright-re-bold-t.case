@@ -1,0 +1,6 @@
+Accents and styles.
+
+=== typst
+bold(upright(A)) upright("Re") bold("text")
+=== latex
+\bm{\mathrm{A}} \textup{Re} \textbf{text}

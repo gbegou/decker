@@ -1,0 +1,6 @@
+Letters, numbers and symbols.
+
+=== typst
+a approx b tilde.op c ~ d
+=== latex
+a \approx b \sim c \sim d

@@ -1,0 +1,6 @@
+Formulas.
+
+=== typst
+omega^2 = g k tanh(k h)
+=== latex
+\omega^2 = g k \tanh(k h)

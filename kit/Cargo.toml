@@ -1,0 +1,55 @@
+# The decker Kit: one workspace for the libraries, the command line and the three apps.
+#
+# A "workspace" is Cargo's word for several packages ("crates") built together and sharing
+# one lock file. Each folder under `crates/` is one crate; `docs/dev/architecture.md` says
+# what each one holds and which may use which.
+
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+# Values every crate inherits with `version.workspace = true` and so on, so that they are
+# written once.
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/gbegou/decker"
+rust-version = "1.85"
+
+# The crates of the Kit, named once here so that a crate writes `decker-text.workspace = true`.
+[workspace.dependencies]
+decker-corpus = { path = "crates/decker-corpus" }
+decker-text = { path = "crates/decker-text" }
+decker-science = { path = "crates/decker-science" }
+decker-doc = { path = "crates/decker-doc" }
+decker-slides = { path = "crates/decker-slides" }
+decker-layout = { path = "crates/decker-layout" }
+decker-typeset = { path = "crates/decker-typeset" }
+decker-tex = { path = "crates/decker-tex" }
+decker-convert = { path = "crates/decker-convert" }
+decker-history = { path = "crates/decker-history" }
+decker-session = { path = "crates/decker-session" }
+
+# The rules of section 2 of the design, checked by the compiler and by clippy (Rust's
+# linter). "deny" turns a finding into an error; "forbid" is a deny no code can switch off.
+[workspace.lints.rust]
+# Every public item has a doc comment.
+missing_docs = "deny"
+# No `unsafe` blocks: the compiler's memory guarantees hold everywhere.
+unsafe_code = "forbid"
+
+[workspace.lints.rustdoc]
+# A link in a doc comment that points nowhere is an error.
+broken_intra_doc_links = "deny"
+
+[workspace.lints.clippy]
+# Private items are documented too: the reader of the code is the audience.
+missing_docs_in_private_items = "deny"
+# A function longer than the threshold in `clippy.toml` is to be split.
+too_many_lines = "deny"
+# `.unwrap()` stops the program on an error; outside tests, errors are returned instead.
+unwrap_used = "deny"
+# Left-over debugging.
+dbg_macro = "deny"
+todo = "deny"

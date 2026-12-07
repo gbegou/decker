@@ -1,0 +1,6 @@
+Operators.
+
+=== typst
+lim_(x -> 0) sin(x)/x
+=== latex
+\lim_{x \rightarrow 0} \frac{\sin(x)}{x}

@@ -1,0 +1,15 @@
+[package]
+name = "decker-layout"
+description = "Layouts: the options of a page design, their resolution, and journals"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+decker-text.workspace = true
+decker-doc.workspace = true
+
+[lints]
+workspace = true

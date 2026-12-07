@@ -1,0 +1,6 @@
+Delimiters.
+
+=== typst
+floor(x) ceil(x/2) round(x)
+=== latex
+\lfloor x \rfloor \left\lceil \frac{x}{2} \right\rceil \lfloor x \rceil

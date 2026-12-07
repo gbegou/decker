@@ -1,0 +1,7 @@
+Lines.
+
+=== typst
+a &= b + c \ &= d
+=== latex
+a &= b + c \\
+&= d

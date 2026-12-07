@@ -1,0 +1,6 @@
+Delimiters.
+
+=== typst
+lr(chevron.l a mid(|) b/c chevron.r)
+=== latex
+\left\langle a \middle| \frac{b}{c} \right\rangle

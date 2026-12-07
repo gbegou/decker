@@ -1,0 +1,6 @@
+Operators.
+
+=== typst
+integral_0^oo e^(-x^2) dif x = sqrt(pi)/2
+=== latex
+\int_0^\infty e^{-x^2} \,\mathrm{d} x = \frac{\sqrt{\pi}}{2}

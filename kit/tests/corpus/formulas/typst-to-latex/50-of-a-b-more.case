@@ -1,0 +1,6 @@
+Texts.
+
+=== typst
+"50% of a_b & more"
+=== latex
+\text{50\% of a\_b \& more}

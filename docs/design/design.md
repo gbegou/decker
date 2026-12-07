@@ -1,7 +1,8 @@
 # decker: design of the rebuild
 
-Status: **proposal, awaiting approval.** Nothing is built from this document until it is
-agreed. It follows the audit (`audit-2026-12.md`) and the decisions taken with it:
+Status: **approved on 7 December 2026.** The rebuild follows this document; a change of
+design is made here first, then in the code. Progress is kept in `docs/dev/progress.md`. It
+follows the audit (`audit-2026-12.md`) and the decisions taken with it:
 
 - decker is a **Kit**: *Decker is an Efficient, Cross-platform Kit for Editing and
   Rendering*. Three desktop apps and a command line share one set of libraries:
@@ -328,12 +329,9 @@ written.
 9. **Switch**: the new workspace moves to the root, the old code is deleted, docs and
    README present the Kit.
 
-## 17. Open choices
+## 17. Settled choices
 
-To settle before or during stage 1:
-
-- **Document file name**: `document.md` (proposed), or keep `paper.md`.
-- **Order of stages 7 and 8**: imports and exports first (proposed, since Write is the
-  priority) or slides first.
-- **Languages of the interface**: English only at first, with the table ready for others
-  (proposed).
+- **Document file name**: `document.md`.
+- **Order of stages 7 and 8**: imports and exports first, then slides.
+- **Languages of the interface**: English only at first, with the table of words ready for
+  others.

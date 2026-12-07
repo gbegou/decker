@@ -1,0 +1,6 @@
+Operators.
+
+=== typst
+(dif u)/(dif t) + (dif^2 y)/(dif x^2)
+=== latex
+\frac{\mathrm{d} u}{\mathrm{d} t} + \frac{\mathrm{d}^2 y}{\mathrm{d} x^2}

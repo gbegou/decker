@@ -1,0 +1,6 @@
+Operators.
+
+=== typst
+tr A + sinc x
+=== latex
+\operatorname{tr} A + \operatorname{sinc} x

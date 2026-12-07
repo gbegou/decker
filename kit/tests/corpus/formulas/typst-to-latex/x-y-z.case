@@ -1,0 +1,7 @@
+Lines.
+
+=== typst
+x + y \ z
+=== latex
+x + y \\
+z

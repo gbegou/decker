@@ -1,0 +1,6 @@
+Operators.
+
+=== typst
+limits(A)^n
+=== latex
+\mathop{A}\limits^n

@@ -1,0 +1,6 @@
+Delimiters.
+
+=== typst
+(x^2) (sqrt(x))
+=== latex
+(x^2) (\sqrt{x})

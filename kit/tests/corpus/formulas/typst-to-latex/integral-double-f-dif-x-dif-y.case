@@ -1,0 +1,6 @@
+Operators.
+
+=== typst
+integral.double f dif x dif y
+=== latex
+\iint f \,\mathrm{d} x \,\mathrm{d} y

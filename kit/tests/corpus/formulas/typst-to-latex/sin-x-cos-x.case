@@ -1,0 +1,6 @@
+Operators.
+
+=== typst
+sin(x) + cos x
+=== latex
+\sin(x) + \cos x

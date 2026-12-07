@@ -1,0 +1,6 @@
+Spaces, braces and cancellations.
+
+=== typst
+underbrace(a + b, "sum")
+=== latex
+\underbrace{a + b}_{\text{sum}}

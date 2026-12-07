@@ -1,0 +1,6 @@
+What LaTeX cannot say is an error that names it.
+
+=== typst
+mat(a, b; augment: #1)
+=== error
+mat: the argument `augment` cannot be converted

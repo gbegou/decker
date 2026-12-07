@@ -1,0 +1,16 @@
+[package]
+name = "decker-corpus"
+description = "Reads the test cases kept as files under tests/corpus and runs checks over them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+# A tool for the tests of the other crates: never published.
+publish = false
+
+[dependencies]
+thiserror = "2"
+
+[lints]
+workspace = true

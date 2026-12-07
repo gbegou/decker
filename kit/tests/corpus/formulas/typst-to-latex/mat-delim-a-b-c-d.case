@@ -1,0 +1,6 @@
+Matrices, vectors and cases.
+
+=== typst
+mat(delim: "|", a, b; c, d)
+=== latex
+\begin{vmatrix} a & b \\ c & d \end{vmatrix}

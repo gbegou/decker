@@ -1,0 +1,12 @@
+A notation becomes the command of its name; one with arguments takes them in braces.
+
+=== notations
+velocity 0
+blq.thickness 0
+re 1
+blq.re 1
+dd 2
+=== typst
+velocity_i + blq.thickness^2
+=== latex
+{\velocity}_i + {\blqthickness}^2

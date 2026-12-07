@@ -1,0 +1,6 @@
+Formulas.
+
+=== typst
+E = 1/2 rho g integral_0^lambda eta^2 dif x
+=== latex
+E = \frac{1}{2} \rho g \int_0^\lambda \eta^2 \,\mathrm{d} x

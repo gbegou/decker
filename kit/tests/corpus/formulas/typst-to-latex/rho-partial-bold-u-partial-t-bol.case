@@ -1,0 +1,6 @@
+Formulas.
+
+=== typst
+rho ((partial bold(u))/(partial t) + bold(u) dot nabla bold(u)) = -nabla p + mu nabla^2 bold(u) + rho bold(g)
+=== latex
+\rho \left( \frac{\partial \bm{u}}{\partial t} + \bm{u} \cdot \nabla \bm{u} \right) = -\nabla p + \mu \nabla^2 \bm{u} + \rho \bm{g}

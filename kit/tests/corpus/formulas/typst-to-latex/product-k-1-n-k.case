@@ -1,0 +1,6 @@
+Operators.
+
+=== typst
+product_(k=1)^n k
+=== latex
+\prod_{k=1}^n k

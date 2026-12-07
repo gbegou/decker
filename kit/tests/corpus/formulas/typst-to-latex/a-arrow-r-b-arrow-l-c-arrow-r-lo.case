@@ -1,0 +1,6 @@
+Letters, numbers and symbols.
+
+=== typst
+a arrow.r b arrow.l c arrow.r.long d
+=== latex
+a \rightarrow b \leftarrow c \longrightarrow d

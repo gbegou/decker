@@ -1,0 +1,6 @@
+Formulas.
+
+=== typst
+nabla dot bold(u) = 0
+=== latex
+\nabla \cdot \bm{u} = 0

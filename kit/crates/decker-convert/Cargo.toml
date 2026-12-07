@@ -1,0 +1,20 @@
+[package]
+name = "decker-convert"
+description = "Importers and exporters: LaTeX, Word, pandoc, Typst, PowerPoint"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+decker-text.workspace = true
+decker-science.workspace = true
+decker-doc.workspace = true
+decker-slides.workspace = true
+decker-layout.workspace = true
+decker-typeset.workspace = true
+decker-tex.workspace = true
+
+[lints]
+workspace = true

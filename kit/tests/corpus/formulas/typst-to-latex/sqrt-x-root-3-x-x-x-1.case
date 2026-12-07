@@ -1,0 +1,6 @@
+Fractions and roots.
+
+=== typst
+sqrt(x) + root(3, x) + √x + ∛(x+1)
+=== latex
+\sqrt{x} + \sqrt[3]{x} + \sqrt{x} + \sqrt[3]{x+1}

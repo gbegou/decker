@@ -1,0 +1,6 @@
+Matrices, vectors and cases.
+
+=== typst
+mat(1, 2, 3)
+=== latex
+\begin{pmatrix} 1 & 2 & 3 \end{pmatrix}

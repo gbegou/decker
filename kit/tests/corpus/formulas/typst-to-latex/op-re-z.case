@@ -1,0 +1,6 @@
+Operators.
+
+=== typst
+op("Re") z
+=== latex
+\operatorname{Re} z

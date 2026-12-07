@@ -1,0 +1,6 @@
+Fractions and roots.
+
+=== typst
+(a/b)^2
+=== latex
+\left( \frac{a}{b} \right)^2
