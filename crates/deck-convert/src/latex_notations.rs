@@ -218,8 +218,26 @@ fn braced_arguments_but(latex: &str, own: &[&str]) -> String {
 /// \right\rangle`, `\qty(x)` `\left( x \right)`, `\nicefrac{a}{b}`
 /// `a/b`, plain TeX's `\cr` a new row.
 fn package_commands(latex: &str, own: &[&str]) -> String {
-    const NAMES: [&str; 11] =
-        ["ket", "bra", "braket", "ketbra", "expval", "ev", "qty", "abs", "norm", "nicefrac", "cr"];
+    const NAMES: [&str; 18] = [
+        "ket",
+        "bra",
+        "braket",
+        "ketbra",
+        "expval",
+        "ev",
+        "qty",
+        "abs",
+        "norm",
+        "nicefrac",
+        "cr",
+        "xrightarrow",
+        "xleftarrow",
+        "comm",
+        "acomm",
+        "unit",
+        "si",
+        "SI",
+    ];
     let mut out = String::with_capacity(latex.len() + 16);
     let mut rest = latex;
     while let Some(at) = rest.find('\\') {
@@ -265,6 +283,8 @@ fn package_commands(latex: &str, own: &[&str]) -> String {
             }
             continue;
         }
+        // `\xrightarrow[below]{above}`: the arrow with words over it.
+        let below = if name.starts_with('x') { s.optional() } else { None };
         let Some(first) = s.group() else {
             out.push_str(&rest[at..at + 1 + name_len]);
             rest = &after[name_len..];
@@ -303,6 +323,27 @@ fn package_commands(latex: &str, own: &[&str]) -> String {
                 None => format!("\\left\\langle {first} \\right\\rangle"),
             },
             "abs" => format!("\\left| {first} \\right|"),
+            "xrightarrow" | "xleftarrow" => {
+                let arrow = if name == "xrightarrow" { "\\longrightarrow" } else { "\\longleftarrow" };
+                match below {
+                    Some(b) => format!("\\overset{{{first}}}{{\\underset{{{}}}{{{arrow}}}}}", package_commands(b, own)),
+                    None => format!("\\overset{{{first}}}{{{arrow}}}"),
+                }
+            }
+            "comm" => match second() {
+                Some(b) => format!("\\left[ {first}, {b} \\right]"),
+                None => format!("\\left[ {first} \\right]"),
+            },
+            "acomm" => match second() {
+                Some(b) => format!("\\left\\{{ {first}, {b} \\right\\}}"),
+                None => format!("\\left\\{{ {first} \\right\\}}"),
+            },
+            // siunitx: a unit is upright text, `\SI{3}{m}` a number and its unit.
+            "unit" | "si" => format!("\\text{{{}}}", units(&first)),
+            "SI" => match second() {
+                Some(u) => format!("{first}\\,\\text{{{}}}", units(&u)),
+                None => first,
+            },
             "norm" => format!("\\left\\| {first} \\right\\|"),
             // nicefrac
             _ => match second() {
@@ -398,6 +439,38 @@ fn brace(latex: &str) -> String {
     }
     out.push_str(rest);
     out
+}
+
+/// A unit of siunitx as text: `\meter\per\second` is `m/s`, `m.s^{-1}`
+/// stays as it is written.
+fn units(latex: &str) -> String {
+    const NAMES: [(&str, &str); 20] = [
+        ("meter", "m"),
+        ("metre", "m"),
+        ("second", "s"),
+        ("kilogram", "kg"),
+        ("gram", "g"),
+        ("kelvin", "K"),
+        ("ampere", "A"),
+        ("mole", "mol"),
+        ("hertz", "Hz"),
+        ("newton", "N"),
+        ("pascal", "Pa"),
+        ("joule", "J"),
+        ("watt", "W"),
+        ("volt", "V"),
+        ("kilo", "k"),
+        ("milli", "m"),
+        ("micro", "µ"),
+        ("nano", "n"),
+        ("mega", "M"),
+        ("giga", "G"),
+    ];
+    let mut out = latex.replace("\\per", "/").replace("\\squared", "²").replace("\\cubed", "³");
+    for (name, symbol) in NAMES {
+        out = out.replace(&format!("\\{name}"), symbol);
+    }
+    out.replace(['{', '}'], "").replace('~', " ").replace('.', "·").trim().to_string()
 }
 
 /// A symbol of a dotted name (`arrow.r`, `tilde.op`) followed by a
@@ -1622,6 +1695,11 @@ mod tests {
             "x_\\mathrm{\\text{th}} + \\  \\text{“}A\\text{”}"
         );
         assert_eq!(braced_arguments(r"f''(x) \varpropto \mathds{1}"), r"f''(x) \propto \mathbb{1}");
+        assert_eq!(
+            braced_arguments(r"\xrightarrow{d} \comm{A}{B}"),
+            r"\overset{d}{\longrightarrow} \left[ A, B \right]"
+        );
+        assert_eq!(braced_arguments(r"\SI{3}{\meter\per\second} \unit{km}"), r"3\,\text{m/s} \text{km}");
         assert_eq!(braced_arguments(r"\ket{\psi}"), r"\left| \psi \right\rangle");
         assert_eq!(braced_arguments(r"\braket{a}{b}"), r"\left\langle a \middle| b \right\rangle");
         assert_eq!(braced_arguments(r"\braket{a|b}"), r"\left\langle a \middle| b \right\rangle");

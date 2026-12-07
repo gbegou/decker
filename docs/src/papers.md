@@ -351,7 +351,8 @@ deck-convert paper-import article.tex -o article/
   `\expval`, `\qty`, `\abs`, `\norm`, and `\nicefrac`, are converted too, unless the document
   defines a command of that name itself; so are bare font switches (`\rm cos`), `\phantom`,
   `\middle|`, quotes of the text in a formula, and `\varpropto`, `\mathds`, `\mathbbm`,
-  `\dag`.
+  `\dag`; `\xrightarrow{…}`, the physics package's `\comm` and `\acomm`, and siunitx's
+  `\SI`, `\si` and `\unit` inside a formula (`\SI{3}{\meter\per\second}` is 3 m/s).
 - **Your commands**: a command used in formulas (`\newcommand{\Rey}{\mathit{Re}}`,
   `\newcommand{\pd}[2]{…}`) becomes a [notation](notations.md) of the document, and the
   formulas go on using its name (`Rey`, `pd(u, t)`): the LaTeX export writes it back as a
