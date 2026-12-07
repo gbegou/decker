@@ -824,6 +824,22 @@ class Writing(PaperTest):
         p.s.call("paper_export", {"kind": "typst", "path": str(self.dir / "typst")})
         self.assertIn("#decker-endnotes(", (self.dir / "typst" / "main.typ").read_text())
 
+    def test_a_two_sided_layout_mirrors_its_margins(self):
+        p = self.p
+        p.button("Layout")
+        p.s.js("[...document.querySelectorAll('.panel label.check')].find(l => l.textContent.trim() === 'Two-sided, for binding')"
+               ".querySelector('input').click(); return true")
+        p.settle(1.5)
+        view = p.view()
+        self.assertTrue(view["layout"].get("two_sided"))
+        self.assertEqual(view["errors"], [])
+        p.chord(CTRL, "s")
+        self.assertIn("two_sided = true", (self.dir / "paper.md").read_text())
+        p.s.call("paper_export", {"kind": "typst", "path": str(self.dir / "typst")})
+        self.assertIn("inside:", (self.dir / "typst" / "main.typ").read_text())
+        p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
+        self.assertIn("twoside", (self.dir / "latex" / "main.tex").read_text())
+
     def test_a_paragraph_takes_a_style_of_the_document_s_own(self):
         p = self.p
         p.button("Layout")

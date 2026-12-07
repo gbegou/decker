@@ -554,6 +554,7 @@ fn is_layout_option(option: &str) -> bool {
     option_size(o).is_some()
         || paper_size(o).is_some()
         || matches!(key, "twocolumn" | "onecolumn" | "landscape" | "portrait" | "fontsize" | "paper" | "DIV" | "BCOR")
+        || matches!(key, "twoside" | "oneside" | "openright" | "openany")
         || matches!(key, "parskip")
 }
 
@@ -631,6 +632,15 @@ pub fn to_latex(layout: &Layout) -> String {
     if layout.columns >= 2 {
         options.push("twocolumn".into());
     }
+    // Two-sided: chapters open on a right-hand page.
+    if layout.two_sided {
+        options.push("twoside".into());
+        if layout.chapters {
+            options.push("openright".into());
+        }
+    } else if matches!(class_name, "book" | "scrbook" | "memoir") {
+        options.push("oneside".into());
+    }
     options.extend(extra.iter().filter(|o| !is_layout_option(o)).map(|o| o.trim().to_string()));
     let font = layout.font.as_deref().map(one_line).filter(|f| !f.is_empty());
     if family == Family::Koma && layout.indent <= 0.0 {
@@ -644,8 +654,10 @@ pub fn to_latex(layout: &Layout) -> String {
     // The page.
     out += "% The page and its margins (bp is the layout's point, 1/72 in).\n";
     let m = layout.margins;
+    // Two-sided: the left margin is the inner one.
+    let (left, right) = if layout.two_sided { ("inner", "outer") } else { ("left", "right") };
     let mut geometry = format!(
-        "paperwidth={},paperheight={},left={},right={},top={},bottom={}",
+        "paperwidth={},paperheight={},{left}={},{right}={},top={},bottom={}",
         bp(layout.width),
         bp(layout.height),
         bp(m.left),
@@ -963,7 +975,10 @@ fn running_setup(layout: &Layout) -> String {
         out += "\\renewcommand{\\sectionmark}[1]{\\markboth{#1}{}}\n";
     }
     for (command, running) in [("fancyhead", h), ("fancyfoot", f)] {
-        for (side, text) in [("L", &running.left), ("C", &running.center), ("R", &running.right)] {
+        // Two-sided: the left text at the inner edge, the right one at the
+        // outer edge, of odd and even pages.
+        let (left, right) = if layout.two_sided { ("LO,RE", "RO,LE") } else { ("L", "R") };
+        for (side, text) in [(left, &running.left), ("C", &running.center), (right, &running.right)] {
             if !text.is_empty() {
                 out += &format!("\\{command}[{side}]{{{}}}\n", running_latex(text));
             }
@@ -2783,6 +2798,7 @@ impl<'a> Importer<'a> {
             equations_by_section: self.equations_by_section,
             figures_by_section: self.figures_by_section,
             chapters,
+            two_sided: self.two_sided,
             header: self.header,
             footer,
             heading_above: markers.heading_above.unwrap_or(defaults.heading_above),
@@ -2907,7 +2923,7 @@ mod tests {
 
     /// Layouts of many kinds, which use a standard class.
     fn varied() -> Vec<Layout> {
-        let report = LatexClass { name: "report".into(), options: vec!["twoside".into()], ..LatexClass::default() };
+        let report = LatexClass { name: "report".into(), ..LatexClass::default() };
         vec![
             Layout::default(),
             Layout {
@@ -2964,6 +2980,7 @@ mod tests {
                 heading_font: Some("TeX Gyre Heros".into()),
                 heading_numbers: false,
                 latex_class: Some(report),
+                two_sided: true,
                 ..Layout::default()
             },
             Layout {
@@ -3361,10 +3378,8 @@ mod tests {
         near("indent", layout.indent, 10.0, 0.01);
         assert!(layout.heading_numbers && layout.page_numbers);
         let class = layout.latex_class.clone().expect("the report class is kept");
-        assert_eq!(
-            (class.name.as_str(), class.options.as_slice(), class.preamble.as_str()),
-            ("report", &["twoside".to_string()][..], "")
-        );
+        assert_eq!((class.name.as_str(), class.options.as_slice(), class.preamble.as_str()), ("report", &[][..], ""));
+        assert!(layout.two_sided);
         assert_eq!(notes.len(), 2, "{notes:?}");
         assert!(notes[0].contains("macros"));
         assert!(notes[1].contains("mystyle"));

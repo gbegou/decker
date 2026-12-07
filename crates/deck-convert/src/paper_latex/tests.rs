@@ -1236,6 +1236,17 @@ fn the_article_compiles_with_pdflatex() {
     assert!(std::fs::read_to_string(notes.join("main.tex")).unwrap().contains("\\theendnotes"));
     run("pdflatex", &latex, &notes).unwrap_or_else(|log| panic!("pdflatex fails on endnotes:\n{log}"));
 
+    let sides = out.with_file_name("two-sided");
+    let mut paper = everything("article");
+    paper.layout.two_sided = true;
+    paper.layout.chapters = true;
+    paper.layout.header =
+        deck_core::paper::Running { left: "{title}".into(), right: "{page}".into(), ..Default::default() };
+    export_latex(&paper, &dir, &sides).unwrap();
+    let main = std::fs::read_to_string(sides.join("main.tex")).unwrap();
+    assert!(main.contains("twoside") && main.contains("inner="), "{main}");
+    run("pdflatex", &latex, &sides).unwrap_or_else(|log| panic!("pdflatex fails two-sided:\n{log}"));
+
     let characters = out.with_file_name("characters");
     export_latex(&character_styles(), &dir, &characters).unwrap();
     run("pdflatex", &latex, &characters).unwrap_or_else(|log| panic!("pdflatex fails on character styles:\n{log}"));

@@ -891,6 +891,28 @@ fn endnotes_are_word_s_and_come_back() {
     assert!(back.warnings.iter().all(|w| !w.contains("endnote")), "{:?}", back.warnings);
 }
 
+/// A two-sided paper: mirrored margins, the even pages' head and foot
+/// mirrored, read back as two-sided.
+#[test]
+fn two_sided_papers_mirror_their_margins() {
+    let mut paper = deck_core::paper::markdown::from_markdown("Deep water.\n").unwrap();
+    paper.layout.two_sided = true;
+    paper.layout.header = Running { left: "Left".into(), right: "Right".into(), ..Running::default() };
+    let (parts, _) = exported(&paper, "two-sided");
+    let settings = text(&parts, "word/settings.xml");
+    assert!(settings.contains("<w:mirrorMargins/><w:evenAndOddHeaders/>"));
+    assert!(text(&parts, "word/document.xml").contains("<w:headerReference w:type=\"even\" r:id=\"rIdHeaderEven\"/>"));
+    let even = text(&parts, "word/header2.xml");
+    assert!(even.find("Right").unwrap() < even.find("Left").unwrap(), "{even}");
+    let odd = text(&parts, "word/header1.xml");
+    assert!(odd.find("Left").unwrap() < odd.find("Right").unwrap(), "{odd}");
+    let (dir, _) = folders("docx-two-sided-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap();
+    assert!(back.paper.layout.two_sided);
+}
+
 /// Lists that start at 4, again at 10, with a list inside: instances of
 /// Word's numbering of their own, read back as the same starts.
 #[test]

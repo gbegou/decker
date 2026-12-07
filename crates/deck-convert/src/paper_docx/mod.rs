@@ -308,12 +308,17 @@ pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxEx
     document += &section;
     document += "</w:body></w:document>";
 
-    let header = writer.running(&paper.layout.header.clone(), "Header");
-    let footer = match (&paper.layout.footer, paper.layout.page_numbers) {
-        (footer, _) if !footer.is_empty() => writer.running(&footer.clone(), "Footer"),
-        (_, true) => writer.running(&Running { center: "{page}".into(), ..Running::default() }, "Footer"),
-        _ => String::new(),
+    let foot = match (&paper.layout.footer, paper.layout.page_numbers) {
+        (footer, _) if !footer.is_empty() => footer.clone(),
+        (_, true) => Running { center: "{page}".into(), ..Running::default() },
+        _ => Running::default(),
     };
+    let header = writer.running(&paper.layout.header.clone(), "Header");
+    let footer = writer.running(&foot, "Footer");
+    // The left-hand pages of a two-sided document: left and right swapped.
+    let mirrored = |r: &Running| Running { left: r.right.clone(), center: r.center.clone(), right: r.left.clone() };
+    let header_even = writer.running(&mirrored(&paper.layout.header), "Header");
+    let footer_even = writer.running(&mirrored(&foot), "Footer");
 
     // Word fills a table of contents and the pages referred to when it
     // opens the file, asking first.
@@ -327,6 +332,10 @@ pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxEx
     // Edits go on as tracked changes in Word too.
     if paper.meta.track_changes {
         settings = settings.replace("<w:updateFields ", "<w:trackRevisions/><w:updateFields ");
+    }
+    // Two-sided: the margins inside and outside, the even pages' own head.
+    if paper.layout.two_sided {
+        settings = settings.replace("<w:updateFields ", "<w:mirrorMargins/><w:evenAndOddHeaders/><w:updateFields ");
     }
     let mut files: Vec<(String, Vec<u8>)> = vec![
         (
@@ -368,6 +377,8 @@ pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxEx
         ),
         ("word/header1.xml".into(), parts::running_part("hdr", &header).into_bytes()),
         ("word/footer1.xml".into(), parts::running_part("ftr", &footer).into_bytes()),
+        ("word/header2.xml".into(), parts::running_part("hdr", &header_even).into_bytes()),
+        ("word/footer2.xml".into(), parts::running_part("ftr", &footer_even).into_bytes()),
     ];
     if !writer.commented.is_empty() {
         let numbered: Vec<comments::Numbered> = writer

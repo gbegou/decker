@@ -867,6 +867,7 @@ center = "{page} / {pages}"
 | `pdf_standard` | The standard the exported PDF conforms to, as Typst names them: `a-2b` or `a-3b` for PDF/A, which archives and universities ask theses in, `ua-1` for PDF/UA, the accessible PDF (the **Standard** of the Layout tab's *PDF*); the export says what stands in the way, if anything does |
 | `roman_front_matter` | The pages before the main matter are numbered i, ii, iii…, and the main matter, from the first numbered level 1 heading, 1, 2, 3… on a page of its own: `numbering: "i"` then `counter(page).update(1)` in Typst (read back from a template), `\pagenumbering` in LaTeX, a section numbered in lower roman numerals in Word. **Front matter numbered i, ii, iii** in the Layout tab |
 | `endnotes` | The notes are endnotes, printed under *Notes* after the text: **Endnotes instead of footnotes** in the Layout tab |
+| `two_sided` | Printed on both sides and bound: the left and right margins become the inner and outer ones, swapping on left-hand pages; the running head and foot are mirrored there (left and right swapped); chapters start on a right-hand page. `inside`/`outside` margins in Typst, `twoside` (with `openright` for chapters) and `inner`/`outer` geometry in LaTeX, mirrored margins and even-page headers in Word; read back from all three. **Two-sided, for binding** in the Layout tab |
 | `[layout.latex_class]` (`name`, `options`, `preamble`) | The LaTeX class the layout stands for |
 
 Fonts are the ones bundled with decker (see [Text](text.md#fonts)) and those of the

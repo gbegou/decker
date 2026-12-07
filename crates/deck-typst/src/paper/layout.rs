@@ -206,7 +206,10 @@ fn rules(l: &Layout) -> Vec<String> {
     let pt = |v: f64| format!("{}pt", num(v));
     page.push(format!(
         "margin: {}",
-        if m.left == m.right && m.top == m.bottom && m.left == m.top {
+        if l.two_sided {
+            // The left margin is the inner one, at the binding.
+            format!("(top: {}, bottom: {}, inside: {}, outside: {})", pt(m.top), pt(m.bottom), pt(m.left), pt(m.right))
+        } else if m.left == m.right && m.top == m.bottom && m.left == m.top {
             pt(m.top)
         } else if m.left == m.right && m.top == m.bottom {
             format!("(x: {}, y: {})", pt(m.left), pt(m.top))
@@ -222,11 +225,11 @@ fn rules(l: &Layout) -> Vec<String> {
         // Not on the first page, which has the title.
         page.push(format!(
             "header: context {{\n    if counter(page).get().first() > 1 {{\n      {}\n    }}\n  }}",
-            running(&l.header)
+            sided(l, &l.header)
         ));
     }
     if !l.footer.is_empty() {
-        page.push(format!("footer: context {}", running(&l.footer)));
+        page.push(format!("footer: context {}", sided(l, &l.footer)));
     }
     out.push(format!("set page(\n  {},\n)", page.join(",\n  ")));
     out.push(format!("set columns(gutter: {})", pt(l.gutter)));
@@ -336,11 +339,13 @@ const CHAPTER_WORD: &str = "let decker-chapter = context (\"fr\": \"Chapitre\", 
 /// "Chapter 2".
 fn chapter_rules(l: &Layout) -> Vec<String> {
     let weight = if l.heading_bold { "bold" } else { "regular" };
+    // Two-sided: a chapter starts on an odd page, at the right.
+    let to = if l.two_sided { ", to: \"odd\"" } else { "" };
     vec![
         CHAPTER_WORD.to_string(),
         "show heading.where(level: 1): set heading(supplement: decker-chapter)".to_string(),
         format!(
-            "show heading.where(level: 1): it => {{\n  pagebreak(weak: true)\n  v(2.5em)\n  if it.numbering != none {{\n    block(below: 1em, text(size: 0.7em, weight: \"regular\", [#decker-chapter #counter(heading).display(\"1\")]))\n  }}\n  block(below: 2em, text(weight: \"{weight}\", it.body))\n}}"
+            "show heading.where(level: 1): it => {{\n  pagebreak(weak: true{to})\n  v(2.5em)\n  if it.numbering != none {{\n    block(below: 1em, text(size: 0.7em, weight: \"regular\", [#decker-chapter #counter(heading).display(\"1\")]))\n  }}\n  block(below: 2em, text(weight: \"{weight}\", it.body))\n}}"
         ),
     ]
 }
@@ -351,6 +356,16 @@ fn by_section(pattern: &str, first: &str) -> String {
 }
 
 /// A running header or footer as a three-cell grid.
+/// A running head, its left and right texts swapped on even pages when
+/// the layout is two-sided (the first is the one read back).
+fn sided(l: &Layout, r: &Running) -> String {
+    if !l.two_sided || r.left == r.right {
+        return running(r);
+    }
+    let mirrored = Running { left: r.right.clone(), center: r.center.clone(), right: r.left.clone() };
+    format!("if calc.odd(here().page()) {{ {} }} else {{ {} }}", running(r), running(&mirrored))
+}
+
 fn running(r: &Running) -> String {
     format!(
         "grid(columns: (1fr, auto, 1fr), align: (left, center, right), [{}], [{}], [{}])",
@@ -934,6 +949,8 @@ impl<'a> Reader<'a> {
         match v {
             Value::Dict(items) => {
                 let mut understood = true;
+                // Inside and outside margins: a two-sided layout.
+                let mut two_sided = false;
                 // The general keys first, whatever their order.
                 for keys in [&["rest"][..], &["x", "y"], &["top", "bottom", "left", "right", "inside", "outside"]] {
                     for (key, v) in items.iter().filter(|(k, _)| keys.contains(&k.as_str())) {
@@ -949,7 +966,15 @@ impl<'a> Reader<'a> {
                             "top" => m.top = x,
                             "bottom" => m.bottom = x,
                             // The binding is at the left of a first page.
-                            "left" | "inside" => m.left = x,
+                            "left" => m.left = x,
+                            "inside" => {
+                                m.left = x;
+                                two_sided = true;
+                            }
+                            "outside" => {
+                                m.right = x;
+                                two_sided = true;
+                            }
                             _ => m.right = x,
                         }
                     }
@@ -966,6 +991,7 @@ impl<'a> Reader<'a> {
                     }
                 }
                 self.l.margins = m;
+                self.l.two_sided = two_sided;
                 understood
             }
             v => match (side(v, w), side(v, h)) {
@@ -1481,6 +1507,7 @@ $ e = m c^2 $
             heading_below: 6.5,
             page_numbers: false,
             line_numbers: true,
+            two_sided: true,
             header: Running {
                 left: "Report 12/3 [draft] — {authors}".into(),
                 center: "{section}".into(),

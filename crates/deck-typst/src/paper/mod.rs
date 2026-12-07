@@ -2808,6 +2808,12 @@ mod tests {
         assert!(shown.contains("As in Chapter 1."), "{shown}");
         paper.meta.language = "fr".into();
         assert!(printed(&engine, &paper).contains("Chapitre 2"));
+        // Two-sided: the second chapter starts on the next odd page, the
+        // third (an even one) left blank.
+        paper.layout.two_sided = true;
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert_eq!(pages.pages.len(), 3);
+        assert_eq!(pages.blocks[3].lines[0].page, 2);
         // Without chapters, one page.
         paper.layout.chapters = false;
         assert_eq!(engine.typeset_paper(&paper).unwrap().pages.len(), 1);

@@ -167,6 +167,11 @@ pub struct Layout {
     /// humanities have them.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub endnotes: bool,
+    /// Printed on both sides of the sheet, for binding: the left margin is
+    /// the inner one (at the right of even pages), the running heads are
+    /// mirrored on even pages, and chapters start on an odd page.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub two_sided: bool,
     /// The standard the PDF conforms to, as Typst names them: `a-2b` (for
     /// archives: PDF/A), `ua-1` (accessible: PDF/UA); empty for none.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -246,6 +251,7 @@ impl Default for Layout {
             typst_template: None,
             roman_front_matter: false,
             endnotes: false,
+            two_sided: false,
             pdf_standard: String::new(),
         }
     }

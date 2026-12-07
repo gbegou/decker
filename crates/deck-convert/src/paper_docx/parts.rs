@@ -31,6 +31,10 @@ pub fn section(layout: &Layout, columns: u8, first: bool, continuous: bool) -> S
     let m = layout.margins;
     let mut out = String::from("<w:sectPr>");
     out += "<w:headerReference w:type=\"default\" r:id=\"rIdHeader\"/><w:footerReference w:type=\"default\" r:id=\"rIdFooter\"/>";
+    if layout.two_sided {
+        // The left-hand pages have the head and the foot mirrored.
+        out += "<w:headerReference w:type=\"even\" r:id=\"rIdHeaderEven\"/><w:footerReference w:type=\"even\" r:id=\"rIdFooterEven\"/>";
+    }
     let title_page = first && !layout.header.is_empty();
     if title_page {
         out += "<w:footerReference w:type=\"first\" r:id=\"rIdFooter\"/>";
@@ -97,6 +101,8 @@ pub fn content_types(pictures: &[Picture], comments: bool) -> String {
         ("word/endnotes.xml", "wordprocessingml.endnotes"),
         ("word/header1.xml", "wordprocessingml.header"),
         ("word/footer1.xml", "wordprocessingml.footer"),
+        ("word/header2.xml", "wordprocessingml.header"),
+        ("word/footer2.xml", "wordprocessingml.footer"),
     ] {
         let _ = write!(
             out,
@@ -122,6 +128,8 @@ pub fn document_rels(pictures: &[Picture], comments: bool) -> String {
         ("rIdEndnotes", "endnotes", "endnotes.xml"),
         ("rIdHeader", "header", "header1.xml"),
         ("rIdFooter", "footer", "footer1.xml"),
+        ("rIdHeaderEven", "header", "header2.xml"),
+        ("rIdFooterEven", "footer", "footer2.xml"),
     ] {
         let _ = write!(out, "<Relationship Id=\"{id}\" Type=\"{base}/{kind}\" Target=\"{target}\"/>");
     }
