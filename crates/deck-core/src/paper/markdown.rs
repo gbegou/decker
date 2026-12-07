@@ -152,8 +152,12 @@ fn write_block(out: &mut String, kind: &BlockKind) {
             push_attrs(out, &attrs);
             out.push('\n');
         }
-        BlockKind::Figure { src, caption, label, width, panels, alt, landscape, wide } => {
+        BlockKind::Figure { src, caption, label, width, panels, alt, landscape, wide, crop } => {
             let mut attrs = numbering_attrs(true, label);
+            if let Some(crop) = crop {
+                let points: Vec<String> = crop.iter().map(|v| format!("{v}")).collect();
+                attrs.push(attr("trim", &points.join(" ")));
+            }
             if *landscape {
                 attrs.push("landscape".into());
             }
@@ -1055,6 +1059,10 @@ fn figure(line: &str) -> Option<BlockKind> {
         None => w.parse().ok(),
     });
     let alt = attrs.get("fig-alt").unwrap_or("").to_string();
+    let crop = attrs.get("trim").and_then(|t| {
+        let points: Vec<f64> = t.split_whitespace().filter_map(|v| v.parse().ok()).collect();
+        <[f64; 4]>::try_from(points).ok()
+    });
     Some(BlockKind::Figure {
         src,
         caption: parse_inline(&body[..close]),
@@ -1064,6 +1072,7 @@ fn figure(line: &str) -> Option<BlockKind> {
         alt,
         landscape: attrs.has("landscape"),
         wide: attrs.has("wide"),
+        crop,
     })
 }
 
@@ -1303,7 +1312,17 @@ fn read_blocks(lines: &[&str]) -> Vec<BlockKind> {
             let alt = attrs.get("fig-alt").unwrap_or("").to_string();
             let landscape = attrs.has("landscape");
             let wide = attrs.has("wide");
-            blocks.push(BlockKind::Figure { src: String::new(), caption, label, width, panels, alt, landscape, wide });
+            blocks.push(BlockKind::Figure {
+                src: String::new(),
+                caption,
+                label,
+                width,
+                panels,
+                alt,
+                landscape,
+                wide,
+                crop: None,
+            });
         } else if line.starts_with('>') {
             // A quotation: its lines after `>`.
             let mut text = String::new();
@@ -2178,6 +2197,14 @@ Table: Measured speeds. {#tab:speeds}
         let written = round_trip(&paper);
         assert!(written.contains("{#fig:wide landscape}"), "{written}");
         assert!(written.contains("Table: Wide. {landscape}"), "{written}");
+    }
+
+    #[test]
+    fn a_cropped_picture_says_what_is_cut() {
+        let paper = from_markdown("![Tank.](tank.png){#fig:tank trim=\"28.35 0 0 3\"}\n").unwrap();
+        assert!(matches!(paper.blocks[0].kind, BlockKind::Figure { crop: Some([28.35, 0.0, 0.0, 3.0]), .. }));
+        let written = round_trip(&paper);
+        assert!(written.contains("{#fig:tank trim=\"28.35 0 0 3\"}"), "{written}");
     }
 
     #[test]

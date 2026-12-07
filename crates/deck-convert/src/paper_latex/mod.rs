@@ -1073,7 +1073,7 @@ impl Writer<'_> {
                     }
                     let _ = write!(out, "\\end{{{environment}}}\n\n");
                 }
-                BlockKind::Figure { src, caption, label, width, panels, alt, .. } => {
+                BlockKind::Figure { src, caption, label, width, panels, alt, crop, .. } => {
                     let _ = writeln!(out, "\\begin{{figure{star}}}{}\n  \\centering", self.class.float_placement());
                     if panels.is_empty() {
                         let natural = width.is_none();
@@ -1081,7 +1081,7 @@ impl Writer<'_> {
                             Some(w) => format!("{w:.2}\\linewidth"),
                             None => "\\linewidth".to_string(),
                         };
-                        out.push_str(&self.graphic(sources, src, &width, natural, alt));
+                        out.push_str(&self.graphic(sources, src, &width, natural, alt, *crop));
                     } else {
                         // Panels: subfigures of subcaption, side by side.
                         let whole = width.filter(|w| *w > 0.0 && *w < 1.0).unwrap_or(1.0);
@@ -1092,7 +1092,7 @@ impl Writer<'_> {
                                 out.push_str(if k % row == 0 { "\n" } else { "\\hfill\n" });
                             }
                             let _ = writeln!(out, "  \\begin{{subfigure}}[b]{{{each:.2}\\linewidth}}\n  \\centering");
-                            out.push_str(&self.graphic(sources, &panel.src, "\\linewidth", false, ""));
+                            out.push_str(&self.graphic(sources, &panel.src, "\\linewidth", false, "", None));
                             let text = self.runs(&panel.caption, false);
                             let _ = writeln!(out, "  \\caption{{{}}}", text.trim());
                             if !panel.label.is_empty() {
@@ -1281,14 +1281,27 @@ impl Writer<'_> {
 
     /// The caption and label lines of a float.
     /// The picture of a figure, its file included at a width.
-    fn graphic(&mut self, sources: &Sources, src: &str, width: &str, natural: bool, alt: &str) -> String {
+    fn graphic(
+        &mut self,
+        sources: &Sources,
+        src: &str,
+        width: &str,
+        natural: bool,
+        alt: &str,
+        crop: Option<[f64; 4]>,
+    ) -> String {
         let missing = Err("no file is given for it".to_string());
-        let alt = if alt.trim().is_empty() {
+        let mut alt = if alt.trim().is_empty() {
             String::new()
         } else {
             self.alt = true;
             format!(",alt={{{}}}", escape(alt.trim()))
         };
+        // What is cut off, in big points (graphicx's unit).
+        if let Some(crop) = crop {
+            let points: Vec<String> = crop.iter().map(|v| format!("{v}")).collect();
+            alt = format!(",trim={},clip{alt}", points.join(" "));
+        }
         match sources.figures.get(src).unwrap_or(&missing) {
             // A drawing or an SVG picture without a width has its own
             // size, as on the page, unless the line is narrower.

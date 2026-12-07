@@ -1683,6 +1683,9 @@
             <label title="What the picture shows, for readers who cannot see it: read out by screen readers, kept in the PDF, LaTeX (alt), Word and pandoc">Alternative text
               <textarea rows="2" aria-label="Alternative text" placeholder="A long tank, a wavemaker at one end…" value={b.alt ?? ""} onchange={(e) => { const alt = e.currentTarget.value; edit(() => ({ op: "figure", block: b.id, alt })); }}></textarea>
             </label>
+            <label title="Points cut off the picture's left, bottom, right and top edges, as LaTeX's trim (72 points an inch); empty for none">Crop (pt)
+              <input aria-label="Crop" placeholder="left bottom right top" value={(b.crop ?? []).join(" ")} onchange={(e) => { const crop = e.currentTarget.value.split(/[\s,]+/).filter((v) => v !== "").map(Number); if (crop.length === 0 || (crop.length === 4 && crop.every((v) => Number.isFinite(v)))) edit(() => ({ op: "figure", block: b.id, crop })); else e.currentTarget.value = (b.crop ?? []).join(" "); }} />
+            </label>
           {/if}
           <label class="check" title="A wide figure on a page of its own, turned sideways (landscape in LaTeX, a landscape section in Word)"><input type="checkbox" aria-label="Landscape page" checked={b.landscape} onchange={(e) => { const on = e.currentTarget.checked; edit(() => ({ op: "landscape", block: b.id, on })); }} />On a landscape page</label>
           {#if (view.layout.columns ?? 1) > 1}<label class="check" title="Across the columns of the page, at its top (figure* in LaTeX, a section of one column in Word)"><input type="checkbox" aria-label="Across the columns" checked={b.wide} onchange={(e) => { const on = e.currentTarget.checked; edit(() => ({ op: "wide", block: b.id, on })); }} />Across the columns</label>{/if}

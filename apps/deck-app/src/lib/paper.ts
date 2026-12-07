@@ -55,6 +55,8 @@ export interface BlockInfo {
   width: number;
   /** What a figure's picture shows, for those who cannot see it. */
   alt?: string;
+  /** Points cut off a figure's picture: left, bottom, right, top; empty for none. */
+  crop?: number[];
   /** A figure or a table on a page of its own turned sideways. */
   landscape?: boolean;
   /** A figure or a table across the columns of a two-column page. */
@@ -272,7 +274,7 @@ export type Op =
   | { op: "appendix"; block: number; on: boolean }
   | { op: "theorem_name"; block: number; name: string }
   | { op: "source"; block: number; typst: string; latex?: string | null; language?: string | null }
-  | { op: "figure"; block: number; path?: string | null; width?: number | null; alt?: string }
+  | { op: "figure"; block: number; path?: string | null; width?: number | null; alt?: string; crop?: number[] }
   | { op: "panel"; block: number; index?: number | null; path?: string | null; caption?: string | null; label?: string | null; shift?: number; remove?: boolean }
   | { op: "table"; block: number; rows: string[][]; header: boolean; align?: ColumnAlign[]; widths?: number[] }
   | { op: "merge"; block: number; span: Span; split?: boolean }

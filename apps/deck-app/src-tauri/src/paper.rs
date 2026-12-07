@@ -318,6 +318,8 @@ pub struct BlockInfo {
     width: f64,
     /// What a figure's picture shows, for those who cannot see it.
     alt: String,
+    /// Points cut off a figure's picture (left, bottom, right, top); empty for none.
+    crop: Vec<f64>,
     /// A figure or a table on a page of its own turned sideways.
     landscape: bool,
     /// A figure or a table across the columns of a two-column page.
@@ -554,6 +556,10 @@ pub enum Op {
         width: Option<f64>,
         #[serde(default)]
         alt: Option<String>,
+        /// Points cut off the picture's left, bottom, right and top edges;
+        /// empty for none.
+        #[serde(default)]
+        crop: Option<Vec<f64>>,
     },
     /// A panel of a figure: a picture added (`index` none, `path` given),
     /// or a panel's picture, caption or label changed, the panel moved or
@@ -730,9 +736,10 @@ fn info(block: &Block) -> BlockInfo {
         BlockKind::Styled { style, .. } => out.style = style.clone(),
         BlockKind::Theorem { kind, name, .. } => (out.theorem, out.name) = (kind.clone(), name.clone()),
         BlockKind::Equation { source, numbered, .. } => (out.source, out.numbered) = (source.clone(), *numbered),
-        BlockKind::Figure { src, caption, width, panels, alt, .. } => {
+        BlockKind::Figure { src, caption, width, panels, alt, crop, .. } => {
             (out.src, out.caption, out.width) = (src.clone(), runs_text(caption), width.unwrap_or(0.0));
             out.alt = alt.clone();
+            out.crop = crop.map(Vec::from).unwrap_or_default();
             out.panels = panels
                 .iter()
                 .map(|p| PanelInfo { src: p.src.clone(), caption: runs_text(&p.caption), label: p.label.clone() })
@@ -1386,8 +1393,8 @@ impl PaperState {
                 }
                 out.2 = Some(block);
             }
-            Op::Figure { block, width, alt, .. } => {
-                if let Some(BlockKind::Figure { src, width: w, alt: a, .. }) =
+            Op::Figure { block, width, alt, crop, .. } => {
+                if let Some(BlockKind::Figure { src, width: w, alt: a, crop: c, .. }) =
                     paper.blocks.iter_mut().find(|b| b.id == block).map(|b| &mut b.kind)
                 {
                     if let Some(path) = adopted {
@@ -1398,6 +1405,10 @@ impl PaperState {
                     }
                     if let Some(alt) = alt {
                         *a = alt.trim().to_string();
+                    }
+                    if let Some(crop) = crop {
+                        let crop = crop.iter().map(|v| v.max(0.0)).collect::<Vec<_>>();
+                        *c = <[f64; 4]>::try_from(crop).ok().filter(|c| c.iter().any(|v| *v > 0.0));
                     }
                 }
                 out.2 = Some(block);

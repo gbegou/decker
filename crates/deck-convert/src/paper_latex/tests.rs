@@ -1723,3 +1723,32 @@ fn footnote_symbols_go_to_latex_and_come_back() {
     let warnings = main_tex(&paper, &Sources::default()).1;
     assert!(warnings.iter().any(|w| w.contains("10 footnotes")), "{warnings:?}");
 }
+
+/// A picture cut by `trim` (and `clip`) keeps its crop: read from LaTeX,
+/// typeset by Typst, written back for graphicx.
+#[cfg(feature = "typst")]
+#[test]
+fn cropped_pictures_keep_their_crop() {
+    let tex = "\\documentclass{article}\\usepackage{graphicx}\\begin{document}\n\\begin{figure}\n\\includegraphics[width=0.5\\linewidth,trim=1cm 2mm 0 3bp,clip]{tank.png}\n\\caption{Tank.}\n\\end{figure}\n\\end{document}\n";
+    let import = crate::paper_from_latex::read_latex(tex, std::path::Path::new("/nowhere")).unwrap();
+    let Some(BlockKind::Figure { crop, .. }) =
+        import.paper.blocks.iter().map(|b| &b.kind).find(|k| matches!(k, BlockKind::Figure { .. }))
+    else {
+        panic!("{:?}", import.paper.blocks)
+    };
+    assert_eq!(*crop, Some([28.35, 5.67, 0.0, 3.0]));
+    let mut paper = import.paper.clone();
+    for block in &mut paper.blocks {
+        if let BlockKind::Figure { src, .. } = &mut block.kind {
+            *src = "assets/tank.png".into();
+        }
+    }
+    let (dir, out) = folders("crop");
+    let source = deck_typst::Engine::for_deck(&dir).paper_source(&paper);
+    assert!(source.contains("clip: true") && source.contains("28.35pt"), "{source}");
+    let pdf = deck_typst::Engine::for_deck(&dir).paper_pdf(&paper).unwrap();
+    assert!(pdf.starts_with(b"%PDF"));
+    export_latex(&paper, &dir, &out).unwrap();
+    let tex = std::fs::read_to_string(out.join("main.tex")).unwrap();
+    assert!(tex.contains("\\includegraphics[width=0.50\\linewidth,trim=28.35 5.67 0 3,clip]{assets/tank.png}"), "{tex}");
+}

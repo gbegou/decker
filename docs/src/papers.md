@@ -641,7 +641,7 @@ Blocks are separated by an empty line:
 | Paragraph | one line of text; a line `{align=center}` (or `right`, `justify`) before it for another alignment |
 | List item | `- text` or `1. text`, two spaces deeper per level; a numbered list starts at the number of its first item (`4. text`), and an item whose number is neither the next nor 1 starts it again there |
 | Equation | `$$ source $$ {#eq:name}`; several lines between two `$$` lines; `{-}` for no number |
-| Figure | `![caption](file){#fig:name width=60%}`; the width is a share of the text width; `fig-alt="…"` its alternative text; `landscape` for a page turned sideways (tables too) |
+| Figure | `![caption](file){#fig:name width=60%}`; the width is a share of the text width; `fig-alt="…"` its alternative text; `landscape` for a page turned sideways (tables too); `trim="l b r t"` the points cut off its edges |
 | Figure of panels | `::: {.subfigures #fig:name width=90%}`, a line `![caption](file){#fig:panel}` per panel, an empty line, the caption, then `:::` (as pandoc-crossref reads subfigures) |
 | Table | rows written with `\|`, a row of dashes under the header row (`:-:` a centred column, `--:` a right one), then `Table: caption {#tab:name}` on the next line (`{align=lcr}` there for a table without a header); merged cells as ranges there, `{#tab:name span=B1:C1,A2:A3}`, and the widths of the columns, `widths=30%,auto` |
 | Theorem | `::: {.theorem #thm:name name="Stokes"}`, its text on the next line, then `:::` (`.lemma`, `.definition`, `.proof`…) |
@@ -778,6 +778,13 @@ Typst (and so in the tagged PDF), `alt={…}` of `\includegraphics` in LaTeX (a 
 since 2023; the export makes it known to older ones, which ignore it), the description of the
 picture in Word, and `fig-alt` for pandoc; it is written `fig-alt="…"` in `paper.md`. It comes
 back from each (Word's description unless it is only the name of the picture's file).
+
+**Cropping.** A picture's margins of white, or a part of it not wanted, are cut off in the
+figure's panel (*Crop*): four lengths in points (72 an inch) off its left, bottom, right and
+top edges, as LaTeX's `trim` gives them; the part left is shown at the figure's width. It is
+`trim=… ,clip` of `\includegraphics` in LaTeX (read on import, in any unit, and written
+back), Word's crop of the picture (both ways; a raster picture is measured at 72 pixels an
+inch) and `trim="l b r t"` in `paper.md`. A figure of panels is not cropped.
 
 The elements are those of a slide (see [The deck format](format.md)). The drawing is drawn
 by the renderer of the slides: its text is in the document's font and size unless it sets

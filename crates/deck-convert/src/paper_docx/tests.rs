@@ -1144,3 +1144,32 @@ fn a_table_across_the_columns_is_a_section_of_one_column() {
     assert!(back.blocks.iter().any(|b| matches!(b.kind, BlockKind::Table { wide: true, .. })), "{:?}", back.blocks);
     assert!(back.blocks.iter().filter(|b| matches!(b.kind, BlockKind::Paragraph(_))).all(|b| !b.wide()));
 }
+
+#[test]
+fn cropped_pictures_are_cropped_in_word() {
+    let mut paper = Paper::default();
+    paper.push(BlockKind::Figure {
+        src: "assets/tank.png".into(),
+        caption: vec![Run::plain("Tank.")],
+        label: "fig:tank".into(),
+        width: Some(0.5),
+        panels: vec![],
+        alt: String::new(),
+        landscape: false,
+        wide: false,
+        // The picture is 4 by 2 pixels: a quarter off each side.
+        crop: Some([1.0, 0.0, 1.0, 0.0]),
+    });
+    let (parts, _) = exported(&paper, "cropped");
+    let document = text(&parts, "word/document.xml");
+    assert!(document.contains(r#"<a:srcRect l="25000" t="0" r="25000" b="0"/>"#), "{document}");
+    let (dir, _) = folders("docx-cropped-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
+    let crop = back.blocks.iter().find_map(|b| match &b.kind {
+        BlockKind::Figure { crop, .. } => Some(*crop),
+        _ => None,
+    });
+    assert_eq!(crop, Some(Some([1.0, 0.0, 1.0, 0.0])), "{:?}", back.blocks);
+}

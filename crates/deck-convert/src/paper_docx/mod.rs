@@ -1511,7 +1511,7 @@ impl<'a> Writer<'a> {
                         table += "<w:tr>";
                         for (c, panel) in chunk.iter().enumerate() {
                             let k = r * row + c;
-                            let picture = match self.picture(&panel.src, Some(fraction), column, "") {
+                            let picture = match self.picture(&panel.src, Some(fraction), column, "", None) {
                                 Ok(drawing) => drawing,
                                 Err(e) => {
                                     self.warn(format!("figure {}: {e}: its place is kept", panel.src));
@@ -1537,9 +1537,9 @@ impl<'a> Writer<'a> {
                     out += &table;
                     out += &self.caption(block.id, Kind::Figure, figures, label, caption);
                 }
-                BlockKind::Figure { src, caption, label, width, alt, .. } => {
+                BlockKind::Figure { src, caption, label, width, alt, crop, .. } => {
                     figures += 1;
-                    match self.picture(src, *width, column, alt) {
+                    match self.picture(src, *width, column, alt, *crop) {
                         Ok(drawing) => out += &Self::paragraph("Figure", "", &drawing),
                         Err(e) => {
                             self.warn(format!("figure {src}: {e}: its place is kept"));
@@ -1944,8 +1944,16 @@ impl<'a> Writer<'a> {
 
     // ----- pictures -----
 
-    /// The drawing of a figure's file, `fraction` of the column wide.
-    fn picture(&mut self, src: &str, fraction: Option<f64>, column: f64, alt: &str) -> Result<String, String> {
+    /// The drawing of a figure's file, `fraction` of the column wide, cut
+    /// by `crop` (points off its left, bottom, right and top edges).
+    fn picture(
+        &mut self,
+        src: &str,
+        fraction: Option<f64>,
+        column: f64,
+        alt: &str,
+        crop: Option<[f64; 4]>,
+    ) -> Result<String, String> {
         let relative = Path::new(src);
         if src.is_empty() || !relative.components().all(|c| matches!(c, Component::Normal(_))) {
             return Err("its file is not in the document's folder".into());
@@ -1981,19 +1989,31 @@ impl<'a> Writer<'a> {
         if natural.0 <= 0.0 || natural.1 <= 0.0 {
             return Err("it is empty".into());
         }
+        // Word's crop: thousandths of a percent of the picture's size, off
+        // each edge; the part left keeps its proportions.
+        let [left, bottom, right, top] = crop.unwrap_or_default().map(|v| v.max(0.0));
+        let cut = |a: f64, b: f64, whole: f64| ((a / whole).min(0.45), (b / whole).min(0.45));
+        let ((l, r), (t, b)) = (cut(left, right, natural.0), cut(top, bottom, natural.1));
+        let shown = (natural.0 * (1.0 - l - r), natural.1 * (1.0 - t - b));
         let width = match fraction {
-            Some(_) if extension == "png" && name.ends_with(".typ") => natural.0.min(column),
+            Some(_) if extension == "png" && name.ends_with(".typ") => shown.0.min(column),
             Some(fraction) => column * fraction.clamp(0.01, 1.0),
-            None => natural.0.min(column),
+            None => shown.0.min(column),
         };
-        let height = width * natural.1 / natural.0;
+        let height = width * shown.1 / shown.0;
+        let source_rect = if l + r + t + b > 0.0 {
+            let k = |v: f64| (v * 100_000.0).round() as i64;
+            format!("<a:srcRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/>", k(l), k(t), k(r), k(b))
+        } else {
+            String::new()
+        };
         let index = self.pictures.len() + 1;
         self.pictures.push(Picture { name: format!("image{index}.{extension}"), bytes });
         self.drawings += 1;
         let id = self.drawings;
         let (cx, cy) = (emu(width), emu(height));
         Ok(format!(
-            "<w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:docPr id=\"{id}\" name=\"Picture {id}\" descr=\"{}\"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect=\"1\"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr><pic:cNvPr id=\"{id}\" name=\"{}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rIdImage{index}\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>",
+            "<w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:docPr id=\"{id}\" name=\"Picture {id}\" descr=\"{}\"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect=\"1\"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr><pic:cNvPr id=\"{id}\" name=\"{}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rIdImage{index}\"/>{source_rect}<a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>",
             xml(if alt.trim().is_empty() { src } else { alt.trim() }),
             xml(src),
         ))

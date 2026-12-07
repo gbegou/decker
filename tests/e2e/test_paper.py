@@ -660,6 +660,25 @@ class Writing(PaperTest):
         main = (self.dir / "latex" / "main.tex").read_text()
         self.assertIn("alt={A long tank, a wavemaker at one end}", main)
 
+    def test_a_figure_is_cropped(self):
+        p = self.p
+        figure = self.index("figure")
+        p.click_text(figure, 3)
+        p.settle(0.5)
+        p.s.js("const t = document.querySelector('input[aria-label=\"Crop\"]');"
+               "t.value = '10 0 5 20';"
+               "t.dispatchEvent(new Event('change', { bubbles: true })); return true")
+        p.settle(1.0)
+        self.assertEqual(p.blocks()[figure]["crop"], [10, 0, 5, 20])
+        self.assertEqual(p.view()["errors"], [])
+        p.chord(CTRL, "s")
+        self.assertIn('trim="10 0 5 20"', (self.dir / "paper.md").read_text())
+        # Emptied, the picture is whole again.
+        p.s.js("const t = document.querySelector('input[aria-label=\"Crop\"]');"
+               "t.value = ''; t.dispatchEvent(new Event('change', { bubbles: true })); return true")
+        p.settle(1.0)
+        self.assertEqual(p.blocks()[figure]["crop"], [])
+
     def test_a_figure_of_two_panels(self):
         p = self.p
         figure = self.index("figure")

@@ -144,14 +144,32 @@ fn string(s: &str) -> String {
 /// The picture of a figure's file: an image, a decker drawing (the
 /// picture the slide renderer makes of it) or a Typst source, at a width.
 fn picture(src: &str, width: Option<&str>, alt: &str) -> String {
+    cropped_picture(src, width, alt, None)
+}
+
+/// [`picture`], cut by `crop` (points off its left, bottom, right and top
+/// edges, as LaTeX's `trim`): the part left is shown at the width.
+fn cropped_picture(src: &str, width: Option<&str>, alt: &str, crop: Option<[f64; 4]>) -> String {
     let path = format!("/{}", src.trim_start_matches("./").trim_start_matches('/'));
     if src.ends_with(".typ") {
         let width = width.map(|w| format!("width: {w}")).unwrap_or_default();
         return format!("#block({width})[#include {}]", string(&path));
     }
     let path = if is_drawing(src) { drawing_picture(&path) } else { path };
-    let width = width.map(|w| format!(", width: {w}")).unwrap_or_default();
     let alt = if alt.trim().is_empty() { String::new() } else { format!(", alt: {}", string(alt.trim())) };
+    if let Some([left, bottom, right, top]) = crop.filter(|c| c.iter().any(|v| *v != 0.0)) {
+        // The picture's own size, less what is cut, scaled to the width.
+        let target = width.map_or("calc.min(w, size.width)".to_string(), |w| format!("{w} * size.width"));
+        return format!(
+            "#block(layout(size => {{ let full = measure(image({path})); \
+             let (l, b, r, t) = ({left}pt, {bottom}pt, {right}pt, {top}pt); \
+             let w = full.width - l - r; let h = full.height - t - b; let k = ({target}) / w; \
+             box(width: w * k, height: h * k, clip: true, \
+             move(dx: -l * k, dy: -t * k, image({path}, width: full.width * k{alt}))) }}))",
+            path = string(&path),
+        );
+    }
+    let width = width.map(|w| format!(", width: {w}")).unwrap_or_default();
     format!("#block[#image({}{width}{alt})]", string(&path))
 }
 
@@ -725,14 +743,14 @@ impl<'a> Writer<'a> {
                 self.out.push_str("\n\n");
             }
             BlockKind::Figure { src, .. } if failed => self.failure(block, if src.is_empty() { "figure" } else { src }),
-            BlockKind::Figure { src, caption, label, width, panels, alt, .. } => {
+            BlockKind::Figure { src, caption, label, width, panels, alt, crop, .. } => {
                 let width = width.map(|w| format!("{}%", (w.clamp(0.01, 1.0) * 100.0).round()));
                 let mark = format!("<{BODY_LABEL}{}>", block.id);
                 self.begin(block.id);
                 self.track = false;
                 self.out.push_str("#figure(kind: image, ");
                 if panels.is_empty() {
-                    self.out.push_str(&format!("[{} {mark}]", picture(src, width.as_deref(), alt)));
+                    self.out.push_str(&format!("[{} {mark}]", cropped_picture(src, width.as_deref(), alt, *crop)));
                     self.caption(block, caption, label);
                     return;
                 }

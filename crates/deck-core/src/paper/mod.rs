@@ -143,6 +143,10 @@ pub enum BlockKind {
         /// Across the columns of a two-column page, at its top.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         wide: bool,
+        /// What is cut off the picture, in points from its left, bottom,
+        /// right and top edges (LaTeX's `trim`); the rest is shown.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        crop: Option<[f64; 4]>,
     },
     /// A simple table: rows of cells of text; the first row is the header
     /// when `header`.

@@ -1094,6 +1094,7 @@ impl<'a> Reader<'a> {
                         alt,
                         landscape: false,
                         wide: false,
+                        crop: crop(options),
                     });
                     i = s.at;
                 }
@@ -1520,6 +1521,7 @@ impl<'a> Reader<'a> {
                 alt: String::new(),
                 landscape: false,
                 wide: false,
+                crop: None,
             });
             return;
         }
@@ -1546,7 +1548,11 @@ impl<'a> Reader<'a> {
             let label = labels.iter().enumerate().find(|(n, l)| own(l.0, *n, main_label)).map(|(_, l)| l.1.clone());
             let caption = caption.map(|c| text::take_labels(c).0).unwrap_or_default();
             let caption = text::tidy(self.inline(&caption));
-            let (src, width, alt) = (self.picture(file), self.width(options), self.alt(options));
+            let (src, alt) = (self.picture(file), self.alt(options));
+            // `\columnwidth` across the columns (`figure*`) is one of them.
+            let wide = whole.trim_start().starts_with("\\begin{figure*}");
+            let column = self.paper.layout.columns == 2 && wide && options.contains("\\columnwidth");
+            let width = self.width(options).map(|w| if column { w * self.column_share() } else { w });
             self.paper.push(BlockKind::Figure {
                 src,
                 caption,
@@ -1556,6 +1562,7 @@ impl<'a> Reader<'a> {
                 alt,
                 landscape: false,
                 wide: false,
+                crop: crop(options),
             });
         }
         // Labels of the parts that are not kept stand for the figure.
@@ -1574,6 +1581,16 @@ impl<'a> Reader<'a> {
                 labels.iter().map(|l| l.1.clone()).filter(|l| !kept.contains(&l.as_str())).collect();
             self.aliases.extend(lost.into_iter().map(|l| (l, main.clone())));
         }
+    }
+
+    /// The width of a column of two, as a share of the text's.
+    fn column_share(&self) -> f64 {
+        let layout = &self.paper.layout;
+        let text = layout.text_width();
+        if text <= 0.0 {
+            return 0.5;
+        }
+        ((text - layout.gutter) / 2.0 / text).clamp(0.05, 1.0)
     }
 
     /// The width `\includegraphics` is given, as a share of the text's.
@@ -1986,6 +2003,32 @@ fn column_alignment(spec: &str) -> Vec<deck_core::model::Align> {
 fn column_widths(spec: &str) -> Vec<f32> {
     let widths: Vec<f32> = spec_columns(spec).into_iter().map(|(_, width)| width).collect();
     deck_core::paper::tidy_widths(&widths, widths.len())
+}
+
+/// What `\includegraphics` cuts off its picture: `trim=1cm 2cm 1cm 0cm`
+/// (left, bottom, right, top; big points when no unit is given), in
+/// points.
+fn crop(options: &str) -> Option<[f64; 4]> {
+    let pairs = key_values(options);
+    let trim = value(&pairs, "trim")?.trim().trim_start_matches('{').trim_end_matches('}');
+    let points: Vec<f64> = trim
+        .split_whitespace()
+        .map(|v| {
+            let unit_at = v.find(|c: char| c.is_ascii_alphabetic()).unwrap_or(v.len());
+            let number = v[..unit_at].parse::<f64>().ok()?;
+            let per = match &v[unit_at..] {
+                "" | "bp" => 1.0,
+                "pt" => 72.0 / 72.27,
+                "mm" => 72.0 / 25.4,
+                "cm" => 72.0 / 2.54,
+                "in" => 72.0,
+                _ => return None,
+            };
+            Some((number * per * 100.0).round() / 100.0)
+        })
+        .collect::<Option<_>>()?;
+    let crop = <[f64; 4]>::try_from(points).ok()?;
+    crop.iter().any(|v| *v != 0.0).then_some(crop)
 }
 
 /// A width as a fraction of the text's: `0.3\linewidth`, `\textwidth`.

@@ -202,7 +202,9 @@ struct Inline {
     display: Vec<String>,
     /// Pictures: their file in the package, their width in points and
     /// their description.
-    pictures: Vec<(String, f64, String)>,
+    /// Their part, width, description and crop (shares of the picture
+    /// off its left, bottom, right and top edges).
+    pictures: Vec<(String, f64, String, [f64; 4])>,
     page_break: bool,
     /// The page break came after some text: the next page starts after
     /// the paragraph.
@@ -1180,9 +1182,18 @@ impl<'p> Reader<'p> {
     }
 
     /// The figures of the pictures of a paragraph.
-    fn pictures(&mut self, pictures: &[(String, f64, String)]) {
-        for (part, width, description) in pictures {
+    fn pictures(&mut self, pictures: &[(String, f64, String, [f64; 4])]) {
+        for (part, width, description, shares) in pictures {
             let Some(src) = self.picture_file(part) else { continue };
+            // The crop in points of the picture, read at 72 pixels an inch.
+            let crop = shares.iter().any(|s| *s > 0.0).then(|| {
+                let bytes = self.files.iter().find(|(f, _)| *f == src).map(|(_, b)| b.as_slice());
+                bytes.and_then(deck_core::transfer::image_size).map(|(w, h)| {
+                    let (w, h) = (f64::from(w), f64::from(h));
+                    let round = |v: f64| (v * 100.0).round() / 100.0;
+                    [round(shares[0] * w), round(shares[1] * h), round(shares[2] * w), round(shares[3] * h)]
+                })
+            });
             let fraction = (width / self.text_width).clamp(0.05, 1.0);
             let width = ((fraction * 100.0).round() / 100.0).min(1.0);
             let (caption, bookmarks) = self.pending_caption.take().unwrap_or_default();
@@ -1196,6 +1207,7 @@ impl<'p> Reader<'p> {
                     alt: alt_text(description),
                     landscape: false,
                     wide: false,
+                    crop: crop.flatten(),
                 },
                 bookmarks,
             );
@@ -1463,6 +1475,7 @@ impl<'p> Reader<'p> {
                 alt: String::new(),
                 landscape: false,
                 wide: false,
+                crop: None,
             };
             let id = self.push(figure, vec![]);
             for (b, k) in marks {
@@ -1983,7 +1996,14 @@ impl<'p> Reader<'p> {
             .and_then(|d| d.attribute("descr"))
             .unwrap_or("")
             .to_string();
-        out.pictures.push((part, width, description));
+        // Word's crop: thousandths of a percent off each edge.
+        let crop = drawing.descendants().find(|n| n.has_tag_name((NS_A, "srcRect"))).map_or([0.0; 4], |rect| {
+            let share = |name: &str| {
+                rect.attribute(name).and_then(|v| v.parse::<f64>().ok()).map_or(0.0, |v| (v / 100_000.0).max(0.0))
+            };
+            [share("l"), share("b"), share("r"), share("t")]
+        });
+        out.pictures.push((part, width, description, crop));
     }
 
     /// A picture of the older VML kind.
@@ -2002,7 +2022,7 @@ impl<'p> Reader<'p> {
         if node.has_tag_name((NS_W, "object")) {
             self.once("objects", "embedded objects (old equations, OLE) are read as their pictures");
         }
-        out.pictures.push((part, width, String::new()));
+        out.pictures.push((part, width, String::new(), [0.0; 4]));
     }
 
     // ----- the end -----
