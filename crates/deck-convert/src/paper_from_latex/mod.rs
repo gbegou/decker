@@ -89,7 +89,7 @@ pub fn save_import(import: &LatexImport, out: &Path) -> Result<(), String> {
 /// `\newgeometry` at the start of the document is.
 fn local_geometry(source: &str, dir: &Path) -> String {
     let preamble = &source[..source.find("\\begin{document}").unwrap_or(source.len())];
-    let mut lines = String::new();
+    let mut lines = local_class(preamble, dir);
     for name in ["usepackage", "RequirePackage"] {
         for at in text::occurrences(preamble, name) {
             let mut s = Scanner { text: preamble, at };
@@ -98,17 +98,156 @@ fn local_geometry(source: &str, dir: &Path) -> String {
             for package in packages.split(',').map(str::trim) {
                 let path = dir.join(format!("{package}.sty"));
                 if let Some(sty) = std::fs::read_to_string(&path).ok().filter(|t| t.len() < 500_000) {
-                    page_setup(&strip_comments(&sty), &mut lines);
+                    page_setup(&strip_comments(&sty), &mut lines, &[], &mut false);
                 }
             }
         }
     }
+    centred(&lines)
+}
+
+/// The lines of [`local_geometry`]: a size of the text with no margins
+/// becomes geometry's, which centres the text on the page (a class that
+/// sets `\textwidth` alone has its margins worked out elsewhere).
+fn centred(lines: &str) -> String {
+    // A length worked out from others is left to the class: all its lines.
+    let worked: Vec<&str> = lines.lines().filter_map(|l| l.strip_prefix("% worked out: ")).collect();
+    let lines: String = lines
+        .lines()
+        .filter(|l| !l.starts_with("% worked out: ") && !worked.iter().any(|w| l.contains(&format!("{{{w}}}"))))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    let lines = lines.as_str();
+    let margins = ["oddsidemargin", "evensidemargin", "topmargin", "geometry"];
+    if margins.iter().any(|m| lines.contains(m)) {
+        return lines.to_string();
+    }
+    let mut size = vec![];
+    let mut kept = String::new();
+    for line in lines.lines() {
+        let value = |register: &str| {
+            line.strip_prefix(&format!("\\setlength{{\\{register}}}{{"))
+                .and_then(|v| v.strip_suffix('}'))
+                .map(|v| format!("{register}={v}"))
+        };
+        match value("textwidth").or_else(|| value("textheight")) {
+            Some(setting) => size.push(setting),
+            None => {
+                kept.push_str(line);
+                kept.push('\n');
+            }
+        }
+    }
+    if size.is_empty() {
+        return lines.to_string();
+    }
+    // The last of each.
+    let width = size.iter().rev().find(|s| s.starts_with("textwidth"));
+    let height = size.iter().rev().find(|s| s.starts_with("textheight"));
+    let settings: Vec<&str> = width.iter().chain(height.iter()).map(|s| s.as_str()).collect();
+    kept.push_str(&format!("\\geometry{{{}}}\n", settings.join(", ")));
+    kept
+}
+
+/// The page of the document's own class (a `.cls` file beside it, as a
+/// journal gives): what its options set (`\DeclareOption{doublecol}{…}`,
+/// its defaults of `\ExecuteOptions` unless an option of the document
+/// sets the same), then its lengths, reading in its `\if…\fi` only the
+/// branch the options choose.
+fn local_class(preamble: &str, dir: &Path) -> String {
+    let mut lines = String::new();
+    let Some(at) = text::occurrences(preamble, "documentclass").next() else { return lines };
+    let mut s = Scanner { text: preamble, at };
+    let given: Vec<String> = s
+        .optional()
+        .map(|o| o.split(',').map(|o| o.trim().to_string()).filter(|o| !o.is_empty()).collect())
+        .unwrap_or_default();
+    let Some(name) = s.group() else { return lines };
+    let Some(cls) =
+        std::fs::read_to_string(dir.join(format!("{}.cls", name.trim()))).ok().filter(|t| t.len() < 500_000)
+    else {
+        return lines;
+    };
+    let cls = strip_comments(&cls).replace("\\p@", "pt");
+    // Each option and what its declaration says.
+    let declared = |option: &str| -> Option<String> {
+        text::occurrences(&cls, "DeclareOption").find_map(|after| {
+            let mut s = Scanner { text: &cls, at: after };
+            (s.group()?.trim() == option).then(|| s.group().map(str::to_string)).flatten()
+        })
+    };
+    // The macros a declaration sets (`\let\epl@styleC\doublecol`).
+    let sets = |body: &str| -> Vec<String> {
+        let mut out = vec![];
+        for word in ["let", "def", "renewcommand"] {
+            for after in text::occurrences(body, word) {
+                let target: String = body[after..]
+                    .trim_start()
+                    .trim_start_matches('{')
+                    .chars()
+                    .skip(1)
+                    .take_while(|c| c.is_ascii_alphabetic() || *c == '@')
+                    .collect();
+                out.push(target);
+            }
+        }
+        if body.contains("@twocolumntrue") || body.contains("@twocolumnfalse") {
+            out.push("@twocolumn".into());
+        }
+        out
+    };
+    let mine: Vec<(String, String)> = given.iter().filter_map(|o| Some((o.clone(), declared(o)?))).collect();
+    let taken: Vec<String> = mine.iter().flat_map(|(_, body)| sets(body)).collect();
+    let defaults: Vec<(String, String)> = text::occurrences(&cls, "ExecuteOptions")
+        .next()
+        .and_then(|after| (Scanner { text: &cls, at: after }).group().map(str::to_string))
+        .map(|list| {
+            list.split(',')
+                .map(str::trim)
+                .filter_map(|o| Some((o.to_string(), declared(o)?)))
+                .filter(|(_, body)| !sets(body).iter().any(|t| taken.contains(t)))
+                .collect()
+        })
+        .unwrap_or_default();
+    let options: Vec<String> = defaults.iter().chain(&mine).map(|(o, _)| o.clone()).collect();
+    let mut two = false;
+    for (_, body) in defaults.iter().chain(&mine) {
+        page_setup(body, &mut lines, &options, &mut two);
+    }
+    page_setup(&cls, &mut lines, &options, &mut two);
     lines
 }
 
-/// The commands of [`local_geometry`] in a package, outside the
-/// definitions of its commands.
-fn page_setup(sty: &str, lines: &mut String) {
+/// The `\if…` at `start` (after its name): where its condition ends (the
+/// end of its line), its `\else`, and its `\fi`, with the end of it.
+fn if_block(text: &str, start: usize) -> Option<(usize, Option<usize>, usize, usize)> {
+    let condition_end = text[start..].find('\n').map_or(text.len(), |i| start + i);
+    let mut depth = 0usize;
+    let mut otherwise = None;
+    let mut i = condition_end;
+    while let Some(found) = text[i..].find('\\') {
+        let at = i + found;
+        let name: String = text[at + 1..].chars().take_while(|c| c.is_ascii_alphabetic() || *c == '@').collect();
+        let end = at + 1 + name.len().max(1);
+        if name.starts_with("if") {
+            depth += 1;
+        } else if name == "else" && depth == 0 {
+            otherwise = Some(at);
+        } else if name == "fi" {
+            if depth == 0 {
+                return Some((condition_end, otherwise, at, end));
+            }
+            depth -= 1;
+        }
+        i = end;
+    }
+    None
+}
+
+/// The commands of [`local_geometry`] in a package or a class, outside
+/// the definitions of its commands; `options` are those of the class, and
+/// `two` whether it sets two columns.
+fn page_setup(sty: &str, lines: &mut String, options: &[String], two: &mut bool) {
     const LENGTHS: [&str; 12] = [
         "textwidth",
         "textheight",
@@ -131,18 +270,48 @@ fn page_setup(sty: &str, lines: &mut String) {
             b'{' => depth += 1,
             b'}' => depth = depth.saturating_sub(1),
             b'\\' => {
-                let name_len = sty[i + 1..].bytes().take_while(u8::is_ascii_alphabetic).count();
+                let name_len = sty[i + 1..].bytes().take_while(|b| b.is_ascii_alphabetic() || *b == b'@').count();
                 let name = &sty[i + 1..i + 1 + name_len];
                 let after = i + 1 + name_len;
                 if depth > 0 || name_len == 0 {
                     i = after.max(i + 2);
                     continue;
                 }
+                // A condition: the branch the class's options choose, or none.
+                if name.starts_with("if") && !options.is_empty() {
+                    if let Some((condition_end, otherwise, fi, end)) = if_block(sty, after) {
+                        let condition = &sty[i..condition_end];
+                        let branch = if condition.contains("twocolumn") {
+                            Some(if *two {
+                                condition_end..otherwise.unwrap_or(fi)
+                            } else {
+                                otherwise.map_or(fi..fi, |e| e + 5..fi)
+                            })
+                        } else if options.iter().any(|o| condition.contains(o.as_str())) {
+                            Some(condition_end..otherwise.unwrap_or(fi))
+                        } else {
+                            None
+                        };
+                        if let Some(branch) = branch {
+                            page_setup(&sty[branch], lines, options, two);
+                        }
+                        i = end;
+                        continue;
+                    }
+                }
                 let mut s = Scanner { text: sty, at: after };
                 match name {
+                    "@twocolumntrue" => {
+                        *two = true;
+                        lines.push_str("\\twocolumn\n");
+                    }
+                    "@twocolumnfalse" => {
+                        *two = false;
+                        lines.push_str("\\onecolumn\n");
+                    }
                     "AtBeginDocument" => {
                         if let Some(body) = s.group() {
-                            page_setup(body, lines);
+                            page_setup(body, lines, options, two);
                             i = s.at;
                             continue;
                         }
@@ -179,14 +348,25 @@ fn page_setup(sty: &str, lines: &mut String) {
                             sty.len() - rest.len() + register.len() + if rest.starts_with('{') { 2 } else { 0 };
                         let mut s = Scanner { text: sty, at: consumed };
                         if let Some(value) = s.group() {
-                            if LENGTHS.contains(&register.trim().trim_start_matches('\\')) {
+                            // A length as it is written, not worked out from
+                            // others (`.4\@tempdima`, `-\headsep`).
+                            let plain = value.replace("\\baselineskip", "").replace("\\p@", "");
+                            let plain = !plain.contains('\\') && !plain.contains('@');
+                            let known = LENGTHS.contains(&register.trim().trim_start_matches('\\'));
+                            if known && !plain {
+                                lines.push_str(&format!("% worked out: {}\n", register.trim()));
+                            }
+                            if plain && known {
                                 lines.push_str(&format!("\\{name}{{{}}}{{{value}}}\n", register.trim()));
                             }
                             i = s.at;
                             continue;
                         }
                     }
-                    "twocolumn" => lines.push_str("\\twocolumn\n"),
+                    "twocolumn" => {
+                        *two = true;
+                        lines.push_str("\\twocolumn\n");
+                    }
                     _ => {}
                 }
                 i = after;

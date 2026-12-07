@@ -392,7 +392,12 @@ deck-convert paper-import article.tex -o article/
   [Layouts](#layouts)). A package of the document's own (a `.sty` file beside it, as arXiv's
   and conferences' templates are) gives its page too: its `geometry`, `\newgeometry` (also
   at `\AtBeginDocument`), the lengths of the page it sets (`\setlength\textwidth{16cm}`) and
-  `\twocolumn`. A journal's class is kept with its preamble for the LaTeX export; the
+  `\twocolumn`. So does a class of the document's own (a journal's `.cls` beside it): what
+  the document's options declare (`\DeclareOption{doublecol}{\@twocolumntrue…}`), the
+  class's defaults (`\ExecuteOptions`) unless an option of the document sets the same, and
+  its lengths, reading in an `\if…\fi` only the branch its options choose. A length the
+  class works out from others is left to it; a text size given without its margins is
+  centred on the page. A journal's class is kept with its preamble for the LaTeX export; the
   `.cls`, `.bst` and `.sty` files beside the document are copied to the document's `latex`
   folder.
 

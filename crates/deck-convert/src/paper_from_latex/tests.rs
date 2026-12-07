@@ -821,3 +821,51 @@ fn commands_of_journal_templates_are_understood() {
     assert!(import.warnings.iter().all(|w| !w.contains("not known")), "{:?}", import.warnings);
     assert_eq!(written(&import.paper), "# About $alpha$ waves\n\nA† B x");
 }
+
+#[test]
+fn the_page_of_a_class_beside_the_document_is_read() {
+    let dir = folder("cls");
+    std::fs::write(
+        dir.join("journal.cls"),
+        r"\NeedsTeXFormat{LaTeX2e}
+\ProvidesClass{journal}
+\newif\if@twocolumn
+\DeclareOption{a4paper}{\setlength\paperheight{297mm}\setlength\paperwidth{210mm}}
+\DeclareOption{doublecol}{\@twocolumntrue\let\j@style\doublecol}
+\DeclareOption{tight}{\@twocolumnfalse\let\j@style\tight}
+\ExecuteOptions{a4paper,tight}
+\ProcessOptions
+\if@twocolumn
+  \setlength\columnsep{6mm}
+\else
+  \setlength\columnsep{20mm}
+\fi
+\ifx\j@style\doublecol
+  \setlength\textwidth{180mm}
+  \setlength\textheight{250mm}
+\fi
+\ifx\j@style\tight
+  \setlength\textwidth{140mm}
+  \setlength\textheight{200mm}
+\fi
+\def\maketitle{\setlength\textwidth{10mm}}
+",
+    )
+    .unwrap();
+    let read = |options: &str| {
+        let source = format!("\\documentclass[{options}]{{journal}}\n\\begin{{document}}\nText.\n\\end{{document}}\n");
+        read_latex(&source, &dir).unwrap().paper.layout
+    };
+    let mm = 72.0 / 25.4;
+    let text_width = |l: &deck_core::paper::Layout| l.width - l.margins.left - l.margins.right;
+    // The document's option wins over the class's default of the same kind.
+    let double = read("doublecol");
+    assert!((double.width - 210.0 * mm).abs() < 0.5, "{double:?}");
+    assert_eq!(double.columns, 2);
+    assert!((text_width(&double) - 180.0 * mm).abs() < 1.0, "{double:?}");
+    assert!((double.gutter - 6.0 * mm).abs() < 0.5, "{}", double.gutter);
+    // Without it, the default.
+    let tight = read("");
+    assert_eq!(tight.columns, 1);
+    assert!((text_width(&tight) - 140.0 * mm).abs() < 1.0, "{tight:?}");
+}
