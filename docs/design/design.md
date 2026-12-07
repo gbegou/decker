@@ -10,6 +10,10 @@ agreed. It follows the audit (`audit-2026-12.md`) and the decisions taken with i
   which stays as the reference until the switch. Files written by the old version need not
   open in the new one.
 - The code must be maintainable by its owner, who is new to Rust (see section 2).
+- A document has **versions**, kept with git, and the revisions of other people come in as
+  tracked changes (section 12).
+- A document is edited **visually or as source**, at will; a Typst project can be edited as
+  source (section 13).
 
 ## 1. Principles
 
@@ -26,8 +30,11 @@ agreed. It follows the audit (`audit-2026-12.md`) and the decisions taken with i
    run on a worker; a newer request replaces an older one.
 6. **Problems are data.** Errors and warnings are typed, with a severity, a place and a
    hint, so an app can show them where they belong and a test can assert on them.
-7. **The user is not bound to decker.** Documents stay readable text files; LaTeX, Word,
-   Typst and pandoc go in and out.
+7. **The user is not bound to decker.** Documents stay readable text files, in a folder
+   that is an ordinary git repository; LaTeX, Word, Typst and pandoc go in and out.
+8. **Two documents can always be compared.** The difference between two states of a
+   document is a list of operations: it serves the source editor, the comparison of
+   versions and the review of someone else's work.
 
 ## 2. Code a newcomer to Rust can maintain
 
@@ -74,10 +81,11 @@ kit/
     decker-typeset   the Typst engine: documents and slides to pages, caret geometry, PDF
     decker-tex       LaTeX: tokenizer, macros, tree; LaTeX math
     decker-convert   importers and exporters (LaTeX, Word, pandoc, Typst, PowerPoint)
+    decker-history   versions of a folder with git: save, list, compare, share, merge
     decker-session   an open file: worker thread, undo, typesetting, checks, recovery
     decker-cli       the command line (`decker`)
   apps/
-    ui/              shared front end: shell, canvas, inspectors, commands, completion
+    ui/              shared front end: shell, canvas, source editor, inspectors, commands, completion
     write/  stage/  talk/
   tests/
     corpus/          cases as files: formulas, LaTeX, Word, documents, arXiv papers
@@ -126,6 +134,10 @@ and to a block or an attribute change as well, so structure is tracked like text
   "Merge cells"). Undo applies the inverses. Tracked changes are a mode of `apply`.
 - **Comments** point at a range by block id and offsets, moved by operations as text
   changes.
+- **Difference.** `diff(before, after)` gives the operations that turn one document into
+  the other, matching blocks first (moved, changed, added, removed), then the words inside
+  the changed ones. Applied in tracked-changes mode with an author, it shows someone's
+  revision as changes to accept or reject.
 
 ### File format
 
@@ -136,6 +148,10 @@ notations (`notations.toml`).
 diffs well and other tools read it. Notes, links, citations and references are written in
 their Markdown forms and **parsed once on reading** into inline elements. The reader and
 the writer of each block kind sit side by side in one file, with a round-trip test.
+
+The writer is **deterministic and friendly to git**: the same document always gives the
+same bytes, and a paragraph is written **one sentence per line**, so two people who change
+different sentences of a paragraph do not conflict and a diff reads sentence by sentence.
 
 ## 6. The presentation
 
@@ -208,7 +224,51 @@ windows, so it is tested without one.
 - **Completion** is a query: after `@` (labels, citations, acronyms), in a formula
   (notations with their rendered symbol and arguments, Typst symbols), in a command palette.
 
-## 12. Apps
+## 12. Versions and collaboration
+
+`decker-history` keeps the versions of a document's folder with **git**, embedded as a
+Rust library (nothing to install). The folder is an ordinary repository: git on the command
+line and any git host work on it too.
+
+- **Save a version** with a note; **history** lists versions with their author and date;
+  any version can be opened, compared or restored.
+- **Compare** two versions: both are read into documents, `diff` gives the operations, and
+  the page shows them as tracked changes. Never a diff of text files.
+- **Share**: send to and receive from a remote (GitHub, GitLab, a university's server).
+- **Someone else's revision**: their version is received; what they changed appears as
+  tracked changes under their name, accepted or rejected one by one or all at once. The
+  result is saved as a version that records both.
+- **Conflicts**: where both changed the same sentence, the two wordings are shown as
+  competing changes to choose from. No conflict markers ever reach `document.md`. Pictures
+  and other binary files are taken whole from one side or the other, on the user's choice.
+- The interface speaks plainly: *Versions, Compare, Share, Receive changes*. Git's own
+  words (commit, branch, remote, merge) appear only in an advanced panel.
+- Branches serve as **drafts**: a named line of work that can be compared with and folded
+  into the main one.
+- This is collaboration by turns. Editing the same paragraph at the same moment, with two
+  cursors, is out of scope.
+- Presentations get the same versions; comparing them as tracked changes comes later.
+
+## 13. Source editing
+
+A document can be edited **visually** (the page) or **as source** (its Markdown with Typst
+formulas), switching at any time. Both are views of one session.
+
+- The source pane is a code editor (CodeMirror): colouring for Markdown, the TOML header
+  and Typst math; completion from the session's queries (labels, citations, acronyms,
+  notations, Typst symbols); diagnostics underlined where they are.
+- The typeset pages stand beside it, live. A click on the page goes to its source and back
+  (the positions of section 5 map to lines and columns through the writer).
+- An edit of the source is read block by block; `diff` with the document gives operations,
+  which the session applies like any others. Undo, tracked changes, comments and versions
+  therefore behave the same in both views. Source that does not parse yet is kept as typed
+  and marked, the last good state stays on the page.
+- **Typst projects.** decker Write also opens a Typst project (`.typ` files) as source
+  only: editor, live pages, completion, diagnostics, PDF, versions. There is no visual
+  editing of it; *Import* turns it into a decker document for that. It uses the same
+  session, pane and typesetter.
+
+## 14. Apps
 
 - Tauri and Svelte stay. Commands are thin and asynchronous: they pass operations to a
   session and return its delta. Types shared with the front end are **generated from the
@@ -228,7 +288,7 @@ windows, so it is tested without one.
   presents (audience and presenter windows) and is also what Stage uses to present.
 - State lives in small typed modules, components stay small, pure logic has unit tests.
 
-## 13. Tests
+## 15. Tests
 
 - **Corpus**: one case per file under `kit/tests/corpus/` (a formula and its Typst; a LaTeX
   snippet and its document; a Word file and its document; a document and its LaTeX). The
@@ -237,13 +297,15 @@ windows, so it is tested without one.
 - **arXiv set**: the papers of January and March 2021 as a regression run (typesets, page
   count near the original, count of formulas not converted).
 - **Properties**: any text escapes and typesets; any operation followed by its inverse
-  gives the document back; any document written and read gives itself.
+  gives the document back; any document written and read gives itself; applying
+  `diff(a, b)` to `a` gives `b`; two revisions that touch different sentences merge without
+  conflict.
 - **Speed**: budgets in the default test run (a keystroke in a 300-page document).
 - **e2e**: waits on the revision number, not on delays; runs in parallel; anchors by test
   ids.
 - CI runs all of it, with LaTeX installed so no test skips.
 
-## 14. Order of work
+## 16. Order of work
 
 Each stage ends with something that runs, its tests green, its pages of the developer guide
 written.
@@ -254,21 +316,24 @@ written.
 3. **Layout and typesetting**: resolved layout, builder, pages, caret geometry, PDF.
    *Milestone: the command line typesets a document.*
 4. **Session**: worker, deltas, undo, checks, recovery, completion queries.
-5. **Shared front end and decker Write**: shell, document editor, inspectors, completion.
-   *Milestone: Write edits and exports to PDF.*
-6. **Exports and imports**: Typst, LaTeX (new front end), Word, pandoc; journals as
+5. **Shared front end and decker Write**: shell, visual editor, source editor, inspectors,
+   completion. *Milestone: Write edits a document both ways and exports to PDF.*
+6. **Versions and collaboration**: history, compare, share, review of a received revision,
+   conflicts; Typst projects as source. *Milestone: two people revise one document and
+   their work is merged in Write.*
+7. **Exports and imports**: Typst, LaTeX (new front end), Word, pandoc; journals as
    records. *Milestone: the arXiv set passes at least as well as today.*
-7. **Slides**: model and operations, canvas, decker Stage, decker Talk, PowerPoint;
+8. **Slides**: model and operations, canvas, decker Stage, decker Talk, PowerPoint;
    drawings inside Write.
-8. **Switch**: the new workspace moves to the root, the old code is deleted, docs and
+9. **Switch**: the new workspace moves to the root, the old code is deleted, docs and
    README present the Kit.
 
-## 15. Open choices
+## 17. Open choices
 
 To settle before or during stage 1:
 
 - **Document file name**: `document.md` (proposed), or keep `paper.md`.
-- **Order of stages 6 and 7**: imports and exports first (proposed, since Write is the
+- **Order of stages 7 and 8**: imports and exports first (proposed, since Write is the
   priority) or slides first.
 - **Languages of the interface**: English only at first, with the table ready for others
   (proposed).
