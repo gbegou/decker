@@ -1,4 +1,5 @@
 /target*
+/kit/target
 *.deck/
 !tests/fixtures/*.deck/
 __pycache__/
