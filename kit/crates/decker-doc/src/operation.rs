@@ -6,6 +6,7 @@
 //! `edit` module. Undo, tracked changes, the comparison of two versions and the merging of
 //! someone else's revision are written once, for these few cases.
 
+use decker_layout::Layout;
 use decker_text::{Text, TextError};
 
 use crate::block::{Block, BlockAttrs, BlockId, BlockKind, Part};
@@ -71,6 +72,11 @@ pub enum Operation {
         /// The new title block. It is in a `Box` (behind a pointer) because it is large,
         /// and an enum is as big as its biggest variant.
         meta: Box<Metadata>,
+    },
+    /// Replaces the layout: every change of an option of the page is this.
+    SetLayout {
+        /// The new layout, in a `Box` for the same reason.
+        layout: Box<Layout>,
     },
     /// Adds a comment, or replaces the one with the same id (a reply added, resolved).
     PutComment {
@@ -174,6 +180,10 @@ impl Document {
             Operation::SetMetadata { meta } => {
                 let old = std::mem::replace(&mut self.meta, *meta);
                 Ok(Operation::SetMetadata { meta: Box::new(old) })
+            }
+            Operation::SetLayout { layout } => {
+                let old = std::mem::replace(&mut self.layout, *layout);
+                Ok(Operation::SetLayout { layout: Box::new(old) })
             }
             Operation::PutComment { comment } => Ok(self.put_comment(comment)),
             Operation::RemoveComment { id } => {

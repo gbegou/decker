@@ -136,6 +136,7 @@ dependencies = [
 name = "decker-doc"
 version = "0.1.0"
 dependencies = [
+ "decker-layout",
  "decker-science",
  "decker-text",
  "proptest",
@@ -155,15 +156,18 @@ dependencies = [
 name = "decker-layout"
 version = "0.1.0"
 dependencies = [
- "decker-doc",
- "decker-text",
+ "serde",
+ "thiserror",
+ "toml",
 ]
 
 [[package]]
 name = "decker-science"
 version = "0.1.0"
 dependencies = [
- "decker-text",
+ "proptest",
+ "thiserror",
+ "toml",
 ]
 
 [[package]]

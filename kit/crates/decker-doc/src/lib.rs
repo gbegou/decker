@@ -2,7 +2,8 @@
 //!
 //! A [`Document`] is a list of [`Block`]s (headings, paragraphs, equations, figures,
 //! tables, lists and the rest), each with an identity, plus its [`Metadata`] and its
-//! [`Comment`]s. The texts inside blocks are [`decker_text::Text`]s.
+//! [`Comment`]s. The texts inside blocks are [`decker_text::Text`]s. How it looks on the
+//! page is its [`decker_layout::Layout`].
 //!
 //! The list is flat: a block that belongs to the one before it (the second paragraph of a
 //! theorem, an equation in a list item) says so with [`BlockAttrs::continues`].

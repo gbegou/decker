@@ -44,6 +44,7 @@ mod review;
 mod structure;
 mod tables;
 mod typing;
+mod whole;
 
 use decker_text::{Change as Tracked, Revision, Text, TextError};
 

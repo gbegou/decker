@@ -12,6 +12,12 @@
 //! affiliations = [1]
 //! corresponding = true
 //!
+//! [layout]
+//! base = "JFM"
+//!
+//! [layout.text]
+//! size = "11pt"
+//!
 //! [[comments]]
 //! id = 3
 //! text = "Is this the right depth?"
@@ -23,11 +29,17 @@
 //! [`crate::Metadata`] and [`crate::Comment`] with what the file wants different (texts as
 //! Markdown, affiliations counted from 1, nothing written for what is empty). `serde`
 //! turns them into TOML and back; the `#[serde(...)]` lines say how.
+//!
+//! The layout is written as what differs from its base (see
+//! [`decker_layout::Layout::to_table`]), and not at all when it is the usual one.
 
+use decker_layout::Layout;
 use decker_text::markdown::{self, Names};
 use serde::{Deserialize, Serialize};
 
+use super::FormatError;
 use crate::comment::{Comment, CommentId, Note};
+use crate::document::Document;
 use crate::meta::{Author, Metadata};
 
 /// The line before and after the header.
@@ -73,6 +85,10 @@ struct Header {
     /// The authors.
     #[serde(skip_serializing_if = "is_default")]
     authors: Vec<AuthorEntry>,
+    /// The layout: its base and what differs from it. `toml::Table` is TOML that is not
+    /// read into a structure yet; `decker-layout` does that.
+    #[serde(skip_serializing_if = "is_default")]
+    layout: toml::Table,
     /// The comments.
     #[serde(skip_serializing_if = "is_default")]
     comments: Vec<CommentEntry>,
@@ -135,7 +151,10 @@ struct ReplyEntry {
 }
 
 /// Writes the header, with its `+++` lines; nothing when there is nothing to say.
-pub(super) fn write(meta: &Metadata, comments: &[Comment]) -> Result<String, toml::ser::Error> {
+pub(super) fn write(document: &Document) -> Result<String, FormatError> {
+    let meta = &document.meta;
+    // The usual layout is not written: a plain document has no header at all.
+    let layout = if document.layout == Layout::default() { toml::Table::new() } else { document.layout.to_table()? };
     let header = Header {
         title: markdown::write_on_one_line(&meta.title),
         date: meta.date.clone(),
@@ -145,7 +164,8 @@ pub(super) fn write(meta: &Metadata, comments: &[Comment]) -> Result<String, tom
         affiliations: meta.affiliations.clone(),
         summary: markdown::write(&meta.summary),
         authors: meta.authors.iter().map(author_entry).collect(),
-        comments: comments.iter().map(comment_entry).collect(),
+        layout,
+        comments: document.comments.iter().map(comment_entry).collect(),
     };
     if header == Header::default() {
         return Ok(String::new());
@@ -179,7 +199,7 @@ fn comment_entry(comment: &Comment) -> CommentEntry {
 }
 
 /// Reads a header from the TOML between the `+++` lines.
-pub(super) fn read(source: &str, names: &Names) -> Result<(Metadata, Vec<Comment>), toml::de::Error> {
+pub(super) fn read(source: &str, names: &Names) -> Result<(Metadata, Layout, Vec<Comment>), FormatError> {
     let header: Header = toml::from_str(source)?;
     let author = |entry: AuthorEntry| Author {
         name: entry.name,
@@ -199,7 +219,8 @@ pub(super) fn read(source: &str, names: &Names) -> Result<(Metadata, Vec<Comment
         language: header.language,
         track_changes: header.track_changes,
     };
-    Ok((meta, header.comments.into_iter().map(comment).collect()))
+    let layout = Layout::from_table(&header.layout)?;
+    Ok((meta, layout, header.comments.into_iter().map(comment).collect()))
 }
 
 /// A comment from what is written.

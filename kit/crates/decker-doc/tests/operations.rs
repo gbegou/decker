@@ -147,6 +147,11 @@ fn operation(ids: Vec<BlockId>) -> impl Strategy<Value = Operation> {
         "[a-z]{0,3}".prop_map(|language| Operation::SetMetadata {
             meta: Box::new(Metadata { language, ..Metadata::default() })
         }),
+        (1..4u8).prop_map(|columns| {
+            let mut layout = decker_layout::Layout::default();
+            layout.page.columns = columns;
+            Operation::SetLayout { layout: Box::new(layout) }
+        }),
         (1..4u64, "[a-z]{0,3}").prop_map(|(id, text)| Operation::PutComment { comment: comment(id, &text) }),
         (1..4u64).prop_map(|id| Operation::RemoveComment { id: CommentId(id) }),
     ]

@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 use std::ops::Range;
 
+use decker_layout::Layout;
 use decker_text::Text;
 
 use crate::block::{Block, BlockAttrs, BlockId, BlockKind, Part};
@@ -39,6 +40,9 @@ impl Position {
 pub struct Document {
     /// The title block and what applies to the whole document.
     pub meta: Metadata,
+    /// How the document looks on the page: the options the author chose, starting from a
+    /// base layout.
+    pub layout: Layout,
     /// The blocks, in reading order.
     blocks: Vec<Block>,
     /// The comments, in the order of their ids. Where each applies is in the text (see
@@ -54,7 +58,10 @@ impl PartialEq for Document {
     /// `PartialEq` is written by hand here, where `#[derive(PartialEq)]` would compare
     /// every field, `next_id` included.
     fn eq(&self, other: &Document) -> bool {
-        self.meta == other.meta && self.blocks == other.blocks && self.comments == other.comments
+        self.meta == other.meta
+            && self.layout == other.layout
+            && self.blocks == other.blocks
+            && self.comments == other.comments
     }
 }
 

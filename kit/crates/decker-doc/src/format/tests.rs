@@ -61,7 +61,7 @@ fn check(document: &Document, expected: &str) {
     assert_eq!(written, expected, "written:\n{written}");
     let back = read(&written, &BTreeSet::new()).expect("the file is read");
     assert_eq!(content(&back), content(document), "read back from:\n{written}");
-    assert_eq!((&back.meta, &back.comments), (&document.meta, &document.comments));
+    assert_eq!((&back.meta, &back.layout, &back.comments), (&document.meta, &document.layout, &document.comments));
 }
 
 #[test]
@@ -387,6 +387,27 @@ fn what_is_written_by_hand_is_read_too() {
 fn a_header_that_is_not_valid_is_an_error_that_says_where() {
     let error = read("+++\ntitel = \"T\"\n+++\n", &BTreeSet::new()).expect_err("an unknown field");
     assert!(error.to_string().contains("titel"), "{error}");
+}
+
+#[test]
+fn the_layout_is_written_as_what_differs_from_its_base() {
+    let mut document = Document::new();
+    document.push(paragraph("Text."));
+    document.layout = decker_layout::newest_base("JFM").expect("decker has this base").clone();
+    document.layout.text.size = decker_layout::Length::points_of(11.0);
+    let source = "+++\n[layout]\nbase = \"JFM\"\nbase_version = 1\n\n[layout.text]\nsize = \"11pt\"\n+++\n\nText.\n";
+    check(&document, source);
+    // A layout that names nothing is the usual one with what is written changed.
+    let short = read("+++\n[layout.page]\ncolumns = 2\n+++\n", &BTreeSet::new()).expect("a valid header");
+    assert_eq!((short.layout.base.as_str(), short.layout.page.columns), ("A4 article", 2));
+}
+
+#[test]
+fn a_layout_that_cannot_be_read_is_an_error_that_says_why() {
+    let unknown = read("+++\n[layout]\nbase = \"Nature\"\n+++\n", &BTreeSet::new()).expect_err("an unknown base");
+    assert!(unknown.to_string().contains("Nature"), "{unknown}");
+    let misspelt = read("+++\n[layout.page]\ncolums = 2\n+++\n", &BTreeSet::new()).expect_err("an unknown option");
+    assert!(misspelt.to_string().contains("colums"), "{misspelt}");
 }
 
 #[test]

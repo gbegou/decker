@@ -79,6 +79,10 @@ pub enum FormatError {
     /// The header could not be written.
     #[error("the header of the document cannot be written: {0}")]
     WriteHeader(#[from] toml::ser::Error),
+    /// The layout in the header names a base decker does not have, or an option that
+    /// cannot be read.
+    #[error("the header of the document cannot be read: {0}")]
+    Layout(#[from] decker_layout::LayoutError),
 }
 
 /// Writes a document as the text of its file.
@@ -88,7 +92,7 @@ pub enum FormatError {
 /// [`FormatError::WriteHeader`] if the header cannot be put in TOML, which no value of
 /// [`crate::Metadata`] is known to cause.
 pub fn write(document: &Document) -> Result<String, FormatError> {
-    let mut out = header::write(&document.meta, &document.comments)?;
+    let mut out = header::write(document)?;
     let lines = write_blocks(document.blocks(), true);
     if !out.is_empty() && !lines.is_empty() {
         out.push('\n');
@@ -108,7 +112,7 @@ pub fn write(document: &Document) -> Result<String, FormatError> {
 /// # Errors
 ///
 /// [`FormatError::Header`] if the header is not valid TOML or has a field decker does not
-/// know.
+/// know; [`FormatError::Layout`] if its layout cannot be read.
 ///
 /// ```
 /// use std::collections::BTreeSet;
@@ -133,8 +137,9 @@ pub fn read(source: &str, acronyms: &BTreeSet<String>) -> Result<Document, Forma
     for (attrs, kind) in read_blocks(&Reader { names: &names }, &lines, false) {
         document.insert(usize::MAX, attrs, kind);
     }
-    let (meta, comments) = header::read(header, &names)?;
+    let (meta, layout, comments) = header::read(header, &names)?;
     document.meta = meta;
+    document.layout = layout;
     for comment in comments {
         // Putting a comment cannot fail.
         let _ = document.apply(Operation::PutComment { comment });
