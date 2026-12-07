@@ -14,12 +14,12 @@
 //!
 //! A document is saved as `document.md` ([`mod@format`]). What a person does to it (typing,
 //! splitting a paragraph, adding a row) is a command of [`edit::Editor`], which builds
-//! the operations.
-//!
-//! *Being built (stage 2 of the rebuild): the comparison of two documents follows.*
+//! the operations. Two versions of a document are compared with [`diff()`], which shows
+//! what changed as tracked changes.
 
 mod block;
 mod comment;
+mod diff;
 mod document;
 pub mod edit;
 mod figure;
@@ -34,6 +34,7 @@ pub use block::{
     Styled, Theorem,
 };
 pub use comment::{Comment, CommentId, Note};
+pub use diff::diff;
 pub use document::{Document, Position};
 pub use figure::{Crop, Figure, Picture};
 pub use meta::{Author, Metadata};

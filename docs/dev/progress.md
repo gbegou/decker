@@ -52,10 +52,13 @@ Done:
   cells), accepting and rejecting changes, comments. A property test runs random
   commands, undoes and redoes each, and saves the document after every one.
 
+- `decker-doc::diff`: two documents compared, the difference shown as tracked changes
+  (blocks lined up, then the words of the blocks that were edited). Accepting the
+  changes gives the new document, rejecting them the old text; a property test checks
+  both.
+
 Next:
 
-- `decker-doc`: `diff(before, after)`, which gives the difference between two documents
-  as tracked changes.
 - `decker-science`: notations, acronyms, bibliography (carried over from the old
   `deck-core`, cleaned), with the completion queries.
 - The recipes of stage 2 in `docs/dev/recipes.md`.
