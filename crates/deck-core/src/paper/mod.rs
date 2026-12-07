@@ -140,6 +140,9 @@ pub enum BlockKind {
         /// On a page of its own turned sideways, for a wide picture.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         landscape: bool,
+        /// Across the columns of a two-column page, at its top.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        wide: bool,
     },
     /// A simple table: rows of cells of text; the first row is the header
     /// when `header`.
@@ -164,6 +167,9 @@ pub enum BlockKind {
         /// On a page of its own turned sideways, for a wide table.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         landscape: bool,
+        /// Across the columns of a two-column page, at its top.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        wide: bool,
     },
     /// A listing of code, shown as it is in a monospace font: a program,
     /// an algorithm, a configuration file, with its caption ("Listing 1").
@@ -1021,6 +1027,11 @@ impl Block {
         matches!(self.kind, BlockKind::Figure { landscape: true, .. } | BlockKind::Table { landscape: true, .. })
     }
 
+    /// Whether the block goes across the columns of a two-column page.
+    pub fn wide(&self) -> bool {
+        matches!(self.kind, BlockKind::Figure { wide: true, .. } | BlockKind::Table { wide: true, .. })
+    }
+
     /// The runs of that text, when the block has styled text.
     pub fn runs(&self) -> Option<&[Run]> {
         match &self.kind {
@@ -1270,6 +1281,7 @@ impl Paper {
                     spans: vec![],
                     widths: vec![],
                     landscape: false,
+                    wide: false,
                 });
             } else {
                 p.equation("c = sqrt(g h)", "");

@@ -603,6 +603,16 @@ impl<'p> Reader<'p> {
                             self.paper.layout.title_page = true;
                         }
                         let upright = self.paper.layout.width <= self.paper.layout.height;
+                        // One of one column in a document of two: its figures
+                        // and tables go across the columns.
+                        if self.paper.layout.columns > 1 && !sideways(section) && section_columns(section) == 1 {
+                            for block in &mut self.paper.blocks[self.section_start..] {
+                                if let BlockKind::Figure { wide, .. } | BlockKind::Table { wide, .. } = &mut block.kind
+                                {
+                                    *wide = true;
+                                }
+                            }
+                        }
                         if upright && sideways(section) {
                             for block in &mut self.paper.blocks[self.section_start..] {
                                 if let BlockKind::Figure { landscape, .. } | BlockKind::Table { landscape, .. } =
@@ -1185,6 +1195,7 @@ impl<'p> Reader<'p> {
                     panels: vec![],
                     alt: alt_text(description),
                     landscape: false,
+                    wide: false,
                 },
                 bookmarks,
             );
@@ -1451,6 +1462,7 @@ impl<'p> Reader<'p> {
                 panels,
                 alt: String::new(),
                 landscape: false,
+                wide: false,
             };
             let id = self.push(figure, vec![]);
             for (b, k) in marks {
@@ -1500,6 +1512,7 @@ impl<'p> Reader<'p> {
                 label: String::new(),
                 widths: vec![],
                 landscape: false,
+                wide: false,
             },
             bookmarks,
         );
@@ -2845,6 +2858,11 @@ fn shown_text(text: &str) -> String {
     }
     out.push_str(rest);
     out
+}
+
+/// The number of columns of a section (1 when it does not say).
+fn section_columns(section: Node) -> u8 {
+    child(section, "cols").and_then(|c| attr(c, "num")).and_then(|n| n.parse().ok()).unwrap_or(1)
 }
 
 /// Whether a section's pages are turned sideways.

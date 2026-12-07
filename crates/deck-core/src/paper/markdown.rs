@@ -152,10 +152,13 @@ fn write_block(out: &mut String, kind: &BlockKind) {
             push_attrs(out, &attrs);
             out.push('\n');
         }
-        BlockKind::Figure { src, caption, label, width, panels, alt, landscape } => {
+        BlockKind::Figure { src, caption, label, width, panels, alt, landscape, wide } => {
             let mut attrs = numbering_attrs(true, label);
             if *landscape {
                 attrs.push("landscape".into());
+            }
+            if *wide {
+                attrs.push("wide".into());
             }
             if !alt.is_empty() {
                 attrs.push(attr("fig-alt", alt));
@@ -195,11 +198,14 @@ fn write_block(out: &mut String, kind: &BlockKind) {
             }
             out.push('\n');
         }
-        BlockKind::Table { rows, header, align, spans, widths, caption, label, landscape } => {
+        BlockKind::Table { rows, header, align, spans, widths, caption, label, landscape, wide } => {
             write_rows(out, rows, *header, align);
             let mut attrs = numbering_attrs(true, label);
             if *landscape {
                 attrs.push("landscape".into());
+            }
+            if *wide {
+                attrs.push("wide".into());
             }
             if rows.is_empty() && !header {
                 attrs.push("noheader".into());
@@ -1057,6 +1063,7 @@ fn figure(line: &str) -> Option<BlockKind> {
         panels: vec![],
         alt,
         landscape: attrs.has("landscape"),
+        wide: attrs.has("wide"),
     })
 }
 
@@ -1228,9 +1235,11 @@ fn read_blocks(lines: &[&str]) -> Vec<BlockKind> {
             let mut spans = vec![];
             let mut widths = vec![];
             let mut landscape = false;
+            let mut wide = false;
             if let Some(rest) = lines.get(i).and_then(|l| trim(l).strip_prefix("Table:")) {
                 let (text, attrs) = split_attrs(trim(rest));
                 landscape = attrs.has("landscape");
+                wide = attrs.has("wide");
                 caption = parse_inline(text);
                 label = attrs.label();
                 if rows.is_empty() {
@@ -1266,7 +1275,7 @@ fn read_blocks(lines: &[&str]) -> Vec<BlockKind> {
             let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
             let spans = super::tidy_spans(&spans, rows.len(), columns);
             let widths = super::tidy_widths(&widths, columns);
-            blocks.push(BlockKind::Table { align, rows, header, caption, label, spans, widths, landscape });
+            blocks.push(BlockKind::Table { align, rows, header, caption, label, spans, widths, landscape, wide });
         } else if let Some((_, attrs)) = theorem_open(line).filter(|(kind, _)| kind == "subfigures") {
             // A figure of panels: their pictures, then its caption, to the line `:::`.
             let mut panels = vec![];
@@ -1293,7 +1302,8 @@ fn read_blocks(lines: &[&str]) -> Vec<BlockKind> {
             let label = attrs.label();
             let alt = attrs.get("fig-alt").unwrap_or("").to_string();
             let landscape = attrs.has("landscape");
-            blocks.push(BlockKind::Figure { src: String::new(), caption, label, width, panels, alt, landscape });
+            let wide = attrs.has("wide");
+            blocks.push(BlockKind::Figure { src: String::new(), caption, label, width, panels, alt, landscape, wide });
         } else if line.starts_with('>') {
             // A quotation: its lines after `>`.
             let mut text = String::new();
@@ -1675,6 +1685,7 @@ mod tests {
             panels: vec![],
             alt: String::new(),
             landscape: false,
+            wide: false,
         });
         paper.push(BlockKind::Table {
             align: vec![],
@@ -1688,6 +1699,7 @@ mod tests {
             spans: vec![],
             widths: vec![],
             landscape: false,
+            wide: false,
         });
         paper.push(BlockKind::Raw { typst: "#pagebreak()".into(), latex: "\\newpage".into() });
         paper.push(BlockKind::Heading {
@@ -1928,6 +1940,7 @@ Table: Measured speeds. {#tab:speeds}
                 panels: vec![],
                 alt: String::new(),
                 landscape: false,
+                wide: false,
             });
         }
         paper.push(BlockKind::Figure {
@@ -1938,6 +1951,7 @@ Table: Measured speeds. {#tab:speeds}
             panels: vec![],
             alt: String::new(),
             landscape: false,
+            wide: false,
         });
         paper.push(BlockKind::Figure {
             src: " odd (name) [1] \\ $x$ {a}.png ".into(),
@@ -1947,6 +1961,7 @@ Table: Measured speeds. {#tab:speeds}
             panels: vec![],
             alt: String::new(),
             landscape: false,
+            wide: false,
         });
         for header in [true, false] {
             for (caption, label) in [(vec![], ""), (runs.clone(), ""), (vec![], "tab:a"), (runs.clone(), "tab:b")] {
@@ -1967,6 +1982,7 @@ Table: Measured speeds. {#tab:speeds}
                     spans: vec![],
                     widths: vec![],
                     landscape: false,
+                    wide: false,
                 });
                 paper.push(BlockKind::Table {
                     align: vec![],
@@ -1977,6 +1993,7 @@ Table: Measured speeds. {#tab:speeds}
                     spans: vec![],
                     widths: vec![],
                     landscape: false,
+                    wide: false,
                 });
                 paper.push(BlockKind::Table {
                     align: vec![],
@@ -1987,6 +2004,7 @@ Table: Measured speeds. {#tab:speeds}
                     spans: vec![],
                     widths: vec![],
                     landscape: false,
+                    wide: false,
                 });
                 paper.push(BlockKind::Table {
                     align: vec![],
@@ -1997,6 +2015,7 @@ Table: Measured speeds. {#tab:speeds}
                     spans: vec![],
                     widths: vec![],
                     landscape: false,
+                    wide: false,
                 });
             }
         }
@@ -2044,6 +2063,7 @@ Table: Measured speeds. {#tab:speeds}
                     spans: vec![],
                     widths: vec![],
                     landscape: false,
+                    wide: false,
                 });
                 paper.push(BlockKind::Table {
                     rows: vec![],
@@ -2054,6 +2074,7 @@ Table: Measured speeds. {#tab:speeds}
                     spans: vec![],
                     widths: vec![],
                     landscape: false,
+                    wide: false,
                 });
             }
         }
@@ -2071,6 +2092,7 @@ Table: Measured speeds. {#tab:speeds}
                 panels,
                 alt: String::new(),
                 landscape: false,
+                wide: false,
             });
         }
         let cell = |t: &str| vec![Run::plain(t)];
@@ -2090,6 +2112,7 @@ Table: Measured speeds. {#tab:speeds}
             label: String::new(),
             widths: vec![0.0, 0.25, 0.125],
             landscape: false,
+            wide: false,
         });
         let md = round_trip(&paper);
         assert!(md.contains("Table: {span=B1:C1,A2:A3 widths=auto,25%,12.5%}\n"), "{md}");
@@ -2135,6 +2158,16 @@ Table: Measured speeds. {#tab:speeds}
         );
         assert_eq!(crate::paper::style_name("Intense Note 2"), "intense-note-2");
         assert_eq!(crate::paper::style_name("1st"), "st");
+    }
+
+    #[test]
+    fn figures_and_tables_across_the_columns_say_so() {
+        let md = "![A wide tank.](tank.png){#fig:wide wide}\n\n| a | b |\n|---|---|\n| 1 | 2 |\nTable: Wide. {wide}\n";
+        let paper = from_markdown(md).unwrap();
+        assert!(paper.blocks.iter().all(|b| b.wide() && !b.landscape()), "{:?}", paper.blocks);
+        let written = round_trip(&paper);
+        assert!(written.contains("{#fig:wide wide}"), "{written}");
+        assert!(written.contains("Table: Wide. {wide}"), "{written}");
     }
 
     #[test]
@@ -2298,6 +2331,7 @@ Table: Measured speeds. {#tab:speeds}
                 panels: vec![],
                 alt: String::new(),
                 landscape: false,
+                wide: false,
             });
             paper.push(BlockKind::Table {
                 align: vec![],
@@ -2308,6 +2342,7 @@ Table: Measured speeds. {#tab:speeds}
                 spans: vec![],
                 widths: vec![],
                 landscape: false,
+                wide: false,
             });
             paper.push(BlockKind::Heading {
                 level: 1,
@@ -2386,6 +2421,7 @@ Table: Measured speeds. {#tab:speeds}
                     panels: vec![],
                     alt: String::new(),
                     landscape: false,
+                    wide: false,
                 },
                 BlockKind::Figure {
                     src: String::new(),
@@ -2395,6 +2431,7 @@ Table: Measured speeds. {#tab:speeds}
                     panels: vec![Panel { src: text(8), caption: runs.clone(), label: text(6) }],
                     alt: String::new(),
                     landscape: false,
+                    wide: false,
                 },
                 BlockKind::Table {
                     align: vec![],
@@ -2405,6 +2442,7 @@ Table: Measured speeds. {#tab:speeds}
                     spans: vec![],
                     widths: vec![],
                     landscape: false,
+                    wide: false,
                 },
                 BlockKind::Equation { source: text(14), numbered: false, label: text(6) },
                 BlockKind::Raw { typst: text(14), latex: text(14) },
@@ -2612,6 +2650,7 @@ $$\nnot closed";
                 panels: vec![],
                 alt: String::new(),
                 landscape: false,
+                wide: false,
             },
             BlockKind::Figure {
                 src: "assets/b.png".into(),
@@ -2621,6 +2660,7 @@ $$\nnot closed";
                 panels: vec![],
                 alt: String::new(),
                 landscape: false,
+                wide: false,
             },
             BlockKind::Table {
                 align: vec![Align::Left, Align::Right],
@@ -2631,6 +2671,7 @@ $$\nnot closed";
                 spans: vec![],
                 widths: vec![],
                 landscape: false,
+                wide: false,
             },
             BlockKind::Table {
                 align: vec![],
@@ -2641,6 +2682,7 @@ $$\nnot closed";
                 spans: vec![],
                 widths: vec![],
                 landscape: false,
+                wide: false,
             },
             BlockKind::Table {
                 align: vec![],
@@ -2651,6 +2693,7 @@ $$\nnot closed";
                 spans: vec![],
                 widths: vec![],
                 landscape: false,
+                wide: false,
             },
             BlockKind::Raw { typst: "no language".into(), latex: "its counterpart".into() },
             BlockKind::Heading { level: 1, runs: plain("Raw"), numbered: true, label: String::new(), appendix: false },

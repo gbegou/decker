@@ -982,6 +982,9 @@ impl Writer<'_> {
                 self.landscape = true;
                 out.push_str("\\begin{landscape}\n");
             }
+            // Across the columns: the starred float (the same as the plain
+            // one in a single column); not on a page turned sideways.
+            let star = if block.wide() && !sideways { "*" } else { "" };
             match &block.kind {
                 BlockKind::Heading { level, runs, numbered, label, appendix } => {
                     if *appendix && *level == 1 && !std::mem::replace(&mut appendices, true) {
@@ -1071,7 +1074,7 @@ impl Writer<'_> {
                     let _ = write!(out, "\\end{{{environment}}}\n\n");
                 }
                 BlockKind::Figure { src, caption, label, width, panels, alt, .. } => {
-                    let _ = writeln!(out, "\\begin{{figure}}{}\n  \\centering", self.class.float_placement());
+                    let _ = writeln!(out, "\\begin{{figure{star}}}{}\n  \\centering", self.class.float_placement());
                     if panels.is_empty() {
                         let natural = width.is_none();
                         let width = match width.filter(|w| *w > 0.0 && *w < 1.0) {
@@ -1100,7 +1103,7 @@ impl Writer<'_> {
                         out.push('\n');
                     }
                     out.push_str(&self.caption(caption, label));
-                    out.push_str("\\end{figure}\n\n");
+                    let _ = write!(out, "\\end{{figure{star}}}\n\n");
                 }
                 BlockKind::Table { rows, header, align, spans, widths, caption, label, .. } => {
                     let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
@@ -1111,13 +1114,13 @@ impl Writer<'_> {
                     if columns == 0 {
                         continue;
                     }
-                    let float = !caption.is_empty() || !label.is_empty();
+                    let float = !caption.is_empty() || !label.is_empty() || !star.is_empty();
                     // Ruled around every cell, else with booktabs' rules.
                     let grid = self.paper.layout.table_grid;
                     let above = self.class.table_caption_above();
                     // A table longer than a page: longtable's, which goes on
                     // over the pages with its header repeated (in one column).
-                    if rows.len() > LONG_TABLE && self.paper.layout.columns < 2 {
+                    if rows.len() > LONG_TABLE && self.paper.layout.columns < 2 && star.is_empty() {
                         self.long_tables = true;
                         let spec = column_widths(&column_spec(align, columns), widths, grid);
                         let mut lines = vec![];
@@ -1164,7 +1167,7 @@ impl Writer<'_> {
                     }
                     let caption = self.caption(caption, label);
                     if float {
-                        let _ = writeln!(out, "\\begin{{table}}{}\n  \\centering", self.class.float_placement());
+                        let _ = writeln!(out, "\\begin{{table{star}}}{}\n  \\centering", self.class.float_placement());
                         if above {
                             out.push_str(&caption);
                         }
@@ -1200,7 +1203,7 @@ impl Writer<'_> {
                         if !above {
                             out.push_str(&caption);
                         }
-                        out.push_str("\\end{table}\n\n");
+                        let _ = write!(out, "\\end{{table{star}}}\n\n");
                     } else {
                         out.push_str("\\end{center}\n\n");
                     }

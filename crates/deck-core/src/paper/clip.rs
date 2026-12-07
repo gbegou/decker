@@ -266,6 +266,7 @@ mod tests {
                 spans: vec![],
                 widths: vec![],
                 landscape: false,
+                wide: false,
             },
         ];
         assert_eq!(fragment_text(&blocks), "A & B\nbold <red>$x < 1$\none\nsub\ntwo\nfirst\na = b\nh1\th2\n1\t2\nData");

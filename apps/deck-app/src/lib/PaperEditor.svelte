@@ -1685,6 +1685,7 @@
             </label>
           {/if}
           <label class="check" title="A wide figure on a page of its own, turned sideways (landscape in LaTeX, a landscape section in Word)"><input type="checkbox" aria-label="Landscape page" checked={b.landscape} onchange={(e) => { const on = e.currentTarget.checked; edit(() => ({ op: "landscape", block: b.id, on })); }} />On a landscape page</label>
+          {#if (view.layout.columns ?? 1) > 1}<label class="check" title="Across the columns of the page, at its top (figure* in LaTeX, a section of one column in Word)"><input type="checkbox" aria-label="Across the columns" checked={b.wide} onchange={(e) => { const on = e.currentTarget.checked; edit(() => ({ op: "wide", block: b.id, on })); }} />Across the columns</label>{/if}
         {/if}
         {#if b.kind === "table"}
           <div class="grid" style:grid-template-columns="repeat({b.rows[0]?.length ?? 1}, 1fr)">
@@ -1728,6 +1729,7 @@
           </div>
           <label class="check"><input type="checkbox" checked={b.header} onchange={(e) => setTable(b, b.rows, e.currentTarget.checked)} />The first row is a header</label>
           <label class="check" title="A wide table on a page of its own, turned sideways (landscape in LaTeX, a landscape section in Word)"><input type="checkbox" aria-label="Landscape page" checked={b.landscape} onchange={(e) => { const on = e.currentTarget.checked; edit(() => ({ op: "landscape", block: b.id, on })); }} />On a landscape page</label>
+          {#if (view.layout.columns ?? 1) > 1}<label class="check" title="Across the columns of the page, at its top (table* in LaTeX, a section of one column in Word)"><input type="checkbox" aria-label="Across the columns" checked={b.wide} onchange={(e) => { const on = e.currentTarget.checked; edit(() => ({ op: "wide", block: b.id, on })); }} />Across the columns</label>{/if}
         {/if}
         {#if b.kind === "theorem"}
           <label>Kind

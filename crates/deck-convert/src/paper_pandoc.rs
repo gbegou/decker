@@ -377,6 +377,12 @@ impl Writer<'_> {
                     "pages turned sideways are not exported for pandoc: their figures and tables are upright",
                 );
             }
+            if block.wide() && self.paper.layout.columns > 1 {
+                self.warn_once(
+                    "wide",
+                    "figures and tables across the columns are written as the others for pandoc, in one column",
+                );
+            }
             match &block.kind {
                 BlockKind::Heading { level, runs, numbered, label, .. } => {
                     let mut attributes = vec![];

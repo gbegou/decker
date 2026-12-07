@@ -723,6 +723,7 @@ impl<'a> Reader<'a> {
                         panels: vec![],
                         alt,
                         landscape: false,
+                        wide: false,
                     });
                     i = s.at;
                 }
@@ -794,8 +795,22 @@ impl<'a> Reader<'a> {
                     }
                 }
             }
-            "figure" | "wrapfigure" | "SCfigure" => self.figure(content, whole),
-            "table" => self.table(content, whole),
+            "figure" | "wrapfigure" | "SCfigure" | "table" => {
+                let first = self.paper.blocks.len();
+                if base == "table" {
+                    self.table(content, whole);
+                } else {
+                    self.figure(content, whole);
+                }
+                // `figure*`, `table*`: across the columns.
+                if star {
+                    for block in &mut self.paper.blocks[first..] {
+                        if let BlockKind::Figure { wide, .. } | BlockKind::Table { wide, .. } = &mut block.kind {
+                            *wide = true;
+                        }
+                    }
+                }
+            }
             // Pages turned sideways (pdflscape's, rotating's floats): their
             // figures and tables are on landscape pages.
             "landscape" | "sidewaystable" | "sidewaysfigure" => {
@@ -1129,6 +1144,7 @@ impl<'a> Reader<'a> {
                 panels,
                 alt: String::new(),
                 landscape: false,
+                wide: false,
             });
             return;
         }
@@ -1164,6 +1180,7 @@ impl<'a> Reader<'a> {
                 panels: vec![],
                 alt,
                 landscape: false,
+                wide: false,
             });
         }
         // Labels of the parts that are not kept stand for the figure.
@@ -1378,6 +1395,7 @@ impl<'a> Reader<'a> {
             caption,
             label,
             landscape: false,
+            wide: false,
         });
     }
 

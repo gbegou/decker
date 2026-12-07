@@ -1213,6 +1213,12 @@ fn build(
             w.block(block);
             w.out.push_str("]\n\n");
             i += 1;
+        } else if block.wide() && paper.layout.columns > 1 {
+            // Across the columns, at the top of a page.
+            w.out.push_str("#place(top + center, float: true, scope: \"parent\", clearance: 1.5em)[\n");
+            w.block(block);
+            w.out.push_str("]\n\n");
+            i += 1;
         } else {
             w.block(block);
             i += 1;
@@ -2561,6 +2567,7 @@ mod tests {
             panels: vec![],
             alt: String::new(),
             landscape: false,
+            wide: false,
         });
         assert!(engine.paper_pdf(&paper).unwrap_err().to_string().contains("fig:wave has no alternative text"));
         paper.meta.title.clear();
@@ -2652,6 +2659,7 @@ mod tests {
             spans: vec![],
             widths: vec![],
             landscape: false,
+            wide: false,
         });
         assert!(source(&paper).contains("table(columns: 3, align: (left, center, right,), "));
         let pages = engine.typeset_paper(&paper).unwrap();
@@ -2689,6 +2697,7 @@ mod tests {
             label: String::new(),
             widths: vec![0.2],
             landscape: false,
+            wide: false,
         });
         let typst = source(&paper);
         assert!(typst.contains("table.cell(colspan: 2, rowspan: 1)[Wide head]"), "{typst}");
@@ -2722,6 +2731,7 @@ mod tests {
                 caption: vec![Run::plain("Runs.")],
                 label: label.into(),
                 landscape: false,
+                wide: false,
             });
         }
         assert!(source(&paper).contains("set figure(supplement: \"Fig.\")"));
@@ -2759,6 +2769,7 @@ mod tests {
             panels,
             alt: String::new(),
             landscape: false,
+            wide: false,
         };
         let table = |label: &str| BlockKind::Table {
             rows: vec![vec![vec![Run::plain("x")]]],
@@ -2769,6 +2780,7 @@ mod tests {
             caption: vec![Run::plain("Runs.")],
             label: label.into(),
             landscape: false,
+            wide: false,
         };
         paper.push(heading("One", false));
         paper.push(figure("fig:a", vec![]));
@@ -3095,6 +3107,7 @@ mod tests {
             caption: vec![Run::plain("Squares.")],
             label: String::new(),
             landscape: false,
+            wide: false,
         });
         assert!(engine.paper_source(&paper).contains(BREAKABLE));
         let pages = engine.typeset_paper(&paper).unwrap();
@@ -3124,10 +3137,47 @@ mod tests {
             caption: vec![Run::plain("Far.")],
             label: "tab:far".into(),
             landscape: false,
+            wide: false,
         });
         let shown = printed(&engine, &paper);
         assert!(shown.contains("See Table 1, on page 2."), "{shown}");
         assert_eq!(engine.typeset_paper(&paper).unwrap().errors, vec![]);
+    }
+
+    /// In two columns, a wide table goes across both, at the top of the
+    /// page; a narrow one stays in its column.
+    #[test]
+    fn a_wide_table_goes_across_the_columns() {
+        let engine = Engine::new();
+        let mut paper = Paper::default();
+        paper.layout.columns = 2;
+        paper.paragraph("Before.");
+        let cell = |t: &str| vec![Run::plain(t)];
+        let mut table = |wide: bool| {
+            paper.push(BlockKind::Table {
+                rows: vec![vec![cell("Depth"), cell("Speed")], vec![cell("2"), cell("0.44")]],
+                header: true,
+                align: vec![],
+                spans: vec![],
+                widths: vec![0.5, 0.5],
+                caption: vec![Run::plain("Speeds.")],
+                label: String::new(),
+                landscape: false,
+                wide,
+            })
+        };
+        let wide = table(true);
+        let narrow = table(false);
+        paper.paragraph("After.");
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert_eq!(pages.errors, vec![]);
+        let width = |id| pages.block(id).unwrap().rects[0].width as f64;
+        let text = paper.layout.text_width();
+        assert!(width(wide) > 0.9 * text, "{} of {text}", width(wide));
+        assert!(width(narrow) < 0.55 * text, "{} of {text}", width(narrow));
+        // At the top of the page, above the paragraph before it.
+        let top = |id| pages.block(id).unwrap().rects[0].y;
+        assert!(top(wide) < top(paper.blocks[0].id));
     }
 
     #[test]
@@ -3145,6 +3195,7 @@ mod tests {
             caption: vec![Run::plain("Wide.")],
             label: "tab:wide".into(),
             landscape: true,
+            wide: false,
         });
         paper.paragraph("After, see @tab:wide.");
         let pages = engine.typeset_paper(&paper).unwrap();
@@ -3481,6 +3532,7 @@ mod tests {
             panels: vec![],
             alt: String::new(),
             landscape: false,
+            wide: false,
         });
         let panel = |src: &str, caption: &str, label: &str| deck_core::paper::Panel {
             src: src.into(),
@@ -3499,6 +3551,7 @@ mod tests {
             ],
             alt: String::new(),
             landscape: false,
+            wide: false,
         });
         let shown = printed(&engine, &paper);
         assert!(shown.contains("See Figure 2a, Figure 2b and Figure 2."), "{shown}");
@@ -3543,6 +3596,7 @@ mod tests {
             panels: vec![],
             alt: String::new(),
             landscape: false,
+            wide: false,
         };
         paper.paragraph("See @fig:tank, @fig:plot and @fig:drawing.");
         let tank = paper.push(figure("assets/tank.svg", "The tank.", "fig:tank", Some(0.5)));
@@ -3828,6 +3882,7 @@ mod tests {
             panels: vec![],
             alt: String::new(),
             landscape: false,
+            wide: false,
         });
         paper.equation("speed = 1", "eq:c");
         paper.paragraph("See @fig:tank and @eq:c, as @doe says.");
@@ -3958,6 +4013,7 @@ mod tests {
             spans: vec![],
             widths: vec![],
             landscape: false,
+            wide: false,
         };
         let mut paper = Paper::default();
         paper.paragraph("Before the table.");

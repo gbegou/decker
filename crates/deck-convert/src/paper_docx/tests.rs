@@ -628,6 +628,7 @@ fn aligned_columns_are_justified_cells_and_come_back() {
         spans: vec![],
         widths: vec![0.0, 0.25],
         landscape: false,
+        wide: false,
     });
     let (parts, _) = exported(&paper, "aligned");
     let document = text(&parts, "word/document.xml");
@@ -661,6 +662,7 @@ fn merged_cells_are_spanned_and_come_back() {
         spans: spans.clone(),
         widths: vec![],
         landscape: false,
+        wide: false,
     });
     let (parts, _) = exported(&paper, "merged");
     let document = text(&parts, "word/document.xml");
@@ -691,6 +693,7 @@ fn tables_are_named_and_numbered_as_the_layout_says() {
             caption: vec![Run::plain("Runs.")],
             label: label.into(),
             landscape: false,
+            wide: false,
         });
     }
     let (parts, _) = exported(&paper, "named");
@@ -726,6 +729,7 @@ fn tables_are_numbered_by_section() {
         caption: vec![Run::plain("Runs.")],
         label: label.into(),
         landscape: false,
+        wide: false,
     };
     paper.heading(1, "One");
     paper.push(table("tab:a"));
@@ -772,6 +776,7 @@ fn locators_and_other_words_of_references() {
         caption: vec![Run::plain("Runs.")],
         label: "tab:a".into(),
         landscape: false,
+        wide: false,
     });
     paper.paragraph("See @smith2020[p. 12] @doe:book-1, @tab:a[Tab.] and row 2 of @tab:a[].");
     let (parts, _) = exported(&paper, "locators");
@@ -1110,4 +1115,32 @@ fn hyphenation_goes_to_word_and_comes_back() {
     assert!(!text(&parts, "word/settings.xml").contains("autoHyphenation"));
     std::fs::write(&file, zip_parts(&parts)).unwrap();
     assert!(!crate::paper_from_docx::read_docx(&file).unwrap().paper.layout.hyphenate);
+}
+
+/// A table across the columns of a two-column document: a section of one
+/// column, continuous, between two of two columns, also continuous; read
+/// back across the columns.
+#[test]
+fn a_table_across_the_columns_is_a_section_of_one_column() {
+    let paper = crate::paper_latex::tests::across();
+    let (parts, _) = exported(&paper, "across");
+    let document = text(&parts, "word/document.xml");
+    let sections: Vec<&str> = document.split("<w:sectPr>").skip(1).collect();
+    assert_eq!(sections.len(), 3, "{document}");
+    let columns = |s: &str| s.contains("<w:cols w:num=\"2\"");
+    assert!(columns(sections[0]) && !columns(sections[1]) && columns(sections[2]), "{document}");
+    // The one-column section and the one after start on the same page.
+    assert!(sections[1].contains("<w:type w:val=\"continuous\"/>"), "{}", sections[1]);
+    assert!(sections[2].contains("<w:type w:val=\"continuous\"/>"), "{}", sections[2]);
+    // The table is in the section of one column.
+    let table = document.find("<w:tbl>").unwrap();
+    let ends: Vec<usize> = document.match_indices("<w:sectPr>").map(|(i, _)| i).collect();
+    assert!(ends[0] < table && table < ends[1], "{document}");
+    let (dir, _) = folders("docx-across-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
+    assert_eq!(back.layout.columns, 2);
+    assert!(back.blocks.iter().any(|b| matches!(b.kind, BlockKind::Table { wide: true, .. })), "{:?}", back.blocks);
+    assert!(back.blocks.iter().filter(|b| matches!(b.kind, BlockKind::Paragraph(_))).all(|b| !b.wide()));
 }

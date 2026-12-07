@@ -266,6 +266,7 @@ impl Pasted {
                     spans: vec![],
                     widths: vec![],
                     landscape: false,
+                    wide: false,
                 }
             }
         }
@@ -319,6 +320,8 @@ pub struct BlockInfo {
     alt: String,
     /// A figure or a table on a page of its own turned sideways.
     landscape: bool,
+    /// A figure or a table across the columns of a two-column page.
+    wide: bool,
     /// A figure's panels, side by side, when it has some.
     panels: Vec<PanelInfo>,
     /// A table's cells, whether its first row is a header, how its columns are aligned.
@@ -442,6 +445,11 @@ pub enum Op {
     },
     /// A figure or a table on a page of its own turned sideways, or not.
     Landscape {
+        block: u64,
+        on: bool,
+    },
+    /// A figure or a table across the columns of a two-column page, or not.
+    Wide {
         block: u64,
         on: bool,
     },
@@ -708,6 +716,7 @@ fn info(block: &Block) -> BlockInfo {
         text: is_text(&block.kind),
         label: block.label().to_string(),
         landscape: block.landscape(),
+        wide: block.wide(),
         ..Default::default()
     };
     match &block.kind {
@@ -1188,6 +1197,13 @@ impl PaperState {
                 }
                 out.2 = Some(block);
             }
+            Op::Wide { block, on } => {
+                match paper.blocks.iter_mut().find(|b| b.id == block).map(|b| &mut b.kind) {
+                    Some(BlockKind::Figure { wide, .. } | BlockKind::Table { wide, .. }) => *wide = on,
+                    _ => return Err("only a figure or a table goes across the columns".into()),
+                }
+                out.2 = Some(block);
+            }
             Op::PageBreak { from, to } => {
                 let at = if from == to { from } else { paper.delete_range(from, to) };
                 out.0 = Some(paper.insert_page_break(at));
@@ -1268,6 +1284,7 @@ impl PaperState {
                             spans: vec![],
                             widths: vec![],
                             landscape: false,
+                            wide: false,
                         }
                     }
                     "figure" | "drawing" => BlockKind::Figure {
@@ -1278,6 +1295,7 @@ impl PaperState {
                         panels: vec![],
                         alt: String::new(),
                         landscape: false,
+                        wide: false,
                     },
                     other => return Err(format!("unknown block: {other}")),
                 };

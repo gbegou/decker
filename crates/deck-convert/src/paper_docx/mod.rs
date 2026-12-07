@@ -213,6 +213,11 @@ const TITLE_PAGE: &str = "<!--decker title page-->";
 const SIDEWAYS: &str = "<!--decker landscape-->";
 const UPRIGHT: &str = "<!--decker portrait-->";
 
+/// Where blocks across the columns of a two-column page start and end:
+/// a section of one column between two of the layout's, all continuous.
+const WIDE: &str = "<!--decker wide-->";
+const NARROW: &str = "<!--decker narrow-->";
+
 /// The paragraph styles of the document's own its paragraphs are in.
 fn own_styles(paper: &Paper) -> Vec<&str> {
     let mut out: Vec<&str> = vec![];
@@ -303,24 +308,39 @@ pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxEx
     // Pages turned sideways: the section before ends where one starts, its
     // own where it ends, numbered on (in the style of the front matter
     // before the main matter's start).
+    // Blocks across the columns: a section of one column, started and
+    // followed on the same page.
     let mut turned = String::with_capacity(body.len());
     let mut rest = body.as_str();
     let mut in_front = front;
+    // Whether the section running started on the page before it.
+    let mut started_continuous = split;
+    let mut marked = false;
     let sideways = {
         let mut l = layout.clone();
         (l.width, l.height) = (layout.height.max(layout.width), layout.width.min(layout.height));
         l
     };
-    while let Some((at, marker)) =
-        [SIDEWAYS, UPRIGHT].into_iter().filter_map(|m| rest.find(m).map(|i| (i, m))).min_by_key(|(i, _)| *i)
+    while let Some((at, marker)) = [SIDEWAYS, UPRIGHT, WIDE, NARROW]
+        .into_iter()
+        .filter_map(|m| rest.find(m).map(|i| (i, m)))
+        .min_by_key(|(i, _)| *i)
     {
         let (before, after) = rest.split_at(at);
         if in_front && before.contains("w:start=\"1\"") {
+            // The main matter starts a page.
             in_front = false;
+            started_continuous = false;
         }
         turned.push_str(before);
-        let (page, columns) = if marker == SIDEWAYS { (layout, layout.columns) } else { (&sideways, 1) };
-        let mut section = parts::section(page, columns, false, false);
+        let (page, columns) = match marker {
+            UPRIGHT => (&sideways, 1),
+            NARROW => (layout, 1),
+            _ => (layout, layout.columns),
+        };
+        let mut section = parts::section(page, columns, false, started_continuous);
+        started_continuous = marker == WIDE || marker == NARROW;
+        marked = true;
         if front {
             let format = if in_front { "lowerRoman" } else { "decimal" };
             section = parts::page_numbers(&section, &format!("<w:pgNumType w:fmt=\"{format}\"/>"));
@@ -330,6 +350,13 @@ pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxEx
     }
     turned.push_str(rest);
     let body = turned;
+    // The last section starts as the one before it ended says.
+    if marked {
+        section = section.replace("<w:type w:val=\"continuous\"/>", "");
+        if started_continuous {
+            section = section.replacen("<w:pgSz", "<w:type w:val=\"continuous\"/><w:pgSz", 1);
+        }
+    }
     document += &body;
     document += &references;
     document += &section;
@@ -1330,6 +1357,7 @@ impl<'a> Writer<'a> {
         let mut last: Option<(u64, usize)> = None;
         let main_matter = paper.main_matter_start().map(|i| paper.blocks[i].id);
         let mut sideways = false;
+        let mut across = false;
         for block in &paper.blocks {
             if let Some((id, from)) = last.take() {
                 self.mark_block(id, &mut out, from);
@@ -1337,9 +1365,18 @@ impl<'a> Writer<'a> {
             if std::mem::take(&mut sideways) {
                 out.push_str(UPRIGHT);
             }
+            let wide = block.wide() && !block.landscape() && paper.layout.columns > 1;
+            if across && !wide {
+                out.push_str(NARROW);
+                across = false;
+            }
             if block.landscape() {
                 out.push_str(SIDEWAYS);
                 sideways = true;
+            }
+            if wide && !across {
+                out.push_str(WIDE);
+                across = true;
             }
             if main_matter == Some(block.id) {
                 // The front matter's section ends here (written once the
@@ -1666,6 +1703,9 @@ impl<'a> Writer<'a> {
         }
         if sideways {
             out.push_str(UPRIGHT);
+        }
+        if across {
+            out.push_str(NARROW);
         }
         out
     }

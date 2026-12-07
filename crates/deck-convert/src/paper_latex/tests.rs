@@ -113,6 +113,7 @@ pub(crate) fn everything(class: &str) -> Paper {
         panels: vec![],
         alt: if label.is_empty() { String::new() } else { "A tank of water, 50% full & calm".into() },
         landscape: false,
+        wide: false,
     };
     p.push(figure("assets/tank.png", "fig:tank"));
     p.push(figure("assets/plot.svg", ""));
@@ -135,6 +136,7 @@ pub(crate) fn everything(class: &str) -> Paper {
         ],
         alt: String::new(),
         landscape: false,
+        wide: false,
     });
     p.paragraph("Panel @fig:calm of @fig:panels.");
     p.push(BlockKind::Table {
@@ -150,6 +152,7 @@ pub(crate) fn everything(class: &str) -> Paper {
         spans: vec![],
         widths: vec![],
         landscape: false,
+        wide: false,
     });
     p.push(BlockKind::Raw { typst: "#pagebreak()".into(), latex: "\\clearpage".into() });
     p.push(BlockKind::Raw { typst: "#circle(radius: 1cm)".into(), latex: String::new() });
@@ -316,6 +319,7 @@ pub fn sideways() -> Paper {
         caption: vec![Run::plain("Wide.")],
         label: "tab:wide".into(),
         landscape: true,
+        wide: false,
     });
     paper.paragraph("After the table.");
     paper
@@ -349,6 +353,52 @@ fn landscape_pages_are_pdflscape_s() {
     );
 }
 
+/// A two-column document with a table across the columns.
+pub fn across() -> Paper {
+    let mut paper = Paper::default();
+    paper.layout.columns = 2;
+    paper.paragraph("Before the table.");
+    let cell = |t: &str| vec![Run::plain(t)];
+    paper.push(BlockKind::Table {
+        rows: vec![vec![cell("Depth"), cell("Speed")], vec![cell("2"), cell("0.44")]],
+        header: true,
+        align: vec![],
+        spans: vec![],
+        widths: vec![0.5, 0.5],
+        caption: vec![Run::plain("Across.")],
+        label: "tab:across".into(),
+        landscape: false,
+        wide: true,
+    });
+    paper.paragraph("After the table.");
+    paper
+}
+
+#[test]
+fn tables_across_the_columns_are_starred_floats() {
+    let paper = across();
+    let tex = main_tex(&paper, &Sources::default()).0;
+    assert!(tex.contains("\\begin{table*}") && tex.contains("\\end{table*}"), "{tex}");
+    let back = crate::paper_from_latex::read_latex(&tex, std::path::Path::new("/nowhere")).unwrap().paper;
+    assert!(back.blocks.iter().any(|b| matches!(b.kind, BlockKind::Table { wide: true, .. })), "{:?}", back.blocks);
+    let figure = "\\begin{document}\nText.\n\\begin{figure*}\n\\includegraphics{tank.png}\n\\caption{Wide.}\n\\end{figure*}\n\\end{document}";
+    let back = crate::paper_from_latex::read_latex(figure, std::path::Path::new("/nowhere")).unwrap().paper;
+    assert!(back.blocks.iter().any(|b| matches!(b.kind, BlockKind::Figure { wide: true, .. })), "{:?}", back.blocks);
+    // pdfLaTeX typesets it.
+    if std::process::Command::new("pdflatex").arg("--version").output().is_ok() {
+        let dir = std::env::temp_dir().join(format!("decker-across-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("main.tex"), &tex).unwrap();
+        let run = std::process::Command::new("pdflatex")
+            .args(["-interaction=nonstopmode", "-halt-on-error", "main.tex"])
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stdout));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
 /// A document that refers to the page of a table, after a page break.
 pub fn page_references() -> Paper {
     let mut paper = Paper::default();
@@ -364,6 +414,7 @@ pub fn page_references() -> Paper {
         caption: vec![Run::plain("Far.")],
         label: "tab:far".into(),
         landscape: false,
+        wide: false,
     });
     paper
 }
@@ -393,6 +444,7 @@ pub fn long_table() -> Paper {
         caption: vec![Run::plain("Squares.")],
         label: "tab:squares".into(),
         landscape: false,
+        wide: false,
     });
     paper
 }
@@ -1144,6 +1196,7 @@ fn brackets_are_not_read_as_arguments() {
         spans: vec![],
         widths: vec![],
         landscape: false,
+        wide: false,
     });
     paper.push(BlockKind::Equation { source: "x".into(), numbered: false, label: "eq:x".into() });
     let (tex, warnings) = main_tex(&paper, &Sources::default());
@@ -1409,6 +1462,7 @@ fn aligned_columns_go_to_latex_word_and_pandoc_and_come_back() {
         spans: vec![],
         widths: vec![0.3],
         landscape: false,
+        wide: false,
     });
     let tex = main_tex(&paper, &Sources::default()).0;
     assert!(tex.contains("\\begin{tabular}{>{\\raggedright\\arraybackslash}p{0.3\\linewidth}cr}"), "{tex}");
@@ -1441,6 +1495,7 @@ fn merged_cells_go_to_latex_and_come_back() {
         spans: spans.clone(),
         widths: vec![],
         landscape: false,
+        wide: false,
     });
     let tex = main_tex(&paper, &Sources::default()).0;
     assert!(tex.contains("\\usepackage{multirow}"), "{tex}");
@@ -1502,6 +1557,7 @@ fn ruled_tables_go_to_latex_and_come_back() {
         spans: spans.clone(),
         widths: vec![],
         landscape: false,
+        wide: false,
     });
     let tex = main_tex(&paper, &Sources::default()).0;
     assert!(tex.contains("\\begin{tabular}{|l|l|l|}\n    \\hline\n"), "{tex}");

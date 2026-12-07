@@ -339,6 +339,15 @@ impl Reader {
     }
 
     /// Ends the paragraph being read.
+    /// The figures and tables from block `first` on go across the columns.
+    fn across(&mut self, first: usize) {
+        for block in &mut self.paper.blocks[first..] {
+            if let BlockKind::Figure { wide, .. } | BlockKind::Table { wide, .. } = &mut block.kind {
+                *wide = true;
+            }
+        }
+    }
+
     fn flush(&mut self) {
         let runs = tidy(std::mem::take(&mut self.para));
         let align = std::mem::take(&mut self.align);
@@ -677,7 +686,30 @@ impl Reader {
             // The main matter after a front matter numbered i, ii…: the
             // layout says so.
             "counter(page).update" if self.rules.contains("numbering: \"i\"") || self.title_page => {}
-            "figure" => self.figure(&positional, &args, e),
+            "figure" => {
+                let first = self.paper.blocks.len();
+                self.figure(&positional, &args, e);
+                // `figure(placement: top, scope: "parent")`: across the columns.
+                if named(&args, "scope").is_some_and(|s| src(s).trim() == "\"parent\"") {
+                    self.across(first);
+                }
+            }
+            // A figure or a table placed across the columns.
+            "place"
+                if named(&args, "scope").is_some_and(|s| src(s).trim() == "\"parent\"")
+                    && positional.last().and_then(|p| content(*p)).is_some_and(|m| {
+                        m.exprs()
+                            .any(|e| matches!(e, Expr::FuncCall(c) if matches!(callee(c).as_str(), "figure" | "table")))
+                    }) =>
+            {
+                self.flush();
+                let first = self.paper.blocks.len();
+                if let Some(markup) = positional.last().and_then(|p| content(*p)) {
+                    self.blocks(markup);
+                }
+                self.flush();
+                self.across(first);
+            }
             // Where decker prints its endnotes: the layout's.
             "decker-endnotes" => self.endnotes = true,
             "image" => {
@@ -1006,6 +1038,7 @@ impl Reader {
                     panels,
                     alt: String::new(),
                     landscape: false,
+                    wide: false,
                 });
                 return;
             }
@@ -1028,6 +1061,7 @@ impl Reader {
                     panels: vec![],
                     alt: String::new(),
                     landscape: false,
+                    wide: false,
                 }
             }),
             Some(Expr::FuncCall(c)) if callee(c) == "table" => self.table(c, caption),
@@ -1054,7 +1088,16 @@ impl Reader {
         let src = self.asset(&file);
         let width = named(&args, "width").and_then(fraction);
         let alt = named(&args, "alt").and_then(string).unwrap_or_default();
-        Some(BlockKind::Figure { src, caption, label: String::new(), width, panels: vec![], alt, landscape: false })
+        Some(BlockKind::Figure {
+            src,
+            caption,
+            label: String::new(),
+            width,
+            panels: vec![],
+            alt,
+            landscape: false,
+            wide: false,
+        })
     }
 
     /// The panels of a grid: each cell a picture, or a figure of one, with
@@ -1230,6 +1273,7 @@ impl Reader {
             caption,
             label: String::new(),
             landscape: false,
+            wide: false,
         })
     }
 

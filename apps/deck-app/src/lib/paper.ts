@@ -57,6 +57,8 @@ export interface BlockInfo {
   alt?: string;
   /** A figure or a table on a page of its own turned sideways. */
   landscape?: boolean;
+  /** A figure or a table across the columns of a two-column page. */
+  wide?: boolean;
   /** A figure's panels, (a), (b)…, side by side; empty for one picture. */
   panels: PanelInfo[];
   rows: string[][];
@@ -251,6 +253,7 @@ export type Op =
   | { op: "enter"; from: Pos; to: Pos }
   | { op: "page_break"; from: Pos; to: Pos }
   | { op: "landscape"; block: number; on: boolean }
+  | { op: "wide"; block: number; on: boolean }
   | { op: "list_start"; block: number; start: number | null }
   | { op: "cell"; at: Pos; back: boolean }
   | { op: "backspace"; at: Pos }

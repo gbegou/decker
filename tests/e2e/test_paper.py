@@ -962,6 +962,24 @@ class Writing(PaperTest):
         p.settle(1.0)
         self.assertNotEqual(p.view()["layout"]["name"], "house")
 
+    def test_a_table_goes_across_the_columns(self):
+        p = self.p
+        p.button("Layout")
+        p.s.js("const t = [...document.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.text === 'Two-column article'));"
+               "t.value = 'Two-column article'; t.dispatchEvent(new Event('change', { bubbles: true })); return true")
+        p.settle(1.5)
+        self.assertEqual(p.view()["layout"]["columns"], 2)
+        table = next(b for b in p.view()["blocks"] if b["kind"] == "table")
+        p.s.call("paper_edit", {"op": {"op": "wide", "block": table["id"], "on": True}, "known": []})
+        p.settle(1.5)
+        view = p.view()
+        self.assertTrue(next(b for b in view["blocks"] if b["id"] == table["id"])["wide"])
+        self.assertEqual(view["errors"], [])
+        p.chord(CTRL, "s")
+        self.assertRegex((self.dir / "paper.md").read_text(), r"Table: .*\bwide\b")
+        p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
+        self.assertIn("\\begin{table*}", (self.dir / "latex" / "main.tex").read_text())
+
     def test_a_watermark_crosses_every_page(self):
         p = self.p
         p.button("Layout")

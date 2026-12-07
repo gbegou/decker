@@ -287,6 +287,25 @@ fn landscape_pages_come_back_from_typst() {
     assert_eq!(crate::paper_latex::tests::turned(&back.paper), crate::paper_latex::tests::turned(&paper));
 }
 
+/// A table across the columns comes back from decker's Typst project;
+/// so does a figure placed so by hand.
+#[cfg(feature = "typst")]
+#[test]
+fn tables_across_the_columns_come_back_from_typst() {
+    let paper = crate::paper_latex::tests::across();
+    let (dir, out) = crate::paper_latex::tests::folders("typst-across");
+    deck_typst::Engine::for_deck(&dir).export_paper_project(&paper, &out).unwrap();
+    let main = std::fs::read_to_string(out.join("main.typ")).unwrap();
+    assert!(main.contains("scope: \"parent\""), "{main}");
+    let back = read_typst(&main, &out).unwrap().paper;
+    let wide: Vec<bool> = back.blocks.iter().map(|b| b.wide()).collect();
+    assert_eq!(wide, paper.blocks.iter().map(|b| b.wide()).collect::<Vec<_>>(), "{:?}", back.blocks);
+    let by_hand =
+        "Text.\n\n#figure(placement: top, scope: \"parent\", table(columns: 2, [a], [b]), caption: [Wide.])\n";
+    let back = read_typst(by_hand, &out).unwrap().paper;
+    assert!(back.blocks.iter().any(|b| b.wide()), "{:?}", back.blocks);
+}
+
 /// A reference to a page comes back from decker's Typst project.
 #[cfg(feature = "typst")]
 #[test]

@@ -719,6 +719,15 @@ written `landscape` among the attributes in `paper.md` (`{#tab:wide landscape}`)
 back from LaTeX (`landscape`, rotating's `sidewaystable` and `sidewaysfigure`), Word (a
 landscape section in an upright document) and Typst (`#page(flipped: true)[…]`).
 
+**Across the columns.** In a two-column layout, *Across the columns*, in the panel of a
+figure or a table, sets it across both columns at the top of the page, as journals place
+wide figures: `place(top, float: true, scope: "parent")` in Typst, `figure*` and `table*` in
+LaTeX, a section of one column, continuous, in Word (which keeps it where it is in the text,
+the columns above balanced). It is written `wide` among the attributes in `paper.md`
+(`{#fig:field wide}`) and comes back from LaTeX's starred floats, Word (a section of one
+column in a document of two) and Typst (`scope: "parent"` on a figure or a `place` around it).
+The export for pandoc writes it as the others, and says so.
+
 **Long tables.** A table of more than 30 rows goes on over the pages instead of being
 pushed whole to the next one: the PDF breaks it between rows, its header row repeated at the
 top of each page; a shorter table moves whole to the next page when it does not fit. The

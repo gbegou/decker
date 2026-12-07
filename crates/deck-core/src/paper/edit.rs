@@ -1531,6 +1531,7 @@ mod tests {
             spans: vec![],
             widths: vec![],
             landscape: false,
+            wide: false,
         })
     }
 
@@ -1914,6 +1915,7 @@ mod panel_tests {
             panels: vec![],
             alt: String::new(),
             landscape: false,
+            wide: false,
         });
         assert!(p.add_panel(f, "assets/b.png"));
         let block = p.block(f).unwrap();
