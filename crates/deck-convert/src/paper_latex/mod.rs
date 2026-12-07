@@ -1083,12 +1083,14 @@ impl Writer<'_> {
                         continue;
                     }
                     let float = !caption.is_empty() || !label.is_empty();
+                    // Ruled around every cell, else with booktabs' rules.
+                    let grid = self.paper.layout.table_grid;
                     let above = self.class.table_caption_above();
                     // A table longer than a page: longtable's, which goes on
                     // over the pages with its header repeated (in one column).
                     if rows.len() > LONG_TABLE && self.paper.layout.columns < 2 {
                         self.long_tables = true;
-                        let spec = column_widths(&column_spec(align, columns), widths);
+                        let spec = column_widths(&column_spec(align, columns), widths, grid);
                         let mut lines = vec![];
                         for (i, row) in rows.iter().enumerate() {
                             let mut cells: Vec<String> =
@@ -1096,9 +1098,10 @@ impl Writer<'_> {
                             cells.resize(columns, String::new());
                             cells[0] = guarded(&cells[0]);
                             if !spans.is_empty() {
-                                cells = merged(&spans, i, cells, &letters);
+                                cells = merged(&spans, i, cells, &letters, grid);
                             }
-                            lines.push(format!("  {} \\\\\n", cells.join(" & ")));
+                            let rule = if grid { format!(" {}", grid_rule(&spans, i, columns)) } else { String::new() };
+                            lines.push(format!("  {} \\\\{rule}\n", cells.join(" & ")));
                         }
                         let caption = if float {
                             let text = self.runs(caption, false);
@@ -1116,11 +1119,12 @@ impl Writer<'_> {
                             out.push_str(&caption);
                         }
                         let head = if *header && rows.len() > 1 { lines.remove(0) } else { String::new() };
+                        let (top, mid, bottom) =
+                            if grid { ("\\hline", "", "") } else { ("\\toprule", "  \\midrule\n", "  \\bottomrule\n") };
+                        let mid = if head.is_empty() { "" } else { mid };
                         let _ = write!(
                             out,
-                            "  \\toprule\n{head}{}  \\endfirsthead\n  \\toprule\n{head}{}  \\endhead\n  \\bottomrule\n  \\endlastfoot\n",
-                            if head.is_empty() { "" } else { "  \\midrule\n" },
-                            if head.is_empty() { "" } else { "  \\midrule\n" },
+                            "  {top}\n{head}{mid}  \\endfirsthead\n  {top}\n{head}{mid}  \\endhead\n{bottom}  \\endlastfoot\n",
                         );
                         lines.iter().for_each(|l| out.push_str(l));
                         if !above {
@@ -1140,8 +1144,9 @@ impl Writer<'_> {
                     }
                     let _ = writeln!(
                         out,
-                        "  \\begin{{tabular}}{{{}}}\n    \\toprule",
-                        column_widths(&column_spec(align, columns), widths)
+                        "  \\begin{{tabular}}{{{}}}\n    {}",
+                        column_widths(&column_spec(align, columns), widths, grid),
+                        if grid { "\\hline" } else { "\\toprule" }
                     );
                     for (i, row) in rows.iter().enumerate() {
                         let mut cells: Vec<String> =
@@ -1149,14 +1154,19 @@ impl Writer<'_> {
                         cells.resize(columns, String::new());
                         cells[0] = guarded(&cells[0]);
                         if !spans.is_empty() {
-                            cells = merged(&spans, i, cells, &letters);
+                            cells = merged(&spans, i, cells, &letters, grid);
                         }
                         let _ = writeln!(out, "    {} \\\\", cells.join(" & "));
-                        if i == 0 && *header && rows.len() > 1 {
+                        if grid {
+                            let _ = writeln!(out, "    {}", grid_rule(&spans, i, columns));
+                        } else if i == 0 && *header && rows.len() > 1 {
                             out.push_str("    \\midrule\n");
                         }
                     }
-                    out.push_str("    \\bottomrule\n  \\end{tabular}\n");
+                    if !grid {
+                        out.push_str("    \\bottomrule\n");
+                    }
+                    out.push_str("  \\end{tabular}\n");
                     if float {
                         if !above {
                             out.push_str(&caption);
@@ -1278,10 +1288,24 @@ impl Writer<'_> {
 /// The cells of row `row` of a table with merged cells: the first cell
 /// of a merge in `\multicolumn` and `\multirow`, the other cells of its
 /// row left out, those below it left empty.
-fn merged(spans: &[&deck_core::paper::Span], row: usize, cells: Vec<String>, letters: &[char]) -> Vec<String> {
+fn merged(
+    spans: &[&deck_core::paper::Span],
+    row: usize,
+    cells: Vec<String>,
+    letters: &[char],
+    grid: bool,
+) -> Vec<String> {
     let mut out = vec![];
     for (c, cell) in cells.into_iter().enumerate() {
-        let letter = |c: usize| letters.get(c).copied().unwrap_or('l');
+        // Ruled: the rule after the cell, and before it in the first column.
+        let letter = |c: usize| {
+            let letter = letters.get(c).copied().unwrap_or('l');
+            match (grid, c) {
+                (false, _) => letter.to_string(),
+                (true, 0) => format!("|{letter}|"),
+                (true, _) => format!("{letter}|"),
+            }
+        };
         if let Some(s) = spans.iter().find(|s| s.contains(row, c)) {
             if c != s.column {
                 continue;
@@ -1309,8 +1333,8 @@ fn merged(spans: &[&deck_core::paper::Span], row: usize, cells: Vec<String>, let
 /// A tabular's columns with their widths: `p{0.3\linewidth}` (after
 /// `>{\centering\arraybackslash}` for a centred one, as the array package
 /// writes it) where a width is set.
-fn column_widths(letters: &str, widths: &[f32]) -> String {
-    letters
+fn column_widths(letters: &str, widths: &[f32], grid: bool) -> String {
+    let columns: Vec<String> = letters
         .chars()
         .enumerate()
         .map(|(c, letter)| match widths.get(c) {
@@ -1324,7 +1348,36 @@ fn column_widths(letters: &str, widths: &[f32]) -> String {
             }
             _ => letter.to_string(),
         })
-        .collect()
+        .collect();
+    // Ruled: a rule between the columns and around them.
+    if grid {
+        format!("|{}|", columns.join("|"))
+    } else {
+        columns.concat()
+    }
+}
+
+/// The rule under row `row` of a ruled table: `\hline`, or `\cline`s
+/// that go round the cells merged across it.
+fn grid_rule(spans: &[&deck_core::paper::Span], row: usize, columns: usize) -> String {
+    let crossed = |c: usize| spans.iter().any(|s| s.contains(row, c) && s.row + s.rows - 1 > row);
+    if !(0..columns).any(crossed) {
+        return "\\hline".into();
+    }
+    let mut out = vec![];
+    let mut c = 0;
+    while c < columns {
+        if crossed(c) {
+            c += 1;
+            continue;
+        }
+        let start = c;
+        while c < columns && !crossed(c) {
+            c += 1;
+        }
+        out.push(format!("\\cline{{{}-{}}}", start + 1, c));
+    }
+    out.concat()
 }
 
 fn column_spec(align: &[deck_core::model::Align], columns: usize) -> String {

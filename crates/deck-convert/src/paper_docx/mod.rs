@@ -202,6 +202,9 @@ pub(crate) const APPENDICES: usize = 1000;
 /// Where the main matter starts in the body, until the section of the
 /// front matter is written there.
 const MAIN_MATTER: &str = "<!--decker main matter-->";
+/// The borders of a table ruled round every cell, after its top and
+/// bottom ones.
+const GRID_BORDERS: &str = "<w:left w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"000000\"/><w:right w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"000000\"/><w:insideH w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"000000\"/><w:insideV w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"000000\"/>";
 /// Where the title page ends, in the title block.
 const TITLE_PAGE: &str = "<!--decker title page-->";
 
@@ -1494,6 +1497,10 @@ impl<'a> Writer<'a> {
                         let _ = write!(table, "<w:gridCol w:w=\"{}\"/>", twips(c).unwrap_or(1800.0));
                     }
                     table += "</w:tblGrid>";
+                    // Ruled round every cell.
+                    if layout.table_grid {
+                        table = table.replacen("</w:tblBorders>", &format!("{GRID_BORDERS}</w:tblBorders>"), 1);
+                    }
                     // Where each cell starts in the table's text.
                     let mut at = caption_len;
                     for (i, row) in rows.iter().enumerate() {

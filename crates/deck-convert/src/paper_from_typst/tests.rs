@@ -374,6 +374,24 @@ fn the_title_page_comes_back() {
     assert!(back.warnings.is_empty(), "{:?}", back.warnings);
 }
 
+/// decker's ruled tables come back as the layout's.
+#[cfg(feature = "typst")]
+#[test]
+fn ruled_tables_come_back() {
+    let (dir, out) = crate::paper_latex::tests::folders("typst-grid");
+    let mut paper = deck_core::paper::markdown::from_markdown("| a | b |\n| --- | --- |\n| 1 | 2 |\n").unwrap();
+    paper.layout.table_grid = true;
+    deck_typst::Engine::for_deck(&dir).export_paper_project(&paper, &out).unwrap();
+    let source = std::fs::read_to_string(out.join("main.typ")).unwrap();
+    assert!(source.contains("stroke: 0.5pt"), "{source}");
+    let back = read_typst(&source, &out).unwrap();
+    assert!(back.paper.layout.table_grid);
+    paper.layout.table_grid = false;
+    deck_typst::Engine::for_deck(&dir).export_paper_project(&paper, &out).unwrap();
+    let source = std::fs::read_to_string(out.join("main.typ")).unwrap();
+    assert!(!read_typst(&source, &out).unwrap().paper.layout.table_grid);
+}
+
 /// The numbers written before items, `enum(start: …)` and `enum.item(n)`:
 /// where they do not follow the item before, the items' starts.
 #[test]

@@ -1241,6 +1241,7 @@ fn the_article_compiles_with_pdflatex() {
     paper.layout.two_sided = true;
     paper.layout.chapters = true;
     paper.layout.watermark = "Draft".into();
+    paper.layout.table_grid = true;
     paper.layout.header =
         deck_core::paper::Running { left: "{title}".into(), right: "{page}".into(), ..Default::default() };
     export_latex(&paper, &dir, &sides).unwrap();
@@ -1448,6 +1449,46 @@ fn merged_cells_go_to_latex_and_come_back() {
     assert_eq!(back_spans, &spans);
     let (_, warnings) = crate::paper_pandoc::markdown(&paper, &crate::paper_pandoc::Sources::default());
     assert!(warnings.iter().any(|w| w.contains("merged")), "{warnings:?}");
+}
+
+/// A table ruled round its cells: rules between the columns, `\hline`
+/// under each row, `\cline` round a cell merged down; read back so.
+#[test]
+fn ruled_tables_go_to_latex_and_come_back() {
+    use deck_core::paper::Span;
+    let mut paper = Paper::default();
+    paper.layout.table_grid = true;
+    let cell = |t: &str| vec![Run::plain(t)];
+    let spans = vec![Span::parse("B1:C1").unwrap(), Span::parse("A2:A3").unwrap()];
+    paper.push(BlockKind::Table {
+        align: vec![],
+        rows: vec![
+            vec![cell("Run"), cell("Values"), cell("")],
+            vec![cell("tall"), cell("2"), cell("1.4")],
+            vec![cell(""), cell("3"), cell("2.8")],
+        ],
+        header: true,
+        caption: vec![],
+        label: String::new(),
+        spans: spans.clone(),
+        widths: vec![],
+        landscape: false,
+    });
+    let tex = main_tex(&paper, &Sources::default()).0;
+    assert!(tex.contains("\\begin{tabular}{|l|l|l|}\n    \\hline\n"), "{tex}");
+    assert!(tex.contains("Run & \\multicolumn{2}{l|}{Values} \\\\\n    \\hline\n"), "{tex}");
+    assert!(tex.contains("1.4 \\\\\n    \\cline{2-3}\n"), "{tex}");
+    assert!(!tex.contains("toprule"), "{tex}");
+    let back = crate::paper_from_latex::read_latex(&tex, std::path::Path::new("/nowhere")).unwrap().paper;
+    assert!(back.layout.table_grid);
+    let BlockKind::Table { spans: back_spans, .. } = &back.blocks[0].kind else { panic!("{:?}", back.blocks) };
+    assert_eq!(back_spans, &spans);
+    // Not ruled: booktabs' rules.
+    paper.layout.table_grid = false;
+    let tex = main_tex(&paper, &Sources::default()).0;
+    assert!(tex.contains("\\toprule") && !tex.contains("\\hline"), "{tex}");
+    let back = crate::paper_from_latex::read_latex(&tex, std::path::Path::new("/nowhere")).unwrap().paper;
+    assert!(!back.layout.table_grid);
 }
 
 #[test]

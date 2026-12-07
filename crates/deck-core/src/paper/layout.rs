@@ -180,6 +180,10 @@ pub struct Layout {
     /// has no number; the abstract follows on the next page, page 1.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub title_page: bool,
+    /// Tables ruled around every cell, as many reports and forms have them,
+    /// rather than with a rule above, below and under the header only.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub table_grid: bool,
     /// The standard the PDF conforms to, as Typst names them: `a-2b` (for
     /// archives: PDF/A), `ua-1` (accessible: PDF/UA); empty for none.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -262,6 +266,7 @@ impl Default for Layout {
             two_sided: false,
             watermark: String::new(),
             title_page: false,
+            table_grid: false,
             pdf_standard: String::new(),
         }
     }

@@ -857,6 +857,22 @@ class Writing(PaperTest):
         p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
         self.assertIn("titlepage", (self.dir / "latex" / "main.tex").read_text())
 
+    def test_tables_are_ruled_round_every_cell(self):
+        p = self.p
+        p.button("Layout")
+        p.s.js("[...document.querySelectorAll('.panel label.check')].find(l => l.textContent.trim() === 'Tables ruled round every cell')"
+               ".querySelector('input').click(); return true")
+        p.settle(1.5)
+        view = p.view()
+        self.assertTrue(view["layout"].get("table_grid"))
+        self.assertEqual(view["errors"], [])
+        p.chord(CTRL, "s")
+        self.assertIn("table_grid = true", (self.dir / "paper.md").read_text())
+        p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
+        main = (self.dir / "latex" / "main.tex").read_text()
+        self.assertIn("\\hline", main)
+        self.assertNotIn("\\toprule", main)
+
     def test_a_watermark_crosses_every_page(self):
         p = self.p
         p.button("Layout")

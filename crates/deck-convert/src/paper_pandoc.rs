@@ -130,6 +130,9 @@ pub fn markdown(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
     if paper.layout.endnotes && out.contains("^[") {
         writer.warn_once("endnotes", "the notes are pandoc's notes: its writers place them (at the end in HTML, at the foot of the page in LaTeX and Word)");
     }
+    if paper.layout.table_grid && paper.blocks.iter().any(|b| matches!(b.kind, BlockKind::Table { .. })) {
+        writer.warn_once("grid", "the tables are pandoc's: its writers rule them as they do, not round every cell");
+    }
     if !paper.layout.watermark.trim().is_empty() {
         writer.warn_once("watermark", "the watermark is the layout's: pandoc's own templates print none");
     }

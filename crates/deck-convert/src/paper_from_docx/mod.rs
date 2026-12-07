@@ -1267,6 +1267,21 @@ impl<'p> Reader<'p> {
         let mut pictures = vec![];
         let mut bookmarks = vec![];
         // Each cell's pictures, text and bookmarks: panels, maybe.
+        // Ruled between its columns, by its borders or Word's Table Grid
+        // style: a table ruled round its cells.
+        let properties = child(table, "tblPr");
+        let inside = properties
+            .and_then(|p| child(p, "tblBorders"))
+            .and_then(|b| child(b, "insideV"))
+            .and_then(|v| attr(v, "val"))
+            .is_some_and(|v| !matches!(v, "none" | "nil"));
+        let styled = properties
+            .and_then(|p| child(p, "tblStyle"))
+            .and_then(|s| attr(s, "val"))
+            .is_some_and(|s| s.eq_ignore_ascii_case("TableGrid"));
+        if inside || styled {
+            self.paper.layout.table_grid = true;
+        }
         let mut cell_parts: Vec<CellParts> = vec![];
         // The merged cells, across (gridSpan) and down (vMerge).
         let mut spans: Vec<Span> = vec![];

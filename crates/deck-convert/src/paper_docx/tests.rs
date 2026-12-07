@@ -957,6 +957,26 @@ fn the_title_page_is_a_section_of_its_own() {
     assert_eq!(back.paper.blocks.len(), paper.blocks.len());
 }
 
+/// Tables ruled round their cells: Word's borders inside and out; read
+/// back so, as Word's Table Grid style is.
+#[test]
+fn ruled_tables_have_word_s_borders() {
+    let mut paper = deck_core::paper::markdown::from_markdown("| a | b |\n| --- | --- |\n| 1 | 2 |\n").unwrap();
+    paper.layout.table_grid = true;
+    let (parts, _) = exported(&paper, "grid");
+    let document = text(&parts, "word/document.xml");
+    assert!(document.contains("<w:insideV w:val=\"single\""), "{document}");
+    let (dir, _) = folders("docx-grid-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    assert!(crate::paper_from_docx::read_docx(&file).unwrap().paper.layout.table_grid);
+    paper.layout.table_grid = false;
+    let (parts, _) = exported(&paper, "no-grid");
+    assert!(!text(&parts, "word/document.xml").contains("insideV"));
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    assert!(!crate::paper_from_docx::read_docx(&file).unwrap().paper.layout.table_grid);
+}
+
 /// Lists that start at 4, again at 10, with a list inside: instances of
 /// Word's numbering of their own, read back as the same starts.
 #[test]

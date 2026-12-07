@@ -122,6 +122,7 @@ export interface Layout {
   two_sided?: boolean;
   watermark?: string;
   title_page?: boolean;
+  table_grid?: boolean;
   /** The standard the PDF conforms to (`a-2b`); empty for none. */
   pdf_standard?: string;
   typst_template?: string | null;

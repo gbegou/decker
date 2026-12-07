@@ -40,6 +40,7 @@ pub fn read_typst(source: &str, dir: &Path) -> Result<LatexImport, String> {
     let mut reader = Reader {
         endnotes: false,
         title_page: false,
+        table_grid: false,
         dir: dir.to_path_buf(),
         paper: Paper::default(),
         files: vec![],
@@ -116,6 +117,8 @@ struct Reader {
     endnotes: bool,
     /// decker's title page.
     title_page: bool,
+    /// A table ruled round its cells.
+    table_grid: bool,
     dir: PathBuf,
     paper: Paper,
     files: Vec<(String, PathBuf)>,
@@ -1165,6 +1168,10 @@ impl Reader {
             Some(_) => return None,
             None => 1,
         };
+        // A stroke round the cells: tables ruled so.
+        if named(&args, "stroke").is_some_and(|e| src(e).trim() != "none") {
+            self.table_grid = true;
+        }
         let mut header = vec![];
         let mut cells = vec![];
         for e in positional {
@@ -1499,6 +1506,7 @@ impl Reader {
         }
         self.paper.layout.endnotes |= self.endnotes;
         self.paper.layout.title_page |= self.title_page;
+        self.paper.layout.table_grid |= self.table_grid;
         self.paper.tidy_list_starts();
         // At the top of the document: for the formulas and the blocks of
         // Typst that use them.

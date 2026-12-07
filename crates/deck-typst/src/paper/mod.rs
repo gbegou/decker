@@ -201,6 +201,8 @@ struct Writer<'a> {
     /// How a figure's number starts when figures are numbered by section:
     /// `1`, then `A` in the appendices; empty when they are not.
     figure_section: &'static str,
+    /// Tables ruled around every cell.
+    paper_grid: bool,
     blocks: Vec<BlockSpan>,
     segments: Vec<Segment>,
     names: &'a Names,
@@ -817,8 +819,11 @@ impl<'a> Writer<'a> {
                         .collect();
                     format!("align: ({},), ", each.join(", "))
                 };
+                // Ruled around every cell, else rules above, below and
+                // under the header only.
+                let stroke = if self.paper_grid { "0.5pt" } else { "none" };
                 self.out.push_str(&format!(
-                    "#figure(kind: table, [#block[#table(columns: {sizes}, {align}stroke: none, table.hline(),\n"
+                    "#figure(kind: table, [#block[#table(columns: {sizes}, {align}stroke: {stroke}, table.hline(),\n"
                 ));
                 // The cells are text of the block, after its caption.
                 let pieces = block.pieces();
@@ -1122,6 +1127,7 @@ fn build(
             name => name.to_string(),
         },
         figure_section: if paper.layout.figures_by_section { "1" } else { "" },
+        paper_grid: paper.layout.table_grid,
         blocks: Vec::with_capacity(paper.blocks.len()),
         segments: vec![],
         names,

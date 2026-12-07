@@ -1298,6 +1298,10 @@ impl<'a> Reader<'a> {
         let _ = s.optional();
         let spec = s.group().unwrap_or("");
         let (align, widths) = (column_alignment(spec), column_widths(spec));
+        // Rules between the columns: a table ruled around its cells.
+        if spec.contains('|') {
+            self.paper.layout.table_grid = true;
+        }
         let body = longtable_body(&cells[s.at..]);
         let cells = text::without(
             &body,
