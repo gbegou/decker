@@ -1,0 +1,405 @@
+//! A text: a sequence of inline elements, and the few ways of changing it.
+
+use std::ops::Range;
+
+use crate::inline::{Inline, InlineKind, Run};
+use crate::style::{CharStyle, StyleChange};
+
+/// The character that stands for an atom in [`Text::to_plain`]: Unicode's "object replacement
+/// character", made for exactly this.
+pub const ATOM: char = '\u{fffc}';
+
+/// What can be wrong with a request made to a [`Text`].
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum TextError {
+    /// A place or a range is not inside the text.
+    #[error("the range {start}..{end} is not inside a text of length {length}")]
+    OutOfRange {
+        /// The start of the range asked for.
+        start: usize,
+        /// Its end.
+        end: usize,
+        /// The length of the text.
+        length: usize,
+    },
+}
+
+/// A rich text: what a paragraph, a caption, a table cell or a note holds.
+///
+/// # Places
+///
+/// A text is a row of **places**. Each character of a run takes one place, and each atom (a
+/// formula, a note, a citation…) takes one. An **offset** counts places from the start: 0
+/// is before everything, [`Text::len`] is after everything. A range of offsets `2..5`
+/// covers the places 2, 3 and 4, as everywhere in Rust.
+///
+/// A character here is a Unicode scalar value (Rust's `char`), not a byte and not what a
+/// reader sees as one letter: "é" may be one or two. Moving the caret by whole visible
+/// letters is the editor's work, on top of these offsets.
+///
+/// # One way to change a text
+///
+/// Every edit is [`Text::replace`]: put this in place of that range. Typing replaces an
+/// empty range; deleting replaces by an empty text; making words bold replaces them by
+/// themselves in bold ([`Text::restyled`]). Since `replace` gives back what it removed,
+/// undoing any edit is one more `replace`.
+///
+/// ```
+/// use decker_text::{CharStyle, StyleChange, Text};
+///
+/// let mut text = Text::plain("Deep water");
+/// // Typing: nothing is replaced by something.
+/// text.replace(4..4, Text::plain(" cold"))?;
+/// assert_eq!(text.to_plain(), "Deep cold water");
+/// // Bold: a range is replaced by itself, restyled.
+/// let bold = text.restyled(5..9, &StyleChange::Bold(true))?;
+/// let before = text.replace(5..9, bold)?;
+/// assert_eq!(text.inlines().len(), 3);
+/// // Undo: put back what was removed.
+/// text.replace(5..9, before)?;
+/// assert_eq!(text, Text::plain("Deep cold water"));
+/// # Ok::<(), decker_text::TextError>(())
+/// ```
+///
+/// # Normal form
+///
+/// A text never holds an empty run, nor two neighbouring runs with the same style and the
+/// same tracked change: they are merged. Two texts that read the same are therefore equal
+/// (`==`). The elements are private so that this always holds; [`Text::inlines`] reads
+/// them and [`Text::from_inlines`] builds a text from any list.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Text {
+    /// The elements, in normal form.
+    inlines: Vec<Inline>,
+}
+
+impl Text {
+    /// An empty text.
+    pub fn new() -> Text {
+        Text::default()
+    }
+
+    /// A text of plain characters.
+    pub fn plain(text: &str) -> Text {
+        Text::styled(text, CharStyle::default())
+    }
+
+    /// A text of characters with one style.
+    pub fn styled(text: &str, style: CharStyle) -> Text {
+        Text::from_inlines(vec![Inline::run(text, style)])
+    }
+
+    /// A text made of these elements, put in normal form (see [`Text`]).
+    pub fn from_inlines(inlines: Vec<Inline>) -> Text {
+        Text { inlines: normalised(inlines) }
+    }
+
+    /// The elements of the text, in order.
+    pub fn inlines(&self) -> &[Inline] {
+        &self.inlines
+    }
+
+    /// The elements of the text, given away: the text is consumed.
+    ///
+    /// `self` without `&` means the function takes the text itself, not a loan of it; the
+    /// caller cannot use the text afterwards.
+    pub fn into_inlines(self) -> Vec<Inline> {
+        self.inlines
+    }
+
+    /// The number of places in the text: characters and atoms.
+    pub fn len(&self) -> usize {
+        self.inlines.iter().map(Inline::len).sum()
+    }
+
+    /// Whether the text holds nothing.
+    pub fn is_empty(&self) -> bool {
+        self.inlines.is_empty()
+    }
+
+    /// The characters of the text, with [`ATOM`] in the place of each atom except a line
+    /// break, which is a new line. The result has one character per place, so an offset in
+    /// it is an offset in the text: this is what searching and spell-checking read.
+    pub fn to_plain(&self) -> String {
+        let mut plain = String::new();
+        for inline in &self.inlines {
+            match &inline.kind {
+                InlineKind::Run(run) => plain.push_str(&run.text),
+                InlineKind::LineBreak => plain.push('\n'),
+                _ => plain.push(ATOM),
+            }
+        }
+        plain
+    }
+
+    /// A copy of a part of the text.
+    ///
+    /// # Errors
+    ///
+    /// [`TextError::OutOfRange`] when the range is not inside the text.
+    pub fn slice(&self, range: Range<usize>) -> Result<Text, TextError> {
+        self.check(&range)?;
+        let (_, rest) = split(self.inlines.clone(), range.start);
+        let (middle, _) = split(rest, range.end - range.start);
+        Ok(Text { inlines: middle })
+    }
+
+    /// Puts `with` in place of a range, and gives back what was there.
+    ///
+    /// This is the one way a text changes; see [`Text`] for how typing, deleting and
+    /// styling are written with it. To undo, replace the range `start..start + with.len()`
+    /// by the text given back.
+    ///
+    /// # Errors
+    ///
+    /// [`TextError::OutOfRange`] when the range is not inside the text; the text is then
+    /// unchanged.
+    pub fn replace(&mut self, range: Range<usize>, with: Text) -> Result<Text, TextError> {
+        self.check(&range)?;
+        // `take` moves the elements out and leaves an empty list behind, so that they can
+        // be cut and joined without copying them.
+        let (mut kept, rest) = split(std::mem::take(&mut self.inlines), range.start);
+        let (removed, after) = split(rest, range.end - range.start);
+        kept.extend(with.inlines);
+        kept.extend(after);
+        self.inlines = normalised(kept);
+        Ok(Text { inlines: removed })
+    }
+
+    /// A copy of a range with a style change applied to its characters. Atoms have no
+    /// character style and are copied as they are.
+    ///
+    /// The text itself is not changed: pass the result to [`Text::replace`].
+    ///
+    /// # Errors
+    ///
+    /// [`TextError::OutOfRange`] when the range is not inside the text.
+    pub fn restyled(&self, range: Range<usize>, change: &StyleChange) -> Result<Text, TextError> {
+        let mut inlines = self.slice(range)?.inlines;
+        // `iter_mut` lends each element for changing, one after the other.
+        for inline in inlines.iter_mut() {
+            if let InlineKind::Run(run) = &mut inline.kind {
+                run.style = run.style.with(change);
+            }
+        }
+        Ok(Text::from_inlines(inlines))
+    }
+
+    /// The style that typing at an offset takes: that of the character before, as in every
+    /// word processor, or of the character after at the start of the text. Next to an atom
+    /// or in an empty text it is the plain style.
+    pub fn style_at(&self, offset: usize) -> CharStyle {
+        let before = offset.checked_sub(1).and_then(|place| self.at(place));
+        let found = before.or_else(|| self.at(offset).filter(|_| offset == 0));
+        found.and_then(Inline::as_run).map(|run| run.style.clone()).unwrap_or_default()
+    }
+
+    /// The element that covers a place: the run a character belongs to, or an atom. `None`
+    /// at or after the end.
+    pub fn at(&self, place: usize) -> Option<&Inline> {
+        let mut start = 0;
+        for inline in &self.inlines {
+            let end = start + inline.len();
+            if place < end {
+                return Some(inline);
+            }
+            start = end;
+        }
+        None
+    }
+
+    /// The same as [`Text::at`], lent for changing: how the content of a note is reached
+    /// to edit it. Changing the characters of a run this way is not allowed for; use
+    /// [`Text::replace`].
+    pub fn atom_at_mut(&mut self, place: usize) -> Option<&mut InlineKind> {
+        let mut start = 0;
+        for inline in self.inlines.iter_mut() {
+            let end = start + inline.len();
+            if place < end {
+                // A run could be emptied or made equal to its neighbour through this loan,
+                // which would break the normal form: only atoms are lent.
+                return (!matches!(inline.kind, InlineKind::Run(_))).then_some(&mut inline.kind);
+            }
+            start = end;
+        }
+        None
+    }
+
+    /// Adds another text at the end.
+    pub fn append(&mut self, other: Text) {
+        let mut inlines = std::mem::take(&mut self.inlines);
+        inlines.extend(other.inlines);
+        self.inlines = normalised(inlines);
+    }
+
+    /// Refuses a range that is not inside the text, or that ends before it starts.
+    fn check(&self, range: &Range<usize>) -> Result<(), TextError> {
+        let length = self.len();
+        if range.start <= range.end && range.end <= length {
+            Ok(())
+        } else {
+            Err(TextError::OutOfRange { start: range.start, end: range.end, length })
+        }
+    }
+}
+
+/// Cuts a list of elements at an offset, into what is before and what is after. A run that
+/// the offset falls inside is cut in two. An offset past the end gives everything, and
+/// nothing.
+fn split(inlines: Vec<Inline>, offset: usize) -> (Vec<Inline>, Vec<Inline>) {
+    let mut before = Vec::new();
+    let mut after = Vec::new();
+    // The number of places still to put in `before`.
+    let mut left = offset;
+    for inline in inlines {
+        let length = inline.len();
+        if left >= length {
+            left -= length;
+            before.push(inline);
+        } else if left == 0 {
+            after.push(inline);
+        } else if let InlineKind::Run(run) = inline.kind {
+            // The cut is inside this run. `char_indices` gives each character with the
+            // byte it starts at, which is what cutting a `String` needs.
+            let byte = run.text.char_indices().nth(left).map_or(run.text.len(), |(byte, _)| byte);
+            let (head, tail) = run.text.split_at(byte);
+            let part = |text: &str| Inline {
+                kind: InlineKind::Run(Run { text: text.to_string(), style: run.style.clone() }),
+                revision: inline.revision.clone(),
+            };
+            before.push(part(head));
+            after.push(part(tail));
+            left = 0;
+        }
+    }
+    (before, after)
+}
+
+/// Puts a list of elements in normal form: no empty run, and neighbouring runs with the
+/// same style and tracked change merged.
+fn normalised(inlines: Vec<Inline>) -> Vec<Inline> {
+    let mut result: Vec<Inline> = Vec::with_capacity(inlines.len());
+    for inline in inlines {
+        if inline.is_empty() {
+            continue;
+        }
+        // `last_mut` lends the last element pushed, if there is one, for changing.
+        if let (Some(last), InlineKind::Run(run)) = (result.last_mut(), &inline.kind) {
+            if let InlineKind::Run(previous) = &mut last.kind {
+                if previous.style == run.style && last.revision == inline.revision {
+                    previous.text.push_str(&run.text);
+                    continue;
+                }
+            }
+        }
+        result.push(inline);
+    }
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// "Deep **cold** $x$ water": plain, bold, plain, a formula, plain.
+    fn sample() -> Text {
+        let bold = CharStyle { bold: true, ..CharStyle::default() };
+        Text::from_inlines(vec![
+            Inline::run("Deep ", CharStyle::default()),
+            Inline::run("cold", bold),
+            Inline::run(" ", CharStyle::default()),
+            Inline::math("x"),
+            Inline::run(" water", CharStyle::default()),
+        ])
+    }
+
+    #[test]
+    fn an_atom_takes_one_place() {
+        let text = sample();
+        assert_eq!(text.len(), 17);
+        assert_eq!(text.to_plain(), format!("Deep cold {ATOM} water"));
+        assert_eq!(text.to_plain().chars().count(), text.len());
+    }
+
+    #[test]
+    fn neighbouring_runs_of_one_style_are_merged() {
+        let text = Text::from_inlines(vec![
+            Inline::run("a", CharStyle::default()),
+            Inline::run("", CharStyle { bold: true, ..CharStyle::default() }),
+            Inline::run("b", CharStyle::default()),
+        ]);
+        assert_eq!(text, Text::plain("ab"));
+        assert_eq!(text.inlines().len(), 1);
+    }
+
+    #[test]
+    fn a_slice_cuts_through_runs_and_keeps_their_styles() {
+        let slice = sample().slice(3..11).unwrap();
+        assert_eq!(slice.to_plain(), format!("p cold {ATOM}"));
+        assert!(slice.inlines()[1].as_run().unwrap().style.bold);
+    }
+
+    #[test]
+    fn characters_of_several_bytes_are_one_place_each() {
+        let mut text = Text::plain("naïve café");
+        assert_eq!(text.len(), 10);
+        let removed = text.replace(2..3, Text::plain("i")).unwrap();
+        assert_eq!((text.to_plain().as_str(), removed.to_plain().as_str()), ("naive café", "ï"));
+    }
+
+    #[test]
+    fn replacing_gives_back_what_undoes_it() {
+        let mut text = sample();
+        let with = Text::plain("warm");
+        let length = with.len();
+        let removed = text.replace(5..11, with).unwrap();
+        assert_eq!(text.to_plain(), "Deep warm water");
+        // The runs around the replacement had the same style: they are one run now.
+        assert_eq!(text.inlines().len(), 1);
+        text.replace(5..5 + length, removed).unwrap();
+        assert_eq!(text, sample());
+    }
+
+    #[test]
+    fn a_range_outside_the_text_is_refused_and_changes_nothing() {
+        let mut text = sample();
+        let error = text.replace(10..18, Text::new()).unwrap_err();
+        assert_eq!(error.to_string(), "the range 10..18 is not inside a text of length 17");
+        assert_eq!(text, sample());
+        // A range written backwards is refused too; `5..3` is built this way so that the
+        // linter does not take it for a slip.
+        let backwards = Range { start: 5, end: 3 };
+        assert!(text.slice(backwards).is_err());
+    }
+
+    #[test]
+    fn restyling_leaves_atoms_and_merges_what_becomes_alike() {
+        let text = sample();
+        let bold = text.restyled(0..text.len(), &StyleChange::Bold(true)).unwrap();
+        // "Deep cold " is one bold run now, then the formula, then " water".
+        assert_eq!(bold.inlines().len(), 3);
+        assert_eq!(bold.to_plain(), text.to_plain());
+    }
+
+    #[test]
+    fn typing_takes_the_style_of_the_character_before() {
+        let text = sample();
+        assert!(!text.style_at(0).bold);
+        assert!(!text.style_at(5).bold, "after the space, before the bold word");
+        assert!(text.style_at(6).bold && text.style_at(9).bold);
+        assert!(text.style_at(11).is_plain(), "after the formula");
+        let bold_start = Text::styled("a", CharStyle { bold: true, ..CharStyle::default() });
+        assert!(bold_start.style_at(0).bold, "at the start, the style of what follows");
+        assert!(Text::new().style_at(0).is_plain());
+    }
+
+    #[test]
+    fn the_content_of_a_note_is_reached_to_edit_it() {
+        let mut text = Text::from_inlines(vec![Inline::run("a", CharStyle::default()), Inline::note(Text::plain("n"))]);
+        assert!(text.atom_at_mut(0).is_none(), "a run is not lent");
+        let Some(InlineKind::Note(note)) = text.atom_at_mut(1) else { panic!("the note is at place 1") };
+        note.content.append(Text::plain("ote"));
+        let InlineKind::Note(note) = &text.inlines()[1].kind else { panic!() };
+        assert_eq!(note.content.to_plain(), "note");
+    }
+}

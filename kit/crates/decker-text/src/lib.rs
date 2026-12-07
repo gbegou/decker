@@ -1,11 +1,26 @@
 //! Rich text: what a paragraph, a caption, a table cell or a text box holds.
 //!
-//! A text is a sequence of inline elements: runs of styled characters, formulas, notes,
-//! links, citations, cross-references, index marks, acronyms and line breaks. Each element
-//! can carry a revision (who inserted or deleted it, and when), which is how tracked changes
-//! are stored.
+//! A [`Text`] is a sequence of [`Inline`] elements: runs of characters with a
+//! [`CharStyle`], and atoms such as formulas, notes, citations, cross-references, index
+//! marks, acronyms and line breaks. An element can carry a [`Revision`] (who inserted or
+//! deleted it, and when), which is how tracked changes are stored.
 //!
-//! This crate knows nothing of documents or slides: both are built on it.
+//! It knows nothing of documents or slides: both are built on it.
 //!
-//! *Not built yet: this crate is written in stage 2 of the rebuild (see
-//! `docs/design/design.md`, section 16, and `docs/dev/progress.md`).*
+//! # Where to start reading
+//!
+//! - [`Text`]: places and offsets, and the single way a text changes.
+//! - [`InlineKind`]: what a text can hold.
+//! - `revise.rs`: tracked changes.
+
+mod inline;
+mod revise;
+mod style;
+mod text;
+
+pub use inline::{
+    Acronym, AcronymForm, Change, Citation, CitationForm, CitationItem, IndexMark, Inline, InlineKind, Math, Note,
+    Reference, ReferenceForm, Revision, Run,
+};
+pub use style::{CharStyle, Color, Script, StyleChange};
+pub use text::{Text, TextError, ATOM};

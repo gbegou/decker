@@ -1,0 +1,218 @@
+//! The inline elements: what a text is made of.
+
+use crate::style::CharStyle;
+use crate::text::Text;
+
+/// One element of a text, with the tracked change it may carry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Inline {
+    /// What the element is.
+    pub kind: InlineKind,
+    /// The tracked change the element is part of: it was inserted or deleted by someone,
+    /// and that is still to accept or reject. `None` for ordinary content.
+    pub revision: Option<Revision>,
+}
+
+/// What an inline element is.
+///
+/// A [`Run`] is a stretch of characters; every other kind is an **atom**: one indivisible
+/// thing that the caret steps over, and that counts as one place in the text (see
+/// [`Text::len`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum InlineKind {
+    /// Characters with one style.
+    Run(Run),
+    /// A formula in the line.
+    Math(Math),
+    /// A note: its mark stands here, its content is printed at the foot of the page or at
+    /// the end, as the layout says.
+    Note(Note),
+    /// A citation of works of the bibliography.
+    Citation(Citation),
+    /// A cross-reference to something that has a label: "Figure 3", "(12)".
+    Reference(Reference),
+    /// A mark that sends this place to the index. It prints nothing here.
+    IndexMark(IndexMark),
+    /// An acronym of the notations, printed in its long or short form.
+    Acronym(Acronym),
+    /// The line ends here and the paragraph continues on the next one.
+    LineBreak,
+}
+
+/// Characters that share one style.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Run {
+    /// The characters.
+    pub text: String,
+    /// Their look.
+    pub style: CharStyle,
+}
+
+/// A formula inside a line of text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Math {
+    /// The formula in Typst's math syntax, without the dollars around it: `a^2 + b^2`.
+    pub source: String,
+}
+
+/// A footnote or endnote.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Note {
+    /// What the note says: a text of its own, edited like any other.
+    pub content: Text,
+}
+
+/// A citation: one or several works, cited together.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Citation {
+    /// The works, in the order written.
+    pub items: Vec<CitationItem>,
+    /// How the citation reads in the sentence.
+    pub form: CitationForm,
+}
+
+/// One work of a citation.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct CitationItem {
+    /// The key of the work in the bibliography: `knuth1984`.
+    pub key: String,
+    /// Words printed before the work, such as "see"; empty for none.
+    pub prefix: String,
+    /// Words printed after it, usually where to look: "p. 12", "chap. 3"; empty for none.
+    pub locator: String,
+}
+
+/// How a citation reads in its sentence. The examples are in an author-year style; a
+/// numeric style prints numbers, and the form still decides what goes around them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CitationForm {
+    /// Aside from the sentence: "(Knuth 1984)".
+    #[default]
+    Parenthetical,
+    /// Part of the sentence: "Knuth (1984) showed".
+    Narrative,
+    /// Without the author, who is named in the sentence: "(1984)".
+    YearOnly,
+}
+
+/// A cross-reference to a labelled block: a figure, a table, an equation, a section.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reference {
+    /// The label of the target: `fig:tank`.
+    pub label: String,
+    /// What is printed of the target.
+    pub form: ReferenceForm,
+}
+
+/// What a cross-reference prints.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ReferenceForm {
+    /// The word of the target's kind and its number: "Figure 3".
+    #[default]
+    Full,
+    /// The number alone: "3".
+    Number,
+    /// The page the target is on: "12".
+    Page,
+}
+
+/// An index mark: the page of this place is listed in the index under the entry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IndexMark {
+    /// The entry, from the main heading to its sub-entries: `["tide", "spring"]` lists the
+    /// page under "tide", sub-entry "spring".
+    pub entry: Vec<String>,
+}
+
+/// A use of an acronym defined in the notations.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Acronym {
+    /// The key of the acronym: `dns`.
+    pub key: String,
+    /// Which form is printed.
+    pub form: AcronymForm,
+}
+
+/// Which form of an acronym is printed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AcronymForm {
+    /// The long form with the short one in brackets at its first use in the document, the
+    /// short form after that.
+    #[default]
+    Auto,
+    /// The short form: "DNS".
+    Short,
+    /// The long form: "direct numerical simulation".
+    Long,
+    /// The plural of what `Auto` would print: "DNSs".
+    Plural,
+}
+
+/// A tracked change: who inserted or deleted an element, and when.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Revision {
+    /// Whether the element was inserted or deleted.
+    pub change: Change,
+    /// The name of who made the change.
+    pub author: String,
+    /// When, as an ISO 8601 date and time in UTC (`2026-12-07T14:30:00Z`); empty when not
+    /// known, as for changes imported from formats that do not say. Written this way, two
+    /// dates compare as texts in the order of time.
+    pub date: String,
+}
+
+/// The two kinds of tracked change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Change {
+    /// The element was added. Accepting keeps it, rejecting removes it.
+    Inserted,
+    /// The element was removed, and is still shown, struck. Accepting removes it,
+    /// rejecting keeps it.
+    Deleted,
+}
+
+impl Inline {
+    /// An element without a tracked change.
+    pub fn new(kind: InlineKind) -> Inline {
+        Inline { kind, revision: None }
+    }
+
+    /// A run of characters with a style.
+    pub fn run(text: &str, style: CharStyle) -> Inline {
+        Inline::new(InlineKind::Run(Run { text: text.to_string(), style }))
+    }
+
+    /// A formula, given in Typst's math syntax.
+    pub fn math(source: &str) -> Inline {
+        Inline::new(InlineKind::Math(Math { source: source.to_string() }))
+    }
+
+    /// A note with its content.
+    pub fn note(content: Text) -> Inline {
+        Inline::new(InlineKind::Note(Note { content }))
+    }
+
+    /// How many places the element takes in its text: the number of characters of a run,
+    /// one for an atom.
+    pub fn len(&self) -> usize {
+        match &self.kind {
+            // `chars()` goes through the characters of a text; a character can take several
+            // bytes, so the count is not the length in bytes that `text.len()` would give.
+            InlineKind::Run(run) => run.text.chars().count(),
+            _ => 1,
+        }
+    }
+
+    /// Whether the element takes no place: a run without characters.
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// The run, when the element is one.
+    pub fn as_run(&self) -> Option<&Run> {
+        match &self.kind {
+            InlineKind::Run(run) => Some(run),
+            _ => None,
+        }
+    }
+}

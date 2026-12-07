@@ -94,6 +94,9 @@ dependencies = [
 [[package]]
 name = "decker-text"
 version = "0.1.0"
+dependencies = [
+ "thiserror",
+]
 
 [[package]]
 name = "decker-typeset"

@@ -1,0 +1,181 @@
+//! The look of characters: bold, italic, colour and the rest.
+
+/// A colour, as its red, green and blue parts, each from 0 to 255.
+///
+/// ```
+/// use decker_text::Color;
+///
+/// let red = Color::from_hex("#c00000").unwrap();
+/// assert_eq!(red, Color { red: 0xc0, green: 0, blue: 0 });
+/// assert_eq!(red.to_hex(), "#c00000");
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Color {
+    /// The red part.
+    pub red: u8,
+    /// The green part.
+    pub green: u8,
+    /// The blue part.
+    pub blue: u8,
+}
+
+impl Color {
+    /// Reads a colour written as `#rrggbb` (six hexadecimal digits). Gives `None` for
+    /// anything else.
+    pub fn from_hex(text: &str) -> Option<Color> {
+        let digits = text.strip_prefix('#')?;
+        if digits.len() != 6 || !digits.is_ascii() {
+            return None;
+        }
+        // `from_str_radix(…, 16)` reads a number in base 16; `.ok()?` gives up with `None`
+        // if the two characters are not hexadecimal digits.
+        let part = |at: usize| u8::from_str_radix(&digits[at..at + 2], 16).ok();
+        Some(Color { red: part(0)?, green: part(2)?, blue: part(4)? })
+    }
+
+    /// Writes the colour as `#rrggbb`, in lower case.
+    pub fn to_hex(self) -> String {
+        format!("#{:02x}{:02x}{:02x}", self.red, self.green, self.blue)
+    }
+}
+
+/// Whether characters sit on the line, above it or below it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Script {
+    /// On the line: ordinary text.
+    #[default]
+    Normal,
+    /// Raised and smaller, as the 2 of m².
+    Superscript,
+    /// Lowered and smaller, as the 2 of H₂O.
+    Subscript,
+}
+
+/// The look of the characters of a run of text.
+///
+/// The default value is plain text: every switch off, no colour, no style, no link. A style
+/// is built from it by setting what differs; `..CharStyle::default()` means "and the rest
+/// as in the default":
+///
+/// ```
+/// use decker_text::CharStyle;
+///
+/// let bold = CharStyle { bold: true, ..CharStyle::default() };
+/// assert!(bold.bold && !bold.italic);
+/// assert!(CharStyle::default().is_plain());
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+pub struct CharStyle {
+    /// Bold.
+    pub bold: bool,
+    /// Italic.
+    pub italic: bool,
+    /// Underlined.
+    pub underline: bool,
+    /// Struck through.
+    pub strike: bool,
+    /// Small capitals.
+    pub small_caps: bool,
+    /// Code: set in the monospaced font, as the name of a function.
+    pub code: bool,
+    /// On the line, raised or lowered.
+    pub script: Script,
+    /// The colour of the characters; `None` is the colour of the text around.
+    pub color: Option<Color>,
+    /// The colour behind the characters, as a highlighter's; `None` is no highlight.
+    pub highlight: Option<Color>,
+    /// The name of a character style of the document ("Keyword", "Species"), whose look is
+    /// defined once in the layout; `None` is no named style.
+    pub named: Option<String>,
+    /// The address the characters link to; `None` is not a link.
+    ///
+    /// A link is a property of characters, like bold, and not an element around them: the
+    /// caret moves through a link as through any text, and a link can be bold in part.
+    pub link: Option<String>,
+}
+
+impl CharStyle {
+    /// Whether this is plain text: the default style.
+    pub fn is_plain(&self) -> bool {
+        *self == CharStyle::default()
+    }
+
+    /// The style after a change.
+    pub fn with(&self, change: &StyleChange) -> CharStyle {
+        // `clone()` makes a copy to modify; `self` is only borrowed and stays as it was.
+        let mut style = self.clone();
+        match change {
+            StyleChange::Bold(on) => style.bold = *on,
+            StyleChange::Italic(on) => style.italic = *on,
+            StyleChange::Underline(on) => style.underline = *on,
+            StyleChange::Strike(on) => style.strike = *on,
+            StyleChange::SmallCaps(on) => style.small_caps = *on,
+            StyleChange::Code(on) => style.code = *on,
+            StyleChange::Script(script) => style.script = *script,
+            StyleChange::Color(color) => style.color = *color,
+            StyleChange::Highlight(color) => style.highlight = *color,
+            StyleChange::Named(name) => style.named = name.clone(),
+            StyleChange::Link(target) => style.link = target.clone(),
+            // A link is not a look: clearing the formatting keeps it.
+            StyleChange::Clear => style = CharStyle { link: style.link, ..CharStyle::default() },
+        }
+        style
+    }
+}
+
+/// One change to a character style: what a button of the toolbar does to the selection.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StyleChange {
+    /// Sets or removes bold.
+    Bold(bool),
+    /// Sets or removes italic.
+    Italic(bool),
+    /// Sets or removes the underline.
+    Underline(bool),
+    /// Sets or removes the strike.
+    Strike(bool),
+    /// Sets or removes small capitals.
+    SmallCaps(bool),
+    /// Sets or removes the code look.
+    Code(bool),
+    /// Puts the characters on the line, above or below.
+    Script(Script),
+    /// Sets the colour, or removes it with `None`.
+    Color(Option<Color>),
+    /// Sets the highlight, or removes it with `None`.
+    Highlight(Option<Color>),
+    /// Sets the named style, or removes it with `None`.
+    Named(Option<String>),
+    /// Makes the characters a link to this address, or removes the link with `None`.
+    Link(Option<String>),
+    /// Removes all formatting, keeping a link.
+    Clear,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_colour_is_read_from_six_hexadecimal_digits_only() {
+        assert_eq!(Color::from_hex("#0a1B2c"), Some(Color { red: 10, green: 27, blue: 44 }));
+        for wrong in ["0a1b2c", "#abc", "#0a1b2g", "#0a1b2c0", "#é1b2c", ""] {
+            assert_eq!(Color::from_hex(wrong), None, "{wrong}");
+        }
+    }
+
+    #[test]
+    fn a_change_touches_one_property() {
+        let style = CharStyle { italic: true, ..CharStyle::default() };
+        let bold = style.with(&StyleChange::Bold(true));
+        assert!(bold.bold && bold.italic);
+        assert_eq!(bold.with(&StyleChange::Bold(false)), style);
+    }
+
+    #[test]
+    fn clearing_the_formatting_keeps_the_link() {
+        let style = CharStyle { bold: true, link: Some("https://typst.app".into()), ..CharStyle::default() };
+        let cleared = style.with(&StyleChange::Clear);
+        assert_eq!(cleared, CharStyle { link: Some("https://typst.app".into()), ..CharStyle::default() });
+    }
+}
