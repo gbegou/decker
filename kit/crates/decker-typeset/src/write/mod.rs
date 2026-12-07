@@ -1,0 +1,172 @@
+//! From a document to Typst source.
+//!
+//! [`write()`] turns a [`Document`] into the source the [`crate::Engine`] compiles: a call
+//! of the template's `document` function with the layout and the title block, then the
+//! blocks one after the other, each a call of a function of the template
+//! (`template/decker.typ`). How things look is decided there; this module only says what
+//! there is.
+//!
+//! With the source comes the way back from it ([`Written`]): which stretch of source is
+//! which block, and where the characters of each text went.
+//!
+//! # Where to start reading
+//!
+//! - `blocks.rs`: one function per kind of block.
+//! - `inline.rs`: a text, element by element.
+//! - `setup.rs`: the layout and the title block as Typst values.
+
+mod blocks;
+mod inline;
+mod lists;
+mod math;
+mod setup;
+mod tables;
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
+
+use decker_doc::{Block, BlockId, BlockKind, Document, Part};
+use decker_layout::{resolve, ResolvedLayout};
+
+use crate::source::{Content, Piece, Placed};
+
+/// How tracked changes are shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Changes {
+    /// What was added is marked, what was removed is struck.
+    #[default]
+    Marked,
+    /// As if every change were accepted.
+    Final,
+    /// As if every change were rejected.
+    Original,
+}
+
+/// What [`write()`] is told besides the document.
+#[derive(Debug, Clone, Default)]
+pub struct Options {
+    /// How tracked changes are shown.
+    pub changes: Changes,
+    /// The keys of the works that can be cited: those of the bibliography.
+    pub works: BTreeSet<String>,
+    /// The acronyms that can be used: for each key, its short and its long form.
+    pub acronyms: BTreeMap<String, (String, String)>,
+    /// The blocks Typst could not typeset, with what it said: they are written as a box
+    /// that says so, so that the rest of the document is shown.
+    pub failed: BTreeMap<BlockId, String>,
+}
+
+/// The source of a document and the way back from it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Written {
+    /// The Typst source.
+    pub source: String,
+    /// Where each block went in the source, in the order of the source. A block that
+    /// belongs to another (a paragraph of a theorem) is inside the other's range.
+    pub blocks: Vec<(Range<usize>, BlockId)>,
+    /// The texts of the document that were written: a number in [`Placed::text`] is a
+    /// rank in this list.
+    pub texts: Vec<(BlockId, Part)>,
+    /// Where the characters of those texts went in the source, in its order.
+    pub placed: Vec<Placed>,
+}
+
+/// What the functions of this module share while a document is written.
+struct Writer<'a> {
+    /// The document.
+    document: &'a Document,
+    /// Its layout, worked out.
+    layout: ResolvedLayout,
+    /// What was asked.
+    options: &'a Options,
+    /// The labels a cross-reference can name: those of numbered things.
+    labels: BTreeSet<String>,
+    /// The labels already put on a block: a label used twice stays on the first.
+    labelled: BTreeSet<String>,
+    /// The texts written so far.
+    texts: Vec<(BlockId, Part)>,
+    /// The blocks written so far: the tag of a region is a rank in this list.
+    blocks: Vec<BlockId>,
+}
+
+impl Writer<'_> {
+    /// Gives a number to a text about to be written.
+    fn text_number(&mut self, block: BlockId, part: Part) -> usize {
+        self.texts.push((block, part));
+        self.texts.len() - 1
+    }
+}
+
+/// Writes a document as Typst source.
+///
+/// ```
+/// use decker_doc::{BlockKind, Document, Paragraph};
+/// use decker_text::Text;
+/// use decker_typeset::{write, Engine, Files, Options};
+///
+/// let mut document = Document::new();
+/// let id = document.push(BlockKind::Paragraph(Paragraph { text: Text::plain("Deep water.") }));
+/// let written = write(&document, &Options::default());
+/// assert!(written.source.ends_with("Deep water.\n\n"));
+/// assert_eq!(written.blocks.len(), 1);
+/// assert_eq!(written.texts[written.placed[0].text].0, id);
+///
+/// let compiled = Engine::new().compile(&written.source, &Files::none())?;
+/// assert_eq!(compiled.page_count(), 1);
+/// # Ok::<(), decker_typeset::CompileError>(())
+/// ```
+pub fn write(document: &Document, options: &Options) -> Written {
+    let layout = resolve(&document.layout, &document.meta.language);
+    let labels = blocks::referable_labels(document);
+    let labelled = BTreeSet::new();
+    let mut writer = Writer { document, layout, options, labels, labelled, texts: Vec::new(), blocks: Vec::new() };
+    let mut content = Content::new();
+    content.pieces.push(Piece::Markup(String::from("#import \"decker.typ\"\n")));
+    content.rule(setup::document_call(&mut writer));
+    writer.write_blocks(document.blocks(), &mut content);
+    let rendered = content.render();
+    Written {
+        source: rendered.text,
+        blocks: rendered.regions.into_iter().map(|(range, tag)| (range, writer.blocks[tag])).collect(),
+        texts: writer.texts,
+        placed: rendered.placed,
+    }
+}
+
+impl Writer<'_> {
+    /// Writes blocks one after the other. A block that holds others (a theorem and its
+    /// paragraphs, the items of a list) is written with them.
+    fn write_blocks(&mut self, blocks: &[Block], out: &mut Content) {
+        let mut index = 0;
+        while index < blocks.len() {
+            let block = &blocks[index];
+            // The blocks that belong to this one follow it, marked as continuing it.
+            let mut end = index + 1;
+            if matches!(block.kind, BlockKind::ListItem(_)) {
+                // A list is its items, whatever their level, and what continues them.
+                while end < blocks.len()
+                    && (blocks[end].attrs.continues || matches!(blocks[end].kind, BlockKind::ListItem(_)))
+                {
+                    end += 1;
+                }
+                self.write_list(&blocks[index..end], out);
+            } else {
+                while end < blocks.len() && blocks[end].attrs.continues {
+                    end += 1;
+                }
+                self.write_block(block, &blocks[index + 1..end], out);
+            }
+            out.paragraph_break();
+            index = end;
+        }
+    }
+
+    /// Notes a block as written and gives the tag of its region.
+    fn tag(&mut self, block: BlockId) -> usize {
+        self.blocks.push(block);
+        self.blocks.len() - 1
+    }
+}
+
+#[cfg(test)]
+mod tests;

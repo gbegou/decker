@@ -1,0 +1,143 @@
+//! From a document to pages, in one call.
+
+use std::collections::BTreeMap;
+
+use decker_doc::{BlockId, Document};
+
+use crate::engine::{CompileError, Compiled, Engine};
+use crate::files::Files;
+use crate::write::{write, Options, Written};
+
+/// How many times a document is written again with the blocks Typst refused set aside.
+/// Each round sets aside at least one more block, so this many blocks can be wrong.
+const ROUNDS: usize = 12;
+
+/// A typeset document.
+#[derive(Debug, Clone)]
+pub struct Typeset {
+    /// The pages.
+    pub compiled: Compiled,
+    /// The source they were compiled from, and the way back from it to the document.
+    pub written: Written,
+    /// The blocks Typst could not typeset, with what it said. Each is shown on the page
+    /// as a box that says so.
+    pub failed: BTreeMap<BlockId, String>,
+}
+
+/// Typesets a document.
+///
+/// One block Typst refuses (a formula that uses a name it does not know, a picture
+/// whose file is missing) does not stop the rest: the block is set aside, shown as a
+/// box with what Typst said, and the document is typeset again without it.
+///
+/// # Errors
+///
+/// [`CompileError`] when what Typst refuses is not in a block (so cannot be set aside),
+/// or when too many blocks are refused.
+///
+/// ```
+/// use decker_doc::{BlockKind, Document, Paragraph};
+/// use decker_text::{Inline, Text};
+/// use decker_typeset::{typeset, Engine, Files, Options};
+///
+/// let mut document = Document::new();
+/// document.push(BlockKind::Paragraph(Paragraph { text: Text::plain("A sound paragraph.") }));
+/// // `speed` is not a name Typst's formulas know.
+/// let wrong = Text::from_inlines(vec![Inline::math("speed = 1")]);
+/// let id = document.push(BlockKind::Paragraph(Paragraph { text: wrong }));
+///
+/// let typeset = typeset(&Engine::new(), &document, &Files::none(), &Options::default())?;
+/// assert_eq!(typeset.compiled.page_count(), 1);
+/// assert_eq!(typeset.failed[&id], "unknown variable: speed");
+/// # Ok::<(), decker_typeset::CompileError>(())
+/// ```
+pub fn typeset(
+    engine: &Engine,
+    document: &Document,
+    files: &Files,
+    options: &Options,
+) -> Result<Typeset, CompileError> {
+    // `clone` makes a copy the rounds can add to; the caller's options are not touched.
+    let mut options = options.clone();
+    let mut round = 0;
+    loop {
+        let written = write(document, &options);
+        let errors = match engine.compile(&written.source, files) {
+            Ok(compiled) => return Ok(Typeset { compiled, written, failed: options.failed }),
+            Err(errors) => errors,
+        };
+        round += 1;
+        let before = options.failed.len();
+        for error in &errors.0 {
+            if let Some(block) = error.source.as_ref().and_then(|range| block_at(&written, range.start)) {
+                // `entry(…).or_insert_with(…)` keeps the first thing said of a block.
+                options.failed.entry(block).or_insert_with(|| error.message.clone());
+            }
+        }
+        // Nothing more to set aside: the errors are the answer.
+        if options.failed.len() == before || round == ROUNDS {
+            return Err(errors);
+        }
+    }
+}
+
+/// The block whose source holds a place of the source: the innermost one, when a block
+/// is inside another.
+fn block_at(written: &Written, at: usize) -> Option<BlockId> {
+    let holding = written.blocks.iter().filter(|(range, _)| range.contains(&at));
+    holding.min_by_key(|(range, _)| range.len()).map(|(_, id)| *id)
+}
+
+#[cfg(test)]
+mod tests {
+    use decker_doc::{BlockKind, Figure, Paragraph, Picture, Raw, Theorem};
+    use decker_text::{Inline, Text};
+
+    use super::*;
+
+    /// A paragraph of plain text.
+    fn paragraph(text: &str) -> BlockKind {
+        BlockKind::Paragraph(Paragraph { text: Text::plain(text) })
+    }
+
+    #[test]
+    fn several_blocks_can_be_set_aside_and_the_rest_is_typeset() {
+        let mut document = Document::new();
+        document.push(paragraph("Sound."));
+        let figure = Figure {
+            pictures: vec![Picture { source: "missing.png".into(), ..Picture::default() }],
+            ..Figure::default()
+        };
+        let no_file = document.push(BlockKind::Figure(figure));
+        let raw = document.push(BlockKind::Raw(Raw { typst: "#no-such-function()".into(), latex: String::new() }));
+        let typeset = typeset(&Engine::new(), &document, &Files::none(), &Options::default()).unwrap();
+        assert_eq!(typeset.failed.keys().copied().collect::<Vec<_>>(), [no_file, raw]);
+        assert!(typeset.failed[&no_file].contains("file not found"), "{}", typeset.failed[&no_file]);
+        assert!(typeset.written.source.contains("decker.broken-block(\"unknown variable: no-such-function\")"));
+    }
+
+    #[test]
+    fn a_block_inside_another_is_set_aside_alone() {
+        let mut document = Document::new();
+        let theorem = document.push(BlockKind::Theorem(Theorem { text: Text::plain("Stated."), ..Theorem::default() }));
+        let wrong = Text::from_inlines(vec![Inline::math("speed")]);
+        let attrs = decker_doc::BlockAttrs { continues: true, ..decker_doc::BlockAttrs::default() };
+        let inside = document.insert(usize::MAX, attrs, BlockKind::Paragraph(Paragraph { text: wrong }));
+        let typeset = typeset(&Engine::new(), &document, &Files::none(), &Options::default()).unwrap();
+        assert_eq!(typeset.failed.keys().copied().collect::<Vec<_>>(), [inside]);
+        assert!(!typeset.failed.contains_key(&theorem));
+    }
+
+    #[test]
+    fn what_is_wrong_outside_the_blocks_is_an_error() {
+        let mut document = Document::new();
+        document.push(paragraph("Sound."));
+        // Raw markup that leaves a bracket open breaks what follows it, not itself.
+        document.push(BlockKind::Raw(Raw { typst: "#[".into(), latex: String::new() }));
+        let result = typeset(&Engine::new(), &document, &Files::none(), &Options::default());
+        // Either it is set aside or it is an error; it must not panic or loop.
+        if let Ok(typeset) = result {
+            assert_eq!(typeset.failed.len(), 1);
+        }
+    }
+}

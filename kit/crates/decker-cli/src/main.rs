@@ -1,12 +1,51 @@
 //! The `decker` command line: typesets, converts and checks documents and presentations
 //! without opening an app.
 //!
-//! *Only the version is printed so far: the commands come with the stages of the rebuild
-//! (the first one, typesetting a document, in stage 3).*
+//! ```text
+//! decker typeset report/document.md              writes report/document.pdf
+//! decker typeset report/document.md -o out.pdf
+//! decker typeset report/document.md --typst      prints the Typst source instead
+//! ```
+//!
+//! *One command so far; the others (convert, check, history) come with the stages of the
+//! rebuild.*
+
+mod typeset;
+
+use std::process::ExitCode;
+
+use clap::{Parser, Subcommand};
+
+/// The arguments of the command line.
+///
+/// `clap` builds the reading of the arguments and the `--help` text from this
+/// structure: the `///` comments on the fields are the help the user reads.
+#[derive(Parser)]
+#[command(name = "decker", version, about = "Typesets and converts decker documents", long_about = None)]
+struct Arguments {
+    /// What to do.
+    #[command(subcommand)]
+    command: Command,
+}
+
+/// The commands of `decker`.
+#[derive(Subcommand)]
+enum Command {
+    /// Typesets a document to PDF.
+    Typeset(typeset::Arguments),
+}
 
 /// Where the program starts.
-fn main() {
-    // `env!` reads a value when the program is compiled; Cargo sets this one to the
-    // version written in Cargo.toml.
-    println!("decker {}", env!("CARGO_PKG_VERSION"));
+fn main() -> ExitCode {
+    let arguments = Arguments::parse();
+    let result = match arguments.command {
+        Command::Typeset(arguments) => typeset::run(&arguments),
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(message) => {
+            eprintln!("decker: {message}");
+            ExitCode::FAILURE
+        }
+    }
 }

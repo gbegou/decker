@@ -1,0 +1,200 @@
+//! A text, element by element: runs with their style, formulas, notes, citations,
+//! references.
+
+use decker_doc::Part;
+use decker_text::{
+    Acronym, AcronymForm, Change, CharStyle, Citation, CitationForm, Inline, InlineKind, Reference, ReferenceForm,
+    Revision, Script, Text,
+};
+
+use super::{math, Changes, Writer};
+use crate::source::{Call, Content, Origin, Value};
+
+/// What a tracked change makes of an element, for the way changes are shown.
+enum Shown {
+    /// Printed as ordinary text.
+    Plain,
+    /// Printed as added.
+    Inserted,
+    /// Printed as removed.
+    Deleted,
+    /// Not printed.
+    Hidden,
+}
+
+/// What to make of an element or a block with this tracked change.
+fn shown(revision: Option<&Revision>, changes: Changes) -> Shown {
+    match (revision.map(|revision| revision.change), changes) {
+        (None, _) | (Some(Change::Inserted), Changes::Final) | (Some(Change::Deleted), Changes::Original) => {
+            Shown::Plain
+        }
+        (Some(Change::Inserted), Changes::Marked) => Shown::Inserted,
+        (Some(Change::Deleted), Changes::Marked) => Shown::Deleted,
+        (Some(Change::Inserted), Changes::Original) | (Some(Change::Deleted), Changes::Final) => Shown::Hidden,
+    }
+}
+
+/// Wraps content as its tracked change asks; `None` when it is not printed. `block` says
+/// whether it is a whole block (a bar in the margin) or words in a line.
+pub(super) fn with_change(
+    content: Content,
+    revision: Option<&Revision>,
+    changes: Changes,
+    block: bool,
+) -> Option<Content> {
+    match (shown(revision, changes), block) {
+        (Shown::Plain, _) => Some(content),
+        (Shown::Hidden, _) => None,
+        (Shown::Inserted, false) => Some(content.inside("decker.inserted")),
+        (Shown::Deleted, false) => Some(content.inside("decker.deleted")),
+        (Shown::Inserted, true) => Some(content.inside("decker.inserted-block")),
+        (Shown::Deleted, true) => Some(content.inside("decker.deleted-block")),
+    }
+}
+
+impl Writer<'_> {
+    /// Writes a text. `number` is the number the text was given
+    /// ([`Writer::text_number`]): the characters written are noted under it.
+    pub(super) fn text(&mut self, text: &Text, number: usize) -> Content {
+        let mut out = Content::new();
+        let mut offset = 0;
+        for inline in text.inlines() {
+            let origin = Origin { text: number, offset };
+            let printed = self.inline(inline, origin);
+            let printed = with_change(printed, inline.revision.as_ref(), self.options.changes, false);
+            if let Some(printed) = printed {
+                // A passage with a comment is highlighted, once however many comments.
+                out.append(if inline.comments.is_empty() { printed } else { printed.inside("decker.commented") });
+            }
+            offset += inline.len();
+        }
+        out
+    }
+
+    /// Writes one element.
+    fn inline(&mut self, inline: &Inline, origin: Origin) -> Content {
+        let mut atom = Content::new();
+        match &inline.kind {
+            InlineKind::Run(run) => {
+                let mut characters = Content::new();
+                characters.text_from(&run.text, origin);
+                return styled(characters, &run.style);
+            }
+            InlineKind::Math(formula) if math::is_sound(&formula.source) => atom.math(&formula.source, false),
+            InlineKind::Math(formula) => atom.value(Call::new("decker.broken-math").arg(formula.source.as_str())),
+            InlineKind::Note(note) => {
+                let (block, part) = self.texts[origin.text].clone();
+                let inside = Part::Note { of: Box::new(part), at: origin.offset };
+                let number = self.text_number(block, inside);
+                let content = self.text(&note.content, number);
+                let function = if self.layout.notes.endnotes { "decker.endnote" } else { "footnote" };
+                atom.value(Call::new(function).arg(content));
+            }
+            InlineKind::Citation(citation) => self.citation(citation, &mut atom),
+            InlineKind::Reference(reference) => self.reference(reference, &mut atom),
+            InlineKind::IndexMark(mark) => {
+                let entry = mark.entry.iter().fold(Call::new("decker.index"), |call, part| call.arg(part.as_str()));
+                atom.value(entry);
+            }
+            InlineKind::Acronym(acronym) => atom.value(acronym_call(acronym)),
+            InlineKind::LineBreak => atom.value(Call::new("linebreak")),
+        }
+        let mut out = Content::new();
+        out.atom(atom, origin);
+        out
+    }
+
+    /// Writes a citation: each work it cites, one after the other. Typst prints works
+    /// cited side by side as one citation.
+    fn citation(&self, citation: &Citation, out: &mut Content) {
+        for item in &citation.items {
+            if !self.options.works.contains(&item.key) {
+                out.value(Call::new("decker.missing").arg(item.key.as_str()));
+                continue;
+            }
+            let mut call = Call::new("cite").arg(Value::Label(item.key.clone()));
+            call = match citation.form {
+                CitationForm::Parenthetical => call,
+                CitationForm::Narrative => call.named("form", "prose"),
+                CitationForm::YearOnly => call.named("form", "year"),
+            };
+            if !item.locator.is_empty() {
+                let mut locator = Content::new();
+                locator.text(&item.locator);
+                call = call.named("supplement", locator);
+            }
+            out.value(call);
+        }
+    }
+
+    /// Writes a cross-reference. A label nothing numbered has is printed as missing:
+    /// Typst would refuse the whole document for it.
+    fn reference(&self, reference: &Reference, out: &mut Content) {
+        if !self.labels.contains(&reference.label) {
+            out.value(Call::new("decker.missing").arg(reference.label.as_str()));
+            return;
+        }
+        let label = Value::Label(reference.label.clone());
+        out.value(match reference.form {
+            ReferenceForm::Full => Call::new("ref").arg(label),
+            ReferenceForm::Number => Call::new("ref").arg(label).named("supplement", Value::None),
+            ReferenceForm::Page => Call::new("decker.page-of").arg(label),
+        });
+    }
+}
+
+/// The call that prints an acronym.
+fn acronym_call(acronym: &Acronym) -> Call {
+    let form = match acronym.form {
+        AcronymForm::Auto => "auto",
+        AcronymForm::Short => "short",
+        AcronymForm::Long => "long",
+        AcronymForm::Plural => "plural",
+    };
+    Call::new("decker.acronym").arg(acronym.key.as_str()).named("form", form)
+}
+
+/// Characters in their style: each trait of the style is a function around them.
+fn styled(mut content: Content, style: &CharStyle) -> Content {
+    let colour = |colour: decker_text::Color| Call::new("rgb").arg(colour.to_hex());
+    if style.code {
+        content = content.inside("decker.code");
+    }
+    if let Some(name) = &style.named {
+        content = wrap(Call::new("decker.styled-text").arg(name.as_str()), content);
+    }
+    for (wanted, function) in [
+        (style.bold, "strong"),
+        (style.italic, "emph"),
+        (style.small_caps, "smallcaps"),
+        (style.script == Script::Superscript, "super"),
+        (style.script == Script::Subscript, "sub"),
+    ] {
+        if wanted {
+            content = content.inside(function);
+        }
+    }
+    if let Some(fill) = style.color {
+        content = wrap(Call::new("text").named("fill", colour(fill)), content);
+    }
+    // Lines over the text come after its colour, so that they take it.
+    for (wanted, function) in [(style.underline, "underline"), (style.strike, "strike")] {
+        if wanted {
+            content = content.inside(function);
+        }
+    }
+    if let Some(fill) = style.highlight {
+        content = wrap(Call::new("highlight").named("fill", colour(fill)), content);
+    }
+    if let Some(address) = &style.link {
+        content = wrap(Call::new("link").arg(address.as_str()), content);
+    }
+    content
+}
+
+/// A call with content as its last argument, as content.
+fn wrap(call: Call, content: Content) -> Content {
+    let mut out = Content::new();
+    out.value(call.arg(content));
+    out
+}

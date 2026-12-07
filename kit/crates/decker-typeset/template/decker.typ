@@ -228,7 +228,8 @@
 // A listing of code, with its caption when it has one.
 #let code-block(source, language: none, caption: none, captioned: false) = {
   let made = raw(source, block: true, lang: language)
-  if captioned { figure(made, caption: caption, kind: raw) } else { made }
+  // In a figure, things are centred: code keeps its left edge.
+  if captioned { figure(block(width: 100%, align(left, made)), caption: caption, kind: raw) } else { made }
 }
 
 // A theorem, a lemma, a definition… or a proof. `title` is the word printed ("Theorem"),
@@ -249,24 +250,24 @@
     supplement: title,
     numbering: if numbered { "1" } else { none },
     outlined: false,
-    // The body is carried by the figure and laid out by the rule in `document`.
-    (name: name, body: body),
+    // The name travels as the caption; the rule in `document` lays all of it out.
+    caption: name,
+    body,
   )
 }
 
 // How a theorem is printed (called by the rule on figures in `document`).
 #let theorem-shown(it) = {
-  let (name, body) = it.body.value
   block(width: 100%, breakable: true, {
     set align(start)
     strong({
       it.supplement
       if it.numbering != none [ #it.counter.display(it.numbering)]
-      if name != none [ (#name)]
+      if it.caption != none [ (#it.caption.body)]
       [.]
     })
     [ ]
-    emph(body)
+    emph(it.body)
   })
 }
 

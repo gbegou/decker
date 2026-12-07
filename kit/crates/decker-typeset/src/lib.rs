@@ -12,7 +12,11 @@ mod engine;
 mod files;
 mod output;
 pub mod source;
+mod typeset;
+mod write;
 
 pub use engine::{CompileError, Compiled, Diagnostic, Engine};
 pub use files::Files;
 pub use output::{Moment, PdfError};
+pub use typeset::{typeset, Typeset};
+pub use write::{write, Changes, Options, Written};

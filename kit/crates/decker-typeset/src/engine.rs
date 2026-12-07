@@ -49,8 +49,9 @@ pub struct Diagnostic {
     pub message: String,
     /// How it could be put right, when Typst has an idea.
     pub hints: Vec<String>,
-    /// Where in the source that was compiled, in bytes; `None` when it is elsewhere (in
-    /// the template, in a file the source reads).
+    /// Where in the source that was compiled, in bytes: the mistake itself, or the call
+    /// that led to it when it is found in the template. `None` when it is elsewhere (in
+    /// a file the source reads).
     pub source: Option<Range<usize>>,
     /// Whether it is only a warning.
     pub warning: bool,
@@ -150,12 +151,15 @@ impl Engine {
 /// A diagnostic of Typst as decker gives it.
 fn diagnostic(found: &SourceDiagnostic, main: &Source) -> Diagnostic {
     // A span is Typst's name for a place in a source; only those of the main source can
-    // be turned into a range of it.
-    let in_main = found.span.id() == Some(main.id());
+    // be turned into a range of it. When the mistake is found elsewhere (in a function
+    // of the template), the trace says which calls led there: the place given is that
+    // of the first call made from the main source.
+    let in_main = |span: typst::syntax::Span| if span.id() == Some(main.id()) { main.range(span) } else { None };
+    let source = in_main(found.span).or_else(|| found.trace.iter().find_map(|point| in_main(point.span)));
     Diagnostic {
         message: found.message.to_string(),
         hints: found.hints.iter().map(ToString::to_string).collect(),
-        source: if in_main { main.range(found.span) } else { None },
+        source,
         warning: found.severity == Severity::Warning,
     }
 }
