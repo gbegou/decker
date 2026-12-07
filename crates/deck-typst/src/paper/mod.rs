@@ -971,6 +971,14 @@ impl<'a> Writer<'a> {
             return;
         }
         let mut block = String::new();
+        if paper.layout.title_page && !head.is_empty() {
+            // A page of its own, unnumbered, the text centred on it; the
+            // next one is page 1.
+            self.out.push_str(&format!(
+                "#page(numbering: none, header: none, footer: none, columns: 1)[#align(center + horizon)[\n{head}]]\n#counter(page).update(1)\n"
+            ));
+            head.clear();
+        }
         if !head.is_empty() {
             block.push_str(&format!("#align(center)[\n{head}]\n"));
         }
@@ -2816,6 +2824,30 @@ mod tests {
         assert_eq!(pages.blocks[3].lines[0].page, 2);
         // Without chapters, one page.
         paper.layout.chapters = false;
+        assert_eq!(engine.typeset_paper(&paper).unwrap().pages.len(), 1);
+    }
+
+    /// A title page: the title and the authors alone on the first page,
+    /// unnumbered; the abstract and the text from page 1 on the next.
+    #[test]
+    fn the_title_has_a_page_of_its_own() {
+        let engine = Engine::new();
+        let mut paper = Paper::default();
+        paper.meta.title = "Waves in a tank".into();
+        paper.meta.authors = vec![deck_core::paper::Author { name: "Ada".into(), ..Default::default() }];
+        paper.meta.abstract_text = "We measure.".into();
+        paper.layout.page_numbers = true;
+        paper.layout.title_page = true;
+        paper.paragraph("Deep water.");
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert_eq!(pages.pages.len(), 2);
+        assert_eq!(pages.blocks[0].lines[0].page, 1);
+        let shown = printed(&engine, &paper);
+        let second = shown.find("We measure").unwrap();
+        assert!(shown.find("Waves in a tank").unwrap() < second, "{shown}");
+        // Numbered 1 from the page after the title's.
+        assert!(!shown[..second].contains('1') && shown[second..].contains('1'), "{shown}");
+        paper.layout.title_page = false;
         assert_eq!(engine.typeset_paper(&paper).unwrap().pages.len(), 1);
     }
 

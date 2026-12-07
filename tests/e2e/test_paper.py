@@ -840,6 +840,23 @@ class Writing(PaperTest):
         p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
         self.assertIn("twoside", (self.dir / "latex" / "main.tex").read_text())
 
+    def test_the_title_takes_a_page_of_its_own(self):
+        p = self.p
+        self.assertEqual(p.blocks()[0]["geometry"]["lines"][0]["page"], 0)
+        p.button("Layout")
+        p.s.js("[...document.querySelectorAll('.panel label.check')].find(l => l.textContent.trim() === 'Title on a page of its own')"
+               ".querySelector('input').click(); return true")
+        p.settle(1.5)
+        view = p.view()
+        self.assertTrue(view["layout"].get("title_page"))
+        self.assertEqual(view["errors"], [])
+        # The text starts on the page after the title's.
+        self.assertEqual(p.blocks()[0]["geometry"]["lines"][0]["page"], 1)
+        p.chord(CTRL, "s")
+        self.assertIn("title_page = true", (self.dir / "paper.md").read_text())
+        p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
+        self.assertIn("titlepage", (self.dir / "latex" / "main.tex").read_text())
+
     def test_a_watermark_crosses_every_page(self):
         p = self.p
         p.button("Layout")

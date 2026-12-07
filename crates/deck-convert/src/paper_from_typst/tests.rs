@@ -353,6 +353,27 @@ fn endnotes_come_back() {
     assert!(!back.paper.math_preamble.contains("endnote"), "{}", back.paper.math_preamble);
 }
 
+/// decker's title page comes back as the layout's, its title block as
+/// the document's.
+#[cfg(feature = "typst")]
+#[test]
+fn the_title_page_comes_back() {
+    let (dir, out) = crate::paper_latex::tests::folders("typst-title-page");
+    let mut paper = deck_core::paper::markdown::from_markdown("Deep water.\n").unwrap();
+    paper.meta.title = "Waves".into();
+    paper.meta.date = "March 2026".into();
+    paper.meta.abstract_text = "We measure.".into();
+    paper.layout.title_page = true;
+    deck_typst::Engine::for_deck(&dir).export_paper_project(&paper, &out).unwrap();
+    let source = std::fs::read_to_string(out.join("main.typ")).unwrap();
+    assert!(source.contains("#page(numbering: none"), "{source}");
+    let back = read_typst(&source, &out).unwrap();
+    assert!(back.paper.layout.title_page);
+    assert_eq!((back.paper.meta.date.as_str(), back.paper.meta.abstract_text.as_str()), ("March 2026", "We measure."));
+    assert_eq!(back.paper.blocks.len(), 1, "{:?}", back.paper.blocks);
+    assert!(back.warnings.is_empty(), "{:?}", back.warnings);
+}
+
 /// The numbers written before items, `enum(start: …)` and `enum.item(n)`:
 /// where they do not follow the item before, the items' starts.
 #[test]

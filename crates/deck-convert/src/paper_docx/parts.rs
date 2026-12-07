@@ -80,6 +80,25 @@ pub fn section(layout: &Layout, columns: u8, first: bool, continuous: bool) -> S
     out
 }
 
+/// The properties of the title page's section: one column, the text
+/// centred on the page, no head or foot but the watermark.
+pub fn title_page(layout: &Layout) -> String {
+    let mut out = section(layout, 1, false, false);
+    for (kind, id) in [
+        ("header", "default\" r:id=\"rIdHeader"),
+        ("footer", "default\" r:id=\"rIdFooter"),
+        ("header", "even\" r:id=\"rIdHeaderEven"),
+        ("footer", "even\" r:id=\"rIdFooterEven"),
+    ] {
+        out = out.replace(&format!("<w:{kind}Reference w:type=\"{id}\"/>"), "");
+    }
+    if !layout.watermark.trim().is_empty() {
+        out =
+            out.replacen("<w:sectPr>", "<w:sectPr><w:headerReference w:type=\"default\" r:id=\"rIdHeaderFirst\"/>", 1);
+    }
+    out.replacen("</w:sectPr>", "<w:vAlign w:val=\"center\"/></w:sectPr>", 1)
+}
+
 /// A section's properties with how its pages are numbered (`<w:pgNumType…/>`).
 pub fn page_numbers(section: &str, numbering: &str) -> String {
     match section.find("<w:cols") {

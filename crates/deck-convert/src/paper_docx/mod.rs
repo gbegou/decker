@@ -202,6 +202,8 @@ pub(crate) const APPENDICES: usize = 1000;
 /// Where the main matter starts in the body, until the section of the
 /// front matter is written there.
 const MAIN_MATTER: &str = "<!--decker main matter-->";
+/// Where the title page ends, in the title block.
+const TITLE_PAGE: &str = "<!--decker title page-->";
 
 /// Where a page turned sideways starts and ends: the section before it
 /// ends there, then its own, written once the sections are known.
@@ -251,8 +253,21 @@ pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxEx
     let references = writer.reference_list();
     let title = writer.title_block();
     let layout = &paper.layout;
+    // The title on a page of its own: a section, centred, unnumbered, its
+    // head the watermark's alone; the next one starts at page 1.
+    let title_page = title.contains(TITLE_PAGE);
+    let title = title.replacen(TITLE_PAGE, &format!("<w:p><w:pPr>{}</w:pPr></w:p>", parts::title_page(layout)), 1);
+    let restart = |section: String| -> String {
+        if !title_page || section.contains("w:start=") {
+            section
+        } else if section.contains("<w:pgNumType") {
+            section.replacen("<w:pgNumType", "<w:pgNumType w:start=\"1\"", 1)
+        } else {
+            parts::page_numbers(&section, "<w:pgNumType w:start=\"1\"/>")
+        }
+    };
     // The title block spans the columns: a section of its own.
-    let split = layout.columns >= 2 && !title.is_empty();
+    let split = layout.columns >= 2 && !title.is_empty() && !title.ends_with("</w:sectPr></w:pPr></w:p>");
     // A front matter numbered i, ii…: the sections before the main matter
     // are so numbered, the main matter's starts at 1.
     let front = body.contains(MAIN_MATTER);
@@ -261,18 +276,27 @@ pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxEx
         (true, true) => parts::page_numbers(&section, "<w:pgNumType w:fmt=\"lowerRoman\"/>"),
         (true, false) => parts::page_numbers(&section, "<w:pgNumType w:fmt=\"decimal\" w:start=\"1\"/>"),
     };
-    let section = numbered(parts::section(layout, layout.columns, !split && !front, split && !front), false);
+    // Whether the first page of a section has the title (and no head).
+    let titled = !title_page;
+    let mut section =
+        numbered(parts::section(layout, layout.columns, !split && !front && titled, split && !front), false);
+    if !split && !front {
+        section = restart(section);
+    }
     let mut document = String::from(parts::DOCUMENT_START);
     document += &title;
     if split {
-        let _ =
-            write!(document, "<w:p><w:pPr>{}</w:pPr></w:p>", numbered(parts::section(layout, 1, true, false), true));
+        let _ = write!(
+            document,
+            "<w:p><w:pPr>{}</w:pPr></w:p>",
+            restart(numbered(parts::section(layout, 1, titled, false), true))
+        );
     }
-    let body = body.replacen(
-        MAIN_MATTER,
-        &format!("<w:p><w:pPr>{}</w:pPr></w:p>", numbered(parts::section(layout, layout.columns, !split, split), true)),
-        1,
-    );
+    let mut front_section = numbered(parts::section(layout, layout.columns, !split && titled, split), true);
+    if !split {
+        front_section = restart(front_section);
+    }
+    let body = body.replacen(MAIN_MATTER, &format!("<w:p><w:pPr>{front_section}</w:pPr></w:p>"), 1);
     // Pages turned sideways: the section before ends where one starts, its
     // own where it ends, numbered on (in the style of the front matter
     // before the main matter's start).
@@ -1206,6 +1230,9 @@ impl<'a> Writer<'a> {
         if !meta.date.trim().is_empty() {
             let content = self.inline(meta.date.trim(), "");
             out += &Self::paragraph("Date", "", &content);
+        }
+        if self.paper.layout.title_page && !out.is_empty() {
+            out += TITLE_PAGE;
         }
         if !meta.abstract_text.trim().is_empty() {
             let content = Self::text(&format!("{}. ", self.words.abstract_title), "<w:b/>")

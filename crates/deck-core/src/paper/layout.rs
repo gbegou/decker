@@ -176,6 +176,10 @@ pub struct Layout {
     /// empty for none.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub watermark: String,
+    /// The title, the authors and the date on a page of their own, which
+    /// has no number; the abstract follows on the next page, page 1.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub title_page: bool,
     /// The standard the PDF conforms to, as Typst names them: `a-2b` (for
     /// archives: PDF/A), `ua-1` (accessible: PDF/UA); empty for none.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -257,6 +261,7 @@ impl Default for Layout {
             endnotes: false,
             two_sided: false,
             watermark: String::new(),
+            title_page: false,
             pdf_standard: String::new(),
         }
     }

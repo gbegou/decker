@@ -39,6 +39,7 @@ pub fn read_typst(source: &str, dir: &Path) -> Result<LatexImport, String> {
     }
     let mut reader = Reader {
         endnotes: false,
+        title_page: false,
         dir: dir.to_path_buf(),
         paper: Paper::default(),
         files: vec![],
@@ -113,6 +114,8 @@ impl Style {
 struct Reader {
     /// decker's endnotes are used (`#decker-endnote`).
     endnotes: bool,
+    /// decker's title page.
+    title_page: bool,
     dir: PathBuf,
     paper: Paper,
     files: Vec<(String, PathBuf)>,
@@ -670,7 +673,7 @@ impl Reader {
             "align" | "pad" if self.decker && self.paper.blocks.is_empty() => self.decker_title(&positional),
             // The main matter after a front matter numbered i, ii…: the
             // layout says so.
-            "counter(page).update" if self.rules.contains("numbering: \"i\"") => {}
+            "counter(page).update" if self.rules.contains("numbering: \"i\"") || self.title_page => {}
             "figure" => self.figure(&positional, &args, e),
             // Where decker prints its endnotes: the layout's.
             "decker-endnotes" => self.endnotes = true,
@@ -686,6 +689,25 @@ impl Reader {
             "pagebreak" | "colbreak" => self.push(deck_core::paper::page_break()),
             // `#page(flipped: true)[…]`: its figures and tables on pages
             // turned sideways.
+            // decker's title page: the title block's head, centred.
+            "page"
+                if self.decker
+                    && self.paper.blocks.is_empty()
+                    && positional.len() == 1
+                    && named(&args, "header").is_some_and(|e| src(e).trim() == "none") =>
+            {
+                if let Some(markup) = content(positional[0]) {
+                    for e in markup.exprs() {
+                        if let Expr::FuncCall(c) = e {
+                            if callee(c) == "align" {
+                                let (inner, _) = arguments(c);
+                                self.decker_title(&inner);
+                            }
+                        }
+                    }
+                }
+                self.title_page = true;
+            }
             "page" if positional.len() == 1 && content(positional[0]).is_some() => {
                 self.flush();
                 let flipped = named(&args, "flipped").is_some_and(|e| src(e).trim() == "true");
@@ -1476,6 +1498,7 @@ impl Reader {
             }
         }
         self.paper.layout.endnotes |= self.endnotes;
+        self.paper.layout.title_page |= self.title_page;
         self.paper.tidy_list_starts();
         // At the top of the document: for the formulas and the blocks of
         // Typst that use them.

@@ -548,6 +548,14 @@ impl<'p> Reader<'p> {
                     // The end of a section: one turned sideways, in a document
                     // upright, puts its figures and tables on landscape pages.
                     if let Some(section) = child(n, "pPr").and_then(|p| child(p, "sectPr")) {
+                        // A first section of the title alone, centred on its
+                        // page: a title page.
+                        if self.paper.blocks.is_empty()
+                            && !self.paper.meta.title.is_empty()
+                            && child(section, "vAlign").and_then(|v| attr(v, "val")) == Some("center")
+                        {
+                            self.paper.layout.title_page = true;
+                        }
                         let upright = self.paper.layout.width <= self.paper.layout.height;
                         if upright && sideways(section) {
                             for block in &mut self.paper.blocks[self.section_start..] {

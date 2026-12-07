@@ -555,7 +555,7 @@ fn is_layout_option(option: &str) -> bool {
     option_size(o).is_some()
         || paper_size(o).is_some()
         || matches!(key, "twocolumn" | "onecolumn" | "landscape" | "portrait" | "fontsize" | "paper" | "DIV" | "BCOR")
-        || matches!(key, "twoside" | "oneside" | "openright" | "openany")
+        || matches!(key, "twoside" | "oneside" | "openright" | "openany" | "titlepage" | "notitlepage")
         || matches!(key, "parskip")
 }
 
@@ -569,6 +569,11 @@ fn option_size(option: &str) -> Option<f64> {
     };
     let value = value.strip_suffix("pt").unwrap_or(value);
     value.trim().parse::<f64>().ok().filter(|v| *v > 0.0 && value.chars().all(|c| c.is_ascii_digit() || c == '.'))
+}
+
+/// Whether a class puts the title on a page of its own by default.
+fn titled_class(class: &str) -> bool {
+    matches!(class, "report" | "book" | "extreport" | "extbook" | "scrreprt" | "scrbook" | "scrreport")
 }
 
 /// `\documentclass[options]{name}`.
@@ -641,6 +646,14 @@ pub fn to_latex(layout: &Layout) -> String {
         }
     } else if matches!(class_name, "book" | "scrbook" | "memoir") {
         options.push("oneside".into());
+    }
+    // The title on a page of its own, which some classes have by default.
+    match (family, layout.title_page, titled_class(class_name)) {
+        (Family::Standard, true, false) => options.push("titlepage".into()),
+        (Family::Standard, false, true) => options.push("notitlepage".into()),
+        (Family::Koma, true, false) => options.push("titlepage=true".into()),
+        (Family::Koma, false, true) => options.push("titlepage=false".into()),
+        _ => {}
     }
     options.extend(extra.iter().filter(|o| !is_layout_option(o)).map(|o| o.trim().to_string()));
     let font = layout.font.as_deref().map(one_line).filter(|f| !f.is_empty());
@@ -1583,6 +1596,7 @@ struct Importer<'a> {
     paper: (f64, f64),
     landscape: bool,
     two_sided: bool,
+    title_page: bool,
     /// The word of `draftwatermark`, when it is used.
     watermark: Option<String>,
     columns: u8,
@@ -1639,6 +1653,7 @@ impl<'a> Importer<'a> {
             landscape: false,
             two_sided: false,
             watermark: None,
+            title_page: false,
             columns: 1,
             columnsep: None,
             default_gutter: 10.0 * PT,
@@ -1704,6 +1719,14 @@ impl<'a> Importer<'a> {
         self.two_sided =
             has("twoside") || (matches!(class, "book" | "extbook" | "scrbook" | "memoir") && !has("oneside"));
         self.columns = if has("twocolumn") { 2 } else { 1 };
+        let untitled = has("notitlepage")
+            || options.iter().any(|o| {
+                let (key, value) = key_value(o);
+                key == "titlepage" && !value.is_empty() && !is_on(&value) && value != "firstiscover"
+            });
+        self.title_page = family.is_some_and(|f| f != Family::Memoir)
+            && !untitled
+            && (has("titlepage") || options.iter().any(|o| key_value(o).0 == "titlepage") || titled_class(class));
         self.columnsep = None;
         self.stretch = 1.0;
         self.hoffset = 0.0;
@@ -2832,6 +2855,7 @@ impl<'a> Importer<'a> {
             chapters,
             two_sided: self.two_sided,
             watermark: self.watermark.clone().unwrap_or_default(),
+            title_page: self.title_page,
             header: self.header,
             footer,
             heading_above: markers.heading_above.unwrap_or(defaults.heading_above),
@@ -3015,6 +3039,7 @@ mod tests {
                 latex_class: Some(report),
                 two_sided: true,
                 watermark: "Draft 50%".into(),
+                title_page: true,
                 ..Layout::default()
             },
             Layout {
@@ -3094,7 +3119,7 @@ mod tests {
 
         let odd = to_latex(&layouts[2]);
         for expected in [
-            r"\documentclass[11pt]{report}",
+            r"\documentclass[11pt,notitlepage]{report}",
             r"% decker: chapters = yes",
             r"\renewcommand\normalsize{\@setfontsize\normalsize{10.5bp}{12.6bp}}",
             r"\normalsize",

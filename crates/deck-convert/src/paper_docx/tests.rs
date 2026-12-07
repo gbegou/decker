@@ -933,6 +933,30 @@ fn a_watermark_is_word_s() {
     assert_eq!(back.paper.layout.watermark, "DRAFT & co");
 }
 
+/// A title page: a section of its own, centred, unnumbered; the text's
+/// pages from 1; read back.
+#[test]
+fn the_title_page_is_a_section_of_its_own() {
+    let mut paper = deck_core::paper::markdown::from_markdown("Deep water.\n").unwrap();
+    paper.meta.title = "Waves".into();
+    paper.meta.abstract_text = "We measure.".into();
+    paper.layout.title_page = true;
+    paper.layout.page_numbers = true;
+    let (parts, _) = exported(&paper, "title-page");
+    let document = text(&parts, "word/document.xml");
+    let centred = document.find("<w:vAlign w:val=\"center\"/>").expect("a centred section");
+    assert!(document.find("Waves").unwrap() < centred && centred < document.find("We measure").unwrap(), "{document}");
+    assert!(document.contains("<w:pgNumType w:start=\"1\"/>"), "{document}");
+    assert_eq!(document.matches("<w:headerReference w:type=\"default\"").count(), 1, "{document}");
+    let (dir, _) = folders("docx-title-page-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap();
+    assert!(back.paper.layout.title_page);
+    assert_eq!(back.paper.meta.abstract_text, "We measure.");
+    assert_eq!(back.paper.blocks.len(), paper.blocks.len());
+}
+
 /// Lists that start at 4, again at 10, with a list inside: instances of
 /// Word's numbering of their own, read back as the same starts.
 #[test]

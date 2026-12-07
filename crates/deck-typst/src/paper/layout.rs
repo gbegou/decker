@@ -1558,6 +1558,7 @@ $ e = m c^2 $
             roman_front_matter: false,
             pdf_standard: String::new(),
             endnotes: false,
+            title_page: false,
         });
         all.push(Layout {
             name: "Varied: plain".into(),
