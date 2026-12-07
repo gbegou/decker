@@ -2003,6 +2003,12 @@
             {#if l.list_numbering && !["1.", "1.a.i.", "1)a)i)", "(1)(a)(i)", "A.1.a."].includes(l.list_numbering)}<option value={l.list_numbering}>{l.list_numbering}</option>{/if}
           </select>
         </label>
+        <label title="How footnotes are numbered">Footnotes
+          <select aria-label="Footnote numbering" value={l.footnote_numbering ?? "1"} onchange={(e) => setLayout({ footnote_numbering: e.currentTarget.value })}>
+            {#each [["1", "1, 2, 3"], ["*", "*, †, ‡"], ["a", "a, b, c"], ["i", "i, ii, iii"]] as [symbol, shown]}<option value={symbol}>{shown}</option>{/each}
+            {#if l.footnote_numbering && !["1", "*", "a", "i"].includes(l.footnote_numbering)}<option value={l.footnote_numbering}>{l.footnote_numbering}</option>{/if}
+          </select>
+        </label>
       </div>
       <h3>Headings</h3>
       <label>Font<input placeholder="The text's" aria-label="Heading font" value={l.heading_font ?? ""} onchange={(e) => setLayout({ heading_font: e.currentTarget.value.trim() || null })} /></label>

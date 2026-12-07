@@ -2855,6 +2855,19 @@ mod tests {
         assert!(shown.contains("2.") && !shown.contains("b"), "{shown}");
     }
 
+    /// Footnotes numbered as the layout says: *, †… or a, b.
+    #[test]
+    fn footnotes_are_numbered_as_the_layout_says() {
+        let engine = Engine::new();
+        let mut paper = deck_core::paper::markdown::from_markdown("Waves^[Deep.] and tanks^[Shallow.].\n").unwrap();
+        paper.layout.footnote_numbering = "*".into();
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains('†') && !shown.contains('2'), "{shown}");
+        paper.layout.footnote_numbering = "a".into();
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains('b') && !shown.contains('2'), "{shown}");
+    }
+
     /// A title page: the title and the authors alone on the first page,
     /// unnumbered; the abstract and the text from page 1 on the next.
     #[test]

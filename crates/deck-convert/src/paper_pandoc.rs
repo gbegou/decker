@@ -138,6 +138,11 @@ pub fn markdown(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
     {
         writer.warn_once("leqno", "the equation numbers are at the left in LaTeX (`classoption: leqno`), where pandoc's other writers put them elsewhere");
     }
+    if !matches!(paper.layout.footnote_numbering.trim(), "1" | "")
+        && paper.blocks.iter().any(|b| b.text().contains("^["))
+    {
+        writer.warn_once("footnotes", "the footnotes are numbered as the layout says in LaTeX (`header-includes`): pandoc's other formats number them 1, 2, 3");
+    }
     if !paper.layout.watermark.trim().is_empty() {
         writer.warn_once(
             "watermark",

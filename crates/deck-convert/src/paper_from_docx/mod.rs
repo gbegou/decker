@@ -121,6 +121,21 @@ pub fn read_docx(docx: &Path) -> Result<DocxImport, String> {
                 .descendants()
                 .find(|n| n.has_tag_name((NS_W, "trackRevisions")))
                 .is_some_and(|n| !matches!(attr(n, "val"), Some("0" | "false" | "off")));
+            // How footnotes are numbered: Word's numerals for them.
+            let format = settings
+                .descendants()
+                .filter(|n| n.has_tag_name((NS_W, "numFmt")))
+                .find(|n| n.parent().is_some_and(|p| p.has_tag_name((NS_W, "footnotePr"))))
+                .and_then(|n| attr(n, "val"));
+            reader.paper.layout.footnote_numbering = match format {
+                Some("chicago") => "*",
+                Some("lowerLetter") => "a",
+                Some("upperLetter") => "A",
+                Some("lowerRoman") => "i",
+                Some("upperRoman") => "I",
+                _ => "1",
+            }
+            .into();
             // Mirrored margins: a two-sided document.
             reader.paper.layout.two_sided = settings
                 .descendants()

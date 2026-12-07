@@ -292,6 +292,9 @@ fn rules(l: &Layout) -> Vec<String> {
     if l.list_numbering.trim() != "1." && !l.list_numbering.trim().is_empty() {
         out.push(format!("set enum(numbering: {})", typst_string(l.list_numbering.trim())));
     }
+    if !matches!(l.footnote_numbering.trim(), "1" | "") {
+        out.push(format!("set footnote(numbering: {})", typst_string(l.footnote_numbering.trim())));
+    }
     // The counters numbered within sections start again at each.
     let mut reset = vec![];
     if l.equations_by_section {
@@ -880,6 +883,14 @@ impl<'a> Reader<'a> {
                     match (key.as_str(), self.eval(e, 0)) {
                         ("numbering", Value::Str(pattern)) => self.l.list_numbering = pattern.to_string(),
                         _ => self.foreign("set enum", &key),
+                    }
+                }
+            }
+            "footnote" => {
+                for (key, e) in named {
+                    match (key.as_str(), self.eval(e, 0)) {
+                        ("numbering", Value::Str(symbol)) => self.l.footnote_numbering = symbol.to_string(),
+                        _ => self.foreign("set footnote", &key),
                     }
                 }
             }
@@ -1580,6 +1591,7 @@ $ e = m c^2 $
             table_grid: false,
             equation_numbers_left: true,
             list_numbering: "(1)(a)(i)".into(),
+            footnote_numbering: "*".into(),
         });
         all.push(Layout {
             name: "Varied: plain".into(),

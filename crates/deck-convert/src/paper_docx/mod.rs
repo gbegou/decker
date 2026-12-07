@@ -364,6 +364,19 @@ pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxEx
     if paper.layout.two_sided {
         settings = settings.replace("<w:updateFields ", "<w:mirrorMargins/><w:evenAndOddHeaders/><w:updateFields ");
     }
+    // Footnotes numbered *, †… or a, b: Word's numerals for them.
+    let format = match paper.layout.footnote_numbering.trim() {
+        "*" => "chicago",
+        "a" => "lowerLetter",
+        "A" => "upperLetter",
+        "i" => "lowerRoman",
+        "I" => "upperRoman",
+        _ => "",
+    };
+    if !format.is_empty() {
+        settings = settings.replacen("<w:footnotePr>", &format!("<w:footnotePr><w:numFmt w:val=\"{format}\"/>"), 1);
+        document = parts::footnote_format(&document, format);
+    }
     let mark = paper.layout.watermark.as_str();
     let mut files: Vec<(String, Vec<u8>)> = vec![
         (

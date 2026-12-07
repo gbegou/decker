@@ -1060,3 +1060,27 @@ fn lists_start_at_their_numbers_in_word() {
     let kinds: Vec<_> = back.blocks.iter().map(|b| b.kind.clone()).collect();
     assert_eq!(kinds, paper.blocks.iter().map(|b| b.kind.clone()).collect::<Vec<_>>());
 }
+
+/// Footnotes numbered *, †…: Word's `chicago` numerals, read back.
+#[test]
+fn footnote_symbols_go_to_word_and_come_back() {
+    let mut paper = deck_core::paper::markdown::from_markdown("Waves^[Deep.] and tanks^[Shallow.].\n").unwrap();
+    paper.layout.footnote_numbering = "*".into();
+    let (parts, _) = exported(&paper, "footnote-symbols");
+    let settings = text(&parts, "word/settings.xml");
+    assert!(settings.contains("<w:footnotePr><w:numFmt w:val=\"chicago\"/><w:footnote "), "{settings}");
+    let document = text(&parts, "word/document.xml");
+    let section = &document[document.rfind("<w:sectPr").unwrap()..];
+    let note = section.find("<w:footnotePr><w:numFmt w:val=\"chicago\"/></w:footnotePr>").expect(section);
+    assert!(note < section.find("<w:pgSz").unwrap(), "{section}");
+    assert!(section.rfind("Reference ").is_none_or(|r| r < note), "{section}");
+    let (dir, _) = folders("docx-footnote-symbols-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap();
+    assert_eq!(back.paper.layout.footnote_numbering, "*");
+    // By default, none.
+    paper.layout.footnote_numbering = "1".into();
+    let (parts, _) = exported(&paper, "footnote-numbers");
+    assert!(!text(&parts, "word/settings.xml").contains("numFmt"));
+}

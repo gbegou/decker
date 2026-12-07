@@ -642,3 +642,34 @@ pub fn write_package(out: &Path, files: &[(String, Vec<u8>)]) -> Result<(), Stri
     zip.finish().map_err(|e| e.to_string())?;
     Ok(())
 }
+
+/// The document with each section numbering its footnotes so
+/// (`<w:footnotePr>` after its heads and feet, where Word's schema has it;
+/// LibreOffice reads it there only).
+pub fn footnote_format(document: &str, format: &str) -> String {
+    let mut out = String::with_capacity(document.len() + 64);
+    let mut rest = document;
+    while let Some(at) = rest.find("<w:sectPr") {
+        let after = &rest[at + "<w:sectPr".len()..];
+        let Some(end) = after.find('>') else { break };
+        let is_section = after.starts_with([' ', '>']);
+        let mut cut = at + "<w:sectPr".len() + end + 1;
+        if !is_section || after[..end].ends_with('/') {
+            out.push_str(&rest[..cut]);
+            rest = &rest[cut..];
+            continue;
+        }
+        // Past the heads and feet.
+        while ["<w:headerReference", "<w:footerReference"].iter().any(|t| rest[cut..].starts_with(t)) {
+            match rest[cut..].find("/>") {
+                Some(close) => cut += close + 2,
+                None => break,
+            }
+        }
+        out.push_str(&rest[..cut]);
+        let _ = write!(out, "<w:footnotePr><w:numFmt w:val=\"{format}\"/></w:footnotePr>");
+        rest = &rest[cut..];
+    }
+    out.push_str(rest);
+    out
+}

@@ -244,6 +244,7 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
         highlights: false,
         endnotes: paper.layout.endnotes,
         noted: false,
+        notes: 0,
         alt: false,
         landscape: false,
         long_tables: false,
@@ -264,6 +265,19 @@ pub fn main_tex(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
     }
     for warning in writer.class.warnings(&title) {
         writer.warn(warning);
+    }
+    // LaTeX's symbols and letters run out.
+    let last = match paper.layout.footnote_numbering.trim() {
+        "*" => 9,
+        "a" | "A" => 26,
+        _ => usize::MAX,
+    };
+    if !writer.endnotes && writer.notes > last {
+        writer.warn(format!(
+            "{} footnotes, numbered `{}`: LaTeX has only {last} such marks and stops at the next one",
+            writer.notes,
+            paper.layout.footnote_numbering.trim()
+        ));
     }
     let preamble = writer.preamble(&title);
     let mut out = preamble;
@@ -379,6 +393,8 @@ struct Writer<'a> {
     endnotes: bool,
     /// A note was written.
     noted: bool,
+    /// How many notes the text has.
+    notes: usize,
     /// A picture has an alternative text: graphicx's `alt` key, made
     /// known to the LaTeX that predates it.
     alt: bool,
@@ -643,6 +659,7 @@ impl Writer<'_> {
                 // `^[text]` is a footnote, or an endnote (the endnotes package).
                 let command = if self.endnotes { "endnote" } else { "footnote" };
                 self.noted = true;
+                self.notes += 1;
                 let _ = write!(out, "\\{command}{{{}}}", self.inline(&piece[2..piece.len() - 1]));
                 continue;
             }

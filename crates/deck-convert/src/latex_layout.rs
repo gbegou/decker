@@ -638,6 +638,7 @@ pub(crate) fn pandoc_variables(layout: &Layout) -> Vec<(&'static str, Vec<String
     if layout.list_numbering.trim() != "1." {
         numbering += &enumerate_labels(layout);
     }
+    numbering += &footnote_setup(layout);
     includes.extend(numbering.lines().map(str::to_string));
     if !includes.is_empty() {
         out.push(("header-includes", includes));
@@ -849,6 +850,7 @@ pub fn to_latex(layout: &Layout) -> String {
     if layout.list_numbering.trim() != "1." {
         out += &enumerate_labels(layout);
     }
+    out += &footnote_setup(layout);
 
     out += &running_setup(layout);
     out += &line_numbers_setup(layout);
@@ -1134,6 +1136,16 @@ fn running_setup(layout: &Layout) -> String {
 }
 
 /// The LaTeX counter command of a symbol of a Typst numbering pattern.
+/// How footnotes are numbered, where not 1, 2, 3: `\fnsymbol` for `*`.
+pub(crate) fn footnote_setup(layout: &Layout) -> String {
+    let style = match layout.footnote_numbering.trim().chars().next() {
+        Some('*') => "fnsymbol",
+        Some(symbol @ ('a' | 'A' | 'i' | 'I')) => counter_style(symbol),
+        _ => return String::new(),
+    };
+    format!("\\renewcommand{{\\thefootnote}}{{\\{style}{{footnote}}}}\n")
+}
+
 fn counter_style(symbol: char) -> &'static str {
     match symbol {
         'a' => "alph",
@@ -1786,6 +1798,8 @@ struct Importer<'a> {
     title_page: bool,
     /// `leqno`: equation numbers at the left.
     equations_left: bool,
+    /// How footnotes are numbered (`\thefootnote`).
+    footnote_numbering: Option<String>,
     /// The word of `draftwatermark`, when it is used.
     watermark: Option<String>,
     columns: u8,
@@ -1894,6 +1908,7 @@ impl<'a> Importer<'a> {
             watermark: None,
             title_page: false,
             equations_left: false,
+            footnote_numbering: None,
             columns: 1,
             columnsep: None,
             default_gutter: 10.0 * PT,
@@ -2515,6 +2530,17 @@ impl<'a> Importer<'a> {
             "thechapter" | "thesection" | "thesubsection" | "thesubsubsection" => {
                 self.numbered.push((target.trim_start_matches("the").to_string(), body.to_string()));
             }
+            "thefootnote" => {
+                let symbol = match body {
+                    b if b.contains("\\fnsymbol") => "*",
+                    b if b.contains("\\alph") => "a",
+                    b if b.contains("\\Alph") => "A",
+                    b if b.contains("\\roman") => "i",
+                    b if b.contains("\\Roman") => "I",
+                    _ => "1",
+                };
+                self.footnote_numbering = Some(symbol.into());
+            }
             "@seccntformat" | "autodot" => self.numbering_dot = body.contains('.'),
             "labelenumi" | "labelenumii" | "labelenumiii" | "labelenumiv" => {
                 let body = unbrace(body);
@@ -3132,6 +3158,7 @@ impl<'a> Importer<'a> {
             title_page: self.title_page,
             equation_numbers_left: self.equations_left,
             list_numbering,
+            footnote_numbering: self.footnote_numbering.clone().unwrap_or_else(|| "1".into()),
             header: self.header,
             footer,
             heading_above: markers.heading_above.unwrap_or(defaults.heading_above),
@@ -3353,6 +3380,7 @@ mod tests {
                 size: 9.0,
                 latex_class: Some(LatexClass { name: "scrartcl".into(), ..LatexClass::default() }),
                 equation_numbers_left: true,
+                footnote_numbering: "*".into(),
                 ..Layout::default()
             },
             Layout {

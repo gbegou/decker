@@ -193,6 +193,10 @@ pub struct Layout {
     /// `1)a)i)`, `(1)(a)(i)`.
     #[serde(default = "list_numbering", skip_serializing_if = "is_default_list_numbering")]
     pub list_numbering: String,
+    /// How footnotes are numbered, as a Typst numbering symbol: `1` (the
+    /// default), `*` (*, †, ‡…), `a`, `A`, `i`, `I`.
+    #[serde(default = "footnote_numbering", skip_serializing_if = "is_default_footnote_numbering")]
+    pub footnote_numbering: String,
     /// The standard the PDF conforms to, as Typst names them: `a-2b` (for
     /// archives: PDF/A), `ua-1` (accessible: PDF/UA); empty for none.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -222,6 +226,14 @@ fn yes() -> bool {
 }
 fn heading_sizes() -> [f64; 3] {
     [14.0, 12.0, 11.0]
+}
+fn footnote_numbering() -> String {
+    "1".into()
+}
+// serde hands the field itself.
+#[allow(clippy::ptr_arg)]
+fn is_default_footnote_numbering(symbol: &String) -> bool {
+    matches!(symbol.trim(), "1" | "")
 }
 fn list_numbering() -> String {
     "1.".into()
@@ -286,6 +298,7 @@ impl Default for Layout {
             table_grid: false,
             equation_numbers_left: false,
             list_numbering: list_numbering(),
+            footnote_numbering: footnote_numbering(),
             pdf_standard: String::new(),
         }
     }

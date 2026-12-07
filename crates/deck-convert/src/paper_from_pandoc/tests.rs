@@ -371,6 +371,7 @@ fn the_layout_goes_to_pandoc_and_comes_back() {
     layout.watermark = "DRAFT".into();
     layout.heading_numbering = "I.A.1".into();
     layout.list_numbering = "(1)(a)(i)".into();
+    layout.footnote_numbering = "*".into();
     let (md, _) = markdown(&paper, &Sources::default());
     for part in [
         "fontsize: \"12pt\"",
@@ -389,6 +390,7 @@ fn the_layout_goes_to_pandoc_and_comes_back() {
     assert_eq!((back.size, back.columns, back.two_sided, back.equation_numbers_left), (12.0, 2, true, true));
     assert_eq!((back.margins.left, back.margins.right), (90.0, 60.0));
     assert_eq!(back.watermark, "DRAFT");
+    assert_eq!(back.footnote_numbering, "*");
     assert_eq!((back.heading_numbering.as_str(), back.list_numbering.as_str()), ("I.A.1", "(1)(a)(i)"));
     assert!(back.indent > 0.0);
     // pandoc writes it as LaTeX that pdfLaTeX compiles.

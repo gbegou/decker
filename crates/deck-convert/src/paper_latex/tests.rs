@@ -1244,6 +1244,7 @@ fn the_article_compiles_with_pdflatex() {
     paper.layout.table_grid = true;
     paper.layout.heading_numbering = "I.A.1.".into();
     paper.layout.list_numbering = "(1)(a)(i)".into();
+    paper.layout.footnote_numbering = "*".into();
     paper.layout.header =
         deck_core::paper::Running { left: "{title}".into(), right: "{page}".into(), ..Default::default() };
     export_latex(&paper, &dir, &sides).unwrap();
@@ -1647,4 +1648,22 @@ fn lists_start_at_their_numbers() {
     let tex = "\\documentclass{article}\\begin{document}\\begin{enumerate}[start=7]\\item Seven\\item Eight\\end{enumerate}\\end{document}";
     let back = crate::paper_from_latex::read_latex(tex, Path::new(".")).unwrap().paper;
     assert!(matches!(back.blocks[0].kind, BlockKind::ListItem { start: Some(7), .. }), "{:?}", back.blocks);
+}
+
+/// Footnotes numbered *, †…: `\fnsymbol` in LaTeX, read back; more notes
+/// than LaTeX has symbols, a warning.
+#[test]
+fn footnote_symbols_go_to_latex_and_come_back() {
+    let mut paper = deck_core::paper::markdown::from_markdown("Waves^[Deep.] and tanks^[Shallow.].\n").unwrap();
+    paper.layout.footnote_numbering = "*".into();
+    let (tex, warnings) = main_tex(&paper, &Sources::default());
+    assert!(tex.contains("\\renewcommand{\\thefootnote}{\\fnsymbol{footnote}}"), "{tex}");
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let back = crate::paper_from_latex::read_latex(&tex, std::path::Path::new("/nowhere")).unwrap().paper;
+    assert_eq!(back.layout.footnote_numbering, "*");
+    let many = "Text^[Note.] ".repeat(10);
+    let mut paper = deck_core::paper::markdown::from_markdown(&many).unwrap();
+    paper.layout.footnote_numbering = "*".into();
+    let warnings = main_tex(&paper, &Sources::default()).1;
+    assert!(warnings.iter().any(|w| w.contains("10 footnotes")), "{warnings:?}");
 }

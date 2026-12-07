@@ -914,6 +914,20 @@ class Writing(PaperTest):
         p.s.call("paper_export", {"kind": "typst", "path": str(self.dir / "typst")})
         self.assertIn('set enum(numbering: "(1)(a)(i)")', (self.dir / "typst" / "main.typ").read_text())
 
+    def test_footnotes_take_symbols(self):
+        p = self.p
+        p.button("Layout")
+        p.s.js("const t = document.querySelector('select[aria-label=\"Footnote numbering\"]');"
+               "t.value = '*'; t.dispatchEvent(new Event('change', { bubbles: true })); return true")
+        p.settle(1.5)
+        view = p.view()
+        self.assertEqual(view["layout"].get("footnote_numbering"), "*")
+        self.assertEqual(view["errors"], [])
+        p.chord(CTRL, "s")
+        self.assertIn('footnote_numbering = "*"', (self.dir / "paper.md").read_text())
+        p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
+        self.assertIn("\\fnsymbol{footnote}", (self.dir / "latex" / "main.tex").read_text())
+
     def test_a_watermark_crosses_every_page(self):
         p = self.p
         p.button("Layout")
