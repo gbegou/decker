@@ -296,9 +296,6 @@ fn rules(l: &Layout) -> Vec<String> {
     // paragraphs are close to one another.
     out.push("show math.equation.where(block: true): set block(spacing: 1.2em)".into());
     out.push("show figure: set block(spacing: 1.4em)".into());
-    // A table longer than a page goes on over the next ones, its header
-    // repeated.
-    out.push("show figure.where(kind: table): set block(breakable: true)".into());
     if l.table_caption_above {
         out.push("show figure.where(kind: table): set figure.caption(position: top)".into());
     }

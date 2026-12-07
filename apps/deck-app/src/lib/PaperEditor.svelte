@@ -2004,11 +2004,12 @@
         </div>
       {/each}
       <h3>PDF</h3>
-      <label title="The standard the exported PDF conforms to: PDF/A, which archives and universities ask theses in, keeps the document readable for ever (fonts embedded, the date and metadata written)">Standard
+      <label title="The standard the exported PDF conforms to: PDF/A, which archives and universities ask theses in, keeps the document readable for ever (fonts embedded, the date and metadata written); PDF/UA, which public bodies ask for, lets screen readers read it out (pictures need their alternative text, formulas are read as typed)">Standard
         <select aria-label="PDF standard" value={l.pdf_standard ?? ""} onchange={(e) => setLayout({ pdf_standard: e.currentTarget.value })}>
           <option value="">None</option>
           <option value="a-2b">PDF/A-2b (archives)</option>
           <option value="a-3b">PDF/A-3b (archives, with files attached)</option>
+          <option value="ua-1">PDF/UA-1 (accessible: read out by screen readers)</option>
         </select>
       </label>
       <h3>Typst definitions</h3>

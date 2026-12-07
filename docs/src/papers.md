@@ -299,7 +299,11 @@ Nothing of a document is locked in decker. The file itself is Markdown you can r
 anywhere, and **File ▸ Export** writes:
 
 - a **PDF**, in PDF/A when the layout asks for it (*PDF* in the Layout tab): the standard
-  of archives, which universities ask theses in;
+  of archives, which universities ask theses in; or in PDF/UA, the accessible PDF public
+  bodies ask for, which screen readers read out: each formula is read as it is typed (its
+  source is its alternative text), each picture by its alternative text, which the export
+  asks for when one has none, as it asks for a title. The PDF's metadata carries the
+  document's title, authors and keywords;
 - a **LaTeX project** (see [LaTeX export](#latex-export)): `main.tex` with the class of the
   layout, the formulas translated, the bibliography and the figures;
 - a **Typst project**: `main.typ` and everything it reads (pictures, figures, bibliography,
@@ -697,10 +701,11 @@ written `landscape` among the attributes in `paper.md` (`{#tab:wide landscape}`)
 back from LaTeX (`landscape`, rotating's `sidewaystable` and `sidewaysfigure`), Word (a
 landscape section in an upright document) and Typst (`#page(flipped: true)[…]`).
 
-**Long tables.** A table longer than the page goes on over the next pages instead of
-being pushed whole to the next one: the PDF breaks it between rows. The LaTeX export writes a
-table of more than 30 rows, in a one-column layout, as a `longtable` (the longtable package),
-its header row repeated at the top of each page, its caption kept; shorter tables stay floats.
+**Long tables.** A table of more than 30 rows goes on over the pages instead of being
+pushed whole to the next one: the PDF breaks it between rows, its header row repeated at the
+top of each page; a shorter table moves whole to the next page when it does not fit. The
+LaTeX export writes such a table, in a one-column layout, as a `longtable` (the longtable
+package), its caption kept; shorter tables stay floats.
 The Word export marks the header row as one to repeat on each page. A `longtable` read from
 LaTeX comes back as one table: the head written again for the following pages and the feet
 are left out.
@@ -844,7 +849,7 @@ center = "{page} / {pages}"
 | `equations_by_section` | Equations numbered (2.1), (2.2)… within level 1 sections, (A.1) in the appendices: `\counterwithin{equation}{section}` in LaTeX (read back from a preamble, as `\numberwithin` is), the number as text in Word. **Equations numbered by section** in the Layout tab |
 | `figures_by_section` | Figures and tables numbered 2.1, 2.2… within level 1 sections (panels 2.1a, tables 2.I when they are Roman), as theses and reports number them: `\counterwithin{figure}{section}` in LaTeX, the number as text in Word captions and references, `chapters: true` for pandoc-crossref (which then numbers equations so too, and the export says so when they are not). **Figures and tables numbered by section** in the Layout tab |
 | `chapters` | Level 1 headings are chapters, as theses, reports and books have them: each starts a page, under *Chapter 1* (*Chapitre 1* in French…), and references to one say *Chapter 1*. Equations, figures and tables numbered by section are numbered by chapter. `\chapter` in LaTeX, with the `report` class for an article (a journal class without chapters keeps sections, with a warning); the *Heading 1* style starts a page in Word, numbered *Chapter 1*; `documentclass: report` for pandoc. **Level 1 headings are chapters** in the Layout tab |
-| `pdf_standard` | The standard the exported PDF conforms to, as Typst names them: `a-2b` or `a-3b` for PDF/A, which archives and universities ask theses in (the **Standard** of the Layout tab's *PDF*); the export says what stands in the way, if anything does |
+| `pdf_standard` | The standard the exported PDF conforms to, as Typst names them: `a-2b` or `a-3b` for PDF/A, which archives and universities ask theses in, `ua-1` for PDF/UA, the accessible PDF (the **Standard** of the Layout tab's *PDF*); the export says what stands in the way, if anything does |
 | `roman_front_matter` | The pages before the main matter are numbered i, ii, iii…, and the main matter, from the first numbered level 1 heading, 1, 2, 3… on a page of its own: `numbering: "i"` then `counter(page).update(1)` in Typst (read back from a template), `\pagenumbering` in LaTeX, a section numbered in lower roman numerals in Word. **Front matter numbered i, ii, iii** in the Layout tab |
 | `[layout.latex_class]` (`name`, `options`, `preamble`) | The LaTeX class the layout stands for |
 

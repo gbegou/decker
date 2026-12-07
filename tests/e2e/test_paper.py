@@ -853,6 +853,28 @@ class Writing(PaperTest):
         pdf = (self.dir / "archive.pdf").read_bytes()
         self.assertIn(b"pdfaid:part", pdf)
 
+    def test_an_accessible_pdf_wants_its_pictures_described(self):
+        p = self.p
+        p.button("Layout")
+        p.s.js("const s = document.querySelector('select[aria-label=\"PDF standard\"]'); s.value = 'ua-1';"
+               "s.dispatchEvent(new Event('change', { bubbles: true })); return true")
+        p.settle(1.0)
+        self.assertEqual(p.view()["layout"].get("pdf_standard"), "ua-1")
+        # The tank's drawing has no alternative text yet: the export says so.
+        failed = p.s.call("paper_export", {"kind": "pdf", "path": str(self.dir / "read.pdf")})
+        self.assertIn("fig:tank has no alternative text", str(failed))
+        figure = self.index("figure")
+        p.click_text(figure, 3)
+        p.settle(0.5)
+        p.button("Block")
+        p.settle(0.3)
+        p.s.js("const t = document.querySelector('textarea[aria-label=\"Alternative text\"]');"
+               "t.value = 'A long tank, a wavemaker at one end';"
+               "t.dispatchEvent(new Event('change', { bubbles: true })); return true")
+        p.settle(1.0)
+        p.s.call("paper_export", {"kind": "pdf", "path": str(self.dir / "read.pdf")})
+        self.assertIn(b"pdfuaid:part", (self.dir / "read.pdf").read_bytes())
+
     def test_a_paragraph_becomes_a_quotation(self):
         p = self.p
         para = self.index("paragraph", 1)

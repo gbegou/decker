@@ -298,3 +298,38 @@ fn references_to_pages_come_back_from_typst() {
     let back = read_typst(&main, &out).unwrap();
     assert_eq!(back.paper.blocks[0].text(), "See @tab:far, on @tab:far[page].");
 }
+
+/// The project of an accessible PDF gives its formulas their source as
+/// alternative text: they come back as the formulas they were.
+#[cfg(feature = "typst")]
+#[test]
+fn the_alternative_text_of_formulas_is_left_out() {
+    let (dir, out) = crate::paper_latex::tests::folders("typst-alt-maths");
+    let mut paper =
+        deck_core::paper::markdown::from_markdown("Some $x^2$ text.\n\n$$ e = m c^2 $$ {#eq:e}\n\n$$ a = b $$\n")
+            .unwrap();
+    paper.layout.pdf_standard = "ua-1".into();
+    deck_typst::Engine::for_deck(&dir).export_paper_project(&paper, &out).unwrap();
+    let source = std::fs::read_to_string(out.join("main.typ")).unwrap();
+    assert!(source.contains("alt: \"e = m c^2\""), "{source}");
+    let back = read_typst(&source, &out).unwrap();
+    assert!(!format!("{:?}", back.paper.layout).contains("alt:"), "{:?}", back.paper.layout);
+    let kinds: Vec<_> = back.paper.blocks.iter().map(|b| b.kind.clone()).collect();
+    assert_eq!(kinds, paper.blocks.iter().map(|b| b.kind.clone()).collect::<Vec<_>>());
+}
+
+/// A long table, which goes on over the pages in Typst, comes back as the
+/// table it was.
+#[cfg(feature = "typst")]
+#[test]
+fn a_long_table_comes_back() {
+    let (dir, out) = crate::paper_latex::tests::folders("typst-long-table");
+    let paper = crate::paper_latex::tests::long_table();
+    deck_typst::Engine::for_deck(&dir).export_paper_project(&paper, &out).unwrap();
+    let source = std::fs::read_to_string(out.join("main.typ")).unwrap();
+    assert!(source.contains("set block(breakable: true)"), "{source}");
+    let back = read_typst(&source, &out).unwrap();
+    let kinds: Vec<_> = back.paper.blocks.iter().map(|b| b.kind.clone()).collect();
+    assert_eq!(kinds, paper.blocks.iter().map(|b| b.kind.clone()).collect::<Vec<_>>());
+    assert!(!format!("{:?}", back.paper.layout).contains("breakable"));
+}

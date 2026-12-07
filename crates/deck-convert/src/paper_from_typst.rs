@@ -408,6 +408,9 @@ impl Reader {
             Expr::LetBinding(_) | Expr::ModuleImport(_) => self.definition(e),
             Expr::ModuleInclude(include) => self.include(include),
             Expr::FuncCall(call) => self.call(call, e),
+            // `#[#show figure: set block(breakable: true) #figure(…)]`: a long
+            // table, which goes on over the pages.
+            Expr::ContentBlock(b) if breakable_figure(b) => self.blocks(b.body()),
             // `#[#set math.equation(numbering: none); $ … $]`: an equation not numbered.
             Expr::ContentBlock(b) if unnumbered_equation(b).is_some() => {
                 let source = unnumbered_equation(b).unwrap_or_default();
@@ -1233,6 +1236,18 @@ impl Reader {
 
     /// A `set` or `show` rule: the layout's, or the title block's.
     fn rule(&mut self, e: Expr) {
+        // A long table's (see `breakable_figure`).
+        if is_breakable_rule(e) {
+            return;
+        }
+        // The alternative text of the next formula (an accessible PDF's): the
+        // formula's own source, written again on export.
+        if let Expr::SetRule(set) = e {
+            let (_, args) = arguments_of(set.args());
+            if src(set.target()).trim() == "math.equation" && args.len() == 1 && args[0].0 == "alt" {
+                return;
+            }
+        }
         if let Expr::ShowRule(show) = e {
             if show.selector().is_none() {
                 match show.transform() {
@@ -1466,6 +1481,20 @@ fn find_grid(e: Expr) -> Option<ast::FuncCall> {
     }
 }
 
+/// Whether `e` is `show figure: set block(breakable: true)`.
+fn is_breakable_rule(e: Expr) -> bool {
+    matches!(e, Expr::ShowRule(_))
+        && src(e).split_whitespace().collect::<String>() == "showfigure:setblock(breakable:true)"
+}
+
+/// Whether the block is `[#show figure: set block(breakable: true) #figure(…)]`,
+/// as decker writes a long table.
+fn breakable_figure(b: ast::ContentBlock) -> bool {
+    let mut exprs = b.body().exprs().filter(|e| !matches!(e, Expr::Space(_) | Expr::Parbreak(_)));
+    exprs.next().is_some_and(is_breakable_rule)
+        && exprs.next().is_some_and(|e| matches!(e, Expr::FuncCall(c) if src(c.callee()).trim() == "figure"))
+}
+
 /// The source of the one equation of `[#set math.equation(numbering: none); $ … $]`.
 fn unnumbered_equation(b: ast::ContentBlock) -> Option<String> {
     let mut equation = None;
@@ -1473,7 +1502,7 @@ fn unnumbered_equation(b: ast::ContentBlock) -> Option<String> {
     for e in b.body().exprs() {
         match e {
             Expr::SetRule(set) if src(set.target()).trim() == "math.equation" => {
-                unnumbered = src(set.args()).split_whitespace().collect::<String>().contains("numbering:none")
+                unnumbered |= src(set.args()).split_whitespace().collect::<String>().contains("numbering:none")
             }
             Expr::Equation(eq) if eq.block() && equation.is_none() => {
                 equation = Some(src(eq.body()).trim().to_string())

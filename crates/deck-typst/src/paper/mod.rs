@@ -64,6 +64,13 @@ const TEMPLATE_ARGUMENTS: [&str; 6] = ["title", "authors", "affiliations", "abst
 /// The label a figure's or a table's body carries in the typeset pages,
 /// so that its box is found there.
 const BODY_LABEL: &str = "dkb-";
+
+/// The rows from which a table goes on over the pages (as LaTeX's
+/// longtable in the LaTeX export).
+pub const LONG_TABLE: usize = 30;
+
+/// The rule that lets a long table go on over the pages.
+pub const BREAKABLE: &str = "#show figure: set block(breakable: true)";
 /// The label of the box a reference is in, followed by its block and its
 /// offset there: what a reference prints does not say where it comes from.
 const REF_LABEL: &str = "dkr-";
@@ -225,6 +232,8 @@ struct Writer<'a> {
     main_matter: Option<(u64, String)>,
     /// The paragraph styles the document's definitions define.
     styles: Vec<String>,
+    /// Formulas carry their source as their alternative text (PDF/UA).
+    alt_maths: bool,
 }
 
 impl<'a> Writer<'a> {
@@ -451,12 +460,22 @@ impl<'a> Writer<'a> {
 
     /// Writes an inline formula, between dollars.
     fn math(&mut self, formula: &str) {
+        self.alt(formula);
         self.out.push('$');
         let typst = crate::latex_names(formula);
         let piece = if typst == formula { Piece::Text { ascii: formula.is_ascii() } } else { Piece::Unit };
         self.piece(&typst, formula.chars().count(), piece);
         self.out.push('$');
         self.lead = 0;
+    }
+
+    /// The alternative text of the formula written next, its source, when
+    /// the PDF is to be accessible (screen readers read it out).
+    fn alt(&mut self, formula: &str) {
+        if self.alt_maths {
+            let text = formula.split_whitespace().collect::<Vec<_>>().join(" ");
+            self.out.push_str(&format!("#set math.equation(alt: {});", string(&text)));
+        }
     }
 
     /// Writes styled text: runs with their style, `$…$` as formulas.
@@ -677,6 +696,7 @@ impl<'a> Writer<'a> {
                 if !numbered {
                     self.out.push_str("#[#set math.equation(numbering: none); ");
                 }
+                self.alt(source);
                 self.begin(block.id);
                 self.out.push_str("$ ");
                 self.piece(source, source.chars().count(), Piece::Text { ascii: source.is_ascii() });
@@ -768,6 +788,12 @@ impl<'a> Writer<'a> {
                 // A merged cell does not cross the line under the header.
                 let spans: Vec<&deck_core::paper::Span> =
                     spans.iter().filter(|s| !*header || s.row > 0 || s.rows == 1).collect();
+                // A long table goes on over the next pages, its header
+                // repeated; a short one moves whole to the next page.
+                let long = rows.len() > LONG_TABLE;
+                if long {
+                    self.out.push_str(&format!("#[{BREAKABLE}\n"));
+                }
                 self.begin(block.id);
                 self.track = false;
                 let align = if align.is_empty() {
@@ -821,6 +847,9 @@ impl<'a> Writer<'a> {
                 }
                 self.out.push_str(&format!("table.hline())] <{BODY_LABEL}{}>]", block.id));
                 self.caption(block, caption, label);
+                if long {
+                    self.out.push_str("]\n\n");
+                }
                 let span = self.blocks.iter_mut().rev().find(|b| b.id == block.id);
                 if let Some(span) = span {
                     span.pieces = pieces.iter().skip(1).map(|p| p.0).collect();
@@ -1091,11 +1120,16 @@ fn build(
         raw,
         appendix_rules: layout::appendix_rules(&paper.layout, &paper.meta.language),
         styles: paper.paragraph_styles(),
+        alt_maths: paper.layout.pdf_standard.trim().to_ascii_lowercase().starts_with("ua"),
         main_matter: paper.main_matter_start().map(|i| (paper.blocks[i].id, layout::main_matter_rules(&paper.layout))),
     };
     let meta = &paper.meta;
     let authors: String = meta.authors.iter().map(|a| format!("{}, ", string(&a.name))).collect();
-    w.out.push_str(&format!("#set document(title: {}, author: ({authors}))\n", string(&meta.title)));
+    let keywords: String = meta.keywords.iter().map(|k| format!("{}, ", string(k))).collect();
+    w.out.push_str(&format!(
+        "#set document(title: {}, author: ({authors}), keywords: ({keywords}))\n",
+        string(&meta.title)
+    ));
     let language = meta.language.trim();
     if !language.is_empty() && language.chars().all(|c| c.is_ascii_alphabetic()) {
         w.out.push_str(&format!("#set text(lang: {})\n", string(&language.to_ascii_lowercase())));
@@ -2368,6 +2402,26 @@ impl Engine {
     pub fn paper_pdf(&self, paper: &Paper) -> Result<Vec<u8>, Error> {
         let mut session = self.inner.paper.lock().unwrap_or_else(|e| e.into_inner());
         let compiled = self.compile_paper(paper, &mut session)?;
+        if paper.layout.pdf_standard.trim().to_ascii_lowercase().starts_with("ua") {
+            if paper.meta.title.trim().is_empty() {
+                return Err(Error::Typst("an accessible PDF (PDF/UA) has a title: the document has none".into()));
+            }
+            // Pictures are described by the writer: say which is not.
+            let undescribed = paper.blocks.iter().find_map(|b| match &b.kind {
+                BlockKind::Figure { alt, caption, label, src, .. } if alt.trim().is_empty() => {
+                    let caption: String = caption.iter().map(|r| r.text.as_str()).collect();
+                    let named = [label.as_str(), caption.trim(), src.as_str()].into_iter().find(|t| !t.is_empty());
+                    let named = named.unwrap_or("a figure").to_string();
+                    Some(named)
+                }
+                _ => None,
+            });
+            if let Some(figure) = undescribed {
+                return Err(Error::Typst(format!(
+                    "an accessible PDF (PDF/UA) describes its pictures: {figure} has no alternative text (in the figure's panel)"
+                )));
+            }
+        }
         let options = typst_pdf::PdfOptions {
             standards: pdf_standards(&paper.layout.pdf_standard)?,
             // When it was made (PDF/A wants it).
@@ -2426,6 +2480,38 @@ mod tests {
     use super::*;
     use deck_core::paper::Layout;
     use deck_core::Paragraph;
+
+    /// An accessible PDF (PDF/UA): the formulas carry their source as
+    /// their alternative text, the document its title and keywords.
+    #[test]
+    fn an_accessible_pdf_reads_its_formulas_out() {
+        let engine = Engine::new();
+        let markdown = "# Intro\n\nSome $x^2$ text.\n\n$$ e = m c^2 $$ {#eq:e}\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nTable: T. {#tab:t}\n";
+        let mut paper = deck_core::paper::markdown::from_markdown(markdown).unwrap();
+        paper.meta.title = "Waves".into();
+        paper.meta.keywords = vec!["sea".into()];
+        let source = engine.paper_source(&paper);
+        assert!(source.contains("keywords: (\"sea\", )") && !source.contains("alt: \"x^2\""));
+        paper.layout.pdf_standard = "ua-1".into();
+        let source = engine.paper_source(&paper);
+        assert!(source.contains("#set math.equation(alt: \"x^2\");$"), "{source}");
+        assert!(source.contains("#set math.equation(alt: \"e = m c^2\")"), "{source}");
+        let pdf = engine.paper_pdf(&paper).unwrap_or_else(|e| panic!("{e}"));
+        assert!(String::from_utf8_lossy(&pdf).contains("pdfuaid:part>1"));
+        // A picture without a description is named.
+        paper.push(BlockKind::Figure {
+            src: "wave.png".into(),
+            caption: vec![Run::plain("A wave.")],
+            label: "fig:wave".into(),
+            width: None,
+            panels: vec![],
+            alt: String::new(),
+            landscape: false,
+        });
+        assert!(engine.paper_pdf(&paper).unwrap_err().to_string().contains("fig:wave has no alternative text"));
+        paper.meta.title.clear();
+        assert!(engine.paper_pdf(&paper).unwrap_err().to_string().contains("has a title"));
+    }
 
     /// The PDF conforms to the standard the layout names, or says why not.
     #[test]
@@ -2857,6 +2943,7 @@ mod tests {
             label: String::new(),
             landscape: false,
         });
+        assert!(engine.paper_source(&paper).contains(BREAKABLE));
         let pages = engine.typeset_paper(&paper).unwrap();
         assert_eq!(pages.errors, vec![]);
         assert!(pages.pages.len() >= 3, "{} pages", pages.pages.len());
@@ -3088,7 +3175,7 @@ mod tests {
         paper.push(BlockKind::Raw { typst: "#rect(width: 2cm, height: 1cm)".into(), latex: String::new() });
         let text = source(&paper);
         for expected in [
-            "#set document(title: \"A *title*\", author: ())",
+            "#set document(title: \"A *title*\", author: (), keywords: ())",
             "#let vb(x) = math.bold(x)\n",
             "[A \\*title\\*]",
             "#heading(level: 1)[Method] <sec:method>",
