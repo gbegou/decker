@@ -1705,6 +1705,7 @@ mod tests {
             alt: String::new(),
             landscape: false,
             wide: false,
+            crop: None,
         });
         paper.push(BlockKind::Table {
             align: vec![],
@@ -1960,6 +1961,7 @@ Table: Measured speeds. {#tab:speeds}
                 alt: String::new(),
                 landscape: false,
                 wide: false,
+                crop: None,
             });
         }
         paper.push(BlockKind::Figure {
@@ -1971,6 +1973,7 @@ Table: Measured speeds. {#tab:speeds}
             alt: String::new(),
             landscape: false,
             wide: false,
+            crop: None,
         });
         paper.push(BlockKind::Figure {
             src: " odd (name) [1] \\ $x$ {a}.png ".into(),
@@ -1981,6 +1984,7 @@ Table: Measured speeds. {#tab:speeds}
             alt: String::new(),
             landscape: false,
             wide: false,
+            crop: None,
         });
         for header in [true, false] {
             for (caption, label) in [(vec![], ""), (runs.clone(), ""), (vec![], "tab:a"), (runs.clone(), "tab:b")] {
@@ -2112,6 +2116,7 @@ Table: Measured speeds. {#tab:speeds}
                 alt: String::new(),
                 landscape: false,
                 wide: false,
+                crop: None,
             });
         }
         let cell = |t: &str| vec![Run::plain(t)];
@@ -2359,6 +2364,7 @@ Table: Measured speeds. {#tab:speeds}
                 alt: String::new(),
                 landscape: false,
                 wide: false,
+                crop: None,
             });
             paper.push(BlockKind::Table {
                 align: vec![],
@@ -2449,6 +2455,7 @@ Table: Measured speeds. {#tab:speeds}
                     alt: String::new(),
                     landscape: false,
                     wide: false,
+                    crop: None,
                 },
                 BlockKind::Figure {
                     src: String::new(),
@@ -2459,6 +2466,7 @@ Table: Measured speeds. {#tab:speeds}
                     alt: String::new(),
                     landscape: false,
                     wide: false,
+                    crop: None,
                 },
                 BlockKind::Table {
                     align: vec![],
@@ -2678,6 +2686,7 @@ $$\nnot closed";
                 alt: String::new(),
                 landscape: false,
                 wide: false,
+                crop: None,
             },
             BlockKind::Figure {
                 src: "assets/b.png".into(),
@@ -2688,6 +2697,7 @@ $$\nnot closed";
                 alt: String::new(),
                 landscape: false,
                 wide: false,
+                crop: None,
             },
             BlockKind::Table {
                 align: vec![Align::Left, Align::Right],

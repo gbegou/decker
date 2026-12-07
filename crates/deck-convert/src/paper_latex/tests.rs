@@ -114,6 +114,7 @@ pub(crate) fn everything(class: &str) -> Paper {
         alt: if label.is_empty() { String::new() } else { "A tank of water, 50% full & calm".into() },
         landscape: false,
         wide: false,
+        crop: None,
     };
     p.push(figure("assets/tank.png", "fig:tank"));
     p.push(figure("assets/plot.svg", ""));
@@ -137,6 +138,7 @@ pub(crate) fn everything(class: &str) -> Paper {
         alt: String::new(),
         landscape: false,
         wide: false,
+        crop: None,
     });
     p.paragraph("Panel @fig:calm of @fig:panels.");
     p.push(BlockKind::Table {
@@ -1750,5 +1752,8 @@ fn cropped_pictures_keep_their_crop() {
     assert!(pdf.starts_with(b"%PDF"));
     export_latex(&paper, &dir, &out).unwrap();
     let tex = std::fs::read_to_string(out.join("main.tex")).unwrap();
-    assert!(tex.contains("\\includegraphics[width=0.50\\linewidth,trim=28.35 5.67 0 3,clip]{assets/tank.png}"), "{tex}");
+    assert!(
+        tex.contains("\\includegraphics[width=0.50\\linewidth,trim=28.35 5.67 0 3,clip]{assets/tank.png}"),
+        "{tex}"
+    );
 }

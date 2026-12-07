@@ -1039,6 +1039,7 @@ impl Reader {
                     alt: String::new(),
                     landscape: false,
                     wide: false,
+                    crop: None,
                 });
                 return;
             }
@@ -1062,6 +1063,7 @@ impl Reader {
                     alt: String::new(),
                     landscape: false,
                     wide: false,
+                    crop: None,
                 }
             }),
             Some(Expr::FuncCall(c)) if callee(c) == "table" => self.table(c, caption),
@@ -1097,6 +1099,7 @@ impl Reader {
             alt,
             landscape: false,
             wide: false,
+            crop: None,
         })
     }
 

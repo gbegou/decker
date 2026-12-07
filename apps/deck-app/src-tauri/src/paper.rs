@@ -1303,6 +1303,7 @@ impl PaperState {
                         alt: String::new(),
                         landscape: false,
                         wide: false,
+                        crop: None,
                     },
                     other => return Err(format!("unknown block: {other}")),
                 };

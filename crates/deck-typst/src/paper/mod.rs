@@ -158,14 +158,16 @@ fn cropped_picture(src: &str, width: Option<&str>, alt: &str, crop: Option<[f64;
     let path = if is_drawing(src) { drawing_picture(&path) } else { path };
     let alt = if alt.trim().is_empty() { String::new() } else { format!(", alt: {}", string(alt.trim())) };
     if let Some([left, bottom, right, top]) = crop.filter(|c| c.iter().any(|v| *v != 0.0)) {
-        // The picture's own size, less what is cut, scaled to the width.
+        // The picture's own size, less what is cut, scaled to the width;
+        // moved by a negative padding (a picture moved by a transform in a
+        // clipped box is clipped where it was before it moved).
         let target = width.map_or("calc.min(w, size.width)".to_string(), |w| format!("{w} * size.width"));
         return format!(
             "#block(layout(size => {{ let full = measure(image({path})); \
              let (l, b, r, t) = ({left}pt, {bottom}pt, {right}pt, {top}pt); \
              let w = full.width - l - r; let h = full.height - t - b; let k = ({target}) / w; \
              box(width: w * k, height: h * k, clip: true, \
-             move(dx: -l * k, dy: -t * k, image({path}, width: full.width * k{alt}))) }}))",
+             pad(left: -l * k, top: -t * k, image({path}, width: full.width * k{alt}))) }}))",
             path = string(&path),
         );
     }
@@ -2602,6 +2604,7 @@ mod tests {
             alt: String::new(),
             landscape: false,
             wide: false,
+            crop: None,
         });
         assert!(engine.paper_pdf(&paper).unwrap_err().to_string().contains("fig:wave has no alternative text"));
         paper.meta.title.clear();
@@ -2804,6 +2807,7 @@ mod tests {
             alt: String::new(),
             landscape: false,
             wide: false,
+            crop: None,
         };
         let table = |label: &str| BlockKind::Table {
             rows: vec![vec![vec![Run::plain("x")]]],
@@ -3591,6 +3595,7 @@ mod tests {
             alt: String::new(),
             landscape: false,
             wide: false,
+            crop: None,
         });
         let panel = |src: &str, caption: &str, label: &str| deck_core::paper::Panel {
             src: src.into(),
@@ -3610,6 +3615,7 @@ mod tests {
             alt: String::new(),
             landscape: false,
             wide: false,
+            crop: None,
         });
         let shown = printed(&engine, &paper);
         assert!(shown.contains("See Figure 2a, Figure 2b and Figure 2."), "{shown}");
@@ -3655,6 +3661,7 @@ mod tests {
             alt: String::new(),
             landscape: false,
             wide: false,
+            crop: None,
         };
         paper.paragraph("See @fig:tank, @fig:plot and @fig:drawing.");
         let tank = paper.push(figure("assets/tank.svg", "The tank.", "fig:tank", Some(0.5)));
@@ -3941,6 +3948,7 @@ mod tests {
             alt: String::new(),
             landscape: false,
             wide: false,
+            crop: None,
         });
         paper.equation("speed = 1", "eq:c");
         paper.paragraph("See @fig:tank and @eq:c, as @doe says.");

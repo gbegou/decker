@@ -2908,7 +2908,7 @@ fn alt_text(description: &str) -> String {
 
 /// A cell of a table: its pictures (part, width, description), its text
 /// and its bookmarks.
-type CellParts = (Vec<(String, f64, String)>, Vec<Run>, Vec<String>);
+type CellParts = (Vec<(String, f64, String, [f64; 4])>, Vec<Run>, Vec<String>);
 
 /// Where the letter of a panel ends in its caption: after `(a)` or `a)`
 /// at its start or after a space.

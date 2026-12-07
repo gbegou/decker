@@ -1916,6 +1916,7 @@ mod panel_tests {
             alt: String::new(),
             landscape: false,
             wide: false,
+            crop: None,
         });
         assert!(p.add_panel(f, "assets/b.png"));
         let block = p.block(f).unwrap();
