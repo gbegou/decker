@@ -811,3 +811,13 @@ fn the_page_of_a_package_beside_the_document_is_read() {
     assert!((layout.height - layout.margins.top - layout.margins.bottom - 24.7 * cm).abs() < 1.0, "{layout:?}");
     assert!((layout.gutter - 0.6 * cm).abs() < 0.5, "{}", layout.gutter);
 }
+
+#[test]
+fn commands_of_journal_templates_are_understood() {
+    let import = body(
+        r"\section{About \texorpdfstring{$\alpha$}{alpha} waves}
+\onecolumngrid A\textdagger{} B \boldmath x\unboldmath \twocolumngrid",
+    );
+    assert!(import.warnings.iter().all(|w| !w.contains("not known")), "{:?}", import.warnings);
+    assert_eq!(written(&import.paper), "# About $alpha$ waves\n\nA† B x");
+}

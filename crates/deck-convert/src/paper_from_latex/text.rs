@@ -350,7 +350,7 @@ pub(super) fn expand(source: &str, macros: &[(String, u8, String)]) -> String {
 
 /// Commands that print nothing in the text, with their number of
 /// arguments.
-const SILENT: [(&str, usize); 76] = [
+const SILENT: [(&str, usize); 84] = [
     ("maketitle", 0),
     ("tableofcontents", 0),
     ("listoffigures", 0),
@@ -425,6 +425,14 @@ const SILENT: [(&str, usize); 76] = [
     ("phantom", 1),
     ("pdfbookmark", 2),
     ("qedhere", 0),
+    ("onecolumngrid", 0),
+    ("twocolumngrid", 0),
+    ("boldmath", 0),
+    ("unboldmath", 0),
+    ("flushbottom", 0),
+    ("raggedbottom", 0),
+    ("preprint", 1),
+    ("vskip", 0),
     ("IEEEpeerreviewmaketitle", 0),
     ("IEEEoverridecommandlockouts", 0),
 ];
@@ -515,7 +523,7 @@ const PLAIN: [&str; 22] = [
 ];
 
 /// Commands that print a character.
-const SIGNS: [(&str, &str); 54] = [
+const SIGNS: [(&str, &str); 59] = [
     ("LaTeX", "LaTeX"),
     ("TeX", "TeX"),
     ("ldots", "…"),
@@ -547,6 +555,11 @@ const SIGNS: [(&str, &str); 54] = [
     ("textendash", "–"),
     ("textemdash", "—"),
     ("textbullet", "•"),
+    ("textdagger", "†"),
+    ("textdaggerdbl", "‡"),
+    ("textsection", "§"),
+    ("textparagraph", "¶"),
+    ("textonehalf", "½"),
     ("ss", "ß"),
     ("o", "ø"),
     ("O", "Ø"),
@@ -1194,6 +1207,13 @@ impl Reader<'_> {
                 }
                 while text[s.at..].trim_start().starts_with('[') && s.optional().is_some() {}
                 let Some(inner) = s.group() else { return s.at };
+                self.inline_into(inner, b, it, out);
+                s.at
+            }
+            // hyperref: the text for the page, not the bookmark's.
+            "texorpdfstring" => {
+                let Some(inner) = s.group() else { return after };
+                let _ = s.group();
                 self.inline_into(inner, b, it, out);
                 s.at
             }
