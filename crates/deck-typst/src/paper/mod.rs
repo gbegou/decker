@@ -2492,7 +2492,19 @@ impl Engine {
             timestamp: now().map(typst_pdf::Timestamp::new_utc),
             ..Default::default()
         };
-        typst_pdf::pdf(&compiled.document, &options).map_err(|errors| Error::Typst(crate::describe(&errors)))
+        match typst_pdf::pdf(&compiled.document, &options) {
+            Ok(pdf) => Ok(pdf),
+            // Typst can fail on the tags of an accessible PDF where the
+            // document itself is sound: unless an accessible PDF (PDF/UA)
+            // was asked for, the PDF is written without its tags.
+            Err(errors)
+                if !paper.layout.pdf_standard.contains("ua") && crate::describe(&errors).contains("internal error") =>
+            {
+                let untagged = typst_pdf::PdfOptions { tagged: false, ..options };
+                typst_pdf::pdf(&compiled.document, &untagged).map_err(|errors| Error::Typst(crate::describe(&errors)))
+            }
+            Err(errors) => Err(Error::Typst(crate::describe(&errors))),
+        }
     }
 }
 

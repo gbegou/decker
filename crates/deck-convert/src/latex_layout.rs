@@ -3816,7 +3816,7 @@ mod tests {
         // geometry lays the page out when loaded: lengths set afterwards
         // change it.
         let (page, _) = import(
-            "\\documentclass{article}\\usepackage[margin=2cm]{geometry}\\setlength{\\textwidth}{100mm}",
+            "\\documentclass[a4paper]{article}\\usepackage[margin=2cm]{geometry}\\setlength{\\textwidth}{100mm}",
         );
         near("left", page.margins.left, 20.0 * MM, 0.01);
         near("right", page.margins.right, 90.0 * MM, 0.01);
