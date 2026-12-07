@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00016, kept for: \!.
+
+=== latex
+$M_i := \ket{\xi_i} \! \bra{\xi_i}$
+=== typst
+M_i : = lr(|xi_i chevron.r) lr(chevron.l xi_i |)

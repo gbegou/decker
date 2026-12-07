@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00015, kept for: \nleq.
+
+=== latex
+$\eta\nleq \pi(I)$
+=== typst
+eta lt.eq.not pi(I)

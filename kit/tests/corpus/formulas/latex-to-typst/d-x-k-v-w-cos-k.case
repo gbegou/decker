@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00011, kept for: \cos.
+
+=== latex
+$d_{x}(k) = v + w\cos k$
+=== typst
+d_x (k) = v + w cos k

@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00025, kept for: \geqslant.
+
+=== latex
+$||\hat{\beta} - \beta|| \geqslant \zeta$
+=== typst
+||hat(beta) - beta||gt.eq.slant zeta

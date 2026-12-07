@@ -1,0 +1,29 @@
+Page breaks are blocks.
+
+=== latex
+One.
+\clearpage
+\newpage
+Two \pagebreak three.
+\cleardoublepage
+Four.
+=== old-markdown
+One.
+
+```typst
+#pagebreak()
+```
+```latex
+\clearpage
+```
+
+Two three.
+
+```typst
+#pagebreak()
+```
+```latex
+\clearpage
+```
+
+Four.

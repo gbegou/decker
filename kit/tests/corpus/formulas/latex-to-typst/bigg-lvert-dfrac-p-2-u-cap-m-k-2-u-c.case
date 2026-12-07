@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00003, kept for: \bigg, \lvert, \rvert.
+
+=== latex
+$\bigg\lvert\dfrac{p_2(U)\cap M}{k_2(U)\cap M}\bigg\rvert=\bigg\lvert\dfrac{p_2(U)\cap N}{k_2(U)\cap N}\bigg\rvert$
+=== typst
+bar.v (p_2 (U) sect M)/(k_2 (U) sect M) bar.v = bar.v (p_2 (U) sect N)/(k_2 (U) sect N) bar.v

@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00025, kept for: \subseteq.
+
+=== latex
+$A^* \subseteq G$
+=== typst
+A^* subset.eq G

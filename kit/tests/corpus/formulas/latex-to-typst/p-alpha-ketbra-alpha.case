@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00011, kept for: \ketbra.
+
+=== latex
+$P_\alpha = \ketbra{\alpha}$
+=== typst
+P_alpha = lr(|alpha chevron.r)

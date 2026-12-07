@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00005, kept for: \notin.
+
+=== latex
+$t\notin \{i, i+1\}$
+=== typst
+t in.not {i, i + 1}

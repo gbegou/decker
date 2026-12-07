@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00008, kept for: \tfrac.
+
+=== latex
+$\tfrac{\hat{x}}{2}$
+=== typst
+hat(x)/2

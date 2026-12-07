@@ -1,0 +1,11 @@
+A formula of arXiv:2103.00025, kept for: the environment bmatrix.
+
+=== latex
+$$\mathbf{a} \otimes \mathbf{b} = \begin{bmatrix}
+ a_{1}b_{1} & a_{1}b_{2} & ... & a_{1}b_{q} \\ 
+a_{2}b_{1} & a_{2}b_{2} & ... & a_{2}b_{q}\\ 
+ ... & ... & ... & ...\\ 
+a_{p}b_{1} & a_{p}b_{2} & ... &a_{p}b_{q} 
+\end{bmatrix}$$
+=== typst
+upright(bold(a)) times.circle upright(bold(b)) = mat(delim: "[", a_1 b_1, a_1 b_2, . . ., a_1 b_q; a_2 b_1, a_2 b_2, . . ., a_2 b_q; . . ., . . ., . . ., . . .; a_p b_1, a_p b_2, . . ., a_p b_q)

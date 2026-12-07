@@ -1,0 +1,10 @@
+A formula of the old importer tests.
+
+=== latex
+\begin{align}
+  a &= b + c, \label{eq:a}\\
+  d &= e \nonumber
+\end{align}
+=== typst
+a & = b + c, \
+d & = e

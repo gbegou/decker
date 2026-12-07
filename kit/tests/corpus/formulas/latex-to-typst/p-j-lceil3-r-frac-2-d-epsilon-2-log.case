@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00025, kept for: \lceil, \rceil.
+
+=== latex
+$P_{j}=\lceil3 r^{\frac{2}{d}} \epsilon^{-2} [log (n/\delta_{1})]^{\frac{1}{d}}\rceil+1$
+=== typst
+P_j = ceil(3 r^2/d epsilon.alt^(- 2) [l o g(n \/delta_1)]^1/d) + 1

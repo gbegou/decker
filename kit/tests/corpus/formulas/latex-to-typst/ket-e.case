@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00022, kept for: \ket.
+
+=== latex
+$\ket{e}$
+=== typst
+lr(|e chevron.r)

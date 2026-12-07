@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00022, kept for: \mathtt.
+
+=== latex
+$\mathtt{R}$
+=== typst
+mono(R)

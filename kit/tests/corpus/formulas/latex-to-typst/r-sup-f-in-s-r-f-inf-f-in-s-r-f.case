@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00009, kept for: \inf, \sup.
+
+=== latex
+$R=\sup_{f\in S} R(f) - \inf_{f\in S} R(f)$
+=== typst
+R = sup_(f in S) R(f) - inf_(f in S) R(f)

@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00016, kept for: \textrm.
+
+=== latex
+$_\textrm{Jup}$
+=== typst
+""_upright("Jup")

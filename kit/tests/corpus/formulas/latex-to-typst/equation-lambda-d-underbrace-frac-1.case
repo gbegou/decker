@@ -1,0 +1,8 @@
+A formula of arXiv:2101.00018, kept for: \underbrace.
+
+=== latex
+\begin{equation}
+	\Lambda_d = \underbrace{\frac{1}{2d}\ln\sum_q w_q^2}_{\Lambda_d^\mathrm{dir}}+\underbrace{\frac{1}{2d}\ln\left(1+\frac{\sum_{q\neq q^\prime}w_q w_{q^\prime}}{\sum_q w_q^2}\right)}_{\Lambda_d^\mathrm{int}}\,.
+\end{equation}
+=== typst
+Lambda_d = underbrace(1/(2 d) ln sum_q w_q^2, Lambda_d^upright("dir")) + underbrace(1/(2 d) ln(1 + (sum_(q eq.not q^prime) w_q w_(q^prime))/(sum_q w_q^2)), Lambda_d^upright("int")) thin.

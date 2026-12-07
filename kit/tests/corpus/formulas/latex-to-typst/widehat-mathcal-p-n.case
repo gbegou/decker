@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00006, kept for: \widehat.
+
+=== latex
+$\widehat{\mathcal{P}}^n$
+=== typst
+hat(cal(P))^n

@@ -1,0 +1,11 @@
+A formula of arXiv:2101.00010, kept for: the environment split.
+
+=== latex
+\begin{equation}
+\begin{split}
+    &\mathcal{P}^{c} = \frac{1}{|D^{c}|} \sum_{i=0}^{|D^{c}|} M(\hat{P}_i, \hat{H}_i)_{\text{cor}}\\
+    
+\end{split}
+\end{equation}
+=== typst
+& cal(P)^c = 1/(|D^c |) sum_(i = 0)^|D^c | M(hat(P)_i, hat(H)_i)_"cor"

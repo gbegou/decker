@@ -1,0 +1,9 @@
+A formula of arXiv:2101.00010, kept for: \mathclap.
+
+=== latex
+\begin{align}
+    &&\Pr_{M}(\hat{P}_i, \hat{H}_i)_{\text{cor}} =  
+    \frac{1}{q}\sum_{\mathclap{(\hat{p}_j \in \hat{P}_i, \hat{h}_j \in \hat{H}_i)}}((M(\hat{p}_j, \hat{h}_j) = y_i) \rightarrow 1)
+    \end{align}
+=== typst
+&  & Pr_M (hat(P)_i, hat(H)_i)_"cor" = 1/q sum_(hat(p)_j in hat(P)_i, hat(h)_j in hat(H)_i) ((M(hat(p)_j, hat(h)_j) = y_i) arrow.r 1)

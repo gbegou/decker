@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00018, kept for: \gtrless.
+
+=== latex
+$\Delta_i\pm \omega \gtrless 0$
+=== typst
+Delta_i plus.minus omega gt.lt 0

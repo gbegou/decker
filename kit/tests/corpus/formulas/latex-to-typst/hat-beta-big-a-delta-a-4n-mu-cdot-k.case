@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00009, kept for: \big.
+
+=== latex
+$\hat{\beta}=\big(A'  \Delta^{-} A +4n\mu\cdot K^{(1)}\big)^-A'\Delta^{-}V$
+=== typst
+hat(beta) = (A' Delta^- A + 4 n mu dot.op K^(1))^- A' Delta^- V

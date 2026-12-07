@@ -1,0 +1,8 @@
+A formula of arXiv:2103.00008, kept for: the environment equation.
+
+=== latex
+\begin{equation}
+\nu = 0,
+\end{equation}
+=== typst
+nu = 0,

@@ -1,0 +1,8 @@
+A formula of arXiv:2101.00016, kept for: \tr.
+
+=== latex
+\begin{equation}
+\gamma (\sigma) :=  \tr \left( \rho_{out}^2 \right).
+\end{equation}
+=== typst
+gamma(sigma) : = tr(rho_(o u t)^2).

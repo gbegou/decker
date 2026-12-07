@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00016, kept for: \Xi.
+
+=== latex
+$\Xi = \{ \ket{\xi_1}, \dots\}$
+=== typst
+Xi = {lr(|xi_1 chevron.r), dots.h}

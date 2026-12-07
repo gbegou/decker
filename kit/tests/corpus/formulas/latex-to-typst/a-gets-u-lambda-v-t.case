@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00029, kept for: \gets.
+
+=== latex
+$A\gets U\Lambda V^T$
+=== typst
+A arrow.l U Lambda V^T

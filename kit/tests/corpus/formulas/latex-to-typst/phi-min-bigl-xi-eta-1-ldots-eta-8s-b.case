@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00025, kept for: \Bigl, \Bigr.
+
+=== latex
+$$ \Phi = \min\Bigl\{  \xi, \eta_1, \ldots, \eta_{8s} \Bigr\}$$
+=== typst
+Phi = min {xi, eta_1, dots.h, eta_(8 s)}

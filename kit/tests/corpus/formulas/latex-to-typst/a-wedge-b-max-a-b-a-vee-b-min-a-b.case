@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00019, kept for: \wedge.
+
+=== latex
+$a \wedge b = \max(a,b), \, a \vee b = \min(a,b)$
+=== typst
+a and b = max(a, b), thin a or b = min(a, b)

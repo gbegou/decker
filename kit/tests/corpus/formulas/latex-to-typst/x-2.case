@@ -1,0 +1,6 @@
+A formula of the old importer tests.
+
+=== latex
+$x^2$
+=== typst
+x^2

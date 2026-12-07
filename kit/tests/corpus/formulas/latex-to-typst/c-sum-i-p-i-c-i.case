@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00023, kept for: \sum.
+
+=== latex
+$C=\sum_i p_i C_i$
+=== typst
+C = sum_i p_i C_i

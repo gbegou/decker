@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00017, kept for: \lim.
+
+=== latex
+$c_{3/2} = \lim_{Q\rightarrow \infty} (M/Q^{3/2})$
+=== typst
+c_(3 \/2) = lim_(Q arrow.r infinity)(M \/Q^(3 \/2))

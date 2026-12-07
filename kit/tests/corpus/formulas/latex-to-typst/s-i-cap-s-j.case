@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00023, kept for: \cap.
+
+=== latex
+$S_i\cap S_j$
+=== typst
+S_i sect S_j

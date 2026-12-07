@@ -1,0 +1,8 @@
+A formula of arXiv:2103.00012, kept for: \Bigg.
+
+=== latex
+\begin{equation}
+\text{log M$_{BH}$} = \text{log}\Bigg\{\Bigg[ \frac{\text{FWHM(H$\beta$)}}{1000 \text{ km s}^{-1}}\Bigg]^2\Bigg[\frac{\lambda \text{F}_\lambda(5100)}{10^{44} \text{erg s$^{-1}$}} \Bigg]^{0.5}\Bigg\} + 6.91,
+ \end{equation}
+=== typst
+"log M"_(B H) = "log" {[("FWHM(H" beta ")")/(1000 " km s"^(- 1))]^2 [(lambda "F"_lambda (5100))/(10^44 "erg s"^(- 1))]^(0.5)} + 6.91,

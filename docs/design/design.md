@@ -85,6 +85,7 @@ kit/
     decker-history   versions of a folder with git: save, list, compare, share, merge
     decker-session   an open file: worker thread, undo, typesetting, checks, recovery
     decker-cli       the command line (`decker`)
+    decker-corpus    for tests only: reads the cases kept as files under tests/corpus
   apps/
     ui/              shared front end: shell, canvas, source editor, inspectors, commands, completion
     write/  stage/  talk/

@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00003, kept for: \cong.
+
+=== latex
+$G^\ast\cong (G_\pi)^\ast$
+=== typst
+G^ast.op tilde.equiv (G_pi)^ast.op

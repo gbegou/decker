@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00003, kept for: \rtimes.
+
+=== latex
+$H=C_q\rtimes\mathrm{Out}(C_q)$
+=== typst
+H = C_q times.r upright("Out")(C_q)

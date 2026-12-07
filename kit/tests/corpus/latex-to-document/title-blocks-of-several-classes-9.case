@@ -1,0 +1,9 @@
+Title blocks of several classes (class article).
+
+=== latex
+\documentclass{article}
+\title{T}
+\author{Ada Lovelace$^{1,*}$, Charles Babbage$^{2}$ and George Boole$^1$}
+\begin{document}\maketitle Text.\end{document}
+=== old-markdown
+Text.

@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00010, kept for: \choose.
+
+=== latex
+$(w-1)! \choose q$
+=== typst
+binom((w - 1)!, q)

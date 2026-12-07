@@ -1,0 +1,14 @@
+Theorems come back.
+
+=== latex
+\begin{theorem}
+One.
+
+Two.
+\end{theorem}
+=== old-markdown
+**Theorem.** One.
+
+Two.
+=== old-warnings
+theorems are paragraphs that start with their name: their numbers are not kept

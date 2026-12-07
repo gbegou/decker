@@ -1,0 +1,12 @@
+A formula of arXiv:2101.00013, kept for: the environment aligned.
+
+=== latex
+\begin{equation}
+\begin{aligned}
+P(v) = (1-f_{MW}) \times (fN(v|\mu,\sigma_1) + \\
+(1-f)N(\mu,\sigma_2)) + f_{MW}N(\mu_{MW},\sigma_{MW})
+\end{aligned}
+\end{equation}
+=== typst
+P(v) = (1 - f_(M W)) times\(f N(v|mu, sigma_1) + \
+(1 - f) N(mu, sigma_2)\) + f_(M W) N(mu_(M W), sigma_(M W))

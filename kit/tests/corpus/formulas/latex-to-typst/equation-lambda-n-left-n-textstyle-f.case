@@ -1,0 +1,9 @@
+A formula of arXiv:2101.00005, kept for: \textstyle.
+
+=== latex
+\begin{equation}
+\lambda_n=\left(n-{\textstyle\frac12}\right)^2\pi^2,  \qquad
+\psi_n=\sqrt2\,\sin \!\left(n-{\textstyle\frac12}\right)\!\pi x.
+\end{equation}
+=== typst
+lambda_n = (n - 1/2)^2 pi^2, wide psi_n = sqrt(2) thin sin(n - 1/2) pi x.

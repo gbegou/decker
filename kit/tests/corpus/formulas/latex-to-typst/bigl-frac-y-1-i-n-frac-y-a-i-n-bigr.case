@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00025, kept for: \bigl, \bigr.
+
+=== latex
+$\bigl(\frac{Y_1(i)}{n},...,\frac{Y_a(i)}{n}\bigr) \in \mathcal{D}$
+=== typst
+((Y_1 (i))/n, . . .,(Y_a (i))/n) in cal(D)

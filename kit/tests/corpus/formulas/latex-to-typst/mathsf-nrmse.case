@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00004, kept for: \mathsf.
+
+=== latex
+$\mathsf{nrmse}$
+=== typst
+sans(n r m s e)

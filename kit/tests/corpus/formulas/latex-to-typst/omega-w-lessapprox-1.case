@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00018, kept for: \lessapprox.
+
+=== latex
+$\omega/W \lessapprox 1$
+=== typst
+omega \/W lt.approx 1

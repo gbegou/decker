@@ -1,0 +1,12 @@
+A formula of arXiv:2101.00012, kept for: \omega*.
+
+=== latex
+\begin{align*}
+x' &== y \\
+y' &== -\omega*\omega *(x-\mu * t)\\
+t'&==1
+\end{align*}
+=== typst
+x' & = = y \
+y' & = = - omega * omega *(x - mu * t) \
+t' & = = 1

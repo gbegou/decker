@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00006, kept for: \dots.
+
+=== latex
+$\gamma_2,\dots,\gamma_m$
+=== typst
+gamma_2, dots.h, gamma_m

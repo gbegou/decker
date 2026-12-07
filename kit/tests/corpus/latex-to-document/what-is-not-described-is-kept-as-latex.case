@@ -1,0 +1,55 @@
+What is not described is kept as latex.
+
+=== latex
+\documentclass{article}
+\usepackage{amsmath,tikz}
+\usepackage[margin=2cm]{geometry}
+\usetikzlibrary{arrows}
+\newtheorem{thm}{Theorem}
+\begin{document}
+\begin{tikzpicture}
+  \draw (0,0) -- (1,1);
+\end{tikzpicture}
+\begin{verbatim}
+x = 1
+\end{verbatim}
+\begin{thm}[Stokes]
+A statement.
+\end{thm}
+\begin{proof}
+Clear.
+\end{proof}
+\begin{center}
+Centred \unknowncommand{text}.
+\end{center}
+\appendix
+\section{More}
+\end{document}
+=== old-markdown
+```typst
+#block(width: 100%, inset: 8pt, radius: 2pt, stroke: 0.5pt + gray)[#text(fill: gray)[LaTeX: tikzpicture (kept for the LaTeX export)]]
+```
+```latex
+\begin{tikzpicture}
+  \draw (0,0) -- (1,1);
+\end{tikzpicture}
+```
+
+```text
+x = 1
+```
+
+::: {.theorem name=Stokes}
+A statement.
+:::
+
+::: {.proof}
+Clear.
+:::
+
+Centred text.
+
+# More {.appendix}
+=== old-warnings
+environment tikzpicture: kept as LaTeX for the export, with a note on the page
+command \unknowncommand is not known: it is left out, what it holds is kept as text

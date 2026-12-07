@@ -1,0 +1,8 @@
+A formula of arXiv:2101.00023, kept for: \qty.
+
+=== latex
+\begin{align}
+6\mathcal{F} = 6m_0 \phi^2+ 8\phi^3 - \frac{1}{2} \qty((2\phi + m_1)^3 + (2\phi - m_1)^3)  \ ,
+\end{align}
+=== typst
+6 cal(F) = 6 m_0 phi.alt^2 + 8 phi.alt^3 - 1/2((2 phi.alt + m_1)^3 + (2 phi.alt - m_1)^3),

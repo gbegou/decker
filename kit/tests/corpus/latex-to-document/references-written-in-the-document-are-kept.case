@@ -1,0 +1,12 @@
+References written in the document are kept.
+
+=== latex
+As shown \cite{knuth}.
+\begin{thebibliography}{9}
+\bibitem{knuth} D. Knuth, \emph{The \TeX book}, 1984.
+\bibitem[Lamport(1994)]{lamport} L. Lamport, \LaTeX, 1994.
+\end{thebibliography}
+=== old-markdown
+As shown @knuth.
+=== old-warnings
+the references written in the document (thebibliography) are kept as they are printed, in typst/references.bib: their authors, titles and years are not told apart

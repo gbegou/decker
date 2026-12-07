@@ -1,0 +1,11 @@
+A formula of arXiv:2101.00010, kept for: \mathrlap.
+
+=== latex
+\begin{align} 
+    
+    &&\Omega_x = \frac{1}{\mid D_{test}\mid} \sum_{\mathrlap{(p_i, h_i)\in D_{test}}} ((\Pr_{M}(\hat{P}_i, \hat{H}_i)_{\text{cor}} 
+    > x) \rightarrow 1).
+    
+    \end{align}
+=== typst
+&  & Omega_x = 1/(divides D_(t e s t) divides) sum_((p_i, h_i) in D_(t e s t))((Pr_M (hat(P)_i, hat(H)_i)_"cor" > x) arrow.r 1).

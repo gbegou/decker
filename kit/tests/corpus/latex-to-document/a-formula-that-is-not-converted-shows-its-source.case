@@ -1,0 +1,10 @@
+A formula that is not converted shows its source.
+
+=== latex
+\begin{equation} a \unknowncommandzz{b} \end{equation} Then $x \gg 1$ for \$5.
+=== old-markdown
+$$ "a \\unknowncommandzz{b}" $$
+
+Then $x gt.double 1$ for $dollar$5.
+=== old-warnings
+a formula is not converted and shows its LaTeX source (unknown names, neither Typst's nor notations: unknowncommandzz): a \unknowncommandzz{b}

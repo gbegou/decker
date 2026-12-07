@@ -1,0 +1,23 @@
+Sections paragraphs and styles.
+
+=== latex
+\section{Introduction}\label{sec:intro}
+Waves carry \textbf{energy} and \emph{momentum}~--- see
+the next line, which is the same paragraph. 50\% of it, at 3~m\,s$^{-1}$.
+
+A second one, with ``quotes'', Poincar\'e, Schr\"odinger, na\"{\i}ve, gar\c{c}on and \v{S}koda.
+\subsection*{Not numbered}
+{\bf Bold} and {\it italic} declarations, \LaTeX{} and a footnote\footnote{With $x^2$ in it.}.
+\paragraph{A run-in title} starts this paragraph.
+=== old-markdown
+# Introduction {#sec:intro}
+
+Waves carry **energy** and *momentum* — see the next line, which is the same paragraph. 50% of it, at 3 m s$""^(- 1)$.
+
+A second one, with “quotes”, Poincaré, Schrödinger, naïve, garçon and Škoda.
+
+## Not numbered {-}
+
+**Bold** and *italic* declarations, LaTeX and a footnote^[With $x^2$ in it.].
+
+**A run-in title** starts this paragraph.

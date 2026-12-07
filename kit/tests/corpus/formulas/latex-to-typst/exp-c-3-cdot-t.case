@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00025, kept for: \exp.
+
+=== latex
+$\exp(-c_3 \cdot t)$
+=== typst
+exp(- c_3 dot.op t)

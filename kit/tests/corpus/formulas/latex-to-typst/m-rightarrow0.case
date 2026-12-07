@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00023, kept for: \rightarrow.
+
+=== latex
+$m\rightarrow0$
+=== typst
+m arrow.r 0

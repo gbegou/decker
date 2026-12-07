@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00015, kept for: \vert.
+
+=== latex
+$\langle\,\vert\,\rangle$
+=== typst
+chevron.l thin bar.v thin chevron.r

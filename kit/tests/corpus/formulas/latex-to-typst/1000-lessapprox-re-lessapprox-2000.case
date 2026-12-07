@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00023, kept for: \lessapprox.
+
+=== latex
+$1000 \lessapprox Re \lessapprox 2000$
+=== typst
+1000 lt.approx R e lt.approx 2000

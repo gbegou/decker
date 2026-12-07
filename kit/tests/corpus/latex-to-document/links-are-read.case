@@ -1,0 +1,6 @@
+Links are read.
+
+=== latex
+See \href{https://x.org/a\#b\_c}{the \emph{guide}}, \url{https://y.org/p} and \url{ftp://z.org/f}, \href{run.pdf}{a file}, \href{mailto:a@b.org}{mail}.
+=== old-markdown
+See [the guide](https://x.org/a#b_c), https://y.org/p and [ftp://z.org/f](ftp://z.org/f), a file, [mail](mailto:a@b.org).

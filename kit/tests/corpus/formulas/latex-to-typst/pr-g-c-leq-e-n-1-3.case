@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00025, kept for: \Pr.
+
+=== latex
+$\Pr(G^c) \leq e^{-n^{1/3}}$
+=== typst
+Pr(G^c) lt.eq e^(- n^(1 \/3))

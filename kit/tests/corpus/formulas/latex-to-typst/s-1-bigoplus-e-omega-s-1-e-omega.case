@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00003, kept for: \bigoplus.
+
+=== latex
+$S^1=\bigoplus_{(E,\omega)}S^1_{E,\omega}$
+=== typst
+S^1 = plus.circle.big_(E, omega) S_(E, omega)^1

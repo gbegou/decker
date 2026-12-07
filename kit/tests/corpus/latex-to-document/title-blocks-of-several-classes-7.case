@@ -1,0 +1,12 @@
+Title blocks of several classes (class epl2).
+
+=== latex
+\documentclass{epl2}
+\title{T}
+\author{Ada Lovelace\inst{2} \and Charles Babbage\inst{1}}
+\institute{\inst{1} Cambridge \\ \inst{2} Analytical Society, London}
+\begin{document}\maketitle Text.\end{document}
+=== old-markdown
+Text.
+=== old-warnings
+layout: The class epl2 is not known here: its look is read from its options and its preamble as if it were article, and the LaTeX export uses the class itself.

@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00023, kept for: \textsf.
+
+=== latex
+$\textsf{F}=(n_1,n_2,B_m)$
+=== typst
+sans(F) = (n_1, n_2, B_m)

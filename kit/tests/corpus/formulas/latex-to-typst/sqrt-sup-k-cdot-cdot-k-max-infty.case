@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00025, kept for: \sup.
+
+=== latex
+$\sqrt{\sup K(\cdot, \cdot) }= K_{max} < \infty$
+=== typst
+sqrt(sup K(dot.op comma dot.op)) = K_(m a x) < infinity

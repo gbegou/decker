@@ -1,0 +1,9 @@
+A formula of arXiv:2101.00023, kept for: \qty.
+
+=== latex
+\begin{align}
+\mathcal{E}
+= \frac{1}{\epsilon_1 \epsilon_2} \qty(\mathcal{F} + \epsilon_+^2 (\phi_1 + \phi_2)) \ .
+\end{align}
+=== typst
+cal(E) = 1/(epsilon.alt_1 epsilon.alt_2)(cal(F) + epsilon.alt_+^2 (phi.alt_1 + phi.alt_2)).

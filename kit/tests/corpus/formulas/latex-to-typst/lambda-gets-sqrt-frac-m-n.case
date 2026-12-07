@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00029, kept for: \gets.
+
+=== latex
+$\lambda\gets \sqrt{\frac{m}{n}}$
+=== typst
+lambda arrow.l sqrt(m/n)

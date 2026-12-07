@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00009, kept for: \int.
+
+=== latex
+$\theta_0=\int g_0(x)d\mu(x)$
+=== typst
+theta_0 = integral g_0 (x) d mu(x)

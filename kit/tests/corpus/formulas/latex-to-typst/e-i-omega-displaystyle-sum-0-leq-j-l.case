@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00003, kept for: \displaystyle.
+
+=== latex
+$e_i^\omega=\displaystyle{\sum_{0\leq j\leq q-1}}s^{C_q,C_q}_{\Delta(C_q,i),j}\omega^{i^{-1}j}.$
+=== typst
+e_i^omega = sum_(0 lt.eq j lt.eq q - 1) s_(Delta(C_q, i), j)^(C_q, C_q) omega^(i^(- 1) j).

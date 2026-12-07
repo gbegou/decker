@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00019, kept for: \sqrt.
+
+=== latex
+$\sqrt{L}$
+=== typst
+sqrt(L)

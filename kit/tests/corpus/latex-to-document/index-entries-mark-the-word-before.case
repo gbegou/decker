@@ -1,0 +1,15 @@
+Index entries mark the word before.
+
+=== latex
+Deep waves\index{waves} and the \emph{tide}\index{tide!spring} rise.
+
+\printindex
+=== old-markdown
+Deep [waves]{index} and the *[tide]{index="tide, spring"}* rise.
+
+```typst
+#decker-index()
+```
+```latex
+\printindex
+```

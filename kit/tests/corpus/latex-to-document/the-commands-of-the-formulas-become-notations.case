@@ -1,0 +1,25 @@
+The commands of the formulas become notations.
+
+=== latex
+\documentclass{article}
+\newcommand{\Rey}{\mathit{Re}}
+\newcommand{\bu}{\boldsymbol{u}}
+\newcommand{\pd}[2]{\frac{\partial #1}{\partial #2}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\eg}{e.g.\ }
+\newcommand{\be}{\begin{equation}}
+\newcommand{\ee}{\end{equation}}
+\newcommand{\unused}{\alpha}
+\newacronym{dns}{DNS}{direct numerical simulation}
+\begin{document}
+A flow, \eg a jet, at $\Rey = 10^4$ in $\R^3$, by \gls{dns}.
+\be
+  \pd{\bu}{t} = 0
+\ee
+\end{document}
+=== old-markdown
+A flow, e.g. a jet, at $Rey = 10^4$ in $RR^3$, by @dns.
+
+$$ pd(bu, t) = 0 $$
+=== old-warnings
+3 commands of the formulas are now notations (Notations ▸ Manage notations…): their descriptions are to write

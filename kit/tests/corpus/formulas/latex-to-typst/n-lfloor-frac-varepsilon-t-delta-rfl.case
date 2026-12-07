@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00019, kept for: \lfloor, \rfloor.
+
+=== latex
+$N = \lfloor \frac{\varepsilon t}{\Delta} \rfloor$
+=== typst
+N = floor((epsilon t)/Delta)

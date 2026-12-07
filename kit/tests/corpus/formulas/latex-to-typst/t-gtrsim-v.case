@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00014, kept for: \gtrsim.
+
+=== latex
+$T\gtrsim V$
+=== typst
+T gt.tilde V

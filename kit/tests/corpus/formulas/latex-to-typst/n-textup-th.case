@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00019, kept for: \textup.
+
+=== latex
+$n^{\textup{th}}$
+=== typst
+n^"th"

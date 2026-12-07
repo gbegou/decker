@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00019, kept for: \check.
+
+=== latex
+$\check{Y}^k_t$
+=== typst
+caron(Y)_t^k

@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00023, kept for: \otimes.
+
+=== latex
+$\otimes_a \mathfrak{h}_a$
+=== typst
+times.circle_a frak(h)_a

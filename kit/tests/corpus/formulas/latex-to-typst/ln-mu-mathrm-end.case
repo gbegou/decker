@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00021, kept for: \ln.
+
+=== latex
+$\ln\mu_{\mathrm{end}}$
+=== typst
+ln mu_upright("end")

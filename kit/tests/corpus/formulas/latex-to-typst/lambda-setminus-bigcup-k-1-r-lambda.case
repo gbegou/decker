@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00019, kept for: \bigcup.
+
+=== latex
+$\Lambda \setminus \bigcup_{k=1}^r \Lambda_k$
+=== typst
+Lambda without union.big_(k = 1)^r Lambda_k

@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00025, kept for: \Bigl, \Bigr.
+
+=== latex
+$\dot{\eta}_j = \frac{\gamma_{j-1}}{\gamma_j} \cdot \Bigl( \eta_{j-1} - \eta_j\Bigr)$
+=== typst
+dot(eta)_j = gamma_(j - 1)/gamma_j dot.op (eta_(j - 1) - eta_j)

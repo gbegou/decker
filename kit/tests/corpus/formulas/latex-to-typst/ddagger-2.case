@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00014, kept for: \ddagger.
+
+=== latex
+$^\ddagger$
+=== typst
+""^dagger.double

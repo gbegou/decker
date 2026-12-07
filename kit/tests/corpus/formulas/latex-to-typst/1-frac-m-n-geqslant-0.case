@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00029, kept for: \geqslant.
+
+=== latex
+$1-\frac{m}{n}\geqslant 0$
+=== typst
+1 - m/n gt.eq.slant 0

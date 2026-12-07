@@ -1,0 +1,23 @@
+Title blocks of several classes (class article).
+
+=== latex
+\documentclass{article}
+\usepackage[french]{babel}
+\title{Waves in a \emph{stratified} fluid\thanks{Funded.}}
+\author[1]{Ada Lovelace}
+\author[1,2]{Charles Babbage\thanks{Corresponding author: \email{charles@example.org}}}
+\affil[1]{Analytical Society, London}
+\affil[2]{Cambridge}
+\date{March 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We study waves at $k = 1$.
+
+Two paragraphs.
+\end{abstract}
+\keywords{waves, stratification; mixing}
+Text.
+\end{document}
+=== old-markdown
+Text.

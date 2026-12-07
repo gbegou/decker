@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00019, kept for: \bigcup.
+
+=== latex
+$J = \bigcup_k I_k$
+=== typst
+J = union.big_k I_k

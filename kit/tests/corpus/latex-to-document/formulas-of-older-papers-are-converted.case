@@ -1,0 +1,13 @@
+Formulas of older papers are converted.
+
+=== latex
+\documentclass{article}
+\newcommand{\ldot}[2]{\langle #1, #2\rangle}
+\begin{document}
+Sets $T=\{\alpha:\mbox{$\alpha$ is valid}\}$, $q\in(0,1]$, $\frac12\hat S$, $\textbf{y}\in{\cal R}$,
+$\check\theta\circ g$, $\sqrt{\sup_f \ldot{a}{f}}$, ${n \choose k}$, $\mathop{\rm sup}_x\big(x\big)$.
+\end{document}
+=== old-markdown
+Sets $T = {alpha : alpha " is valid"}$, $q in\(0, 1\]$, $1/2 hat(S)$, $upright(bold(y)) in cal(R)$, $caron(theta) compose g$, $sqrt(sup_f ldot(a, f))$, $binom(n, k)$, $op("sup")_x (x)$.
+=== old-warnings
+1 command of the formulas is now notation (Notations ▸ Manage notations…): its description is to write

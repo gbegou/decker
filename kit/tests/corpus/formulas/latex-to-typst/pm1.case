@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00008, kept for: \pm.
+
+=== latex
+$\pm1$
+=== typst
+plus.minus 1

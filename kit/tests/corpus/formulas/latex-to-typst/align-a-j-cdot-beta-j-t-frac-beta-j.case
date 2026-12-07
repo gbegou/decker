@@ -1,0 +1,12 @@
+A formula of arXiv:2101.00025, kept for: \implies.
+
+=== latex
+\begin{align}
+
+
+a_j \cdot \beta_j(t) & = \frac{\beta_j(t)}{4} \leq \Lambda_{2}(t)
+
+\implies \beta_j(t) \leq 4 \cdot \exp\Bigl(-\frac{t-T_1}{8s}\Bigr)
+\end{align}
+=== typst
+a_j dot.op beta_j (t) & = (beta_j (t))/4 lt.eq Lambda_2 (t) arrow.r.double.long beta_j (t) lt.eq 4 dot.op exp(-(t - T_1)/(8 s))

@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00023, kept for: \nabla.
+
+=== latex
+$\nabla \cdot T$
+=== typst
+gradient dot.op T

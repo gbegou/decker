@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00030, kept for: \abs.
+
+=== latex
+$k=\abs{\vec{k}}$
+=== typst
+k = lr(|arrow(k)|)

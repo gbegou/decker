@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00014, kept for: \left, \right.
+
+=== latex
+$-\left|J\right|$
+=== typst
+-lr(|J|)

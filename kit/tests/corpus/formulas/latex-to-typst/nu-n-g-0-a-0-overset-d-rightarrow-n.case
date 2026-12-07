@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00009, kept for: \overset.
+
+=== latex
+$\nu_n(g_0,a_0) \overset{d}{\rightarrow}N(0,\sigma^2)$
+=== typst
+nu_n (g_0, a_0) op(arrow.r, limits: true)^d N(0, sigma^2)

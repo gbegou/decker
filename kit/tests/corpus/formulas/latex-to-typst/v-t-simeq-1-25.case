@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00008, kept for: \simeq.
+
+=== latex
+$V/t \simeq 1.25$
+=== typst
+V \/t tilde.eq 1.25

@@ -1,0 +1,8 @@
+A formula of arXiv:2101.00028, kept for: \longrightarrow.
+
+=== latex
+\begin{align}
+    \frac{dR}{d\bar U}=\frac{dR}{d\tau}\frac{d\tau}{d\bar{U}}\sim\frac{\dot{R}}{\sqrt{1+\dot{R}^2}-\bar{c}\dot{R}},\longrightarrow R\sim -\frac{\xi U}{\sqrt{1+\xi^2}+\bar{c}\xi}+C_0,
+\end{align}
+=== typst
+(d R)/(d macron(U)) = (d R)/(d tau)(d tau)/(d macron(U)) tilde.op dot(R)/(sqrt(1 + dot(R)^2) - macron(c) dot(R)), arrow.r.long R tilde.op -(xi U)/(sqrt(1 + xi^2) + macron(c) xi) + C_0,

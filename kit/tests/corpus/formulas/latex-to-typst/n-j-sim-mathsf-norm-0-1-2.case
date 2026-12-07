@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00029, kept for: \mathsf.
+
+=== latex
+$N_j\sim\mathsf{Norm}(0,1/2)$
+=== typst
+N_j tilde.op sans(N o r m)(0, 1 \/2)

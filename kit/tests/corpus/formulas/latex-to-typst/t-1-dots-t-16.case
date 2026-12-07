@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00016, kept for: \dots.
+
+=== latex
+$t_1, \dots, t_{16}$
+=== typst
+t_1, dots.h, t_16

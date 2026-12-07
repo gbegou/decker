@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00010, kept for: \tiny.
+
+=== latex
+$\tiny\pm 0.064$
+=== typst
+plus.minus 0.064

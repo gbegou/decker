@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00005, kept for: \backslash.
+
+=== latex
+$\mathcal{I}_t=\{[k]\backslash [t]\mid k=t,t+1,\ldots,T\}$
+=== typst
+cal(I)_t = {[k] backslash [t] divides k = t, t + 1, dots.h, T}

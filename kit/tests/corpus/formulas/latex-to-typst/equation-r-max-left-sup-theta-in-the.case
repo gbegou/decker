@@ -1,0 +1,8 @@
+A formula of arXiv:2101.00009, kept for: \inf.
+
+=== latex
+\begin{equation*}
+    R_* := \max\left\{ \sup_{\theta\in \Theta} R_{\min}(\theta) - \inf_{\theta\in \Theta} R_{\min}(\theta), \sup_{w\in W} R_{\max}(w)-\inf_{w\in W} R_{\max}(w)\right\}.
+\end{equation*}
+=== typst
+R_* : = max {sup_(theta in Theta) R_min (theta) - inf_(theta in Theta) R_min (theta), sup_(w in W) R_max (w) - inf_(w in W) R_max (w)} .

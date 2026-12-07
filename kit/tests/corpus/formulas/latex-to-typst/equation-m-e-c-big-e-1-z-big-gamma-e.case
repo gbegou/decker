@@ -1,0 +1,8 @@
+A formula of arXiv:2103.00012, kept for: \Big.
+
+=== latex
+\begin{equation}
+M(E) = C\Big(E(1+z)\Big)^{-\Gamma}e^{-\eta_{H}\sigma(E(1+z))}
+\end{equation}
+=== typst
+M(E) = C(E(1 + z))^(- Gamma) e^(- eta_H sigma(E(1 + z)))

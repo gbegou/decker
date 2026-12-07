@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00005, kept for: \textsf.
+
+=== latex
+$\textsf{AOCR-THR}(\pi,\mathcal{I})$
+=== typst
+sans("AOCR-THR")(pi, cal(I))

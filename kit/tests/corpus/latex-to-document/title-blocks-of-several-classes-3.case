@@ -1,0 +1,17 @@
+Title blocks of several classes (class jfm).
+
+=== latex
+\documentclass{jfm}
+\title{T}
+\author{Ada Lovelace\aff{1}\corresp{\email{ada\_l@example.org}}, George Boole\aff{2}
+  \and Charles Babbage\aff{1,2}}
+\affiliation{\aff{1}Analytical Society, London, UK \and \aff{2}Cambridge, UK}
+\begin{document}\maketitle
+\begin{abstract}A.\end{abstract}
+\noindent\textbf{Keywords:} waves, mixing.
+
+Text.\end{document}
+=== old-markdown
+Text.
+=== old-warnings
+layout: The look of the class jfm is approximate here (page, margins, columns, size): the LaTeX export uses the class itself.

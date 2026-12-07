@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00028, kept for: \rangle.
+
+=== latex
+$|0\rangle_{\rm M}$
+=== typst
+|0 chevron.r_upright(M)

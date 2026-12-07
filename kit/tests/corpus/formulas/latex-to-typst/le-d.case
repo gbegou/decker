@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00019, kept for: \le.
+
+=== latex
+$\le d$
+=== typst
+lt.eq d

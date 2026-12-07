@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00029, kept for: \Pr.
+
+=== latex
+$\delta = \Pr[E(x)>\epsilon]$
+=== typst
+delta = Pr [E(x) > epsilon.alt]

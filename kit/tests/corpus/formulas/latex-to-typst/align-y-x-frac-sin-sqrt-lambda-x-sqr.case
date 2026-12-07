@@ -1,0 +1,9 @@
+A formula of arXiv:2101.00005, kept for: \cosh, \sinh.
+
+=== latex
+\begin{align}
+y(x)=\frac{\sin \sqrt{\lambda}\,x}{\sqrt{\lambda}\,\cos\sqrt\lambda} \qquad\mbox{or}\qquad
+y(x)=\frac{\sinh \sqrt{-\lambda}\,x}{\sqrt{-\lambda}\,\cosh\sqrt{-\lambda}}.
+\end{align}
+=== typst
+y(x) = (sin sqrt(lambda) thin x)/(sqrt(lambda) thin cos sqrt(lambda)) wide "or" wide y(x) = (sinh sqrt(- lambda) thin x)/(sqrt(- lambda) thin cosh sqrt(- lambda)).

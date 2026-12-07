@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00025, kept for: \Upsilon.
+
+=== latex
+$\Upsilon_i = \textbf{1}_{\{\mbox{i-th clock ring is uninformed}\}}$
+=== typst
+Upsilon_i = upright(bold(1))_{"i-th clock ring is uninformed"}

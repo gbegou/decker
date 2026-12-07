@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00016, kept for: \cos.
+
+=== latex
+$\hat{n}=(-\sin\theta,0,\cos\theta)$
+=== typst
+hat(n) = (- sin theta, 0, cos theta)

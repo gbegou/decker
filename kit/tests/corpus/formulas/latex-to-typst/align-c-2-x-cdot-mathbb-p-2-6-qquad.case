@@ -1,0 +1,8 @@
+A formula of arXiv:2101.00023, kept for: \qquad.
+
+=== latex
+\begin{align}
+	c_2(X)\cdot \mathbb{P}^2 = -6, \qquad c_2(X)\cdot \mathbb{F}_n^{b} = -4+2b \, .
+\end{align}
+=== typst
+c_2 (X) dot.op PP^2 = - 6, wide c_2 (X) dot.op FF_n^b = - 4 + 2 b thin.

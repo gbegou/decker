@@ -1,0 +1,20 @@
+Subfigures are panels.
+
+=== latex
+\begin{figure}
+\centering
+\subfloat[Calm.\label{fig:calm}]{\includegraphics{a}}
+\subfloat[Storm.]{\includegraphics{b}}
+\caption{Both.}
+\label{fig:both}
+\end{figure}
+=== old-markdown
+::: {.subfigures #fig:both}
+![Calm.](assets/a){#fig:calm}
+![Storm.](assets/b)
+
+Both.
+:::
+=== old-warnings
+picture a: the file is not found: its figure is empty
+picture b: the file is not found: its figure is empty

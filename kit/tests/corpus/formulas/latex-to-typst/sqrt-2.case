@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00020, kept for: \sqrt.
+
+=== latex
+$\sqrt{2}$
+=== typst
+sqrt(2)

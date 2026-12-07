@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00015, kept for: \sum.
+
+=== latex
+$p:=1-\sum_jp_j<1$
+=== typst
+p : = 1 - sum_j p_j < 1

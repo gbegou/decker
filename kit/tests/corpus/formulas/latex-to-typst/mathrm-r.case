@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00013, kept for: \mathrm.
+
+=== latex
+$\mathrm{R}$
+=== typst
+upright(R)

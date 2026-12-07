@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00015, kept for: \nicefrac.
+
+=== latex
+$\eta^{\nicefrac{-1}{2}}$
+=== typst
+eta^(- 1 \/2)

@@ -1,0 +1,6 @@
+A formula of the old importer tests.
+
+=== latex
+$q\in(0,1]$
+=== typst
+q in\(0, 1\]

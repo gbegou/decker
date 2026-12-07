@@ -1,0 +1,8 @@
+A formula of arXiv:2101.00028, kept for: \oint.
+
+=== latex
+\begin{align}
+     \Delta_\pm=A \oint_\gamma  \frac{dx}{x^{7/2}}\exp \left[-i\left(-\frac{2 \Lambda \mu^{\frac{3}{2}}}{\sqrt{x}}\pm\frac{3\Omega' \mu}{2}\log |x|\right)\right],
+\end{align}
+=== typst
+Delta_plus.minus = A integral.cont_gamma (d x)/x^(7 \/2) exp [- i(-(2 Lambda mu^3/2)/sqrt(x) plus.minus (3 Omega' mu)/2 log|x|)],

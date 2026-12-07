@@ -1,0 +1,8 @@
+A formula of arXiv:2103.00003, kept for: the environment align*.
+
+=== latex
+\begin{align*}
+\mathbb{K}B^A(F,G)=\mathbb{K}\otimes B^A(F,G)
+\end{align*}
+=== typst
+KK B^A (F, G) = KK times.circle B^A (F, G)

@@ -1,0 +1,8 @@
+A formula of arXiv:2101.00029, kept for: \triangleq.
+
+=== latex
+\begin{align}
+    F(w_1,\ldots,w_n)\triangleq\mathbf{Var}\left[\sum_{k=1}^{n}w_k Z_k\right]
+\end{align}
+=== typst
+F(w_1, dots.h, w_n) eq.delta upright(bold(V a r)) [sum_(k = 1)^n w_k Z_k ]

@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00019, kept for: \dfrac.
+
+=== latex
+$M^k := \dfrac{1}{2}(X^k+Y^k)$
+=== typst
+M^k : = 1/2(X^k + Y^k)

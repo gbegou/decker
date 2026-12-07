@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00005, kept for: \!.
+
+=== latex
+$\delta_k,k\in[t\!-\!1]$
+=== typst
+delta_k, k in [t - 1]

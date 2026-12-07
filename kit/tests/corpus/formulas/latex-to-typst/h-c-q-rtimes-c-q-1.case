@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00003, kept for: \rtimes.
+
+=== latex
+$H=C_q\rtimes C_{q-1}$
+=== typst
+H = C_q times.r C_(q - 1)

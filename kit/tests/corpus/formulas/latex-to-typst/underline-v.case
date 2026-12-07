@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00019, kept for: \underline.
+
+=== latex
+$\underline{v}$
+=== typst
+underline(v)

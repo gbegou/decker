@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00017, kept for: \gg.
+
+=== latex
+$\gg 1$
+=== typst
+gt.double 1

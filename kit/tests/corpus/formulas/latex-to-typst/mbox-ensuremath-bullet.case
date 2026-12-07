@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00005, kept for: \ensuremath, \mbox.
+
+=== latex
+$\mbox{\ensuremath{\bullet}}$
+=== typst
+"{\bullet}"

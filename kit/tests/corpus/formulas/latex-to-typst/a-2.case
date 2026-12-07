@@ -1,0 +1,6 @@
+A formula of the old importer tests.
+
+=== latex
+\(a^2\)
+=== typst
+a^2

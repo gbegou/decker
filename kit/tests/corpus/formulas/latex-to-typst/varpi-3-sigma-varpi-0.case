@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00013, kept for: \varpi.
+
+=== latex
+$\varpi - 3\sigma_{\varpi}>0$
+=== typst
+pi.alt - 3 sigma_pi.alt > 0

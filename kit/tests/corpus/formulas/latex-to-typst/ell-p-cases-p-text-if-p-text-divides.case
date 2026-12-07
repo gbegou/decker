@@ -1,0 +1,9 @@
+A formula of arXiv:2103.00003, kept for: the environment cases.
+
+=== latex
+$$\ell(p)=\begin{cases}
+    p, & \text{if } p\,\text{divides}\, |G|_\pi\\
+   1, & \text{otherwise }
+  \end{cases}.$$
+=== typst
+ell(p) = cases(p"," & "if " p thin "divides" thin|G|_pi, 1"," & "otherwise ").

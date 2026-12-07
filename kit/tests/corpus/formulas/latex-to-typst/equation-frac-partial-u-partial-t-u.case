@@ -1,0 +1,8 @@
+A formula of the old importer tests.
+
+=== latex
+\begin{equation}
+  \frac{\partial u}{\partial t} + u \cdot \nabla u = -\frac{1}{\rho}\nabla p \label{eq:ns}
+\end{equation}
+=== typst
+(diff u)/(diff t) + u dot.op gradient u = - 1/rho gradient p

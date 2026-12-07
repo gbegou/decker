@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00018, kept for: \lim.
+
+=== latex
+$\lim_{d\to\infty}\ln(N_q^\mathrm{eff})/2d =c$
+=== typst
+lim_(d arrow.r infinity) ln(N_q^upright("eff")) \/2 d = c

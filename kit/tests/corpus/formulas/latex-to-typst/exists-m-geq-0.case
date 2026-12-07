@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00009, kept for: \exists.
+
+=== latex
+$\exists M\geq 0$
+=== typst
+exists M gt.eq 0

@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00014, kept for: \lesssim.
+
+=== latex
+$T\lesssim V$
+=== typst
+T lt.tilde V

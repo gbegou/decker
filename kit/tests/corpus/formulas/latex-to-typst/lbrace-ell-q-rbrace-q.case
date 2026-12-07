@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00003, kept for: \lbrace, \rbrace.
+
+=== latex
+$\lbrace \ell (q)\rbrace_q$
+=== typst
+brace.l ell(q) brace.r_q

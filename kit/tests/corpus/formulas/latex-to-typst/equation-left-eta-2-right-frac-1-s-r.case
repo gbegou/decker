@@ -1,0 +1,9 @@
+A formula of arXiv:2101.00015, kept for: the environment pmatrix.
+
+=== latex
+\begin{equation}
+    \left[\eta_2\right] = \frac{1}{s+r\sin\phi}\begin{pmatrix}
+    s & -{\rm i}r\sin\phi \\{\rm i}r\sin\phi & s \end{pmatrix},
+\end{equation}
+=== typst
+[eta_2 ] = 1/(s + r sin phi.alt) mat(s, -upright(i) r sin phi.alt; upright(i) r sin phi.alt, s),

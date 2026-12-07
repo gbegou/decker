@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00002, kept for: \allowbreak.
+
+=== latex
+$( \allowbreak \max(h_i)  \allowbreak - \min(h_i))$
+=== typst
+(max(h_i) - min(h_i))

@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00018, kept for: \braket.
+
+=== latex
+$\braket{\alpha,\beta}$
+=== typst
+lr(chevron.l alpha comma beta chevron.r)

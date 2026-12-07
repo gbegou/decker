@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00003, kept for: \supseteq.
+
+=== latex
+$K(k_2(U)\cap M)\cap(p_2(U)\cap M)\supseteq(p_2(U)\cap K)(k_2(U)\cap M)$
+=== typst
+K(k_2 (U) sect M) sect(p_2 (U) sect M) supset.eq (p_2 (U) sect K)(k_2 (U) sect M)

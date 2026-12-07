@@ -1,0 +1,6 @@
+A formula of the old importer tests.
+
+=== latex
+$\textbf{y}\in{\cal R}$
+=== typst
+upright(bold(y)) in cal(R)

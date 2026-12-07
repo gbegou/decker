@@ -1,0 +1,8 @@
+A formula of arXiv:2103.00005, kept for: the environment displaymath.
+
+=== latex
+\begin{displaymath}
+    d_t-v(\bm d^t)\leq \min\{\bar{\delta},d_t\}\text{, for all }\bm d\text{ and }t\in[T].
+  \end{displaymath}
+=== typst
+d_t - v(bold(d)^t) lt.eq min {macron(delta), d_t } ", for all " bold(d) " and " t in [T] .

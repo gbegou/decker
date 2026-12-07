@@ -1,0 +1,22 @@
+Lists keep their levels.
+
+=== latex
+\begin{itemize}
+  \item First, with $\alpha$.
+  \item Second:
+  \begin{enumerate}
+    \item nested one
+    \item nested two
+  \end{enumerate}
+  \item Third.
+\end{itemize}
+\begin{description}
+  \item[Term] its meaning.
+\end{description}
+=== old-markdown
+- First, with $alpha$.
+- Second:
+  1. nested one
+  2. nested two
+- Third.
+- **Term** its meaning.

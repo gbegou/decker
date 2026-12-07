@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00018, kept for: \braket.
+
+=== latex
+$\braket{\Lambda_d}$
+=== typst
+lr(chevron.l Lambda_d chevron.r)

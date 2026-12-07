@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00030, kept for: \vec.
+
+=== latex
+$\vec k$
+=== typst
+arrow(k)

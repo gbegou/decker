@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00011, kept for: \leftrightarrow.
+
+=== latex
+$v \leftrightarrow w$
+=== typst
+v arrow.l.r w

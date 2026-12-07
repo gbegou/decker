@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00009, kept for: \|.
+
+=== latex
+$\|\cdot\|$
+=== typst
+parallel dot.op parallel

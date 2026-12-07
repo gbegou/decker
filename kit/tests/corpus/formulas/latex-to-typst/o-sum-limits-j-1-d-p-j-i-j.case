@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00025, kept for: \limits.
+
+=== latex
+$O(\sum \limits_{j = 1}^{d} P_{j}I_{j})$
+=== typst
+O(sum_(j = 1)^d P_j I_j)

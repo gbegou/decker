@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00024, kept for: \det.
+
+=== latex
+$g=\det(g_{\mu\nu})$
+=== typst
+g = det(g_(mu nu))

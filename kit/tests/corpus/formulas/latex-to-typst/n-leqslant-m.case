@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00029, kept for: \leqslant.
+
+=== latex
+$n\leqslant m$
+=== typst
+n lt.eq.slant m

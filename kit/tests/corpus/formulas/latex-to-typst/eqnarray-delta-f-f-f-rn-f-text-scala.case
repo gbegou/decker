@@ -1,0 +1,10 @@
+A formula of arXiv:2101.00026, kept for: the environment eqnarray.
+
+=== latex
+\begin{eqnarray}
+&\Delta F = F-F_{RN}=F_{\text{scalar}}>0 \, , \\
+&\Delta G = G-F_{RN}=G_{\text{scalar}}>0\, .
+\end{eqnarray}
+=== typst
+& Delta F = F - F_(R N) = F_"scalar" > 0 thin, \
+ & Delta G = G - F_(R N) = G_"scalar" > 0 thin.

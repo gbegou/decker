@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00015, kept for: \operatorname.
+
+=== latex
+$\operatorname{lift}_\eta:\ket{\psi} \mapsto \rho_\eta$
+=== typst
+op("lift")_eta : lr(|psi chevron.r) arrow.r.bar rho_eta

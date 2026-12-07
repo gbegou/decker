@@ -1,0 +1,9 @@
+A formula of arXiv:2101.00023, kept for: \cr.
+
+=== latex
+\begin{align}
+	\Lambda_1 = &~\hat{Z}^{(N)}_1 + \hat{Z}^{(S)}_1 -\hat{Z}_1 -\big(p_1p_2+(p_1p_2)^{-1}\big)e^{-4\phi}\cr
+	&-\frac{(1+p_1)(1+p_2)(1+p_1^3p_2^3)}{p_1^2p_2^2}e^{-6\phi}+\mathcal{O}(e^{-8\phi}) \ .
+\end{align}
+=== typst
+Lambda_1 = & hat(Z)_1^(N) + hat(Z)_1^(S) - hat(Z)_1 -(p_1 p_2 + (p_1 p_2)^(- 1)) e^(- 4 phi.alt) \ & -((1 + p_1)(1 + p_2)(1 + p_1^3 p_2^3))/(p_1^2 p_2^2) e^(- 6 phi.alt) + cal(O)(e^(- 8 phi.alt)).

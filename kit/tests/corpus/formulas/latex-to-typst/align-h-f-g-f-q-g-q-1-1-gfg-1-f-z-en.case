@@ -1,0 +1,8 @@
+A formula of arXiv:2103.00003, kept for: the environment align*.
+
+=== latex
+\begin{align*}
+H=<f,g\,|\,f^q=g^{q-1}=1, gfg^{-1}=f^z>.
+\end{align*}
+=== typst
+H = < f, g thin|thin f^q = g^(q - 1) = 1, g f g^(- 1) = f^z > .

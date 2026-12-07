@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00016, kept for: \dim.
+
+=== latex
+$\dim \mathcal{H} = 4$
+=== typst
+dim cal(H) = 4

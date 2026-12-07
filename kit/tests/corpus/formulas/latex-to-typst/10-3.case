@@ -1,0 +1,6 @@
+A formula of the old importer tests.
+
+=== latex
+$10^3$
+=== typst
+10^3

@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00009, kept for: \overset.
+
+=== latex
+$\{\nu_n(g_1,a_1)-\nu_n(g_2,a_2)\} \overset{p}{\rightarrow}0$
+=== typst
+{nu_n (g_1, a_1) - nu_n (g_2, a_2)} op(arrow.r, limits: true)^p 0

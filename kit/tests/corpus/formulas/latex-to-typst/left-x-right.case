@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00003, kept for: \left, \right.
+
+=== latex
+$\left[ X\right]$
+=== typst
+[X]

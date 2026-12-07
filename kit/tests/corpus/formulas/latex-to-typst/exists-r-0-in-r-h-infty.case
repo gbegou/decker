@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00026, kept for: \exists.
+
+=== latex
+$\exists r_0\in(r_h,\infty)$
+=== typst
+exists r_0 in(r_h, infinity)

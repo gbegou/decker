@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00005, kept for: \bm.
+
+=== latex
+$\bm d$
+=== typst
+bold(d)

@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00015, kept for: \ker, \setminus.
+
+=== latex
+$\ket{\psi}\in\ker(\eta) \setminus \bm{0}$
+=== typst
+lr(|psi chevron.r) in ker(eta) without bold(0)

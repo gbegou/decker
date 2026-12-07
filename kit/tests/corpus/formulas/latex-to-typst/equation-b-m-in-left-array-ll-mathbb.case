@@ -1,0 +1,8 @@
+A formula of arXiv:2101.00023, kept for: the environment array.
+
+=== latex
+\begin{equation}
+B_m \in \left\{ \begin{array}{ll} \mathbb{Z} &\ {\rm for} \ SU(2)_0\  \\ \mathbb{Z}+1/2 & \ {\rm for} \ SU(2)_\pi \end{array}\right.\ .
+\end{equation}
+=== typst
+B_m in \{mat(delim: #none, ZZ, upright("for") S U(2)_0; ZZ + 1 \/2, upright("for") S U(2)_pi).

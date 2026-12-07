@@ -1,0 +1,9 @@
+Commands of journal templates are understood.
+
+=== latex
+\section{About \texorpdfstring{$\alpha$}{alpha} waves}
+\onecolumngrid A\textdagger{} B \boldmath x\unboldmath \twocolumngrid \ding{51}\rlap{y}\bgroup z\egroup
+=== old-markdown
+# About $alpha$ waves
+
+A† B x✓yz

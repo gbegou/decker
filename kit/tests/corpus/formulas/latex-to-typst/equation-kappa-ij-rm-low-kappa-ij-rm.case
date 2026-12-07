@@ -1,0 +1,8 @@
+A formula of arXiv:2101.00021, kept for: \bigl, \bigr.
+
+=== latex
+\begin{equation}
+    \kappa_{ij}^{\rm low} = \kappa_{ij}^{\rm high} + 2\, \bigl(Y_\nu^T\bigr)_{in} M_n^{-1} \bigl(Y_\nu\bigr)_{nj} \;,
+\end{equation}
+=== typst
+kappa_(i j)^upright("low") = kappa_(i j)^upright("high") + 2 thin(Y_nu^T)_(i n) M_n^(- 1)(Y_nu)_(n j);,

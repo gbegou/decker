@@ -1,0 +1,9 @@
+A formula of arXiv:2101.00023, kept for: \cr.
+
+=== latex
+\begin{align}
+j_l &\leq \frac{C^2\! +\! K_S \cdot C}{2} \!+\! 1 = \frac{d_1 d_2 \!-\! 2d_1^2 \!-\! d_2\!+\!2}{2} \, , \cr
+ j_r &\leq \frac{C^2 \!-\! K_S \cdot C}{2} = \frac{d_1 d_2 \!-\! 2d_1^2 \!+\! d_2}{2}\, ,
+\end{align}
+=== typst
+j_l & lt.eq (C^2 + K_S dot.op C)/2 + 1 = (d_1 d_2 - 2 d_1^2 - d_2 + 2)/2 thin, \ j_r & lt.eq (C^2 - K_S dot.op C)/2 = (d_1 d_2 - 2 d_1^2 + d_2)/2 thin,

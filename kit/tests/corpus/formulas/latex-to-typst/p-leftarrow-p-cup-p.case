@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00004, kept for: \cup, \leftarrow.
+
+=== latex
+$P\leftarrow P\cup p$
+=== typst
+P arrow.l P union p

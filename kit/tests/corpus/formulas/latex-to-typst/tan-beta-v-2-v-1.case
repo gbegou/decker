@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00021, kept for: \tan.
+
+=== latex
+$\tan\beta = v_2 / v_1$
+=== typst
+tan beta = v_2 \/v_1

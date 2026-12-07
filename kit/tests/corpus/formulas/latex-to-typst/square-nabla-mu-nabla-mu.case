@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00026, kept for: \square.
+
+=== latex
+$\square=\nabla^\mu \nabla_\mu$
+=== typst
+square = gradient^mu gradient_mu

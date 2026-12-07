@@ -1,0 +1,32 @@
+Equations are converted to typst.
+
+=== latex
+\begin{equation}
+  \frac{\partial u}{\partial t} + u \cdot \nabla u = -\frac{1}{\rho}\nabla p \label{eq:ns}
+\end{equation}
+\begin{align}
+  a &= b + c, \label{eq:a}\\
+  d &= e \nonumber
+\end{align}
+\[ E = mc^2 \]
+$$ x = 1 $$
+\begin{equation*}
+  u = \begin{cases} 1 & x > 0, \\ 0 & \text{otherwise} \end{cases}
+  \quad M = \begin{pmatrix} a & b \\ c & d \end{pmatrix}
+\end{equation*}
+Inline \(a^2\) and $\bm{u}$.
+=== old-markdown
+$$ (diff u)/(diff t) + u dot.op gradient u = - 1/rho gradient p $$ {#eq:ns}
+
+$$
+a & = b + c, \
+d & = e
+$$ {#eq:a}
+
+$$ E = m c^2 $$ {-}
+
+$$ x = 1 $$ {-}
+
+$$ u = cases(1 & x > 0",", 0 & "otherwise") quad M = mat(a, b; c, d) $$ {-}
+
+Inline $a^2$ and $bold(u)$.

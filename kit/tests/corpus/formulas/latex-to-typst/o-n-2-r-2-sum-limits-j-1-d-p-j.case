@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00025, kept for: \limits.
+
+=== latex
+$O(n^{2}r^{2}\sum \limits_{j = 1}^{d}P_{j})$
+=== typst
+O(n^2 r^2 sum_(j = 1)^d P_j)

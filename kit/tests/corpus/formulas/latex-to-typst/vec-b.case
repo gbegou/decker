@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00023, kept for: \vec.
+
+=== latex
+$\vec{B}$
+=== typst
+arrow(B)

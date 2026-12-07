@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00003, kept for: \mapsto.
+
+=== latex
+$\kappa: A/B\mapsto D/C$
+=== typst
+kappa : A \/B arrow.r.bar D \/C

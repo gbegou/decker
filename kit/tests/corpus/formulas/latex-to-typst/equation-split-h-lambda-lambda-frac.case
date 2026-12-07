@@ -1,0 +1,10 @@
+A formula of arXiv:2103.00008, kept for: the environment split.
+
+=== latex
+\begin{equation}
+\begin{split}
+H_{\lambda\lambda} = &\frac{8}{V'} \lambda^2 + \frac{1}{2\pi}\lambda^2\Big(\log(\frac{2\lambda^2}{M^2})-1\Big).
+\end{split}
+\end{equation}
+=== typst
+H_(lambda lambda) = & 8/V' lambda^2 + 1/(2 pi) lambda^2 (log((2 lambda^2)/M^2) - 1).

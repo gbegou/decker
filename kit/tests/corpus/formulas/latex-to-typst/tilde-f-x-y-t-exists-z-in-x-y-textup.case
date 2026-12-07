@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00019, kept for: \textup.
+
+=== latex
+$\tilde{F}(x,y,t) = \{\exists z \in [x,y] \ \textup{s.t.} \ F(x,z,t)\cap F(y,z,t)\}.$
+=== typst
+tilde(F)(x, y, t) = {exists z in [x, y] "s.t." F(x, z, t) sect F(y, z, t)} .

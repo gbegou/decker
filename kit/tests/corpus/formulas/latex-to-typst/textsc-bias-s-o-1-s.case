@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00009, kept for: \textsc.
+
+=== latex
+$\textsc{bias}(s)=o(1/s)$
+=== typst
+"bias"(s) = o(1 \/s)

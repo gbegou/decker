@@ -1,0 +1,17 @@
+Title blocks of several classes (class IEEEtran).
+
+=== latex
+\documentclass{IEEEtran}
+\title{T}
+\author{\IEEEauthorblockN{1\textsuperscript{st} Ada Lovelace}
+\IEEEauthorblockA{\textit{Analytical Society}\\
+ada@example.org\\
+London, UK}
+\and
+\IEEEauthorblockN{2\textsuperscript{nd} Charles Babbage}
+\IEEEauthorblockA{Cambridge, UK}}
+\begin{document}\maketitle Text.\end{document}
+=== old-markdown
+Text.
+=== old-warnings
+layout: The look of the class IEEEtran is approximate here (page, margins, columns, size): the LaTeX export uses the class itself.

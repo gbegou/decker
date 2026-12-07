@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00003, kept for: \sqcup.
+
+=== latex
+$\theta\sqcup \gamma$
+=== typst
+theta union.sq gamma

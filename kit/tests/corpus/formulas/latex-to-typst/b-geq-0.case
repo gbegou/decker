@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00009, kept for: \geq.
+
+=== latex
+$B\geq 0$
+=== typst
+B gt.eq 0

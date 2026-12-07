@@ -1,0 +1,21 @@
+Title blocks of several classes (class revtex4-2).
+
+=== latex
+\documentclass{revtex4-2}
+\begin{document}
+\title{T}
+\author{Ada Lovelace}
+\email{ada@example.org}
+\author{Charles Babbage}
+\affiliation{Analytical Society}
+\author{George Boole}
+\affiliation{Cork}
+\affiliation{Lincoln}
+\begin{abstract}A.\end{abstract}
+\maketitle
+Text.
+\end{document}
+=== old-markdown
+Text.
+=== old-warnings
+layout: The look of the class revtex4-2 is approximate here (page, margins, columns, size): the LaTeX export uses the class itself.

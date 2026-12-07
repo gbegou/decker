@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00025, kept for: \prod.
+
+=== latex
+$O(n^{2}\prod_{j = 1}^{d}I_{j})$
+=== typst
+O(n^2 product_(j = 1)^d I_j)

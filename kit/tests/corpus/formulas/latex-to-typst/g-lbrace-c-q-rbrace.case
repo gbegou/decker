@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00003, kept for: \lbrace, \rbrace.
+
+=== latex
+$G=\lbrace C_q\rbrace$
+=== typst
+G = brace.l C_q brace.r

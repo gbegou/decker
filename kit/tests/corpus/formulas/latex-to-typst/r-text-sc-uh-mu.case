@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00028, kept for: \sc.
+
+=== latex
+$r_{\text{\sc uh}}=\mu$
+=== typst
+r_"\sc uh" = mu

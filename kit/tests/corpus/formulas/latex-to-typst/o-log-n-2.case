@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00025, kept for: \log.
+
+=== latex
+$O(\log(n)$
+=== typst
+O\(log(n)

@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00030, kept for: \abs.
+
+=== latex
+$P=\abs{\vec{P}}$
+=== typst
+P = lr(|arrow(P)|)

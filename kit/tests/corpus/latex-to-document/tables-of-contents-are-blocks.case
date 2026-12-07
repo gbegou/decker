@@ -1,0 +1,32 @@
+Tables of contents are blocks.
+
+=== latex
+\tableofcontents
+\listoffigures\listoftables
+\section{Intro}
+Text.
+=== old-markdown
+```typst
+#outline()
+```
+```latex
+\tableofcontents
+```
+
+```typst
+#outline(title: [List of Figures], target: figure.where(kind: image))
+```
+```latex
+\listoffigures
+```
+
+```typst
+#outline(title: [List of Tables], target: figure.where(kind: table))
+```
+```latex
+\listoftables
+```
+
+# Intro
+
+Text.

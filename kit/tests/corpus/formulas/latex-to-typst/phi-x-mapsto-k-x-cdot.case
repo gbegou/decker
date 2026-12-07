@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00009, kept for: \mapsto.
+
+=== latex
+$\phi:x\mapsto k(x,\cdot)$
+=== typst
+phi.alt : x arrow.r.bar k(x, dot.op)

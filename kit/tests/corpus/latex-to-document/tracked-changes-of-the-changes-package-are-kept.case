@@ -1,0 +1,11 @@
+Tracked changes of the changes package are kept.
+
+=== latex
+\documentclass{article}
+\usepackage{changes}
+\definechangesauthor[name={Ana Ruiz}, color=blue]{AR}
+\begin{document}
+Deep \added[id=AR]{cold }\deleted{warm }water \replaced[id=AR]{rises}{falls}.
+\end{document}
+=== old-markdown
+Deep [cold ]{insertion author="Ana Ruiz"}[warm ]{deletion}water [falls]{deletion author="Ana Ruiz"}[rises]{insertion author="Ana Ruiz"}.

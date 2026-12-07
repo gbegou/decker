@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00003, kept for: \vert.
+
+=== latex
+$\vert E^\ast\vert =n_E $
+=== typst
+bar.v E^ast.op bar.v = n_E

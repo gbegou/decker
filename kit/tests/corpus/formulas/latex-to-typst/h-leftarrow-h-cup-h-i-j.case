@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00004, kept for: \cup.
+
+=== latex
+$H\leftarrow H\cup h_{i,j} $
+=== typst
+H arrow.l H union h_(i, j)

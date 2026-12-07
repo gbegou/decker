@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00025, kept for: \dot.
+
+=== latex
+$\dot{\alpha}$
+=== typst
+dot(alpha)

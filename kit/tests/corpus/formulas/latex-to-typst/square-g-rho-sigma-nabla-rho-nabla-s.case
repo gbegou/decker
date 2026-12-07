@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00024, kept for: \square.
+
+=== latex
+$\square= g^{\rho\sigma}\nabla_\rho \nabla_\sigma$
+=== typst
+square = g^(rho sigma) gradient_rho gradient_sigma

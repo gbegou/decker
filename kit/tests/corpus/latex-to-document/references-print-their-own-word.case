@@ -1,0 +1,11 @@
+References print their own word.
+
+=== latex
+\section{One}\label{sec:one}
+See Fig.~\ref{fig:tank}, Table \ref{tab:runs}, equation (\ref{eq:ns}), Eqs.~\eqref{eq:ns} and \eqref{eq:two},
+Section~\ref{sec:one}, (\ref{eq:ns}) and Fig.~\ref{fig:tank}a.
+Cited \cite{knuth1984,lamport1994}, \citep[see][p.~3]{knuth1984} and Smith\citet{lamport1994}.
+=== old-markdown
+# One {#sec:one}
+
+See @fig:tank, @tab:runs, @eq:ns, @eq:ns and @eq:two, @sec:one, (@eq:ns) and @fig:tank​a. Cited @knuth1984 @lamport1994, @knuth1984[p. 3] and Smith @lamport1994.

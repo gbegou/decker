@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00023, kept for: \bf.
+
+=== latex
+${\bf R}$
+=== typst
+upright(bold(R))

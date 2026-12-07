@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00025, kept for: \bigtriangledown.
+
+=== latex
+$\beta \leftarrow \beta - \mathbf{H}^{-1} \bigtriangledown$
+=== typst
+beta arrow.l beta - upright(bold(H))^(- 1) triangle.stroked.b

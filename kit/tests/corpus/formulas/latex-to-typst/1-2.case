@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00006, kept for: \,.
+
+=== latex
+$(1\,2)$
+=== typst
+(1 thin 2)

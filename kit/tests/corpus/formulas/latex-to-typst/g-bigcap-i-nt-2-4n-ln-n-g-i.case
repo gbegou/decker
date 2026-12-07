@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00025, kept for: \bigcap.
+
+=== latex
+$G = \bigcap_{i = nT_2}^{4n \ln{n}} G_i\,.$
+=== typst
+G = sect.big_(i = n T_2)^(4 n ln n) G_i thin.

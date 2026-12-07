@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00025, kept for: \bigcap.
+
+=== latex
+$A^* = \bigcap_{\ell =0}^{\ln(n)} A_{\ell }$
+=== typst
+A^* = sect.big_(ell = 0)^(ln(n)) A_ell

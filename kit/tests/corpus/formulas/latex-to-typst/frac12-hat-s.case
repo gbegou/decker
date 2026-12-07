@@ -1,0 +1,6 @@
+A formula of the old importer tests.
+
+=== latex
+$\frac12\hat S$
+=== typst
+1/2 hat(S)

@@ -1,0 +1,10 @@
+A formula of arXiv:2101.00025, kept for: \notag.
+
+=== latex
+\begin{align}
+{a}_j & =  {a}_1 \cdot 2^{1-j} = \frac{1}{s} \cdot 2^{1-j} \notag \\
+ {d} & = {a}_{8s} = \frac{1}{s} \cdot 2^{1-8s} \notag \\
+\end{align}
+=== typst
+a_j & = a_1 dot.op 2^(1 - j) = 1/s dot.op 2^(1 - j) \
+d & = a_(8 s) = 1/s dot.op 2^(1 - 8 s)

@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00026, kept for: \ll.
+
+=== latex
+$c\ll q$
+=== typst
+c lt.double q

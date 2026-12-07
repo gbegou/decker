@@ -1,0 +1,8 @@
+A formula of arXiv:2101.00023, kept for: \wedge.
+
+=== latex
+\begin{equation}
+	C_{IJK} = D_I\cdot D_J\cdot D_K \equiv \int_X D_I\wedge D_J\wedge D_K \ .
+\end{equation}
+=== typst
+C_(I J K) = D_I dot.op D_J dot.op D_K equiv integral_X D_I and D_J and D_K.

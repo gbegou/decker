@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00003, kept for: \cong.
+
+=== latex
+$E\cong q(V)$
+=== typst
+E tilde.equiv q(V)

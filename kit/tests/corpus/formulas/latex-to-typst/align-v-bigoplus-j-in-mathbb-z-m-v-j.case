@@ -1,0 +1,8 @@
+A formula of arXiv:2101.00023, kept for: \bigoplus.
+
+=== latex
+\begin{align}
+V = \bigoplus_{j \in \mathbb{Z}_m} V_j\ ,
+\end{align}
+=== typst
+V = plus.circle.big_(j in ZZ_m) V_j ,

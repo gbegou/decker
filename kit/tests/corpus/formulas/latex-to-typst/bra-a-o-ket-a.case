@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00022, kept for: \bra.
+
+=== latex
+$\bra{a}O\ket{a}$
+=== typst
+lr(chevron.l a|) O lr(|a chevron.r)

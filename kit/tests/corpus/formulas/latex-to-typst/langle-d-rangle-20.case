@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00002, kept for: \langle.
+
+=== latex
+$\langle d\rangle=20$
+=== typst
+chevron.l d chevron.r = 20

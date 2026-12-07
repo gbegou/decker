@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00023, kept for: \oplus.
+
+=== latex
+$\oplus {\bf R}_r$
+=== typst
+plus.circle upright(bold(R))_r

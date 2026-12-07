@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00014, kept for: \textrm.
+
+=== latex
+$L_\textrm{IR}$
+=== typst
+L_upright("IR")

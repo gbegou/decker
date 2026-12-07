@@ -1,0 +1,6 @@
+A formula of the old importer tests.
+
+=== latex
+$\check\theta\circ g$
+=== typst
+caron(theta) compose g

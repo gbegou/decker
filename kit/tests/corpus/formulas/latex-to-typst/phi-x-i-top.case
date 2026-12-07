@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00009, kept for: \top.
+
+=== latex
+$\phi(X_i)^{\top}$
+=== typst
+phi.alt (X_i)^top

@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00024, kept for: \mathrm.
+
+=== latex
+$\mathrm{K}$
+=== typst
+upright(K)

@@ -1,0 +1,12 @@
+A formula of arXiv:2101.00013, kept for: \footnotesize.
+
+=== latex
+\begin{equation}
+\begin{aligned}
+P(\mathrm{UFD}|D) = \\
+\text{\footnotesize $\frac{f(R) P(D|\mathrm{UFD})}{f(R) P(D|\mathrm{UFD}) + (1-f (R)) P(D|\mathrm{MW})}$} 
+\end{aligned}
+\end{equation}
+=== typst
+P(upright("UFD")|D) = \
+"  "(f(R) P(D| upright("UFD")))/(f(R) P(D| upright("UFD")) + (1 - f(R)) P(D| upright("MW")))

@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00023, kept for: \comm*.
+
+=== latex
+$ H_i = \alpha_i^\vee = \comm*{E_{\alpha_i}}{E_{-\alpha_i}} $
+=== typst
+H_i = alpha_i^or = [E_(alpha_i), E_(- alpha_i)]

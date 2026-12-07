@@ -1,0 +1,21 @@
+Tables and their captions.
+
+=== latex
+\begin{table}
+  \caption{Parameters of the runs.}\label{tab:runs}
+  \centering
+  \begin{tabular}{lcc}
+    \toprule
+    Run & \multicolumn{2}{c}{Values} \\
+    \midrule
+    A & 100 & 1.2 \\
+    B \& C & $10^3$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+=== old-markdown
+| Run   | Values |     |
+|-------|:------:|:---:|
+| A     | 100    | 1.2 |
+| B & C | $10^3$ |     |
+Table: Parameters of the runs. {#tab:runs span=B1:C1}

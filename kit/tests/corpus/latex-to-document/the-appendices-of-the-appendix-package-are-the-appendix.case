@@ -1,0 +1,17 @@
+The appendices of the appendix package are the appendix.
+
+=== latex
+\section{Main}
+Text.
+\begin{appendices}
+\section{Data}
+More.
+\end{appendices}
+=== old-markdown
+# Main
+
+Text.
+
+# Data {.appendix}
+
+More.

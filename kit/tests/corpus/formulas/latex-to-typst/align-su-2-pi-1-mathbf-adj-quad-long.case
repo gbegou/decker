@@ -1,0 +1,9 @@
+A formula of arXiv:2101.00023, kept for: \Longleftrightarrow.
+
+=== latex
+\begin{align}
+	SU(2)_\pi+ 1 \mathbf{Adj}\quad \Longleftrightarrow \quad
+	\text{local }\mathbb{P}^2+ 1 \mathbf{Adj} + 1\mathbf{F}.
+\end{align}
+=== typst
+S U(2)_pi + 1 upright(bold(A d j)) quad arrow.l.r.double.long quad	 "local " PP^2 + 1 upright(bold(A d j)) + 1 upright(bold(F)).

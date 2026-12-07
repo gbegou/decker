@@ -1,0 +1,7 @@
+A formula of arXiv:2103.00022, kept for: \Rightarrow.
+
+=== latex
+$x == y \Rightarrow f(x) ==
+f(y)$
+=== typst
+x = = y arrow.r.double f(x) = = f(y)

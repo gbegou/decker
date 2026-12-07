@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00003, kept for: \displaystyle.
+
+=== latex
+$\alpha_i^\omega=e_i^{\omega}-\dfrac{1}{\lambda}\displaystyle{\sum_{0\leq r,s\leq q-1}s^{C_q,C_q}_{C_q\times C_q,(r,s)}\omega^{s+ri^{-1}}}$
+=== typst
+alpha_i^omega = e_i^omega - 1/lambda sum_(0 lt.eq r, s lt.eq q - 1) s_(C_q times C_q,(r, s))^(C_q, C_q) omega^(s + r i^(- 1))

@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00024, kept for: \hbar.
+
+=== latex
+$c=\hbar=1$
+=== typst
+c = planck.reduce = 1

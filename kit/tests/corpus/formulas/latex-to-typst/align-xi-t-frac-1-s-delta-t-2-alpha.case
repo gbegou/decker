@@ -1,0 +1,8 @@
+A formula of arXiv:2101.00025, kept for: \iff.
+
+=== latex
+\begin{align}
+\xi(t) = \frac{1/s - \delta(t) - 2 \alpha(t)}{1/s - \delta(t)} = 1 -  \frac{2 \alpha(t)}{0.8/s} = 1 - \frac{s \cdot \alpha(t)}{0.4} \geq \rho \iff \alpha(t) - \frac{0.4}{s} \leq - \frac{0.4 \rho}{s} < 0
+\end{align}
+=== typst
+xi(t) = (1 \/s - delta(t) - 2 alpha(t))/(1 \/s - delta(t)) = 1 -(2 alpha(t))/(0.8 \/s) = 1 -(s dot.op alpha(t))/(0.4) gt.eq rho arrow.l.r.double.long alpha(t) -(0.4)/s lt.eq -(0.4 rho)/s < 0

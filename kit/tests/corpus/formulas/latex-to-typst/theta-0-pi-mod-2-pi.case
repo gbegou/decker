@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00008, kept for: \mod.
+
+=== latex
+$\theta = 0,\pi \mod(2\pi)$
+=== typst
+theta = 0, pi mod(2 pi)

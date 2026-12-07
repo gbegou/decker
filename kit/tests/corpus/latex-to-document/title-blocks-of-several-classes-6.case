@@ -1,0 +1,12 @@
+Title blocks of several classes (class llncs).
+
+=== latex
+\documentclass{llncs}
+\title{T}
+\author{Ada Lovelace\inst{1} \and Charles Babbage\inst{1,2}}
+\institute{Analytical Society, London \email{ada@example.org} \and Cambridge}
+\begin{document}\maketitle Text.\end{document}
+=== old-markdown
+Text.
+=== old-warnings
+layout: The look of the class llncs is approximate here (page, margins, columns, size): the LaTeX export uses the class itself.

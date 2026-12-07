@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00005, kept for: \nolimits.
+
+=== latex
+$\Phi(\pi):=\max\limits_{\bm d\in \mathcal{D}}\sum\nolimits_{t=1}^{T}\delta_t(\pi,\bm d)\leq c.$
+=== typst
+Phi(pi) : = max_(bold(d) in cal(D)) sum_(t = 1)^T delta_t (pi, bold(d)) lt.eq c.

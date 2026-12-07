@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00023, kept for: \mid.
+
+=== latex
+$ \{\ket{\mu_i} \mid 1 \leq i \leq 2\ell+1 \} $
+=== typst
+{lr(|mu_i chevron.r) divides 1 lt.eq i lt.eq 2 ell + 1}

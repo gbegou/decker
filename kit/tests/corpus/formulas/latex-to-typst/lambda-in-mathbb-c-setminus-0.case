@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00023, kept for: \setminus.
+
+=== latex
+$\lambda\in\mathbb{C}\setminus\{0\}$
+=== typst
+lambda in CC without {0}

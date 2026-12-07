@@ -1,0 +1,38 @@
+Listings come with their language caption and label.
+
+=== latex
+\documentclass{article}
+\usepackage{listings,minted}
+\begin{document}
+See \ref{lst:solve} and \ref{lst:loop}.
+\begin{lstlisting}[language={[Sharp]C}, caption={The \emph{solver}.}, label=lst:solve]
+  int x = 1;
+\end{lstlisting}
+\begin{listing}[htbp]
+\begin{minted}[linenos]{python}
+for i in range(3):
+    print(i)
+\end{minted}
+\caption{A loop.}\label{lst:loop}
+\end{listing}
+\begin{lstlisting}
+[1, 2]
+\end{lstlisting}
+\end{document}
+=== old-markdown
+See @lst:solve and @lst:loop.
+
+```c
+  int x = 1;
+```
+Listing: The *solver*. {#lst:solve}
+
+```python
+for i in range(3):
+    print(i)
+```
+Listing: A loop. {#lst:loop}
+
+```text
+[1, 2]
+```

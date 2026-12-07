@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00009, kept for: \forall.
+
+=== latex
+$\forall f\in L_2$
+=== typst
+forall f in L_2

@@ -1,0 +1,9 @@
+A formula of the old importer tests.
+
+=== latex
+\begin{equation*}
+  u = \begin{cases} 1 & x > 0, \\ 0 & \text{otherwise} \end{cases}
+  \quad M = \begin{pmatrix} a & b \\ c & d \end{pmatrix}
+\end{equation*}
+=== typst
+u = cases(1 & x > 0",", 0 & "otherwise") quad M = mat(a, b; c, d)

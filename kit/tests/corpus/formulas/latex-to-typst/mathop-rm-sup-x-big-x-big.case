@@ -1,0 +1,6 @@
+A formula of the old importer tests.
+
+=== latex
+$\mathop{\rm sup}_x\big(x\big)$
+=== typst
+op("sup")_x (x)

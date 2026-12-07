@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00023, kept for: \comm*.
+
+=== latex
+$ \comm*{\mathfrak{g}_i}{\mathfrak{g}_j} \subset \mathfrak{g}_{i+j}$
+=== typst
+[frak(g)_i, frak(g)_j ] subset frak(g)_(i + j)

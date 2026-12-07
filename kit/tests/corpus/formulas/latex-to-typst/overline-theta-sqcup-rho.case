@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00003, kept for: \sqcup.
+
+=== latex
+$\overline{\theta\sqcup\rho}$
+=== typst
+overline(theta union.sq rho)

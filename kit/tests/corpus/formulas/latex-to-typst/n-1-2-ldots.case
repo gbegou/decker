@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00005, kept for: \ldots.
+
+=== latex
+$n=1,2,\ldots$
+=== typst
+n = 1, 2, dots.h

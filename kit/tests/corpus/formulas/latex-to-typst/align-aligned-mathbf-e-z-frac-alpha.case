@@ -1,0 +1,12 @@
+A formula of arXiv:2101.00029, kept for: the environment aligned.
+
+=== latex
+\begin{align}
+\begin{aligned}
+\mathbf{E}Z & = \frac{\alpha}{\alpha+\beta} \\
+\mathbf{Var}[Z] & = \frac{\alpha\beta}{(\alpha+\beta)^2(1+\alpha+\beta)}.
+\end{aligned}
+\end{align}
+=== typst
+upright(bold(E)) Z & = alpha/(alpha + beta) \
+upright(bold(V a r)) [Z] & = (alpha beta)/((alpha + beta)^2 (1 + alpha + beta)).

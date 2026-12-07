@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00022, kept for: \mathds.
+
+=== latex
+$e^{i \delta'}= 2 c^\dagger_{x'}c_{x'} -\mathds{1}$
+=== typst
+e^(i delta') = 2 c_(x')^dagger c_(x') - bb(1)

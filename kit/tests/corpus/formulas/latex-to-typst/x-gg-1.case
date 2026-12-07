@@ -1,0 +1,6 @@
+A formula of the old importer tests.
+
+=== latex
+$x \gg 1$
+=== typst
+x gt.double 1

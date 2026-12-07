@@ -1,0 +1,8 @@
+A formula of arXiv:2103.00024, kept for: the environment align.
+
+=== latex
+\begin{align}
+U=k_1 A k_2,
+\end{align}
+=== typst
+U = k_1 A k_2,

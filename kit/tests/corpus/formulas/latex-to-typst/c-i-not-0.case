@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00003, kept for: \not.
+
+=== latex
+$c_i\not=0$
+=== typst
+c_i not = 0

@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00029, kept for: \prec.
+
+=== latex
+$(\bar{z}_i)\prec (z_i)$
+=== typst
+(macron(z)_i) prec(z_i)

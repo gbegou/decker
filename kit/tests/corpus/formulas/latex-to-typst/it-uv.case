@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00004, kept for: \it.
+
+=== latex
+${\it uv}$
+=== typst
+italic("uv")

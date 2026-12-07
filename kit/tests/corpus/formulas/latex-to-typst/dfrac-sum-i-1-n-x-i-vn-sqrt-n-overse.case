@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00019, kept for: \longrightarrow.
+
+=== latex
+$$\dfrac{\sum_{i=1}^n X_i - vn}{\sqrt{n}} \overset{\mathcal{L}}{\longrightarrow} \mathcal{N}(0,s^2).$$
+=== typst
+(sum_(i = 1)^n X_i - v n)/sqrt(n) op(arrow.r.long, limits: true)^cal(L) cal(N)(0, s^2).

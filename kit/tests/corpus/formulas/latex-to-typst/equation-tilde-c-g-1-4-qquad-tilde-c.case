@@ -1,0 +1,8 @@
+A formula of arXiv:2101.00023, kept for: \qquad.
+
+=== latex
+\begin{equation}
+	\tilde{C}^G_1 = -4 \ , \qquad \tilde{C}^R_1 = 2 \ .
+\end{equation}
+=== typst
+tilde(C)_1^G = - 4, wide tilde(C)_1^R = 2.

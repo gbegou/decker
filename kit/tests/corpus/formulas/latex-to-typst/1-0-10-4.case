@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00005, kept for: \;.
+
+=== latex
+$1.0\;10^{-4}$
+=== typst
+1.0; 10^(- 4)

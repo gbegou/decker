@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00009, kept for: \parallel.
+
+=== latex
+$a_0 = a_0^{\perp} + a_0^{\parallel}$
+=== typst
+a_0 = a_0^perp + a_0^parallel

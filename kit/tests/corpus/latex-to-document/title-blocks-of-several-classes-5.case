@@ -1,0 +1,20 @@
+Title blocks of several classes (class elsarticle).
+
+=== latex
+\documentclass{elsarticle}
+\begin{document}
+\begin{frontmatter}
+\title{T}
+\author[a]{Ada Lovelace\corref{cor}}
+\ead{ada@example.org}
+\author[b]{Charles Babbage}
+\affiliation[a]{organization={Analytical Society}, city={London}, country={UK}}
+\address[b]{Cambridge}
+\begin{keyword} waves \sep mixing \end{keyword}
+\end{frontmatter}
+Text.
+\end{document}
+=== old-markdown
+Text.
+=== old-warnings
+layout: The look of the class elsarticle is approximate here (page, margins, columns, size): the LaTeX export uses the class itself.

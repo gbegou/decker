@@ -1,0 +1,8 @@
+A formula of arXiv:2101.00023, kept for: \comm.
+
+=== latex
+\begin{align}
+\comm*{T_n^a}{T_m^b} = \comm{T^a}{T^b} \otimes z^{n+m} = f^{abc} \,T_{n+m}^c\ ,
+\end{align}
+=== typst
+[T_n^a, T_m^b ] = [T^a, T^b ] times.circle z^(n + m) = f^(a b c) thin T_(n + m)^c ,

@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00020, kept for: \im.
+
+=== latex
+$\im \lambda_t=(1.35)\times10^{-4}$
+=== typst
+im lambda_t = (1.35) times 10^(- 4)

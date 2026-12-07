@@ -1,0 +1,8 @@
+A formula of arXiv:2101.00023, kept for: \bigg.
+
+=== latex
+\begin{equation}
+	C_i^G = -\partial_i\bigg(\sum_{e\in {\bf R}}|e\cdot \phi| - \sum_f\sum_{w\in{\bf w}_f}|w\cdot\phi+m_f|\bigg) \ .
+\end{equation}
+=== typst
+C_i^G = - diff_i (sum_(e in upright(bold(R)))|e dot.op phi.alt| - sum_f sum_(w in upright(bold(w))_f)|w dot.op phi.alt + m_f |).

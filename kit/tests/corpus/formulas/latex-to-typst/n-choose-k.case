@@ -1,0 +1,6 @@
+A formula of the old importer tests.
+
+=== latex
+${n \choose k}$
+=== typst
+binom(n, k)

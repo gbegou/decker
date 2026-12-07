@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00004, kept for: \int.
+
+=== latex
+$\textrm{EM}(\rho) = \int n_e(r)^2 ds$
+=== typst
+upright("EM")(rho) = integral n_e (r)^2 d s

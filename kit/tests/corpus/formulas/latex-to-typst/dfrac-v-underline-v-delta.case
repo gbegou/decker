@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00019, kept for: \dfrac.
+
+=== latex
+$\dfrac{v}{\underline{v}\delta}$
+=== typst
+v/(underline(v) delta)

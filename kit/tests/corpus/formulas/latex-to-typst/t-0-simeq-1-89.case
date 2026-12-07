@@ -1,0 +1,6 @@
+A formula of arXiv:2103.00016, kept for: \simeq.
+
+=== latex
+$t_0 \simeq 1.89$
+=== typst
+t_0 tilde.eq 1.89

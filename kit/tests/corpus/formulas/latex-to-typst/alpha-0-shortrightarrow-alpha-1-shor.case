@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00018, kept for: \shortrightarrow.
+
+=== latex
+$\alpha_0\shortrightarrow\alpha_1\shortrightarrow\cdots\alpha_d$
+=== typst
+alpha_0 arrow.r alpha_1 arrow.r dots.c alpha_d

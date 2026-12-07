@@ -1,0 +1,8 @@
+A formula of arXiv:2101.00006, kept for: the environment equation*.
+
+=== latex
+\begin{equation*}
+\{ (1)(2)(3), (12)(3), (13)(2), (1)(23), (123), (132) \} \ .
+\end{equation*}
+=== typst
+{(1)(2)(3),(12)(3),(13)(2),(1)(23),(123),(132)} .

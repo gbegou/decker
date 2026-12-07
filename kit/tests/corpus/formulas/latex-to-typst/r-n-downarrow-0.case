@@ -1,0 +1,6 @@
+A formula of arXiv:2101.00009, kept for: \downarrow.
+
+=== latex
+$r_n\downarrow 0$
+=== typst
+r_n arrow.b 0
