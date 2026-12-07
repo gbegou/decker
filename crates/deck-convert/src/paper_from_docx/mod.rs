@@ -136,6 +136,11 @@ pub fn read_docx(docx: &Path) -> Result<DocxImport, String> {
                 _ => "1",
             }
             .into();
+            // Words hyphenated, or not (Word's default).
+            reader.paper.layout.hyphenate = settings
+                .descendants()
+                .find(|n| n.has_tag_name((NS_W, "autoHyphenation")))
+                .is_some_and(|n| !matches!(attr(n, "val"), Some("0" | "false" | "off")));
             // Mirrored margins: a two-sided document.
             reader.paper.layout.two_sided = settings
                 .descendants()

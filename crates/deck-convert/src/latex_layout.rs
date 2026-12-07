@@ -420,6 +420,7 @@ const QUIET_PACKAGES: &[&str] = &[
     "orcidlink",
     "lastpage",
     "draftwatermark",
+    "hyphenat",
     "scrlayer-scrpage",
     "typearea",
 ];
@@ -628,6 +629,9 @@ pub(crate) fn pandoc_variables(layout: &Layout) -> Vec<(&'static str, Vec<String
             "\\SetWatermarkLightness{0.88}".into(),
         ]);
     }
+    if !layout.hyphenate {
+        includes.push("\\usepackage[none]{hyphenat}".into());
+    }
     // The numbering of headings and lists, as decker's preamble writes it.
     let class = layout.latex_class.as_ref().map(|c| c.name.trim()).filter(|c| !c.is_empty()).unwrap_or("article");
     let chapters = layout.chapters && has_chapters(class);
@@ -831,6 +835,9 @@ pub fn to_latex(layout: &Layout) -> String {
     // The paragraphs.
     if !layout.justify {
         out += "\\raggedright\n";
+    }
+    if !layout.hyphenate {
+        out += "\\usepackage[none]{hyphenat}\n";
     }
     if layout.indent > 0.0 {
         out += &format!("\\setlength{{\\parindent}}{{{}}}\n", bp(layout.indent));
@@ -1821,6 +1828,8 @@ struct Importer<'a> {
     indent: f64,
     parskip: f64,
     justify: bool,
+    /// `\usepackage[none]{hyphenat}`: no word hyphenated.
+    hyphenate: bool,
     heading_numbers: bool,
     /// The counters redefined: `section` and the body of `\thesection`.
     numbered: Vec<(String, String)>,
@@ -1927,6 +1936,7 @@ impl<'a> Importer<'a> {
             indent: 15.0 * PT,
             parskip: 0.0,
             justify: true,
+            hyphenate: true,
             heading_numbers: true,
             numbered: Vec::new(),
             numbering_dot: false,
@@ -2422,6 +2432,11 @@ impl<'a> Importer<'a> {
             "parskip" => {
                 if !has("indent") {
                     self.indent = 0.0;
+                }
+            }
+            "hyphenat" => {
+                if has("none") {
+                    self.hyphenate = false;
                 }
             }
             "ragged2e" => {
@@ -3140,6 +3155,7 @@ impl<'a> Importer<'a> {
             size: round(size, 2),
             leading: round(leading, 3),
             justify: self.justify,
+            hyphenate: self.hyphenate,
             indent: round(indent, 2),
             heading_numbers: self.heading_numbers,
             heading_numbering: markers.heading_numbering.clone().unwrap_or_else(|| self.heading_numbering()),
@@ -3387,6 +3403,7 @@ mod tests {
                 name: "Memoir".into(),
                 font: Some("New Computer Modern".into()),
                 indent: 18.0,
+                hyphenate: false,
                 latex_class: Some(LatexClass { name: "memoir".into(), ..LatexClass::default() }),
                 ..Layout::default()
             },

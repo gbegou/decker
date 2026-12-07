@@ -1997,6 +1997,7 @@
       </div>
       <div class="row">
         <label class="check"><input type="checkbox" checked={l.justify} onchange={(e) => setLayout({ justify: e.currentTarget.checked })} />Justified</label>
+        <label class="check" title="Words are cut at the end of lines of justified text"><input type="checkbox" aria-label="Hyphenated" checked={l.hyphenate ?? true} onchange={(e) => setLayout({ hyphenate: e.currentTarget.checked })} />Hyphenated</label>
         <label title="How numbered lists are numbered, level by level, as Typst writes it">Numbered lists
           <select aria-label="List numbering" value={l.list_numbering ?? "1."} onchange={(e) => setLayout({ list_numbering: e.currentTarget.value })}>
             {#each [["1.", "1. 1. 1."], ["1.a.i.", "1. a. i."], ["1)a)i)", "1) a) i)"], ["(1)(a)(i)", "(1) (a) (i)"], ["A.1.a.", "A. 1. a."]] as [pattern, shown]}<option value={pattern}>{shown}</option>{/each}

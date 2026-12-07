@@ -132,6 +132,8 @@ export interface Layout {
   equation_numbers_left?: boolean;
   /** A Typst numbering pattern for numbered lists: "1.", "1.a.i.", "1)a)i)", "(1)(a)(i)". */
   list_numbering?: string;
+  /** Words hyphenated at the end of lines of justified text (true when absent). */
+  hyphenate?: boolean;
   /** How footnotes are numbered: `1`, `*`, `a`, `i`. */
   footnote_numbering?: string;
   /** The standard the PDF conforms to (`a-2b`); empty for none. */

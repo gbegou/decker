@@ -866,7 +866,7 @@ fn tracked_changes_are_word_s_and_come_back() {
     std::fs::write(&file, zip_parts(&parts)).unwrap();
     let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
     assert_eq!(back.blocks[0].runs(), paper.blocks[0].runs());
-    assert!(text(&parts, "word/settings.xml").contains("<w:trackRevisions/><w:updateFields"));
+    assert!(text(&parts, "word/settings.xml").contains("<w:trackRevisions/><w:autoHyphenation/><w:updateFields"));
     assert!(back.meta.track_changes);
 }
 
@@ -900,7 +900,7 @@ fn two_sided_papers_mirror_their_margins() {
     paper.layout.header = Running { left: "Left".into(), right: "Right".into(), ..Running::default() };
     let (parts, _) = exported(&paper, "two-sided");
     let settings = text(&parts, "word/settings.xml");
-    assert!(settings.contains("<w:mirrorMargins/><w:evenAndOddHeaders/>"));
+    assert!(settings.contains("<w:mirrorMargins/><w:autoHyphenation/><w:evenAndOddHeaders/>"));
     assert!(text(&parts, "word/document.xml").contains("<w:headerReference w:type=\"even\" r:id=\"rIdHeaderEven\"/>"));
     let even = text(&parts, "word/header2.xml");
     assert!(even.find("Right").unwrap() < even.find("Left").unwrap(), "{even}");
@@ -1083,4 +1083,31 @@ fn footnote_symbols_go_to_word_and_come_back() {
     paper.layout.footnote_numbering = "1".into();
     let (parts, _) = exported(&paper, "footnote-numbers");
     assert!(!text(&parts, "word/settings.xml").contains("numFmt"));
+}
+
+/// Justified text is hyphenated in Word as Typst hyphenates it; not when
+/// the layout says so. Read back.
+#[test]
+fn hyphenation_goes_to_word_and_comes_back() {
+    let mut paper = deck_core::paper::markdown::from_markdown("Deep water.\n").unwrap();
+    paper.layout.two_sided = true;
+    paper.meta.track_changes = true;
+    let (parts, _) = exported(&paper, "hyphenated");
+    let settings = text(&parts, "word/settings.xml");
+    // In the order of Word's schema.
+    assert!(
+        settings.contains(
+            "<w:mirrorMargins/><w:trackRevisions/><w:autoHyphenation/><w:evenAndOddHeaders/><w:updateFields "
+        ),
+        "{settings}"
+    );
+    let (dir, _) = folders("docx-hyphenated-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    assert!(crate::paper_from_docx::read_docx(&file).unwrap().paper.layout.hyphenate);
+    paper.layout.hyphenate = false;
+    let (parts, _) = exported(&paper, "not-hyphenated");
+    assert!(!text(&parts, "word/settings.xml").contains("autoHyphenation"));
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    assert!(!crate::paper_from_docx::read_docx(&file).unwrap().paper.layout.hyphenate);
 }

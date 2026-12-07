@@ -928,6 +928,20 @@ class Writing(PaperTest):
         p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
         self.assertIn("\\fnsymbol{footnote}", (self.dir / "latex" / "main.tex").read_text())
 
+    def test_hyphenation_can_be_turned_off(self):
+        p = self.p
+        p.button("Layout")
+        p.s.js("const t = document.querySelector('input[aria-label=\"Hyphenated\"]');"
+               "t.click(); return true")
+        p.settle(1.5)
+        view = p.view()
+        self.assertIs(view["layout"].get("hyphenate"), False)
+        self.assertEqual(view["errors"], [])
+        p.chord(CTRL, "s")
+        self.assertIn("hyphenate = false", (self.dir / "paper.md").read_text())
+        p.s.call("paper_export", {"kind": "typst", "path": str(self.dir / "typst")})
+        self.assertIn("set text(hyphenate: false)", (self.dir / "typst" / "main.typ").read_text())
+
     def test_a_watermark_crosses_every_page(self):
         p = self.p
         p.button("Layout")

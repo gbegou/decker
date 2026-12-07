@@ -87,6 +87,10 @@ pub struct Layout {
     pub leading: f64,
     #[serde(default = "yes")]
     pub justify: bool,
+    /// Words are hyphenated at the end of lines of justified text (as
+    /// Typst does by default); never when false.
+    #[serde(default = "yes", skip_serializing_if = "Clone::clone")]
+    pub hyphenate: bool,
     /// The first line of a paragraph is indented by this many points
     /// (0: paragraphs are spaced instead).
     #[serde(default)]
@@ -299,6 +303,7 @@ impl Default for Layout {
             equation_numbers_left: false,
             list_numbering: list_numbering(),
             footnote_numbering: footnote_numbering(),
+            hyphenate: true,
             pdf_standard: String::new(),
         }
     }

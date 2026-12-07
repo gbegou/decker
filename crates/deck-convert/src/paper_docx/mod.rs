@@ -356,14 +356,23 @@ pub fn export_docx(paper: &Paper, paper_dir: &Path, out: &Path) -> Result<DocxEx
     } else {
         parts::SETTINGS.to_string()
     };
-    // Edits go on as tracked changes in Word too.
-    if paper.meta.track_changes {
-        settings = settings.replace("<w:updateFields ", "<w:trackRevisions/><w:updateFields ");
-    }
-    // Two-sided: the margins inside and outside, the even pages' own head.
+    // In the order of Word's schema: two-sided, the margins inside and
+    // outside; edits going on as tracked changes; words hyphenated as
+    // Typst does (justified text only); the even pages' own head.
+    let mut options = String::new();
     if paper.layout.two_sided {
-        settings = settings.replace("<w:updateFields ", "<w:mirrorMargins/><w:evenAndOddHeaders/><w:updateFields ");
+        options += "<w:mirrorMargins/>";
     }
+    if paper.meta.track_changes {
+        options += "<w:trackRevisions/>";
+    }
+    if paper.layout.hyphenate && paper.layout.justify {
+        options += "<w:autoHyphenation/>";
+    }
+    if paper.layout.two_sided {
+        options += "<w:evenAndOddHeaders/>";
+    }
+    settings = settings.replace("<w:updateFields ", &format!("{options}<w:updateFields "));
     // Footnotes numbered *, †… or a, b: Word's numerals for them.
     let format = match paper.layout.footnote_numbering.trim() {
         "*" => "chicago",

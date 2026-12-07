@@ -253,6 +253,9 @@ fn rules(l: &Layout) -> Vec<String> {
         num(l.paragraph_spacing()),
         pt(l.indent)
     ));
+    if !l.hyphenate {
+        out.push("set text(hyphenate: false)".into());
+    }
     if l.line_numbers {
         out.push("set par.line(numbering: \"1\")".into());
     }
@@ -1087,6 +1090,7 @@ impl<'a> Reader<'a> {
                         (Some((first, _)), Some(_)) => self.l.heading_font = Some(first.clone()),
                     }
                 }
+                ("hyphenate", Value::Bool(b)) if level.is_none() => self.l.hyphenate = *b,
                 // Read before the rest.
                 ("size", _) if level.is_none() => {}
                 ("size", Value::Length { pt, em }) => {
@@ -1592,6 +1596,7 @@ $ e = m c^2 $
             equation_numbers_left: true,
             list_numbering: "(1)(a)(i)".into(),
             footnote_numbering: "*".into(),
+            hyphenate: false,
         });
         all.push(Layout {
             name: "Varied: plain".into(),
