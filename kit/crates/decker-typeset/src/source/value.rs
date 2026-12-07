@@ -1,6 +1,6 @@
 //! Values and calls: what is written where Typst expects code.
 
-use super::content::Content;
+use super::content::{Content, Sink};
 use super::escape;
 
 /// A value in Typst code.
@@ -103,7 +103,7 @@ impl Value {
     }
 
     /// Writes the value as code. Texts inside it note their place with `sink`.
-    pub(super) fn write(&self, out: &mut String, sink: &mut super::content::Sink) {
+    pub(super) fn write(&self, out: &mut String, sink: &mut Sink) {
         match self {
             Value::None => out.push_str("none"),
             Value::Auto => out.push_str("auto"),
@@ -148,7 +148,7 @@ fn number(value: f64, unit: &str, out: &mut String) {
 
 /// Writes a list of values. A list of one takes a comma, without which the brackets
 /// would only group.
-fn array(values: &[Value], out: &mut String, sink: &mut super::content::Sink) {
+fn array(values: &[Value], out: &mut String, sink: &mut Sink) {
     out.push('(');
     for (index, value) in values.iter().enumerate() {
         if index > 0 {
@@ -164,7 +164,7 @@ fn array(values: &[Value], out: &mut String, sink: &mut super::content::Sink) {
 
 /// Writes named values. The empty one is `(:)`; keys are written as strings, which
 /// allows any key.
-fn dict(pairs: &[(String, Value)], out: &mut String, sink: &mut super::content::Sink) {
+fn dict(pairs: &[(String, Value)], out: &mut String, sink: &mut Sink) {
     if pairs.is_empty() {
         out.push_str("(:)");
         return;
@@ -183,7 +183,7 @@ fn dict(pairs: &[(String, Value)], out: &mut String, sink: &mut super::content::
 
 impl Call {
     /// Writes the call as code.
-    pub(super) fn write(&self, out: &mut String, sink: &mut super::content::Sink) {
+    pub(super) fn write(&self, out: &mut String, sink: &mut Sink) {
         if !escape::is_name(&self.function) {
             out.push_str("none");
             return;

@@ -1,1 +1,496 @@
 // The Typst side of decker: the functions the source of a document calls.
+//
+// decker writes a document as calls of these functions with plain values (lengths,
+// strings, content). How things look is decided here, in Typst, so that it can be read
+// and changed without touching Rust.
+//
+// The source of a document starts with
+//
+//   #import "decker.typ"
+//   #show: decker.document.with(layout: (…), meta: (…))
+//
+// and goes on with its blocks. `layout` is the resolved layout (see the crate
+// `decker-layout`): lengths in points, patterns as strings, running heads as pieces.
+//
+// Written for Typst 0.14.
+
+// ---------------------------------------------------------------------------------------
+// Colours and small things
+// ---------------------------------------------------------------------------------------
+
+// What was added and what was removed, while changes are tracked.
+#let inserted-colour = rgb("#1a7f37")
+#let deleted-colour = rgb("#cf222e")
+// A passage someone commented.
+#let comment-colour = rgb("#fff3b0")
+// Something decker could not print: a name it does not know, a formula with a mistake.
+#let problem-colour = rgb("#cf222e")
+
+// The font of code.
+#let mono = ("DejaVu Sans Mono",)
+
+// What the document was set up with, for the functions below that need to know.
+#let setup = state("decker-setup", (:))
+
+// ---------------------------------------------------------------------------------------
+// Text
+// ---------------------------------------------------------------------------------------
+
+// Characters in the look of code. Not `raw`: the text stays ordinary text, which is what
+// lets a click find its characters.
+#let code(body) = text(font: mono, size: 0.9em, body)
+
+// A character style of the document's own. Until styles are defined in the layout, the
+// text is printed as it is.
+#let styled-text(name, body) = body
+
+// Text someone added, and text someone removed, still to accept or reject.
+#let inserted(body) = text(fill: inserted-colour, underline(body))
+#let deleted(body) = text(fill: deleted-colour, strike(body))
+
+// A passage someone commented.
+#let commented(body) = highlight(fill: comment-colour, body)
+
+// A name decker does not know: a label, a work of the bibliography, an acronym.
+#let missing(name) = text(fill: problem-colour, "[" + name + "?]")
+
+// A formula Typst cannot read, shown as it was written.
+#let broken-math(source) = text(fill: problem-colour, font: mono, size: 0.9em, source)
+
+// The page a label is on.
+#let page-of(target) = context {
+  let found = query(target)
+  if found.len() == 0 { missing(str(target)) } else {
+    link(found.first().location(), numbering("1", ..counter(page).at(found.first().location())))
+  }
+}
+
+// A mark that sends this place to the index. It prints nothing.
+#let index(..entry) = [#metadata(entry.pos())<decker-index>]
+
+// An acronym. `form` is "auto" (long form at its first use, short after), "short",
+// "long" or "plural".
+#let acronym-used = state("decker-acronyms", ())
+#let acronym(key, form: "auto") = context {
+  let known = setup.get().at("acronyms", default: (:))
+  if key not in known { return missing(key) }
+  let (short, long) = known.at(key)
+  if form == "short" { short } else if form == "long" { long } else {
+    let first = key not in acronym-used.get()
+    let plural = if form == "plural" { "s" } else { "" }
+    if first [#long#plural (#short#plural)] else [#short#plural]
+  }
+  if form == "auto" or form == "plural" { acronym-used.update(used => used + (key,)) }
+}
+
+// A note printed with the others at the end rather than at the foot of the page.
+#let endnote-count = counter("decker-endnote")
+#let endnote(body) = {
+  endnote-count.step()
+  context super(endnote-count.display(setup.get().layout.notes.numeral))
+  [#metadata(body)<decker-endnote>]
+}
+
+// The notes kept for the end, printed where this is called.
+#let endnotes() = context {
+  let notes = query(<decker-endnote>)
+  if notes.len() == 0 { return }
+  let numeral = setup.get().layout.notes.numeral
+  heading(level: 1, numbering: none, setup.get().layout.words.notes)
+  for (index, note) in notes.enumerate() {
+    par(hanging-indent: 1.5em, first-line-indent: 0pt)[#super(numbering(numeral, index + 1)) #note.value]
+  }
+}
+
+// ---------------------------------------------------------------------------------------
+// Blocks
+// ---------------------------------------------------------------------------------------
+
+// A block someone added or removed, while changes are tracked: a bar in the margin.
+#let changed-block(colour, body) = block(
+  width: 100%,
+  stroke: (left: 1.5pt + colour),
+  inset: (left: 6pt),
+  outset: (left: 0pt),
+  body,
+)
+#let inserted-block(body) = changed-block(inserted-colour, body)
+#let deleted-block(body) = changed-block(deleted-colour, text(fill: deleted-colour, strike(body)))
+
+// A block Typst could not typeset, with what it said.
+#let broken-block(message) = block(
+  width: 100%,
+  stroke: 0.5pt + problem-colour,
+  inset: 6pt,
+  text(fill: problem-colour, size: 0.9em, message),
+)
+
+// A displayed formula.
+#let equation(numbered: true, body) = {
+  if numbered { body } else {
+    set math.equation(numbering: none)
+    body
+  }
+}
+
+// A picture, with what is cut off its edges (`crop`: left, bottom, right, top, in points
+// of the picture's natural size).
+#let picture(source, width: auto, alt: none, crop: none) = {
+  if crop == none { return image(source, width: width, alt: alt) }
+  // The natural size is measured, then the picture is moved behind a window of what is
+  // left of it.
+  layout(available => {
+    let natural = measure(image(source))
+    let kept-width = natural.width - crop.left - crop.right
+    let kept-height = natural.height - crop.top - crop.bottom
+    if kept-width <= 0pt or kept-height <= 0pt { return image(source, width: width, alt: alt) }
+    let shown = if width == auto { calc.min(kept-width, available.width) } else if type(width) == ratio {
+      width * available.width
+    } else { width }
+    let scale = shown / kept-width
+    box(width: shown, height: kept-height * scale, clip: true, move(
+      dx: -crop.left * scale,
+      dy: -crop.top * scale,
+      image(source, width: natural.width * scale, alt: alt),
+    ))
+  })
+}
+
+// A figure. `pictures` are contents (see `picture`); several are set side by side as
+// panels (a), (b)… with their own captions and labels.
+#let figure-block(pictures, caption: none, width: auto, panels: (), wide: false) = {
+  let body = if pictures.len() == 1 { block(width: width, pictures.first()) } else {
+    block(width: width, grid(
+      columns: pictures.len(),
+      column-gutter: 1em,
+      row-gutter: 0.5em,
+      align: center + bottom,
+      ..pictures,
+      ..panels.enumerate().map(((index, panel)) => {
+        let mark = numbering("(a)", index + 1)
+        let label-of = panel.at("label", default: none)
+        // A panel that has a label is a figure of its own kind, so that `@fig:tank-a`
+        // can refer to it.
+        let captioned = [#mark #panel.at("caption", default: [])]
+        if label-of == none { captioned } else {
+          [#figure(kind: "decker-panel", supplement: none, numbering: _ => mark, outlined: false, captioned)#label-of]
+        }
+      }),
+    ))
+  }
+  figure(
+    body,
+    caption: caption,
+    kind: image,
+    placement: if wide { top } else { none },
+    scope: if wide { "parent" } else { "column" },
+  )
+}
+
+// A table. `cells` are the cells in reading order, each `(body:, colspan:, rowspan:)`;
+// `aligns` and `widths` are per column (a width is a share of the text's width, or
+// `auto`); the first `header` rows are repeated when the table breaks.
+#let table-block(
+  cells,
+  columns: 1,
+  aligns: (),
+  widths: (),
+  header: 0,
+  caption: none,
+  wide: false,
+  captioned: true,
+  grid-lines: false,
+) = {
+  let cell-of(cell) = table.cell(colspan: cell.colspan, rowspan: cell.rowspan, cell.body)
+  let head = cells.filter(cell => cell.row < header).map(cell-of)
+  let rest = cells.filter(cell => cell.row >= header).map(cell-of)
+  let made = table(
+    columns: if widths.len() == columns { widths } else { columns },
+    align: if aligns.len() == columns { aligns } else { left },
+    stroke: if grid-lines { 0.5pt } else { none },
+    // Without a grid, three rules: above, below the header, below.
+    ..if grid-lines { () } else { (table.hline(stroke: 0.8pt),) },
+    ..if head.len() > 0 { (table.header(..head),) } else { () },
+    ..if grid-lines or head.len() == 0 { () } else { (table.hline(stroke: 0.5pt),) },
+    ..rest,
+    ..if grid-lines { () } else { (table.hline(stroke: 0.8pt),) },
+  )
+  if not captioned { return made }
+  figure(
+    made,
+    caption: caption,
+    kind: table,
+    placement: if wide { top } else { none },
+    scope: if wide { "parent" } else { "column" },
+  )
+}
+
+// A listing of code, with its caption when it has one.
+#let code-block(source, language: none, caption: none, captioned: false) = {
+  let made = raw(source, block: true, lang: language)
+  if captioned { figure(made, caption: caption, kind: raw) } else { made }
+}
+
+// A theorem, a lemma, a definition… or a proof. `title` is the word printed ("Theorem"),
+// `name` what follows its number in brackets.
+#let theorem-block(kind: "theorem", title: "Theorem", name: none, body) = {
+  if kind == "proof" {
+    return block(width: 100%, {
+      emph(title + ".")
+      [ ]
+      body
+      h(1fr)
+      sym.qed
+    })
+  }
+  let numbered = kind not in ("remark", "example")
+  figure(
+    kind: "decker-" + kind,
+    supplement: title,
+    numbering: if numbered { "1" } else { none },
+    outlined: false,
+    // The body is carried by the figure and laid out by the rule in `document`.
+    (name: name, body: body),
+  )
+}
+
+// How a theorem is printed (called by the rule on figures in `document`).
+#let theorem-shown(it) = {
+  let (name, body) = it.body.value
+  block(width: 100%, breakable: true, {
+    set align(start)
+    strong({
+      it.supplement
+      if it.numbering != none [ #it.counter.display(it.numbering)]
+      if name != none [ (#name)]
+      [.]
+    })
+    [ ]
+    emph(body)
+  })
+}
+
+// A quotation set off from the text.
+#let quote-block(body) = quote(block: true, body)
+
+// A paragraph in a style of the document's own. Until styles are defined in the layout,
+// it is set off by a rule on its left.
+#let styled-block(name, body) = block(
+  width: 100%,
+  stroke: (left: 2pt + luma(180)),
+  inset: (left: 8pt, y: 4pt),
+  body,
+)
+
+// A page turned sideways for a wide table or figure.
+#let landscape(body) = page(flipped: true, body)
+
+// The lists a document builds from itself.
+#let listing(kind) = context {
+  let words = setup.get().layout.words
+  if kind == "contents" { outline(title: words.contents) }
+  else if kind == "figures" { outline(title: words.figures, target: figure.where(kind: image)) }
+  else if kind == "tables" { outline(title: words.tables, target: figure.where(kind: table)) }
+  else if kind == "listings" { outline(title: words.listings, target: figure.where(kind: raw)) }
+  else if kind == "notes" { endnotes() }
+  else if kind == "index" {
+    let marks = query(<decker-index>)
+    if marks.len() == 0 { return }
+    heading(level: 1, numbering: none, words.index)
+    // The pages of each entry, entries in alphabetical order.
+    let entries = (:)
+    for mark in marks {
+      let key = mark.value.join(", ")
+      let at = str(counter(page).at(mark.location()).first())
+      let pages = entries.at(key, default: ())
+      if at not in pages { entries.insert(key, pages + (at,)) }
+    }
+    for key in entries.keys().sorted(key: lower) {
+      par(hanging-indent: 1.5em, first-line-indent: 0pt)[#key, #entries.at(key).join(", ")]
+    }
+  }
+}
+
+// The appendices start here: sections are lettered from A.
+#let appendices(body) = {
+  counter(heading).update(0)
+  set heading(numbering: "A.1", supplement: context setup.get().layout.words.appendix)
+  body
+}
+
+// ---------------------------------------------------------------------------------------
+// The page: running heads, the title block
+// ---------------------------------------------------------------------------------------
+
+// One piece of a running head: words, or a field (`(field: "page")`).
+#let head-piece(piece, meta) = {
+  if type(piece) == str { return piece }
+  let field = piece.field
+  if field == "title" { meta.title }
+  else if field == "authors" { meta.authors.map(author => author.name).join(", ") }
+  else if field == "page" { context counter(page).display() }
+  else if field == "pages" { context str(counter(page).final().first()) }
+  else if field == "section" {
+    context {
+      // The last section title before the end of this page.
+      let before = query(heading.where(level: 1)).filter(found => found.location().page() <= here().page())
+      if before.len() > 0 { before.last().body }
+    }
+  }
+}
+
+// A running head or foot: what is at the left, in the centre and at the right.
+#let running(heads, meta) = {
+  let side(pieces) = pieces.map(piece => head-piece(piece, meta)).join()
+  if heads.left.len() + heads.center.len() + heads.right.len() == 0 { return none }
+  set text(size: 0.85em)
+  grid(
+    columns: (1fr, auto, 1fr),
+    align: (left, center, right),
+    side(heads.left), side(heads.center), side(heads.right),
+  )
+}
+
+// The title block: title, authors with their institutions, date, abstract, keywords.
+#let title-block(meta, layout) = {
+  let words = layout.words
+  let has-title = meta.title != none
+  if not has-title and meta.authors.len() == 0 and meta.abstract == none { return }
+  // In columns, the title block goes across all of them.
+  let across(body) = if layout.page.columns > 1 { place(top + center, scope: "parent", float: true, body) } else { body }
+  across(block(width: 100%, below: 2em, {
+    set align(center)
+    set par(first-line-indent: 0pt, justify: false)
+    if has-title { block(below: 1.2em, text(size: 1.7em, weight: "bold", meta.title)) }
+    if meta.authors.len() > 0 {
+      // Institutions are numbered only when there are several.
+      let numbered = meta.affiliations.len() > 1
+      block(below: 0.8em, meta.authors.map(author => {
+        author.name
+        if numbered and author.affiliations.len() > 0 { super(author.affiliations.map(str).join(",")) }
+        if author.corresponding and author.email != "" { footnote(numbering: "*", link("mailto:" + author.email, author.email)) }
+      }).join(", "))
+      if meta.affiliations.len() > 0 {
+        block(below: 0.8em, text(size: 0.9em, style: "italic", meta.affiliations.enumerate().map(((index, name)) => {
+          if numbered { super(str(index + 1)) }
+          name
+        }).join(linebreak())))
+      }
+    }
+    if meta.date != "" { block(below: 0.8em, meta.date) }
+    if meta.abstract != none {
+      block(width: 85%, above: 1.6em, {
+        set align(start)
+        set par(justify: true)
+        set text(size: 0.95em)
+        [*#words.abstract.* ]
+        meta.abstract
+        if meta.keywords.len() > 0 {
+          parbreak()
+          [*#words.keywords:* #meta.keywords.join(", ")]
+        }
+      })
+    }
+  }))
+  if layout.page.title-page { pagebreak() }
+}
+
+// ---------------------------------------------------------------------------------------
+// The document
+// ---------------------------------------------------------------------------------------
+
+// Sets up the page, the text and the numbering, prints the title block, then the body.
+#let document(layout: (:), meta: (:), acronyms: (:), body) = {
+  setup.update((layout: layout, meta: meta, acronyms: acronyms))
+  let (page: sheet, text: words-of-text, headings, numbering: numbers, words) = layout
+
+  set std.document(
+    title: meta.title,
+    author: meta.authors.map(author => author.name),
+    keywords: meta.keywords,
+  )
+  set page(
+    width: sheet.width,
+    height: sheet.height,
+    margin: (
+      top: sheet.top,
+      bottom: sheet.bottom,
+      ..if sheet.two-sided { (inside: sheet.left, outside: sheet.right) } else { (left: sheet.left, right: sheet.right) },
+    ),
+    columns: sheet.columns,
+    numbering: "1",
+    // The first page has no running head: the title is there.
+    header: context if counter(page).get().first() > 1 { running(layout.header, meta) },
+    footer: running(layout.footer, meta),
+    background: if sheet.watermark != "" {
+      rotate(-45deg, text(size: 72pt, fill: luma(225), weight: "bold", sheet.watermark))
+    },
+  )
+  set columns(gutter: sheet.gutter)
+
+  set text(size: words-of-text.size, lang: meta.language, hyphenate: words-of-text.hyphenate)
+  set text(font: words-of-text.fonts) if words-of-text.fonts.len() > 0
+  set par(
+    justify: words-of-text.justify,
+    leading: words-of-text.leading * 1em,
+    spacing: words-of-text.paragraph-spacing * 1em,
+    first-line-indent: words-of-text.indent,
+  )
+  set par.line(numbering: "1") if words-of-text.line-numbers
+
+  // Headings.
+  set heading(numbering: headings.numbering)
+  show heading: it => {
+    let size = headings.sizes.at(calc.min(it.level, headings.sizes.len()) - 1)
+    set text(size: size, weight: if headings.bold { "bold" } else { "regular" })
+    set text(font: headings.fonts) if headings.fonts.len() > 0
+    set block(above: headings.above, below: headings.below)
+    if headings.chapters and it.level == 1 {
+      pagebreak(weak: true)
+      if it.numbering != none {
+        block(below: 0.6em, text(size: size * 0.7, [#words.chapter #counter(heading).display(it.numbering)]))
+        block(it.body)
+      } else { it }
+    } else { it }
+  }
+
+  // Numbers that start again in each section: `1.3` is the third of section 1.
+  let by-section(pattern) = (..numbers) => numbering(pattern, counter(heading).get().first(), ..numbers)
+  show heading.where(level: 1): it => {
+    if numbers.equations-by-section { counter(math.equation).update(0) }
+    if numbers.figures-by-section {
+      counter(figure.where(kind: image)).update(0)
+      counter(figure.where(kind: table)).update(0)
+    }
+    it
+  }
+  set math.equation(
+    numbering: if numbers.equations-by-section { by-section("(1.1)") } else { "(1)" },
+    number-align: if numbers.equations-left { left } else { right },
+    supplement: words.equation,
+  )
+
+  // Figures, tables and listings.
+  let table-pattern = if numbers.roman-tables { "I" } else { "1" }
+  set figure(numbering: if numbers.figures-by-section { by-section("1.1") } else { "1" })
+  show figure.where(kind: image): set figure(supplement: layout.captions.figure)
+  show figure.where(kind: table): set figure(
+    supplement: layout.captions.table,
+    numbering: if numbers.figures-by-section { by-section("1." + table-pattern) } else { table-pattern },
+  )
+  show figure.where(kind: table): set figure.caption(position: top) if layout.captions.table-above
+  show figure.where(kind: raw): set figure(supplement: words.listing)
+  show figure.where(kind: "decker-panel"): it => it.body
+  // Theorems are figures of a kind of their own, printed as paragraphs.
+  show figure: it => if type(it.kind) == str and it.kind.starts-with("decker-") and it.kind != "decker-panel" {
+    theorem-shown(it)
+  } else { it }
+
+  set enum(numbering: layout.list-numbering)
+  set footnote(numbering: layout.notes.numeral)
+  show raw: set text(font: mono)
+  show link: set text(fill: rgb("#0b57d0"))
+
+  title-block(meta, layout)
+  body
+}

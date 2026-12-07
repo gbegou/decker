@@ -39,6 +39,20 @@ pub enum Piece {
         /// The place it takes (the `offset` is that place).
         origin: Origin,
     },
+    /// A label on what comes just before: `<fig:tank>`. A label Typst could not read is
+    /// left out.
+    Label(String),
+    /// A function applied to all that follows: `#show: decker.document.with(…)`. The
+    /// call is written with `.with`, which gives the function with its arguments set.
+    Rule(Call),
+    /// A part of the content whose place in the source is wanted: a block of the
+    /// document.
+    Region {
+        /// The part.
+        content: Content,
+        /// The number it is known by to whoever builds the content.
+        tag: usize,
+    },
     /// The end of a paragraph: an empty line.
     Break,
     /// Typst markup written by the author (a raw block), put in as it is.
@@ -81,10 +95,18 @@ pub struct Rendered {
     pub text: String,
     /// The places of the texts that have an [`Origin`], in the order of the source.
     pub placed: Vec<Placed>,
+    /// The places of the [`Piece::Region`]s, with their tags, in the order they start.
+    pub regions: Vec<(Range<usize>, usize)>,
 }
 
-/// What the writer notes as it goes: the places of the texts.
-pub(super) type Sink = Vec<Placed>;
+/// What the writer notes as it goes.
+#[derive(Debug, Default)]
+pub(super) struct Sink {
+    /// The places of the texts.
+    placed: Vec<Placed>,
+    /// The places of the regions.
+    regions: Vec<(Range<usize>, usize)>,
+}
 
 impl Content {
     /// Empty content.
@@ -126,6 +148,21 @@ impl Content {
         self.pieces.push(Piece::Atom { content, origin });
     }
 
+    /// Labels what comes just before.
+    pub fn label(&mut self, label: &str) {
+        self.pieces.push(Piece::Label(label.to_string()));
+    }
+
+    /// Applies a function to all that follows.
+    pub fn rule(&mut self, call: Call) {
+        self.pieces.push(Piece::Rule(call));
+    }
+
+    /// Adds a part whose place in the source is wanted.
+    pub fn region(&mut self, content: Content, tag: usize) {
+        self.pieces.push(Piece::Region { content, tag });
+    }
+
     /// Ends the paragraph.
     pub fn paragraph_break(&mut self) {
         self.pieces.push(Piece::Break);
@@ -147,9 +184,10 @@ impl Content {
 
     /// Writes the content as Typst source.
     pub fn render(&self) -> Rendered {
-        let mut rendered = Rendered::default();
-        self.write(&mut rendered.text, &mut rendered.placed);
-        rendered
+        let mut text = String::new();
+        let mut sink = Sink::default();
+        self.write(&mut text, &mut sink);
+        Rendered { text, placed: sink.placed, regions: sink.regions }
     }
 
     /// Writes the content as markup at the end of `out`.
@@ -169,16 +207,30 @@ impl Content {
                     // The note is made first and completed after: those of what is
                     // inside the atom (the text of a note) then come after it, in the
                     // order of the source.
-                    let (at, start) = (sink.len(), out.len());
-                    sink.push(Placed {
-                        source: start..start,
-                        text: origin.text,
-                        offset: origin.offset,
-                        chars: 1,
-                        atom: true,
-                    });
+                    let (at, start) = (sink.placed.len(), out.len());
+                    let (text, offset) = (origin.text, origin.offset);
+                    sink.placed.push(Placed { source: start..start, text, offset, chars: 1, atom: true });
                     content.write(out, sink);
-                    sink[at].source.end = out.len();
+                    sink.placed[at].source.end = out.len();
+                }
+                Piece::Label(label) => {
+                    if escape::is_label(label) {
+                        out.push('<');
+                        out.push_str(label);
+                        out.push('>');
+                    }
+                }
+                Piece::Rule(call) => {
+                    let with = Call { function: format!("{}.with", call.function), args: call.args.clone() };
+                    out.push_str("#show: ");
+                    with.write(out, sink);
+                    out.push('\n');
+                }
+                Piece::Region { content, tag } => {
+                    let (at, start) = (sink.regions.len(), out.len());
+                    sink.regions.push((start..start, *tag));
+                    content.write(out, sink);
+                    sink.regions[at].0.end = out.len();
                 }
                 Piece::Break => out.push_str("\n\n"),
                 Piece::Markup(markup) => out.push_str(markup),
@@ -215,7 +267,8 @@ fn write_text(text: &str, origin: Option<Origin>, out: &mut String, sink: &mut S
     let mut stretch: Option<(usize, usize)> = None;
     let mut note = |source: Range<usize>, first: usize, count: usize| {
         if let Some(origin) = origin {
-            sink.push(Placed { source, text: origin.text, offset: origin.offset + first, chars: count, atom: false });
+            let (text, offset) = (origin.text, origin.offset + first);
+            sink.placed.push(Placed { source, text, offset, chars: count, atom: false });
         }
     };
     for (index, &c) in chars.iter().enumerate() {
@@ -299,6 +352,20 @@ mod tests {
         assert_eq!(rendered.text, "a$x$#footnote([See]);");
         let placed: Vec<_> = rendered.placed.iter().map(|p| (p.source.clone(), p.text, p.offset, p.atom)).collect();
         assert_eq!(placed, [(0..1, 1, 0, false), (1..4, 1, 1, true), (4..21, 1, 2, true), (15..18, 2, 0, false)]);
+    }
+
+    #[test]
+    fn labels_rules_and_regions() {
+        let mut heading = Content::new();
+        heading.value(Call::new("heading").arg(Content::new()));
+        heading.label("sec:one");
+        heading.label("not a label");
+        let mut content = Content::new();
+        content.rule(Call::new("decker.document").named("columns", 2));
+        content.region(heading, 5);
+        let rendered = content.render();
+        assert_eq!(rendered.text, "#show: decker.document.with(columns: 2)\n#heading([]);<sec:one>");
+        assert_eq!(rendered.regions, [(40..62, 5)]);
     }
 
     #[test]

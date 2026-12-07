@@ -139,6 +139,17 @@ pub struct Pattern {
     pub suffix: String,
 }
 
+/// `Display` is the trait behind `to_string()`: a pattern is written back as it is read,
+/// which is also how Typst writes its own numbering patterns.
+impl std::fmt::Display for Pattern {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        for (before, numeral) in &self.levels {
+            write!(f, "{before}{}", numeral.to_char())?;
+        }
+        write!(f, "{}", self.suffix)
+    }
+}
+
 impl Pattern {
     /// Takes a pattern apart. A pattern with no numeral in it is read as `1.`.
     pub fn parse(pattern: &str) -> Pattern {
@@ -188,6 +199,13 @@ impl Pattern {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pattern_is_written_back_as_it_is_read() {
+        for pattern in ["1.1", "(a)", "A.1.", "Section I-1:", "1."] {
+            assert_eq!(Pattern::parse(pattern).to_string(), pattern);
+        }
+    }
 
     #[test]
     fn numbers_in_roman_numerals() {
