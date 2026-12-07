@@ -1,0 +1,107 @@
+//! A text as inline Markdown: the form it has in `document.md`.
+//!
+//! The dialect is pandoc's, so that other tools read the file, with the conventions of
+//! pandoc-crossref for cross-references.
+//!
+//! | In the text | Written |
+//! |---|---|
+//! | bold, italic, both | `**bold**`, `*italic*`, `***both***` |
+//! | struck, raised, lowered | `~~struck~~`, `x^2^`, `H~2~O` |
+//! | code | `` `code` `` |
+//! | underlined, small capitals | `[text]{.underline}`, `[text]{.smallcaps}` |
+//! | colour, highlight | `[text]{color="#c00000"}`, `[text]{highlight="#ffff00"}` |
+//! | a named character style | `[text]{style="Keyword"}` |
+//! | a link | `[text](https://typst.app)` |
+//! | a formula | `$a^2 + b^2$` (Typst's math syntax) |
+//! | a note | `^[The text of the note.]` |
+//! | a citation | `[@knuth1984]`, `[see @knuth1984, p. 3; @lamport1994]` |
+//! | a citation in the sentence | `@knuth1984`, `@knuth1984 [p. 3]` |
+//! | a citation without its author | `[-@knuth1984]` |
+//! | a cross-reference | `@fig:tank`; the number alone `-@fig:tank`; the page `[@fig:tank]{.page}` |
+//! | an acronym | `@dns`; a given form `[@dns]{.short}`, `{.long}`, `{.plural}` |
+//! | an index mark | `[]{.index entry="tide!spring"}` |
+//! | a tracked change | `[text]{.insertion author="Ana" date="…"}`, `{.deletion …}` |
+//! | a line break | a backslash at the end of the line; `<br>` where all is on one line |
+//!
+//! A character that would be read as markup takes a backslash: `\*`, `\[`, `\$`, `\@`.
+//!
+//! # `@name` has three meanings
+//!
+//! A cross-reference, an acronym and a citation in the sentence are all written `@name`,
+//! as pandoc and its filters do. The reader tells them apart with the [`Names`] of the
+//! document: a label is a cross-reference, an acronym key is an acronym, anything else is
+//! a work of the bibliography.
+//!
+//! # Lines
+//!
+//! [`write()`] puts one sentence per line: versions of the file then differ sentence by
+//! sentence, and two people who change different sentences of a paragraph do not conflict.
+//! A line end reads back as a space. [`write_on_one_line`] is for headings, captions and
+//! table cells.
+//!
+//! # What comes back different
+//!
+//! Reading what was written gives the same text, with these exceptions, none visible on
+//! the page:
+//!
+//! - a space at the edge of bold, italic, struck, raised or lowered text is written
+//!   outside the mark and comes back without it (Markdown does not read `**a **b`);
+//! - a citation "in the sentence" of several works, or with words before, comes back
+//!   aside from the sentence (Markdown has no form for it);
+//! - a formula loses the spaces at its ends, and an empty one becomes `""`.
+//!
+//! ```
+//! use decker_text::markdown::{self, Names};
+//! use decker_text::Text;
+//!
+//! let source = "Waves carry **energy**. They also carry *momentum*.";
+//! let text = markdown::read(source, &Names::default());
+//! assert_eq!(text.to_plain(), "Waves carry energy. They also carry momentum.");
+//! // Written back, each sentence has its line.
+//! assert_eq!(markdown::write(&text), "Waves carry **energy**.\nThey also carry *momentum*.");
+//! assert_eq!(markdown::write_on_one_line(&text), source);
+//! ```
+
+mod atoms;
+mod attrs;
+mod brackets;
+mod keys;
+mod read;
+mod write;
+
+use std::collections::BTreeSet;
+
+use crate::text::Text;
+
+/// The names of a document that `@name` can stand for, besides the works of the
+/// bibliography.
+///
+/// A `BTreeSet` is a set kept in order; it is used here, rather than the faster `HashSet`,
+/// because its order is always the same, which keeps everything built from it stable.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Names {
+    /// The labels of the document: `@fig:tank` is a cross-reference when `fig:tank` is
+    /// here.
+    pub labels: BTreeSet<String>,
+    /// The keys of the acronyms: `@dns` is an acronym when `dns` is here.
+    pub acronyms: BTreeSet<String>,
+}
+
+/// Reads inline Markdown. Nothing is refused: what is not markup is kept as characters.
+pub fn read(source: &str, names: &Names) -> Text {
+    read::Reader::read(source, names)
+}
+
+/// Writes a text as inline Markdown, one sentence per line.
+pub fn write(text: &Text) -> String {
+    write::Writer::new(false).write(text)
+}
+
+/// Writes a text as inline Markdown on a single line, for the places where the file needs
+/// one: headings, captions, table cells.
+pub fn write_on_one_line(text: &Text) -> String {
+    write::Writer::new(true).write(text)
+}
+
+#[cfg(test)]
+mod tests;

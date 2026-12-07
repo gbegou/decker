@@ -1,0 +1,205 @@
+//! Tests of the Markdown reader and writer together: what a text is written as, and that
+//! it reads back.
+
+use super::*;
+use crate::inline::{Acronym, AcronymForm, Change, Citation, CitationForm, CitationItem};
+use crate::inline::{IndexMark, Inline, InlineKind, Reference, ReferenceForm, Revision};
+use crate::style::{CharStyle, Color, Script, StyleChange};
+
+/// The names of the document the tests read in: one label, one acronym.
+fn names() -> Names {
+    Names { labels: BTreeSet::from(["fig:tank".to_string()]), acronyms: BTreeSet::from(["dns".to_string()]) }
+}
+
+/// A run in the plain style changed by `changes`.
+fn run(text: &str, changes: &[StyleChange]) -> Inline {
+    let style = changes.iter().fold(CharStyle::default(), |style, change| style.with(change));
+    Inline::run(text, style)
+}
+
+/// A plain run.
+fn plain(text: &str) -> Inline {
+    run(text, &[])
+}
+
+/// A citation of one work.
+fn cite(key: &str, prefix: &str, locator: &str, form: CitationForm) -> Inline {
+    let item = CitationItem { key: key.into(), prefix: prefix.into(), locator: locator.into() };
+    Inline::new(InlineKind::Citation(Citation { items: vec![item], form }))
+}
+
+/// Checks that a text is written as `markdown` (on one line) and that this reads back as
+/// the same text.
+fn check(inlines: Vec<Inline>, markdown: &str) {
+    let text = Text::from_inlines(inlines);
+    assert_eq!(write_on_one_line(&text), markdown);
+    assert_eq!(read(markdown, &names()), text, "reading {markdown}");
+}
+
+const BOLD: StyleChange = StyleChange::Bold(true);
+const ITALIC: StyleChange = StyleChange::Italic(true);
+
+#[test]
+fn emphasis_nests_and_keeps_what_continues_open() {
+    check(vec![plain("a "), run("b", &[BOLD]), plain(" c")], "a **b** c");
+    check(vec![run("a", &[BOLD, ITALIC])], "***a***");
+    check(vec![run("a", &[ITALIC]), run("b", &[BOLD, ITALIC])], "*a**b***");
+    check(vec![run("a", &[BOLD]), run("b", &[BOLD, ITALIC]), run("c", &[BOLD])], "**a*b*c**");
+    check(vec![run("a", &[BOLD]), run("b", &[ITALIC])], "**a***b*");
+}
+
+#[test]
+fn a_mark_that_closes_and_opens_again_at_once_is_kept_apart() {
+    check(vec![run("a", &[BOLD, ITALIC]), run("b", &[ITALIC])], "***a***[]{}*b*");
+}
+
+#[test]
+fn spaces_float_out_of_emphasis() {
+    let text = Text::from_inlines(vec![run("cold ", &[BOLD]), plain("water")]);
+    assert_eq!(write_on_one_line(&text), "**cold** water");
+    let text = Text::from_inlines(vec![run("a", &[BOLD]), run(" ", &[BOLD, ITALIC]), run("b", &[BOLD])]);
+    assert_eq!(write_on_one_line(&text), "**a b**");
+}
+
+#[test]
+fn the_other_character_styles() {
+    check(vec![run("a", &[StyleChange::Strike(true)])], "~~a~~");
+    check(vec![plain("x"), run("2", &[StyleChange::Script(Script::Superscript)])], "x^2^");
+    check(vec![plain("H"), run("2", &[StyleChange::Script(Script::Subscript)]), plain("O")], "H~2~O");
+    check(vec![run("a b", &[StyleChange::Script(Script::Superscript)])], r"^a\ b^");
+    check(vec![run("a", &[StyleChange::Strike(true), StyleChange::Script(Script::Subscript)])], "~~~a~~~");
+    check(vec![run("f(x) ", &[StyleChange::Code(true)])], "`f(x) `");
+    check(vec![run("a`b", &[StyleChange::Code(true)])], r"[a\`b]{.code}");
+    let red = Some(Color { red: 0xc0, green: 0, blue: 0 });
+    check(
+        vec![run("a b", &[StyleChange::Underline(true), StyleChange::SmallCaps(true), StyleChange::Color(red)])],
+        r##"[a b]{.underline .smallcaps color="#c00000"}"##,
+    );
+    check(vec![run("a", &[StyleChange::Named(Some("Key word".into())), BOLD])], r#"[**a**]{style="Key word"}"#);
+    check(
+        vec![run("a", &[StyleChange::Highlight(Some(Color { red: 255, green: 255, blue: 0 }))])],
+        r##"[a]{highlight="#ffff00"}"##,
+    );
+}
+
+#[test]
+fn a_link_is_a_style_that_can_hold_others() {
+    let link = || StyleChange::Link(Some("https://x.org/a_(b)".into()));
+    check(vec![run("the ", &[link()]), run("guide", &[link(), ITALIC])], r"[the *guide*](https://x.org/a_\(b\))");
+}
+
+#[test]
+fn signs_of_markdown_in_the_text_take_a_backslash() {
+    check(vec![plain("2 * 3 [a] costs $5, ana@x.org, @home, a_b")], r"2 \* 3 \[a\] costs \$5, ana@x.org, \@home, a_b");
+    check(vec![plain("# not a heading")], r"\# not a heading");
+    check(vec![plain("1. not a list")], r"1\. not a list");
+}
+
+#[test]
+fn atoms() {
+    check(vec![plain("so "), Inline::math("a^2 + \"$\""), plain(".")], "so $a^2 + \"$\"$.");
+    check(
+        vec![plain("a"), Inline::note(Text::from_inlines(vec![plain("See "), run("b", &[BOLD]), plain("].")]))],
+        r"a^[See **b**\].]",
+    );
+    check(vec![plain("a"), Inline::new(InlineKind::LineBreak), plain("- b")], r"a<br>- b");
+    let mark = InlineKind::IndexMark(IndexMark { entry: vec!["tide".into(), "spring".into()] });
+    check(vec![plain("tide"), Inline::new(mark)], r#"tide[]{.index entry="tide!spring"}"#);
+}
+
+#[test]
+fn citations() {
+    check(vec![cite("knuth1984", "", "", CitationForm::Parenthetical)], "[@knuth1984]");
+    check(vec![cite("knuth1984", "see", "p. 3; [4]", CitationForm::Parenthetical)], r"[see @knuth1984, p. 3\; \[4\]]");
+    check(vec![cite("knuth1984", "", "", CitationForm::Narrative), plain(" showed")], "@knuth1984 showed");
+    check(vec![cite("knuth1984", "", "p. 3", CitationForm::Narrative), plain(".")], "@knuth1984 [p. 3].");
+    check(vec![cite("knuth1984", "", "p. 3", CitationForm::YearOnly)], "[-@knuth1984, p. 3]");
+    check(vec![cite("a key", "", "", CitationForm::Narrative)], "@{a key}");
+    let two = Citation {
+        items: vec![
+            CitationItem { key: "a".into(), ..CitationItem::default() },
+            CitationItem { key: "b".into(), ..CitationItem::default() },
+        ],
+        form: CitationForm::Parenthetical,
+    };
+    check(vec![Inline::new(InlineKind::Citation(two))], "[@a; @b]");
+}
+
+#[test]
+fn a_name_written_bare_is_kept_apart_from_what_follows_and_precedes() {
+    check(vec![cite("knuth", "", "", CitationForm::Narrative), plain("s.")], "@{knuth}s.");
+    check(vec![cite("knuth", "", "", CitationForm::Narrative), plain(". Then")], "@knuth. Then");
+    check(vec![cite("knuth", "", "", CitationForm::Narrative), plain(".a")], "@{knuth}.a");
+    check(vec![plain("see"), cite("knuth", "", "", CitationForm::Narrative)], "see[]{}@knuth");
+    check(vec![plain("pre-"), cite("knuth", "", "", CitationForm::Narrative)], r"pre\-@knuth");
+}
+
+#[test]
+fn references_and_acronyms_are_names_of_the_document() {
+    let reference = |form| Inline::new(InlineKind::Reference(Reference { label: "fig:tank".into(), form }));
+    let acronym = |form| Inline::new(InlineKind::Acronym(Acronym { key: "dns".into(), form }));
+    check(vec![plain("See "), reference(ReferenceForm::Full), plain(".")], "See @fig:tank.");
+    check(vec![plain("("), reference(ReferenceForm::Number), plain(")")], "(-@fig:tank)");
+    check(vec![reference(ReferenceForm::Page)], "[@fig:tank]{.page}");
+    check(vec![acronym(AcronymForm::Auto), plain(" and "), acronym(AcronymForm::Long)], "@dns and [@dns]{.long}");
+    // In brackets by hand, a label is still a cross-reference.
+    assert_eq!(read("[@fig:tank]", &names()), Text::from_inlines(vec![reference(ReferenceForm::Full)]));
+    // A name the document does not know is a work of the bibliography.
+    assert_eq!(
+        read("@fig:other", &names()),
+        Text::from_inlines(vec![cite("fig:other", "", "", CitationForm::Narrative)])
+    );
+}
+
+#[test]
+fn tracked_changes_wrap_what_they_cover() {
+    let ana = Revision { change: Change::Inserted, author: "Ana".into(), date: "2026-12-07T10:00:00Z".into() };
+    let cold = Text::from_inlines(vec![run("cold ", &[BOLD]), Inline::math("x")]).inserted_by(&ana.author, &ana.date);
+    let mut inlines = vec![plain("Deep ")];
+    inlines.extend(cold.into_inlines());
+    inlines.extend(Text::plain("warm").deleted_by("Ben", "").into_inlines());
+    let text = Text::from_inlines(inlines);
+    let markdown =
+        r#"Deep [**cold** $x$]{.insertion author="Ana" date="2026-12-07T10:00:00Z"}[warm]{.deletion author="Ben"}"#;
+    assert_eq!(write_on_one_line(&text), markdown);
+    assert_eq!(write_on_one_line(&read(markdown, &names())), markdown);
+}
+
+#[test]
+fn one_sentence_per_line() {
+    let source = "Waves break. They *do*. See J. Smith (e.g. here) and Fig. 3! \"Really?\" Yes.";
+    let text = read(source, &names());
+    let written = write(&text);
+    assert_eq!(written, "Waves break.\nThey *do*.\nSee J. Smith (e.g. here) and Fig. 3!\n\"Really?\"\nYes.");
+    assert_eq!(read(&written, &names()), text);
+    // Inside a mark, a sentence end stays on its line: the mark must not be cut.
+    assert_eq!(write(&read("**One. Two.** Three.", &names())), "**One. Two.**\nThree.");
+}
+
+#[test]
+fn a_line_break_ends_the_line_with_a_backslash() {
+    let text = Text::plain("a\n- b");
+    assert_eq!(write(&text), "a\\\n\\- b");
+    assert_eq!(read("a\\\n\\- b", &names()), text);
+}
+
+#[test]
+fn what_is_not_markup_is_kept() {
+    for source in ["2 * 3 * 4", "a ** b", "[a] and [b", "5 $ only", "x^", "~", "`open", "a @ b", "[a](b", "[a]{b"] {
+        assert_eq!(read(source, &names()).to_plain(), source, "{source}");
+    }
+    assert_eq!(read("*open", &names()).to_plain(), "*open");
+    assert_eq!(read(r"\*a\* \\ \q", &names()).to_plain(), r"*a* \ \q");
+}
+
+#[test]
+fn forms_written_by_hand_or_by_older_files_are_read() {
+    let underlined = read("[a]{underline} [b]{.mark} ``c`d``", &names());
+    assert!(underlined.inlines()[0].as_run().unwrap().style.underline);
+    assert_eq!(underlined.inlines()[2].as_run().unwrap().style.highlight, Color::from_hex("#ffff00"));
+    assert_eq!(underlined.inlines()[4].as_run().unwrap().text, "c`d");
+    // An index mark around the word it lists.
+    let marked = read("[waves]{.index}", &names());
+    assert_eq!(marked.to_plain(), format!("waves{}", crate::ATOM));
+    assert_eq!(write_on_one_line(&marked), r#"waves[]{.index entry="waves"}"#);
+}

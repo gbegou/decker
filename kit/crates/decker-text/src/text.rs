@@ -64,7 +64,8 @@ pub enum TextError {
 /// # Normal form
 ///
 /// A text never holds an empty run, nor two neighbouring runs with the same style and the
-/// same tracked change: they are merged. Two texts that read the same are therefore equal
+/// same tracked change: they are merged. A run holds no new-line character: each is a
+/// [`InlineKind::LineBreak`] of its own. Two texts that read the same are therefore equal
 /// (`==`). The elements are private so that this always holds; [`Text::inlines`] reads
 /// them and [`Text::from_inlines`] builds a text from any list.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -279,7 +280,7 @@ fn split(inlines: Vec<Inline>, offset: usize) -> (Vec<Inline>, Vec<Inline>) {
 /// same style and tracked change merged.
 fn normalised(inlines: Vec<Inline>) -> Vec<Inline> {
     let mut result: Vec<Inline> = Vec::with_capacity(inlines.len());
-    for inline in inlines {
+    for inline in inlines.into_iter().flat_map(without_new_lines) {
         if inline.is_empty() {
             continue;
         }
@@ -297,9 +298,37 @@ fn normalised(inlines: Vec<Inline>) -> Vec<Inline> {
     result
 }
 
+/// Takes the new-line characters out of a run: each becomes a [`InlineKind::LineBreak`]
+/// between the pieces of the run. A line break is then always the same thing in the model,
+/// whether it was typed, pasted or read from a file, and it still takes one place.
+fn without_new_lines(inline: Inline) -> Vec<Inline> {
+    let InlineKind::Run(run) = &inline.kind else { return vec![inline] };
+    if !run.text.contains('\n') {
+        return vec![inline];
+    }
+    let mut pieces = Vec::new();
+    // `split` gives the pieces between the new lines; `enumerate` numbers them from 0.
+    for (number, piece) in run.text.split('\n').enumerate() {
+        if number > 0 {
+            pieces.push(Inline { kind: InlineKind::LineBreak, revision: inline.revision.clone() });
+        }
+        let kind = InlineKind::Run(Run { text: piece.to_string(), style: run.style.clone() });
+        pieces.push(Inline { kind, revision: inline.revision.clone() });
+    }
+    pieces
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_line_in_a_run_is_a_line_break() {
+        let text = Text::plain("a\nb\n");
+        assert_eq!(text.inlines().len(), 4);
+        assert!(matches!(text.inlines()[1].kind, InlineKind::LineBreak));
+        assert_eq!((text.len(), text.to_plain().as_str()), (4, "a\nb\n"));
+    }
 
     /// "Deep **cold** $x$ water": plain, bold, plain, a formula, plain.
     fn sample() -> Text {

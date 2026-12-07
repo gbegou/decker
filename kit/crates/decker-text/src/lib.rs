@@ -14,6 +14,7 @@
 //! - `revise.rs`: tracked changes.
 
 mod inline;
+pub mod markdown;
 mod revise;
 mod style;
 mod text;

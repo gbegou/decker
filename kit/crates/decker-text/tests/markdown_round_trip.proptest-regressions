@@ -1,0 +1,20 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 4bdb752ad2159e8220d9502662d305e5a2e604b83cbc0faab7e90a029d5d89fc # shrinks to text = Text { inlines: [Inline { kind: Math(Math { source: " (" }), revision: None }] }
+cc c6f1cda6ecc80bf974ba0f3366edad7eeca0111742c4fe9b22081214135672f2 # shrinks to text = Text { inlines: [Inline { kind: Note(Note { content: Text { inlines: [Inline { kind: Math(Math { source: " [" }), revision: None }] } }), revision: None }] }
+cc 78b02aa622f484ec8a5747e0bfbeedbcad506f96349a090ff6d108ae96e69a50 # shrinks to source = "$\\ $"
+cc 69e517223a11bf7298c85fb094b5c991dc9b8e89974bc102ee813287b937fb08 # shrinks to text = Text { inlines: [Inline { kind: Citation(Citation { items: [CitationItem { key: "a0", prefix: "", locator: "," }], form: Parenthetical }), revision: None }] }
+cc 094c9deaa15bd89bb080860a2bc7e4ff493fe169e81acfe239690d7ffe351810 # shrinks to text = Text { inlines: [Inline { kind: Citation(Citation { items: [CitationItem { key: "aa", prefix: "", locator: "," }], form: YearOnly }), revision: None }] }
+cc 0f27d24d9ee00d2dca8324dcaec73af98e1f9ad3b9d253fe2203f24cdd1119cd # shrinks to source = "-@a{"
+cc 13d1de4d5ab0d0f88cf134361faadf3a5a6777db78c5e73e9b5520c7fef59117 # shrinks to text = Text { inlines: [Inline { kind: Run(Run { text: " `", style: CharStyle { bold: false, italic: false, underline: false, strike: false, small_caps: false, code: true, script: Superscript, color: None, highlight: None, named: None, link: None } }), revision: None }] }
+cc 33ae9160a049cddd920198b4f1bccdb4c5342f7695e049649d1e8204a1a12e00 # shrinks to text = Text { inlines: [Inline { kind: Run(Run { text: " `", style: CharStyle { bold: false, italic: false, underline: false, strike: true, small_caps: false, code: true, script: Normal, color: None, highlight: None, named: None, link: None } }), revision: None }] }
+cc f36302416762ec4493ab74b9121024b79f5f45217356454ecf88fe1f1261d522 # shrinks to source = "-*@a"
+cc b6a3a46e860fc9295de31b2f97229f274bfe491f6ba1c1b9d020975cb2d42390 # shrinks to source = "~a~\n~}~"
+cc ba5b162a0ad89695af947a15b87d490acc540576e3bb73009847471f46e92a67 # shrinks to source = "-@{[}"
+cc 34686a3a16300c76289942b24b309bda6347e1992dba6a9ad1479a9fc8b696ac # shrinks to text = Text { inlines: [Inline { kind: Run(Run { text: "é@{", style: CharStyle { bold: false, italic: false, underline: false, strike: false, small_caps: false, code: false, script: Normal, color: None, highlight: None, named: Some("A"), link: None } }), revision: None }] }
+cc 08ab62ca73761465141341b6e2c0572fa703353c3cd1c0cc7d96ab26fcac5f32 # shrinks to text = Text { inlines: [Inline { kind: Reference(Reference { label: "fig:tank", form: Full }), revision: None }, Inline { kind: Run(Run { text: "--é", style: CharStyle { bold: false, italic: false, underline: false, strike: false, small_caps: false, code: false, script: Normal, color: None, highlight: None, named: None, link: None } }), revision: None }] }
+cc 691d1563d198dac1277529213d6c44e634183de9be0863d982bb6276ce648cbc # shrinks to source = "*]`*`` `"

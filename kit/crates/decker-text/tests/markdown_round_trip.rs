@@ -1,0 +1,145 @@
+//! Property tests of the Markdown form: whatever the text, writing it and reading it back
+//! loses nothing.
+//!
+//! A property test states a rule ("for any text, …") and lets the `proptest` library try
+//! it on hundreds of random values. When a value breaks the rule, proptest shrinks it to a
+//! small one and prints it; it also saves it in a file `proptest-regressions/` so that the
+//! same value is tried first the next time.
+#![allow(missing_docs, clippy::missing_docs_in_private_items)]
+
+use std::collections::BTreeSet;
+
+use decker_text::markdown::{self, Names};
+use decker_text::{Acronym, AcronymForm, Change, Citation, CitationForm, CitationItem, IndexMark};
+use decker_text::{CharStyle, Color, Inline, InlineKind, Reference, ReferenceForm, Revision, Script, Text};
+use proptest::prelude::*;
+
+/// The names of the document the random texts live in.
+fn names() -> Names {
+    Names {
+        labels: BTreeSet::from(["fig:tank".to_string(), "eq1".to_string()]),
+        acronyms: BTreeSet::from(["dns".to_string()]),
+    }
+}
+
+/// Random characters, heavy on the ones Markdown gives a meaning to.
+fn characters() -> impl Strategy<Value = String> {
+    // In a proptest pattern, like in a regular expression, a class in brackets picks its
+    // characters; `{1,8}` repeats it one to eight times.
+    "[a-zA-Z0-9 .,;:!?*_`$\\[\\](){}^~@#<>|=+\\\\\"'é-]{1,8}"
+}
+
+/// Random words without spaces at their ends, for the styles Markdown cannot write with a
+/// space at the edge.
+fn words() -> impl Strategy<Value = String> {
+    "[a-zA-Z*_$\\[\\]^~@.-]{1,4}( [a-z*@]{1,3})?"
+}
+
+/// A random character style.
+fn style() -> impl Strategy<Value = CharStyle> {
+    let switches = (any::<bool>(), any::<bool>(), any::<bool>(), any::<bool>(), any::<bool>(), any::<bool>());
+    let script = prop_oneof![4 => Just(Script::Normal), 1 => Just(Script::Superscript), 1 => Just(Script::Subscript)];
+    let color = proptest::option::weighted(0.2, any::<(u8, u8, u8)>());
+    let named = proptest::option::weighted(0.2, "[A-Z][a-z \"]{0,5}");
+    let link = proptest::option::weighted(0.2, "https://x\\.org/[a-z()_ ]{0,6}");
+    (switches, script, color, named, link).prop_map(|(switches, script, color, named, link)| {
+        let (bold, italic, underline, strike, small_caps, code) = switches;
+        let color = color.map(|(red, green, blue)| Color { red, green, blue });
+        CharStyle { bold, italic, underline, strike, small_caps, code, script, color, highlight: color, named, link }
+    })
+}
+
+/// A random key that can be written bare, and is not a name of the document.
+fn key() -> impl Strategy<Value = String> {
+    "[a-z][a-z0-9:.-]{0,5}[a-z0-9]".prop_filter("not a name of the document", |key| {
+        !names().labels.contains(key) && !names().acronyms.contains(key)
+    })
+}
+
+/// A random citation.
+fn citation() -> impl Strategy<Value = InlineKind> {
+    let words = "([a-z.;\\[\\]@,]{1,3}( [a-z0-9]{1,3})?)?";
+    let item = (key(), words, words).prop_map(|(key, prefix, locator)| CitationItem { key, prefix, locator });
+    let form =
+        prop_oneof![Just(CitationForm::Parenthetical), Just(CitationForm::Narrative), Just(CitationForm::YearOnly)];
+    (proptest::collection::vec(item, 1..3), form).prop_map(|(items, form)| {
+        // Markdown writes "in the sentence" for one work without words before it only
+        // (see the documentation of the module): the others are generated aside.
+        let narrative = items.len() == 1 && items[0].prefix.is_empty();
+        let form = if form == CitationForm::Narrative && !narrative { CitationForm::Parenthetical } else { form };
+        InlineKind::Citation(Citation { items, form })
+    })
+}
+
+/// A random atom. `depth` limits notes inside notes.
+fn atom(depth: u32) -> BoxedStrategy<InlineKind> {
+    let reference = (
+        prop_oneof![Just("fig:tank"), Just("eq1")],
+        prop_oneof![Just(ReferenceForm::Full), Just(ReferenceForm::Number), Just(ReferenceForm::Page)],
+    )
+        .prop_map(|(label, form)| InlineKind::Reference(Reference { label: label.to_string(), form }));
+    let forms = [AcronymForm::Auto, AcronymForm::Short, AcronymForm::Long, AcronymForm::Plural];
+    let acronym = proptest::sample::select(forms.to_vec())
+        .prop_map(|form| InlineKind::Acronym(Acronym { key: "dns".to_string(), form }));
+    let math = "[a-z(){}\\[\\]][a-z^_ +(){}\\[\\]]{0,5}[a-z)]"
+        .prop_map(|source| InlineKind::Math(decker_text::Math { source }));
+    let index =
+        proptest::collection::vec("[a-z\"]{1,4}", 1..3).prop_map(|entry| InlineKind::IndexMark(IndexMark { entry }));
+    let simple = prop_oneof![reference, acronym, math, index, citation(), Just(InlineKind::LineBreak)];
+    if depth == 0 {
+        return simple.boxed();
+    }
+    let note = text(depth - 1).prop_map(|content| InlineKind::Note(decker_text::Note { content }));
+    prop_oneof![5 => simple, 1 => note].boxed()
+}
+
+/// A random tracked change, or none.
+fn revision() -> impl Strategy<Value = Option<Revision>> {
+    let change = prop_oneof![Just(Change::Inserted), Just(Change::Deleted)];
+    proptest::option::weighted(0.2, (change, "[A-Z][a-z \"]{0,4}", "(2026-12-07)?"))
+        .prop_map(|revision| revision.map(|(change, author, date)| Revision { change, author, date }))
+}
+
+/// A random element. A run whose style is written with a sign on each side (bold, italic,
+/// struck, raised, lowered) has no space at its ends: see "What comes back different" in
+/// the documentation of the module.
+fn inline(depth: u32) -> impl Strategy<Value = Inline> {
+    let run = (style(), characters(), words()).prop_map(|(style, characters, words)| {
+        let hugging = style.bold || style.italic || style.strike || style.script != Script::Normal;
+        let text = if hugging { words } else { characters };
+        Inline::run(&text, style).kind
+    });
+    (prop_oneof![3 => run, 1 => atom(depth)], revision()).prop_map(|(kind, revision)| Inline { kind, revision })
+}
+
+/// A random text.
+fn text(depth: u32) -> BoxedStrategy<Text> {
+    proptest::collection::vec(inline(depth), 0..6).prop_map(Text::from_inlines).boxed()
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(3000))]
+
+    #[test]
+    fn a_text_written_on_one_line_reads_back_the_same(text in text(1)) {
+        let written = markdown::write_on_one_line(&text);
+        prop_assert!(!written.contains('\n'), "one line: {written:?}");
+        prop_assert_eq!(markdown::read(&written, &names()), text, "written as {}", written);
+    }
+
+    #[test]
+    fn a_text_written_in_sentences_reads_back_the_same(text in text(1)) {
+        let written = markdown::write(&text);
+        prop_assert_eq!(markdown::read(&written, &names()), text, "written as {}", written);
+    }
+
+    #[test]
+    fn any_source_settles_after_one_writing(source in "[a-z *_`$\\[\\](){}^~@.\\\\\n-]{0,24}") {
+        // Whatever is typed in the source editor reads as some text. Writing it may move
+        // spaces out of emphasis (see the documentation of the module), once: what is read
+        // from that writing is then written and read back unchanged, for ever.
+        let first = markdown::read(&markdown::write(&markdown::read(&source, &names())), &names());
+        let second = markdown::read(&markdown::write(&first), &names());
+        prop_assert_eq!(second, first);
+    }
+}

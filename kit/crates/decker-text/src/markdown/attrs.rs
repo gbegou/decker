@@ -1,0 +1,146 @@
+//! Attributes: the `{.class key="value"}` that follows a bracketed span.
+
+/// The attributes of a span: classes (`.underline`) and named values (`color="#c00000"`).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub(super) struct Attrs {
+    /// The classes, without their dot, in the order written.
+    pub classes: Vec<String>,
+    /// The named values, in the order written.
+    pub pairs: Vec<(String, String)>,
+}
+
+impl Attrs {
+    /// Whether there is no attribute at all.
+    pub fn is_empty(&self) -> bool {
+        self.classes.is_empty() && self.pairs.is_empty()
+    }
+
+    /// Whether a class is present.
+    pub fn has(&self, class: &str) -> bool {
+        self.classes.iter().any(|own| own == class)
+    }
+
+    /// The value of a name, when it is given.
+    pub fn get(&self, name: &str) -> Option<&str> {
+        self.pairs.iter().find(|(own, _)| own == name).map(|(_, value)| value.as_str())
+    }
+
+    /// Adds a class.
+    pub fn class(&mut self, class: &str) {
+        self.classes.push(class.to_string());
+    }
+
+    /// Adds a named value.
+    pub fn pair(&mut self, name: &str, value: &str) {
+        self.pairs.push((name.to_string(), value.to_string()));
+    }
+
+    /// Writes the attributes with their braces: `{.underline color="#c00000"}`.
+    pub fn write(&self) -> String {
+        let mut parts: Vec<String> = self.classes.iter().map(|class| format!(".{class}")).collect();
+        for (name, value) in &self.pairs {
+            // Inside the quotes, a quote and a backslash are written with a backslash.
+            let quoted = value.replace('\\', "\\\\").replace('"', "\\\"");
+            parts.push(format!("{name}=\"{quoted}\""));
+        }
+        format!("{{{}}}", parts.join(" "))
+    }
+
+    /// Reads attributes from what stands between the braces.
+    ///
+    /// Reading is forgiving: a bare word counts as a class (`{underline}` is read as
+    /// `{.underline}`), an identifier (`#name`) is passed over, and a value may come
+    /// without quotes when it has no space.
+    pub fn read(inside: &[char]) -> Attrs {
+        let mut attrs = Attrs::default();
+        let mut at = 0;
+        while at < inside.len() {
+            if inside[at].is_whitespace() {
+                at += 1;
+                continue;
+            }
+            let (word, after) = read_word(inside, at);
+            at = after;
+            if inside.get(at) == Some(&'=') {
+                let (value, after) = read_value(inside, at + 1);
+                at = after;
+                attrs.pairs.push((word, value));
+            } else if let Some(class) = word.strip_prefix('.') {
+                attrs.class(class);
+            } else if !word.starts_with('#') && !word.is_empty() {
+                attrs.class(&word);
+            }
+        }
+        attrs
+    }
+}
+
+/// Reads a word: everything up to a space or an equals sign. Gives the word and the place
+/// after it. A word is never empty unless it starts at an equals sign, which is then
+/// stepped over by the caller's value reading.
+fn read_word(inside: &[char], start: usize) -> (String, usize) {
+    let mut at = start;
+    while at < inside.len() && !inside[at].is_whitespace() && inside[at] != '=' {
+        at += 1;
+    }
+    (inside[start..at].iter().collect(), at)
+}
+
+/// Reads a value, in quotes or not. Gives the value and the place after it.
+fn read_value(inside: &[char], start: usize) -> (String, usize) {
+    if inside.get(start) != Some(&'"') {
+        let mut at = start;
+        while at < inside.len() && !inside[at].is_whitespace() {
+            at += 1;
+        }
+        // An unquoted value always makes progress, even when empty (`key=`), because the
+        // equals sign before it was consumed.
+        return (inside[start..at].iter().collect(), at);
+    }
+    let mut value = String::new();
+    let mut at = start + 1;
+    while at < inside.len() && inside[at] != '"' {
+        // A backslash gives the next character as it is.
+        if inside[at] == '\\' && at + 1 < inside.len() {
+            at += 1;
+        }
+        value.push(inside[at]);
+        at += 1;
+    }
+    (value, at + 1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Reads attributes from a text.
+    fn read(text: &str) -> Attrs {
+        Attrs::read(&text.chars().collect::<Vec<_>>())
+    }
+
+    #[test]
+    fn attributes_are_written_as_they_are_read() {
+        let mut attrs = Attrs::default();
+        attrs.class("insertion");
+        attrs.pair("author", "Ana \"the\" Ruiz\\");
+        let written = attrs.write();
+        assert_eq!(written, r#"{.insertion author="Ana \"the\" Ruiz\\"}"#);
+        assert_eq!(read(&written[1..written.len() - 1]), attrs);
+    }
+
+    #[test]
+    fn reading_is_forgiving() {
+        let attrs = read(r#"underline  #id .mark color=#c00000 empty= last="a b""#);
+        assert_eq!(attrs.classes, ["underline", "mark"]);
+        assert_eq!(attrs.get("color"), Some("#c00000"));
+        assert_eq!(attrs.get("empty"), Some(""));
+        assert_eq!(attrs.get("last"), Some("a b"));
+        assert!(read("").is_empty() && read("  ").is_empty());
+    }
+
+    #[test]
+    fn a_quote_left_open_takes_the_rest() {
+        assert_eq!(read(r#"a="b c"#).get("a"), Some("b c"));
+    }
+}
