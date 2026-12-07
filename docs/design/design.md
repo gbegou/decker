@@ -76,9 +76,9 @@ kit/
   crates/
     decker-text      rich text: inline elements, character styles, revisions
     decker-science   notations, acronyms, bibliography, citation styles
-    decker-doc       the document: blocks, operations, selections, comments, its file format
-    decker-slides    the presentation: slides, elements, themes, operations, its file format
     decker-layout    layouts: options, resolution, journals
+    decker-doc       the document: blocks, operations, commands, comments, comparison, its file format
+    decker-slides    the presentation: slides, elements, themes, operations, its file format
     decker-typeset   the Typst engine: documents and slides to pages, caret geometry, PDF
     decker-tex       LaTeX: tokenizer, macros, tree; LaTeX math
     decker-convert   importers and exporters (LaTeX, Word, pandoc, Typst, PowerPoint)
@@ -123,13 +123,16 @@ of the comments it is in the passage of.
   placement such as landscape or across columns, a revision). `kind` is one of named
   structures, each with defaults: `Paragraph`, `Heading`, `ListItem`, `Equation`, `Figure`
   (pictures with their crops, caption, alternative text), `Table`, `Code`, `Theorem`,
-  `Quote`, `Styled`, and the first-class `PageBreak`, `Contents`, `ListOf`, `Index`,
-  `Nomenclature`, `Bibliography`, `Raw` (Typst with its LaTeX twin).
+  `Quote`, `Styled`, and the first-class `PageBreak`, `Listing` (the contents, the lists
+  of figures, tables and listings, the index, the symbols, the acronyms, the
+  bibliography) and `Raw` (Typst with its LaTeX twin).
   Adding a field to a kind touches its structure, its file reader/writer and the outputs
   that print it; nothing else.
 - Tables and figures use **the same structures** in documents and on slides.
-- **Identity.** Every block has an id for the session. An id is saved in the file only
-  where something points at it (a comment, a tracked change), so files stay clean.
+- **Identity.** Every block has an id for as long as the document is open. Block ids are
+  not saved: nothing in the file points at a block (a cross-reference names a label, a
+  comment and a tracked change are carried by the text). A comment has an id that is
+  saved, since the text refers to it.
 - **Positions.** A place in the text is `(block, part, offset)`: the part names which text
   of the block (its body, its caption, a cell, a panel's caption), the offset counts
   characters in that text. No flattened pseudo-text.
@@ -138,17 +141,20 @@ of the comments it is in the passage of.
   the metadata, put or remove a comment. `apply(operation)` returns the inverse operation.
   What a person does (typing, splitting a paragraph, merging cells, making words bold) is a
   **command** that builds a **transaction**: a few operations with a name ("Typing",
-  "Merge cells"). Undo applies the inverses. Tracked changes turn an operation into its
-  tracked form in one place.
+  "Merge cells"). The commands are the methods of `Editor`; each applies its transaction
+  and gives back the one that undoes it, and where the caret goes. When the document
+  tracks changes, the commands that type and delete build the tracked form (in one place
+  for text, one for whole blocks); changes of structure and of formatting are not tracked.
 - **Comments** are kept in the document (who said what, the replies); the passage a comment
   is about is carried by the text itself, as a tracked change is, so it follows its words
   through edits, undo and merges without offsets to keep in step.
 - **Nesting.** The blocks are a flat list. A block that belongs to the one before it (the
   second paragraph of a theorem, an equation in a list item) is marked as continuing it.
-- **Difference.** `diff(before, after)` gives the operations that turn one document into
-  the other, matching blocks first (moved, changed, added, removed), then the words inside
-  the changed ones. Applied in tracked-changes mode with an author, it shows someone's
-  revision as changes to accept or reject.
+- **Difference.** `diff(before, after, who)` gives the new document with what differs from
+  the old one shown as tracked changes: blocks are matched first (the same, edited, added,
+  removed), then the words inside the edited ones. Someone's revision is thus reviewed
+  with the same Accept and Reject as changes tracked while typing. A block that moved is
+  shown as removed in one place and added in the other.
 
 ### File format
 
@@ -158,7 +164,10 @@ notations (`notations.toml`).
 `document.md` stays Markdown in pandoc's dialect with a TOML header, because it is readable,
 diffs well and other tools read it. Notes, links, citations and references are written in
 their Markdown forms and **parsed once on reading** into inline elements. The reader and
-the writer of each block kind sit side by side in one file, with a round-trip test.
+the writer of each block kind sit side by side in one file, with a round-trip test. The
+header holds the title block and the comments. The few things that come back different
+from a file (spaces at the ends of a text, for instance) are listed in the documentation
+of `decker_doc::format`, and nowhere else.
 
 The writer is **deterministic and friendly to git**: the same document always gives the
 same bytes, and a paragraph is written **one sentence per line**, so two people who change
@@ -177,7 +186,10 @@ named structures, the same text, tables and figures as documents, operations wit
   `running` (heads and feet), `notes`, `output` (PDF standard…). The file stores what
   differs from the named base layout, **and the name and version of that base**, so a
   changed default does not silently change old documents.
-- `resolve(layout, document)` gives a **`ResolvedLayout`**: lengths in points, numbering
+- The layout is part of the document (a document holds its `Layout`, changed by an
+  operation like the rest), so `decker-layout` knows nothing of documents: what resolving
+  needs of one (its language) is passed in.
+- `resolve(layout, language)` gives a **`ResolvedLayout`**: lengths in points, numbering
   patterns parsed, running heads as fields, names of figures and tables in the language.
   Typst, LaTeX and Word outputs print this; none works anything out again.
 - **A journal is one record** (a TOML file): its class and options, its page, its title

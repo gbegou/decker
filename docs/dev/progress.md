@@ -62,5 +62,8 @@ Next:
 - `decker-science`: notations, acronyms, bibliography (carried over from the old
   `deck-core`, cleaned), with the completion queries.
 - The recipes of stage 2 in `docs/dev/recipes.md`.
+- For stage 3: `decker-layout` comes below `decker-doc` (the design and the architecture
+  page say so now); `Document` gets a `layout` field and a `SetLayout` operation, and the
+  header of `document.md` a `[layout]` table.
 - To decide in stage 8: tables and figures are in `decker-doc`; slides need the same
   structures, so they may move down to `decker-text`.

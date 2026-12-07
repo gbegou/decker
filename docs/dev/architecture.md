@@ -29,9 +29,9 @@ crate's `Cargo.toml` cannot be used.
 |---|---|---|
 | `decker-text` | Rich text: inline elements, styles, revisions | nothing |
 | `decker-science` | Notations, acronyms, bibliography, citation styles | text |
-| `decker-doc` | The document: blocks, operations, comments, `document.md` | text, science |
-| `decker-slides` | The presentation: slides, elements, themes | text, science |
-| `decker-layout` | Layouts and their resolution, journals | text, doc |
+| `decker-layout` | Layouts and their resolution, journals | text |
+| `decker-doc` | The document: blocks, operations, commands, comments, comparison, `document.md` | text, science, layout |
+| `decker-slides` | The presentation: slides, elements, themes | text, science, layout |
 | `decker-typeset` | Typst: pages, caret geometry, PDF | all of the above |
 | `decker-tex` | Reading LaTeX: tokens, macros, tree, math | text |
 | `decker-convert` | Imports and exports | all of the above |
