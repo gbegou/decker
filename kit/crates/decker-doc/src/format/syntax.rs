@@ -1,0 +1,181 @@
+//! Pieces of syntax shared by the block kinds: attributes at the end of a line, the
+//! attributes any block may carry.
+
+use decker_text::markdown::{self, Attrs};
+use decker_text::{Change, Revision, Text};
+
+use crate::block::BlockAttrs;
+
+/// Cuts a line into its text and the attributes written at its end, `text {#label .class}`.
+/// Attributes are the last `{…}` of the line, at its start or after a space; a line
+/// without them gives `None`.
+pub(super) fn split_attrs(line: &str) -> (&str, Option<Attrs>) {
+    let trimmed = line.trim_end();
+    if !trimmed.ends_with('}') {
+        return (trimmed, None);
+    }
+    // The brace that opens the last group: the last `{` at the start or after a space.
+    let mut opens = trimmed.char_indices().filter(|(at, c)| *c == '{' && (*at == 0 || trimmed[..*at].ends_with(' ')));
+    match opens.next_back() {
+        Some((at, _)) => (trimmed[..at].trim_end(), Some(Attrs::parse(&trimmed[at + 1..trimmed.len() - 1]))),
+        None => (trimmed, None),
+    }
+}
+
+/// Joins a text and attributes on one line. Empty attributes are left out, unless the text
+/// itself ends with a brace, which would be read as attributes: an empty `{}` then follows
+/// it.
+pub(super) fn join_attrs(text: &str, attrs: &Attrs) -> String {
+    if !attrs.is_empty() {
+        format!("{text} {}", attrs.write()).trim_start().to_string()
+    } else if text.ends_with('}') {
+        format!("{text} {{}}")
+    } else {
+        text.to_string()
+    }
+}
+
+/// Adds to attributes what any block may carry: its label, its placement, its tracked
+/// change.
+pub(super) fn write_common(block: &BlockAttrs, attrs: &mut Attrs) {
+    attrs.id = block.label.clone();
+    for (on, class) in [(block.landscape, "landscape"), (block.wide, "wide")] {
+        if on {
+            attrs.class(class);
+        }
+    }
+    if let Some(revision) = &block.revision {
+        attrs.class(match revision.change {
+            Change::Inserted => "insertion",
+            Change::Deleted => "deletion",
+        });
+        if !revision.author.is_empty() {
+            attrs.pair("author", &revision.author);
+        }
+        if !revision.date.is_empty() {
+            attrs.pair("date", &revision.date);
+        }
+    }
+}
+
+/// Reads from attributes what any block may carry, into the attributes of a block. What
+/// the block already has stays unless the attributes say otherwise, so that a block inside
+/// a wrapper keeps its own.
+pub(super) fn read_common(attrs: &Attrs, block: &mut BlockAttrs) {
+    if attrs.id.is_some() {
+        block.label = attrs.id.clone();
+    }
+    block.landscape |= attrs.has("landscape");
+    block.wide |= attrs.has("wide");
+    let change = if attrs.has("insertion") {
+        Some(Change::Inserted)
+    } else if attrs.has("deletion") {
+        Some(Change::Deleted)
+    } else {
+        None
+    };
+    if let Some(change) = change {
+        let value = |name: &str| attrs.get(name).unwrap_or_default().to_string();
+        block.revision = Some(Revision { change, author: value("author"), date: value("date") });
+    }
+}
+
+/// The classes [`write_common`] writes: a `:::` block with only these is a wrapper that
+/// gives attributes to the block inside it.
+pub(super) const COMMON_CLASSES: [&str; 4] = ["landscape", "wide", "insertion", "deletion"];
+
+/// Whether a block has none of the common attributes (whether it continues the block
+/// before is not one of them: it is written by where the block stands).
+pub(super) fn is_plain(block: &BlockAttrs) -> bool {
+    block.label.is_none() && !block.landscape && !block.wide && block.revision.is_none()
+}
+
+/// Puts spaces before each line that is not empty.
+pub(super) fn indent(lines: Vec<String>, spaces: usize) -> Vec<String> {
+    let pad = " ".repeat(spaces);
+    lines.into_iter().map(|line| if line.is_empty() { line } else { format!("{pad}{line}") }).collect()
+}
+
+/// A share of the width of the text as a percentage, `60%`, with what is needed of
+/// decimals and no more.
+pub(super) fn write_percent(share: f64) -> String {
+    // Rounded to a hundredth of a percent, then printed without trailing zeros.
+    let percent = (share * 10000.0).round() / 100.0;
+    format!("{percent}%")
+}
+
+/// Reads a percentage, `60%`, as a share from 0 to 1.
+pub(super) fn read_percent(text: &str) -> Option<f64> {
+    let percent: f64 = text.trim().strip_suffix('%')?.trim().parse().ok()?;
+    Some(percent / 100.0)
+}
+
+/// The caption other kinds write under a block, with the block's attributes at its end:
+/// `: Caption {#tab:name}`. `None` when there is neither caption nor attribute.
+pub(super) fn caption_line(caption: &Text, attrs: &Attrs) -> Option<String> {
+    if caption.is_empty() && attrs.is_empty() {
+        return None;
+    }
+    let text = format!(": {}", markdown::write_on_one_line(caption));
+    Some(join_attrs(text.trim_end(), attrs))
+}
+
+/// Reads the caption line that follows a block, after empty lines: gives the caption, the
+/// attributes and the line after it. `None` when what follows is not a caption.
+pub(super) fn read_caption<'a>(lines: &[&'a str], at: usize) -> Option<(&'a str, Attrs, usize)> {
+    let at = at.min(lines.len());
+    let line_at = at + lines[at..].iter().take_while(|line| line.trim().is_empty()).count();
+    let line = lines.get(line_at)?.trim();
+    // A caption starts with a colon; three of them start another block.
+    let rest = line.strip_prefix(':').filter(|rest| !rest.starts_with(':'))?;
+    let (caption, attrs) = split_attrs(rest);
+    Some((caption.trim(), attrs.unwrap_or_default(), line_at + 1))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn attributes_are_the_last_braces_after_a_space() {
+        let (text, attrs) = split_attrs("Title {a} {#sec:x .appendix}  ");
+        assert_eq!(text, "Title {a}");
+        assert_eq!(attrs.unwrap().id.as_deref(), Some("sec:x"));
+        assert_eq!(split_attrs("f{x}").1, None, "braces inside a word are text");
+        assert_eq!(split_attrs("Title"), ("Title", None));
+        assert!(split_attrs("{.contents}").1.unwrap().has("contents"));
+    }
+
+    #[test]
+    fn a_text_that_ends_with_a_brace_is_kept_apart_from_attributes() {
+        let none = Attrs::default();
+        assert_eq!(join_attrs("Set {a}", &none), "Set {a} {}");
+        let (text, attrs) = split_attrs("Set {a} {}");
+        assert_eq!((text, attrs.unwrap().is_empty()), ("Set {a}", true));
+        assert_eq!(join_attrs("Title", &none), "Title");
+    }
+
+    #[test]
+    fn common_attributes_are_written_and_read() {
+        let block = BlockAttrs {
+            label: Some("tab:runs".into()),
+            landscape: true,
+            revision: Some(Revision { change: Change::Deleted, author: "Ana".into(), date: String::new() }),
+            ..BlockAttrs::default()
+        };
+        let mut attrs = Attrs::default();
+        write_common(&block, &mut attrs);
+        assert_eq!(attrs.write(), r#"{#tab:runs .landscape .deletion author="Ana"}"#);
+        let mut read = BlockAttrs::default();
+        read_common(&attrs, &mut read);
+        assert_eq!(read, block);
+    }
+
+    #[test]
+    fn percentages() {
+        assert_eq!(write_percent(0.6), "60%");
+        assert_eq!(write_percent(1.0 / 3.0), "33.33%");
+        assert_eq!(read_percent("60%"), Some(0.6));
+        assert_eq!(read_percent("wide"), None);
+    }
+}

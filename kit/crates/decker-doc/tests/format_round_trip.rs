@@ -1,0 +1,251 @@
+//! Random documents written to `document.md` and read back: the file must give the same
+//! document.
+//!
+//! The documents are made to avoid the few cases the format documents as coming back
+//! different (see `decker_doc::format`): blocks continue only what can be continued, a
+//! list item does not continue a list item, texts have no space at their ends.
+#![allow(missing_docs, clippy::missing_docs_in_private_items)]
+
+use std::collections::BTreeSet;
+
+use decker_doc::format::{read, write};
+use decker_doc::{
+    Align, Author, Block, BlockAttrs, BlockKind, Code, Column, Comment, CommentId, Crop, Document, Equation, Figure,
+    Heading, ListItem, Listing, Merge, Metadata, Note, Operation, Paragraph, Picture, Quote, Raw, Styled, Table,
+    Theorem,
+};
+use decker_text::markdown::{self, Names};
+use decker_text::{Change, Revision, Text};
+use proptest::prelude::*;
+
+/// A text: read from random characters, many of them signs of Markdown, then kept only if
+/// it is one that writing and reading give back (the texts that are not are the business
+/// of `decker-text`'s own tests).
+fn text() -> impl Strategy<Value = Text> {
+    // `prop_map` turns what a strategy makes into something else.
+    "[ab .!?*_\\[\\](){}$|:>#@`~^\\\\0-9-]{0,24}".prop_map(|source| {
+        let names = Names::default();
+        let text = markdown::read(source.trim(), &names);
+        let on_lines = markdown::read(markdown::write(&text).trim(), &names);
+        let on_one = markdown::read(markdown::write_on_one_line(&text).trim(), &names);
+        if on_lines == text && on_one == text {
+            text
+        } else {
+            Text::plain("plain")
+        }
+    })
+}
+
+/// One of a few given strings.
+fn one_of(choices: &'static [&'static str]) -> impl Strategy<Value = String> {
+    proptest::sample::select(choices).prop_map(str::to_string)
+}
+
+/// A share of the width, in hundredths.
+fn share() -> impl Strategy<Value = Option<f64>> {
+    proptest::option::of((1u32..=100).prop_map(|hundredths| f64::from(hundredths) / 100.0))
+}
+
+/// The attributes any block may have. Labels start with a capital, which no text has, so
+/// that no `@name` of a text becomes a cross-reference.
+fn attrs() -> impl Strategy<Value = BlockAttrs> {
+    let label = proptest::option::weighted(0.3, (0u8..9).prop_map(|n| format!("L{n}")));
+    let revision = proptest::option::weighted(
+        0.2,
+        (any::<bool>(), one_of(&["", "Ana", "B \"q\" é"]), one_of(&["", "2026-12-07T14:30:00Z"])).prop_map(
+            |(inserted, author, date)| Revision {
+                change: if inserted { Change::Inserted } else { Change::Deleted },
+                author,
+                date,
+            },
+        ),
+    );
+    (label, proptest::bool::weighted(0.1), proptest::bool::weighted(0.1), revision).prop_map(
+        |(label, landscape, wide, revision)| BlockAttrs { label, continues: false, landscape, wide, revision },
+    )
+}
+
+/// A picture.
+fn picture() -> impl Strategy<Value = Picture> {
+    let crop = proptest::option::weighted(
+        0.3,
+        (0u32..50, 0u32..50, 0u32..50, 0u32..50).prop_map(|(left, bottom, right, top)| Crop {
+            left: f64::from(left) / 4.0,
+            bottom: f64::from(bottom),
+            right: f64::from(right) / 8.0,
+            top: f64::from(top),
+        }),
+    );
+    let source = one_of(&["tank.png", "my fig (1).pdf", "dir/é.svg", "", "a>b\\c.png"]);
+    let label = proptest::option::weighted(0.3, (0u8..9).prop_map(|n| format!("P{n}")));
+    (source, text(), label, one_of(&["", "A tank", "say \"hi\" {x}"]), crop)
+        .prop_map(|(source, caption, label, alt, crop)| Picture { source, caption, label, alt, crop })
+}
+
+/// A table, its grid always full.
+fn table() -> impl Strategy<Value = Table> {
+    (1usize..4, 0usize..4).prop_flat_map(|(columns, rows)| {
+        let align = proptest::sample::select(vec![Align::Left, Align::Center, Align::Right]);
+        let column = (align, share()).prop_map(|(align, width)| Column { align, width });
+        let merge = (0usize..3, 0usize..3, 1usize..3, 1usize..3).prop_map(|(row, column, rows, columns)| Merge {
+            row,
+            column,
+            rows,
+            columns,
+        });
+        (
+            proptest::collection::vec(column, columns),
+            proptest::collection::vec(proptest::collection::vec(text(), columns), rows),
+            0..=rows,
+            proptest::collection::vec(merge, 0..3),
+            text(),
+        )
+            .prop_map(|(columns, rows, header_rows, merges, caption)| Table {
+                columns,
+                rows,
+                header_rows,
+                merges,
+                caption,
+            })
+    })
+}
+
+/// A block of any kind but a list item.
+fn kind() -> impl Strategy<Value = BlockKind> {
+    let equation = one_of(&["a = b", "", "x^2 |y|", "a &= b \\\n  &= c", "sum_(i=1)^n\n- i"]);
+    let code = || one_of(&["", "print(1)", "a\n\n  b\n", "```\n:::\n- x", "| a |\n$$"]);
+    let listing = proptest::sample::select(vec![
+        Listing::Contents,
+        Listing::Figures,
+        Listing::Tables,
+        Listing::Codes,
+        Listing::Index,
+        Listing::Symbols,
+        Listing::Acronyms,
+        Listing::Bibliography,
+    ]);
+    // `prop_oneof!` picks one of the strategies; `boxed` gives them all the same type.
+    prop_oneof![
+        4 => text().prop_map(|text| BlockKind::Paragraph(Paragraph { text })),
+        2 => (1u8..=6, text(), any::<bool>(), any::<bool>())
+            .prop_map(|(level, text, numbered, appendix)| BlockKind::Heading(Heading { level, text, numbered, appendix })),
+        1 => (equation, any::<bool>()).prop_map(|(source, numbered)| BlockKind::Equation(Equation { source, numbered })),
+        1 => (proptest::collection::vec(picture(), 0..3), text(), share())
+            .prop_map(|(pictures, caption, width)| BlockKind::Figure(Figure { pictures, caption, width })),
+        1 => table().prop_map(BlockKind::Table),
+        1 => (code(), one_of(&["", "python", "c++"]), text())
+            .prop_map(|(source, language, caption)| BlockKind::Code(Code { source, language, caption })),
+        1 => (one_of(&["theorem", "proof", "définition"]), one_of(&["", "Stokes", "a \"b\""]), text())
+            .prop_map(|(kind, name, text)| BlockKind::Theorem(Theorem { kind, name, text })),
+        1 => text().prop_map(|text| BlockKind::Quote(Quote { text })),
+        1 => (one_of(&["Key point", "note"]), text()).prop_map(|(style, text)| BlockKind::Styled(Styled { style, text })),
+        1 => Just(BlockKind::PageBreak),
+        1 => listing.prop_map(BlockKind::Listing),
+        1 => (code(), code()).prop_map(|(typst, latex)| BlockKind::Raw(Raw { typst, latex })),
+    ]
+    .boxed()
+}
+
+/// A list item. A start is only given to a numbered item, and is never the number the
+/// item would have anyway (lists here are too short to count up to it).
+fn item() -> impl Strategy<Value = BlockKind> {
+    let start = prop_oneof![4 => Just(None), 1 => Just(Some(40u32)), 1 => Just(Some(7u32))];
+    (0u8..3, any::<bool>(), start, text()).prop_map(|(level, ordered, start, text)| {
+        let start = if ordered { start } else { None };
+        BlockKind::ListItem(ListItem { level, ordered, start, text })
+    })
+}
+
+/// Whether a kind of block can be continued by others.
+fn is_head(kind: &BlockKind) -> bool {
+    matches!(kind, BlockKind::Theorem(_) | BlockKind::Quote(_) | BlockKind::Styled(_) | BlockKind::ListItem(_))
+}
+
+/// A block and those that continue it, when its kind can be continued.
+fn group() -> impl Strategy<Value = Vec<(BlockAttrs, BlockKind)>> {
+    let head = (attrs(), prop_oneof![3 => kind(), 2 => item().boxed()]);
+    let inner = proptest::collection::vec((attrs(), prop_oneof![5 => kind(), 1 => item().boxed()]), 0..4);
+    (head, inner).prop_map(|(head, inner)| {
+        let in_item = matches!(head.1, BlockKind::ListItem(_));
+        let mut blocks = vec![head];
+        if is_head(&blocks[0].1) {
+            let fits = |(_, kind): &(BlockAttrs, BlockKind)| !(in_item && matches!(kind, BlockKind::ListItem(_)));
+            let continuing =
+                inner.into_iter().filter(fits).map(|(attrs, kind)| (BlockAttrs { continues: true, ..attrs }, kind));
+            blocks.extend(continuing);
+        }
+        blocks
+    })
+}
+
+/// A line of text for the header: any printable characters.
+fn words() -> impl Strategy<Value = String> {
+    "[a-zé \"'\\\\#=\\[\\]]{0,12}"
+}
+
+/// The title block.
+fn metadata() -> impl Strategy<Value = Metadata> {
+    let author = (words(), proptest::collection::vec(0usize..3, 0..3), words(), words(), any::<bool>()).prop_map(
+        |(name, affiliations, email, orcid, corresponding)| Author { name, affiliations, email, orcid, corresponding },
+    );
+    (
+        (text(), text(), proptest::collection::vec(author, 0..3)),
+        (proptest::collection::vec(words(), 0..3), proptest::collection::vec(words(), 0..3)),
+        (words(), words(), any::<bool>()),
+    )
+        .prop_map(|((title, summary, authors), (affiliations, keywords), (date, language, track_changes))| {
+            Metadata { title, authors, affiliations, summary, keywords, date, language, track_changes }
+        })
+}
+
+/// Comments, each with its own id.
+fn comments() -> impl Strategy<Value = Vec<Comment>> {
+    let note = || ("[a-z \"\n]{0,12}", words(), words()).prop_map(|(text, author, date)| Note { text, author, date });
+    let comment = (note(), proptest::collection::vec(note(), 0..3), any::<bool>());
+    proptest::collection::btree_map(1u64..50, comment, 0..3).prop_map(|comments| {
+        let comment = |(id, (note, replies, resolved))| Comment { id: CommentId(id), note, replies, resolved };
+        comments.into_iter().map(comment).collect()
+    })
+}
+
+/// A whole document.
+fn document() -> impl Strategy<Value = Document> {
+    (proptest::collection::vec(group(), 0..6), metadata(), comments()).prop_map(|(groups, meta, comments)| {
+        let mut document = Document::new();
+        for (attrs, kind) in groups.into_iter().flatten() {
+            document.insert(usize::MAX, attrs, kind);
+        }
+        document.meta = meta;
+        for comment in comments {
+            document.apply(Operation::PutComment { comment }).expect("a comment can always be put");
+        }
+        document
+    })
+}
+
+/// A block without its id, which is not saved.
+fn content(block: &Block) -> (&BlockAttrs, &BlockKind) {
+    (&block.attrs, &block.kind)
+}
+
+proptest! {
+    #[test]
+    fn a_document_written_and_read_is_the_same(document in document()) {
+        let written = write(&document).expect("the document is written");
+        let back = read(&written, &BTreeSet::new()).expect("the file is read");
+        let (before, after): (Vec<_>, Vec<_>) = (document.blocks().iter().map(content).collect(), back.blocks().iter().map(content).collect());
+        prop_assert_eq!(after, before, "the file:\n{}", written);
+        prop_assert_eq!(&back.meta, &document.meta, "the file:\n{}", written);
+        prop_assert_eq!(&back.comments, &document.comments, "the file:\n{}", written);
+        // Written again, the file is the same to the letter.
+        prop_assert_eq!(write(&back).expect("written again"), written);
+    }
+
+    #[test]
+    fn reading_never_fails_on_the_body(body in "[ab \n>|:`$#*\\[\\](){}!.0-9-]{0,80}") {
+        // The body starts with a letter, so that it has no header.
+        let document = read(&format!("a{body}"), &BTreeSet::new()).expect("a body is always read");
+        let written = write(&document).expect("written");
+        prop_assert!(read(&written, &BTreeSet::new()).is_ok());
+    }
+}

@@ -8,7 +8,9 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+serde = { version = "1", features = ["derive"] }
 thiserror = "2"
+toml = "0.9"
 decker-text.workspace = true
 decker-science.workspace = true
 

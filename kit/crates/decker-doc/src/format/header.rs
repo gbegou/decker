@@ -1,0 +1,214 @@
+//! The header of the file: the title block and the comments, in TOML between two `+++`
+//! lines.
+//!
+//! ```text
+//! +++
+//! title = "Waves in a *shallow* tank"
+//! language = "en"
+//! affiliations = ["University of Brest"]
+//!
+//! [[authors]]
+//! name = "Ana Le Gall"
+//! affiliations = [1]
+//! corresponding = true
+//!
+//! [[comments]]
+//! id = 3
+//! text = "Is this the right depth?"
+//! author = "Ben"
+//! +++
+//! ```
+//!
+//! The structures here are the header as it is written: they mirror
+//! [`crate::Metadata`] and [`crate::Comment`] with what the file wants different (texts as
+//! Markdown, affiliations counted from 1, nothing written for what is empty). `serde`
+//! turns them into TOML and back; the `#[serde(...)]` lines say how.
+
+use decker_text::markdown::{self, Names};
+use serde::{Deserialize, Serialize};
+
+use crate::comment::{Comment, CommentId, Note};
+use crate::meta::{Author, Metadata};
+
+/// The line before and after the header.
+pub(super) const FENCE: &str = "+++";
+
+/// Whether a value is the default of its type: used to leave out of the file what is
+/// empty or false.
+///
+/// `T: Default + PartialEq` reads "for any type `T` that has a default value and can be
+/// compared".
+fn is_default<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
+}
+
+/// The header as written.
+///
+/// `default` lets every field be absent from the file; `deny_unknown_fields` refuses a
+/// misspelt name rather than dropping it silently.
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct Header {
+    /// The title, as Markdown.
+    #[serde(skip_serializing_if = "is_default")]
+    title: String,
+    /// The date.
+    #[serde(skip_serializing_if = "is_default")]
+    date: String,
+    /// The language.
+    #[serde(skip_serializing_if = "is_default")]
+    language: String,
+    /// The keywords.
+    #[serde(skip_serializing_if = "is_default")]
+    keywords: Vec<String>,
+    /// Whether edits are tracked.
+    #[serde(skip_serializing_if = "is_default")]
+    track_changes: bool,
+    /// The institutions.
+    #[serde(skip_serializing_if = "is_default")]
+    affiliations: Vec<String>,
+    /// The abstract, as Markdown, one sentence per line.
+    #[serde(rename = "abstract", skip_serializing_if = "is_default")]
+    summary: String,
+    /// The authors.
+    #[serde(skip_serializing_if = "is_default")]
+    authors: Vec<AuthorEntry>,
+    /// The comments.
+    #[serde(skip_serializing_if = "is_default")]
+    comments: Vec<CommentEntry>,
+}
+
+/// An author as written.
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct AuthorEntry {
+    /// The name.
+    name: String,
+    /// The author's institutions, counted from 1.
+    #[serde(skip_serializing_if = "is_default")]
+    affiliations: Vec<usize>,
+    /// The e-mail address.
+    #[serde(skip_serializing_if = "is_default")]
+    email: String,
+    /// The ORCID identifier.
+    #[serde(skip_serializing_if = "is_default")]
+    orcid: String,
+    /// Whether this is the author to write to.
+    #[serde(skip_serializing_if = "is_default")]
+    corresponding: bool,
+}
+
+/// A comment as written.
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct CommentEntry {
+    /// Its id, which the text refers to.
+    id: u64,
+    /// What it says.
+    text: String,
+    /// Who wrote it.
+    #[serde(skip_serializing_if = "is_default")]
+    author: String,
+    /// When.
+    #[serde(skip_serializing_if = "is_default")]
+    date: String,
+    /// Whether it is dealt with.
+    #[serde(skip_serializing_if = "is_default")]
+    resolved: bool,
+    /// The replies.
+    #[serde(skip_serializing_if = "is_default")]
+    replies: Vec<ReplyEntry>,
+}
+
+/// A reply as written.
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct ReplyEntry {
+    /// What it says.
+    text: String,
+    /// Who wrote it.
+    #[serde(skip_serializing_if = "is_default")]
+    author: String,
+    /// When.
+    #[serde(skip_serializing_if = "is_default")]
+    date: String,
+}
+
+/// Writes the header, with its `+++` lines; nothing when there is nothing to say.
+pub(super) fn write(meta: &Metadata, comments: &[Comment]) -> Result<String, toml::ser::Error> {
+    let header = Header {
+        title: markdown::write_on_one_line(&meta.title),
+        date: meta.date.clone(),
+        language: meta.language.clone(),
+        keywords: meta.keywords.clone(),
+        track_changes: meta.track_changes,
+        affiliations: meta.affiliations.clone(),
+        summary: markdown::write(&meta.summary),
+        authors: meta.authors.iter().map(author_entry).collect(),
+        comments: comments.iter().map(comment_entry).collect(),
+    };
+    if header == Header::default() {
+        return Ok(String::new());
+    }
+    Ok(format!("{FENCE}\n{}{FENCE}\n", toml::to_string(&header)?))
+}
+
+/// An author as it is written.
+fn author_entry(author: &Author) -> AuthorEntry {
+    AuthorEntry {
+        name: author.name.clone(),
+        affiliations: author.affiliations.iter().map(|rank| rank + 1).collect(),
+        email: author.email.clone(),
+        orcid: author.orcid.clone(),
+        corresponding: author.corresponding,
+    }
+}
+
+/// A comment as it is written.
+fn comment_entry(comment: &Comment) -> CommentEntry {
+    let reply =
+        |note: &Note| ReplyEntry { text: note.text.clone(), author: note.author.clone(), date: note.date.clone() };
+    CommentEntry {
+        id: comment.id.0,
+        text: comment.note.text.clone(),
+        author: comment.note.author.clone(),
+        date: comment.note.date.clone(),
+        resolved: comment.resolved,
+        replies: comment.replies.iter().map(reply).collect(),
+    }
+}
+
+/// Reads a header from the TOML between the `+++` lines.
+pub(super) fn read(source: &str, names: &Names) -> Result<(Metadata, Vec<Comment>), toml::de::Error> {
+    let header: Header = toml::from_str(source)?;
+    let author = |entry: AuthorEntry| Author {
+        name: entry.name,
+        // Counted from 1 in the file, from 0 in the model.
+        affiliations: entry.affiliations.iter().map(|number| number.saturating_sub(1)).collect(),
+        email: entry.email,
+        orcid: entry.orcid,
+        corresponding: entry.corresponding,
+    };
+    let meta = Metadata {
+        title: markdown::read(header.title.trim(), names),
+        authors: header.authors.into_iter().map(author).collect(),
+        affiliations: header.affiliations,
+        summary: markdown::read(header.summary.trim(), names),
+        keywords: header.keywords,
+        date: header.date,
+        language: header.language,
+        track_changes: header.track_changes,
+    };
+    Ok((meta, header.comments.into_iter().map(comment).collect()))
+}
+
+/// A comment from what is written.
+fn comment(entry: CommentEntry) -> Comment {
+    let reply = |entry: ReplyEntry| Note { text: entry.text, author: entry.author, date: entry.date };
+    Comment {
+        id: CommentId(entry.id),
+        note: Note { text: entry.text, author: entry.author, date: entry.date },
+        replies: entry.replies.into_iter().map(reply).collect(),
+        resolved: entry.resolved,
+    }
+}

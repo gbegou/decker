@@ -76,6 +76,12 @@ impl Document {
         self.next_id
     }
 
+    /// Notes an id that is in use, so that [`Document::fresh_id`] never gives it: an id
+    /// read from a file may be larger than any given so far.
+    pub(crate) fn keep_above(&mut self, id: u64) {
+        self.next_id = self.next_id.max(id);
+    }
+
     /// Adds a new block at a rank (at the end when the rank is past it) and gives its id.
     ///
     /// This is how a document is built when it is read from a file or imported. An open
@@ -93,8 +99,7 @@ impl Document {
 
     /// Puts a block, with the id it has, at a rank. The id must not be in the document.
     pub(crate) fn put_block(&mut self, index: usize, block: Block) {
-        // An id read from a file may be larger than any given so far: stay above it.
-        self.next_id = self.next_id.max(block.id.0);
+        self.keep_above(block.id.0);
         let index = index.min(self.blocks.len());
         self.blocks.insert(index, block);
     }

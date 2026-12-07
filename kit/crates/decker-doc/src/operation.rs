@@ -212,6 +212,7 @@ impl Document {
     /// of their ids, so that undoing a removal puts a comment back where it was.
     fn put_comment(&mut self, comment: Comment) -> Operation {
         let id = comment.id;
+        self.keep_above(id.0);
         // `binary_search_by_key` finds the comment in a sorted list, or where it belongs.
         match self.comments.binary_search_by_key(&id, |own| own.id) {
             Ok(at) => Operation::PutComment { comment: std::mem::replace(&mut self.comments[at], comment) },

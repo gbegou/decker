@@ -1,8 +1,22 @@
-//! Attributes: the `{.class key="value"}` that follows a bracketed span.
+//! Attributes: the `{#label .class key="value"}` that follows a bracketed span in a text,
+//! and that blocks carry in the file of a document.
 
-/// The attributes of a span: classes (`.underline`) and named values (`color="#c00000"`).
+/// Attributes in pandoc's syntax: an identifier (`#fig:tank`), classes (`.underline`) and
+/// named values (`color="#c00000"`).
+///
+/// ```
+/// use decker_text::markdown::Attrs;
+///
+/// let attrs = Attrs::parse(r#"#fig:tank .wide width="60%""#);
+/// assert_eq!(attrs.id.as_deref(), Some("fig:tank"));
+/// assert!(attrs.has("wide"));
+/// assert_eq!(attrs.get("width"), Some("60%"));
+/// assert_eq!(attrs.write(), r#"{#fig:tank .wide width="60%"}"#);
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub(super) struct Attrs {
+pub struct Attrs {
+    /// The identifier, without its `#`: the label of a block.
+    pub id: Option<String>,
     /// The classes, without their dot, in the order written.
     pub classes: Vec<String>,
     /// The named values, in the order written.
@@ -12,7 +26,7 @@ pub(super) struct Attrs {
 impl Attrs {
     /// Whether there is no attribute at all.
     pub fn is_empty(&self) -> bool {
-        self.classes.is_empty() && self.pairs.is_empty()
+        self.id.is_none() && self.classes.is_empty() && self.pairs.is_empty()
     }
 
     /// Whether a class is present.
@@ -35,9 +49,10 @@ impl Attrs {
         self.pairs.push((name.to_string(), value.to_string()));
     }
 
-    /// Writes the attributes with their braces: `{.underline color="#c00000"}`.
+    /// Writes the attributes with their braces: `{#fig:tank .wide width="60%"}`.
     pub fn write(&self) -> String {
-        let mut parts: Vec<String> = self.classes.iter().map(|class| format!(".{class}")).collect();
+        let mut parts: Vec<String> = self.id.iter().map(|id| format!("#{id}")).collect();
+        parts.extend(self.classes.iter().map(|class| format!(".{class}")));
         for (name, value) in &self.pairs {
             // Inside the quotes, a quote and a backslash are written with a backslash.
             let quoted = value.replace('\\', "\\\\").replace('"', "\\\"");
@@ -46,11 +61,16 @@ impl Attrs {
         format!("{{{}}}", parts.join(" "))
     }
 
-    /// Reads attributes from what stands between the braces.
+    /// Reads attributes from the text between the braces.
+    pub fn parse(inside: &str) -> Attrs {
+        Attrs::read(&inside.chars().collect::<Vec<_>>())
+    }
+
+    /// Reads attributes from the characters between the braces.
     ///
     /// Reading is forgiving: a bare word counts as a class (`{underline}` is read as
-    /// `{.underline}`), an identifier (`#name`) is passed over, and a value may come
-    /// without quotes when it has no space.
+    /// `{.underline}`, and pandoc's `{-}` as the class `-`), and a value may come without
+    /// quotes when it has no space.
     pub fn read(inside: &[char]) -> Attrs {
         let mut attrs = Attrs::default();
         let mut at = 0;
@@ -67,7 +87,9 @@ impl Attrs {
                 attrs.pairs.push((word, value));
             } else if let Some(class) = word.strip_prefix('.') {
                 attrs.class(class);
-            } else if !word.starts_with('#') && !word.is_empty() {
+            } else if let Some(id) = word.strip_prefix('#') {
+                attrs.id = Some(id.to_string());
+            } else if !word.is_empty() {
                 attrs.class(&word);
             }
         }
@@ -116,7 +138,7 @@ mod tests {
 
     /// Reads attributes from a text.
     fn read(text: &str) -> Attrs {
-        Attrs::read(&text.chars().collect::<Vec<_>>())
+        Attrs::parse(text)
     }
 
     #[test]
@@ -133,6 +155,7 @@ mod tests {
     fn reading_is_forgiving() {
         let attrs = read(r#"underline  #id .mark color=#c00000 empty= last="a b""#);
         assert_eq!(attrs.classes, ["underline", "mark"]);
+        assert_eq!(attrs.id.as_deref(), Some("id"));
         assert_eq!(attrs.get("color"), Some("#c00000"));
         assert_eq!(attrs.get("empty"), Some(""));
         assert_eq!(attrs.get("last"), Some("a b"));

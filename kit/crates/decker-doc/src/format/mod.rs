@@ -1,0 +1,172 @@
+//! The file of a document, `document.md`: written and read.
+//!
+//! The file is Markdown in pandoc's dialect, so that other tools can read it and so that
+//! two versions of it compare line by line. A header in TOML holds the title block and
+//! the comments (see `header.rs`); the blocks follow, an empty line between them. The text
+//! inside blocks is the inline Markdown of [`decker_text::markdown`].
+//!
+//! | Block | Written |
+//! |---|---|
+//! | heading | `## Title {#sec:name}`; `{.unnumbered}`, `{.appendix}` |
+//! | paragraph | its sentences, one per line |
+//! | list item | `- text` or `1. text`, four spaces deeper per level |
+//! | formula | `$$ a = b $$ {#eq:name}`, or on several lines between two `$$` |
+//! | figure | `![Caption](file.png){#fig:name width=60%}` |
+//! | table | a pipe table, then `: Caption {#tab:name}` |
+//! | code | between two lines of backticks, then `: Caption {#lst:name}` |
+//! | raw markup | code whose language is `{=typst}`, then `{=latex}` |
+//! | theorem, proof… | `::: {#thm:name .theorem name="Stokes"}` … `:::` |
+//! | quotation | each line after `>` |
+//! | styled paragraph | `::: {custom-style="Key point"}` … `:::` |
+//! | page break | `\newpage` |
+//! | contents, index… | `::: {.contents}` and `:::`; the bibliography `::: {#refs}` |
+//!
+//! A block that continues another ([`crate::BlockAttrs::continues`]) is written inside
+//! it: within the `:::` of a theorem, after the `>` of a quotation, indented under a list
+//! item.
+//!
+//! Each kind of block has its file in this folder, with its writing and its reading side
+//! by side: to change how a kind is saved, that file is the only place.
+//!
+//! # What comes back different
+//!
+//! Reading what was written gives the same document, apart from the ids of blocks (they
+//! are not saved: they live as long as the document is open) and from these cases:
+//!
+//! - what [`decker_text::markdown`] lists for texts, and the spaces at both ends of a
+//!   text;
+//! - a block that says it continues the one before, when that one cannot be continued,
+//!   comes back without saying so;
+//! - a list item that continues a list item comes back as an item nested in it;
+//! - a numbered item whose `start` is the number it would have anyway comes back without
+//!   it;
+//! - widths are kept to a hundredth of a percent.
+//!
+//! Reading never fails on the blocks: what is not understood is a paragraph. Only a header
+//! that is not valid TOML is an error.
+
+mod blocks;
+mod code;
+mod containers;
+mod equation;
+mod figure;
+mod header;
+mod lists;
+mod scan;
+mod syntax;
+mod table;
+mod text_blocks;
+
+#[cfg(test)]
+mod tests;
+
+use std::collections::BTreeSet;
+
+use decker_text::markdown::Names;
+
+use crate::block::BlockKind;
+use crate::document::Document;
+use crate::operation::Operation;
+
+use blocks::{read_blocks, write_blocks, Draft, Reader};
+
+/// Why a file could not be read or written.
+#[derive(Debug, thiserror::Error)]
+pub enum FormatError {
+    /// The header is not valid, with where and why.
+    #[error("the header of the document cannot be read: {0}")]
+    Header(#[from] toml::de::Error),
+    /// The header could not be written.
+    #[error("the header of the document cannot be written: {0}")]
+    WriteHeader(#[from] toml::ser::Error),
+}
+
+/// Writes a document as the text of its file.
+///
+/// # Errors
+///
+/// [`FormatError::WriteHeader`] if the header cannot be put in TOML, which no value of
+/// [`crate::Metadata`] is known to cause.
+pub fn write(document: &Document) -> Result<String, FormatError> {
+    let mut out = header::write(&document.meta, &document.comments)?;
+    let lines = write_blocks(document.blocks(), true);
+    if !out.is_empty() && !lines.is_empty() {
+        out.push('\n');
+    }
+    for line in lines {
+        out.push_str(&line);
+        out.push('\n');
+    }
+    Ok(out)
+}
+
+/// Reads a document from the text of its file.
+///
+/// `acronyms` are the keys of the document's acronyms, which are kept in a file of their
+/// own: they tell `@dns` the acronym from `@dns` the work cited.
+///
+/// # Errors
+///
+/// [`FormatError::Header`] if the header is not valid TOML or has a field decker does not
+/// know.
+///
+/// ```
+/// use std::collections::BTreeSet;
+///
+/// let source = "# Tides {#sec:tides}\n\nSee @sec:tides.\n";
+/// let document = decker_doc::format::read(source, &BTreeSet::new())?;
+/// assert_eq!(document.blocks().len(), 2);
+/// assert_eq!(decker_doc::format::write(&document)?, source);
+/// # Ok::<(), decker_doc::format::FormatError>(())
+/// ```
+pub fn read(source: &str, acronyms: &BTreeSet<String>) -> Result<Document, FormatError> {
+    // Files from Windows end their lines with two characters.
+    let source = source.replace("\r\n", "\n");
+    let (header, body) = split_header(&source);
+    let lines: Vec<&str> = body.lines().collect();
+    // `@name` is a cross-reference when a block has that label, so the labels must be
+    // known before any text is read: the blocks are read once to find them, then again.
+    let no_names = Names::default();
+    let labels = labels_of(&read_blocks(&Reader { names: &no_names }, &lines, false));
+    let names = Names { labels, acronyms: acronyms.clone() };
+    let mut document = Document::new();
+    for (attrs, kind) in read_blocks(&Reader { names: &names }, &lines, false) {
+        document.insert(usize::MAX, attrs, kind);
+    }
+    let (meta, comments) = header::read(header, &names)?;
+    document.meta = meta;
+    for comment in comments {
+        // Putting a comment cannot fail.
+        let _ = document.apply(Operation::PutComment { comment });
+    }
+    Ok(document)
+}
+
+/// Cuts a file into the TOML of its header and its body. A file without a header is all
+/// body.
+fn split_header(source: &str) -> (&str, &str) {
+    let Some(after) = source.strip_prefix(header::FENCE).and_then(|rest| rest.strip_prefix('\n')) else {
+        return ("", source);
+    };
+    // The closing line: `+++` at the start of a line.
+    let mut start = 0;
+    for line in after.split_inclusive('\n') {
+        if line.trim_end() == header::FENCE {
+            return (&after[..start], &after[start + line.len()..]);
+        }
+        start += line.len();
+    }
+    ("", source)
+}
+
+/// The labels of blocks just read: those of the blocks and of the panels of figures.
+fn labels_of(drafts: &[Draft]) -> BTreeSet<String> {
+    let mut labels = BTreeSet::new();
+    for (attrs, kind) in drafts {
+        labels.extend(attrs.label.clone());
+        if let BlockKind::Figure(figure) = kind {
+            labels.extend(figure.pictures.iter().filter_map(|picture| picture.label.clone()));
+        }
+    }
+    labels
+}

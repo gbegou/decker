@@ -1,0 +1,395 @@
+//! Tests of the file format as a whole: documents written and read back.
+
+use std::collections::BTreeSet;
+
+use decker_text::markdown::{self, Names};
+use decker_text::{Change, Revision, Text};
+
+use super::{read, write};
+use crate::block::{
+    BlockAttrs, BlockKind, Code, Equation, Heading, ListItem, Listing, Paragraph, Quote, Raw, Styled, Theorem,
+};
+use crate::comment::{Comment, CommentId, Note};
+use crate::document::Document;
+use crate::figure::{Crop, Figure, Picture};
+use crate::meta::Author;
+use crate::operation::Operation;
+use crate::table::{Align, Merge, Table};
+
+/// A text from its Markdown, with no name known.
+fn text(source: &str) -> Text {
+    markdown::read(source, &Names::default())
+}
+
+/// A paragraph.
+fn paragraph(source: &str) -> BlockKind {
+    BlockKind::Paragraph(Paragraph { text: text(source) })
+}
+
+/// A list item.
+fn item(level: u8, ordered: bool, start: Option<u32>, source: &str) -> BlockKind {
+    BlockKind::ListItem(ListItem { level, ordered, start, text: text(source) })
+}
+
+/// Attributes with a label.
+fn labelled(label: &str) -> BlockAttrs {
+    BlockAttrs { label: Some(label.into()), ..BlockAttrs::default() }
+}
+
+/// Attributes of a block that continues the one before.
+fn continuing() -> BlockAttrs {
+    BlockAttrs { continues: true, ..BlockAttrs::default() }
+}
+
+/// A document from blocks.
+fn document(blocks: Vec<(BlockAttrs, BlockKind)>) -> Document {
+    let mut document = Document::new();
+    for (attrs, kind) in blocks {
+        document.insert(usize::MAX, attrs, kind);
+    }
+    document
+}
+
+/// What a document is, without the ids of its blocks, which are not saved.
+fn content(document: &Document) -> Vec<(BlockAttrs, BlockKind)> {
+    document.blocks().iter().map(|block| (block.attrs.clone(), block.kind.clone())).collect()
+}
+
+/// Checks that a document is written as `expected`, and that reading it gives it back.
+fn check(document: &Document, expected: &str) {
+    let written = write(document).expect("the document is written");
+    assert_eq!(written, expected, "written:\n{written}");
+    let back = read(&written, &BTreeSet::new()).expect("the file is read");
+    assert_eq!(content(&back), content(document), "read back from:\n{written}");
+    assert_eq!((&back.meta, &back.comments), (&document.meta, &document.comments));
+}
+
+#[test]
+fn headings_paragraphs_and_formulas() {
+    let unnumbered = Heading { level: 2, text: text("Thanks"), numbered: false, appendix: true };
+    let blocks = vec![
+        (labelled("sec:tides"), BlockKind::Heading(Heading { text: text("The *tides*"), ..Heading::default() })),
+        (BlockAttrs::default(), paragraph("The moon pulls. The sea follows.")),
+        (labelled("eq:pull"), BlockKind::Equation(Equation { source: "F = G m / r^2".into(), numbered: true })),
+        (BlockAttrs::default(), BlockKind::Equation(Equation { source: "a &= b \\\n  &= c".into(), numbered: false })),
+        (BlockAttrs::default(), paragraph("")),
+        (BlockAttrs::default(), BlockKind::PageBreak),
+        (BlockAttrs::default(), BlockKind::Heading(unnumbered)),
+    ];
+    let expected = "\
+# The *tides* {#sec:tides}
+
+The moon pulls.
+The sea follows.
+
+$$ F = G m / r^2 $$ {#eq:pull}
+
+$$
+a &= b \\
+  &= c
+$$ {.unnumbered}
+
+[]{}
+
+\\newpage
+
+## Thanks {.unnumbered .appendix}
+";
+    check(&document(blocks), expected);
+}
+
+#[test]
+fn lists_with_levels_numbers_and_what_continues_an_item() {
+    let blocks = vec![
+        (BlockAttrs::default(), item(0, true, None, "Weigh the sample. Twice.")),
+        (BlockAttrs::default(), item(1, false, None, "on the small scale")),
+        (continuing(), BlockKind::Equation(Equation { source: "m = rho V".into(), numbered: true })),
+        (BlockAttrs::default(), item(0, true, None, "Heat it.")),
+        (labelled("step:cool"), item(0, true, None, "Cool it.")),
+        (BlockAttrs::default(), item(0, true, Some(7), "Much later.")),
+        (BlockAttrs::default(), item(0, true, None, "Then.")),
+        (BlockAttrs::default(), paragraph("After the list.")),
+        (BlockAttrs::default(), item(0, true, None, "A new list.")),
+        (BlockAttrs::default(), item(0, false, None, "")),
+    ];
+    let expected = "\
+1. Weigh the sample.
+    Twice.
+
+    - on the small scale
+
+        $$ m = rho V $$
+
+2. Heat it.
+
+::: {#step:cool}
+3. Cool it.
+:::
+
+7. Much later.
+8. Then.
+
+After the list.
+
+1. A new list.
+-
+";
+    check(&document(blocks), expected);
+}
+
+#[test]
+fn figures_alone_and_in_panels() {
+    let crop = Crop { left: 1.5, bottom: 0.0, right: 2.0, top: 10.0 };
+    let one = Picture { source: "tank.png".into(), alt: "A tank".into(), crop: Some(crop), ..Picture::default() };
+    let side = Picture {
+        source: "my side.png".into(),
+        caption: text("Side"),
+        label: Some("fig:side".into()),
+        ..Picture::default()
+    };
+    let above = Picture { source: "above.png".into(), ..Picture::default() };
+    let wide = BlockAttrs { wide: true, ..labelled("fig:tank") };
+    let blocks = vec![
+        (
+            wide,
+            BlockKind::Figure(Figure {
+                pictures: vec![one],
+                caption: text("The [tank]{.smallcaps}."),
+                width: Some(0.6),
+            }),
+        ),
+        (
+            labelled("fig:both"),
+            BlockKind::Figure(Figure { pictures: vec![side, above], caption: text("Both."), width: None }),
+        ),
+    ];
+    let expected = "\
+![The [tank]{.smallcaps}.](tank.png){#fig:tank .wide width=\"60%\" alt=\"A tank\" trim=\"1.5 0 2 10\"}
+
+::: {#fig:both .subfigures}
+![Side](<my side.png>){#fig:side}
+![](above.png)
+
+Both.
+:::
+";
+    check(&document(blocks), expected);
+}
+
+#[test]
+fn tables_with_their_caption_and_what_else_they_have() {
+    let mut runs = Table::new(2, 2);
+    runs.rows = vec![vec![text("Run"), text("Depth $|h|$")], vec![text("a | b"), text("")]];
+    runs.columns[1].align = Align::Right;
+    runs.columns[0].width = Some(0.3);
+    runs.merges.push(Merge { row: 1, column: 0, rows: 1, columns: 2 });
+    runs.caption = text("The runs.");
+    let mut bare = Table::new(1, 2);
+    bare.rows = vec![vec![text("x"), text("y")]];
+    bare.columns[0].align = Align::Center;
+    let blocks = vec![(labelled("tab:runs"), BlockKind::Table(runs)), (BlockAttrs::default(), BlockKind::Table(bare))];
+    let expected = "\
+| Run | Depth $\\|h\\|$ |
+| --- | --: |
+| a \\| b |  |
+
+: The runs. {#tab:runs widths=\"30% -\" spans=\"1,0,1,2\"}
+
+|  |  |
+| :-: | --- |
+| x | y |
+";
+    check(&document(blocks), expected);
+}
+
+#[test]
+fn code_and_raw_markup() {
+    let code = Code { source: "print(\"tide\")\n```\n".into(), language: "python".into(), caption: text("Printing.") };
+    let blocks = vec![
+        (labelled("lst:tide"), BlockKind::Code(code)),
+        (BlockAttrs::default(), BlockKind::Raw(Raw { typst: "#v(1cm)".into(), latex: "\\vspace{1cm}".into() })),
+        (BlockAttrs::default(), BlockKind::Raw(Raw { typst: "#pagebreak()".into(), latex: String::new() })),
+        (BlockAttrs::default(), BlockKind::Raw(Raw { typst: String::new(), latex: "\\clearpage".into() })),
+    ];
+    let expected = "\
+````python
+print(\"tide\")
+```
+
+````
+
+: Printing. {#lst:tide}
+
+```{=typst}
+#v(1cm)
+```
+```{=latex}
+\\vspace{1cm}
+```
+
+```{=typst}
+#pagebreak()
+```
+
+```{=latex}
+\\clearpage
+```
+";
+    check(&document(blocks), expected);
+}
+
+#[test]
+fn blocks_that_hold_others() {
+    let theorem = Theorem { kind: "theorem".into(), name: "Stokes".into(), text: text("The flux is the circulation.") };
+    let deleted = Revision { change: Change::Deleted, author: "Ana".into(), date: String::new() };
+    let blocks = vec![
+        (labelled("thm:stokes"), BlockKind::Theorem(theorem)),
+        (continuing(), BlockKind::Equation(Equation::default())),
+        (continuing(), BlockKind::Quote(Quote { text: text("As was said.") })),
+        (continuing(), paragraph("Hence the result.")),
+        (BlockAttrs::default(), BlockKind::Quote(Quote { text: Text::new() })),
+        (continuing(), item(0, false, None, "quoted item")),
+        (
+            BlockAttrs { revision: Some(deleted), ..BlockAttrs::default() },
+            BlockKind::Quote(Quote { text: text("Gone.") }),
+        ),
+        (BlockAttrs::default(), BlockKind::Styled(Styled { style: "Key point".into(), text: text("Remember.") })),
+        (BlockAttrs::default(), BlockKind::Listing(Listing::Contents)),
+        (BlockAttrs::default(), BlockKind::Listing(Listing::Bibliography)),
+        (labelled("sec:refs"), BlockKind::Listing(Listing::Bibliography)),
+    ];
+    let expected = "\
+::: {#thm:stokes .theorem name=\"Stokes\"}
+The flux is the circulation.
+
+$$  $$
+
+> As was said.
+
+Hence the result.
+:::
+
+> []{}
+>
+> - quoted item
+
+::: {.deletion author=\"Ana\"}
+> Gone.
+:::
+
+::: {custom-style=\"Key point\"}
+Remember.
+:::
+
+::: {.contents}
+:::
+
+::: {#refs}
+:::
+
+::: {#sec:refs .bibliography}
+:::
+";
+    check(&document(blocks), expected);
+}
+
+#[test]
+fn the_header_holds_the_title_block_and_the_comments() {
+    let mut document = document(vec![(BlockAttrs::default(), paragraph("Text."))]);
+    document.meta.title = text("Waves in a *shallow* tank");
+    document.meta.summary = text("We measure. We conclude.");
+    document.meta.affiliations = vec!["University of Brest".into()];
+    document.meta.authors =
+        vec![Author { name: "Ana Le Gall".into(), affiliations: vec![0], corresponding: true, ..Author::default() }];
+    document.meta.track_changes = true;
+    let reply = Note { text: "Yes.".into(), author: "Ana".into(), date: String::new() };
+    let note = Note { text: "Is this \"right\"?".into(), author: "Ben".into(), date: "2026-12-07T14:30:00Z".into() };
+    let comment = Comment { id: CommentId(3), note, replies: vec![reply], resolved: false };
+    document.apply(Operation::PutComment { comment }).expect("a comment can always be put");
+    let expected = "\
++++
+title = \"Waves in a *shallow* tank\"
+track_changes = true
+affiliations = [\"University of Brest\"]
+abstract = \"\"\"
+We measure.
+We conclude.\"\"\"
+
+[[authors]]
+name = \"Ana Le Gall\"
+affiliations = [1]
+corresponding = true
+
+[[comments]]
+id = 3
+text = 'Is this \"right\"?'
+author = \"Ben\"
+date = \"2026-12-07T14:30:00Z\"
+
+[[comments.replies]]
+text = \"Yes.\"
+author = \"Ana\"
++++
+
+Text.
+";
+    check(&document, expected);
+}
+
+#[test]
+fn names_after_an_at_sign_are_told_apart_by_the_labels_and_the_acronyms() {
+    let source = "# Tides {#sec:tides}\n\nSee @sec:tides, @dns and @knuth1984.\n";
+    let acronyms = BTreeSet::from(["dns".to_string()]);
+    let document = read(source, &acronyms).expect("the file is read");
+    let BlockKind::Paragraph(paragraph) = &document.blocks()[1].kind else { panic!("a paragraph") };
+    let kinds: Vec<&str> = paragraph
+        .text
+        .inlines()
+        .iter()
+        .filter_map(|inline| match &inline.kind {
+            decker_text::InlineKind::Reference(_) => Some("reference"),
+            decker_text::InlineKind::Acronym(_) => Some("acronym"),
+            decker_text::InlineKind::Citation(_) => Some("citation"),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(kinds, ["reference", "acronym", "citation"]);
+    assert_eq!(write(&document).expect("written"), source);
+}
+
+#[test]
+fn what_is_written_by_hand_is_read_too() {
+    let source = "+++\ntitle = \"T\"\n+++\nIntro\ncontinued.\n\n* a\n+ b\n\n    under b\n\n2) c\n\n| h |\n|---|\n| 1 |\n: cap\n\n::: {.proof}\nDone.\n";
+    let document = read(source, &BTreeSet::new()).expect("the file is read");
+    let expected = vec![
+        (BlockAttrs::default(), paragraph("Intro continued.")),
+        (BlockAttrs::default(), item(0, false, None, "a")),
+        (BlockAttrs::default(), item(0, false, None, "b")),
+        (continuing(), paragraph("under b")),
+        (BlockAttrs::default(), item(0, true, Some(2), "c")),
+        (
+            BlockAttrs::default(),
+            BlockKind::Table(Table {
+                caption: text("cap"),
+                rows: vec![vec![text("h")], vec![text("1")]],
+                ..Table::new(2, 1)
+            }),
+        ),
+        (
+            BlockAttrs::default(),
+            BlockKind::Theorem(Theorem { kind: "proof".into(), name: String::new(), text: text("Done.") }),
+        ),
+    ];
+    assert_eq!(content(&document), expected);
+}
+
+#[test]
+fn a_header_that_is_not_valid_is_an_error_that_says_where() {
+    let error = read("+++\ntitel = \"T\"\n+++\n", &BTreeSet::new()).expect_err("an unknown field");
+    assert!(error.to_string().contains("titel"), "{error}");
+}
+
+#[test]
+fn an_empty_document_is_an_empty_file() {
+    check(&Document::new(), "");
+}

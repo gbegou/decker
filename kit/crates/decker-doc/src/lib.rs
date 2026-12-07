@@ -12,14 +12,16 @@
 //! Every change is an [`Operation`], and applying one gives back its inverse
 //! ([`Document::apply`]).
 //!
-//! *Being built (stage 2 of the rebuild): the model and the operations are here; the
-//! editing commands, the file format `document.md` and the comparison of two documents
-//! follow.*
+//! A document is saved as `document.md` ([`mod@format`]).
+//!
+//! *Being built (stage 2 of the rebuild): the model, the operations and the file format
+//! are here; the editing commands and the comparison of two documents follow.*
 
 mod block;
 mod comment;
 mod document;
 mod figure;
+pub mod format;
 mod meta;
 mod operation;
 mod table;

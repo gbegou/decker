@@ -39,11 +39,16 @@ Done:
   figures, tables, metadata, comments) and the operations with their inverses and
   transactions. A property test undoes random sequences of operations.
 
+- `decker-doc::format`: the file `document.md`, written and read. One file per kind of
+  block under `src/format/`, writing and reading side by side; a TOML header for the
+  title block and the comments. The few cases that come back different are listed in the
+  module's documentation. A property test writes and reads random documents (300 000
+  were run when it was written).
+
 Next:
 
-- `decker-doc`: the file format `document.md` (each block kind read and written, the TOML
-  header, one sentence per line); the editing commands that build transactions (typing,
-  split, merge, styles, lists, tables), with tracked changes; `diff`.
+- `decker-doc`: the editing commands that build transactions (typing, split, merge,
+  styles, lists, tables), with tracked changes; `diff`.
 - `decker-science`: notations, acronyms, bibliography (carried over from the old
   `deck-core`, cleaned), with the completion queries.
 - The recipes of stage 2 in `docs/dev/recipes.md`.

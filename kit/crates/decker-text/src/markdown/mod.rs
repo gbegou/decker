@@ -74,6 +74,8 @@ use std::collections::BTreeSet;
 
 use crate::text::Text;
 
+pub use attrs::Attrs;
+
 /// The names of a document that `@name` can stand for, besides the works of the
 /// bibliography.
 ///
@@ -102,6 +104,28 @@ pub fn write(text: &Text) -> String {
 /// one: headings, captions, table cells.
 pub fn write_on_one_line(text: &Text) -> String {
     write::Writer::new(true).write(text)
+}
+
+/// Where the bracket that closes a bracketed text is: `source` starts with `[`, and the
+/// answer is the place, in bytes, of the `]` that matches it. Brackets in between count
+/// in pairs, and those that are not markup are stepped over: after a backslash, in code,
+/// in a formula, in a name in braces.
+///
+/// It is for the formats that put inline Markdown between brackets, such as the caption
+/// of a picture, `![caption](file)`: it sees brackets exactly as [`read()`] does.
+///
+/// ```
+/// use decker_text::markdown::closing_bracket;
+///
+/// assert_eq!(closing_bracket("[see [@knuth] and $]0,1[$](file.png)"), Some(25));
+/// assert_eq!(closing_bracket("[never closed"), None);
+/// ```
+pub fn closing_bracket(source: &str) -> Option<usize> {
+    let names = Names::default();
+    let reader = read::Reader { chars: source.chars().collect(), names: &names };
+    let close = reader.matching(0, reader.chars.len(), '[', ']')?;
+    // The reader counts in characters; the caller cuts a `str`, which counts in bytes.
+    source.char_indices().nth(close).map(|(byte, _)| byte)
 }
 
 #[cfg(test)]

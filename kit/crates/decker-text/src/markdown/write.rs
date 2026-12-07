@@ -398,6 +398,11 @@ impl Writer {
         if self.out.ends_with(']') && text.starts_with(['(', '{']) {
             self.out.push('\\');
         }
+        // An exclamation mark before a bracket would make a picture of a link.
+        if self.out.ends_with('!') && !self.out.ends_with("\\!") && text.starts_with('[') {
+            let at = self.out.len() - 1;
+            self.out.insert(at, '\\');
+        }
         let start = self.out.len();
         self.out.push_str(text);
         start

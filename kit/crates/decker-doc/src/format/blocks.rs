@@ -1,0 +1,188 @@
+//! The body of the file: a sequence of blocks, written and read.
+//!
+//! Each kind of block has a file of its own in this folder with two functions side by
+//! side, `write` and `read`. This file holds what joins them: the order of blocks, the
+//! empty lines between them, and how a block that continues another is nested.
+
+use decker_text::markdown::{self, Attrs, Names};
+use decker_text::Text;
+
+use crate::block::{Block, BlockAttrs, BlockKind, ListItem, Paragraph};
+
+use super::syntax::{is_plain, write_common};
+use super::{code, containers, equation, figure, lists, scan, table, text_blocks};
+
+/// A block as it is read, before the document gives it an id.
+pub(super) type Draft = (BlockAttrs, BlockKind);
+
+/// What reading needs to know of the document: the names `@name` can stand for.
+pub(super) struct Reader<'a> {
+    /// The labels and acronyms of the document.
+    pub names: &'a Names,
+}
+
+impl Reader<'_> {
+    /// Reads inline Markdown as a text.
+    pub fn text(&self, source: &str) -> Text {
+        markdown::read(source.trim(), self.names)
+    }
+}
+
+/// Whether a kind of block can have blocks that continue it.
+fn is_head(kind: &BlockKind) -> bool {
+    matches!(kind, BlockKind::Theorem(_) | BlockKind::Quote(_) | BlockKind::Styled(_) | BlockKind::ListItem(_))
+}
+
+/// Writes blocks as lines, with an empty line between them. With `grouped`, a block that
+/// can be continued takes the blocks that continue it inside itself; inside such a block
+/// (`grouped` false) all blocks are written one after the other, since there is one level
+/// of nesting.
+pub(super) fn write_blocks(blocks: &[Block], grouped: bool) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut numbers = lists::Numbers::default();
+    // Whether the block before was a list item on its own: two such items follow each
+    // other without an empty line, as lists are usually written.
+    let mut after_item = false;
+    let mut at = 0;
+    while at < blocks.len() {
+        let head = &blocks[at];
+        let continuing = blocks[at + 1..].iter().take_while(|block| block.attrs.continues).count();
+        let inner = if grouped && is_head(&head.kind) { &blocks[at + 1..at + 1 + continuing] } else { &[] };
+        let lone_item = matches!(head.kind, BlockKind::ListItem(_)) && inner.is_empty() && is_plain(&head.attrs);
+        if !lines.is_empty() && !(lone_item && after_item) {
+            lines.push(String::new());
+        }
+        lines.extend(write_block(head, inner, numbers.next(&head.kind)));
+        after_item = lone_item;
+        at += 1 + inner.len();
+    }
+    lines
+}
+
+/// Writes one block, with the blocks that continue it. `number` is the number a list item
+/// takes.
+fn write_block(block: &Block, inner: &[Block], number: u32) -> Vec<String> {
+    let attrs = &block.attrs;
+    // These kinds write their attributes themselves.
+    match &block.kind {
+        BlockKind::Heading(heading) => return text_blocks::write_heading(heading, attrs),
+        BlockKind::Equation(equation) => return equation::write(equation, attrs),
+        BlockKind::Figure(figure) => return figure::write(figure, attrs),
+        BlockKind::Table(table) => return table::write(table, attrs),
+        BlockKind::Code(code) => return code::write(code, attrs),
+        BlockKind::Theorem(theorem) => return containers::write_theorem(theorem, attrs, inner),
+        BlockKind::Styled(styled) => return containers::write_styled(styled, attrs, inner),
+        BlockKind::Listing(listing) => return containers::write_listing(*listing, attrs),
+        _ => {}
+    }
+    // The others have no place for attributes: when they have some, a `:::` block around
+    // them carries them.
+    let lines = match &block.kind {
+        // An empty paragraph is written as an empty span, to be a paragraph still.
+        BlockKind::Paragraph(paragraph) if paragraph.text.is_empty() => vec![containers::NOTHING.to_string()],
+        BlockKind::Paragraph(paragraph) => text_lines(&paragraph.text),
+        BlockKind::ListItem(item) => lists::write(item, number, inner),
+        BlockKind::Quote(quote) => containers::write_quote(quote, inner),
+        BlockKind::PageBreak => vec![containers::PAGE_BREAK.to_string()],
+        BlockKind::Raw(raw) => code::write_raw(raw),
+        _ => Vec::new(),
+    };
+    if is_plain(attrs) {
+        return lines;
+    }
+    let mut wrapper = Attrs::default();
+    write_common(attrs, &mut wrapper);
+    containers::fenced(&wrapper, lines)
+}
+
+/// Writes a text as the lines of a paragraph: one sentence per line.
+pub(super) fn text_lines(text: &Text) -> Vec<String> {
+    markdown::write(text).lines().map(str::to_string).collect()
+}
+
+/// Reads lines as blocks. `continues` marks every block read as continuing the block
+/// before: it is set when the lines are the inside of a theorem, a quotation, a list item.
+pub(super) fn read_blocks(reader: &Reader, lines: &[&str], continues: bool) -> Vec<Draft> {
+    read_blocks_numbered(reader, lines, continues, &mut lists::Numbers::default())
+}
+
+/// Reads lines as blocks, going on with the numbering of a list that started before
+/// them.
+pub(super) fn read_blocks_numbered(
+    reader: &Reader,
+    lines: &[&str],
+    continues: bool,
+    numbers: &mut lists::Numbers,
+) -> Vec<Draft> {
+    let mut drafts: Vec<Draft> = Vec::new();
+    let mut at = 0;
+    while at < lines.len() {
+        if lines[at].trim().is_empty() {
+            at += 1;
+            continue;
+        }
+        let first_new = drafts.len();
+        at = read_block(reader, lines, at, numbers, &mut drafts);
+        // Anything but an item ends the lists. (What continues an item was read with it.)
+        if !matches!(drafts.get(first_new), Some((_, BlockKind::ListItem(_)))) {
+            numbers.clear();
+        }
+        if continues {
+            drafts[first_new..].iter_mut().for_each(|(attrs, _)| attrs.continues = true);
+        }
+    }
+    drafts
+}
+
+/// Reads the block that starts at line `at`, adds it (and the blocks that continue it) to
+/// `drafts`, and gives the line after it.
+fn read_block(
+    reader: &Reader,
+    lines: &[&str],
+    at: usize,
+    numbers: &mut lists::Numbers,
+    drafts: &mut Vec<Draft>,
+) -> usize {
+    let line = lines[at];
+    // Each kind is known by how its first line starts.
+    if text_blocks::starts_heading(line) {
+        drafts.push(text_blocks::read_heading(reader, line));
+        at + 1
+    } else if line.trim_start().starts_with("$$") {
+        equation::read(lines, at, drafts)
+    } else if line.trim_start().starts_with("```") {
+        code::read(reader, lines, at, drafts)
+    } else if line.trim_start().starts_with(":::") {
+        containers::read_fenced(reader, lines, at, numbers, drafts)
+    } else if line.starts_with('>') {
+        containers::read_quote(reader, lines, at, drafts)
+    } else if line.trim() == containers::PAGE_BREAK {
+        drafts.push((BlockAttrs::default(), BlockKind::PageBreak));
+        at + 1
+    } else if let Some(draft) = figure::read_line(reader, line) {
+        drafts.push(draft);
+        at + 1
+    } else if table::starts(lines, at) {
+        table::read(reader, lines, at, drafts)
+    } else if scan::marker(line).is_some() {
+        lists::read(reader, lines, at, numbers, drafts)
+    } else {
+        read_paragraph(reader, lines, at, drafts)
+    }
+}
+
+/// Reads a paragraph: the lines up to an empty one, or up to a line that starts a fenced
+/// block.
+fn read_paragraph(reader: &Reader, lines: &[&str], at: usize, drafts: &mut Vec<Draft>) -> usize {
+    let ends = |line: &&str| line.trim().is_empty() || scan::opens_fence(line);
+    // The first line is taken whatever it is, so that reading always moves on.
+    let count = 1 + lines[at + 1..].iter().take_while(|line| !ends(line)).count();
+    let source = lines[at..at + count].iter().map(|line| line.trim_start()).collect::<Vec<_>>().join("\n");
+    drafts.push((BlockAttrs::default(), BlockKind::Paragraph(Paragraph { text: reader.text(&source) })));
+    at + count
+}
+
+/// A list item as a draft, for the files that build one.
+pub(super) fn item_draft(item: ListItem) -> Draft {
+    (BlockAttrs::default(), BlockKind::ListItem(item))
+}
