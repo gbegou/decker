@@ -1,0 +1,278 @@
+//! Values and calls: what is written where Typst expects code.
+
+use super::content::Content;
+use super::escape;
+
+/// A value in Typst code.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Value {
+    /// `none`.
+    None,
+    /// `auto`.
+    Auto,
+    /// `true` or `false`.
+    Bool(bool),
+    /// A whole number.
+    Int(i64),
+    /// A number.
+    Float(f64),
+    /// A length in points: `12pt`.
+    Pt(f64),
+    /// A length in the size of the font: `1.5em`.
+    Em(f64),
+    /// A share of what is available: `60%`.
+    Percent(f64),
+    /// A share of what is left: `1fr`.
+    Fr(f64),
+    /// A string. It is written with its quotes and escaped.
+    Str(String),
+    /// Something that has a name: a function, a variable, a named value (`center`,
+    /// `decker.figure`). A name that is not one is written as `none`.
+    Name(String),
+    /// A label: `<fig:tank>`. A label Typst could not read is written as `none`.
+    Label(String),
+    /// A list of values: `(1, 2)`.
+    Array(Vec<Value>),
+    /// Named values: `(top: 1pt, bottom: 2pt)`.
+    Dict(Vec<(String, Value)>),
+    /// A call of a function.
+    Call(Call),
+    /// Content: `[text]`.
+    Content(Content),
+}
+
+/// A call of a function: `figure(image("tank.png"), caption: [A tank])`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Call {
+    /// The name of the function.
+    pub function: String,
+    /// What it is called with, in order.
+    pub args: Vec<Arg>,
+}
+
+/// One argument of a call.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Arg {
+    /// Its name, for a named argument (`caption: …`).
+    pub name: Option<String>,
+    /// Its value.
+    pub value: Value,
+}
+
+impl Call {
+    /// A call of the function named, without arguments yet.
+    pub fn new(function: &str) -> Call {
+        Call { function: function.to_string(), args: Vec::new() }
+    }
+
+    /// Adds an argument.
+    ///
+    /// `impl Into<Value>` accepts anything that can be turned into a value: a number, a
+    /// `&str`, a [`Content`], another [`Call`]. It gives the call back so that calls
+    /// chain: `Call::new("f").arg(1).named("x", true)`.
+    #[must_use]
+    pub fn arg(mut self, value: impl Into<Value>) -> Call {
+        self.args.push(Arg { name: None, value: value.into() });
+        self
+    }
+
+    /// Adds a named argument.
+    #[must_use]
+    pub fn named(mut self, name: &str, value: impl Into<Value>) -> Call {
+        self.args.push(Arg { name: Some(name.to_string()), value: value.into() });
+        self
+    }
+}
+
+impl Value {
+    /// A string value.
+    pub fn string(text: &str) -> Value {
+        Value::Str(text.to_string())
+    }
+
+    /// A named thing.
+    pub fn name(name: &str) -> Value {
+        Value::Name(name.to_string())
+    }
+
+    /// A dictionary from pairs.
+    ///
+    /// `IntoIterator` is anything that can be gone through: an array of pairs, a `Vec`.
+    pub fn dict<'a>(pairs: impl IntoIterator<Item = (&'a str, Value)>) -> Value {
+        Value::Dict(pairs.into_iter().map(|(key, value)| (key.to_string(), value)).collect())
+    }
+
+    /// Writes the value as code. Texts inside it note their place with `sink`.
+    pub(super) fn write(&self, out: &mut String, sink: &mut super::content::Sink) {
+        match self {
+            Value::None => out.push_str("none"),
+            Value::Auto => out.push_str("auto"),
+            Value::Bool(value) => out.push_str(if *value { "true" } else { "false" }),
+            Value::Int(value) => out.push_str(&value.to_string()),
+            Value::Float(value) => number(*value, "", out),
+            Value::Pt(value) => number(*value, "pt", out),
+            Value::Em(value) => number(*value, "em", out),
+            Value::Percent(value) => number(*value, "%", out),
+            Value::Fr(value) => number(*value, "fr", out),
+            Value::Str(text) => escape::string(text, out),
+            Value::Name(name) if escape::is_name(name) => out.push_str(name),
+            Value::Label(label) if escape::is_label(label) => {
+                out.push('<');
+                out.push_str(label);
+                out.push('>');
+            }
+            Value::Name(_) | Value::Label(_) => out.push_str("none"),
+            Value::Array(values) => array(values, out, sink),
+            Value::Dict(pairs) => dict(pairs, out, sink),
+            Value::Call(call) => call.write(out, sink),
+            Value::Content(content) => {
+                out.push('[');
+                content.write(out, sink);
+                out.push(']');
+            }
+        }
+    }
+}
+
+/// Writes a number and its unit. What is not a number (the result of a division by
+/// zero) is written as zero rather than as something Typst cannot read.
+fn number(value: f64, unit: &str, out: &mut String) {
+    let value = if value.is_finite() { value } else { 0.0 };
+    // A negative number is put in brackets: after a name, `-1` would be a subtraction.
+    if value < 0.0 {
+        out.push_str(&format!("({value}{unit})"));
+    } else {
+        out.push_str(&format!("{value}{unit}"));
+    }
+}
+
+/// Writes a list of values. A list of one takes a comma, without which the brackets
+/// would only group.
+fn array(values: &[Value], out: &mut String, sink: &mut super::content::Sink) {
+    out.push('(');
+    for (index, value) in values.iter().enumerate() {
+        if index > 0 {
+            out.push_str(", ");
+        }
+        value.write(out, sink);
+    }
+    if values.len() == 1 {
+        out.push(',');
+    }
+    out.push(')');
+}
+
+/// Writes named values. The empty one is `(:)`; keys are written as strings, which
+/// allows any key.
+fn dict(pairs: &[(String, Value)], out: &mut String, sink: &mut super::content::Sink) {
+    if pairs.is_empty() {
+        out.push_str("(:)");
+        return;
+    }
+    out.push('(');
+    for (index, (key, value)) in pairs.iter().enumerate() {
+        if index > 0 {
+            out.push_str(", ");
+        }
+        escape::string(key, out);
+        out.push_str(": ");
+        value.write(out, sink);
+    }
+    out.push(')');
+}
+
+impl Call {
+    /// Writes the call as code.
+    pub(super) fn write(&self, out: &mut String, sink: &mut super::content::Sink) {
+        if !escape::is_name(&self.function) {
+            out.push_str("none");
+            return;
+        }
+        out.push_str(&self.function);
+        out.push('(');
+        for (index, arg) in self.args.iter().enumerate() {
+            if index > 0 {
+                out.push_str(", ");
+            }
+            // A name that is not one would break the call: the argument is then passed
+            // without its name.
+            if let Some(name) = arg.name.as_deref().filter(|name| escape::is_name(name) && !name.contains('.')) {
+                out.push_str(name);
+                out.push_str(": ");
+            }
+            arg.value.write(out, sink);
+        }
+        out.push(')');
+    }
+}
+
+// `From` is the trait behind `.into()`: these let a call be given a number, a text or a
+// content where it expects a `Value`.
+
+impl From<bool> for Value {
+    fn from(value: bool) -> Value {
+        Value::Bool(value)
+    }
+}
+
+impl From<i64> for Value {
+    fn from(value: i64) -> Value {
+        Value::Int(value)
+    }
+}
+
+impl From<i32> for Value {
+    fn from(value: i32) -> Value {
+        Value::Int(i64::from(value))
+    }
+}
+
+impl From<u8> for Value {
+    fn from(value: u8) -> Value {
+        Value::Int(i64::from(value))
+    }
+}
+
+impl From<usize> for Value {
+    fn from(value: usize) -> Value {
+        // A count too large for Typst's integers does not happen; `MAX` rather than a
+        // wrong sign if it did.
+        Value::Int(i64::try_from(value).unwrap_or(i64::MAX))
+    }
+}
+
+impl From<f64> for Value {
+    fn from(value: f64) -> Value {
+        Value::Float(value)
+    }
+}
+
+impl From<&str> for Value {
+    fn from(text: &str) -> Value {
+        Value::Str(text.to_string())
+    }
+}
+
+impl From<String> for Value {
+    fn from(text: String) -> Value {
+        Value::Str(text)
+    }
+}
+
+impl From<Call> for Value {
+    fn from(call: Call) -> Value {
+        Value::Call(call)
+    }
+}
+
+impl From<Content> for Value {
+    fn from(content: Content) -> Value {
+        Value::Content(content)
+    }
+}
+
+impl From<Vec<Value>> for Value {
+    fn from(values: Vec<Value>) -> Value {
+        Value::Array(values)
+    }
+}

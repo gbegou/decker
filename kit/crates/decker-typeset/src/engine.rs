@@ -1,0 +1,277 @@
+//! The engine: Typst with its fonts, compiling source to pages.
+//!
+//! Typst asks a **world** for everything it needs: the source to compile, the files that
+//! source reads, the fonts. decker's world is closed: it serves the source it is given,
+//! the template decker comes with, the files of the document's folder ([`Files`]) and
+//! the fonts loaded at the start. Nothing is fetched from the network, so a document
+//! typesets the same everywhere.
+//!
+//! *Written for Typst 0.14. What to check at an upgrade: the [`World`] trait, the result
+//! of `typst::compile`, `Font::iter`.*
+
+use std::ops::Range;
+
+use typst::diag::{FileError, FileResult, Severity, SourceDiagnostic};
+use typst::foundations::{Bytes, Datetime};
+use typst::layout::PagedDocument;
+use typst::syntax::{FileId, Source, VirtualPath};
+use typst::text::{Font, FontBook};
+use typst::utils::LazyHash;
+use typst::{Library, LibraryExt, World};
+
+use crate::files::Files;
+
+/// The path of the source being compiled, in the world.
+const MAIN: &str = "/main.typ";
+
+/// The path of decker's template, which the source imports.
+pub(crate) const TEMPLATE: &str = "/decker.typ";
+
+/// Typst and its fonts, loaded once and used for every compilation.
+///
+/// Making an engine takes a few milliseconds (the fonts are read); keep one for the life
+/// of the program.
+pub struct Engine {
+    /// Typst's standard library: its functions and values.
+    library: LazyHash<Library>,
+    /// The list of the fonts, by family and style.
+    book: LazyHash<FontBook>,
+    /// The fonts themselves, in the order of the list.
+    fonts: Vec<Font>,
+    /// decker's template: the Typst functions the source of a document calls.
+    template: Source,
+}
+
+/// Something Typst says about the source: an error that stopped it, or a warning.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Diagnostic {
+    /// What is wrong, in Typst's words.
+    pub message: String,
+    /// How it could be put right, when Typst has an idea.
+    pub hints: Vec<String>,
+    /// Where in the source that was compiled, in bytes; `None` when it is elsewhere (in
+    /// the template, in a file the source reads).
+    pub source: Option<Range<usize>>,
+    /// Whether it is only a warning.
+    pub warning: bool,
+}
+
+/// The pages of a compiled source.
+///
+/// It holds Typst's own document; the rest of the crate reads pictures, PDF and places
+/// from it.
+#[derive(Debug, Clone)]
+pub struct Compiled {
+    /// Typst's document.
+    pub(crate) document: PagedDocument,
+    /// The source it was compiled from, as Typst read it: what leads from a glyph back
+    /// to a place in the text.
+    pub(crate) source: Source,
+    /// What Typst warned about.
+    pub warnings: Vec<Diagnostic>,
+}
+
+/// Why a source did not compile: Typst's errors.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("Typst could not typeset the document: {}", .0.first().map_or("no reason given", |first| first.message.as_str()))]
+pub struct CompileError(pub Vec<Diagnostic>);
+
+impl Default for Engine {
+    fn default() -> Engine {
+        Engine::new()
+    }
+}
+
+impl Engine {
+    /// An engine with the fonts decker comes with.
+    pub fn new() -> Engine {
+        Engine::with_fonts(Vec::new())
+    }
+
+    /// An engine with the fonts decker comes with and others, given as the content of
+    /// their files (TrueType or OpenType).
+    pub fn with_fonts(more: Vec<Vec<u8>>) -> Engine {
+        let mut book = FontBook::new();
+        let mut fonts = Vec::new();
+        let bundled = typst_assets::fonts().map(Bytes::new);
+        for data in bundled.chain(more.into_iter().map(Bytes::new)) {
+            // A file can hold several fonts (a collection).
+            for font in Font::iter(data) {
+                book.push(font.info().clone());
+                fonts.push(font);
+            }
+        }
+        let template = FileId::new(None, VirtualPath::new(TEMPLATE));
+        Engine {
+            library: LazyHash::new(Library::default()),
+            book: LazyHash::new(book),
+            fonts,
+            template: Source::new(template, include_str!("../template/decker.typ").to_string()),
+        }
+    }
+
+    /// The families of the fonts that can be used, in alphabetical order, each once.
+    pub fn font_families(&self) -> Vec<String> {
+        let mut families: Vec<String> = self.book.families().map(|(family, _)| family.to_string()).collect();
+        families.sort();
+        families.dedup();
+        families
+    }
+
+    /// Compiles Typst source to pages.
+    ///
+    /// # Errors
+    ///
+    /// [`CompileError`] with what Typst says is wrong and where.
+    ///
+    /// ```
+    /// use decker_typeset::{Engine, Files};
+    ///
+    /// let engine = Engine::new();
+    /// let compiled = engine.compile("Hello, *world*.", &Files::none())?;
+    /// assert_eq!(compiled.page_count(), 1);
+    ///
+    /// let error = engine.compile("#unknown-function()", &Files::none()).expect_err("no such function");
+    /// assert_eq!(error.0[0].source, Some(1..17));
+    /// # Ok::<(), decker_typeset::CompileError>(())
+    /// ```
+    pub fn compile(&self, source: &str, files: &Files) -> Result<Compiled, CompileError> {
+        let main = Source::new(FileId::new(None, VirtualPath::new(MAIN)), source.to_string());
+        let world = DeckerWorld { engine: self, main: main.clone(), files };
+        let result = typst::compile::<PagedDocument>(&world);
+        let diagnostics = |found: &[SourceDiagnostic]| found.iter().map(|one| diagnostic(one, &main)).collect();
+        match result.output {
+            Ok(document) => Ok(Compiled { document, source: main.clone(), warnings: diagnostics(&result.warnings) }),
+            Err(errors) => Err(CompileError(diagnostics(&errors))),
+        }
+    }
+}
+
+/// A diagnostic of Typst as decker gives it.
+fn diagnostic(found: &SourceDiagnostic, main: &Source) -> Diagnostic {
+    // A span is Typst's name for a place in a source; only those of the main source can
+    // be turned into a range of it.
+    let in_main = found.span.id() == Some(main.id());
+    Diagnostic {
+        message: found.message.to_string(),
+        hints: found.hints.iter().map(ToString::to_string).collect(),
+        source: if in_main { main.range(found.span) } else { None },
+        warning: found.severity == Severity::Warning,
+    }
+}
+
+/// What Typst sees while it compiles one source.
+struct DeckerWorld<'a> {
+    /// The fonts, the library and the template.
+    engine: &'a Engine,
+    /// The source being compiled.
+    main: Source,
+    /// The files the source may read.
+    files: &'a Files,
+}
+
+/// The [`World`] trait is how Typst asks for what it needs.
+impl World for DeckerWorld<'_> {
+    fn library(&self) -> &LazyHash<Library> {
+        &self.engine.library
+    }
+
+    fn book(&self) -> &LazyHash<FontBook> {
+        &self.engine.book
+    }
+
+    fn main(&self) -> FileId {
+        self.main.id()
+    }
+
+    /// A source file: the one being compiled, the template, or a `.typ` file of the
+    /// document's folder.
+    fn source(&self, id: FileId) -> FileResult<Source> {
+        if id == self.main.id() {
+            return Ok(self.main.clone());
+        }
+        if id == self.engine.template.id() {
+            return Ok(self.engine.template.clone());
+        }
+        let bytes = self.file(id)?;
+        let text = std::str::from_utf8(&bytes).map_err(|_| FileError::InvalidUtf8)?;
+        Ok(Source::new(id, text.to_string()))
+    }
+
+    /// Any other file: a picture, a bibliography, data.
+    fn file(&self, id: FileId) -> FileResult<Bytes> {
+        let path = id.vpath().as_rootless_path();
+        // Packages (`@preview/…`) would come from the network: there are none here.
+        let found = if id.package().is_some() { None } else { self.files.read(path) };
+        found.ok_or_else(|| FileError::NotFound(path.into()))
+    }
+
+    fn font(&self, index: usize) -> Option<Font> {
+        self.engine.fonts.get(index).cloned()
+    }
+
+    /// The date for `datetime.today()`. There is none: a document that prints today's
+    /// date would change by itself from one day to the next.
+    fn today(&self, _offset: Option<i64>) -> Option<Datetime> {
+        None
+    }
+}
+
+impl Compiled {
+    /// How many pages there are.
+    pub fn page_count(&self) -> usize {
+        self.document.pages.len()
+    }
+
+    /// The source the pages were compiled from.
+    pub fn source(&self) -> &str {
+        self.source.text()
+    }
+
+    /// The width and the height of a page, in points; `None` when there is no such page.
+    pub fn page_size(&self, page: usize) -> Option<(f64, f64)> {
+        let frame = &self.document.pages.get(page)?.frame;
+        Some((frame.width().to_pt(), frame.height().to_pt()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn source_compiles_to_pages_of_the_size_asked() {
+        let engine = Engine::new();
+        let source = "#set page(width: 200pt, height: 100pt)\nOne\n#pagebreak()\nTwo";
+        let compiled = engine.compile(source, &Files::none()).unwrap();
+        assert_eq!(compiled.page_count(), 2);
+        assert_eq!(compiled.page_size(1), Some((200.0, 100.0)));
+        assert_eq!(compiled.page_size(2), None);
+    }
+
+    #[test]
+    fn an_error_says_what_and_where() {
+        let engine = Engine::new();
+        let error = engine.compile("Text #let x = ;", &Files::none()).unwrap_err();
+        let first = &error.0[0];
+        assert!(!first.warning);
+        assert!(first.source.is_some(), "{first:?}");
+        assert!(error.to_string().starts_with("Typst could not typeset the document: "), "{error}");
+    }
+
+    #[test]
+    fn files_are_read_from_what_is_given_and_nowhere_else() {
+        let engine = Engine::new();
+        let files = Files::none().with("data.txt", b"from a file".to_vec());
+        assert_eq!(engine.compile("#read(\"data.txt\")", &files).unwrap().page_count(), 1);
+        assert!(engine.compile("#read(\"other.txt\")", &files).is_err());
+        assert!(engine.compile("#import \"@preview/cetz:0.3.0\"", &files).is_err());
+    }
+
+    #[test]
+    fn the_template_can_be_imported_and_the_fonts_are_there() {
+        let engine = Engine::new();
+        engine.compile("#import \"decker.typ\"", &Files::none()).unwrap();
+        assert!(engine.font_families().iter().any(|family| family == "Libertinus Serif"));
+    }
+}

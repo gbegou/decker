@@ -8,6 +8,13 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+thiserror = "2"
+# Typst itself, and what turns its pages into pictures and PDF.
+typst = "0.14"
+typst-pdf = "0.14"
+typst-svg = "0.14"
+# The fonts decker comes with.
+typst-assets = { version = "0.14", features = ["fonts"] }
 decker-text.workspace = true
 decker-science.workspace = true
 decker-doc.workspace = true
