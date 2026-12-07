@@ -1210,11 +1210,97 @@ pub fn deck_data_files(deck_dir: &Path) -> Vec<(String, Vec<u8>)> {
         .filter(|e| e.path().is_file() && e.path().extension().map(|x| x != "typ").unwrap_or(true))
         .filter_map(|e| {
             let name = e.file_name().to_string_lossy().into_owned();
-            std::fs::read(e.path()).ok().map(|bytes| (format!("/{name}"), bytes))
+            let bytes = std::fs::read(e.path()).ok()?;
+            // A bibliography as Typst can read it.
+            let bytes = match String::from_utf8(bytes) {
+                Ok(text) if name.to_lowercase().ends_with(".bib") => readable_bib(&text).0.into_bytes(),
+                Ok(text) => text.into_bytes(),
+                Err(e) => e.into_bytes(),
+            };
+            Some((format!("/{name}"), bytes))
         })
         .collect();
     files.sort();
     files
+}
+
+/// A BibLaTeX bibliography as Typst reads it: in each entry it cannot
+/// read, the field at fault mended (a year `Oct. 2011` read as 2011) or
+/// left out (an edition `Third`), and, when that is not enough, the entry
+/// left out; with what was changed. One unreadable field would otherwise
+/// stop the whole document from being typeset.
+pub fn readable_bib(text: &str) -> (String, Vec<String>) {
+    use biblatex::{Bibliography, Chunk, ChunksExt, Spanned};
+    if hayagriva::io::from_biblatex_str(text).is_ok() {
+        return (text.to_string(), vec![]);
+    }
+    let parsed = match Bibliography::parse(text) {
+        Ok(parsed) => parsed,
+        // Not even its syntax: the entry at fault left out, and again.
+        Err(error) => {
+            let Some((rest, change)) = drop_bib_entry(text, error.span.start) else {
+                return (text.to_string(), vec![]);
+            };
+            if rest.len() >= text.len() {
+                return (text.to_string(), vec![]);
+            }
+            let (rest, mut changes) = readable_bib(&rest);
+            changes.insert(0, change);
+            return (rest, changes);
+        }
+    };
+    let readable = |entry: &biblatex::Entry| {
+        let mut one = Bibliography::new();
+        one.insert(entry.clone());
+        hayagriva::io::from_biblatex(&one).is_ok()
+    };
+    let mut changes = vec![];
+    let mut out = Bibliography::new();
+    for entry in parsed.iter() {
+        let mut entry = entry.clone();
+        let names: Vec<String> = entry.fields.keys().cloned().collect();
+        for name in names {
+            if readable(&entry) {
+                break;
+            }
+            let value = entry.fields.get(&name).map(|v| v.format_verbatim()).unwrap_or_default();
+            let mut without = entry.clone();
+            without.fields.remove(&name);
+            if !readable(&without) {
+                continue;
+            }
+            // A date that says more than its year: its year.
+            let years: Vec<&str> = value.split(|c: char| !c.is_ascii_digit()).filter(|d| d.len() == 4).collect();
+            if matches!(name.as_str(), "year" | "date") && years.len() == 1 {
+                let mut mended = entry.clone();
+                mended.set(&name, vec![Spanned::new(Chunk::Normal(years[0].to_string()), 0..0)]);
+                if readable(&mended) {
+                    changes.push(format!("{}: {name} {value:?} read as {}", entry.key, years[0]));
+                    entry = mended;
+                    continue;
+                }
+            }
+            changes.push(format!("{}: {name} {value:?} left out, as Typst cannot read it", entry.key));
+            entry = without;
+        }
+        if readable(&entry) {
+            out.insert(entry);
+        } else {
+            changes.push(format!("{}: left out, as Typst cannot read it", entry.key));
+        }
+    }
+    (out.to_biblatex_string(), changes)
+}
+
+/// Leaves out the entry around byte `at`.
+fn drop_bib_entry(text: &str, at: usize) -> Option<(String, String)> {
+    let at = at.min(text.len());
+    let start = text[..at].rfind("\n@").map_or_else(|| text[..at].rfind('@'), |i| Some(i + 1))?;
+    let end = text[at..].find("\n@").map_or(text.len(), |i| at + i + 1);
+    let entry = &text[start..end];
+    let key =
+        entry.split_once('{').map(|(_, r)| r.split(',').next().unwrap_or("").trim().to_string()).unwrap_or_default();
+    Some((format!("{}{}", &text[..start], &text[end..]), format!("{key}: left out, as Typst cannot read it")))
 }
 
 /// The `.typ` files of `<deck_dir>/typst/`, by file name.
@@ -1315,6 +1401,38 @@ fn svg_children(svg: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::readable_bib;
+
+    /// Fields Typst cannot read are mended or left out, the rest kept: the
+    /// bibliography is read, and cites what it can.
+    #[test]
+    fn a_bibliography_typst_cannot_read_is_mended() {
+        let bib = "@article{a,\n  author = {Doe, Jane},\n  title = {Waves},\n  YEAR = {Oct. 2011},\n  journal = {J}\n}\n\n@article{b,\n  author = {Roe, R.},\n  title = {Tanks},\n  volume = {os-XI},\n  pages = {63-65},\n  year = 1890\n}\n";
+        assert!(hayagriva::io::from_biblatex_str(bib).is_err());
+        let (text, changes) = readable_bib(bib);
+        let library = hayagriva::io::from_biblatex_str(&text).unwrap();
+        assert_eq!(library.len(), 2, "{text}");
+        assert!(text.contains("2011") && !text.contains("Oct."), "{text}");
+        assert!(text.contains("Tanks") && text.contains("63"), "{text}");
+        assert_eq!(changes.len(), 1, "{changes:?}");
+        assert!(changes[0].starts_with("a: year"), "{changes:?}");
+        // A readable one is untouched.
+        let good = "@book{c, title = {Fluids}, year = {2001}}\n";
+        assert_eq!(readable_bib(good), (good.to_string(), vec![]));
+    }
+
+    /// The bibliographies of real papers (set `DECKER_BIBS` to their files).
+    #[test]
+    fn bibliographies_of_real_papers_are_read() {
+        let Ok(files) = std::env::var("DECKER_BIBS") else { return };
+        for file in files.split(':') {
+            let text = std::fs::read_to_string(file).unwrap();
+            let (mended, changes) = readable_bib(&text);
+            eprintln!("{file}: {changes:#?}");
+            assert!(hayagriva::io::from_biblatex_str(&mended).is_ok(), "{file}");
+        }
+    }
+
     use super::*;
 
     #[test]

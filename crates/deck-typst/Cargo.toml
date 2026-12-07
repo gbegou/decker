@@ -17,6 +17,9 @@ typst-assets = { version = "0.14", features = ["fonts"] }
 thiserror.workspace = true
 serde.workspace = true
 typst-render = "0.14"
+# Reads bibliographies as Typst does, to mend what it cannot read.
+hayagriva = { version = "0.9", default-features = false, features = ["biblatex"] }
+biblatex = "0.11"
 
 [dev-dependencies]
 serde_json.workspace = true

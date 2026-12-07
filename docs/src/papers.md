@@ -340,7 +340,9 @@ deck-convert paper-import article.tex -o article/
 - **Formulas**, converted to Typst: `$…$`, `\(…\)`, `\[…\]`, `equation`, `align`, `gather`,
   `multline`, `eqnarray`, with their labels; `cases`, matrices and aligned lines inside. A
   formula that cannot be converted is shown as its LaTeX source and reported: it is to
-  write again.
+  write again. Habits of older sources are understood: unbraced arguments (`\mathcal R`,
+  `\mathbb R`), fonts of the text or of plain TeX inside a formula (`\textbf{y}`, `\bf{x}`,
+  `{\cal R}` are `\mathbf{y}`, `\mathbf{x}`, `\mathcal{R}`), `\operatorname*{\arg\!\min}`.
 - **Your commands**: a command used in formulas (`\newcommand{\Rey}{\mathit{Re}}`,
   `\newcommand{\pd}[2]{…}`) becomes a [notation](notations.md) of the document, and the
   formulas go on using its name (`Rey`, `pd(u, t)`): the LaTeX export writes it back as a
@@ -359,7 +361,10 @@ deck-convert paper-import article.tex -o article/
   Figure 1); `\cite`, `\citep`, `\citet` and biblatex's commands become `@key`. The `.bib`
   file of `\bibliography` or `\addbibresource` is copied, with the citation style nearest to
   the BibTeX style. References written in the document (`thebibliography`) are kept as they
-  are printed.
+  are printed. A `.bib` file is kept as it is, but the entries Typst cannot read (a
+  `year = {Oct. 2011}`, a month such as `October-November`) are mended for typesetting: the
+  year keeps its number, a field that cannot be read is left out, and an entry that still
+  cannot be read is left out; the report says how many.
 - **Tables of contents**: `\tableofcontents`, `\listoffigures` and `\listoftables` become
   decker's.
 - **Page breaks**: `\newpage`, `\clearpage` and `\cleardoublepage` become page breaks

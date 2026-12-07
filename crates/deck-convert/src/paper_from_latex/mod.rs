@@ -1467,6 +1467,25 @@ impl<'a> Reader<'a> {
                 Some("references.bib".to_string())
             }
         };
+        // What Typst cannot read of it, mended when typesetting.
+        #[cfg(feature = "typst")]
+        if file.is_some() {
+            let text: String = found
+                .iter()
+                .map(|path| String::from_utf8_lossy(&std::fs::read(path).unwrap_or_default()).into_owned())
+                .collect::<Vec<_>>()
+                .join("\n\n");
+            let changes = deck_typst::readable_bib(&text).1;
+            if !changes.is_empty() {
+                let shown: Vec<&str> = changes.iter().take(3).map(String::as_str).collect();
+                let more = if changes.len() > 3 { format!(" and {} more", changes.len() - 3) } else { String::new() };
+                self.warn(format!(
+                    "bibliography: {} field(s) or entries Typst cannot read are mended or left out when typesetting ({}{more}); the file is unchanged",
+                    changes.len(),
+                    shown.join("; ")
+                ));
+            }
+        }
         self.paper.bibliography = file.map(|file| Bibliography { file, style });
 
         // The class's files, for the export to find them.

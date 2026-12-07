@@ -1019,7 +1019,9 @@ dependencies = [
 name = "deck-typst"
 version = "0.1.0"
 dependencies = [
+ "biblatex",
  "deck-core",
+ "hayagriva",
  "hayro-syntax",
  "serde",
  "serde_json",

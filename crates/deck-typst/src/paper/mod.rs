@@ -315,7 +315,11 @@ impl<'a> Writer<'a> {
             self.piece("\\$", 1, Piece::Unit);
         } else if c == '\n' {
             self.piece("\\\n", 1, Piece::Unit);
-        } else if crate::MARKUP_SPECIALS.contains(c) || (c == '.' && self.lead == 2) {
+        } else if crate::MARKUP_SPECIALS.contains(c)
+            || (c == '.' && self.lead == 2)
+            // Right after `#super[1]`, `(` would be more of the call.
+            || (c == '(' && (self.out.ends_with(']') || self.out.ends_with(')')) && !self.out.ends_with("\\]"))
+        {
             self.piece(&format!("\\{c}"), 1, Piece::Unit);
         } else {
             self.plain(c);
@@ -2865,6 +2869,30 @@ mod tests {
         paper.layout.list_numbering = "1.".into();
         let shown = printed(&engine, &paper);
         assert!(shown.contains("2.") && !shown.contains("b"), "{shown}");
+    }
+
+    /// Text in brackets right after a superscript, in the text and in the
+    /// affiliations, is text, not more of the call.
+    #[test]
+    fn brackets_after_a_superscript_are_text() {
+        use deck_core::model::Script;
+        let engine = Engine::new();
+        let mut paper = Paper::default();
+        paper.meta.authors =
+            vec![deck_core::paper::Author { name: "Ada".into(), affiliations: vec![0, 1], ..Default::default() }];
+        paper.meta.affiliations = vec!["(visiting) Institute".into(), "Lab".into()];
+        paper.push(BlockKind::Paragraph(deck_core::model::Paragraph {
+            runs: vec![
+                Run::plain("Area m"),
+                Run { text: "2".into(), script: Script::Super, ..Run::default() },
+                Run::plain("(about) f(x)(y)."),
+            ],
+            ..Default::default()
+        }));
+        let pages = engine.typeset_paper(&paper).unwrap();
+        assert_eq!(pages.errors, vec![]);
+        let shown = printed(&engine, &paper);
+        assert!(shown.contains("(visiting) Institute") && shown.contains("(about) f(x)(y)."), "{shown}");
     }
 
     /// Footnotes numbered as the layout says: *, †… or a, b.

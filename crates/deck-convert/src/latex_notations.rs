@@ -197,6 +197,163 @@ pub(crate) fn strip_comments(text: &str) -> String {
 }
 
 /// The symbol of a command body: without `\ensuremath` and `\xspace`.
+/// The arguments of font commands braced (`\mathcal R` is
+/// `\mathcal{R}`), and the words of operators written as words
+/// (`\operatorname*{\arg\!\min}` is `\operatorname*{arg min}`), as the
+/// converter reads them.
+pub(crate) fn braced_arguments(latex: &str) -> String {
+    let fonts = math_fonts(latex);
+    let latex = fonts.as_str();
+    const FONTS: [&str; 12] = [
+        "mathcal",
+        "mathbb",
+        "mathbf",
+        "mathrm",
+        "mathit",
+        "mathsf",
+        "mathtt",
+        "mathfrak",
+        "mathscr",
+        "boldsymbol",
+        "bm",
+        "operatorname",
+    ];
+    let mut out = String::with_capacity(latex.len() + 8);
+    let mut rest = latex;
+    while let Some(at) = rest.find('\\') {
+        out.push_str(&rest[..at]);
+        let after = &rest[at + 1..];
+        let name_len = after.chars().take_while(char::is_ascii_alphabetic).count();
+        let name = &after[..name_len];
+        if name_len == 0 || !FONTS.contains(&name) {
+            // Another command, or an escaped character: as it is.
+            let len = 1 + name_len.max(after.chars().next().map_or(0, char::len_utf8));
+            out.push_str(&rest[at..(at + len).min(rest.len())]);
+            rest = &rest[(at + len).min(rest.len())..];
+            continue;
+        }
+        let star = name == "operatorname" && after[name_len..].starts_with('*');
+        let head_len = 1 + name_len + usize::from(star);
+        out.push_str(&rest[at..at + head_len]);
+        let tail = &rest[at + head_len..];
+        let blank = tail.len() - tail.trim_start().len();
+        let tail_trimmed = &tail[blank..];
+        if tail_trimmed.starts_with('{') {
+            let mut s = Scanner { text: tail_trimmed, at: 0 };
+            match s.group() {
+                Some(inner) if name == "operatorname" && inner.contains('\\') => {
+                    // The words of the operator, its spacing commands left out.
+                    let mut words = String::new();
+                    let mut chars = inner.chars().peekable();
+                    while let Some(c) = chars.next() {
+                        if c != '\\' {
+                            words.push(c);
+                            continue;
+                        }
+                        let command: String = std::iter::from_fn(|| chars.next_if(char::is_ascii_alphabetic)).collect();
+                        if command.is_empty() {
+                            chars.next();
+                        } else {
+                            if !words.is_empty() && !words.ends_with(' ') {
+                                words.push(' ');
+                            }
+                            words.push_str(&command);
+                        }
+                    }
+                    out.push_str(&format!("{{{}}}", words.trim()));
+                    rest = &tail_trimmed[s.at..];
+                }
+                _ => rest = tail,
+            }
+            continue;
+        }
+        // One token: a command or a character.
+        let token_len = if let Some(command) = tail_trimmed.strip_prefix('\\') {
+            1 + command.chars().take_while(char::is_ascii_alphabetic).count().max(1)
+        } else {
+            tail_trimmed.chars().next().map_or(0, char::len_utf8)
+        };
+        if token_len == 0 {
+            rest = tail;
+            continue;
+        }
+        out.push_str(&format!("{{{}}}", &tail_trimmed[..token_len]));
+        rest = &tail_trimmed[token_len..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The fonts of text and of plain TeX inside a formula as those of math:
+/// `\textbf{y}` and `\bf{y}` are `\mathbf{y}`, `{\cal R}` is
+/// `\mathcal{R}`; words stay words (`\textbf{max}` is
+/// `\mathbf{\text{max}}`).
+fn math_fonts(latex: &str) -> String {
+    const SWITCHES: [(&str, &str); 6] =
+        [("bf", "mathbf"), ("rm", "mathrm"), ("it", "mathit"), ("cal", "mathcal"), ("sf", "mathsf"), ("tt", "mathtt")];
+    const TEXT: [(&str, &str); 4] =
+        [("textbf", "mathbf"), ("textit", "mathit"), ("texttt", "mathtt"), ("textsf", "mathsf")];
+    let word = |inner: &str| {
+        let inner = inner.trim();
+        let one = inner.chars().count() == 1
+            || (inner.starts_with('\\') && inner[1..].chars().all(|c| c.is_ascii_alphabetic()))
+            || !inner.chars().any(char::is_alphabetic);
+        if one || inner.contains('\\') || inner.contains('$') {
+            inner.to_string()
+        } else {
+            format!("\\text{{{inner}}}")
+        }
+    };
+    let mut out = String::with_capacity(latex.len() + 8);
+    let mut rest = latex;
+    // The next `{\bf …}`, `\bf{…}` or `\textbf{…}`.
+    while let Some(at) = rest.find(['{', '\\']) {
+        out.push_str(&rest[..at]);
+        let here = &rest[at..];
+        // `{\bf x}`: the switch for the group.
+        if let Some(inside) = here.strip_prefix('{') {
+            let trimmed = inside.trim_start();
+            let found = SWITCHES.iter().find(|(name, _)| {
+                trimmed
+                    .strip_prefix('\\')
+                    .and_then(|t| t.strip_prefix(name))
+                    .is_some_and(|t| !t.starts_with(|c: char| c.is_ascii_alphabetic()))
+            });
+            if let Some((name, math)) = found {
+                let mut s = Scanner { text: here, at: 0 };
+                if let Some(group) = s.group() {
+                    let body = group.trim_start()[1 + name.len()..].trim();
+                    out.push_str(&format!("\\{math}{{{}}}", word(body)));
+                    rest = &here[s.at..];
+                    continue;
+                }
+            }
+            out.push('{');
+            rest = &here[1..];
+            continue;
+        }
+        let name_len = here[1..].chars().take_while(char::is_ascii_alphabetic).count();
+        let name = &here[1..1 + name_len];
+        let math = SWITCHES.iter().chain(TEXT.iter()).find(|(n, _)| *n == name).map(|(_, m)| *m);
+        let after = &here[1 + name_len..];
+        if let (Some(math), true) = (math, after.trim_start().starts_with('{')) {
+            let blank = after.len() - after.trim_start().len();
+            let mut s = Scanner { text: &after[blank..], at: 0 };
+            if let Some(group) = s.group() {
+                out.push_str(&format!("\\{math}{{{}}}", word(group)));
+                rest = &after[blank + s.at..];
+                continue;
+            }
+        }
+        // Another command, or an escaped character, as it is.
+        let len = 1 + name_len.max(here[1..].chars().next().map_or(0, char::len_utf8));
+        out.push_str(&here[..len.min(here.len())]);
+        rest = &here[len.min(here.len())..];
+    }
+    out.push_str(rest);
+    out
+}
+
 fn clean_body(body: &str) -> String {
     let body = body.replace("\\xspace", "");
     let body = body.trim();
@@ -511,6 +668,7 @@ impl Converter {
 
     /// LaTeX math as Typst math; `None` when it cannot be written.
     fn math(&self, latex: &str, own: &str) -> Option<String> {
+        let latex = &braced_arguments(latex);
         // Arguments and imported commands travel as quoted words.
         let mut text = String::new();
         let mut chars = latex.chars().peekable();
@@ -962,6 +1120,27 @@ mod tests {
 \newacronym[description={a scale-resolving method}]{les}{LES}{large-eddy simulation}
 \newabbreviation{eg}{e.g.}{for example}
 "#;
+
+    /// Font commands with an argument not braced, and operators made of
+    /// commands, as real preambles write them.
+    #[test]
+    fn unbraced_arguments_and_operator_words_are_converted() {
+        assert_eq!(braced_arguments(r"{\mathcal R} + \mathbb E x"), r"{\mathcal{R}} + \mathbb{E} x");
+        assert_eq!(braced_arguments(r"\mathbf \alpha \cdot \bm{u}"), r"\mathbf{\alpha} \cdot \bm{u}");
+        assert_eq!(braced_arguments(r"\operatorname*{\arg\!\min}"), r"\operatorname*{arg min}");
+        assert_eq!(braced_arguments(r"a \\ b \, \bmatrix"), r"a \\ b \, \bmatrix");
+        assert_eq!(
+            braced_arguments(r"\textbf{y} = {\cal R} + \bf{\dot{y}}"),
+            r"\mathbf{y} = \mathcal{R} + \mathbf{\dot{y}}"
+        );
+        assert_eq!(braced_arguments(r"\textbf{max} {\bf x} \textrm{s}"), r"\mathbf{\text{max}} \mathbf{x} \textrm{s}");
+        let mut set = NotationSet::default();
+        let preamble = "\\newcommand{\\mcR}{{\\mathcal R}}\n\\DeclareMathOperator*{\\argmin}{\\arg\\!\\min}\n";
+        import_latex(preamble, &mut set, &ImportOptions::default()).unwrap();
+        let get = |n: &str| set.notations.iter().find(|x| x.name == n).unwrap().symbol.typst.clone();
+        assert_eq!(get("mcR"), "cal(R)");
+        assert!(get("argmin").contains("\"arg min\""), "{}", get("argmin"));
+    }
 
     #[test]
     fn a_preamble_becomes_notations() {
