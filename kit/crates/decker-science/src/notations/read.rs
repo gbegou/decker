@@ -1,0 +1,288 @@
+//! Reading a notation file (the format is described in the [module](super)).
+//!
+//! The text is first read as TOML by the `toml` crate, which gives a tree of tables and
+//! values; this file walks that tree and builds the [`NotationSet`]. Everything wrong on
+//! the way is collected as a [`Problem`], so that one reading names all the mistakes of a
+//! file and not only the first.
+
+use std::path::Path;
+
+// `Table` is a TOML table (`[section]` or `{ key = value }`): a map from keys to values.
+// `Value` is any TOML value: a string, a number, an array, a table…
+use toml::{Table, Value};
+
+use super::model::{Acronym, Group, Notation, NotationSet, Rendered, Style, Translated};
+use super::problems::{Place, Problem};
+use super::{NotationError, NOTATIONS_FILE};
+
+/// Whether a key names a format, not a language.
+fn is_format(key: &str) -> bool {
+    key == "latex" || key == "typst"
+}
+
+/// The string at `key`, empty when there is none or when it is not a string.
+fn text_of(table: &Table, key: &str) -> String {
+    // `and_then` goes on only when the value is there; `unwrap_or` gives the fallback.
+    table.get(key).and_then(Value::as_str).unwrap_or("").to_string()
+}
+
+/// The tags of an entry: the strings of its `tags` array.
+fn tags_of(table: &Table) -> Vec<String> {
+    let Some(tags) = table.get("tags").and_then(Value::as_array) else { return vec![] };
+    tags.iter().filter_map(|tag| tag.as_str().map(str::to_string)).collect()
+}
+
+/// The languages of the file: English when the file does not say.
+fn read_languages(top: &Table, problems: &mut Vec<Problem>) -> Vec<String> {
+    match top.get("languages") {
+        Some(Value::Array(codes)) => codes.iter().filter_map(|code| code.as_str().map(str::to_string)).collect(),
+        Some(_) => {
+            problems.push(Problem::new(Place::Key("languages".into()), "must be a list of language codes"));
+            vec![]
+        }
+        None => vec!["en".into()],
+    }
+}
+
+/// What reading needs all along: the default language, and the problems found so far.
+struct Reader {
+    /// The language of a text written without saying which.
+    default: String,
+    /// What is wrong with the file.
+    problems: Vec<Problem>,
+}
+
+impl Reader {
+    /// Records a problem.
+    fn problem(&mut self, place: &Place, message: String) {
+        self.problems.push(Problem::new(place.clone(), message));
+    }
+
+    /// A field written per format: a string, the same in every format, or a table with
+    /// one string per format.
+    fn rendered(&mut self, place: &Place, key: &str, value: &Value) -> Rendered {
+        match value {
+            Value::String(text) => Rendered::both(text.clone()),
+            Value::Table(table) => {
+                for unknown in table.keys().filter(|k| !is_format(k)) {
+                    self.problem(place, format!("{key} has an unknown format {unknown:?} (expected latex, typst)"));
+                }
+                Rendered { latex: text_of(table, "latex"), typst: text_of(table, "typst") }
+            }
+            _ => {
+                self.problem(place, format!("{key} must be a string or a table with keys latex and typst"));
+                Rendered::default()
+            }
+        }
+    }
+
+    /// A field written per format that may be absent.
+    fn rendered_at(&mut self, place: &Place, key: &str, table: &Table) -> Rendered {
+        match table.get(key) {
+            Some(value) => self.rendered(place, key, value),
+            None => Rendered::default(),
+        }
+    }
+
+    /// A field written per language: a value in the default language, or a table with one
+    /// value per language. Each value is itself written per format (see
+    /// [`Reader::rendered`]), which is why a table whose keys are all formats is one text
+    /// in the default language and not a list of languages.
+    fn translated(&mut self, place: &Place, key: &str, value: Option<&Value>) -> Translated {
+        match value {
+            None => Translated::default(),
+            // The `if` after the pattern is a "guard": the arm is taken only when it holds.
+            Some(Value::Table(table)) if !table.is_empty() && !table.keys().all(|k| is_format(k)) => {
+                if table.keys().any(|k| is_format(k)) {
+                    self.problem(
+                        place,
+                        format!(
+                            "{key} mixes languages and formats: write {key}.<language> = {{ latex = ..., typst = ... }}"
+                        ),
+                    );
+                    return Translated::default();
+                }
+                let texts = table.iter().map(|(language, text)| {
+                    (language.clone(), self.rendered(place, &format!("{key}.{language}"), text))
+                });
+                Translated(texts.collect())
+            }
+            Some(value) => Translated(vec![(self.default.clone(), self.rendered(place, key, value))]),
+        }
+    }
+
+    /// The table at `key` of the top of the file; an empty one when there is none.
+    fn table(&mut self, top: &Table, key: &str) -> Table {
+        match top.get(key) {
+            Some(Value::Table(table)) => table.clone(),
+            Some(_) => {
+                self.problem(&Place::Key(key.to_string()), "must be a table".into());
+                Table::new()
+            }
+            None => Table::new(),
+        }
+    }
+
+    /// The entries of the table at `key`, as (name, value), names with a prefix included.
+    ///
+    /// `[notations.blq.thickness]` is, for TOML, a table `thickness` inside a table `blq`.
+    /// So a table that lacks the entry's own `field` (`symbol`, `short`, `template`) and
+    /// whose values are all tables is taken as holding the entries of prefix `blq`.
+    fn entries(&mut self, top: &Table, key: &str, field: &str) -> Vec<(String, Value)> {
+        let mut out = vec![];
+        for (name, value) in self.table(top, key) {
+            match value.as_table() {
+                Some(table)
+                    if !table.is_empty() && !table.contains_key(field) && table.values().all(Value::is_table) =>
+                {
+                    out.extend(table.iter().map(|(child, inner)| (format!("{name}.{child}"), inner.clone())));
+                }
+                _ => out.push((name, value)),
+            }
+        }
+        out
+    }
+
+    /// Reads `[styles.*]`.
+    fn styles(&mut self, top: &Table, styles: &mut Vec<Style>) {
+        for (name, value) in self.entries(top, "styles", "template") {
+            let place = Place::Style(name.clone());
+            let Some(table) = value.as_table() else {
+                self.problem(&place, "must be a table".into());
+                continue;
+            };
+            let template = self.rendered_at(&place, "template", table);
+            let description = self.translated(&place, "description", table.get("description"));
+            styles.push(Style { name, template, description });
+        }
+    }
+
+    /// Reads the groups of `table`, and inside each its subgroups: in `[groups.symbols]`,
+    /// every key but `title` is a subgroup. `parent` is the key of the group `table`
+    /// belongs to, empty at the top.
+    fn groups(&mut self, table: &Table, parent: &str, groups: &mut Vec<Group>) {
+        for (name, value) in table {
+            if name == "title" {
+                continue;
+            }
+            let key = if parent.is_empty() { name.clone() } else { format!("{parent}.{name}") };
+            let place = Place::Group(key.clone());
+            let Some(inner) = value.as_table() else {
+                self.problem(&place, "must be a table".into());
+                continue;
+            };
+            let title = self.translated(&place, "title", inner.get("title"));
+            groups.push(Group { key: key.clone(), title });
+            self.groups(inner, &key, groups);
+        }
+    }
+
+    /// Reads `[notations.*]`.
+    fn notations(&mut self, top: &Table, notations: &mut Vec<Notation>) {
+        for (name, value) in self.entries(top, "notations", "symbol") {
+            let place = Place::Notation(name.clone());
+            let Some(table) = value.as_table() else {
+                self.problem(&place, "must be a table".into());
+                continue;
+            };
+            // At most nine arguments, `#1` to `#9`, as in LaTeX. After `clamp` the number
+            // fits in a `u8`, so the fallback of `try_from` is never used.
+            let arguments = table.get("arguments").and_then(Value::as_integer).unwrap_or(0).clamp(0, 9);
+            notations.push(Notation {
+                group: text_of(table, "group"),
+                style: text_of(table, "style"),
+                arguments: u8::try_from(arguments).unwrap_or(0),
+                sort: text_of(table, "sort"),
+                tags: tags_of(table),
+                symbol: self.rendered_at(&place, "symbol", table),
+                description: self.translated(&place, "description", table.get("description")),
+                units: self.rendered_at(&place, "units", table),
+                name,
+            });
+        }
+    }
+
+    /// Reads `[acronyms.*]`, or `[abbreviations.*]` when `abbreviation` is true.
+    fn acronyms(&mut self, top: &Table, abbreviation: bool, acronyms: &mut Vec<Acronym>) {
+        let key = if abbreviation { "abbreviations" } else { "acronyms" };
+        for (name, value) in self.entries(top, key, "short") {
+            let place = if abbreviation { Place::Abbreviation(name.clone()) } else { Place::Acronym(name.clone()) };
+            let Some(table) = value.as_table() else {
+                self.problem(&place, "must be a table".into());
+                continue;
+            };
+            acronyms.push(Acronym {
+                group: text_of(table, "group"),
+                sort: text_of(table, "sort"),
+                tags: tags_of(table),
+                short: self.translated(&place, "short", table.get("short")),
+                long: self.translated(&place, "long", table.get("long")),
+                description: self.translated(&place, "description", table.get("description")),
+                abbreviation,
+                name,
+            });
+        }
+    }
+}
+
+impl NotationSet {
+    /// Reads a notation file's text.
+    ///
+    /// ```
+    /// use decker_science::NotationSet;
+    ///
+    /// let set = NotationSet::from_toml("[notations.velocity]\nsymbol = 'u'\ndescription = 'Velocity'\n")?;
+    /// assert_eq!(set.notations[0].name, "velocity");
+    /// assert_eq!(set.notations[0].symbol.typst, "u");
+    /// # Ok::<(), decker_science::NotationError>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`NotationError::Toml`] when the text is not TOML, with the line of the mistake;
+    /// [`NotationError::Invalid`] when it is TOML but not a valid notation file, with
+    /// every [`Problem`] found.
+    pub fn from_toml(text: &str) -> Result<NotationSet, NotationError> {
+        // `parse` reads the text as the type the variable asks for. `map_err` turns the
+        // `toml` crate's error into ours, and `?` returns it to the caller at once if
+        // there is one.
+        let top: Table = text.parse().map_err(|error: toml::de::Error| NotationError::Toml(error.to_string()))?;
+        let mut problems = vec![];
+        let languages = read_languages(&top, &mut problems);
+        let default = languages.first().cloned().unwrap_or_else(|| "en".into());
+        let mut reader = Reader { default, problems };
+        let mut set = NotationSet { languages, styles: vec![], groups: vec![], notations: vec![], acronyms: vec![] };
+        reader.styles(&top, &mut set.styles);
+        let groups = reader.table(&top, "groups");
+        reader.groups(&groups, "", &mut set.groups);
+        reader.notations(&top, &mut set.notations);
+        reader.acronyms(&top, false, &mut set.acronyms);
+        reader.acronyms(&top, true, &mut set.acronyms);
+        // A file of the right shape can still be wrong: a name used twice, a reference to
+        // nothing.
+        let mut problems = reader.problems;
+        problems.extend(set.problems());
+        if problems.is_empty() {
+            Ok(set)
+        } else {
+            Err(NotationError::Invalid(problems))
+        }
+    }
+
+    /// Reads the notation file of a folder ([`NOTATIONS_FILE`]); `None` when the folder
+    /// has none.
+    ///
+    /// # Errors
+    ///
+    /// [`NotationError::Io`] when the file is there but cannot be read, and the errors of
+    /// [`NotationSet::from_toml`].
+    pub fn load(folder: &Path) -> Result<Option<NotationSet>, NotationError> {
+        let path = folder.join(NOTATIONS_FILE);
+        if !path.exists() {
+            return Ok(None);
+        }
+        let text =
+            std::fs::read_to_string(&path).map_err(|error| NotationError::Io(path.display().to_string(), error))?;
+        Self::from_toml(&text).map(Some)
+    }
+}

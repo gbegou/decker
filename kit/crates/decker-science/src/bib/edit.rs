@@ -1,0 +1,126 @@
+//! Changing a bibliography: adding, replacing, removing and merging entries, and what is
+//! wrong with the entries it has.
+
+use std::collections::HashSet;
+
+use super::{required, BibEntry, BibError, BibFile, BibItem};
+
+/// The characters a key cannot hold: they end a key or mean something else in BibTeX, in
+/// LaTeX or in a citation.
+const NOT_IN_A_KEY: &str = ",{}()\"#%'=~\\";
+
+/// One thing wrong with an entry of a bibliography.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BibProblem {
+    /// The key of the entry.
+    pub key: String,
+    /// What is wrong with it.
+    pub message: String,
+}
+
+impl BibFile {
+    /// A key no entry has: `base`, else `basea`, `baseb`…
+    pub fn free_key(&self, base: &str) -> String {
+        if self.entry(base).is_none() {
+            return base.to_string();
+        }
+        let mut candidates = ('a'..='z').map(|letter| format!("{base}{letter}"));
+        candidates.find(|key| self.entry(key).is_none()).unwrap_or_else(|| format!("{base}-new"))
+    }
+
+    /// Adds `entry`, or replaces the entry of key `old` with it (keeping its place). An
+    /// `old` that no entry has adds the entry at the end.
+    ///
+    /// ```
+    /// use decker_science::bib::{BibEntry, BibError, BibFile};
+    ///
+    /// let mut bib = BibFile::default();
+    /// let entry = BibEntry { kind: "misc".into(), key: "note".into(), fields: vec![] };
+    /// bib.put(None, entry.clone())?;
+    /// assert_eq!(bib.put(None, entry), Err(BibError::KeyUsed("note".into())));
+    /// # Ok::<(), BibError>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`BibError::UnusableKey`] when the key is empty or holds a space, a comma, a brace
+    /// or a quote; [`BibError::KeyUsed`] when another entry has it; [`BibError::NoType`]
+    /// when the entry has no type. The file is then unchanged.
+    pub fn put(&mut self, old: Option<&str>, entry: BibEntry) -> Result<(), BibError> {
+        let key = entry.key.trim();
+        if key.is_empty() || key.chars().any(|c| c.is_whitespace() || NOT_IN_A_KEY.contains(c)) {
+            return Err(BibError::UnusableKey(key.to_string()));
+        }
+        if old != Some(key) && self.entry(key).is_some() {
+            return Err(BibError::KeyUsed(key.to_string()));
+        }
+        let entry = BibEntry { key: key.to_string(), kind: entry.kind.trim().to_lowercase(), fields: entry.fields };
+        if entry.kind.is_empty() {
+            return Err(BibError::NoType);
+        }
+        let is_old = |item: &&mut BibItem| matches!(item, BibItem::Entry(e) if Some(e.key.as_str()) == old);
+        match self.items.iter_mut().find(is_old) {
+            Some(slot) => *slot = BibItem::Entry(entry),
+            None => self.items.push(BibItem::Entry(entry)),
+        }
+        Ok(())
+    }
+
+    /// Removes the entries of key `key`, and says whether there was one.
+    pub fn remove(&mut self, key: &str) -> bool {
+        let before = self.items.len();
+        self.items.retain(|item| !matches!(item, BibItem::Entry(entry) if entry.key == key));
+        self.items.len() != before
+    }
+
+    /// Adds the entries of BibTeX `text` (pasted, or another file's); an entry whose key
+    /// is taken, or missing, gets a free one. Returns the keys added. What is not an
+    /// entry in `text` is left out.
+    pub fn merge(&mut self, text: &str) -> Vec<String> {
+        let mut added = vec![];
+        for item in BibFile::parse(text).items {
+            let BibItem::Entry(mut entry) = item else { continue };
+            let base = if entry.key.is_empty() { entry.suggested_key() } else { entry.key.clone() };
+            entry.key = self.free_key(&base);
+            added.push(entry.key.clone());
+            self.items.push(BibItem::Entry(entry));
+        }
+        added
+    }
+
+    /// What is wrong with the entries: a key used twice, a field its type requires that
+    /// is missing.
+    ///
+    /// ```
+    /// use decker_science::BibFile;
+    ///
+    /// let problems = BibFile::parse("@book{b, editor = {E}, title = {T}, year = 2001}").problems();
+    /// assert_eq!(problems.len(), 1);
+    /// assert_eq!((problems[0].key.as_str(), problems[0].message.as_str()), ("b", "publisher is missing"));
+    /// ```
+    pub fn problems(&self) -> Vec<BibProblem> {
+        let mut out = vec![];
+        let mut seen = HashSet::new();
+        for entry in self.entries() {
+            let mut problem = |message: String| out.push(BibProblem { key: entry.key.clone(), message });
+            if !seen.insert(entry.key.as_str()) {
+                problem("the key is used twice".to_string());
+            }
+            let has = |name: &str| entry.get(name).is_some_and(|value| !value.trim().is_empty());
+            for name in required(&entry.kind) {
+                // A book may have an editor instead of an author; a date instead of a
+                // year; biblatex calls the journal `journaltitle`.
+                let alternative = match *name {
+                    "author" => has("editor"),
+                    "year" => has("date"),
+                    "journal" => has("journaltitle"),
+                    _ => false,
+                };
+                if !has(name) && !alternative {
+                    problem(format!("{name} is missing"));
+                }
+            }
+        }
+        out
+    }
+}

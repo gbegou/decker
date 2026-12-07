@@ -8,7 +8,14 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-decker-text.workspace = true
+thiserror = "2"
+# `preserve_order` makes a TOML table keep its keys in the order of the file. Without it
+# they come sorted by name, and the entries of a notation file would lose the order their
+# author gave them.
+toml = { version = "0.9", features = ["preserve_order"] }
+
+[dev-dependencies]
+proptest = "1"
 
 [lints]
 workspace = true

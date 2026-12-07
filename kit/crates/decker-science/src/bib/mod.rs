@@ -1,0 +1,223 @@
+//! BibTeX files (`.bib`), read and written directly, for the bibliography editor.
+//!
+//! A file is a list of [`BibItem`]s: entries with their type, key and fields in file
+//! order, and what is not an entry (`@string`, `@preamble`, `@comment`, text between
+//! entries), kept as it is, so that a file edited elsewhere (JabRef, by hand) comes back
+//! with nothing lost.
+//!
+//! ```text
+//! % My references
+//! @string{jfm = "Journal of Fluid Mechanics"}
+//!
+//! @article{lamport1986,
+//!   author  = {Lamport, Leslie},
+//!   journal = jfm,
+//!   year    = 1986,
+//! }
+//! ```
+//!
+//! A field's value is kept without its outer braces or quotes. A value that is not a
+//! single braced or quoted text (a number, a `@string` name, a concatenation with `#`) is
+//! kept as written, and marked [`raw`](BibField::raw).
+//!
+//! "Nothing lost" is about content, not layout: entries are written back one field per
+//! line, their type in lower case, and the text between them with one empty line around
+//! it. A file written by this module is read back as the same [`BibFile`].
+//!
+//! | File | Holds |
+//! |---|---|
+//! | `mod.rs` (this file) | the types, the entry types BibTeX knows |
+//! | `parse.rs` | [`BibFile::parse`] |
+//! | `write.rs` | [`BibFile::write`] |
+//! | `edit.rs` | [`BibFile::put`], [`BibFile::remove`], [`BibFile::merge`], [`BibFile::problems`] |
+//! | `keys.rs` | [`bib_keys`]: the keys of a bibliography file, BibTeX or Hayagriva |
+//!
+//! # Example
+//!
+//! ```
+//! use decker_science::BibFile;
+//!
+//! let mut bib = BibFile::parse("@book{knuth1984, title = {The {\\TeX}book}, author = {Donald E. Knuth}, year = 1984}");
+//! let knuth = bib.entry("knuth1984").expect("the entry was just read");
+//! assert_eq!(knuth.first_author(), "Knuth");
+//! assert_eq!(knuth.get("year"), Some("1984"));
+//!
+//! let added = bib.merge("@misc{knuth1984, title = {Another one}}");
+//! assert_eq!(added, ["knuth1984a"], "a key already taken gets a letter");
+//! assert!(bib.write().starts_with("@book{knuth1984,\n  title  = {The {\\TeX}book},\n"));
+//! ```
+
+mod edit;
+mod keys;
+mod parse;
+#[cfg(test)]
+mod tests;
+mod write;
+
+pub use edit::BibProblem;
+pub use keys::bib_keys;
+
+/// One field of an entry.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct BibField {
+    /// The name of the field, in lower case: `author`, `title`…
+    pub name: String,
+    /// Its value, without the braces or quotes around it.
+    pub value: String,
+    /// Whether the value is written as it is, without braces: a number, a `@string`
+    /// name, a concatenation.
+    pub raw: bool,
+}
+
+/// One entry of a bibliography: a book, an article…
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct BibEntry {
+    /// The entry type, lower case (`article`, `book`…).
+    pub kind: String,
+    /// The key the entry is cited by.
+    pub key: String,
+    /// The fields, in file order.
+    pub fields: Vec<BibField>,
+}
+
+impl BibEntry {
+    /// The value of the field `name`, if the entry has it.
+    pub fn get(&self, name: &str) -> Option<&str> {
+        self.fields.iter().find(|field| field.name == name).map(|field| field.value.as_str())
+    }
+
+    /// Sets the field `name` to `value`, adding it at the end when the entry has none.
+    pub fn set(&mut self, name: &str, value: &str) {
+        match self.fields.iter_mut().find(|field| field.name == name) {
+            Some(field) => field.value = value.to_string(),
+            None => self.fields.push(BibField { name: name.to_string(), value: value.to_string(), raw: false }),
+        }
+    }
+
+    /// The family name of the first author (or editor), without braces or accent
+    /// commands.
+    ///
+    /// ```
+    /// use decker_science::bib::BibEntry;
+    ///
+    /// let mut entry = BibEntry::default();
+    /// entry.set("author", "Lamport, Leslie and Knuth, Donald");
+    /// assert_eq!(entry.first_author(), "Lamport");
+    /// entry.set("author", "Jan {van der Berg}");
+    /// assert_eq!(entry.first_author(), "van der Berg");
+    /// ```
+    pub fn first_author(&self) -> String {
+        let people = self.get("author").or_else(|| self.get("editor")).unwrap_or("");
+        let first = people.split(" and ").next().unwrap_or("").trim();
+        let family = match first.split_once(',') {
+            // "Family, Given".
+            Some((family, _)) => family.trim(),
+            // "Given {von Family}": a braced name is one word.
+            None if first.ends_with('}') => first[first.rfind('{').unwrap_or(0)..].trim(),
+            // "Given Family".
+            None => first.rsplit(' ').next().unwrap_or(""),
+        };
+        family.chars().filter(|c| !"{}\\\"'`^~".contains(*c)).collect()
+    }
+
+    /// The year of the entry: the digits of its `year`, else the first four of its
+    /// `date`; empty without either.
+    pub fn year(&self) -> String {
+        let written = self.get("year").or_else(|| self.get("date")).unwrap_or("");
+        written.chars().filter(char::is_ascii_digit).take(4).collect()
+    }
+
+    /// A key from the first author and the year (`knuth1984`), ASCII only; `entry` for an
+    /// entry with neither.
+    pub fn suggested_key(&self) -> String {
+        let author: String = self.first_author().chars().filter(char::is_ascii_alphanumeric).collect();
+        let key = format!("{}{}", author.to_lowercase(), self.year());
+        if key.is_empty() {
+            "entry".into()
+        } else {
+            key
+        }
+    }
+}
+
+/// A piece of a file: an entry, or text kept as it is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BibItem {
+    /// An entry.
+    Entry(BibEntry),
+    /// `@string{…}`, `@preamble{…}`, `@comment{…}`, comments between entries, and what
+    /// looks like an entry but could not be read as one.
+    Verbatim(String),
+}
+
+/// A BibTeX file.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct BibFile {
+    /// The pieces of the file, in order.
+    pub items: Vec<BibItem>,
+}
+
+impl BibFile {
+    /// The entries, in file order.
+    ///
+    /// `impl Iterator<Item = &BibEntry>` says "something that hands out entries one by
+    /// one" without naming its exact type: use it in a `for` loop, or `.collect()` it.
+    pub fn entries(&self) -> impl Iterator<Item = &BibEntry> {
+        self.items.iter().filter_map(|item| match item {
+            BibItem::Entry(entry) => Some(entry),
+            BibItem::Verbatim(_) => None,
+        })
+    }
+
+    /// The entry of key `key`.
+    pub fn entry(&self, key: &str) -> Option<&BibEntry> {
+        self.entries().find(|entry| entry.key == key)
+    }
+}
+
+/// The usual entry types, each with its required fields and its common ones.
+pub const TYPES: [(&str, &[&str], &[&str]); 12] = [
+    ("article", &["author", "title", "journal", "year"], &["volume", "number", "pages", "month", "doi", "url"]),
+    ("book", &["author", "title", "publisher", "year"], &["editor", "volume", "series", "address", "edition", "isbn"]),
+    ("inproceedings", &["author", "title", "booktitle", "year"], &["editor", "pages", "publisher", "address", "doi"]),
+    (
+        "incollection",
+        &["author", "title", "booktitle", "publisher", "year"],
+        &["editor", "pages", "chapter", "address"],
+    ),
+    ("inbook", &["author", "title", "chapter", "publisher", "year"], &["editor", "pages", "volume", "address"]),
+    ("phdthesis", &["author", "title", "school", "year"], &["address", "month", "url"]),
+    ("mastersthesis", &["author", "title", "school", "year"], &["address", "month", "url"]),
+    ("techreport", &["author", "title", "institution", "year"], &["number", "address", "month", "url"]),
+    ("proceedings", &["title", "year"], &["editor", "publisher", "address", "volume", "series"]),
+    ("unpublished", &["author", "title", "note"], &["year", "month", "url"]),
+    ("online", &["title", "url"], &["author", "year", "urldate", "note"]),
+    ("misc", &[], &["author", "title", "howpublished", "year", "month", "note", "url"]),
+];
+
+/// The required fields of an entry type (none for an unknown type).
+///
+/// `&'static` marks text that is part of the program itself and so lives as long as it
+/// runs: the names come from [`TYPES`].
+///
+/// ```
+/// assert_eq!(decker_science::bib::required("proceedings"), ["title", "year"]);
+/// assert!(decker_science::bib::required("patent").is_empty());
+/// ```
+pub fn required(kind: &str) -> &'static [&'static str] {
+    TYPES.iter().find(|(name, _, _)| *name == kind).map_or(&[], |(_, required, _)| *required)
+}
+
+/// What can be wrong with a change asked of a [`BibFile`].
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum BibError {
+    /// The key holds a character BibTeX or a citation could not read.
+    #[error("{0:?} is not a usable key: no space, comma, brace or quote")]
+    UnusableKey(String),
+    /// Another entry has the key.
+    #[error("the key {0} is already used")]
+    KeyUsed(String),
+    /// The entry has no type (`article`, `book`…).
+    #[error("an entry needs a type")]
+    NoType,
+}

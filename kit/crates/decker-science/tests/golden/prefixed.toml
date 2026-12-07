@@ -1,0 +1,18 @@
+[styles.vect]
+template = 'bold(#1)'
+[notations.speed]
+style = 'vect'
+symbol = 'u'
+[notations.blq.thickness]
+symbol = { latex = '\delta', typst = 'delta' }
+description = 'Thickness'
+[notations.blq.re]
+arguments = 1
+symbol = 'R_(#1)'
+[notations.jet.thickness]
+symbol = 'b'
+[notations.ratio]
+symbol = '@{blq.thickness} / @{jet.thickness} + @{blq.re}(x)'
+[acronyms.blq.bl]
+short = 'BL'
+long = 'boundary layer'
