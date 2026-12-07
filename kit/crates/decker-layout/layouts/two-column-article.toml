@@ -1,0 +1,17 @@
+# A4 in two columns, as many conference papers are.
+base = "Two-column article"
+
+[page]
+margins = { top = "20mm", bottom = "22mm", left = "17mm", right = "17mm" }
+columns = 2
+gutter = "6mm"
+
+[text]
+size = "10pt"
+leading = 0.55
+indent = "10pt"
+
+[headings]
+sizes = ["11pt", "10pt", "10pt"]
+above = "14pt"
+below = "7pt"

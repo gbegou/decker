@@ -1,0 +1,175 @@
+//! How a layout is saved: as what differs from its base.
+//!
+//! A document does not store its whole layout, only the options that are not those of the
+//! base it started from, with the name and the version of that base:
+//!
+//! ```toml
+//! [layout]
+//! base = "JFM"
+//! base_version = 1
+//!
+//! [layout.text]
+//! size = "11pt"
+//! ```
+//!
+//! The file stays short and says what the author chose. Reading puts the options back on
+//! top of the base.
+
+use toml::{Table, Value};
+
+use crate::bases::base;
+use crate::model::Layout;
+
+/// Why a layout could not be read or written.
+#[derive(Debug, thiserror::Error)]
+pub enum LayoutError {
+    /// The layout names a base decker does not have: it comes from a newer decker, or the
+    /// name is misspelt.
+    #[error("there is no base layout named `{name}` in version {version}")]
+    UnknownBase {
+        /// The name asked for.
+        name: String,
+        /// The version asked for.
+        version: u32,
+    },
+    /// An option is misspelt or has a value that cannot be read.
+    #[error("the layout cannot be read: {0}")]
+    Invalid(#[from] toml::de::Error),
+    /// The layout could not be put in TOML.
+    #[error("the layout cannot be written: {0}")]
+    Unwritable(#[from] toml::ser::Error),
+}
+
+impl Layout {
+    /// The layout as it is saved: the name and version of its base, then the options that
+    /// differ from it, group by group.
+    ///
+    /// # Errors
+    ///
+    /// [`LayoutError::UnknownBase`] if the layout names a base decker does not have.
+    ///
+    /// ```
+    /// use decker_layout::{Layout, Length};
+    ///
+    /// let mut layout = Layout::default();
+    /// layout.text.size = Length::points_of(12.0);
+    /// let saved = toml::to_string(&layout.to_table()?).expect("a table is written");
+    /// assert_eq!(saved, "base = \"A4 article\"\nbase_version = 1\n\n[text]\nsize = \"12pt\"\n");
+    /// assert_eq!(Layout::from_table(&layout.to_table()?)?, layout);
+    /// # Ok::<(), decker_layout::LayoutError>(())
+    /// ```
+    pub fn to_table(&self) -> Result<Table, LayoutError> {
+        let own = Table::try_from(self)?;
+        let of_base = Table::try_from(self.known_base()?)?;
+        let mut saved = Table::new();
+        // The base is always said, even though it never differs from itself.
+        saved.insert("base".into(), Value::String(self.base.clone()));
+        saved.insert("base_version".into(), Value::Integer(i64::from(self.base_version)));
+        saved.extend(difference(&of_base, &own));
+        Ok(saved)
+    }
+
+    /// Reads a layout from what was saved: the options written, on top of those of the
+    /// base named. A table that names no base is on top of the default one.
+    ///
+    /// # Errors
+    ///
+    /// [`LayoutError::UnknownBase`] if decker does not have the base;
+    /// [`LayoutError::Invalid`] if an option is misspelt or cannot be read.
+    pub fn from_table(saved: &Table) -> Result<Layout, LayoutError> {
+        // Read alone, the table gives the name of the base (and the default options).
+        let named: Layout = saved.clone().try_into()?;
+        let mut whole = Table::try_from(named.known_base()?)?;
+        overlay(&mut whole, saved);
+        Ok(whole.try_into()?)
+    }
+
+    /// The base this layout names.
+    fn known_base(&self) -> Result<&'static Layout, LayoutError> {
+        base(&self.base, self.base_version)
+            .ok_or_else(|| LayoutError::UnknownBase { name: self.base.clone(), version: self.base_version })
+    }
+}
+
+/// What is in `new` and not the same in `old`: the entries that differ, and inside the
+/// tables both have, only what differs there.
+fn difference(old: &Table, new: &Table) -> Table {
+    let mut changed = Table::new();
+    for (key, value) in new {
+        match (old.get(key), value) {
+            (Some(same), _) if same == value => {}
+            (Some(Value::Table(old_inner)), Value::Table(new_inner)) => {
+                changed.insert(key.clone(), Value::Table(difference(old_inner, new_inner)));
+            }
+            _ => {
+                changed.insert(key.clone(), value.clone());
+            }
+        }
+    }
+    changed
+}
+
+/// Puts the entries of `over` in `under`, going inside the tables both have.
+fn overlay(under: &mut Table, over: &Table) {
+    for (key, value) in over {
+        match (under.get_mut(key), value) {
+            (Some(Value::Table(under_inner)), Value::Table(over_inner)) => overlay(under_inner, over_inner),
+            _ => {
+                under.insert(key.clone(), value.clone());
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::bases::bases;
+    use crate::length::Length;
+
+    #[test]
+    fn a_base_is_saved_as_its_name_alone() {
+        for base in bases() {
+            let saved = base.to_table().unwrap();
+            assert_eq!(saved.len(), 2, "{}: {saved:?}", base.base);
+            assert_eq!(&Layout::from_table(&saved).unwrap(), base);
+        }
+    }
+
+    #[test]
+    fn only_what_differs_from_the_base_is_saved() {
+        let mut layout = crate::bases::newest_base("JFM").unwrap().clone();
+        layout.page.margins.left = Length::mm(30.0);
+        layout.text.paragraph_spacing = Some(0.8);
+        layout.running.header.center = String::new();
+        // Tables are compared, not their text: the order of the groups in the text depends
+        // on how the `toml` crate is built.
+        let expected: Table = "\
+base = \"JFM\"
+base_version = 1
+
+[page.margins]
+left = \"30mm\"
+
+[running.header]
+center = \"\"
+
+[text]
+paragraph_spacing = 0.8
+"
+        .parse()
+        .unwrap();
+        assert_eq!(layout.to_table().unwrap(), expected);
+        assert_eq!(Layout::from_table(&layout.to_table().unwrap()).unwrap(), layout);
+    }
+
+    #[test]
+    fn a_layout_with_an_unknown_base_or_option_is_refused() {
+        let table = |text: &str| text.parse::<Table>().unwrap();
+        let unknown = Layout::from_table(&table("base = \"Nature\"")).unwrap_err();
+        assert_eq!(unknown.to_string(), "there is no base layout named `Nature` in version 1");
+        let misspelt = Layout::from_table(&table("[page]\ncolums = 2")).unwrap_err();
+        assert!(misspelt.to_string().contains("colums"), "{misspelt}");
+        assert_eq!(Layout::from_table(&Table::new()).unwrap(), Layout::default());
+    }
+}

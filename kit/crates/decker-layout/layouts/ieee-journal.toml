@@ -1,0 +1,23 @@
+# IEEE journals, as their template `IEEEtran` sets them. The page is approximate; the
+# LaTeX export uses the class itself.
+base = "IEEE journal"
+
+[page]
+width = "8.5in"
+height = "11in"
+margins = { top = "54pt", bottom = "1in", left = "45pt", right = "45pt" }
+columns = 2
+gutter = "11.96pt"
+
+[text]
+font = "Times New Roman"
+fallback = ["TeX Gyre Termes", "Libertinus Serif"]
+size = "10pt"
+leading = 0.526
+indent = "10pt"
+
+[headings]
+sizes = ["10pt", "10pt", "10pt"]
+
+[output]
+latex_class = { name = "IEEEtran", options = ["journal"] }

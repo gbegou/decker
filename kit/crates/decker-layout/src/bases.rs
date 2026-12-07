@@ -1,0 +1,89 @@
+//! The base layouts: the named layouts a document starts from.
+//!
+//! The first, "A4 article", is the defaults of `model.rs`. Each of the others is a file
+//! under `layouts/` that says what it changes. To add one, add its file and one line to
+//! [`FILES`].
+//!
+//! A base that is published is not changed any more: documents store what differs from
+//! it. To improve one, add a file with the same name and the next `base_version`, and
+//! keep the old one.
+
+use std::sync::OnceLock;
+
+use crate::model::Layout;
+
+/// The files of the bases, in the order they are offered.
+const FILES: [&str; 8] = [
+    include_str!("../layouts/us-letter-article.toml"),
+    include_str!("../layouts/two-column-article.toml"),
+    include_str!("../layouts/technical-report.toml"),
+    include_str!("../layouts/jfm.toml"),
+    include_str!("../layouts/elsevier-article.toml"),
+    include_str!("../layouts/ieee-journal.toml"),
+    include_str!("../layouts/aps-revtex.toml"),
+    include_str!("../layouts/springer-lncs.toml"),
+];
+
+/// The base layouts, the default one first. They are read once.
+pub fn bases() -> &'static [Layout] {
+    static BASES: OnceLock<Vec<Layout>> = OnceLock::new();
+    BASES.get_or_init(|| {
+        let mut bases = vec![Layout::default()];
+        // A file that cannot be read is left out; a test makes sure none is.
+        bases.extend(FILES.iter().filter_map(|file| toml::from_str::<Layout>(file).ok()));
+        bases
+    })
+}
+
+/// The base with a name and a version.
+pub fn base(name: &str, version: u32) -> Option<&'static Layout> {
+    bases().iter().find(|base| base.base == name && base.base_version == version)
+}
+
+/// The newest version of the base with a name: what a new document starts from.
+///
+/// ```
+/// let jfm = decker_layout::newest_base("JFM").expect("decker has this base");
+/// assert_eq!(jfm.output.latex_class.name, "jfm");
+/// ```
+pub fn newest_base(name: &str) -> Option<&'static Layout> {
+    bases().iter().filter(|base| base.base == name).max_by_key(|base| base.base_version)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::DEFAULT_BASE;
+
+    #[test]
+    fn every_file_is_a_base_and_the_first_is_the_default() {
+        for file in FILES {
+            let layout: Layout = toml::from_str(file).unwrap_or_else(|error| panic!("{error}\nin:\n{file}"));
+            assert_ne!(layout.base, DEFAULT_BASE, "a file names its base:\n{file}");
+        }
+        let names: Vec<&str> = bases().iter().map(|base| base.base.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "A4 article",
+                "US Letter article",
+                "Two-column article",
+                "Technical report",
+                "JFM",
+                "Elsevier article",
+                "IEEE journal",
+                "APS (REVTeX)",
+                "Springer LNCS"
+            ]
+        );
+        assert_eq!(bases()[0], Layout::default());
+    }
+
+    #[test]
+    fn a_base_is_found_by_its_name_and_version() {
+        assert!(base("JFM", 1).is_some() && base("JFM", 2).is_none() && base("Nature", 1).is_none());
+        let classes: Vec<&str> =
+            bases().iter().map(|base| base.output.latex_class.name.as_str()).filter(|name| !name.is_empty()).collect();
+        assert_eq!(classes, ["jfm", "elsarticle", "IEEEtran", "revtex4-2", "llncs"]);
+    }
+}

@@ -1,0 +1,33 @@
+# The words decker prints by itself in a document written in English.
+# To add a language, copy this file under the code of the language (`sv.toml`), translate
+# the values, and add the file to the list in `src/words.rs`.
+
+figure = "Figure"
+table = "Table"
+listing = "Listing"
+equation = "Equation"
+section = "Section"
+chapter = "Chapter"
+appendix = "Appendix"
+page = "page"
+contents = "Contents"
+figures = "List of Figures"
+tables = "List of Tables"
+listings = "List of Listings"
+index = "Index"
+symbols = "Nomenclature"
+acronyms = "Acronyms"
+references = "References"
+notes = "Notes"
+abstract = "Abstract"
+keywords = "Keywords"
+
+[theorems]
+theorem = "Theorem"
+lemma = "Lemma"
+proposition = "Proposition"
+corollary = "Corollary"
+definition = "Definition"
+remark = "Remark"
+example = "Example"
+proof = "Proof"

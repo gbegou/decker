@@ -1,0 +1,32 @@
+# The Journal of Fluid Mechanics: a 174 mm by 247 mm page, a text block 32 picas wide in
+# a Times-like font, sections numbered with a last full stop and equations within them,
+# the page number at the head.
+base = "JFM"
+
+[page]
+width = "174mm"
+height = "247mm"
+margins = { top = "62pt", bottom = "56pt", left = "54.61pt", right = "54.61pt" }
+
+[text]
+font = "Times New Roman"
+fallback = ["TeX Gyre Termes", "Libertinus Serif"]
+size = "10pt"
+leading = 0.6
+indent = "10pt"
+
+[headings]
+numbering = "1.1."
+sizes = ["10pt", "10pt", "10pt"]
+above = "14pt"
+below = "7pt"
+
+[numbering]
+equations_by_section = true
+
+[running]
+page_numbers = false
+header = { center = "{title}", right = "{page}" }
+
+[output]
+latex_class = { name = "jfm" }

@@ -1,0 +1,7 @@
+# US Letter, one inch margins.
+base = "US Letter article"
+
+[page]
+width = "8.5in"
+height = "11in"
+margins = { top = "1in", bottom = "1in", left = "1in", right = "1in" }

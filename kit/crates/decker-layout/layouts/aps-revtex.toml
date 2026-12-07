@@ -1,0 +1,21 @@
+# The journals of the American Physical Society, as `revtex4-2` sets a reprint. The page
+# is approximate; the LaTeX export uses the class itself.
+base = "APS (REVTeX)"
+
+[page]
+width = "8.5in"
+height = "11in"
+margins = { top = "1in", bottom = "1in", left = "54pt", right = "54pt" }
+columns = 2
+gutter = "18pt"
+
+[text]
+size = "10pt"
+leading = 0.526
+indent = "10pt"
+
+[headings]
+sizes = ["10pt", "10pt", "10pt"]
+
+[output]
+latex_class = { name = "revtex4-2", options = ["aps", "reprint"] }

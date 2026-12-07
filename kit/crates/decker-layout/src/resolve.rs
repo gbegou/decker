@@ -1,0 +1,395 @@
+//! The resolved layout: everything the outputs need, worked out once.
+//!
+//! A [`Layout`] is what the author chose. Printing it takes a few more steps: "auto"
+//! becomes a number, the font becomes the list of fonts to try, a numbering pattern is
+//! taken apart, `{title}` in a running head becomes a field, the word for a figure is
+//! found in the language. [`resolve`] does all of that, so that the Typst, LaTeX and Word
+//! outputs only print what they are given and always agree.
+
+use crate::model::{Heads, LatexClass, Layout, Numbering};
+use crate::numbering::{Numeral, Pattern};
+use crate::words::{words, Words};
+
+/// How many levels of headings there are.
+pub const HEADING_LEVELS: usize = 6;
+
+/// A layout ready to be printed. Lengths are in points.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedLayout {
+    /// The sheet and the block of text on it.
+    pub page: ResolvedPage,
+    /// The running text.
+    pub text: ResolvedText,
+    /// The titles of sections.
+    pub headings: ResolvedHeadings,
+    /// How equations, figures, tables and pages are numbered.
+    pub numbering: Numbering,
+    /// How the items of numbered lists are labelled.
+    pub list_numbering: Pattern,
+    /// Captions and the names in them.
+    pub captions: ResolvedCaptions,
+    /// Whether tables are ruled around every cell.
+    pub table_grid: bool,
+    /// The head of every page but the first.
+    pub header: ResolvedHeads,
+    /// The foot of every page.
+    pub footer: ResolvedHeads,
+    /// Notes.
+    pub notes: ResolvedNotes,
+    /// The standard the PDF conforms to; empty for none.
+    pub pdf_standard: String,
+    /// The LaTeX class of the LaTeX export; its name is empty for none.
+    pub latex_class: LatexClass,
+    /// The Typst template applied instead of this layout; empty for none.
+    pub typst_template: String,
+    /// The words of the document's language.
+    pub words: &'static Words,
+}
+
+/// The sheet and the block of text on it, in points.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedPage {
+    /// The width of the sheet.
+    pub width: f64,
+    /// The height of the sheet.
+    pub height: f64,
+    /// The margin at the top.
+    pub top: f64,
+    /// The margin at the bottom.
+    pub bottom: f64,
+    /// The margin at the left (inside, when two-sided).
+    pub left: f64,
+    /// The margin at the right (outside, when two-sided).
+    pub right: f64,
+    /// The number of columns, at least 1.
+    pub columns: usize,
+    /// The gap between two columns.
+    pub gutter: f64,
+    /// The width of the block of text, all columns together.
+    pub text_width: f64,
+    /// The width of one column.
+    pub column_width: f64,
+    /// Printed on both sides.
+    pub two_sided: bool,
+    /// The word printed across every page; empty for none.
+    pub watermark: String,
+    /// The title on a page of its own.
+    pub title_page: bool,
+}
+
+/// The running text.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedText {
+    /// The fonts to try, in order; empty for the font decker comes with.
+    pub fonts: Vec<String>,
+    /// The size, in points.
+    pub size: f64,
+    /// The space between two lines, as a multiple of the size.
+    pub leading: f64,
+    /// Lines end together at the right.
+    pub justify: bool,
+    /// Words are cut at the end of lines.
+    pub hyphenate: bool,
+    /// How far the first line of a paragraph is pushed in, in points.
+    pub indent: f64,
+    /// The space between two paragraphs, as a multiple of the size.
+    pub paragraph_spacing: f64,
+    /// Lines are numbered in the margin.
+    pub line_numbers: bool,
+}
+
+/// The titles of sections.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedHeadings {
+    /// The fonts to try, in order; empty for those of the text.
+    pub fonts: Vec<String>,
+    /// The size of the headings of each level, from level 1, in points.
+    pub sizes: [f64; HEADING_LEVELS],
+    /// Headings are bold.
+    pub bold: bool,
+    /// The space above a heading, in points.
+    pub above: f64,
+    /// The space below a heading, in points.
+    pub below: f64,
+    /// How headings are numbered; `None` when they are not.
+    pub numbering: Option<Pattern>,
+    /// Headings of level 1 are chapters.
+    pub chapters: bool,
+}
+
+/// Captions and the names in them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedCaptions {
+    /// The caption of a table is above it.
+    pub table_above: bool,
+    /// What a figure is called: the layout's word, or the language's.
+    pub figure: String,
+    /// What a table is called.
+    pub table: String,
+}
+
+/// A piece of a running head.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HeadPiece {
+    /// Words printed as they are.
+    Words(String),
+    /// The title of the document.
+    Title,
+    /// Its authors.
+    Authors,
+    /// The title of the current section of level 1.
+    Section,
+    /// The number of the page.
+    Page,
+    /// The number of pages.
+    Pages,
+}
+
+/// What is printed at the head or the foot of a page, each of its three places taken
+/// apart into pieces.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ResolvedHeads {
+    /// At the left.
+    pub left: Vec<HeadPiece>,
+    /// In the centre.
+    pub center: Vec<HeadPiece>,
+    /// At the right.
+    pub right: Vec<HeadPiece>,
+}
+
+impl ResolvedHeads {
+    /// Whether nothing is printed.
+    pub fn is_empty(&self) -> bool {
+        self.left.is_empty() && self.center.is_empty() && self.right.is_empty()
+    }
+}
+
+/// Notes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedNotes {
+    /// Printed together at the end instead of at the foot of pages.
+    pub endnotes: bool,
+    /// How they are numbered.
+    pub numeral: Numeral,
+}
+
+/// The fields a running head may hold, as they are written and what they stand for.
+const FIELDS: [(&str, HeadPiece); 5] = [
+    ("{title}", HeadPiece::Title),
+    ("{authors}", HeadPiece::Authors),
+    ("{section}", HeadPiece::Section),
+    ("{page}", HeadPiece::Page),
+    ("{pages}", HeadPiece::Pages),
+];
+
+/// Takes the text of a running head apart: its fields, and the words between them.
+fn pieces(text: &str) -> Vec<HeadPiece> {
+    let mut pieces = Vec::new();
+    let mut rest = text;
+    while !rest.is_empty() {
+        // The field that comes first in what is left, if any.
+        let next = FIELDS
+            .iter()
+            .filter_map(|(written, piece)| Some((rest.find(written)?, *written, piece)))
+            .min_by_key(|found| found.0);
+        let Some((at, written, piece)) = next else {
+            pieces.push(HeadPiece::Words(rest.to_string()));
+            break;
+        };
+        if at > 0 {
+            pieces.push(HeadPiece::Words(rest[..at].to_string()));
+        }
+        pieces.push(piece.clone());
+        rest = &rest[at + written.len()..];
+    }
+    pieces
+}
+
+/// Takes the three places of a head apart.
+fn heads(heads: &Heads) -> ResolvedHeads {
+    ResolvedHeads { left: pieces(&heads.left), center: pieces(&heads.center), right: pieces(&heads.right) }
+}
+
+/// A font and the fonts tried after it; empty when no font is named.
+fn fonts(font: &str, fallback: &[String]) -> Vec<String> {
+    if font.is_empty() {
+        return Vec::new();
+    }
+    let mut fonts = vec![font.to_string()];
+    fonts.extend(fallback.iter().cloned());
+    fonts
+}
+
+/// The layout's own word when it has one, the language's otherwise.
+fn name(own: &str, of_language: &str) -> String {
+    if own.is_empty() { of_language } else { own }.to_string()
+}
+
+/// Works out a layout for printing, for a document in a language (`en`, `fr-CA`).
+///
+/// ```
+/// use decker_layout::{resolve, Layout};
+///
+/// let resolved = resolve(&Layout::default(), "fr");
+/// assert!((resolved.page.text_width - 453.5).abs() < 0.1, "A4 less two margins of 25 mm, in points");
+/// assert_eq!(resolved.text.paragraph_spacing, 1.2);
+/// assert_eq!(resolved.captions.table, "Tableau");
+/// ```
+pub fn resolve(layout: &Layout, language: &str) -> ResolvedLayout {
+    let words = words(language);
+    let mut footer = heads(&layout.running.footer);
+    // The page number alone at the foot is a footer like another.
+    if footer.is_empty() && layout.running.page_numbers {
+        footer.center = vec![HeadPiece::Page];
+    }
+    ResolvedLayout {
+        page: page(layout),
+        text: text(layout),
+        headings: headings(layout),
+        numbering: layout.numbering.clone(),
+        list_numbering: Pattern::parse(&layout.lists.numbering),
+        captions: ResolvedCaptions {
+            table_above: layout.captions.table_above,
+            figure: name(&layout.captions.figure_name, &words.figure),
+            table: name(&layout.captions.table_name, &words.table),
+        },
+        table_grid: layout.tables.grid,
+        header: heads(&layout.running.header),
+        footer,
+        notes: ResolvedNotes {
+            endnotes: layout.notes.endnotes,
+            numeral: layout.notes.numbering.trim().chars().find_map(Numeral::from_char).unwrap_or(Numeral::Arabic),
+        },
+        pdf_standard: layout.output.pdf_standard.clone(),
+        latex_class: layout.output.latex_class.clone(),
+        typst_template: layout.output.typst_template.clone(),
+        words,
+    }
+}
+
+/// The sheet and its block of text.
+fn page(layout: &Layout) -> ResolvedPage {
+    let page = &layout.page;
+    let columns = usize::from(page.columns.max(1));
+    let text_width = page.width.points() - page.margins.left.points() - page.margins.right.points();
+    // A count of columns is small: turning it into a fraction loses nothing.
+    #[allow(clippy::cast_precision_loss)]
+    let column_width = (text_width - page.gutter.points() * (columns - 1) as f64) / columns as f64;
+    ResolvedPage {
+        width: page.width.points(),
+        height: page.height.points(),
+        top: page.margins.top.points(),
+        bottom: page.margins.bottom.points(),
+        left: page.margins.left.points(),
+        right: page.margins.right.points(),
+        columns,
+        gutter: page.gutter.points(),
+        text_width,
+        column_width,
+        two_sided: page.two_sided,
+        watermark: page.watermark.clone(),
+        title_page: page.title_page,
+    }
+}
+
+/// The running text.
+fn text(layout: &Layout) -> ResolvedText {
+    let text = &layout.text;
+    // Paragraphs that are indented follow each other like lines; the others are set
+    // apart.
+    let usual = if text.indent.points() > 0.0 { text.leading } else { 1.2 };
+    ResolvedText {
+        fonts: fonts(&text.font, &text.fallback),
+        size: text.size.points(),
+        leading: text.leading,
+        justify: text.justify,
+        hyphenate: text.hyphenate,
+        indent: text.indent.points(),
+        paragraph_spacing: text.paragraph_spacing.unwrap_or(usual),
+        line_numbers: text.line_numbers,
+    }
+}
+
+/// The titles of sections.
+fn headings(layout: &Layout) -> ResolvedHeadings {
+    let headings = &layout.headings;
+    let given = headings.sizes.map(|size| size.points());
+    // Levels deeper than the sizes given have the last of them.
+    let sizes = std::array::from_fn(|level| given[level.min(given.len() - 1)]);
+    ResolvedHeadings {
+        fonts: fonts(&headings.font, &layout.text.fallback),
+        sizes,
+        bold: headings.bold,
+        above: headings.above.points(),
+        below: headings.below.points(),
+        numbering: headings.numbered.then(|| Pattern::parse(&headings.numbering)),
+        chapters: headings.chapters,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::bases::newest_base;
+    use crate::length::Length;
+
+    #[test]
+    fn the_block_of_text_is_what_the_margins_and_the_gutter_leave() {
+        let two = resolve(newest_base("Two-column article").unwrap(), "en");
+        assert_eq!(two.page.columns, 2);
+        let whole = Length::mm(210.0 - 2.0 * 17.0).points();
+        assert!((two.page.text_width - whole).abs() < 1e-9);
+        assert!((two.page.column_width - (whole - Length::mm(6.0).points()) / 2.0).abs() < 1e-9);
+        for base in crate::bases::bases() {
+            assert!(resolve(base, "en").page.text_width > 300.0, "{}", base.base);
+        }
+    }
+
+    #[test]
+    fn the_space_between_paragraphs_follows_the_indent_unless_it_is_given() {
+        let mut layout = Layout::default();
+        assert_eq!(resolve(&layout, "en").text.paragraph_spacing, 1.2);
+        layout.text.indent = Length(12.0);
+        assert_eq!(resolve(&layout, "en").text.paragraph_spacing, layout.text.leading);
+        layout.text.paragraph_spacing = Some(0.8);
+        assert_eq!(resolve(&layout, "en").text.paragraph_spacing, 0.8);
+    }
+
+    #[test]
+    fn running_heads_are_taken_apart_into_fields_and_words() {
+        assert_eq!(pieces("{page} / {pages}"), [HeadPiece::Page, HeadPiece::Words(" / ".into()), HeadPiece::Pages]);
+        assert_eq!(pieces("Draft of {title}"), [HeadPiece::Words("Draft of ".into()), HeadPiece::Title]);
+        assert_eq!(pieces("{unknown}"), [HeadPiece::Words("{unknown}".into())]);
+        assert_eq!(pieces(""), []);
+    }
+
+    #[test]
+    fn the_page_number_is_at_the_foot_unless_the_footer_says_otherwise() {
+        let plain = resolve(&Layout::default(), "en");
+        assert_eq!(plain.footer.center, [HeadPiece::Page]);
+        let jfm = resolve(newest_base("JFM").unwrap(), "en");
+        assert!(jfm.footer.is_empty(), "JFM has its page number at the head");
+        assert_eq!(jfm.header.right, [HeadPiece::Page]);
+        let report = resolve(newest_base("Technical report").unwrap(), "en");
+        assert_eq!(report.footer.center.len(), 3);
+    }
+
+    #[test]
+    fn names_fonts_and_numberings_are_worked_out() {
+        let mut layout = newest_base("JFM").unwrap().clone();
+        layout.captions.figure_name = "Fig.".into();
+        layout.notes.numbering = "*".into();
+        let resolved = resolve(&layout, "de");
+        assert_eq!((resolved.captions.figure.as_str(), resolved.captions.table.as_str()), ("Fig.", "Tabelle"));
+        assert_eq!(resolved.text.fonts, ["Times New Roman", "TeX Gyre Termes", "Libertinus Serif"]);
+        assert!(resolved.headings.fonts.is_empty());
+        assert_eq!(
+            resolved.headings.numbering.as_ref().map(|pattern| pattern.format(&[2, 1])).as_deref(),
+            Some("2.1.")
+        );
+        assert_eq!(resolved.headings.sizes, [10.0; HEADING_LEVELS]);
+        assert_eq!(resolved.notes.numeral, Numeral::Symbol);
+        layout.headings.numbered = false;
+        assert_eq!(resolve(&layout, "de").headings.numbering, None);
+    }
+}

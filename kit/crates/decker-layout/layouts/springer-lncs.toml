@@ -1,0 +1,17 @@
+# Springer's Lecture Notes in Computer Science, as `llncs` sets them. The page is
+# approximate; the LaTeX export uses the class itself.
+base = "Springer LNCS"
+
+[page]
+margins = { top = "132.66pt", bottom = "162.14pt", left = "44mm", right = "44mm" }
+
+[text]
+size = "10pt"
+leading = 0.526
+indent = "10pt"
+
+[headings]
+sizes = ["12pt", "10pt", "10pt"]
+
+[output]
+latex_class = { name = "llncs" }
