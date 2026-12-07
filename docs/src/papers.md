@@ -784,7 +784,9 @@ read as chapters.
 **A journal's or an institution's class** (anything but `article`, `report`, `book`, KOMA or
 memoir) is kept as it is: the layout remembers the class, its options and the preamble, and the
 LaTeX export uses them untouched, without overriding the page or the fonts. On screen, the
-look is only approximated.
+look is only approximated. The LaTeX of one of decker's own journal layouts (JFM…), named so
+in its first line, comes back as that layout, page, headings and running head included, with
+the line numbers and the names and numbering of figures and tables it says.
 
 A written Typst template (`-o template.typ`) is usable outside decker:
 
@@ -849,20 +851,21 @@ center = "{page} / {pages}"
 |---|---|
 | `name` | The layout's name |
 | `width`, `height`, `[layout.margins]` (`top`, `bottom`, `left`, `right`) | The page and its margins |
-| `columns`, `gutter` | One or two columns, and the gap between them |
+| `columns`, `gutter` | One or two columns, and the gap between them (**Gap** in the Layout tab, with two columns or more) |
 | `font`, `font_fallback`, `size` | The text font, the fonts tried when it is missing, the text size |
-| `leading`, `par_spacing` | The space between lines and between paragraphs, as multiples of the text size |
+| `leading`, `par_spacing` | The space between lines and between paragraphs, as multiples of the text size (**Leading** and **Spacing** in the Layout tab; an empty spacing is the usual one) |
 | `justify`, `indent` | Justified text; the indent of a paragraph's first line (0: paragraphs are spaced instead) |
-| `heading_numbers`, `heading_numbering` | Whether headings are numbered, and how: `1.1`, `1.1.`, `I.A.1`, `A.1` |
-| `heading_font`, `heading_sizes`, `heading_bold`, `heading_above`, `heading_below` | The headings: font, sizes of levels 1 to 3, weight, space above and below |
+| `heading_numbers`, `heading_numbering` | Whether headings are numbered, and how: `1.1`, `1.1.` (a dot after the number), `I.A.1`, `A.1`, `1.a` (the **Numbering** of the Layout tab's headings). The LaTeX export redefines `\thesection` and the rest (`\Roman{section}`…) and, for the dot, `\@seccntformat` (`\autodot` in KOMA-Script, `\setsecnumformat` in memoir); the Word export gives each level its numerals. Both imports read the numbering back, LaTeX's from the counters a preamble redefines |
+| `heading_font`, `heading_sizes`, `heading_bold`, `heading_above`, `heading_below` | The headings: font, sizes of levels 1 to 3, weight, space above and below (the first three in the Layout tab) |
 | `page_numbers` | Page numbers at the foot |
 | `line_numbers` | Every line numbered in the margin, as journals ask of a manuscript sent for review (the **Line numbers** box of the Layout tab). The LaTeX export loads `lineno` and the Word export turns on Word's line numbering; both imports read it back |
 | `[layout.header]`, `[layout.footer]` (`left`, `center`, `right`) | The running header (every page but the first) and footer. `{title}`, `{authors}`, `{section}`, `{page}` and `{pages}` are filled in. A footer replaces the page number: write `{page}` in it |
-| `table_caption_above` | A table's caption above it (a figure's is always below) |
+| `table_caption_above` | A table's caption above it (a figure's is always below): **Table captions above the tables** in the Layout tab |
 | `figure_name`, `table_name` | What captions and references call figures and tables, as a journal asks (`"Fig."` prints *Fig. 1*); empty for the word of the document's language. The **Figures and tables** part of the Layout tab sets them; they are Typst's `supplement`, LaTeX's `\figurename` and `\tablename`, Word's captions and references, pandoc-crossref's `figPrefix` and `tblPrefix`, and come back from Typst templates and LaTeX preambles |
 | `table_grid` | Tables ruled round every cell, as many reports and forms have them, rather than with rules above, below and under the header only (booktabs' rules): a `stroke` in Typst, rules between the columns and `\hline` (`\cline` round cells merged down) in LaTeX, borders inside and out in Word. Read back from a Typst table with a stroke, a LaTeX tabular with `\|` in its columns, a Word table with inside borders or the *Table Grid* style. **Tables ruled round every cell** in the Layout tab |
 | `roman_tables` | Tables numbered I, II, III… (as IEEE journals do): `\Roman{table}` in LaTeX, a `ROMAN` field in Word, `tblLabels: Roman` for pandoc-crossref |
 | `equations_by_section` | Equations numbered (2.1), (2.2)… within level 1 sections, (A.1) in the appendices: `\counterwithin{equation}{section}` in LaTeX (read back from a preamble, as `\numberwithin` is), the number as text in Word. **Equations numbered by section** in the Layout tab |
+| `equation_numbers_left` | Equation numbers at the left of the column, as some journals and fields have them: `number-align: left` in Typst, the `leqno` class option in LaTeX, the number's cell before the formula in Word; read back from all three. Pandoc's writers put them where they do, and the export says so. **Equation numbers on the left** in the Layout tab |
 | `figures_by_section` | Figures and tables numbered 2.1, 2.2… within level 1 sections (panels 2.1a, tables 2.I when they are Roman), as theses and reports number them: `\counterwithin{figure}{section}` in LaTeX, the number as text in Word captions and references, `chapters: true` for pandoc-crossref (which then numbers equations so too, and the export says so when they are not). **Figures and tables numbered by section** in the Layout tab |
 | `chapters` | Level 1 headings are chapters, as theses, reports and books have them: each starts a page, under *Chapter 1* (*Chapitre 1* in French…), and references to one say *Chapter 1*. Equations, figures and tables numbered by section are numbered by chapter. `\chapter` in LaTeX, with the `report` class for an article (a journal class without chapters keeps sections, with a warning); the *Heading 1* style starts a page in Word, numbered *Chapter 1*; `documentclass: report` for pandoc. **Level 1 headings are chapters** in the Layout tab |
 | `pdf_standard` | The standard the exported PDF conforms to, as Typst names them: `a-2b` or `a-3b` for PDF/A, which archives and universities ask theses in, `ua-1` for PDF/UA, the accessible PDF (the **Standard** of the Layout tab's *PDF*); the export says what stands in the way, if anything does |

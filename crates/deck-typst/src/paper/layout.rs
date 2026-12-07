@@ -286,6 +286,9 @@ fn rules(l: &Layout) -> Vec<String> {
     } else {
         out.push("set math.equation(numbering: \"(1)\")".into());
     }
+    if l.equation_numbers_left {
+        out.push("set math.equation(number-align: left)".into());
+    }
     // The counters numbered within sections start again at each.
     let mut reset = vec![];
     if l.equations_by_section {
@@ -873,6 +876,10 @@ impl<'a> Reader<'a> {
                 for (key, e) in named {
                     match key.as_str() {
                         "numbering" => self.l.equations_by_section = squeezed(e).contains("counter(heading)"),
+                        "number-align" => {
+                            let align = squeezed(e);
+                            self.l.equation_numbers_left = align.contains("left") || align.contains("start");
+                        }
                         _ => self.foreign("set math.equation", &key),
                     }
                 }
@@ -1560,6 +1567,7 @@ $ e = m c^2 $
             endnotes: false,
             title_page: false,
             table_grid: false,
+            equation_numbers_left: false,
         });
         all.push(Layout {
             name: "Varied: plain".into(),

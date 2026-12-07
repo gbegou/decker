@@ -873,6 +873,33 @@ class Writing(PaperTest):
         self.assertIn("\\hline", main)
         self.assertNotIn("\\toprule", main)
 
+    def test_headings_are_numbered_in_roman_numerals(self):
+        p = self.p
+        p.button("Layout")
+        p.s.js("const t = document.querySelector('select[aria-label=\"Heading numbering\"]');"
+               "t.value = 'I.A.1'; t.dispatchEvent(new Event('change', { bubbles: true })); return true")
+        p.settle(1.5)
+        view = p.view()
+        self.assertEqual(view["layout"].get("heading_numbering"), "I.A.1")
+        self.assertEqual(view["errors"], [])
+        p.s.js("const t = document.querySelector('input[aria-label=\"Heading font\"]');"
+               "t.value = 'DejaVu Sans'; t.dispatchEvent(new Event('change', { bubbles: true })); return true")
+        p.settle(1.5)
+        self.assertEqual(p.view()["layout"].get("heading_font"), "DejaVu Sans")
+        p.s.js("[...document.querySelectorAll('.panel label.check')].find(l => l.textContent.trim() === 'Equation numbers on the left')"
+               ".querySelector('input').click(); return true")
+        p.settle(1.5)
+        self.assertTrue(p.view()["layout"].get("equation_numbers_left"))
+        self.assertEqual(p.view()["errors"], [])
+        if os.environ.get("DECKER_SHOTS"):
+            p.s.screenshot(os.path.join(os.environ["DECKER_SHOTS"], "layout-tab.png"))
+        p.chord(CTRL, "s")
+        self.assertIn('heading_numbering = "I.A.1"', (self.dir / "paper.md").read_text())
+        p.s.call("paper_export", {"kind": "latex", "path": str(self.dir / "latex")})
+        main = (self.dir / "latex" / "main.tex").read_text()
+        self.assertIn("\\Roman{section}", main)
+        self.assertIn("leqno", main)
+
     def test_a_watermark_crosses_every_page(self):
         p = self.p
         p.button("Layout")

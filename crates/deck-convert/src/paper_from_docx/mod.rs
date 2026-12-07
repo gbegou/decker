@@ -209,6 +209,12 @@ struct Reader<'p> {
     numbering: HashMap<String, HashMap<u8, String>>,
     /// The number each level of a numbering starts at, where not 1.
     numbering_starts: HashMap<String, HashMap<u8, u32>>,
+    /// The text of the first level of each numbering (`%1.`).
+    numbering_texts: HashMap<String, String>,
+    /// The numbering of the first numbered heading.
+    heading_numbering: Option<String>,
+    /// Whether a numbered equation was read (its side is the layout's).
+    equation_side_seen: bool,
     /// The numbers given so far at each level of each numbering.
     list_counts: HashMap<String, [u32; 9]>,
     /// The relationships of the document: id → part.
@@ -280,6 +286,9 @@ impl<'p> Reader<'p> {
             styles: HashMap::new(),
             numbering: HashMap::new(),
             numbering_starts: HashMap::new(),
+            numbering_texts: HashMap::new(),
+            heading_numbering: None,
+            equation_side_seen: false,
             list_counts: HashMap::new(),
             relationships: HashMap::new(),
             footnotes: HashMap::new(),
@@ -407,6 +416,7 @@ impl<'p> Reader<'p> {
         let Ok(doc) = Document::parse(&xml) else { return };
         let mut abstracts: HashMap<String, HashMap<u8, String>> = HashMap::new();
         let mut abstract_starts: HashMap<String, HashMap<u8, u32>> = HashMap::new();
+        let mut abstract_texts: HashMap<String, String> = HashMap::new();
         let starts_of = |parent: roxmltree::Node, tag: &str, value: &str| -> HashMap<u8, u32> {
             parent
                 .children()
@@ -421,6 +431,10 @@ impl<'p> Reader<'p> {
         for a in doc.root_element().children().filter(|n| n.has_tag_name((NS_W, "abstractNum"))) {
             let Some(id) = attr(a, "abstractNumId") else { continue };
             abstract_starts.insert(id.to_string(), starts_of(a, "lvl", "start"));
+            let first = a.children().find(|n| n.has_tag_name((NS_W, "lvl")) && attr(*n, "ilvl") == Some("0"));
+            if let Some(text) = first.and_then(|l| child(l, "lvlText")).and_then(|t| attr(t, "val")) {
+                abstract_texts.insert(id.to_string(), text.to_string());
+            }
             let levels = a
                 .children()
                 .filter(|n| n.has_tag_name((NS_W, "lvl")))
@@ -439,6 +453,9 @@ impl<'p> Reader<'p> {
             };
             if let Some(levels) = abstracts.get(of) {
                 self.numbering.insert(id.to_string(), levels.clone());
+            }
+            if let Some(text) = abstract_texts.get(of) {
+                self.numbering_texts.insert(id.to_string(), text.clone());
             }
             // The instance's own starts over its abstract numbering's.
             let mut starts = abstract_starts.get(of).cloned().unwrap_or_default();
@@ -942,6 +959,9 @@ impl<'p> Reader<'p> {
         }
         let format = numbering.as_ref().and_then(|n| self.format(n)).map(str::to_string);
         let mut numbered = format.as_deref().is_some_and(|f| f != "none" && f != "bullet");
+        if numbered && self.heading_numbering.is_none() {
+            self.heading_numbering = numbering.as_ref().map(|n| n.0.clone());
+        }
         let mut by_hand = false;
         if !numbered {
             if let Some(rest) = strip_number(&text) {
@@ -1245,15 +1265,27 @@ impl<'p> Reader<'p> {
             if let Some(formula) = formula {
                 let mut bookmarks = vec![];
                 let mut number = String::new();
+                // Whether the number is in a cell before the formula's.
+                let mut left = None;
+                let mut formula_seen = false;
                 for cell in &cells {
                     let mut inline = Inline::default();
                     for p in cell.children().filter(|n| n.has_tag_name((NS_W, "p"))) {
                         self.inline(p, &mut inline);
                     }
-                    number.push_str(inline.text().trim());
+                    formula_seen |= cell.descendants().any(|n| n == formula);
+                    let text = inline.text();
+                    if !text.trim().is_empty() && left.is_none() {
+                        left = Some(!formula_seen);
+                    }
+                    number.push_str(text.trim());
                     bookmarks.extend(inline.bookmarks);
                 }
                 if number.is_empty() || is_number(&number) {
+                    if !number.is_empty() && !self.equation_side_seen {
+                        self.equation_side_seen = true;
+                        self.paper.layout.equation_numbers_left = left == Some(true);
+                    }
                     let source = Converter::formula(formula);
                     self.equation(&source, !number.is_empty(), bookmarks);
                     return;
@@ -1931,6 +1963,29 @@ impl<'p> Reader<'p> {
     // ----- the end -----
 
     fn finish(&mut self) {
+        // How the headings are numbered: the numerals of Word's levels.
+        if let Some(levels) = self.heading_numbering.as_ref().and_then(|id| self.numbering.get(id)) {
+            let symbol = |level: u8| match levels.get(&level).map(String::as_str) {
+                Some("lowerLetter") => 'a',
+                Some("upperLetter") => 'A',
+                Some("lowerRoman") => 'i',
+                Some("upperRoman") => 'I',
+                _ => '1',
+            };
+            let symbols = [symbol(0), symbol(1), symbol(2)];
+            let mut pattern = if symbols.iter().all(|c| *c == '1') {
+                "1.1".to_string()
+            } else if symbols[1] == symbols[2] {
+                format!("{}.{}", symbols[0], symbols[1])
+            } else {
+                format!("{}.{}.{}", symbols[0], symbols[1], symbols[2])
+            };
+            let first = self.heading_numbering.as_ref().and_then(|id| self.numbering_texts.get(id));
+            if first.is_some_and(|t| t.trim_end().ends_with('.')) {
+                pattern.push('.');
+            }
+            self.paper.layout.heading_numbering = pattern;
+        }
         // Headings: numbered when Word or the author numbers them.
         let numbered_somewhere = self.headings.iter().any(|(_, word, hand)| *word || *hand);
         self.paper.layout.heading_numbers = numbered_somewhere;

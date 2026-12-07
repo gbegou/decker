@@ -1401,6 +1401,16 @@ impl<'a> Writer<'a> {
                     let cell = |width: i64, content: String| {
                         format!("<w:tc><w:tcPr><w:tcW w:w=\"{width}\" w:type=\"dxa\"/><w:vAlign w:val=\"center\"/></w:tcPr>{content}</w:tc>")
                     };
+                    // The number at the right, or at the left as the layout says.
+                    let left = layout.equation_numbers_left;
+                    let numbered_cell = cell(
+                        side,
+                        Self::paragraph(
+                            "Equation",
+                            if left { "<w:jc w:val=\"left\"/>" } else { "<w:jc w:val=\"right\"/>" },
+                            &format!("{}{shown}{}", Self::text("(", ""), Self::text(")", "")),
+                        ),
+                    );
                     if was_table {
                         out += Self::SPACER;
                     }
@@ -1408,16 +1418,9 @@ impl<'a> Writer<'a> {
                         out,
                         "<w:tbl><w:tblPr><w:tblW w:w=\"{}\" w:type=\"dxa\"/><w:tblLayout w:type=\"fixed\"/><w:tblCellMar><w:left w:w=\"0\" w:type=\"dxa\"/><w:right w:w=\"0\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w=\"{side}\"/><w:gridCol w:w=\"{middle}\"/><w:gridCol w:w=\"{side}\"/></w:tblGrid><w:tr>{}{}{}</w:tr></w:tbl>",
                         twips(column),
-                        cell(side, Self::paragraph("Equation", "", "")),
+                        if left { numbered_cell.clone() } else { cell(side, Self::paragraph("Equation", "", "")) },
                         cell(middle, Self::paragraph("Equation", "", &math)),
-                        cell(
-                            side,
-                            Self::paragraph(
-                                "Equation",
-                                "<w:jc w:val=\"right\"/>",
-                                &format!("{}{shown}{}", Self::text("(", ""), Self::text(")", ""))
-                            )
-                        ),
+                        if left { cell(side, Self::paragraph("Equation", "", "")) } else { numbered_cell.clone() },
                     );
                     table_last = true;
                 }

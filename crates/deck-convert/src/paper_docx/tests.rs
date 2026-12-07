@@ -977,6 +977,56 @@ fn ruled_tables_have_word_s_borders() {
     assert!(!crate::paper_from_docx::read_docx(&file).unwrap().paper.layout.table_grid);
 }
 
+/// Headings numbered I, I.A with a dot: Word's numerals for each level,
+/// read back.
+#[test]
+fn headings_are_numbered_as_the_layout_says() {
+    let mut paper = deck_core::paper::markdown::from_markdown("# Waves\n\nText.\n\n## Deep\n\nMore.\n").unwrap();
+    paper.layout.heading_numbers = true;
+    paper.layout.heading_numbering = "I.A.".into();
+    let (parts, _) = exported(&paper, "numbering");
+    let numbering = text(&parts, "word/numbering.xml");
+    assert!(
+        numbering.contains("<w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"upperRoman\"/>"),
+        "{numbering}"
+    );
+    assert!(
+        numbering.contains("<w:lvl w:ilvl=\"1\"><w:start w:val=\"1\"/><w:numFmt w:val=\"upperLetter\"/>"),
+        "{numbering}"
+    );
+    let (dir, _) = folders("docx-numbering-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
+    assert!(back.layout.heading_numbers);
+    assert_eq!(back.layout.heading_numbering, "I.A.");
+}
+
+/// Equation numbers at the left: the number's cell first; read back.
+#[test]
+fn equation_numbers_go_left() {
+    let mut paper = deck_core::paper::markdown::from_markdown("Text.\n\n$$ e = m c^2 $$ {#eq:e}\n").unwrap();
+    paper.layout.equation_numbers_left = true;
+    let (parts, _) = exported(&paper, "leqno");
+    let document = text(&parts, "word/document.xml");
+    let number = document.find("SEQ Equation").expect("a number");
+    assert!(number < document.find("<m:oMath").unwrap(), "{document}");
+    let (dir, _) = folders("docx-leqno-read");
+    let file = dir.join("back.docx");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    let back = crate::paper_from_docx::read_docx(&file).unwrap().paper;
+    assert!(back.layout.equation_numbers_left);
+    assert!(
+        back.blocks.iter().any(|b| matches!(b.kind, BlockKind::Equation { numbered: true, .. })),
+        "{:?}",
+        back.blocks
+    );
+    paper.layout.equation_numbers_left = false;
+    let (parts, _) = exported(&paper, "reqno");
+    std::fs::write(&file, zip_parts(&parts)).unwrap();
+    assert!(!crate::paper_from_docx::read_docx(&file).unwrap().paper.layout.equation_numbers_left);
+}
+
 /// Lists that start at 4, again at 10, with a list inside: instances of
 /// Word's numbering of their own, read back as the same starts.
 #[test]

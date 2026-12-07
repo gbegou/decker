@@ -1242,6 +1242,7 @@ fn the_article_compiles_with_pdflatex() {
     paper.layout.chapters = true;
     paper.layout.watermark = "Draft".into();
     paper.layout.table_grid = true;
+    paper.layout.heading_numbering = "I.A.1.".into();
     paper.layout.header =
         deck_core::paper::Running { left: "{title}".into(), right: "{page}".into(), ..Default::default() };
     export_latex(&paper, &dir, &sides).unwrap();

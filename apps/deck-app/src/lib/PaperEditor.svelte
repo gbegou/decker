@@ -1981,6 +1981,9 @@
             <option value="1">One</option><option value="2">Two</option><option value="3">Three</option>
           </select>
         </label>
+        {#if l.columns > 1}
+          <label title="The space between the columns, in millimetres">Gap (mm)<input type="number" step="1" min="0" value={mm(l.gutter)} onchange={(e) => setLayout({ gutter: Number(e.currentTarget.value) * MM })} /></label>
+        {/if}
         <label class="check"><input type="checkbox" checked={l.page_numbers} onchange={(e) => setLayout({ page_numbers: e.currentTarget.checked })} />Page numbers</label>
         <label class="check" title="Numbers every line in the margin, as journals ask of a manuscript sent for review"><input type="checkbox" checked={l.line_numbers ?? false} onchange={(e) => setLayout({ line_numbers: e.currentTarget.checked })} />Line numbers</label>
       </div>
@@ -1989,11 +1992,28 @@
       <div class="row">
         <label>Size (pt)<input type="number" step="0.5" min="6" value={l.size} onchange={(e) => setLayout({ size: Number(e.currentTarget.value) })} /></label>
         <label title="The space between lines, in ems">Leading<input type="number" step="0.05" min="0.3" value={l.leading} onchange={(e) => setLayout({ leading: Number(e.currentTarget.value) })} /></label>
-        <label title="The indent of a paragraph's first line, in ems">Indent<input type="number" step="0.5" min="0" value={l.indent} onchange={(e) => setLayout({ indent: Number(e.currentTarget.value) })} /></label>
+        <label title="The indent of a paragraph's first line, in points (0: the paragraphs are spaced instead)">Indent (pt)<input type="number" step="0.5" min="0" value={l.indent} onchange={(e) => setLayout({ indent: Number(e.currentTarget.value) })} /></label>
+        <label title="The space between two paragraphs, as a multiple of the text size; empty: the usual one">Spacing<input type="number" step="0.1" min="0" placeholder="usual" aria-label="Paragraph spacing" value={l.par_spacing ?? ""} onchange={(e) => setLayout({ par_spacing: e.currentTarget.value === "" ? null : Number(e.currentTarget.value) })} /></label>
       </div>
       <label class="check"><input type="checkbox" checked={l.justify} onchange={(e) => setLayout({ justify: e.currentTarget.checked })} />Justified</label>
       <h3>Headings</h3>
-      <label class="check"><input type="checkbox" checked={l.heading_numbers} onchange={(e) => setLayout({ heading_numbers: e.currentTarget.checked })} />Numbered</label>
+      <label>Font<input placeholder="The text's" aria-label="Heading font" value={l.heading_font ?? ""} onchange={(e) => setLayout({ heading_font: e.currentTarget.value.trim() || null })} /></label>
+      <div class="row">
+        {#each [0, 1, 2] as level}
+          <label title="The size of level {level + 1} headings, in points">Level {level + 1} (pt)<input type="number" step="0.5" min="6" aria-label="Level {level + 1} heading size" value={(l.heading_sizes ?? [14, 12, 11])[level]} onchange={(e) => { const sizes = [...(l.heading_sizes ?? [14, 12, 11])] as [number, number, number]; sizes[level] = Number(e.currentTarget.value); setLayout({ heading_sizes: sizes }); }} /></label>
+        {/each}
+      </div>
+      <div class="row">
+        <label class="check"><input type="checkbox" checked={l.heading_numbers} onchange={(e) => setLayout({ heading_numbers: e.currentTarget.checked })} />Numbered</label>
+        {#if l.heading_numbers}
+          <label title="How the headings are numbered, as Typst writes it: 1.1, 1.1. (with a final dot), I.A.1, A.1">Numbering
+            <select aria-label="Heading numbering" value={l.heading_numbering ?? "1.1"} onchange={(e) => setLayout({ heading_numbering: e.currentTarget.value })}>
+              {#each ["1.1", "1.1.", "I.A.1", "A.1", "1.a"] as pattern}<option value={pattern}>{pattern}</option>{/each}
+              {#if l.heading_numbering && !["1.1", "1.1.", "I.A.1", "A.1", "1.a"].includes(l.heading_numbering)}<option value={l.heading_numbering}>{l.heading_numbering}</option>{/if}
+            </select>
+          </label>
+        {/if}
+      </div>
       <label class="check"><input type="checkbox" checked={l.heading_bold} onchange={(e) => setLayout({ heading_bold: e.currentTarget.checked })} />Bold</label>
       <label class="check" title="For theses, reports and books: each level 1 heading starts a page under &quot;Chapter 1&quot; (\chapter in LaTeX, with the report class for an article)"><input type="checkbox" checked={l.chapters ?? false} onchange={(e) => setLayout({ chapters: e.currentTarget.checked })} />Level 1 headings are chapters</label>
       <label class="check" title="For theses and books: the title page, the abstract and the contents are numbered i, ii, iii…, and the pages from the first numbered level 1 heading 1, 2, 3… (\pagenumbering in LaTeX, sections in Word)"><input type="checkbox" checked={l.roman_front_matter ?? false} onchange={(e) => setLayout({ roman_front_matter: e.currentTarget.checked })} />Front matter numbered i, ii, iii</label>
@@ -2009,9 +2029,11 @@
         <label title="What captions and references call a table; empty: the word of the document's language">Tables are called<input placeholder="Table" value={l.table_name ?? ""} onchange={(e) => setLayout({ table_name: e.currentTarget.value.trim() })} /></label>
       </div>
       <label class="check" title="As IEEE journals number them"><input type="checkbox" checked={l.roman_tables ?? false} onchange={(e) => setLayout({ roman_tables: e.currentTarget.checked })} />Tables numbered I, II, III</label>
+      <label class="check" title="As many journals ask: a table's caption above it, a figure's below"><input type="checkbox" checked={l.table_caption_above ?? false} onchange={(e) => setLayout({ table_caption_above: e.currentTarget.checked })} />Table captions above the tables</label>
       <label class="check" title="A rule round every cell, as many reports and forms have them, rather than rules above, below and under the header only (vertical rules and \hline in LaTeX, Word's borders)"><input type="checkbox" checked={l.table_grid ?? false} onchange={(e) => setLayout({ table_grid: e.currentTarget.checked })} />Tables ruled round every cell</label>
       <label class="check" title="Figure 2.1, Table 2.1: numbered again in each section, as theses and reports do"><input type="checkbox" checked={l.figures_by_section ?? false} onchange={(e) => setLayout({ figures_by_section: e.currentTarget.checked })} />Figures and tables numbered by section</label>
       <label class="check" title="Equations (2.1), (2.2)…: numbered again in each section"><input type="checkbox" checked={l.equations_by_section ?? false} onchange={(e) => setLayout({ equations_by_section: e.currentTarget.checked })} />Equations numbered by section</label>
+      <label class="check" title="As some journals and fields have them: (1) at the left of the column (leqno in LaTeX)"><input type="checkbox" checked={l.equation_numbers_left ?? false} onchange={(e) => setLayout({ equation_numbers_left: e.currentTarget.checked })} />Equation numbers on the left</label>
       <h3>Running head and foot</h3>
       {#each ["header", "footer"] as const as where}
         <div class="row" title="{'{title}'}, {'{authors}'}, {'{page}'}, {'{pages}'}, {'{date}'} stand for the document's">

@@ -539,6 +539,16 @@ pub fn numbering(layout: &Layout, language: &str, ordered_lists: &[[u32; 6]]) ->
     let mut out = format!("{HEAD}<w:numbering {W}>");
     // The headings: 1, 1.1, 1.1.1, with the full stop of the layout.
     let stop = if layout.heading_numbering.trim().ends_with('.') { "." } else { "" };
+    // Each level's numerals, as the pattern has them (`I.A.1`).
+    let symbols: Vec<char> =
+        layout.heading_numbering.chars().filter(|c| matches!(c, '1' | 'a' | 'A' | 'i' | 'I')).collect();
+    let format = |level: usize| match symbols.get(level).or(symbols.last()) {
+        Some('a') => "lowerLetter",
+        Some('A') => "upperLetter",
+        Some('i') => "lowerRoman",
+        Some('I') => "upperRoman",
+        _ => "decimal",
+    };
     out += "<w:abstractNum w:abstractNumId=\"0\"><w:multiLevelType w:val=\"multilevel\"/>";
     for level in 0..3 {
         let mut text: String = (1..=level + 1).map(|i| format!("%{i}")).collect::<Vec<_>>().join(".");
@@ -548,7 +558,8 @@ pub fn numbering(layout: &Layout, language: &str, ordered_lists: &[[u32; 6]]) ->
         }
         let _ = write!(
             out,
-            "<w:lvl w:ilvl=\"{level}\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:pStyle w:val=\"Heading{}\"/><w:suff w:val=\"space\"/><w:lvlText w:val=\"{text}{stop}\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"0\" w:firstLine=\"0\"/></w:pPr></w:lvl>",
+            "<w:lvl w:ilvl=\"{level}\"><w:start w:val=\"1\"/><w:numFmt w:val=\"{}\"/><w:pStyle w:val=\"Heading{}\"/><w:suff w:val=\"space\"/><w:lvlText w:val=\"{text}{stop}\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"0\" w:firstLine=\"0\"/></w:pPr></w:lvl>",
+            format(level),
             level + 1
         );
     }

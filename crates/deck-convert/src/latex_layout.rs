@@ -555,7 +555,7 @@ fn is_layout_option(option: &str) -> bool {
     option_size(o).is_some()
         || paper_size(o).is_some()
         || matches!(key, "twocolumn" | "onecolumn" | "landscape" | "portrait" | "fontsize" | "paper" | "DIV" | "BCOR")
-        || matches!(key, "twoside" | "oneside" | "openright" | "openany" | "titlepage" | "notitlepage")
+        || matches!(key, "twoside" | "oneside" | "openright" | "openany" | "titlepage" | "notitlepage" | "leqno")
         || matches!(key, "parskip")
 }
 
@@ -647,6 +647,10 @@ pub fn to_latex(layout: &Layout) -> String {
     } else if matches!(class_name, "book" | "scrbook" | "memoir") {
         options.push("oneside".into());
     }
+    // Equation numbers at the left.
+    if layout.equation_numbers_left {
+        options.push("leqno".into());
+    }
     // The title on a page of its own, which some classes have by default.
     match (family, layout.title_page, titled_class(class_name)) {
         (Family::Standard, true, false) => options.push("titlepage".into()),
@@ -730,6 +734,9 @@ pub fn to_latex(layout: &Layout) -> String {
         out += &format!("\\setcounter{{secnumdepth}}{{{depth}}}\n");
     }
     out += &heading_setup(layout, family, size, baseline(size) * stretch.max(0.1));
+    if layout.heading_numbers {
+        out += &numbering_setup(layout, family, layout.chapters && has_chapters(class_name));
+    }
 
     out += &running_setup(layout);
     out += &line_numbers_setup(layout);
@@ -1010,6 +1017,56 @@ fn running_setup(layout: &Layout) -> String {
     out += "% The first page, with the title, has no header.\n\\fancypagestyle{plain}{\\fancyhead{}}\n";
     if !layout.page_numbers {
         out += "% decker: page-numbers = no\n";
+    }
+    out
+}
+
+/// The LaTeX counter command of a symbol of a Typst numbering pattern.
+fn counter_style(symbol: char) -> &'static str {
+    match symbol {
+        'a' => "alph",
+        'A' => "Alph",
+        'i' => "roman",
+        'I' => "Roman",
+        _ => "arabic",
+    }
+}
+
+/// The symbols of a numbering pattern for three levels (`I.A.1`: I, A,
+/// 1; the last one repeated) and whether it ends with a dot.
+fn numbering_symbols(pattern: &str) -> ([char; 3], bool) {
+    let pattern = pattern.trim();
+    let dot = pattern.ends_with('.');
+    let symbols: Vec<char> = pattern.chars().filter(|c| matches!(c, '1' | 'a' | 'A' | 'i' | 'I')).collect();
+    let at = |i: usize| symbols.get(i).or(symbols.last()).copied().unwrap_or('1');
+    ([at(0), at(1), at(2)], dot)
+}
+
+/// How the headings are numbered, when not 1.1: `\thesection` and the
+/// rest, and a dot after the number.
+fn numbering_setup(layout: &Layout, family: Family, chapters: bool) -> String {
+    let pattern = layout.heading_numbering.trim();
+    if pattern.is_empty() || pattern == "1.1" {
+        return String::new();
+    }
+    let (symbols, dot) = numbering_symbols(pattern);
+    let names: [&str; 3] =
+        if chapters { ["chapter", "section", "subsection"] } else { ["section", "subsection", "subsubsection"] };
+    let mut out = format!("% decker: heading-numbering = {}\n", one_line(pattern));
+    if symbols != ['1'; 3] {
+        for (i, name) in names.iter().enumerate() {
+            let within = if i == 0 { String::new() } else { format!("\\the{}.", names[i - 1]) };
+            out += &format!("\\renewcommand{{\\the{name}}}{{{within}\\{}{{{name}}}}}\n", counter_style(symbols[i]));
+        }
+    }
+    if dot {
+        out += match family {
+            Family::Koma => "\\renewcommand*{\\autodot}{.}\n",
+            Family::Memoir => "\\setsecnumformat{\\csname the#1\\endcsname.\\quad}\n",
+            Family::Standard => {
+                "\\makeatletter\n\\renewcommand\\@seccntformat[1]{\\csname the#1\\endcsname.\\quad}\n\\makeatother\n"
+            }
+        };
     }
     out
 }
@@ -1597,6 +1654,8 @@ struct Importer<'a> {
     landscape: bool,
     two_sided: bool,
     title_page: bool,
+    /// `leqno`: equation numbers at the left.
+    equations_left: bool,
     /// The word of `draftwatermark`, when it is used.
     watermark: Option<String>,
     columns: u8,
@@ -1619,6 +1678,10 @@ struct Importer<'a> {
     parskip: f64,
     justify: bool,
     heading_numbers: bool,
+    /// The counters redefined: `section` and the body of `\thesection`.
+    numbered: Vec<(String, String)>,
+    /// A dot after the numbers of headings.
+    numbering_dot: bool,
     page_numbers: bool,
     line_numbers: bool,
     figure_name: String,
@@ -1639,6 +1702,36 @@ struct Importer<'a> {
 }
 
 impl<'a> Importer<'a> {
+    /// The numbering pattern of the headings, from the counters redefined:
+    /// `I.A.1` from `\Roman{section}`, `\Alph{subsection}`…
+    fn heading_numbering(&self) -> String {
+        let chapters = self.numbered.iter().any(|(name, _)| name == "chapter");
+        let names: [&str; 3] =
+            if chapters { ["chapter", "section", "subsection"] } else { ["section", "subsection", "subsubsection"] };
+        let symbols: Vec<char> = names
+            .iter()
+            .map(|name| {
+                let body = self.numbered.iter().rev().find(|(n, _)| n == name).map_or("", |(_, b)| b.as_str());
+                let style = format!("{{{name}}}");
+                [("\\Roman", 'I'), ("\\roman", 'i'), ("\\Alph", 'A'), ("\\alph", 'a')]
+                    .iter()
+                    .find(|(command, _)| body.contains(&format!("{command}{style}")))
+                    .map_or('1', |(_, symbol)| *symbol)
+            })
+            .collect();
+        let mut pattern = if symbols.iter().all(|c| *c == '1') {
+            "1.1".to_string()
+        } else if symbols[1] == symbols[2] {
+            format!("{}.{}", symbols[0], symbols[1])
+        } else {
+            format!("{}.{}.{}", symbols[0], symbols[1], symbols[2])
+        };
+        if self.numbering_dot {
+            pattern.push('.');
+        }
+        pattern
+    }
+
     fn new(src: &'a str) -> Self {
         let mut importer = Self {
             src,
@@ -1654,6 +1747,7 @@ impl<'a> Importer<'a> {
             two_sided: false,
             watermark: None,
             title_page: false,
+            equations_left: false,
             columns: 1,
             columnsep: None,
             default_gutter: 10.0 * PT,
@@ -1673,6 +1767,8 @@ impl<'a> Importer<'a> {
             parskip: 0.0,
             justify: true,
             heading_numbers: true,
+            numbered: Vec::new(),
+            numbering_dot: false,
             page_numbers: true,
             line_numbers: false,
             figure_name: String::new(),
@@ -1719,6 +1815,7 @@ impl<'a> Importer<'a> {
         self.two_sided =
             has("twoside") || (matches!(class, "book" | "extbook" | "scrbook" | "memoir") && !has("oneside"));
         self.columns = if has("twocolumn") { 2 } else { 1 };
+        self.equations_left = has("leqno");
         let untitled = has("notitlepage")
             || options.iter().any(|o| {
                 let (key, value) = key_value(o);
@@ -2268,6 +2365,10 @@ impl<'a> Importer<'a> {
             }
             "figurename" => self.figure_name = unbrace(body).trim().to_string(),
             "tablename" => self.table_name = unbrace(body).trim().to_string(),
+            "thechapter" | "thesection" | "thesubsection" | "thesubsubsection" => {
+                self.numbered.push((target.trim_start_matches("the").to_string(), body.to_string()));
+            }
+            "@seccntformat" | "autodot" => self.numbering_dot = body.contains('.'),
             "thetable" => {
                 self.roman_tables = body.contains("\\Roman");
                 self.figures_by_section |= body.contains("\\thesection") || body.contains("\\thechapter");
@@ -2843,6 +2944,7 @@ impl<'a> Importer<'a> {
             justify: self.justify,
             indent: round(indent, 2),
             heading_numbers: self.heading_numbers,
+            heading_numbering: markers.heading_numbering.clone().unwrap_or_else(|| self.heading_numbering()),
             heading_font,
             heading_sizes,
             page_numbers,
@@ -2856,6 +2958,7 @@ impl<'a> Importer<'a> {
             two_sided: self.two_sided,
             watermark: self.watermark.clone().unwrap_or_default(),
             title_page: self.title_page,
+            equation_numbers_left: self.equations_left,
             header: self.header,
             footer,
             heading_above: markers.heading_above.unwrap_or(defaults.heading_above),
@@ -2885,6 +2988,7 @@ struct Markers {
     page_numbers: Option<bool>,
     chapters: Option<bool>,
     chapter_size: Option<f64>,
+    heading_numbering: Option<String>,
 }
 
 impl Markers {
@@ -2907,6 +3011,7 @@ impl Markers {
                 "page-numbers" => markers.page_numbers = Some(value != "no"),
                 "chapters" => markers.chapters = Some(value != "no"),
                 "chapter-size" => markers.chapter_size = value.parse().ok().filter(|v: &f64| *v > 0.0),
+                "heading-numbering" => markers.heading_numbering = Some(value),
                 _ => {}
             }
         }
@@ -2926,7 +3031,34 @@ pub fn from_latex(source: &str) -> Result<(Layout, Vec<String>), String> {
     let markers = Markers::read(source);
     let mut importer = Importer::new(source);
     let kept = importer.read();
-    Ok(importer.finish(kept, &markers))
+    let (layout, notes) = importer.finish(kept, &markers);
+    Ok((built_in(layout, markers.name.as_deref()), notes))
+}
+
+/// decker's own export of one of its journal layouts (named so, with the
+/// same class): that layout, with what the export writes for a journal's
+/// class (the line numbers, the names and numbering of figures and
+/// tables) as it is read; the class sets the rest, as decker's layout has
+/// it.
+fn built_in(layout: Layout, name: Option<&str>) -> Layout {
+    let class = |l: &Layout| l.latex_class.as_ref().map(|c| c.name.trim().to_string());
+    let Some(name) = name else { return layout };
+    let found = deck_core::paper::presets()
+        .into_iter()
+        .find(|p| p.name == name && class(p).is_some_and(|c| family(&c).is_none()) && class(p) == class(&layout));
+    match found {
+        Some(preset) => Layout {
+            latex_class: layout.latex_class,
+            line_numbers: layout.line_numbers,
+            figure_name: layout.figure_name,
+            table_name: layout.table_name,
+            roman_tables: layout.roman_tables,
+            equations_by_section: layout.equations_by_section,
+            figures_by_section: layout.figures_by_section,
+            ..preset
+        },
+        None => layout,
+    }
 }
 
 #[cfg(test)]
@@ -3047,6 +3179,7 @@ mod tests {
                 font: Some("TeX Gyre Heros".into()),
                 size: 9.0,
                 latex_class: Some(LatexClass { name: "scrartcl".into(), ..LatexClass::default() }),
+                equation_numbers_left: true,
                 ..Layout::default()
             },
             Layout {
@@ -3089,6 +3222,27 @@ mod tests {
 \pagestyle{plain}
 ";
         assert_eq!(to_latex(&Layout::default()), expected);
+    }
+
+    /// Headings numbered I, I.A, I.A.1 with a dot: the counters
+    /// redefined, read back; from another preamble too.
+    #[test]
+    fn heading_numbering_styles() {
+        let mut layout = Layout { heading_numbering: "I.A.1.".into(), ..Layout::default() };
+        let source = to_latex(&layout);
+        assert!(source.contains("\\renewcommand{\\thesection}{\\Roman{section}}\n"), "{source}");
+        assert!(source.contains("\\renewcommand{\\thesubsection}{\\thesection.\\Alph{subsection}}\n"), "{source}");
+        assert!(source.contains("\\renewcommand\\@seccntformat[1]{\\csname the#1\\endcsname.\\quad}"), "{source}");
+        assert_eq!(import(&source).0.heading_numbering, "I.A.1.");
+        // Chapters: the chapters' counter first.
+        layout.chapters = true;
+        let source = to_latex(&layout);
+        assert!(source.contains("\\renewcommand{\\thechapter}{\\Roman{chapter}}\n"), "{source}");
+        // Without decker's marks.
+        let foreign = "\\documentclass{article}\n\\renewcommand{\\thesection}{\\Alph{section}}\n\\begin{document}\n";
+        assert_eq!(import(foreign).0.heading_numbering, "A.1");
+        // 1.1: nothing.
+        assert!(!to_latex(&Layout::default()).contains("thesection"));
     }
 
     #[test]
@@ -3140,7 +3294,10 @@ mod tests {
         assert!(report.contains("\\documentclass[11pt,a4paper,twoside]{report}\n"));
         assert!(report.contains("\\setcounter{secnumdepth}{-1}\n"));
         let koma = to_latex(&layouts[5]);
-        assert!(koma.contains("\\documentclass[10pt,a4paper,parskip=half]{scrartcl}\n") && !koma.contains("{parskip}"));
+        assert!(
+            koma.contains("\\documentclass[10pt,a4paper,leqno,parskip=half]{scrartcl}\n")
+                && !koma.contains("{parskip}")
+        );
         assert!(koma.contains("\\setkomafont{section}{\\normalfont\\fontsize{14bp}{16.8bp}\\selectfont\\bfseries}\n"));
         assert!(koma.contains("\\renewcommand{\\familydefault}{\\sfdefault}\n"));
         let memoir = to_latex(&layouts[6]);
@@ -3199,19 +3356,23 @@ mod tests {
         }
     }
 
+    /// decker's JFM layout comes back from its own LaTeX as it is, not as
+    /// the class's look is guessed from another source.
     #[test]
-    #[ignore = "bug: the JFM layout of deck_core::paper::presets (a 493 x 700 pt page, sections `1.1.`, equations by section, no page number) comes back from its own LaTeX as latex_layout's other idea of JFM (A4, `1.1`, page numbers)"]
     fn the_built_in_journal_layout_round_trips() {
-        let layout = deck_core::paper::presets().into_iter().find(|l| l.name == "JFM").unwrap();
-        let (back, _) = import(&to_latex(&layout));
-        near("width", back.width, layout.width, 0.02);
-        near("height", back.height, layout.height, 0.02);
-        near("left", back.margins.left, layout.margins.left, 0.02);
-        near("top", back.margins.top, layout.margins.top, 0.02);
-        assert_eq!(back.heading_numbering, layout.heading_numbering);
-        assert_eq!(back.equations_by_section, layout.equations_by_section);
-        assert_eq!(back.page_numbers, layout.page_numbers);
-        assert_eq!(back.header, layout.header);
+        let journals: Vec<Layout> = deck_core::paper::presets()
+            .into_iter()
+            .filter(|l| l.latex_class.as_ref().is_some_and(|c| family(&c.name).is_none()))
+            .collect();
+        assert!(journals.iter().any(|l| l.name == "JFM"));
+        for layout in journals {
+            let (back, _) = import(&to_latex(&layout));
+            assert_eq!(back, layout, "{}", layout.name);
+        }
+        // Line numbers asked for come back too.
+        let mut jfm = deck_core::paper::presets().into_iter().find(|l| l.name == "JFM").unwrap();
+        jfm.line_numbers = true;
+        assert!(import(&to_latex(&jfm)).0.line_numbers);
     }
 
     /// What the two descriptions of JFM do agree on: the class, the width

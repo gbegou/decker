@@ -133,6 +133,11 @@ pub fn markdown(paper: &Paper, sources: &Sources) -> (String, Vec<String>) {
     if paper.layout.table_grid && paper.blocks.iter().any(|b| matches!(b.kind, BlockKind::Table { .. })) {
         writer.warn_once("grid", "the tables are pandoc's: its writers rule them as they do, not round every cell");
     }
+    if paper.layout.equation_numbers_left
+        && paper.blocks.iter().any(|b| matches!(b.kind, BlockKind::Equation { numbered: true, .. }))
+    {
+        writer.warn_once("leqno", "the equation numbers are where pandoc's writers put them (`classoption: leqno` puts them at the left in LaTeX)");
+    }
     if !paper.layout.watermark.trim().is_empty() {
         writer.warn_once("watermark", "the watermark is the layout's: pandoc's own templates print none");
     }

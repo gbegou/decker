@@ -184,6 +184,10 @@ pub struct Layout {
     /// rather than with a rule above, below and under the header only.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub table_grid: bool,
+    /// Equation numbers at the left of the column, as some journals and
+    /// fields have them, rather than at the right.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub equation_numbers_left: bool,
     /// The standard the PDF conforms to, as Typst names them: `a-2b` (for
     /// archives: PDF/A), `ua-1` (accessible: PDF/UA); empty for none.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -267,6 +271,7 @@ impl Default for Layout {
             watermark: String::new(),
             title_page: false,
             table_grid: false,
+            equation_numbers_left: false,
             pdf_standard: String::new(),
         }
     }

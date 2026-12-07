@@ -101,7 +101,13 @@ export interface Layout {
   indent: number;
   par_spacing?: number | null;
   heading_numbers: boolean;
+  /** A Typst numbering pattern: "1.1", "1.1.", "I.A.1", "A.1". */
+  heading_numbering?: string;
+  heading_font?: string | null;
+  /** Level 1, 2 and 3, in points. */
+  heading_sizes?: [number, number, number];
   heading_bold: boolean;
+  table_caption_above?: boolean;
   page_numbers: boolean;
   /** Absent when the lines are not numbered. */
   line_numbers?: boolean;
@@ -123,6 +129,7 @@ export interface Layout {
   watermark?: string;
   title_page?: boolean;
   table_grid?: boolean;
+  equation_numbers_left?: boolean;
   /** The standard the PDF conforms to (`a-2b`); empty for none. */
   pdf_standard?: string;
   typst_template?: string | null;
