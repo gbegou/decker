@@ -1636,6 +1636,12 @@ impl Look {
 const A4: (f64, f64) = (210.0 * MM, 297.0 * MM);
 const LETTER: (f64, f64) = (612.0, 792.0);
 
+/// Whether the look of `class` is known here: its own `.cls` need not
+/// be read.
+pub(crate) fn has_journal_look(class: &str) -> bool {
+    journal_look(class, &[]).is_some()
+}
+
 /// The approximate look of the journal classes known here, from their
 /// options.
 fn journal_look(class: &str, options: &[String]) -> Option<Look> {
@@ -1710,6 +1716,35 @@ fn journal_look(class: &str, options: &[String]) -> Option<Look> {
             look
         }
         "llncs" => Look::centred("Springer LNCS", A4, (122.0 * MM, 193.0 * MM), 10.0),
+        // Astronomy & Astrophysics: a text 184 mm wide, in two columns.
+        "aa" => {
+            let paper = paper.unwrap_or(A4);
+            let two = !has("referee") && !has("onecolumn");
+            let width = if has("referee") { 0.75 * 184.0 * MM } else { 184.0 * MM };
+            let mut look = Look::centred("A&A", paper, (width, 705.0 * PT), size.unwrap_or(10.0));
+            look.top = (paper.1 - look.text.1) * 0.4;
+            look.baseline = baseline(look.size);
+            if two {
+                look.columns = 2;
+                look.gutter = 4.0 * MM;
+            }
+            look
+        }
+        // Monthly Notices of the RAS: a page of 210 by 276 mm.
+        "mnras" => {
+            let two = !has("onecolumn") && !has("referee");
+            let paper = (210.0 * MM, 276.0 * MM);
+            let mut look = Look::centred("MNRAS", paper, (508.0 * PT, 682.0 * PT), size.unwrap_or(9.0));
+            look.left = 72.0 - 2.5 * 12.0 * PT;
+            look.top = 72.0 - 4.0 * 12.0 * PT + (14.0 + 15.0) * PT;
+            look.baseline = baseline(look.size);
+            if two {
+                look.columns = 2;
+                look.gutter = 20.0 * PT;
+            }
+            look.font = Some("TeX Gyre Termes");
+            look
+        }
         "acmart" => {
             let two = has("sigconf") || has("sigplan") || has("sigchi");
             let size = size.unwrap_or(if two || has("manuscript") { 9.0 } else { 10.0 });
@@ -2329,6 +2364,19 @@ impl<'a> Importer<'a> {
             return;
         }
         let Some(value) = self.length_of(&format!("\\{name}"), value) else { return };
+        // geometry lays the page out when it is loaded: a length of the
+        // body set afterwards (as a journal's class does after
+        // `\usepackage[a4paper]{geometry}`) changes the page it gave.
+        let body = ["textwidth", "textheight", "oddsidemargin", "topmargin", "hoffset", "voffset"];
+        if body.contains(&name.as_str()) && self.geometry.used && !self.geometry.pass {
+            let (width, height) = self.page();
+            let m = self.geometry_margins();
+            self.textwidth = width - m.left - m.right;
+            self.textheight = height - m.top - m.bottom;
+            self.oddsidemargin = m.left - 72.0 - self.hoffset;
+            self.topmargin = m.top - 72.0 - self.voffset - self.headheight - self.headsep;
+            self.geometry = Geometry::default();
+        }
         let slot = match name.as_str() {
             "parindent" => &mut self.indent,
             "parskip" => &mut self.parskip,
@@ -3765,6 +3813,14 @@ mod tests {
             [21.0, 21.0, 23.8, 35.6]
         );
         assert_eq!(margins(r"\usepackage{fullpage}"), [25.4, 25.4, 25.4, 25.4]);
+        // geometry lays the page out when loaded: lengths set afterwards
+        // change it.
+        let (page, _) = import(
+            "\\documentclass{article}\\usepackage[margin=2cm]{geometry}\\setlength{\\textwidth}{100mm}",
+        );
+        near("left", page.margins.left, 20.0 * MM, 0.01);
+        near("right", page.margins.right, 90.0 * MM, 0.01);
+        near("top", page.margins.top, 20.0 * MM, 0.01);
 
         let (page, notes) = import(
             "\\documentclass{article}\\usepackage[paperwidth=17cm, paperheight=24cm, margin=72.27pt, twocolumn, columnsep=1pc]{geometry}",
@@ -3961,6 +4017,13 @@ University Press\aff{2}DAMTP, Centre for Mathematical Sciences}
         assert_eq!((preprint.columns, preprint.size), (1, 12.0));
         let (springer, _) = import("\\documentclass[twocolumn]{svjour3}\\usepackage{mathptmx}");
         assert_eq!((springer.columns, springer.font.as_deref()), (2, Some("TeX Gyre Termes")));
+        let (aa, _) = import("\\documentclass{aa}");
+        assert_eq!((aa.name.as_str(), aa.columns), ("A&A", 2));
+        near("text width", aa.width - aa.margins.left - aa.margins.right, 184.0 * MM, 0.5);
+        let (mnras, _) = import("\\documentclass[fleqn,usenatbib]{mnras}");
+        assert_eq!((mnras.name.as_str(), mnras.columns, mnras.size), ("MNRAS", 2, 9.0));
+        near("left", mnras.margins.left, 42.0, 0.5);
+        near("height", mnras.height, 276.0 * MM, 0.5);
 
         // A class nobody knows is read as an article, and kept.
         let (thesis, notes) = import(

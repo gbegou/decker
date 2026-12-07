@@ -114,7 +114,7 @@ fn centred(lines: &str) -> String {
     let worked: Vec<&str> = lines.lines().filter_map(|l| l.strip_prefix("% worked out: ")).collect();
     let lines: String = lines
         .lines()
-        .filter(|l| !l.starts_with("% worked out: ") && !worked.iter().any(|w| l.contains(&format!("{{{w}}}"))))
+        .filter(|l| !l.starts_with("% ") && !worked.iter().any(|w| l.contains(&format!("{{{w}}}"))))
         .map(|l| format!("{l}\n"))
         .collect();
     let lines = lines.as_str();
@@ -163,6 +163,11 @@ fn local_class(preamble: &str, dir: &Path) -> String {
         .map(|o| o.split(',').map(|o| o.trim().to_string()).filter(|o| !o.is_empty()).collect())
         .unwrap_or_default();
     let Some(name) = s.group() else { return lines };
+    // A journal whose look is known: what is read of its class would only
+    // blur it.
+    if crate::latex_layout::has_journal_look(name.trim()) {
+        return lines;
+    }
     let Some(cls) =
         std::fs::read_to_string(dir.join(format!("{}.cls", name.trim()))).ok().filter(|t| t.len() < 500_000)
     else {
@@ -244,24 +249,86 @@ fn if_block(text: &str, start: usize) -> Option<(usize, Option<usize>, usize, us
     None
 }
 
+/// The lengths of the page [`page_setup`] reads.
+const LENGTHS: [&str; 12] = [
+    "textwidth",
+    "textheight",
+    "topmargin",
+    "oddsidemargin",
+    "evensidemargin",
+    "columnsep",
+    "paperwidth",
+    "paperheight",
+    "headheight",
+    "headsep",
+    "footskip",
+    "marginparwidth",
+];
+
+/// A length of the page set in a package or a class, as a line of
+/// [`local_geometry`]: only a length as it is written, or relative to the
+/// page, not one worked out from others (`.4\@tempdima`, `-\headsep`).
+fn set_page_length(sty: &str, lines: &mut String, command: &str, register: &str, value: &str) {
+    // A register of the class's own given a plain length (`\SFB@measure
+    // 508pt`) is that length; so is the height of whole lines JHEP's
+    // style works out from `\@tempdima`.
+    let value = register_value(sty, value).unwrap_or_else(|| value.to_string());
+    let value = if value.contains("\\@tempcnta") {
+        lines.lines().rev().find_map(|l| l.strip_prefix("% tempdima: ")).map_or(value.clone(), str::to_string)
+    } else {
+        value
+    };
+    let plain = value
+        .replace("\\baselineskip", "")
+        .replace("\\p@", "")
+        .replace("\\paperwidth", "")
+        .replace("\\paperheight", "");
+    let plain = !plain.contains('\\') && !plain.contains('@');
+    if register == "@tempdima" && plain {
+        lines.push_str(&format!("% tempdima: {value}\n"));
+        return;
+    }
+    let known = LENGTHS.contains(&register) || matches!(register, "hoffset" | "voffset");
+    if known && !plain {
+        lines.push_str(&format!("% worked out: \\{register}\n"));
+    }
+    if plain && known {
+        lines.push_str(&format!("\\{command}{{\\{register}}}{{{value}}}\n"));
+    }
+}
+
+/// The plain length a dimension register of `sty` is given, when `value`
+/// is that register alone: `\newdimen\SFB@measure \SFB@measure 508pt`.
+fn register_value(sty: &str, value: &str) -> Option<String> {
+    let name = value.trim().strip_prefix('\\')?;
+    if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphabetic() || c == '@') {
+        return None;
+    }
+    let declared = sty.contains(&format!("\\newdimen\\{name}")) || sty.contains(&format!("\\newlength{{\\{name}}}"));
+    if !declared {
+        return None;
+    }
+    let units = ["pt", "mm", "cm", "in", "pc", "bp"];
+    let mut found = None;
+    for (at, _) in sty.match_indices(&format!("\\{name}")) {
+        let rest = &sty[at + 1 + name.len()..];
+        if rest.starts_with(|c: char| c.is_ascii_alphabetic() || c == '@') {
+            continue;
+        }
+        let rest = rest.trim_start().trim_start_matches('=').trim_start();
+        let number: String = rest.chars().take_while(|c| c.is_ascii_digit() || *c == '.' || *c == '-').collect();
+        let unit = rest[number.len()..].trim_start();
+        if let Some(u) = units.iter().find(|u| unit.starts_with(**u)).filter(|_| number.parse::<f64>().is_ok()) {
+            found = Some(format!("{number}{u}"));
+        }
+    }
+    found
+}
+
 /// The commands of [`local_geometry`] in a package or a class, outside
 /// the definitions of its commands; `options` are those of the class, and
 /// `two` whether it sets two columns.
 fn page_setup(sty: &str, lines: &mut String, options: &[String], two: &mut bool) {
-    const LENGTHS: [&str; 12] = [
-        "textwidth",
-        "textheight",
-        "topmargin",
-        "oddsidemargin",
-        "evensidemargin",
-        "columnsep",
-        "paperwidth",
-        "paperheight",
-        "headheight",
-        "headsep",
-        "footskip",
-        "marginparwidth",
-    ];
     let bytes = sty.as_bytes();
     let mut depth = 0usize;
     let mut i = 0;
@@ -339,8 +406,9 @@ fn page_setup(sty: &str, lines: &mut String, options: &[String], two: &mut bool)
                         let register = match rest.strip_prefix('{') {
                             Some(r) => r.split('}').next().unwrap_or(""),
                             None => {
-                                let len =
-                                    rest.get(1..).map_or(0, |r| r.bytes().take_while(u8::is_ascii_alphabetic).count());
+                                let len = rest.get(1..).map_or(0, |r| {
+                                    r.bytes().take_while(|b| b.is_ascii_alphabetic() || *b == b'@').count()
+                                });
                                 rest.get(..len + 1).unwrap_or("")
                             }
                         };
@@ -348,18 +416,19 @@ fn page_setup(sty: &str, lines: &mut String, options: &[String], two: &mut bool)
                             sty.len() - rest.len() + register.len() + if rest.starts_with('{') { 2 } else { 0 };
                         let mut s = Scanner { text: sty, at: consumed };
                         if let Some(value) = s.group() {
-                            // A length as it is written, not worked out from
-                            // others (`.4\@tempdima`, `-\headsep`).
-                            let plain = value.replace("\\baselineskip", "").replace("\\p@", "");
-                            let plain = !plain.contains('\\') && !plain.contains('@');
-                            let known = LENGTHS.contains(&register.trim().trim_start_matches('\\'));
-                            if known && !plain {
-                                lines.push_str(&format!("% worked out: {}\n", register.trim()));
-                            }
-                            if plain && known {
-                                lines.push_str(&format!("\\{name}{{{}}}{{{value}}}\n", register.trim()));
-                            }
+                            set_page_length(sty, lines, name, register.trim().trim_start_matches('\\'), value);
                             i = s.at;
+                            continue;
+                        }
+                    }
+                    // A plain TeX assignment: `\textwidth .84\paperwidth`.
+                    register if LENGTHS.contains(&register) || matches!(register, "hoffset" | "voffset") => {
+                        let rest = &sty[after..];
+                        let line = rest.split('\n').next().unwrap_or("");
+                        let value = line.split("\\relax").next().unwrap_or("").trim().trim_start_matches('=').trim();
+                        if value.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '.' | '-' | '+')) {
+                            set_page_length(sty, lines, "setlength", register, value);
+                            i = after + line.len();
                             continue;
                         }
                     }

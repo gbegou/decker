@@ -810,6 +810,18 @@ fn the_page_of_a_package_beside_the_document_is_read() {
     assert!((layout.width - layout.margins.left - layout.margins.right - 16.0 * cm).abs() < 1.0, "{layout:?}");
     assert!((layout.height - layout.margins.top - layout.margins.bottom - 24.7 * cm).abs() < 1.0, "{layout:?}");
     assert!((layout.gutter - 0.6 * cm).abs() < 0.5, "{}", layout.gutter);
+
+    // JHEP's style: plain TeX assignments, relative to the page.
+    std::fs::write(
+        dir.join("jheppub.sty"),
+        "\\textwidth  .84\\paperwidth\n\\setlength\\@tempdima{.84\\paperheight}\n\\divide\\@tempdima\\baselineskip\n\\@tempcnta=\\@tempdima\n\\setlength\\textheight{\\@tempcnta\\baselineskip}\n\\voffset -1in\n\\topmargin   .025\\paperheight\n\\headheight  .01\\paperheight\n\\headsep     .03\\paperheight\n\\hoffset -1in\n\\oddsidemargin .08\\paperwidth\n",
+    )
+    .unwrap();
+    let source = "\\documentclass[letterpaper,11pt]{article}\n\\usepackage{jheppub}\n\\begin{document}\nText.\n\\end{document}\n";
+    let layout = read_latex(source, &dir).unwrap().paper.layout;
+    assert!((layout.margins.left - 0.08 * 612.0).abs() < 1.0, "{layout:?}");
+    assert!((layout.width - layout.margins.left - layout.margins.right - 0.84 * 612.0).abs() < 1.0, "{layout:?}");
+    assert!((layout.height - layout.margins.top - layout.margins.bottom - 0.84 * 792.0).abs() < 2.0, "{layout:?}");
 }
 
 #[test]
@@ -868,6 +880,25 @@ fn the_page_of_a_class_beside_the_document_is_read() {
     let tight = read("");
     assert_eq!(tight.columns, 1);
     assert!((text_width(&tight) - 140.0 * mm).abs() < 1.0, "{tight:?}");
+
+    // geometry first, then the class's own lengths, one of them a register
+    // of its own: the lengths win, as in LaTeX.
+    let dir = folder("cls-geometry");
+    std::fs::write(
+        dir.join("monthly.cls"),
+        r"\ProvidesClass{monthly}
+\usepackage[a4paper]{geometry}
+\setlength\oddsidemargin{-2.5pc}
+\newdimen\m@measure
+\m@measure 508pt
+\setlength\textwidth{\m@measure}
+",
+    )
+    .unwrap();
+    let source = "\\documentclass{monthly}\n\\begin{document}\nText.\n\\end{document}\n";
+    let page = read_latex(source, &dir).unwrap().paper.layout;
+    assert!((page.margins.left - 42.0).abs() < 0.5, "{page:?}");
+    assert!((text_width(&page) - 508.0 * 72.0 / 72.27).abs() < 1.0, "{page:?}");
 }
 
 #[test]
