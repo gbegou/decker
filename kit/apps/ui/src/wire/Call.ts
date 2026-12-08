@@ -104,7 +104,15 @@ session: SessionId,
 /**
  * The whole source.
  */
-text: string, } } | { "type": "ExportPdf", "value": { 
+text: string, } } | { "type": "AddPicture", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The file the person chose.
+ */
+path: string, } } | { "type": "ExportPdf", "value": { 
 /**
  * The session.
  */

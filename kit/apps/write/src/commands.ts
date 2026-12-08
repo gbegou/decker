@@ -23,6 +23,8 @@ export interface Window {
   insertFormula: () => void;
   /** Adds an equation and opens its panel. */
   insertEquation: () => void;
+  /** Asks for a picture and adds a figure with it. */
+  insertFigure: () => void;
   /** Whether the command palette is open. */
   palette: boolean;
   /** Asks where and writes the PDF. */
@@ -98,6 +100,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "clearStyle", shortcut: "Mod+\\", run: () => document.input({ type: "Style", value: { type: "Clear" } }) },
     { id: "insertFormula", shortcut: "Mod+M", run: window.insertFormula },
     { id: "insertEquation", shortcut: "Mod+Shift+M", run: window.insertEquation },
+    { id: "insertFigure", run: window.insertFigure },
     { id: "insertTable", run: () => document.input({ type: "PutBlock", value: emptyTable(3, 3) }) },
     inTable("rowAbove"),
     inTable("rowBelow"),

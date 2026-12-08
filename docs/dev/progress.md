@@ -207,6 +207,9 @@ Done:
 - Tables: a table is inserted from the menu, filled with the keyboard (Tab goes from
   cell to cell), and changed from the Table menu (rows and columns added and removed)
   and from its panel (alignment of the column, rows that are the header).
+- Figures: a picture is chosen, copied into `figures/` in the folder of the document
+  (never over another picture) and put in a figure; the panel of the figure sets what
+  the picture shows, its width and its label.
 - A menu bar with every command; shortcuts work wherever the keyboard is, except those
   a field has its own meaning for.
 - What a window is shown of the selection now carries the character style and the
@@ -220,9 +223,9 @@ Left in this stage:
 - Source editing: colouring of the header and of Typst formulas, completion,
   diagnostics underlined, a click on the page going to its source. Edits of the source
   are not tracked changes yet. Typst projects are stage 6.
-- Inspectors: figures, code, theorems; the layout; the title block. They are
+- Inspectors: code, theorems; cropping a picture, panels of a figure; the layout; the title block. They are
   written by hand for now; the design wants them generated from a description.
-- Inserting: figures, notes. Completion of notations in a formula.
+- Inserting: notes, code, theorems. Completion of notations in a formula.
 - Tracked changes and comments in the window.
 - Start screen with recent documents, settings (author name).
 - Spell checking.

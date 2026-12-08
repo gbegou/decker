@@ -21,6 +21,10 @@ use std::time::SystemTime;
 use decker_doc::format::FormatError;
 use decker_doc::Document;
 
+/// The folder, in the folder of a document, where the pictures the person adds are
+/// copied.
+pub const PICTURES_FOLDER: &str = "figures";
+
 /// The name of the file of a document in its folder.
 pub const DOCUMENT_FILE: &str = "document.md";
 
@@ -157,6 +161,45 @@ impl Folder {
         let _ = std::fs::remove_file(self.beside("recovery"));
     }
 
+    /// Makes a picture part of the document, and gives its path as the document writes
+    /// it: relative to the folder, with `/` between the names.
+    ///
+    /// A picture that is already in the folder is left where it is. One from elsewhere
+    /// is copied into `figures/`: the folder of a document then holds all it needs, and
+    /// can be moved or sent as it is. A copy never replaces another picture: if the
+    /// name is taken by a different file, a number is added (`tank-2.png`).
+    ///
+    /// # Errors
+    ///
+    /// [`FolderError::Io`] when the picture cannot be read or the copy written.
+    pub fn take_in(&self, picture: &Path) -> Result<String, FolderError> {
+        // `canonicalize` gives the full path of both, so that one can be compared with
+        // the other however they were written (`./x`, `../paper/x`).
+        let full = picture.canonicalize().map_err(|source| self.io(picture, source))?;
+        let folder = self.folder.canonicalize().map_err(|source| self.io(&self.folder, source))?;
+        if let Ok(inside) = full.strip_prefix(&folder) {
+            return Ok(written(inside));
+        }
+        let pictures = folder.join(PICTURES_FOLDER);
+        std::fs::create_dir_all(&pictures).map_err(|source| self.io(&pictures, source))?;
+        let bytes = std::fs::read(&full).map_err(|source| self.io(picture, source))?;
+        let stem = full.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
+        let extension = full.extension().map(|end| format!(".{}", end.to_string_lossy())).unwrap_or_default();
+        // The first name that is free, or that holds this very picture already.
+        let mut number = 1;
+        let target = loop {
+            let name = if number == 1 { format!("{stem}{extension}") } else { format!("{stem}-{number}{extension}") };
+            let target = pictures.join(name);
+            match std::fs::read(&target) {
+                Ok(there) if there != bytes => number += 1,
+                Ok(_) => return Ok(written(target.strip_prefix(&folder).unwrap_or(&target))),
+                Err(_) => break target,
+            }
+        };
+        std::fs::write(&target, bytes).map_err(|source| self.io(&target, source))?;
+        Ok(written(target.strip_prefix(&folder).unwrap_or(&target)))
+    }
+
     /// A file beside the text, for a purpose: `document.md` gives `.document.md.recovery`.
     /// The dot hides it in file listings.
     fn beside(&self, purpose: &str) -> PathBuf {
@@ -168,6 +211,13 @@ impl Folder {
     fn io(&self, path: &Path, source: std::io::Error) -> FolderError {
         FolderError::Io { path: path.display().to_string(), source }
     }
+}
+
+/// A path inside the folder as a document writes it: with `/` on every system, so that
+/// a document written on Windows is read on Linux.
+fn written(inside: &Path) -> String {
+    let names: Vec<_> = inside.iter().map(|name| name.to_string_lossy()).collect();
+    names.join("/")
 }
 
 #[cfg(test)]
@@ -223,5 +273,27 @@ mod tests {
         std::fs::write(folder.file(), "+++\ntitle = \n+++\n").expect("the file is written");
         let wrong = folder.read(&BTreeSet::new()).expect_err("the header is not valid");
         assert!(matches!(wrong, FolderError::Format { .. }));
+    }
+
+    #[test]
+    fn a_picture_from_elsewhere_is_copied_in_and_never_replaces_another() {
+        let (home, elsewhere) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let folder = Folder::at(home.path());
+        let picture = elsewhere.path().join("tank.png");
+        std::fs::write(&picture, b"one").unwrap();
+
+        assert_eq!(folder.take_in(&picture).unwrap(), "figures/tank.png");
+        assert_eq!(std::fs::read(home.path().join("figures/tank.png")).unwrap(), b"one");
+        // The same picture again is the same file; another of the same name gets a number.
+        assert_eq!(folder.take_in(&picture).unwrap(), "figures/tank.png");
+        std::fs::write(&picture, b"two").unwrap();
+        assert_eq!(folder.take_in(&picture).unwrap(), "figures/tank-2.png");
+        assert_eq!(std::fs::read(home.path().join("figures/tank.png")).unwrap(), b"one");
+
+        // A picture of the folder stays where it is.
+        std::fs::create_dir(home.path().join("plots")).unwrap();
+        std::fs::write(home.path().join("plots/a.svg"), "<svg/>").unwrap();
+        assert_eq!(folder.take_in(&home.path().join("plots/a.svg")).unwrap(), "plots/a.svg");
+        assert!(folder.take_in(&elsewhere.path().join("missing.png")).is_err());
     }
 }

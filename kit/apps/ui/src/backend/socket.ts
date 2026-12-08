@@ -61,6 +61,10 @@ export class SocketBackend implements Backend {
     return window.prompt("Path of the document (its folder or its document.md)");
   }
 
+  async choosePicture(): Promise<string | null> {
+    return window.prompt("Path of the picture");
+  }
+
   async chooseTarget(proposed: string): Promise<string | null> {
     return window.prompt("Path of the file to write", proposed);
   }

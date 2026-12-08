@@ -2,7 +2,8 @@
 // in the document's file.
 
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { start, until } from "./harness.mjs";
@@ -311,6 +312,31 @@ test("a table is added, filled with the keyboard, and given a column", async () 
   // Three columns were filled and a fourth added; the second row (depth) is gone.
   assert.match(text, /\| *Name *\| *Value *\| *Unit *\| *\|/);
   assert.doesNotMatch(text, /depth/);
+  await page.close();
+});
+
+test("a picture from elsewhere becomes a figure of the document", async () => {
+  const { page, file, folder } = await rig.open(TEXT);
+  // A picture somewhere else on the disk.
+  const elsewhere = await mkdtemp(join(tmpdir(), "decker-picture-"));
+  const picture = join(elsewhere, "tank.svg");
+  await writeFile(picture, '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40"/></svg>');
+  await atEndOfMethod(page);
+  // In a browser the path is asked with a prompt: the test answers it.
+  page.once("dialog", (dialog) => dialog.accept(picture));
+  await menu(page, "Insert", "Figure…");
+
+  // The panel of the figure shows; what the picture shows is written there.
+  const panel = page.getByRole("region", { name: "Properties" });
+  await panel.getByText("figures/tank.svg").waitFor();
+  await panel.getByLabel("Width, in percent of the text").fill("50");
+  await panel.getByLabel("Label, to refer to it").fill("fig:tank");
+  await panel.getByLabel("Label, to refer to it").press("Tab");
+  await save(page);
+  const text = await readFile(file, "utf8");
+  assert.match(text, /!\[\]\(figures\/tank\.svg\)\{#fig:tank width="50%"\}/);
+  // The picture was copied into the folder of the document.
+  assert.match(await readFile(join(folder, "figures", "tank.svg"), "utf8"), /<svg/);
   await page.close();
 });
 

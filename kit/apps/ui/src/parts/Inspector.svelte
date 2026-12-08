@@ -1,6 +1,6 @@
 <!--
   The panel of what is selected: a formula in a line, an equation, a citation, a
-  reference. It shows the fields of the thing and changes it as they are edited.
+  reference, a figure, the table the caret is in. It shows the fields of the thing and changes it as they are edited.
 
   Which panel shows is decided by the selection the session describes
   (`document.shown`): an atom of a text, or a block selected as a whole. For a block
@@ -28,9 +28,16 @@
   const selection = $derived(document.shown?.selection ?? null);
   /** The cell of a table the caret is in, if it is in one. */
   const cell = $derived(cellOf(selection));
-  /** The id of the block the panel is about: one selected as a whole, or the table
-      the caret is in. */
-  const blockId = $derived(selection?.type === "Block" ? selection.value : (cell?.block ?? null));
+  /** The id of the block the panel is about: one selected as a whole, or the table or
+      the figure the caret is in (in a cell, in a caption). Ordinary text has no panel:
+      its block is not asked for at every letter typed. */
+  const blockId = $derived(
+    selection?.type === "Block"
+      ? selection.value
+      : selection?.type === "Text" && selection.value.focus.part.type !== "Body"
+        ? selection.value.focus.block
+        : null,
+  );
 
   /** The selected block, as the session last gave it. */
   let block: Block | null = $state(null);
@@ -229,6 +236,54 @@
           document.run({
             type: "SetHeaderRows",
             value: { block: cell.block, rows: Number(event.currentTarget.value) },
+          })}
+      />
+    </label>
+  {:else if block?.kind.type === "Figure"}
+    {@const figure = block.kind.value}
+    <h2>{say("inspector.figure")}</h2>
+    {#each figure.pictures as picture, rank}
+      <p class="keys">{picture.source}</p>
+      <label>
+        <span>{say("figure.alt")}</span>
+        <input
+          value={picture.alt}
+          onchange={(event) =>
+            changeBlock((copy) => {
+              const changed = copy.kind.type === "Figure" ? copy.kind.value.pictures[rank] : undefined;
+              if (changed) changed.alt = event.currentTarget.value;
+            })}
+        />
+      </label>
+    {/each}
+    <label>
+      <span>{say("figure.width")}</span>
+      <input
+        type="number"
+        min="5"
+        max="100"
+        step="5"
+        value={figure.width === null ? "" : Math.round(figure.width * 100)}
+        placeholder={say("figure.widthHint")}
+        onchange={(event) =>
+          changeBlock((copy) => {
+            // An empty field gives the width back to the layout.
+            const percent = event.currentTarget.valueAsNumber;
+            if (copy.kind.type === "Figure") {
+              copy.kind.value.width = Number.isFinite(percent) ? Math.min(Math.max(percent, 5), 100) / 100 : null;
+            }
+          })}
+      />
+    </label>
+    <label>
+      <span>{say("block.label")}</span>
+      <input
+        value={block.attrs.label ?? ""}
+        placeholder={say("figure.labelHint")}
+        spellcheck="false"
+        onchange={(event) =>
+          changeBlock((copy) => {
+            copy.attrs.label = event.currentTarget.value.trim() || null;
           })}
       />
     </label>

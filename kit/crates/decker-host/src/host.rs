@@ -163,6 +163,13 @@ impl Host {
                     Err(error) => Reply::Failed(error.to_string()),
                 }),
             ),
+            Call::AddPicture { session, path } => (
+                session,
+                Box::new(move |open| match open.folder().take_in(Path::new(&path)) {
+                    Ok(inside) => Reply::Path(inside),
+                    Err(error) => Reply::Failed(error.to_string()),
+                }),
+            ),
             Call::ExportPdf { session, path } => (session, Box::new(move |open| export_pdf(open, &path))),
             // The other calls are answered by `call`.
             _ => return Reply::Failed("This call is not a question.".to_string()),

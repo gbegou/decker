@@ -32,6 +32,12 @@ export class TauriBackend implements Backend {
     return open({ multiple: false, filters: [{ name: "decker document", extensions: ["md"] }] });
   }
 
+  async choosePicture(): Promise<string | null> {
+    // The kinds of pictures the typesetter reads.
+    const extensions = ["png", "jpg", "jpeg", "gif", "webp", "svg", "pdf"];
+    return open({ multiple: false, filters: [{ name: "Pictures", extensions }] });
+  }
+
   async chooseTarget(proposed: string): Promise<string | null> {
     return save({ defaultPath: proposed });
   }

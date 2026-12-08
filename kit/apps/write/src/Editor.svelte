@@ -48,6 +48,7 @@
     insertFormula: () => insert({ type: "Put", value: [{ kind: FORMULA, revision: null, comments: [] }] }, true),
     insertEquation: () =>
       insert({ type: "PutBlock", value: { type: "Equation", value: { source: "x", numbered: true } } }, false),
+    insertFigure: () => void insertFigure(),
     open: () => onopen(),
     exportPdf: () => void exportPdf(),
   });
@@ -61,7 +62,7 @@
     { title: "menu.file", items: ["open", "save", "|", "exportPdf"] },
     { title: "menu.edit", items: ["undo", "redo", "|", "selectAll", "|", "palette"] },
     { title: "menu.format", items: ["bold", "italic", "underline", "strike", "code", "|", "clearStyle"] },
-    { title: "menu.insert", items: ["insertFormula", "insertEquation", "|", "insertTable"] },
+    { title: "menu.insert", items: ["insertFormula", "insertEquation", "|", "insertFigure", "insertTable"] },
     {
       title: "menu.table",
       items: ["insertTable", "|", "rowAbove", "rowBelow", "columnLeft", "columnRight", "|", "removeRow", "removeColumn"],
@@ -100,13 +101,33 @@
     if (commands.press(event, onMac(), inField)) event.preventDefault();
   }
 
+  /** Says why something the person asked could not be done. */
+  function refuse(error: unknown): void {
+    document.refused = String(error instanceof Error ? error.message : error);
+  }
+
+  /** Asks for a picture, makes it part of the document, and adds a figure with it. */
+  async function insertFigure(): Promise<void> {
+    const path = await backend.choosePicture();
+    if (!path) return;
+    try {
+      const source = await document.addPicture(path);
+      const picture = { source, caption: [], label: null, alt: "", crop: null };
+      document.input({ type: "PutBlock", value: { type: "Figure", value: { pictures: [picture], caption: [], width: null } } });
+      view.inspector = true;
+    } catch (error) {
+      refuse(error);
+    }
+    pages?.focus();
+  }
+
   async function exportPdf(): Promise<void> {
     const path = await backend.chooseTarget(`${document.name}.pdf`);
     if (!path) return;
     try {
       await document.exportPdf(path);
     } catch (error) {
-      document.refused = String(error instanceof Error ? error.message : error);
+      refuse(error);
     }
   }
 

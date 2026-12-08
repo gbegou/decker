@@ -147,6 +147,16 @@ export class OpenDocument {
     return reply.type === "Block" ? reply.value : null;
   }
 
+  /**
+   * Makes a picture part of the document (it is copied into the document's folder
+   * unless it is there already) and gives the path a figure names it by.
+   */
+  async addPicture(path: string): Promise<string> {
+    const reply = await this.backend.call({ type: "AddPicture", value: { session: this.session, path } });
+    if (reply.type === "Path") return reply.value;
+    throw new CallFailed(reply.type === "Failed" ? reply.value : "no path");
+  }
+
   /** The document as source: its Markdown, as it would be saved now. */
   async source(): Promise<string> {
     const reply = await this.backend.call({ type: "Source", value: { session: this.session } });

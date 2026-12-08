@@ -110,6 +110,15 @@ pub enum Call {
         /// The whole source.
         text: String,
     },
+    /// Make a picture part of the document: it is copied into the document's folder
+    /// unless it is there already. Answered by [`Reply::Path`], the path to name in a
+    /// figure.
+    AddPicture {
+        /// The session.
+        session: SessionId,
+        /// The file the person chose.
+        path: String,
+    },
     /// Write the document as PDF at a path.
     ExportPdf {
         /// The session.
@@ -161,6 +170,8 @@ pub enum Reply {
     Offers(Vec<Offer>),
     /// The document as source.
     Source(String),
+    /// The path of a file, relative to the document's folder.
+    Path(String),
 }
 
 /// What a session tells its window without being asked.
