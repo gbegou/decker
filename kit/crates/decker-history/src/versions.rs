@@ -228,6 +228,17 @@ impl Versions {
     }
 }
 
+/// Where the versions of a folder are kept, when it is not by decker: the place of the
+/// git repository the folder is part of. `None` for a folder that has, or can have,
+/// versions of its own.
+pub fn kept_elsewhere(folder: &Path) -> Option<String> {
+    if folder.join(".git").exists() {
+        return None;
+    }
+    let above = Repository::discover(folder).ok()?;
+    Some(above.workdir().unwrap_or(above.path()).display().to_string())
+}
+
 /// A commit as a version.
 fn version_of(commit: &git2::Commit) -> Version {
     let author = commit.author();

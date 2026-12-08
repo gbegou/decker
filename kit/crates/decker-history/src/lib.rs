@@ -38,4 +38,4 @@
 
 mod versions;
 
-pub use versions::{HistoryError, Signer, Version, VersionId, Versions};
+pub use versions::{kept_elsewhere, HistoryError, Signer, Version, VersionId, Versions};

@@ -17,7 +17,9 @@
 
 mod host;
 mod messages;
+mod versions;
 pub mod wire;
 
 pub use host::Host;
 pub use messages::{Call, OutlineEntry, Push, Reply, SessionId};
+pub use versions::VersionList;

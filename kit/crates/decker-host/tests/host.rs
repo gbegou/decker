@@ -107,3 +107,48 @@ fn a_call_that_cannot_be_done_says_why() {
     let unknown = call(&host, json!({"type": "Save", "value": {"session": 7}}));
     assert_eq!(unknown, json!({"type": "Failed", "value": "No document is open under the number 7."}));
 }
+
+#[test]
+fn versions_are_saved_compared_with_and_brought_back() {
+    let place = folder("Deep water.\n");
+    let (host, _received) = host();
+    call(&host, json!({"type": "Open", "value": {"path": place.path(), "author": "Ana"}}));
+    let signer = json!({"name": "Ana", "email": ""});
+    let source = |host: &Host| call(host, json!({"type": "Source", "value": {"session": 1}}))["value"].clone();
+
+    // Before the first version the list is empty, and there is something to keep.
+    let none = call(&host, json!({"type": "Versions", "value": {"session": 1}}));
+    assert_eq!(none["value"], json!({"versions": [], "changed": true, "elsewhere": null}));
+
+    let save = |note: &str| json!({"type": "SaveVersion", "value": {"session": 1, "note": note, "signer": signer}});
+    let first = call(&host, save("First draft"));
+    assert_eq!(first["value"]["versions"][0]["note"], "First draft");
+    assert_eq!(first["value"]["versions"][0]["author"], "Ana");
+    assert_eq!(first["value"]["changed"], false);
+    // Nothing changed: no second version.
+    assert_eq!(call(&host, save("Again"))["type"], "Failed");
+
+    // The document is edited (not saved by the person: the version saves it).
+    let edited = json!({"type": "SetSource", "value": {"session": 1, "text": "Deep cold water.\n"}});
+    call(&host, edited);
+    let second = call(&host, save("Colder"));
+    assert_eq!(second["value"]["versions"].as_array().map(Vec::len), Some(2));
+    let old = second["value"]["versions"][1]["id"].clone();
+
+    // Comparing with the first version marks the word that was added.
+    let compare = json!({"type": "CompareVersion", "value": {"session": 1, "version": old}});
+    assert_eq!(call(&host, compare), json!({"type": "Done"}));
+    let review = call(&host, json!({"type": "Review", "value": {"session": 1}}));
+    assert_eq!(review["value"]["changes"].as_array().map(Vec::len), Some(1));
+
+    // Going back keeps the document as it is (with its marks) as a version, and makes
+    // the old one the newest.
+    let restore = json!({"type": "RestoreVersion", "value": {"session": 1, "version": old, "signer": signer}});
+    let back = call(&host, restore);
+    let notes: Vec<_> =
+        back["value"]["versions"].as_array().expect("a list").iter().map(|v| v["note"].clone()).collect();
+    assert_eq!(notes.len(), 4, "{notes:?}");
+    assert!(notes[0].as_str().is_some_and(|note| note.starts_with("Back to the version of")), "{notes:?}");
+    assert!(notes[0].as_str().is_some_and(|note| note.ends_with(": First draft")), "{notes:?}");
+    assert_eq!(source(&host), "Deep water.\n");
+}

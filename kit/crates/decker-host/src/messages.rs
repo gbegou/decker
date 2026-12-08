@@ -2,10 +2,13 @@
 
 use decker_doc::edit::{Command, Query, Span};
 use decker_doc::{Block, BlockId, Metadata, Position, Review};
+use decker_history::{Signer, VersionId};
 use decker_layout::Layout;
 use decker_session::{Event, Input, Offer};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+
+use crate::versions::VersionList;
 
 /// The number a session is known by in the messages. Given by [`Reply::Opened`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
@@ -159,6 +162,40 @@ pub enum Call {
         /// The file the person chose.
         path: String,
     },
+    /// The versions of the document. Answered by [`Reply::Versions`].
+    Versions {
+        /// The session.
+        session: SessionId,
+    },
+    /// Save the document, then keep it as it is as a version. Answered by
+    /// [`Reply::Versions`], the list with the new version first; refused when nothing
+    /// changed since the last version.
+    SaveVersion {
+        /// The session.
+        session: SessionId,
+        /// What the person says about this version.
+        note: String,
+        /// Who saves it.
+        signer: Signer,
+    },
+    /// Bring a version back as the document. The document as it is now is kept as a
+    /// version first, so nothing is lost. Answered by [`Reply::Versions`].
+    RestoreVersion {
+        /// The session.
+        session: SessionId,
+        /// The version to bring back.
+        version: VersionId,
+        /// Who does it: the two versions this makes are signed.
+        signer: Signer,
+    },
+    /// Show what changed since a version: the document gets tracked changes that the
+    /// person reviews like any other, and that one undo takes away.
+    CompareVersion {
+        /// The session.
+        session: SessionId,
+        /// The version to compare with.
+        version: VersionId,
+    },
     /// Write the document as PDF at a path.
     ExportPdf {
         /// The session.
@@ -220,6 +257,8 @@ pub enum Reply {
     Bases(Vec<Layout>),
     /// The path of a file, relative to the document's folder.
     Path(String),
+    /// The versions of the document. Boxed because it is large.
+    Versions(Box<VersionList>),
 }
 
 /// What a session tells its window without being asked.

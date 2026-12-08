@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use decker_doc::edit::Command;
+use decker_doc::edit::{Command, Decision, Scope};
 use decker_doc::{BlockId, Part, Position};
 use decker_session::{OpenDocument, Outside, DOCUMENT_FILE};
 use decker_text::Text;
@@ -229,4 +229,28 @@ fn a_source_that_cannot_be_read_leaves_the_document_as_it_is() {
     assert!(refused.is_err());
     assert_eq!(words(&open), "One.");
     assert!(!open.is_modified());
+}
+
+#[test]
+fn what_changed_since_an_earlier_text_is_shown_as_tracked_changes_that_undo_removes() {
+    let earlier = "The deep water.\n\nA paragraph that goes.\n";
+    let place = folder("The deep cold water.\n");
+    let mut open = open(place.path());
+
+    open.show_changes_since(earlier).expect("read").expect("something differs");
+    let review = decker_doc::review(open.document());
+    // The word that was added, and the paragraph that was removed and is shown again.
+    assert_eq!(review.changes.len(), 2);
+
+    // Rejecting every change gives the words of the earlier text.
+    open.run(Command::Decide { scope: Scope::All, decision: Decision::Reject }, None).expect("rejected");
+    assert_eq!(open.source().expect("written"), earlier);
+
+    // Undo twice: the rejection, then the marks.
+    open.undo(None).expect("undone");
+    open.undo(None).expect("undone");
+    assert_eq!(open.source().expect("written"), "The deep cold water.\n");
+
+    // A text that is the document shows nothing.
+    assert_eq!(open.show_changes_since("The deep cold water.\n").expect("read"), None);
 }

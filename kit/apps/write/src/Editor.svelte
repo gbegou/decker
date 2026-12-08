@@ -18,6 +18,7 @@
   import Palette from "$ui/parts/Palette.svelte";
   import Remarks from "$ui/parts/Remarks.svelte";
   import Review from "$ui/parts/Review.svelte";
+  import Versions from "$ui/parts/Versions.svelte";
   import ShapePicker from "$ui/parts/ShapePicker.svelte";
   import Source from "$ui/parts/Source.svelte";
   import StatusBar from "$ui/parts/StatusBar.svelte";
@@ -66,6 +67,7 @@
       insert({ type: "PutBlock", value: { type: "Equation", value: { source: "x", numbered: true } } }, false),
     whole: false,
     review: false,
+    versions: false,
     tracking: false,
     changes: 0,
     comment: () => {
@@ -87,7 +89,7 @@
 
   /** The menu bar: every command is in one of these. */
   const menus: Menu[] = [
-    { title: "menu.file", items: ["newDocument", "open", "save", "|", "exportPdf", "|", "settings"] },
+    { title: "menu.file", items: ["newDocument", "open", "save", "toggleVersions", "|", "exportPdf", "|", "settings"] },
     { title: "menu.edit", items: ["undo", "redo", "|", "cut", "copy", "paste", "pasteSource", "|", "find", "selectAll", "|", "palette"] },
     { title: "menu.format", items: ["bold", "italic", "underline", "strike", "code", "|", "clearStyle"] },
     { title: "menu.insert", items: ["insertFormula", "insertEquation", "insertNote", "|", "insertFigure", "insertTable", "insertCode"] },
@@ -99,7 +101,8 @@
     {
       title: "menu.view",
       items: [
-        "toggleOutline", "toggleSource", "toggleInspector", "toggleDocument", "toggleReview", "toggleRemarks", "|",
+        "toggleOutline", "toggleSource", "toggleInspector", "toggleDocument", "toggleReview", "toggleVersions", "toggleRemarks",
+        "|",
         "zoomIn", "zoomOut", "zoomReset",
       ],
     },
@@ -242,7 +245,7 @@
       <section class="source"><Source {document} /></section>
     {/if}
     <main><Pages bind:this={pages} {document} zoom={view.zoom} /></main>
-    {#if view.inspector || view.remarks || view.review || view.whole}
+    {#if view.inspector || view.remarks || view.review || view.whole || view.versions}
       <aside class="right">
         {#if view.inspector}
           <div class="half"><Inspector bind:this={inspector} {document} onwent={() => pages?.focus()} /></div>
@@ -254,6 +257,9 @@
           <div class="half">
             <Review {document} {review} bind:commenting onwent={() => pages?.focus()} />
           </div>
+        {/if}
+        {#if view.versions}
+          <div class="half"><Versions {document} oncompared={() => (view.review = true)} /></div>
         {/if}
         {#if view.remarks}
           <div class="half"><Remarks {document} onwent={() => pages?.focus()} /></div>

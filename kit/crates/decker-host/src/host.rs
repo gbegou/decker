@@ -10,6 +10,7 @@ use decker_session::{after_at, in_formula, Folder, Request, Session};
 use decker_typeset::Engine;
 
 use crate::messages::{Call, OutlineEntry, Push, Reply, SessionId};
+use crate::versions;
 
 /// How many candidates of each kind a completion offers.
 const OFFERS: usize = 12;
@@ -85,6 +86,19 @@ impl Host {
             Call::ShowAll { session } => self.send(session, Request::ShowAll),
             Call::SetSource { session, text } => self.send(session, Request::SetSource(text)),
             Call::Recover { session, take } => self.recover(session, take),
+            Call::SaveVersion { session, note, signer } => {
+                // The files must hold the document as the person sees it. The question
+                // is answered after the save: a session does what it is sent in order.
+                self.send(session, Request::Save);
+                self.question(session, Box::new(move |open| versions::save(open, &note, &signer)))
+            }
+            Call::RestoreVersion { session, version, signer } => self.restore(session, version, signer),
+            Call::CompareVersion { session, version } => {
+                match self.question(session, Box::new(move |open| versions::text_at(open, &version))) {
+                    Reply::Source(earlier) => self.send(session, Request::ShowChangesSince(earlier)),
+                    refused => refused,
+                }
+            }
             other => self.ask(other),
         }
     }
@@ -136,9 +150,29 @@ impl Host {
         Reply::Done
     }
 
+    /// Brings a version back as the document of a session.
+    fn restore(&self, session: SessionId, version: decker_history::VersionId, signer: decker_history::Signer) -> Reply {
+        // What was not saved yet is saved, so that it is in the version kept before
+        // going back.
+        self.send(session, Request::Save);
+        let reply = self.question(session, Box::new(move |open| versions::restore(open, &version, &signer)));
+        if matches!(reply, Reply::Versions(_)) {
+            // The files changed under the session: it reads them again.
+            self.send(session, Request::Reload);
+        }
+        reply
+    }
+
+    /// Asks a session a question, and waits for its answer.
+    fn question(&self, id: SessionId, question: Question) -> Reply {
+        match self.sessions().get(&id) {
+            Some(opened) => opened.session.ask(question).unwrap_or_else(|| unknown(id)),
+            None => unknown(id),
+        }
+    }
+
     /// Answers the calls that are questions about a document.
     fn ask(&self, call: Call) -> Reply {
-        let sessions = self.sessions();
         let (id, question): (SessionId, Question) = match call {
             Call::Outline { session } => (session, Box::new(outline)),
             Call::Block { session, block } => {
@@ -184,13 +218,11 @@ impl Host {
                 }),
             ),
             Call::ExportPdf { session, path } => (session, Box::new(move |open| export_pdf(open, &path))),
+            Call::Versions { session } => (session, Box::new(versions::listed)),
             // The other calls are answered by `call`.
             _ => return Reply::Failed("This call is not a question.".to_string()),
         };
-        match sessions.get(&id) {
-            Some(opened) => opened.session.ask(question).unwrap_or_else(|| unknown(id)),
-            None => unknown(id),
-        }
+        self.question(id, question)
     }
 }
 

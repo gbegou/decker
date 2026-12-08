@@ -587,3 +587,40 @@ test("words are found one after the other, and replaced one by one or all at onc
   await until(async () => (await count.innerText()) === "Not found", "no find with these capitals");
   await page.close();
 });
+
+test("a version is saved, compared with as tracked changes, and gone back to", async () => {
+  const { page, file } = await rig.open(TEXT);
+  await menu(page, "View", "toggleVersions");
+  const versions = page.getByRole("region", { name: "Versions" });
+  await versions.getByText("No version yet").waitFor();
+
+  // The first version, with a note.
+  await versions.getByPlaceholder("What changed?").fill("First draft");
+  await versions.getByRole("button", { name: "Save a version" }).click();
+  await versions.getByText("First draft").waitFor();
+  await versions.getByText("Nothing changed since the last version.").waitFor();
+
+  // Words are typed; the second version saves the document too.
+  await atEndOfMethod(page);
+  await page.keyboard.type("s and means");
+  await until(async () => (await status(page, "saved")) === "Not saved", "the change to be shown");
+  await versions.getByRole("button", { name: "Save a version" }).click();
+  await until(async () => (await versions.getByRole("article").count()) === 2, "the second version");
+  assert.match(await readFile(file, "utf8"), /## Methods and means/);
+
+  // Comparing with the first version lists what was typed since as a change.
+  const first = versions.getByRole("article").filter({ hasText: "First draft" });
+  await first.getByRole("button", { name: "Compare" }).click();
+  const review = page.getByRole("region", { name: "Changes and comments" });
+  await review.getByText("s and means").waitFor();
+  // One undo takes the marks away.
+  await page.keyboard.press("Control+z");
+  await review.getByText("No tracked change and no comment.").waitFor();
+
+  // Going back makes the document what it was, and keeps what it is as versions.
+  await first.getByRole("button", { name: "Go back" }).click();
+  await versions.getByText("Back to the version of").waitFor();
+  await until(async () => (await status(page, "words")) === "8 words", "the old words");
+  assert.equal(await readFile(file, "utf8"), TEXT);
+  await page.close();
+});

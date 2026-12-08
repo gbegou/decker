@@ -62,6 +62,9 @@ pub enum Request {
     },
     /// Make the document the one this source describes: what the source editor sends.
     SetSource(String),
+    /// Show, as tracked changes, what changed since this earlier text of the document
+    /// (a version of its history).
+    ShowChangesSince(String),
     /// Undo the last command. The position is where the caret is.
     Undo(Option<Position>),
     /// Do again the last command undone.
@@ -262,6 +265,14 @@ impl Worker {
             Request::SetSource(text) => {
                 let done = self.open.set_source(&text).map_err(|error| error.to_string());
                 self.did(done);
+            }
+            Request::ShowChangesSince(earlier) => {
+                match self.open.show_changes_since(&earlier) {
+                    // The person asked to see changes: seeing none must not look like
+                    // nothing happened.
+                    Ok(None) => self.emit(Event::Refused("Nothing differs from that version.".to_string())),
+                    done => self.did(done.map_err(|error| error.to_string())),
+                }
             }
             Request::Undo(caret) => {
                 let done = self.open.undo(caret).map_err(|error| error.to_string());

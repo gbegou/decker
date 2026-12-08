@@ -1049,6 +1049,7 @@ name = "decker-host"
 version = "0.1.0"
 dependencies = [
  "decker-doc",
+ "decker-history",
  "decker-layout",
  "decker-session",
  "decker-text",

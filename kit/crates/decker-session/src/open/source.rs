@@ -53,13 +53,35 @@ impl OpenDocument {
     /// then unchanged.
     pub fn set_source(&mut self, text: &str) -> Result<Option<Done>, SourceError> {
         let wanted = self.folder.parse(text, &self.companions.acronyms())?;
+        self.turn_into(&wanted)
+    }
+
+    /// Shows what changed since an earlier text of the document (a version of its
+    /// history): the document gets tracked changes that say what was written and what
+    /// was removed since then (see [`decker_doc::diff`]). The person reviews them like
+    /// any tracked change; undo takes the marks away in one step. `None` when nothing
+    /// differs.
+    ///
+    /// # Errors
+    ///
+    /// [`SourceError::Read`] when the earlier text is not a document.
+    pub fn show_changes_since(&mut self, earlier: &str) -> Result<Option<Done>, SourceError> {
+        let before = self.folder.parse(earlier, &self.companions.acronyms())?;
         let stamp = Stamp { author: self.author.clone(), date: crate::clock::now() };
-        let change = Editor::new(&mut self.document, stamp).rewrite(&wanted)?;
+        let compared = decker_doc::diff(&before, &self.document, &stamp);
+        self.turn_into(&compared)
+    }
+
+    /// Changes the document into `wanted`, as one command that undo takes back. `None`
+    /// when the document is `wanted` already.
+    fn turn_into(&mut self, wanted: &decker_doc::Document) -> Result<Option<Done>, SourceError> {
+        let stamp = Stamp { author: self.author.clone(), date: crate::clock::now() };
+        let change = Editor::new(&mut self.document, stamp).rewrite(wanted)?;
         if change.undo.operations.is_empty() {
             return Ok(None);
         }
-        // The caret of the pages is not moved by an edit of the source; undoing puts
-        // it back where it is now.
+        // The caret of the pages is not moved by such a change; undoing puts it back
+        // where it is now.
         let caret = self.selection().focus().cloned();
         self.history.did(change.undo, caret, false);
         let done = self.changed(None);

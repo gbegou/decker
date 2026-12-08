@@ -13,6 +13,8 @@ import type { Layout } from "../wire/Layout";
 import type { Metadata } from "../wire/Metadata";
 import type { Query } from "../wire/Query";
 import type { Review } from "../wire/Review";
+import type { VersionId } from "../wire/VersionId";
+import type { VersionList } from "../wire/VersionList";
 import type { Span } from "../wire/Span";
 import type { Block } from "../wire/Block";
 import type { BlockId } from "../wire/BlockId";
@@ -62,6 +64,9 @@ export class OpenDocument {
   /** What happened to the file outside decker, until the person has seen it. */
   outside = $state<Outside>("Nothing");
 
+  /** The name of the person: it signs tracked changes, comments and versions. */
+  author = "";
+
   /** Stops listening to the pushes. */
   private stop: () => void = () => {};
 
@@ -89,6 +94,7 @@ export class OpenDocument {
     }
     const open = new OpenDocument(backend, reply.value.session, path);
     open.recovery = reply.value.recovery;
+    open.author = author;
     const hear = (push: Push) => {
       if (push.session === open.session) open.receive(push.event);
     };
@@ -113,6 +119,7 @@ export class OpenDocument {
 
   /** Signs the tracked changes and the comments made from now on with a name. */
   setAuthor(author: string): void {
+    this.author = author;
     void this.backend.call({ type: "SetAuthor", value: { session: this.session, author } });
   }
 
@@ -220,6 +227,46 @@ export class OpenDocument {
   async review(): Promise<Review | null> {
     const reply = await this.backend.call({ type: "Review", value: { session: this.session } });
     return reply.type === "Review" ? reply.value : null;
+  }
+
+  /** The versions of the document; `null` when they cannot be read. */
+  async versions(): Promise<VersionList | null> {
+    const reply = await this.backend.call({ type: "Versions", value: { session: this.session } });
+    return reply.type === "Versions" ? reply.value : null;
+  }
+
+  /**
+   * Saves the document, then keeps it as it is as a version, with a note. Gives the
+   * list with the new version first. Throws `CallFailed` with the reason when no
+   * version was made (nothing changed since the last one).
+   */
+  async saveVersion(note: string): Promise<VersionList> {
+    const signer = { name: this.author, email: "" };
+    const reply = await this.backend.call({ type: "SaveVersion", value: { session: this.session, note, signer } });
+    if (reply.type === "Versions") return reply.value;
+    throw new CallFailed(reply.type === "Failed" ? reply.value : "no versions");
+  }
+
+  /**
+   * Brings a version back as the document. The document as it is now is kept as a
+   * version first, so nothing is lost. Gives the new list.
+   */
+  async restoreVersion(version: VersionId): Promise<VersionList> {
+    const signer = { name: this.author, email: "" };
+    const value = { session: this.session, version, signer };
+    const reply = await this.backend.call({ type: "RestoreVersion", value });
+    if (reply.type === "Versions") return reply.value;
+    throw new CallFailed(reply.type === "Failed" ? reply.value : "no versions");
+  }
+
+  /**
+   * Shows what changed since a version, as tracked changes in the document. One undo
+   * takes the marks away.
+   */
+  async compareWith(version: VersionId): Promise<void> {
+    this.refused = null;
+    const reply = await this.backend.call({ type: "CompareVersion", value: { session: this.session, version } });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
   }
 
   /**

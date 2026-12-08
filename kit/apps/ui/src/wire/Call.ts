@@ -5,6 +5,8 @@ import type { Input } from "./Input";
 import type { Position } from "./Position";
 import type { Query } from "./Query";
 import type { SessionId } from "./SessionId";
+import type { Signer } from "./Signer";
+import type { VersionId } from "./VersionId";
 
 /**
  * What a window asks.
@@ -145,7 +147,43 @@ session: SessionId,
 /**
  * The file the person chose.
  */
-path: string, } } | { "type": "ExportPdf", "value": { 
+path: string, } } | { "type": "Versions", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, } } | { "type": "SaveVersion", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * What the person says about this version.
+ */
+note: string, 
+/**
+ * Who saves it.
+ */
+signer: Signer, } } | { "type": "RestoreVersion", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The version to bring back.
+ */
+version: VersionId, 
+/**
+ * Who does it: the two versions this makes are signed.
+ */
+signer: Signer, } } | { "type": "CompareVersion", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The version to compare with.
+ */
+version: VersionId, } } | { "type": "ExportPdf", "value": { 
 /**
  * The session.
  */

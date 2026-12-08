@@ -28,6 +28,8 @@ export interface Window {
   whole: boolean;
   /** Whether the list of tracked changes and comments shows. */
   review: boolean;
+  /** Whether the list of versions shows. */
+  versions: boolean;
   /** Whether the document records edits as tracked changes. */
   tracking: boolean;
   /** How many tracked changes the document has. */
@@ -167,6 +169,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       enabled: () => passageOf(document.shown?.selection) !== null,
     },
     { id: "toggleDocument", run: () => (window.whole = !window.whole), active: () => window.whole },
+    { id: "toggleVersions", run: () => (window.versions = !window.versions), active: () => window.versions },
     { id: "toggleReview", run: () => (window.review = !window.review), active: () => window.review },
     { id: "zoomIn", shortcut: "Mod+=", run: () => (window.zoom = zoomStep(window.zoom, 1)), everywhere: true },
     { id: "zoomOut", shortcut: "Mod+-", run: () => (window.zoom = zoomStep(window.zoom, -1)), everywhere: true },

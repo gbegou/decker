@@ -175,7 +175,7 @@ Moved to stage 5:
 - Spell checking (per block, cached): needs dictionaries; to settle with the front end.
 - Presentations in a session: with stage 8.
 
-## Stage 5: the shared front end and decker Write (in progress)
+## Stage 5: the shared front end and decker Write (done)
 
 Done:
 
@@ -256,3 +256,30 @@ Left in this stage:
 - Settings beyond the name: language of the interface, theme.
 - Spell checking.
 - Clipboard: pictures, and rich text from other programs (HTML).
+
+## Stage 6: versions and working with others (in progress)
+
+Done:
+
+- `decker-history`: the versions of a document's folder, kept with git through the
+  `git2` library (no `git` program is needed). `Versions::start`, `save` (never an
+  empty version), `list`, `file_at`, `restore`. A folder that is inside someone's own
+  git repository is left alone (`HistoryError::Inside`, `kept_elsewhere`).
+- The host (`decker-host/src/versions.rs`): `Call::Versions`, `SaveVersion` (saves
+  the document first), `RestoreVersion` (keeps the present state as a version, brings
+  the old one back, makes it a new version: nothing is ever lost), `CompareVersion`.
+- Comparing is not a separate view: `OpenDocument::show_changes_since` gives the open
+  document tracked changes that say what changed since the version
+  (`decker_doc::diff`, then `Editor::rewrite`). They are reviewed in the panel of
+  changes like any other, and one undo takes the marks away.
+- decker Write: the Versions panel (File or View menu) with "Save a version",
+  "Compare" and "Go back"; a browser test covers the three.
+
+To do:
+
+- Sharing: send versions to, and receive them from, a shared place (git remotes over
+  HTTPS, with the network features of `git2`), in plain words ("Share", "Receive
+  changes"); what to do when both sides changed the same paragraph.
+- Reviewing what a co-author sent as tracked changes signed with their name.
+- An e-mail address in the settings, for signing versions that are shared.
+- Typst projects as documents (source only).
