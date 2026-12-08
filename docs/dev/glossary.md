@@ -120,4 +120,12 @@ written.
 a request. **Diagnostic.** A remark about the document for its author (a broken reference,
 a formula that does not compile), with a severity, a place and a hint.
 
+**Version.** The folder of a document as it was when the person saved it as one: a git
+commit. **Shared place.** Where co-authors send their versions and receive those of the
+others: a repository on a git host, or a folder they all reach (git's *remote*).
+**Base, ours, theirs.** In a merge: the version both copies started from, the copy open
+here, the copy received.
+
+**Project.** A document written directly in Typst (`.typ`), edited as source only.
+
 **Corpus, case.** The tests kept as data files; one of them.
