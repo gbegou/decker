@@ -3,7 +3,7 @@
 //!
 //! A macro is a name, a number of parameters and a body of tokens in which `#1`, `#2`, …
 //! stand for the arguments. Where the macro is used, the expansion (see
-//! [`expand`](crate::expand)) replaces the use by the body with the arguments put in.
+//! [`expand`](crate::expand())) replaces the use by the body with the arguments put in.
 //!
 //! ```text
 //! \newcommand{\norm}[1]{\lVert #1 \rVert}      defines: norm, 1 parameter

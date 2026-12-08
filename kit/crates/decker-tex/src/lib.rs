@@ -49,7 +49,7 @@
 //! 1. `problem`: [`Span`], a place in the source, and [`Problem`], what went wrong there.
 //! 2. `token`: the tokenizer, [`tokenize`], and what catcodes are.
 //! 3. `macros`: the [`MacroTable`] of definitions.
-//! 4. `expand`: macro [`expand`]sion, and why it is bounded ([`Limits`]); `define` reads
+//! 4. `expand`: macro [`expand()`]sion, and why it is bounded ([`Limits`]); `define` reads
 //!    the definitions during it.
 //! 5. `signatures`: how many arguments each command takes, as data ([`Signatures`]).
 //! 6. `tree`: the [`Node`]s of the tree and their accessors.

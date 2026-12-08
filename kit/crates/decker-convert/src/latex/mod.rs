@@ -18,7 +18,7 @@
 //! (the class, the packages, the title), and this file, which puts them together.
 //!
 //! What LaTeX cannot be told is not dropped silently: each such place is a
-//! [`Diagnostic`] in what [`write`] gives.
+//! [`Diagnostic`] in what [`write()`] gives.
 //!
 //! Tracked changes are written as if they were all accepted.
 
@@ -111,7 +111,7 @@ pub fn write(document: &Document, notations: Option<&NotationSet>) -> Written {
 
 /// Writes `document` as LaTeX in the folder `to`, with its notations, its bibliography
 /// and its pictures, which are copied from `from`, the folder of the document. Gives
-/// what [`write`] gives, and the names of the files written, the main one first.
+/// what [`write()`] gives, and the names of the files written, the main one first.
 ///
 /// # Errors
 ///
