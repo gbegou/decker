@@ -209,8 +209,10 @@ named structures, the same text, tables and figures as documents, operations wit
   Typst can read it; an exported Typst project carries it along.
 - A block Typst refuses is **set aside**: it is shown as a box with the error and the
   rest of the document is still typeset.
-- The source of each block is **cached** by the block's hash; a keystroke regenerates one
-  block and lets Typst's incremental compilation do the rest.
+- The whole source is written again at each change and Typst's incremental compilation
+  does the rest. (Caching the source of each block was planned; measured, writing the
+  source of a 19-page document takes 2 ms of the 60 a keystroke costs, so it is not
+  done.)
 - Caret geometry keeps today's method (Typst's own spans), behind a tested interface.
 - All use of Typst's internals stays in this crate, each behind a function documented with
   the Typst version it was written for, so an upgrade is a list of places to visit.

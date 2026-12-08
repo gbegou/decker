@@ -155,6 +155,10 @@ impl Engine {
         let main = Source::new(FileId::new(None, VirtualPath::new(MAIN)), source.to_string());
         let world = DeckerWorld { engine: self, main: main.clone(), files, modules };
         let result = typst::compile::<PagedDocument>(&world);
+        // Typst remembers what it worked out, which is why the run after a keystroke is
+        // much quicker than the first. Without this line it would remember for ever:
+        // what has not served for this many runs is forgotten.
+        comemo::evict(RUNS_REMEMBERED);
         let diagnostics = |found: &[SourceDiagnostic]| found.iter().map(|one| diagnostic(one, &main)).collect();
         match result.output {
             Ok(document) => Ok(Compiled { document, source: main.clone(), warnings: diagnostics(&result.warnings) }),
@@ -162,6 +166,11 @@ impl Engine {
         }
     }
 }
+
+/// How many runs Typst keeps a result it has not used again. Several documents open at
+/// once share the memory, and each of their runs counts: the number leaves room for a
+/// few of them.
+const RUNS_REMEMBERED: usize = 30;
 
 /// A diagnostic of Typst as decker gives it.
 fn diagnostic(found: &SourceDiagnostic, main: &Source) -> Diagnostic {

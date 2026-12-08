@@ -13,6 +13,9 @@ thiserror = "2"
 typst = "0.14"
 typst-pdf = "0.14"
 typst-svg = "0.14"
+# Where Typst remembers what it worked out, from one run to the next: used to make it
+# forget what has not served for a while.
+comemo = "0.5"
 # The fonts decker comes with.
 typst-assets = { version = "0.14", features = ["fonts"] }
 # The two libraries Typst reads a bibliography with: used to find what it would refuse.

@@ -15,7 +15,7 @@ use std::collections::HashMap;
 
 use decker_doc::BlockId;
 use typst::layout::{Abs, Frame, FrameItem, Point, Transform};
-use typst::syntax::{Source, Span};
+use typst::syntax::{LinkedNode, Source, Span};
 
 use super::{BlockGeometry, Spot, TextGeometry};
 use crate::engine::Compiled;
@@ -45,9 +45,12 @@ struct Reader<'a> {
     boxes: Vec<Vec<Spot>>,
     /// The rank in `written.blocks` of each block.
     by_id: HashMap<BlockId, usize>,
-    /// The last span looked up and where it starts in the source: the glyphs of a word
-    /// share their span.
-    last: Option<(Span, Option<usize>)>,
+    /// For each block of `written.blocks`, the rank of the block it is directly inside
+    /// (a paragraph in a theorem), if any.
+    outer: Vec<Option<usize>>,
+    /// Where each node of the source starts, by the number of its span, sorted: see
+    /// [`span_starts`].
+    starts: Vec<(u64, usize)>,
 }
 
 /// Reads the pages.
@@ -61,7 +64,8 @@ pub(super) fn read(compiled: &Compiled, written: &Written) -> (Vec<TextGeometry>
         anchors: vec![None; written.texts.len()],
         boxes: vec![Vec::new(); written.blocks.len()],
         by_id: written.blocks.iter().enumerate().map(|(rank, (_, id))| (*id, rank)).collect(),
-        last: None,
+        outer: outer_blocks(written),
+        starts: span_starts(&compiled.source),
     };
     for (page, sheet) in compiled.document.pages.iter().enumerate() {
         reader.frame(&sheet.frame, Transform::identity(), page);
@@ -96,8 +100,8 @@ impl Reader<'_> {
                 FrameItem::Group(group) => {
                     let inside = here.pre_concat(group.transform);
                     let size = Point::new(group.frame.width(), group.frame.height());
-                    let label = group.label.map(|label| label.resolve().to_string());
-                    match label.as_deref() {
+                    let label = group.label.map(|label| label.resolve());
+                    match label.as_ref().map(|label| label.as_str()) {
                         Some(COPY_LABEL) => continue,
                         Some(label) => self.labelled(label, spot(page, inside, Point::zero(), size)),
                         None => {}
@@ -149,15 +153,10 @@ impl Reader<'_> {
 
     /// Where the node of a span starts in the source; `None` for a span of another file
     /// or of nothing.
-    fn start(&mut self, span: Span) -> Option<usize> {
-        if let Some((last, start)) = self.last {
-            if last == span {
-                return start;
-            }
-        }
-        let start = self.source.range(span).map(|range| range.start);
-        self.last = Some((span, start));
-        start
+    fn start(&self, span: Span) -> Option<usize> {
+        let number = span.into_raw().get();
+        let found = self.starts.binary_search_by_key(&number, |(number, _)| *number).ok()?;
+        Some(self.starts[found].1)
     }
 
     /// Something drawn from a span: it widens the boxes of the blocks it is in.
@@ -169,18 +168,17 @@ impl Reader<'_> {
 
     /// Widens the boxes of the blocks whose source holds a place of the source.
     fn in_blocks_at(&mut self, at: usize, found: Spot) {
-        // The blocks are in the order they start; those that hold `at` are among the
-        // ones that start before it. A block inside another is after it, so going
-        // backwards meets the innermost first, and stops at the first block that is not
-        // inside another.
+        // The blocks are in the order they start, and two blocks are either apart or
+        // one inside the other. So the last block that starts before `at` either holds
+        // it, or one of the blocks around that block does. This is done for every
+        // glyph: it must not look at every block.
         let before = self.written.blocks.partition_point(|(range, _)| range.start <= at);
-        for rank in (0..before).rev() {
-            let range = &self.written.blocks[rank].0;
-            if range.contains(&at) {
-                extend(&mut self.boxes[rank], found);
-            } else if !self.written.blocks[..rank].iter().any(|(outer, _)| outer.contains(&range.start)) {
-                break;
+        let mut rank = before.checked_sub(1);
+        while let Some(inner) = rank {
+            if self.written.blocks[inner].0.contains(&at) {
+                extend(&mut self.boxes[inner], found);
             }
+            rank = self.outer[inner];
         }
     }
 
@@ -235,6 +233,43 @@ impl Reader<'_> {
             }
         }
     }
+}
+
+/// Where each node of the source starts, by the number of its span, sorted by number.
+///
+/// Typst can find the node of a span itself (`Source::range`), but it walks the tree
+/// from the top each time, and this is asked for every word of the document. Walking
+/// the tree once and searching a sorted list is what keeps reading the pages fast.
+///
+/// *Typst 0.14: a span is a number (`Span::into_raw`) that holds its file and its rank
+/// in the file; two nodes of the main source never share one.*
+fn span_starts(source: &Source) -> Vec<(u64, usize)> {
+    let mut starts = Vec::new();
+    // The nodes still to visit. A list used as a stack, in the place of a function
+    // that calls itself: the tree can be deep.
+    let mut waiting = vec![LinkedNode::new(source.root())];
+    while let Some(node) = waiting.pop() {
+        starts.push((node.span().into_raw().get(), node.offset()));
+        waiting.extend(node.children());
+    }
+    starts.sort_unstable();
+    starts
+}
+
+/// For each block, the rank of the block it is directly inside, if any.
+fn outer_blocks(written: &Written) -> Vec<Option<usize>> {
+    // The blocks that are still open at the block being looked at, outermost first.
+    let mut open: Vec<usize> = Vec::new();
+    let mut outer = Vec::with_capacity(written.blocks.len());
+    for (rank, (range, _)) in written.blocks.iter().enumerate() {
+        // Blocks that ended before this one starts are closed.
+        while open.last().is_some_and(|last| written.blocks[*last].0.end <= range.start) {
+            open.pop();
+        }
+        outer.push(open.last().copied());
+        open.push(rank);
+    }
+    outer
 }
 
 /// Widens the box a block has on the page of a spot, or gives it one there.
