@@ -17,6 +17,7 @@ mod count;
 mod folder;
 mod history;
 mod open;
+mod project;
 mod view;
 mod worker;
 
@@ -27,5 +28,6 @@ pub use count::{count, count_block, Counts};
 pub use folder::{Folder, FolderError, DOCUMENT_FILE};
 pub use history::{History, Stepped};
 pub use open::{Delta, Done, Input, Key, OpenDocument, Outside, Selection, Shown, SourceError};
+pub use project::{OpenProject, ProjectRequest, ProjectSession};
 pub use view::{PageView, View};
 pub use worker::{Event, Request, Session};

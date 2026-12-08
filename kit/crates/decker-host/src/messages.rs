@@ -23,7 +23,8 @@ pub struct SessionId(pub u32);
 #[serde(tag = "type", content = "value")]
 pub enum Call {
     /// Open the document at a path (its folder, or its file). Answered by
-    /// [`Reply::Opened`]; its pages follow as pushes.
+    /// [`Reply::Opened`]; its pages follow as pushes. A path that ends in `.typ` opens
+    /// a Typst project, as source only.
     Open {
         /// The path.
         path: String,
@@ -272,6 +273,9 @@ pub enum Reply {
         /// Whether the last run left unsaved work: the person is asked whether to
         /// take it, and [`Call::Recover`] says which.
         recovery: bool,
+        /// Whether what was opened is a Typst project: it is edited as source only,
+        /// and few calls mean something for it (see `project.rs`).
+        source_only: bool,
     },
     /// The headings of the document, in order.
     Outline(Vec<OutlineEntry>),

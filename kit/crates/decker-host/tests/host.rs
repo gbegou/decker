@@ -45,7 +45,7 @@ fn a_window_opens_a_document_types_in_it_and_saves_all_in_json() {
     let place = folder("# Waves\n\nDeep water.\n");
     let (host, received) = host();
     let opened = call(&host, json!({"type": "Open", "value": {"path": place.path(), "author": "Ana"}}));
-    assert_eq!(opened, json!({"type": "Opened", "value": {"session": 1, "recovery": false}}));
+    assert_eq!(opened, json!({"type": "Opened", "value": {"session": 1, "recovery": false, "source_only": false}}));
     let delta = next(&received, "Delta");
     assert_eq!((delta["page_count"].as_u64(), delta["pages"][0]["index"].as_u64()), (Some(1), Some(0)));
     // What is shown of the selection follows every delta: nothing is selected yet.
@@ -208,4 +208,33 @@ fn two_people_revise_one_document_and_their_work_is_merged() {
     assert_eq!(receive(2, "Ben")["value"]["from"], "Ana");
     call(&host, json!({"type": "Run", "value": {"session": 2, "command": accept, "before": null}}));
     assert_eq!(source(2), both);
+}
+
+#[test]
+fn a_typst_project_is_opened_as_source_typeset_and_saved() {
+    let place = tempfile::tempdir().expect("a folder to write in");
+    let file = place.path().join("main.typ");
+    std::fs::write(&file, "= Waves\n").expect("written");
+    let (host, received) = host();
+    let opened = call(&host, json!({"type": "Open", "value": {"path": file, "author": "Ana"}}));
+    assert_eq!(opened["value"]["source_only"], true);
+    assert_eq!(next(&received, "Delta")["page_count"], 1);
+    assert_eq!(call(&host, json!({"type": "Source", "value": {"session": 1}}))["value"], "= Waves\n");
+
+    let typed = json!({"type": "SetSource", "value": {"session": 1, "text": "= Waves\n\n#nothing()\n"}});
+    assert_eq!(call(&host, typed), json!({"type": "Done"}));
+    let delta = next(&received, "Delta");
+    assert_eq!(delta["diagnostics"][0]["place"]["value"]["line"], 3);
+    call(&host, json!({"type": "Save", "value": {"session": 1}}));
+    next(&received, "Saved");
+    assert_eq!(std::fs::read_to_string(&file).expect("read"), "= Waves\n\n#nothing()\n");
+
+    let pdf = place.path().join("out.pdf");
+    assert_eq!(
+        call(&host, json!({"type": "ExportPdf", "value": {"session": 1, "path": pdf}})),
+        json!({"type": "Done"})
+    );
+    // A call that means nothing for a project says that no document has this number.
+    assert_eq!(call(&host, json!({"type": "Outline", "value": {"session": 1}}))["type"], "Failed");
+    assert_eq!(call(&host, json!({"type": "Close", "value": {"session": 1}})), json!({"type": "Done"}));
 }

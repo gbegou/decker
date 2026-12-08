@@ -63,6 +63,8 @@
           if (update.docChanged && !filling) {
             clearTimeout(waiting);
             waiting = setTimeout(send, PAUSE);
+            // Known at once, so that "Save" is offered before the text is sent.
+            document.modified = true;
           }
           // The keyboard left: what was typed is sent, and the text is read again.
           if (update.focusChanged && !update.view.hasFocus) {
@@ -73,9 +75,12 @@
       ],
     });
     void fill();
+    // A save asked while the text waits for a pause takes the text as it is.
+    document.holdsUnsent(send);
   });
 
   onDestroy(() => {
+    document.holdsUnsent(null);
     send();
     view?.destroy();
   });

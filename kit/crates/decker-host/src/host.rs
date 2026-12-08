@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use decker_doc::{BlockKind, Part};
-use decker_session::{after_at, in_formula, Folder, Request, Session};
+use decker_session::{after_at, in_formula, Folder, ProjectSession, Request, Session};
 use decker_typeset::Engine;
 
 use crate::messages::{Call, OutlineEntry, Push, Reply, SessionId};
@@ -26,7 +26,7 @@ struct Opened {
 
 /// Where pushes go: a function the app gives. `Arc<dyn Fn…>` is a function, whichever
 /// it is, that several threads may hold and call (every session has its thread).
-type Pusher = Arc<dyn Fn(Push) + Send + Sync>;
+pub(crate) type Pusher = Arc<dyn Fn(Push) + Send + Sync>;
 
 /// A question about an open document: a function that reads it and gives the reply.
 type Question = Box<dyn FnOnce(&decker_session::OpenDocument) -> Reply + Send>;
@@ -34,12 +34,15 @@ type Question = Box<dyn FnOnce(&decker_session::OpenDocument) -> Reply + Send>;
 /// The sessions of an app.
 pub struct Host {
     /// The typesetter, shared by the sessions: the fonts are loaded once.
-    engine: Arc<Engine>,
+    pub(crate) engine: Arc<Engine>,
     /// Where pushes go.
-    pusher: Pusher,
+    pub(crate) pusher: Pusher,
     /// The open sessions. A `Mutex` lets one thread at a time use the list: calls may
     /// come from several windows at once.
     sessions: Mutex<HashMap<SessionId, Opened>>,
+    /// The open Typst projects (see `project.rs`). They share the numbers of the
+    /// sessions: a number names one or the other.
+    projects: Mutex<HashMap<SessionId, ProjectSession>>,
     /// The number the next session gets. "Atomic" means it can be raised from several
     /// threads without a lock.
     next: AtomicU32,
@@ -53,13 +56,20 @@ impl Host {
             engine: Arc::new(Engine::new()),
             pusher: Arc::new(pusher),
             sessions: Mutex::new(HashMap::new()),
+            projects: Mutex::new(HashMap::new()),
             next: AtomicU32::new(1),
         }
     }
 
     /// Answers a call.
     pub fn call(&self, call: Call) -> Reply {
+        // A call about a Typst project is answered there; the others come back.
+        let call = match self.project_call(call) {
+            Ok(reply) => return reply,
+            Err(call) => call,
+        };
         match call {
+            Call::Open { path, .. } if crate::project::is_project(&path) => self.open_project(&path),
             Call::Open { path, author } => self.open(&path, &author),
             Call::Close { session } => {
                 // Taken out of the list first, so that the lock is not held while the
@@ -113,9 +123,19 @@ impl Host {
         self.sessions.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
+    /// The list of open Typst projects, locked for the caller.
+    pub(crate) fn projects(&self) -> MutexGuard<'_, HashMap<SessionId, ProjectSession>> {
+        self.projects.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// The number of a new session.
+    pub(crate) fn next_id(&self) -> SessionId {
+        SessionId(self.next.fetch_add(1, Ordering::Relaxed))
+    }
+
     /// Opens a document.
     fn open(&self, path: &str, author: &str) -> Reply {
-        let id = SessionId(self.next.fetch_add(1, Ordering::Relaxed));
+        let id = self.next_id();
         // The session gets its own copy of the pointer to the pusher, and adds its
         // number to what it says.
         let pusher = Arc::clone(&self.pusher);
@@ -124,7 +144,7 @@ impl Host {
             Ok((session, recovery)) => {
                 let found = recovery.is_some();
                 self.sessions().insert(id, Opened { session, recovery });
-                Reply::Opened { session: id, recovery: found }
+                Reply::Opened { session: id, recovery: found, source_only: false }
             }
             Err(error) => Reply::Failed(error.to_string()),
         }

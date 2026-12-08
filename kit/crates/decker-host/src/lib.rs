@@ -17,6 +17,7 @@
 
 mod host;
 mod messages;
+mod project;
 mod sharing;
 mod versions;
 pub mod wire;

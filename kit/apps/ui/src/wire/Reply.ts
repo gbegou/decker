@@ -22,7 +22,12 @@ session: SessionId,
  * Whether the last run left unsaved work: the person is asked whether to
  * take it, and [`Call::Recover`] says which.
  */
-recovery: boolean, } } | { "type": "Outline", "value": Array<OutlineEntry> } | { "type": "Block", "value": Block | null } | { "type": "Whole", "value": { 
+recovery: boolean, 
+/**
+ * Whether what was opened is a Typst project: it is edited as source only,
+ * and few calls mean something for it (see `project.rs`).
+ */
+source_only: boolean, } } | { "type": "Outline", "value": Array<OutlineEntry> } | { "type": "Block", "value": Block | null } | { "type": "Whole", "value": { 
 /**
  * The title block.
  */

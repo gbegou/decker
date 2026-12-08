@@ -675,3 +675,30 @@ test("two people share a document: one joins, edits and sends, the other receive
   await ana.page.close();
   await ben.page.close();
 });
+
+test("a Typst project opens as source beside its pages, says where Typst stops, and is saved", async () => {
+  const { page, folder } = await rig.open(TEXT, { "main.typ": "= Waves\n\nDeep water.\n" });
+  const file = join(folder, "main.typ");
+  await page.goto(page.url().replace(/&open=[^&]*/, `&open=${encodeURIComponent(file)}`));
+  await page.waitForSelector(".sheet img");
+  // The source is there without asking; the menus of a document are not.
+  const source = page.getByRole("textbox", { name: "Source of the document" });
+  await source.getByText("Deep water.").waitFor();
+  assert.equal(await page.getByRole("menuitem", { name: "Review", exact: true }).count(), 0);
+
+  // A mistake is typed at the end: Typst's words show, with the line.
+  await source.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type("#nothing()");
+  const remarks = page.getByRole("region", { name: "Remarks" });
+  await remarks.getByText("unknown variable: nothing").waitFor();
+
+  // Mended, and saved with the keyboard still in the source.
+  for (let count = 0; count < "#nothing()".length; count += 1) await page.keyboard.press("Backspace");
+  await page.keyboard.type("Shallow too.");
+  await until(async () => (await status(page, "saved")) === "Not saved", "the change to be shown");
+  await page.keyboard.press("Control+s");
+  await until(async () => (await status(page, "saved")) === "Saved", "the project to be saved");
+  assert.equal(await readFile(file, "utf8"), "= Waves\n\nDeep water.\nShallow too.");
+  await page.close();
+});

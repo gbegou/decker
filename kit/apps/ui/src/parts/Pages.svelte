@@ -25,8 +25,10 @@
     document: OpenDocument;
     /** 1 shows the pages at the size they print. */
     zoom: number;
+    /** Whether the pages are only looked at: clicks and keys change nothing. */
+    readonly?: boolean;
   }
-  let { document, zoom }: Props = $props();
+  let { document, zoom, readonly = false }: Props = $props();
 
   const mac = onMac();
   const images = new PageImages();
@@ -105,7 +107,7 @@
   }
 
   function pressed(event: MouseEvent, page: number): void {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || readonly) return;
     // The browser must not move the keyboard away from the hidden field, nor start
     // selecting the picture of the page.
     event.preventDefault();
@@ -130,7 +132,7 @@
   }
 
   function keyDown(event: KeyboardEvent): void {
-    if (composing) return;
+    if (composing || readonly) return;
     if (completionKey(event)) {
       event.preventDefault();
       return;
@@ -147,7 +149,7 @@
 
   /** Sends what was typed into the hidden field, and empties it. */
   function typed(): void {
-    if (composing || !field || field.value === "") return;
+    if (composing || readonly || !field || field.value === "") return;
     pending = afterTyping(pending, field.value);
     document.input({ type: "Type", value: field.value });
     field.value = "";

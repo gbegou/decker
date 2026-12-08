@@ -30,7 +30,12 @@ export class TauriBackend implements Backend {
 
   async chooseDocument(): Promise<string | null> {
     // A document is a folder with a `document.md` in it: the person picks that file.
-    return open({ multiple: false, filters: [{ name: "decker document", extensions: ["md"] }] });
+    // The main file of a Typst project (`.typ`) opens as source only.
+    const filters = [
+      { name: "decker document", extensions: ["md"] },
+      { name: "Typst project", extensions: ["typ"] },
+    ];
+    return open({ multiple: false, filters });
   }
 
   copy(text: string): Promise<void> {

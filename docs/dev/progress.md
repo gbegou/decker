@@ -257,7 +257,7 @@ Left in this stage:
 - Spell checking.
 - Clipboard: pictures, and rich text from other programs (HTML).
 
-## Stage 6: versions and working with others (in progress)
+## Stage 6: versions and working with others (done, with the leftovers listed)
 
 Done:
 
@@ -289,6 +289,11 @@ Done:
 - A place that asks who is there: the window asks for a user name and an access
   token, kept in memory while the app runs; the keys git keeps on the computer are
   tried first.
+- Typst projects (`decker-session/src/project.rs`, `decker-host/src/project.rs`): a
+  path that ends in `.typ` opens as source only. The window shows the source beside
+  read-only pages, Typst's errors with their line in the remarks, saves, exports PDF.
+- Saving while the keyboard is in the source editor first sends what was typed
+  (`OpenDocument.flush` in the front end).
 - *Milestone reached:* two people revise one document and their work is merged in
   Write (`decker-host/tests/host.rs`, and a browser test with two windows).
 
@@ -303,4 +308,8 @@ To do:
   that window wait meanwhile.
 - ssh addresses (`git@host:…`) are not supported: HTTPS or a folder.
 - An e-mail address in the settings, for signing versions that are shared.
-- Typst projects as documents (source only).
+- Typst projects: versions and sharing (the host's calls take a decker document),
+  completion and colouring for Typst in the editor, a recovery copy, a watch on
+  changes made by other programs, packages (`@preview/…`), a main file below the top
+  of its folder, and *Import* into a decker document from the window. The command
+  palette still lists the commands of a document.

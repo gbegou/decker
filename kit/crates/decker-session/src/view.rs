@@ -102,7 +102,7 @@ impl View {
 }
 
 /// One page of compiled pages, drawn.
-fn page(compiled: &Compiled, index: usize) -> Option<PageView> {
+pub(crate) fn page(compiled: &Compiled, index: usize) -> Option<PageView> {
     let (width, height) = compiled.page_size(index)?;
     Some(PageView { index, width, height, label: compiled.page_label(index), svg: compiled.svg(index)? })
 }

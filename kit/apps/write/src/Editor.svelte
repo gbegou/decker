@@ -87,8 +87,14 @@
   // svelte-ignore state_referenced_locally
   const commands = commandsOf(document, view);
 
+  /** The menus of a Typst project: it is edited as source, so most commands are not for it. */
+  const projectMenus: Menu[] = [
+    { title: "menu.file", items: ["newDocument", "open", "save", "|", "exportPdf", "|", "settings"] },
+    { title: "menu.view", items: ["toggleRemarks", "|", "zoomIn", "zoomOut", "zoomReset"] },
+  ];
+
   /** The menu bar: every command is in one of these. */
-  const menus: Menu[] = [
+  const documentMenus: Menu[] = [
     { title: "menu.file", items: ["newDocument", "open", "save", "toggleVersions", "|", "exportPdf", "|", "settings"] },
     { title: "menu.edit", items: ["undo", "redo", "|", "cut", "copy", "paste", "pasteSource", "|", "find", "selectAll", "|", "palette"] },
     { title: "menu.format", items: ["bold", "italic", "underline", "strike", "code", "|", "clearStyle"] },
@@ -107,6 +113,10 @@
       ],
     },
   ];
+
+  // The editor is made anew for another document: what kind it is does not change.
+  // svelte-ignore state_referenced_locally
+  const menus = document.sourceOnly ? projectMenus : documentMenus;
 
   /** The formula a new one starts as: something to see on the page and to type over. */
   const FORMULA: InlineKind = { type: "Math", value: { source: "x" } };
@@ -172,6 +182,8 @@
   // What there is to review is asked again after every change of the document.
   $effect(() => {
     void document.revision;
+    // A Typst project has no tracked changes.
+    if (document.sourceOnly) return;
     void document.review().then((found) => {
       review = found;
       view.tracking = found?.tracking ?? false;
@@ -194,18 +206,24 @@
 
 <div class="editor">
   <Menus {commands} {menus} onclose={() => pages?.focus()} />
-  <div class="bar">
-    <Toolbar {commands} items={["undo", "redo", "|"]} signs={{ undo: "↶", redo: "↷" }} />
-    <ShapePicker {document} onwent={() => pages?.focus()} />
-    <Toolbar
-      {commands}
-      items={[
-        "|", "bold", "italic", "underline", "strike", "code", "|",
-        "insertFormula", "insertEquation", "|", "zoomOut", "zoomIn",
-      ]}
-      signs={{ bold: "B", italic: "I", underline: "U", strike: "S", code: "‹›", zoomOut: "−", zoomIn: "+" }}
-    />
-  </div>
+  {#if document.sourceOnly}
+    <div class="bar">
+      <Toolbar {commands} items={["zoomOut", "zoomIn"]} signs={{ zoomOut: "−", zoomIn: "+" }} />
+    </div>
+  {:else}
+    <div class="bar">
+      <Toolbar {commands} items={["undo", "redo", "|"]} signs={{ undo: "↶", redo: "↷" }} />
+      <ShapePicker {document} onwent={() => pages?.focus()} />
+      <Toolbar
+        {commands}
+        items={[
+          "|", "bold", "italic", "underline", "strike", "code", "|",
+          "insertFormula", "insertEquation", "|", "zoomOut", "zoomIn",
+        ]}
+        signs={{ bold: "B", italic: "I", underline: "U", strike: "S", code: "‹›", zoomOut: "−", zoomIn: "+" }}
+      />
+    </div>
+  {/if}
 
   {#if view.find}
     <FindBar
@@ -238,14 +256,19 @@
   {/if}
 
   <div class="middle">
-    {#if view.outline}
+    {#if view.outline && !document.sourceOnly}
       <aside><Outline {document} onwent={() => pages?.focus()} /></aside>
     {/if}
-    {#if view.source}
+    {#if view.source || document.sourceOnly}
       <section class="source"><Source {document} /></section>
     {/if}
-    <main><Pages bind:this={pages} {document} zoom={view.zoom} /></main>
-    {#if view.inspector || view.remarks || view.review || view.whole || view.versions}
+    <main><Pages bind:this={pages} {document} zoom={view.zoom} readonly={document.sourceOnly} /></main>
+    {#if document.sourceOnly}
+      <!-- A Typst project has no panels but what Typst says about it. -->
+      {#if view.remarks}
+        <aside class="right"><div class="half"><Remarks {document} /></div></aside>
+      {/if}
+    {:else if view.inspector || view.remarks || view.review || view.whole || view.versions}
       <aside class="right">
         {#if view.inspector}
           <div class="half"><Inspector bind:this={inspector} {document} onwent={() => pages?.focus()} /></div>

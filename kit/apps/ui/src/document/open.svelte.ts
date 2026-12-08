@@ -66,8 +66,16 @@ export class OpenDocument {
   /** What happened to the file outside decker, until the person has seen it. */
   outside = $state<Outside>("Nothing");
 
+  /**
+   * Whether this is a Typst project: it is edited as source only, the pages are
+   * there to look at.
+   */
+  sourceOnly = false;
   /** The name of the person: it signs tracked changes, comments and versions. */
   author = "";
+
+  /** Sends what a pane holds back, when one does: see `holdsUnsent`. */
+  private unsent: (() => void) | null = null;
 
   /** Stops listening to the pushes. */
   private stop: () => void = () => {};
@@ -96,6 +104,7 @@ export class OpenDocument {
     }
     const open = new OpenDocument(backend, reply.value.session, path);
     open.recovery = reply.value.recovery;
+    open.sourceOnly = reply.value.source_only;
     open.author = author;
     const hear = (push: Push) => {
       if (push.session === open.session) open.receive(push.event);
@@ -149,7 +158,24 @@ export class OpenDocument {
   }
 
   save(): void {
+    this.flush();
     this.ask({ type: "Save", value: { session: this.session } });
+  }
+
+  /**
+   * Says how to send what a pane holds back: the source editor waits for a pause in
+   * the typing before it sends its text. `null` when the pane goes away.
+   */
+  holdsUnsent(send: (() => void) | null): void {
+    this.unsent = send;
+  }
+
+  /**
+   * Has what was typed and not sent yet sent now: before anything that reads the
+   * document as the person sees it (saving, a version).
+   */
+  flush(): void {
+    this.unsent?.();
   }
 
   /** Reads the document again from its file, dropping what was not saved. */
@@ -254,6 +280,7 @@ export class OpenDocument {
    * version was made (nothing changed since the last one).
    */
   async saveVersion(note: string): Promise<VersionList> {
+    this.flush();
     const signer = { name: this.author, email: "" };
     const reply = await this.backend.call({ type: "SaveVersion", value: { session: this.session, note, signer } });
     if (reply.type === "Versions") return reply.value;
@@ -265,6 +292,7 @@ export class OpenDocument {
    * version first, so nothing is lost. Gives the new list.
    */
   async restoreVersion(version: VersionId): Promise<VersionList> {
+    this.flush();
     const signer = { name: this.author, email: "" };
     const value = { session: this.session, version, signer };
     const reply = await this.backend.call({ type: "RestoreVersion", value });
@@ -295,6 +323,7 @@ export class OpenDocument {
    * asks who is there.
    */
   async sendVersions(key: Access): Promise<VersionList | "NeedsKey"> {
+    this.flush();
     const signer = { name: this.author, email: "" };
     const reply = await this.backend.call({ type: "Send", value: { session: this.session, key, signer } });
     if (reply.type === "Versions") return reply.value;
@@ -307,6 +336,7 @@ export class OpenDocument {
    * their name. Gives "NeedsKey" when the shared place asks who is there.
    */
   async receiveChanges(key: Access): Promise<Received | "NeedsKey"> {
+    this.flush();
     const signer = { name: this.author, email: "" };
     const reply = await this.backend.call({ type: "Receive", value: { session: this.session, key, signer } });
     if (reply.type === "Received") return reply.value;
