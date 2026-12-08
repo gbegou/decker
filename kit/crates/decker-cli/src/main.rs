@@ -42,7 +42,7 @@ struct Arguments {
 enum Command {
     /// Typesets a document to PDF.
     Typeset(typeset::Arguments),
-    /// Writes a document in another format: LaTeX, pandoc Markdown, a Typst project.
+    /// Writes a document in another format: LaTeX, Word, pandoc Markdown, a Typst project.
     Export(export::Arguments),
     /// Reads a LaTeX document as a decker document, in a new folder.
     Import(import::Arguments),

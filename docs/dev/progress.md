@@ -361,12 +361,21 @@ Left for later in what is done:
   Formulas are not converted yet (their LaTeX stands in). At the terminal:
   `decker import paper/main.tex`, which reads the `\input` files too; not in Write yet.
 
+- `decker-convert::docx`: a document written as a Word file. Tracked changes and
+  comments are Word's own; formulas are Word's math; numbers and cross-references
+  are fields (`docx/numbers.rs` works the numbers out); citations are printed in a
+  plain author–year or numeric form. A test opens the file with LibreOffice when it
+  is installed. In Write (File, "Export as a Word file…") and at the terminal
+  (`decker export report --to word`). Not done: CSL citation styles, SVG and PDF
+  pictures (a placeholder and a diagnostic), Zotero fields.
+- `decker-convert::math::from_latex`: LaTeX math to Typst math, a transformation of
+  the `decker-tex` tree; the importer uses it. The 52 arXiv papers of the test set
+  are all imported, and 49 of the imported documents typeset.
+
 To do, in this order:
 
-- Word out (being written).
-- LaTeX math to Typst math as a tree transformation on `decker-tex` (being written),
-  then in the importer; the importer checked on the arXiv set, with journals as
-  records; imports in Write and `decker import`.
+- The LaTeX importer: the works of a `.bbl` or of `thebibliography` (arXiv papers
+  seldom ship their `.bib`), labels on paragraphs, journals as records; in Write.
 - pandoc Markdown, Word and Typst in.
 - The other exports, and the imports, in `decker-cli`.
 - The comparison with the old converter on the arXiv set.

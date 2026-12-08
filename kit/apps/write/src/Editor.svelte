@@ -84,6 +84,7 @@
     exportPdf: () => void exportPdf(),
     exportTypst: () => void exportFolder("TypstProject", "typst"),
     exportLatex: () => void exportFolder("Latex", "latex"),
+    exportWord: () => void exportTo("Word", `${document.name}.docx`),
     exportPandoc: () => void exportFolder("Pandoc", "pandoc"),
   });
   // The editor is made anew for another document (see App.svelte), so the document
@@ -99,7 +100,7 @@
 
   /** The menu bar: every command is in one of these. */
   const documentMenus: Menu[] = [
-    { title: "menu.file", items: ["newDocument", "open", "save", "toggleVersions", "|", "exportPdf", "exportTypst", "exportLatex", "exportPandoc", "|", "settings"] },
+    { title: "menu.file", items: ["newDocument", "open", "save", "toggleVersions", "|", "exportPdf", "exportTypst", "exportLatex", "exportWord", "exportPandoc", "|", "settings"] },
     { title: "menu.edit", items: ["undo", "redo", "|", "cut", "copy", "paste", "pasteSource", "|", "find", "selectAll", "|", "palette"] },
     { title: "menu.format", items: ["bold", "italic", "underline", "strike", "code", "|", "clearStyle"] },
     { title: "menu.insert", items: ["insertFormula", "insertEquation", "insertNote", "|", "insertFigure", "insertTable", "insertCode"] },
@@ -183,7 +184,12 @@
 
   /** Exports in a format made of several files: what is asked for is a folder. */
   async function exportFolder(format: ExportFormat, suffix: string): Promise<void> {
-    const path = await backend.chooseTarget(`${document.name}-${suffix}`);
+    await exportTo(format, `${document.name}-${suffix}`);
+  }
+
+  /** Asks where to write, under a proposed name, and exports there. */
+  async function exportTo(format: ExportFormat, name: string): Promise<void> {
+    const path = await backend.chooseTarget(name);
     if (!path) return;
     try {
       const remarks = await document.exportAs(format, path);

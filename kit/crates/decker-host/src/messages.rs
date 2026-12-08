@@ -269,6 +269,8 @@ pub enum ExportFormat {
     /// pandoc Markdown: a folder with `main.md`, the bibliography and the pictures,
     /// for pandoc to turn into what it writes (Word, HTML, EPUB…).
     Pandoc,
+    /// A Word file (`.docx`), with the tracked changes and the comments as Word's own.
+    Word,
 }
 
 /// One heading of an outline.

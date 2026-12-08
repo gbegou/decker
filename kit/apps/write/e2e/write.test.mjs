@@ -725,6 +725,17 @@ test("the document is exported as pandoc Markdown", async () => {
   await page.close();
 });
 
+test("the document is exported as a Word file", async () => {
+  const { page } = await rig.open(TEXT);
+  const target = join(await mkdtemp(join(tmpdir(), "decker-export-")), "paper.docx");
+  page.once("dialog", (dialog) => dialog.accept(target));
+  await menu(page, "File", "exportWord");
+  await page.getByText("Exported to").waitFor();
+  // A Word file is a zip: it starts with the letters PK.
+  assert.equal((await readFile(target)).subarray(0, 2).toString(), "PK");
+  await page.close();
+});
+
 test("an export says what it could not write", async () => {
   const { page } = await rig.open("A formula $nope(1)$ that LaTeX is not told.\n");
   const target = join(await mkdtemp(join(tmpdir(), "decker-export-")), "paper-latex");
