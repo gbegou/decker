@@ -45,20 +45,9 @@ const DOCUMENT_FILE: &str = "document.md";
 /// reads itself would otherwise never end.
 const INPUT_DEPTH: usize = 20;
 
-/// A LaTeX document read as a decker document.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Imported {
-    /// The document.
-    pub document: Document,
-    /// The files the document names: its pictures and its bibliographies, as they are
-    /// written in the document (relative to its folder).
-    pub files: Vec<String>,
-    /// The files the import makes, with the text of each: the bibliography, when the
-    /// source lists its works itself and has no `.bib` file.
-    pub made: Vec<(String, String)>,
-    /// What was not understood, and what was done instead.
-    pub diagnostics: Vec<Diagnostic>,
-}
+// What the importers give is shared by all of them: `pub use` makes it reachable from
+// here too, as `from_latex::Imported`.
+pub use crate::Imported;
 
 /// What the functions of this module share while a document is read.
 struct Importer<'a> {

@@ -23,6 +23,8 @@ codex = "0.2"
 thiserror = "2"
 # Zip archives: a Word file is one. Only the deflate compression Word uses is built.
 zip = { version = "2", default-features = false, features = ["deflate"] }
+# Reads the YAML header of a pandoc Markdown file: small, written in Rust alone.
+yaml-rust = "0.4"
 
 [dev-dependencies]
 tempfile = "3"

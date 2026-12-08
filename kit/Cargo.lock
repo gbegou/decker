@@ -1023,6 +1023,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "typst-syntax",
+ "yaml-rust",
  "zip",
 ]
 

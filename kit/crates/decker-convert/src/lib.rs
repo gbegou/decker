@@ -11,6 +11,7 @@
 //! | [`latex`] | writes a document as LaTeX, with its bibliography and its pictures |
 //! | [`pandoc`] | writes a document as pandoc Markdown, with its bibliography and its pictures |
 //! | [`from_latex`] | reads a LaTeX document as a decker document |
+//! | [`from_pandoc`] | reads a pandoc Markdown file as a decker document |
 //! | [`docx`] | writes a document as a Word file, with tracked changes and comments |
 //! | [`math`] | writes a formula as LaTeX or as Word's math, and reads LaTeX math |
 //!
@@ -20,10 +21,27 @@
 pub mod docx;
 mod files;
 pub mod from_latex;
+pub mod from_pandoc;
 pub mod latex;
 pub mod math;
 pub mod pandoc;
 pub mod typst_project;
+
+/// A document read from another format, by one of the importers ([`from_latex`],
+/// [`from_pandoc`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Imported {
+    /// The document.
+    pub document: decker_doc::Document,
+    /// The files the document names: its pictures and its bibliographies, as they are
+    /// written in the document (relative to its folder).
+    pub files: Vec<String>,
+    /// The files the import makes, with the text of each: the bibliography, when a LaTeX
+    /// source lists its works itself and has no `.bib` file.
+    pub made: Vec<(String, String)>,
+    /// What was not understood, and what was done instead.
+    pub diagnostics: Vec<decker_doc::Diagnostic>,
+}
 
 /// Why a conversion could not be done.
 #[derive(Debug, thiserror::Error)]
