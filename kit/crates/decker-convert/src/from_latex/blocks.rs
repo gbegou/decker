@@ -155,13 +155,43 @@ impl Importer<'_> {
                 let message = "The works listed in the source itself (thebibliography) were not read: use a .bib file.";
                 self.remark("latex.thebibliography", node.span, message.to_string());
             }
-            // What only places what it holds is gone through.
+            _ => self.other_environment(environment, node, inside),
+        }
+    }
+
+    /// The environments that are not a block of decker by themselves.
+    fn other_environment(&mut self, environment: &Environment, node: &Node, inside: &mut Inside) {
+        match environment.name.trim_end_matches('*') {
+            // What only places or sizes what it holds is gone through.
             "center" | "flushleft" | "flushright" | "minipage" | "multicols" | "small" | "frontmatter"
-            | "titlepage" | "sloppypar" | "spacing" | "document" => self.blocks(&environment.body, *inside),
-            _ => {
-                let message =
-                    format!("The environment {} is not known: what it holds was read as text.", environment.name);
-                self.remark("latex.unknown-environment", node.span, message);
+            | "titlepage" | "sloppypar" | "spacing" | "document" | "tiny" | "footnotesize" | "large" | "Large"
+            | "LARGE" | "framed" | "subequations" | "widetext" | "landscape" => self.blocks(&environment.body, *inside),
+            "comment" | "CCSXML" => {}
+            "keywords" | "keyword" | "IEEEkeywords" => {
+                let words = self.text(&environment.body).to_plain();
+                let words = words.split([',', ';']).map(str::trim).filter(|word| !word.is_empty());
+                self.document.meta.keywords = words.map(str::to_string).collect();
+            }
+            "appendix" | "appendices" => {
+                self.appendix = true;
+                self.blocks(&environment.body, *inside);
+            }
+            "acknowledgments" | "acknowledgements" | "acks" => {
+                let heading = Heading { text: Text::plain("Acknowledgments"), numbered: false, ..Heading::default() };
+                self.add(BlockKind::Heading(heading), inside);
+                self.blocks(&environment.body, *inside);
+            }
+            // Pseudo-code is written with commands of its own: its source is kept as
+            // a listing, which is closer to it than words run together.
+            "algorithm" | "algorithmic" | "algorithm2e" => {
+                let source = node.span.slice(self.source).to_string();
+                self.verbatim(&source, "latex", inside);
+            }
+            name => {
+                if self.unknown_environments.insert(name.to_string()) {
+                    let message = format!("The environment {name} is not known: what it holds was read as text.");
+                    self.remark("latex.unknown-environment", node.span, message);
+                }
                 self.blocks(&environment.body, *inside);
             }
         }

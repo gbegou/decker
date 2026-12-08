@@ -32,7 +32,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use decker_doc::{BlockAttrs, BlockKind, Diagnostic, Document, Place};
-use decker_tex::{inline_inputs, Node, Reader, Span};
+use decker_tex::{inline_inputs, Node, NodeKind, Reader, Span};
 
 use crate::ConvertError;
 
@@ -72,6 +72,10 @@ struct Importer<'a> {
     appendix: bool,
     /// The pictures met.
     pictures: Vec<String>,
+    /// The file a picture is in, from the name the source gives it.
+    picture: &'a dyn Fn(&str) -> Option<String>,
+    /// The environments already reported as unknown.
+    unknown_environments: BTreeSet<String>,
     /// The commands already reported as unknown: each is said once.
     unknown: BTreeSet<String>,
     /// What was not understood.
@@ -97,7 +101,14 @@ struct Importer<'a> {
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 pub fn read(source: &str, file: &str) -> Imported {
-    let tree = Reader::new().read_document(source);
+    read_with(source, file, &|_| None)
+}
+
+/// Reads LaTeX source as [`read`] does. `picture` gives the file a picture is in from
+/// the name the source gives it (which may lack its extension), or `None` to keep the
+/// name as it is.
+fn read_with(source: &str, file: &str, picture: &dyn Fn(&str) -> Option<String>) -> Imported {
+    let tree = reader().read_document(source);
     let mut importer = Importer {
         source,
         file,
@@ -106,6 +117,8 @@ pub fn read(source: &str, file: &str) -> Imported {
         theorems: blocks::usual_theorems(),
         appendix: false,
         pictures: Vec::new(),
+        picture,
+        unknown_environments: BTreeSet::new(),
         unknown: BTreeSet::new(),
         diagnostics: Vec::new(),
     };
@@ -137,7 +150,7 @@ pub fn read(source: &str, file: &str) -> Imported {
 /// picture that is not there is not an error: it is a diagnostic.
 pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
     let io = |source| ConvertError::Io { path: from.display().to_string(), source };
-    let main = std::fs::read_to_string(from).map_err(io)?;
+    let main = decode(std::fs::read(from).map_err(io)?);
     let folder = from.parent().unwrap_or(Path::new("."));
     // LaTeX adds `.tex` to a name that has no extension.
     let input = |name: &str| {
@@ -147,7 +160,7 @@ pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
     };
     let inlined = inline_inputs(&main, &input, INPUT_DEPTH);
     let name = from.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-    let mut imported = read(&inlined.text, &name);
+    let mut imported = read_with(&inlined.text, &name, &|picture| picture_file(folder, picture));
     for problem in &inlined.problems {
         let place = Place::File { name: name.clone(), line: Some(problem.line(&inlined.text)) };
         imported.diagnostics.push(Diagnostic::warning(problem.kind.code(), place, problem.message.clone()));
@@ -185,9 +198,94 @@ impl Importer<'_> {
     }
 }
 
-/// The text of nodes without the spaces around it.
+/// A name written in the source (a file, a label, the key of a work, an address),
+/// without the spaces around it. The characters LaTeX reads as commands elsewhere
+/// (`_`, `^`, `&`) are part of such a name: `fig_one.pdf`.
 fn trimmed(nodes: &[Node]) -> String {
-    decker_tex::text_of(nodes).trim().to_string()
+    let mut out = String::new();
+    name_into(nodes, &mut out);
+    out.trim().to_string()
+}
+
+/// Adds the characters of a name to `out` (see [`trimmed`]).
+fn name_into(nodes: &[Node], out: &mut String) {
+    for node in nodes {
+        match &node.kind {
+            NodeKind::Subscript(inside) => {
+                out.push('_');
+                name_into(inside, out);
+            }
+            NodeKind::Superscript(inside) => {
+                out.push('^');
+                name_into(inside, out);
+            }
+            NodeKind::AlignmentTab => out.push('&'),
+            NodeKind::Group(inside) => name_into(inside, out),
+            // `\_` and `\%` are the characters themselves.
+            NodeKind::Command(command) => match characters::symbol(&command.name) {
+                Some(character) => out.push_str(character),
+                None => out.push_str(&node.text()),
+            },
+            _ => out.push_str(&node.text()),
+        }
+    }
+}
+
+/// The commands the importer knows the arguments of, besides those `decker-tex`
+/// knows: without this, their arguments would be read as words of the text.
+const SIGNATURES: [(&str, &str); 24] = [
+    ("texorpdfstring", "mm"),
+    ("rotatebox", "omm"),
+    ("raisebox", "moom"),
+    ("parbox", "ooomm"),
+    ("makebox", "oom"),
+    ("makecell", "om"),
+    ("resizebox", "smmm"),
+    ("scalebox", "mom"),
+    ("subref", "sm"),
+    ("onlinecite", "m"),
+    ("newcite", "m"),
+    ("hyperlink", "mm"),
+    ("correspondingauthor", "m"),
+    ("authorrunning", "m"),
+    ("titlerunning", "m"),
+    ("country", "m"),
+    ("city", "m"),
+    ("institution", "m"),
+    ("fontsize", "mm"),
+    ("fontfamily", "m"),
+    ("pagerange", "mm"),
+    ("vskip", ""),
+    ("rule", "omm"),
+    ("lstset", "m"),
+];
+
+/// The reader of `decker-tex`, with the signatures of [`SIGNATURES`].
+fn reader() -> Reader {
+    let mut reader = Reader::new();
+    for (name, letters) in SIGNATURES {
+        // The letters are written above and are valid: an error here cannot happen,
+        // and would only leave the command without arguments.
+        let _ = reader.signatures.add_command(name, letters);
+    }
+    reader
+}
+
+/// The text of a file that may not be UTF-8: old sources are in Latin-1, where each
+/// byte is the character of the same number.
+fn decode(bytes: Vec<u8>) -> String {
+    // `from_utf8` gives the bytes back in its error when they are not UTF-8.
+    String::from_utf8(bytes).unwrap_or_else(|error| error.into_bytes().into_iter().map(char::from).collect())
+}
+
+/// The file a picture is in: LaTeX lets the source name it without its extension, and
+/// with `./` before it.
+fn picture_file(folder: &Path, name: &str) -> Option<String> {
+    let name = name.trim_start_matches("./");
+    let candidates = std::iter::once(name.to_string())
+        .chain(["pdf", "png", "jpg", "jpeg", "eps", "svg"].map(|extension| format!("{name}.{extension}")));
+    // `find` gives the first candidate that is a file of the folder.
+    candidates.into_iter().find(|candidate| folder.join(candidate).is_file())
 }
 
 #[cfg(test)]

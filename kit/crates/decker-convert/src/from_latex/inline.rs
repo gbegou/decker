@@ -115,12 +115,18 @@ impl Importer<'_> {
                 self.inlines(command.mandatory(1).unwrap_or_default(), &colored, out);
             }
             // What only places or sizes the text is left out; what it holds is kept.
-            "mbox" | "fbox" | "textrm" | "textnormal" | "textup" | "textmd" | "textsf" | "text" => {
-                self.inlines(argument, style, out);
+            "mbox" | "fbox" | "textrm" | "textnormal" | "textup" | "textmd" | "textsf" | "text" | "centerline"
+            | "rlap" | "smash" | "texorpdfstring" | "makecell" => self.inlines(argument, style, out),
+            // The words are the last argument of these.
+            "multirow" | "rotatebox" | "raisebox" | "parbox" | "makebox" | "resizebox" | "scalebox" => {
+                let last = command.arguments.iter().rev().find_map(|argument| argument.value.as_deref());
+                self.inlines(last.unwrap_or_default(), style, out);
             }
-            "label" | "vspace" | "hspace" | "nocite" | "centering" | "small" | "footnotesize" | "large" | "Large"
-            | "normalsize" | "scriptsize" | "tiny" | "raggedright" | "protect" | "nobreak" | "sloppy" | "hfill"
-            | "vfill" | "smallskip" | "medskip" | "bigskip" | "relax" | "xspace" | "footnotemark" | "color" => {}
+            "subref" => out.push(Inline::new(InlineKind::Reference(Reference {
+                label: trimmed(argument),
+                form: ReferenceForm::Number,
+            }))),
+            name if SILENT.contains(&name) => {}
             name => {
                 self.unknown_command(name, node.span);
                 // The arguments of a command that is not known are most often words.
@@ -155,6 +161,69 @@ impl Importer<'_> {
         Inline::new(InlineKind::Citation(Citation { items, form }))
     }
 }
+
+/// The commands that print nothing in a text: they place it, size it, or say something
+/// the importer reads elsewhere.
+const SILENT: [&str; 58] = [
+    "label",
+    "vspace",
+    "hspace",
+    "nocite",
+    "centering",
+    "small",
+    "footnotesize",
+    "large",
+    "Large",
+    "LARGE",
+    "huge",
+    "Huge",
+    "normalsize",
+    "scriptsize",
+    "tiny",
+    "raggedright",
+    "raggedleft",
+    "protect",
+    "nobreak",
+    "sloppy",
+    "hfill",
+    "vfill",
+    "smallskip",
+    "medskip",
+    "bigskip",
+    "relax",
+    "xspace",
+    "footnotemark",
+    "color",
+    "caption",
+    "pagerange",
+    "bsp",
+    "onecolumngrid",
+    "twocolumngrid",
+    "onecolumn",
+    "twocolumn",
+    "preprint",
+    "vskip",
+    "textwidth",
+    "linewidth",
+    "columnwidth",
+    "rule",
+    "boldmath",
+    "unboldmath",
+    "sffamily",
+    "sf",
+    "selectfont",
+    "fontsize",
+    "fontfamily",
+    "flushbottom",
+    "goodbreak",
+    "keywords",
+    "authorrunning",
+    "titlerunning",
+    "lstset",
+    "qed",
+    "qedhere",
+    "and",
+];
 
 /// The style an old command (`\bf`, `\it`, `\em`) switches to for the rest of its
 /// group; `None` for another command.
@@ -197,8 +266,10 @@ fn styled(name: &str, style: &CharStyle) -> Option<CharStyle> {
 /// How a citation command cites; `None` for a command that is not a citation.
 fn citation_form(name: &str) -> Option<CitationForm> {
     match name {
-        "cite" | "citep" | "citealp" | "parencite" | "autocite" | "footcite" => Some(CitationForm::Parenthetical),
-        "citet" | "citealt" | "textcite" | "citeauthor" => Some(CitationForm::Narrative),
+        "cite" | "citep" | "citealp" | "parencite" | "autocite" | "footcite" | "onlinecite" => {
+            Some(CitationForm::Parenthetical)
+        }
+        "citet" | "citealt" | "textcite" | "citeauthor" | "newcite" => Some(CitationForm::Narrative),
         "citeyear" | "citeyearpar" => Some(CitationForm::YearOnly),
         _ => None,
     }

@@ -69,7 +69,8 @@ impl Importer<'_> {
     /// One `\includegraphics[width=0.6\linewidth]{file}`: the picture, and its width
     /// as a share of the text's when the options give one.
     fn picture(&mut self, command: &Command) -> (Picture, Option<f64>) {
-        let source = trimmed(command.mandatory(0).unwrap_or_default());
+        let named = trimmed(command.mandatory(0).unwrap_or_default());
+        let source = (self.picture)(&named).unwrap_or_else(|| named.trim_start_matches("./").to_string());
         self.pictures.push(source.clone());
         // The options with their commands (`\linewidth`) written out: the text alone
         // would lose the unit.
@@ -154,6 +155,9 @@ impl Importer<'_> {
             let kept: Vec<Node> = cell.iter().filter(|node| !is_rule(node)).cloned().collect();
             let multicolumn = kept.iter().find(|node| node.is_command("multicolumn")).and_then(Node::as_command);
             let Some(multicolumn) = multicolumn else {
+                if let Some(rows) = kept.iter().find_map(multirow) {
+                    merges.push(Merge { row: rank, column: row.len(), rows, columns: 1 });
+                }
                 row.push(self.text(&kept));
                 continue;
             };
@@ -202,6 +206,12 @@ impl Importer<'_> {
         let source = source.trim_matches('\n').to_string();
         self.add(BlockKind::Code(Code { source, language: language.to_string(), caption: Text::new() }), inside);
     }
+}
+
+/// The rows a `\multirow{2}{*}{…}` node takes, when it takes more than one.
+fn multirow(node: &Node) -> Option<usize> {
+    let command = node.as_command().filter(|command| command.name == "multirow")?;
+    command.mandatory_text(0)?.trim().parse::<usize>().ok().filter(|rows| *rows > 1)
 }
 
 /// A node of an option as it is written in the source: its text, or its command.
