@@ -86,11 +86,44 @@ and applies them as one step of undo.
    end with `self.commit("Name in the Edit menu", operations, caret)`. Say in its
    documentation what it does when changes are tracked.
 2. A variant of `EditError` (in `edit/mod.rs`) if it can fail in a new way.
-3. `kit/crates/decker-doc/tests/edit.rs`: a test of what it does, and a variant of
-   `Command` (with its arm in `run`) so that the property test undoes and redoes it among
-   random commands.
+3. `kit/crates/decker-doc/src/edit/command.rs`: a variant of `Command` holding the
+   method's arguments, and its arm in `Editor::run` (or `run_more`). That is what a
+   window sends; the session needs nothing more to run, undo and redo the command.
+4. `kit/crates/decker-doc/tests/edit.rs`: a test of what it does, and a variant of the
+   test's own `Command` (with its arm in `run`) so that the property test undoes and
+   redoes it among random commands.
 
 How the command reaches a menu and a shortcut is added with stage 5.
+
+## Add a check of the document (a diagnostic)
+
+A check reads the document and reports what a careful reader would point out.
+
+1. `kit/crates/decker-session/src/check.rs`: a function
+   `fn my_check(checked: &Checked<'_>, found: &mut Vec<Diagnostic>)` that pushes a
+   `Diagnostic::error`, `::warning` or `::note` with a code of its own
+   (`"thing.what-is-wrong"`), the place, a sentence, and a hint when there is something
+   the person can do. The helper `atoms` gives every formula, citation and reference
+   with its place.
+2. The same file: add the function to `CHECKS` (and its count).
+3. A test at the bottom of the file, with `codes("the document as text", &[files])`.
+
+Nothing else: the session sends the diagnostics with the pages, and `decker check`
+prints them.
+
+## Add a request to the session
+
+What an app can ask of an open document.
+
+- **A question** (it changes nothing) needs no code in the session:
+  `session.ask(|open| …)` runs a function on the open document and gives its answer.
+- **Something that changes the document** is an editing command (above).
+- **Anything else** (a new thing to do with the files, say):
+  1. a method of `OpenDocument` in `kit/crates/decker-session/src/open.rs`, with a test
+     in `tests/open.rs`: the logic is there, without threads;
+  2. a variant of `Request` in `src/worker.rs` and its arm in `Worker::handle`, which
+     calls the method and sets `self.stale = true` if the pages must be shown again;
+  3. a variant of `Event` if the app must hear of something new.
 
 ## Add a layout option
 
@@ -148,7 +181,6 @@ The words ("Figure", "Contents", "References") are in
 | Recipe | Written in stage |
 |---|---|
 | Add a journal as a full record | 7 |
-| Add a diagnostic (a check of the document) | 4 |
 | Add a command (menu, shortcut, help, completion) | 5 |
 | Add a LaTeX command or environment the importer understands | 7 |
 | Add an export format | 7 |

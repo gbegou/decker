@@ -124,8 +124,38 @@ Known limits, for later stages:
 - To decide in stage 8: tables and figures are in `decker-doc`; slides need the same
   structures, so they may move down to `decker-text`.
 
-## Next: stage 4, the session
+## Stage 4: the session (in progress)
 
-`decker-session`: an open document on its own thread, with undo and redo, the pages
-typeset after each change and sent as what changed, checks of the document, autosave
-and recovery, completion queries.
+Done:
+
+- `decker-doc`: `Diagnostic` (what decker has to say about a document, as data);
+  `edit::Command` (the editing commands as data, for a window to send) and
+  `Editor::run`; commands to change what a block holds and its attributes (what an
+  inspector does).
+- `decker-session::folder`: a document's files. A save writes beside the file and
+  renames, so a crash never leaves half a file; a recovery copy holds unsaved work and
+  is offered at the next opening.
+- `companions`: the notations and the bibliography files, read with the document and
+  again when they change; one that cannot be read is a diagnostic, never a failure to
+  open.
+- `history`: undo and redo, with the caret put back; letters typed in a row are one
+  step.
+- `view`: after a change, only the pages that differ are drawn and sent.
+- `check`: unknown citations and references, labels used twice, missing pictures; with
+  what the typesetter and the bibliography mending report, one list, errors first.
+- `count`, `complete`: words and characters; what to offer after `@` (labels, acronyms,
+  works) and in a formula (notations).
+- `open`: `OpenDocument`, the session without its thread. Files changed by another
+  program are read again, unless unsaved work would be lost (then the app asks).
+- `worker`: `Session`, the thread. Requests in, events out; questions with
+  `session.ask(|open| …)`; typesetting when the queue is empty.
+- `decker check <document>` lists the diagnostics; `decker typeset` opens the document
+  as the apps do.
+
+Left in this stage:
+
+- Timing on a long document, and, if it is needed, the source of unchanged blocks kept
+  between runs.
+- Spell checking (per block, cached): needs dictionaries; to settle with the front end.
+- Presentations in a session: with stage 8.
+

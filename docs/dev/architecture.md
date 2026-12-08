@@ -62,16 +62,39 @@ sessions; it holds no document logic.
 
 What happens when a letter is typed in decker Write:
 
-1. The window turns the key into a request: *insert "a" at this position*.
-2. The app passes it to the **session** of that file.
-3. The session builds an **operation** and applies it to the document (`decker-doc`); the
-   inverse goes on the undo stack. The revision number of the document goes up by one.
-4. The session asks `decker-typeset` for the pages (next section). If another key
-   arrives meanwhile, the stale run is dropped.
-5. The session sends back a **delta**: the pages that changed, the new place of the caret,
-   new diagnostics, with the revision number they belong to.
-6. The window draws the delta. If it carries an older revision than one already shown, it
-   is ignored.
+1. The window turns the key into a request: `Request::Run` with the command
+   `Command::Insert` (this text, at this position) and where the caret is.
+2. The app passes it to the **session** of that file (`decker-session`), which puts it
+   in the queue of the session's thread and returns at once.
+3. On its thread, the session runs the command (`decker-doc`): the command builds
+   **operations** and applies them; what undoes them goes on the undo stack (letters
+   typed in a row share one step). The revision number of the document goes up by one.
+   The session answers `Event::Done` with the new place of the caret.
+4. When its queue is empty, the session typesets (`decker-typeset`, next section) and
+   runs the checks. Three keys pressed while it was busy are typeset once.
+5. The session sends an `Event::Delta`: the pages that changed, the diagnostics, the
+   word count, whether the document is modified, with the revision number they belong
+   to.
+6. The window draws the delta. If it carries an older revision than one already shown,
+   it is ignored.
+
+## Inside the session
+
+`decker-session` is read in this order:
+
+| File | What it holds |
+|---|---|
+| `folder.rs` | The files: reading, saving without ever leaving half a file, the recovery copy |
+| `companions.rs` | The notations and bibliography files of the document |
+| `history.rs` | Undo and redo |
+| `view.rs` | The pages, and which of them changed |
+| `check.rs` | The checks of the document |
+| `count.rs`, `complete.rs` | Word counts; completion after `@` and in formulas |
+| `open.rs` | `OpenDocument`: all of the above put together, as plain calls |
+| `worker.rs` | `Session`: the thread, which only carries messages to an `OpenDocument` |
+
+The logic is in `OpenDocument` and is tested without a thread (`tests/open.rs`); the
+thread is tested for what only it does (`tests/session.rs`): order, coalescing, closing.
 
 ## From a document to its pages
 
