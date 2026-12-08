@@ -8,10 +8,12 @@
 //! | module | does |
 //! |--------|------|
 //! | [`typst_project`] | writes a document as a Typst project that Typst alone can typeset |
+//! | [`math`] | writes a formula as LaTeX or as Word's math |
 //!
 //! *The other formats are being written: stage 7 of the rebuild (see
 //! `docs/design/design.md`, section 16, and `docs/dev/progress.md`).*
 
+pub mod math;
 pub mod typst_project;
 
 /// Why a conversion could not be done.

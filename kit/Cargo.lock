@@ -1011,6 +1011,7 @@ dependencies = [
  "decker-typeset",
  "tempfile",
  "thiserror 2.0.21",
+ "typst-syntax",
 ]
 
 [[package]]
