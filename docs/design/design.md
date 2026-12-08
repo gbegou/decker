@@ -183,7 +183,7 @@ named structures, the same text, tables and figures as documents, operations wit
 ## 7. Layout
 
 - `Layout` is grouped: `page`, `text`, `headings`, `numbering`, `lists`, `captions`,
-  `running` (heads and feet), `notes`, `output` (PDF standard…). The file stores what
+  `citations` (their style), `running` (heads and feet), `notes`, `output` (PDF standard…). The file stores what
   differs from the named base layout, **and the name and version of that base**, so a
   changed default does not silently change old documents.
 - The layout is part of the document (a document holds its `Layout`, changed by an
@@ -203,6 +203,12 @@ named structures, the same text, tables and figures as documents, operations wit
 
 - Typst source is built with a small **typed builder** (content, string and code contexts
   escape themselves), which records where each piece of text went. No `format!` of source.
+- **How a document looks is a Typst template** (`decker.typ`, shipped with decker): the
+  source the builder writes only says what the document holds (`#figure-block(..)`), and
+  the template, given the resolved layout, says how it is printed. A person who knows
+  Typst can read it; an exported Typst project carries it along.
+- A block Typst refuses is **set aside**: it is shown as a box with the error and the
+  rest of the document is still typeset.
 - The source of each block is **cached** by the block's hash; a keystroke regenerates one
   block and lets Typst's incremental compilation do the rest.
 - Caret geometry keeps today's method (Typst's own spans), behind a tested interface.

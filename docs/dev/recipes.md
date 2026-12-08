@@ -32,8 +32,12 @@ every `match` that must handle it.
 5. If a paragraph can be turned into it from the Style menu: a variant of `Shape` in
    `edit/structure.rs`, handled in `reshape`.
 
-How the kind is typeset and exported is added with stages 3 and 7; this recipe will then
-list those places.
+6. How it is printed: a function in `kit/crates/decker-typeset/template/decker.typ`
+   (say `my-block(..)`), and in `kit/crates/decker-typeset/src/write/blocks.rs` the arm
+   that writes the call to it. Add the kind to `tests/samples/everything.md`: the sample
+   tests then typeset it and click on every place of it.
+
+How the kind is exported is added with stage 7; this recipe will then list those places.
 
 ## Add a field to a kind of block
 
@@ -88,13 +92,62 @@ and applies them as one step of undo.
 
 How the command reaches a menu and a shortcut is added with stage 5.
 
+## Add a layout option
+
+An option is a field of one of the groups of `Layout` (page, text, headings…).
+
+1. `kit/crates/decker-layout/src/model.rs`: the field in its group, documented, with its
+   default value. The default is what "A4 article" does; it must not change what existing
+   documents look like.
+2. `kit/crates/decker-layout/src/resolve.rs`: the field of `ResolvedLayout` (or of one
+   of its parts) and the line of `resolve` that works it out. If the option is a choice
+   "automatic unless set", the choice is made here, once.
+3. `kit/crates/decker-typeset/src/write/setup.rs`: pass the resolved value to the
+   template (function `layout`), and use it in `template/decker.typ`.
+4. Tests: one in `resolve.rs` for the value worked out; the option set in a sample under
+   `kit/crates/decker-typeset/tests/samples/` if it changes the page.
+
+Nothing changes in `decker-doc`: the header of `document.md` saves whatever differs from
+the base, and the round-trip test covers every field through `Layout`.
+
+The LaTeX and Word exports read the same `ResolvedLayout` (stage 7); this recipe will
+then list them.
+
+## Add a base layout (a journal, for now)
+
+1. `kit/crates/decker-layout/layouts/my-journal.toml`: `base = "My Journal"`,
+   `base_version = 1`, then only what differs from "A4 article". Write lengths as round
+   values (`44mm`, `10pt`).
+2. `kit/crates/decker-layout/src/bases.rs`: one line in `FILES` (and its count).
+3. Run the tests: one checks that every base file is read and written back the same.
+
+A base that is published is never changed: to improve one, add a file with the same
+name and the next `base_version`. Journals as full records (LaTeX class, Word template,
+rules of submission) come with stage 7.
+
+## Add a word a layout prints, or a language
+
+The words ("Figure", "Contents", "References") are in
+`kit/crates/decker-layout/words/<language>.toml`.
+
+- A word: a field of `Words` in `src/words.rs`, and a line in **every** language file (a
+  test fails if one is missing). Pass it to the template in `write/setup.rs` (`words`).
+- A language: a file `words/xx.toml` and its line in `src/words.rs`.
+
+## Add a field to a notation or an acronym
+
+1. `kit/crates/decker-science/src/notations/model.rs`: the field, documented.
+2. `notations/read.rs` and `notations/write.rs`: read from and written to
+   `notations.toml` (a field left empty is not written).
+3. If it is printed: `notations/typst.rs` (the module the document imports) and
+   `notations/latex/`.
+4. `notations/tests.rs`: an example read, written and read again.
+
 ## To come
 
 | Recipe | Written in stage |
 |---|---|
-| Add a notation field, a bibliography field | 2, with `decker-science` |
-| Add a layout option | 3 |
-| Add a journal | 3, completed in 7 |
+| Add a journal as a full record | 7 |
 | Add a diagnostic (a check of the document) | 4 |
 | Add a command (menu, shortcut, help, completion) | 5 |
 | Add a LaTeX command or environment the importer understands | 7 |

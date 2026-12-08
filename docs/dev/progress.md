@@ -27,13 +27,11 @@ Left for the stage that builds the code they test: the old tests of the document
 format (stage 2), of the LaTeX and Word exports and of Word math (stage 7). Their inputs
 are built in Rust, not data, so they are rewritten rather than converted.
 
-## Stage 2: text, science, document model (in progress)
-
-Done:
+## Stage 2: text, science, document model (done)
 
 - `decker-text`: the text model (`Text`, inline elements, character styles), tracked
   changes, and inline Markdown read and written, one sentence per line. A link is a
-  character style, not an element: the design's section 4 is to be updated to say so.
+  character style, not an element.
 
 - `decker-doc`, so far: the model (blocks as named structures, shared attributes,
   figures, tables, metadata, comments) and the operations with their inverses and
@@ -57,13 +55,77 @@ Done:
   changes gives the new document, rejecting them the old text; a property test checks
   both.
 
-Next:
+- `decker-science`: the notations and acronyms (`notations.toml`: read, written, edited,
+  checked, written as a Typst module and as LaTeX), the bibliography (`.bib` files read,
+  edited and written back), the citation styles, and the completion queries. Carried over
+  from the old `deck-core` and cleaned.
 
-- `decker-science`: notations, acronyms, bibliography (carried over from the old
-  `deck-core`, cleaned), with the completion queries.
-- The recipes of stage 2 in `docs/dev/recipes.md`.
-- For stage 3: `decker-layout` comes below `decker-doc` (the design and the architecture
-  page say so now); `Document` gets a `layout` field and a `SetLayout` operation, and the
-  header of `document.md` a `[layout]` table.
+## Stage 3: layout and typesetting (milestone reached; three items left)
+
+*Milestone reached: `decker typeset my-paper/` writes the PDF of a document.*
+
+Done:
+
+- `decker-layout`: the layout as grouped options (page, text, headings, numbering,
+  captions, tables, citations, running heads, notes, output). A document stores the name
+  of the base it starts from and what it changes. The bases are files under `layouts/`;
+  the words a layout prints ("Figure", "Contents") are files under `words/`, in six
+  languages. `resolve` turns a layout and a language into a `ResolvedLayout`, where every
+  value is worked out: every output prints that and nothing else.
+- `decker-doc`: a document has a `layout`, changed by the operation `SetLayout`, saved as
+  a `[layout]` table in the header; the metadata names the bibliography files.
+- `decker-typeset::source`: Typst source built as a tree and written with the right
+  escaping in one place. The tree remembers which text of the document each piece comes
+  from.
+- `decker-typeset::engine`: the Typst compiler in a closed world: the source, the files
+  of the document's folder, the fonts bundled with decker, nothing from the network.
+  Errors come back with their place in the source.
+- `template/decker.typ`: how everything looks, written in Typst. The Rust side writes
+  only *what* is in the document (`#figure-block(..)`, `#theorem-block(..)`); the
+  template says how it is printed. A person who knows Typst can read it and change it.
+- `decker-typeset::write`: the document written as Typst: every kind of block and of
+  inline element, tracked changes (marked, final or original), citations, the list of
+  works cited, the notations and the lists of symbols and acronyms.
+- `decker-typeset::typeset`: a block Typst refuses is set aside and shown as a red box
+  with the error; the rest of the document is still typeset.
+- `decker-typeset::geometry`: where every character is on the pages: the caret of a
+  position, the position under a click, the line above and below. A test clicks on every
+  place of a sample document and finds it again.
+- Output: pages as SVG, the document as PDF (plain, PDF/A, PDF/UA).
+- `decker typeset <document.md or folder> [-o out.pdf] [--typst]` in `decker-cli`.
+
+Left in this stage:
+
+- Front matter numbered i, ii, iii (`roman_front_matter` is in the layout, not yet in the
+  template).
+- Mending `.bib` files Typst cannot read (the old code did it); today an unreadable
+  bibliography is an error.
+- The source of blocks that did not change kept from one run to the next. It is a matter
+  of speed, measured with the session of stage 4.
+
+Known limits, for later stages:
+
+- A citation's prefix ("see") is not printed.
+- Named character and paragraph styles are printed plain: the styles of a document come
+  with the inspectors of stage 5.
+- Pictures that are Typst files or drawings are not handled (drawings are stage 8).
+- No Typst package is bundled (`cetz` and others): to decide with stage 6, Typst projects.
+- The numbers of sections and figures are Typst's. The walker that computes them once
+  for every output comes with the exports of stage 7.
+
+## Decisions taken while building (the design is updated to match)
+
+- A link is a character style, not an inline element.
+- `decker-layout` is below `decker-doc`: a document holds its layout.
+- The look of a document is a Typst template (`decker.typ`), not Rust code that writes
+  set and show rules.
+- The bibliography files are named in the document's metadata; the citation style is an
+  option of the layout.
 - To decide in stage 8: tables and figures are in `decker-doc`; slides need the same
   structures, so they may move down to `decker-text`.
+
+## Next: stage 4, the session
+
+`decker-session`: an open document on its own thread, with undo and redo, the pages
+typeset after each change and sent as what changed, checks of the document, autosave
+and recovery, completion queries.

@@ -66,12 +66,30 @@ What happens when a letter is typed in decker Write:
 2. The app passes it to the **session** of that file.
 3. The session builds an **operation** and applies it to the document (`decker-doc`); the
    inverse goes on the undo stack. The revision number of the document goes up by one.
-4. The session asks `decker-typeset` for the pages. Only the blocks that changed are
-   written as Typst again; if another key arrives meanwhile, the stale run is dropped.
+4. The session asks `decker-typeset` for the pages (next section). If another key
+   arrives meanwhile, the stale run is dropped.
 5. The session sends back a **delta**: the pages that changed, the new place of the caret,
    new diagnostics, with the revision number they belong to.
 6. The window draws the delta. If it carries an older revision than one already shown, it
    is ignored.
+
+## From a document to its pages
+
+What `decker-typeset` does, in the order of its modules:
+
+1. `write`: the document becomes Typst source. The source is built as a tree
+   (`source`), so that escaping is done in one place and each piece remembers which text
+   of the document it comes from. The source only says *what* there is:
+   `#figure-block(..)`, `#theorem-block(..)`.
+2. `template/decker.typ`: *how* it looks. It is plain Typst, served to the compiler as
+   `/decker.typ`, and takes the resolved layout as an argument.
+3. `engine`: the Typst compiler, in a closed world (the source, the document's folder,
+   the bundled fonts).
+4. `typeset`: if Typst refuses a block, that block is set aside, shown as a red box, and
+   the rest is compiled again.
+5. `geometry`: the compiled pages are read back to know where each character of each
+   text is: that is how the caret is drawn and how a click finds its place.
+6. `output`: pages as SVG for the window, PDF for export.
 
 ## The files of a document
 
