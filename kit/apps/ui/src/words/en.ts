@@ -31,6 +31,7 @@ export const en = {
   "exportLatex": "Export as LaTeX…",
   "exportLatex.help": "Write a folder with the document as LaTeX, its bibliography and its pictures, for a journal or a co-author.",
   "export.done": "Exported to",
+  "export.remarks": "What could not be exported as it is",
   "cut": "Cut",
   "cut.help": "Remove what is selected and keep it to paste elsewhere.",
   "copy": "Copy",

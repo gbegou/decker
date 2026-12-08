@@ -176,16 +176,17 @@
     }
   }
 
-  /** What was just exported, and where, until the person has seen it. */
-  let exported: string | null = $state(null);
+  /** What was just exported: where, and what could not be written as the document
+   * has it, until the person has seen it. */
+  let exported = $state<{ path: string; remarks: string[] } | null>(null);
 
   /** Exports in a format made of several files: what is asked for is a folder. */
   async function exportFolder(format: ExportFormat, suffix: string): Promise<void> {
     const path = await backend.chooseTarget(`${document.name}-${suffix}`);
     if (!path) return;
     try {
-      await document.exportAs(format, path);
-      exported = path;
+      const remarks = await document.exportAs(format, path);
+      exported = { path, remarks: remarks.map((remark) => remark.message) };
     } catch (error) {
       refuse(error);
     }
@@ -262,8 +263,13 @@
   {/if}
   {#if exported}
     <div class="question" role="status">
-      {say("export.done")} {exported}
+      {say("export.done")} {exported.path}
       <button type="button" onclick={() => (exported = null)}>OK</button>
+      {#if exported.remarks.length > 0}
+        <ul class="export-remarks" aria-label={say("export.remarks")}>
+          {#each exported.remarks as remark}<li>{remark}</li>{/each}
+        </ul>
+      {/if}
     </div>
   {/if}
   {#if document.outside === "Conflict"}
@@ -377,12 +383,19 @@
   }
   .question {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 10px;
     padding: 6px 12px;
     background: var(--accent-soft);
     border-bottom: 1px solid var(--line);
   }
+  .export-remarks {
+    flex-basis: 100%;
+    margin: 0;
+    padding-left: 1.2rem;
+  }
+
   .question button {
     border: 1px solid var(--line);
     border-radius: var(--radius);

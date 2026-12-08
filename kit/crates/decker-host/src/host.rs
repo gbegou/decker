@@ -301,17 +301,17 @@ fn export(open: &decker_session::OpenDocument, engine: &Engine, format: ExportFo
         ExportFormat::TypstProject => {
             let files = companions.files(open.folder());
             let options = companions.options(&document.meta.language);
-            decker_convert::typst_project::export(engine, document, &files, &options, Path::new(path)).map(|_| ())
+            decker_convert::typst_project::export(engine, document, &files, &options, Path::new(path))
+                .map(|_| Vec::new())
         }
-        // What LaTeX could not be told is in the diagnostics of the export; the
-        // person is not shown them yet (see `docs/dev/progress.md`).
         ExportFormat::Latex => {
             let notations = companions.notations.as_ref();
-            decker_convert::latex::export(document, notations, open.folder().path(), Path::new(path)).map(|_| ())
+            decker_convert::latex::export(document, notations, open.folder().path(), Path::new(path))
+                .map(|(written, _)| written.diagnostics)
         }
     };
     match done {
-        Ok(()) => Reply::Done,
+        Ok(remarks) => Reply::Exported(remarks),
         Err(error) => Reply::Failed(error.to_string()),
     }
 }

@@ -199,12 +199,14 @@ export class OpenDocument {
 
   /**
    * Writes the document in another format: at a folder for a format made of several
-   * files (a Typst project), at a file otherwise. Throws `CallFailed` with the reason.
+   * files (a Typst project), at a file otherwise. Gives what could not be written as
+   * the document has it (nothing, most often). Throws `CallFailed` with the reason.
    */
-  async exportAs(format: ExportFormat, path: string): Promise<void> {
+  async exportAs(format: ExportFormat, path: string): Promise<Diagnostic[]> {
     this.flush();
     const reply = await this.backend.call({ type: "Export", value: { session: this.session, format, path } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
+    return reply.type === "Exported" ? reply.value : [];
   }
 
   /** The headings of the document, in order. */

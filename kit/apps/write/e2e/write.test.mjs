@@ -715,6 +715,16 @@ test("the document is exported as LaTeX", async () => {
   await page.close();
 });
 
+test("an export says what it could not write", async () => {
+  const { page } = await rig.open("A formula $nope(1)$ that LaTeX is not told.\n");
+  const target = join(await mkdtemp(join(tmpdir(), "decker-export-")), "paper-latex");
+  page.once("dialog", (dialog) => dialog.accept(target));
+  await menu(page, "File", "exportLatex");
+  const remarks = page.getByRole("list", { name: "What could not be exported as it is" });
+  await remarks.getByText("A formula could not be written as LaTeX").waitFor();
+  await page.close();
+});
+
 test("the document is exported as a Typst project with what it needs", async () => {
   const { page } = await rig.open(TEXT);
   const target = join(await mkdtemp(join(tmpdir(), "decker-export-")), "paper-typst");

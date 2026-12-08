@@ -1,7 +1,7 @@
 //! The messages between a window and the sessions.
 
 use decker_doc::edit::{Command, Query, Span};
-use decker_doc::{Block, BlockId, Metadata, Position, Review};
+use decker_doc::{Block, BlockId, Diagnostic, Metadata, Position, Review};
 use decker_history::{Access, Signer, VersionId};
 use decker_layout::Layout;
 use decker_session::{Event, Input, Offer};
@@ -238,7 +238,7 @@ pub enum Call {
         /// What opens the shared place, if it asks.
         key: Access,
     },
-    /// Write the document in another format. Answered by [`Reply::Done`].
+    /// Write the document in another format. Answered by [`Reply::Exported`].
     Export {
         /// The session.
         session: SessionId,
@@ -330,6 +330,9 @@ pub enum Reply {
     NeedsKey,
     /// What receiving brought.
     Received(Received),
+    /// The document was written in another format: what could not be written as the
+    /// document has it, and what was done instead. Empty when all of it was.
+    Exported(Vec<Diagnostic>),
 }
 
 /// What a session tells its window without being asked.
