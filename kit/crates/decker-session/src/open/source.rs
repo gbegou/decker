@@ -72,6 +72,35 @@ impl OpenDocument {
         self.turn_into(&compared)
     }
 
+    /// The open document with the changes a co-author made in their copy: `base` is
+    /// the text both started from, `theirs` the text received (see
+    /// [`decker_doc::merge`]). Nothing is changed: this tells what receiving would do,
+    /// and how many places both changed.
+    ///
+    /// # Errors
+    ///
+    /// [`SourceError::Read`] when one of the texts is not a document.
+    pub fn with_theirs(&self, base: &str, theirs: &str) -> Result<decker_doc::Merged, SourceError> {
+        let acronyms = self.companions.acronyms();
+        let (base, theirs) = (self.folder.parse(base, &acronyms)?, self.folder.parse(theirs, &acronyms)?);
+        Ok(decker_doc::merge(&base, &self.document, &theirs))
+    }
+
+    /// Receives the changes of a co-author: what they changed since `base` shows in
+    /// the document as tracked changes signed `author`, to accept or reject. Where
+    /// both changed the same words, their wording is the change and ours what
+    /// rejecting it keeps. `None` when they changed nothing we do not have.
+    ///
+    /// # Errors
+    ///
+    /// [`SourceError::Read`] when one of the texts is not a document.
+    pub fn receive(&mut self, base: &str, theirs: &str, author: &str) -> Result<Option<Done>, SourceError> {
+        let merged = self.with_theirs(base, theirs)?;
+        let stamp = Stamp { author: author.to_string(), date: crate::clock::now() };
+        let compared = decker_doc::diff(&self.document, &merged.document, &stamp);
+        self.turn_into(&compared)
+    }
+
     /// Changes the document into `wanted`, as one command that undo takes back. `None`
     /// when the document is `wanted` already.
     fn turn_into(&mut self, wanted: &decker_doc::Document) -> Result<Option<Done>, SourceError> {

@@ -36,6 +36,22 @@ pub enum HistoryError {
     /// There is no version with this id.
     #[error("there is no version {0}")]
     NoVersion(String),
+    /// Something about sharing needs a version, and none was saved yet.
+    #[error("save a version first: there is nothing to share yet")]
+    NothingYet,
+    /// The document is not shared: it was given no place to be sent to.
+    #[error("this document is not shared yet: say where to share it first")]
+    NotShared,
+    /// The shared place has versions this folder has not received.
+    #[error("someone shared changes you do not have yet: receive them first, then send")]
+    Behind,
+    /// The shared place holds a document that has nothing in common with this one.
+    #[error("the shared place holds another document, not an earlier or later state of this one")]
+    Unrelated,
+    /// The shared place asks who is there: a user name and an access token (or
+    /// password) are needed, or those given were refused.
+    #[error("the shared place asks for a user name and an access token, or refused those given")]
+    Key,
 }
 
 /// The identity of a version: the id of its commit, as 40 letters and digits.
@@ -67,9 +83,9 @@ pub struct Signer {
 /// The versions of a folder.
 pub struct Versions {
     /// The git repository of the folder.
-    repository: Repository,
+    pub(crate) repository: Repository,
     /// The folder.
-    folder: PathBuf,
+    pub(crate) folder: PathBuf,
 }
 
 impl Versions {
@@ -147,9 +163,7 @@ impl Versions {
         index.write()?;
         let tree = self.repository.find_tree(index.write_tree()?)?;
 
-        let name = if signer.name.trim().is_empty() { "Unknown" } else { signer.name.trim() };
-        let email = if signer.email.trim().is_empty() { NO_EMAIL } else { signer.email.trim() };
-        let signature = Signature::now(name, email)?;
+        let signature = signature_of(signer)?;
         // The version before this one, if there is one, is its parent.
         let parent = self.repository.head().ok().and_then(|head| head.peel_to_commit().ok());
         let parents: Vec<&git2::Commit> = parent.iter().collect();
@@ -221,7 +235,7 @@ impl Versions {
     }
 
     /// The commit of a version.
-    fn commit(&self, version: &VersionId) -> Result<git2::Commit<'_>, HistoryError> {
+    pub(crate) fn commit(&self, version: &VersionId) -> Result<git2::Commit<'_>, HistoryError> {
         let missing = || HistoryError::NoVersion(version.0.clone());
         let id = Oid::from_str(&version.0).map_err(|_| missing())?;
         self.repository.find_commit(id).map_err(|_| missing())
@@ -239,8 +253,15 @@ pub fn kept_elsewhere(folder: &Path) -> Option<String> {
     Some(above.workdir().unwrap_or(above.path()).display().to_string())
 }
 
+/// The signature git writes in a version for this person, dated now.
+pub(crate) fn signature_of(signer: &Signer) -> Result<Signature<'static>, HistoryError> {
+    let name = if signer.name.trim().is_empty() { "Unknown" } else { signer.name.trim() };
+    let email = if signer.email.trim().is_empty() { NO_EMAIL } else { signer.email.trim() };
+    Ok(Signature::now(name, email)?)
+}
+
 /// A commit as a version.
-fn version_of(commit: &git2::Commit) -> Version {
+pub(crate) fn version_of(commit: &git2::Commit) -> Version {
     let author = commit.author();
     Version {
         id: VersionId(commit.id().to_string()),

@@ -42,7 +42,7 @@ pub use block::{
 };
 pub use comment::{Comment, CommentId, Message};
 pub use diagnostic::{Diagnostic, Place, Severity};
-pub use diff::diff;
+pub use diff::{diff, merge, Merged};
 pub use document::{Document, Position};
 pub use figure::{Crop, Figure, Picture};
 pub use meta::{Author, Metadata};

@@ -9,9 +9,9 @@ rust-version.workspace = true
 
 [dependencies]
 decker-doc.workspace = true
-# git as a library (libgit2, built with the crate: nothing to install). Without its
-# network features for now: versions are kept on this computer; sharing comes later.
-git2 = { version = "0.20", default-features = false }
+# git as a library (libgit2, built with the crate: nothing to install). `https` lets it
+# talk to git hosts (GitHub, GitLab, a university's server) over the web.
+git2 = { version = "0.20", default-features = false, features = ["https"] }
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 ts-rs.workspace = true

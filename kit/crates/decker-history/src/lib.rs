@@ -33,9 +33,28 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 //!
-//! *Sharing with other people and receiving their changes are not built yet (stage 6
-//! of the rebuild, see `docs/dev/progress.md`).*
+//! # Sharing
+//!
+//! A document is *shared* through a place that every co-author can reach: a
+//! repository on a git host, or simply a folder they all see (a network drive, a
+//! synchronised folder). Each person *sends* their versions there and *receives* those
+//! of the others (`share.rs`).
+//!
+//! | here | in git |
+//! |------|--------|
+//! | [`Versions::share_with`] | `git remote add origin <place>` |
+//! | [`Versions::send`] | `git push` |
+//! | [`Versions::fetch`] | `git fetch` |
+//! | [`Versions::incoming`] | comparing `HEAD` with `origin/<branch>` |
+//! | [`Versions::conclude`] | the commit of a `git merge` |
+//! | [`Versions::join`] | `git clone` |
+//!
+//! The text of the document is never merged by git: what a co-author changed is read
+//! as a document and shown as tracked changes (`decker_doc::merge`), so that no
+//! conflict marker ever reaches `document.md`.
 
+mod share;
 mod versions;
 
+pub use share::{Incoming, Key};
 pub use versions::{kept_elsewhere, HistoryError, Signer, Version, VersionId, Versions};

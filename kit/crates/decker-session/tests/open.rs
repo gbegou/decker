@@ -254,3 +254,26 @@ fn what_changed_since_an_earlier_text_is_shown_as_tracked_changes_that_undo_remo
     // A text that is the document shows nothing.
     assert_eq!(open.show_changes_since("The deep cold water.\n").expect("read"), None);
 }
+
+#[test]
+fn what_a_co_author_changed_is_received_as_tracked_changes_under_their_name() {
+    let base = "The first paragraph of all.\n\nThe second paragraph of all.\n";
+    let theirs = "The first paragraph of all.\n\nThe second paragraph of all, theirs.\n\nA new end.\n";
+    // Ours edited the first paragraph since the base.
+    let place = folder("The first paragraph of all, ours.\n\nThe second paragraph of all.\n");
+    let mut open = open(place.path());
+    assert_eq!(open.with_theirs(base, theirs).expect("read").conflicts, 0);
+
+    open.receive(base, theirs, "Ben").expect("read").expect("they changed something");
+    let review = decker_doc::review(open.document());
+    assert_eq!(review.changes.len(), 2);
+    assert!(review.changes.iter().all(|change| change.revision.author == "Ben"));
+
+    // Accepting everything gives both people's work.
+    open.run(Command::Decide { scope: Scope::All, decision: Decision::Accept }, None).expect("accepted");
+    let both = "The first paragraph of all, ours.\n\nThe second paragraph of all, theirs.\n\nA new end.\n";
+    assert_eq!(open.source().expect("written"), both);
+
+    // Receiving what we already have changes nothing.
+    assert_eq!(open.receive(base, theirs, "Ben").expect("read"), None);
+}

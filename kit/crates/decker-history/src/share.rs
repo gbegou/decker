@@ -1,0 +1,372 @@
+//! Sharing a document: sending its versions to a place, receiving those of others.
+//!
+//! The *shared place* is what git calls a remote, under the usual name `origin`. It is
+//! either an address on a git host (`https://…`) or a folder every co-author can
+//! reach. Working with others goes by turns:
+//!
+//! 1. [`Versions::fetch`] brings the versions of the others into the folder's history,
+//!    without touching the files.
+//! 2. [`Versions::incoming`] says whether they have something we do not, and gives the
+//!    texts needed to show it as tracked changes.
+//! 3. [`Versions::take_files`] brings their pictures and other files.
+//! 4. Once the document shows their changes, [`Versions::conclude`] saves a version
+//!    that has both histories behind it.
+//! 5. [`Versions::send`] gives the result to the others.
+
+use std::path::Path;
+
+use git2::{AutotagOption, Cred, CredentialType, Delta, ErrorCode, FetchOptions, Oid, PushOptions, RemoteCallbacks};
+use git2::{Repository, Tree};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::versions::{signature_of, version_of};
+use crate::{HistoryError, Signer, Version, VersionId, Versions};
+
+/// The name git gives the shared place.
+const SHARED: &str = "origin";
+
+/// What opens a shared place that asks who is there: a user name and an access token
+/// (git hosts give those in their settings) or a password. Both empty for a place
+/// that asks nothing; the keys git itself keeps on this computer are then tried.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+pub struct Key {
+    /// The user name.
+    pub name: String,
+    /// The access token, or the password.
+    pub secret: String,
+}
+
+/// What the others have that we do not: the result of [`Versions::incoming`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Incoming {
+    /// Their latest version.
+    pub version: Version,
+    /// The text of the document in the last version both sides have: where the two
+    /// copies started to differ. Empty if that version had no document.
+    pub base: String,
+    /// The text of the document in their latest version.
+    pub theirs: String,
+    /// The id of the last version both sides have.
+    pub common: VersionId,
+}
+
+impl Versions {
+    /// The place this document is shared with; `None` when it is not shared.
+    pub fn shared_with(&self) -> Option<String> {
+        let remote = self.repository.find_remote(SHARED).ok()?;
+        remote.url().map(str::to_string)
+    }
+
+    /// Says where the document is shared: an address on a git host, or the path of a
+    /// folder. A folder that is not a shared place yet is made one (an empty "bare"
+    /// repository: one that only holds history, without the files beside it).
+    ///
+    /// # Errors
+    ///
+    /// [`HistoryError::Git`] when the folder cannot be made, or the place cannot be
+    /// written in the settings of the repository.
+    pub fn share_with(&self, place: &str) -> Result<(), HistoryError> {
+        let place = place.trim();
+        if is_folder(place) && Repository::open(place).is_err() {
+            Repository::init_bare(place)?;
+        }
+        if self.repository.find_remote(SHARED).is_ok() {
+            self.repository.remote_set_url(SHARED, place)?;
+        } else {
+            self.repository.remote(SHARED, place)?;
+        }
+        Ok(())
+    }
+
+    /// Brings the versions of the shared place into the history of this folder. No
+    /// file of the folder changes.
+    ///
+    /// # Errors
+    ///
+    /// [`HistoryError::NotShared`], [`HistoryError::Key`], or [`HistoryError::Git`]
+    /// when the place cannot be reached.
+    pub fn fetch(&self, key: &Key) -> Result<(), HistoryError> {
+        let mut remote = self.repository.find_remote(SHARED).map_err(|_| HistoryError::NotShared)?;
+        let mut options = FetchOptions::new();
+        options.remote_callbacks(self.callbacks(key)).download_tags(AutotagOption::None);
+        // No names given: what the settings of the shared place say is fetched, that
+        // is every line of work of the others.
+        remote.fetch(&[] as &[&str], Some(&mut options), None).map_err(reading)?;
+        Ok(())
+    }
+
+    /// What the others have that we do not, as of the last [`Versions::fetch`]; `None`
+    /// when they have nothing new. `file` is the name of the document's file in the
+    /// folder.
+    ///
+    /// # Errors
+    ///
+    /// [`HistoryError::NothingYet`] before our first version;
+    /// [`HistoryError::Unrelated`] when their document is not ours.
+    pub fn incoming(&self, file: &str) -> Result<Option<Incoming>, HistoryError> {
+        let ours = self.latest()?;
+        let Some(theirs) = self.their_latest()? else { return Ok(None) };
+        // They have nothing new when their latest version is ours or is behind it.
+        if ours == theirs || self.repository.graph_descendant_of(ours, theirs)? {
+            return Ok(None);
+        }
+        let common = self.repository.merge_base(ours, theirs).map_err(|_| HistoryError::Unrelated)?;
+        let text = |id: Oid| -> Result<String, HistoryError> {
+            let bytes = self.file_at(&VersionId(id.to_string()), file)?.unwrap_or_default();
+            Ok(String::from_utf8_lossy(&bytes).into_owned())
+        };
+        Ok(Some(Incoming {
+            version: version_of(&self.repository.find_commit(theirs)?),
+            base: text(common)?,
+            theirs: text(theirs)?,
+            common: VersionId(common.to_string()),
+        }))
+    }
+
+    /// Brings into the folder the files the others changed, added or removed since the
+    /// version both sides have, except `document` (its changes are shown as tracked
+    /// changes instead). A file that we changed too is left as we have it; the names
+    /// of those files are returned.
+    ///
+    /// # Errors
+    ///
+    /// [`HistoryError::Io`] when a file cannot be written.
+    pub fn take_files(&self, incoming: &Incoming, document: &str) -> Result<Vec<String>, HistoryError> {
+        let base = self.commit(&incoming.common)?.tree()?;
+        let theirs = self.commit(&incoming.version.id)?.tree()?;
+        let ours = self.repository.find_commit(self.latest()?)?.tree()?;
+        let mut kept = Vec::new();
+        // What changed between the common version and theirs, file by file.
+        let changes = self.repository.diff_tree_to_tree(Some(&base), Some(&theirs), None)?;
+        for change in changes.deltas() {
+            let Some(path) = change.new_file().path().or(change.old_file().path()) else { continue };
+            let name = path.to_string_lossy().replace('\\', "/");
+            if name == document {
+                continue;
+            }
+            // The id of a file's content is the same in two versions when the file is.
+            if id_in(&ours, path) != id_in(&base, path) {
+                kept.push(name);
+                continue;
+            }
+            let place = self.folder.join(path);
+            let io = |source| HistoryError::Io { path: place.display().to_string(), source };
+            if change.status() == Delta::Deleted {
+                // Gone already is as good as removed.
+                let _ = std::fs::remove_file(&place);
+            } else if let Some(content) = self.file_at(&incoming.version.id, &name)? {
+                if let Some(parent) = place.parent() {
+                    std::fs::create_dir_all(parent).map_err(io)?;
+                }
+                std::fs::write(&place, content).map_err(io)?;
+            }
+        }
+        Ok(kept)
+    }
+
+    /// Saves the folder as a version that follows both our latest version and
+    /// `theirs`: the history records that their work was received.
+    ///
+    /// # Errors
+    ///
+    /// [`HistoryError::Git`] when the version cannot be written.
+    pub fn conclude(&self, theirs: &VersionId, note: &str, signer: &Signer) -> Result<Version, HistoryError> {
+        let mut index = self.repository.index()?;
+        index.add_all(["*"], git2::IndexAddOption::DEFAULT, None)?;
+        index.update_all(["*"], None)?;
+        index.write()?;
+        let tree = self.repository.find_tree(index.write_tree()?)?;
+        let signature = signature_of(signer)?;
+        let ours = self.repository.find_commit(self.latest()?)?;
+        let theirs = self.commit(theirs)?;
+        // A commit with two parents is what git calls a merge.
+        let id = self.repository.commit(Some("HEAD"), &signature, &signature, note.trim(), &tree, &[&ours, &theirs])?;
+        Ok(version_of(&self.repository.find_commit(id)?))
+    }
+
+    /// Sends our versions to the shared place.
+    ///
+    /// # Errors
+    ///
+    /// [`HistoryError::Behind`] when the others have versions we did not receive: they
+    /// would be lost. [`HistoryError::NothingYet`], [`HistoryError::NotShared`],
+    /// [`HistoryError::Key`], [`HistoryError::Git`].
+    pub fn send(&self, key: &Key) -> Result<(), HistoryError> {
+        let ours = self.latest()?;
+        self.fetch(key)?;
+        if let Some(theirs) = self.their_latest()? {
+            if ours != theirs && !self.repository.graph_descendant_of(ours, theirs)? {
+                return Err(HistoryError::Behind);
+            }
+        }
+        let branch = self.branch()?;
+        let mut remote = self.repository.find_remote(SHARED).map_err(|_| HistoryError::NotShared)?;
+        let mut options = PushOptions::new();
+        options.remote_callbacks(self.callbacks(key));
+        // "Our line of work becomes the line of the same name over there."
+        let lines = format!("refs/heads/{branch}:refs/heads/{branch}");
+        remote.push(&[lines.as_str()], Some(&mut options)).map_err(reading)?;
+        // git notes what the shared place now has, so that the next comparison knows
+        // without asking it again.
+        self.repository.reference(&format!("refs/remotes/{SHARED}/{branch}"), ours, true, "sent")?;
+        Ok(())
+    }
+
+    /// Makes `folder` a copy of the document shared at `place`, with its history: how
+    /// a co-author starts.
+    ///
+    /// # Errors
+    ///
+    /// [`HistoryError::Key`], or [`HistoryError::Git`] when the place cannot be
+    /// reached or the folder is not empty.
+    pub fn join(place: &str, folder: &Path, key: &Key) -> Result<Versions, HistoryError> {
+        let mut options = FetchOptions::new();
+        options.remote_callbacks(callbacks(None, key));
+        let mut builder = git2::build::RepoBuilder::new();
+        builder.fetch_options(options);
+        let repository = builder.clone(place.trim(), folder).map_err(reading)?;
+        Ok(Versions { repository, folder: folder.to_path_buf() })
+    }
+
+    /// The id of our latest version.
+    fn latest(&self) -> Result<Oid, HistoryError> {
+        let head = self.repository.head().map_err(|_| HistoryError::NothingYet)?;
+        head.target().ok_or(HistoryError::NothingYet)
+    }
+
+    /// The name of our line of work (`main`, `master`): what git calls the branch.
+    fn branch(&self) -> Result<String, HistoryError> {
+        let head = self.repository.head().map_err(|_| HistoryError::NothingYet)?;
+        head.shorthand().map(str::to_string).ok_or(HistoryError::NothingYet)
+    }
+
+    /// The id of the latest version of the shared place, as last fetched; `None` when
+    /// it has none.
+    fn their_latest(&self) -> Result<Option<Oid>, HistoryError> {
+        let name = format!("refs/remotes/{SHARED}/{}", self.branch()?);
+        Ok(self.repository.find_reference(&name).ok().and_then(|reference| reference.target()))
+    }
+
+    /// What git calls back while it talks to the shared place.
+    fn callbacks(&self, key: &Key) -> RemoteCallbacks<'static> {
+        callbacks(self.repository.config().ok(), key)
+    }
+}
+
+/// Whether a place is a folder of this computer rather than an address.
+fn is_folder(place: &str) -> bool {
+    // Addresses are `https://host/…`, or `user@host:path` for ssh.
+    !place.contains("://") && !(place.contains('@') && place.contains(':'))
+}
+
+/// The id of the content of a file in a tree; `None` when the tree has no such file.
+fn id_in(tree: &Tree, path: &Path) -> Option<Oid> {
+    tree.get_path(path).ok().map(|entry| entry.id())
+}
+
+/// An error of git while talking to a shared place, as ours: a refusal to let us in is
+/// told apart, so that the window can ask for a key.
+fn reading(error: git2::Error) -> HistoryError {
+    if error.code() == ErrorCode::Auth {
+        HistoryError::Key
+    } else {
+        HistoryError::Git(error)
+    }
+}
+
+/// What git calls back while it talks to a shared place: here, only "who are you?".
+/// `settings` are the settings of git, where the keys kept on this computer are named.
+fn callbacks(settings: Option<git2::Config>, key: &Key) -> RemoteCallbacks<'static> {
+    let key = key.clone();
+    // git asks again when a key is refused: each key is given once, then it is told no.
+    let mut asked = 0;
+    let mut callbacks = RemoteCallbacks::new();
+    callbacks.credentials(move |address, user, allowed| {
+        asked += 1;
+        if !allowed.contains(CredentialType::USER_PASS_PLAINTEXT) || asked > 2 {
+            return Err(git2::Error::new(ErrorCode::Auth, git2::ErrorClass::Http, "no key fits"));
+        }
+        if asked == 1 && !key.secret.is_empty() {
+            return Cred::userpass_plaintext(&key.name, &key.secret);
+        }
+        // The keys git itself keeps (its "credential helper"), if git is set up here.
+        let settings = settings.as_ref().ok_or_else(|| git2::Error::from_str("no settings"))?;
+        Cred::credential_helper(settings, address, user)
+            .map_err(|_| git2::Error::new(ErrorCode::Auth, git2::ErrorClass::Http, "no key is kept"))
+    });
+    callbacks
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::{Key, Versions};
+    use crate::{HistoryError, Signer};
+
+    /// A person with this name.
+    fn signer(name: &str) -> Signer {
+        Signer { name: name.into(), email: String::new() }
+    }
+
+    /// Writes the document of a folder.
+    fn write(folder: &Path, text: &str) {
+        std::fs::write(folder.join("document.md"), text).expect("written");
+    }
+
+    #[test]
+    fn two_people_share_a_document_through_a_folder() {
+        let place = tempfile::tempdir().expect("a folder");
+        let (ana_folder, shared, ben_folder) =
+            (place.path().join("ana"), place.path().join("shared"), place.path().join("ben"));
+        std::fs::create_dir(&ana_folder).expect("made");
+        let key = Key::default();
+
+        // Ana writes, saves a version and shares it.
+        write(&ana_folder, "One.\n");
+        let ana = Versions::start(&ana_folder).expect("started");
+        assert!(matches!(ana.send(&key), Err(HistoryError::NothingYet)));
+        ana.save("First", &signer("Ana")).expect("saved");
+        assert!(matches!(ana.send(&key), Err(HistoryError::NotShared)));
+        ana.share_with(&shared.display().to_string()).expect("shared");
+        assert_eq!(ana.shared_with(), Some(shared.display().to_string()));
+        ana.send(&key).expect("sent");
+
+        // Ben joins, changes the text and adds a picture, and sends.
+        let ben = Versions::join(&shared.display().to_string(), &ben_folder, &key).expect("joined");
+        assert_eq!(std::fs::read_to_string(ben_folder.join("document.md")).expect("read"), "One.\n");
+        write(&ben_folder, "One.\n\nTwo, by Ben.\n");
+        std::fs::create_dir(ben_folder.join("figures")).expect("made");
+        std::fs::write(ben_folder.join("figures/plot.png"), b"a picture").expect("written");
+        ben.save("A second paragraph", &signer("Ben")).expect("saved");
+        ben.send(&key).expect("sent");
+
+        // Meanwhile Ana changed her copy: she cannot send before receiving.
+        write(&ana_folder, "One, by Ana.\n");
+        ana.save("Edited", &signer("Ana")).expect("saved");
+        assert!(matches!(ana.send(&key), Err(HistoryError::Behind)));
+
+        ana.fetch(&key).expect("fetched");
+        let incoming = ana.incoming("document.md").expect("compared").expect("Ben has something");
+        assert_eq!(incoming.version.author, "Ben");
+        assert_eq!((incoming.base.as_str(), incoming.theirs.as_str()), ("One.\n", "One.\n\nTwo, by Ben.\n"));
+        // The picture comes; the document is left to the caller.
+        assert_eq!(ana.take_files(&incoming, "document.md").expect("taken"), Vec::<String>::new());
+        assert_eq!(std::fs::read(ana_folder.join("figures/plot.png")).expect("read"), b"a picture");
+        assert_eq!(std::fs::read_to_string(ana_folder.join("document.md")).expect("read"), "One, by Ana.\n");
+
+        // The caller writes the merged document; the version has both behind it.
+        write(&ana_folder, "One, by Ana.\n\nTwo, by Ben.\n");
+        ana.conclude(&incoming.version.id, "Received from Ben", &signer("Ana")).expect("concluded");
+        assert_eq!(ana.incoming("document.md").expect("compared"), None);
+        assert_eq!(ana.list().expect("listed").len(), 4);
+        ana.send(&key).expect("sent");
+
+        // Ben receives it all: he had nothing new, so there is nothing to choose.
+        ben.fetch(&key).expect("fetched");
+        let back = ben.incoming("document.md").expect("compared").expect("Ana has something");
+        assert_eq!(back.theirs, "One, by Ana.\n\nTwo, by Ben.\n");
+        assert_eq!(back.base, "One.\n\nTwo, by Ben.\n");
+    }
+}

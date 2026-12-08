@@ -40,6 +40,7 @@
 //! ```
 
 mod align;
+mod merge;
 mod words;
 
 use decker_text::{Change, Text};
@@ -50,6 +51,7 @@ use crate::edit::Stamp;
 use crate::operation::Operation;
 
 pub(crate) use align::{align, Step};
+pub use merge::{merge, Merged};
 
 /// How alike two texts must be, from 0 to 1, for their blocks to be taken as one block
 /// that was edited rather than one removed and one added.

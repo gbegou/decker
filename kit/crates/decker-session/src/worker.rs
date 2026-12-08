@@ -65,6 +65,16 @@ pub enum Request {
     /// Show, as tracked changes, what changed since this earlier text of the document
     /// (a version of its history).
     ShowChangesSince(String),
+    /// Show, as tracked changes signed with their name, what a co-author changed in
+    /// their copy of the document.
+    Receive {
+        /// The text both copies started from.
+        base: String,
+        /// The text of the co-author's copy.
+        theirs: String,
+        /// The co-author's name.
+        author: String,
+    },
     /// Undo the last command. The position is where the caret is.
     Undo(Option<Position>),
     /// Do again the last command undone.
@@ -273,6 +283,10 @@ impl Worker {
                     Ok(None) => self.emit(Event::Refused("Nothing differs from that version.".to_string())),
                     done => self.did(done.map_err(|error| error.to_string())),
                 }
+            }
+            Request::Receive { base, theirs, author } => {
+                let done = self.open.receive(&base, &theirs, &author).map_err(|error| error.to_string());
+                self.did(done);
             }
             Request::Undo(caret) => {
                 let done = self.open.undo(caret).map_err(|error| error.to_string());
