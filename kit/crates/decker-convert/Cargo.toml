@@ -17,6 +17,8 @@ decker-typeset.workspace = true
 decker-tex.workspace = true
 # Typst's own parser: formulas are read with it before being written in another notation.
 typst-syntax = "0.14"
+# Typst's table of symbols: a symbol's name, with its modifiers, gives its character.
+codex = "0.2"
 # Errors with a message, written with a derive.
 thiserror = "2"
 
