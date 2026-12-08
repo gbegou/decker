@@ -10,12 +10,14 @@
 //! | [`typst_project`] | writes a document as a Typst project that Typst alone can typeset |
 //! | [`latex`] | writes a document as LaTeX, with its bibliography and its pictures |
 //! | [`pandoc`] | writes a document as pandoc Markdown, with its bibliography and its pictures |
+//! | [`from_latex`] | reads a LaTeX document as a decker document |
 //! | [`math`] | writes a formula as LaTeX or as Word's math |
 //!
 //! *The other formats are being written: stage 7 of the rebuild (see
 //! `docs/design/design.md`, section 16, and `docs/dev/progress.md`).*
 
 mod files;
+pub mod from_latex;
 pub mod latex;
 pub mod math;
 pub mod pandoc;

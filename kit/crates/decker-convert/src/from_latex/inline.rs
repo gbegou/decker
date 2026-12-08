@@ -1,0 +1,265 @@
+//! A text read from LaTeX: words and their styles, formulas, notes, citations and
+//! cross-references.
+
+use decker_tex::{Command, Node, NodeKind};
+use decker_text::{
+    CharStyle, Citation, CitationForm, CitationItem, Color, Inline, InlineKind, Reference, ReferenceForm, Script, Text,
+};
+
+use super::characters::{accent, accented, ligatures, symbol};
+use super::{trimmed, Importer};
+
+impl Importer<'_> {
+    /// Reads nodes as a text, in the plain style.
+    pub(super) fn text(&mut self, nodes: &[Node]) -> Text {
+        let mut out = Vec::new();
+        self.inlines(nodes, &CharStyle::default(), &mut out);
+        trim(Text::from_inlines(out))
+    }
+
+    /// Reads nodes as elements of a text, in a style, and adds them to `out`.
+    ///
+    /// The style is not fixed for all of `nodes`: an old command such as `\bf` changes
+    /// it for what follows in the same group.
+    pub(super) fn inlines(&mut self, nodes: &[Node], style: &CharStyle, out: &mut Vec<Inline>) {
+        let mut style = style.clone();
+        let mut index = 0;
+        while index < nodes.len() {
+            let node = &nodes[index];
+            index += 1;
+            match &node.kind {
+                NodeKind::Text(text) => out.push(Inline::run(&ligatures(text), style.clone())),
+                NodeKind::Group(inside) => self.inlines(inside, &style, out),
+                NodeKind::Math(math) => {
+                    let formula = self.formula(math, node);
+                    out.push(Inline::math(&formula.typst));
+                }
+                NodeKind::Verbatim(text) => out.push(Inline::run(text, CharStyle { code: true, ..style.clone() })),
+                // A paragraph cannot break inside a text (a caption, a cell): a space.
+                NodeKind::ParagraphBreak => out.push(Inline::run(" ", style.clone())),
+                NodeKind::AlignmentTab => out.push(Inline::run("&", style.clone())),
+                NodeKind::Superscript(inside) | NodeKind::Subscript(inside) => self.inlines(inside, &style, out),
+                NodeKind::Environment(environment) => self.inlines(&environment.body, &style, out),
+                NodeKind::Command(command) => {
+                    if let Some(mark) = accent(&command.name).filter(|_| command.arguments.is_empty()) {
+                        // The accent goes on the letter that follows: the next node.
+                        index += usize::from(self.accent(mark, nodes.get(index), &style, out));
+                    } else if let Some(changed) = switched(&command.name, &style) {
+                        style = changed;
+                    } else {
+                        self.command(command, node, &style, out);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Puts an accent on the first letter of the node that follows the accent command.
+    /// Says whether that node was used.
+    fn accent(&mut self, mark: char, next: Option<&Node>, style: &CharStyle, out: &mut Vec<Inline>) -> bool {
+        let Some(next) = next else { return false };
+        let text = match &next.kind {
+            NodeKind::Text(text) => text.clone(),
+            NodeKind::Group(inside) => self.text(inside).to_plain(),
+            // `\'\i`: the letter is itself a command.
+            NodeKind::Command(command) => symbol(&command.name).unwrap_or_default().to_string(),
+            _ => return false,
+        };
+        let mut letters = text.trim_start().chars();
+        let Some(letter) = letters.next() else { return false };
+        // The dotless `ı` of `\'\i` takes the accent as a plain `i` does.
+        let letter = if letter == 'ı' { 'i' } else { letter };
+        let rest: String = letters.collect();
+        out.push(Inline::run(&format!("{}{}", accented(letter, mark), ligatures(&rest)), style.clone()));
+        true
+    }
+
+    /// One command inside a text.
+    fn command(&mut self, command: &Command, node: &Node, style: &CharStyle, out: &mut Vec<Inline>) {
+        let name = command.name.as_str();
+        let argument = command.mandatory(0).unwrap_or_default();
+        if let Some(character) = symbol(name) {
+            out.push(Inline::run(character, style.clone()));
+        } else if let Some(styled) = styled(name, style) {
+            self.inlines(argument, &styled, out);
+        } else if let Some(form) = citation_form(name) {
+            out.push(self.citation(command, form));
+        } else if let Some(form) = reference_form(name) {
+            // `\ref{a,b}` (cleveref) names several labels: one reference each.
+            for label in trimmed(argument).split(',').map(str::trim).filter(|label| !label.is_empty()) {
+                let reference = Reference { label: label.to_string(), form };
+                out.push(Inline::new(InlineKind::Reference(reference)));
+            }
+        } else {
+            self.other_command(command, node, style, out);
+        }
+    }
+
+    /// The commands that are neither a character, a style, a citation nor a reference.
+    fn other_command(&mut self, command: &Command, node: &Node, style: &CharStyle, out: &mut Vec<Inline>) {
+        let argument = command.mandatory(0).unwrap_or_default();
+        match command.name.as_str() {
+            "footnote" | "thanks" => out.push(Inline::note(self.text(argument))),
+            "\\" | "newline" | "linebreak" => out.push(Inline::new(InlineKind::LineBreak)),
+            "href" => {
+                let link = CharStyle { link: Some(trimmed(argument)), ..style.clone() };
+                self.inlines(command.mandatory(1).unwrap_or_default(), &link, out);
+            }
+            "url" => {
+                let address = trimmed(argument);
+                out.push(Inline::run(&address, CharStyle { link: Some(address.clone()), ..style.clone() }));
+            }
+            "textcolor" => {
+                let color = named_color(&trimmed(argument));
+                let colored = CharStyle { color: color.or(style.color), ..style.clone() };
+                self.inlines(command.mandatory(1).unwrap_or_default(), &colored, out);
+            }
+            // What only places or sizes the text is left out; what it holds is kept.
+            "mbox" | "fbox" | "textrm" | "textnormal" | "textup" | "textmd" | "textsf" | "text" => {
+                self.inlines(argument, style, out);
+            }
+            "label" | "vspace" | "hspace" | "nocite" | "centering" | "small" | "footnotesize" | "large" | "Large"
+            | "normalsize" | "scriptsize" | "tiny" | "raggedright" | "protect" | "nobreak" | "sloppy" | "hfill"
+            | "vfill" | "smallskip" | "medskip" | "bigskip" | "relax" | "xspace" | "footnotemark" | "color" => {}
+            name => {
+                self.unknown_command(name, node.span);
+                // The arguments of a command that is not known are most often words.
+                for argument in &command.arguments {
+                    self.inlines(argument.value.as_deref().unwrap_or_default(), style, out);
+                }
+            }
+        }
+    }
+
+    /// A citation: `\citep[see][p.~3]{a,b}`. natbib reads a lone note as what comes
+    /// after the work, and two notes as before and after.
+    fn citation(&mut self, command: &Command, form: CitationForm) -> Inline {
+        let (first, second) = (command.optional(0), command.optional(1));
+        let mut note = |nodes: Option<&[Node]>| nodes.map(|nodes| self.text(nodes).to_plain()).unwrap_or_default();
+        let (prefix, locator) = match (first, second) {
+            (Some(_), Some(_)) => (note(first), note(second)),
+            _ => (String::new(), note(first.or(second))),
+        };
+        let keys = trimmed(command.mandatory(0).unwrap_or_default());
+        let keys: Vec<&str> = keys.split(',').map(str::trim).filter(|key| !key.is_empty()).collect();
+        let last = keys.len().saturating_sub(1);
+        let mut items = Vec::new();
+        for (rank, key) in keys.iter().enumerate() {
+            // The words before go with the first work, the place with the last.
+            items.push(CitationItem {
+                key: (*key).to_string(),
+                prefix: if rank == 0 { prefix.clone() } else { String::new() },
+                locator: if rank == last { locator.clone() } else { String::new() },
+            });
+        }
+        Inline::new(InlineKind::Citation(Citation { items, form }))
+    }
+}
+
+/// The style an old command (`\bf`, `\it`, `\em`) switches to for the rest of its
+/// group; `None` for another command.
+fn switched(name: &str, style: &CharStyle) -> Option<CharStyle> {
+    let mut style = style.clone();
+    match name {
+        "bf" | "bfseries" => style.bold = true,
+        "it" | "itshape" | "sl" | "slshape" => style.italic = true,
+        "em" => style.italic = !style.italic,
+        "tt" | "ttfamily" => style.code = true,
+        "sc" | "scshape" => style.small_caps = true,
+        "rm" | "rmfamily" | "normalfont" | "upshape" | "mdseries" => {
+            style = CharStyle { link: style.link, ..CharStyle::default() }
+        }
+        _ => return None,
+    }
+    Some(style)
+}
+
+/// The style a command gives to its argument (`\textbf{…}`); `None` for a command
+/// that is not a style.
+fn styled(name: &str, style: &CharStyle) -> Option<CharStyle> {
+    let mut style = style.clone();
+    match name {
+        "textbf" => style.bold = true,
+        "textit" | "textsl" => style.italic = true,
+        // Emphasis inside emphasis is upright again.
+        "emph" => style.italic = !style.italic,
+        "texttt" => style.code = true,
+        "textsc" => style.small_caps = true,
+        "underline" | "uline" => style.underline = true,
+        "sout" | "st" => style.strike = true,
+        "textsuperscript" => style.script = Script::Superscript,
+        "textsubscript" => style.script = Script::Subscript,
+        _ => return None,
+    }
+    Some(style)
+}
+
+/// How a citation command cites; `None` for a command that is not a citation.
+fn citation_form(name: &str) -> Option<CitationForm> {
+    match name {
+        "cite" | "citep" | "citealp" | "parencite" | "autocite" | "footcite" => Some(CitationForm::Parenthetical),
+        "citet" | "citealt" | "textcite" | "citeauthor" => Some(CitationForm::Narrative),
+        "citeyear" | "citeyearpar" => Some(CitationForm::YearOnly),
+        _ => None,
+    }
+}
+
+/// What a reference command prints; `None` for a command that is not a reference.
+fn reference_form(name: &str) -> Option<ReferenceForm> {
+    match name {
+        "autoref" | "cref" | "Cref" | "nameref" => Some(ReferenceForm::Full),
+        "ref" | "eqref" => Some(ReferenceForm::Number),
+        "pageref" => Some(ReferenceForm::Page),
+        _ => None,
+    }
+}
+
+/// The colour of a name LaTeX knows (`red`); `None` for another name.
+fn named_color(name: &str) -> Option<Color> {
+    let hex = match name {
+        "red" => "#ff0000",
+        "green" => "#00ff00",
+        "blue" => "#0000ff",
+        "cyan" => "#00ffff",
+        "magenta" => "#ff00ff",
+        "yellow" => "#ffff00",
+        "orange" => "#ff8000",
+        "purple" => "#bf0040",
+        "brown" => "#bf8040",
+        "gray" | "grey" => "#808080",
+        "black" => "#000000",
+        _ => return None,
+    };
+    Color::from_hex(hex)
+}
+
+/// A text without the spaces at its ends, and with the runs of spaces LaTeX reads as
+/// one written as one.
+pub(super) fn trim(text: Text) -> Text {
+    let mut inlines = text.into_inlines();
+    let mut after_space = true;
+    for inline in &mut inlines {
+        match &mut inline.kind {
+            InlineKind::Run(run) => {
+                let mut kept = String::with_capacity(run.text.len());
+                for character in run.text.chars() {
+                    // A line end is a space for LaTeX; a space that does not break
+                    // (`~`) is kept as it is.
+                    let space = character == ' ' || character == '\n' || character == '\t';
+                    if !(space && after_space) {
+                        kept.push(if space { ' ' } else { character });
+                    }
+                    after_space = space;
+                }
+                run.text = kept;
+            }
+            InlineKind::LineBreak => after_space = true,
+            _ => after_space = false,
+        }
+    }
+    // The space left at the end, if any, is in the last run.
+    if let Some(InlineKind::Run(run)) = inlines.last_mut().map(|inline| &mut inline.kind) {
+        run.text.truncate(run.text.trim_end_matches(' ').len());
+    }
+    Text::from_inlines(inlines)
+}

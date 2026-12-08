@@ -1,0 +1,239 @@
+//! Figures, tables and code read from LaTeX.
+
+use decker_doc::{Align, BlockKind, Code, Column, Figure, Merge, Picture, Table};
+use decker_tex::{find_all, Command, Environment, Node, NodeKind};
+use decker_text::Text;
+
+use super::blocks::{label_of, Inside};
+use super::{trimmed, Importer};
+
+impl Importer<'_> {
+    /// A figure: its pictures (each `subfigure` one, with its own caption), and the
+    /// caption and the label of the whole.
+    pub(super) fn figure(&mut self, environment: &Environment, inside: &mut Inside) {
+        let mut figure = Figure::default();
+        let mut caption = None;
+        let mut label = None;
+        for node in &environment.body {
+            if let Some(panel) =
+                node.as_environment().filter(|inner| matches!(inner.name.as_str(), "subfigure" | "minipage"))
+            {
+                figure.pictures.extend(self.panel(panel));
+            } else if node.is_command("caption") {
+                caption = node.as_command().and_then(|command| command.mandatory(0)).map(|nodes| self.text(nodes));
+            } else if let Some(name) = label_of(node) {
+                label = Some(name);
+            } else {
+                // Pictures put straight in the figure, alone or inside `\centering{…}`
+                // and the like.
+                let found = find_all(std::slice::from_ref(node), &|inner| inner.is_command("includegraphics"));
+                for picture in found.iter().filter_map(|found| found.as_command()) {
+                    let (picture, width) = self.picture(picture);
+                    figure.width = figure.width.or(width);
+                    figure.pictures.push(picture);
+                }
+            }
+        }
+        if figure.pictures.is_empty() {
+            let message = "A figure holds no picture decker can read (it is drawn in LaTeX itself?): it was left out.";
+            let span = environment.body.first().map_or(decker_tex::Span::new(0, 0), |node| node.span);
+            return self.remark("latex.figure", span, message.to_string());
+        }
+        // Panels share the width of the figure: the width of each is not that of all.
+        if figure.pictures.len() > 1 {
+            figure.width = None;
+        }
+        figure.caption = caption.unwrap_or_default();
+        self.add(BlockKind::Figure(figure), inside);
+        if let Some((attrs, _)) = self.blocks.last_mut() {
+            attrs.label = label;
+            attrs.wide = environment.name.ends_with('*');
+        }
+    }
+
+    /// The pictures of one panel of a figure, the first with the caption and the label
+    /// of the panel.
+    fn panel(&mut self, panel: &Environment) -> Vec<Picture> {
+        let found = find_all(&panel.body, &|node| node.is_command("includegraphics"));
+        let mut pictures: Vec<Picture> =
+            found.iter().filter_map(|node| node.as_command()).map(|command| self.picture(command).0).collect();
+        let caption = panel.body.iter().find(|node| node.is_command("caption")).and_then(Node::as_command);
+        if let Some(first) = pictures.first_mut() {
+            first.caption =
+                caption.and_then(|command| command.mandatory(0)).map(|nodes| self.text(nodes)).unwrap_or_default();
+            first.label = panel.body.iter().find_map(label_of);
+        }
+        pictures
+    }
+
+    /// One `\includegraphics[width=0.6\linewidth]{file}`: the picture, and its width
+    /// as a share of the text's when the options give one.
+    fn picture(&mut self, command: &Command) -> (Picture, Option<f64>) {
+        let source = trimmed(command.mandatory(0).unwrap_or_default());
+        self.pictures.push(source.clone());
+        // The options with their commands (`\linewidth`) written out: the text alone
+        // would lose the unit.
+        let options: String = command.optional(0).unwrap_or_default().iter().map(written).collect();
+        let width = options.split(',').find_map(|option| {
+            let (key, value) = option.split_once('=')?;
+            if key.trim() != "width" {
+                return None;
+            }
+            // `0.6\linewidth`, `\textwidth` (all of it), `.5\columnwidth`.
+            let share = value.trim().split('\\').next().unwrap_or_default().trim();
+            let relative = ["linewidth", "textwidth", "columnwidth", "hsize"].iter().any(|unit| value.contains(unit));
+            match (relative, share.is_empty()) {
+                (true, true) => Some(1.0),
+                (true, false) => share.parse::<f64>().ok(),
+                (false, _) => None,
+            }
+        });
+        (Picture { source, ..Picture::default() }, width.filter(|share| *share > 0.0 && *share < 1.0))
+    }
+
+    /// A `table` environment: the caption, the label, and the `tabular` inside.
+    pub(super) fn table_float(&mut self, environment: &Environment, node: &Node, inside: &mut Inside) {
+        let captions = find_all(&environment.body, &|inner| inner.is_command("caption"));
+        let caption = captions.first().and_then(|found| found.as_command()).and_then(|command| command.mandatory(0));
+        let caption = caption.map(|nodes| self.text(nodes)).unwrap_or_default();
+        let tabulars = find_all(&environment.body, &|inner| {
+            inner
+                .as_environment()
+                .is_some_and(|inner| matches!(inner.name.as_str(), "tabular" | "tabular*" | "tabularx" | "longtable"))
+        });
+        let Some(tabular) = tabulars.first().and_then(|found| found.as_environment()) else {
+            let message = "A table holds no tabular: it was left out.";
+            return self.remark("latex.table", node.span, message.to_string());
+        };
+        self.tabular(tabular, Some(caption), inside);
+        let label =
+            find_all(&environment.body, &|inner| label_of(inner).is_some()).first().and_then(|found| label_of(found));
+        if let Some((attrs, _)) = self.blocks.last_mut() {
+            attrs.label = label;
+            attrs.wide = environment.name.ends_with('*');
+        }
+    }
+
+    /// A `tabular`: rows cut at `\\`, cells at `&`. The rules (`\hline`, `\toprule`)
+    /// are not kept, but the first one inside the table tells where the header ends.
+    pub(super) fn tabular(&mut self, tabular: &Environment, caption: Option<Text>, inside: &mut Inside) {
+        // The columns are the last argument: `\begin{tabular}{lcr}`, `{tabularx}{w}{lX}`.
+        let spec = tabular.arguments.iter().rev().find_map(|argument| argument.value.as_deref()).map(trimmed);
+        let mut columns = columns(&spec.unwrap_or_default());
+        let mut table = Table { caption: caption.unwrap_or_default(), ..Table::default() };
+        let mut header = None;
+        for row in tabular.body.split(|node| node.is_command("\\")) {
+            // A rule before the cells of a row, once rows are read, ends the header.
+            let ruled = row.iter().any(is_rule);
+            if ruled && !table.rows.is_empty() && header.is_none() {
+                header = Some(table.rows.len());
+            }
+            let cells: Vec<&[Node]> = row.split(|node| matches!(node.kind, NodeKind::AlignmentTab)).collect();
+            let blank = cells.iter().all(|cell| cell.iter().all(|node| is_rule(node) || node.text().trim().is_empty()));
+            if !blank {
+                let row = self.row(&cells, table.rows.len(), &mut table.merges);
+                table.rows.push(row);
+            }
+        }
+        // Every row as long as the longest, and a column for each cell.
+        let width = table.rows.iter().map(Vec::len).max().unwrap_or(0).max(1);
+        for row in &mut table.rows {
+            row.resize(width, Text::new());
+        }
+        columns.resize(width, Column::default());
+        table.columns = columns;
+        table.header_rows = header.filter(|rows| *rows < table.rows.len()).unwrap_or(0);
+        self.add(BlockKind::Table(table), inside);
+    }
+
+    /// The cells of one row. `\multicolumn{2}{c}{…}` takes two columns: the cell, an
+    /// empty one beside it, and a merge that says so.
+    fn row(&mut self, cells: &[&[Node]], rank: usize, merges: &mut Vec<Merge>) -> Vec<Text> {
+        let mut row = Vec::new();
+        for cell in cells {
+            let kept: Vec<Node> = cell.iter().filter(|node| !is_rule(node)).cloned().collect();
+            let multicolumn = kept.iter().find(|node| node.is_command("multicolumn")).and_then(Node::as_command);
+            let Some(multicolumn) = multicolumn else {
+                row.push(self.text(&kept));
+                continue;
+            };
+            let span =
+                multicolumn.mandatory_text(0).and_then(|count| count.trim().parse::<usize>().ok()).unwrap_or(1).max(1);
+            if span > 1 {
+                merges.push(Merge { row: rank, column: row.len(), rows: 1, columns: span });
+            }
+            row.push(self.text(multicolumn.mandatory(2).unwrap_or_default()));
+            row.resize(row.len() + span - 1, Text::new());
+        }
+        row
+    }
+
+    /// A listing of code: what an environment such as `lstlisting` or `verbatim`
+    /// holds, as it is written.
+    pub(super) fn code(&mut self, environment: &Environment, inside: &mut Inside) {
+        let source: String = environment
+            .body
+            .iter()
+            .map(|node| match &node.kind {
+                NodeKind::Verbatim(text) => text.clone(),
+                _ => node.text(),
+            })
+            .collect();
+        // `[language=Python, caption={…}]`, or `{python}` for `minted`.
+        let options = environment.optional_text(0).unwrap_or_default();
+        let option = |name: &str| {
+            let (_, value) =
+                options.split(',').filter_map(|option| option.split_once('=')).find(|(key, _)| key.trim() == name)?;
+            Some(value.trim().trim_matches(['{', '}']).to_string())
+        };
+        let language = match environment.name.as_str() {
+            "minted" => environment.arguments.iter().rev().find_map(|argument| argument.value.as_deref()).map(trimmed),
+            _ => option("language"),
+        };
+        self.verbatim(&source, &language.unwrap_or_default().to_lowercase(), inside);
+        if let Some((attrs, BlockKind::Code(code))) = self.blocks.last_mut() {
+            code.caption = option("caption").map(|caption| Text::plain(&caption)).unwrap_or_default();
+            attrs.label = option("label");
+        }
+    }
+
+    /// Text kept as it is written, as a listing of code.
+    pub(super) fn verbatim(&mut self, source: &str, language: &str, inside: &mut Inside) {
+        let source = source.trim_matches('\n').to_string();
+        self.add(BlockKind::Code(Code { source, language: language.to_string(), caption: Text::new() }), inside);
+    }
+}
+
+/// A node of an option as it is written in the source: its text, or its command.
+fn written(node: &Node) -> String {
+    match node.as_command() {
+        Some(command) => format!("\\{}", command.name),
+        None => node.text(),
+    }
+}
+
+/// Whether a node draws a rule of a table (`\hline`, `\toprule`, `\cline{1-2}`).
+fn is_rule(node: &Node) -> bool {
+    let rules = ["hline", "toprule", "midrule", "bottomrule", "cline", "cmidrule", "hhline", "endhead", "endfirsthead"];
+    node.as_command().is_some_and(|command| rules.contains(&command.name.as_str()))
+}
+
+/// The columns a `tabular` declares: `l`, `c`, `r`, and the columns of paragraphs
+/// (`p{3cm}`, `X`), which are set to the left. What is between the columns (`|`,
+/// `@{…}`) is not kept.
+fn columns(spec: &str) -> Vec<Column> {
+    let mut columns = Vec::new();
+    // How deep inside braces the reading is: the letters of `p{3cm}` are not columns.
+    let mut depth = 0;
+    for character in spec.chars() {
+        match character {
+            '{' => depth += 1,
+            '}' => depth -= 1,
+            'l' | 'p' | 'm' | 'b' | 'X' | 'L' if depth == 0 => columns.push(Column { align: Align::Left, width: None }),
+            'c' | 'C' if depth == 0 => columns.push(Column { align: Align::Center, width: None }),
+            'r' | 'R' | 'S' if depth == 0 => columns.push(Column { align: Align::Right, width: None }),
+            _ => {}
+        }
+    }
+    columns
+}

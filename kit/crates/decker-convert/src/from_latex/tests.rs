@@ -1,0 +1,110 @@
+//! Tests of the LaTeX importer: a source is read, and the document is looked at as
+//! decker writes it.
+
+use super::read;
+
+/// Reads LaTeX and gives the document as its file, with the diagnostics' codes.
+fn imported(body: &str) -> (String, Vec<&'static str>) {
+    let source = format!("\\documentclass{{article}}\n\\begin{{document}}\n{body}\n\\end{{document}}\n");
+    let imported = read(&source, "main.tex");
+    let written = decker_doc::format::write(&imported.document).expect("written");
+    (written, imported.diagnostics.iter().map(|diagnostic| diagnostic.code).collect())
+}
+
+/// Reads LaTeX that is expected to be understood whole.
+fn clean(body: &str) -> String {
+    let (written, codes) = imported(body);
+    assert!(codes.is_empty(), "{codes:?}\n{written}");
+    written
+}
+
+#[test]
+fn paragraphs_headings_and_styles() {
+    let written = clean(
+        "\\section{Introduction}\\label{sec:intro}\nDeep \\textbf{water} and\n{\\it sand}, 50\\% of it.\n\nA second\nparagraph --- with ``quotes''.\n\\subsection*{Method}\n",
+    );
+    assert!(written.contains("# Introduction {#sec:intro}"), "{written}");
+    assert!(written.contains("Deep **water** and *sand*, 50% of it."), "{written}");
+    assert!(written.contains("A second paragraph — with “quotes”."), "{written}");
+    assert!(written.contains("## Method {.unnumbered}"), "{written}");
+}
+
+#[test]
+fn accents_and_special_characters() {
+    let written = clean("Caf\\'e, na\\\"{\\i}ve, gar\\c{c}on, \\o re, Stra\\ss e \\& co.");
+    assert!(written.contains("Café, naïve, garçon, øre, Straße & co."), "{written}");
+}
+
+#[test]
+fn citations_references_and_notes() {
+    let written = clean(
+        "\\section{One}\\label{sec:one}\nSee \\citep[p.~3]{stokes1847}, as \\citet{airy1845,stokes1847} said\\footnote{A note.} in Section~\\ref{sec:one}.",
+    );
+    assert!(written.contains("[@stokes1847, p.\u{a0}3]"), "{written}");
+    assert!(written.contains("@airy1845"), "{written}");
+    assert!(written.contains("said^[A note.]"), "{written}");
+    assert!(written.contains("Section\u{a0}-@sec:one."), "{written}");
+}
+
+#[test]
+fn lists_nest_and_keep_their_paragraphs() {
+    let written = clean(
+        "\\begin{enumerate}\n\\item Weigh it.\n\\begin{itemize}\n\\item on the scale\n\\end{itemize}\n\\item Heat it.\n\nSlowly.\n\\end{enumerate}",
+    );
+    assert!(written.contains("1. Weigh it.\n    - on the scale\n"), "{written}");
+    assert!(written.contains("2. Heat it.\n\n    Slowly."), "{written}");
+}
+
+#[test]
+fn figures_and_tables() {
+    let written = clean(
+        "\\begin{figure}\n\\centering\n\\includegraphics[width=0.6\\linewidth]{figures/tank.png}\n\\caption{The tank.}\\label{fig:tank}\n\\end{figure}\n\
+         \\begin{table}\n\\caption{The runs.}\\label{tab:runs}\n\\begin{tabular}{lr}\n\\toprule\nRun & Depth \\\\\n\\midrule\n1 & 0.4 \\\\\n\\multicolumn{2}{c}{none} \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+    );
+    assert!(written.contains("![The tank.](figures/tank.png){#fig:tank width=\"60%\"}"), "{written}");
+    assert!(written.contains("| Run | Depth |"), "{written}");
+    assert!(written.contains("| 1 | 0.4 |") || written.contains("| 1   | 0.4   |"), "{written}");
+    assert!(written.contains("#tab:runs") && written.contains("spans=\"2,0,1,2\""), "{written}");
+}
+
+#[test]
+fn theorems_quotes_and_code() {
+    let written = clean(
+        "\\begin{theorem}[Stokes]\\label{thm:stokes}\nWaves are steep.\n\nThey break.\n\\end{theorem}\n\\begin{quote}\nThe sea is wide.\n\\end{quote}\n\\begin{verbatim}\nprint(\"tide\")\n\\end{verbatim}",
+    );
+    assert!(
+        written.contains("::: {#thm:stokes .theorem name=\"Stokes\"}\nWaves are steep.\n\nThey break.\n:::"),
+        "{written}"
+    );
+    assert!(written.contains("> The sea is wide."), "{written}");
+    assert!(written.contains("```\nprint(\"tide\")\n```"), "{written}");
+}
+
+#[test]
+fn the_title_block_is_read_from_the_preamble() {
+    let source = "\\documentclass[referee]{jfm}\n\\usepackage[french]{babel}\n\\title{Waves in a \\emph{shallow} tank}\n\
+                  \\author{Ana Le Gall\\thanks{Thanks.} \\and Ben O'Neil}\n\\affiliation{University of Brest}\n\\date{2026}\n\
+                  \\begin{document}\n\\maketitle\n\\begin{abstract}Short.\\end{abstract}\nText.\n\\bibliography{references}\n\\end{document}\n";
+    let imported = read(source, "main.tex");
+    let meta = &imported.document.meta;
+    assert_eq!(meta.title.to_plain(), "Waves in a shallow tank");
+    let names: Vec<&str> = meta.authors.iter().map(|author| author.name.as_str()).collect();
+    assert_eq!(names, ["Ana Le Gall", "Ben O'Neil"]);
+    assert_eq!(meta.affiliations, ["University of Brest"]);
+    assert_eq!(meta.authors[1].affiliations, [0]);
+    assert_eq!((meta.language.as_str(), meta.date.as_str()), ("fr", "2026"));
+    assert_eq!(meta.summary.to_plain(), "Short.");
+    assert_eq!(meta.bibliography, ["references.bib"]);
+    assert_eq!(imported.files, ["references.bib"]);
+    assert_eq!(imported.document.layout.output.latex_class.name, "jfm");
+    assert!(imported.diagnostics.is_empty(), "{:?}", imported.diagnostics);
+}
+
+#[test]
+fn what_is_not_known_is_said_once_with_its_line() {
+    let (written, codes) =
+        imported("One \\mystery{kept} and\n\\mystery{again}.\n\\begin{strange}Inside.\\end{strange}");
+    assert_eq!(codes, ["latex.unknown-command", "latex.unknown-environment"]);
+    assert!(written.contains("One kept and again."), "{written}");
+    assert!(written.contains("Inside."), "{written}");
+}

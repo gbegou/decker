@@ -350,12 +350,21 @@ Left for later in what is done:
 - `decker-tex`: `\def` with delimited parameters, catcode changes and group scoping
   of definitions are not supported (see the crate's documentation).
 
+- `decker-convert::pandoc`: a document written as pandoc Markdown (YAML header, TeX
+  math, tracked changes accepted, notations as macros pandoc expands). A test runs
+  pandoc on the result when it is installed. Not in Write or the terminal yet.
+- `decker-convert::from_latex`, first version: a LaTeX document read on `decker-tex`
+  (title block, class, headings, paragraphs and styles, accents, citations,
+  references, notes, lists, theorems, figures with panels, tables with
+  `\multicolumn`, code). What is not known is a diagnostic with its line.
+  Formulas are not converted yet (their LaTeX stands in) and it is not in Write.
+
 To do, in this order:
 
-- pandoc Markdown and Word out. (The exporters do not share a walk for numbers after
-  all: LaTeX and pandoc number by themselves; Word will need one.)
-- LaTeX math to Typst math as a tree transformation on `decker-tex`; the LaTeX
-  importer on top, with journals as records.
+- Word out (being written).
+- LaTeX math to Typst math as a tree transformation on `decker-tex` (being written),
+  then in the importer; the importer checked on the arXiv set, with journals as
+  records; imports in Write and `decker import`.
 - pandoc Markdown, Word and Typst in.
 - The other exports, and the imports, in `decker-cli`.
 - The comparison with the old converter on the arXiv set.
