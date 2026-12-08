@@ -101,6 +101,8 @@ fn a_refresh_gives_the_pages_once_and_then_only_those_that_changed() {
     assert_eq!((delta.revision, delta.page_count, delta.pages.len()), (0, 2, 2));
     assert_eq!((delta.counts.words, delta.modified, delta.undo.clone()), (5, false, None));
     assert!(delta.pages[0].svg.starts_with("<svg"));
+    let pdf = open.pdf().expect("there are pages").expect("the PDF is written");
+    assert!(pdf.starts_with(b"%PDF"));
 
     // A word added to the heading on page 1: page 2 is not sent again.
     type_in(&mut open, 5, " travel");

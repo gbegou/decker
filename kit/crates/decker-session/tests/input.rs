@@ -1,0 +1,260 @@
+//! Keys and clicks on an open document: the rules of editing, without a window.
+
+use decker_doc::{BlockId, BlockKind, Part, Position};
+use decker_session::{Input, Key, OpenDocument, Selection, DOCUMENT_FILE};
+use decker_text::{StyleChange, Text};
+use decker_typeset::Engine;
+
+/// An open document with this text, typeset, and its folder (removed when dropped).
+fn open(text: &str) -> (tempfile::TempDir, OpenDocument) {
+    let place = tempfile::tempdir().expect("a folder to write in");
+    std::fs::write(place.path().join(DOCUMENT_FILE), text).expect("the document is written");
+    let (mut open, _) = OpenDocument::open(place.path(), "Ana").expect("the document opens");
+    open.refresh(&Engine::new());
+    (place, open)
+}
+
+/// The block at a rank.
+fn block(open: &OpenDocument, rank: usize) -> BlockId {
+    open.document().blocks()[rank].id
+}
+
+/// The words of the body of each block, `<kind>` for a block without one.
+fn bodies(open: &OpenDocument) -> Vec<String> {
+    let body = |block: &decker_doc::Block| match (&block.kind, block.kind.text(&Part::Body)) {
+        (_, Some(text)) => text.to_plain(),
+        (BlockKind::Equation(_), _) => "<equation>".to_string(),
+        _ => "<block>".to_string(),
+    };
+    open.document().blocks().iter().map(body).collect()
+}
+
+/// Puts the caret at an offset of the body of the block at a rank.
+fn caret_at(open: &mut OpenDocument, rank: usize, offset: usize) {
+    let at = Position::body(block(open, rank), offset);
+    open.input(Input::Select(Selection::caret(at))).expect("selected");
+}
+
+/// Presses a key, without Shift or the word key.
+fn press(open: &mut OpenDocument, key: Key) -> bool {
+    open.input(Input::Key { key, extend: false, word: false }).expect("the key is handled")
+}
+
+/// Presses a key with Shift.
+fn press_shift(open: &mut OpenDocument, key: Key) {
+    open.input(Input::Key { key, extend: true, word: false }).expect("the key is handled");
+}
+
+/// Types text.
+fn type_in(open: &mut OpenDocument, text: &str) {
+    assert!(open.input(Input::Type(text.to_string())).expect("typed"));
+}
+
+/// Where the caret is: the rank of its block and its offset.
+fn caret(open: &OpenDocument) -> Option<(usize, usize)> {
+    let focus = open.selection().focus()?;
+    Some((open.document().index_of(focus.block)?, focus.offset))
+}
+
+#[test]
+fn typing_and_erasing_at_the_caret() {
+    let (_place, mut open) = open("Deep water.\n");
+    caret_at(&mut open, 0, 4);
+    type_in(&mut open, " cold");
+    assert_eq!((bodies(&open)[0].as_str(), caret(&open)), ("Deep cold water.", Some((0, 9))));
+
+    assert!(press(&mut open, Key::Backspace));
+    assert_eq!(bodies(&open)[0], "Deep col water.");
+    assert!(press(&mut open, Key::Delete));
+    assert_eq!(bodies(&open)[0], "Deep colwater.");
+    // With the word key, the rest of the word goes.
+    open.input(Input::Key { key: Key::Backspace, extend: false, word: true }).expect("erased");
+    assert_eq!((bodies(&open)[0].as_str(), caret(&open)), ("Deep water.", Some((0, 5))));
+}
+
+#[test]
+fn enter_cuts_a_paragraph_and_backspace_at_its_start_joins_it_back() {
+    let (_place, mut open) = open("Deep water.\n");
+    caret_at(&mut open, 0, 4);
+    assert!(press(&mut open, Key::Enter));
+    assert_eq!((bodies(&open), caret(&open)), (vec!["Deep".to_string(), " water.".to_string()], Some((1, 0))));
+    assert!(press(&mut open, Key::Backspace));
+    assert_eq!((bodies(&open), caret(&open)), (vec!["Deep water.".to_string()], Some((0, 4))));
+    // At the very start of the document there is nothing to join with.
+    caret_at(&mut open, 0, 0);
+    assert!(!press(&mut open, Key::Backspace));
+}
+
+#[test]
+fn the_arrows_walk_from_a_paragraph_onto_an_equation_which_backspace_removes() {
+    let (_place, mut open) = open("One.\n\n$$\nc = 1\n$$\n\nTwo.\n");
+    caret_at(&mut open, 0, 3);
+    press(&mut open, Key::Right);
+    assert_eq!(caret(&open), Some((0, 4)));
+    press(&mut open, Key::Right);
+    assert_eq!(open.selection(), &Selection::Block(block(&open, 1)));
+    press(&mut open, Key::Right);
+    assert_eq!(caret(&open), Some((1 + 1, 0)));
+    press(&mut open, Key::Left);
+    assert!(press(&mut open, Key::Backspace));
+    assert_eq!((bodies(&open), caret(&open)), (vec!["One.".to_string(), "Two.".to_string()], Some((0, 4))));
+}
+
+#[test]
+fn typing_over_a_selection_replaces_it_and_undo_brings_it_back() {
+    let (_place, mut open) = open("Deep water.\n");
+    caret_at(&mut open, 0, 5);
+    open.input(Input::Key { key: Key::Right, extend: true, word: true }).expect("selected");
+    type_in(&mut open, "sea");
+    assert_eq!(bodies(&open)[0], "Deep sea.");
+    assert!(open.input(Input::Undo).expect("undone"));
+    assert_eq!(bodies(&open)[0], "Deep water.");
+    assert!(open.input(Input::Redo).expect("redone"));
+    assert_eq!((bodies(&open)[0].as_str(), caret(&open)), ("Deep sea.", Some((0, 8))));
+}
+
+#[test]
+fn a_selection_over_several_paragraphs_is_erased_and_they_are_joined() {
+    let (_place, mut open) = open("One.\n\nTwo.\n\nThree.\n");
+    caret_at(&mut open, 0, 2);
+    for _ in 0..10 {
+        press_shift(&mut open, Key::Right);
+    }
+    // From "One." after "On", over "Two.", into "Three." after "Th".
+    assert_eq!(caret(&open), Some((2, 2)));
+    assert_eq!(open.shown().boxes.len(), 3, "one box for each line of the selection");
+    type_in(&mut open, "-");
+    assert_eq!((bodies(&open), caret(&open)), (vec!["On-ree.".to_string()], Some((0, 3))));
+}
+
+#[test]
+fn an_arrow_without_shift_leaves_a_selection_by_its_end() {
+    let (_place, mut open) = open("Deep water.\n");
+    caret_at(&mut open, 0, 2);
+    press_shift(&mut open, Key::Right);
+    press_shift(&mut open, Key::Right);
+    press(&mut open, Key::Left);
+    assert_eq!(caret(&open), Some((0, 2)));
+    assert!(open.shown().boxes.is_empty());
+}
+
+#[test]
+fn a_click_puts_the_caret_a_double_click_takes_the_word_and_a_drag_extends() {
+    let (_place, mut open) = open("Deep water.\n\nCold.\n");
+    // Where the "t" of "water" is drawn.
+    let at = Position::body(block(&open, 0), 7);
+    let spot = open.view().geometry().and_then(|geometry| geometry.caret(&at)).expect("it is on the page");
+    let (x, y) = (spot.x + 0.5, f64::midpoint(spot.top, spot.bottom));
+
+    open.input(Input::Click { page: 0, x, y, extend: false, count: 1 }).expect("clicked");
+    assert_eq!(caret(&open), Some((0, 7)));
+    let shown = open.shown();
+    assert!(shown.caret.is_some_and(|caret| (caret.x - spot.x).abs() < 0.01) && shown.boxes.is_empty());
+
+    open.input(Input::Click { page: 0, x, y, extend: false, count: 2 }).expect("clicked");
+    let first = block(&open, 0);
+    let word = |from: usize, to: usize| Selection::Text {
+        anchor: Position::body(first, from),
+        focus: Position::body(first, to),
+    };
+    assert_eq!(open.selection(), &word(5, 10));
+    assert_eq!(open.shown().boxes.len(), 1);
+    open.input(Input::Click { page: 0, x, y, extend: false, count: 3 }).expect("clicked");
+    assert_eq!(open.selection(), &word(0, 11));
+
+    // A click, then the mouse dragged down to the second paragraph.
+    open.input(Input::Click { page: 0, x, y, extend: false, count: 1 }).expect("clicked");
+    let below = open.view().geometry().and_then(|geometry| geometry.caret(&Position::body(block(&open, 1), 2)));
+    let below = below.expect("it is on the page");
+    open.input(Input::Drag { page: 0, x: below.x + 0.5, y: f64::midpoint(below.top, below.bottom) }).expect("dragged");
+    assert_eq!(caret(&open), Some((1, 2)));
+    assert_eq!(open.shown().boxes.len(), 2);
+}
+
+#[test]
+fn a_click_on_an_equation_selects_it_as_a_whole() {
+    let (_place, mut open) = open("One.\n\n$$\nc = sqrt(g h)\n$$\n\nTwo.\n");
+    let formula = block(&open, 1);
+    let spot = open.view().geometry().and_then(|geometry| geometry.block(formula)).expect("it is on the page").boxes[0];
+    let (x, y) = (f64::midpoint(spot.left, spot.right), f64::midpoint(spot.top, spot.bottom));
+    open.input(Input::Click { page: 0, x, y, extend: false, count: 1 }).expect("clicked");
+    assert_eq!(open.selection(), &Selection::Block(formula));
+    assert_eq!(open.shown().boxes, vec![spot]);
+    // Enter on a selected block starts a paragraph after it.
+    assert!(press(&mut open, Key::Enter));
+    assert_eq!((bodies(&open).len(), caret(&open)), (4, Some((2, 0))));
+}
+
+#[test]
+fn the_down_arrow_keeps_its_column_through_a_short_line() {
+    let (_place, mut open) = open("A long paragraph of many words.\n\nShort.\n\nA long paragraph of many words.\n");
+    caret_at(&mut open, 0, 20);
+    press(&mut open, Key::Down);
+    assert_eq!(caret(&open), Some((1, 6)), "the end of the short line");
+    press(&mut open, Key::Down);
+    assert_eq!(caret(&open), Some((2, 20)));
+    press(&mut open, Key::Up);
+    press(&mut open, Key::Up);
+    assert_eq!(caret(&open), Some((0, 20)));
+    // Home and End go to the ends of the line.
+    press(&mut open, Key::LineEnd);
+    assert_eq!(caret(&open), Some((0, 31)));
+    press(&mut open, Key::LineStart);
+    assert_eq!(caret(&open), Some((0, 0)));
+}
+
+#[test]
+fn tab_goes_from_cell_to_cell_in_a_table_and_deeper_in_a_list() {
+    let (_place, mut open) = open("| a | b |\n|---|---|\n| c | d |\n\n- one\n- two\n");
+    let table = block(&open, 0);
+    let cell = |row, column| Part::Cell { row, column };
+    open.input(Input::Select(Selection::caret(Position { block: table, part: cell(0, 1), offset: 0 })))
+        .expect("selected");
+    assert!(!press(&mut open, Key::Tab));
+    let whole = Selection::Text {
+        anchor: Position { block: table, part: cell(1, 0), offset: 0 },
+        focus: Position { block: table, part: cell(1, 0), offset: 1 },
+    };
+    assert_eq!(open.selection(), &whole, "the next cell, selected");
+    // Enter does nothing in a cell.
+    assert!(!press(&mut open, Key::Enter));
+
+    caret_at(&mut open, 2, 1);
+    assert!(press(&mut open, Key::Tab));
+    let level = |open: &OpenDocument| match &open.document().blocks()[2].kind {
+        BlockKind::ListItem(item) => item.level,
+        _ => 99,
+    };
+    assert_eq!((level(&open), caret(&open)), (1, Some((2, 1))));
+    open.input(Input::Key { key: Key::Tab, extend: true, word: false }).expect("back");
+    assert_eq!(level(&open), 0);
+}
+
+#[test]
+fn everything_is_selected_and_made_bold_in_one_go() {
+    let (_place, mut open) = open("One.\n\nTwo.\n");
+    caret_at(&mut open, 0, 1);
+    open.input(Input::SelectAll).expect("selected");
+    let change = StyleChange::Bold(true);
+    assert!(open.input(Input::Style(change)).expect("styled"));
+    let bold = |rank: usize| {
+        let text: &Text = open.document().text(block(&open, rank), &Part::Body).expect("a body");
+        text.style_at(1).bold
+    };
+    assert!(bold(0) && bold(1));
+    assert_eq!(caret(&open), Some((1, 4)), "the selection stays");
+}
+
+#[test]
+fn a_selection_whose_block_is_gone_is_dropped() {
+    let (_place, mut open) = open("One.\n");
+    caret_at(&mut open, 0, 4);
+    press(&mut open, Key::Enter);
+    type_in(&mut open, "Two.");
+    // Undoing the typing and the new paragraph takes away the block the caret was in.
+    open.input(Input::Undo).expect("undone");
+    open.input(Input::Undo).expect("undone");
+    assert_eq!(bodies(&open), ["One."]);
+    assert!(caret(&open).is_some_and(|(rank, _)| rank == 0) || open.selection() == &Selection::Nothing);
+    press(&mut open, Key::Right);
+}

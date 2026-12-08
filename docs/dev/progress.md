@@ -149,6 +149,13 @@ Done:
   program are read again, unless unsaved work would be lost (then the app asks).
 - `worker`: `Session`, the thread. Requests in, events out; questions with
   `session.ask(|open| …)`; typesetting when the queue is empty.
+- `decker-doc::walk`: where the caret goes next, by place and by word, from one text to
+  the next and onto blocks without text.
+- `open/input`: the keyboard and the mouse. A window sends what the person did
+  (`Input`: a key, typed text, a click, a drag); the session keeps the selection and
+  applies the rules of editing (Backspace at the start of a paragraph joins it to the
+  one before, Tab goes to the next cell, a click on an equation selects it…), then says
+  what to draw (`Shown`: the caret, the boxes behind selected text).
 - `decker check <document>` lists the diagnostics; `decker typeset` opens the document
   as the apps do.
 

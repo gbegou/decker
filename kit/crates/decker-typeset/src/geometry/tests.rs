@@ -104,3 +104,25 @@ fn atoms_take_one_place_and_empty_blocks_have_a_caret() {
     let title = geometry.caret(&Position { block: heading, part: Part::Body, offset: 0 }).unwrap();
     assert!(title.x > geometry.block(heading).unwrap().boxes[0].left - 0.01);
 }
+
+#[test]
+fn a_stretch_over_two_lines_has_two_boxes() {
+    let long = "Waves of small amplitude travel at a speed that depends on the depth alone. ".repeat(3);
+    let (document, ids) = paragraphs(&[&long, "Short."]);
+    let geometry = geometry(&document);
+    let boxes = geometry.stretch(ids[0], &Part::Body, 0, long.chars().count());
+    assert!(boxes.len() >= 2, "{boxes:?}");
+    assert!(boxes.windows(2).all(|pair| pair[0].bottom <= pair[1].top + 1.0), "one under the other");
+    assert_eq!(geometry.stretch(ids[1], &Part::Body, 0, 5).len(), 1);
+    assert!(geometry.stretch(ids[1], &Part::Body, 2, 2).is_empty());
+}
+
+#[test]
+fn a_point_is_in_the_block_drawn_there_and_a_margin_in_none() {
+    let (document, ids) = paragraphs(&["First paragraph.", "Second paragraph."]);
+    let geometry = geometry(&document);
+    let second = geometry.caret(&Position::body(ids[1], 3)).unwrap();
+    let inside = f64::midpoint(second.top, second.bottom);
+    assert_eq!(geometry.block_at(0, second.x, inside), Some(ids[1]));
+    assert_eq!(geometry.block_at(0, 1.0, 1.0), None);
+}

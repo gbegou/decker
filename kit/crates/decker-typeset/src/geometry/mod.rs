@@ -142,6 +142,41 @@ impl Geometry {
         Some(Caret { page: first.page, x: first.left, top: first.top, bottom })
     }
 
+    /// The boxes of a stretch of a text, one for each line it runs over: what is
+    /// painted behind a selection. Empty when the stretch draws nothing.
+    pub fn stretch(&self, block: BlockId, part: &Part, start: usize, end: usize) -> Vec<Spot> {
+        let Some(text) = self.text(block, part) else { return Vec::new() };
+        let end = end.min(text.spots.len());
+        let mut boxes: Vec<Spot> = Vec::new();
+        for spot in text.spots.get(start..end).into_iter().flatten().flatten() {
+            match boxes.last_mut() {
+                // On the line of the box before: the box grows.
+                Some(last) if last.page == spot.page && same_line(spot, last.top, last.bottom) => {
+                    last.left = last.left.min(spot.left);
+                    last.right = last.right.max(spot.right);
+                    last.top = last.top.min(spot.top);
+                    last.bottom = last.bottom.max(spot.bottom);
+                }
+                _ => boxes.push(*spot),
+            }
+        }
+        boxes
+    }
+
+    /// The block whose box holds a point of a page, the innermost when several do
+    /// (a paragraph inside a theorem); `None` for a point in a margin.
+    pub fn block_at(&self, page: usize, x: f64, y: f64) -> Option<BlockId> {
+        let holds =
+            |spot: &Spot| spot.page == page && spot.left <= x && x <= spot.right && spot.top <= y && y <= spot.bottom;
+        // The smallest box that holds the point is the innermost.
+        let area = |spot: &Spot| (spot.right - spot.left) * (spot.bottom - spot.top);
+        self.blocks
+            .iter()
+            .flat_map(|block| block.boxes.iter().filter(|spot| holds(spot)).map(move |spot| (area(spot), block.id)))
+            .min_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal))
+            .map(|(_, id)| id)
+    }
+
     /// The position at a point of a page: the place nearest to it, in the line nearest
     /// to it. `None` for a page without text.
     pub fn hit(&self, page: usize, x: f64, y: f64) -> Option<Position> {

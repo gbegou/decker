@@ -62,19 +62,21 @@ sessions; it holds no document logic.
 
 What happens when a letter is typed in decker Write:
 
-1. The window turns the key into a request: `Request::Run` with the command
-   `Command::Insert` (this text, at this position) and where the caret is.
+1. The window sends what the person did, as it is: `Request::Input(Input::Type("a"))`.
+   It does not know what the key means.
 2. The app passes it to the **session** of that file (`decker-session`), which puts it
    in the queue of the session's thread and returns at once.
-3. On its thread, the session runs the command (`decker-doc`): the command builds
-   **operations** and applies them; what undoes them goes on the undo stack (letters
-   typed in a row share one step). The revision number of the document goes up by one.
-   The session answers `Event::Done` with the new place of the caret.
+3. On its thread, the session works out what the input means where the selection is
+   (`open/input`): here, the command `Command::Insert`. The command (`decker-doc`)
+   builds **operations** and applies them; what undoes them goes on the undo stack
+   (letters typed in a row share one step). The revision number of the document goes up
+   by one, and the caret moves after the letter.
 4. When its queue is empty, the session typesets (`decker-typeset`, next section) and
    runs the checks. Three keys pressed while it was busy are typeset once.
 5. The session sends an `Event::Delta`: the pages that changed, the diagnostics, the
    word count, whether the document is modified, with the revision number they belong
-   to.
+   to; then an `Event::Shown`: where to draw the caret and the selection on those
+   pages.
 6. The window draws the delta. If it carries an older revision than one already shown,
    it is ignored.
 
@@ -90,7 +92,8 @@ What happens when a letter is typed in decker Write:
 | `view.rs` | The pages, and which of them changed |
 | `check.rs` | The checks of the document |
 | `count.rs`, `complete.rs` | Word counts; completion after `@` and in formulas |
-| `open.rs` | `OpenDocument`: all of the above put together, as plain calls |
+| `open/mod.rs` | `OpenDocument`: all of the above put together, as plain calls |
+| `open/input.rs`, `input/keys.rs`, `input/mouse.rs` | The selection, and what each key and click does |
 | `worker.rs` | `Session`: the thread, which only carries messages to an `OpenDocument` |
 
 The logic is in `OpenDocument` and is tested without a thread (`tests/open.rs`); the

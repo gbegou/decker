@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use decker_doc::edit::Command;
 use decker_doc::{Part, Position};
-use decker_session::{Delta, Event, Request, Session, DOCUMENT_FILE};
+use decker_session::{Delta, Event, Input, Key, Request, Selection, Session, Shown, DOCUMENT_FILE};
 use decker_text::Text;
 use decker_typeset::Engine;
 
@@ -25,13 +25,24 @@ fn session(text: &str) -> (tempfile::TempDir, Session, Receiver<Event>) {
     (place, session, received)
 }
 
-/// Waits for the next delta, and gives the events that came before it.
+/// Waits for the next delta, and gives the events that came before it, but for what
+/// is shown of the selection (it follows every delta).
 fn until_delta(received: &Receiver<Event>) -> (Vec<Event>, Delta) {
     let mut before = Vec::new();
     loop {
         match received.recv_timeout(Duration::from_secs(60)).expect("the session answers") {
             Event::Delta(delta) => return (before, delta),
+            Event::Shown(_) => {}
             other => before.push(other),
+        }
+    }
+}
+
+/// Waits for what is shown of the selection.
+fn until_shown(received: &Receiver<Event>) -> Shown {
+    loop {
+        if let Event::Shown(shown) = received.recv_timeout(Duration::from_secs(60)).expect("the session answers") {
+            return shown;
         }
     }
 }
@@ -110,4 +121,27 @@ fn closing_with_unsaved_work_leaves_a_recovery_copy() {
     };
     let (_again, recovery) = Session::open(place.path(), "Ana", Arc::new(Engine::new()), listener).expect("it opens");
     assert_eq!(recovery.as_deref(), Some("Saved.\nNot saved.\n"));
+}
+
+#[test]
+fn keys_sent_to_a_session_move_the_caret_and_edit_and_the_caret_is_shown() {
+    let (_place, session, received) = session("Deep water.\n");
+    until_delta(&received);
+    assert_eq!(until_shown(&received).caret, None, "nothing is selected at first");
+
+    let block = session.ask(|open| open.document().blocks()[0].id).expect("the session answers");
+    session.send(Request::Input(Input::Select(Selection::caret(Position::body(block, 4)))));
+    let before = until_shown(&received).caret.expect("the caret is on the page");
+
+    // An arrow moves the caret: no pages are sent, only where the caret is.
+    session.send(Request::Input(Input::Key { key: Key::Right, extend: false, word: false }));
+    let after = until_shown(&received).caret.expect("the caret is on the page");
+    assert!(after.x > before.x);
+
+    // Typing changes the document: pages, then the caret on them.
+    session.send(Request::Input(Input::Type("!".into())));
+    let (_, delta) = until_delta(&received);
+    let shown = until_shown(&received);
+    assert_eq!((delta.revision, shown.selection), (1, Selection::caret(Position::body(block, 6))));
+    assert!(shown.caret.is_some_and(|caret| caret.x > after.x));
 }

@@ -30,7 +30,7 @@ use decker_doc::Position;
 use decker_typeset::Engine;
 
 use crate::folder::FolderError;
-use crate::open::{Delta, Done, OpenDocument, Outside};
+use crate::open::{Delta, Done, Input, OpenDocument, Outside, Shown};
 
 /// How long the thread waits for a request before looking after the files.
 const TICK: Duration = Duration::from_millis(500);
@@ -47,7 +47,11 @@ type Question = Box<dyn FnOnce(&OpenDocument) + Send>;
 
 /// What an app asks of an open document.
 pub enum Request {
-    /// Run an editing command. `before` is where the caret is.
+    /// The person pressed a key or used the mouse: see [`Input`]. This is how a window
+    /// edits; the selection is kept by the session.
+    Input(Input),
+    /// Run an editing command directly, whatever the selection (a panel changes a
+    /// figure, the layout). `before` is where the caret is.
     Run {
         /// The command.
         command: Command,
@@ -84,6 +88,10 @@ pub enum Event {
     Refused(String),
     /// The document as it is now: the pages that changed, the diagnostics, the counts.
     Delta(Delta),
+    /// What to draw of the selection: the caret, the boxes behind selected text. Sent
+    /// when the selection moves, and after each [`Event::Delta`] (the pages moved
+    /// under it).
+    Shown(Shown),
     /// The document was saved.
     Saved,
     /// The files changed outside decker.
@@ -231,6 +239,15 @@ impl Worker {
     /// Does one request.
     fn handle(&mut self, request: Request) {
         match request {
+            Request::Input(input) => match self.open.input(input) {
+                // The document changed: the selection is sent with the new pages.
+                Ok(true) => self.stale = true,
+                Ok(false) => {
+                    let shown = self.open.shown();
+                    self.emit(Event::Shown(shown));
+                }
+                Err(error) => self.emit(Event::Refused(error.to_string())),
+            },
             Request::Run { command, before } => {
                 let done = self.open.run(command, before).map(Some).map_err(|error| error.to_string());
                 self.did(done);
@@ -290,6 +307,8 @@ impl Worker {
         let delta = self.open.refresh(&self.engine);
         self.stale = false;
         self.emit(Event::Delta(delta));
+        let shown = self.open.shown();
+        self.emit(Event::Shown(shown));
     }
 
     /// What is done when nothing is asked: a recovery copy now and then, and a look at

@@ -1,0 +1,408 @@
+//! The keyboard and the mouse: what a key or a click does to an open document.
+//!
+//! A window does not decide what Backspace means at the start of a paragraph, or where
+//! the caret goes after the last cell of a table. It sends what the person did as an
+//! [`Input`], and the open document works out the rest: it keeps the [`Selection`],
+//! moves it, and runs the editing commands. The window then draws what
+//! [`OpenDocument::shown`] gives it.
+//!
+//! This keeps every rule of editing in one place, tested without a window.
+
+use decker_doc::edit::{Command, EditError, Span};
+use decker_doc::{word_around, BlockId, BlockKind, Document, Paragraph, Part, Position, Stop};
+use decker_text::{StyleChange, Text};
+use decker_typeset::{Caret, Spot};
+
+use super::OpenDocument;
+
+/// What is selected in an open document.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum Selection {
+    /// Nothing: no caret is shown.
+    #[default]
+    Nothing,
+    /// Text, from where the selection started (`anchor`) to where the caret is
+    /// (`focus`). The two are equal for a caret alone. The focus may be before the
+    /// anchor: the selection was then made backwards.
+    Text {
+        /// Where the selection started.
+        anchor: Position,
+        /// Where the caret is.
+        focus: Position,
+    },
+    /// A block as a whole: an equation, a page break, a figure.
+    Block(BlockId),
+}
+
+impl Selection {
+    /// A caret alone.
+    pub fn caret(at: Position) -> Selection {
+        Selection::Text { anchor: at.clone(), focus: at }
+    }
+
+    /// Where the caret is, when text is selected.
+    pub fn focus(&self) -> Option<&Position> {
+        match self {
+            Selection::Text { focus, .. } => Some(focus),
+            _ => None,
+        }
+    }
+
+    /// The selection as a stop of the walk through the document: its focus, or its
+    /// block.
+    fn stop(&self) -> Option<Stop> {
+        match self {
+            Selection::Nothing => None,
+            Selection::Text { focus, .. } => Some(Stop::At(focus.clone())),
+            Selection::Block(block) => Some(Stop::On(*block)),
+        }
+    }
+}
+
+/// A key that is not a character.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Key {
+    /// The left arrow.
+    Left,
+    /// The right arrow.
+    Right,
+    /// The up arrow.
+    Up,
+    /// The down arrow.
+    Down,
+    /// Home: the start of the line.
+    LineStart,
+    /// End: the end of the line.
+    LineEnd,
+    /// The start of the document.
+    DocumentStart,
+    /// The end of the document.
+    DocumentEnd,
+    /// Backspace: deletes before the caret.
+    Backspace,
+    /// Delete: deletes after the caret.
+    Delete,
+    /// Enter.
+    Enter,
+    /// Tab. With `extend` (Shift), the other way.
+    Tab,
+}
+
+/// What a person did.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Input {
+    /// Pressed a key. `extend` is Shift (the selection grows instead of moving);
+    /// `word` is the key that makes arrows and deletions go by words (Ctrl, or Option
+    /// on a Mac).
+    Key {
+        /// The key.
+        key: Key,
+        /// Whether the selection is extended.
+        extend: bool,
+        /// Whether the move is by words.
+        word: bool,
+    },
+    /// Typed characters, or pasted plain text without line ends.
+    Type(String),
+    /// Pressed the mouse at a point of a page, in points from its top left corner.
+    /// `count` is 1 for a click, 2 for a double click (a word), 3 for a triple (the
+    /// whole text). `extend` is Shift.
+    Click {
+        /// The page, from 0.
+        page: usize,
+        /// From the left of the page.
+        x: f64,
+        /// From the top of the page.
+        y: f64,
+        /// Whether the selection is extended up to the point.
+        extend: bool,
+        /// How many clicks in a row.
+        count: u8,
+    },
+    /// Moved the mouse to a point with the button held: the selection follows.
+    Drag {
+        /// The page.
+        page: usize,
+        /// From the left of the page.
+        x: f64,
+        /// From the top of the page.
+        y: f64,
+    },
+    /// Asked to select everything.
+    SelectAll,
+    /// Asked for a change of style (bold, italic…) of the selected text.
+    Style(StyleChange),
+    /// Asked for this selection: a panel jumps to a heading, to a diagnostic.
+    Select(Selection),
+    /// Asked to undo.
+    Undo,
+    /// Asked to redo.
+    Redo,
+}
+
+/// What a window draws of the selection.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Shown {
+    /// The selection.
+    pub selection: Selection,
+    /// Where the caret stands, when text is selected and its place is on the pages.
+    pub caret: Option<Caret>,
+    /// The boxes to paint: behind selected text, or around a selected block.
+    pub boxes: Vec<Spot>,
+}
+
+/// How close to a line of text a click must be, in points, to put the caret in it
+/// rather than select the block under it.
+const NEAR_A_LINE: f64 = 3.0;
+
+impl OpenDocument {
+    /// What is selected.
+    pub fn selection(&self) -> &Selection {
+        &self.selection
+    }
+
+    /// Does what a key or a click asks. Gives whether the document changed (the pages
+    /// are then to be refreshed); the selection may have changed either way.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError`] when a command does not apply; nothing is changed then.
+    pub fn input(&mut self, input: Input) -> Result<bool, EditError> {
+        self.mend_selection();
+        // The column the up and down arrows follow is kept only between such moves.
+        let keeps_column = matches!(input, Input::Key { key: Key::Up | Key::Down, .. });
+        let changed = match input {
+            Input::Key { key, extend, word } => self.key(key, extend, word)?,
+            Input::Type(text) => self.type_text(&text)?,
+            Input::Click { page, x, y, extend, count } => self.click(page, x, y, extend, count),
+            Input::Drag { page, x, y } => self.drag(page, x, y),
+            Input::SelectAll => self.select_all(),
+            Input::Style(change) => self.restyle(&change)?,
+            Input::Select(selection) => {
+                self.selection = selection;
+                false
+            }
+            Input::Undo => self.step_history(true)?,
+            Input::Redo => self.step_history(false)?,
+        };
+        if !keeps_column {
+            self.column = None;
+        }
+        Ok(changed)
+    }
+
+    /// What a window draws of the selection, on the pages as last typeset.
+    pub fn shown(&self) -> Shown {
+        let Some(geometry) = self.view.geometry() else {
+            return Shown { selection: self.selection.clone(), ..Shown::default() };
+        };
+        let (caret, boxes) = match &self.selection {
+            Selection::Nothing => (None, Vec::new()),
+            Selection::Block(block) => {
+                (None, geometry.block(*block).map(|found| found.boxes.clone()).unwrap_or_default())
+            }
+            Selection::Text { anchor, focus } => {
+                let (from, to) = self.ordered(anchor, focus);
+                let spans = self.stretches(&from, &to);
+                let boxes =
+                    spans.iter().flat_map(|span| geometry.stretch(span.block, &span.part, span.start, span.end));
+                (geometry.caret(focus), boxes.collect())
+            }
+        };
+        Shown { selection: self.selection.clone(), caret, boxes }
+    }
+
+    /// Makes the selection one the document still has: a block may have gone with an
+    /// undo, a text may be shorter after a reload.
+    fn mend_selection(&mut self) {
+        let document = &self.document;
+        let mended = |position: &Position| {
+            let length = document.text(position.block, &position.part)?.len();
+            Some(Position { offset: position.offset.min(length), ..position.clone() })
+        };
+        self.selection = match &self.selection {
+            Selection::Text { anchor, focus } => match (mended(anchor), mended(focus)) {
+                (Some(anchor), Some(focus)) => Selection::Text { anchor, focus },
+                _ => Selection::Nothing,
+            },
+            Selection::Block(block) if document.block(*block).is_none() => Selection::Nothing,
+            other => other.clone(),
+        };
+    }
+
+    /// Two positions in the order of the document.
+    fn ordered(&self, a: &Position, b: &Position) -> (Position, Position) {
+        let rank = |position: &Position| {
+            let block = self.document.index_of(position.block).unwrap_or(usize::MAX);
+            // Inside a block, its texts in reading order.
+            let parts = self.document.block(position.block).map(|block| block.kind.parts()).unwrap_or_default();
+            let part = parts.iter().position(|part| *part == position.part).unwrap_or(0);
+            (block, part, position.offset)
+        };
+        if rank(a) <= rank(b) {
+            (a.clone(), b.clone())
+        } else {
+            (b.clone(), a.clone())
+        }
+    }
+
+    /// The stretch of each text between two positions in order: one when they are in
+    /// the same text, else the end of the first text, the bodies between, the start of
+    /// the last.
+    fn stretches(&self, from: &Position, to: &Position) -> Vec<Span> {
+        if from.block == to.block && from.part == to.part {
+            return vec![Span { block: from.block, part: from.part.clone(), start: from.offset, end: to.offset }];
+        }
+        let length = |block: BlockId, part: &Part| self.document.text(block, part).map_or(0, Text::len);
+        let mut spans = vec![Span {
+            block: from.block,
+            part: from.part.clone(),
+            start: from.offset,
+            end: length(from.block, &from.part),
+        }];
+        let (first, last) = (self.document.index_of(from.block), self.document.index_of(to.block));
+        if let (Some(first), Some(last)) = (first, last) {
+            for block in self.document.blocks().get(first + 1..last).unwrap_or_default() {
+                spans.extend(block.kind.parts().into_iter().map(|part| {
+                    let end = length(block.id, &part);
+                    Span { block: block.id, part, start: 0, end }
+                }));
+            }
+        }
+        spans.push(Span { block: to.block, part: to.part.clone(), start: 0, end: to.offset });
+        spans
+    }
+
+    /// The selected text as ordered ends, when text is selected and is not a caret
+    /// alone.
+    fn range(&self) -> Option<(Position, Position)> {
+        match &self.selection {
+            Selection::Text { anchor, focus } if anchor != focus => Some(self.ordered(anchor, focus)),
+            _ => None,
+        }
+    }
+
+    /// Runs a command with the caret where the selection is, and puts the caret where
+    /// the command says.
+    fn command(&mut self, command: Command) -> Result<bool, EditError> {
+        let before = self.selection.focus().cloned();
+        let done = self.run(command, before)?;
+        if let Some(caret) = done.caret {
+            self.selection = Selection::caret(caret);
+        }
+        Ok(true)
+    }
+
+    /// Deletes the selected text, if any is. Gives whether something was deleted.
+    fn delete_range(&mut self) -> Result<bool, EditError> {
+        let Some((from, to)) = self.range() else { return Ok(false) };
+        if from.block == to.block && from.part == to.part {
+            let span = Span { block: from.block, part: from.part.clone(), start: from.offset, end: to.offset };
+            self.command(Command::Delete { span })?;
+        } else {
+            self.command(Command::DeleteBetween { from: from.clone(), to })?;
+        }
+        // Whatever the command says of the caret, it is where the selection started.
+        self.selection = Selection::caret(from);
+        Ok(true)
+    }
+
+    /// Types text over the selection, or at the caret.
+    fn type_text(&mut self, text: &str) -> Result<bool, EditError> {
+        if text.is_empty() || matches!(self.selection, Selection::Block(_)) {
+            return Ok(false);
+        }
+        // A selection inside one text is replaced in one command, so that undoing
+        // brings back what was selected in one step.
+        if let Some((from, to)) = self.range().filter(|(from, to)| from.block == to.block && from.part == to.part) {
+            let span = Span { block: from.block, part: from.part, start: from.offset, end: to.offset };
+            return self.command(Command::Replace { span, text: Text::plain(text) });
+        }
+        self.delete_range()?;
+        let Some(at) = self.selection.focus().cloned() else { return Ok(false) };
+        self.command(Command::Insert { at, text: Text::plain(text) })
+    }
+
+    /// Changes the style of the selected text. One command for each text it is in.
+    fn restyle(&mut self, change: &StyleChange) -> Result<bool, EditError> {
+        let Some((from, to)) = self.range() else { return Ok(false) };
+        let selection = self.selection.clone();
+        for span in self.stretches(&from, &to).into_iter().filter(|span| span.start < span.end) {
+            self.command(Command::Restyle { span, change: change.clone() })?;
+        }
+        // The selection stays, so that a second style can be given.
+        self.selection = selection;
+        Ok(true)
+    }
+
+    /// Undoes (`undo`) or redoes, with the caret where the selection is.
+    fn step_history(&mut self, undo: bool) -> Result<bool, EditError> {
+        let caret = self.selection.focus().cloned();
+        let done = if undo { self.undo(caret) } else { self.redo(caret) }.map_err(EditError::Operation)?;
+        let Some(done) = done else { return Ok(false) };
+        if let Some(caret) = done.caret {
+            self.selection = Selection::caret(caret);
+        }
+        self.mend_selection();
+        Ok(true)
+    }
+
+    /// Selects everything: the whole document when the caret is in the body of a
+    /// block, else the whole of the text it is in (a cell, a caption).
+    fn select_all(&mut self) -> bool {
+        let in_body = self.selection.focus().is_none_or(|focus| focus.part == Part::Body);
+        let ends = |document: &Document| match (document.first_stop()?, document.last_stop()?) {
+            (Stop::At(first), Stop::At(last)) if first.part == Part::Body && last.part == Part::Body => {
+                Some((first, last))
+            }
+            _ => None,
+        };
+        if let Some((anchor, focus)) = ends(&self.document).filter(|_| in_body) {
+            self.selection = Selection::Text { anchor, focus };
+        } else if let Some(focus) = self.selection.focus() {
+            let (anchor, focus) = (self.document.text_edge(focus, true), self.document.text_edge(focus, false));
+            self.selection = Selection::Text { anchor, focus };
+        }
+        false
+    }
+
+    /// The selection a stop makes when the caret moves there.
+    fn moved_to(&self, stop: Stop, extend: bool) -> Selection {
+        match (stop, &self.selection, extend) {
+            (Stop::At(focus), Selection::Text { anchor, .. }, true) => {
+                // A selection runs inside one text, or from the body of a block to the
+                // body of another; it does not leave a cell or a caption.
+                let same = anchor.block == focus.block && anchor.part == focus.part;
+                if same || (anchor.part == Part::Body && focus.part == Part::Body) {
+                    Selection::Text { anchor: anchor.clone(), focus }
+                } else {
+                    self.selection.clone()
+                }
+            }
+            (Stop::On(_), Selection::Text { .. }, true) => self.selection.clone(),
+            (Stop::At(focus), ..) => Selection::caret(focus),
+            (Stop::On(block), ..) => Selection::Block(block),
+        }
+    }
+}
+
+// The keys and the mouse are in files of their own; they are part of this module (they
+// use what is private to it).
+mod keys;
+mod mouse;
+
+/// A paragraph to add after a block.
+fn paragraph_after(block: BlockId) -> Command {
+    let kind = Box::new(BlockKind::Paragraph(Paragraph::default()));
+    Command::InsertBlock { after: Some(block), kind, continues: false }
+}
+
+/// The word around a position, as a selection.
+fn word_at(document: &Document, position: &Position) -> Selection {
+    let Some(text) = document.text(position.block, &position.part) else { return Selection::caret(position.clone()) };
+    let (start, end) = word_around(text, position.offset);
+    Selection::Text {
+        anchor: Position { offset: start, ..position.clone() },
+        focus: Position { offset: end, ..position.clone() },
+    }
+}

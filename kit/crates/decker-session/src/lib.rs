@@ -4,7 +4,10 @@
 //! typesets when the document settles, runs the checks, saves recovery copies, and sends
 //! back what changed in the view, with a revision number. It knows nothing of windows.
 //!
-//! *Being built (stage 4 of the rebuild, see `docs/dev/progress.md`).*
+//! The crate is read in this order: `folder` (the files), `companions` (notations and
+//! bibliography), `history` (undo), `view` (the pages), `check`, `count`, `complete`,
+//! then `open` ([`OpenDocument`]: all of it together, as plain calls, with the keyboard
+//! and the mouse in `open/input`), and last `worker` ([`Session`]: the thread).
 
 mod check;
 mod clock;
@@ -23,6 +26,6 @@ pub use complete::{after_at, describe_block, in_formula, Offer, Offered};
 pub use count::{count, count_block, Counts};
 pub use folder::{Folder, FolderError, DOCUMENT_FILE};
 pub use history::{History, Stepped};
-pub use open::{Delta, Done, OpenDocument, Outside};
+pub use open::{Delta, Done, Input, Key, OpenDocument, Outside, Selection, Shown};
 pub use view::{Page, View};
 pub use worker::{Event, Request, Session};

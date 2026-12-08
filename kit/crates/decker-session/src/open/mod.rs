@@ -14,7 +14,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use decker_doc::edit::{Command, EditError, Editor, Stamp};
 use decker_doc::{Diagnostic, Document, OperationError, Position};
-use decker_typeset::Engine;
+use decker_typeset::{Engine, Moment, PdfError};
 
 use crate::check::{check, Checked};
 use crate::companions::Companions;
@@ -22,6 +22,10 @@ use crate::count::{count, Counts};
 use crate::folder::{Folder, FolderError};
 use crate::history::History;
 use crate::view::{Page, View};
+
+mod input;
+
+pub use input::{Input, Key, Selection, Shown};
 
 /// Typing goes on as one step of undo until the person stops for this long.
 const TYPING_PAUSE: Duration = Duration::from_secs(2);
@@ -104,6 +108,11 @@ pub struct OpenDocument {
     kept: u64,
     /// The last command, when it was typing.
     typing: Option<Typing>,
+    /// What is selected.
+    selection: Selection,
+    /// How far from the left of the page the up and down arrows aim, while they are
+    /// being pressed.
+    column: Option<f64>,
     /// When each file was last written, as last seen: the text, the notations, then
     /// the bibliography files.
     seen: Vec<Option<SystemTime>>,
@@ -137,6 +146,8 @@ impl OpenDocument {
             saved: 0,
             kept: 0,
             typing: None,
+            selection: Selection::Nothing,
+            column: None,
             seen: Vec::new(),
         };
         open.seen = open.stamps();
@@ -257,6 +268,15 @@ impl OpenDocument {
             undo: self.history.undo_name().map(str::to_string),
             redo: self.history.redo_name().map(str::to_string),
         }
+    }
+
+    /// The document as PDF, from the pages as last typeset (so call
+    /// [`OpenDocument::refresh`] first), in the PDF standard its layout asks for.
+    /// `None` when there are no pages: nothing was typeset yet, or Typst refused the
+    /// document.
+    pub fn pdf(&self) -> Option<Result<Vec<u8>, PdfError>> {
+        let compiled = self.view.compiled()?;
+        Some(compiled.pdf(&self.document.layout.output.pdf_standard, Moment::now()))
     }
 
     /// Saves the document.

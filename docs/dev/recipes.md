@@ -93,6 +93,9 @@ and applies them as one step of undo.
    test's own `Command` (with its arm in `run`) so that the property test undoes and
    redoes it among random commands.
 
+5. If a key does it: its rule in `kit/crates/decker-session/src/open/input/keys.rs`,
+   with a test in `tests/input.rs`.
+
 How the command reaches a menu and a shortcut is added with stage 5.
 
 ## Add a check of the document (a diagnostic)
@@ -119,7 +122,7 @@ What an app can ask of an open document.
   `session.ask(|open| …)` runs a function on the open document and gives its answer.
 - **Something that changes the document** is an editing command (above).
 - **Anything else** (a new thing to do with the files, say):
-  1. a method of `OpenDocument` in `kit/crates/decker-session/src/open.rs`, with a test
+  1. a method of `OpenDocument` in `kit/crates/decker-session/src/open/mod.rs`, with a test
      in `tests/open.rs`: the logic is there, without threads;
   2. a variant of `Request` in `src/worker.rs` and its arm in `Worker::handle`, which
      calls the method and sets `self.stale = true` if the pages must be shown again;

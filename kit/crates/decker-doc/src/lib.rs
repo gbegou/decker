@@ -33,6 +33,7 @@ mod meta;
 mod operation;
 mod table;
 mod table_edit;
+mod walk;
 
 pub use block::{
     Block, BlockAttrs, BlockId, BlockKind, Code, Equation, Heading, ListItem, Listing, Paragraph, Part, Quote, Raw,
@@ -46,3 +47,4 @@ pub use figure::{Crop, Figure, Picture};
 pub use meta::{Author, Metadata};
 pub use operation::{Operation, OperationError, Transaction};
 pub use table::{Align, Column, Merge, Table};
+pub use walk::{word_around, word_boundary, Stop};

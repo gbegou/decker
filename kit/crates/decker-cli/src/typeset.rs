@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use decker_session::OpenDocument;
-use decker_typeset::{write, Engine, Moment};
+use decker_typeset::{write, Engine};
 
 use crate::report;
 
@@ -37,9 +37,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     report::print(open.document(), &delta.diagnostics);
     // No pages at all: Typst refused the document, and the diagnostics just printed
     // say why.
-    let compiled = open.view().compiled().ok_or("the document cannot be typeset")?;
-    let standard = &open.document().layout.output.pdf_standard;
-    let pdf = compiled.pdf(standard, Moment::now()).map_err(|error| error.to_string())?;
+    let pdf = open.pdf().ok_or("the document cannot be typeset")?.map_err(|error| error.to_string())?;
     let output = arguments.output.clone().unwrap_or_else(|| open.folder().file().with_extension("pdf"));
     std::fs::write(&output, pdf).map_err(|error| format!("{}: {error}", output.display()))?;
     let pages = delta.page_count;
