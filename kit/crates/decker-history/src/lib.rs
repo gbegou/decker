@@ -56,5 +56,5 @@
 mod share;
 mod versions;
 
-pub use share::{Incoming, Key};
+pub use share::{Access, Incoming};
 pub use versions::{kept_elsewhere, HistoryError, Signer, Version, VersionId, Versions};

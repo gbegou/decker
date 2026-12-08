@@ -118,7 +118,7 @@ fn versions_are_saved_compared_with_and_brought_back() {
 
     // Before the first version the list is empty, and there is something to keep.
     let none = call(&host, json!({"type": "Versions", "value": {"session": 1}}));
-    assert_eq!(none["value"], json!({"versions": [], "changed": true, "elsewhere": null}));
+    assert_eq!(none["value"], json!({"versions": [], "changed": true, "elsewhere": null, "shared": null}));
 
     let save = |note: &str| json!({"type": "SaveVersion", "value": {"session": 1, "note": note, "signer": signer}});
     let first = call(&host, save("First draft"));
@@ -151,4 +151,61 @@ fn versions_are_saved_compared_with_and_brought_back() {
     assert!(notes[0].as_str().is_some_and(|note| note.starts_with("Back to the version of")), "{notes:?}");
     assert!(notes[0].as_str().is_some_and(|note| note.ends_with(": First draft")), "{notes:?}");
     assert_eq!(source(&host), "Deep water.\n");
+}
+
+#[test]
+fn two_people_revise_one_document_and_their_work_is_merged() {
+    let place = tempfile::tempdir().expect("a folder to write in");
+    let (ana_folder, shared, ben_folder) =
+        (place.path().join("ana"), place.path().join("shared"), place.path().join("ben"));
+    std::fs::create_dir(&ana_folder).expect("made");
+    let start = "The first paragraph of all.\n\nThe second paragraph of all.\n";
+    std::fs::write(ana_folder.join("document.md"), start).expect("written");
+    let (host, _received) = host();
+    let key = json!({"name": "", "secret": ""});
+    let signer = |name: &str| json!({"name": name, "email": ""});
+    let source = |session: u32| call(&host, json!({"type": "Source", "value": {"session": session}}))["value"].clone();
+    let edit = |session: u32, text: &str| {
+        call(&host, json!({"type": "SetSource", "value": {"session": session, "text": text}}));
+    };
+
+    // Ana (session 1) shares her document and sends it.
+    call(&host, json!({"type": "Open", "value": {"path": ana_folder, "author": "Ana"}}));
+    let shared_with = call(&host, json!({"type": "ShareWith", "value": {"session": 1, "place": shared}}));
+    assert_eq!(shared_with["value"]["shared"], json!(shared));
+    let send = |session: u32, name: &str| {
+        call(&host, json!({"type": "Send", "value": {"session": session, "key": key, "signer": signer(name)}}))
+    };
+    assert_eq!(send(1, "Ana")["type"], "Versions");
+
+    // Ben (session 2) joins, edits the second paragraph, and sends.
+    let joined = call(&host, json!({"type": "Join", "value": {"place": shared, "path": ben_folder, "key": key}}));
+    assert_eq!(joined, json!({"type": "Done"}));
+    call(&host, json!({"type": "Open", "value": {"path": ben_folder, "author": "Ben"}}));
+    edit(2, "The first paragraph of all.\n\nThe second paragraph of all, by Ben.\n");
+    assert_eq!(send(2, "Ben")["type"], "Versions");
+
+    // Ana edited the first paragraph meanwhile: sending is refused until she receives.
+    edit(1, "The first paragraph of all, by Ana.\n\nThe second paragraph of all.\n");
+    assert_eq!(send(1, "Ana")["type"], "Failed");
+    let receive = |session: u32, name: &str| {
+        call(&host, json!({"type": "Receive", "value": {"session": session, "key": key, "signer": signer(name)}}))
+    };
+    assert_eq!(receive(1, "Ana")["value"], json!({"from": "Ben", "conflicts": 0, "kept": []}));
+
+    // Ben's change is a tracked change under his name; Ana accepts it and sends.
+    let review = call(&host, json!({"type": "Review", "value": {"session": 1}}));
+    assert_eq!(review["value"]["changes"][0]["revision"]["author"], "Ben");
+    let accept = json!({"type": "Decide", "value": {"scope": {"type": "All"}, "decision": "Accept"}});
+    call(&host, json!({"type": "Run", "value": {"session": 1, "command": accept, "before": null}}));
+    let both = "The first paragraph of all, by Ana.\n\nThe second paragraph of all, by Ben.\n";
+    assert_eq!(source(1), both);
+    assert_eq!(send(1, "Ana")["type"], "Versions");
+    // There is nothing more to receive.
+    assert_eq!(receive(1, "Ana")["value"]["from"], json!(null));
+
+    // Ben receives Ana's work: once accepted, both have the same document.
+    assert_eq!(receive(2, "Ben")["value"]["from"], "Ana");
+    call(&host, json!({"type": "Run", "value": {"session": 2, "command": accept, "before": null}}));
+    assert_eq!(source(2), both);
 }

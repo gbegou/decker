@@ -275,11 +275,32 @@ Done:
 - decker Write: the Versions panel (File or View menu) with "Save a version",
   "Compare" and "Go back"; a browser test covers the three.
 
+- Sharing (`decker-history/src/share.rs`, `decker-host/src/sharing.rs`): a document is
+  shared with a place (a git host over HTTPS, or a folder everyone reaches, which is
+  made a bare repository). "Send" pushes (after saving unsaved work as a version, and
+  only if nothing of the others is missing here); "Receive changes" fetches, and
+  "Join a shared document" on the start screen clones.
+- Receiving never lets git merge the text. `decker_doc::merge` (a three-way merge on
+  blocks, `diff/merge.rs`) makes our document with their changes; compared with ours
+  it shows their changes as tracked changes under their name. Where both changed the
+  same paragraph, their wording is the change and rejecting it keeps ours. Their
+  pictures and other files are copied in, unless we changed the same file (ours is
+  kept and named). The result is a version with both histories behind it.
+- A place that asks who is there: the window asks for a user name and an access
+  token, kept in memory while the app runs; the keys git keeps on the computer are
+  tried first.
+- *Milestone reached:* two people revise one document and their work is merged in
+  Write (`decker-host/tests/host.rs`, and a browser test with two windows).
+
 To do:
 
-- Sharing: send versions to, and receive them from, a shared place (git remotes over
-  HTTPS, with the network features of `git2`), in plain words ("Share", "Receive
-  changes"); what to do when both sides changed the same paragraph.
-- Reviewing what a co-author sent as tracked changes signed with their name.
+- Drafts (branches) and the advanced panel with git's own words.
+- Choosing which side's picture to keep when both changed it.
+- A change received is signed with the name of who saved the latest version, even
+  when several people worked since; the title block and the layout are taken from
+  them without being shown as changes.
+- Sending and receiving run on the thread of the call: in `decker serve` the pages of
+  that window wait meanwhile.
+- ssh addresses (`git@host:…`) are not supported: HTTPS or a folder.
 - An e-mail address in the settings, for signing versions that are shared.
 - Typst projects as documents (source only).

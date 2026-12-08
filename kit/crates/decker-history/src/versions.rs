@@ -51,7 +51,7 @@ pub enum HistoryError {
     /// The shared place asks who is there: a user name and an access token (or
     /// password) are needed, or those given were refused.
     #[error("the shared place asks for a user name and an access token, or refused those given")]
-    Key,
+    Access,
 }
 
 /// The identity of a version: the id of its commit, as 40 letters and digits.

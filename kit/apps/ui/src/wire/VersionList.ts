@@ -18,4 +18,9 @@ changed: boolean,
  * Why the versions of this folder are not kept by decker, when they are not: the
  * folder is part of a larger git repository. Saving a version is then refused.
  */
-elsewhere: string | null, };
+elsewhere: string | null, 
+/**
+ * The place the document is shared with (an address on a git host, or a folder);
+ * `None` when it is not shared.
+ */
+shared: string | null, };

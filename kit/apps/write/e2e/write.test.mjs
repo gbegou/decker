@@ -624,3 +624,54 @@ test("a version is saved, compared with as tracked changes, and gone back to", a
   assert.equal(await readFile(file, "utf8"), TEXT);
   await page.close();
 });
+
+test("two people share a document: one joins, edits and sends, the other receives tracked changes", async () => {
+  const shared = join(await mkdtemp(join(tmpdir(), "decker-shared-")), "place");
+
+  // Ana shares her document with a folder both reach, and sends it there.
+  const ana = await rig.open(TEXT);
+  await menu(ana.page, "View", "toggleVersions");
+  const hers = ana.page.getByRole("region", { name: "Working with others" });
+  await hers.getByPlaceholder("Address of a shared place").fill(shared);
+  await hers.getByRole("button", { name: "Share", exact: true }).click();
+  await hers.getByText("Shared with").waitFor();
+  await hers.getByRole("button", { name: "Send" }).click();
+  await hers.getByText("Sent.").waitFor();
+
+  // Ben joins from the start screen: his copy goes in a folder of his.
+  const ben = await rig.open(TEXT);
+  await ben.page.goto(ben.page.url().replace(/&open=[^&]*/, ""));
+  await ben.page.getByLabel("Your name, to sign changes and comments").fill("Ben");
+  await ben.page.getByLabel("Your name, to sign changes and comments").press("Tab");
+  await ben.page.getByRole("button", { name: "Join a shared document…" }).click();
+  await ben.page.getByPlaceholder("Address of a shared place").fill(shared);
+  const copy = join(await mkdtemp(join(tmpdir(), "decker-ben-")), "paper");
+  ben.page.once("dialog", (dialog) => dialog.accept(copy));
+  await ben.page.getByRole("button", { name: "Get my copy…" }).click();
+  await ben.page.waitForSelector(".sheet img");
+  assert.equal(await readFile(join(copy, "document.md"), "utf8"), TEXT);
+
+  // He adds words and sends: what he typed is saved as a version on the way.
+  await atEndOfMethod(ben.page);
+  await ben.page.keyboard.type("s and means");
+  await until(async () => (await status(ben.page, "saved")) === "Not saved", "the change to be shown");
+  await menu(ben.page, "View", "toggleVersions");
+  const his = ben.page.getByRole("region", { name: "Working with others" });
+  await his.getByRole("button", { name: "Send" }).click();
+  await his.getByText("Sent.").waitFor();
+
+  // Ana receives: Ben's words are a tracked change under his name, which she accepts.
+  await hers.getByRole("button", { name: "Receive changes" }).click();
+  await hers.getByText("Received the changes of Ben.").waitFor();
+  const change = ana.page.getByRole("article", { name: "Tracked change" });
+  await change.getByText("Methods and means").waitFor();
+  assert.match(await change.first().innerText(), /Ben/);
+  await menu(ana.page, "Review", "acceptAll");
+  await save(ana.page);
+  assert.match(await readFile(ana.file, "utf8"), /## Methods and means/);
+  // There is nothing more to receive.
+  await hers.getByRole("button", { name: "Receive changes" }).click();
+  await hers.getByText("The others sent nothing new.").waitFor();
+  await ana.page.close();
+  await ben.page.close();
+});

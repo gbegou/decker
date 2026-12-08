@@ -93,6 +93,10 @@ impl Host {
                 self.question(session, Box::new(move |open| versions::save(open, &note, &signer)))
             }
             Call::RestoreVersion { session, version, signer } => self.restore(session, version, signer),
+            Call::ShareWith { session, place } => self.share_with(session, place),
+            Call::Send { session, key, signer } => self.send_versions(session, key, signer),
+            Call::Receive { session, key, signer } => self.receive(session, &key, signer),
+            Call::Join { place, path, key } => crate::sharing::join(&place, &path, &key),
             Call::CompareVersion { session, version } => {
                 match self.question(session, Box::new(move |open| versions::text_at(open, &version))) {
                     Reply::Source(earlier) => self.send(session, Request::ShowChangesSince(earlier)),
@@ -127,7 +131,7 @@ impl Host {
     }
 
     /// Passes a request to a session.
-    fn send(&self, session: SessionId, request: Request) -> Reply {
+    pub(crate) fn send(&self, session: SessionId, request: Request) -> Reply {
         match self.sessions().get(&session) {
             Some(opened) => {
                 opened.session.send(request);
@@ -164,11 +168,21 @@ impl Host {
     }
 
     /// Asks a session a question, and waits for its answer.
-    fn question(&self, id: SessionId, question: Question) -> Reply {
+    pub(crate) fn question(&self, id: SessionId, question: Question) -> Reply {
         match self.sessions().get(&id) {
             Some(opened) => opened.session.ask(question).unwrap_or_else(|| unknown(id)),
             None => unknown(id),
         }
+    }
+
+    /// Asks a session a question whose answer is not a reply: `None` when no such
+    /// session is open.
+    pub(crate) fn ask_for<T: Send + 'static>(
+        &self,
+        id: SessionId,
+        question: impl FnOnce(&decker_session::OpenDocument) -> T + Send + 'static,
+    ) -> Option<T> {
+        self.sessions().get(&id).and_then(|opened| opened.session.ask(question))
     }
 
     /// Answers the calls that are questions about a document.
@@ -227,7 +241,7 @@ impl Host {
 }
 
 /// The answer to a call that names a session that is not open.
-fn unknown(session: SessionId) -> Reply {
+pub(crate) fn unknown(session: SessionId) -> Reply {
     Reply::Failed(format!("No document is open under the number {}.", session.0))
 }
 

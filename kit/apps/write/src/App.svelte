@@ -8,6 +8,7 @@
   import { onMount } from "svelte";
   import type { Backend } from "$ui/backend/backend";
   import { OpenDocument } from "$ui/document/open.svelte";
+  import KeyFields from "$ui/parts/KeyFields.svelte";
   import Settings from "$ui/parts/Settings.svelte";
   import { author, forget, nameOf, recent, remember, setAuthor } from "$ui/settings/settings";
   import { say } from "$ui/words/words";
@@ -64,6 +65,31 @@
     await open(path);
   }
 
+  /** Whether the person is saying which shared document to join. */
+  let joining = $state(false);
+  /** Where the document to join is shared. */
+  let place = $state("");
+  /** What opens the shared place, when it asks. */
+  let key = $state({ name: "", secret: "" });
+  /** Whether the shared place asked who is there. */
+  let needsKey = $state(false);
+
+  /** Asks where to put it, copies a shared document there, and opens it. */
+  async function join(): Promise<void> {
+    const path = await backend.chooseNewDocument();
+    if (!path) return;
+    failure = null;
+    try {
+      needsKey = (await OpenDocument.join(backend, place, path, key)) === "NeedsKey";
+    } catch (error) {
+      failure = error instanceof Error ? error.message : String(error);
+      return;
+    }
+    if (needsKey) return;
+    joining = false;
+    await open(path);
+  }
+
   /** Keeps the name of the person, and signs with it from now on. */
   function sign(as: string): void {
     settings = false;
@@ -106,7 +132,24 @@
     <div class="row">
       <button type="button" class="main" onclick={create}>{say("start.new")}</button>
       <button type="button" class="main" onclick={choose}>{say("start.open")}</button>
+      <button type="button" class="main" onclick={() => (joining = !joining)}>{say("start.join")}</button>
     </div>
+    {#if joining}
+      <form
+        class="join"
+        onsubmit={(event) => {
+          event.preventDefault();
+          void join();
+        }}
+      >
+        <p>{say("start.joinLead")}</p>
+        <input bind:value={place} aria-label={say("sharing.place")} placeholder={say("sharing.place")} />
+        {#if needsKey}
+          <KeyFields bind:key />
+        {/if}
+        <button type="submit" class="main" disabled={place.trim() === ""}>{say("start.joinGo")}</button>
+      </form>
+    {/if}
     {#if failure}
       <p class="failure" role="alert">{say("start.failed")} {failure}</p>
     {/if}
@@ -168,6 +211,26 @@
     color: white;
     padding: 8px 18px;
     cursor: pointer;
+  }
+  form.join {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: min(480px, 90vw);
+    margin-top: 8px;
+  }
+  form.join p {
+    margin: 0;
+  }
+  form.join input {
+    padding: 6px 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    font: inherit;
+  }
+  button.main:disabled {
+    opacity: 0.5;
+    cursor: default;
   }
   nav {
     display: flex;

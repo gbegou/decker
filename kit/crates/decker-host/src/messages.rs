@@ -2,12 +2,13 @@
 
 use decker_doc::edit::{Command, Query, Span};
 use decker_doc::{Block, BlockId, Metadata, Position, Review};
-use decker_history::{Signer, VersionId};
+use decker_history::{Access, Signer, VersionId};
 use decker_layout::Layout;
 use decker_session::{Event, Input, Offer};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::sharing::Received;
 use crate::versions::VersionList;
 
 /// The number a session is known by in the messages. Given by [`Reply::Opened`].
@@ -196,6 +197,46 @@ pub enum Call {
         /// The version to compare with.
         version: VersionId,
     },
+    /// Say where the document is shared: an address on a git host, or a folder the
+    /// co-authors all reach. Answered by [`Reply::Versions`].
+    ShareWith {
+        /// The session.
+        session: SessionId,
+        /// The place.
+        place: String,
+    },
+    /// Send the versions of the document to the place it is shared with. The document
+    /// is saved, and kept as a version if it changed since the last one. Answered by
+    /// [`Reply::Versions`], or [`Reply::NeedsKey`].
+    Send {
+        /// The session.
+        session: SessionId,
+        /// What opens the shared place, if it asks.
+        key: Access,
+        /// Who sends: signs the version made of unsaved work.
+        signer: Signer,
+    },
+    /// Receive what the co-authors sent to the shared place: their changes show in
+    /// the document as tracked changes under their name. Answered by
+    /// [`Reply::Received`], or [`Reply::NeedsKey`].
+    Receive {
+        /// The session.
+        session: SessionId,
+        /// What opens the shared place, if it asks.
+        key: Access,
+        /// Who receives: signs the versions this makes.
+        signer: Signer,
+    },
+    /// Make a folder a copy of a shared document, with its history: how a co-author
+    /// starts. Answered by [`Reply::Done`]; the window then opens the folder.
+    Join {
+        /// The shared place.
+        place: String,
+        /// The folder to make; it must be empty or not exist.
+        path: String,
+        /// What opens the shared place, if it asks.
+        key: Access,
+    },
     /// Write the document as PDF at a path.
     ExportPdf {
         /// The session.
@@ -259,6 +300,11 @@ pub enum Reply {
     Path(String),
     /// The versions of the document. Boxed because it is large.
     Versions(Box<VersionList>),
+    /// The shared place asks who is there: the window asks the person for a user name
+    /// and an access token, and makes the call again with them.
+    NeedsKey,
+    /// What receiving brought.
+    Received(Received),
 }
 
 /// What a session tells its window without being asked.

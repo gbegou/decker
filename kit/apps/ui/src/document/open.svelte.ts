@@ -13,6 +13,8 @@ import type { Layout } from "../wire/Layout";
 import type { Metadata } from "../wire/Metadata";
 import type { Query } from "../wire/Query";
 import type { Review } from "../wire/Review";
+import type { Access } from "../wire/Access";
+import type { Received } from "../wire/Received";
 import type { VersionId } from "../wire/VersionId";
 import type { VersionList } from "../wire/VersionList";
 import type { Span } from "../wire/Span";
@@ -110,6 +112,17 @@ export class OpenDocument {
   static async create(backend: Backend, path: string, title: string): Promise<void> {
     const reply = await backend.call({ type: "Create", value: { path, title } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
+  }
+
+  /**
+   * Makes a folder a copy of a shared document, with its history: how a co-author
+   * starts. Gives "NeedsKey" when the shared place asks who is there; throws
+   * `CallFailed` with the reason when the copy cannot be made.
+   */
+  static async join(backend: Backend, place: string, path: string, key: Access): Promise<"Done" | "NeedsKey"> {
+    const reply = await backend.call({ type: "Join", value: { place, path, key } });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
+    return reply.type === "NeedsKey" ? "NeedsKey" : "Done";
   }
 
   /** The name of the document: its folder's name. */
@@ -267,6 +280,38 @@ export class OpenDocument {
     this.refused = null;
     const reply = await this.backend.call({ type: "CompareVersion", value: { session: this.session, version } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
+  }
+
+  /** Says where the document is shared: an address on a git host, or a folder. */
+  async shareWith(place: string): Promise<VersionList> {
+    const reply = await this.backend.call({ type: "ShareWith", value: { session: this.session, place } });
+    if (reply.type === "Versions") return reply.value;
+    throw new CallFailed(reply.type === "Failed" ? reply.value : "no versions");
+  }
+
+  /**
+   * Sends the versions of the document to the place it is shared with; what is not
+   * in a version yet is saved as one first. Gives "NeedsKey" when the shared place
+   * asks who is there.
+   */
+  async sendVersions(key: Access): Promise<VersionList | "NeedsKey"> {
+    const signer = { name: this.author, email: "" };
+    const reply = await this.backend.call({ type: "Send", value: { session: this.session, key, signer } });
+    if (reply.type === "Versions") return reply.value;
+    if (reply.type === "NeedsKey") return "NeedsKey";
+    throw new CallFailed(reply.type === "Failed" ? reply.value : "not sent");
+  }
+
+  /**
+   * Receives what the co-authors sent: their changes show as tracked changes under
+   * their name. Gives "NeedsKey" when the shared place asks who is there.
+   */
+  async receiveChanges(key: Access): Promise<Received | "NeedsKey"> {
+    const signer = { name: this.author, email: "" };
+    const reply = await this.backend.call({ type: "Receive", value: { session: this.session, key, signer } });
+    if (reply.type === "Received") return reply.value;
+    if (reply.type === "NeedsKey") return "NeedsKey";
+    throw new CallFailed(reply.type === "Failed" ? reply.value : "not received");
   }
 
   /**

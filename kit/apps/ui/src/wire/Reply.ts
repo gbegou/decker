@@ -4,6 +4,7 @@ import type { Layout } from "./Layout";
 import type { Metadata } from "./Metadata";
 import type { Offer } from "./Offer";
 import type { OutlineEntry } from "./OutlineEntry";
+import type { Received } from "./Received";
 import type { Review } from "./Review";
 import type { SessionId } from "./SessionId";
 import type { Span } from "./Span";
@@ -29,4 +30,4 @@ meta: Metadata,
 /**
  * The layout.
  */
-layout: Layout, } } | { "type": "Offers", "value": Array<Offer> } | { "type": "Source", "value": string } | { "type": "Found", "value": Array<Span> } | { "type": "Copied", "value": string | null } | { "type": "Review", "value": Review } | { "type": "Bases", "value": Array<Layout> } | { "type": "Path", "value": string } | { "type": "Versions", "value": VersionList };
+layout: Layout, } } | { "type": "Offers", "value": Array<Offer> } | { "type": "Source", "value": string } | { "type": "Found", "value": Array<Span> } | { "type": "Copied", "value": string | null } | { "type": "Review", "value": Review } | { "type": "Bases", "value": Array<Layout> } | { "type": "Path", "value": string } | { "type": "Versions", "value": VersionList } | { "type": "NeedsKey" } | { "type": "Received", "value": Received };

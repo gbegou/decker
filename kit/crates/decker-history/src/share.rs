@@ -30,7 +30,7 @@ const SHARED: &str = "origin";
 /// (git hosts give those in their settings) or a password. Both empty for a place
 /// that asks nothing; the keys git itself keeps on this computer are then tried.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
-pub struct Key {
+pub struct Access {
     /// The user name.
     pub name: String,
     /// The access token, or the password.
@@ -84,9 +84,9 @@ impl Versions {
     ///
     /// # Errors
     ///
-    /// [`HistoryError::NotShared`], [`HistoryError::Key`], or [`HistoryError::Git`]
+    /// [`HistoryError::NotShared`], [`HistoryError::Access`], or [`HistoryError::Git`]
     /// when the place cannot be reached.
-    pub fn fetch(&self, key: &Key) -> Result<(), HistoryError> {
+    pub fn fetch(&self, key: &Access) -> Result<(), HistoryError> {
         let mut remote = self.repository.find_remote(SHARED).map_err(|_| HistoryError::NotShared)?;
         let mut options = FetchOptions::new();
         options.remote_callbacks(self.callbacks(key)).download_tags(AutotagOption::None);
@@ -191,8 +191,8 @@ impl Versions {
     ///
     /// [`HistoryError::Behind`] when the others have versions we did not receive: they
     /// would be lost. [`HistoryError::NothingYet`], [`HistoryError::NotShared`],
-    /// [`HistoryError::Key`], [`HistoryError::Git`].
-    pub fn send(&self, key: &Key) -> Result<(), HistoryError> {
+    /// [`HistoryError::Access`], [`HistoryError::Git`].
+    pub fn send(&self, key: &Access) -> Result<(), HistoryError> {
         let ours = self.latest()?;
         self.fetch(key)?;
         if let Some(theirs) = self.their_latest()? {
@@ -218,9 +218,9 @@ impl Versions {
     ///
     /// # Errors
     ///
-    /// [`HistoryError::Key`], or [`HistoryError::Git`] when the place cannot be
+    /// [`HistoryError::Access`], or [`HistoryError::Git`] when the place cannot be
     /// reached or the folder is not empty.
-    pub fn join(place: &str, folder: &Path, key: &Key) -> Result<Versions, HistoryError> {
+    pub fn join(place: &str, folder: &Path, key: &Access) -> Result<Versions, HistoryError> {
         let mut options = FetchOptions::new();
         options.remote_callbacks(callbacks(None, key));
         let mut builder = git2::build::RepoBuilder::new();
@@ -249,7 +249,7 @@ impl Versions {
     }
 
     /// What git calls back while it talks to the shared place.
-    fn callbacks(&self, key: &Key) -> RemoteCallbacks<'static> {
+    fn callbacks(&self, key: &Access) -> RemoteCallbacks<'static> {
         callbacks(self.repository.config().ok(), key)
     }
 }
@@ -269,7 +269,7 @@ fn id_in(tree: &Tree, path: &Path) -> Option<Oid> {
 /// told apart, so that the window can ask for a key.
 fn reading(error: git2::Error) -> HistoryError {
     if error.code() == ErrorCode::Auth {
-        HistoryError::Key
+        HistoryError::Access
     } else {
         HistoryError::Git(error)
     }
@@ -277,7 +277,7 @@ fn reading(error: git2::Error) -> HistoryError {
 
 /// What git calls back while it talks to a shared place: here, only "who are you?".
 /// `settings` are the settings of git, where the keys kept on this computer are named.
-fn callbacks(settings: Option<git2::Config>, key: &Key) -> RemoteCallbacks<'static> {
+fn callbacks(settings: Option<git2::Config>, key: &Access) -> RemoteCallbacks<'static> {
     let key = key.clone();
     // git asks again when a key is refused: each key is given once, then it is told no.
     let mut asked = 0;
@@ -302,7 +302,7 @@ fn callbacks(settings: Option<git2::Config>, key: &Key) -> RemoteCallbacks<'stat
 mod tests {
     use std::path::Path;
 
-    use super::{Key, Versions};
+    use super::{Access, Versions};
     use crate::{HistoryError, Signer};
 
     /// A person with this name.
@@ -321,7 +321,7 @@ mod tests {
         let (ana_folder, shared, ben_folder) =
             (place.path().join("ana"), place.path().join("shared"), place.path().join("ben"));
         std::fs::create_dir(&ana_folder).expect("made");
-        let key = Key::default();
+        let key = Access::default();
 
         // Ana writes, saves a version and shares it.
         write(&ana_folder, "One.\n");

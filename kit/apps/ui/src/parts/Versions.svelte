@@ -12,6 +12,7 @@
   import type { Version } from "../wire/Version";
   import type { VersionList } from "../wire/VersionList";
   import { say } from "../words/words";
+  import Sharing from "./Sharing.svelte";
 
   interface Props {
     document: OpenDocument;
@@ -119,6 +120,10 @@
 
   {#if list && list.versions.length === 0 && !list.elsewhere}
     <p class="soft">{say("versions.empty")}</p>
+  {/if}
+
+  {#if list && !list.elsewhere}
+    <Sharing {document} bind:list onreceived={oncompared} />
   {/if}
 </section>
 

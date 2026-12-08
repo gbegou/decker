@@ -23,6 +23,9 @@ pub struct VersionList {
     /// Why the versions of this folder are not kept by decker, when they are not: the
     /// folder is part of a larger git repository. Saving a version is then refused.
     pub elsewhere: Option<String>,
+    /// The place the document is shared with (an address on a git host, or a folder);
+    /// `None` when it is not shared.
+    pub shared: Option<String>,
 }
 
 /// The versions of the open document.
@@ -66,14 +69,17 @@ pub fn text_at(open: &OpenDocument, version: &VersionId) -> Reply {
 }
 
 /// The list of versions of the open document.
-fn list(open: &OpenDocument) -> Result<VersionList, HistoryError> {
+pub(crate) fn list(open: &OpenDocument) -> Result<VersionList, HistoryError> {
     match Versions::open(open.folder().path())? {
-        Some(versions) => Ok(VersionList { versions: versions.list()?, changed: versions.changed()?, elsewhere: None }),
+        Some(versions) => {
+            let (list, changed) = (versions.list()?, versions.changed()?);
+            Ok(VersionList { versions: list, changed, elsewhere: None, shared: versions.shared_with() })
+        }
         // No version was saved yet. Whether one can be is said now, so that the panel
         // need not offer what would be refused.
         None => {
             let elsewhere = decker_history::kept_elsewhere(open.folder().path());
-            Ok(VersionList { versions: Vec::new(), changed: true, elsewhere })
+            Ok(VersionList { versions: Vec::new(), changed: true, elsewhere, shared: None })
         }
     }
 }
@@ -94,7 +100,7 @@ fn restored(open: &OpenDocument, version: &VersionId, signer: &Signer) -> Result
 }
 
 /// A list of versions, or why there is none, as a reply.
-fn reply(list: Result<VersionList, HistoryError>) -> Reply {
+pub(crate) fn reply(list: Result<VersionList, HistoryError>) -> Reply {
     match list {
         Ok(list) => Reply::Versions(Box::new(list)),
         Err(error) => Reply::Failed(error.to_string()),
