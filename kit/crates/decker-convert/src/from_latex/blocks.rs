@@ -286,12 +286,8 @@ impl Importer<'_> {
     /// A formula on a line of its own.
     fn equation(&mut self, math: &Math, node: &Node, inside: &mut Inside) {
         let formula = self.formula(math, node);
-        // An environment with a star, `\[…\]` and `$$…$$` have no number.
-        let numbered = math.environment().is_some_and(|name| !name.ends_with('*'));
-        self.add(BlockKind::Equation(Equation { source: formula.typst, numbered }), inside);
-        if let Some(label) = math.body.iter().find_map(label_of) {
-            self.label_last(label);
-        }
+        let attrs = BlockAttrs { continues: inside.continues, label: formula.label, ..BlockAttrs::default() };
+        self.blocks.push((attrs, BlockKind::Equation(Equation { source: formula.typst, numbered: formula.numbered })));
     }
 }
 

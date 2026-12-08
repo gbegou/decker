@@ -108,3 +108,13 @@ fn what_is_not_known_is_said_once_with_its_line() {
     assert!(written.contains("One kept and again."), "{written}");
     assert!(written.contains("Inside."), "{written}");
 }
+
+#[test]
+fn formulas_become_typst_math() {
+    let written = clean(
+        "With $\\alpha \\le \\frac{1}{2}$.\n\\begin{equation}\\label{eq:one}\nE = mc^2\n\\end{equation}\n\\[ x \\]",
+    );
+    assert!(written.contains("With $alpha <= 1/2$."), "{written}");
+    assert!(written.contains("$$ E = m c^2 $$ {#eq:one}"), "{written}");
+    assert!(written.contains("$$ x $$ {.unnumbered}"), "{written}");
+}
