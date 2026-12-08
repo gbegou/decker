@@ -61,7 +61,11 @@
     { title: "menu.file", items: ["open", "save", "|", "exportPdf"] },
     { title: "menu.edit", items: ["undo", "redo", "|", "selectAll", "|", "palette"] },
     { title: "menu.format", items: ["bold", "italic", "underline", "strike", "code", "|", "clearStyle"] },
-    { title: "menu.insert", items: ["insertFormula", "insertEquation"] },
+    { title: "menu.insert", items: ["insertFormula", "insertEquation", "|", "insertTable"] },
+    {
+      title: "menu.table",
+      items: ["insertTable", "|", "rowAbove", "rowBelow", "columnLeft", "columnRight", "|", "removeRow", "removeColumn"],
+    },
     {
       title: "menu.view",
       items: [

@@ -204,6 +204,9 @@ Done:
 - Completion: typing `@` in the page offers the labels of the document, the acronyms
   and the works of the bibliography; the one chosen is put in the line as a
   cross-reference, an acronym or a citation (`Input::Complete`).
+- Tables: a table is inserted from the menu, filled with the keyboard (Tab goes from
+  cell to cell), and changed from the Table menu (rows and columns added and removed)
+  and from its panel (alignment of the column, rows that are the header).
 - A menu bar with every command; shortcuts work wherever the keyboard is, except those
   a field has its own meaning for.
 - What a window is shown of the selection now carries the character style and the
@@ -217,9 +220,9 @@ Left in this stage:
 - Source editing: colouring of the header and of Typst formulas, completion,
   diagnostics underlined, a click on the page going to its source. Edits of the source
   are not tracked changes yet. Typst projects are stage 6.
-- Inspectors: figures, tables, code, theorems; the layout; the title block. They are
+- Inspectors: figures, code, theorems; the layout; the title block. They are
   written by hand for now; the design wants them generated from a description.
-- Inserting: figures, tables, notes. Completion of notations in a formula.
+- Inserting: figures, notes. Completion of notations in a formula.
 - Tracked changes and comments in the window.
 - Start screen with recent documents, settings (author name).
 - Spell checking.

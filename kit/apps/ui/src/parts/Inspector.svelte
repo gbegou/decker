@@ -8,6 +8,8 @@
 -->
 <script lang="ts">
   import type { OpenDocument } from "../document/open.svelte";
+  import { cellOf } from "../document/tables";
+  import type { Align } from "../wire/Align";
   import type { Block } from "../wire/Block";
   import type { CitationForm } from "../wire/CitationForm";
   import type { ReferenceForm } from "../wire/ReferenceForm";
@@ -24,8 +26,11 @@
 
   const atom = $derived(document.shown?.atom ?? null);
   const selection = $derived(document.shown?.selection ?? null);
-  /** The id of the block that is selected as a whole, if one is. */
-  const blockId = $derived(selection?.type === "Block" ? selection.value : null);
+  /** The cell of a table the caret is in, if it is in one. */
+  const cell = $derived(cellOf(selection));
+  /** The id of the block the panel is about: one selected as a whole, or the table
+      the caret is in. */
+  const blockId = $derived(selection?.type === "Block" ? selection.value : (cell?.block ?? null));
 
   /** The selected block, as the session last gave it. */
   let block: Block | null = $state(null);
@@ -65,6 +70,11 @@
     Parenthetical: "citation.parenthetical",
     Narrative: "citation.narrative",
     YearOnly: "citation.yearOnly",
+  };
+  const aligns: Record<Align, keyof Words> = {
+    Left: "table.left",
+    Center: "table.center",
+    Right: "table.right",
   };
   const referenceForms: Record<ReferenceForm, keyof Words> = {
     Full: "reference.full",
@@ -184,6 +194,44 @@
           })}
       />
     </label>
+  {:else if block?.kind.type === "Table" && cell}
+    {@const table = block.kind.value}
+    {@const column = table.columns[cell.column]}
+    <h2>{say("inspector.table")}</h2>
+    {#if column}
+      <label>
+        <span>{say("table.align")}</span>
+        <select
+          value={column.align}
+          onchange={(event) => {
+            const align = event.currentTarget.value as Align;
+            document.run({
+              type: "SetColumn",
+              value: { block: cell.block, column: cell.column, to: { ...column, align } },
+            });
+            onwent?.();
+          }}
+        >
+          {#each Object.entries(aligns) as [align, words]}
+            <option value={align}>{say(words)}</option>
+          {/each}
+        </select>
+      </label>
+    {/if}
+    <label>
+      <span>{say("table.headerRows")}</span>
+      <input
+        type="number"
+        min="0"
+        max={table.rows.length}
+        value={table.header_rows}
+        onchange={(event) =>
+          document.run({
+            type: "SetHeaderRows",
+            value: { block: cell.block, rows: Number(event.currentTarget.value) },
+          })}
+      />
+    </label>
   {:else}
     <h2>{say("inspector.title")}</h2>
     <p class="empty">{say("inspector.empty")}</p>
@@ -222,6 +270,7 @@
     color: var(--ink-soft);
   }
   input:not([type]),
+  input[type="number"],
   select {
     height: 26px;
     padding: 0 6px;

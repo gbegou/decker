@@ -6,6 +6,7 @@
 
 import { Registry } from "$ui/commands/registry";
 import type { OpenDocument } from "$ui/document/open.svelte";
+import { cellOf, emptyTable, tableCommand, type TableAction } from "$ui/document/tables";
 import type { CharStyle } from "$ui/wire/CharStyle";
 import type { StyleChange } from "$ui/wire/StyleChange";
 
@@ -56,6 +57,16 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     run: () => document.input({ type: "Style", value: change(!(style() ? is(style()!) : false)) }),
   });
 
+  /** A command of the Table menu: it needs the caret in a cell. */
+  const inTable = (id: TableAction) => ({
+    id,
+    enabled: () => cellOf(document.shown?.selection) !== null,
+    run: () => {
+      const cell = cellOf(document.shown?.selection);
+      if (cell) document.run(tableCommand(id, cell));
+    },
+  });
+
   registry.add(
     {
       id: "save",
@@ -87,6 +98,13 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "clearStyle", shortcut: "Mod+\\", run: () => document.input({ type: "Style", value: { type: "Clear" } }) },
     { id: "insertFormula", shortcut: "Mod+M", run: window.insertFormula },
     { id: "insertEquation", shortcut: "Mod+Shift+M", run: window.insertEquation },
+    { id: "insertTable", run: () => document.input({ type: "PutBlock", value: emptyTable(3, 3) }) },
+    inTable("rowAbove"),
+    inTable("rowBelow"),
+    inTable("columnLeft"),
+    inTable("columnRight"),
+    inTable("removeRow"),
+    inTable("removeColumn"),
     { id: "zoomIn", shortcut: "Mod+=", run: () => (window.zoom = zoomStep(window.zoom, 1)), everywhere: true },
     { id: "zoomOut", shortcut: "Mod+-", run: () => (window.zoom = zoomStep(window.zoom, -1)), everywhere: true },
     { id: "zoomReset", shortcut: "Mod+0", run: () => (window.zoom = 1), everywhere: true },

@@ -281,6 +281,39 @@ test("an at sign offers the labels and the works, and the chosen one is put in t
   await page.close();
 });
 
+/** Picks a command in a menu of the menu bar. */
+async function menu(page, title, command) {
+  await page.getByRole("menuitem", { name: title, exact: true }).click();
+  await page.getByRole("menu", { name: title }).getByRole("menuitem", { name: command, exact: true }).click();
+}
+
+test("a table is added, filled with the keyboard, and given a column", async () => {
+  const { page, file } = await rig.open(TEXT);
+  await atEndOfMethod(page);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("End");
+  // Outside a table, its menu has nothing to do on rows and columns.
+  await page.getByRole("menuitem", { name: "Table", exact: true }).click();
+  assert.equal(await page.getByRole("menuitem", { name: "Row below" }).isDisabled(), true);
+  await page.getByRole("menuitem", { name: "Table", exact: true }).nth(1).click();
+
+  // The caret is in the first cell; Tab goes from cell to cell.
+  for (const words of ["Name", "Value", "Unit", "depth", "2"]) {
+    await page.keyboard.type(words);
+    await page.keyboard.press("Tab");
+  }
+  await page.keyboard.type("m");
+  await caretAtRest(page);
+  await menu(page, "Table", "Column to the right");
+  await menu(page, "Table", "Remove the row");
+  await save(page);
+  const text = await readFile(file, "utf8");
+  // Three columns were filled and a fourth added; the second row (depth) is gone.
+  assert.match(text, /\| *Name *\| *Value *\| *Unit *\| *\|/);
+  assert.doesNotMatch(text, /depth/);
+  await page.close();
+});
+
 test("the command palette finds a command by a few letters and runs it", async () => {
   const { page } = await rig.open(TEXT);
   await atEndOfMethod(page);
