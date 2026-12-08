@@ -9,6 +9,8 @@
 
 import type { Backend } from "../backend/backend";
 import { CallFailed } from "../backend/backend";
+import type { Layout } from "../wire/Layout";
+import type { Metadata } from "../wire/Metadata";
 import type { Review } from "../wire/Review";
 import type { Block } from "../wire/Block";
 import type { BlockId } from "../wire/BlockId";
@@ -158,6 +160,18 @@ export class OpenDocument {
   async block(id: BlockId): Promise<Block | null> {
     const reply = await this.backend.call({ type: "Block", value: { session: this.session, block: id } });
     return reply.type === "Block" ? reply.value : null;
+  }
+
+  /** The title block and the layout of the document. */
+  async whole(): Promise<{ meta: Metadata; layout: Layout } | null> {
+    const reply = await this.backend.call({ type: "Whole", value: { session: this.session } });
+    return reply.type === "Whole" ? reply.value : null;
+  }
+
+  /** The layouts a document can start from, the usual one first. */
+  async bases(): Promise<Layout[]> {
+    const reply = await this.backend.call({ type: "Bases" });
+    return reply.type === "Bases" ? reply.value : [];
   }
 
   /** The tracked changes and the comments of the document. */

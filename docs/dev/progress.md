@@ -218,6 +218,10 @@ Done:
   document that is there), the documents opened lately, the name of the person. The
   name signs tracked changes and comments; it is changed from File, and a session
   signs with the new one at once (`Call::SetAuthor`).
+- The panel of the document: the title block (title, authors, abstract, keywords,
+  date, language) and the layout (the layout to start from, the paper, and the
+  options most used). The fields of the layout are drawn from a description
+  (`ui/src/document/fields.ts`): an option is added to the panel with one line.
 - A menu bar with every command; shortcuts work wherever the keyboard is, except those
   a field has its own meaning for.
 - What a window is shown of the selection now carries the character style and the
@@ -231,8 +235,9 @@ Left in this stage:
 - Source editing: colouring of the header and of Typst formulas, completion,
   diagnostics underlined, a click on the page going to its source. Edits of the source
   are not tracked changes yet. Typst projects are stage 6.
-- Inspectors: code, theorems; cropping a picture, panels of a figure; the layout; the title block. They are
-  written by hand for now; the design wants them generated from a description.
+- Inspectors: code, theorems; cropping a picture, panels of a figure; affiliations of
+  authors, margins and running heads of the layout. Those of blocks are written by
+  hand; they can move to descriptions like the layout's.
 - Inserting: notes, code, theorems. Completion of notations in a formula.
 - Reviewing: the changes of one author only, comments shown in the margin of the
   page, changes of a whole block made by the window.

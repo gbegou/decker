@@ -1,0 +1,299 @@
+<!--
+  The panel of the document as a whole: its title block (title, authors, abstract,
+  language) and its layout (the page, the text, the numbering).
+
+  The fields of the layout are drawn from a description (document/fields.ts). The
+  title and the abstract are texts of the document: they are edited here only while
+  they are plain characters; with a formula or italics in them, they are edited in
+  the source.
+-->
+<script lang="ts">
+  import { LAYOUT, PAPERS, paperOf } from "../document/fields";
+  import type { OpenDocument } from "../document/open.svelte";
+  import { plainOf, textOf } from "../document/plain";
+  import type { Author } from "../wire/Author";
+  import type { Layout } from "../wire/Layout";
+  import type { Metadata } from "../wire/Metadata";
+  import type { Words } from "../words/en";
+  import { say } from "../words/words";
+  import Fields from "./inspect/Fields.svelte";
+
+  interface Props {
+    document: OpenDocument;
+  }
+  let { document }: Props = $props();
+
+  /** The title block and the layout, as the session last gave them. */
+  let meta: Metadata | null = $state(null);
+  let layout: Layout | null = $state(null);
+  /** The layouts a document can start from. They do not change: asked once. */
+  let bases: Layout[] = $state([]);
+
+  // Asked again after every change of the document.
+  $effect(() => {
+    void document.revision;
+    void document.whole().then((whole) => {
+      meta = whole?.meta ?? null;
+      layout = whole?.layout ?? null;
+    });
+  });
+  $effect(() => {
+    void document.bases().then((found) => (bases = found));
+  });
+
+  /** The languages decker has the printed words of ("Figure", "Contents"). */
+  const languages: [string, keyof Words][] = [
+    ["en", "language.en"],
+    ["fr", "language.fr"],
+    ["de", "language.de"],
+    ["es", "language.es"],
+    ["it", "language.it"],
+    ["pt", "language.pt"],
+  ];
+
+  /** Changes the title block: `change` gets a copy to modify. */
+  function changeMeta(change: (copy: Metadata) => void): void {
+    if (!meta) return;
+    const copy = structuredClone($state.snapshot(meta)) as Metadata;
+    change(copy);
+    // Shown at once, without waiting for the session to say so: a second change made
+    // right after the first must start from it, not from the title block as it was.
+    meta = copy;
+    document.run({ type: "SetMetadata", value: copy });
+  }
+
+  function changeAuthor(rank: number, change: (author: Author) => void): void {
+    changeMeta((copy) => {
+      const author = copy.authors[rank];
+      if (author) change(author);
+    });
+  }
+
+  function setLayout(changed: Layout): void {
+    // Shown at once, for the same reason as the title block.
+    layout = changed;
+    document.run({ type: "SetLayout", value: changed });
+  }
+
+  /** A list written in a field, one item after each comma. */
+  const listOf = (typed: string): string[] =>
+    typed
+      .split(",")
+      .map((item) => item.trim())
+      .filter((item) => item !== "");
+</script>
+
+<section class="whole" aria-label={say("whole.title")}>
+  <h2>{say("whole.title")}</h2>
+  {#if meta && layout}
+    {@const title = plainOf(meta.title)}
+    {@const summary = plainOf(meta.summary)}
+    <label>
+      <span>{say("whole.documentTitle")}</span>
+      {#if title === null}
+        <em>{say("whole.inSource")}</em>
+      {:else}
+        <input value={title} onchange={(event) => changeMeta((copy) => (copy.title = textOf(event.currentTarget.value)))} />
+      {/if}
+    </label>
+
+    <fieldset>
+      <legend>{say("whole.authors")}</legend>
+      {#each meta.authors as author, rank}
+        <div class="author">
+          <input
+            value={author.name}
+            aria-label={say("whole.authorName")}
+            placeholder={say("whole.authorName")}
+            autocomplete="off"
+            onchange={(event) => changeAuthor(rank, (changed) => (changed.name = event.currentTarget.value.trim()))}
+          />
+          <input
+            value={author.email}
+            aria-label={say("whole.authorEmail")}
+            placeholder={say("whole.authorEmail")}
+            autocomplete="off"
+            spellcheck="false"
+            onchange={(event) => changeAuthor(rank, (changed) => (changed.email = event.currentTarget.value.trim()))}
+          />
+          <button
+            type="button"
+            title={say("whole.removeAuthor")}
+            aria-label={say("whole.removeAuthor")}
+            onclick={() => changeMeta((copy) => copy.authors.splice(rank, 1))}>×</button
+          >
+        </div>
+      {/each}
+      <button
+        type="button"
+        class="add"
+        onclick={() =>
+          changeMeta((copy) =>
+            copy.authors.push({ name: "", affiliations: [], email: "", orcid: "", corresponding: false }),
+          )}
+      >
+        {say("whole.addAuthor")}
+      </button>
+    </fieldset>
+
+    <label>
+      <span>{say("whole.summary")}</span>
+      {#if summary === null}
+        <em>{say("whole.inSource")}</em>
+      {:else}
+        <textarea
+          rows="5"
+          value={summary}
+          onchange={(event) => changeMeta((copy) => (copy.summary = textOf(event.currentTarget.value.trim())))}
+        ></textarea>
+      {/if}
+    </label>
+    <label>
+      <span>{say("whole.keywords")}</span>
+      <input
+        value={meta.keywords.join(", ")}
+        placeholder={say("whole.keywordsHint")}
+        onchange={(event) => changeMeta((copy) => (copy.keywords = listOf(event.currentTarget.value)))}
+      />
+    </label>
+    <label>
+      <span>{say("whole.date")}</span>
+      <input value={meta.date} onchange={(event) => changeMeta((copy) => (copy.date = event.currentTarget.value.trim()))} />
+    </label>
+    <label>
+      <span>{say("whole.language")}</span>
+      <select
+        value={meta.language || "en"}
+        onchange={(event) => changeMeta((copy) => (copy.language = event.currentTarget.value))}
+      >
+        {#each languages as [code, words]}
+          <option value={code}>{say(words)}</option>
+        {/each}
+      </select>
+    </label>
+
+    <h2>{say("layout.title")}</h2>
+    <label>
+      <span>{say("layout.base")}</span>
+      <!-- Starting from another layout replaces every option by those of that layout. -->
+      <select
+        value={layout.base}
+        onchange={(event) => {
+          const chosen = bases.find((base) => base.base === event.currentTarget.value);
+          if (chosen) setLayout(chosen);
+        }}
+      >
+        {#each bases as base}
+          <option value={base.base}>{base.base}</option>
+        {/each}
+      </select>
+    </label>
+    <label>
+      <span>{say("layout.paper")}</span>
+      <select
+        value={String(paperOf(layout) ?? "other")}
+        onchange={(event) => {
+          const paper = PAPERS[Number(event.currentTarget.value)];
+          if (paper && layout) {
+            setLayout({ ...layout, page: { ...layout.page, width: paper.width, height: paper.height } });
+          }
+        }}
+      >
+        {#each PAPERS as paper, rank}
+          <option value={String(rank)}>{say(paper.words)}</option>
+        {/each}
+        {#if paperOf(layout) === null}
+          <option value="other">{layout.page.width} × {layout.page.height}</option>
+        {/if}
+      </select>
+    </label>
+    <Fields of={$state.snapshot(layout) as Layout} groups={LAYOUT} onchange={setLayout} />
+  {/if}
+</section>
+
+<style>
+  .whole {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: 100%;
+    box-sizing: border-box;
+    padding: 10px;
+    overflow: auto;
+    background: var(--panel);
+  }
+  h2 {
+    margin: 0;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ink-soft);
+  }
+  h2:not(:first-child) {
+    margin-top: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  label > span {
+    color: var(--ink-soft);
+  }
+  em {
+    color: var(--ink-soft);
+  }
+  fieldset {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+  legend {
+    padding: 0;
+    margin-bottom: 4px;
+    color: var(--ink-soft);
+  }
+  .author {
+    display: grid;
+    grid-template-columns: 1fr 1fr 24px;
+    gap: 4px;
+  }
+  input,
+  select,
+  textarea {
+    min-width: 0;
+    height: 26px;
+    box-sizing: border-box;
+    padding: 0 6px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--paper);
+    color: #1d2230;
+    font: inherit;
+  }
+  textarea {
+    height: auto;
+    padding: 4px 6px;
+    resize: vertical;
+  }
+  button {
+    height: 26px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--paper);
+    color: #1d2230;
+    cursor: pointer;
+    font: inherit;
+  }
+  button.add {
+    align-self: flex-start;
+    padding: 0 10px;
+  }
+</style>

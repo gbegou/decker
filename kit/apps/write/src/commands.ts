@@ -24,6 +24,8 @@ export interface Window {
   insertFormula: () => void;
   /** Adds an equation and opens its panel. */
   insertEquation: () => void;
+  /** Whether the panel of the title block and the layout shows. */
+  whole: boolean;
   /** Whether the list of tracked changes and comments shows. */
   review: boolean;
   /** Whether the document records edits as tracked changes. */
@@ -145,6 +147,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       run: window.comment,
       enabled: () => passageOf(document.shown?.selection) !== null,
     },
+    { id: "toggleDocument", run: () => (window.whole = !window.whole), active: () => window.whole },
     { id: "toggleReview", run: () => (window.review = !window.review), active: () => window.review },
     { id: "zoomIn", shortcut: "Mod+=", run: () => (window.zoom = zoomStep(window.zoom, 1)), everywhere: true },
     { id: "zoomOut", shortcut: "Mod+-", run: () => (window.zoom = zoomStep(window.zoom, -1)), everywhere: true },

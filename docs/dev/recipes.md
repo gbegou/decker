@@ -239,3 +239,14 @@ The words ("Figure", "Contents", "References") are in
 | Add a LaTeX command or environment the importer understands | 7 |
 | Add an export format | 7 |
 | Add a kind of slide element | 8 |
+
+## Add an option of the layout to the panel of the document
+
+1. The option exists in `decker-layout` (`src/model.rs`); if not, add it there first,
+   with its default, and use it in the template (`decker-typeset/template/decker.typ`).
+2. Add one line to `LAYOUT` in `kit/apps/ui/src/document/fields.ts`: the path of the
+   option (`text.justify`), the kind of field (`check`, `number`, `text`, `choice`) and
+   the name of its words.
+3. Add the words to `kit/apps/ui/src/words/en.ts`. A test fails if they are missing.
+
+Nothing else: `parts/inspect/Fields.svelte` draws the field and sends the change.

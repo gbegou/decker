@@ -27,7 +27,7 @@ path: string,
 /**
  * Its title.
  */
-title: string, } } | { "type": "SetAuthor", "value": { 
+title: string, } } | { "type": "Bases" } | { "type": "SetAuthor", "value": { 
 /**
  * The session.
  */

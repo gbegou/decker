@@ -27,4 +27,4 @@ meta: Metadata,
 /**
  * The layout.
  */
-layout: Layout, } } | { "type": "Offers", "value": Array<Offer> } | { "type": "Source", "value": string } | { "type": "Review", "value": Review } | { "type": "Path", "value": string };
+layout: Layout, } } | { "type": "Offers", "value": Array<Offer> } | { "type": "Source", "value": string } | { "type": "Review", "value": Review } | { "type": "Bases", "value": Array<Layout> } | { "type": "Path", "value": string };

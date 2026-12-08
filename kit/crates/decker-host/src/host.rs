@@ -78,6 +78,7 @@ impl Host {
                 Ok(_) => Reply::Done,
                 Err(error) => Reply::Failed(error.to_string()),
             },
+            Call::Bases => Reply::Bases(decker_layout::bases().to_vec()),
             Call::SetAuthor { session, author } => self.send(session, Request::SetAuthor(author)),
             Call::Save { session } => self.send(session, Request::Save),
             Call::Reload { session } => self.send(session, Request::Reload),

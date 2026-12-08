@@ -9,6 +9,7 @@
   import type { Backend } from "$ui/backend/backend";
   import { onMac } from "$ui/commands/shortcut";
   import type { OpenDocument } from "$ui/document/open.svelte";
+  import DocumentPanel from "$ui/parts/DocumentPanel.svelte";
   import Inspector from "$ui/parts/Inspector.svelte";
   import Menus, { type Menu } from "$ui/parts/Menus.svelte";
   import Outline from "$ui/parts/Outline.svelte";
@@ -61,6 +62,7 @@
     insertFormula: () => insert({ type: "Put", value: [{ kind: FORMULA, revision: null, comments: [] }] }, true),
     insertEquation: () =>
       insert({ type: "PutBlock", value: { type: "Equation", value: { source: "x", numbered: true } } }, false),
+    whole: false,
     review: false,
     tracking: false,
     changes: 0,
@@ -93,7 +95,7 @@
     {
       title: "menu.view",
       items: [
-        "toggleOutline", "toggleSource", "toggleInspector", "toggleReview", "toggleRemarks", "|",
+        "toggleOutline", "toggleSource", "toggleInspector", "toggleDocument", "toggleReview", "toggleRemarks", "|",
         "zoomIn", "zoomOut", "zoomReset",
       ],
     },
@@ -226,10 +228,13 @@
       <section class="source"><Source {document} /></section>
     {/if}
     <main><Pages bind:this={pages} {document} zoom={view.zoom} /></main>
-    {#if view.inspector || view.remarks || view.review}
+    {#if view.inspector || view.remarks || view.review || view.whole}
       <aside class="right">
         {#if view.inspector}
           <div class="half"><Inspector bind:this={inspector} {document} onwent={() => pages?.focus()} /></div>
+        {/if}
+        {#if view.whole}
+          <div class="half"><DocumentPanel {document} /></div>
         {/if}
         {#if view.review}
           <div class="half">

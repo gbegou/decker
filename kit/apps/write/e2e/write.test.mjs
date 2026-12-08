@@ -461,3 +461,29 @@ test("the start screen makes a new document, signed with the name given there", 
   assert.equal(await status(page, "words"), "8 words");
   await page.close();
 });
+
+test("the title block and the layout are set in the panel of the document", async () => {
+  const { page, file } = await rig.open(TEXT);
+  await menu(page, "View", "toggleDocument");
+  const panel = page.getByRole("region", { name: "Document" });
+  await panel.getByRole("textbox", { name: "Title", exact: true }).fill("Deep water");
+  await panel.getByRole("textbox", { name: "Title", exact: true }).press("Tab");
+  await panel.getByRole("button", { name: "Add an author" }).click();
+  await panel.getByRole("textbox", { name: "Name" }).fill("Ana Diaz");
+  await panel.getByRole("textbox", { name: "Name" }).press("Tab");
+  // The name of a choice holds the words of its options: it is not matched exactly.
+  await panel.getByLabel("Columns").selectOption("Two");
+  await panel.getByLabel("Start from").selectOption("JFM");
+  // Every field of the layout found its value: none shows a value that is not there.
+  await until(async () => (await panel.getByLabel("Size", { exact: true }).inputValue()) === "10pt", "the layout of the journal");
+  for (const field of await panel.locator("fieldset input:not([type]), fieldset select").all()) {
+    assert.notEqual(await field.inputValue(), "undefined");
+  }
+  if (process.env.DECKER_SHOT) await page.screenshot({ path: process.env.DECKER_SHOT });
+  await save(page);
+  const text = await readFile(file, "utf8");
+  assert.match(text, /title = "Deep water"/);
+  assert.match(text, /Ana Diaz/);
+  assert.match(text, /base = "JFM"/);
+  await page.close();
+});

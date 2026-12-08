@@ -35,6 +35,9 @@ pub enum Call {
         /// Its title.
         title: String,
     },
+    /// The layouts a document can start from (an article, a journal's page). Answered
+    /// by [`Reply::Bases`].
+    Bases,
     /// Sign the tracked changes and the comments made from now on with another name:
     /// the person changed it in the settings.
     SetAuthor {
@@ -195,6 +198,8 @@ pub enum Reply {
     Source(String),
     /// The tracked changes and the comments. Boxed because it is large.
     Review(Box<Review>),
+    /// The layouts a document can start from, the usual one first.
+    Bases(Vec<Layout>),
     /// The path of a file, relative to the document's folder.
     Path(String),
 }
