@@ -45,6 +45,9 @@ mod fences;
 mod functions;
 mod output;
 mod symbols;
+
+// The table of symbols is read backwards by the conversion from LaTeX.
+pub(crate) use symbols::SYMBOLS;
 mod tables;
 #[cfg(test)]
 mod tests;

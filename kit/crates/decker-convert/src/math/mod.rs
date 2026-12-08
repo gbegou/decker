@@ -3,13 +3,16 @@
 //! In a decker document a formula is Typst math (`x^2 + alpha`). Other formats want
 //! it otherwise: LaTeX wants `x^{2} + \alpha`, Word wants its own XML (OMML). Both
 //! conversions parse the formula with Typst's own parser of math mode and write its
-//! syntax tree again; neither goes through a third-party converter.
+//! syntax tree again; neither goes through a third-party converter. The way in, from
+//! LaTeX, works on the tree of decker-tex in the same manner.
 //!
-//! | module | writes a formula as |
-//! |--------|---------------------|
-//! | [`latex`] | LaTeX math, for the LaTeX and pandoc exports |
-//! | [`omml`] | Office Math Markup, for the Word export |
+//! | module | converts |
+//! |--------|----------|
+//! | [`latex`] | a formula to LaTeX math, for the LaTeX and pandoc exports |
+//! | [`omml`] | a formula to Office Math Markup, for the Word export |
+//! | [`from_latex`] | LaTeX math to a formula, for the LaTeX importer |
 
+pub mod from_latex;
 pub mod latex;
 pub mod omml;
 mod symbols;

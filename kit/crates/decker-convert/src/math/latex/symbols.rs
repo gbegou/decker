@@ -40,7 +40,7 @@ pub(super) fn symbols() -> &'static HashMap<&'static str, &'static str> {
 
 /// The symbols of Typst and their LaTeX, for amsmath and amssymb. When several names
 /// share a character, the first gives its LaTeX.
-pub(super) const SYMBOLS: &[(&str, &str)] = &[
+pub(crate) const SYMBOLS: &[(&str, &str)] = &[
     // Greek. Typst's `epsilon` and `phi` are LaTeX's variants, and the
     // other way round.
     ("alpha", "\\alpha"),

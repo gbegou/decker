@@ -299,6 +299,51 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("boxed", "m"),
     ("cancel", "m"),
     ("not", "m"),
+    ("cfrac", "omm"),
+    ("dddot", "m"),
+    ("ddddot", "m"),
+    ("mathring", "m"),
+    ("overrightarrow", "m"),
+    ("overleftarrow", "m"),
+    ("overleftrightarrow", "m"),
+    ("bcancel", "m"),
+    ("xcancel", "m"),
+    ("mathop", "m"),
+    ("mathrel", "m"),
+    ("mathbin", "m"),
+    ("mathord", "m"),
+    ("mathopen", "m"),
+    ("mathclose", "m"),
+    ("mathpunct", "m"),
+    ("mathinner", "m"),
+    ("mathds", "m"),
+    ("mathbbm", "m"),
+    ("Bbb", "m"),
+    ("mathbfit", "m"),
+    ("pmb", "m"),
+    ("hbox", "m"),
+    ("ensuremath", "m"),
+    ("smash", "om"),
+    ("mathllap", "m"),
+    ("mathrlap", "m"),
+    ("mathclap", "m"),
+    ("pod", "m"),
+    // Packages of physics and units: physics, braket, nicefrac, siunitx. The forms with
+    // a second argument in braces (`\braket{a}{b}`) read it as the group after.
+    ("abs", "sm"),
+    ("norm", "sm"),
+    ("ket", "m"),
+    ("bra", "m"),
+    ("braket", "m"),
+    ("ketbra", "mm"),
+    ("expval", "m"),
+    ("ev", "m"),
+    ("comm", "mm"),
+    ("acomm", "mm"),
+    ("nicefrac", "omm"),
+    ("si", "om"),
+    ("unit", "om"),
+    ("SI", "omm"),
     // Delimiters: the argument is the delimiter itself, `(` or `\{` or `.`.
     ("left", "m"),
     ("right", "m"),
@@ -315,6 +360,10 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("biggr", "m"),
     ("Biggl", "m"),
     ("Biggr", "m"),
+    ("bigm", "m"),
+    ("Bigm", "m"),
+    ("biggm", "m"),
+    ("Biggm", "m"),
 ];
 
 /// The built-in environments that take arguments, and their signatures.
@@ -327,6 +376,12 @@ pub const ENVIRONMENTS: &[(&str, &str)] = &[
     ("tabular*", "mom"),
     ("tabularx", "mm"),
     ("array", "om"),
+    // The alignments inside a formula: `[t]` places them, `{2}` counts their columns.
+    ("aligned", "o"),
+    ("gathered", "o"),
+    ("alignedat", "om"),
+    ("multlined", "o"),
+    ("subarray", "m"),
     ("minipage", "ooom"),
     ("subfigure", "om"),
     ("wrapfigure", "omom"),
@@ -377,6 +432,17 @@ mod tests {
     fn a_signature_with_an_unknown_letter_is_refused() {
         assert!(Signature::parse("mx").is_err());
         assert!(Signature::parse("ms").is_err());
+    }
+
+    #[test]
+    fn the_commands_and_alignments_of_formulas_take_their_arguments() {
+        let parsed = crate::read("\\mathrel{=} \\bigm| \\begin{aligned}[t] a \\end{aligned}");
+        let relation = parsed.nodes[0].as_command().unwrap();
+        assert_eq!(relation.mandatory_text(0).as_deref(), Some("="));
+        assert_eq!(parsed.nodes[2].as_command().unwrap().mandatory_text(0).as_deref(), Some("|"));
+        let aligned = parsed.nodes[4].as_environment().unwrap();
+        assert_eq!(aligned.optional_text(0).as_deref(), Some("t"));
+        assert_eq!(aligned.text().trim(), "a");
     }
 
     #[test]
