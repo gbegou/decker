@@ -1116,6 +1116,7 @@ name = "decker-tex"
 version = "0.1.0"
 dependencies = [
  "decker-text",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
