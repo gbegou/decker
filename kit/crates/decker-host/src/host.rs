@@ -9,7 +9,7 @@ use decker_doc::{BlockKind, Part};
 use decker_session::{after_at, in_formula, Request, Session};
 use decker_typeset::Engine;
 
-use crate::messages::{Call, Heading, Push, Reply, SessionId};
+use crate::messages::{Call, OutlineEntry, Push, Reply, SessionId};
 
 /// How many candidates of each kind a completion offers.
 const OFFERS: usize = 12;
@@ -176,7 +176,7 @@ fn outline(open: &decker_session::OpenDocument) -> Reply {
     let headings = open.document().blocks().iter().filter_map(|block| match &block.kind {
         BlockKind::Heading(heading) => {
             let title = block.kind.text(&Part::Body).map(decker_text::Text::to_plain).unwrap_or_default();
-            Some(Heading { block: block.id, level: heading.level, title })
+            Some(OutlineEntry { block: block.id, level: heading.level, title })
         }
         _ => None,
     });

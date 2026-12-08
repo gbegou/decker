@@ -29,3 +29,47 @@ fn the_typescript_types_are_up_to_date() {
         assert!(committed[name] == *text, "{name} is out of date: {how}");
     }
 }
+
+/// Walks the types a message is made of and notes, for every name a TypeScript file is
+/// written under, the Rust types that have it.
+#[derive(Default)]
+struct Names {
+    /// The Rust types found under each TypeScript name.
+    found: BTreeMap<String, Vec<&'static str>>,
+    /// The types walked already. Types hold one another in circles (a note holds
+    /// blocks, a block holds notes): without this the walk would never end.
+    seen: std::collections::HashSet<std::any::TypeId>,
+}
+
+impl ts_rs::TypeVisitor for Names {
+    fn visit<T: ts_rs::TS + 'static + ?Sized>(&mut self) {
+        // `insert` says whether the type is new to the set.
+        if !self.seen.insert(std::any::TypeId::of::<T>()) {
+            return;
+        }
+        // Types without a file of their own (numbers, lists) cannot clash.
+        if T::output_path().is_some() {
+            let rust = std::any::type_name::<T::WithoutGenerics>();
+            let known = self.found.entry(T::ident(&ts_rs::Config::new())).or_default();
+            if !known.contains(&rust) {
+                known.push(rust);
+            }
+        }
+        T::visit_dependencies(self);
+        T::visit_generics(self);
+    }
+}
+
+#[test]
+fn no_two_types_that_travel_have_the_same_name() {
+    // TypeScript files are named after the type alone: two Rust types called `Page` in
+    // two crates would be written to the same file, and one would silently win.
+    use ts_rs::TypeVisitor;
+    let mut names = Names::default();
+    names.visit::<decker_host::Call>();
+    names.visit::<decker_host::Reply>();
+    names.visit::<decker_host::Push>();
+    let clashes: Vec<_> = names.found.iter().filter(|(_, rust)| rust.len() > 1).collect();
+    assert!(clashes.is_empty(), "rename one of each: {clashes:?}");
+    assert!(names.found.len() > 50, "the walk went through the types");
+}

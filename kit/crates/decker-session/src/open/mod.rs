@@ -23,7 +23,7 @@ use crate::companions::Companions;
 use crate::count::{count, Counts};
 use crate::folder::{Folder, FolderError};
 use crate::history::History;
-use crate::view::{Page, View};
+use crate::view::{PageView, View};
 
 mod input;
 
@@ -49,7 +49,7 @@ pub struct Delta {
     /// How many pages there are.
     pub page_count: usize,
     /// The pages that differ from those sent before. The others are still good.
-    pub pages: Vec<Page>,
+    pub pages: Vec<PageView>,
     /// Everything there is to say about the document, the most serious first. The
     /// whole list each time: it replaces the one before.
     pub diagnostics: Vec<Diagnostic>,

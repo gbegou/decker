@@ -108,7 +108,7 @@ pub enum Call {
 
 /// One heading of an outline.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-pub struct Heading {
+pub struct OutlineEntry {
     /// The block of the heading.
     pub block: BlockId,
     /// Its level: 1 for a section.
@@ -134,7 +134,7 @@ pub enum Reply {
         recovery: bool,
     },
     /// The headings of the document, in order.
-    Outline(Vec<Heading>),
+    Outline(Vec<OutlineEntry>),
     /// A block; `None` when the document has no such block (any more).
     Block(Option<Box<Block>>),
     /// The title block and the layout.

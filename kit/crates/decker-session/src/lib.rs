@@ -27,5 +27,5 @@ pub use count::{count, count_block, Counts};
 pub use folder::{Folder, FolderError, DOCUMENT_FILE};
 pub use history::{History, Stepped};
 pub use open::{Delta, Done, Input, Key, OpenDocument, Outside, Selection, Shown};
-pub use view::{Page, View};
+pub use view::{PageView, View};
 pub use worker::{Event, Request, Session};

@@ -6,13 +6,15 @@
 //! decker typeset report/document.md -o out.pdf
 //! decker typeset report/document.md --typst      prints the Typst source instead
 //! decker check report                            lists what is wrong with the document
+//! decker serve                                   lets a front end in a browser open documents
 //! ```
 //!
-//! *Two commands so far; the others (convert, history) come with the stages of the
+//! *Three commands so far; the others (convert, history) come with the stages of the
 //! rebuild.*
 
 mod check;
 mod report;
+mod serve;
 mod typeset;
 
 use std::process::ExitCode;
@@ -39,6 +41,8 @@ enum Command {
     /// Lists what is wrong with a document: works and labels that are not found,
     /// missing pictures, what Typst refuses.
     Check(check::Arguments),
+    /// Serves documents to a front end that runs in a browser (for development).
+    Serve(serve::Arguments),
 }
 
 /// Where the program starts.
@@ -47,6 +51,7 @@ fn main() -> ExitCode {
     let result = match arguments.command {
         Command::Typeset(arguments) => typeset::run(&arguments),
         Command::Check(arguments) => check::run(&arguments),
+        Command::Serve(arguments) => serve::run(&arguments),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

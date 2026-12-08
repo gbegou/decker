@@ -20,4 +20,4 @@ mod messages;
 pub mod wire;
 
 pub use host::Host;
-pub use messages::{Call, Heading, Push, Reply, SessionId};
+pub use messages::{Call, OutlineEntry, Push, Reply, SessionId};

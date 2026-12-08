@@ -12,7 +12,7 @@ use ts_rs::TS;
 
 /// One page, as a window draws it.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
-pub struct Page {
+pub struct PageView {
     /// Its rank, from 0.
     pub index: usize,
     /// Its width, in points.
@@ -50,7 +50,7 @@ impl View {
         document: &Document,
         files: &Files,
         options: &Options,
-    ) -> (Vec<Page>, Vec<Diagnostic>) {
+    ) -> (Vec<PageView>, Vec<Diagnostic>) {
         let done = match typeset(engine, document, files, options) {
             Ok(done) => done,
             Err(error) => {
@@ -102,9 +102,9 @@ impl View {
 }
 
 /// One page of compiled pages, drawn.
-fn page(compiled: &Compiled, index: usize) -> Option<Page> {
+fn page(compiled: &Compiled, index: usize) -> Option<PageView> {
     let (width, height) = compiled.page_size(index)?;
-    Some(Page { index, width, height, label: compiled.page_label(index), svg: compiled.svg(index)? })
+    Some(PageView { index, width, height, label: compiled.page_label(index), svg: compiled.svg(index)? })
 }
 
 /// What the typesetter has to say about a run: the blocks it set aside, the notations
