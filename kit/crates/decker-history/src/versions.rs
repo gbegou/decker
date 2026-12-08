@@ -1,0 +1,361 @@
+//! The versions of a folder: saving one, listing them, reading and restoring one.
+
+use std::path::{Path, PathBuf};
+
+use git2::{IndexAddOption, ObjectType, Oid, Repository, Signature, Sort, StatusOptions};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+/// The files of decker that are no part of a document: the copy written while saving
+/// and the recovery copy (see `decker-session`, `folder.rs`). They are named in the
+/// `.gitignore` of a folder when its versions are started.
+const IGNORED: &str = "# Written by decker: its working copies are not part of the document.\n.*.saving\n.*.recovery\n";
+
+/// The e-mail address that signs versions when the person gave none. git wants one;
+/// `.invalid` is a domain reserved for addresses that lead nowhere.
+const NO_EMAIL: &str = "unknown@decker.invalid";
+
+/// Why something about versions could not be done.
+#[derive(Debug, thiserror::Error)]
+pub enum HistoryError {
+    /// git refused: the message is its own.
+    #[error("{0}")]
+    Git(#[from] git2::Error),
+    /// A file could not be read or written.
+    #[error("{path}: {source}")]
+    Io {
+        /// The file.
+        path: String,
+        /// What the system said.
+        source: std::io::Error,
+    },
+    /// The folder is inside a git repository that is not its own: its versions are
+    /// those of that repository, which decker leaves alone.
+    #[error("this folder is part of the git repository at {0}: its versions are kept there, with git")]
+    Inside(String),
+    /// There is no version with this id.
+    #[error("there is no version {0}")]
+    NoVersion(String),
+}
+
+/// The identity of a version: the id of its commit, as 40 letters and digits.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+pub struct VersionId(pub String);
+
+/// A version of a document.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+pub struct Version {
+    /// Its identity.
+    pub id: VersionId,
+    /// What the person wrote about it when saving it.
+    pub note: String,
+    /// The name of who saved it.
+    pub author: String,
+    /// When, as an ISO 8601 date and time in UTC (`2026-12-07T14:30:00Z`).
+    pub date: String,
+}
+
+/// Who saves a version.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+pub struct Signer {
+    /// Their name; "Unknown" is written when it is empty.
+    pub name: String,
+    /// Their e-mail address; may be empty.
+    pub email: String,
+}
+
+/// The versions of a folder.
+pub struct Versions {
+    /// The git repository of the folder.
+    repository: Repository,
+    /// The folder.
+    folder: PathBuf,
+}
+
+impl Versions {
+    /// The versions of a folder; `None` when none was ever saved there (the folder is
+    /// not a git repository).
+    ///
+    /// # Errors
+    ///
+    /// [`HistoryError::Git`] when the folder is a repository that git cannot read.
+    pub fn open(folder: &Path) -> Result<Option<Versions>, HistoryError> {
+        if !folder.join(".git").exists() {
+            return Ok(None);
+        }
+        let repository = Repository::open(folder)?;
+        Ok(Some(Versions { repository, folder: folder.to_path_buf() }))
+    }
+
+    /// Starts keeping versions of a folder, or opens them if they were started
+    /// already. Nothing is saved yet: see [`Versions::save`].
+    ///
+    /// # Errors
+    ///
+    /// [`HistoryError::Inside`] when the folder is inside another repository;
+    /// [`HistoryError::Git`] or [`HistoryError::Io`] when the folder cannot be written.
+    pub fn start(folder: &Path) -> Result<Versions, HistoryError> {
+        if let Some(versions) = Versions::open(folder)? {
+            return Ok(versions);
+        }
+        // `discover` looks in the folders above too.
+        if let Ok(above) = Repository::discover(folder) {
+            let place = above.workdir().unwrap_or(above.path()).display().to_string();
+            return Err(HistoryError::Inside(place));
+        }
+        let repository = Repository::init(folder)?;
+        let ignore = folder.join(".gitignore");
+        if !ignore.exists() {
+            std::fs::write(&ignore, IGNORED)
+                .map_err(|source| HistoryError::Io { path: ignore.display().to_string(), source })?;
+        }
+        Ok(Versions { repository, folder: folder.to_path_buf() })
+    }
+
+    /// Whether the folder differs from its last version: a file was changed, added or
+    /// removed. Always `true` before the first version.
+    ///
+    /// # Errors
+    ///
+    /// [`HistoryError::Git`] when the folder cannot be compared.
+    pub fn changed(&self) -> Result<bool, HistoryError> {
+        if self.repository.head().is_err() {
+            return Ok(true);
+        }
+        let mut options = StatusOptions::new();
+        // Files that were never part of a version count: a new picture is a change.
+        options.include_untracked(true).recurse_untracked_dirs(true);
+        Ok(!self.repository.statuses(Some(&mut options))?.is_empty())
+    }
+
+    /// Saves the folder as it is now as a version, with a note. `None` when nothing
+    /// changed since the last version: no empty version is made.
+    ///
+    /// # Errors
+    ///
+    /// [`HistoryError::Git`] when the version cannot be written.
+    pub fn save(&self, note: &str, signer: &Signer) -> Result<Option<Version>, HistoryError> {
+        if !self.changed()? {
+            return Ok(None);
+        }
+        // The "index" of git is the list of files of the next commit. Every file of
+        // the folder goes in, except those `.gitignore` names; files that are gone
+        // leave it.
+        let mut index = self.repository.index()?;
+        index.add_all(["*"], IndexAddOption::DEFAULT, None)?;
+        index.update_all(["*"], None)?;
+        index.write()?;
+        let tree = self.repository.find_tree(index.write_tree()?)?;
+
+        let name = if signer.name.trim().is_empty() { "Unknown" } else { signer.name.trim() };
+        let email = if signer.email.trim().is_empty() { NO_EMAIL } else { signer.email.trim() };
+        let signature = Signature::now(name, email)?;
+        // The version before this one, if there is one, is its parent.
+        let parent = self.repository.head().ok().and_then(|head| head.peel_to_commit().ok());
+        let parents: Vec<&git2::Commit> = parent.iter().collect();
+        let id = self.repository.commit(Some("HEAD"), &signature, &signature, note.trim(), &tree, &parents)?;
+        Ok(Some(version_of(&self.repository.find_commit(id)?)))
+    }
+
+    /// The versions, the latest first.
+    ///
+    /// # Errors
+    ///
+    /// [`HistoryError::Git`] when the history cannot be read.
+    pub fn list(&self) -> Result<Vec<Version>, HistoryError> {
+        // Before the first version there is nothing to walk from.
+        if self.repository.head().is_err() {
+            return Ok(Vec::new());
+        }
+        let mut walk = self.repository.revwalk()?;
+        walk.push_head()?;
+        walk.set_sorting(Sort::TIME)?;
+        let mut versions = Vec::new();
+        for id in walk {
+            versions.push(version_of(&self.repository.find_commit(id?)?));
+        }
+        Ok(versions)
+    }
+
+    /// A file as it was in a version; `None` when that version had no such file.
+    /// `path` is relative to the folder, with `/` between the names.
+    ///
+    /// # Errors
+    ///
+    /// [`HistoryError::NoVersion`] when there is no such version.
+    pub fn file_at(&self, version: &VersionId, path: &str) -> Result<Option<Vec<u8>>, HistoryError> {
+        let tree = self.commit(version)?.tree()?;
+        let Ok(entry) = tree.get_path(Path::new(path)) else { return Ok(None) };
+        let object = entry.to_object(&self.repository)?;
+        // A "blob" is the content of a file; a folder is a tree, and has no content.
+        Ok(object.as_blob().map(|blob| blob.content().to_vec()))
+    }
+
+    /// Brings a version back: the files of the folder become those of that version. A
+    /// file added in a later version goes away (it is still in that later version); a
+    /// file that was never part of a version is left where it is. The history is not
+    /// changed: saving afterwards makes a new version that says the same as the old
+    /// one.
+    ///
+    /// # Errors
+    ///
+    /// [`HistoryError::NoVersion`] when there is no such version; [`HistoryError::Git`]
+    /// when a file cannot be written.
+    pub fn restore(&self, version: &VersionId) -> Result<(), HistoryError> {
+        let tree = self.commit(version)?.tree()?;
+        let mut options = git2::build::CheckoutBuilder::new();
+        // `force` writes the files of the version over those of the folder.
+        options.force();
+        self.repository.checkout_tree(tree.as_object(), Some(&mut options))?;
+        // The index of git now holds the old version; it is set back to the last one,
+        // so that the folder reads as "changed since the last version".
+        if let Ok(head) = self.repository.head().and_then(|head| head.peel(ObjectType::Commit)) {
+            self.repository.reset(&head, git2::ResetType::Mixed, None)?;
+        }
+        Ok(())
+    }
+
+    /// The folder these are the versions of.
+    pub fn folder(&self) -> &Path {
+        &self.folder
+    }
+
+    /// The commit of a version.
+    fn commit(&self, version: &VersionId) -> Result<git2::Commit<'_>, HistoryError> {
+        let missing = || HistoryError::NoVersion(version.0.clone());
+        let id = Oid::from_str(&version.0).map_err(|_| missing())?;
+        self.repository.find_commit(id).map_err(|_| missing())
+    }
+}
+
+/// A commit as a version.
+fn version_of(commit: &git2::Commit) -> Version {
+    let author = commit.author();
+    Version {
+        id: VersionId(commit.id().to_string()),
+        note: commit.message().unwrap_or_default().trim().to_string(),
+        author: author.name().unwrap_or_default().to_string(),
+        date: iso(commit.time().seconds()),
+    }
+}
+
+/// Seconds since 1970 as an ISO 8601 date and time in UTC: `2026-12-07T14:30:00Z`.
+fn iso(seconds: i64) -> String {
+    let days = seconds.div_euclid(86_400);
+    let rest = seconds.rem_euclid(86_400);
+    let (year, month, day) = date_of(days);
+    format!("{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z", rest / 3600, rest % 3600 / 60, rest % 60)
+}
+
+/// The year, month and day of a number of days since 1 January 1970.
+///
+/// This is the usual computation "days to civil date" (Howard Hinnant's): it counts in
+/// eras of 400 years, which all have the same number of days, from a year that starts
+/// in March so that the leap day is the last of the year.
+fn date_of(days: i64) -> (i64, i64, i64) {
+    let shifted = days + 719_468;
+    let era = shifted.div_euclid(146_097);
+    let day_of_era = shifted.rem_euclid(146_097);
+    let year_of_era = (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month_from_march = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * month_from_march + 2) / 5 + 1;
+    let month = if month_from_march < 10 { month_from_march + 3 } else { month_from_march - 9 };
+    let year = year_of_era + era * 400 + i64::from(month <= 2);
+    (year, month, day)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Ana, who saves the versions of these tests.
+    fn ana() -> Signer {
+        Signer { name: "Ana".into(), email: "ana@example.org".into() }
+    }
+
+    /// A folder with a document, its versions started.
+    fn started(text: &str) -> (tempfile::TempDir, Versions) {
+        let folder = tempfile::tempdir().unwrap();
+        std::fs::write(folder.path().join("document.md"), text).unwrap();
+        let versions = Versions::start(folder.path()).unwrap();
+        (folder, versions)
+    }
+
+    #[test]
+    fn versions_are_listed_latest_first_and_nothing_new_is_no_version() {
+        let (folder, versions) = started("One.\n");
+        assert!(versions.list().unwrap().is_empty());
+        assert!(versions.changed().unwrap());
+
+        let first = versions.save("  First draft \n", &ana()).unwrap().unwrap();
+        assert_eq!((first.note.as_str(), first.author.as_str()), ("First draft", "Ana"));
+        assert!(!versions.changed().unwrap());
+        assert_eq!(versions.save("Again", &ana()).unwrap(), None);
+
+        std::fs::write(folder.path().join("document.md"), "Two.\n").unwrap();
+        let second = versions.save("Second", &Signer::default()).unwrap().unwrap();
+        assert_eq!(second.author, "Unknown");
+        let notes: Vec<_> = versions.list().unwrap().into_iter().map(|version| version.note).collect();
+        assert_eq!(notes, ["Second", "First draft"]);
+    }
+
+    #[test]
+    fn a_version_keeps_its_files_and_brings_them_back() {
+        let (folder, versions) = started("One.\n");
+        std::fs::create_dir(folder.path().join("figures")).unwrap();
+        std::fs::write(folder.path().join("figures/tank.svg"), "<svg/>").unwrap();
+        let first = versions.save("With a picture", &ana()).unwrap().unwrap();
+
+        std::fs::write(folder.path().join("document.md"), "Two.\n").unwrap();
+        std::fs::remove_file(folder.path().join("figures/tank.svg")).unwrap();
+        std::fs::write(folder.path().join("notes.txt"), "new").unwrap();
+        versions.save("Without", &ana()).unwrap().unwrap();
+        std::fs::write(folder.path().join("unsaved.txt"), "never in a version").unwrap();
+
+        assert_eq!(versions.file_at(&first.id, "document.md").unwrap().unwrap(), b"One.\n");
+        assert_eq!(versions.file_at(&first.id, "figures/tank.svg").unwrap().unwrap(), b"<svg/>");
+        assert_eq!(versions.file_at(&first.id, "notes.txt").unwrap(), None);
+
+        versions.restore(&first.id).unwrap();
+        assert_eq!(std::fs::read_to_string(folder.path().join("document.md")).unwrap(), "One.\n");
+        assert!(folder.path().join("figures/tank.svg").exists());
+        // What a later version added is gone from the folder; what no version holds is
+        // left alone. The folder now differs from the last version.
+        assert!(!folder.path().join("notes.txt").exists());
+        assert!(folder.path().join("unsaved.txt").exists());
+        assert!(versions.changed().unwrap());
+        assert_eq!(versions.list().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn the_working_copies_of_decker_are_not_part_of_a_version() {
+        let (folder, versions) = started("One.\n");
+        std::fs::write(folder.path().join(".document.md.recovery"), "unsaved").unwrap();
+        let first = versions.save("First", &ana()).unwrap().unwrap();
+        assert_eq!(versions.file_at(&first.id, ".document.md.recovery").unwrap(), None);
+        assert!(!versions.changed().unwrap(), "a recovery copy is not a change");
+    }
+
+    #[test]
+    fn a_folder_without_versions_has_none_and_an_unknown_version_is_said_so() {
+        let folder = tempfile::tempdir().unwrap();
+        assert!(Versions::open(folder.path()).unwrap().is_none());
+        let versions = Versions::start(folder.path()).unwrap();
+        let nowhere = VersionId("0".repeat(40));
+        assert!(matches!(versions.file_at(&nowhere, "document.md"), Err(HistoryError::NoVersion(_))));
+        assert!(matches!(versions.restore(&VersionId("not an id".into())), Err(HistoryError::NoVersion(_))));
+
+        // A folder inside a repository is left to that repository.
+        let inside = folder.path().join("chapter");
+        std::fs::create_dir(&inside).unwrap();
+        assert!(matches!(Versions::start(&inside), Err(HistoryError::Inside(_))));
+    }
+
+    #[test]
+    fn dates_are_written_as_iso_8601() {
+        assert_eq!(iso(0), "1970-01-01T00:00:00Z");
+        assert_eq!(iso(951_782_400), "2000-02-29T00:00:00Z");
+        assert_eq!(iso(1_796_653_799), "2026-12-07T14:29:59Z");
+    }
+}
