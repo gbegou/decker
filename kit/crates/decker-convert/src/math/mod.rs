@@ -12,3 +12,4 @@
 
 pub mod latex;
 pub mod omml;
+mod symbols;

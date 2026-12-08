@@ -7,9 +7,10 @@ use typst_syntax::{SyntaxKind, SyntaxNode};
 
 use super::arguments::Arguments;
 use super::elements::{accented, bar, cancelled, fence, fraction, function, grouped, prescripts, radical, scripts};
-use super::symbols::{accent, resolve, OPERATORS};
+use super::symbols::{accent, OPERATORS};
 use super::write::{refusal, takes, Style, Writer};
 use super::OmmlError;
+use crate::math::symbols::resolve;
 
 /// The style a function of Typst sets on its letters, given the style around: `bold`
 /// inside `upright` is upright bold, `bb` resets everything.

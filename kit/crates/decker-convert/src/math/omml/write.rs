@@ -14,8 +14,9 @@ use typst_syntax::{SyntaxKind, SyntaxNode};
 
 use super::arguments::Arguments;
 use super::elements::{fence, fraction, function, limits, nary, radical, scripts};
-use super::symbols::{resolve, space, INTEGRALS, LIMITS, MOST_ARGUMENTS, NARY, OPERATORS, PLACEHOLDER, STOPS};
+use super::symbols::{space, INTEGRALS, LIMITS, MOST_ARGUMENTS, NARY, OPERATORS, PLACEHOLDER, STOPS};
 use super::{parse, xml, Definition, Lookup, OmmlError};
+use crate::math::symbols::resolve;
 
 /// How deep notations may be expanded inside one another before the expansion is taken
 /// to never end.

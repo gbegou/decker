@@ -52,7 +52,7 @@
 //! | `calls.rs` | the functions of Typst's math (`frac`, `mat`, `bold`…) |
 //! | `elements.rs` | the OMML elements that hold others (`m:f`, `m:d`, `m:nary`…) |
 //! | `arguments.rs` | the arguments of a call, sorted |
-//! | `symbols.rs`, `symbols.txt` | the names of Typst: symbols, operators, accents |
+//! | `symbols.rs` | the names of Typst besides its symbols: operators, spaces, accents |
 
 mod arguments;
 mod calls;
