@@ -1,0 +1,192 @@
+//! An open document, from the outside: what an app does with one, without the thread.
+
+use std::path::Path;
+
+use decker_doc::edit::Command;
+use decker_doc::{BlockId, Part, Position};
+use decker_session::{OpenDocument, Outside, DOCUMENT_FILE};
+use decker_text::Text;
+use decker_typeset::Engine;
+
+/// A folder with a document in it, removed when the value is dropped.
+fn folder(text: &str) -> tempfile::TempDir {
+    let place = tempfile::tempdir().expect("a folder to write in");
+    std::fs::write(place.path().join(DOCUMENT_FILE), text).expect("the document is written");
+    place
+}
+
+/// Opens the document of a folder.
+fn open(place: &Path) -> OpenDocument {
+    let (open, recovery) = OpenDocument::open(place, "Ana").expect("the document opens");
+    assert_eq!(recovery, None);
+    open
+}
+
+/// The first block of an open document.
+fn first(open: &OpenDocument) -> BlockId {
+    open.document().blocks()[0].id
+}
+
+/// Types words at an offset of the first block, with the caret there.
+fn type_in(open: &mut OpenDocument, at: usize, words: &str) -> Option<Position> {
+    let at = Position::body(first(open), at);
+    let command = Command::Insert { at: at.clone(), text: Text::plain(words) };
+    open.run(command, Some(at)).expect("typed").caret
+}
+
+/// The words of the first block.
+fn words(open: &OpenDocument) -> String {
+    open.document().text(first(open), &Part::Body).map(Text::to_plain).unwrap_or_default()
+}
+
+/// The file of the document, as it is on the disk.
+fn on_disk(place: &Path) -> String {
+    std::fs::read_to_string(place.join(DOCUMENT_FILE)).expect("the document is there")
+}
+
+/// Writes the file of the document as another program would, a moment later: some
+/// systems note the time a file was written to the second only.
+fn write_outside(place: &Path, name: &str, text: &str) {
+    let path = place.join(name);
+    std::fs::write(&path, text).expect("the file is written");
+    let later = std::time::SystemTime::now() + std::time::Duration::from_secs(5);
+    let file = std::fs::File::options().write(true).open(&path).expect("the file opens");
+    file.set_modified(later).expect("its time is set");
+}
+
+#[test]
+fn typing_changes_the_document_and_the_revision_and_saving_writes_the_file() {
+    let place = folder("Deep water.\n");
+    let mut open = open(place.path());
+    assert!(!open.is_modified());
+
+    let caret = type_in(&mut open, 4, " cold");
+    assert_eq!(caret, Some(Position::body(first(&open), 9)));
+    assert_eq!((words(&open).as_str(), open.revision(), open.is_modified()), ("Deep cold water.", 1, true));
+    assert_eq!(on_disk(place.path()), "Deep water.\n", "nothing is written before a save");
+
+    open.save().expect("it is saved");
+    assert!(!open.is_modified());
+    assert_eq!(on_disk(place.path()), "Deep cold water.\n");
+}
+
+#[test]
+fn letters_typed_in_a_row_are_one_step_of_undo_and_a_caret_move_starts_another() {
+    let place = folder("\n");
+    let mut open = open(place.path());
+    // An empty file has no block: the first command adds a paragraph.
+    let kind = Box::new(decker_doc::BlockKind::Paragraph(decker_doc::Paragraph::default()));
+    open.run(Command::InsertBlock { after: None, kind, continues: false }, None).expect("a paragraph");
+    for (at, letter) in ["w", "a", "v", "e"].iter().enumerate() {
+        type_in(&mut open, at, letter);
+    }
+    // The caret is moved back to the start: what is typed there is another step.
+    type_in(&mut open, 0, "A ");
+    assert_eq!(words(&open), "A wave");
+
+    open.undo(None).expect("it applies");
+    assert_eq!(words(&open), "wave");
+    let undone = open.undo(None).expect("it applies").expect("a step");
+    assert_eq!((words(&open).as_str(), undone.caret), ("", Some(Position::body(first(&open), 0))));
+    open.redo(None).expect("it applies");
+    assert_eq!(words(&open), "wave");
+}
+
+#[test]
+fn a_refresh_gives_the_pages_once_and_then_only_those_that_changed() {
+    let place = folder("# Waves\n\nDeep water.\n\n\\newpage\n\nThe end.\n");
+    let mut open = open(place.path());
+    let engine = Engine::new();
+    let delta = open.refresh(&engine);
+    assert_eq!((delta.revision, delta.page_count, delta.pages.len()), (0, 2, 2));
+    assert_eq!((delta.counts.words, delta.modified, delta.undo.clone()), (5, false, None));
+    assert!(delta.pages[0].svg.starts_with("<svg"));
+
+    // A word added to the heading on page 1: page 2 is not sent again.
+    type_in(&mut open, 5, " travel");
+    let delta = open.refresh(&engine);
+    let changed: Vec<usize> = delta.pages.iter().map(|page| page.index).collect();
+    assert_eq!((delta.revision, changed, delta.counts.words), (1, vec![0], 6));
+    assert_eq!((delta.modified, delta.undo.as_deref()), (true, Some("Typing")));
+
+    // The caret of the place just typed at is on the first page.
+    let caret = open.view().geometry().and_then(|geometry| geometry.caret(&Position::body(first(&open), 12)));
+    assert_eq!(caret.map(|caret| caret.page), Some(0));
+}
+
+#[test]
+fn what_is_wrong_with_the_document_comes_with_the_pages_the_most_serious_first() {
+    let place = folder("+++\nbibliography = [\"r.bib\"]\n+++\n\nSee [@lost] and $speed = 1$.\n");
+    std::fs::write(place.path().join("r.bib"), "@article{a, title = {T}, year = {March 2020}}").expect("written");
+    let mut open = open(place.path());
+    let delta = open.refresh(&Engine::new());
+    let codes: Vec<&str> = delta.diagnostics.iter().map(|one| one.code).collect();
+    assert_eq!(codes, ["typeset.block", "citation.unknown", "bibliography.mended"]);
+    assert_eq!(delta.page_count, 1, "the document is shown all the same");
+}
+
+#[test]
+fn work_that_was_not_saved_is_offered_at_the_next_opening() {
+    let place = folder("Saved.\n");
+    {
+        let mut open = open(place.path());
+        open.keep_recovery().expect("nothing to keep, nothing written");
+        type_in(&mut open, 6, " And more.");
+        open.keep_recovery().expect("the copy is written");
+        // The program stops here without saving: `open` is dropped.
+    }
+    let (mut again, recovery) = OpenDocument::open(place.path(), "Ana").expect("the document opens");
+    let recovery = recovery.expect("a recovery copy is found");
+    assert_eq!(words(&again), "Saved.");
+    again.use_recovery(&recovery).expect("the copy is read");
+    assert_eq!((words(&again).as_str(), again.is_modified()), ("Saved. And more.", true));
+    again.save().expect("it is saved");
+
+    let (_, recovery) = OpenDocument::open(place.path(), "Ana").expect("the document opens");
+    assert_eq!(recovery, None, "a save removes the copy");
+}
+
+#[test]
+fn a_file_changed_by_another_program_is_read_again_unless_work_would_be_lost() {
+    let place = folder("First.\n");
+    let mut open = open(place.path());
+    assert_eq!(open.look_outside(), Outside::Nothing);
+
+    write_outside(place.path(), DOCUMENT_FILE, "Second.\n");
+    assert_eq!(open.look_outside(), Outside::Reloaded);
+    assert_eq!((words(&open).as_str(), open.is_modified()), ("Second.", false));
+    assert_eq!(open.look_outside(), Outside::Nothing);
+
+    // With unsaved work, nothing is read: the person chooses.
+    type_in(&mut open, 0, "My ");
+    write_outside(place.path(), DOCUMENT_FILE, "Third.\n");
+    assert_eq!(open.look_outside(), Outside::Conflict);
+    assert_eq!(words(&open), "My Second.");
+    assert_eq!(open.look_outside(), Outside::Conflict, "until it is settled");
+    open.reload().expect("the file is read");
+    assert_eq!((words(&open).as_str(), open.look_outside()), ("Third.", Outside::Nothing));
+}
+
+#[test]
+fn a_bibliography_named_or_changed_while_the_document_is_open_is_read() {
+    let place = folder("See [@knuth].\n");
+    std::fs::write(place.path().join("r.bib"), "@book{other, title = {T}}").expect("written");
+    let mut open = open(place.path());
+    let engine = Engine::new();
+    let unknown = |open: &mut OpenDocument| {
+        open.refresh(&engine).diagnostics.iter().filter(|one| one.code == "citation.unknown").count()
+    };
+    assert_eq!(unknown(&mut open), 1);
+
+    // The title block now names the file: it is read, but the work is not in it.
+    let mut meta = open.document().meta.clone();
+    meta.bibliography = vec!["r.bib".into()];
+    open.run(Command::SetMetadata(Box::new(meta)), None).expect("the title block is changed");
+    assert_eq!(open.companions().bibliography.len(), 1);
+    assert_eq!(unknown(&mut open), 1);
+
+    // The work is added to the file by another program.
+    write_outside(place.path(), "r.bib", "@book{knuth, title = {The TeXbook}}");
+    assert_eq!(open.look_outside(), Outside::Companions);
+    assert_eq!(unknown(&mut open), 0);
+}

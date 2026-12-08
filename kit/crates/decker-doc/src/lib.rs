@@ -17,9 +17,13 @@
 //! splitting a paragraph, adding a row) is a command of [`edit::Editor`], which builds
 //! the operations. Two versions of a document are compared with [`diff()`], which shows
 //! what changed as tracked changes.
+//!
+//! What decker has to say about a document (a check, an import, the typesetter) is a list
+//! of [`Diagnostic`]s.
 
 mod block;
 mod comment;
+mod diagnostic;
 mod diff;
 mod document;
 pub mod edit;
@@ -35,6 +39,7 @@ pub use block::{
     Styled, Theorem,
 };
 pub use comment::{Comment, CommentId, Note};
+pub use diagnostic::{Diagnostic, Place, Severity};
 pub use diff::diff;
 pub use document::{Document, Position};
 pub use figure::{Crop, Figure, Picture};

@@ -4,5 +4,21 @@
 //! typesets when the document settles, runs the checks, saves recovery copies, and sends
 //! back what changed in the view, with a revision number. It knows nothing of windows.
 //!
-//! *Not built yet: this crate is written in stage 4 of the rebuild (see
-//! `docs/design/design.md`, section 16, and `docs/dev/progress.md`).*
+//! *Being built (stage 4 of the rebuild, see `docs/dev/progress.md`).*
+
+mod check;
+mod clock;
+mod companions;
+mod count;
+mod folder;
+mod history;
+mod open;
+mod view;
+
+pub use check::{check, Checked};
+pub use companions::{Bibliography, Companions};
+pub use count::{count, count_block, Counts};
+pub use folder::{Folder, FolderError, DOCUMENT_FILE};
+pub use history::{History, Stepped};
+pub use open::{Delta, Done, OpenDocument, Outside};
+pub use view::{Page, View};

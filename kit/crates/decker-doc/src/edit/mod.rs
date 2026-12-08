@@ -13,6 +13,10 @@
 //! | `structure.rs` | splitting and joining blocks, changing their kind, lists, adding, removing and moving blocks |
 //! | `tables.rs` | rows, columns, merged cells |
 //! | `review.rs` | accepting and rejecting tracked changes, comments |
+//! | `properties.rs` | what a block holds and its attributes, as an inspector changes them |
+//! | `whole.rs` | the title block, the layout |
+//!
+//! [`Command`] is the same list as data, for a window to send: `command.rs`.
 //!
 //! # Tracked changes
 //!
@@ -40,6 +44,8 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+mod command;
+mod properties;
 mod review;
 mod structure;
 mod tables;
@@ -53,6 +59,7 @@ use crate::comment::CommentId;
 use crate::document::{Document, Position};
 use crate::operation::{Operation, OperationError, Transaction};
 
+pub use command::Command;
 pub use review::{Decision, Scope};
 pub use structure::{Direction, Shape};
 

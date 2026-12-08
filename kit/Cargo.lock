@@ -613,6 +613,8 @@ dependencies = [
  "decker-slides",
  "decker-text",
  "decker-typeset",
+ "tempfile",
+ "thiserror",
 ]
 
 [[package]]

@@ -1,0 +1,196 @@
+//! What a document uses from its folder besides its text: the notations and the
+//! bibliography files.
+//!
+//! They are read once when the document is opened and again when they change, and kept
+//! here in the forms their users need: the typesetter wants the works that can be cited
+//! and the notations as a Typst module ([`Companions::options`]), completion wants the
+//! entries ([`Bibliography::file`]).
+//!
+//! A companion that cannot be read never stops the document from opening: the trouble is
+//! a [`Diagnostic`], and the document is shown without it.
+
+use std::collections::BTreeSet;
+
+use decker_doc::{Diagnostic, Place};
+use decker_science::notations::NOTATIONS_FILE;
+use decker_science::{BibFile, NotationSet};
+use decker_typeset::{readable_bib, Files, Options};
+
+use crate::folder::Folder;
+
+/// One bibliography file of a document.
+#[derive(Debug, Clone)]
+pub struct Bibliography {
+    /// Its name in the folder: `references.bib`.
+    pub name: String,
+    /// Its entries, as they are in the file.
+    pub file: BibFile,
+    /// The text Typst is given. It is the text of the file, unless Typst would refuse
+    /// it: then a mended copy (see [`decker_typeset::readable_bib`]).
+    text: String,
+    /// Whether `text` is a mended copy.
+    mended: bool,
+}
+
+/// The notations and the bibliography of an open document.
+#[derive(Debug, Clone, Default)]
+pub struct Companions {
+    /// The notations and acronyms; `None` when the folder has none, or none that can be
+    /// read.
+    pub notations: Option<NotationSet>,
+    /// The bibliography files the document names, in its order.
+    pub bibliography: Vec<Bibliography>,
+    /// What went wrong reading the notations.
+    notations_said: Vec<Diagnostic>,
+    /// What went wrong reading the bibliography, and what was mended.
+    bibliography_said: Vec<Diagnostic>,
+}
+
+impl Companions {
+    /// Reads the notations of a folder. This comes first when a document is opened: the
+    /// names of the acronyms are needed to read the text.
+    pub fn of(folder: &Folder) -> Companions {
+        let mut companions = Companions::default();
+        companions.read_notations(folder);
+        companions
+    }
+
+    /// Reads the notations again.
+    pub fn read_notations(&mut self, folder: &Folder) {
+        self.notations_said.clear();
+        self.notations = match NotationSet::load(folder.path()) {
+            Ok(notations) => notations,
+            Err(error) => {
+                let place = Place::File { name: NOTATIONS_FILE.to_string(), line: None };
+                self.notations_said.push(
+                    Diagnostic::error("notations.unreadable", place, error.to_string())
+                        .with_hint("The document is shown without its notations."),
+                );
+                None
+            }
+        };
+    }
+
+    /// Reads the bibliography files a document names (`names` is
+    /// [`decker_doc::Metadata::bibliography`]). Called when a document is opened, and
+    /// again when the list or a file changes.
+    pub fn read_bibliography(&mut self, folder: &Folder, names: &[String]) {
+        self.bibliography.clear();
+        self.bibliography_said.clear();
+        for name in names {
+            let place = || Place::File { name: name.clone(), line: None };
+            let text = match std::fs::read_to_string(folder.path().join(name)) {
+                Ok(text) => text,
+                Err(error) => {
+                    let message = format!("The bibliography file {name} cannot be read: {error}.");
+                    self.bibliography_said.push(Diagnostic::error("bibliography.unreadable", place(), message));
+                    continue;
+                }
+            };
+            let mended = readable_bib(&text);
+            for change in &mended.changes {
+                self.bibliography_said.push(
+                    Diagnostic::note("bibliography.mended", place(), format!("{name}: {change}."))
+                        .with_hint("The file itself is not changed."),
+                );
+            }
+            self.bibliography.push(Bibliography {
+                name: name.clone(),
+                file: BibFile::parse(&text),
+                mended: !mended.changes.is_empty(),
+                text: mended.text,
+            });
+        }
+    }
+
+    /// The names of the acronyms: what [`Folder::read`] needs to tell an acronym from a
+    /// citation.
+    pub fn acronyms(&self) -> BTreeSet<String> {
+        self.notations.iter().flat_map(NotationSet::acronym_names).collect()
+    }
+
+    /// What the typesetter needs to know of the companions, for a document in a
+    /// language.
+    pub fn options(&self, language: &str) -> Options {
+        let mut options = Options::default();
+        if let Some(notations) = &self.notations {
+            options = options.with_notations(notations, language);
+        }
+        for bibliography in &self.bibliography {
+            options = options.with_bibliography(&bibliography.text);
+        }
+        options
+    }
+
+    /// The files Typst may read: those of the folder, with the mended copies in the
+    /// place of the bibliography files it would refuse.
+    pub fn files(&self, folder: &Folder) -> Files {
+        let mut files = Files::folder(folder.path());
+        for bibliography in self.bibliography.iter().filter(|bibliography| bibliography.mended) {
+            files = files.with(&bibliography.name, bibliography.text.clone().into_bytes());
+        }
+        files
+    }
+
+    /// What there is to say about the companions: the files that could not be read, the
+    /// entries that were mended.
+    pub fn diagnostics(&self) -> impl Iterator<Item = &Diagnostic> {
+        self.notations_said.iter().chain(&self.bibliography_said)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use decker_doc::Severity;
+
+    /// A folder with files in it, removed when the value is dropped.
+    fn folder(files: &[(&str, &str)]) -> (tempfile::TempDir, Folder) {
+        let place = tempfile::tempdir().expect("a folder to write in");
+        for (name, text) in files {
+            std::fs::write(place.path().join(name), text).expect("the file is written");
+        }
+        let folder = Folder::at(place.path());
+        (place, folder)
+    }
+
+    #[test]
+    fn a_folder_without_companions_has_nothing_to_say() {
+        let (_place, folder) = folder(&[]);
+        let companions = Companions::of(&folder);
+        assert!(companions.notations.is_none() && companions.acronyms().is_empty());
+        assert_eq!(companions.diagnostics().count(), 0);
+    }
+
+    #[test]
+    fn notations_that_cannot_be_read_are_a_diagnostic_and_not_an_error() {
+        let (_place, folder) = folder(&[(NOTATIONS_FILE, "this is not = [ toml")]);
+        let companions = Companions::of(&folder);
+        assert!(companions.notations.is_none());
+        let said: Vec<&Diagnostic> = companions.diagnostics().collect();
+        assert_eq!((said.len(), said[0].code, said[0].severity), (1, "notations.unreadable", Severity::Error));
+    }
+
+    #[test]
+    fn the_works_of_a_bibliography_can_be_cited_and_a_missing_file_is_said() {
+        let (_place, folder) = folder(&[("references.bib", "@book{knuth1984, title = {The TeXbook}, year = 1984}")]);
+        let mut companions = Companions::of(&folder);
+        companions.read_bibliography(&folder, &["references.bib".into(), "lost.bib".into()]);
+        assert!(companions.options("en").works.contains("knuth1984"));
+        assert_eq!(companions.bibliography[0].file.entries().count(), 1);
+        let codes: Vec<&str> = companions.diagnostics().map(|one| one.code).collect();
+        assert_eq!(codes, ["bibliography.unreadable"]);
+    }
+
+    #[test]
+    fn a_bibliography_typst_refuses_is_mended_for_it_and_the_change_is_noted() {
+        let (_place, folder) = folder(&[("r.bib", "@article{a, title = {T}, year = {March 2020}}")]);
+        let mut companions = Companions::of(&folder);
+        companions.read_bibliography(&folder, &["r.bib".into()]);
+        let said: Vec<&Diagnostic> = companions.diagnostics().collect();
+        assert_eq!((said.len(), said[0].code, said[0].severity), (1, "bibliography.mended", Severity::Note));
+        assert!(companions.bibliography[0].mended);
+        // The entries are those of the file: the mended copy is for Typst alone.
+        assert_eq!(companions.bibliography[0].file.entry("a").and_then(|entry| entry.get("year")), Some("March 2020"));
+    }
+}

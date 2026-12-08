@@ -1,0 +1,235 @@
+//! The checks of a document: what a careful reader would point out before it is sent.
+//!
+//! A check is a function that looks at the document and adds [`Diagnostic`]s to a list.
+//! The checks are listed in [`CHECKS`]; [`check`] runs them all. To add one, write the
+//! function and add it to the list (the recipe is in `docs/dev/recipes.md`).
+//!
+//! Checks only read. They are quick (one pass over the texts), so they are run again
+//! after every change rather than kept up to date piece by piece.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use decker_doc::{BlockId, BlockKind, Diagnostic, Document, Part, Place};
+use decker_text::{InlineKind, Text};
+
+use crate::companions::Companions;
+use crate::folder::Folder;
+
+/// What a check may look at.
+pub struct Checked<'a> {
+    /// The document.
+    pub document: &'a Document,
+    /// Its notations and bibliography.
+    pub companions: &'a Companions,
+    /// Its folder, for the checks about files. `None` for a document that has none yet.
+    pub folder: Option<&'a Folder>,
+}
+
+/// A check: reads, and adds what it finds to the list.
+type Check = fn(&Checked<'_>, &mut Vec<Diagnostic>);
+
+/// Every check, in the order their findings are listed.
+const CHECKS: [Check; 4] = [unknown_citations, unknown_references, labels_used_twice, missing_pictures];
+
+/// Runs every check. The findings are in the order of the document within each check.
+pub fn check(checked: &Checked<'_>) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    for one in CHECKS {
+        one(checked, &mut found);
+    }
+    found
+}
+
+/// One element of a text that is not characters, with where it is.
+struct Atom<'a> {
+    /// The block.
+    block: BlockId,
+    /// The text of the block it stands in.
+    part: Part,
+    /// Its offset in that text.
+    offset: usize,
+    /// The element.
+    kind: &'a InlineKind,
+}
+
+impl Atom<'_> {
+    /// The place of the atom, for a diagnostic: the one place it takes in its text.
+    fn place(&self) -> Place {
+        Place::Text { block: self.block, part: self.part.clone(), start: self.offset, end: self.offset + 1 }
+    }
+}
+
+/// Every atom of the document (formulas, citations, references…), those inside notes
+/// included, in reading order.
+fn atoms(document: &Document) -> Vec<Atom<'_>> {
+    let mut found = Vec::new();
+    for block in document.blocks() {
+        for part in block.kind.parts() {
+            if let Some(text) = block.kind.text(&part) {
+                atoms_of(block.id, &part, text, &mut found);
+            }
+        }
+    }
+    found
+}
+
+/// The atoms of one text, and of the notes whose marks stand in it.
+fn atoms_of<'a>(block: BlockId, part: &Part, text: &'a Text, found: &mut Vec<Atom<'a>>) {
+    let mut offset = 0;
+    for inline in text.inlines() {
+        if !matches!(inline.kind, InlineKind::Run(_)) {
+            found.push(Atom { block, part: part.clone(), offset, kind: &inline.kind });
+        }
+        // A note holds a text of its own, named by where its mark stands. The function
+        // calls itself for it: a note in a note is found the same way.
+        if let InlineKind::Note(note) = &inline.kind {
+            let inner = Part::Note { of: Box::new(part.clone()), at: offset };
+            atoms_of(block, &inner, &note.content, found);
+        }
+        offset += inline.len();
+    }
+}
+
+/// A citation of a work that is in none of the bibliography files.
+fn unknown_citations(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
+    let works: BTreeSet<&str> = checked
+        .companions
+        .bibliography
+        .iter()
+        .flat_map(|bibliography| bibliography.file.entries())
+        .map(|entry| entry.key.as_str())
+        .collect();
+    let named = !checked.document.meta.bibliography.is_empty();
+    for atom in atoms(checked.document) {
+        let InlineKind::Citation(citation) = atom.kind else { continue };
+        for item in citation.items.iter().filter(|item| !works.contains(item.key.as_str())) {
+            let message = format!("The work \"{}\" is not in the bibliography.", item.key);
+            let hint = if named {
+                "Add it to a bibliography file, or correct the key."
+            } else {
+                "The document names no bibliography file: add one in the title block."
+            };
+            found.push(Diagnostic::error("citation.unknown", atom.place(), message).with_hint(hint));
+        }
+    }
+}
+
+/// A cross-reference to a label nothing has.
+fn unknown_references(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
+    let labels = checked.document.labels();
+    for atom in atoms(checked.document) {
+        let InlineKind::Reference(reference) = atom.kind else { continue };
+        if !labels.contains(&reference.label) {
+            let message = format!("Nothing has the label \"{}\".", reference.label);
+            found.push(Diagnostic::error("reference.unknown", atom.place(), message));
+        }
+    }
+}
+
+/// A label that two blocks have: references to it reach the first only.
+fn labels_used_twice(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
+    let mut first: BTreeMap<&str, BlockId> = BTreeMap::new();
+    for block in checked.document.blocks() {
+        // The label of the block, then those of the pictures of a figure.
+        let mut labels: Vec<&str> = block.attrs.label.as_deref().into_iter().collect();
+        if let BlockKind::Figure(figure) = &block.kind {
+            labels.extend(figure.pictures.iter().filter_map(|picture| picture.label.as_deref()));
+        }
+        for label in labels {
+            // `insert` gives back what was there: `Some` means the label was seen before.
+            if first.insert(label, block.id).is_some() {
+                let message = format!("The label \"{label}\" is used more than once.");
+                found.push(
+                    Diagnostic::warning("label.twice", Place::Block(block.id), message)
+                        .with_hint("References to it point at the first block that has it."),
+                );
+            }
+        }
+    }
+}
+
+/// A picture whose file is not in the folder.
+fn missing_pictures(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
+    let Some(folder) = checked.folder else { return };
+    for block in checked.document.blocks() {
+        let BlockKind::Figure(figure) = &block.kind else { continue };
+        for picture in figure.pictures.iter().filter(|picture| !picture.source.is_empty()) {
+            if !folder.path().join(&picture.source).is_file() {
+                let message = format!("The picture {} is not in the document's folder.", picture.source);
+                found.push(Diagnostic::error("picture.missing", Place::Block(block.id), message));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use decker_doc::Paragraph;
+    use decker_text::{Inline, Reference, ReferenceForm};
+    use std::collections::BTreeSet;
+
+    /// The codes of what the checks find in a document given as its text, with the
+    /// files of its folder.
+    fn codes(text: &str, files: &[(&str, &str)]) -> Vec<&'static str> {
+        let place = tempfile::tempdir().expect("a folder to write in");
+        for (name, content) in files {
+            std::fs::write(place.path().join(name), content).expect("the file is written");
+        }
+        let folder = Folder::at(place.path());
+        let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
+        let mut companions = Companions::of(&folder);
+        companions.read_bibliography(&folder, &document.meta.bibliography);
+        let checked = Checked { document: &document, companions: &companions, folder: Some(&folder) };
+        check(&checked).into_iter().map(|one| one.code).collect()
+    }
+
+    #[test]
+    fn a_sound_document_has_nothing_to_report() {
+        let text = "+++\nbibliography = [\"r.bib\"]\n+++\n\n# Waves {#sec:waves}\n\nSee @sec:waves and @knuth.\n";
+        assert_eq!(codes(text, &[("r.bib", "@book{knuth, title = {T}}")]), [] as [&str; 0]);
+    }
+
+    #[test]
+    fn a_work_that_is_not_in_the_bibliography_is_reported_where_it_is_cited() {
+        let place = tempfile::tempdir().expect("a folder to write in");
+        let folder = Folder::at(place.path());
+        let document = decker_doc::format::read("As shown [@lost].\n", &BTreeSet::new()).expect("a document");
+        let companions = Companions::of(&folder);
+        let found = check(&Checked { document: &document, companions: &companions, folder: None });
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].code, "citation.unknown");
+        let block = document.blocks()[0].id;
+        assert_eq!(found[0].place, Place::Text { block, part: Part::Body, start: 9, end: 10 });
+    }
+
+    #[test]
+    fn a_citation_inside_a_note_is_checked_too() {
+        assert_eq!(codes("Water.^[See @lost.]\n", &[]), ["citation.unknown"]);
+    }
+
+    #[test]
+    fn a_label_used_twice_is_reported() {
+        assert_eq!(codes("# One {#sec:a}\n\n# Two {#sec:a}\n", &[]), ["label.twice"]);
+    }
+
+    #[test]
+    fn a_reference_to_a_label_that_is_gone_is_reported() {
+        // Read from a file, `@sec:b` with no such label would be a citation: a reference
+        // loses its target when the block that had the label is removed.
+        let reference = Reference { label: "sec:b".into(), form: ReferenceForm::default() };
+        let text = Text::from_inlines(vec![Inline::new(InlineKind::Reference(reference))]);
+        let mut document = Document::new();
+        document.push(BlockKind::Paragraph(Paragraph { text }));
+        let companions = Companions::default();
+        let found = check(&Checked { document: &document, companions: &companions, folder: None });
+        assert_eq!(found.iter().map(|one| one.code).collect::<Vec<_>>(), ["reference.unknown"]);
+    }
+
+    #[test]
+    fn a_picture_that_is_not_in_the_folder_is_reported() {
+        let text = "![A tank.](tank.png){#fig:tank}\n";
+        assert_eq!(codes(text, &[]), ["picture.missing"]);
+        assert_eq!(codes(text, &[("tank.png", "")]), [] as [&str; 0]);
+    }
+}

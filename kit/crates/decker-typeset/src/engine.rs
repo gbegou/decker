@@ -253,6 +253,14 @@ impl Compiled {
         self.source.text()
     }
 
+    /// A number that changes when what a page shows changes, and (as good as) only
+    /// then: comparing it with the one of the run before tells which pages to draw
+    /// again. `None` when there is no such page.
+    pub fn page_fingerprint(&self, page: usize) -> Option<u128> {
+        // A hash is a number worked out from a value, the same for equal values.
+        self.document.pages.get(page).map(typst::utils::hash128)
+    }
+
     /// The number printed on a page, as the page shows it ("iv", "12"); `None` when
     /// there is no such page or it has no number. The first page is page 0 here.
     ///
