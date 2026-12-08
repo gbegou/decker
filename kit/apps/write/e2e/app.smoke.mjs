@@ -68,7 +68,10 @@ try {
   await driver("POST", `/session/${session}/element/${id}/value`, { text: "New " });
   await until(async () => (await words()) === "4 words", "the typed word");
 
-  await inWindow(session, "document.querySelector('[data-command=save]').click()");
+  // Save is in the File menu, the first of the menu bar.
+  await inWindow(session, "document.querySelector('[role=menubar] [role=menuitem]').click()");
+  await until(() => inWindow(session, "return document.querySelector('[data-menu-command=save]') !== null"), "the menu");
+  await inWindow(session, "document.querySelector('[data-menu-command=save]').click()");
   await until(async () => (await readFile(file, "utf8")).includes("# New Title"), "the file to be saved");
 
   if (process.env.DECKER_SHOT) {
