@@ -703,6 +703,18 @@ test("a Typst project opens as source beside its pages, says where Typst stops, 
   await page.close();
 });
 
+test("the document is exported as LaTeX", async () => {
+  const { page } = await rig.open(TEXT);
+  const target = join(await mkdtemp(join(tmpdir(), "decker-export-")), "paper-latex");
+  page.once("dialog", (dialog) => dialog.accept(target));
+  await menu(page, "File", "exportLatex");
+  await page.getByText("Exported to").waitFor();
+  const tex = await readFile(join(target, "main.tex"), "utf8");
+  assert.match(tex, /\\documentclass/);
+  assert.match(tex, /The second paragraph\./);
+  await page.close();
+});
+
 test("the document is exported as a Typst project with what it needs", async () => {
   const { page } = await rig.open(TEXT);
   const target = join(await mkdtemp(join(tmpdir(), "decker-export-")), "paper-typst");

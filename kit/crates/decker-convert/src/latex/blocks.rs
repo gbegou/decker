@@ -1,0 +1,292 @@
+//! The blocks of a document as LaTeX: paragraphs, headings, lists, formulas, theorems,
+//! and the lists a document prints (contents, works cited…). Figures, tables and code
+//! are in `floats`.
+
+use decker_doc::{Block, BlockAttrs, BlockKind, Diagnostic, Equation, Heading, ListItem, Listing, Place, Theorem};
+use decker_text::Change;
+
+use super::formula::formula;
+use super::{escape, Writer};
+
+impl Writer<'_> {
+    /// The body of the document: every block, then the works cited when the document
+    /// cites some and does not say where to list them.
+    pub(super) fn body(&mut self) -> String {
+        let document = self.document;
+        let mut out = String::new();
+        self.blocks(document.blocks(), &mut out);
+        if self.cited && !self.listed {
+            out.push_str(&self.bibliography());
+            out.push_str("\n\n");
+        }
+        out
+    }
+
+    /// Writes blocks one after the other, a blank line after each. A block that holds
+    /// others (a theorem and its paragraphs, the items of a list) is written with them:
+    /// they follow it in the document, marked as continuing it.
+    fn blocks(&mut self, blocks: &[Block], out: &mut String) {
+        let mut index = 0;
+        while index < blocks.len() {
+            let block = &blocks[index];
+            let mut end = index + 1;
+            let list = matches!(block.kind, BlockKind::ListItem(_));
+            // A list is its items, whatever their level, and what continues them.
+            while end < blocks.len()
+                && (blocks[end].attrs.continues || (list && matches!(blocks[end].kind, BlockKind::ListItem(_))))
+            {
+                end += 1;
+            }
+            let written = if list {
+                self.list(&blocks[index..end])
+            } else if removed(&block.attrs) {
+                String::new()
+            } else {
+                self.block(block, &blocks[index + 1..end])
+            };
+            if !written.is_empty() {
+                out.push_str(&written);
+                out.push_str("\n\n");
+            }
+            index = end;
+        }
+    }
+
+    /// One block, with the blocks that belong to it.
+    fn block(&mut self, block: &Block, inside: &[Block]) -> String {
+        let label = label(&block.attrs);
+        match &block.kind {
+            BlockKind::Paragraph(paragraph) => format!("{}{label}", self.text(&paragraph.text, block.id)),
+            BlockKind::Heading(heading) => self.heading(block, heading),
+            // Lists are written by `list`; an item met alone is a list of one.
+            BlockKind::ListItem(_) => self.list(std::slice::from_ref(block)),
+            BlockKind::Equation(equation) => self.equation(block, equation),
+            BlockKind::Figure(figure) => self.figure(block, figure),
+            BlockKind::Table(table) => self.table(block, table),
+            BlockKind::Code(code) => self.code(block, code),
+            BlockKind::Theorem(theorem) => self.theorem(block, theorem, inside),
+            BlockKind::Quote(quote) => {
+                let text = self.text(&quote.text, block.id);
+                format!("\\begin{{quote}}\n{}\\end{{quote}}", self.with_inside(text, inside))
+            }
+            BlockKind::Styled(styled) => {
+                // A style of one's own is a matter of layout, which LaTeX is not told:
+                // the name stays as a comment for whoever wants to give it a meaning.
+                let text = self.text(&styled.text, block.id);
+                format!("% style: {}\n{}", styled.style.replace('\n', " "), self.with_inside(text, inside).trim_end())
+            }
+            BlockKind::PageBreak => String::from("\\newpage"),
+            BlockKind::Listing(listing) => self.listing(*listing),
+            BlockKind::Raw(raw) => {
+                if raw.latex.is_empty() && !raw.typst.is_empty() {
+                    let message = "A block written in Typst has no LaTeX beside it: it was left out.";
+                    self.diagnostics.push(Diagnostic::warning("latex.raw", Place::Block(block.id), message));
+                }
+                raw.latex.clone()
+            }
+        }
+    }
+
+    /// A first paragraph, then the blocks that belong to the same block, each ended by a
+    /// line break so that an `\end{…}` can follow.
+    fn with_inside(&mut self, first: String, inside: &[Block]) -> String {
+        let mut out = format!("{first}\n");
+        if !inside.is_empty() {
+            out.push('\n');
+            let mut rest = String::new();
+            self.blocks(&without_continues(inside), &mut rest);
+            out.push_str(rest.trim_end());
+            out.push('\n');
+        }
+        out
+    }
+
+    /// A heading: `\section{…}`, with a star when it is not numbered.
+    fn heading(&mut self, block: &Block, heading: &Heading) -> String {
+        const COMMANDS: [&str; 6] = ["chapter", "section", "subsection", "subsubsection", "paragraph", "subparagraph"];
+        // Without chapters, the first level is the section.
+        let rank = usize::from(heading.level.max(1)) - usize::from(self.layout.headings.chapters);
+        let command = COMMANDS[rank.min(COMMANDS.len() - 1)];
+        let mut out = String::new();
+        if heading.appendix && !self.appendix {
+            // From here on LaTeX numbers the headings with letters.
+            self.appendix = true;
+            out.push_str("\\appendix\n\n");
+        }
+        let star = if heading.numbered { "" } else { "*" };
+        let title = self.text(&heading.text, block.id);
+        out.push_str(&format!("\\{command}{star}{{{title}}}{}", label(&block.attrs)));
+        out
+    }
+
+    /// A formula on a line of its own.
+    fn equation(&mut self, block: &Block, equation: &Equation) -> String {
+        let written = match formula(&equation.source, self.notations) {
+            Ok(written) => written,
+            Err(why) => {
+                self.unwritten_formula(block.id, &why);
+                return format!("\\begin{{verbatim}}\n{}\n\\end{{verbatim}}", equation.source);
+            }
+        };
+        self.packages.extend(written.packages);
+        let environment = if equation.numbered { "equation" } else { "equation*" };
+        // Several lines go in an environment of their own: one number for all.
+        let inside = match written.inside {
+            Some(lines) => format!("\\begin{{{lines}}}\n{}\n\\end{{{lines}}}", written.latex),
+            None => written.latex,
+        };
+        format!("\\begin{{{environment}}}{}\n{inside}\n\\end{{{environment}}}", label(&block.attrs))
+    }
+
+    /// A theorem, a proof…: an environment named after its kind, which the preamble
+    /// declares.
+    fn theorem(&mut self, block: &Block, theorem: &Theorem, inside: &[Block]) -> String {
+        self.packages.insert("amsthm");
+        let environment = environment_name(&theorem.kind);
+        self.theorems.insert(theorem.kind.clone());
+        let name = if theorem.name.is_empty() { String::new() } else { format!("[{}]", escape(&theorem.name)) };
+        let text = self.text(&theorem.text, block.id);
+        let body = self.with_inside(text, inside);
+        format!("\\begin{{{environment}}}{name}{}\n{body}\\end{{{environment}}}", label(&block.attrs))
+    }
+
+    /// One of the lists a document prints.
+    fn listing(&mut self, listing: Listing) -> String {
+        match listing {
+            Listing::Contents => String::from("\\tableofcontents"),
+            Listing::Figures => String::from("\\listoffigures"),
+            Listing::Tables => String::from("\\listoftables"),
+            Listing::Codes => {
+                self.packages.insert("listings");
+                String::from("\\lstlistoflistings")
+            }
+            Listing::Index => {
+                self.packages.insert("makeidx");
+                String::from("\\printindex")
+            }
+            // `notations.tex` defines both commands; without notations there is nothing
+            // to list.
+            Listing::Symbols if self.notations.is_some() => String::from("\\notationnomenclature\n\\printnomenclature"),
+            Listing::Acronyms if self.notations.is_some() => String::from("\\notationacronyms"),
+            Listing::Symbols | Listing::Acronyms => String::new(),
+            Listing::Bibliography => self.bibliography(),
+        }
+    }
+
+    /// The command that prints the works cited, from the files the document names.
+    fn bibliography(&mut self) -> String {
+        self.listed = true;
+        let files = &self.document.meta.bibliography;
+        if files.is_empty() {
+            return String::new();
+        }
+        // BibTeX wants the names without `.bib`.
+        let names: Vec<&str> = files.iter().map(|file| file.trim_end_matches(".bib")).collect();
+        format!("\\bibliography{{{}}}", names.join(","))
+    }
+
+    /// The items of a list and what continues them. The document keeps the items one
+    /// after the other with their level; LaTeX wants lists inside lists.
+    fn list(&mut self, blocks: &[Block]) -> String {
+        let mut items = Vec::new();
+        let mut index = 0;
+        while index < blocks.len() {
+            let block = &blocks[index];
+            let mut end = index + 1;
+            while end < blocks.len() && blocks[end].attrs.continues {
+                end += 1;
+            }
+            if let (BlockKind::ListItem(item), false) = (&block.kind, removed(&block.attrs)) {
+                let text = format!("{}{}", self.text(&item.text, block.id), label(&block.attrs));
+                let content = self.with_inside(text, &blocks[index + 1..end]);
+                items.push(Item { item: item.clone(), content });
+            }
+            index = end;
+        }
+        let lowest = items.iter().map(|item| item.item.level).min().unwrap_or(0);
+        let mut out = String::new();
+        nest(&items, &mut 0, lowest, 0, &mut out);
+        out.trim_end().to_string()
+    }
+}
+
+/// An item of a list, written.
+struct Item {
+    /// The item: its level, whether it is numbered.
+    item: ListItem,
+    /// Its text and the blocks that belong to it, as LaTeX, ended by a line break.
+    content: String,
+}
+
+/// Writes lists of the items from `next` on that are at `level` or deeper, and moves
+/// `next` past them. `numbered` counts the numbered lists this one is inside of: LaTeX
+/// names their counters `enumi`, `enumii`…
+///
+/// Items of one kind (numbered or not) that follow each other at the same level make
+/// one list; deeper items go in a list inside the item before them.
+fn nest(items: &[Item], next: &mut usize, level: u8, numbered: usize, out: &mut String) {
+    const COUNTERS: [&str; 4] = ["enumi", "enumii", "enumiii", "enumiv"];
+    let pad = "  ".repeat(usize::from(level));
+    while *next < items.len() && items[*next].item.level >= level {
+        let (ordered, start) = (items[*next].item.ordered, items[*next].item.start);
+        let environment = if ordered { "enumerate" } else { "itemize" };
+        out.push_str(&format!("{pad}\\begin{{{environment}}}\n"));
+        if let (true, Some(start), Some(counter)) = (ordered, start, COUNTERS.get(numbered)) {
+            // The counter holds the number of the item before the next one.
+            out.push_str(&format!("{pad}\\setcounter{{{counter}}}{{{}}}\n", start.saturating_sub(1)));
+        }
+        let inner = numbered + usize::from(ordered);
+        let mut first = true;
+        while *next < items.len() && items[*next].item.level >= level {
+            let item = &items[*next];
+            if item.item.level > level {
+                // Deeper than the list with no item above it: a list in an item of its own.
+                out.push_str(&format!("{pad}\\item\n"));
+                nest(items, next, level + 1, inner, out);
+                continue;
+            }
+            // Another kind of list, or a number to start again from, ends this list.
+            if item.item.ordered != ordered || (!first && item.item.start.is_some()) {
+                break;
+            }
+            first = false;
+            out.push_str(&format!("{pad}\\item {}", item.content));
+            *next += 1;
+            if *next < items.len() && items[*next].item.level > level {
+                nest(items, next, level + 1, inner, out);
+            }
+        }
+        out.push_str(&format!("{pad}\\end{{{environment}}}\n"));
+    }
+}
+
+/// Whether a tracked change removed the block: it is then left out.
+fn removed(attrs: &BlockAttrs) -> bool {
+    attrs.revision.as_ref().is_some_and(|revision| revision.change == Change::Deleted)
+}
+
+/// The `\label` of a block; empty when it has none.
+pub(super) fn label(attrs: &BlockAttrs) -> String {
+    attrs.label.as_ref().map(|label| format!("\\label{{{label}}}")).unwrap_or_default()
+}
+
+/// The blocks that belong to another, as blocks of their own: none continues anything
+/// any more, so that each is written by itself.
+fn without_continues(inside: &[Block]) -> Vec<Block> {
+    let mut blocks = inside.to_vec();
+    for block in &mut blocks {
+        block.attrs.continues = false;
+    }
+    blocks
+}
+
+/// The name of the environment of a kind of theorem: its letters only, since LaTeX
+/// names are made of letters.
+pub(super) fn environment_name(kind: &str) -> String {
+    let letters: String = kind.chars().filter(char::is_ascii_alphabetic).collect();
+    if letters.is_empty() {
+        String::from("theorem")
+    } else {
+        letters.to_lowercase()
+    }
+}

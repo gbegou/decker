@@ -263,6 +263,9 @@ pub enum ExportFormat {
     /// A Typst project: a folder with the source, decker's template and the files
     /// the document reads, that Typst alone can typeset.
     TypstProject,
+    /// LaTeX: a folder with `main.tex`, the notations as commands, the bibliography
+    /// and the pictures.
+    Latex,
 }
 
 /// One heading of an outline.

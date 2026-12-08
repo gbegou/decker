@@ -297,15 +297,21 @@ fn export_pdf(open: &decker_session::OpenDocument, path: &str) -> Reply {
 /// Writes a document in another format.
 fn export(open: &decker_session::OpenDocument, engine: &Engine, format: ExportFormat, path: &str) -> Reply {
     let (document, companions) = (open.document(), open.companions());
-    let files = companions.files(open.folder());
-    let options = companions.options(&document.meta.language);
     let done = match format {
         ExportFormat::TypstProject => {
-            decker_convert::typst_project::export(engine, document, &files, &options, Path::new(path))
+            let files = companions.files(open.folder());
+            let options = companions.options(&document.meta.language);
+            decker_convert::typst_project::export(engine, document, &files, &options, Path::new(path)).map(|_| ())
+        }
+        // What LaTeX could not be told is in the diagnostics of the export; the
+        // person is not shown them yet (see `docs/dev/progress.md`).
+        ExportFormat::Latex => {
+            let notations = companions.notations.as_ref();
+            decker_convert::latex::export(document, notations, open.folder().path(), Path::new(path)).map(|_| ())
         }
     };
     match done {
-        Ok(_) => Reply::Done,
+        Ok(()) => Reply::Done,
         Err(error) => Reply::Failed(error.to_string()),
     }
 }

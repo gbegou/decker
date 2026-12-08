@@ -1,0 +1,186 @@
+//! A text as LaTeX: words with their styles, formulas, notes, citations, references.
+
+use decker_doc::{BlockId, Diagnostic, Place};
+use decker_science::notations::flat_name;
+use decker_text::{
+    Acronym, AcronymForm, Change, CharStyle, Citation, CitationForm, InlineKind, Reference, ReferenceForm, Script, Text,
+};
+
+use super::formula::formula;
+use super::{escape, Writer};
+
+impl Writer<'_> {
+    /// A text of the block `block` as LaTeX. What a tracked change removed is left out.
+    pub(super) fn text(&mut self, text: &Text, block: BlockId) -> String {
+        let mut out = String::new();
+        for inline in text.inlines() {
+            // `is_some_and` is true when there is a revision and it is a deletion.
+            if inline.revision.as_ref().is_some_and(|revision| revision.change == Change::Deleted) {
+                continue;
+            }
+            match &inline.kind {
+                InlineKind::Run(run) => out.push_str(&self.run(&run.text, &run.style)),
+                InlineKind::Math(math) => out.push_str(&self.inline_math(&math.source, block)),
+                InlineKind::Note(note) => {
+                    let content = self.text(&note.content, block);
+                    out.push_str(&format!("\\footnote{{{content}}}"));
+                }
+                InlineKind::Citation(citation) => out.push_str(&self.citation(citation)),
+                InlineKind::Reference(reference) => out.push_str(&reference_command(reference)),
+                InlineKind::IndexMark(mark) => {
+                    self.packages.insert("makeidx");
+                    out.push_str(&format!("\\index{{{}}}", index_entry(&mark.entry)));
+                }
+                InlineKind::Acronym(acronym) => out.push_str(&self.acronym(acronym, block)),
+                InlineKind::LineBreak => out.push_str("\\newline\n"),
+            }
+        }
+        out
+    }
+
+    /// Words with their style: the commands go around the escaped words, the innermost
+    /// first.
+    fn run(&mut self, text: &str, style: &CharStyle) -> String {
+        let mut out = escape(text);
+        // Each line wraps what is there in one more command.
+        let mut wrap = |wanted: bool, command: &str| {
+            if wanted {
+                out = format!("\\{command}{{{out}}}");
+            }
+        };
+        wrap(style.code, "texttt");
+        wrap(style.small_caps, "textsc");
+        wrap(style.italic, "emph");
+        wrap(style.bold, "textbf");
+        wrap(style.underline, "uline");
+        wrap(style.strike, "sout");
+        wrap(style.script == Script::Superscript, "textsuperscript");
+        wrap(style.script == Script::Subscript, "textsubscript");
+        if style.underline || style.strike {
+            self.packages.insert("ulem");
+        }
+        if let Some(color) = style.color {
+            self.packages.insert("xcolor");
+            out = format!("\\textcolor[HTML]{{{}}}{{{out}}}", hex(color));
+        }
+        if let Some(color) = style.highlight {
+            self.packages.insert("xcolor");
+            out = format!("\\colorbox[HTML]{{{}}}{{{out}}}", hex(color));
+        }
+        if let Some(link) = &style.link {
+            out = format!("\\href{{{}}}{{{out}}}", address(link));
+        }
+        out
+    }
+
+    /// A formula in a line. One that LaTeX cannot be told is written as its source, in
+    /// the letters of code, and reported.
+    fn inline_math(&mut self, source: &str, block: BlockId) -> String {
+        match formula(source, self.notations) {
+            Ok(written) => {
+                self.packages.extend(written.packages);
+                format!("${}$", written.latex)
+            }
+            Err(why) => {
+                self.unwritten_formula(block, &why);
+                format!("\\texttt{{{}}}", escape(source))
+            }
+        }
+    }
+
+    /// Reports a formula that could not be written as LaTeX.
+    pub(super) fn unwritten_formula(&mut self, block: BlockId, why: &str) {
+        let message = format!("A formula could not be written as LaTeX: {why}");
+        let hint = "Its source is in the exported file, to be rewritten by hand.";
+        self.diagnostics.push(Diagnostic::warning("latex.formula", Place::Block(block), message).with_hint(hint));
+    }
+
+    /// A citation, for `natbib`: `\citep{a,b}`, `\citet[p.~3]{a}`.
+    fn citation(&mut self, citation: &Citation) -> String {
+        self.cited = true;
+        let command = match citation.form {
+            CitationForm::Parenthetical => "citep",
+            CitationForm::Narrative => "citet",
+            CitationForm::YearOnly => "citeyearpar",
+        };
+        let plain = citation.items.iter().all(|item| item.prefix.is_empty() && item.locator.is_empty());
+        if plain {
+            // Works cited together with nothing said of each: one command.
+            let keys: Vec<&str> = citation.items.iter().map(|item| item.key.as_str()).collect();
+            return format!("\\{command}{{{}}}", keys.join(","));
+        }
+        let mut commands = Vec::new();
+        for item in &citation.items {
+            // natbib reads `[before][after]`; a lone `[text]` is what comes after.
+            let notes = match (item.prefix.is_empty(), item.locator.is_empty()) {
+                (true, true) => String::new(),
+                (true, false) => format!("[{}]", escape(&item.locator)),
+                (false, _) => format!("[{}][{}]", escape(&item.prefix), escape(&item.locator)),
+            };
+            commands.push(format!("\\{command}{notes}{{{}}}", item.key));
+        }
+        commands.join(" ")
+    }
+
+    /// An acronym, for `acro`: `\ac{cfd}`. Without notations the document has no
+    /// acronyms to print: the name is written, and reported.
+    fn acronym(&mut self, acronym: &Acronym, block: BlockId) -> String {
+        let known = self.notations.is_some_and(|set| set.acronyms.iter().any(|known| known.name == acronym.key));
+        if !known {
+            let message = format!("The acronym {} is not in the notations: its name was written.", acronym.key);
+            self.diagnostics.push(Diagnostic::warning("latex.acronym", Place::Block(block), message));
+            return escape(&acronym.key);
+        }
+        let command = match acronym.form {
+            AcronymForm::Auto => "ac",
+            AcronymForm::Short => "acs",
+            AcronymForm::Long => "acl",
+            AcronymForm::Plural => "acp",
+        };
+        format!("\\{command}{{{}}}", flat_name(&acronym.key))
+    }
+}
+
+/// A cross-reference: `\autoref` writes the word and the number ("Figure 2").
+fn reference_command(reference: &Reference) -> String {
+    let command = match reference.form {
+        ReferenceForm::Full => "autoref",
+        ReferenceForm::Number => "ref",
+        ReferenceForm::Page => "pageref",
+    };
+    format!("\\{command}{{{}}}", reference.label)
+}
+
+/// An entry of the index, for `\index`: the levels are joined by `!`, and the
+/// characters `makeindex` reads as commands are quoted with `"`.
+fn index_entry(levels: &[String]) -> String {
+    let quoted = |level: &String| {
+        let mut out = String::new();
+        for character in escape(level).chars() {
+            if matches!(character, '!' | '@' | '|' | '"') {
+                out.push('"');
+            }
+            out.push(character);
+        }
+        out
+    };
+    levels.iter().map(quoted).collect::<Vec<String>>().join("!")
+}
+
+/// A colour as `xcolor` reads it with `[HTML]`: `1A2B3C`.
+fn hex(color: decker_text::Color) -> String {
+    color.to_hex().trim_start_matches('#').to_uppercase()
+}
+
+/// An address for `\href`: the characters LaTeX would read as commands are escaped;
+/// `hyperref` takes the backslash off again.
+fn address(link: &str) -> String {
+    let mut out = String::new();
+    for character in link.chars() {
+        if matches!(character, '%' | '#' | '&' | '_' | '{' | '}') {
+            out.push('\\');
+        }
+        out.push(character);
+    }
+    out
+}

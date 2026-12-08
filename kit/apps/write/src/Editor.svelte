@@ -7,6 +7,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import type { Backend } from "$ui/backend/backend";
+  import type { ExportFormat } from "$ui/wire/ExportFormat";
   import { onMac } from "$ui/commands/shortcut";
   import type { OpenDocument } from "$ui/document/open.svelte";
   import DocumentPanel from "$ui/parts/DocumentPanel.svelte";
@@ -81,7 +82,8 @@
     create: () => oncreate(),
     settings: () => onsettings(),
     exportPdf: () => void exportPdf(),
-    exportTypst: () => void exportTypst(),
+    exportTypst: () => void exportFolder("TypstProject", "typst"),
+    exportLatex: () => void exportFolder("Latex", "latex"),
   });
   // The editor is made anew for another document (see App.svelte), so the document
   // of the first drawing is the document for good.
@@ -96,7 +98,7 @@
 
   /** The menu bar: every command is in one of these. */
   const documentMenus: Menu[] = [
-    { title: "menu.file", items: ["newDocument", "open", "save", "toggleVersions", "|", "exportPdf", "exportTypst", "|", "settings"] },
+    { title: "menu.file", items: ["newDocument", "open", "save", "toggleVersions", "|", "exportPdf", "exportTypst", "exportLatex", "|", "settings"] },
     { title: "menu.edit", items: ["undo", "redo", "|", "cut", "copy", "paste", "pasteSource", "|", "find", "selectAll", "|", "palette"] },
     { title: "menu.format", items: ["bold", "italic", "underline", "strike", "code", "|", "clearStyle"] },
     { title: "menu.insert", items: ["insertFormula", "insertEquation", "insertNote", "|", "insertFigure", "insertTable", "insertCode"] },
@@ -177,12 +179,12 @@
   /** What was just exported, and where, until the person has seen it. */
   let exported: string | null = $state(null);
 
-  async function exportTypst(): Promise<void> {
-    // A Typst project is a folder: the name asked for is that of the folder.
-    const path = await backend.chooseTarget(`${document.name}-typst`);
+  /** Exports in a format made of several files: what is asked for is a folder. */
+  async function exportFolder(format: ExportFormat, suffix: string): Promise<void> {
+    const path = await backend.chooseTarget(`${document.name}-${suffix}`);
     if (!path) return;
     try {
-      await document.exportAs("TypstProject", path);
+      await document.exportAs(format, path);
       exported = path;
     } catch (error) {
       refuse(error);

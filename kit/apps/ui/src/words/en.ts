@@ -28,6 +28,8 @@ export const en = {
   "exportPdf.help": "Write the pages as a PDF file.",
   "exportTypst": "Export as a Typst project…",
   "exportTypst.help": "Write a folder with the document as Typst source and all it needs, that Typst alone can typeset.",
+  "exportLatex": "Export as LaTeX…",
+  "exportLatex.help": "Write a folder with the document as LaTeX, its bibliography and its pictures, for a journal or a co-author.",
   "export.done": "Exported to",
   "cut": "Cut",
   "cut.help": "Remove what is selected and keep it to paste elsewhere.",

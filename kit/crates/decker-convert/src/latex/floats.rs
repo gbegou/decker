@@ -1,0 +1,217 @@
+//! Figures, tables and listings of code as LaTeX: what has a caption and a number.
+
+use decker_doc::{Align, Block, Code, Diagnostic, Figure, Picture, Place, Table};
+
+use super::blocks::label;
+use super::Writer;
+
+impl Writer<'_> {
+    /// A figure: one picture, or several side by side with a caption each.
+    pub(super) fn figure(&mut self, block: &Block, figure: &Figure) -> String {
+        self.packages.insert("graphicx");
+        // With a star the figure spans both columns of a page that has two.
+        let environment = if block.attrs.wide { "figure*" } else { "figure" };
+        let mut out = format!("\\begin{{{environment}}}[htbp]\n  \\centering\n");
+        let width = figure.width.unwrap_or(1.0);
+        if let [picture] = figure.pictures.as_slice() {
+            // A picture alone with no width keeps its own size, up to that of the text.
+            let size = match figure.width {
+                Some(share) => format!("width={}\\linewidth", number(share)),
+                None => {
+                    // `max width` is a key the `adjustbox` package adds.
+                    self.packages.insert("adjustbox");
+                    String::from("max width=\\linewidth")
+                }
+            };
+            out.push_str(&format!("  {}\n", self.picture(block, picture, &size)));
+        } else {
+            self.packages.insert("subcaption");
+            // The panels share the width of the figure, with a little air between them.
+            let share = number(width * 0.98 / figure.pictures.len().max(1) as f64);
+            for picture in &figure.pictures {
+                out.push_str(&format!("  \\begin{{subfigure}}{{{share}\\linewidth}}\n    \\centering\n"));
+                out.push_str(&format!("    {}\n", self.picture(block, picture, "width=\\linewidth")));
+                let caption = self.text(&picture.caption, block.id);
+                if !caption.is_empty() || picture.label.is_some() {
+                    out.push_str(&format!("    \\caption{{{caption}}}"));
+                    if let Some(label) = &picture.label {
+                        out.push_str(&format!("\\label{{{label}}}"));
+                    }
+                    out.push('\n');
+                }
+                out.push_str("  \\end{subfigure}\\hfill\n");
+            }
+        }
+        out.push_str(&self.caption(block, &figure.caption));
+        out.push_str(&format!("\\end{{{environment}}}"));
+        self.turned(block, out)
+    }
+
+    /// The command that includes one picture, at a size.
+    fn picture(&mut self, block: &Block, picture: &Picture, size: &str) -> String {
+        if picture.source.to_lowercase().ends_with(".svg") {
+            let message = format!("LaTeX does not read SVG pictures: {} has to be converted.", picture.source);
+            let hint = "Convert it to PDF (with Inkscape for instance) and change the name in the exported file.";
+            self.diagnostics.push(Diagnostic::warning("latex.svg", Place::Block(block.id), message).with_hint(hint));
+        }
+        let mut options = vec![size.to_string()];
+        if let Some(crop) = picture.crop {
+            // `trim` cuts from the left, the bottom, the right and the top; `bp` is the
+            // point of PDF, which is the point decker counts in.
+            let sides = [crop.left, crop.bottom, crop.right, crop.top].map(|side| format!("{}bp", number(side)));
+            options.push(format!("trim={}", sides.join(" ")));
+            options.push(String::from("clip"));
+        }
+        format!("\\includegraphics[{}]{{{}}}", options.join(", "), picture.source)
+    }
+
+    /// The caption and the label of a block that has a number; empty without either.
+    fn caption(&mut self, block: &Block, caption: &decker_text::Text) -> String {
+        let text = self.text(caption, block.id);
+        if text.is_empty() && block.attrs.label.is_none() {
+            return String::new();
+        }
+        format!("  \\caption{{{text}}}{}\n", label(&block.attrs))
+    }
+
+    /// A block that the document turns on its side is put on a page of its own, turned.
+    fn turned(&mut self, block: &Block, written: String) -> String {
+        if !block.attrs.landscape {
+            return written;
+        }
+        self.packages.insert("pdflscape");
+        format!("\\begin{{landscape}}\n{written}\n\\end{{landscape}}")
+    }
+
+    /// A table, ruled as `booktabs` does: a line above, one under the header, one below.
+    pub(super) fn table(&mut self, block: &Block, table: &Table) -> String {
+        self.packages.insert("booktabs");
+        let environment = if block.attrs.wide { "table*" } else { "table" };
+        let caption = self.caption(block, &table.caption);
+        let above = self.layout.captions.table_above;
+        let mut out = format!("\\begin{{{environment}}}[htbp]\n  \\centering\n");
+        if above {
+            out.push_str(&caption);
+        }
+        let columns: Vec<String> = table.columns.iter().map(|column| self.column(column)).collect();
+        out.push_str(&format!("  \\begin{{tabular}}{{{}}}\n    \\toprule\n", columns.concat()));
+        for row in 0..table.rows.len() {
+            out.push_str(&format!("    {} \\\\\n", self.row(block, table, row)));
+            if row + 1 == table.header_rows && row + 1 < table.rows.len() {
+                out.push_str("    \\midrule\n");
+            }
+        }
+        out.push_str("    \\bottomrule\n  \\end{tabular}\n");
+        if !above {
+            out.push_str(&caption);
+        }
+        out.push_str(&format!("\\end{{{environment}}}"));
+        self.turned(block, out)
+    }
+
+    /// What `tabular` is told of a column: `l`, `c`, `r`, or a paragraph of a width.
+    fn column(&mut self, column: &decker_doc::Column) -> String {
+        let Some(width) = column.width else {
+            return String::from(letter(column.align));
+        };
+        // `p{…}` is a column of paragraphs; the `array` package lets it be told how
+        // their lines are set.
+        self.packages.insert("array");
+        let set = match column.align {
+            Align::Left => "\\raggedright",
+            Align::Center => "\\centering",
+            Align::Right => "\\raggedleft",
+        };
+        format!(">{{{set}\\arraybackslash}}p{{{}\\linewidth}}", number(width))
+    }
+
+    /// One row of a table: its cells joined by `&`. A cell that spans columns is a
+    /// `\multicolumn`, one that spans rows a `\multirow`; the cells they cover are left
+    /// empty or left out.
+    fn row(&mut self, block: &Block, table: &Table, row: usize) -> String {
+        let mut cells = Vec::new();
+        let mut column = 0;
+        while column < table.columns.len() {
+            let merge = table.merge_at(row, column).copied();
+            let (columns, rows) = merge.map_or((1, 1), |merge| (merge.columns.max(1), merge.rows.max(1)));
+            // Only the first cell of a merge has its text; the rows below it are empty.
+            let first = merge.is_none_or(|merge| merge.row == row);
+            let mut cell = match (first, table.cell(row, column)) {
+                (true, Some(text)) => self.text(text, block.id),
+                _ => String::new(),
+            };
+            if first && rows > 1 {
+                self.packages.insert("multirow");
+                cell = format!("\\multirow{{{rows}}}{{*}}{{{cell}}}");
+            }
+            if columns > 1 {
+                let align = table.columns.get(column).map_or('l', |column| letter(column.align));
+                cell = format!("\\multicolumn{{{columns}}}{{{align}}}{{{cell}}}");
+            }
+            cells.push(cell);
+            column += columns;
+        }
+        cells.join(" & ")
+    }
+
+    /// A listing of code, for the `listings` package.
+    pub(super) fn code(&mut self, block: &Block, code: &Code) -> String {
+        self.packages.insert("listings");
+        let mut options = Vec::new();
+        if let Some(language) = listings_language(&code.language) {
+            options.push(format!("language={language}"));
+        }
+        let caption = self.text(&code.caption, block.id);
+        if !caption.is_empty() {
+            // The braces keep a comma or a bracket of the caption out of the options.
+            options.push(format!("caption={{{caption}}}"));
+        }
+        if let Some(label) = &block.attrs.label {
+            options.push(format!("label={{{label}}}"));
+        }
+        let options = if options.is_empty() { String::new() } else { format!("[{}]", options.join(", ")) };
+        format!("\\begin{{lstlisting}}{options}\n{}\n\\end{{lstlisting}}", code.source.trim_end_matches('\n'))
+    }
+}
+
+/// The letter of an alignment for `tabular`.
+fn letter(align: Align) -> char {
+    match align {
+        Align::Left => 'l',
+        Align::Center => 'c',
+        Align::Right => 'r',
+    }
+}
+
+/// A number without the zeros a computer adds: `0.5`, `12`, `0.327`.
+pub(super) fn number(value: f64) -> String {
+    let rounded = format!("{value:.3}");
+    rounded.trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
+/// The name `listings` knows a language by; `None` for one it does not know, which is
+/// then printed without colours.
+fn listings_language(language: &str) -> Option<&'static str> {
+    let known = match language.to_lowercase().as_str() {
+        "python" | "py" => "Python",
+        "c" => "C",
+        "cpp" | "c++" => "C++",
+        "java" => "Java",
+        "fortran" | "f90" => "Fortran",
+        "matlab" => "Matlab",
+        "octave" => "Octave",
+        "bash" | "sh" | "shell" => "bash",
+        "r" => "R",
+        "sql" => "SQL",
+        "html" => "HTML",
+        "xml" => "XML",
+        "tex" | "latex" => "TeX",
+        "haskell" => "Haskell",
+        "lua" => "Lua",
+        "perl" => "Perl",
+        "ruby" => "Ruby",
+        "make" | "makefile" => "make",
+        _ => return None,
+    };
+    Some(known)
+}

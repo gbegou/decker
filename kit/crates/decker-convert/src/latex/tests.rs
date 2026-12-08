@@ -1,0 +1,267 @@
+//! Tests of the LaTeX export: what is written, and that LaTeX itself accepts it.
+
+use std::collections::BTreeSet;
+use std::path::Path;
+use std::process::Command;
+
+use decker_doc::Document;
+
+use super::{export, write, Written};
+
+/// A document that has a bit of everything.
+const PAPER: &str = r#"+++
+title = "Waves in a *shallow* tank"
+language = "en"
+affiliations = ["University of Brest", "Ifremer"]
+keywords = ["waves", "tanks"]
+bibliography = ["references.bib"]
+
+[[authors]]
+name = "Ana Le Gall"
+affiliations = [1, 2]
+email = "ana@example.org"
+
+[[authors]]
+name = "Ben O'Neil"
+affiliations = [2]
++++
+
+# Introduction {#sec:intro}
+
+Deep **water** and 50% of *sand* & salt [@stokes1847, p. 3], as @airy1845 said.^[A note with a_b.]
+See @fig:tank and @tab:runs.
+
+## Method {.unnumbered}
+
+1. Weigh the sample.
+    - on the small scale
+    - twice
+
+2. Heat it.
+
+- Wait.
+
+![The tank.](figures/tank.png){#fig:tank width=60%}
+
+::: {#fig:views .subfigures}
+![From the side](figures/tank.png){#fig:side}
+![From above](figures/tank.png)
+
+Two views.
+:::
+
+| Run | Depth |
+|-----|------:|
+| 1   | 0.4   |
+| 2   | 0.6   |
+
+: The runs. {#tab:runs}
+
+```python
+print("tide")
+```
+
+: How the tide is printed. {#lst:tide}
+
+::: {#thm:stokes .theorem name="Stokes"}
+Waves are steep.
+
+They break.
+:::
+
+::: {.proof}
+Look at them.
+:::
+
+> The sea is wide.
+
+```{=latex}
+\vspace{1cm}
+```
+
+# Appendix one {.appendix}
+
+The end, where $E = m c^2$.
+
+$$ integral_0^oo e^(-x) dif x = 1 $$ {#eq:one}
+"#;
+
+/// The works `PAPER` cites.
+const REFERENCES: &str = "@article{stokes1847, author={Stokes, G. G.}, title={On the theory of oscillatory waves}, \
+     journal={Trans. Camb. Phil. Soc.}, year={1847}}\n\
+     @book{airy1845, author={Airy, G. B.}, title={Tides and waves}, publisher={Fellowes}, year={1845}}\n";
+
+/// A picture of one white point, as a PNG file.
+const PICTURE: [u8; 67] = [
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00,
+    0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x00, 0x00, 0x00, 0x00, 0x3a, 0x7e, 0x9b, 0x55, 0x00, 0x00, 0x00, 0x0a, 0x49,
+    0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xfa, 0x0f, 0x00, 0x01, 0x05, 0x01, 0x02, 0xcf, 0xa0, 0x2e, 0xcd, 0x00, 0x00,
+    0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+];
+
+/// Reads a document from its file format.
+fn read(text: &str) -> Document {
+    decker_doc::format::read(text, &BTreeSet::new()).expect("a document")
+}
+
+/// Writes a document given as its file format.
+fn written(text: &str) -> Written {
+    write(&read(text), None)
+}
+
+#[test]
+fn an_empty_document_is_a_whole_file() {
+    let written = write(&Document::new(), None);
+    assert!(written.tex.starts_with("\\documentclass[11pt]{article}\n"), "{}", written.tex);
+    assert!(written.tex.ends_with("\\begin{document}\n\n\\end{document}\n"), "{}", written.tex);
+    assert!(written.diagnostics.is_empty());
+}
+
+#[test]
+fn words_keep_their_styles_and_print_as_they_are() {
+    let tex = written("Deep **water**, 50% of *sand* & a_b, x^2^ and `f(x)`.\n").tex;
+    assert!(tex.contains(r"Deep \textbf{water}, 50\% of \emph{sand} \& a\_b"), "{tex}");
+    assert!(tex.contains(r"x\textsuperscript{2} and \texttt{f(x)}."), "{tex}");
+}
+
+#[test]
+fn citations_and_references_are_left_to_latex() {
+    let tex = written(PAPER).tex;
+    assert!(tex.contains(r"\citep[p. 3]{stokes1847}"), "{tex}");
+    assert!(tex.contains(r"as \citet{airy1845} said.\footnote{A note with a\_b.}"), "{tex}");
+    assert!(tex.contains(r"See \autoref{fig:tank} and \autoref{tab:runs}."), "{tex}");
+    assert!(tex.contains("\\usepackage[numbers,sort&compress]{natbib}\n\\bibliographystyle{unsrtnat}\n"), "{tex}");
+    // The document cites and does not say where the works are listed: at the end.
+    assert!(tex.contains("\\bibliography{references}\n\n\\end{document}"), "{tex}");
+}
+
+#[test]
+fn headings_lists_and_theorems_are_environments() {
+    let tex = written(PAPER).tex;
+    assert!(tex.contains(r"\section{Introduction}\label{sec:intro}"), "{tex}");
+    assert!(tex.contains(r"\subsection*{Method}"), "{tex}");
+    assert!(tex.contains("\\appendix\n\n\\section{Appendix one}"), "{tex}");
+    let list = "\\begin{enumerate}\n\\item Weigh the sample.\n  \\begin{itemize}\n  \\item on the small scale\n  \
+                \\item twice\n  \\end{itemize}\n\\item Heat it.\n\\end{enumerate}\n\\begin{itemize}\n\\item Wait.";
+    assert!(tex.contains(list), "{tex}");
+    assert!(tex.contains("\\newtheorem{theorem}{Theorem}\n"), "{tex}");
+    let theorem = "\\begin{theorem}[Stokes]\\label{thm:stokes}\nWaves are steep.\n\nThey break.\n\\end{theorem}";
+    assert!(tex.contains(theorem), "{tex}");
+    assert!(tex.contains("\\begin{proof}\nLook at them.\n\\end{proof}"), "{tex}");
+    assert!(!tex.contains("\\newtheorem{proof}"), "{tex}");
+    assert!(tex.contains("\\begin{quote}\nThe sea is wide.\n\\end{quote}"), "{tex}");
+    assert!(tex.contains("\n\\vspace{1cm}\n"), "{tex}");
+}
+
+#[test]
+fn figures_tables_and_code_have_their_captions_and_labels() {
+    let tex = written(PAPER).tex;
+    assert!(tex.contains(
+        "\\includegraphics[width=0.6\\linewidth]{figures/tank.png}\n  \\caption{The tank.}\\label{fig:tank}"
+    ));
+    assert!(tex.contains("\\begin{subfigure}{0.49\\linewidth}"), "{tex}");
+    assert!(tex.contains("\\caption{From the side}\\label{fig:side}"), "{tex}");
+    assert!(tex.contains("\\caption{Two views.}\\label{fig:views}"), "{tex}");
+    let table =
+        "\\begin{tabular}{lr}\n    \\toprule\n    Run & Depth \\\\\n    \\midrule\n    1 & 0.4 \\\\\n    2 & 0.6 \
+                 \\\\\n    \\bottomrule\n  \\end{tabular}";
+    assert!(tex.contains(table), "{tex}");
+    assert!(tex.contains("\\caption{The runs.}\\label{tab:runs}"), "{tex}");
+    let code = "\\begin{lstlisting}[language=Python, caption={How the tide is printed.}, label={lst:tide}]\n\
+                print(\"tide\")\n\\end{lstlisting}";
+    assert!(tex.contains(code), "{tex}");
+}
+
+#[test]
+fn merged_cells_span_columns_and_rows() {
+    let text = "| A | B | C |\n|---|---|---|\n| 1 | 2 | 3 |\n| 4 | 5 | 6 |\n\n: Merged. {spans=\"0,0,1,2 1,2,2,1\"}\n";
+    let tex = written(text).tex;
+    assert!(tex.contains("\\multicolumn{2}{l}{A} & C \\\\"), "{tex}");
+    assert!(tex.contains("1 & 2 & \\multirow{2}{*}{3} \\\\"), "{tex}");
+    assert!(tex.contains("4 & 5 &  \\\\"), "{tex}");
+    assert!(tex.contains("\\usepackage{multirow}"), "{tex}");
+}
+
+#[test]
+fn the_title_names_the_authors_and_their_institutions() {
+    let tex = written(PAPER).tex;
+    assert!(tex.contains(r"\title{Waves in a \emph{shallow} tank}"), "{tex}");
+    assert!(tex.contains(r"\author{Ana Le Gall\textsuperscript{1,2}\thanks{\texttt{ana@example.org}} \and Ben O'Neil"));
+    assert!(tex.contains(r"\small \textsuperscript{1}University of Brest"), "{tex}");
+    assert!(tex.contains("\\noindent\\textbf{Keywords} waves, tanks"), "{tex}");
+}
+
+#[test]
+fn what_a_tracked_change_removed_is_not_written() {
+    let text = "Deep [shallow]{.deletion author=\"Ana\"}[wide]{.insertion author=\"Ana\"} water.\n";
+    let tex = written(text).tex;
+    assert!(tex.contains("Deep wide water."), "{tex}");
+}
+
+#[test]
+fn a_journal_class_decides_of_the_page() {
+    let text = "+++\n[layout.output.latex_class]\nname = \"jfm\"\noptions = [\"referee\"]\npreamble = \"\\\\shorttitle{Waves}\"\n+++\n\nText.\n";
+    let tex = written(text).tex;
+    assert!(tex.starts_with("\\documentclass[referee]{jfm}\n"), "{tex}");
+    assert!(!tex.contains("geometry"), "{tex}");
+    assert!(tex.contains("\\shorttitle{Waves}\n\n\\begin{document}"), "{tex}");
+}
+
+#[test]
+fn formulas_are_latex_math() {
+    let tex = written("With $alpha <= 1/2$.\n\n$$ a &= b \\\\ c &= d $$ {#eq:two}\n\n$$ x $$ {.unnumbered}\n").tex;
+    assert!(tex.contains(r"With $\alpha \leq \frac{1}{2}$."), "{tex}");
+    assert!(tex.contains("\\begin{equation}\\label{eq:two}\n\\begin{aligned}\n"), "{tex}");
+    assert!(tex.contains("\\begin{equation*}\nx\n\\end{equation*}"), "{tex}");
+}
+
+#[test]
+fn a_formula_latex_cannot_be_told_is_reported_and_its_source_kept() {
+    let written = written("Here $nothing_known(x)$ stays.\n");
+    assert!(written.tex.contains(r"\texttt{nothing\_known(x)}"), "{}", written.tex);
+    assert_eq!(written.diagnostics.len(), 1);
+    assert_eq!(written.diagnostics[0].code, "latex.formula");
+}
+
+#[test]
+fn notations_are_the_commands_of_their_file() {
+    let notations = "[notations.velocity]\nsymbol = 'bold(u)'\ndescription = 'Velocity'\n";
+    let set = decker_science::notations::NotationSet::from_toml(notations).expect("notations");
+    let document = read("The flow $velocity$.\n");
+    let tex = write(&document, Some(&set)).tex;
+    assert!(tex.contains(r"The flow $\velocity$."), "{tex}");
+    assert!(tex.contains("\\makenomenclature\n\\input{notations}\n"), "{tex}");
+}
+
+/// Runs a program of LaTeX in a folder, and says whether it ended well.
+fn run(program: &str, argument: &str, folder: &Path) -> bool {
+    let output = Command::new(program).args(["-interaction=nonstopmode", argument]).current_dir(folder).output();
+    output.is_ok_and(|output| output.status.success())
+}
+
+#[test]
+fn latex_typesets_the_exported_folder() {
+    let place = tempfile::tempdir().expect("a folder");
+    let (from, to) = (place.path().join("paper"), place.path().join("exported"));
+    std::fs::create_dir_all(from.join("figures")).expect("made");
+    std::fs::write(from.join("figures/tank.png"), PICTURE).expect("written");
+    std::fs::write(from.join("references.bib"), REFERENCES).expect("written");
+
+    let (written, files) = export(&read(PAPER), None, &from, &to).expect("exported");
+    assert_eq!(files, ["main.tex", "references.bib", "figures/tank.png"]);
+    assert!(written.diagnostics.is_empty(), "{:?}", written.diagnostics);
+
+    // The machines that have no LaTeX check the rest only.
+    if Command::new("pdflatex").arg("--version").output().is_err() {
+        return;
+    }
+    let passed = run("pdflatex", "main.tex", &to);
+    let log = std::fs::read_to_string(to.join("main.log")).unwrap_or_default();
+    assert!(passed, "{log}");
+    if Command::new("bibtex").arg("main").current_dir(&to).output().is_ok_and(|output| output.status.success()) {
+        assert!(run("pdflatex", "main.tex", &to) && run("pdflatex", "main.tex", &to));
+        let log = std::fs::read_to_string(to.join("main.log")).unwrap_or_default();
+        assert!(!log.contains("undefined"), "{log}");
+    }
+    assert!(to.join("main.pdf").exists());
+}

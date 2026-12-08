@@ -3,4 +3,4 @@
 /**
  * A format a document can be written in, besides PDF.
  */
-export type ExportFormat = "TypstProject";
+export type ExportFormat = "TypstProject" | "Latex";

@@ -1,0 +1,194 @@
+//! A document as LaTeX: a `main.tex` a journal or a co-author can take.
+//!
+//! The export writes what the document *is* (sections, formulas, figures, citations),
+//! and leaves to LaTeX what LaTeX does itself: numbering, cross-references, the list of
+//! works cited. The result is meant to be read and edited by a person:
+//!
+//! ```text
+//! exported/
+//!   main.tex         the document
+//!   notations.tex    its notations as commands, when it has some
+//!   references.bib   the bibliography, and every picture, at the paths the
+//!   figures/…        document names them by
+//! ```
+//!
+//! The modules are read in this order: `inline` (a text: words, styles, formulas,
+//! citations), `blocks` (paragraphs, headings, lists, formulas), `floats` (figures,
+//! tables, code), `preamble`
+//! (the class, the packages, the title), and this file, which puts them together.
+//!
+//! What LaTeX cannot be told is not dropped silently: each such place is a
+//! [`Diagnostic`] in what [`write`] gives.
+//!
+//! Tracked changes are written as if they were all accepted.
+
+mod blocks;
+mod floats;
+mod formula;
+mod inline;
+mod preamble;
+
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use decker_doc::{BlockKind, Diagnostic, Document};
+use decker_layout::{resolve, ResolvedLayout};
+use decker_science::notations::{LatexTarget, NotationSet};
+
+use crate::ConvertError;
+
+/// The name of the main file of a document written as LaTeX.
+pub const MAIN_FILE: &str = "main.tex";
+
+/// The name of the file of the notations beside it.
+pub const NOTATIONS_FILE: &str = "notations.tex";
+
+/// A document written as LaTeX.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Written {
+    /// The LaTeX source: a whole file, from `\documentclass` to `\end{document}`.
+    pub tex: String,
+    /// What could not be written as the document has it, and what was done instead.
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+/// What the functions of this module share while a document is written.
+struct Writer<'a> {
+    /// The document.
+    document: &'a Document,
+    /// Its layout, worked out.
+    layout: ResolvedLayout,
+    /// Its notations, if it has some.
+    notations: Option<&'a NotationSet>,
+    /// The packages the body turned out to need, besides those always loaded.
+    packages: BTreeSet<&'static str>,
+    /// The kinds of theorems the body uses: each is declared in the preamble.
+    theorems: BTreeSet<String>,
+    /// Whether an appendix was started: `\appendix` is written once.
+    appendix: bool,
+    /// Whether the document has an index: marks in its text, or the list itself.
+    indexed: bool,
+    /// Whether a work is cited somewhere.
+    cited: bool,
+    /// Whether the list of the works cited is written.
+    listed: bool,
+    /// What could not be written as it is.
+    diagnostics: Vec<Diagnostic>,
+}
+
+/// Writes a document as LaTeX.
+///
+/// ```
+/// use std::collections::BTreeSet;
+///
+/// let document = decker_doc::format::read("# Waves\n\nDeep *water*.\n", &BTreeSet::new())?;
+/// let written = decker_convert::latex::write(&document, None);
+/// assert!(written.tex.contains("\\section{Waves}"));
+/// assert!(written.tex.contains("Deep \\emph{water}."));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+pub fn write(document: &Document, notations: Option<&NotationSet>) -> Written {
+    let layout = resolve(&document.layout, &document.meta.language);
+    let mut writer = Writer {
+        document,
+        layout,
+        notations,
+        packages: BTreeSet::new(),
+        theorems: BTreeSet::new(),
+        appendix: false,
+        indexed: false,
+        cited: false,
+        listed: false,
+        diagnostics: Vec::new(),
+    };
+    // The body first: it tells which packages and theorems the preamble declares.
+    let body = writer.body();
+    let title = writer.title();
+    let preamble = writer.preamble();
+    let tex = format!("{preamble}\n\\begin{{document}}\n\n{title}{body}\\end{{document}}\n");
+    Written { tex, diagnostics: writer.diagnostics }
+}
+
+/// Writes `document` as LaTeX in the folder `to`, with its notations, its bibliography
+/// and its pictures, which are copied from `from`, the folder of the document. Gives
+/// what [`write`] gives, and the names of the files written, the main one first.
+///
+/// # Errors
+///
+/// [`ConvertError::Io`] when a file cannot be written. A picture or a bibliography
+/// that is not there is not an error: it is a diagnostic, and the rest is exported.
+pub fn export(
+    document: &Document,
+    notations: Option<&NotationSet>,
+    from: &Path,
+    to: &Path,
+) -> Result<(Written, Vec<String>), ConvertError> {
+    let mut written = write(document, notations);
+    let mut files = vec![MAIN_FILE.to_string()];
+    crate::files::write(to, MAIN_FILE, written.tex.as_bytes())?;
+    if let Some(set) = notations {
+        match set.to_latex(&document.meta.language, LatexTarget::NomenclAcro, "") {
+            Ok(commands) => {
+                crate::files::write(to, NOTATIONS_FILE, commands.as_bytes())?;
+                files.push(NOTATIONS_FILE.to_string());
+            }
+            Err(error) => written.diagnostics.push(Diagnostic::error(
+                "latex.notations",
+                decker_doc::Place::Document,
+                format!("The notations could not be written as LaTeX: {error}."),
+            )),
+        }
+    }
+    for name in companions(document) {
+        match std::fs::read(from.join(&name)) {
+            Ok(content) => {
+                crate::files::write(to, &name, &content)?;
+                files.push(name);
+            }
+            Err(_) => written.diagnostics.push(Diagnostic::warning(
+                "latex.missing-file",
+                decker_doc::Place::File { name: name.clone(), line: None },
+                format!("The file {name} is not in the document's folder: it was not copied."),
+            )),
+        }
+    }
+    Ok((written, files))
+}
+
+/// The files a document names: its bibliographies and its pictures, each once.
+fn companions(document: &Document) -> Vec<String> {
+    let mut names: Vec<String> = document.meta.bibliography.clone();
+    for block in document.blocks() {
+        if let BlockKind::Figure(figure) = &block.kind {
+            names.extend(figure.pictures.iter().map(|picture| picture.source.clone()));
+        }
+    }
+    let mut seen = BTreeSet::new();
+    // `retain` keeps the elements the function says yes to; `insert` says whether the
+    // name is new to the set.
+    names.retain(|name| !name.is_empty() && seen.insert(name.clone()));
+    names
+}
+
+/// A text with the characters LaTeX reads as commands written so that they print.
+pub(crate) fn escape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for character in text.chars() {
+        match character {
+            '\\' => out.push_str(r"\textbackslash{}"),
+            '{' | '}' | '$' | '&' | '#' | '%' | '_' => {
+                out.push('\\');
+                out.push(character);
+            }
+            '~' => out.push_str(r"\textasciitilde{}"),
+            '^' => out.push_str(r"\textasciicircum{}"),
+            // A space that does not break: LaTeX writes it `~`.
+            '\u{a0}' => out.push('~'),
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests;

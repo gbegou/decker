@@ -48,6 +48,7 @@ export interface Window {
   exportPdf: () => void;
   /** Asks where and writes the document as a Typst project. */
   exportTypst: () => void;
+  exportLatex: () => void;
   /** Asks which document and opens it. */
   open: () => void;
   /** Asks where and makes a new document. */
@@ -113,6 +114,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "settings", shortcut: "Mod+,", run: window.settings, everywhere: true },
     { id: "exportPdf", shortcut: "Mod+Shift+E", run: window.exportPdf, everywhere: true },
     { id: "exportTypst", run: window.exportTypst },
+    { id: "exportLatex", run: window.exportLatex },
     {
       id: "undo",
       shortcut: "Mod+Z",

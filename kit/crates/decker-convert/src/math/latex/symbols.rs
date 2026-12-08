@@ -7,22 +7,8 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-/// The character of a symbol of Typst (`alpha.alt`, `arrow.r.long`), with its
-/// modifiers in any order, as Typst accepts them.
-pub(super) fn resolve(name: &str) -> Option<&'static str> {
-    let name = name.strip_prefix("sym.").unwrap_or(name);
-    let (base, modifiers) = name.split_once('.').unwrap_or((name, ""));
-    // `let … else` keeps going only when the pattern matches: here, when the name is
-    // a symbol and not a module of symbols.
-    let codex::Def::Symbol(symbol) = codex::SYM.get(base)?.def else { return None };
-    // An empty modifier (`arrow..r`) is not one Typst knows: it gives the plain symbol.
-    let modifiers = if modifiers.is_empty() || modifiers.split('.').any(str::is_empty) {
-        codex::ModifierSet::default()
-    } else {
-        codex::ModifierSet::from_raw_dotted(modifiers)
-    };
-    symbol.get(modifiers).map(|(value, _)| plain(value))
-}
+// The lookup itself is shared with the conversion to Word's math.
+pub(super) use crate::math::symbols::resolve;
 
 /// A symbol without its variation selector, the invisible character that asks for a
 /// text or an emoji form and that LaTeX has no use for.

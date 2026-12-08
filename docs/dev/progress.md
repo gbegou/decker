@@ -326,11 +326,35 @@ Done:
   was listed as two tracked changes (`Text::revisions` now joins neighbouring changes
   of one person whatever their dates).
 
+- `decker-convert::math::latex` and `math::omml`: a formula (Typst math) written as
+  LaTeX math and as Word's math, carried over from the old converter and split into
+  small files. Both find Typst's symbols in Typst's own table (the `codex` crate,
+  `math/symbols.rs`).
+- `decker-convert::latex`: a document written as LaTeX (`main.tex`, `notations.tex`,
+  the bibliography and the pictures copied beside). Numbering, cross-references and
+  the list of works are left to LaTeX (`\autoref`, natbib); a class named in the
+  layout replaces `article` and the page setup. What LaTeX cannot be told is a
+  diagnostic. A test compiles the exported folder with pdflatex and bibtex when they
+  are installed. In Write: File, "Export as LaTeX…".
+- `decker-tex`: the LaTeX reader's front end (tokenizer, macros with bounded
+  expansion, tree with arguments by signature, preamble and body, `\input`), with its
+  problems as data.
+
+Left for later in what is done:
+
+- The diagnostics of an export are not shown to the person yet.
+- LaTeX export: affiliations are written under the names for every class (journals
+  have their own commands: with the journal records); a named character or paragraph
+  style is not written; SVG pictures are reported, not converted.
+- `decker-tex`: `\def` with delimited parameters, catcode changes and group scoping
+  of definitions are not supported (see the crate's documentation).
+
 To do, in this order:
 
-- The walk shared by the exporters (numbers, references, captions), then LaTeX, pandoc
-  Markdown and Word out.
-- `decker-tex`: tokenizer, macros, tree; LaTeX math to Typst math as a tree
-  transformation; the LaTeX importer on top, with journals as records.
+- pandoc Markdown and Word out. (The exporters do not share a walk for numbers after
+  all: LaTeX and pandoc number by themselves; Word will need one.)
+- LaTeX math to Typst math as a tree transformation on `decker-tex`; the LaTeX
+  importer on top, with journals as records.
 - pandoc Markdown, Word and Typst in.
+- Exports and imports in `decker-cli`.
 - The comparison with the old converter on the arXiv set.

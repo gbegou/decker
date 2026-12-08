@@ -16,7 +16,7 @@
 //! `typst compile main.typ` then gives the same pages as decker. From there the person
 //! owns the source: this is the way out of decker, kept open on purpose.
 
-use std::path::{Component, Path};
+use std::path::Path;
 
 use decker_doc::Document;
 use decker_science::notations::NOTATIONS_MODULE;
@@ -53,23 +53,9 @@ pub fn export(
     }
     written.extend(files.used());
     for (name, content) in &written {
-        write(to, name, content)?;
+        crate::files::write(to, name, content)?;
     }
     Ok(written.into_iter().map(|(name, _)| name).collect())
-}
-
-/// Writes one file of the export, making the folders it is in.
-fn write(to: &Path, name: &str, content: &[u8]) -> Result<(), ConvertError> {
-    // A name with `..` would write outside the folder the person chose.
-    if !Path::new(name).components().all(|part| matches!(part, Component::Normal(_))) {
-        return Err(ConvertError::Outside(name.to_string()));
-    }
-    let path = to.join(name);
-    let io = |source| ConvertError::Io { path: path.display().to_string(), source };
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(io)?;
-    }
-    std::fs::write(&path, content).map_err(io)
 }
 
 #[cfg(test)]
