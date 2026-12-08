@@ -15,10 +15,14 @@
   import Pages from "$ui/parts/Pages.svelte";
   import Palette from "$ui/parts/Palette.svelte";
   import Remarks from "$ui/parts/Remarks.svelte";
+  import Review from "$ui/parts/Review.svelte";
   import ShapePicker from "$ui/parts/ShapePicker.svelte";
   import Source from "$ui/parts/Source.svelte";
   import StatusBar from "$ui/parts/StatusBar.svelte";
   import Toolbar from "$ui/parts/Toolbar.svelte";
+  import { passageOf } from "$ui/document/review";
+  import type { Review as Reviewed } from "$ui/wire/Review";
+  import type { Span } from "$ui/wire/Span";
   import type { InlineKind } from "$ui/wire/InlineKind";
   import type { Input } from "$ui/wire/Input";
   import { say } from "$ui/words/words";
@@ -37,6 +41,11 @@
   /** The panel of what is selected, to give it the keyboard after an insertion. */
   let inspector: Inspector | undefined = $state();
 
+  /** The tracked changes and the comments, as the session last listed them. */
+  let review: Reviewed | null = $state(null);
+  /** The passage a comment is being written on, while one is. */
+  let commenting: Span | null = $state(null);
+
   /** What the person set in this window. `$state` makes the toolbar follow it. */
   const view: Window = $state({
     zoom: 1,
@@ -48,6 +57,13 @@
     insertFormula: () => insert({ type: "Put", value: [{ kind: FORMULA, revision: null, comments: [] }] }, true),
     insertEquation: () =>
       insert({ type: "PutBlock", value: { type: "Equation", value: { source: "x", numbered: true } } }, false),
+    review: false,
+    tracking: false,
+    changes: 0,
+    comment: () => {
+      commenting = passageOf(document.shown?.selection);
+      if (commenting) view.review = true;
+    },
     insertFigure: () => void insertFigure(),
     open: () => onopen(),
     exportPdf: () => void exportPdf(),
@@ -67,10 +83,11 @@
       title: "menu.table",
       items: ["insertTable", "|", "rowAbove", "rowBelow", "columnLeft", "columnRight", "|", "removeRow", "removeColumn"],
     },
+    { title: "menu.review", items: ["trackChanges", "|", "addComment", "|", "acceptAll", "rejectAll"] },
     {
       title: "menu.view",
       items: [
-        "toggleOutline", "toggleSource", "toggleInspector", "toggleRemarks", "|",
+        "toggleOutline", "toggleSource", "toggleInspector", "toggleReview", "toggleRemarks", "|",
         "zoomIn", "zoomOut", "zoomReset",
       ],
     },
@@ -137,6 +154,16 @@
     if (document.shown?.atom || document.shown?.selection.type === "Block") view.inspector = true;
   });
 
+  // What there is to review is asked again after every change of the document.
+  $effect(() => {
+    void document.revision;
+    void document.review().then((found) => {
+      review = found;
+      view.tracking = found?.tracking ?? false;
+      view.changes = found?.changes.length ?? 0;
+    });
+  });
+
   // The remarks panel opens by itself when the document has an error.
   $effect(() => {
     if (document.diagnostics.some((remark) => remark.severity === "Error")) view.remarks = true;
@@ -193,10 +220,15 @@
       <section class="source"><Source {document} /></section>
     {/if}
     <main><Pages bind:this={pages} {document} zoom={view.zoom} /></main>
-    {#if view.inspector || view.remarks}
+    {#if view.inspector || view.remarks || view.review}
       <aside class="right">
         {#if view.inspector}
           <div class="half"><Inspector bind:this={inspector} {document} onwent={() => pages?.focus()} /></div>
+        {/if}
+        {#if view.review}
+          <div class="half">
+            <Review {document} {review} bind:commenting onwent={() => pages?.focus()} />
+          </div>
         {/if}
         {#if view.remarks}
           <div class="half"><Remarks {document} onwent={() => pages?.focus()} /></div>

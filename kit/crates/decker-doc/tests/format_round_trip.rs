@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 use decker_doc::format::{read, write};
 use decker_doc::{
     Align, Author, Block, BlockAttrs, BlockKind, Code, Column, Comment, CommentId, Crop, Document, Equation, Figure,
-    Heading, ListItem, Listing, Merge, Metadata, Note, Operation, Paragraph, Picture, Quote, Raw, Styled, Table,
+    Heading, ListItem, Listing, Merge, Message, Metadata, Operation, Paragraph, Picture, Quote, Raw, Styled, Table,
     Theorem,
 };
 use decker_text::markdown::{self, Names};
@@ -212,7 +212,8 @@ fn metadata() -> impl Strategy<Value = Metadata> {
 
 /// Comments, each with its own id.
 fn comments() -> impl Strategy<Value = Vec<Comment>> {
-    let note = || ("[a-z \"\n]{0,12}", words(), words()).prop_map(|(text, author, date)| Note { text, author, date });
+    let note =
+        || ("[a-z \"\n]{0,12}", words(), words()).prop_map(|(text, author, date)| Message { text, author, date });
     let comment = (note(), proptest::collection::vec(note(), 0..3), any::<bool>());
     proptest::collection::btree_map(1u64..50, comment, 0..3).prop_map(|comments| {
         let comment = |(id, (note, replies, resolved))| Comment { id: CommentId(id), note, replies, resolved };

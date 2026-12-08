@@ -210,6 +210,10 @@ Done:
 - Figures: a picture is chosen, copied into `figures/` in the folder of the document
   (never over another picture) and put in a figure; the panel of the figure sets what
   the picture shows, its width and its label.
+- Reviewing: tracking is switched on and off (`Command::SetTracking`); the panel
+  "Changes and comments" lists the tracked changes and the comments in the order of
+  the document (`decker_doc::review`), goes to each, accepts or rejects a change,
+  answers, resolves and deletes a comment. A comment is written on the selected text.
 - A menu bar with every command; shortcuts work wherever the keyboard is, except those
   a field has its own meaning for.
 - What a window is shown of the selection now carries the character style and the
@@ -226,6 +230,7 @@ Left in this stage:
 - Inspectors: code, theorems; cropping a picture, panels of a figure; the layout; the title block. They are
   written by hand for now; the design wants them generated from a description.
 - Inserting: notes, code, theorems. Completion of notations in a formula.
-- Tracked changes and comments in the window.
+- Reviewing: the changes of one author only, comments shown in the margin of the
+  page, changes of a whole block made by the window.
 - Start screen with recent documents, settings (author name).
 - Spell checking.

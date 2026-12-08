@@ -219,6 +219,8 @@ pub enum Command {
     SetMetadata(Box<Metadata>),
     /// [`Editor::set_layout`].
     SetLayout(Box<Layout>),
+    /// [`Editor::set_tracking`]: whether edits are recorded as tracked changes.
+    SetTracking(bool),
 }
 
 impl Command {
@@ -291,6 +293,7 @@ impl Editor<'_> {
             Command::SetResolved { id, resolved } => self.set_resolved(id, resolved),
             Command::SetMetadata(meta) => self.set_metadata(*meta),
             Command::SetLayout(layout) => self.set_layout(*layout),
+            Command::SetTracking(on) => self.set_tracking(on),
             // The commands of `run`. `unreachable!` stops the program with a message if
             // this line is ever run, which would be a bug: `run` handles them all.
             _ => unreachable!("run handles this command before run_more"),

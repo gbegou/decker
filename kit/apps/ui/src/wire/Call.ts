@@ -104,7 +104,11 @@ session: SessionId,
 /**
  * The whole source.
  */
-text: string, } } | { "type": "AddPicture", "value": { 
+text: string, } } | { "type": "Review", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, } } | { "type": "AddPicture", "value": { 
 /**
  * The session.
  */

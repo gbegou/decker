@@ -9,6 +9,7 @@
 
 import type { Backend } from "../backend/backend";
 import { CallFailed } from "../backend/backend";
+import type { Review } from "../wire/Review";
 import type { Block } from "../wire/Block";
 import type { BlockId } from "../wire/BlockId";
 import type { Call } from "../wire/Call";
@@ -145,6 +146,12 @@ export class OpenDocument {
   async block(id: BlockId): Promise<Block | null> {
     const reply = await this.backend.call({ type: "Block", value: { session: this.session, block: id } });
     return reply.type === "Block" ? reply.value : null;
+  }
+
+  /** The tracked changes and the comments of the document. */
+  async review(): Promise<Review | null> {
+    const reply = await this.backend.call({ type: "Review", value: { session: this.session } });
+    return reply.type === "Review" ? reply.value : null;
   }
 
   /**

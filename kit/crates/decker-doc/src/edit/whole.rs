@@ -18,6 +18,30 @@ impl Editor<'_> {
         self.commit("Change the title block", vec![Operation::SetMetadata { meta: Box::new(meta) }], None)
     }
 
+    /// Starts or stops recording edits as tracked changes.
+    ///
+    /// The setting is kept in the document (see [`Metadata::track_changes`]), so this is
+    /// a change of the document like another: it is undone, and saved.
+    ///
+    /// ```
+    /// use decker_doc::edit::{Editor, Stamp};
+    /// use decker_doc::Document;
+    ///
+    /// let mut document = Document::new();
+    /// Editor::new(&mut document, Stamp::default()).set_tracking(true)?;
+    /// assert!(document.meta.track_changes);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// None today; the `Result` is that of every command.
+    pub fn set_tracking(&mut self, on: bool) -> Result<Change, EditError> {
+        let meta = Metadata { track_changes: on, ..self.document.meta.clone() };
+        let name = if on { "Track changes" } else { "Stop tracking changes" };
+        self.commit(name, vec![Operation::SetMetadata { meta: Box::new(meta) }], None)
+    }
+
     /// Replaces the layout. To change one option, copy the layout of the document, change
     /// the option, and give the copy:
     ///

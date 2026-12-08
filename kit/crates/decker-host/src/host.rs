@@ -163,6 +163,9 @@ impl Host {
                     Err(error) => Reply::Failed(error.to_string()),
                 }),
             ),
+            Call::Review { session } => {
+                (session, Box::new(|open| Reply::Review(Box::new(decker_doc::review(open.document())))))
+            }
             Call::AddPicture { session, path } => (
                 session,
                 Box::new(move |open| match open.folder().take_in(Path::new(&path)) {

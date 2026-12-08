@@ -31,6 +31,7 @@ mod figure;
 pub mod format;
 mod meta;
 mod operation;
+mod review;
 mod table;
 mod table_edit;
 mod walk;
@@ -39,12 +40,13 @@ pub use block::{
     Block, BlockAttrs, BlockId, BlockKind, Code, Equation, Heading, ListItem, Listing, Paragraph, Part, Quote, Raw,
     Styled, Theorem,
 };
-pub use comment::{Comment, CommentId, Note};
+pub use comment::{Comment, CommentId, Message};
 pub use diagnostic::{Diagnostic, Place, Severity};
 pub use diff::diff;
 pub use document::{Document, Position};
 pub use figure::{Crop, Figure, Picture};
 pub use meta::{Author, Metadata};
 pub use operation::{Operation, OperationError, Transaction};
+pub use review::{review, PlacedComment, Review, TrackedChange};
 pub use table::{Align, Column, Merge, Table};
 pub use walk::{word_around, word_boundary, Stop};

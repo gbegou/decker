@@ -1,7 +1,7 @@
 //! The messages between a window and the sessions.
 
 use decker_doc::edit::Command;
-use decker_doc::{Block, BlockId, Metadata, Position};
+use decker_doc::{Block, BlockId, Metadata, Position, Review};
 use decker_layout::Layout;
 use decker_session::{Event, Input, Offer};
 use serde::{Deserialize, Serialize};
@@ -110,6 +110,12 @@ pub enum Call {
         /// The whole source.
         text: String,
     },
+    /// The tracked changes and the comments of the document, for the panel that lists
+    /// them. Answered by [`Reply::Review`].
+    Review {
+        /// The session.
+        session: SessionId,
+    },
     /// Make a picture part of the document: it is copied into the document's folder
     /// unless it is there already. Answered by [`Reply::Path`], the path to name in a
     /// figure.
@@ -170,6 +176,8 @@ pub enum Reply {
     Offers(Vec<Offer>),
     /// The document as source.
     Source(String),
+    /// The tracked changes and the comments. Boxed because it is large.
+    Review(Box<Review>),
     /// The path of a file, relative to the document's folder.
     Path(String),
 }

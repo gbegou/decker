@@ -38,7 +38,7 @@ use decker_text::markdown::{self, Names};
 use serde::{Deserialize, Serialize};
 
 use super::FormatError;
-use crate::comment::{Comment, CommentId, Note};
+use crate::comment::{Comment, CommentId, Message};
 use crate::document::Document;
 use crate::meta::{Author, Metadata};
 
@@ -191,7 +191,7 @@ fn author_entry(author: &Author) -> AuthorEntry {
 /// A comment as it is written.
 fn comment_entry(comment: &Comment) -> CommentEntry {
     let reply =
-        |note: &Note| ReplyEntry { text: note.text.clone(), author: note.author.clone(), date: note.date.clone() };
+        |note: &Message| ReplyEntry { text: note.text.clone(), author: note.author.clone(), date: note.date.clone() };
     CommentEntry {
         id: comment.id.0,
         text: comment.note.text.clone(),
@@ -230,10 +230,10 @@ pub(super) fn read(source: &str, names: &Names) -> Result<(Metadata, Layout, Vec
 
 /// A comment from what is written.
 fn comment(entry: CommentEntry) -> Comment {
-    let reply = |entry: ReplyEntry| Note { text: entry.text, author: entry.author, date: entry.date };
+    let reply = |entry: ReplyEntry| Message { text: entry.text, author: entry.author, date: entry.date };
     Comment {
         id: CommentId(entry.id),
-        note: Note { text: entry.text, author: entry.author, date: entry.date },
+        note: Message { text: entry.text, author: entry.author, date: entry.date },
         replies: entry.replies.into_iter().map(reply).collect(),
         resolved: entry.resolved,
     }

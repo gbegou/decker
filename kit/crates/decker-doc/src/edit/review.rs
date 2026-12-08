@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::block::{Block, BlockId};
-use crate::comment::{Comment, CommentId, Note};
+use crate::comment::{Comment, CommentId, Message};
 use crate::operation::Operation;
 
 use super::typing::replace_text;
@@ -151,8 +151,8 @@ impl Editor<'_> {
     }
 
     /// Words signed by who is editing.
-    fn note(&self, words: &str) -> Note {
-        Note { text: words.to_string(), author: self.stamp.author.clone(), date: self.stamp.date.clone() }
+    fn note(&self, words: &str) -> Message {
+        Message { text: words.to_string(), author: self.stamp.author.clone(), date: self.stamp.date.clone() }
     }
 }
 

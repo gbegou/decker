@@ -6,6 +6,7 @@
 
 import { Registry } from "$ui/commands/registry";
 import type { OpenDocument } from "$ui/document/open.svelte";
+import { passageOf } from "$ui/document/review";
 import { cellOf, emptyTable, tableCommand, type TableAction } from "$ui/document/tables";
 import type { CharStyle } from "$ui/wire/CharStyle";
 import type { StyleChange } from "$ui/wire/StyleChange";
@@ -23,6 +24,14 @@ export interface Window {
   insertFormula: () => void;
   /** Adds an equation and opens its panel. */
   insertEquation: () => void;
+  /** Whether the list of tracked changes and comments shows. */
+  review: boolean;
+  /** Whether the document records edits as tracked changes. */
+  tracking: boolean;
+  /** How many tracked changes the document has. */
+  changes: number;
+  /** Opens the field of a new comment on the selected text. */
+  comment: () => void;
   /** Asks for a picture and adds a figure with it. */
   insertFigure: () => void;
   /** Whether the command palette is open. */
@@ -108,6 +117,29 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     inTable("columnRight"),
     inTable("removeRow"),
     inTable("removeColumn"),
+    {
+      id: "trackChanges",
+      shortcut: "Mod+Shift+T",
+      run: () => document.run({ type: "SetTracking", value: !window.tracking }),
+      active: () => window.tracking,
+    },
+    {
+      id: "acceptAll",
+      run: () => document.run({ type: "Decide", value: { scope: { type: "All" }, decision: "Accept" } }),
+      enabled: () => window.changes > 0,
+    },
+    {
+      id: "rejectAll",
+      run: () => document.run({ type: "Decide", value: { scope: { type: "All" }, decision: "Reject" } }),
+      enabled: () => window.changes > 0,
+    },
+    {
+      id: "addComment",
+      shortcut: "Mod+Alt+M",
+      run: window.comment,
+      enabled: () => passageOf(document.shown?.selection) !== null,
+    },
+    { id: "toggleReview", run: () => (window.review = !window.review), active: () => window.review },
     { id: "zoomIn", shortcut: "Mod+=", run: () => (window.zoom = zoomStep(window.zoom, 1)), everywhere: true },
     { id: "zoomOut", shortcut: "Mod+-", run: () => (window.zoom = zoomStep(window.zoom, -1)), everywhere: true },
     { id: "zoomReset", shortcut: "Mod+0", run: () => (window.zoom = 1), everywhere: true },

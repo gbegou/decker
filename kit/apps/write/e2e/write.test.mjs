@@ -172,7 +172,7 @@ test("the paragraph style follows the caret and changes the block", async () => 
 
 test("the document is edited as source, and the pages and the source follow each other", async () => {
   const { page, file } = await rig.open(TEXT);
-  await page.getByRole("menuitem", { name: "View" }).click();
+  await page.getByRole("menuitem", { name: "View", exact: true }).click();
   await page.getByRole("menuitem", { name: "Source" }).click();
   const source = page.getByLabel("Source of the document");
   await until(async () => (await source.innerText()).includes("## Method"), "the source to show");
@@ -282,10 +282,13 @@ test("an at sign offers the labels and the works, and the chosen one is put in t
   await page.close();
 });
 
-/** Picks a command in a menu of the menu bar. */
+/**
+ * Picks a command in a menu of the menu bar. The command is named by its id (see
+ * src/commands.ts): what an item reads also holds its shortcut.
+ */
 async function menu(page, title, command) {
   await page.getByRole("menuitem", { name: title, exact: true }).click();
-  await page.getByRole("menu", { name: title }).getByRole("menuitem", { name: command, exact: true }).click();
+  await page.locator(`[data-menu-command=${command}]`).click();
 }
 
 test("a table is added, filled with the keyboard, and given a column", async () => {
@@ -305,8 +308,8 @@ test("a table is added, filled with the keyboard, and given a column", async () 
   }
   await page.keyboard.type("m");
   await caretAtRest(page);
-  await menu(page, "Table", "Column to the right");
-  await menu(page, "Table", "Remove the row");
+  await menu(page, "Table", "columnRight");
+  await menu(page, "Table", "removeRow");
   await save(page);
   const text = await readFile(file, "utf8");
   // Three columns were filled and a fourth added; the second row (depth) is gone.
@@ -324,7 +327,7 @@ test("a picture from elsewhere becomes a figure of the document", async () => {
   await atEndOfMethod(page);
   // In a browser the path is asked with a prompt: the test answers it.
   page.once("dialog", (dialog) => dialog.accept(picture));
-  await menu(page, "Insert", "Figure…");
+  await menu(page, "Insert", "insertFigure");
 
   // The panel of the figure shows; what the picture shows is written there.
   const panel = page.getByRole("region", { name: "Properties" });
@@ -337,6 +340,54 @@ test("a picture from elsewhere becomes a figure of the document", async () => {
   assert.match(text, /!\[\]\(figures\/tank\.svg\)\{#fig:tank width="50%"\}/);
   // The picture was copied into the folder of the document.
   assert.match(await readFile(join(folder, "figures", "tank.svg"), "utf8"), /<svg/);
+  await page.close();
+});
+
+test("typing is tracked, listed, and taken back by rejecting it", async () => {
+  const { page, file } = await rig.open(TEXT);
+  await atEndOfMethod(page);
+  await menu(page, "Review", "trackChanges");
+  await page.keyboard.type(" added");
+  await menu(page, "View", "toggleReview");
+  const change = page.getByRole("article", { name: "Tracked change" });
+  await change.getByText("added").waitFor();
+  await save(page);
+  // The file keeps the change as a change: who made it is written with it.
+  const tracked = await readFile(file, "utf8");
+  assert.match(tracked, /track_changes = true/);
+  assert.match(tracked, /added/);
+
+  await change.getByRole("button", { name: "Reject" }).click();
+  await page.getByText("No tracked change and no comment.").waitFor();
+  await save(page);
+  assert.doesNotMatch(await readFile(file, "utf8"), /added/);
+  await page.close();
+});
+
+test("a comment is written on selected words, answered, and saved", async () => {
+  const { page, file } = await rig.open(TEXT);
+  await atEndOfMethod(page);
+  // Nothing is selected yet: there is nothing to comment on.
+  await page.getByRole("menuitem", { name: "Review", exact: true }).click();
+  assert.equal(await page.locator("[data-menu-command=addComment]").isDisabled(), true);
+  await page.getByRole("menuitem", { name: "Review", exact: true }).click();
+
+  await page.keyboard.press("Shift+Control+ArrowLeft");
+  await menu(page, "Review", "addComment");
+  await page.getByRole("textbox", { name: "Comment on the selected text" }).fill("Which method?");
+  await page.keyboard.press("Enter");
+  const comment = page.getByRole("article", { name: "Comment" });
+  await comment.getByText("“Method”").waitFor();
+  await comment.getByRole("textbox", { name: "Reply" }).fill("The usual one.");
+  await comment.getByRole("textbox", { name: "Reply" }).press("Enter");
+  await comment.getByText("The usual one.").waitFor();
+  await save(page);
+  const text = await readFile(file, "utf8");
+  assert.match(text, /Which method\?/);
+  assert.match(text, /The usual one\./);
+
+  await comment.getByRole("button", { name: "Delete" }).click();
+  await page.getByText("No tracked change and no comment.").waitFor();
   await page.close();
 });
 

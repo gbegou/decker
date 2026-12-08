@@ -4,6 +4,7 @@ import type { Layout } from "./Layout";
 import type { Metadata } from "./Metadata";
 import type { Offer } from "./Offer";
 import type { OutlineEntry } from "./OutlineEntry";
+import type { Review } from "./Review";
 import type { SessionId } from "./SessionId";
 
 /**
@@ -26,4 +27,4 @@ meta: Metadata,
 /**
  * The layout.
  */
-layout: Layout, } } | { "type": "Offers", "value": Array<Offer> } | { "type": "Source", "value": string } | { "type": "Path", "value": string };
+layout: Layout, } } | { "type": "Offers", "value": Array<Offer> } | { "type": "Source", "value": string } | { "type": "Review", "value": Review } | { "type": "Path", "value": string };

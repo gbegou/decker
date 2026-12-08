@@ -3,7 +3,7 @@
 #![allow(missing_docs, clippy::missing_docs_in_private_items)]
 
 use decker_doc::{Block, BlockAttrs, BlockId, BlockKind, Comment, CommentId, Document, Heading, Metadata};
-use decker_doc::{Note, Operation, OperationError, Paragraph, Part, Table, Transaction};
+use decker_doc::{Message, Operation, OperationError, Paragraph, Part, Table, Transaction};
 use decker_text::Text;
 use proptest::prelude::*;
 
@@ -31,7 +31,12 @@ fn bodies(document: &Document) -> Vec<String> {
 
 /// A comment with some words.
 fn comment(id: u64, text: &str) -> Comment {
-    Comment { id: CommentId(id), note: Note { text: text.into(), ..Note::default() }, replies: vec![], resolved: false }
+    Comment {
+        id: CommentId(id),
+        note: Message { text: text.into(), ..Message::default() },
+        replies: vec![],
+        resolved: false,
+    }
 }
 
 #[test]

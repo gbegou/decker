@@ -18,16 +18,16 @@ pub struct Comment {
     /// Its identity.
     pub id: CommentId,
     /// What it says.
-    pub note: Note,
+    pub note: Message,
     /// The replies, oldest first.
-    pub replies: Vec<Note>,
+    pub replies: Vec<Message>,
     /// Whether it is dealt with: such comments are shown apart.
     pub resolved: bool,
 }
 
 /// What someone wrote: a comment or a reply.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
-pub struct Note {
+pub struct Message {
     /// The words.
     pub text: String,
     /// Who wrote them; empty when not known.

@@ -9,7 +9,7 @@ use super::{read, write};
 use crate::block::{
     BlockAttrs, BlockKind, Code, Equation, Heading, ListItem, Listing, Paragraph, Quote, Raw, Styled, Theorem,
 };
-use crate::comment::{Comment, CommentId, Note};
+use crate::comment::{Comment, CommentId, Message};
 use crate::document::Document;
 use crate::figure::{Crop, Figure, Picture};
 use crate::meta::Author;
@@ -302,8 +302,8 @@ fn the_header_holds_the_title_block_and_the_comments() {
     document.meta.authors =
         vec![Author { name: "Ana Le Gall".into(), affiliations: vec![0], corresponding: true, ..Author::default() }];
     document.meta.track_changes = true;
-    let reply = Note { text: "Yes.".into(), author: "Ana".into(), date: String::new() };
-    let note = Note { text: "Is this \"right\"?".into(), author: "Ben".into(), date: "2026-12-07T14:30:00Z".into() };
+    let reply = Message { text: "Yes.".into(), author: "Ana".into(), date: String::new() };
+    let note = Message { text: "Is this \"right\"?".into(), author: "Ben".into(), date: "2026-12-07T14:30:00Z".into() };
     let comment = Comment { id: CommentId(3), note, replies: vec![reply], resolved: false };
     document.apply(Operation::PutComment { comment }).expect("a comment can always be put");
     let expected = "\
