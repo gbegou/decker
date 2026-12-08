@@ -1,0 +1,226 @@
+//! The copy of a document that pandoc reads as it is: TeX math, tracked changes accepted,
+//! no comments, acronyms as words, no index marks.
+
+use std::collections::BTreeSet;
+
+use decker_doc::{Block, BlockAttrs, BlockKind, Diagnostic, Document, Equation, Listing, Paragraph, Place};
+use decker_science::notations::NotationSet;
+use decker_text::{Acronym, AcronymForm, Change, CharStyle, Inline, InlineKind, Math, Note, Run, Text};
+
+/// The extensions of the pictures pandoc can put in what it writes. A decker drawing or
+/// a Typst source is not one of them.
+const PICTURES: [&str; 11] = ["png", "jpg", "jpeg", "gif", "svg", "pdf", "eps", "webp", "tif", "tiff", "bmp"];
+
+/// What is gathered while the copy is made.
+pub(super) struct Preparer<'a> {
+    /// The notations of the document, if it has some.
+    notations: Option<&'a NotationSet>,
+    /// The language of the document, for the forms of its acronyms.
+    language: &'a str,
+    /// The LaTeX packages the formulas need beyond those pandoc always loads, for the
+    /// header when the Markdown is turned into LaTeX.
+    pub packages: BTreeSet<&'static str>,
+    /// Whether the document prints its table of contents somewhere.
+    pub contents: bool,
+    /// What could not be written as it is.
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+impl<'a> Preparer<'a> {
+    /// A preparer for a document in `language`, with its notations.
+    pub fn new(notations: Option<&'a NotationSet>, language: &'a str) -> Preparer<'a> {
+        Preparer { notations, language, packages: BTreeSet::new(), contents: false, diagnostics: Vec::new() }
+    }
+
+    /// The copy of the blocks of `document`, in a document of its own that has no title
+    /// block, no layout and no comments.
+    ///
+    /// A block a tracked change removed is left out, and with it the blocks that belong
+    /// to it (the paragraphs of a removed theorem).
+    pub fn document(&mut self, document: &Document) -> Document {
+        let mut copy = Document::new();
+        // Whether the blocks that continue the one before are left out with it.
+        let mut dropping = false;
+        for block in document.blocks() {
+            if block.attrs.continues && dropping {
+                continue;
+            }
+            let removed = block.attrs.revision.as_ref().is_some_and(|revision| revision.change == Change::Deleted);
+            dropping = removed && !block.attrs.continues && block.kind.holds_blocks();
+            if removed {
+                continue;
+            }
+            let (attrs, kind) = self.block(block);
+            // `usize::MAX` puts the block at the end.
+            copy.insert(usize::MAX, attrs, kind);
+        }
+        copy
+    }
+
+    /// The copy of one block. Only its label and whether it continues the block before
+    /// are kept of its attributes: the others are layout, or a tracked change.
+    fn block(&mut self, block: &Block) -> (BlockAttrs, BlockKind) {
+        let attrs =
+            BlockAttrs { label: block.attrs.label.clone(), continues: block.attrs.continues, ..BlockAttrs::default() };
+        let place = Place::Block(block.id);
+        if let BlockKind::Equation(equation) = &block.kind {
+            return self.equation(attrs, equation, &place);
+        }
+        self.check(&block.kind, &place);
+        let mut kind = block.kind.clone();
+        for part in kind.parts() {
+            if let Some(text) = kind.text_mut(&part) {
+                // `std::mem::take` moves the text out and leaves an empty one in its place,
+                // so that it can be given away and its copy put back.
+                *text = self.text(std::mem::take(text), &place);
+            }
+        }
+        (attrs, kind)
+    }
+
+    /// Notes what pandoc cannot be told of a block, which is written all the same.
+    fn check(&mut self, kind: &BlockKind, place: &Place) {
+        match kind {
+            BlockKind::Figure(figure) => {
+                for picture in &figure.pictures {
+                    let extension = picture.source.rsplit_once('.').map(|(_, after)| after.to_lowercase());
+                    if !extension.is_some_and(|extension| PICTURES.contains(&extension.as_str())) {
+                        let message = format!("The picture {} is not an image pandoc can show.", picture.source);
+                        let hint = "Export it as PNG or SVG and put that file in the figure.";
+                        self.warn("pandoc.picture", place, message, hint);
+                    }
+                }
+            }
+            BlockKind::Table(table) if !table.merges.is_empty() => {
+                let message = "Pandoc's tables cannot merge cells: the merged cells are written apart.";
+                self.warn("pandoc.merged-cells", place, message.to_string(), "");
+            }
+            BlockKind::Listing(Listing::Contents) => self.contents = true,
+            _ => {}
+        }
+    }
+
+    /// A text as pandoc reads it: tracked changes accepted, comments and index marks
+    /// dropped, formulas in TeX, acronyms as words. Notes are prepared in the same way.
+    pub fn text(&mut self, text: Text, place: &Place) -> Text {
+        let mut inlines = Vec::new();
+        for inline in text.into_inlines() {
+            if inline.revision.as_ref().is_some_and(|revision| revision.change == Change::Deleted) {
+                continue;
+            }
+            let kind = match inline.kind {
+                InlineKind::Math(math) => self.inline_math(&math.source, place),
+                InlineKind::Note(note) => InlineKind::Note(Note { content: self.text(note.content, place) }),
+                InlineKind::IndexMark(_) => continue,
+                InlineKind::Acronym(acronym) => self.acronym(&acronym, place),
+                // Anything else is written by pandoc as decker writes it.
+                other => other,
+            };
+            // `Inline::new` gives the element no tracked change and no comment.
+            inlines.push(Inline::new(kind));
+        }
+        Text::from_inlines(inlines)
+    }
+
+    /// A formula in a line, in TeX; its Typst source in a code span when it cannot be
+    /// converted.
+    fn inline_math(&mut self, source: &str, place: &Place) -> InlineKind {
+        match self.formula(source) {
+            Ok(converted) => InlineKind::Math(Math { source: converted.latex }),
+            Err(why) => {
+                self.unconverted(place, &why);
+                InlineKind::Run(Run { text: source.replace('\n', " "), style: code() })
+            }
+        }
+    }
+
+    /// A displayed formula, in TeX; its Typst source in a code span, in a paragraph,
+    /// when it cannot be converted.
+    fn equation(&mut self, attrs: BlockAttrs, equation: &Equation, place: &Place) -> (BlockAttrs, BlockKind) {
+        let converted = match self.formula(&equation.source) {
+            Ok(converted) => converted,
+            Err(why) => {
+                self.unconverted(place, &why);
+                let text = Text::styled(&equation.source.replace('\n', " "), code());
+                // A paragraph has no label to give: what referred to the formula will say
+                // so in pandoc-crossref's way.
+                let attrs = BlockAttrs { label: None, ..attrs };
+                return (attrs, BlockKind::Paragraph(Paragraph { text }));
+            }
+        };
+        // Several lines go in an environment of their own inside `$$`: `aligned` when
+        // they are aligned at a point, `gathered` when only one under the other.
+        let inside = match (converted.aligned, converted.multiline) {
+            (true, _) => Some("aligned"),
+            (false, true) => Some("gathered"),
+            (false, false) => None,
+        };
+        let source = match inside {
+            Some(environment) => format!("\\begin{{{environment}}}\n{}\n\\end{{{environment}}}", converted.latex),
+            None => converted.latex,
+        };
+        (attrs, BlockKind::Equation(Equation { source, numbered: equation.numbered }))
+    }
+
+    /// Converts a formula from Typst to TeX math, the names of the notations becoming
+    /// the commands the file defines at its top. Notes the packages it needs.
+    ///
+    /// # Errors
+    ///
+    /// A sentence saying what TeX cannot be told, or which name is unknown.
+    fn formula(&mut self, source: &str) -> Result<crate::math::latex::Converted, String> {
+        // How many arguments a notation takes; `None` for a name that is not a notation.
+        // This is a closure: a function written in place, which can use `self`.
+        let arguments = |name: &str| {
+            let found = self.notations?.notations.iter().find(|notation| notation.name == name)?;
+            Some(usize::from(found.arguments))
+        };
+        let converted = crate::math::latex::convert(source, &arguments).map_err(|error| error.to_string())?;
+        // Pandoc's LaTeX template loads these two itself.
+        let extra = converted.packages.iter().filter(|package| !matches!(**package, "amsmath" | "amssymb"));
+        self.packages.extend(extra);
+        Ok(converted)
+    }
+
+    /// Reports a formula that could not be converted.
+    fn unconverted(&mut self, place: &Place, why: &str) {
+        let message = format!("A formula could not be written as TeX math: {why}");
+        let hint = "Its Typst source is in the exported file, in a code span, to be rewritten by hand.";
+        self.warn("pandoc.formula", place, message, hint);
+    }
+
+    /// An acronym as words: its short form, its long form when the text asks for it, or
+    /// its key when the notations do not have it.
+    fn acronym(&mut self, acronym: &Acronym, place: &Place) -> InlineKind {
+        let found = self.notations.and_then(|set| {
+            let known = set.acronyms.iter().find(|known| known.name == acronym.key)?;
+            let default = set.default_language();
+            // The Typst spelling of a form is its plain words.
+            let short = known.short.resolve(self.language, default).map(|form| form.typst.clone());
+            let long = known.long.resolve(self.language, default).map(|form| form.typst.clone());
+            short.map(|short| (short, long))
+        });
+        let text = match (found, acronym.form) {
+            (None, _) => {
+                let message = format!("The acronym {} is not in the notations: its key was written.", acronym.key);
+                self.warn("pandoc.acronym", place, message, "");
+                acronym.key.clone()
+            }
+            (Some((_, Some(long))), AcronymForm::Long) => long,
+            (Some((short, _)), AcronymForm::Plural) => format!("{short}s"),
+            (Some((short, _)), _) => short,
+        };
+        InlineKind::Run(Run { text, style: CharStyle::default() })
+    }
+
+    /// Adds a warning, with its hint when there is one.
+    fn warn(&mut self, code: &'static str, place: &Place, message: String, hint: &str) {
+        let diagnostic = Diagnostic::warning(code, place.clone(), message);
+        self.diagnostics.push(if hint.is_empty() { diagnostic } else { diagnostic.with_hint(hint) });
+    }
+}
+
+/// The style of a code span.
+fn code() -> CharStyle {
+    CharStyle { code: true, ..CharStyle::default() }
+}

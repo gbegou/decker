@@ -31,7 +31,7 @@ mod preamble;
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use decker_doc::{BlockKind, Diagnostic, Document};
+use decker_doc::{Diagnostic, Document};
 use decker_layout::{resolve, ResolvedLayout};
 use decker_science::notations::{LatexTarget, NotationSet};
 
@@ -139,7 +139,7 @@ pub fn export(
             )),
         }
     }
-    for name in companions(document) {
+    for name in crate::files::companions(document) {
         match std::fs::read(from.join(&name)) {
             Ok(content) => {
                 crate::files::write(to, &name, &content)?;
@@ -153,21 +153,6 @@ pub fn export(
         }
     }
     Ok((written, files))
-}
-
-/// The files a document names: its bibliographies and its pictures, each once.
-fn companions(document: &Document) -> Vec<String> {
-    let mut names: Vec<String> = document.meta.bibliography.clone();
-    for block in document.blocks() {
-        if let BlockKind::Figure(figure) = &block.kind {
-            names.extend(figure.pictures.iter().map(|picture| picture.source.clone()));
-        }
-    }
-    let mut seen = BTreeSet::new();
-    // `retain` keeps the elements the function says yes to; `insert` says whether the
-    // name is new to the set.
-    names.retain(|name| !name.is_empty() && seen.insert(name.clone()));
-    names
 }
 
 /// A text with the characters LaTeX reads as commands written so that they print.

@@ -1,0 +1,180 @@
+//! A document as pandoc Markdown: one `.md` file that `pandoc` turns into Word, HTML,
+//! EPUB and the rest.
+//!
+//! ```text
+//! exported/
+//!   paper.md         the document
+//!   references.bib   the bibliography, and every picture, at the paths the
+//!   figures/…        document names them by
+//! ```
+//!
+//! and then, for instance:
+//!
+//! ```text
+//! pandoc --filter pandoc-crossref --citeproc paper.md -o paper.docx
+//! ```
+//!
+//! decker's own file, `document.md`, is already pandoc's dialect with the conventions of
+//! pandoc-crossref (`@fig:tank`, `{#eq:one}`, `[@knuth1984, p. 3]`). So the export does
+//! not write the blocks itself: it makes a copy of the document that pandoc can read
+//! as it is, and gives that copy to [`decker_doc::format::write`]. The copy differs from
+//! the document in this:
+//!
+//! - its formulas are TeX math, not Typst math (`crate::math::latex` converts them);
+//!   one that cannot be converted keeps its Typst source in a code span, and is reported;
+//! - its tracked changes are accepted, and its comments are dropped;
+//! - an acronym (`@dns`) is the words of its short form (its long form where the text
+//!   asks for it), from the notations, or its key without them;
+//! - index marks are dropped: pandoc makes no index;
+//! - it has no header and no layout: pandoc gets the title block from the YAML header
+//!   this module writes (`header.rs`), and a layout is decker's.
+//!
+//! The notations become TeX commands (`\newcommand{\velocity}{…}`) written at the very
+//! top of the file, before the YAML header: pandoc reads such definitions and expands
+//! them in every formula that follows, whatever the output, and leaves them out of what
+//! it writes. They come first so that the formulas of the title and of the abstract are
+//! expanded too.
+//!
+//! The modules are read in this order: `prepare` (the copy), `header` (the YAML), and
+//! this file, which puts them together.
+
+mod header;
+mod prepare;
+
+use std::path::Path;
+
+use decker_doc::{Diagnostic, Document, Place};
+use decker_science::notations::{LatexTarget, NotationSet};
+
+use crate::ConvertError;
+use prepare::Preparer;
+
+/// A document written as pandoc Markdown.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Written {
+    /// The Markdown: a whole file, with its YAML header.
+    pub markdown: String,
+    /// What could not be written as the document has it, and what was done instead.
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+/// Writes a document as pandoc Markdown.
+///
+/// ```
+/// use std::collections::BTreeSet;
+///
+/// let source = "+++\ntitle = \"Waves\"\n+++\n\nDeep $alpha$ water.\n";
+/// let document = decker_doc::format::read(source, &BTreeSet::new())?;
+/// let written = decker_convert::pandoc::write(&document, None);
+/// assert!(written.markdown.starts_with("---\ntitle: \"Waves\"\n"));
+/// assert!(written.markdown.contains("Deep $\\alpha$ water."));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+pub fn write(document: &Document, notations: Option<&NotationSet>) -> Written {
+    let mut preparer = Preparer::new(notations, &document.meta.language);
+    let copy = preparer.document(document);
+    let title = preparer.text(document.meta.title.clone(), &Place::Document);
+    let summary = preparer.text(document.meta.summary.clone(), &Place::Document);
+    let mut markdown = definitions(document, notations, &mut preparer.diagnostics);
+    let header = header::Header {
+        meta: &document.meta,
+        title: &title,
+        summary: &summary,
+        packages: &preparer.packages,
+        contents: preparer.contents,
+    };
+    markdown.push_str(&header.write());
+    // The copy has no title block and no layout, so the writer gives its blocks alone.
+    match decker_doc::format::write(&copy) {
+        Ok(body) if !body.is_empty() => {
+            if !markdown.is_empty() {
+                markdown.push('\n');
+            }
+            markdown.push_str(&body);
+        }
+        Ok(_) => {}
+        Err(error) => preparer.diagnostics.push(Diagnostic::error(
+            "pandoc.body",
+            Place::Document,
+            format!("The text of the document could not be written: {error}."),
+        )),
+    }
+    Written { markdown, diagnostics: preparer.diagnostics }
+}
+
+/// Writes `document` as pandoc Markdown in the file `to` (`exported/paper.md`), and
+/// copies its bibliography and its pictures from `from`, the folder of the document, to
+/// the folder of `to`. Gives what [`write()`] gives, and the names of the files written,
+/// relative to that folder, the Markdown one first.
+///
+/// # Errors
+///
+/// [`ConvertError::Io`] when a file cannot be written; [`ConvertError::Outside`] when
+/// `to` names no file. A picture or a bibliography that is not there is not an error:
+/// it is a diagnostic, and the rest is exported.
+pub fn export(
+    document: &Document,
+    notations: Option<&NotationSet>,
+    from: &Path,
+    to: &Path,
+) -> Result<(Written, Vec<String>), ConvertError> {
+    // `to` is a file: the companions go in its folder. `Path::new("")` is the current
+    // folder, for a `to` given without one.
+    let folder = to.parent().unwrap_or(Path::new(""));
+    let Some(name) = to.file_name().and_then(|name| name.to_str()) else {
+        return Err(ConvertError::Outside(to.display().to_string()));
+    };
+    let mut written = write(document, notations);
+    crate::files::write(folder, name, written.markdown.as_bytes())?;
+    let mut files = vec![name.to_string()];
+    for companion in crate::files::companions(document) {
+        match std::fs::read(from.join(&companion)) {
+            Ok(content) => {
+                crate::files::write(folder, &companion, &content)?;
+                files.push(companion);
+            }
+            Err(_) => written.diagnostics.push(Diagnostic::warning(
+                "pandoc.missing-file",
+                Place::File { name: companion.clone(), line: None },
+                format!("The file {companion} is not in the document's folder: it was not copied."),
+            )),
+        }
+    }
+    Ok((written, files))
+}
+
+/// The notations as TeX commands, one per line, then an empty line; empty without
+/// notations.
+///
+/// They are the definitions of the file `NotationSet::to_latex` writes for LaTeX: the
+/// lines after its comment `% Styles and notations`, up to the next empty line. The rest
+/// of that file (the lists of notations, the acronyms) is for LaTeX packages pandoc does
+/// not have.
+fn definitions(document: &Document, notations: Option<&NotationSet>, diagnostics: &mut Vec<Diagnostic>) -> String {
+    let Some(set) = notations else {
+        return String::new();
+    };
+    let latex = match set.to_latex(&document.meta.language, LatexTarget::NomenclAcro, "") {
+        Ok(latex) => latex,
+        Err(error) => {
+            let message = format!("The notations could not be written as TeX commands: {error}.");
+            diagnostics.push(Diagnostic::error("pandoc.notations", Place::Document, message));
+            return String::new();
+        }
+    };
+    let lines: Vec<&str> = latex
+        .lines()
+        // `skip_while` drops lines until the first one the test says no to; `skip(1)`
+        // then drops the comment itself.
+        .skip_while(|line| line.trim() != "% Styles and notations")
+        .skip(1)
+        .take_while(|line| !line.trim().is_empty())
+        .collect();
+    if lines.is_empty() {
+        return String::new();
+    }
+    format!("{}\n\n", lines.join("\n"))
+}
+
+#[cfg(test)]
+mod tests;

@@ -9,6 +9,7 @@
 //! |--------|------|
 //! | [`typst_project`] | writes a document as a Typst project that Typst alone can typeset |
 //! | [`latex`] | writes a document as LaTeX, with its bibliography and its pictures |
+//! | [`pandoc`] | writes a document as pandoc Markdown, with its bibliography and its pictures |
 //! | [`math`] | writes a formula as LaTeX or as Word's math |
 //!
 //! *The other formats are being written: stage 7 of the rebuild (see
@@ -17,6 +18,7 @@
 mod files;
 pub mod latex;
 pub mod math;
+pub mod pandoc;
 pub mod typst_project;
 
 /// Why a conversion could not be done.
