@@ -63,6 +63,27 @@ impl History {
         }
     }
 
+    /// How many steps can be undone: a mark to give to [`History::join_since`].
+    pub fn depth(&self) -> usize {
+        self.undo.len()
+    }
+
+    /// Makes one step, called `name`, of all the steps recorded since the history had
+    /// `depth` steps: something the person did in one gesture (a paste) that took
+    /// several commands is undone in one go.
+    pub fn join_since(&mut self, depth: usize, name: &str) {
+        if self.undo.len() <= depth {
+            return;
+        }
+        // `split_off` takes the steps from `depth` on out of the list.
+        let later = self.undo.split_off(depth);
+        // The caret goes back to where it was before the first of them.
+        let caret = later.first().and_then(|step| step.caret.clone());
+        // To undo them all, the last one is undone first.
+        let operations = later.into_iter().rev().flat_map(|step| step.transaction.operations).collect();
+        self.undo.push(Step { transaction: Transaction { name: name.to_string(), operations }, caret });
+    }
+
     /// The name of the command undoing would undo, for the Edit menu ("Undo Typing");
     /// `None` when there is nothing to undo.
     pub fn undo_name(&self) -> Option<&str> {

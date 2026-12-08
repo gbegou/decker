@@ -7,6 +7,7 @@ import type { Push } from "$ui/wire/Push";
 import type { Reply } from "$ui/wire/Reply";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { open, save } from "@tauri-apps/plugin-dialog";
 
 export class TauriBackend implements Backend {
@@ -30,6 +31,15 @@ export class TauriBackend implements Backend {
   async chooseDocument(): Promise<string | null> {
     // A document is a folder with a `document.md` in it: the person picks that file.
     return open({ multiple: false, filters: [{ name: "decker document", extensions: ["md"] }] });
+  }
+
+  copy(text: string): Promise<void> {
+    return writeText(text);
+  }
+
+  pasted(): Promise<string> {
+    // The plugin refuses when the clipboard holds no text (a picture): nothing to paste.
+    return readText().catch(() => "");
   }
 
   async chooseNewDocument(): Promise<string | null> {

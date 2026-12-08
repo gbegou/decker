@@ -76,6 +76,14 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     run: () => document.input({ type: "Style", value: change(!(style() ? is(style()!) : false)) }),
   });
 
+  /** Whether something is selected: text, or a whole block. */
+  const selected = (): boolean => {
+    const selection = document.shown?.selection;
+    if (selection?.type === "Block") return true;
+    if (selection?.type !== "Text") return false;
+    return JSON.stringify(selection.value.anchor) !== JSON.stringify(selection.value.focus);
+  };
+
   /** A command of the Table menu: it needs the caret in a cell. */
   const inTable = (id: TableAction) => ({
     id,
@@ -110,6 +118,10 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       run: () => document.input({ type: "Redo" }),
       enabled: () => document.redoName !== null,
     },
+    { id: "cut", shortcut: "Mod+X", run: () => void document.cut(), enabled: selected },
+    { id: "copy", shortcut: "Mod+C", run: () => void document.copy(), enabled: selected },
+    { id: "paste", shortcut: "Mod+V", run: () => void document.paste() },
+    { id: "pasteSource", shortcut: "Mod+Shift+V", run: () => void document.paste(true) },
     { id: "selectAll", shortcut: "Mod+A", run: () => document.input({ type: "SelectAll" }) },
     toggle("bold", (s) => s.bold, (on) => ({ type: "Bold", value: on }), "Mod+B"),
     toggle("italic", (s) => s.italic, (on) => ({ type: "Italic", value: on }), "Mod+I"),

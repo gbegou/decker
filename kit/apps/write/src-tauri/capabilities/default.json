@@ -1,7 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the window of decker Write may ask of Tauri: its own commands, events, and the file dialogs",
+  "description": "What the window of decker Write may ask of Tauri: its own commands, events, the file dialogs, and the clipboard as text",
   "windows": ["main"],
-  "permissions": ["core:default", "core:event:default", "dialog:default"]
+  "permissions": ["core:default", "core:event:default", "dialog:default",
+    "clipboard-manager:allow-read-text",
+    "clipboard-manager:allow-write-text"
+  ]
 }

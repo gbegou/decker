@@ -130,6 +130,12 @@ pub enum Call {
         /// The whole source.
         text: String,
     },
+    /// The selection as source, to put on the clipboard. Answered by
+    /// [`Reply::Copied`].
+    Copy {
+        /// The session.
+        session: SessionId,
+    },
     /// The tracked changes and the comments of the document, for the panel that lists
     /// them. Answered by [`Reply::Review`].
     Review {
@@ -196,6 +202,8 @@ pub enum Reply {
     Offers(Vec<Offer>),
     /// The document as source.
     Source(String),
+    /// The selection as source; `None` when nothing is selected.
+    Copied(Option<String>),
     /// The tracked changes and the comments. Boxed because it is large.
     Review(Box<Review>),
     /// The layouts a document can start from, the usual one first.

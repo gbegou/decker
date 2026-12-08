@@ -61,7 +61,9 @@ export async function start() {
       await writeFile(file, text);
       // The other files of the document: a bibliography, notations.
       for (const [name, content] of Object.entries(others)) await writeFile(join(folder, name), content);
-      const page = await browser.newPage({ viewport: { width: 1300, height: 900 } });
+      // The page may read and write the clipboard, as the app may: copy and paste.
+      const permissions = ["clipboard-read", "clipboard-write"];
+      const page = await browser.newPage({ viewport: { width: 1300, height: 900 }, permissions });
       // An error in the page fails the test that caused it.
       page.on("pageerror", (error) => {
         throw error;

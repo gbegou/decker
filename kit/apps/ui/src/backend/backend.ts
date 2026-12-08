@@ -37,6 +37,12 @@ export interface Backend {
    */
   chooseDocument(): Promise<string | null>;
 
+  /** Puts a text on the clipboard of the system. */
+  copy(text: string): Promise<void>;
+
+  /** The text the clipboard of the system holds; empty when it holds none. */
+  pasted(): Promise<string>;
+
   /**
    * Asks the person where to make a new document: the folder it will be. `null` when
    * they change their mind.

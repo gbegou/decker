@@ -30,6 +30,13 @@ import type { Shown } from "../wire/Shown";
 import { nameOf } from "../settings/settings";
 import { mergePages } from "./pages";
 
+/**
+ * What decker last put on the clipboard. The clipboard of the system only says "text":
+ * comparing with this tells source copied from a document here from text copied in
+ * another program.
+ */
+let copied: string | null = null;
+
 export class OpenDocument {
   /** The pages. `undefined` where a page has not arrived yet. */
   pages = $state.raw<(PageView | undefined)[]>([]);
@@ -160,6 +167,33 @@ export class OpenDocument {
   async block(id: BlockId): Promise<Block | null> {
     const reply = await this.backend.call({ type: "Block", value: { session: this.session, block: id } });
     return reply.type === "Block" ? reply.value : null;
+  }
+
+  /**
+   * Puts the selection on the clipboard, as source. Gives whether there was
+   * something to copy.
+   */
+  async copy(): Promise<boolean> {
+    const reply = await this.backend.call({ type: "Copy", value: { session: this.session } });
+    if (reply.type !== "Copied" || reply.value === null) return false;
+    copied = reply.value;
+    await this.backend.copy(reply.value);
+    return true;
+  }
+
+  /** Copies the selection, then removes it. */
+  async cut(): Promise<void> {
+    if (await this.copy()) this.input({ type: "Key", value: { key: "Delete", extend: false, word: false } });
+  }
+
+  /**
+   * Pastes the text of the clipboard. Text that decker put there is read as source
+   * (formulas, styles, blocks come back as they were); text from another program is
+   * pasted as plain characters, unless `asSource` says to read it as source too.
+   */
+  async paste(asSource = false): Promise<void> {
+    const text = await this.backend.pasted();
+    if (text !== "") this.input({ type: "Paste", value: { text, source: asSource || text === copied } });
   }
 
   /** The title block and the layout of the document. */

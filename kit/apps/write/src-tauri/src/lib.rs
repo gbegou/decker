@@ -51,6 +51,7 @@ fn start_document() -> Option<String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {
             // The sessions tell the windows what to show through an event. A window
             // that is gone cannot be told: nothing to do about it.

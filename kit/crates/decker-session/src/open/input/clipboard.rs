@@ -1,0 +1,177 @@
+//! Copying and pasting.
+//!
+//! What is copied is the selection **as source**: the same Markdown the document is
+//! saved as. Pasted back into a document it gives the same formulas, citations and
+//! styles; pasted into another program it is readable text.
+//!
+//! What is pasted is either such source, or plain text from another program (each of
+//! its lines is then a paragraph, and none of its characters means anything special).
+//! The window says which: it knows whether the text comes from decker.
+
+use decker_doc::edit::{Command, EditError};
+use decker_doc::{Block, BlockId, BlockKind, Document, Paragraph, Part, Position};
+use decker_text::markdown::Names;
+use decker_text::Text;
+
+use super::Selection;
+use crate::open::OpenDocument;
+
+/// The name of a paste in the Edit menu ("Undo Paste").
+const PASTE: &str = "Paste";
+
+impl OpenDocument {
+    /// The selection as source, to put on the clipboard; `None` when nothing is
+    /// selected.
+    ///
+    /// Text selected inside one paragraph (or one cell, one caption) is given as that
+    /// text alone; a selection over several blocks is given as those blocks, the first
+    /// and the last cut where the selection starts and ends.
+    pub fn copied(&self) -> Option<String> {
+        let mut blocks: Vec<Block> = match &self.selection {
+            Selection::Nothing => return None,
+            Selection::Block(block) => self.document.blocks()[self.document.group(*block)?].to_vec(),
+            Selection::Text { .. } => {
+                let (from, to) = self.range()?;
+                if from.block == to.block && from.part == to.part {
+                    let text = self.document.text(from.block, &from.part)?;
+                    return Some(decker_text::markdown::write(&text.slice(from.offset..to.offset).ok()?));
+                }
+                let (first, last) = (self.document.index_of(from.block)?, self.document.index_of(to.block)?);
+                let mut blocks = self.document.blocks().get(first..=last)?.to_vec();
+                // Only the body of a paragraph is cut: a table or a figure that the
+                // selection starts or ends in is taken whole.
+                trim(blocks.last_mut(), &to, |text, offset| text.slice(0..offset));
+                trim(blocks.first_mut(), &from, |text, offset| text.slice(offset..text.len()));
+                blocks
+            }
+        };
+        let mut fragment = Document::new();
+        for block in blocks.drain(..) {
+            fragment.insert(fragment.blocks().len(), block.attrs, block.kind);
+        }
+        decker_doc::format::write(&fragment).ok()
+    }
+
+    /// Pastes text in the place of the selection. `source` says the text is source
+    /// copied from a decker document; otherwise it is plain text.
+    ///
+    /// One paragraph goes into the line where the caret is. Several blocks go between
+    /// the two halves of the paragraph the caret is in. Either way it is one step to
+    /// undo.
+    pub(super) fn paste(&mut self, text: &str, source: bool) -> Result<bool, EditError> {
+        let blocks = if source { self.read_source(text) } else { None }.unwrap_or_else(|| plain(text));
+        let depth = self.history.depth();
+        let pasted = match blocks.as_slice() {
+            [] => false,
+            [BlockKind::Paragraph(paragraph)] => self.put(paragraph.text.clone())?,
+            _ if self.in_small_text() => {
+                // A cell or a caption holds one text: the pasted blocks go in as their
+                // words, one after the other.
+                let words: Vec<String> =
+                    blocks.iter().filter_map(|kind| kind.text(&Part::Body)).map(Text::to_plain).collect();
+                self.put(Text::plain(&words.join(" ")))?
+            }
+            _ => self.paste_blocks(blocks)?,
+        };
+        self.history.join_since(depth, PASTE);
+        Ok(pasted)
+    }
+
+    /// The blocks a source describes; `None` when it cannot be read as a document.
+    fn read_source(&self, text: &str) -> Option<Vec<BlockKind>> {
+        if !text.contains('\n') {
+            // One line: words copied from inside a paragraph. They are read as a line
+            // of text, where the spaces at the ends count; read as a document, they
+            // would be dropped.
+            let labels = self.document.blocks().iter().filter_map(|block| block.attrs.label.clone()).collect();
+            let names = Names { labels, acronyms: self.companions.acronyms() };
+            let text = decker_text::markdown::read(text, &names);
+            return Some(vec![BlockKind::Paragraph(Paragraph { text })]);
+        }
+        let fragment = decker_doc::format::read(text, &self.companions.acronyms()).ok()?;
+        Some(fragment.blocks().iter().map(|block| block.kind.clone()).collect())
+    }
+
+    /// Whether the caret is in a text that cannot be cut in two blocks: a cell, a
+    /// caption, a note.
+    fn in_small_text(&self) -> bool {
+        self.selection.focus().is_some_and(|focus| focus.part != Part::Body)
+    }
+
+    /// Puts several blocks where the caret is.
+    fn paste_blocks(&mut self, blocks: Vec<BlockKind>) -> Result<bool, EditError> {
+        self.delete_range()?;
+        let (mut after, emptied) = self.make_room()?;
+        for kind in blocks {
+            self.command(Command::InsertBlock { after, kind: Box::new(kind), continues: false })?;
+            // The new block is the one after `after`, or the first of the document.
+            let rank = after.and_then(|id| self.document.index_of(id)).map_or(0, |rank| rank + 1);
+            after = self.document.blocks().get(rank).map(|block| block.id);
+        }
+        if let Some(empty) = emptied {
+            self.command(Command::RemoveBlock { block: empty })?;
+        }
+        // The caret goes to the end of what was pasted.
+        let Some(last) = after.and_then(|id| self.document.block(id)) else { return Ok(true) };
+        self.selection = match last.kind.text(&Part::Body) {
+            Some(text) => Selection::caret(Position::body(last.id, text.len())),
+            None => Selection::Block(last.id),
+        };
+        Ok(true)
+    }
+
+    /// Makes the place where blocks are pasted. Gives the block they go after (`None`
+    /// for the start of the document) and, when the caret was in an empty paragraph,
+    /// that paragraph: the pasted blocks take its place.
+    fn make_room(&mut self) -> Result<(Option<BlockId>, Option<BlockId>), EditError> {
+        let before = |open: &OpenDocument, block: BlockId| {
+            let rank = open.document.index_of(block).unwrap_or(0);
+            rank.checked_sub(1).and_then(|rank| open.document.blocks().get(rank)).map(|block| block.id)
+        };
+        match self.selection.clone() {
+            Selection::Nothing => Ok((self.document.blocks().last().map(|block| block.id), None)),
+            Selection::Block(block) => Ok((Some(block), None)),
+            Selection::Text { focus, .. } => {
+                let length = self.document.text(focus.block, &focus.part).map_or(0, Text::len);
+                if length == 0 {
+                    Ok((Some(focus.block), Some(focus.block)))
+                } else if focus.offset == 0 {
+                    Ok((before(self, focus.block), None))
+                } else if focus.offset >= length {
+                    Ok((Some(focus.block), None))
+                } else {
+                    // In the middle of a paragraph: it is cut in two, and the blocks go
+                    // between the halves.
+                    self.command(Command::Split { at: focus.clone() })?;
+                    Ok((Some(focus.block), None))
+                }
+            }
+        }
+    }
+}
+
+/// Cuts the body of the block an end of the selection is in. `keep` gives the part of
+/// the text that is selected.
+fn trim(
+    block: Option<&mut Block>,
+    end: &Position,
+    keep: impl Fn(&Text, usize) -> Result<Text, decker_text::TextError>,
+) {
+    if end.part != Part::Body {
+        return;
+    }
+    if let Some(text) = block.and_then(|block| block.kind.text_mut(&Part::Body)) {
+        if let Ok(kept) = keep(text, end.offset) {
+            *text = kept;
+        }
+    }
+}
+
+/// Plain text as paragraphs: one for each line that holds something.
+fn plain(text: &str) -> Vec<BlockKind> {
+    text.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(|line| BlockKind::Paragraph(Paragraph { text: Text::plain(line) }))
+        .collect()
+}

@@ -61,6 +61,14 @@ export class SocketBackend implements Backend {
     return window.prompt("Path of the document (its folder or its document.md)");
   }
 
+  copy(text: string): Promise<void> {
+    return navigator.clipboard.writeText(text);
+  }
+
+  pasted(): Promise<string> {
+    return navigator.clipboard.readText();
+  }
+
   async chooseNewDocument(): Promise<string | null> {
     return window.prompt("Path of the folder of the new document");
   }

@@ -86,7 +86,7 @@
   /** The menu bar: every command is in one of these. */
   const menus: Menu[] = [
     { title: "menu.file", items: ["newDocument", "open", "save", "|", "exportPdf", "|", "settings"] },
-    { title: "menu.edit", items: ["undo", "redo", "|", "selectAll", "|", "palette"] },
+    { title: "menu.edit", items: ["undo", "redo", "|", "cut", "copy", "paste", "pasteSource", "|", "selectAll", "|", "palette"] },
     { title: "menu.format", items: ["bold", "italic", "underline", "strike", "code", "|", "clearStyle"] },
     { title: "menu.insert", items: ["insertFormula", "insertEquation", "insertNote", "|", "insertFigure", "insertTable", "insertCode"] },
     {

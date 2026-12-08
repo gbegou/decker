@@ -144,6 +144,14 @@ pub enum Input {
     Put(Text),
     /// Put a note (a footnote) at the caret, and the caret in it.
     PutNote,
+    /// Paste what the clipboard holds in the place of the selection.
+    Paste {
+        /// The text of the clipboard.
+        text: String,
+        /// Whether it is source copied from a decker document (its formulas, styles
+        /// and blocks are read) or plain text from elsewhere (pasted as it is).
+        source: bool,
+    },
     /// Chose an offer of the completion: the characters typed since `@` (`back` of
     /// them, the `@` included) are replaced by what the offer names, a citation, a
     /// cross-reference or an acronym.
@@ -215,6 +223,7 @@ impl OpenDocument {
             Input::Type(text) => self.put(Text::plain(&text))?,
             Input::Put(text) => self.put(text)?,
             Input::PutNote => self.put_note()?,
+            Input::Paste { text, source } => self.paste(&text, source)?,
             Input::Complete { back, offer } => self.complete(back, &offer)?,
             Input::SetAtom(kind) => self.set_atom(kind)?,
             Input::PutBlock(kind) => self.put_block(*kind)?,
@@ -476,6 +485,7 @@ impl OpenDocument {
 
 // The keys and the mouse are in files of their own; they are part of this module (they
 // use what is private to it).
+mod clipboard;
 mod insert;
 mod keys;
 mod mouse;

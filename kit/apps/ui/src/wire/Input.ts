@@ -55,7 +55,16 @@ x: number,
 /**
  * From the top of the page.
  */
-y: number, } } | { "type": "SelectAll" } | { "type": "Style", "value": StyleChange } | { "type": "Select", "value": Selection } | { "type": "Put", "value": Text } | { "type": "PutNote" } | { "type": "Complete", "value": { 
+y: number, } } | { "type": "SelectAll" } | { "type": "Style", "value": StyleChange } | { "type": "Select", "value": Selection } | { "type": "Put", "value": Text } | { "type": "PutNote" } | { "type": "Paste", "value": { 
+/**
+ * The text of the clipboard.
+ */
+text: string, 
+/**
+ * Whether it is source copied from a decker document (its formulas, styles
+ * and blocks are read) or plain text from elsewhere (pasted as it is).
+ */
+source: boolean, } } | { "type": "Complete", "value": { 
 /**
  * How many characters before the caret the offer replaces.
  */

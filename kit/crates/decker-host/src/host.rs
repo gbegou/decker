@@ -169,6 +169,7 @@ impl Host {
                     Err(error) => Reply::Failed(error.to_string()),
                 }),
             ),
+            Call::Copy { session } => (session, Box::new(|open| Reply::Copied(open.copied()))),
             Call::Review { session } => {
                 (session, Box::new(|open| Reply::Review(Box::new(decker_doc::review(open.document())))))
             }

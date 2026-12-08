@@ -120,7 +120,11 @@ session: SessionId,
 /**
  * The whole source.
  */
-text: string, } } | { "type": "Review", "value": { 
+text: string, } } | { "type": "Copy", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, } } | { "type": "Review", "value": { 
 /**
  * The session.
  */

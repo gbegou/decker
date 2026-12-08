@@ -226,6 +226,11 @@ Done:
   (`Input::PutNote`); a block of code is written in its panel; a paragraph becomes a
   theorem, a lemma, a proof… from the list of paragraph styles, and is named in its
   panel.
+- Copy, cut and paste. What is copied is the selection as source (the Markdown of
+  the file), so that it comes back with its formulas and styles; text from another
+  program is pasted as plain characters, a paragraph per line, unless "Paste as
+  Markdown" is asked. Blocks pasted in the middle of a paragraph go between its
+  halves; a paste is one step to undo (`History::join_since`).
 - A menu bar with every command; shortcuts work wherever the keyboard is, except those
   a field has its own meaning for.
 - What a window is shown of the selection now carries the character style and the
@@ -247,3 +252,4 @@ Left in this stage:
   page, changes of a whole block made by the window.
 - Settings beyond the name: language of the interface, theme.
 - Spell checking.
+- Clipboard: pictures, and rich text from other programs (HTML).

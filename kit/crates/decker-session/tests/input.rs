@@ -395,3 +395,77 @@ fn a_note_is_put_at_the_caret_and_typed_in_at_once() {
     // A note is not put inside a note.
     assert!(!open.input(Input::PutNote).expect("handled"));
 }
+
+/// Selects from an offset of one block to an offset of another.
+fn select(open: &mut OpenDocument, from: (usize, usize), to: (usize, usize)) {
+    let anchor = Position::body(block(open, from.0), from.1);
+    let focus = Position::body(block(open, to.0), to.1);
+    open.input(Input::Select(Selection::Text { anchor, focus })).expect("selected");
+}
+
+/// Pastes text; `source` says it was copied from a decker document.
+fn paste(open: &mut OpenDocument, text: &str, source: bool) {
+    assert!(open.input(Input::Paste { text: text.to_string(), source }).expect("pasted"));
+}
+
+#[test]
+fn words_are_copied_with_their_style_and_pasted_into_a_line() {
+    let (_place, mut open) = open("Deep *cold* water.\n\nEnd.\n");
+    assert_eq!(open.copied(), None, "nothing is selected");
+    select(&mut open, (0, 5), (0, 10));
+    assert_eq!(open.copied().as_deref(), Some("*cold* "));
+
+    caret_at(&mut open, 1, 0);
+    paste(&mut open, "*cold* ", true);
+    assert_eq!(open.source().expect("written"), "Deep *cold* water.\n\n*cold* End.\n");
+    // The same text from another program is not source: its stars are stars.
+    paste(&mut open, "*not italic*", false);
+    assert!(open.source().expect("written").contains("\\*not italic\\*"));
+}
+
+#[test]
+fn a_selection_over_blocks_is_copied_as_blocks_cut_at_its_ends() {
+    let (_place, mut open) = open("# Title\n\nDeep water.\n\n$$ x $$\n\nThe end.\n");
+    select(&mut open, (1, 5), (3, 3));
+    assert_eq!(open.copied().as_deref(), Some("water.\n\n$$ x $$\n\nThe\n"));
+}
+
+#[test]
+fn blocks_are_pasted_between_the_halves_of_a_paragraph_in_one_step() {
+    let (_place, mut open) = open("Deep water.\n");
+    caret_at(&mut open, 0, 5);
+    paste(&mut open, "## Shallow\n\n$$ x $$\n", true);
+    assert_eq!(bodies(&open), ["Deep ", "Shallow", "<equation>", "water."]);
+    assert!(matches!(open.selection(), Selection::Block(_)), "the equation pasted last is selected");
+
+    // One undo takes the whole paste back.
+    open.input(Input::Undo).expect("undone");
+    assert_eq!(bodies(&open), ["Deep water."]);
+}
+
+#[test]
+fn lines_of_plain_text_are_paragraphs_and_take_the_place_of_an_empty_one() {
+    let (_place, mut open) = open("One.\n\nTwo.\n");
+    caret_at(&mut open, 0, 4);
+    press(&mut open, Key::Enter);
+    paste(&mut open, "first line\n\n  second line  \n", false);
+    assert_eq!(bodies(&open), ["One.", "first line", "second line", "Two."]);
+    assert_eq!(caret(&open), Some((2, 11)));
+
+    // At the start of a paragraph, the blocks go before it.
+    caret_at(&mut open, 0, 0);
+    paste(&mut open, "a\nb", false);
+    assert_eq!(bodies(&open)[..3], ["a", "b", "One."]);
+}
+
+#[test]
+fn blocks_pasted_in_a_cell_go_in_as_their_words() {
+    let (_place, mut open) = open("| a | b |\n|---|---|\n| c | d |\n");
+    let cell = Part::Cell { row: 1, column: 0 };
+    let at = Position { block: block(&open, 0), part: cell.clone(), offset: 1 };
+    open.input(Input::Select(Selection::caret(at))).expect("selected");
+    paste(&mut open, "one\ntwo", false);
+    let text = open.document().text(block(&open, 0), &cell).expect("the cell").to_plain();
+    assert_eq!(text, "cone two");
+    assert_eq!(open.document().blocks().len(), 1);
+}

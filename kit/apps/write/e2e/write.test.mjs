@@ -519,3 +519,37 @@ test("a note, a lemma and a block of code are added and written in the file", as
   assert.match(text, /```python\nprint\(1\)\n  # twice\n```/);
   await page.close();
 });
+
+test("words are copied and pasted, text from elsewhere is pasted plain, and a cut comes back", async () => {
+  const { page, file } = await rig.open(TEXT);
+  await atEndOfMethod(page);
+  await page.keyboard.press("Shift+Control+ArrowLeft");
+  // The word shows as selected: there is something to copy.
+  await page.locator(".selected").first().waitFor();
+  await page.keyboard.press("Control+c");
+  await until(() => page.evaluate(() => navigator.clipboard.readText()).then((text) => text === "Method"), "the copy");
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Control+v");
+  // The word is pasted right after the full stop: the count of words stays, the file changes.
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /The second paragraph\.Method\n$/);
+
+  // Text from another program: its stars stay stars, each of its lines is a paragraph.
+  await page.evaluate(() => navigator.clipboard.writeText(" a *b*\nlast line"));
+  await page.keyboard.press("Control+v");
+  await until(async () => (await status(page, "words")) === "12 words", "the pasted lines");
+  await save(page);
+  const text = await readFile(file, "utf8");
+  assert.match(text, /The second paragraph\.Method\n\na \\\*b\\\*\n\nlast line\n$/);
+
+  // Everything is cut, and pasted back as it was.
+  await page.keyboard.press("Control+a");
+  await page.locator(".selected").first().waitFor();
+  await page.keyboard.press("Control+x");
+  await until(async () => (await status(page, "words")) === "0 words", "the cut");
+  await page.keyboard.press("Control+v");
+  await until(async () => (await status(page, "words")) === "12 words", "the paste of what was cut");
+  await save(page);
+  assert.equal(await readFile(file, "utf8"), text);
+  await page.close();
+});
