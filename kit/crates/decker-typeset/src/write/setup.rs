@@ -52,6 +52,7 @@ fn layout(writer: &Writer) -> Value {
         ("figures-by-section", numbers.figures_by_section.into()),
         ("roman-tables", numbers.roman_tables.into()),
         ("equations-left", numbers.equations_left.into()),
+        ("roman-front-matter", writer.front.into()),
     ]);
     let captions = Value::dict([
         ("table-above", layout.captions.table_above.into()),

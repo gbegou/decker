@@ -253,6 +253,20 @@ impl Compiled {
         self.source.text()
     }
 
+    /// The number printed on a page, as the page shows it ("iv", "12"); `None` when
+    /// there is no such page or it has no number. The first page is page 0 here.
+    ///
+    /// Written for Typst 0.14: a page carries its number and the pattern it is shown
+    /// with.
+    pub fn page_label(&self, page: usize) -> Option<String> {
+        let page = self.document.pages.get(page)?;
+        match page.numbering.as_ref()? {
+            typst::model::Numbering::Pattern(pattern) => Some(pattern.apply(&[page.number]).to_string()),
+            // A numbering that is a function needs the compiler to run: decker writes none.
+            typst::model::Numbering::Func(_) => None,
+        }
+    }
+
     /// The width and the height of a page, in points; `None` when there is no such page.
     pub fn page_size(&self, page: usize) -> Option<(f64, f64)> {
         let frame = &self.document.pages.get(page)?.frame;

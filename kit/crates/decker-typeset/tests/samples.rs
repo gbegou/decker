@@ -107,3 +107,20 @@ fn notations_acronyms_and_the_bibliography_are_typeset() {
     std::fs::create_dir_all(&out).expect("the build folder can be written");
     std::fs::write(out.join("science.pdf"), typeset.compiled.pdf("", None).expect("a PDF")).expect("saved");
 }
+
+#[test]
+fn front_matter_is_numbered_in_roman_and_the_first_section_starts_at_one() {
+    let text = "+++\ntitle = \"T\"\n\n[layout.numbering]\nroman_front_matter = true\n+++\n\n\
+                # Preface {.unnumbered}\n\nBefore.\n\n# First\n\nText.\n";
+    let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
+    let written = write(&document, &Options::default());
+    let compiled = Engine::new().compile(&written.source, &Files::none()).expect("it compiles");
+    let labels: Vec<Option<String>> = (0..compiled.page_count()).map(|page| compiled.page_label(page)).collect();
+    assert_eq!(labels, [Some("i".to_string()), Some("1".to_string())]);
+
+    // Without a numbered section, there is no front matter: plain numbers.
+    let text = "+++\n[layout.numbering]\nroman_front_matter = true\n+++\n\nText.\n";
+    let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
+    let compiled = Engine::new().compile(&write(&document, &Options::default()).source, &Files::none());
+    assert_eq!(compiled.expect("it compiles").page_label(0).as_deref(), Some("1"));
+}

@@ -60,7 +60,7 @@ are built in Rust, not data, so they are rewritten rather than converted.
   edited and written back), the citation styles, and the completion queries. Carried over
   from the old `deck-core` and cleaned.
 
-## Stage 3: layout and typesetting (milestone reached; three items left)
+## Stage 3: layout and typesetting (done)
 
 *Milestone reached: `decker typeset my-paper/` writes the PDF of a document.*
 
@@ -94,14 +94,14 @@ Done:
 - Output: pages as SVG, the document as PDF (plain, PDF/A, PDF/UA).
 - `decker typeset <document.md or folder> [-o out.pdf] [--typst]` in `decker-cli`.
 
-Left in this stage:
+- Front matter numbered i, ii, iii up to the first numbered section; a page knows the
+  number printed on it (`Compiled::page_label`).
+- `decker-typeset::mend`: a `.bib` file Typst refuses for one entry is handed to it
+  mended (a date reduced to its year, an unreadable field or entry left out), with the
+  list of what was changed. The file on disk is not touched.
 
-- Front matter numbered i, ii, iii (`roman_front_matter` is in the layout, not yet in the
-  template).
-- Mending `.bib` files Typst cannot read (the old code did it); today an unreadable
-  bibliography is an error.
-- The source of blocks that did not change kept from one run to the next. It is a matter
-  of speed, measured with the session of stage 4.
+Left for stage 4, where it can be measured: the source of blocks that did not change
+kept from one run to the next.
 
 Known limits, for later stages:
 

@@ -56,6 +56,12 @@ impl Writer<'_> {
         if matches!(&block.kind, BlockKind::Heading(heading) if heading.appendix) {
             out.rule(Call::new("decker.appendices"));
         }
+        // So does the first numbered section after front matter numbered i, ii, iii:
+        // the pages count from 1 again.
+        if self.front && super::starts_main_matter(block) {
+            self.front = false;
+            out.rule(Call::new("decker.main-matter"));
+        }
         let mut content = self.kind(block, inside);
         // The label is on the block itself, inside what may wrap it.
         // A label used twice is kept on the first block that has it.

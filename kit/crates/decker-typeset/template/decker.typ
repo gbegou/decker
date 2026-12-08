@@ -327,6 +327,14 @@
   body
 }
 
+// The main matter starts here, after front matter with pages numbered i, ii, iii: a new
+// page, numbered 1.
+#let main-matter(body) = {
+  set page(numbering: "1")
+  counter(page).update(1)
+  body
+}
+
 // ---------------------------------------------------------------------------------------
 // The page: running heads, the title block
 // ---------------------------------------------------------------------------------------
@@ -428,7 +436,7 @@
       ..if sheet.two-sided { (inside: sheet.left, outside: sheet.right) } else { (left: sheet.left, right: sheet.right) },
     ),
     columns: sheet.columns,
-    numbering: "1",
+    numbering: if layout.numbering.roman-front-matter { "i" } else { "1" },
     // The first page has no running head: the title is there.
     header: context if counter(page).get().first() > 1 { running(layout.header, meta) },
     footer: running(layout.footer, meta),

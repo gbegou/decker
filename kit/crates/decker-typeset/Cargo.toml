@@ -15,6 +15,9 @@ typst-pdf = "0.14"
 typst-svg = "0.14"
 # The fonts decker comes with.
 typst-assets = { version = "0.14", features = ["fonts"] }
+# The two libraries Typst reads a bibliography with: used to find what it would refuse.
+biblatex = "0.11"
+hayagriva = "0.9"
 decker-text.workspace = true
 decker-science.workspace = true
 decker-doc.workspace = true

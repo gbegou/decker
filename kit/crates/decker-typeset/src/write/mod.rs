@@ -144,6 +144,9 @@ struct Writer<'a> {
     cited: bool,
     /// Whether the list of works cited was written: Typst allows one.
     listed: bool,
+    /// Whether the blocks being written are front matter with pages numbered i, ii,
+    /// iii: so until the first numbered section, when the layout asks for it.
+    front: bool,
 }
 
 impl Writer<'_> {
@@ -153,6 +156,12 @@ impl Writer<'_> {
         self.texts.push(WrittenText { block, part, len: 0 });
         self.texts.len() - 1
     }
+}
+
+/// Whether the main matter starts at this block: a numbered section (or chapter) that
+/// is not an appendix.
+fn starts_main_matter(block: &Block) -> bool {
+    matches!(&block.kind, BlockKind::Heading(heading) if heading.level <= 1 && heading.numbered && !heading.appendix)
 }
 
 /// Writes a document as Typst source.
@@ -177,7 +186,10 @@ pub fn write(document: &Document, options: &Options) -> Written {
     let layout = resolve(&document.layout, &document.meta.language);
     let labels = blocks::referable_labels(document);
     let (labelled, texts, blocks) = (BTreeSet::new(), Vec::new(), Vec::new());
-    let mut writer = Writer { document, layout, options, labels, labelled, texts, blocks, cited: false, listed: false };
+    // Without a numbered section there is no main matter to tell the front matter from.
+    let front = layout.numbering.roman_front_matter && document.blocks().iter().any(starts_main_matter);
+    let mut writer =
+        Writer { document, layout, options, labels, labelled, texts, blocks, cited: false, listed: false, front };
     let mut content = Content::new();
     content.pieces.push(Piece::Markup(String::from("#import \"decker.typ\"\n")));
     if options.notations.is_some() {
