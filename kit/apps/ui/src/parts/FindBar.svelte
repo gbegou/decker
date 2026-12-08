@@ -42,7 +42,12 @@
       // An answer to an earlier question is dropped.
       if (asked !== query) return;
       found = places;
+      answered = asked;
       if (at >= places.length) at = places.length - 1;
+      // Enter was pressed before this answer came: it is obeyed now.
+      const step = waiting;
+      waiting = null;
+      if (step) go(step);
     });
   });
   // Other words: the count starts again before the first find.
@@ -51,8 +56,17 @@
     at = -1;
   });
 
+  /** The query `found` answers; another one while the answer to the last is awaited. */
+  let answered: Query | null = null;
+  /** The step asked for while the finds of the words just typed were not known yet. */
+  let waiting: 1 | -1 | null = null;
+
   /** Goes to the next find (`step` 1) or the one before (-1), around the ends. */
   function go(step: 1 | -1): void {
+    if (answered !== query) {
+      waiting = step;
+      return;
+    }
     if (found.length === 0) return;
     // Before the first, "next" is the first and "previous" the last.
     const from = at < 0 && step < 0 ? 0 : at;
