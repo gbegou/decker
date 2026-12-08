@@ -19,6 +19,7 @@ decker-doc.workspace = true
 decker-science.workspace = true
 decker-layout.workspace = true
 decker-typeset.workspace = true
+decker-session.workspace = true
 decker-convert.workspace = true
 decker-history.workspace = true
 

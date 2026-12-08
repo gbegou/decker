@@ -86,6 +86,24 @@ fn ranked(candidates: impl Iterator<Item = Candidate>, typed: &str, limit: usize
     fitting.into_iter().take(limit).map(|(_, candidate)| candidate).collect()
 }
 
+/// Among candidates made elsewhere (the labels of a document, say), those that fit
+/// `typed`, ranked as the other lists of this module are: `limit` at most.
+///
+/// ```
+/// use decker_science::{complete, Candidate};
+///
+/// let labels = ["fig:tank", "sec:waves", "tab:tanks"].map(|label| Candidate {
+///     insert: label.to_string(),
+///     label: label.to_string(),
+///     detail: String::new(),
+/// });
+/// let found = complete::among(labels, "tank", 5);
+/// assert_eq!(found.len(), 2);
+/// ```
+pub fn among(candidates: impl IntoIterator<Item = Candidate>, typed: &str, limit: usize) -> Vec<Candidate> {
+    ranked(candidates.into_iter(), typed, limit)
+}
+
 /// A translated text in `language` (else in the default language of `set`) as written
 /// for Typst; empty without one.
 fn in_language<'a>(set: &NotationSet, text: &'a Translated, language: &str) -> &'a str {

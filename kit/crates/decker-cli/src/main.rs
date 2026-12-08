@@ -5,11 +5,14 @@
 //! decker typeset report/document.md              writes report/document.pdf
 //! decker typeset report/document.md -o out.pdf
 //! decker typeset report/document.md --typst      prints the Typst source instead
+//! decker check report                            lists what is wrong with the document
 //! ```
 //!
-//! *One command so far; the others (convert, check, history) come with the stages of the
+//! *Two commands so far; the others (convert, history) come with the stages of the
 //! rebuild.*
 
+mod check;
+mod report;
 mod typeset;
 
 use std::process::ExitCode;
@@ -33,6 +36,9 @@ struct Arguments {
 enum Command {
     /// Typesets a document to PDF.
     Typeset(typeset::Arguments),
+    /// Lists what is wrong with a document: works and labels that are not found,
+    /// missing pictures, what Typst refuses.
+    Check(check::Arguments),
 }
 
 /// Where the program starts.
@@ -40,6 +46,7 @@ fn main() -> ExitCode {
     let arguments = Arguments::parse();
     let result = match arguments.command {
         Command::Typeset(arguments) => typeset::run(&arguments),
+        Command::Check(arguments) => check::run(&arguments),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

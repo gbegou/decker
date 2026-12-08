@@ -541,6 +541,7 @@ dependencies = [
  "decker-history",
  "decker-layout",
  "decker-science",
+ "decker-session",
  "decker-typeset",
 ]
 

@@ -1,0 +1,113 @@
+//! A session on its thread: requests in, events out.
+
+use std::sync::mpsc::{channel, Receiver};
+use std::sync::Arc;
+use std::time::Duration;
+
+use decker_doc::edit::Command;
+use decker_doc::{Part, Position};
+use decker_session::{Delta, Event, Request, Session, DOCUMENT_FILE};
+use decker_text::Text;
+use decker_typeset::Engine;
+
+/// A session on a document with this text, and the events it sends. The folder is
+/// removed when the first value is dropped.
+fn session(text: &str) -> (tempfile::TempDir, Session, Receiver<Event>) {
+    let place = tempfile::tempdir().expect("a folder to write in");
+    std::fs::write(place.path().join(DOCUMENT_FILE), text).expect("the document is written");
+    let (events, received) = channel();
+    let listener = move |event| {
+        // The test may have stopped listening: nothing to do then.
+        let _ = events.send(event);
+    };
+    let (session, recovery) = Session::open(place.path(), "Ana", Arc::new(Engine::new()), listener).expect("it opens");
+    assert_eq!(recovery, None);
+    (place, session, received)
+}
+
+/// Waits for the next delta, and gives the events that came before it.
+fn until_delta(received: &Receiver<Event>) -> (Vec<Event>, Delta) {
+    let mut before = Vec::new();
+    loop {
+        match received.recv_timeout(Duration::from_secs(60)).expect("the session answers") {
+            Event::Delta(delta) => return (before, delta),
+            other => before.push(other),
+        }
+    }
+}
+
+/// The request that types words at an offset of a block.
+fn typing(block: decker_doc::BlockId, at: usize, words: &str) -> Request {
+    let at = Position::body(block, at);
+    Request::Run { command: Command::Insert { at: at.clone(), text: Text::plain(words) }, before: Some(at) }
+}
+
+#[test]
+fn a_session_shows_the_document_then_what_each_edit_changed() {
+    let (place, session, received) = session("Deep water.\n");
+    let (_, first) = until_delta(&received);
+    assert_eq!((first.revision, first.pages.len(), first.modified), (0, 1, false));
+
+    let block = session.ask(|open| open.document().blocks()[0].id).expect("the session answers");
+    session.send(typing(block, 4, " cold"));
+    let (before, delta) = until_delta(&received);
+    assert!(matches!(&before[..], [Event::Done(done)] if done.caret == Some(Position::body(block, 9))));
+    assert_eq!((delta.revision, delta.pages.len(), delta.counts.words, delta.modified), (1, 1, 3, true));
+
+    session.send(Request::Save);
+    let (before, delta) = until_delta(&received);
+    assert_eq!((before, delta.modified, delta.pages.len()), (vec![Event::Saved], false, 0));
+    let saved = std::fs::read_to_string(place.path().join(DOCUMENT_FILE)).expect("the file is there");
+    assert_eq!(saved, "Deep cold water.\n");
+}
+
+#[test]
+fn keys_pressed_while_the_session_is_busy_are_typeset_together() {
+    let (_place, session, received) = session("\n");
+    let kind = Box::new(decker_doc::BlockKind::Paragraph(decker_doc::Paragraph::default()));
+    session.send(Request::Run { command: Command::InsertBlock { after: None, kind, continues: false }, before: None });
+    let block = session.ask(|open| open.document().blocks()[0].id).expect("the session answers");
+    // Sent faster than a page is typeset.
+    for (at, letter) in "waves".chars().enumerate() {
+        session.send(typing(block, at, &letter.to_string()));
+    }
+    // An answer to a question comes after the requests sent before it.
+    let words = session.ask(move |open| open.document().text(block, &Part::Body).map(Text::to_plain));
+    assert_eq!(words.flatten().as_deref(), Some("waves"));
+
+    let mut deltas = Vec::new();
+    while deltas.last().is_none_or(|delta: &Delta| delta.revision < 6) {
+        deltas.push(until_delta(&received).1);
+    }
+    assert!(deltas.len() < 7, "fewer runs than changes: {}", deltas.len());
+    assert_eq!(deltas.last().map(|delta| delta.undo.clone()), Some(Some("Typing".to_string())));
+}
+
+#[test]
+fn a_command_that_does_not_apply_is_refused_and_changes_nothing() {
+    let (_place, session, received) = session("Deep water.\n");
+    until_delta(&received);
+    let block = session.ask(|open| open.document().blocks()[0].id).expect("the session answers");
+    session.send(typing(block, 400, "x"));
+    session.send(Request::Undo(None));
+    session.send(Request::ShowAll);
+    let (before, delta) = until_delta(&received);
+    assert!(matches!(&before[..], [Event::Refused(_)]), "{before:?}");
+    assert_eq!((delta.revision, delta.pages.len()), (0, 1), "every page again, as asked");
+}
+
+#[test]
+fn closing_with_unsaved_work_leaves_a_recovery_copy() {
+    let (place, session, received) = session("Saved.\n");
+    until_delta(&received);
+    let block = session.ask(|open| open.document().blocks()[0].id).expect("the session answers");
+    session.send(typing(block, 6, " Not saved."));
+    session.close();
+
+    let (events, _received) = channel();
+    let listener = move |event| {
+        let _ = events.send(event);
+    };
+    let (_again, recovery) = Session::open(place.path(), "Ana", Arc::new(Engine::new()), listener).expect("it opens");
+    assert_eq!(recovery.as_deref(), Some("Saved.\nNot saved.\n"));
+}

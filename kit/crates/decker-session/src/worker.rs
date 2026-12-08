@@ -1,0 +1,316 @@
+//! The thread of an open document.
+//!
+//! Typesetting takes a few hundredths of a second, sometimes more. Done on the thread
+//! that draws the window, it would freeze the window at every key. So each open
+//! document lives on a thread of its own: the app sends it [`Request`]s and goes on;
+//! the thread answers with [`Event`]s when it has something to show.
+//!
+//! How the two talk:
+//!
+//! - **A channel** carries the requests. A channel is a queue between threads: one end
+//!   sends, the other receives, in order.
+//! - **A function given at opening** receives the events. The app decides there what an
+//!   event becomes (a message to its window, say).
+//! - **A question** ([`Session::ask`]) is a function sent to the thread, which runs it
+//!   on the document and sends the answer back.
+//!
+//! The thread typesets when its queue is empty: three keys pressed while it was busy
+//! are applied one after the other, then typeset once.
+//!
+//! Everything the thread does is a call to [`OpenDocument`], where the logic is.
+
+use std::path::Path;
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
+use std::sync::Arc;
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use decker_doc::edit::Command;
+use decker_doc::Position;
+use decker_typeset::Engine;
+
+use crate::folder::FolderError;
+use crate::open::{Delta, Done, OpenDocument, Outside};
+
+/// How long the thread waits for a request before looking after the files.
+const TICK: Duration = Duration::from_millis(500);
+
+/// How often a recovery copy is written while the document has unsaved changes.
+const RECOVERY_EVERY: Duration = Duration::from_secs(15);
+
+/// A function run on the thread with the open document: see [`Session::ask`].
+///
+/// `Box<dyn FnOnce…>` is "some function, whichever, behind a pointer": functions
+/// written in different places are different types, and the box lets one channel carry
+/// them all. `Send` says it may cross to another thread.
+type Question = Box<dyn FnOnce(&OpenDocument) + Send>;
+
+/// What an app asks of an open document.
+pub enum Request {
+    /// Run an editing command. `before` is where the caret is.
+    Run {
+        /// The command.
+        command: Command,
+        /// Where the caret is.
+        before: Option<Position>,
+    },
+    /// Undo the last command. The position is where the caret is.
+    Undo(Option<Position>),
+    /// Do again the last command undone.
+    Redo(Option<Position>),
+    /// Save the document.
+    Save,
+    /// Read the document again from its file, dropping unsaved changes.
+    Reload,
+    /// Take the text of the recovery copy as the document.
+    UseRecovery(String),
+    /// Drop the recovery copy.
+    ForgetRecovery,
+    /// Send every page again: a window opened on the document.
+    ShowAll,
+    /// Run a function on the document: made by [`Session::ask`].
+    Ask(Question),
+    /// Stop the thread.
+    Close,
+}
+
+/// What an open document tells the app.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Event {
+    /// A command, an undo or a redo was done: where the caret goes. The pages follow in
+    /// a [`Event::Delta`].
+    Done(Done),
+    /// A request could not be done, with why as a sentence. The document is unchanged.
+    Refused(String),
+    /// The document as it is now: the pages that changed, the diagnostics, the counts.
+    Delta(Delta),
+    /// The document was saved.
+    Saved,
+    /// The files changed outside decker.
+    Outside(Outside),
+}
+
+/// The function an app gives to receive the events. `FnMut` because it may keep
+/// something it changes at each call (a counter, a channel).
+type Listener = Box<dyn FnMut(Event) + Send>;
+
+/// An open document on its thread, as the app holds it.
+///
+/// Dropping the session stops the thread.
+pub struct Session {
+    /// The end of the channel requests are sent into.
+    requests: Sender<Request>,
+    /// The thread, to wait for when closing. `Option` so that it can be taken out.
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Session {
+    /// Opens the document at a path and starts its thread.
+    ///
+    /// - `author` signs tracked changes and comments;
+    /// - `engine` is shared by all the sessions of an app (`Arc` is a pointer several
+    ///   owners can hold: the fonts are loaded once);
+    /// - `listener` is called on the session's thread with each event.
+    ///
+    /// The first event is a [`Event::Delta`] with every page. Also gives the text of
+    /// the recovery copy when there is one: ask the person, then send
+    /// [`Request::UseRecovery`] or [`Request::ForgetRecovery`].
+    ///
+    /// # Errors
+    ///
+    /// [`FolderError`] when the document cannot be read; no thread is started.
+    pub fn open(
+        path: &Path,
+        author: &str,
+        engine: Arc<Engine>,
+        listener: impl FnMut(Event) + Send + 'static,
+    ) -> Result<(Session, Option<String>), FolderError> {
+        // The file is read here, on the caller's thread, so that the error comes back
+        // as a plain result.
+        let (open, recovery) = OpenDocument::open(path, author)?;
+        let (requests, received) = channel();
+        let worker = Worker { open, engine, listener: Box::new(listener), stale: true, kept: Instant::now() };
+        // `move` gives the worker to the new thread: from here on, only that thread
+        // touches the document.
+        let thread = std::thread::spawn(move || worker.work(&received));
+        Ok((Session { requests, thread: Some(thread) }, recovery))
+    }
+
+    /// Sends a request. It is done later, on the session's thread; what it did comes
+    /// back as events.
+    pub fn send(&self, request: Request) {
+        // Sending fails only when the thread is gone, after `Close`: there is then
+        // nobody to do the request, and nothing to do about it.
+        let _ = self.requests.send(request);
+    }
+
+    /// Asks a question about the document: runs `question` on the session's thread,
+    /// after the requests sent before, and waits for its answer.
+    ///
+    /// ```no_run
+    /// # fn example(session: &decker_session::Session) {
+    /// let words = session.ask(|open| decker_session::count(open.document()).words);
+    /// # }
+    /// ```
+    ///
+    /// `None` when the session is closed.
+    pub fn ask<T: Send + 'static>(&self, question: impl FnOnce(&OpenDocument) -> T + Send + 'static) -> Option<T> {
+        // A channel made for this one answer.
+        let (answer, answered) = channel();
+        let question: Question = Box::new(move |open| {
+            let _ = answer.send(question(open));
+        });
+        self.requests.send(Request::Ask(question)).ok()?;
+        answered.recv().ok()
+    }
+
+    /// Stops the thread and waits for it. If the document has unsaved changes, a
+    /// recovery copy is written first.
+    pub fn close(mut self) {
+        self.stop();
+    }
+
+    /// Asks the thread to stop and waits until it has.
+    fn stop(&mut self) {
+        let _ = self.requests.send(Request::Close);
+        if let Some(thread) = self.thread.take() {
+            // `join` waits for the thread. Its error is a panic of the thread, already
+            // reported by Rust.
+            let _ = thread.join();
+        }
+    }
+}
+
+// `Drop` is what Rust runs when a value goes away: a session nobody holds any more
+// does not leave its thread behind.
+impl Drop for Session {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+/// What lives on the thread.
+struct Worker {
+    /// The open document.
+    open: OpenDocument,
+    /// The typesetter.
+    engine: Arc<Engine>,
+    /// Where events go.
+    listener: Listener,
+    /// Whether the document changed since it was last typeset.
+    stale: bool,
+    /// When a recovery copy was last looked after.
+    kept: Instant,
+}
+
+impl Worker {
+    /// The life of the thread: do what is asked; when nothing is, typeset if needed and
+    /// look after the files.
+    fn work(mut self, received: &Receiver<Request>) {
+        loop {
+            // With work waiting to be shown, only take what is already in the queue;
+            // otherwise sleep until a request comes or it is time to look around.
+            let next = if self.stale {
+                received.try_recv().map_err(|_| RecvTimeoutError::Timeout)
+            } else {
+                received.recv_timeout(TICK)
+            };
+            match next {
+                Ok(Request::Close) => break,
+                Ok(request) => self.handle(request),
+                Err(RecvTimeoutError::Timeout) if self.stale => self.show(),
+                Err(RecvTimeoutError::Timeout) => self.look_after(),
+                // Every `Session` is gone: nobody can ask anything any more.
+                Err(RecvTimeoutError::Disconnected) => break,
+            }
+        }
+        // Work that was not saved is kept for the next opening.
+        let _ = self.open.keep_recovery();
+    }
+
+    /// Does one request.
+    fn handle(&mut self, request: Request) {
+        match request {
+            Request::Run { command, before } => {
+                let done = self.open.run(command, before).map(Some).map_err(|error| error.to_string());
+                self.did(done);
+            }
+            Request::Undo(caret) => {
+                let done = self.open.undo(caret).map_err(|error| error.to_string());
+                self.did(done);
+            }
+            Request::Redo(caret) => {
+                let done = self.open.redo(caret).map_err(|error| error.to_string());
+                self.did(done);
+            }
+            Request::Save => match self.open.save() {
+                Ok(()) => {
+                    self.emit(Event::Saved);
+                    // The delta says whether the document is modified.
+                    self.stale = true;
+                }
+                Err(error) => self.emit(Event::Refused(error.to_string())),
+            },
+            Request::Reload => self.replaced(|open| open.reload()),
+            Request::UseRecovery(text) => self.replaced(|open| open.use_recovery(&text)),
+            Request::ForgetRecovery => self.open.forget_recovery(),
+            Request::ShowAll => {
+                self.open.view_mut().forget_reported();
+                self.stale = true;
+            }
+            Request::Ask(question) => question(&self.open),
+            // Taken by `work` before it gets here.
+            Request::Close => {}
+        }
+    }
+
+    /// Tells what a command, an undo or a redo did.
+    fn did(&mut self, done: Result<Option<Done>, String>) {
+        match done {
+            Ok(Some(done)) => {
+                self.stale = true;
+                self.emit(Event::Done(done));
+            }
+            // Nothing to undo or redo: nothing to say.
+            Ok(None) => {}
+            Err(why) => self.emit(Event::Refused(why)),
+        }
+    }
+
+    /// Runs something that puts another document in the place of the open one.
+    fn replaced(&mut self, replace: impl FnOnce(&mut OpenDocument) -> Result<(), FolderError>) {
+        match replace(&mut self.open) {
+            Ok(()) => self.stale = true,
+            Err(error) => self.emit(Event::Refused(error.to_string())),
+        }
+    }
+
+    /// Typesets the document and sends what changed.
+    fn show(&mut self) {
+        let delta = self.open.refresh(&self.engine);
+        self.stale = false;
+        self.emit(Event::Delta(delta));
+    }
+
+    /// What is done when nothing is asked: a recovery copy now and then, and a look at
+    /// the files.
+    fn look_after(&mut self) {
+        if self.kept.elapsed() >= RECOVERY_EVERY {
+            self.kept = Instant::now();
+            if let Err(error) = self.open.keep_recovery() {
+                self.emit(Event::Refused(format!("The recovery copy cannot be written: {error}")));
+            }
+        }
+        let outside = self.open.look_outside();
+        if outside != Outside::Nothing {
+            // A conflict changes nothing; anything else is shown.
+            self.stale = outside != Outside::Conflict;
+            self.emit(Event::Outside(outside));
+        }
+    }
+
+    /// Sends an event to the app.
+    fn emit(&mut self, event: Event) {
+        (self.listener)(event);
+    }
+}
