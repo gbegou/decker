@@ -121,6 +121,16 @@ export const en = {
   "start.title": "decker Write",
   "start.lead": "Scientific documents, typeset as you write.",
   "start.open": "Open a document…",
+  "start.new": "New document…",
+  "start.recent": "Opened lately",
+  "start.name": "Your name, to sign changes and comments",
+  "newDocument": "New document…",
+  "newDocument.help": "Make a new document in a folder of its own.",
+  "settings": "Your name…",
+  "settings.help": "Set the name that signs your tracked changes and comments.",
+  "settings.title": "Your name",
+  "settings.lead": "It signs the changes you make while changes are tracked, and your comments.",
+  "settings.done": "Done",
   "start.failed": "The document could not be opened.",
 
   // The status bar.

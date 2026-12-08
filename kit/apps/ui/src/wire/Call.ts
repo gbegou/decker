@@ -19,6 +19,22 @@ path: string,
 /**
  * The name that signs tracked changes and comments.
  */
+author: string, } } | { "type": "Create", "value": { 
+/**
+ * The folder of the new document.
+ */
+path: string, 
+/**
+ * Its title.
+ */
+title: string, } } | { "type": "SetAuthor", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The name.
+ */
 author: string, } } | { "type": "Close", "value": { 
 /**
  * The session.

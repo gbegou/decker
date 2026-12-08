@@ -38,6 +38,12 @@ export interface Backend {
   chooseDocument(): Promise<string | null>;
 
   /**
+   * Asks the person where to make a new document: the folder it will be. `null` when
+   * they change their mind.
+   */
+  chooseNewDocument(): Promise<string | null>;
+
+  /**
    * Asks the person for a picture to put in a figure. Gives its path, or `null` when
    * they change their mind.
    */

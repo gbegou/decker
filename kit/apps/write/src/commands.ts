@@ -40,6 +40,10 @@ export interface Window {
   exportPdf: () => void;
   /** Asks which document and opens it. */
   open: () => void;
+  /** Asks where and makes a new document. */
+  create: () => void;
+  /** Opens the box where the person sets their name. */
+  settings: () => void;
 }
 
 /** The zoom steps: each "zoom in" goes to the next one. */
@@ -86,7 +90,9 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       enabled: () => document.modified,
       everywhere: true,
     },
+    { id: "newDocument", shortcut: "Mod+N", run: window.create, everywhere: true },
     { id: "open", shortcut: "Mod+O", run: window.open, everywhere: true },
+    { id: "settings", shortcut: "Mod+,", run: window.settings, everywhere: true },
     { id: "exportPdf", shortcut: "Mod+Shift+E", run: window.exportPdf, everywhere: true },
     {
       id: "undo",

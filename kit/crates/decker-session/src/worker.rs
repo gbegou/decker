@@ -66,6 +66,8 @@ pub enum Request {
     Undo(Option<Position>),
     /// Do again the last command undone.
     Redo(Option<Position>),
+    /// From now on, sign tracked changes and comments with this name.
+    SetAuthor(String),
     /// Save the document.
     Save,
     /// Read the document again from its file, dropping unsaved changes.
@@ -280,6 +282,7 @@ impl Worker {
             Request::Reload => self.replaced(|open| open.reload()),
             Request::UseRecovery(text) => self.replaced(|open| open.use_recovery(&text)),
             Request::ForgetRecovery => self.open.forget_recovery(),
+            Request::SetAuthor(author) => self.open.set_author(&author),
             Request::ShowAll => {
                 self.open.view_mut().forget_reported();
                 self.stale = true;

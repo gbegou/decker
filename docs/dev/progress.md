@@ -214,6 +214,10 @@ Done:
   "Changes and comments" lists the tracked changes and the comments in the order of
   the document (`decker_doc::review`), goes to each, accepts or rejects a change,
   answers, resolves and deletes a comment. A comment is written on the selected text.
+- Start screen: a new document (a folder with its `document.md`, never over a
+  document that is there), the documents opened lately, the name of the person. The
+  name signs tracked changes and comments; it is changed from File, and a session
+  signs with the new one at once (`Call::SetAuthor`).
 - A menu bar with every command; shortcuts work wherever the keyboard is, except those
   a field has its own meaning for.
 - What a window is shown of the selection now carries the character style and the
@@ -232,5 +236,5 @@ Left in this stage:
 - Inserting: notes, code, theorems. Completion of notations in a formula.
 - Reviewing: the changes of one author only, comments shown in the margin of the
   page, changes of a whole block made by the window.
-- Start screen with recent documents, settings (author name).
+- Settings beyond the name: language of the interface, theme.
 - Spell checking.

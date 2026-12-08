@@ -26,6 +26,23 @@ pub enum Call {
         /// The name that signs tracked changes and comments.
         author: String,
     },
+    /// Make a new document in a folder, which is made if it is not there. Answered by
+    /// [`Reply::Done`]; the window then opens it with [`Call::Open`]. Refused when the
+    /// folder already holds a document.
+    Create {
+        /// The folder of the new document.
+        path: String,
+        /// Its title.
+        title: String,
+    },
+    /// Sign the tracked changes and the comments made from now on with another name:
+    /// the person changed it in the settings.
+    SetAuthor {
+        /// The session.
+        session: SessionId,
+        /// The name.
+        author: String,
+    },
     /// Close a session. Unsaved work is kept in a recovery copy.
     Close {
         /// The session.

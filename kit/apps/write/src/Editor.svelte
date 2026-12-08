@@ -33,8 +33,12 @@
     document: OpenDocument;
     /** Asks which document and opens it instead of this one. */
     onopen: () => void;
+    /** Asks where and makes a new document, opened instead of this one. */
+    oncreate: () => void;
+    /** Opens the box where the person sets their name. */
+    onsettings: () => void;
   }
-  let { backend, document, onopen }: Props = $props();
+  let { backend, document, onopen, oncreate, onsettings }: Props = $props();
 
   /** The pages component, to give it the keyboard back after a click elsewhere. */
   let pages: Pages | undefined = $state();
@@ -66,6 +70,8 @@
     },
     insertFigure: () => void insertFigure(),
     open: () => onopen(),
+    create: () => oncreate(),
+    settings: () => onsettings(),
     exportPdf: () => void exportPdf(),
   });
   // The editor is made anew for another document (see App.svelte), so the document
@@ -75,7 +81,7 @@
 
   /** The menu bar: every command is in one of these. */
   const menus: Menu[] = [
-    { title: "menu.file", items: ["open", "save", "|", "exportPdf"] },
+    { title: "menu.file", items: ["newDocument", "open", "save", "|", "exportPdf", "|", "settings"] },
     { title: "menu.edit", items: ["undo", "redo", "|", "selectAll", "|", "palette"] },
     { title: "menu.format", items: ["bold", "italic", "underline", "strike", "code", "|", "clearStyle"] },
     { title: "menu.insert", items: ["insertFormula", "insertEquation", "|", "insertFigure", "insertTable"] },

@@ -123,6 +123,12 @@ pub struct OpenDocument {
 }
 
 impl OpenDocument {
+    /// Changes the name that signs the tracked changes and the comments made from now
+    /// on. Those already made keep the name they were made under.
+    pub fn set_author(&mut self, author: &str) {
+        self.author = author.to_string();
+    }
+
     /// Opens the document at a path (its folder, or its file). `author` signs tracked
     /// changes and comments.
     ///

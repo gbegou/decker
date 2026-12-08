@@ -25,6 +25,7 @@ import type { PageView } from "../wire/PageView";
 import type { Push } from "../wire/Push";
 import type { SessionId } from "../wire/SessionId";
 import type { Shown } from "../wire/Shown";
+import { nameOf } from "../settings/settings";
 import { mergePages } from "./pages";
 
 export class OpenDocument {
@@ -85,12 +86,23 @@ export class OpenDocument {
     return open;
   }
 
+  /**
+   * Makes a new document in a folder, with a title. Throws `CallFailed` with the
+   * reason when it cannot (there is a document in the folder already).
+   */
+  static async create(backend: Backend, path: string, title: string): Promise<void> {
+    const reply = await backend.call({ type: "Create", value: { path, title } });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
+  }
+
   /** The name of the document: its folder's name. */
   get name(): string {
-    const parts = this.path.split(/[\\/]/).filter(Boolean);
-    const last = parts.pop() ?? "";
-    // A path may name the file inside the folder; the folder is the document.
-    return last.endsWith(".md") ? (parts.pop() ?? last) : last;
+    return nameOf(this.path);
+  }
+
+  /** Signs the tracked changes and the comments made from now on with a name. */
+  setAuthor(author: string): void {
+    void this.backend.call({ type: "SetAuthor", value: { session: this.session, author } });
   }
 
   /** Passes on what the person did: a key, typed text, a click. */

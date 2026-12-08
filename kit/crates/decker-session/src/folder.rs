@@ -19,7 +19,8 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use decker_doc::format::FormatError;
-use decker_doc::Document;
+use decker_doc::{BlockKind, Document, Paragraph};
+use decker_text::Text;
 
 /// The folder, in the folder of a document, where the pictures the person adds are
 /// copied.
@@ -39,6 +40,12 @@ pub enum FolderError {
         path: String,
         /// What the system said.
         source: std::io::Error,
+    },
+    /// A new document was asked for where there is one already.
+    #[error("{path}: there is already a document here")]
+    Taken {
+        /// The file of the document that is there.
+        path: String,
     },
     /// The file is there but is not a document decker can read.
     #[error("{path}: {source}")]
@@ -78,6 +85,37 @@ impl Folder {
         // A file named without a folder (`paper.md`) is in the current one, written `.`.
         let folder = path.parent().filter(|parent| !parent.as_os_str().is_empty()).unwrap_or(Path::new("."));
         Folder { folder: folder.to_path_buf(), file: path.to_path_buf() }
+    }
+
+    /// Makes a new document: a folder with a `document.md` that holds a title and an
+    /// empty paragraph to start writing in. The folder is made if it is not there.
+    ///
+    /// ```
+    /// use decker_session::Folder;
+    ///
+    /// let home = tempfile::tempdir()?;
+    /// let folder = Folder::create(&home.path().join("paper"), "On tanks")?;
+    /// let document = folder.read(&Default::default())?;
+    /// assert_eq!(document.meta.title.to_plain(), "On tanks");
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`FolderError::Taken`] when the folder already holds a document: a new document
+    /// never replaces one. [`FolderError::Io`] when the folder or the file cannot be
+    /// written.
+    pub fn create(path: &Path, title: &str) -> Result<Folder, FolderError> {
+        let folder = Folder { folder: path.to_path_buf(), file: path.join(DOCUMENT_FILE) };
+        if folder.file.exists() {
+            return Err(FolderError::Taken { path: folder.file.display().to_string() });
+        }
+        std::fs::create_dir_all(path).map_err(|source| folder.io(path, source))?;
+        let mut document = Document::new();
+        document.meta.title = Text::plain(title);
+        document.push(BlockKind::Paragraph(Paragraph::default()));
+        folder.save(&document)?;
+        Ok(folder)
     }
 
     /// The folder.
@@ -273,6 +311,16 @@ mod tests {
         std::fs::write(folder.file(), "+++\ntitle = \n+++\n").expect("the file is written");
         let wrong = folder.read(&BTreeSet::new()).expect_err("the header is not valid");
         assert!(matches!(wrong, FolderError::Format { .. }));
+    }
+
+    #[test]
+    fn a_new_document_never_replaces_one() {
+        let home = tempfile::tempdir().unwrap();
+        let path = home.path().join("deep/paper");
+        let folder = Folder::create(&path, "First").unwrap();
+        assert_eq!(folder.read(&BTreeSet::new()).unwrap().blocks().len(), 1);
+        assert!(matches!(Folder::create(&path, "Second"), Err(FolderError::Taken { .. })));
+        assert_eq!(folder.read(&BTreeSet::new()).unwrap().meta.title.to_plain(), "First");
     }
 
     #[test]

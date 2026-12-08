@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use decker_doc::{BlockKind, Part};
-use decker_session::{after_at, in_formula, Request, Session};
+use decker_session::{after_at, in_formula, Folder, Request, Session};
 use decker_typeset::Engine;
 
 use crate::messages::{Call, OutlineEntry, Push, Reply, SessionId};
@@ -74,6 +74,11 @@ impl Host {
             }
             Call::Input { session, input } => self.send(session, Request::Input(input)),
             Call::Run { session, command, before } => self.send(session, Request::Run { command: *command, before }),
+            Call::Create { path, title } => match Folder::create(Path::new(&path), &title) {
+                Ok(_) => Reply::Done,
+                Err(error) => Reply::Failed(error.to_string()),
+            },
+            Call::SetAuthor { session, author } => self.send(session, Request::SetAuthor(author)),
             Call::Save { session } => self.send(session, Request::Save),
             Call::Reload { session } => self.send(session, Request::Reload),
             Call::ShowAll { session } => self.send(session, Request::ShowAll),

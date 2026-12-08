@@ -427,3 +427,37 @@ test("a document that cannot be opened says why", async () => {
   assert.match(await page.getByRole("alert").innerText(), /could not be opened/);
   await page.close();
 });
+
+test("the start screen makes a new document, signed with the name given there", async () => {
+  const { page, folder } = await rig.open(TEXT);
+  // The start screen: the page without a document to open.
+  await page.goto(page.url().replace(/&open=[^&]*/, ""));
+  await page.getByLabel("Your name, to sign changes and comments").fill("Ana");
+  await page.getByLabel("Your name, to sign changes and comments").press("Tab");
+  // The document opened a moment ago is offered again.
+  await page.getByRole("navigation", { name: "Opened lately" }).getByText(folder).waitFor();
+
+  const fresh = join(await mkdtemp(join(tmpdir(), "decker-new-")), "tank");
+  // In a browser the folder is asked with a prompt: the test answers it.
+  page.once("dialog", (dialog) => dialog.accept(fresh));
+  await page.getByRole("button", { name: "New document…" }).click();
+  await page.waitForSelector(".sheet img");
+  const file = join(fresh, "document.md");
+  // The new document is named after its folder.
+  assert.match(await readFile(file, "utf8"), /title = "tank"/);
+
+  await page.locator(".sheet img").first().click();
+  await menu(page, "Review", "trackChanges");
+  await page.keyboard.type("Deep");
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /Ana/);
+
+  // Back on the start screen, the new document comes first among those opened lately.
+  await page.goto(page.url());
+  const lately = page.getByRole("navigation", { name: "Opened lately" }).getByRole("button");
+  assert.match(await lately.first().innerText(), /tank/);
+  await lately.nth(1).click();
+  await page.waitForSelector(".sheet img");
+  assert.equal(await status(page, "words"), "8 words");
+  await page.close();
+});
