@@ -266,6 +266,9 @@ pub enum ExportFormat {
     /// LaTeX: a folder with `main.tex`, the notations as commands, the bibliography
     /// and the pictures.
     Latex,
+    /// pandoc Markdown: a folder with `main.md`, the bibliography and the pictures,
+    /// for pandoc to turn into what it writes (Word, HTML, EPUB…).
+    Pandoc,
 }
 
 /// One heading of an outline.

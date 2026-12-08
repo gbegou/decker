@@ -352,7 +352,8 @@ Left for later in what is done:
 
 - `decker-convert::pandoc`: a document written as pandoc Markdown (YAML header, TeX
   math, tracked changes accepted, notations as macros pandoc expands). A test runs
-  pandoc on the result when it is installed. Not in Write or the terminal yet.
+  pandoc on the result when it is installed. In Write (File, "Export as pandoc
+  Markdown…") and at the terminal (`decker export report --to pandoc`).
 - `decker-convert::from_latex`, first version: a LaTeX document read on `decker-tex`
   (title block, class, headings, paragraphs and styles, accents, citations,
   references, notes, lists, theorems, figures with panels, tables with

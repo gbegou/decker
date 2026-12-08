@@ -30,6 +30,8 @@ export const en = {
   "exportTypst.help": "Write a folder with the document as Typst source and all it needs, that Typst alone can typeset.",
   "exportLatex": "Export as LaTeX…",
   "exportLatex.help": "Write a folder with the document as LaTeX, its bibliography and its pictures, for a journal or a co-author.",
+  "exportPandoc": "Export as pandoc Markdown…",
+  "exportPandoc.help": "Write a folder with the document as Markdown for pandoc, which turns it into Word, HTML or EPUB.",
   "export.done": "Exported to",
   "export.remarks": "What could not be exported as it is",
   "cut": "Cut",

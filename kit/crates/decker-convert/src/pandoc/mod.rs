@@ -49,6 +49,9 @@ use decker_science::notations::{LatexTarget, NotationSet};
 use crate::ConvertError;
 use prepare::Preparer;
 
+/// The name the exports give the Markdown file when they are asked for a folder.
+pub const MAIN_FILE: &str = "main.md";
+
 /// A document written as pandoc Markdown.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Written {

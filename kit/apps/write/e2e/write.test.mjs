@@ -715,6 +715,16 @@ test("the document is exported as LaTeX", async () => {
   await page.close();
 });
 
+test("the document is exported as pandoc Markdown", async () => {
+  const { page } = await rig.open(TEXT);
+  const target = join(await mkdtemp(join(tmpdir(), "decker-export-")), "paper-pandoc");
+  page.once("dialog", (dialog) => dialog.accept(target));
+  await menu(page, "File", "exportPandoc");
+  await page.getByText("Exported to").waitFor();
+  assert.match(await readFile(join(target, "main.md"), "utf8"), /# Introduction/);
+  await page.close();
+});
+
 test("an export says what it could not write", async () => {
   const { page } = await rig.open("A formula $nope(1)$ that LaTeX is not told.\n");
   const target = join(await mkdtemp(join(tmpdir(), "decker-export-")), "paper-latex");

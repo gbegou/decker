@@ -84,6 +84,7 @@
     exportPdf: () => void exportPdf(),
     exportTypst: () => void exportFolder("TypstProject", "typst"),
     exportLatex: () => void exportFolder("Latex", "latex"),
+    exportPandoc: () => void exportFolder("Pandoc", "pandoc"),
   });
   // The editor is made anew for another document (see App.svelte), so the document
   // of the first drawing is the document for good.
@@ -98,7 +99,7 @@
 
   /** The menu bar: every command is in one of these. */
   const documentMenus: Menu[] = [
-    { title: "menu.file", items: ["newDocument", "open", "save", "toggleVersions", "|", "exportPdf", "exportTypst", "exportLatex", "|", "settings"] },
+    { title: "menu.file", items: ["newDocument", "open", "save", "toggleVersions", "|", "exportPdf", "exportTypst", "exportLatex", "exportPandoc", "|", "settings"] },
     { title: "menu.edit", items: ["undo", "redo", "|", "cut", "copy", "paste", "pasteSource", "|", "find", "selectAll", "|", "palette"] },
     { title: "menu.format", items: ["bold", "italic", "underline", "strike", "code", "|", "clearStyle"] },
     { title: "menu.insert", items: ["insertFormula", "insertEquation", "insertNote", "|", "insertFigure", "insertTable", "insertCode"] },

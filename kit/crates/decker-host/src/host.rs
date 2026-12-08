@@ -309,6 +309,12 @@ fn export(open: &decker_session::OpenDocument, engine: &Engine, format: ExportFo
             decker_convert::latex::export(document, notations, open.folder().path(), Path::new(path))
                 .map(|(written, _)| written.diagnostics)
         }
+        ExportFormat::Pandoc => {
+            let (notations, to) =
+                (companions.notations.as_ref(), Path::new(path).join(decker_convert::pandoc::MAIN_FILE));
+            decker_convert::pandoc::export(document, notations, open.folder().path(), &to)
+                .map(|(written, _)| written.diagnostics)
+        }
     };
     match done {
         Ok(remarks) => Reply::Exported(remarks),

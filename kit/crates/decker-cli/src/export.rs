@@ -3,6 +3,7 @@
 //! ```text
 //! decker export report --to latex              writes the folder report-latex/
 //! decker export report --to typst -o out/      writes the folder out/
+//! decker export report --to pandoc             writes report-pandoc/main.md
 //! ```
 
 use std::path::PathBuf;
@@ -21,6 +22,8 @@ pub enum Format {
     Latex,
     /// A folder that Typst alone can typeset: `main.typ` and all it reads.
     Typst,
+    /// A folder with `main.md` in pandoc's Markdown, the bibliography and the pictures.
+    Pandoc,
 }
 
 impl Format {
@@ -29,6 +32,7 @@ impl Format {
         match self {
             Format::Latex => "latex",
             Format::Typst => "typst",
+            Format::Pandoc => "pandoc",
         }
     }
 }
@@ -66,6 +70,13 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     let files = match arguments.to {
         Format::Latex => {
             let exported = decker_convert::latex::export(document, companions.notations.as_ref(), folder, &output);
+            let (written, files) = exported.map_err(|error| error.to_string())?;
+            report::print(document, &written.diagnostics);
+            files
+        }
+        Format::Pandoc => {
+            let to = output.join(decker_convert::pandoc::MAIN_FILE);
+            let exported = decker_convert::pandoc::export(document, companions.notations.as_ref(), folder, &to);
             let (written, files) = exported.map_err(|error| error.to_string())?;
             report::print(document, &written.diagnostics);
             files
