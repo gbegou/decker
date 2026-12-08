@@ -8,6 +8,7 @@
 //! (`bases.rs`) are files that say what they change.
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::length::Length;
 
@@ -18,7 +19,7 @@ pub const DEFAULT_BASE: &str = "A4 article";
 ///
 /// `#[serde(default)]` lets a file leave out any group or option, which then takes its
 /// default; `deny_unknown_fields` refuses a misspelt name rather than ignoring it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, deny_unknown_fields)]
 pub struct Layout {
     /// The name of the base layout this one started from (`A4 article`, `JFM`). A file
@@ -73,7 +74,7 @@ impl Default for Layout {
 }
 
 /// The margins of a page.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, deny_unknown_fields)]
 pub struct Margins {
     /// At the top.
@@ -101,7 +102,7 @@ impl Default for Margins {
 }
 
 /// The sheet, its margins, its columns.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, deny_unknown_fields)]
 pub struct Page {
     /// The width of the sheet.
@@ -140,7 +141,7 @@ impl Default for Page {
 }
 
 /// The font and the paragraphs of the running text.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, deny_unknown_fields)]
 pub struct TextOptions {
     /// The font of the text; empty for the serif font decker comes with.
@@ -163,6 +164,7 @@ pub struct TextOptions {
     /// written `"auto"`, is the usual one: 1.2 when paragraphs are not indented, the
     /// space between lines when they are.
     #[serde(with = "auto")]
+    #[ts(type = "number | \"auto\"")]
     pub paragraph_spacing: Option<f64>,
     /// The lines are numbered in the margin, as journals ask of manuscripts sent for
     /// review.
@@ -187,7 +189,7 @@ impl Default for TextOptions {
 }
 
 /// The titles of sections.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, deny_unknown_fields)]
 pub struct Headings {
     /// The font of the headings; empty for the font of the text.
@@ -229,7 +231,7 @@ impl Default for Headings {
 /// How equations, figures, tables and pages are numbered.
 ///
 /// `#[derive(Default)]` gives every field its own default: `false` for a boolean.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(default, deny_unknown_fields)]
 pub struct Numbering {
     /// Equations are numbered within sections of level 1, (2.1), (2.2)…, instead of
@@ -247,7 +249,7 @@ pub struct Numbering {
 }
 
 /// Lists.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(default, deny_unknown_fields)]
 pub struct Lists {
     /// How numbered lists are numbered, as a pattern of the numerals of each level: `1.`
@@ -263,7 +265,7 @@ impl Default for Lists {
 }
 
 /// Captions of figures and tables.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(default, deny_unknown_fields)]
 pub struct Captions {
     /// The caption of a table is above it. (That of a figure is always below.)
@@ -283,7 +285,7 @@ impl Default for Captions {
 }
 
 /// Citations and the list of works cited.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(default, deny_unknown_fields)]
 pub struct Citations {
     /// The style they are printed in: a name Typst knows (`ieee`, `apa`,
@@ -293,7 +295,7 @@ pub struct Citations {
 }
 
 /// Tables.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(default, deny_unknown_fields)]
 pub struct Tables {
     /// Ruled around every cell, rather than above, below and under the header only.
@@ -306,7 +308,7 @@ pub struct Tables {
 /// In a text, `{title}` prints the title of the document, `{authors}` its authors,
 /// `{section}` the title of the current section of level 1, `{page}` the number of the
 /// page and `{pages}` the number of pages.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(default, deny_unknown_fields)]
 pub struct Heads {
     /// At the left.
@@ -325,7 +327,7 @@ impl Heads {
 }
 
 /// What is printed at the head and the foot of pages.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(default, deny_unknown_fields)]
 pub struct Running {
     /// The head of every page but the first.
@@ -345,7 +347,7 @@ impl Default for Running {
 }
 
 /// Footnotes and endnotes.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(default, deny_unknown_fields)]
 pub struct Notes {
     /// The notes are printed together at the end of the document instead of at the foot
@@ -363,7 +365,7 @@ impl Default for Notes {
 }
 
 /// The LaTeX class the LaTeX export uses as it is: a journal's, an institution's.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(default, deny_unknown_fields)]
 pub struct LatexClass {
     /// The name of the class (`jfm`, `elsarticle`); empty for none, and the export then
@@ -376,7 +378,7 @@ pub struct LatexClass {
 }
 
 /// What concerns one output only.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(default, deny_unknown_fields)]
 pub struct Output {
     /// The standard the PDF conforms to, as Typst names them: `a-2b` (PDF/A, for

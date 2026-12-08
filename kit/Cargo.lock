@@ -576,6 +576,7 @@ dependencies = [
  "serde",
  "thiserror",
  "toml 0.9.12+spec-1.1.0",
+ "ts-rs",
 ]
 
 [[package]]
@@ -586,12 +587,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "decker-host"
+version = "0.1.0"
+dependencies = [
+ "decker-doc",
+ "decker-layout",
+ "decker-session",
+ "decker-text",
+ "decker-typeset",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "ts-rs",
+]
+
+[[package]]
 name = "decker-layout"
 version = "0.1.0"
 dependencies = [
  "serde",
  "thiserror",
  "toml 0.9.12+spec-1.1.0",
+ "ts-rs",
 ]
 
 [[package]]
@@ -599,8 +616,10 @@ name = "decker-science"
 version = "0.1.0"
 dependencies = [
  "proptest",
+ "serde",
  "thiserror",
  "toml 0.9.12+spec-1.1.0",
+ "ts-rs",
 ]
 
 [[package]]
@@ -614,8 +633,10 @@ dependencies = [
  "decker-slides",
  "decker-text",
  "decker-typeset",
+ "serde",
  "tempfile",
  "thiserror",
+ "ts-rs",
 ]
 
 [[package]]
@@ -638,7 +659,9 @@ name = "decker-text"
 version = "0.1.0"
 dependencies = [
  "proptest",
+ "serde",
  "thiserror",
+ "ts-rs",
 ]
 
 [[package]]
@@ -653,7 +676,9 @@ dependencies = [
  "decker-slides",
  "decker-text",
  "hayagriva",
+ "serde",
  "thiserror",
+ "ts-rs",
  "typst",
  "typst-assets",
  "typst-pdf",
@@ -2515,6 +2540,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "termcolor"
+version = "1.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "06794f8f6c5c898b3275aebefa6b8a1cb24cd2c6c79397ab15774837a0bc5755"
+dependencies = [
+ "winapi-util",
+]
+
+[[package]]
 name = "thin-vec"
 version = "0.2.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2724,6 +2758,28 @@ name = "toml_writer"
 version = "1.2.0+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
+
+[[package]]
+name = "ts-rs"
+version = "12.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "756050066659291d47a554a9f558125db17428b073c5ffce1daf5dcb0f7231d8"
+dependencies = [
+ "thiserror",
+ "ts-rs-macros",
+]
+
+[[package]]
+name = "ts-rs-macros"
+version = "12.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "38d90eea51bc7988ef9e674bf80a85ba6804739e535e9cab48e4bb34a8b652aa"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+ "termcolor",
+]
 
 [[package]]
 name = "ttf-parser"

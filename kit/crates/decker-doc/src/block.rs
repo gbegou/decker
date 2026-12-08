@@ -1,6 +1,8 @@
 //! Blocks: the pieces a document is made of.
 
 use decker_text::{Revision, Text};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::figure::Figure;
 use crate::table::Table;
@@ -13,11 +15,11 @@ use crate::table::Table;
 ///
 /// `BlockId(pub u64)` is a "newtype": a number wrapped in a type of its own, so that the
 /// compiler refuses a block id where another number is expected, and the reverse.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS)]
 pub struct BlockId(pub u64);
 
 /// A block: a paragraph, a heading, a figure… with what every block may have.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct Block {
     /// Its identity.
     pub id: BlockId,
@@ -28,7 +30,7 @@ pub struct Block {
 }
 
 /// What any block may have, whatever its kind.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 pub struct BlockAttrs {
     /// The label cross-references name the block by: `fig:tank`. `None` for a block
     /// nothing refers to.
@@ -54,7 +56,8 @@ pub struct BlockAttrs {
 /// Each kind is a structure of its own, with a default value, so that a field added to one
 /// kind touches that structure, its reading and writing in the file, and the outputs that
 /// print it; nothing else.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", content = "value")]
 pub enum BlockKind {
     /// A paragraph of text.
     Paragraph(Paragraph),
@@ -85,14 +88,14 @@ pub enum BlockKind {
 }
 
 /// A paragraph.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 pub struct Paragraph {
     /// Its text.
     pub text: Text,
 }
 
 /// The title of a section.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Heading {
     /// 1 for a section (or a chapter, when the layout has chapters), 2 for a subsection,
     /// and so on.
@@ -118,7 +121,7 @@ impl Default for Heading {
 
 /// An item of a list. Items that follow each other make the list; a deeper `level` makes a
 /// list inside the item before.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 pub struct ListItem {
     /// 0 for the outermost list.
     pub level: u8,
@@ -132,7 +135,7 @@ pub struct ListItem {
 }
 
 /// A displayed formula.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Equation {
     /// The formula in Typst's math syntax.
     pub source: String,
@@ -148,7 +151,7 @@ impl Default for Equation {
 }
 
 /// A listing of code, shown as it is in a monospaced font.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 pub struct Code {
     /// The code.
     pub source: String,
@@ -161,7 +164,7 @@ pub struct Code {
 
 /// A statement of mathematics: a theorem, a lemma, a definition… or a proof. Blocks that
 /// follow with [`BlockAttrs::continues`] belong to it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Theorem {
     /// What it is: `theorem`, `lemma`, `proposition`, `corollary`, `definition`, `remark`,
     /// `example`, `proof`, or a kind the layout defines.
@@ -180,14 +183,14 @@ impl Default for Theorem {
 }
 
 /// A quotation set off from the text.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 pub struct Quote {
     /// Its first paragraph.
     pub text: Text,
 }
 
 /// A paragraph in a style of the document's own (a warning box, a key point).
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 pub struct Styled {
     /// The name of the paragraph style, defined in the layout.
     pub style: String,
@@ -196,7 +199,7 @@ pub struct Styled {
 }
 
 /// A list the document builds from itself, printed where this block stands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 pub enum Listing {
     /// The table of contents.
     Contents,
@@ -217,7 +220,7 @@ pub enum Listing {
 }
 
 /// Markup the model does not describe, written by hand for each output.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 pub struct Raw {
     /// Typst markup, typeset as it is.
     pub typst: String,
@@ -230,7 +233,8 @@ pub struct Raw {
 /// picture, a table has one per cell).
 ///
 /// With a block id and an offset, a part makes a [`crate::Position`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(tag = "type", content = "value")]
 pub enum Part {
     /// The text of a paragraph, heading, list item, theorem, quotation or styled block.
     Body,

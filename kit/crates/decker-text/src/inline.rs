@@ -2,9 +2,11 @@
 
 use crate::style::CharStyle;
 use crate::text::Text;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 /// One element of a text, with the tracked change it may carry.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Inline {
     /// What the element is.
     pub kind: InlineKind,
@@ -22,7 +24,8 @@ pub struct Inline {
 /// A [`Run`] is a stretch of characters; every other kind is an **atom**: one indivisible
 /// thing that the caret steps over, and that counts as one place in the text (see
 /// [`Text::len`]).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", content = "value")]
 pub enum InlineKind {
     /// Characters with one style.
     Run(Run),
@@ -44,7 +47,7 @@ pub enum InlineKind {
 }
 
 /// Characters that share one style.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Run {
     /// The characters.
     pub text: String,
@@ -53,21 +56,21 @@ pub struct Run {
 }
 
 /// A formula inside a line of text.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Math {
     /// The formula in Typst's math syntax, without the dollars around it: `a^2 + b^2`.
     pub source: String,
 }
 
 /// A footnote or endnote.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Note {
     /// What the note says: a text of its own, edited like any other.
     pub content: Text,
 }
 
 /// A citation: one or several works, cited together.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Citation {
     /// The works, in the order written.
     pub items: Vec<CitationItem>,
@@ -76,7 +79,7 @@ pub struct Citation {
 }
 
 /// One work of a citation.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 pub struct CitationItem {
     /// The key of the work in the bibliography: `knuth1984`.
     pub key: String,
@@ -88,7 +91,7 @@ pub struct CitationItem {
 
 /// How a citation reads in its sentence. The examples are in an author-year style; a
 /// numeric style prints numbers, and the form still decides what goes around them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 pub enum CitationForm {
     /// Aside from the sentence: "(Knuth 1984)".
     #[default]
@@ -100,7 +103,7 @@ pub enum CitationForm {
 }
 
 /// A cross-reference to a labelled block: a figure, a table, an equation, a section.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Reference {
     /// The label of the target: `fig:tank`.
     pub label: String,
@@ -109,7 +112,7 @@ pub struct Reference {
 }
 
 /// What a cross-reference prints.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 pub enum ReferenceForm {
     /// The word of the target's kind and its number: "Figure 3".
     #[default]
@@ -121,7 +124,7 @@ pub enum ReferenceForm {
 }
 
 /// An index mark: the page of this place is listed in the index under the entry.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct IndexMark {
     /// The entry, from the main heading to its sub-entries: `["tide", "spring"]` lists the
     /// page under "tide", sub-entry "spring".
@@ -129,7 +132,7 @@ pub struct IndexMark {
 }
 
 /// A use of an acronym defined in the notations.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Acronym {
     /// The key of the acronym: `dns`.
     pub key: String,
@@ -138,7 +141,7 @@ pub struct Acronym {
 }
 
 /// Which form of an acronym is printed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 pub enum AcronymForm {
     /// The long form with the short one in brackets at its first use in the document, the
     /// short form after that.
@@ -153,7 +156,7 @@ pub enum AcronymForm {
 }
 
 /// A tracked change: who inserted or deleted an element, and when.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Revision {
     /// Whether the element was inserted or deleted.
     pub change: Change,
@@ -166,7 +169,7 @@ pub struct Revision {
 }
 
 /// The two kinds of tracked change.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub enum Change {
     /// The element was added. Accepting keeps it, rejecting removes it.
     Inserted,

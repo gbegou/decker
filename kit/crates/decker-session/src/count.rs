@@ -2,9 +2,11 @@
 
 use decker_doc::{Block, BlockKind, Document, Part};
 use decker_text::{InlineKind, Text};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 /// How long a document, or a part of it, is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 pub struct Counts {
     /// The words. A formula, a citation or a reference counts as one.
     pub words: usize,

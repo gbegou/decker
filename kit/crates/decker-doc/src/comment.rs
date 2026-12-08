@@ -5,12 +5,15 @@
 //! [`decker_text::Text::with_comment`]), so the passage follows its words through every
 //! edit with nothing to keep in step here.
 
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
 /// The identity of a comment. It is saved in the file, since the text refers to it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS)]
 pub struct CommentId(pub u64);
 
 /// A comment, with the replies to it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Comment {
     /// Its identity.
     pub id: CommentId,
@@ -23,7 +26,7 @@ pub struct Comment {
 }
 
 /// What someone wrote: a comment or a reply.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 pub struct Note {
     /// The words.
     pub text: String,

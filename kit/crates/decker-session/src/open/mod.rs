@@ -9,8 +9,10 @@
 //! is sent to a window carries the revision it shows ([`Delta::revision`]), so that a
 //! window never draws something older over something newer.
 
+use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::time::{Duration, Instant, SystemTime};
+use ts_rs::TS;
 
 use decker_doc::edit::{Command, EditError, Editor, Stamp};
 use decker_doc::{Diagnostic, Document, OperationError, Position};
@@ -31,7 +33,7 @@ pub use input::{Input, Key, Selection, Shown};
 const TYPING_PAUSE: Duration = Duration::from_secs(2);
 
 /// What a command, an undo or a redo did.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct Done {
     /// The revision of the document after it.
     pub revision: u64,
@@ -40,7 +42,7 @@ pub struct Done {
 }
 
 /// What a window needs to show the document as it is now, after what it showed before.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct Delta {
     /// The revision of the document this describes.
     pub revision: u64,
@@ -63,7 +65,7 @@ pub struct Delta {
 
 /// What happened to the files of the document outside decker (another program wrote
 /// them, a synchronised folder brought a newer copy).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub enum Outside {
     /// Nothing.
     Nothing,

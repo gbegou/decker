@@ -1,6 +1,8 @@
 //! A text: a sequence of inline elements, and the few ways of changing it.
 
+use serde::{Deserialize, Serialize};
 use std::ops::Range;
+use ts_rs::TS;
 
 use crate::inline::{Inline, InlineKind, Run};
 use crate::style::{CharStyle, StyleChange};
@@ -68,10 +70,29 @@ pub enum TextError {
 /// [`InlineKind::LineBreak`] of its own. Two texts that read the same are therefore equal
 /// (`==`). The elements are private so that this always holds; [`Text::inlines`] reads
 /// them and [`Text::from_inlines`] builds a text from any list.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+///
+/// For a window, a text is the list of its elements. Read back from one, the list goes
+/// through [`Text::from_inlines`], so that the normal form holds whatever was sent.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(from = "Vec<Inline>", into = "Vec<Inline>")]
+#[ts(as = "Vec<Inline>")]
 pub struct Text {
     /// The elements, in normal form.
     inlines: Vec<Inline>,
+}
+
+// `From` is the trait behind `.into()`: these two say how a text is made from a list of
+// elements and turned back into one, which is what the two `serde` lines above use.
+impl From<Vec<Inline>> for Text {
+    fn from(inlines: Vec<Inline>) -> Text {
+        Text::from_inlines(inlines)
+    }
+}
+
+impl From<Text> for Vec<Inline> {
+    fn from(text: Text) -> Vec<Inline> {
+        text.inlines
+    }
 }
 
 impl Text {

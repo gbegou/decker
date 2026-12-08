@@ -12,11 +12,14 @@ use decker_doc::edit::{Command, EditError, Span};
 use decker_doc::{word_around, BlockId, BlockKind, Document, Paragraph, Part, Position, Stop};
 use decker_text::{StyleChange, Text};
 use decker_typeset::{Caret, Spot};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use super::OpenDocument;
 
 /// What is selected in an open document.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(tag = "type", content = "value")]
 pub enum Selection {
     /// Nothing: no caret is shown.
     #[default]
@@ -60,7 +63,7 @@ impl Selection {
 }
 
 /// A key that is not a character.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub enum Key {
     /// The left arrow.
     Left,
@@ -89,7 +92,8 @@ pub enum Key {
 }
 
 /// What a person did.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", content = "value")]
 pub enum Input {
     /// Pressed a key. `extend` is Shift (the selection grows instead of moving);
     /// `word` is the key that makes arrows and deletions go by words (Ctrl, or Option
@@ -141,7 +145,7 @@ pub enum Input {
 }
 
 /// What a window draws of the selection.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, TS)]
 pub struct Shown {
     /// The selection.
     pub selection: Selection,

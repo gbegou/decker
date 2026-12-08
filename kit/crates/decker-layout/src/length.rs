@@ -26,7 +26,9 @@ const TOLERANCE: f64 = 0.01;
 /// assert_eq!(Length::points_of(11.0).to_string(), "11pt");
 /// # Ok::<(), decker_layout::LengthError>(())
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Default)]
+// A window receives a length as it is written in a file: a text such as "25mm".
+#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Default, ts_rs::TS)]
+#[ts(type = "string")]
 pub struct Length(pub f64);
 
 /// A text that is not a length.

@@ -5,14 +5,16 @@
 //! is a remark for the person, with the place it is about, which a window can list and
 //! jump to. The libraries never mention menus or windows in them.
 
+use serde::{Deserialize, Serialize};
 use std::fmt;
+use ts_rs::TS;
 
 use crate::block::{BlockId, Part};
 
 /// How much a diagnostic matters.
 // The order of the variants is their order when sorted (`PartialOrd`, `Ord`): errors
 // first.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
 pub enum Severity {
     /// Something is not printed as written: a block Typst refuses, a citation of a work
     /// that is not in the bibliography.
@@ -26,7 +28,8 @@ pub enum Severity {
 }
 
 /// What a diagnostic is about.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", content = "value")]
 pub enum Place {
     /// The document as a whole.
     Document,
@@ -63,7 +66,7 @@ impl Place {
 }
 
 /// One remark about a document.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 pub struct Diagnostic {
     /// How much it matters.
     pub severity: Severity,

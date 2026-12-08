@@ -1,0 +1,25 @@
+[package]
+name = "decker-host"
+description = "What the apps share on the Rust side: their open sessions, and the messages a window exchanges with them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# Turns the messages into JSON and back.
+serde = { version = "1", features = ["derive"] }
+ts-rs.workspace = true
+decker-text.workspace = true
+decker-doc.workspace = true
+decker-layout.workspace = true
+decker-typeset.workspace = true
+decker-session.workspace = true
+
+[dev-dependencies]
+serde_json = "1"
+tempfile = "3"
+
+[lints]
+workspace = true

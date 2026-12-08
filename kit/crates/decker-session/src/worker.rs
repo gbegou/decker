@@ -19,11 +19,13 @@
 //!
 //! Everything the thread does is a call to [`OpenDocument`], where the logic is.
 
+use serde::Serialize;
 use std::path::Path;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
+use ts_rs::TS;
 
 use decker_doc::edit::Command;
 use decker_doc::Position;
@@ -79,7 +81,8 @@ pub enum Request {
 }
 
 /// What an open document tells the app.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(tag = "type", content = "value")]
 pub enum Event {
     /// A command, an undo or a redo was done: where the caret goes. The pages follow in
     /// a [`Event::Delta`].

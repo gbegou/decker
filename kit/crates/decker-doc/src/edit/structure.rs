@@ -2,6 +2,8 @@
 //! removing and moving them.
 
 use decker_text::{Change as Tracked, Text};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::block::{BlockAttrs, BlockId, BlockKind, Heading, ListItem, Paragraph, Part, Quote, Styled, Theorem};
 use crate::document::Position;
@@ -13,7 +15,8 @@ use super::{Change, EditError, Editor, Span};
 const DEEPEST_ITEM: u8 = 8;
 
 /// What a block with a text can be turned into, keeping its text.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", content = "value")]
 pub enum Shape {
     /// A paragraph.
     Paragraph,
@@ -33,7 +36,7 @@ pub enum Shape {
 }
 
 /// Which way a block moves.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub enum Direction {
     /// Towards the start of the document.
     Up,

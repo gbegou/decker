@@ -1,7 +1,9 @@
 //! The document: its blocks, in order, and what goes with them.
 
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::ops::Range;
+use ts_rs::TS;
 
 use decker_layout::Layout;
 use decker_text::Text;
@@ -11,7 +13,7 @@ use crate::comment::Comment;
 use crate::meta::Metadata;
 
 /// A place in the text of a document: where a caret can stand.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 pub struct Position {
     /// The block.
     pub block: BlockId,

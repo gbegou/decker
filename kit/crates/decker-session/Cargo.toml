@@ -8,6 +8,10 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+# Turns values into JSON and back: how they travel to a window.
+serde = { version = "1", features = ["derive"] }
+# Writes the TypeScript types of the values a window receives (see `kit/apps`).
+ts-rs.workspace = true
 thiserror = "2"
 decker-text.workspace = true
 decker-science.workspace = true

@@ -1,0 +1,158 @@
+//! The messages between a window and the sessions.
+
+use decker_doc::edit::Command;
+use decker_doc::{Block, BlockId, Metadata, Position};
+use decker_layout::Layout;
+use decker_session::{Event, Input, Offer};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+/// The number a session is known by in the messages. Given by [`Reply::Opened`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+pub struct SessionId(pub u32);
+
+/// What a window asks.
+///
+/// As JSON, a call is `{"type": "Save", "value": {"session": 1}}`: the name of the
+/// variant, then its fields. Every enumeration with fields travels this way.
+#[derive(Debug, Clone, PartialEq, Deserialize, TS)]
+#[serde(tag = "type", content = "value")]
+pub enum Call {
+    /// Open the document at a path (its folder, or its file). Answered by
+    /// [`Reply::Opened`]; its pages follow as pushes.
+    Open {
+        /// The path.
+        path: String,
+        /// The name that signs tracked changes and comments.
+        author: String,
+    },
+    /// Close a session. Unsaved work is kept in a recovery copy.
+    Close {
+        /// The session.
+        session: SessionId,
+    },
+    /// The person pressed a key or used the mouse.
+    Input {
+        /// The session.
+        session: SessionId,
+        /// What they did.
+        input: Input,
+    },
+    /// Run an editing command directly: what a panel does.
+    Run {
+        /// The session.
+        session: SessionId,
+        /// The command. Boxed because a command is large.
+        command: Box<Command>,
+        /// Where the caret is, if the panel knows.
+        before: Option<Position>,
+    },
+    /// Save the document.
+    Save {
+        /// The session.
+        session: SessionId,
+    },
+    /// Read the document again from its file, dropping unsaved changes.
+    Reload {
+        /// The session.
+        session: SessionId,
+    },
+    /// Take the recovery copy as the document (`true`), or drop the copy.
+    Recover {
+        /// The session.
+        session: SessionId,
+        /// Whether the copy is used.
+        take: bool,
+    },
+    /// Send every page again: the window (re)draws from nothing.
+    ShowAll {
+        /// The session.
+        session: SessionId,
+    },
+    /// The headings of the document, for an outline. Answered by [`Reply::Outline`].
+    Outline {
+        /// The session.
+        session: SessionId,
+    },
+    /// A block as it is now, for its panel. Answered by [`Reply::Block`].
+    Block {
+        /// The session.
+        session: SessionId,
+        /// The block.
+        block: BlockId,
+    },
+    /// The title block and the layout, for their panels. Answered by
+    /// [`Reply::Whole`].
+    Whole {
+        /// The session.
+        session: SessionId,
+    },
+    /// What can complete a name being typed. Answered by [`Reply::Offers`].
+    Complete {
+        /// The session.
+        session: SessionId,
+        /// What was typed so far.
+        typed: String,
+        /// Whether the name is typed in a formula (notations are offered) or after
+        /// `@` (labels, acronyms, works).
+        formula: bool,
+    },
+    /// Write the document as PDF at a path.
+    ExportPdf {
+        /// The session.
+        session: SessionId,
+        /// Where to write the file.
+        path: String,
+    },
+}
+
+/// One heading of an outline.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+pub struct Heading {
+    /// The block of the heading.
+    pub block: BlockId,
+    /// Its level: 1 for a section.
+    pub level: u8,
+    /// Its title, as plain words.
+    pub title: String,
+}
+
+/// The answer to a [`Call`].
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(tag = "type", content = "value")]
+pub enum Reply {
+    /// Done. What it changed, if anything, comes as pushes.
+    Done,
+    /// The call could not be done, with why as a sentence for the person.
+    Failed(String),
+    /// A document was opened.
+    Opened {
+        /// The session to name in the calls that follow.
+        session: SessionId,
+        /// Whether the last run left unsaved work: the person is asked whether to
+        /// take it, and [`Call::Recover`] says which.
+        recovery: bool,
+    },
+    /// The headings of the document, in order.
+    Outline(Vec<Heading>),
+    /// A block; `None` when the document has no such block (any more).
+    Block(Option<Box<Block>>),
+    /// The title block and the layout.
+    Whole {
+        /// The title block.
+        meta: Box<Metadata>,
+        /// The layout.
+        layout: Box<Layout>,
+    },
+    /// What can complete the name being typed.
+    Offers(Vec<Offer>),
+}
+
+/// What a session tells its window without being asked.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct Push {
+    /// The session.
+    pub session: SessionId,
+    /// What it has to say.
+    pub event: Event,
+}

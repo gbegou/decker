@@ -16,7 +16,9 @@
 
 mod read;
 
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use ts_rs::TS;
 
 use decker_doc::{BlockId, Part, Position};
 
@@ -24,7 +26,7 @@ use crate::engine::Compiled;
 use crate::write::Written;
 
 /// The box of something on a page.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
 pub struct Spot {
     /// The page, from 0.
     pub page: usize,
@@ -39,7 +41,7 @@ pub struct Spot {
 }
 
 /// Where the caret stands: a vertical line.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
 pub struct Caret {
     /// The page, from 0.
     pub page: usize,

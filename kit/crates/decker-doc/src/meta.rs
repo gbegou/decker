@@ -1,9 +1,11 @@
 //! What a document says about itself: its title, its authors, its abstract.
 
 use decker_text::Text;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 /// The title block of a document, and what applies to the whole of it.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 pub struct Metadata {
     /// The title.
     pub title: Text,
@@ -29,7 +31,7 @@ pub struct Metadata {
 }
 
 /// An author.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 pub struct Author {
     /// The name, as it is to be printed.
     pub name: String,

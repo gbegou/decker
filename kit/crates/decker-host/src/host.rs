@@ -1,0 +1,197 @@
+//! The open sessions of an app, and the answers to the calls of its windows.
+
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use decker_doc::{BlockKind, Part};
+use decker_session::{after_at, in_formula, Request, Session};
+use decker_typeset::Engine;
+
+use crate::messages::{Call, Heading, Push, Reply, SessionId};
+
+/// How many candidates of each kind a completion offers.
+const OFFERS: usize = 12;
+
+/// A session and what is kept beside it.
+struct Opened {
+    /// The session.
+    session: Session,
+    /// The text of the recovery copy found when the document was opened, until the
+    /// person has said what to do with it.
+    recovery: Option<String>,
+}
+
+/// Where pushes go: a function the app gives. `Arc<dyn Fn…>` is a function, whichever
+/// it is, that several threads may hold and call (every session has its thread).
+type Pusher = Arc<dyn Fn(Push) + Send + Sync>;
+
+/// A question about an open document: a function that reads it and gives the reply.
+type Question = Box<dyn FnOnce(&decker_session::OpenDocument) -> Reply + Send>;
+
+/// The sessions of an app.
+pub struct Host {
+    /// The typesetter, shared by the sessions: the fonts are loaded once.
+    engine: Arc<Engine>,
+    /// Where pushes go.
+    pusher: Pusher,
+    /// The open sessions. A `Mutex` lets one thread at a time use the list: calls may
+    /// come from several windows at once.
+    sessions: Mutex<HashMap<SessionId, Opened>>,
+    /// The number the next session gets. "Atomic" means it can be raised from several
+    /// threads without a lock.
+    next: AtomicU32,
+}
+
+impl Host {
+    /// A host without sessions. `pusher` is called, on a session's thread, with what
+    /// that session has to show.
+    pub fn new(pusher: impl Fn(Push) + Send + Sync + 'static) -> Host {
+        Host {
+            engine: Arc::new(Engine::new()),
+            pusher: Arc::new(pusher),
+            sessions: Mutex::new(HashMap::new()),
+            next: AtomicU32::new(1),
+        }
+    }
+
+    /// Answers a call.
+    pub fn call(&self, call: Call) -> Reply {
+        match call {
+            Call::Open { path, author } => self.open(&path, &author),
+            Call::Close { session } => {
+                // Taken out of the list first, so that the lock is not held while the
+                // session's thread stops.
+                let closed = self.sessions().remove(&session);
+                match closed {
+                    Some(opened) => {
+                        opened.session.close();
+                        Reply::Done
+                    }
+                    None => unknown(session),
+                }
+            }
+            Call::Input { session, input } => self.send(session, Request::Input(input)),
+            Call::Run { session, command, before } => self.send(session, Request::Run { command: *command, before }),
+            Call::Save { session } => self.send(session, Request::Save),
+            Call::Reload { session } => self.send(session, Request::Reload),
+            Call::ShowAll { session } => self.send(session, Request::ShowAll),
+            Call::Recover { session, take } => self.recover(session, take),
+            other => self.ask(other),
+        }
+    }
+
+    /// The list of sessions, locked for the caller. A lock left by a thread that
+    /// panicked is taken all the same: the list is still good.
+    fn sessions(&self) -> MutexGuard<'_, HashMap<SessionId, Opened>> {
+        self.sessions.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Opens a document.
+    fn open(&self, path: &str, author: &str) -> Reply {
+        let id = SessionId(self.next.fetch_add(1, Ordering::Relaxed));
+        // The session gets its own copy of the pointer to the pusher, and adds its
+        // number to what it says.
+        let pusher = Arc::clone(&self.pusher);
+        let listener = move |event| pusher(Push { session: id, event });
+        match Session::open(Path::new(path), author, Arc::clone(&self.engine), listener) {
+            Ok((session, recovery)) => {
+                let found = recovery.is_some();
+                self.sessions().insert(id, Opened { session, recovery });
+                Reply::Opened { session: id, recovery: found }
+            }
+            Err(error) => Reply::Failed(error.to_string()),
+        }
+    }
+
+    /// Passes a request to a session.
+    fn send(&self, session: SessionId, request: Request) -> Reply {
+        match self.sessions().get(&session) {
+            Some(opened) => {
+                opened.session.send(request);
+                Reply::Done
+            }
+            None => unknown(session),
+        }
+    }
+
+    /// Takes or drops the recovery copy of a session.
+    fn recover(&self, session: SessionId, take: bool) -> Reply {
+        let mut sessions = self.sessions();
+        let Some(opened) = sessions.get_mut(&session) else { return unknown(session) };
+        // `take()` leaves `None` in the place of the text: the question is settled.
+        match (opened.recovery.take(), take) {
+            (Some(text), true) => opened.session.send(Request::UseRecovery(text)),
+            (Some(_), false) => opened.session.send(Request::ForgetRecovery),
+            (None, _) => {}
+        }
+        Reply::Done
+    }
+
+    /// Answers the calls that are questions about a document.
+    fn ask(&self, call: Call) -> Reply {
+        let sessions = self.sessions();
+        let (id, question): (SessionId, Question) = match call {
+            Call::Outline { session } => (session, Box::new(outline)),
+            Call::Block { session, block } => {
+                (session, Box::new(move |open| Reply::Block(open.document().block(block).cloned().map(Box::new))))
+            }
+            Call::Whole { session } => (
+                session,
+                Box::new(|open| Reply::Whole {
+                    meta: Box::new(open.document().meta.clone()),
+                    layout: Box::new(open.document().layout.clone()),
+                }),
+            ),
+            Call::Complete { session, typed, formula } => (
+                session,
+                Box::new(move |open| {
+                    let (document, companions) = (open.document(), open.companions());
+                    Reply::Offers(if formula {
+                        in_formula(document, companions, &typed, OFFERS)
+                    } else {
+                        after_at(document, companions, &typed, OFFERS)
+                    })
+                }),
+            ),
+            Call::ExportPdf { session, path } => (session, Box::new(move |open| export_pdf(open, &path))),
+            // The other calls are answered by `call`.
+            _ => return Reply::Failed("This call is not a question.".to_string()),
+        };
+        match sessions.get(&id) {
+            Some(opened) => opened.session.ask(question).unwrap_or_else(|| unknown(id)),
+            None => unknown(id),
+        }
+    }
+}
+
+/// The answer to a call that names a session that is not open.
+fn unknown(session: SessionId) -> Reply {
+    Reply::Failed(format!("No document is open under the number {}.", session.0))
+}
+
+/// The headings of a document.
+fn outline(open: &decker_session::OpenDocument) -> Reply {
+    let headings = open.document().blocks().iter().filter_map(|block| match &block.kind {
+        BlockKind::Heading(heading) => {
+            let title = block.kind.text(&Part::Body).map(decker_text::Text::to_plain).unwrap_or_default();
+            Some(Heading { block: block.id, level: heading.level, title })
+        }
+        _ => None,
+    });
+    Reply::Outline(headings.collect())
+}
+
+/// Writes a document as PDF.
+fn export_pdf(open: &decker_session::OpenDocument, path: &str) -> Reply {
+    let pdf = match open.pdf() {
+        Some(Ok(pdf)) => pdf,
+        Some(Err(error)) => return Reply::Failed(error.to_string()),
+        None => return Reply::Failed("The document has no pages to export.".to_string()),
+    };
+    match std::fs::write(path, pdf) {
+        Ok(()) => Reply::Done,
+        Err(error) => Reply::Failed(format!("{path}: {error}")),
+    }
+}

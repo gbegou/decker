@@ -28,9 +28,11 @@
 
 use crate::bib::{BibEntry, BibFile};
 use crate::notations::{Acronym, Notation, NotationSet, Translated};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 /// One thing the editor can offer to complete what is being typed.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Candidate {
     /// What is put in the text when the candidate is chosen: the name or the key.
     pub insert: String,

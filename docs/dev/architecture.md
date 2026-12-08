@@ -37,6 +37,7 @@ crate's `Cargo.toml` cannot be used.
 | `decker-convert` | Imports and exports | all of the above |
 | `decker-history` | Versions with git | doc |
 | `decker-session` | An open file on its thread | all but convert and tex |
+| `decker-host` | The open sessions of an app; the messages a window exchanges with them | session |
 | `decker-cli` | The `decker` command | the libraries it needs |
 | `decker-corpus` | Reads the test cases kept as files | nothing; used by tests only |
 
@@ -79,6 +80,26 @@ What happens when a letter is typed in decker Write:
    pages.
 6. The window draws the delta. If it carries an older revision than one already shown,
    it is ignored.
+
+## Between a window and a session
+
+A window is written in TypeScript, a session in Rust. They exchange messages, defined
+once, in `decker-host`:
+
+- a **call** from the window, with its **reply** (`Call`, `Reply`): open, input, save, a
+  question;
+- a **push** from a session (`Push`): the pages that changed, the caret.
+
+As JSON, a call reads `{"type": "Save", "value": {"session": 1}}`.
+
+The TypeScript types of the messages, and of everything they hold (a block, a layout,
+a diagnostic), are **written from the Rust types** into `kit/apps/ui/src/wire/` by
+`cargo run -p decker-host --example wire`. A test fails when they are out of date; the
+TypeScript compiler then shows every place of the front end a change concerns.
+
+`Host` answers the calls and does not know how they travel: through Tauri in an app,
+through a web socket when the front end is developed in a browser, directly in tests
+(`crates/decker-host/tests/host.rs`, where a whole editing session is played in JSON).
 
 ## Inside the session
 

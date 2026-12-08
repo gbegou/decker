@@ -7,9 +7,11 @@
 
 use decker_doc::{Diagnostic, Document, Place};
 use decker_typeset::{typeset, Compiled, Engine, Files, Geometry, Options, Typeset};
+use serde::Serialize;
+use ts_rs::TS;
 
 /// One page, as a window draws it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct Page {
     /// Its rank, from 0.
     pub index: usize,

@@ -1,6 +1,8 @@
 //! Commands of review: accepting and rejecting tracked changes, comments.
 
 use decker_text::{Change as Tracked, InlineKind, Text};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::block::{Block, BlockId};
 use crate::comment::{Comment, CommentId, Note};
@@ -10,7 +12,7 @@ use super::typing::replace_text;
 use super::{Change, EditError, Editor, Span};
 
 /// What is decided of a tracked change.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub enum Decision {
     /// The change is made: what was inserted stays, what was deleted goes.
     Accept,
@@ -19,7 +21,8 @@ pub enum Decision {
 }
 
 /// Which tracked changes a decision is about.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", content = "value")]
 pub enum Scope {
     /// All those of the document.
     All,

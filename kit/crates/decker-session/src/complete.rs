@@ -10,11 +10,13 @@
 
 use decker_doc::{Block, BlockKind, Document, Part};
 use decker_science::{complete, Candidate};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::companions::Companions;
 
 /// What an offer names.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub enum Offered {
     /// Something of the document that has a label: choosing it inserts a
     /// cross-reference.
@@ -28,7 +30,7 @@ pub enum Offered {
 }
 
 /// One thing the editor offers.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Offer {
     /// What it names.
     pub kind: Offered,

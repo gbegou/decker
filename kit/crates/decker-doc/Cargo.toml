@@ -8,6 +8,8 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+# Writes the TypeScript types of the values a window receives (see `kit/apps`).
+ts-rs.workspace = true
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 toml = "0.9"

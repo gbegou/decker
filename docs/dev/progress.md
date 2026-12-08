@@ -165,6 +165,11 @@ Done:
   the source of unchanged blocks, planned in the design, would save part of those 2 ms:
   it is not done. Typst's memory of past runs is trimmed after each run.
 
+- Every type a window sends or receives serialises to JSON (`serde`) and has its
+  TypeScript type written from the Rust one (`ts-rs`), doc comments included.
+- `decker-host`: the open sessions of an app, and the calls, replies and pushes a
+  window exchanges with them. Tested by playing an editing session in JSON.
+
 Left in this stage:
 
 - Spell checking (per block, cached): needs dictionaries; to settle with the front end.

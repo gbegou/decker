@@ -1,5 +1,8 @@
 //! The look of characters: bold, italic, colour and the rest.
 
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
 /// A colour, as its red, green and blue parts, each from 0 to 255.
 ///
 /// ```
@@ -9,7 +12,7 @@
 /// assert_eq!(red, Color { red: 0xc0, green: 0, blue: 0 });
 /// assert_eq!(red.to_hex(), "#c00000");
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 pub struct Color {
     /// The red part.
     pub red: u8,
@@ -40,7 +43,7 @@ impl Color {
 }
 
 /// Whether characters sit on the line, above it or below it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, TS)]
 pub enum Script {
     /// On the line: ordinary text.
     #[default]
@@ -64,7 +67,7 @@ pub enum Script {
 /// assert!(bold.bold && !bold.italic);
 /// assert!(CharStyle::default().is_plain());
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize, TS)]
 pub struct CharStyle {
     /// Bold.
     pub bold: bool,
@@ -124,7 +127,8 @@ impl CharStyle {
 }
 
 /// One change to a character style: what a button of the toolbar does to the selection.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", content = "value")]
 pub enum StyleChange {
     /// Sets or removes bold.
     Bold(bool),

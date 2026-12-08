@@ -128,6 +128,19 @@ What an app can ask of an open document.
      calls the method and sets `self.stale = true` if the pages must be shown again;
   3. a variant of `Event` if the app must hear of something new.
 
+To let a window use it: a variant of `Call` in
+`kit/crates/decker-host/src/messages.rs` (and of `Reply` if it answers with something
+new), its arm in `Host::call` or `Host::ask` (`src/host.rs`), then
+`cargo run -p decker-host --example wire` to write the TypeScript types again.
+
+## Change a type that travels to a window
+
+Any type under `kit/apps/ui/src/wire/` (a block, a layout option, a diagnostic…): change
+the Rust type, run `cargo run -p decker-host --example wire`, commit the files it
+writes. A new type that a window must see derives `Serialize`, `Deserialize` and `TS`
+like its neighbours; an enumeration with fields also takes
+`#[serde(tag = "type", content = "value")]`.
+
 ## Add a layout option
 
 An option is a field of one of the groups of `Layout` (page, text, headings…).

@@ -30,6 +30,10 @@ decker-tex = { path = "crates/decker-tex" }
 decker-convert = { path = "crates/decker-convert" }
 decker-history = { path = "crates/decker-history" }
 decker-session = { path = "crates/decker-session" }
+decker-host = { path = "crates/decker-host" }
+# Writes TypeScript types from Rust types. Set here once so that every crate uses it the
+# same way; the feature silences its remarks about `serde` options it has no use for.
+ts-rs = { version = "12", features = ["no-serde-warnings"] }
 
 # The rules of section 2 of the design, checked by the compiler and by clippy (Rust's
 # linter). "deny" turns a finding into an error; "forbid" is a deny no code can switch off.

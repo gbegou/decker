@@ -1,10 +1,12 @@
 //! Figures: pictures with their captions.
 
 use decker_text::Text;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 /// A figure: one picture, or several side by side as panels (a), (b)…, with a caption for
 /// the whole.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
 pub struct Figure {
     /// The pictures. One for an ordinary figure; several make panels.
     pub pictures: Vec<Picture>,
@@ -16,7 +18,7 @@ pub struct Figure {
 }
 
 /// One picture of a figure.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
 pub struct Picture {
     /// The file, relative to the document's folder: an image, a decker drawing, a Typst
     /// source.
@@ -34,7 +36,7 @@ pub struct Picture {
 
 /// What is cut off the edges of a picture, in points (1/72 of an inch) of its natural
 /// size.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, TS)]
 pub struct Crop {
     /// Cut off the left edge.
     pub left: f64,

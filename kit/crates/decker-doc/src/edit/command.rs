@@ -9,6 +9,8 @@
 
 use decker_layout::Layout;
 use decker_text::{StyleChange, Text};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use super::{Change, Decision, Direction, EditError, Editor, Scope, Shape, Span};
 use crate::block::{BlockAttrs, BlockId, BlockKind};
@@ -19,7 +21,8 @@ use crate::table::{Column, Merge};
 
 /// One command, with its arguments. Each variant is documented by the method of
 /// [`Editor`] it calls.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", content = "value")]
 pub enum Command {
     /// [`Editor::insert`]: types a text at a place.
     Insert {

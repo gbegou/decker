@@ -1,0 +1,23 @@
+//! What the apps share on the Rust side.
+//!
+//! A window (written in TypeScript) and the sessions (in Rust) talk in messages:
+//!
+//! - the window makes a [`Call`] and gets a [`Reply`]: "open this folder", "the person
+//!   pressed this key", "what can complete `@fi`?";
+//! - a session sends a [`Push`] when it has something to show: pages, the caret.
+//!
+//! [`Host`] keeps the open sessions of an app and answers the calls. It knows nothing
+//! of how messages travel: a Tauri app passes them through Tauri, the development
+//! server through a web socket, a test calls [`Host::call`] directly. That is why the
+//! three apps and the tests share this one crate.
+//!
+//! The TypeScript types of the messages are written from the Rust types
+//! (`cargo run -p decker-host --example wire`), so the two sides cannot drift apart:
+//! see [`wire`].
+
+mod host;
+mod messages;
+pub mod wire;
+
+pub use host::Host;
+pub use messages::{Call, Heading, Push, Reply, SessionId};

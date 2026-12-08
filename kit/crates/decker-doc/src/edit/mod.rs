@@ -53,6 +53,8 @@ mod typing;
 mod whole;
 
 use decker_text::{Change as Tracked, Revision, Text, TextError};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::block::{Block, BlockId, Part};
 use crate::comment::CommentId;
@@ -80,7 +82,7 @@ impl Stamp {
 }
 
 /// A stretch of one text: a selection that stays inside a paragraph, a cell, a caption.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Span {
     /// The block.
     pub block: BlockId,

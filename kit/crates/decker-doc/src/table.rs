@@ -1,9 +1,11 @@
 //! Tables: a grid of texts.
 
 use decker_text::Text;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 /// How the content of a column is aligned.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, TS)]
 pub enum Align {
     /// To the left.
     #[default]
@@ -15,7 +17,7 @@ pub enum Align {
 }
 
 /// A column of a table.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, TS)]
 pub struct Column {
     /// How its cells are aligned.
     pub align: Align,
@@ -26,7 +28,7 @@ pub struct Column {
 
 /// Cells merged into one. The merged cell shows the text of its top-left cell; the cells
 /// it covers stay in the grid, so that rows and columns keep their numbers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 pub struct Merge {
     /// The row of the top-left cell.
     pub row: usize,
@@ -42,7 +44,7 @@ pub struct Merge {
 ///
 /// The grid is always full: every row has one text per column, which [`Table::new`] and
 /// the operations on tables guarantee.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
 pub struct Table {
     /// The columns.
     pub columns: Vec<Column>,
