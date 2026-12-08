@@ -120,6 +120,13 @@ export const en = {
   "reference.number": "3",
   "reference.page": "The page it is on",
 
+  // Completion after "@".
+  "completion.title": "What to refer to",
+  "completion.Label": "In this document",
+  "completion.Work": "Bibliography",
+  "completion.Acronym": "Acronym",
+  "completion.Notation": "Notation",
+
   // Questions and news.
   "recovery.question": "decker stopped before this document was saved. Take the unsaved work back?",
   "recovery.take": "Take it back",

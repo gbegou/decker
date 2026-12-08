@@ -2,6 +2,7 @@
 import type { BlockKind } from "./BlockKind";
 import type { InlineKind } from "./InlineKind";
 import type { Key } from "./Key";
+import type { Offer } from "./Offer";
 import type { Selection } from "./Selection";
 import type { Shape } from "./Shape";
 import type { StyleChange } from "./StyleChange";
@@ -54,4 +55,12 @@ x: number,
 /**
  * From the top of the page.
  */
-y: number, } } | { "type": "SelectAll" } | { "type": "Style", "value": StyleChange } | { "type": "Select", "value": Selection } | { "type": "Put", "value": Text } | { "type": "SetAtom", "value": InlineKind } | { "type": "PutBlock", "value": BlockKind } | { "type": "Shape", "value": Shape } | { "type": "Undo" } | { "type": "Redo" };
+y: number, } } | { "type": "SelectAll" } | { "type": "Style", "value": StyleChange } | { "type": "Select", "value": Selection } | { "type": "Put", "value": Text } | { "type": "Complete", "value": { 
+/**
+ * How many characters before the caret the offer replaces.
+ */
+back: number, 
+/**
+ * The offer that was chosen.
+ */
+offer: Offer, } } | { "type": "SetAtom", "value": InlineKind } | { "type": "PutBlock", "value": BlockKind } | { "type": "Shape", "value": Shape } | { "type": "Undo" } | { "type": "Redo" };

@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::OpenDocument;
+use crate::complete::{Offer, Offered};
 
 /// What is selected in an open document.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
@@ -141,6 +142,15 @@ pub enum Input {
     /// Put this text in the place of the selection: a formula, a citation, pasted
     /// text. [`Input::Type`] is this with plain characters.
     Put(Text),
+    /// Chose an offer of the completion: the characters typed since `@` (`back` of
+    /// them, the `@` included) are replaced by what the offer names, a citation, a
+    /// cross-reference or an acronym.
+    Complete {
+        /// How many characters before the caret the offer replaces.
+        back: usize,
+        /// The offer that was chosen.
+        offer: Offer,
+    },
     /// Give the selected atom (a formula, a citation, a reference) a new content,
     /// and keep it selected: what its panel does while the person edits it.
     SetAtom(InlineKind),
@@ -202,6 +212,7 @@ impl OpenDocument {
             Input::Key { key, extend, word } => self.key(key, extend, word)?,
             Input::Type(text) => self.put(Text::plain(&text))?,
             Input::Put(text) => self.put(text)?,
+            Input::Complete { back, offer } => self.complete(back, &offer)?,
             Input::SetAtom(kind) => self.set_atom(kind)?,
             Input::PutBlock(kind) => self.put_block(*kind)?,
             Input::Click { page, x, y, extend, count } => self.click(page, x, y, extend, count),

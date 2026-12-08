@@ -3,9 +3,12 @@
 
 use decker_doc::edit::{Command, EditError, Span};
 use decker_doc::{BlockKind, Position};
-use decker_text::{Inline, InlineKind, Text};
+use decker_text::{
+    Acronym, AcronymForm, CharStyle, Citation, CitationForm, CitationItem, Inline, InlineKind, Reference,
+    ReferenceForm, Text,
+};
 
-use super::Selection;
+use super::{Offer, Offered, Selection};
 use crate::open::OpenDocument;
 
 impl OpenDocument {
@@ -24,6 +27,32 @@ impl OpenDocument {
         self.delete_range()?;
         let Some(at) = self.selection.focus().cloned() else { return Ok(false) };
         self.command(Command::Insert { at, text })
+    }
+
+    /// Puts what an offer of the completion names in the place of the `back`
+    /// characters before the caret (what was typed to find it, `@` included).
+    pub(super) fn complete(&mut self, back: usize, offer: &Offer) -> Result<bool, EditError> {
+        // Only at a bare caret: with text selected there is nothing "typed so far".
+        let Selection::Text { anchor, focus } = &self.selection else { return Ok(false) };
+        if anchor != focus {
+            return Ok(false);
+        }
+        let name = offer.candidate.insert.clone();
+        let inline = match offer.kind {
+            Offered::Label => {
+                Inline::new(InlineKind::Reference(Reference { label: name, form: ReferenceForm::default() }))
+            }
+            Offered::Work => {
+                let items = vec![CitationItem { key: name, ..CitationItem::default() }];
+                Inline::new(InlineKind::Citation(Citation { items, form: CitationForm::default() }))
+            }
+            Offered::Acronym => Inline::new(InlineKind::Acronym(Acronym { key: name, form: AcronymForm::default() })),
+            // A notation is a name in a formula: in a line of text it is its letters.
+            Offered::Notation => Inline::run(&name, CharStyle::default()),
+        };
+        let start = focus.offset.saturating_sub(back);
+        let span = Span { block: focus.block, part: focus.part.clone(), start, end: focus.offset };
+        self.command(Command::Replace { span, text: Text::from_inlines(vec![inline]) })
     }
 
     /// The atom that is selected, with where it is: the selection covers exactly one

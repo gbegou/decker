@@ -17,6 +17,7 @@ import type { Counts } from "../wire/Counts";
 import type { Diagnostic } from "../wire/Diagnostic";
 import type { Event } from "../wire/Event";
 import type { Input } from "../wire/Input";
+import type { Offer } from "../wire/Offer";
 import type { OutlineEntry } from "../wire/OutlineEntry";
 import type { Outside } from "../wire/Outside";
 import type { PageView } from "../wire/PageView";
@@ -129,6 +130,15 @@ export class OpenDocument {
   async outline(): Promise<OutlineEntry[]> {
     const reply = await this.backend.call({ type: "Outline", value: { session: this.session } });
     return reply.type === "Outline" ? reply.value : [];
+  }
+
+  /**
+   * What can complete a name being typed after `@` (labels, works, acronyms), or in
+   * a formula (notations).
+   */
+  async complete(typed: string, formula = false): Promise<Offer[]> {
+    const reply = await this.backend.call({ type: "Complete", value: { session: this.session, typed, formula } });
+    return reply.type === "Offers" ? reply.value : [];
   }
 
   /** A block as it is now; `null` when the document has no such block any more. */

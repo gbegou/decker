@@ -51,13 +51,16 @@ export async function start() {
 
   return {
     /**
-     * Opens a document with this text in a new page of the browser. Gives the page
-     * and the path of the document's file.
+     * Opens a document with this text in a new page of the browser. `others` are the
+     * other files of its folder, by name. Gives the page, the path of the document's
+     * file and its folder.
      */
-    async open(text) {
+    async open(text, others = {}) {
       const folder = await mkdtemp(join(tmpdir(), "decker-e2e-"));
       const file = join(folder, "document.md");
       await writeFile(file, text);
+      // The other files of the document: a bibliography, notations.
+      for (const [name, content] of Object.entries(others)) await writeFile(join(folder, name), content);
       const page = await browser.newPage({ viewport: { width: 1300, height: 900 } });
       // An error in the page fails the test that caused it.
       page.on("pageerror", (error) => {

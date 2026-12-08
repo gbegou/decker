@@ -1,0 +1,30 @@
+import { expect, test } from "vitest";
+import { afterKey, afterTyping, nextChoice, typedLength } from "./completion";
+
+test("an at sign opens the completion and the letters of a name extend it", () => {
+  expect(afterTyping(null, "a")).toBeNull();
+  let pending = afterTyping(null, "@");
+  expect(pending).toEqual({ typed: "" });
+  pending = afterTyping(pending, "f");
+  pending = afterTyping(pending, "ig:é");
+  expect(pending).toEqual({ typed: "fig:é" });
+  expect(typedLength(pending!)).toBe(6);
+});
+
+test("a space or a comma closes it", () => {
+  expect(afterTyping({ typed: "kn" }, " ")).toBeNull();
+  expect(afterTyping({ typed: "kn" }, ",")).toBeNull();
+});
+
+test("backspace takes a character back and closes on the at sign itself", () => {
+  expect(afterKey({ typed: "kn" }, "Backspace")).toEqual({ typed: "k" });
+  expect(afterKey({ typed: "" }, "Backspace")).toBeNull();
+  expect(afterKey({ typed: "kn" }, "ArrowLeft")).toBeNull();
+});
+
+test("the arrows go round the list", () => {
+  expect(nextChoice(0, "ArrowDown", 3)).toBe(1);
+  expect(nextChoice(2, "ArrowDown", 3)).toBe(0);
+  expect(nextChoice(0, "ArrowUp", 3)).toBe(2);
+  expect(nextChoice(0, "ArrowUp", 0)).toBe(0);
+});

@@ -12,9 +12,12 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
   import { onMac } from "../commands/shortcut";
+  import { afterKey, afterTyping, nextChoice, typedLength, type Pending } from "../document/completion";
   import { inputOf } from "../document/keys";
   import type { OpenDocument } from "../document/open.svelte";
   import { PageImages, PIXELS_PER_POINT } from "../document/pages";
+  import type { Offer } from "../wire/Offer";
+  import type { Words } from "../words/en";
   import { say } from "../words/words";
 
   interface Props {
@@ -43,6 +46,53 @@
   /** Whether an input method is composing a character (an accent, Chinese…). */
   let composing = false;
 
+  /** What was typed after an `@`, while the completion is open; `null` otherwise. */
+  let pending: Pending | null = $state(null);
+  /** What the session offers for it, and the rank of the offer that Enter takes. */
+  let offers: Offer[] = $state([]);
+  let chosen = $state(0);
+
+  // The offers are asked again whenever what was typed changes.
+  $effect(() => {
+    const asked = pending;
+    if (asked === null) {
+      offers = [];
+      return;
+    }
+    void document.complete(asked.typed).then((found) => {
+      // An answer that comes after more was typed is out of date.
+      if (pending !== asked) return;
+      offers = found;
+      chosen = 0;
+    });
+  });
+
+  /** Puts the chosen offer in the place of what was typed. */
+  function accept(offer: Offer): void {
+    if (pending === null) return;
+    document.input({ type: "Complete", value: { back: typedLength(pending), offer } });
+    pending = null;
+  }
+
+  /**
+   * Lets the completion take a key when it is open with something to offer. Returns
+   * whether it did; otherwise the key goes to the document as usual.
+   */
+  function completionKey(event: KeyboardEvent): boolean {
+    if (pending === null || offers.length === 0) return false;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      chosen = nextChoice(chosen, event.key, offers.length);
+    } else if (event.key === "Enter" || event.key === "Tab") {
+      const offer = offers[chosen];
+      if (offer) accept(offer);
+    } else if (event.key === "Escape") {
+      pending = null;
+    } else {
+      return false;
+    }
+    return true;
+  }
+
   /** Gives the keyboard to the document. */
   export function focus(): void {
     field?.focus({ preventScroll: true });
@@ -61,6 +111,8 @@
     event.preventDefault();
     focus();
     dragging = true;
+    // A click elsewhere ends what was being completed.
+    pending = null;
     const { x, y } = place(event, event.currentTarget as HTMLElement);
     // `detail` counts the clicks in a row: 2 for a double click.
     document.input({ type: "Click", value: { page, x, y, extend: event.shiftKey, count: event.detail } });
@@ -79,11 +131,16 @@
 
   function keyDown(event: KeyboardEvent): void {
     if (composing) return;
+    if (completionKey(event)) {
+      event.preventDefault();
+      return;
+    }
     // Shortcuts (Mod+B…) are not handled here: the app listens for them on the whole
     // window, so that they also work when the keyboard is elsewhere.
     const input = inputOf(event, mac);
     if (input) {
       event.preventDefault();
+      pending = afterKey(pending, event.key);
       document.input(input);
     }
   }
@@ -91,6 +148,7 @@
   /** Sends what was typed into the hidden field, and empties it. */
   function typed(): void {
     if (composing || !field || field.value === "") return;
+    pending = afterTyping(pending, field.value);
     document.input({ type: "Type", value: field.value });
     field.value = "";
   }
@@ -157,6 +215,36 @@
               style:height="{(caret.bottom - caret.top) * scale}px"
             ></div>
           {/key}
+          {#if pending !== null && offers.length > 0}
+            <!-- The offers of the completion, under the caret. `onmousedown` is
+                 stopped so that a click on an offer is not a click on the page. -->
+            <ul
+              class="offers"
+              role="listbox"
+              aria-label={say("completion.title")}
+              style:left="{caret.x * scale}px"
+              style:top="{caret.bottom * scale + 4}px"
+              onmousedown={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+              }}
+            >
+              {#each offers as offer, rank}
+                <!-- svelte-ignore a11y_click_events_have_key_events -->
+                <li
+                  role="option"
+                  aria-selected={rank === chosen}
+                  class:chosen={rank === chosen}
+                  onmousemove={() => (chosen = rank)}
+                  onclick={() => accept(offer)}
+                >
+                  <span class="name">{offer.candidate.label}</span>
+                  <span class="detail">{offer.candidate.detail}</span>
+                  <span class="kind">{say(`completion.${offer.kind}` as keyof Words)}</span>
+                </li>
+              {/each}
+            </ul>
+          {/if}
         {/if}
       </div>
     {:else}
@@ -243,6 +331,50 @@
     50% {
       opacity: 0;
     }
+  }
+  .offers {
+    position: absolute;
+    z-index: 4;
+    width: 420px;
+    max-height: 260px;
+    overflow: auto;
+    margin: 0;
+    padding: 4px;
+    list-style: none;
+    cursor: default;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+    font-family: var(--font);
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .offers li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 12px;
+    padding: 4px 8px;
+    border-radius: var(--radius);
+  }
+  .offers li.chosen {
+    background: var(--accent-soft);
+  }
+  .offers .name {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  .offers .kind {
+    grid-row: 1;
+    grid-column: 2;
+    font-size: 11px;
+    color: var(--ink-soft);
+  }
+  .offers .detail {
+    grid-column: 1 / -1;
+    color: var(--ink-soft);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   /* The field is there for the keyboard, not to be seen. */
   .field {

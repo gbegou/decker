@@ -244,6 +244,43 @@ test("an equation is added on its own line, with its number and a label", async 
   await page.close();
 });
 
+test("an at sign offers the labels and the works, and the chosen one is put in the line", async () => {
+  const { page, file, folder } = await rig.open(
+    `+++\nbibliography = ["works.bib"]\n+++\n\n# Method\n\nSee .\n\n$$ x $$ {#eq:wave}\n`,
+    { "works.bib": "@book{knuth1984, title = {The TeXbook}, author = {Donald E. Knuth}, year = 1984}\n" },
+  );
+  assert.ok(folder);
+  await page.getByRole("button", { name: "Method" }).click();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("End");
+  await page.keyboard.press("ArrowLeft");
+
+  // The label of the equation, found by its first letters and taken with Enter.
+  await page.keyboard.type("@eq");
+  const offers = page.getByRole("listbox", { name: "What to refer to" }).getByRole("option");
+  await until(async () => (await offers.count()) === 1, "the label to be offered");
+  assert.match(await offers.first().innerText(), /eq:wave/);
+  await page.keyboard.press("Enter");
+  await until(async () => (await offers.count()) === 0, "the offers to close");
+
+  // A work of the bibliography, taken with a click.
+  await page.keyboard.type(" and @kn");
+  await until(async () => (await offers.count()) === 1, "the work to be offered");
+  assert.match(await offers.first().innerText(), /knuth1984[\s\S]*Knuth, 1984/);
+  await offers.first().click();
+
+  // Escape leaves what was typed as it is.
+  await page.keyboard.type(" @eq");
+  await until(async () => (await offers.count()) === 1);
+  await page.keyboard.press("Escape");
+  await page.keyboard.type("x");
+  await save(page);
+  // In the file, a citation followed by more text is written in brackets, and an at
+  // sign that is only a character is escaped.
+  assert.match(await readFile(file, "utf8"), /See @eq:wave and \[@knuth1984\] \\@eqx\./);
+  await page.close();
+});
+
 test("the command palette finds a command by a few letters and runs it", async () => {
   const { page } = await rig.open(TEXT);
   await atEndOfMethod(page);

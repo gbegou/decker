@@ -342,6 +342,29 @@ fn a_block_is_put_after_the_caret_and_an_empty_paragraph_becomes_it() {
 }
 
 #[test]
+fn an_offer_of_the_completion_replaces_what_was_typed_after_the_at_sign() {
+    use decker_science::Candidate;
+    use decker_session::{Offer, Offered};
+    let offer = |kind, name: &str| {
+        let candidate = Candidate { insert: name.to_string(), label: name.to_string(), detail: String::new() };
+        Offer { kind, candidate }
+    };
+    let (_place, mut open) = open("See  and .\n\n$$ x $$ {#eq:one}\n");
+    // "@eq" was typed after "See ", then the label was chosen.
+    caret_at(&mut open, 0, 4);
+    type_in(&mut open, "@eq");
+    assert!(open.input(Input::Complete { back: 3, offer: offer(Offered::Label, "eq:one") }).expect("completed"));
+    // The caret is after the reference: typing goes on from there.
+    type_in(&mut open, " first");
+    // A work, before the full stop: the text is "See ", the reference (one place),
+    // " first", " and ", then the stop.
+    caret_at(&mut open, 0, 16);
+    type_in(&mut open, "@kn");
+    assert!(open.input(Input::Complete { back: 3, offer: offer(Offered::Work, "knuth1984") }).expect("completed"));
+    assert_eq!(open.source().expect("source"), "See @eq:one first and [@knuth1984].\n\n$$ x $$ {#eq:one}\n");
+}
+
+#[test]
 fn a_selection_whose_block_is_gone_is_dropped() {
     let (_place, mut open) = open("One.\n");
     caret_at(&mut open, 0, 4);
