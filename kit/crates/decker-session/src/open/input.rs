@@ -8,9 +8,9 @@
 //!
 //! This keeps every rule of editing in one place, tested without a window.
 
-use decker_doc::edit::{Command, EditError, Span};
+use decker_doc::edit::{Command, EditError, Shape, Span};
 use decker_doc::{word_around, BlockId, BlockKind, Document, Paragraph, Part, Position, Stop};
-use decker_text::{StyleChange, Text};
+use decker_text::{CharStyle, StyleChange, Text};
 use decker_typeset::{Caret, Spot};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -138,6 +138,9 @@ pub enum Input {
     Style(StyleChange),
     /// Asked for this selection: a panel jumps to a heading, to a diagnostic.
     Select(Selection),
+    /// Chose what kind of text the selected blocks are: a button or a list of
+    /// paragraph styles.
+    Shape(Shape),
     /// Asked to undo.
     Undo,
     /// Asked to redo.
@@ -153,6 +156,14 @@ pub struct Shown {
     pub caret: Option<Caret>,
     /// The boxes to paint: behind selected text, or around a selected block.
     pub boxes: Vec<Spot>,
+    /// The character style at the selection: that of its first character, or the one
+    /// typing would take at a bare caret. A toolbar shows it (bold is on) and knows
+    /// from it what its buttons switch to.
+    pub style: CharStyle,
+    /// What kind of text the block of the caret is (a paragraph, a heading of a level,
+    /// a list item…); `None` without a caret, or in a block that is not a plain text
+    /// (a table, a figure). A window shows it as the paragraph style.
+    pub shape: Option<Shape>,
 }
 
 /// How close to a line of text a click must be, in points, to put the caret in it
@@ -182,6 +193,7 @@ impl OpenDocument {
             Input::Drag { page, x, y } => self.drag(page, x, y),
             Input::SelectAll => self.select_all(),
             Input::Style(change) => self.restyle(&change)?,
+            Input::Shape(shape) => self.reshape(&shape)?,
             Input::Select(selection) => {
                 self.selection = selection;
                 false
@@ -198,7 +210,12 @@ impl OpenDocument {
     /// What a window draws of the selection, on the pages as last typeset.
     pub fn shown(&self) -> Shown {
         let Some(geometry) = self.view.geometry() else {
-            return Shown { selection: self.selection.clone(), ..Shown::default() };
+            return Shown {
+                selection: self.selection.clone(),
+                style: self.selection_style(),
+                shape: self.selection_shape(),
+                ..Shown::default()
+            };
         };
         let (caret, boxes) = match &self.selection {
             Selection::Nothing => (None, Vec::new()),
@@ -213,12 +230,35 @@ impl OpenDocument {
                 (geometry.caret(focus), boxes.collect())
             }
         };
-        Shown { selection: self.selection.clone(), caret, boxes }
+        let (style, shape) = (self.selection_style(), self.selection_shape());
+        Shown { selection: self.selection.clone(), caret, boxes, style, shape }
+    }
+
+    /// The shape of the block the caret is in (see [`Shown::shape`]).
+    fn selection_shape(&self) -> Option<Shape> {
+        let Selection::Text { focus, .. } = &self.selection else { return None };
+        // Only the body of a block has a shape: a caption or a cell is not a paragraph
+        // that could become a heading.
+        if focus.part != Part::Body {
+            return None;
+        }
+        Shape::of(&self.document.block(focus.block)?.kind)
+    }
+
+    /// The character style at the selection (see [`Shown::style`]).
+    fn selection_style(&self) -> CharStyle {
+        let Selection::Text { anchor, focus } = &self.selection else { return CharStyle::default() };
+        let (from, to) = self.ordered(anchor, focus);
+        let Some(text) = self.document.text(from.block, &from.part) else { return CharStyle::default() };
+        // `style_at` gives the style of the character before an offset. With a stretch
+        // selected, its first character is the one after its start.
+        let offset = if from == to { from.offset } else { (from.offset + 1).min(text.len()) };
+        text.style_at(offset)
     }
 
     /// Makes the selection one the document still has: a block may have gone with an
     /// undo, a text may be shorter after a reload.
-    fn mend_selection(&mut self) {
+    pub(super) fn mend_selection(&mut self) {
         let document = &self.document;
         let mended = |position: &Position| {
             let length = document.text(position.block, &position.part)?.len();
@@ -337,6 +377,35 @@ impl OpenDocument {
         // The selection stays, so that a second style can be given.
         self.selection = selection;
         Ok(true)
+    }
+
+    /// Turns the blocks the selection touches into another kind of text. One command
+    /// for each block; blocks that are no plain text (a table in the middle of the
+    /// selection) are left as they are.
+    fn reshape(&mut self, shape: &Shape) -> Result<bool, EditError> {
+        let blocks: Vec<BlockId> = match &self.selection {
+            Selection::Nothing => return Ok(false),
+            Selection::Block(block) => vec![*block],
+            Selection::Text { anchor, focus } => {
+                let (from, to) = self.ordered(anchor, focus);
+                let ranks = (self.document.index_of(from.block), self.document.index_of(to.block));
+                let (Some(first), Some(last)) = ranks else { return Ok(false) };
+                self.document.blocks().get(first..=last).unwrap_or_default().iter().map(|block| block.id).collect()
+            }
+        };
+        let selection = self.selection.clone();
+        let mut changed = false;
+        for block in blocks {
+            let now = self.document.block(block).and_then(|block| Shape::of(&block.kind));
+            // `None` is a block without a shape; the same shape needs no command.
+            if now.is_some_and(|now| now != *shape) {
+                self.command(Command::Reshape { block, shape: shape.clone() })?;
+                changed = true;
+            }
+        }
+        // The selection stays where it was: the texts are the same.
+        self.selection = selection;
+        Ok(changed)
     }
 
     /// Undoes (`undo`) or redoes, with the caret where the selection is.

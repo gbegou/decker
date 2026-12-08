@@ -26,6 +26,6 @@ pub use complete::{after_at, describe_block, in_formula, Offer, Offered};
 pub use count::{count, count_block, Counts};
 pub use folder::{Folder, FolderError, DOCUMENT_FILE};
 pub use history::{History, Stepped};
-pub use open::{Delta, Done, Input, Key, OpenDocument, Outside, Selection, Shown};
+pub use open::{Delta, Done, Input, Key, OpenDocument, Outside, Selection, Shown, SourceError};
 pub use view::{PageView, View};
 pub use worker::{Event, Request, Session};

@@ -26,4 +26,4 @@ meta: Metadata,
 /**
  * The layout.
  */
-layout: Layout, } } | { "type": "Offers", "value": Array<Offer> };
+layout: Layout, } } | { "type": "Offers", "value": Array<Offer> } | { "type": "Source", "value": string };

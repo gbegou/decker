@@ -192,3 +192,41 @@ fn a_bibliography_named_or_changed_while_the_document_is_open_is_read() {
     assert_eq!(open.look_outside(), Outside::Companions);
     assert_eq!(unknown(&mut open), 0);
 }
+
+#[test]
+fn the_source_is_read_and_an_edited_source_changes_the_document_in_one_step() {
+    let place = folder("# Title\n\nOne.\n\nTwo.\n");
+    let mut open = open(place.path());
+    let ids: Vec<_> = open.document().blocks().iter().map(|block| block.id).collect();
+    let source = open.source().expect("the source is written");
+    assert_eq!(source, "# Title\n\nOne.\n\nTwo.\n");
+
+    // The same source changes nothing: there is nothing to undo.
+    assert_eq!(open.set_source(&source).expect("read"), None);
+    assert!(!open.is_modified());
+
+    // The middle paragraph is edited and a section is added at the end.
+    let edited = "# Title\n\nOne and a half.\n\nTwo.\n\n## More\n";
+    let done = open.set_source(edited).expect("read").expect("changed");
+    assert_eq!(done.revision, open.revision());
+    assert_eq!(open.source().expect("written"), edited);
+    // The blocks that were there are the same blocks: only one more came.
+    let now: Vec<_> = open.document().blocks().iter().map(|block| block.id).collect();
+    assert_eq!(now[..3], ids[..]);
+    assert_eq!(now.len(), 4);
+
+    // One undo takes the whole edit back.
+    open.undo(None).expect("undone");
+    assert_eq!(open.source().expect("written"), source);
+}
+
+#[test]
+fn a_source_that_cannot_be_read_leaves_the_document_as_it_is() {
+    let place = folder("One.\n");
+    let mut open = open(place.path());
+    // The header is not valid TOML.
+    let refused = open.set_source("+++\ntitle = \n+++\n\nOne.\n");
+    assert!(refused.is_err());
+    assert_eq!(words(&open), "One.");
+    assert!(!open.is_modified());
+}

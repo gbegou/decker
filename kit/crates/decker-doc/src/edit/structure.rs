@@ -35,6 +35,31 @@ pub enum Shape {
     Styled(String),
 }
 
+impl Shape {
+    /// The shape a block has, or `None` for a block that is not a text of one of these
+    /// kinds (an equation, a figure, a table). The reverse of [`Editor::reshape`]: a
+    /// window shows it as the "paragraph style" of the block the caret is in.
+    ///
+    /// ```
+    /// use decker_doc::edit::Shape;
+    /// use decker_doc::{BlockKind, Heading};
+    ///
+    /// let heading = BlockKind::Heading(Heading { level: 2, ..Heading::default() });
+    /// assert_eq!(Shape::of(&heading), Some(Shape::Heading(2)));
+    /// ```
+    pub fn of(kind: &BlockKind) -> Option<Shape> {
+        Some(match kind {
+            BlockKind::Paragraph(_) => Shape::Paragraph,
+            BlockKind::Heading(heading) => Shape::Heading(heading.level),
+            BlockKind::ListItem(item) => Shape::Item { ordered: item.ordered },
+            BlockKind::Quote(_) => Shape::Quote,
+            BlockKind::Theorem(theorem) => Shape::Theorem(theorem.kind.clone()),
+            BlockKind::Styled(styled) => Shape::Styled(styled.style.clone()),
+            _ => return None,
+        })
+    }
+}
+
 /// Which way a block moves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub enum Direction {

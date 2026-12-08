@@ -141,6 +141,30 @@ writes. A new type that a window must see derives `Serialize`, `Deserialize` and
 like its neighbours; an enumeration with fields also takes
 `#[serde(tag = "type", content = "value")]`.
 
+## Add a command of the interface (toolbar, shortcut)
+
+A command is something the person asks for by a button or a shortcut: "Bold", "Save".
+
+1. Its words, in `kit/apps/ui/src/words/en.ts`: its name under an id, what it does under
+   the same id with `.help`:
+   `"smallCaps": "Small capitals"`, `"smallCaps.help": "Set the selected text in small capitals."`.
+2. The command itself, in the app: for decker Write, an entry of `registry.add(…)` in
+   `kit/apps/write/src/commands.ts`, with its `id`, what `run` does, a `shortcut` if it
+   has one (`"Mod+Shift+K"`; Mod is Control, or Command on a Mac), and `enabled` or
+   `active` if it can be greyed or "on".
+3. If it has a button: its id in the `items` of the toolbar, in
+   `kit/apps/write/src/Editor.svelte`.
+4. A step in `kit/apps/write/e2e/write.test.mjs` that uses it.
+
+The compiler refuses an id that has no words. What `run` does is usually one line:
+`document.input(…)` for what acts on the selection, `document.run(…)` for an editing
+command (see "Add an editing command").
+
+## Add or change a word of the interface
+
+Only in `kit/apps/ui/src/words/en.ts`. A component reads it with `say("its.name")`;
+`{holes}` are filled from the second argument: `say("status.pages", { count: 3 })`.
+
 ## Add a layout option
 
 An option is a field of one of the groups of `Layout` (page, text, headings…).
@@ -197,7 +221,6 @@ The words ("Figure", "Contents", "References") are in
 | Recipe | Written in stage |
 |---|---|
 | Add a journal as a full record | 7 |
-| Add a command (menu, shortcut, help, completion) | 5 |
 | Add a LaTeX command or environment the importer understands | 7 |
 | Add an export format | 7 |
 | Add a kind of slide element | 8 |

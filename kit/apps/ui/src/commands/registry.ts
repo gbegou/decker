@@ -1,0 +1,76 @@
+// The commands of an app, each described once.
+//
+// A command is something the person can ask for: "Bold", "Save". Toolbars, menus,
+// keyboard shortcuts and the command palette all read this one list, so a command
+// has the same name, the same help and the same shortcut wherever it shows.
+//
+// To add a command, see docs/dev/recipes.md ("A command of the interface").
+
+import type { Words } from "../words/en";
+import { say } from "../words/words";
+import { shortcutOf, type Pressed } from "./shortcut";
+
+export interface Command {
+  /**
+   * Its name in the code, which is also where its words are: `bold` is shown as
+   * `say("bold")` and explained by `say("bold.help")`.
+   */
+  id: CommandId;
+  /** Its keyboard shortcut, if it has one: "Mod+B". */
+  shortcut?: string;
+  /** Does it. */
+  run: () => void;
+  /** Whether it can be done now (default: yes). A button is greyed otherwise. */
+  enabled?: () => boolean;
+  /** Whether it is "on" now, for commands that switch something (bold). */
+  active?: () => boolean;
+}
+
+/** The ids commands can have: the names in the words table that have a `.help`. */
+export type CommandId = {
+  [Name in keyof Words]: `${Name}.help` extends keyof Words ? Name : never;
+}[keyof Words];
+
+export class Registry {
+  private commands = new Map<CommandId, Command>();
+
+  /** Adds commands. A command added twice replaces the first. */
+  add(...commands: Command[]): void {
+    for (const command of commands) this.commands.set(command.id, command);
+  }
+
+  /** The command with an id. Throws when there is none: that is a mistake in the code. */
+  get(id: CommandId): Command {
+    const command = this.commands.get(id);
+    if (!command) throw new Error(`no command is called ${id}`);
+    return command;
+  }
+
+  /** Every command, in the order they were added. */
+  all(): Command[] {
+    return [...this.commands.values()];
+  }
+
+  /** The name of a command, for a button or a menu. */
+  name(id: CommandId): string {
+    return say(id);
+  }
+
+  /** What a command does, as a sentence. */
+  help(id: CommandId): string {
+    return say(`${id}.help` as keyof Words);
+  }
+
+  /**
+   * Runs the command a key press asks for, if any. Returns whether there was one,
+   * so that the caller can stop the browser from doing its own thing with the key.
+   */
+  press(pressed: Pressed, mac: boolean): boolean {
+    const shortcut = shortcutOf(pressed, mac);
+    if (!shortcut) return false;
+    const command = this.all().find((candidate) => candidate.shortcut === shortcut);
+    if (!command) return false;
+    if (command.enabled?.() !== false) command.run();
+    return true;
+  }
+}

@@ -60,6 +60,8 @@ pub enum Request {
         /// Where the caret is.
         before: Option<Position>,
     },
+    /// Make the document the one this source describes: what the source editor sends.
+    SetSource(String),
     /// Undo the last command. The position is where the caret is.
     Undo(Option<Position>),
     /// Do again the last command undone.
@@ -253,6 +255,10 @@ impl Worker {
             },
             Request::Run { command, before } => {
                 let done = self.open.run(command, before).map(Some).map_err(|error| error.to_string());
+                self.did(done);
+            }
+            Request::SetSource(text) => {
+                let done = self.open.set_source(&text).map_err(|error| error.to_string());
                 self.did(done);
             }
             Request::Undo(caret) => {

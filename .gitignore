@@ -8,3 +8,5 @@ build/
 *.egg-info/
 node_modules/
 dist/
+# Written by the build of a Tauri app.
+kit/apps/*/src-tauri/gen/

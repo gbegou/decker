@@ -47,17 +47,33 @@ without a window.
 
 ## The apps
 
-Under `kit/apps/` (built in stages 5 and 8):
+Under `kit/apps/`, one npm workspace (`stage/` and `talk/` come in stage 8):
 
-- `ui/`: what the three apps share, in Svelte and TypeScript: the shell (menus, panels,
-  status), the page canvas, the source editor, the inspectors, the registry of commands,
-  completion.
+- `ui/`: what the three apps share, in Svelte and TypeScript.
 - `write/`: **decker Write**, for documents.
 - `stage/`: **decker Stage**, for slides.
 - `talk/`: **decker Talk**, for presenting.
 
-An app is a thin Tauri program: its Rust side passes messages between the window and
-sessions; it holds no document logic.
+An app is a thin Tauri program: its Rust side (`write/src-tauri/src/lib.rs`, one
+command) passes messages between the window and sessions; it holds no document logic.
+Its front end (`write/src/`) says which parts of `ui/` it shows and which commands it
+has.
+
+Inside `ui/src/`:
+
+| Folder | What it holds |
+|---|---|
+| `wire/` | The TypeScript types of the messages, written from the Rust types. Never edited by hand |
+| `backend/` | `Backend`: how a window makes calls and hears pushes. One form for a browser (`socket.ts`); the Tauri form is in each app |
+| `document/` | `OpenDocument`: the window's end of a session (it sends inputs, keeps pages and caret). `keys.ts`: which key means what |
+| `commands/` | The registry of commands: each command once, with its shortcut. Toolbars and shortcuts read it |
+| `words/` | Every word the person reads, in one table per language |
+| `parts/` | The components: pages, source editor, toolbar, paragraph style, outline, remarks, command palette, status bar |
+| `theme.css` | Every colour and size, as named variables |
+
+The front end decides nothing about the document. A key press is sent as it is; the
+session answers with pages and a caret; the components draw them. Logic that needs no
+window is in plain `.ts` files with unit tests beside them (`keys.test.ts`).
 
 ## The path of an edit
 
@@ -100,6 +116,22 @@ TypeScript compiler then shows every place of the front end a change concerns.
 `Host` answers the calls and does not know how they travel: through Tauri in an app,
 through a web socket when the front end is developed in a browser, directly in tests
 (`crates/decker-host/tests/host.rs`, where a whole editing session is played in JSON).
+
+## The two views of a document
+
+A document can be edited in its pages or as its source (Markdown with Typst formulas),
+side by side. There is one open document behind both:
+
+- typing in the pages is an `Input`; the session turns it into a command;
+- typing in the source sends the whole text (`Call::SetSource`) after a short pause.
+  The session reads it as a document and changes the open one into it
+  (`Editor::rewrite` in `decker-doc/src/edit/rewrite.rs`): the blocks are lined up, a
+  block that was edited keeps its identity and takes its new content, the others are
+  inserted or removed. It is one command: one step of undo, one typesetting.
+
+After any change the pages are pushed; the source pane asks for the text again
+(`Call::Source`) unless the keyboard is in it, so that text is never replaced under
+the fingers. A source that cannot be read changes nothing and is reported.
 
 ## Inside the session
 

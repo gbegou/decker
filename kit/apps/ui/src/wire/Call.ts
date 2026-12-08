@@ -92,7 +92,19 @@ typed: string,
  * Whether the name is typed in a formula (notations are offered) or after
  * `@` (labels, acronyms, works).
  */
-formula: boolean, } } | { "type": "ExportPdf", "value": { 
+formula: boolean, } } | { "type": "Source", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, } } | { "type": "SetSource", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The whole source.
+ */
+text: string, } } | { "type": "ExportPdf", "value": { 
 /**
  * The session.
  */

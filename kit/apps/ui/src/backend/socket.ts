@@ -1,0 +1,76 @@
+// The backend of a plain browser: a web socket to `decker serve`.
+//
+// Every call is sent with a number; the answer carries the same number, which is how
+// it finds the promise that waits for it. Messages without a number are pushes.
+// (The Rust side of this is kit/crates/decker-cli/src/serve.rs.)
+
+import type { Call } from "../wire/Call";
+import type { Push } from "../wire/Push";
+import type { Reply } from "../wire/Reply";
+import type { Backend, Listener } from "./backend";
+
+/** What `decker serve` sends: an answer to a call, or a push. */
+type Received = { id: number; reply: Reply } | { push: Push };
+
+export class SocketBackend implements Backend {
+  private socket: WebSocket;
+  /** Resolves once the socket is open: calls made before that wait for it. */
+  private opened: Promise<void>;
+  /** The number of the last call. */
+  private last = 0;
+  /** The calls that wait for their answer, by number. */
+  private waiting = new Map<number, (reply: Reply) => void>();
+  private listeners = new Set<Listener>();
+
+  constructor(address: string) {
+    this.socket = new WebSocket(address);
+    this.opened = new Promise((resolve, reject) => {
+      this.socket.onopen = () => resolve();
+      this.socket.onerror = () => reject(new Error(`cannot reach decker serve at ${address}`));
+    });
+    this.socket.onmessage = (message) => this.receive(JSON.parse(message.data as string) as Received);
+    // A socket that closes answers nothing more: the calls that wait are told so.
+    this.socket.onclose = () => {
+      for (const resolve of this.waiting.values()) resolve({ type: "Failed", value: "decker serve has stopped" });
+      this.waiting.clear();
+    };
+  }
+
+  async call(call: Call): Promise<Reply> {
+    await this.opened;
+    const id = ++this.last;
+    return new Promise((resolve) => {
+      this.waiting.set(id, resolve);
+      this.socket.send(JSON.stringify({ id, call }));
+    });
+  }
+
+  listen(listener: Listener): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  // In a browser the document is named in the address of the page: `?open=/a/path`.
+  async startDocument(): Promise<string | null> {
+    return new URLSearchParams(location.search).get("open");
+  }
+
+  // A browser cannot show the file dialogs of the system for a path; while
+  // developing, typing the path is enough.
+  async chooseDocument(): Promise<string | null> {
+    return window.prompt("Path of the document (its folder or its document.md)");
+  }
+
+  async chooseTarget(proposed: string): Promise<string | null> {
+    return window.prompt("Path of the file to write", proposed);
+  }
+
+  private receive(received: Received): void {
+    if ("push" in received) {
+      for (const listener of this.listeners) listener(received.push);
+      return;
+    }
+    this.waiting.get(received.id)?.(received.reply);
+    this.waiting.delete(received.id);
+  }
+}

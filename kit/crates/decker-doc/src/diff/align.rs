@@ -8,7 +8,7 @@
 
 /// One step of the way from an old sequence to a new one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Step {
+pub(crate) enum Step {
     /// The element at this rank of the old sequence is the same as the one at this rank of
     /// the new.
     Same(usize, usize),
@@ -27,7 +27,7 @@ const MOST_CELLS: usize = 4_000_000;
 /// tells whether an element of the old sequence and one of the new are the same.
 ///
 /// `<T, U>` makes the function work for any two types of elements: it is "generic".
-pub(super) fn align<T, U>(old: &[T], new: &[U], same: impl Fn(&T, &U) -> bool) -> Vec<Step> {
+pub(crate) fn align<T, U>(old: &[T], new: &[U], same: impl Fn(&T, &U) -> bool) -> Vec<Step> {
     // What both start with and end with is the same: only the middle needs the table.
     let shortest = old.len().min(new.len());
     let start = (0..shortest).take_while(|at| same(&old[*at], &new[*at])).count();

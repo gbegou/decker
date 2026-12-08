@@ -26,8 +26,10 @@ use crate::history::History;
 use crate::view::{PageView, View};
 
 mod input;
+mod source;
 
 pub use input::{Input, Key, Selection, Shown};
+pub use source::SourceError;
 
 /// Typing goes on as one step of undo until the person stops for this long.
 const TYPING_PAUSE: Duration = Duration::from_secs(2);

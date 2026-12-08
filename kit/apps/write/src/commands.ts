@@ -1,0 +1,90 @@
+// The commands of decker Write for an open document.
+//
+// Each command is described once here; the toolbar, the shortcuts and (later) the
+// menus read the registry. Their names and help are in the words table
+// (kit/apps/ui/src/words/en.ts) under the same id.
+
+import { Registry } from "$ui/commands/registry";
+import type { OpenDocument } from "$ui/document/open.svelte";
+import type { CharStyle } from "$ui/wire/CharStyle";
+import type { StyleChange } from "$ui/wire/StyleChange";
+
+/** What the commands need from the window besides the document. */
+export interface Window {
+  zoom: number;
+  outline: boolean;
+  remarks: boolean;
+  /** Whether the document is also shown as source, beside the pages. */
+  source: boolean;
+  /** Whether the command palette is open. */
+  palette: boolean;
+  /** Asks where and writes the PDF. */
+  exportPdf: () => void;
+  /** Asks which document and opens it. */
+  open: () => void;
+}
+
+/** The zoom steps: each "zoom in" goes to the next one. */
+const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 3];
+
+/** The zoom after a step up (+1) or down (-1). */
+export function zoomStep(zoom: number, direction: 1 | -1): number {
+  const next = direction > 0 ? ZOOMS.find((step) => step > zoom + 0.001) : ZOOMS.findLast((step) => step < zoom - 0.001);
+  return next ?? zoom;
+}
+
+export function commandsOf(document: OpenDocument, window: Window): Registry {
+  const registry = new Registry();
+  /** The style at the selection, as the session last told. */
+  const style = (): CharStyle | undefined => document.shown?.style;
+  /** A command that switches a yes-or-no style, such as bold. */
+  const toggle = (
+    id: "bold" | "italic" | "underline" | "strike" | "code",
+    is: (style: CharStyle) => boolean,
+    change: (on: boolean) => StyleChange,
+    shortcut?: string,
+  ) => ({
+    id,
+    shortcut,
+    active: () => (style() ? is(style()!) : false),
+    run: () => document.input({ type: "Style", value: change(!(style() ? is(style()!) : false)) }),
+  });
+
+  registry.add(
+    { id: "save", shortcut: "Mod+S", run: () => document.save(), enabled: () => document.modified },
+    { id: "open", shortcut: "Mod+O", run: window.open },
+    { id: "exportPdf", shortcut: "Mod+Shift+E", run: window.exportPdf },
+    {
+      id: "undo",
+      shortcut: "Mod+Z",
+      run: () => document.input({ type: "Undo" }),
+      enabled: () => document.undoName !== null,
+    },
+    {
+      id: "redo",
+      shortcut: "Mod+Shift+Z",
+      run: () => document.input({ type: "Redo" }),
+      enabled: () => document.redoName !== null,
+    },
+    { id: "selectAll", shortcut: "Mod+A", run: () => document.input({ type: "SelectAll" }) },
+    toggle("bold", (s) => s.bold, (on) => ({ type: "Bold", value: on }), "Mod+B"),
+    toggle("italic", (s) => s.italic, (on) => ({ type: "Italic", value: on }), "Mod+I"),
+    toggle("underline", (s) => s.underline, (on) => ({ type: "Underline", value: on }), "Mod+U"),
+    toggle("strike", (s) => s.strike, (on) => ({ type: "Strike", value: on }), "Mod+Shift+X"),
+    toggle("code", (s) => s.code, (on) => ({ type: "Code", value: on }), "Mod+E"),
+    { id: "clearStyle", shortcut: "Mod+\\", run: () => document.input({ type: "Style", value: { type: "Clear" } }) },
+    { id: "zoomIn", shortcut: "Mod+=", run: () => (window.zoom = zoomStep(window.zoom, 1)) },
+    { id: "zoomOut", shortcut: "Mod+-", run: () => (window.zoom = zoomStep(window.zoom, -1)) },
+    { id: "zoomReset", shortcut: "Mod+0", run: () => (window.zoom = 1) },
+    { id: "toggleOutline", run: () => (window.outline = !window.outline), active: () => window.outline },
+    {
+      id: "toggleSource",
+      shortcut: "Mod+Alt+S",
+      run: () => (window.source = !window.source),
+      active: () => window.source,
+    },
+    { id: "palette", shortcut: "Mod+Shift+P", run: () => (window.palette = true) },
+    { id: "toggleRemarks", run: () => (window.remarks = !window.remarks), active: () => window.remarks },
+  );
+  return registry;
+}

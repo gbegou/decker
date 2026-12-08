@@ -246,6 +246,57 @@ fn everything_is_selected_and_made_bold_in_one_go() {
 }
 
 #[test]
+fn the_style_at_the_selection_is_shown() {
+    let (_place, mut open) = open("Plain **bold** plain.\n");
+    // A bare caret takes the style of the character before it.
+    caret_at(&mut open, 0, 3);
+    assert!(!open.shown().style.bold);
+    caret_at(&mut open, 0, 8);
+    assert!(open.shown().style.bold);
+    // A selection shows the style of its first character: here the "b" of "bold",
+    // though the character before it is plain.
+    caret_at(&mut open, 0, 6);
+    press_shift(&mut open, Key::Right);
+    assert!(open.shown().style.bold);
+}
+
+#[test]
+fn the_shape_of_the_block_of_the_caret_is_shown() {
+    use decker_doc::edit::Shape;
+    let (_place, mut open) = open("## Method\n\nWords.\n\n- An item\n\n$$ x $$\n");
+    assert_eq!(open.shown().shape, None, "nothing is selected yet");
+    caret_at(&mut open, 0, 0);
+    assert_eq!(open.shown().shape, Some(Shape::Heading(2)));
+    caret_at(&mut open, 1, 0);
+    assert_eq!(open.shown().shape, Some(Shape::Paragraph));
+    caret_at(&mut open, 2, 0);
+    assert_eq!(open.shown().shape, Some(Shape::Item { ordered: false }));
+    // An equation is selected as a whole: it has no shape to change.
+    let equation = block(&open, 3);
+    open.input(Input::Select(Selection::Block(equation))).expect("selected");
+    assert_eq!(open.shown().shape, None);
+}
+
+#[test]
+fn the_selected_blocks_take_another_shape_and_keep_their_text() {
+    use decker_doc::edit::Shape;
+    let (_place, mut open) = open("One.\n\n$$ x $$\n\nTwo.\n\nThree.\n");
+    // From the first paragraph to the third block that has text, over the equation.
+    caret_at(&mut open, 0, 1);
+    let to = Position::body(block(&open, 2), 2);
+    let from = Position::body(block(&open, 0), 1);
+    open.input(Input::Select(Selection::Text { anchor: from, focus: to })).expect("selected");
+    assert!(open.input(Input::Shape(Shape::Item { ordered: true })).expect("reshaped"));
+
+    let kinds: Vec<_> = open.document().blocks().iter().map(|block| Shape::of(&block.kind)).collect();
+    let item = Some(Shape::Item { ordered: true });
+    assert_eq!(kinds, [item.clone(), None, item, Some(Shape::Paragraph)]);
+    assert_eq!(bodies(&open), ["One.", "<equation>", "Two.", "Three."]);
+    // The same shape again changes nothing.
+    assert!(!open.input(Input::Shape(Shape::Item { ordered: true })).expect("nothing to do"));
+}
+
+#[test]
 fn a_selection_whose_block_is_gone_is_dropped() {
     let (_place, mut open) = open("One.\n");
     caret_at(&mut open, 0, 4);

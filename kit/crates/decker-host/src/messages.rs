@@ -97,6 +97,19 @@ pub enum Call {
         /// `@` (labels, acronyms, works).
         formula: bool,
     },
+    /// The document as source: its Markdown. Answered by [`Reply::Source`].
+    Source {
+        /// The session.
+        session: SessionId,
+    },
+    /// Make the document the one this source describes: what the source editor sends
+    /// after the person typed in it.
+    SetSource {
+        /// The session.
+        session: SessionId,
+        /// The whole source.
+        text: String,
+    },
     /// Write the document as PDF at a path.
     ExportPdf {
         /// The session.
@@ -146,6 +159,8 @@ pub enum Reply {
     },
     /// What can complete the name being typed.
     Offers(Vec<Offer>),
+    /// The document as source.
+    Source(String),
 }
 
 /// What a session tells its window without being asked.

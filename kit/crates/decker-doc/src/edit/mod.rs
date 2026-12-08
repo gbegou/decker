@@ -47,6 +47,7 @@
 mod command;
 mod properties;
 mod review;
+mod rewrite;
 mod structure;
 mod tables;
 mod typing;

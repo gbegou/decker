@@ -63,8 +63,10 @@ enum Sent {
     },
     /// What a session says on its own.
     Told {
-        /// What it says.
-        push: Push,
+        /// What it says. In a `Box` (behind a pointer) because a push, which can hold
+        /// pages, is much larger than an answer, and an enum is as big as its biggest
+        /// variant.
+        push: Box<Push>,
     },
 }
 
@@ -115,7 +117,7 @@ fn connection(stream: TcpStream) -> Result<(), String> {
         }
         // `try_iter` gives the pushes that are waiting, without waiting for more.
         for push in pushes_out.try_iter() {
-            send(&mut socket, &Sent::Told { push })?;
+            send(&mut socket, &Sent::Told { push: Box::new(push) })?;
         }
     }
 }

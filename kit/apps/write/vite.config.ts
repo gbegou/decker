@@ -1,0 +1,19 @@
+// How decker Write's window is built and served during development.
+import { svelte } from "@sveltejs/vite-plugin-svelte";
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vite";
+
+// `$ui` is the front end the apps share (kit/apps/ui).
+const ui = fileURLToPath(new URL("../ui/src", import.meta.url));
+
+export default defineConfig({
+  plugins: [svelte()],
+  // Tauri prints in the same terminal: its lines must not be wiped.
+  clearScreen: false,
+  // Tauri expects the page at this address exactly.
+  server: { port: 1420, strictPort: true, fs: { allow: [".", ui] } },
+  preview: { port: 1420, strictPort: true },
+  resolve: { alias: { $ui: ui } },
+  envPrefix: ["VITE_", "TAURI_ENV_*"],
+  build: { target: "es2022" },
+});

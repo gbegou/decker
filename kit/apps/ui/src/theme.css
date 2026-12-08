@@ -1,0 +1,53 @@
+/*
+ * The colours and sizes of the apps, in one place.
+ *
+ * Components use these names (`var(--paper)`), never a colour of their own, so that a
+ * dark theme or a change of taste is made here only.
+ */
+:root {
+  /* The window. */
+  --desk: #e9eaee; /* behind the pages */
+  --panel: #f7f7f9; /* toolbars and side panels */
+  --paper: #ffffff; /* the page */
+  --line: #d5d7de; /* borders */
+  --ink: #1d2230; /* text of the interface */
+  --ink-soft: #5d6475; /* secondary text */
+  --accent: #2f5fd0; /* the caret, what is on, links */
+  --accent-soft: rgba(47, 95, 208, 0.22); /* behind selected text */
+  --hover: rgba(29, 34, 48, 0.08);
+  --error: #c23b33;
+  --warning: #b7791f;
+  --note: #5d6475;
+
+  --radius: 6px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font);
+  font-size: 13px;
+  color: var(--ink);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --desk: #1b1d23;
+    --panel: #25282f;
+    --line: #3a3e49;
+    --ink: #e6e8ee;
+    --ink-soft: #a0a6b5;
+    --accent: #7ea2ff;
+    --accent-soft: rgba(126, 162, 255, 0.3);
+    --hover: rgba(230, 232, 238, 0.1);
+    /* The page stays white: it shows what will be printed. */
+  }
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: var(--desk);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}

@@ -124,7 +124,7 @@ Known limits, for later stages:
 - To decide in stage 8: tables and figures are in `decker-doc`; slides need the same
   structures, so they may move down to `decker-text`.
 
-## Stage 4: the session (in progress)
+## Stage 4: the session (done)
 
 Done:
 
@@ -170,8 +170,46 @@ Done:
 - `decker-host`: the open sessions of an app, and the calls, replies and pushes a
   window exchanges with them. Tested by playing an editing session in JSON.
 
-Left in this stage:
+Moved to stage 5:
 
 - Spell checking (per block, cached): needs dictionaries; to settle with the front end.
 - Presentations in a session: with stage 8.
 
+## Stage 5: the shared front end and decker Write (in progress)
+
+Done:
+
+- `decker serve`: the sessions behind a web socket, so that the front end runs in a
+  plain browser while it is developed and tested.
+- `kit/apps/` is one npm workspace: `ui/` (what the apps share) and `write/`.
+- `ui/backend`: the one interface through which a window talks to the Rust side, with
+  its web socket form; `ui/document`: an open document as a window holds it (pages,
+  caret, remarks), which key means what; `ui/commands`: the registry of commands, with
+  shortcuts; `ui/words`: every word of the interface, in one table; `ui/parts`: the
+  pages (caret, selection, keyboard, mouse), toolbar, outline, remarks, status bar.
+- `write/`: decker Write. Opens a document (also the one it is started for), shows its
+  pages, edits them with the keyboard and the mouse; character styles, paragraph style
+  (paragraph, headings, lists, quotation), undo and redo, save, export as PDF, zoom,
+  outline, remarks, command palette, recovery of unsaved work, files changed outside.
+  Its Rust side (`src-tauri`) is one command that passes calls to `decker-host`.
+- Editing as source, beside the pages (CodeMirror). What is typed is read as a document
+  and the open document is changed into it with ordinary operations
+  (`Editor::rewrite`): one step of undo, and the blocks that did not change keep their
+  identity. The side the keyboard is in wins; the other follows.
+- What a window is shown of the selection now carries the character style and the
+  kind of text at the caret, so that the toolbar shows them.
+- Tests: unit tests of the front-end logic (`npm test`); `npm run e2e`, which drives
+  decker Write in a browser from key presses to the file on disk; `npm run smoke`,
+  which starts the real app in its window and edits a document there.
+
+Left in this stage:
+
+- Source editing: colouring of the header and of Typst formulas, completion,
+  diagnostics underlined, a click on the page going to its source. Edits of the source
+  are not tracked changes yet. Typst projects are stage 6.
+- Inspectors: the block under the caret, the layout, the title block.
+- Inserting: headings and paragraph kinds, equations, figures, tables, citations and
+  references with completion.
+- Tracked changes and comments in the window.
+- Menus, start screen with recent documents, settings (author name).
+- Spell checking.

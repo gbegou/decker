@@ -1,0 +1,192 @@
+// An open document, as a window sees it.
+//
+// The document itself lives on the Rust side, in a *session*. This class is the
+// window's end of it: it sends what the person does (keys, clicks, commands) and keeps
+// what the session answers (pages, the caret, remarks) for the components to draw.
+//
+// The fields marked `$state` are Svelte "runes": a component that reads one is drawn
+// again when it changes. That is why this file is called `.svelte.ts`.
+
+import type { Backend } from "../backend/backend";
+import { CallFailed } from "../backend/backend";
+import type { Call } from "../wire/Call";
+import type { Command } from "../wire/Command";
+import type { Counts } from "../wire/Counts";
+import type { Diagnostic } from "../wire/Diagnostic";
+import type { Event } from "../wire/Event";
+import type { Input } from "../wire/Input";
+import type { OutlineEntry } from "../wire/OutlineEntry";
+import type { Outside } from "../wire/Outside";
+import type { PageView } from "../wire/PageView";
+import type { Push } from "../wire/Push";
+import type { SessionId } from "../wire/SessionId";
+import type { Shown } from "../wire/Shown";
+import { mergePages } from "./pages";
+
+export class OpenDocument {
+  /** The pages. `undefined` where a page has not arrived yet. */
+  pages = $state.raw<(PageView | undefined)[]>([]);
+  /** The selection as the session last described it: caret, boxes, style. */
+  shown = $state.raw<Shown | null>(null);
+  /** What there is to say about the document, the most serious first. */
+  diagnostics = $state.raw<Diagnostic[]>([]);
+  /** How long the document is. */
+  counts = $state.raw<Counts>({ words: 0, characters: 0 });
+  /** Whether it has changes that are not saved. */
+  modified = $state(false);
+  /** The names of what undo and redo would do, `null` when there is nothing. */
+  undoName = $state<string | null>(null);
+  redoName = $state<string | null>(null);
+  /** The number of the state of the document: it grows with every change. */
+  revision = $state(0);
+  /** Why the last thing asked was refused, until the next thing asked. */
+  refused = $state<string | null>(null);
+  /** Whether unsaved work of an earlier run waits for the person to decide. */
+  recovery = $state(false);
+  /** What happened to the file outside decker, until the person has seen it. */
+  outside = $state<Outside>("Nothing");
+
+  /** Stops listening to the pushes. */
+  private stop: () => void = () => {};
+
+  private constructor(
+    private backend: Backend,
+    /** The number of the session. */
+    readonly session: SessionId,
+    /** Where the document is. */
+    readonly path: string,
+  ) {}
+
+  /**
+   * Opens the document at a path. `author` signs tracked changes and comments.
+   * Throws `CallFailed` with the reason when it cannot be opened.
+   */
+  static async open(backend: Backend, path: string, author: string): Promise<OpenDocument> {
+    // The first pages may be pushed before the answer to "open" is handled: pushes
+    // are kept from now, and those of this session are read once its number is known.
+    const early: Push[] = [];
+    const stopEarly = backend.listen((push) => early.push(push));
+    const reply = await backend.call({ type: "Open", value: { path, author } });
+    stopEarly();
+    if (reply.type !== "Opened") {
+      throw new CallFailed(reply.type === "Failed" ? reply.value : "unexpected answer");
+    }
+    const open = new OpenDocument(backend, reply.value.session, path);
+    open.recovery = reply.value.recovery;
+    const hear = (push: Push) => {
+      if (push.session === open.session) open.receive(push.event);
+    };
+    early.forEach(hear);
+    open.stop = backend.listen(hear);
+    return open;
+  }
+
+  /** The name of the document: its folder's name. */
+  get name(): string {
+    const parts = this.path.split(/[\\/]/).filter(Boolean);
+    const last = parts.pop() ?? "";
+    // A path may name the file inside the folder; the folder is the document.
+    return last.endsWith(".md") ? (parts.pop() ?? last) : last;
+  }
+
+  /** Passes on what the person did: a key, typed text, a click. */
+  input(input: Input): void {
+    this.ask({ type: "Input", value: { session: this.session, input } });
+  }
+
+  /** Runs an editing command: what a panel or a menu does. */
+  run(command: Command): void {
+    const selection = this.shown?.selection;
+    const before = selection?.type === "Text" ? selection.value.focus : null;
+    this.ask({ type: "Run", value: { session: this.session, command, before } });
+  }
+
+  save(): void {
+    this.ask({ type: "Save", value: { session: this.session } });
+  }
+
+  /** Reads the document again from its file, dropping what was not saved. */
+  reload(): void {
+    this.outside = "Nothing";
+    this.ask({ type: "Reload", value: { session: this.session } });
+  }
+
+  /** Takes the recovered work as the document, or drops it. */
+  recover(take: boolean): void {
+    this.recovery = false;
+    this.ask({ type: "Recover", value: { session: this.session, take } });
+  }
+
+  /** Writes the pages as a PDF file. Resolves when the file is written. */
+  async exportPdf(path: string): Promise<void> {
+    const reply = await this.backend.call({ type: "ExportPdf", value: { session: this.session, path } });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
+  }
+
+  /** The headings of the document, in order. */
+  async outline(): Promise<OutlineEntry[]> {
+    const reply = await this.backend.call({ type: "Outline", value: { session: this.session } });
+    return reply.type === "Outline" ? reply.value : [];
+  }
+
+  /** The document as source: its Markdown, as it would be saved now. */
+  async source(): Promise<string> {
+    const reply = await this.backend.call({ type: "Source", value: { session: this.session } });
+    return reply.type === "Source" ? reply.value : "";
+  }
+
+  /**
+   * Makes the document the one this source describes: what the source editor does
+   * with what was typed in it. A source that cannot be read is refused, and the
+   * document stays as it was.
+   */
+  setSource(text: string): void {
+    this.ask({ type: "SetSource", value: { session: this.session, text } });
+  }
+
+  /** Closes the session. Unsaved work is kept by the Rust side in a recovery copy. */
+  async close(): Promise<void> {
+    this.stop();
+    await this.backend.call({ type: "Close", value: { session: this.session } });
+  }
+
+  /** Makes a call whose result comes as pushes; a refusal is kept for the window. */
+  private ask(call: Call): void {
+    this.refused = null;
+    void this.backend.call(call).then((reply) => {
+      if (reply.type === "Failed") this.refused = reply.value;
+    });
+  }
+
+  /** Takes in what the session says. */
+  private receive(event: Event): void {
+    switch (event.type) {
+      case "Delta": {
+        const delta = event.value;
+        this.pages = mergePages(this.pages, delta);
+        this.diagnostics = delta.diagnostics;
+        this.counts = delta.counts;
+        this.modified = delta.modified;
+        this.undoName = delta.undo;
+        this.redoName = delta.redo;
+        this.revision = delta.revision;
+        break;
+      }
+      case "Shown":
+        this.shown = event.value;
+        break;
+      case "Refused":
+        this.refused = event.value;
+        break;
+      case "Saved":
+        this.modified = false;
+        break;
+      case "Outside":
+        this.outside = event.value;
+        break;
+      case "Done":
+        // The pages and the caret that follow say all there is to say.
+        break;
+    }
+  }
+}

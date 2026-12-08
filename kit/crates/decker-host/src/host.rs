@@ -77,6 +77,7 @@ impl Host {
             Call::Save { session } => self.send(session, Request::Save),
             Call::Reload { session } => self.send(session, Request::Reload),
             Call::ShowAll { session } => self.send(session, Request::ShowAll),
+            Call::SetSource { session, text } => self.send(session, Request::SetSource(text)),
             Call::Recover { session, take } => self.recover(session, take),
             other => self.ask(other),
         }
@@ -153,6 +154,13 @@ impl Host {
                     } else {
                         after_at(document, companions, &typed, OFFERS)
                     })
+                }),
+            ),
+            Call::Source { session } => (
+                session,
+                Box::new(|open| match open.source() {
+                    Ok(text) => Reply::Source(text),
+                    Err(error) => Reply::Failed(error.to_string()),
                 }),
             ),
             Call::ExportPdf { session, path } => (session, Box::new(move |open| export_pdf(open, &path))),

@@ -6,7 +6,8 @@
 
 [workspace]
 resolver = "2"
-members = ["crates/*"]
+# The crates of the Kit, then the Rust side of each app.
+members = ["crates/*", "apps/write/src-tauri"]
 
 # Values every crate inherits with `version.workspace = true` and so on, so that they are
 # written once.
@@ -57,3 +58,9 @@ unwrap_used = "deny"
 # Left-over debugging.
 dbg_macro = "deny"
 todo = "deny"
+
+# How development builds (`cargo build`, `cargo test`) are compiled.
+[profile.dev]
+# Keeps what a backtrace needs to name the file and the line, and leaves out the rest of
+# the debugging information, which takes several times the disk space and build time.
+debug = "line-tables-only"

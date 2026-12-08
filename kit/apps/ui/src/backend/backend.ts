@@ -1,0 +1,57 @@
+// The way a window talks to the Rust side.
+//
+// A window asks with a *call* and gets a *reply*; a session also tells the window
+// things on its own (new pages, where the caret is): those are *pushes*. The types of
+// all three are generated from the Rust types (see ../wire).
+//
+// There are two backends: inside an app, the calls go through Tauri (each app has its
+// own small file for it); in a plain browser, used to develop and to test the front
+// end, they go through a web socket to `decker serve` (see ./socket.ts). The rest of
+// the front end only knows this interface, so it does not care which one it has.
+
+import type { Call } from "../wire/Call";
+import type { Push } from "../wire/Push";
+import type { Reply } from "../wire/Reply";
+
+/** Something that wants to hear the pushes. */
+export type Listener = (push: Push) => void;
+
+export interface Backend {
+  /** Asks the Rust side something and waits for its answer. */
+  call(call: Call): Promise<Reply>;
+
+  /**
+   * Registers a function that gets every push. Returns a function that stops it.
+   */
+  listen(listener: Listener): () => void;
+
+  /**
+   * The document the app was started for, if any: the person opened a document from
+   * the file manager, or named one on the command line.
+   */
+  startDocument(): Promise<string | null>;
+
+  /**
+   * Asks the person which document to open. Gives its path, or `null` when they
+   * change their mind.
+   */
+  chooseDocument(): Promise<string | null>;
+
+  /**
+   * Asks the person where to write a file, proposing a name. `null` when they change
+   * their mind.
+   */
+  chooseTarget(proposed: string): Promise<string | null>;
+}
+
+/** A reply that says the call failed, as an error to throw. */
+export class CallFailed extends Error {}
+
+/**
+ * Makes a call whose only good answer is "done", and throws what the Rust side
+ * says otherwise.
+ */
+export async function done(backend: Backend, call: Call): Promise<void> {
+  const reply = await backend.call(call);
+  if (reply.type === "Failed") throw new CallFailed(reply.value);
+}
