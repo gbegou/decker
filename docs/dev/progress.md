@@ -335,14 +335,15 @@ Done:
   the list of works are left to LaTeX (`\autoref`, natbib); a class named in the
   layout replaces `article` and the page setup. What LaTeX cannot be told is a
   diagnostic. A test compiles the exported folder with pdflatex and bibtex when they
-  are installed. In Write: File, "Export as LaTeX…".
+  are installed. In Write: File, "Export as LaTeX…". At the terminal:
+  `decker export report --to latex` (and `--to typst`), which prints the diagnostics.
 - `decker-tex`: the LaTeX reader's front end (tokenizer, macros with bounded
   expansion, tree with arguments by signature, preamble and body, `\input`), with its
   problems as data.
 
 Left for later in what is done:
 
-- The diagnostics of an export are not shown to the person yet.
+- The diagnostics of an export are printed by `decker export`, but not shown in Write yet.
 - LaTeX export: affiliations are written under the names for every class (journals
   have their own commands: with the journal records); a named character or paragraph
   style is not written; SVG pictures are reported, not converted.
@@ -356,5 +357,5 @@ To do, in this order:
 - LaTeX math to Typst math as a tree transformation on `decker-tex`; the LaTeX
   importer on top, with journals as records.
 - pandoc Markdown, Word and Typst in.
-- Exports and imports in `decker-cli`.
+- The other exports, and the imports, in `decker-cli`.
 - The comparison with the old converter on the arXiv set.
