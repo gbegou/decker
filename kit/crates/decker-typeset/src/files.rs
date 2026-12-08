@@ -1,6 +1,6 @@
 //! The files a document reads while it is typeset: its pictures, its bibliography.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 use std::time::SystemTime;
@@ -23,6 +23,9 @@ pub struct Files {
     /// A `Mutex` lets this be filled through a shared `&Files`: it lends its content to
     /// one user at a time.
     read: Mutex<HashMap<PathBuf, (SystemTime, Bytes)>>,
+    /// The paths of the files that were asked for and found, since these `Files` were
+    /// made: what a document needs beside its text (see [`Files::used`]).
+    used: Mutex<BTreeSet<String>>,
 }
 
 impl Files {
@@ -47,7 +50,30 @@ impl Files {
     pub(crate) fn read(&self, path: &Path) -> Option<Bytes> {
         // Paths are compared with `/` whatever the system.
         let name = path.to_string_lossy().replace('\\', "/");
-        if let Some(bytes) = self.given.get(name.trim_start_matches('/')) {
+        let name = name.trim_start_matches('/');
+        let found = self.find(name, path)?;
+        let mut used = self.used.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if !used.contains(name) {
+            used.insert(name.to_string());
+        }
+        Some(found)
+    }
+
+    /// The files that were read so far, each with its path and its content, in the
+    /// order of their paths: the pictures, bibliographies and data a document needed
+    /// when it was typeset. An export that must stand on its own copies these.
+    pub fn used(&self) -> Vec<(String, Vec<u8>)> {
+        let names: Vec<String> = {
+            let used = self.used.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            used.iter().cloned().collect()
+        };
+        let content = |name: String| self.find(&name, Path::new(&name)).map(|bytes| (name, bytes.to_vec()));
+        names.into_iter().filter_map(content).collect()
+    }
+
+    /// The content of a file by its name with `/`, which is `path`.
+    fn find(&self, name: &str, path: &Path) -> Option<Bytes> {
+        if let Some(bytes) = self.given.get(name) {
             return Some(bytes.clone());
         }
         let folder = self.folder.as_ref()?;

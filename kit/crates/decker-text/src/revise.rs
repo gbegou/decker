@@ -66,7 +66,9 @@ impl Text {
     }
 
     /// The tracked changes of the text, each with the range of places it covers, in order.
-    /// Neighbouring elements with the same change are given as one range.
+    /// Neighbouring elements changed the same way by the same person are given as one
+    /// range, with the date of the first: a word typed while the clock went from one
+    /// second to the next is one insertion, not two.
     ///
     /// The changes inside a note are those of the note's own text and are not listed here.
     pub fn revisions(&self) -> Vec<(Range<usize>, &Revision)> {
@@ -77,7 +79,11 @@ impl Text {
             if let Some(revision) = &inline.revision {
                 match found.last_mut() {
                     // The same change continues: make its range longer.
-                    Some((range, last)) if range.end == start && *last == revision => range.end = end,
+                    Some((range, last))
+                        if range.end == start && last.change == revision.change && last.author == revision.author =>
+                    {
+                        range.end = end;
+                    }
                     _ => found.push((start..end, revision)),
                 }
             }
@@ -156,5 +162,18 @@ mod tests {
         assert!(matches!(formula.inlines()[0].kind, InlineKind::Math(_)));
         assert!(formula.has_revisions());
         assert!(formula.rejected().is_empty());
+    }
+
+    #[test]
+    fn neighbouring_insertions_of_one_person_are_one_change_whatever_their_dates() {
+        let first = Text::plain(" add").inserted_by("Ana", "2026-12-08T10:00:00Z");
+        let second = Text::plain("ed").inserted_by("Ana", "2026-12-08T10:00:01Z");
+        let other = Text::plain("!").inserted_by("Ben", "2026-12-08T10:00:01Z");
+        let inlines = [first, second, other].into_iter().flat_map(Text::into_inlines).collect();
+        let text = Text::from_inlines(inlines);
+        let revisions = text.revisions();
+        assert_eq!(revisions.len(), 2);
+        assert_eq!((revisions[0].0.clone(), revisions[0].1.date.as_str()), (0..6, "2026-12-08T10:00:00Z"));
+        assert_eq!((revisions[1].0.clone(), revisions[1].1.author.as_str()), (6..7, "Ben"));
     }
 }

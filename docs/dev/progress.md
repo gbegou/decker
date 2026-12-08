@@ -313,3 +313,24 @@ To do:
   changes made by other programs, packages (`@preview/…`), a main file below the top
   of its folder, and *Import* into a decker document from the window. The command
   palette still lists the commands of a document.
+
+## Stage 7: exports and imports (in progress)
+
+Done:
+
+- `decker-convert::typst_project`: a document written as a folder that Typst alone
+  can typeset (`main.typ`, decker's template, the notations, and every file Typst
+  read while typesetting: `Files::used`). In Write: File, "Export as a Typst
+  project…" (`Call::Export` with an `ExportFormat`).
+- Fixed on the way: a word typed while the clock passed from one second to the next
+  was listed as two tracked changes (`Text::revisions` now joins neighbouring changes
+  of one person whatever their dates).
+
+To do, in this order:
+
+- The walk shared by the exporters (numbers, references, captions), then LaTeX, pandoc
+  Markdown and Word out.
+- `decker-tex`: tokenizer, macros, tree; LaTeX math to Typst math as a tree
+  transformation; the LaTeX importer on top, with journals as records.
+- pandoc Markdown, Word and Typst in.
+- The comparison with the old converter on the arXiv set.

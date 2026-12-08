@@ -27,6 +27,18 @@ const MAIN: &str = "/main.typ";
 /// The path of decker's template, which the source imports.
 pub(crate) const TEMPLATE: &str = "/decker.typ";
 
+/// The name of the main file of a document written as a Typst project.
+pub const MAIN_FILE: &str = "main.typ";
+
+/// The name of the file of decker's template beside it.
+pub const TEMPLATE_FILE: &str = "decker.typ";
+
+/// decker's template: the Typst functions the source of a document calls. A document
+/// exported as a Typst project carries a copy, so that Typst alone can typeset it.
+pub fn template() -> &'static str {
+    include_str!("../template/decker.typ")
+}
+
 /// Typst and its fonts, loaded once and used for every compilation.
 ///
 /// Making an engine takes a few milliseconds (the fonts are read); keep one for the life

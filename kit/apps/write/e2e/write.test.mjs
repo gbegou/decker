@@ -702,3 +702,15 @@ test("a Typst project opens as source beside its pages, says where Typst stops, 
   assert.equal(await readFile(file, "utf8"), "= Waves\n\nDeep water.\nShallow too.");
   await page.close();
 });
+
+test("the document is exported as a Typst project with what it needs", async () => {
+  const { page } = await rig.open(TEXT);
+  const target = join(await mkdtemp(join(tmpdir(), "decker-export-")), "paper-typst");
+  // In a browser the place is asked with a prompt: the test answers it.
+  page.once("dialog", (dialog) => dialog.accept(target));
+  await menu(page, "File", "exportTypst");
+  await page.getByText("Exported to").waitFor();
+  assert.match(await readFile(join(target, "main.typ"), "utf8"), /The second paragraph\./);
+  assert.match(await readFile(join(target, "decker.typ"), "utf8"), /#let/);
+  await page.close();
+});

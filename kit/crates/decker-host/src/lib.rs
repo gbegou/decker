@@ -23,6 +23,6 @@ mod versions;
 pub mod wire;
 
 pub use host::Host;
-pub use messages::{Call, OutlineEntry, Push, Reply, SessionId};
+pub use messages::{Call, ExportFormat, OutlineEntry, Push, Reply, SessionId};
 pub use sharing::Received;
 pub use versions::VersionList;

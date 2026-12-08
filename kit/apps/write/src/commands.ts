@@ -46,6 +46,8 @@ export interface Window {
   palette: boolean;
   /** Asks where and writes the PDF. */
   exportPdf: () => void;
+  /** Asks where and writes the document as a Typst project. */
+  exportTypst: () => void;
   /** Asks which document and opens it. */
   open: () => void;
   /** Asks where and makes a new document. */
@@ -110,6 +112,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "open", shortcut: "Mod+O", run: window.open, everywhere: true },
     { id: "settings", shortcut: "Mod+,", run: window.settings, everywhere: true },
     { id: "exportPdf", shortcut: "Mod+Shift+E", run: window.exportPdf, everywhere: true },
+    { id: "exportTypst", run: window.exportTypst },
     {
       id: "undo",
       shortcut: "Mod+Z",

@@ -3,5 +3,32 @@
 //! Exporters share one walk of the document (numbering, references, captions) and print a
 //! resolved layout; importers build the model directly.
 //!
-//! *Not built yet: this crate is written in stage 7 of the rebuild (see
+//! What is built so far:
+//!
+//! | module | does |
+//! |--------|------|
+//! | [`typst_project`] | writes a document as a Typst project that Typst alone can typeset |
+//!
+//! *The other formats are being written: stage 7 of the rebuild (see
 //! `docs/design/design.md`, section 16, and `docs/dev/progress.md`).*
+
+pub mod typst_project;
+
+/// Why a conversion could not be done.
+#[derive(Debug, thiserror::Error)]
+pub enum ConvertError {
+    /// A file could not be read or written.
+    #[error("{path}: {source}")]
+    Io {
+        /// The file.
+        path: String,
+        /// What the system said.
+        source: std::io::Error,
+    },
+    /// The document cannot be typeset, so what it needs is not known.
+    #[error(transparent)]
+    Typeset(#[from] decker_typeset::CompileError),
+    /// A file of the document would be written outside the folder of the export.
+    #[error("{0}: this path leads out of the folder")]
+    Outside(String),
+}

@@ -22,7 +22,7 @@ pub mod source;
 mod typeset;
 mod write;
 
-pub use engine::{CompileError, Compiled, Diagnostic, Engine};
+pub use engine::{template, CompileError, Compiled, Diagnostic, Engine, MAIN_FILE, TEMPLATE_FILE};
 pub use files::Files;
 pub use geometry::{BlockGeometry, Caret, Geometry, Spot, TextGeometry};
 pub use mend::{readable_bib, Mended};

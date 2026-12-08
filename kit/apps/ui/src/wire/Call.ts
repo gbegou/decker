@@ -2,6 +2,7 @@
 import type { Access } from "./Access";
 import type { BlockId } from "./BlockId";
 import type { Command } from "./Command";
+import type { ExportFormat } from "./ExportFormat";
 import type { Input } from "./Input";
 import type { Position } from "./Position";
 import type { Query } from "./Query";
@@ -228,7 +229,20 @@ path: string,
 /**
  * What opens the shared place, if it asks.
  */
-key: Access, } } | { "type": "ExportPdf", "value": { 
+key: Access, } } | { "type": "Export", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The format.
+ */
+format: ExportFormat, 
+/**
+ * Where to write: a folder for a format made of several files, a file
+ * otherwise.
+ */
+path: string, } } | { "type": "ExportPdf", "value": { 
 /**
  * The session.
  */

@@ -238,6 +238,16 @@ pub enum Call {
         /// What opens the shared place, if it asks.
         key: Access,
     },
+    /// Write the document in another format. Answered by [`Reply::Done`].
+    Export {
+        /// The session.
+        session: SessionId,
+        /// The format.
+        format: ExportFormat,
+        /// Where to write: a folder for a format made of several files, a file
+        /// otherwise.
+        path: String,
+    },
     /// Write the document as PDF at a path.
     ExportPdf {
         /// The session.
@@ -245,6 +255,14 @@ pub enum Call {
         /// Where to write the file.
         path: String,
     },
+}
+
+/// A format a document can be written in, besides PDF.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub enum ExportFormat {
+    /// A Typst project: a folder with the source, decker's template and the files
+    /// the document reads, that Typst alone can typeset.
+    TypstProject,
 }
 
 /// One heading of an outline.

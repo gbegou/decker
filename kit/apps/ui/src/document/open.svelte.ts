@@ -14,6 +14,7 @@ import type { Metadata } from "../wire/Metadata";
 import type { Query } from "../wire/Query";
 import type { Review } from "../wire/Review";
 import type { Access } from "../wire/Access";
+import type { ExportFormat } from "../wire/ExportFormat";
 import type { Received } from "../wire/Received";
 import type { VersionId } from "../wire/VersionId";
 import type { VersionList } from "../wire/VersionList";
@@ -193,6 +194,16 @@ export class OpenDocument {
   /** Writes the pages as a PDF file. Resolves when the file is written. */
   async exportPdf(path: string): Promise<void> {
     const reply = await this.backend.call({ type: "ExportPdf", value: { session: this.session, path } });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
+  }
+
+  /**
+   * Writes the document in another format: at a folder for a format made of several
+   * files (a Typst project), at a file otherwise. Throws `CallFailed` with the reason.
+   */
+  async exportAs(format: ExportFormat, path: string): Promise<void> {
+    this.flush();
+    const reply = await this.backend.call({ type: "Export", value: { session: this.session, format, path } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
   }
 

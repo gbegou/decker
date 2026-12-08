@@ -1009,6 +1009,8 @@ dependencies = [
  "decker-tex",
  "decker-text",
  "decker-typeset",
+ "tempfile",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -1048,6 +1050,7 @@ dependencies = [
 name = "decker-host"
 version = "0.1.0"
 dependencies = [
+ "decker-convert",
  "decker-doc",
  "decker-history",
  "decker-layout",

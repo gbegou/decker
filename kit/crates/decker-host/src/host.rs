@@ -9,7 +9,7 @@ use decker_doc::{BlockKind, Part};
 use decker_session::{after_at, in_formula, Folder, ProjectSession, Request, Session};
 use decker_typeset::Engine;
 
-use crate::messages::{Call, OutlineEntry, Push, Reply, SessionId};
+use crate::messages::{Call, ExportFormat, OutlineEntry, Push, Reply, SessionId};
 use crate::versions;
 
 /// How many candidates of each kind a completion offers.
@@ -253,6 +253,10 @@ impl Host {
             ),
             Call::ExportPdf { session, path } => (session, Box::new(move |open| export_pdf(open, &path))),
             Call::Versions { session } => (session, Box::new(versions::listed)),
+            Call::Export { session, format, path } => {
+                let engine = Arc::clone(&self.engine);
+                (session, Box::new(move |open| export(open, &engine, format, &path)))
+            }
             // The other calls are answered by `call`.
             _ => return Reply::Failed("This call is not a question.".to_string()),
         };
@@ -287,5 +291,21 @@ fn export_pdf(open: &decker_session::OpenDocument, path: &str) -> Reply {
     match std::fs::write(path, pdf) {
         Ok(()) => Reply::Done,
         Err(error) => Reply::Failed(format!("{path}: {error}")),
+    }
+}
+
+/// Writes a document in another format.
+fn export(open: &decker_session::OpenDocument, engine: &Engine, format: ExportFormat, path: &str) -> Reply {
+    let (document, companions) = (open.document(), open.companions());
+    let files = companions.files(open.folder());
+    let options = companions.options(&document.meta.language);
+    let done = match format {
+        ExportFormat::TypstProject => {
+            decker_convert::typst_project::export(engine, document, &files, &options, Path::new(path))
+        }
+    };
+    match done {
+        Ok(_) => Reply::Done,
+        Err(error) => Reply::Failed(error.to_string()),
     }
 }

@@ -17,6 +17,7 @@ decker-layout.workspace = true
 decker-typeset.workspace = true
 decker-session.workspace = true
 decker-history.workspace = true
+decker-convert.workspace = true
 
 [dev-dependencies]
 serde_json = "1"

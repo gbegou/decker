@@ -81,6 +81,7 @@
     create: () => oncreate(),
     settings: () => onsettings(),
     exportPdf: () => void exportPdf(),
+    exportTypst: () => void exportTypst(),
   });
   // The editor is made anew for another document (see App.svelte), so the document
   // of the first drawing is the document for good.
@@ -95,7 +96,7 @@
 
   /** The menu bar: every command is in one of these. */
   const documentMenus: Menu[] = [
-    { title: "menu.file", items: ["newDocument", "open", "save", "toggleVersions", "|", "exportPdf", "|", "settings"] },
+    { title: "menu.file", items: ["newDocument", "open", "save", "toggleVersions", "|", "exportPdf", "exportTypst", "|", "settings"] },
     { title: "menu.edit", items: ["undo", "redo", "|", "cut", "copy", "paste", "pasteSource", "|", "find", "selectAll", "|", "palette"] },
     { title: "menu.format", items: ["bold", "italic", "underline", "strike", "code", "|", "clearStyle"] },
     { title: "menu.insert", items: ["insertFormula", "insertEquation", "insertNote", "|", "insertFigure", "insertTable", "insertCode"] },
@@ -173,6 +174,21 @@
     }
   }
 
+  /** What was just exported, and where, until the person has seen it. */
+  let exported: string | null = $state(null);
+
+  async function exportTypst(): Promise<void> {
+    // A Typst project is a folder: the name asked for is that of the folder.
+    const path = await backend.chooseTarget(`${document.name}-typst`);
+    if (!path) return;
+    try {
+      await document.exportAs("TypstProject", path);
+      exported = path;
+    } catch (error) {
+      refuse(error);
+    }
+  }
+
   // The panel of what is selected opens by itself when a formula, a citation or a
   // whole block gets selected.
   $effect(() => {
@@ -240,6 +256,12 @@
       {say("recovery.question")}
       <button type="button" data-answer="take" onclick={() => document.recover(true)}>{say("recovery.take")}</button>
       <button type="button" data-answer="drop" onclick={() => document.recover(false)}>{say("recovery.drop")}</button>
+    </div>
+  {/if}
+  {#if exported}
+    <div class="question" role="status">
+      {say("export.done")} {exported}
+      <button type="button" onclick={() => (exported = null)}>OK</button>
     </div>
   {/if}
   {#if document.outside === "Conflict"}
