@@ -10,7 +10,7 @@
 
 use decker_doc::edit::{Command, EditError, Shape, Span};
 use decker_doc::{word_around, BlockId, BlockKind, Document, Paragraph, Part, Position, Stop};
-use decker_text::{CharStyle, StyleChange, Text};
+use decker_text::{CharStyle, InlineKind, StyleChange, Text};
 use decker_typeset::{Caret, Spot};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -138,6 +138,15 @@ pub enum Input {
     Style(StyleChange),
     /// Asked for this selection: a panel jumps to a heading, to a diagnostic.
     Select(Selection),
+    /// Put this text in the place of the selection: a formula, a citation, pasted
+    /// text. [`Input::Type`] is this with plain characters.
+    Put(Text),
+    /// Give the selected atom (a formula, a citation, a reference) a new content,
+    /// and keep it selected: what its panel does while the person edits it.
+    SetAtom(InlineKind),
+    /// Add a block (an equation, a table, a figure) after the one the selection is in,
+    /// and select it. An empty paragraph becomes the block instead.
+    PutBlock(Box<BlockKind>),
     /// Chose what kind of text the selected blocks are: a button or a list of
     /// paragraph styles.
     Shape(Shape),
@@ -164,6 +173,9 @@ pub struct Shown {
     /// a list item…); `None` without a caret, or in a block that is not a plain text
     /// (a table, a figure). A window shows it as the paragraph style.
     pub shape: Option<Shape>,
+    /// The atom that is selected, when the selection is exactly one (a formula, a
+    /// citation, a reference, a note): a window shows its panel.
+    pub atom: Option<InlineKind>,
 }
 
 /// How close to a line of text a click must be, in points, to put the caret in it
@@ -188,7 +200,10 @@ impl OpenDocument {
         let keeps_column = matches!(input, Input::Key { key: Key::Up | Key::Down, .. });
         let changed = match input {
             Input::Key { key, extend, word } => self.key(key, extend, word)?,
-            Input::Type(text) => self.type_text(&text)?,
+            Input::Type(text) => self.put(Text::plain(&text))?,
+            Input::Put(text) => self.put(text)?,
+            Input::SetAtom(kind) => self.set_atom(kind)?,
+            Input::PutBlock(kind) => self.put_block(*kind)?,
             Input::Click { page, x, y, extend, count } => self.click(page, x, y, extend, count),
             Input::Drag { page, x, y } => self.drag(page, x, y),
             Input::SelectAll => self.select_all(),
@@ -214,6 +229,7 @@ impl OpenDocument {
                 selection: self.selection.clone(),
                 style: self.selection_style(),
                 shape: self.selection_shape(),
+                atom: self.selected_atom().map(|(_, kind)| kind),
                 ..Shown::default()
             };
         };
@@ -231,7 +247,8 @@ impl OpenDocument {
             }
         };
         let (style, shape) = (self.selection_style(), self.selection_shape());
-        Shown { selection: self.selection.clone(), caret, boxes, style, shape }
+        let atom = self.selected_atom().map(|(_, kind)| kind);
+        Shown { selection: self.selection.clone(), caret, boxes, style, shape, atom }
     }
 
     /// The shape of the block the caret is in (see [`Shown::shape`]).
@@ -351,22 +368,6 @@ impl OpenDocument {
         Ok(true)
     }
 
-    /// Types text over the selection, or at the caret.
-    fn type_text(&mut self, text: &str) -> Result<bool, EditError> {
-        if text.is_empty() || matches!(self.selection, Selection::Block(_)) {
-            return Ok(false);
-        }
-        // A selection inside one text is replaced in one command, so that undoing
-        // brings back what was selected in one step.
-        if let Some((from, to)) = self.range().filter(|(from, to)| from.block == to.block && from.part == to.part) {
-            let span = Span { block: from.block, part: from.part, start: from.offset, end: to.offset };
-            return self.command(Command::Replace { span, text: Text::plain(text) });
-        }
-        self.delete_range()?;
-        let Some(at) = self.selection.focus().cloned() else { return Ok(false) };
-        self.command(Command::Insert { at, text: Text::plain(text) })
-    }
-
     /// Changes the style of the selected text. One command for each text it is in.
     fn restyle(&mut self, change: &StyleChange) -> Result<bool, EditError> {
         let Some((from, to)) = self.range() else { return Ok(false) };
@@ -461,6 +462,7 @@ impl OpenDocument {
 
 // The keys and the mouse are in files of their own; they are part of this module (they
 // use what is private to it).
+mod insert;
 mod keys;
 mod mouse;
 

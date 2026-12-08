@@ -68,7 +68,7 @@ Inside `ui/src/`:
 | `document/` | `OpenDocument`: the window's end of a session (it sends inputs, keeps pages and caret). `keys.ts`: which key means what |
 | `commands/` | The registry of commands: each command once, with its shortcut. Toolbars and shortcuts read it |
 | `words/` | Every word the person reads, in one table per language |
-| `parts/` | The components: pages, source editor, toolbar, paragraph style, outline, remarks, command palette, status bar |
+| `parts/` | The components: pages, source editor, menu bar, toolbar, paragraph style, outline, panel of what is selected (`Inspector`), remarks, command palette, status bar |
 | `theme.css` | Every colour and size, as named variables |
 
 The front end decides nothing about the document. A key press is sent as it is; the

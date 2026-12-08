@@ -104,7 +104,8 @@ pub fn word_boundary(text: &Text, offset: usize, forward: bool) -> usize {
 }
 
 /// The word around an offset of a text, as a range of offsets: what a double click
-/// selects. On a space or between two signs, the range is empty.
+/// selects. Next to an atom and no word (a formula, a citation), it is the atom. On a
+/// space or between two signs, the range is empty.
 pub fn word_around(text: &Text, offset: usize) -> (usize, usize) {
     let places: Vec<char> = text.to_plain().chars().collect();
     let offset = offset.min(places.len());
@@ -115,6 +116,15 @@ pub fn word_around(text: &Text, offset: usize) -> (usize, usize) {
     }
     while is_word(end) {
         end += 1;
+    }
+    if start == end {
+        // No word here: the atom the offset touches, the one after it first.
+        if places.get(offset) == Some(&ATOM) {
+            return (offset, offset + 1);
+        }
+        if offset > 0 && places.get(offset - 1) == Some(&ATOM) {
+            return (offset - 1, offset);
+        }
     }
     (start, end)
 }
@@ -230,6 +240,7 @@ impl Document {
 mod tests {
     use super::*;
     use crate::format::read;
+    use decker_text::{CharStyle, Inline};
     use std::collections::BTreeSet;
 
     /// A document from its text.
@@ -293,6 +304,14 @@ mod tests {
         assert_eq!(word_around(&text, 7), (5, 12));
         assert_eq!(word_around(&text, 4), (0, 4), "just after a word");
         assert_eq!(word_around(&Text::plain("a  b"), 2), (2, 2), "between two spaces");
+        // A formula between two spaces is taken whole, from either side.
+        let formula = Text::from_inlines(vec![
+            Inline::run("a ", CharStyle::default()),
+            Inline::math("x"),
+            Inline::run(" b", CharStyle::default()),
+        ]);
+        assert_eq!(word_around(&formula, 2), (2, 3));
+        assert_eq!(word_around(&formula, 3), (2, 3));
     }
 
     #[test]

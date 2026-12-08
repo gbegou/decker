@@ -196,6 +196,13 @@ Done:
   and the open document is changed into it with ordinary operations
   (`Editor::rewrite`): one step of undo, and the blocks that did not change keep their
   identity. The side the keyboard is in wins; the other follows.
+- Formulas: a formula in a line (`Input::Put`) and an equation on its own
+  (`Input::PutBlock`) are inserted from the menu or the keyboard, and written in the
+  panel of what is selected, the page showing them as they are typed. A double click
+  selects a formula, a citation or a reference in a line; its panel changes it
+  (`Input::SetAtom`): how a citation or a reference is printed, where in the work.
+- A menu bar with every command; shortcuts work wherever the keyboard is, except those
+  a field has its own meaning for.
 - What a window is shown of the selection now carries the character style and the
   kind of text at the caret, so that the toolbar shows them.
 - Tests: unit tests of the front-end logic (`npm test`); `npm run e2e`, which drives
@@ -207,9 +214,9 @@ Left in this stage:
 - Source editing: colouring of the header and of Typst formulas, completion,
   diagnostics underlined, a click on the page going to its source. Edits of the source
   are not tracked changes yet. Typst projects are stage 6.
-- Inspectors: the block under the caret, the layout, the title block.
-- Inserting: headings and paragraph kinds, equations, figures, tables, citations and
-  references with completion.
+- Inspectors: figures, tables, code, theorems; the layout; the title block. They are
+  written by hand for now; the design wants them generated from a description.
+- Inserting: figures, tables, citations and references with completion, notes.
 - Tracked changes and comments in the window.
-- Menus, start screen with recent documents, settings (author name).
+- Start screen with recent documents, settings (author name).
 - Spell checking.

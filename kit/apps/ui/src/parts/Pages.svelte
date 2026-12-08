@@ -11,7 +11,6 @@
 -->
 <script lang="ts">
   import { onDestroy } from "svelte";
-  import type { Registry } from "../commands/registry";
   import { onMac } from "../commands/shortcut";
   import { inputOf } from "../document/keys";
   import type { OpenDocument } from "../document/open.svelte";
@@ -23,10 +22,8 @@
     document: OpenDocument;
     /** 1 shows the pages at the size they print. */
     zoom: number;
-    /** The commands of the app, for their keyboard shortcuts. */
-    commands: Registry;
   }
-  let { document, zoom, commands }: Props = $props();
+  let { document, zoom }: Props = $props();
 
   const mac = onMac();
   const images = new PageImages();
@@ -82,10 +79,8 @@
 
   function keyDown(event: KeyboardEvent): void {
     if (composing) return;
-    if (commands.press(event, mac)) {
-      event.preventDefault();
-      return;
-    }
+    // Shortcuts (Mod+B…) are not handled here: the app listens for them on the whole
+    // window, so that they also work when the keyboard is elsewhere.
     const input = inputOf(event, mac);
     if (input) {
       event.preventDefault();
@@ -123,6 +118,9 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="area" bind:this={area} onmouseup={() => (dragging = false)}>
+  <!-- The pages are centred when the area is wider than they are; when it is narrower
+       this inner box is as wide as the widest page, and the area scrolls sideways. -->
+  <div class="sheets">
   {#each document.pages as page, index (index)}
     {#if page}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -165,6 +163,7 @@
       <div class="sheet waiting"></div>
     {/if}
   {/each}
+  </div>
   <!-- The hidden field that receives the keys. It is moved to the caret (see the
        effect above), so that the window of an input method (accents, Chinese…) opens
        next to it. -->
@@ -193,13 +192,17 @@
     position: relative;
     height: 100%;
     overflow: auto;
+    background: var(--desk);
+  }
+  .sheets {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 16px;
     padding: 24px;
     box-sizing: border-box;
-    background: var(--desk);
+    width: max-content;
+    min-width: 100%;
   }
   .sheet {
     position: relative;

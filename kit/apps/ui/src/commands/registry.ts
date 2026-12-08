@@ -24,6 +24,12 @@ export interface Command {
   enabled?: () => boolean;
   /** Whether it is "on" now, for commands that switch something (bold). */
   active?: () => boolean;
+  /**
+   * Whether its shortcut also works while the keyboard is in a field of a panel or in
+   * the source editor (save, zoom). The others (bold, undo, select all) are left to
+   * the field there, which has its own meaning for those keys.
+   */
+  everywhere?: boolean;
 }
 
 /** The ids commands can have: the names in the words table that have a `.help`. */
@@ -64,12 +70,14 @@ export class Registry {
   /**
    * Runs the command a key press asks for, if any. Returns whether there was one,
    * so that the caller can stop the browser from doing its own thing with the key.
+   * `inField` says the keyboard is in a field of a panel or in the source editor:
+   * only the commands marked `everywhere` run then.
    */
-  press(pressed: Pressed, mac: boolean): boolean {
+  press(pressed: Pressed, mac: boolean, inField = false): boolean {
     const shortcut = shortcutOf(pressed, mac);
     if (!shortcut) return false;
     const command = this.all().find((candidate) => candidate.shortcut === shortcut);
-    if (!command) return false;
+    if (!command || (inField && !command.everywhere)) return false;
     if (command.enabled?.() !== false) command.run();
     return true;
   }

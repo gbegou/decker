@@ -297,6 +297,51 @@ fn the_selected_blocks_take_another_shape_and_keep_their_text() {
 }
 
 #[test]
+fn a_formula_is_put_at_the_caret_selected_by_a_double_click_and_edited_in_place() {
+    use decker_text::{Inline, InlineKind, Math};
+    let (_place, mut open) = open("Energy is  here.\n");
+    caret_at(&mut open, 0, 10);
+    let formula = Text::from_inlines(vec![Inline::math("E")]);
+    assert!(open.input(Input::Put(formula)).expect("put"));
+    assert_eq!(open.source().expect("source"), "Energy is $E$ here.\n");
+    assert_eq!(open.shown().atom, None, "the caret is after the formula, which is not selected");
+
+    // Selected (here with Shift and the arrow; a double click does the same), the
+    // formula is what a window shows a panel for.
+    press_shift(&mut open, Key::Left);
+    let math = |source: &str| InlineKind::Math(Math { source: source.to_string() });
+    assert_eq!(open.shown().atom, Some(math("E")));
+
+    // Its panel changes it, twice: it stays selected.
+    assert!(open.input(Input::SetAtom(math("E = m"))).expect("set"));
+    assert!(open.input(Input::SetAtom(math("E = m c^2"))).expect("set"));
+    assert_eq!(open.source().expect("source"), "Energy is $E = m c^2$ here.\n");
+    assert_eq!(open.shown().atom, Some(math("E = m c^2")));
+    // The same content again is no change.
+    assert!(!open.input(Input::SetAtom(math("E = m c^2"))).expect("nothing"));
+}
+
+#[test]
+fn a_block_is_put_after_the_caret_and_an_empty_paragraph_becomes_it() {
+    use decker_doc::Equation;
+    let equation = |source: &str| Box::new(BlockKind::Equation(Equation { source: source.into(), numbered: true }));
+    let (_place, mut open) = open("One.\n\nTwo.\n");
+    caret_at(&mut open, 0, 2);
+    assert!(open.input(Input::PutBlock(equation("a = b"))).expect("put"));
+    assert_eq!(bodies(&open), ["One.", "<equation>", "Two."]);
+    // The equation has no text for a caret: it is selected as a whole.
+    assert_eq!(open.selection(), &Selection::Block(block(&open, 1)));
+
+    // Enter after the last paragraph makes an empty one, which the next block takes.
+    caret_at(&mut open, 2, 4);
+    press(&mut open, Key::Enter);
+    assert_eq!(open.document().blocks().len(), 4);
+    assert!(open.input(Input::PutBlock(equation("c = d"))).expect("put"));
+    assert_eq!(bodies(&open), ["One.", "<equation>", "Two.", "<equation>"]);
+    assert_eq!(open.selection(), &Selection::Block(block(&open, 3)));
+}
+
+#[test]
 fn a_selection_whose_block_is_gone_is_dropped() {
     let (_place, mut open) = open("One.\n");
     caret_at(&mut open, 0, 4);

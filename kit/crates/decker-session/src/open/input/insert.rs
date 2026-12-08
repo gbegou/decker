@@ -1,0 +1,93 @@
+//! Putting things in the document at the selection: text with what it holds
+//! (formulas, citations), an atom edited in its panel, a whole block.
+
+use decker_doc::edit::{Command, EditError, Span};
+use decker_doc::{BlockKind, Position};
+use decker_text::{Inline, InlineKind, Text};
+
+use super::Selection;
+use crate::open::OpenDocument;
+
+impl OpenDocument {
+    /// Puts text over the selection, or at the caret. Typing is this, and so is
+    /// inserting a formula or a citation.
+    pub(super) fn put(&mut self, text: Text) -> Result<bool, EditError> {
+        if text.is_empty() || matches!(self.selection, Selection::Block(_)) {
+            return Ok(false);
+        }
+        // A selection inside one text is replaced in one command, so that undoing
+        // brings back what was selected in one step.
+        if let Some((from, to)) = self.range().filter(|(from, to)| from.block == to.block && from.part == to.part) {
+            let span = Span { block: from.block, part: from.part, start: from.offset, end: to.offset };
+            return self.command(Command::Replace { span, text });
+        }
+        self.delete_range()?;
+        let Some(at) = self.selection.focus().cloned() else { return Ok(false) };
+        self.command(Command::Insert { at, text })
+    }
+
+    /// The atom that is selected, with where it is: the selection covers exactly one
+    /// element of a text, and that element is not plain characters.
+    pub(super) fn selected_atom(&self) -> Option<(Span, InlineKind)> {
+        let (from, to) = self.range()?;
+        if from.block != to.block || from.part != to.part || to.offset != from.offset + 1 {
+            return None;
+        }
+        let text = self.document.text(from.block, &from.part)?;
+        let kind = &text.at(from.offset)?.kind;
+        // A run is characters; everything else takes one place and is an atom.
+        if matches!(kind, InlineKind::Run(_)) {
+            return None;
+        }
+        let span = Span { block: from.block, part: from.part, start: from.offset, end: to.offset };
+        Some((span, kind.clone()))
+    }
+
+    /// Gives the selected atom a new content, and keeps it selected so that its panel
+    /// can go on changing it. Nothing happens when no atom is selected.
+    pub(super) fn set_atom(&mut self, kind: InlineKind) -> Result<bool, EditError> {
+        let Some((span, now)) = self.selected_atom() else { return Ok(false) };
+        if now == kind {
+            return Ok(false);
+        }
+        let selection = self.selection.clone();
+        let text = Text::from_inlines(vec![Inline::new(kind)]);
+        self.command(Command::Replace { span, text })?;
+        // The new atom is where the old one was.
+        self.selection = selection;
+        Ok(true)
+    }
+
+    /// Adds a block after the one the selection is in, and selects it: the caret goes
+    /// in its first text, or the block is selected as a whole when it has none (an
+    /// equation). An empty paragraph is not left above the new block: it becomes it.
+    pub(super) fn put_block(&mut self, kind: BlockKind) -> Result<bool, EditError> {
+        let here = match &self.selection {
+            Selection::Nothing => self.document.blocks().last().map(|block| block.id),
+            Selection::Block(block) => Some(*block),
+            Selection::Text { focus, .. } => Some(focus.block),
+        };
+        let empty_paragraph = here
+            .and_then(|id| self.document.block(id))
+            .is_some_and(|block| matches!(&block.kind, BlockKind::Paragraph(paragraph) if paragraph.text.is_empty()));
+        let block = match here {
+            Some(block) if empty_paragraph => {
+                self.command(Command::ChangeBlock { block, kind: Box::new(kind) })?;
+                block
+            }
+            _ => {
+                self.command(Command::InsertBlock { after: here, kind: Box::new(kind), continues: false })?;
+                // The new block is the one after `here`, or the first of the document.
+                let rank = here.and_then(|id| self.document.index_of(id)).map_or(0, |rank| rank + 1);
+                let Some(new) = self.document.blocks().get(rank) else { return Ok(true) };
+                new.id
+            }
+        };
+        let first_text = self.document.block(block).and_then(|block| block.kind.parts().into_iter().next());
+        self.selection = match first_text {
+            Some(part) => Selection::caret(Position { block, part, offset: 0 }),
+            None => Selection::Block(block),
+        };
+        Ok(true)
+    }
+}

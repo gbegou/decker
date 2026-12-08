@@ -9,6 +9,8 @@
 
 import type { Backend } from "../backend/backend";
 import { CallFailed } from "../backend/backend";
+import type { Block } from "../wire/Block";
+import type { BlockId } from "../wire/BlockId";
 import type { Call } from "../wire/Call";
 import type { Command } from "../wire/Command";
 import type { Counts } from "../wire/Counts";
@@ -127,6 +129,12 @@ export class OpenDocument {
   async outline(): Promise<OutlineEntry[]> {
     const reply = await this.backend.call({ type: "Outline", value: { session: this.session } });
     return reply.type === "Outline" ? reply.value : [];
+  }
+
+  /** A block as it is now; `null` when the document has no such block any more. */
+  async block(id: BlockId): Promise<Block | null> {
+    const reply = await this.backend.call({ type: "Block", value: { session: this.session, block: id } });
+    return reply.type === "Block" ? reply.value : null;
   }
 
   /** The document as source: its Markdown, as it would be saved now. */

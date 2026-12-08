@@ -38,6 +38,12 @@ export const en = {
   "open.help": "Open another document.",
   "toggleOutline": "Outline",
   "toggleOutline.help": "Show or hide the list of sections.",
+  "insertFormula": "Formula",
+  "insertFormula.help": "Put a formula in the line of text, at the caret.",
+  "insertEquation": "Equation",
+  "insertEquation.help": "Add an equation on a line of its own, with a number.",
+  "toggleInspector": "Properties",
+  "toggleInspector.help": "Show or hide the panel of what is selected.",
   "toggleSource": "Source",
   "toggleSource.help": "Show or hide the document as source, beside the pages.",
   "source.title": "Source of the document",
@@ -48,6 +54,13 @@ export const en = {
   "palette.none": "No command has such a name.",
   "toggleRemarks": "Remarks",
   "toggleRemarks.help": "Show or hide what decker has to say about the document.",
+
+  // The menu bar.
+  "menu.file": "File",
+  "menu.edit": "Edit",
+  "menu.format": "Format",
+  "menu.insert": "Insert",
+  "menu.view": "View",
 
   // The kinds of text of a block.
   "shape.title": "Paragraph style",
@@ -83,6 +96,29 @@ export const en = {
   "remarks.error": "Error",
   "remarks.warning": "Warning",
   "remarks.note": "Note",
+
+  // The panel of what is selected.
+  "inspector.title": "Properties",
+  "inspector.empty": "Select a formula, a citation or an equation to see what can be changed. A double click selects one in a line of text.",
+  "inspector.formula": "Formula",
+  "inspector.equation": "Equation",
+  "inspector.citation": "Citation",
+  "inspector.reference": "Reference",
+  "formula.title": "Typst math",
+  "formula.hint": "Enter to finish. For example: E = m c^2, sum_(i=1)^n x_i, alpha/beta.",
+  "equation.numbered": "Numbered",
+  "block.label": "Label, to refer to it",
+  "block.labelHint": "eq:energy",
+  "citation.form": "Printed as",
+  "citation.parenthetical": "(Author 2020)",
+  "citation.narrative": "Author (2020)",
+  "citation.yearOnly": "(2020)",
+  "citation.locator": "Where in {key}",
+  "citation.locatorHint": "p. 12",
+  "reference.form": "Printed as",
+  "reference.full": "Figure 3",
+  "reference.number": "3",
+  "reference.page": "The page it is on",
 
   // Questions and news.
   "recovery.question": "decker stopped before this document was saved. Take the unsaved work back?",

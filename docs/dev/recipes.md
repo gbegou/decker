@@ -152,13 +152,28 @@ A command is something the person asks for by a button or a shortcut: "Bold", "S
    `kit/apps/write/src/commands.ts`, with its `id`, what `run` does, a `shortcut` if it
    has one (`"Mod+Shift+K"`; Mod is Control, or Command on a Mac), and `enabled` or
    `active` if it can be greyed or "on".
-3. If it has a button: its id in the `items` of the toolbar, in
-   `kit/apps/write/src/Editor.svelte`.
+3. Its place in a menu: its id in `menus`, in `kit/apps/write/src/Editor.svelte`. If it
+   also has a button, its id in the `items` of a `Toolbar` there.
 4. A step in `kit/apps/write/e2e/write.test.mjs` that uses it.
 
 The compiler refuses an id that has no words. What `run` does is usually one line:
 `document.input(…)` for what acts on the selection, `document.run(…)` for an editing
 command (see "Add an editing command").
+
+## Add a panel for something that can be selected
+
+The panel on the right (`kit/apps/ui/src/parts/Inspector.svelte`) shows the fields of
+what is selected.
+
+- For an **atom of a line** (a formula, a citation): `document.shown.atom` holds it. Add
+  a branch `{:else if atom?.type === "…"}` with its fields; a change is
+  `document.input({ type: "SetAtom", value: … })` with the atom's new content.
+- For a **block selected as a whole** (an equation, later a figure or a table): `block`
+  holds it. Add a branch on `block.kind.type`; a change goes through `changeBlock`,
+  which gets a copy of the block to modify.
+
+The words of its labels go in the words table, and a step that uses it in
+`kit/apps/write/e2e/write.test.mjs`.
 
 ## Add or change a word of the interface
 

@@ -74,6 +74,7 @@
     border-radius: var(--radius);
     background: none;
     cursor: pointer;
+    white-space: nowrap;
   }
   button.sign {
     padding: 0;

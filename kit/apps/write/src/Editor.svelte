@@ -5,8 +5,12 @@
   ones decker Write shows and where.
 -->
 <script lang="ts">
+  import { tick } from "svelte";
   import type { Backend } from "$ui/backend/backend";
+  import { onMac } from "$ui/commands/shortcut";
   import type { OpenDocument } from "$ui/document/open.svelte";
+  import Inspector from "$ui/parts/Inspector.svelte";
+  import Menus, { type Menu } from "$ui/parts/Menus.svelte";
   import Outline from "$ui/parts/Outline.svelte";
   import Pages from "$ui/parts/Pages.svelte";
   import Palette from "$ui/parts/Palette.svelte";
@@ -15,6 +19,8 @@
   import Source from "$ui/parts/Source.svelte";
   import StatusBar from "$ui/parts/StatusBar.svelte";
   import Toolbar from "$ui/parts/Toolbar.svelte";
+  import type { InlineKind } from "$ui/wire/InlineKind";
+  import type { Input } from "$ui/wire/Input";
   import { say } from "$ui/words/words";
   import { commandsOf, type Window } from "./commands";
 
@@ -28,6 +34,8 @@
 
   /** The pages component, to give it the keyboard back after a click elsewhere. */
   let pages: Pages | undefined = $state();
+  /** The panel of what is selected, to give it the keyboard after an insertion. */
+  let inspector: Inspector | undefined = $state();
 
   /** What the person set in this window. `$state` makes the toolbar follow it. */
   const view: Window = $state({
@@ -36,6 +44,10 @@
     remarks: false,
     source: false,
     palette: false,
+    inspector: false,
+    insertFormula: () => insert({ type: "Put", value: [{ kind: FORMULA, revision: null, comments: [] }] }, true),
+    insertEquation: () =>
+      insert({ type: "PutBlock", value: { type: "Equation", value: { source: "x", numbered: true } } }, false),
     open: () => onopen(),
     exportPdf: () => void exportPdf(),
   });
@@ -43,6 +55,46 @@
   // of the first drawing is the document for good.
   // svelte-ignore state_referenced_locally
   const commands = commandsOf(document, view);
+
+  /** The menu bar: every command is in one of these. */
+  const menus: Menu[] = [
+    { title: "menu.file", items: ["open", "save", "|", "exportPdf"] },
+    { title: "menu.edit", items: ["undo", "redo", "|", "selectAll", "|", "palette"] },
+    { title: "menu.format", items: ["bold", "italic", "underline", "strike", "code", "|", "clearStyle"] },
+    { title: "menu.insert", items: ["insertFormula", "insertEquation"] },
+    {
+      title: "menu.view",
+      items: [
+        "toggleOutline", "toggleSource", "toggleInspector", "toggleRemarks", "|",
+        "zoomIn", "zoomOut", "zoomReset",
+      ],
+    },
+  ];
+
+  /** The formula a new one starts as: something to see on the page and to type over. */
+  const FORMULA: InlineKind = { type: "Math", value: { source: "x" } };
+
+  /**
+   * Puts something new in the document and opens its panel with the keyboard in it.
+   * An atom of a line (`inLine`) is left selected by a step back with Shift, which is
+   * what makes its panel show; a block is selected by the session itself.
+   */
+  function insert(input: Input, inLine: boolean): void {
+    document.input(input);
+    if (inLine) document.input({ type: "Key", value: { key: "Left", extend: true, word: false } });
+    view.inspector = true;
+    // The panel is drawn after this function returns: `tick` waits for it.
+    void tick().then(() => inspector?.focusSoon());
+  }
+
+  /** Shortcuts work in the whole window, whichever part has the keyboard. */
+  function keyDown(event: KeyboardEvent): void {
+    const target = event.target as HTMLElement;
+    // The hidden field of the pages is the document itself; any other field (of a
+    // panel, of the source editor) keeps the keys that mean something in a field.
+    const inField = target.matches("input, textarea:not(.field), select, [contenteditable=true]");
+    if (commands.press(event, onMac(), inField)) event.preventDefault();
+  }
 
   async function exportPdf(): Promise<void> {
     const path = await backend.chooseTarget(`${document.name}.pdf`);
@@ -53,6 +105,12 @@
       document.refused = String(error instanceof Error ? error.message : error);
     }
   }
+
+  // The panel of what is selected opens by itself when a formula, a citation or a
+  // whole block gets selected.
+  $effect(() => {
+    if (document.shown?.atom || document.shown?.selection.type === "Block") view.inspector = true;
+  });
 
   // The remarks panel opens by itself when the document has an error.
   $effect(() => {
@@ -65,15 +123,18 @@
   });
 </script>
 
+<svelte:window onkeydown={keyDown} />
+
 <div class="editor">
+  <Menus {commands} {menus} onclose={() => pages?.focus()} />
   <div class="bar">
-    <Toolbar {commands} items={["open", "save", "exportPdf", "|", "undo", "redo", "|"]} />
+    <Toolbar {commands} items={["undo", "redo", "|"]} signs={{ undo: "↶", redo: "↷" }} />
     <ShapePicker {document} onwent={() => pages?.focus()} />
     <Toolbar
       {commands}
       items={[
-        "|", "bold", "italic", "underline", "strike", "code", "clearStyle", "|",
-        "zoomOut", "zoomIn", "|", "toggleOutline", "toggleSource", "toggleRemarks", "palette",
+        "|", "bold", "italic", "underline", "strike", "code", "|",
+        "insertFormula", "insertEquation", "|", "zoomOut", "zoomIn",
       ]}
       signs={{ bold: "B", italic: "I", underline: "U", strike: "S", code: "‹›", zoomOut: "−", zoomIn: "+" }}
     />
@@ -106,9 +167,16 @@
     {#if view.source}
       <section class="source"><Source {document} /></section>
     {/if}
-    <main><Pages bind:this={pages} {document} zoom={view.zoom} {commands} /></main>
-    {#if view.remarks}
-      <aside class="right"><Remarks {document} onwent={() => pages?.focus()} /></aside>
+    <main><Pages bind:this={pages} {document} zoom={view.zoom} /></main>
+    {#if view.inspector || view.remarks}
+      <aside class="right">
+        {#if view.inspector}
+          <div class="half"><Inspector bind:this={inspector} {document} onwent={() => pages?.focus()} /></div>
+        {/if}
+        {#if view.remarks}
+          <div class="half"><Remarks {document} onwent={() => pages?.focus()} /></div>
+        {/if}
+      </aside>
     {/if}
   </div>
 
@@ -161,6 +229,16 @@
     width: 280px;
     border-right: 0;
     border-left: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+  }
+  /* The panels of the right side share its height. */
+  .half {
+    flex: 1;
+    min-height: 0;
+  }
+  .half + .half {
+    border-top: 1px solid var(--line);
   }
   .question {
     display: flex;

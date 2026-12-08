@@ -114,6 +114,19 @@ function caretAwayFrom(page, before) {
   }, "the caret to move");
 }
 
+/** The box of the caret once it has stopped moving: every key sent has been answered. */
+async function caretAtRest(page) {
+  let last = null;
+  return until(async () => {
+    const box = await page.locator(".caret").boundingBox();
+    const still = box && last && Math.abs(box.x - last.x) < 0.5 && Math.abs(box.y - last.y) < 0.5;
+    last = box;
+    // Looked at again after a moment longer than a key takes to come back.
+    if (!still) await new Promise((resolve) => setTimeout(resolve, 250));
+    return still ? box : null;
+  }, "the caret to rest");
+}
+
 test("a click puts the caret where the person points", async () => {
   const { page } = await rig.open(TEXT);
   // The caret is first put by the keyboard, to learn where the paragraph is on screen.
@@ -158,7 +171,8 @@ test("the paragraph style follows the caret and changes the block", async () => 
 
 test("the document is edited as source, and the pages and the source follow each other", async () => {
   const { page, file } = await rig.open(TEXT);
-  await page.locator("[data-command=toggleSource]").click();
+  await page.getByRole("menuitem", { name: "View" }).click();
+  await page.getByRole("menuitem", { name: "Source" }).click();
   const source = page.getByLabel("Source of the document");
   await until(async () => (await source.innerText()).includes("## Method"), "the source to show");
 
@@ -187,6 +201,49 @@ test("the document is edited as source, and the pages and the source follow each
   await page.close();
 });
 
+test("a formula is put in the line, written in its panel, and found again by a double click", async () => {
+  const { page, file } = await rig.open(TEXT);
+  await atEndOfMethod(page);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Here ");
+  await page.keyboard.press("Control+m");
+  // The panel has the keyboard, with the placeholder selected: typing replaces it.
+  const field = page.getByLabel("Typst math");
+  await until(() => field.evaluate((element) => element === document.activeElement), "the formula field");
+  await page.keyboard.type("E = m c^2");
+  await page.keyboard.press("Enter");
+  // Enter gives the keyboard back to the page, after the formula.
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.type(" holds.");
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /Here \$E = m c\^2\$ holds\./);
+
+  // A double click on the formula selects it, and its panel shows it again.
+  // Seven steps back over " holds." put the caret just after the formula.
+  for (let i = 0; i < 7; i++) await page.keyboard.press("ArrowLeft");
+  const after = await caretAtRest(page);
+  await until(async () => (await field.count()) === 0, "the panel to be empty: nothing is selected");
+  await page.mouse.dblclick(after.x - 6, after.y + after.height / 2);
+  await until(async () => (await field.count()) === 1 && (await field.inputValue()) === "E = m c^2", "the panel");
+  await page.close();
+});
+
+test("an equation is added on its own line, with its number and a label", async () => {
+  const { page, file } = await rig.open(TEXT);
+  await atEndOfMethod(page);
+  await page.keyboard.press("Control+Shift+m");
+  const field = page.getByLabel("Typst math");
+  await until(() => field.evaluate((element) => element === document.activeElement).catch(() => false), "the field");
+  await page.keyboard.type("a^2 + b^2 = c^2");
+  await page.getByLabel("Label, to refer to it").fill("eq:pythagoras");
+  await page.keyboard.press("Tab");
+  await save(page);
+  const text = await readFile(file, "utf8");
+  assert.match(text, /## Method\n\n\$\$\s*a\^2 \+ b\^2 = c\^2\s*\$\$ ?\{#eq:pythagoras\}/);
+  await page.close();
+});
+
 test("the command palette finds a command by a few letters and runs it", async () => {
   const { page } = await rig.open(TEXT);
   await atEndOfMethod(page);
@@ -209,7 +266,8 @@ test("the pages are written as a PDF", async () => {
   const target = join(folder, "out.pdf");
   // In a browser the path is asked with a prompt: the test answers it.
   page.once("dialog", (dialog) => dialog.accept(target));
-  await page.locator("[data-command=exportPdf]").click();
+  await page.getByRole("menuitem", { name: "File" }).click();
+  await page.getByRole("menuitem", { name: "Export as PDF…" }).click();
   const pdf = await until(() => readFile(target).catch(() => null), "the PDF file");
   assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
   await page.close();

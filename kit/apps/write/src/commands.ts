@@ -16,6 +16,12 @@ export interface Window {
   remarks: boolean;
   /** Whether the document is also shown as source, beside the pages. */
   source: boolean;
+  /** Whether the panel of what is selected shows. */
+  inspector: boolean;
+  /** Puts a formula in the line and opens its panel. */
+  insertFormula: () => void;
+  /** Adds an equation and opens its panel. */
+  insertEquation: () => void;
   /** Whether the command palette is open. */
   palette: boolean;
   /** Asks where and writes the PDF. */
@@ -51,9 +57,15 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
   });
 
   registry.add(
-    { id: "save", shortcut: "Mod+S", run: () => document.save(), enabled: () => document.modified },
-    { id: "open", shortcut: "Mod+O", run: window.open },
-    { id: "exportPdf", shortcut: "Mod+Shift+E", run: window.exportPdf },
+    {
+      id: "save",
+      shortcut: "Mod+S",
+      run: () => document.save(),
+      enabled: () => document.modified,
+      everywhere: true,
+    },
+    { id: "open", shortcut: "Mod+O", run: window.open, everywhere: true },
+    { id: "exportPdf", shortcut: "Mod+Shift+E", run: window.exportPdf, everywhere: true },
     {
       id: "undo",
       shortcut: "Mod+Z",
@@ -73,17 +85,25 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     toggle("strike", (s) => s.strike, (on) => ({ type: "Strike", value: on }), "Mod+Shift+X"),
     toggle("code", (s) => s.code, (on) => ({ type: "Code", value: on }), "Mod+E"),
     { id: "clearStyle", shortcut: "Mod+\\", run: () => document.input({ type: "Style", value: { type: "Clear" } }) },
-    { id: "zoomIn", shortcut: "Mod+=", run: () => (window.zoom = zoomStep(window.zoom, 1)) },
-    { id: "zoomOut", shortcut: "Mod+-", run: () => (window.zoom = zoomStep(window.zoom, -1)) },
-    { id: "zoomReset", shortcut: "Mod+0", run: () => (window.zoom = 1) },
+    { id: "insertFormula", shortcut: "Mod+M", run: window.insertFormula },
+    { id: "insertEquation", shortcut: "Mod+Shift+M", run: window.insertEquation },
+    { id: "zoomIn", shortcut: "Mod+=", run: () => (window.zoom = zoomStep(window.zoom, 1)), everywhere: true },
+    { id: "zoomOut", shortcut: "Mod+-", run: () => (window.zoom = zoomStep(window.zoom, -1)), everywhere: true },
+    { id: "zoomReset", shortcut: "Mod+0", run: () => (window.zoom = 1), everywhere: true },
+    {
+      id: "toggleInspector",
+      run: () => (window.inspector = !window.inspector),
+      active: () => window.inspector,
+    },
     { id: "toggleOutline", run: () => (window.outline = !window.outline), active: () => window.outline },
     {
       id: "toggleSource",
       shortcut: "Mod+Alt+S",
       run: () => (window.source = !window.source),
       active: () => window.source,
+      everywhere: true,
     },
-    { id: "palette", shortcut: "Mod+Shift+P", run: () => (window.palette = true) },
+    { id: "palette", shortcut: "Mod+Shift+P", run: () => (window.palette = true), everywhere: true },
     { id: "toggleRemarks", run: () => (window.remarks = !window.remarks), active: () => window.remarks },
   );
   return registry;
