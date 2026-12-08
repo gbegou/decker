@@ -45,6 +45,7 @@
 //! ```
 
 mod command;
+mod find;
 mod properties;
 mod review;
 mod rewrite;
@@ -63,6 +64,7 @@ use crate::document::{Document, Position};
 use crate::operation::{Operation, OperationError, Transaction};
 
 pub use command::Command;
+pub use find::Query;
 pub use review::{Decision, Scope};
 pub use structure::{Direction, Shape};
 

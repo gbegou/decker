@@ -59,7 +59,7 @@ impl Editor<'_> {
     /// What takes the place of a stretch when `text` is typed over it: the text alone,
     /// or, when changes are tracked, what is left of the stretch marked as deleted and
     /// then the text marked as inserted.
-    fn replacement(&self, span: &Span, text: Text) -> Result<Text, EditError> {
+    pub(super) fn replacement(&self, span: &Span, text: Text) -> Result<Text, EditError> {
         let old = self.text(span.block, &span.part)?.slice(span.start..span.end)?;
         if !self.tracking() {
             return Ok(text);

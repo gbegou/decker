@@ -1,6 +1,6 @@
 //! The messages between a window and the sessions.
 
-use decker_doc::edit::Command;
+use decker_doc::edit::{Command, Query, Span};
 use decker_doc::{Block, BlockId, Metadata, Position, Review};
 use decker_layout::Layout;
 use decker_session::{Event, Input, Offer};
@@ -130,6 +130,14 @@ pub enum Call {
         /// The whole source.
         text: String,
     },
+    /// Every place where some words are in the document. Answered by
+    /// [`Reply::Found`].
+    Find {
+        /// The session.
+        session: SessionId,
+        /// What is looked for.
+        query: Query,
+    },
     /// The selection as source, to put on the clipboard. Answered by
     /// [`Reply::Copied`].
     Copy {
@@ -202,6 +210,8 @@ pub enum Reply {
     Offers(Vec<Offer>),
     /// The document as source.
     Source(String),
+    /// The places where the words looked for are, in the order of the document.
+    Found(Vec<Span>),
     /// The selection as source; `None` when nothing is selected.
     Copied(Option<String>),
     /// The tracked changes and the comments. Boxed because it is large.

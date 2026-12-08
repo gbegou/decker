@@ -10,6 +10,7 @@ import type { Layout } from "./Layout";
 import type { Merge } from "./Merge";
 import type { Metadata } from "./Metadata";
 import type { Position } from "./Position";
+import type { Query } from "./Query";
 import type { Scope } from "./Scope";
 import type { Shape } from "./Shape";
 import type { Span } from "./Span";
@@ -233,4 +234,20 @@ id: CommentId,
 /**
  * Resolved, or open again.
  */
-resolved: boolean, } } | { "type": "SetMetadata", "value": Metadata } | { "type": "SetLayout", "value": Layout } | { "type": "SetTracking", "value": boolean };
+resolved: boolean, } } | { "type": "SetMetadata", "value": Metadata } | { "type": "SetLayout", "value": Layout } | { "type": "SetTracking", "value": boolean } | { "type": "ReplaceFound", "value": { 
+/**
+ * The find.
+ */
+span: Span, 
+/**
+ * The new words.
+ */
+with: string, } } | { "type": "ReplaceAll", "value": { 
+/**
+ * What is looked for.
+ */
+query: Query, 
+/**
+ * The new words.
+ */
+with: string, } };

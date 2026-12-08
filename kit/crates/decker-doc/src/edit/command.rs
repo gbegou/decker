@@ -12,7 +12,7 @@ use decker_text::{StyleChange, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::{Change, Decision, Direction, EditError, Editor, Scope, Shape, Span};
+use super::{Change, Decision, Direction, EditError, Editor, Query, Scope, Shape, Span};
 use crate::block::{BlockAttrs, BlockId, BlockKind};
 use crate::comment::CommentId;
 use crate::document::Position;
@@ -221,6 +221,20 @@ pub enum Command {
     SetLayout(Box<Layout>),
     /// [`Editor::set_tracking`]: whether edits are recorded as tracked changes.
     SetTracking(bool),
+    /// [`Editor::replace_found`]: other words in the place of a find.
+    ReplaceFound {
+        /// The find.
+        span: Span,
+        /// The new words.
+        with: String,
+    },
+    /// [`Editor::replace_all`]: other words in the place of every find.
+    ReplaceAll {
+        /// What is looked for.
+        query: Query,
+        /// The new words.
+        with: String,
+    },
 }
 
 impl Command {
@@ -294,6 +308,8 @@ impl Editor<'_> {
             Command::SetMetadata(meta) => self.set_metadata(*meta),
             Command::SetLayout(layout) => self.set_layout(*layout),
             Command::SetTracking(on) => self.set_tracking(on),
+            Command::ReplaceFound { span, with } => self.replace_found(&span, &with),
+            Command::ReplaceAll { query, with } => self.replace_all(&query, &with),
             // The commands of `run`. `unreachable!` stops the program with a message if
             // this line is ever run, which would be a bug: `run` handles them all.
             _ => unreachable!("run handles this command before run_more"),

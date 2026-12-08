@@ -85,7 +85,11 @@ fn serve(listener: &TcpListener) {
     for stream in listener.incoming().flatten() {
         thread::spawn(move || {
             if let Err(message) = connection(stream) {
-                eprintln!("decker serve: {message}");
+                // A tab that was closed while something was being sent to it is the
+                // ordinary end of a connection, not something to report.
+                if !message.contains("Broken pipe") && !message.contains("Connection reset") {
+                    eprintln!("decker serve: {message}");
+                }
             }
         });
     }

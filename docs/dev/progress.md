@@ -231,6 +231,9 @@ Done:
   program is pasted as plain characters, a paragraph per line, unless "Paste as
   Markdown" is asked. Blocks pasted in the middle of a paragraph go between its
   halves; a paste is one step to undo (`History::join_since`).
+- Find and replace: a bar above the pages; the finds are counted and gone through
+  one by one, replaced one by one or all at once in one step to undo
+  (`Document::find`, `Editor::replace_all`). Capitals and whole words are options.
 - A menu bar with every command; shortcuts work wherever the keyboard is, except those
   a field has its own meaning for.
 - What a window is shown of the selection now carries the character style and the

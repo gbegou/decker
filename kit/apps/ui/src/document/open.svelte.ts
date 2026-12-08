@@ -11,7 +11,9 @@ import type { Backend } from "../backend/backend";
 import { CallFailed } from "../backend/backend";
 import type { Layout } from "../wire/Layout";
 import type { Metadata } from "../wire/Metadata";
+import type { Query } from "../wire/Query";
 import type { Review } from "../wire/Review";
+import type { Span } from "../wire/Span";
 import type { Block } from "../wire/Block";
 import type { BlockId } from "../wire/BlockId";
 import type { Call } from "../wire/Call";
@@ -194,6 +196,12 @@ export class OpenDocument {
   async paste(asSource = false): Promise<void> {
     const text = await this.backend.pasted();
     if (text !== "") this.input({ type: "Paste", value: { text, source: asSource || text === copied } });
+  }
+
+  /** Every place where some words are, in the order of the document. */
+  async find(query: Query): Promise<Span[]> {
+    const reply = await this.backend.call({ type: "Find", value: { session: this.session, query } });
+    return reply.type === "Found" ? reply.value : [];
   }
 
   /** The title block and the layout of the document. */

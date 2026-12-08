@@ -38,6 +38,8 @@ export interface Window {
   insertCode: () => void;
   /** Asks for a picture and adds a figure with it. */
   insertFigure: () => void;
+  /** Whether the bar of find and replace shows. */
+  find: boolean;
   /** Whether the command palette is open. */
   palette: boolean;
   /** Asks where and writes the PDF. */
@@ -122,6 +124,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "copy", shortcut: "Mod+C", run: () => void document.copy(), enabled: selected },
     { id: "paste", shortcut: "Mod+V", run: () => void document.paste() },
     { id: "pasteSource", shortcut: "Mod+Shift+V", run: () => void document.paste(true) },
+    { id: "find", shortcut: "Mod+F", run: () => (window.find = true), everywhere: true },
     { id: "selectAll", shortcut: "Mod+A", run: () => document.input({ type: "SelectAll" }) },
     toggle("bold", (s) => s.bold, (on) => ({ type: "Bold", value: on }), "Mod+B"),
     toggle("italic", (s) => s.italic, (on) => ({ type: "Italic", value: on }), "Mod+I"),

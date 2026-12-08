@@ -3,6 +3,7 @@ import type { BlockId } from "./BlockId";
 import type { Command } from "./Command";
 import type { Input } from "./Input";
 import type { Position } from "./Position";
+import type { Query } from "./Query";
 import type { SessionId } from "./SessionId";
 
 /**
@@ -120,7 +121,15 @@ session: SessionId,
 /**
  * The whole source.
  */
-text: string, } } | { "type": "Copy", "value": { 
+text: string, } } | { "type": "Find", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * What is looked for.
+ */
+query: Query, } } | { "type": "Copy", "value": { 
 /**
  * The session.
  */

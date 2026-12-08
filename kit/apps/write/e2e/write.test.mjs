@@ -553,3 +553,37 @@ test("words are copied and pasted, text from elsewhere is pasted plain, and a cu
   assert.equal(await readFile(file, "utf8"), text);
   await page.close();
 });
+
+test("words are found one after the other, and replaced one by one or all at once", async () => {
+  const { page, file } = await rig.open(TEXT);
+  await page.locator(".sheet img").first().click();
+  await page.keyboard.press("Control+f");
+  const bar = page.getByRole("search", { name: "Find and replace" });
+  const count = bar.locator("[data-find=count]");
+  await bar.getByRole("textbox", { name: "Find" }).fill("PARAGRAPH");
+  await until(async () => (await count.innerText()) === "0 of 2", "the finds");
+  // Enter goes to the first one, which shows as selected in the page.
+  await page.keyboard.press("Enter");
+  await until(async () => (await count.innerText()) === "1 of 2", "the first find");
+  await page.locator(".selected").first().waitFor();
+
+  await bar.getByRole("textbox", { name: "Replace with" }).fill("section");
+  await bar.getByRole("button", { name: "Replace", exact: true }).click();
+  await until(async () => (await count.innerText()) === "1 of 1", "the find that is left");
+  await bar.getByRole("button", { name: "Replace all" }).click();
+  await until(async () => (await count.innerText()) === "Not found", "nothing left to find");
+  await page.keyboard.press("Escape");
+  assert.equal(await bar.count(), 0);
+  await save(page);
+  const text = await readFile(file, "utf8");
+  assert.match(text, /The first section\./);
+  assert.match(text, /The second section\./);
+
+  // With capitals counting, the same words are not found.
+  await page.keyboard.press("Control+f");
+  await bar.getByRole("textbox", { name: "Find" }).fill("SECTION");
+  await until(async () => (await count.innerText()) === "0 of 2", "the finds");
+  await bar.getByLabel("Capitals count").check();
+  await until(async () => (await count.innerText()) === "Not found", "no find with these capitals");
+  await page.close();
+});

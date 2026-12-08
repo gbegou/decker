@@ -10,6 +10,7 @@
   import { onMac } from "$ui/commands/shortcut";
   import type { OpenDocument } from "$ui/document/open.svelte";
   import DocumentPanel from "$ui/parts/DocumentPanel.svelte";
+  import FindBar from "$ui/parts/FindBar.svelte";
   import Inspector from "$ui/parts/Inspector.svelte";
   import Menus, { type Menu } from "$ui/parts/Menus.svelte";
   import Outline from "$ui/parts/Outline.svelte";
@@ -58,6 +59,7 @@
     remarks: false,
     source: false,
     palette: false,
+    find: false,
     inspector: false,
     insertFormula: () => insert({ type: "Put", value: [{ kind: FORMULA, revision: null, comments: [] }] }, true),
     insertEquation: () =>
@@ -86,7 +88,7 @@
   /** The menu bar: every command is in one of these. */
   const menus: Menu[] = [
     { title: "menu.file", items: ["newDocument", "open", "save", "|", "exportPdf", "|", "settings"] },
-    { title: "menu.edit", items: ["undo", "redo", "|", "cut", "copy", "paste", "pasteSource", "|", "selectAll", "|", "palette"] },
+    { title: "menu.edit", items: ["undo", "redo", "|", "cut", "copy", "paste", "pasteSource", "|", "find", "selectAll", "|", "palette"] },
     { title: "menu.format", items: ["bold", "italic", "underline", "strike", "code", "|", "clearStyle"] },
     { title: "menu.insert", items: ["insertFormula", "insertEquation", "insertNote", "|", "insertFigure", "insertTable", "insertCode"] },
     {
@@ -201,6 +203,16 @@
       signs={{ bold: "B", italic: "I", underline: "U", strike: "S", code: "‹›", zoomOut: "−", zoomIn: "+" }}
     />
   </div>
+
+  {#if view.find}
+    <FindBar
+      {document}
+      onclose={() => {
+        view.find = false;
+        pages?.focus();
+      }}
+    />
+  {/if}
 
   {#if document.recovery}
     <div class="question" role="alert">
