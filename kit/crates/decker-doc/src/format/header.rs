@@ -73,6 +73,9 @@ struct Header {
     /// The keywords.
     #[serde(skip_serializing_if = "is_default")]
     keywords: Vec<String>,
+    /// The files of the bibliography.
+    #[serde(skip_serializing_if = "is_default")]
+    bibliography: Vec<String>,
     /// Whether edits are tracked.
     #[serde(skip_serializing_if = "is_default")]
     track_changes: bool,
@@ -160,6 +163,7 @@ pub(super) fn write(document: &Document) -> Result<String, FormatError> {
         date: meta.date.clone(),
         language: meta.language.clone(),
         keywords: meta.keywords.clone(),
+        bibliography: meta.bibliography.clone(),
         track_changes: meta.track_changes,
         affiliations: meta.affiliations.clone(),
         summary: markdown::write(&meta.summary),
@@ -217,6 +221,7 @@ pub(super) fn read(source: &str, names: &Names) -> Result<(Metadata, Layout, Vec
         keywords: header.keywords,
         date: header.date,
         language: header.language,
+        bibliography: header.bibliography,
         track_changes: header.track_changes,
     };
     let layout = Layout::from_table(&header.layout)?;

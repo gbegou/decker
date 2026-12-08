@@ -43,13 +43,13 @@ mod words;
 pub use bases::{base, bases, newest_base};
 pub use length::{Length, LengthError};
 pub use model::{
-    Captions, Headings, Heads, LatexClass, Layout, Lists, Margins, Notes, Numbering, Output, Page, Running, Tables,
-    TextOptions, DEFAULT_BASE,
+    Captions, Citations, Headings, Heads, LatexClass, Layout, Lists, Margins, Notes, Numbering, Output, Page, Running,
+    Tables, TextOptions, DEFAULT_BASE,
 };
 pub use numbering::{roman, Numeral, Pattern};
 pub use resolve::{
     resolve, HeadPiece, ResolvedCaptions, ResolvedHeadings, ResolvedHeads, ResolvedLayout, ResolvedNotes, ResolvedPage,
-    ResolvedText, HEADING_LEVELS,
+    ResolvedText, HEADING_LEVELS, USUAL_CITATION_STYLE,
 };
 pub use store::LayoutError;
 pub use words::{words, Words};

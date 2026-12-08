@@ -191,11 +191,23 @@ fn metadata() -> impl Strategy<Value = Metadata> {
     (
         (text(), text(), proptest::collection::vec(author, 0..3)),
         (proptest::collection::vec(words(), 0..3), proptest::collection::vec(words(), 0..3)),
-        (words(), words(), any::<bool>()),
+        (words(), words(), any::<bool>(), proptest::collection::vec(words(), 0..2)),
     )
-        .prop_map(|((title, summary, authors), (affiliations, keywords), (date, language, track_changes))| {
-            Metadata { title, authors, affiliations, summary, keywords, date, language, track_changes }
-        })
+        .prop_map(
+            |((title, summary, authors), (affiliations, keywords), (date, language, track_changes, bibliography))| {
+                Metadata {
+                    title,
+                    authors,
+                    affiliations,
+                    summary,
+                    keywords,
+                    date,
+                    language,
+                    bibliography,
+                    track_changes,
+                }
+            },
+        )
 }
 
 /// Comments, each with its own id.

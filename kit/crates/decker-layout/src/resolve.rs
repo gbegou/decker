@@ -10,6 +10,9 @@ use crate::model::{Heads, LatexClass, Layout, Numbering};
 use crate::numbering::{Numeral, Pattern};
 use crate::words::{words, Words};
 
+/// The style of citations when the layout names none: numbers in square brackets.
+pub const USUAL_CITATION_STYLE: &str = "ieee";
+
 /// How many levels of headings there are.
 pub const HEADING_LEVELS: usize = 6;
 
@@ -36,6 +39,8 @@ pub struct ResolvedLayout {
     pub footer: ResolvedHeads,
     /// Notes.
     pub notes: ResolvedNotes,
+    /// The style citations are printed in: a name Typst knows, or a CSL file.
+    pub citation_style: String,
     /// The standard the PDF conforms to; empty for none.
     pub pdf_standard: String,
     /// The LaTeX class of the LaTeX export; its name is empty for none.
@@ -260,6 +265,7 @@ pub fn resolve(layout: &Layout, language: &str) -> ResolvedLayout {
             endnotes: layout.notes.endnotes,
             numeral: layout.notes.numbering.trim().chars().find_map(Numeral::from_char).unwrap_or(Numeral::Arabic),
         },
+        citation_style: name(layout.citations.style.trim(), USUAL_CITATION_STYLE),
         pdf_standard: layout.output.pdf_standard.clone(),
         latex_class: layout.output.latex_class.clone(),
         typst_template: layout.output.typst_template.clone(),
@@ -389,6 +395,9 @@ mod tests {
         );
         assert_eq!(resolved.headings.sizes, [10.0; HEADING_LEVELS]);
         assert_eq!(resolved.notes.numeral, Numeral::Symbol);
+        assert_eq!(resolved.citation_style, USUAL_CITATION_STYLE);
+        layout.citations.style = " apa ".into();
+        assert_eq!(resolve(&layout, "de").citation_style, "apa");
         layout.headings.numbered = false;
         assert_eq!(resolve(&layout, "de").headings.numbering, None);
     }

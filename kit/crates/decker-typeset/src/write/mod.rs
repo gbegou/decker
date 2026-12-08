@@ -27,6 +27,8 @@ use std::ops::Range;
 
 use decker_doc::{Block, BlockId, BlockKind, Document, Part};
 use decker_layout::{resolve, ResolvedLayout};
+use decker_science::notations::NOTATIONS_MODULE;
+use decker_science::NotationSet;
 
 use crate::source::{Content, Piece, Placed};
 
@@ -52,11 +54,44 @@ pub struct Options {
     pub changes: Changes,
     /// The keys of the works that can be cited: those of the bibliography.
     pub works: BTreeSet<String>,
-    /// The acronyms that can be used: for each key, its short and its long form.
+    /// The acronyms that can be used: for each key, its short and its long form. An
+    /// abbreviation, which is never spelt out, has an empty long form.
     pub acronyms: BTreeMap<String, (String, String)>,
+    /// The Typst module of the document's notations (what
+    /// `decker_science::NotationSet::to_typst` writes): formulas can then use their
+    /// names. `None` for a document without notations.
+    pub notations: Option<String>,
     /// The blocks Typst could not typeset, with what it said: they are written as a box
     /// that says so, so that the rest of the document is shown.
     pub failed: BTreeMap<BlockId, String>,
+}
+
+impl Options {
+    /// Adds the notations of a document: its formulas can use their names, its texts
+    /// their acronyms. `language` is that of the document.
+    ///
+    /// `mut self` takes the options, changes them and gives them back, so that calls
+    /// chain: `Options::default().with_notations(&set, "en").with_bibliography(&bib)`.
+    #[must_use]
+    pub fn with_notations(mut self, set: &NotationSet, language: &str) -> Options {
+        let fallback = set.default_language();
+        let form = |text: &decker_science::notations::Translated| {
+            text.resolve(language, fallback).map(|found| found.typst.clone()).unwrap_or_default()
+        };
+        for acronym in &set.acronyms {
+            let long = if acronym.abbreviation { String::new() } else { form(&acronym.long) };
+            self.acronyms.insert(acronym.name.clone(), (form(&acronym.short), long));
+        }
+        self.notations = Some(set.to_typst(language));
+        self
+    }
+
+    /// Adds the works of a bibliography file, given as its text: they can be cited.
+    #[must_use]
+    pub fn with_bibliography(mut self, bib: &str) -> Options {
+        self.works.extend(decker_science::bib::bib_keys(bib));
+        self
+    }
 }
 
 /// The source of a document and the way back from it.
@@ -105,6 +140,10 @@ struct Writer<'a> {
     texts: Vec<WrittenText>,
     /// The blocks written so far: the tag of a region is a rank in this list.
     blocks: Vec<BlockId>,
+    /// Whether a work of the bibliography was cited.
+    cited: bool,
+    /// Whether the list of works cited was written: Typst allows one.
+    listed: bool,
 }
 
 impl Writer<'_> {
@@ -137,12 +176,19 @@ impl Writer<'_> {
 pub fn write(document: &Document, options: &Options) -> Written {
     let layout = resolve(&document.layout, &document.meta.language);
     let labels = blocks::referable_labels(document);
-    let labelled = BTreeSet::new();
-    let mut writer = Writer { document, layout, options, labels, labelled, texts: Vec::new(), blocks: Vec::new() };
+    let (labelled, texts, blocks) = (BTreeSet::new(), Vec::new(), Vec::new());
+    let mut writer = Writer { document, layout, options, labels, labelled, texts, blocks, cited: false, listed: false };
     let mut content = Content::new();
     content.pieces.push(Piece::Markup(String::from("#import \"decker.typ\"\n")));
+    if options.notations.is_some() {
+        content.pieces.push(Piece::Markup(format!("#import \"{NOTATIONS_MODULE}\": *\n")));
+    }
     content.rule(setup::document_call(&mut writer));
     writer.write_blocks(document.blocks(), &mut content);
+    // Works are cited and the document does not say where to list them: at the end.
+    if writer.cited && !writer.listed {
+        content.value(writer.bibliography());
+    }
     let rendered = content.render();
     Written {
         source: rendered.text,

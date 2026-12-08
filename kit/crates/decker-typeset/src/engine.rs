@@ -137,8 +137,23 @@ impl Engine {
     /// # Ok::<(), decker_typeset::CompileError>(())
     /// ```
     pub fn compile(&self, source: &str, files: &Files) -> Result<Compiled, CompileError> {
+        self.compile_with(source, files, &[])
+    }
+
+    /// Compiles Typst source that may import modules given with it: Typst files made
+    /// for this compilation (the notations), each as its path and its text.
+    ///
+    /// # Errors
+    ///
+    /// As [`Engine::compile`].
+    pub fn compile_with(
+        &self,
+        source: &str,
+        files: &Files,
+        modules: &[(&str, &str)],
+    ) -> Result<Compiled, CompileError> {
         let main = Source::new(FileId::new(None, VirtualPath::new(MAIN)), source.to_string());
-        let world = DeckerWorld { engine: self, main: main.clone(), files };
+        let world = DeckerWorld { engine: self, main: main.clone(), files, modules };
         let result = typst::compile::<PagedDocument>(&world);
         let diagnostics = |found: &[SourceDiagnostic]| found.iter().map(|one| diagnostic(one, &main)).collect();
         match result.output {
@@ -172,6 +187,8 @@ struct DeckerWorld<'a> {
     main: Source,
     /// The files the source may read.
     files: &'a Files,
+    /// The modules given with the source: paths and texts.
+    modules: &'a [(&'a str, &'a str)],
 }
 
 /// The [`World`] trait is how Typst asks for what it needs.
@@ -196,6 +213,10 @@ impl World for DeckerWorld<'_> {
         }
         if id == self.engine.template.id() {
             return Ok(self.engine.template.clone());
+        }
+        let path = id.vpath().as_rootless_path();
+        if let Some((_, text)) = self.modules.iter().find(|(module, _)| std::path::Path::new(module) == path) {
+            return Ok(Source::new(id, (*text).to_string()));
         }
         let bytes = self.file(id)?;
         let text = std::str::from_utf8(&bytes).map_err(|_| FileError::InvalidUtf8)?;
@@ -270,6 +291,15 @@ mod tests {
         assert_eq!(engine.compile("#read(\"data.txt\")", &files).unwrap().page_count(), 1);
         assert!(engine.compile("#read(\"other.txt\")", &files).is_err());
         assert!(engine.compile("#import \"@preview/cetz:0.3.0\"", &files).is_err());
+    }
+
+    #[test]
+    fn modules_given_with_the_source_can_be_imported() {
+        let engine = Engine::new();
+        let modules = [("notations.typ", "#let depth = $h$")];
+        let source = "#import \"notations.typ\": *\n$depth$";
+        assert_eq!(engine.compile_with(source, &Files::none(), &modules).unwrap().page_count(), 1);
+        assert!(engine.compile(source, &Files::none()).is_err());
     }
 
     #[test]

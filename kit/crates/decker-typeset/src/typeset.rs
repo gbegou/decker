@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use decker_doc::{BlockId, Document};
+use decker_science::notations::NOTATIONS_MODULE;
 
 use crate::engine::{CompileError, Compiled, Engine};
 use crate::files::Files;
@@ -22,6 +23,9 @@ pub struct Typeset {
     /// The blocks Typst could not typeset, with what it said. Each is shown on the page
     /// as a box that says so.
     pub failed: BTreeMap<BlockId, String>,
+    /// What Typst said of the notations, when it could not read their module: the
+    /// document is then typeset without them.
+    pub notations_problem: Option<String>,
 }
 
 /// Typesets a document.
@@ -59,14 +63,23 @@ pub fn typeset(
 ) -> Result<Typeset, CompileError> {
     // `clone` makes a copy the rounds can add to; the caller's options are not touched.
     let mut options = options.clone();
+    let mut notations_problem = None;
     let mut round = 0;
     loop {
         let written = write(document, &options);
-        let errors = match engine.compile(&written.source, files) {
-            Ok(compiled) => return Ok(Typeset { compiled, written, failed: options.failed }),
+        let module = options.notations.as_deref().map(|text| (NOTATIONS_MODULE, text));
+        let errors = match engine.compile_with(&written.source, files, module.as_slice()) {
+            Ok(compiled) => return Ok(Typeset { compiled, written, failed: options.failed, notations_problem }),
             Err(errors) => errors,
         };
         round += 1;
+        // A mistake that is not in the source and comes with notations is taken to be
+        // theirs: the document is typeset without them, once.
+        if options.notations.is_some() && errors.0.iter().all(|error| error.source.is_none()) {
+            notations_problem = errors.0.first().map(|error| error.message.clone());
+            options.notations = None;
+            continue;
+        }
         let before = options.failed.len();
         for error in &errors.0 {
             if let Some(block) = error.source.as_ref().and_then(|range| block_at(&written, range.start)) {

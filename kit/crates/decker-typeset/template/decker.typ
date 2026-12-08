@@ -79,7 +79,8 @@
   let known = setup.get().at("acronyms", default: (:))
   if key not in known { return missing(key) }
   let (short, long) = known.at(key)
-  if form == "short" { short } else if form == "long" { long } else {
+  // An abbreviation has no long form: it is never spelt out.
+  if form == "short" or long == "" { short } else if form == "long" { long } else {
     let first = key not in acronym-used.get()
     let plural = if form == "plural" { "s" } else { "" }
     if first [#long#plural (#short#plural)] else [#short#plural]

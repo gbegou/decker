@@ -45,6 +45,8 @@ pub struct Layout {
     pub running: Running,
     /// Footnotes and endnotes.
     pub notes: Notes,
+    /// Citations and the list of works cited.
+    pub citations: Citations,
     /// What concerns one output only: the PDF, LaTeX, a Typst template.
     pub output: Output,
 }
@@ -64,6 +66,7 @@ impl Default for Layout {
             tables: Tables::default(),
             running: Running::default(),
             notes: Notes::default(),
+            citations: Citations::default(),
             output: Output::default(),
         }
     }
@@ -277,6 +280,16 @@ impl Default for Captions {
     fn default() -> Captions {
         Captions { table_above: true, figure_name: String::new(), table_name: String::new() }
     }
+}
+
+/// Citations and the list of works cited.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Citations {
+    /// The style they are printed in: a name Typst knows (`ieee`, `apa`,
+    /// `chicago-author-date`…) or a CSL file of the document's folder (`journal.csl`).
+    /// Empty for decker's usual style, numbers in square brackets.
+    pub style: String,
 }
 
 /// Tables.

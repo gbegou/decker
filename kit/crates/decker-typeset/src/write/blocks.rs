@@ -105,14 +105,48 @@ impl Writer<'_> {
             }
             BlockKind::PageBreak => out.value(Call::new("pagebreak").named("weak", true)),
             BlockKind::Listing(listing) => {
-                // What a list prints is made by the template: the box around it says
-                // which block it is.
-                out.value(Call::new("block").arg(Call::new("decker.listing").arg(listing_name(*listing))));
-                out.label(&format!("{BLOCK_LABEL}{}", block.id.0));
+                // What a list prints is not made from this source: the box around it
+                // says which block it is.
+                if let Some(call) = self.listing(*listing) {
+                    out.value(Call::new("block").arg(call));
+                    out.label(&format!("{BLOCK_LABEL}{}", block.id.0));
+                }
             }
             BlockKind::Raw(raw) => out.pieces.push(Piece::Markup(raw.typst.clone())),
         }
         out
+    }
+
+    /// The call that prints a list the document builds from itself; `None` when there
+    /// is nothing to build it from.
+    fn listing(&mut self, listing: Listing) -> Option<Call> {
+        let notations = self.options.notations.is_some();
+        match listing {
+            Listing::Contents => Some(Call::new("decker.listing").arg("contents")),
+            Listing::Figures => Some(Call::new("decker.listing").arg("figures")),
+            Listing::Tables => Some(Call::new("decker.listing").arg("tables")),
+            Listing::Codes => Some(Call::new("decker.listing").arg("listings")),
+            Listing::Index => Some(Call::new("decker.listing").arg("index")),
+            // The lists of the notations are printed by functions of their module.
+            Listing::Symbols => notations.then(|| Call::new("notation-nomenclature")),
+            Listing::Acronyms => notations.then(|| Call::new("notation-acronyms")),
+            Listing::Bibliography => {
+                let wanted = !self.listed && !self.document.meta.bibliography.is_empty();
+                wanted.then(|| self.bibliography())
+            }
+        }
+    }
+
+    /// The call that prints the works cited, from the files the document names.
+    pub(super) fn bibliography(&mut self) -> Call {
+        self.listed = true;
+        let files = self.document.meta.bibliography.iter().map(|file| Value::string(file)).collect();
+        let mut title = Content::new();
+        title.text(&self.layout.words.references);
+        Call::new("bibliography")
+            .arg(Value::Array(files))
+            .named("title", title)
+            .named("style", self.layout.citation_style.as_str())
     }
 
     /// The first paragraph of a block, then the blocks that belong to it.
@@ -219,19 +253,5 @@ fn equation_content(equation: &Equation, out: &mut Content) {
         let mut formula = Content::new();
         formula.math(&equation.source, true);
         out.value(Call::new("decker.equation").named("numbered", false).arg(formula));
-    }
-}
-
-/// The name the template knows a listing by.
-fn listing_name(listing: Listing) -> &'static str {
-    match listing {
-        Listing::Contents => "contents",
-        Listing::Figures => "figures",
-        Listing::Tables => "tables",
-        Listing::Codes => "listings",
-        Listing::Index => "index",
-        Listing::Symbols => "symbols",
-        Listing::Acronyms => "acronyms",
-        Listing::Bibliography => "bibliography",
     }
 }

@@ -20,6 +20,9 @@ pub struct Metadata {
     /// The language of the text, as a code (`en`, `fr`): hyphenation, the words decker
     /// prints ("Figure", "Contents"), the language of the notations.
     pub language: String,
+    /// The files of the works that can be cited (`references.bib`), in the document's
+    /// folder.
+    pub bibliography: Vec<String>,
     /// Whether edits are recorded as tracked changes. Kept in the document, as Word does,
     /// so that whoever opens it next keeps tracking.
     pub track_changes: bool,

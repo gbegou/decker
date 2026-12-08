@@ -16,6 +16,7 @@ path = "src/main.rs"
 # Reads the arguments of the command line and writes its help.
 clap = { version = "4", features = ["derive"] }
 decker-doc.workspace = true
+decker-science.workspace = true
 decker-layout.workspace = true
 decker-typeset.workspace = true
 decker-convert.workspace = true

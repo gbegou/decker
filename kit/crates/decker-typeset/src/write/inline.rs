@@ -128,12 +128,13 @@ impl Writer<'_> {
 
     /// Writes a citation: each work it cites, one after the other. Typst prints works
     /// cited side by side as one citation.
-    fn citation(&self, citation: &Citation, out: &mut Content) {
+    fn citation(&mut self, citation: &Citation, out: &mut Content) {
         for item in &citation.items {
-            if !self.options.works.contains(&item.key) {
+            if !self.options.works.contains(&item.key) || self.document.meta.bibliography.is_empty() {
                 out.value(Call::new("decker.missing").arg(item.key.as_str()));
                 continue;
             }
+            self.cited = true;
             let mut call = Call::new("cite").arg(Value::Label(item.key.clone()));
             call = match citation.form {
                 CitationForm::Parenthetical => call,

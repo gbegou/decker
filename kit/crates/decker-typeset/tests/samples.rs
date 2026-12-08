@@ -84,3 +84,26 @@ fn every_place_of_the_sample_is_found_again_by_a_click_on_it() {
         assert_eq!(geometry.block(block.id).is_some(), printed, "block {:?}", block.kind);
     }
 }
+
+#[test]
+fn notations_acronyms_and_the_bibliography_are_typeset() {
+    let folder = samples().join("science");
+    let read = |name: &str| std::fs::read_to_string(folder.join(name)).expect("the sample is there");
+    let set = decker_science::NotationSet::load(&folder).expect("the notations are read").expect("there are some");
+    let acronyms: BTreeSet<String> = set.acronym_names().into_iter().collect();
+    let document = decker_doc::format::read(&read("document.md"), &acronyms).expect("the sample is a document");
+    let options = Options::default().with_notations(&set, "en").with_bibliography(&read("references.bib"));
+    let typeset =
+        decker_typeset::typeset(&Engine::new(), &document, &Files::folder(&folder), &options).expect("it is typeset");
+    assert!(typeset.failed.is_empty(), "{:?}", typeset.failed);
+    assert_eq!(typeset.notations_problem, None);
+    let source = &typeset.written.source;
+    assert!(source.contains("#decker.acronym(\"cfd\", form: \"auto\")"), "{source}");
+    assert!(source.contains("#cite(<knuth1984>, form: \"prose\")"), "{source}");
+    assert!(source.contains("#cite(<lamport1994>, supplement: [p. 3])"), "{source}");
+    assert!(source.contains("decker.missing(\"nobody2000\")"), "a work that is not in the file");
+    assert!(source.contains("bibliography((\"references.bib\",), title: [References], style: \"apa\")"), "{source}");
+    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/samples");
+    std::fs::create_dir_all(&out).expect("the build folder can be written");
+    std::fs::write(out.join("science.pdf"), typeset.compiled.pdf("", None).expect("a PDF")).expect("saved");
+}
