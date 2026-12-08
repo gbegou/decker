@@ -12,6 +12,7 @@
 //! | [`pandoc`] | writes a document as pandoc Markdown, with its bibliography and its pictures |
 //! | [`from_latex`] | reads a LaTeX document as a decker document |
 //! | [`from_pandoc`] | reads a pandoc Markdown file as a decker document |
+//! | [`from_typst`] | reads a Typst document written by hand as a decker document |
 //! | [`docx`] | writes a document as a Word file, with tracked changes and comments |
 //! | [`math`] | writes a formula as LaTeX or as Word's math, and reads LaTeX math |
 //!
@@ -22,13 +23,14 @@ pub mod docx;
 mod files;
 pub mod from_latex;
 pub mod from_pandoc;
+pub mod from_typst;
 pub mod latex;
 pub mod math;
 pub mod pandoc;
 pub mod typst_project;
 
 /// A document read from another format, by one of the importers ([`from_latex`],
-/// [`from_pandoc`]).
+/// [`from_pandoc`], [`from_typst`]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Imported {
     /// The document.

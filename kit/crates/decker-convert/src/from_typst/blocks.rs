@@ -1,0 +1,283 @@
+//! The markup of a Typst document, block by block: paragraphs, headings, lists,
+//! formulas, code, and the rules (`#set`, `#show`) that give the title block or are kept.
+
+use typst_syntax::ast::{self, AstNode};
+
+use decker_doc::{Author, BlockAttrs, BlockKind, Code, Equation, Heading, ListItem, Paragraph};
+use decker_text::Text;
+
+use super::calls::is_block_call;
+use super::inline::is_inline;
+use super::{arguments_of, is_space, named, source_of, string, Importer};
+
+impl Importer<'_> {
+    /// Reads markup as blocks. The elements of a text follow each other up to an empty
+    /// line (a "parbreak") or up to an element that is a block by itself.
+    pub(super) fn markup(&mut self, markup: ast::Markup) {
+        let mut text: Vec<ast::Expr> = Vec::new();
+        for expr in markup.exprs() {
+            match expr {
+                ast::Expr::Parbreak(_) => self.paragraph(&mut text),
+                // A label after a block, on its line or the next, is the block's.
+                ast::Expr::Label(label) if text.iter().all(|expr| is_space(expr.to_untyped())) => {
+                    text.clear();
+                    self.label_last(label);
+                }
+                _ if is_inline(expr) => text.push(expr),
+                // A call decker does not know, in the middle of a sentence, stays in it.
+                ast::Expr::FuncCall(call)
+                    if !is_block_call(call) && !text.iter().all(|expr| is_space(expr.to_untyped())) =>
+                {
+                    text.push(expr)
+                }
+                _ => {
+                    self.paragraph(&mut text);
+                    self.block(expr);
+                }
+            }
+        }
+        self.paragraph(&mut text);
+    }
+
+    /// Makes a paragraph of the elements of a text gathered so far, and empties them.
+    fn paragraph(&mut self, text: &mut Vec<ast::Expr>) {
+        let elements = std::mem::take(text);
+        if elements.iter().all(|expr| is_space(expr.to_untyped())) {
+            return;
+        }
+        let text = self.text_of(&elements);
+        if !text.is_empty() {
+            self.push(BlockKind::Paragraph(Paragraph { text }));
+        }
+    }
+
+    /// Gives a label to the last block, or reports it when there is none.
+    fn label_last(&mut self, label: ast::Label) {
+        match self.blocks.last_mut() {
+            Some((attrs, _)) if attrs.label.is_none() => attrs.label = Some(label.get().to_string()),
+            _ => {
+                let message = format!("The label <{}> labels nothing decker knows: it was left out.", label.get());
+                self.remark("typst.label", self.line(label.span()), message);
+            }
+        }
+    }
+
+    /// Reads an element that is a block by itself.
+    fn block(&mut self, expr: ast::Expr) {
+        match expr {
+            ast::Expr::Heading(heading) => self.heading(heading),
+            ast::Expr::ListItem(item) => self.item(item.body(), 0, None),
+            ast::Expr::EnumItem(item) => self.item(item.body(), 0, Some(item.number())),
+            ast::Expr::TermItem(item) => {
+                let text = self.term(item);
+                self.push(BlockKind::Paragraph(Paragraph { text }));
+            }
+            ast::Expr::Equation(equation) => {
+                let source = source_of(equation.body().to_untyped()).trim().to_string();
+                self.push(BlockKind::Equation(Equation { source, numbered: self.numbered_equations }));
+            }
+            ast::Expr::Raw(raw) => {
+                let source = raw.lines().map(|line| line.get().to_string()).collect::<Vec<_>>().join("\n");
+                let language = raw.lang().map(|lang| lang.get().to_string()).unwrap_or_default();
+                self.push(BlockKind::Code(Code { source, language, ..Code::default() }));
+            }
+            ast::Expr::FuncCall(call) => self.call(call),
+            ast::Expr::SetRule(rule) => self.set_rule(rule),
+            ast::Expr::ShowRule(rule) => {
+                self.template(rule);
+                self.keep(expr.to_untyped());
+            }
+            ast::Expr::ContentBlock(block) => self.markup(block.body()),
+            _ => self.keep(expr.to_untyped()),
+        }
+    }
+
+    /// A heading, `= Title <label>`: the label in its title is the heading's.
+    fn heading(&mut self, heading: ast::Heading) {
+        let mut label = None;
+        let exprs: Vec<ast::Expr> = heading
+            .body()
+            .exprs()
+            .filter(|expr| match expr {
+                ast::Expr::Label(found) => {
+                    label = Some(found.get().to_string());
+                    false
+                }
+                _ => true,
+            })
+            .collect();
+        let text = self.text_of(&exprs);
+        // The depth of a heading is the number of its `=`, a small number.
+        let level = u8::try_from(heading.depth().get()).unwrap_or(u8::MAX);
+        let kind = BlockKind::Heading(Heading { level, text, numbered: true, appendix: false });
+        self.after_raw = false;
+        self.blocks.push((BlockAttrs { label, ..BlockAttrs::default() }, kind));
+    }
+
+    /// A list item at `level`, numbered when `number` is given (`Some(None)` for `+`,
+    /// which numbers itself): its text, then the items nested in it, then the
+    /// paragraphs that continue it.
+    fn item(&mut self, body: ast::Markup, level: u8, number: Option<Option<u64>>) {
+        let exprs: Vec<ast::Expr> = body.exprs().collect();
+        let nested = |expr: &ast::Expr| {
+            matches!(
+                expr,
+                ast::Expr::Parbreak(_) | ast::Expr::ListItem(_) | ast::Expr::EnumItem(_) | ast::Expr::TermItem(_)
+            )
+        };
+        let split = exprs.iter().position(nested).unwrap_or(exprs.len());
+        let text = self.text_of(&exprs[..split]);
+        let start = number.flatten().and_then(|number| u32::try_from(number).ok());
+        self.push(BlockKind::ListItem(ListItem { level, ordered: number.is_some(), start, text }));
+        let mut rest: Vec<ast::Expr> = Vec::new();
+        for expr in &exprs[split..] {
+            match expr {
+                ast::Expr::ListItem(item) => self.item(item.body(), level.saturating_add(1), None),
+                ast::Expr::EnumItem(item) => self.item(item.body(), level.saturating_add(1), Some(item.number())),
+                ast::Expr::Parbreak(_) => self.continuing(&mut rest),
+                other => rest.push(*other),
+            }
+        }
+        self.continuing(&mut rest);
+    }
+
+    /// A paragraph that continues the list item before it, from the elements gathered.
+    fn continuing(&mut self, text: &mut Vec<ast::Expr>) {
+        let elements = std::mem::take(text);
+        if elements.iter().all(|expr| is_space(expr.to_untyped())) {
+            return;
+        }
+        let text = self.text_of(&elements);
+        let attrs = BlockAttrs { continues: true, ..BlockAttrs::default() };
+        self.blocks.push((attrs, BlockKind::Paragraph(Paragraph { text })));
+    }
+
+    /// A term and its description, `/ Term: description`, as a paragraph that starts
+    /// with the term in bold.
+    fn term(&mut self, item: ast::TermItem) -> Text {
+        let term: Vec<ast::Expr> = item.term().exprs().collect();
+        let description: Vec<ast::Expr> = item.description().exprs().collect();
+        let mut markdown = format!("**{}**: ", self.markdown(&term).trim());
+        markdown.push_str(self.markdown(&description).trim());
+        decker_text::markdown::read(&markdown, &self.names)
+    }
+
+    /// A `#set` rule: those of the title block are read, the others kept.
+    fn set_rule(&mut self, rule: ast::SetRule) {
+        let target = source_of(rule.target().to_untyped());
+        let (_, args) = arguments_of(rule.args());
+        let names: Vec<&str> = args.iter().map(|(name, _)| name.as_str()).collect();
+        match target.as_str() {
+            "document" => self.title_block(&args),
+            // Read before the blocks, for the numbers of the formulas.
+            "math.equation" if names == ["numbering"] => {}
+            "text" if names.iter().all(|name| *name == "lang" || *name == "region") => {
+                self.document.meta.language = named(&args, "lang").and_then(string).unwrap_or_default();
+            }
+            _ => {
+                if let Some(language) = named(&args, "lang").and_then(string) {
+                    self.document.meta.language = language;
+                }
+                self.keep(rule.to_untyped());
+            }
+        }
+    }
+
+    /// The arguments of `#show: template.with(…)` that give the title block, as most
+    /// templates name them.
+    fn template(&mut self, rule: ast::ShowRule) {
+        let ast::Expr::FuncCall(call) = rule.transform() else { return };
+        if !super::callee(call).ends_with(".with") {
+            return;
+        }
+        let (_, args) = arguments_of(call.args());
+        self.title_block(&args);
+    }
+
+    /// The title block, from the arguments of `#set document(…)` or of a template:
+    /// `title`, `author` or `authors`, `abstract`, `keywords`, `date`.
+    fn title_block(&mut self, args: &[(String, ast::Expr)]) {
+        for (name, value) in args {
+            match name.as_str() {
+                "title" => self.document.meta.title = self.value_text(*value),
+                "abstract" => self.document.meta.summary = self.value_text(*value),
+                "author" | "authors" => self.document.meta.authors = self.authors(*value),
+                "keywords" => self.document.meta.keywords = strings(*value),
+                "date" => {
+                    if let Some(date) = string(*value) {
+                        self.document.meta.date = date;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// A text given as a value: content in brackets, or a string.
+    fn value_text(&mut self, value: ast::Expr) -> Text {
+        match value {
+            ast::Expr::ContentBlock(block) => {
+                let exprs: Vec<ast::Expr> = block.body().exprs().collect();
+                self.text_of(&exprs)
+            }
+            other => Text::plain(&string(other).unwrap_or_default()),
+        }
+    }
+
+    /// The authors: a name, a list of names, or a list of dictionaries with a `name`, an
+    /// `email` and an `affiliation`.
+    fn authors(&mut self, value: ast::Expr) -> Vec<Author> {
+        let items: Vec<ast::Expr> = match value {
+            ast::Expr::Array(array) => array
+                .items()
+                .filter_map(|item| match item {
+                    ast::ArrayItem::Pos(expr) => Some(expr),
+                    ast::ArrayItem::Spread(_) => None,
+                })
+                .collect(),
+            other => vec![other],
+        };
+        let mut authors = Vec::new();
+        for item in items {
+            let ast::Expr::Dict(dict) = item else {
+                authors.push(Author { name: self.value_text(item).to_plain(), ..Author::default() });
+                continue;
+            };
+            let mut author = Author::default();
+            for entry in dict.items() {
+                let ast::DictItem::Named(pair) = entry else { continue };
+                let value = self.value_text(pair.expr()).to_plain();
+                match pair.name().as_str() {
+                    "name" => author.name = value,
+                    "email" => author.email = value,
+                    "orcid" => author.orcid = value,
+                    "affiliation" | "organization" => {
+                        let affiliations = &mut self.document.meta.affiliations;
+                        let rank = affiliations.iter().position(|known| *known == value).unwrap_or_else(|| {
+                            affiliations.push(value.clone());
+                            affiliations.len() - 1
+                        });
+                        author.affiliations.push(rank);
+                    }
+                    _ => {}
+                }
+            }
+            authors.push(author);
+        }
+        authors
+    }
+}
+
+/// A string or an array of strings, as a list.
+pub(super) fn strings(value: ast::Expr) -> Vec<String> {
+    match value {
+        ast::Expr::Array(array) => array
+            .items()
+            .filter_map(|item| match item {
+                ast::ArrayItem::Pos(expr) => string(expr),
+                ast::ArrayItem::Spread(_) => None,
+            })
+            .collect(),
+        other => string(other).into_iter().collect(),
+    }
+}

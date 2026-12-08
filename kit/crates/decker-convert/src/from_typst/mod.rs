@@ -1,0 +1,280 @@
+//! A Typst document written by hand read as a decker document.
+//!
+//! The source is parsed with Typst's own parser (`typst-syntax`) into a tree, and the
+//! tree is read as decker's blocks: the markup of Typst is close to decker's own, and
+//! its formulas are already Typst math, which decker keeps as they are.
+//!
+//! | Typst | decker |
+//! |---|---|
+//! | `= Title <sec:x>`, `#heading(level: 2)[…]` | a heading, with its label |
+//! | text with `*strong*`, `_emph_`, `` `raw` ``, links, `#underline[…]`, `#footnote[…]` | a paragraph, with its styles and notes |
+//! | `$x^2$`, `$ E = m c^2 $ <eq:x>` | a formula in the line; a displayed formula with its label |
+//! | `- item`, `+ item`, `/ Term: description` | list items; a term in bold |
+//! | ```` ```python … ``` ```` | code |
+//! | `#figure(image("tank.png", width: 60%), caption: […]) <fig:x>` | a figure |
+//! | `#table(columns: 2, table.header[…][…], […], […])`, in a figure or not | a table |
+//! | `@x`, `@key[p. 3]`, `#cite(<key>)` | a cross-reference when `x` labels something, a citation otherwise |
+//! | `#bibliography("refs.bib")`, `#outline()` | the bibliography and its place; the table of contents |
+//! | `#set document(title: …, author: …)`, `#set text(lang: …)` | the title block |
+//! | `#quote(block: true)[…]`, `#theorem[…]`, `#proof[…]`, `#pagebreak()` | a quotation, a theorem, a page break |
+//!
+//! **Nothing is lost.** Anything else at the level of the blocks (a `#let`, a `#show`
+//! rule, another `#set`, a call of a function of the document) is kept as a block of raw
+//! Typst, which decker typesets as it is, and noted. In a text, what decker cannot hold
+//! is kept as its source, and reported.
+//!
+//! The modules are read in this order: this file (the interface and what the others
+//! share), `blocks.rs` (the markup, block by block), `calls.rs` (the functions that make
+//! blocks: figures, tables…), `inline.rs` (the texts, written as decker's Markdown and
+//! read by [`decker_text::markdown`]).
+
+mod blocks;
+mod calls;
+mod inline;
+
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use typst_syntax::ast::{self, AstNode};
+use typst_syntax::{Source, SyntaxKind, SyntaxNode};
+
+use decker_doc::{BlockAttrs, BlockKind, Diagnostic, Document, Place};
+use decker_text::markdown::Names;
+
+use crate::{ConvertError, Imported};
+
+/// The name of the file of the text in a document's folder.
+const DOCUMENT_FILE: &str = "document.md";
+
+/// What the functions of this module share while a document is read.
+struct Importer<'a> {
+    /// The source, which maps a node of the tree to its place.
+    source: &'a Source,
+    /// The name of the source file, for the diagnostics.
+    file: &'a str,
+    /// The document being built: its title block.
+    document: Document,
+    /// Its blocks, in order, before they are given to the document.
+    blocks: Vec<(BlockAttrs, BlockKind)>,
+    /// The labels of the source: `@x` is a cross-reference when `x` is one of them.
+    names: Names,
+    /// Whether the source numbers its formulas (`#set math.equation(numbering: …)`).
+    numbered_equations: bool,
+    /// Whether the last block was raw Typst kept as it is: the next one joins it.
+    after_raw: bool,
+    /// What was already reported, so that each thing is said once.
+    reported: BTreeSet<String>,
+    /// What was not understood, and what was done instead.
+    diagnostics: Vec<Diagnostic>,
+}
+
+/// Reads Typst source as a decker document. `file` is the name of the source, for the
+/// diagnostics.
+///
+/// ```
+/// let source = "#set document(title: [Waves])\n= Introduction <sec:intro>\n\
+///               Deep *water*, see @sec:intro and @stokes1847.\n\n$ E = m c^2 $ <eq:one>\n";
+/// let imported = decker_convert::from_typst::read(source, "main.typ");
+/// assert_eq!(imported.document.meta.title.to_plain(), "Waves");
+/// let written = decker_doc::format::write(&imported.document)?;
+/// assert!(written.contains("# Introduction {#sec:intro}"));
+/// assert!(written.contains("Deep **water**, see @sec:intro and [@stokes1847]."));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+pub fn read(source: &str, file: &str) -> Imported {
+    let source = Source::detached(source);
+    let mut importer = Importer {
+        source: &source,
+        file,
+        document: Document::new(),
+        blocks: Vec::new(),
+        names: Names { labels: labels(source.root()), ..Names::default() },
+        numbered_equations: false,
+        after_raw: false,
+        reported: BTreeSet::new(),
+        diagnostics: Vec::new(),
+    };
+    for error in source.root().errors() {
+        let message = format!("Typst cannot read this: {}.", error.message);
+        importer.remark("typst.syntax", importer.line(error.span), message);
+    }
+    if let Some(markup) = source.root().cast::<ast::Markup>() {
+        importer.numbered_equations = numbers_equations(markup);
+        importer.markup(markup);
+    }
+    let mut document = std::mem::take(&mut importer.document);
+    for (attrs, kind) in std::mem::take(&mut importer.blocks) {
+        document.insert(usize::MAX, attrs, kind);
+    }
+    let files = crate::files::companions(&document);
+    Imported { document, files, diagnostics: importer.diagnostics }
+}
+
+/// Reads the Typst file `from` and writes the decker document in the folder `to`:
+/// `document.md`, and beside it the pictures and the bibliographies, copied from the
+/// folder of `from`.
+///
+/// # Errors
+///
+/// [`ConvertError::Io`] when `from` cannot be read or a file cannot be written;
+/// [`ConvertError::Outside`] when a picture is named by a path that leads out of the
+/// folder. A picture that is not there is not an error: it is a diagnostic.
+pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
+    let io = |source| ConvertError::Io { path: from.display().to_string(), source };
+    let bytes = std::fs::read(from).map_err(io)?;
+    let source = String::from_utf8_lossy(&bytes);
+    let folder = from.parent().unwrap_or(Path::new("."));
+    let name = from.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+    let mut imported = read(&source, &name);
+    let text = decker_doc::format::write(&imported.document).map_err(|error| ConvertError::Io {
+        path: DOCUMENT_FILE.to_string(),
+        source: std::io::Error::other(error.to_string()),
+    })?;
+    crate::files::write(to, DOCUMENT_FILE, text.as_bytes())?;
+    for file in &imported.files {
+        match std::fs::read(folder.join(file)) {
+            Ok(content) => crate::files::write(to, file, &content)?,
+            Err(_) => imported.diagnostics.push(Diagnostic::warning(
+                "typst.missing-file",
+                Place::File { name: file.clone(), line: None },
+                format!("The file {file} is not beside the Typst source: it was not copied."),
+            )),
+        }
+    }
+    Ok(imported)
+}
+
+impl Importer<'_> {
+    /// The number of the line, from 1, where a part of the source starts.
+    fn line(&self, span: typst_syntax::Span) -> usize {
+        let start = self.source.range(span).map_or(0, |range| range.start);
+        self.source.lines().byte_to_line(start).map_or(1, |line| line + 1)
+    }
+
+    /// Notes something that was not understood, at the line of a part of the source.
+    fn remark(&mut self, code: &'static str, line: usize, message: String) {
+        let place = Place::File { name: self.file.to_string(), line: Some(line) };
+        self.diagnostics.push(Diagnostic::warning(code, place, message));
+    }
+
+    /// Notes something kept as it is, once for each `key`: a note, not a warning, since
+    /// nothing is lost.
+    fn mention(&mut self, key: &str, code: &'static str, line: usize, message: String) {
+        if self.reported.insert(key.to_string()) {
+            let place = Place::File { name: self.file.to_string(), line: Some(line) };
+            self.diagnostics.push(Diagnostic::note(code, place, message));
+        }
+    }
+
+    /// Adds a block.
+    fn push(&mut self, kind: BlockKind) {
+        self.after_raw = false;
+        self.blocks.push((BlockAttrs::default(), kind));
+    }
+
+    /// Keeps a part of the source as raw Typst, joined to the raw block before it when
+    /// nothing came between them.
+    fn keep(&mut self, node: &SyntaxNode) {
+        let typst = format!("#{}", source_of(node).trim_start_matches('#'));
+        if self.after_raw {
+            if let Some((_, BlockKind::Raw(raw))) = self.blocks.last_mut() {
+                raw.typst.push('\n');
+                raw.typst.push_str(&typst);
+                return;
+            }
+        }
+        self.push(BlockKind::Raw(decker_doc::Raw { typst, latex: String::new() }));
+        self.after_raw = true;
+        let message = "What decker has no block for is kept as raw Typst: only Typst shows it.".to_string();
+        self.mention("raw", "typst.raw", self.line(node.span()), message);
+    }
+}
+
+/// The source text of a part of the tree.
+fn source_of(node: &SyntaxNode) -> String {
+    node.clone().into_text().to_string()
+}
+
+/// The labels of a tree, `<x>` wherever it is.
+fn labels(node: &SyntaxNode) -> BTreeSet<String> {
+    let mut found = BTreeSet::new();
+    if let Some(label) = node.cast::<ast::Label>() {
+        found.insert(label.get().to_string());
+    }
+    for child in node.children() {
+        found.extend(labels(child));
+    }
+    found
+}
+
+/// Whether the source numbers its formulas: `#set math.equation(numbering: …)` with a
+/// numbering that is not `none`, at its top level.
+fn numbers_equations(markup: ast::Markup) -> bool {
+    markup.exprs().any(|expr| {
+        let ast::Expr::SetRule(rule) = expr else { return false };
+        let target = source_of(rule.target().to_untyped());
+        target == "math.equation"
+            && rule.args().items().any(|arg| match arg {
+                ast::Arg::Named(named) => {
+                    named.name().as_str() == "numbering" && source_of(named.expr().to_untyped()) != "none"
+                }
+                _ => false,
+            })
+    })
+}
+
+/// The name of the function a call calls: `figure`, `table.header`, `math.equation`.
+fn callee(call: ast::FuncCall) -> String {
+    source_of(call.callee().to_untyped())
+}
+
+/// The arguments of a call, positional and named.
+fn arguments(call: ast::FuncCall) -> (Vec<ast::Expr>, Vec<(String, ast::Expr)>) {
+    arguments_of(call.args())
+}
+
+/// Arguments, positional and named, as a call or a rule has them.
+fn arguments_of(args: ast::Args) -> (Vec<ast::Expr>, Vec<(String, ast::Expr)>) {
+    let mut positional = Vec::new();
+    let mut named = Vec::new();
+    for arg in args.items() {
+        match arg {
+            ast::Arg::Pos(expr) => positional.push(expr),
+            ast::Arg::Named(pair) => named.push((pair.name().as_str().to_string(), pair.expr())),
+            ast::Arg::Spread(_) => {}
+        }
+    }
+    (positional, named)
+}
+
+/// The value of a named argument.
+fn named<'a>(args: &[(String, ast::Expr<'a>)], name: &str) -> Option<ast::Expr<'a>> {
+    args.iter().find(|(own, _)| own == name).map(|(_, expr)| *expr)
+}
+
+/// The value of a string, `"refs.bib"`.
+fn string(expr: ast::Expr) -> Option<String> {
+    match expr {
+        ast::Expr::Str(text) => Some(text.get().to_string()),
+        _ => None,
+    }
+}
+
+/// A share of the width from a percentage, `60%`.
+fn share(expr: ast::Expr) -> Option<f64> {
+    match expr {
+        ast::Expr::Numeric(numeric) => match numeric.get() {
+            (value, ast::Unit::Percent) => Some(value / 100.0),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// Whether a node is only spaces.
+fn is_space(node: &SyntaxNode) -> bool {
+    node.kind() == SyntaxKind::Space
+}
+
+#[cfg(test)]
+mod tests;
