@@ -11,11 +11,13 @@
 //! | [`latex`] | writes a document as LaTeX, with its bibliography and its pictures |
 //! | [`pandoc`] | writes a document as pandoc Markdown, with its bibliography and its pictures |
 //! | [`from_latex`] | reads a LaTeX document as a decker document |
-//! | [`math`] | writes a formula as LaTeX or as Word's math |
+//! | [`docx`] | writes a document as a Word file, with tracked changes and comments |
+//! | [`math`] | writes a formula as LaTeX or as Word's math, and reads LaTeX math |
 //!
 //! *The other formats are being written: stage 7 of the rebuild (see
 //! `docs/design/design.md`, section 16, and `docs/dev/progress.md`).*
 
+pub mod docx;
 mod files;
 pub mod from_latex;
 pub mod latex;
@@ -40,4 +42,7 @@ pub enum ConvertError {
     /// A file of the document would be written outside the folder of the export.
     #[error("{0}: this path leads out of the folder")]
     Outside(String),
+    /// A zip archive (a Word file is one) could not be made.
+    #[error("the archive could not be made: {0}")]
+    Zip(#[from] zip::result::ZipError),
 }

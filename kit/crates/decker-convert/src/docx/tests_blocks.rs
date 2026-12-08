@@ -1,0 +1,234 @@
+//! Tests of the Word export of the blocks: styles, headings, lists, formulas, figures,
+//! tables, numbers and references, citations, the title block and the page.
+
+use super::tests::{body, exported, part, PAPER};
+
+#[test]
+fn characters_keep_their_styles() {
+    let text = "Deep **water**, *sand*, ~~old~~, x^2^, H~2~O, `f(x)`, [low]{.smallcaps}, [red]{color=\"#c00000\"}, \
+                [lit]{highlight=\"#ffff00\"}, [under]{.underline} and [a link](https://typst.app).\n";
+    let document = body(text);
+    assert!(document.contains("<w:r><w:rPr><w:b/></w:rPr><w:t xml:space=\"preserve\">water</w:t></w:r>"), "{document}");
+    assert!(document.contains("<w:rPr><w:i/></w:rPr><w:t xml:space=\"preserve\">sand</w:t>"), "{document}");
+    assert!(document.contains("<w:rPr><w:strike/></w:rPr>"), "{document}");
+    let raised = "<w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr><w:t xml:space=\"preserve\">2</w:t>";
+    assert!(document.contains(raised), "{document}");
+    assert!(document.contains("<w:rPr><w:vertAlign w:val=\"subscript\"/></w:rPr>"), "{document}");
+    assert!(
+        document.contains("<w:rPr><w:rStyle w:val=\"VerbatimChar\"/></w:rPr><w:t xml:space=\"preserve\">f(x)</w:t>")
+    );
+    assert!(document.contains("<w:smallCaps/>"), "{document}");
+    assert!(document.contains("<w:color w:val=\"C00000\"/>"), "{document}");
+    assert!(document.contains("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"FFFF00\"/>"), "{document}");
+    assert!(document.contains("<w:u w:val=\"single\"/>"), "{document}");
+    assert!(document
+        .contains("<w:instrText xml:space=\"preserve\"> HYPERLINK &quot;https://typst.app&quot; </w:instrText>"));
+    assert!(document.contains("<w:rStyle w:val=\"Hyperlink\"/>"), "{document}");
+}
+
+#[test]
+fn the_styles_come_from_the_layout() {
+    let (_, parts) = exported(
+        "+++\n[layout.text]\nfont = \"Garamond\"\nsize = \"12pt\"\n+++\n\n\
+         ::: {custom-style=\"Key point\"}\nNote [this]{style=\"Species\"}.\n:::\n",
+    );
+    let styles = part(&parts, "word/styles.xml");
+    assert!(styles.contains("w:ascii=\"Garamond\""), "{styles}");
+    assert!(styles.contains("<w:sz w:val=\"24\"/>"), "{styles}");
+    for id in
+        ["Normal", "Title", "Author", "Abstract", "Heading1", "Heading6", "Caption", "Quote", "SourceCode", "Theorem"]
+    {
+        assert!(styles.contains(&format!("w:styleId=\"{id}\"")), "{id}");
+    }
+    assert!(styles.contains("w:styleId=\"Keypoint\"><w:name w:val=\"Key point\"/>"), "{styles}");
+    assert!(styles.contains("w:styleId=\"Species\"><w:name w:val=\"Species\"/>"), "{styles}");
+    let document = part(&parts, "word/document.xml");
+    assert!(document.contains("<w:pStyle w:val=\"Keypoint\"/>"), "{document}");
+    assert!(document.contains("<w:rStyle w:val=\"Species\"/>"), "{document}");
+}
+
+#[test]
+fn headings_are_numbered_by_word_and_appendices_lettered() {
+    let (_, parts) = exported(PAPER);
+    let document = part(&parts, "word/document.xml");
+    assert!(document.contains("<w:pStyle w:val=\"Heading1\"/></w:pPr><w:bookmarkStart"), "{document}");
+    assert!(document.contains(
+        "<w:pStyle w:val=\"Heading2\"/><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"0\"/></w:numPr></w:pPr>"
+    ));
+    assert!(document.contains("<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1000\"/></w:numPr>"), "{document}");
+    let numbering = part(&parts, "word/numbering.xml");
+    assert!(numbering.contains("<w:pStyle w:val=\"Heading1\"/><w:suff w:val=\"space\"/><w:lvlText w:val=\"%1\"/>"));
+    assert!(numbering.contains("<w:numFmt w:val=\"upperLetter\"/>"), "{numbering}");
+}
+
+#[test]
+fn lists_are_nested_and_numbered_from_their_start() {
+    let document = body("1. One\n    - inner\n2. Two\n\nText.\n\n4. Four\n5. Five\n");
+    assert!(document.contains("<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"3\"/></w:numPr>"), "{document}");
+    assert!(document.contains("<w:numPr><w:ilvl w:val=\"1\"/><w:numId w:val=\"2\"/></w:numPr>"), "{document}");
+    assert!(document.contains("<w:numId w:val=\"4\"/>"), "a list after a paragraph starts again: {document}");
+    let (_, parts) = exported("1. One\n\nText.\n\n4. Four\n5. Five\n");
+    let numbering = part(&parts, "word/numbering.xml");
+    assert!(numbering.contains(
+        "<w:num w:numId=\"4\"><w:abstractNumId w:val=\"2\"/><w:lvlOverride w:ilvl=\"0\"><w:startOverride w:val=\"4\"/>"
+    ));
+    assert!(numbering.contains("<w:lvlText w:val=\"%1.\"/>"), "{numbering}");
+}
+
+#[test]
+fn formulas_are_word_math_and_numbered_equations_have_their_number_at_the_right() {
+    let document = body("With $alpha <= 1/2$.\n\n$$ x^2 $$ {#eq:x}\n\n$$ y $$ {.unnumbered}\n\nSee @eq:x.\n");
+    assert!(document.contains("<m:oMath><m:r>"), "{document}");
+    assert!(document.contains("<m:f>"), "{document}");
+    assert!(document.contains("<m:oMathPara><m:oMath><m:sSup>"), "{document}");
+    assert!(document.contains("<w:jc w:val=\"right\"/>"), "{document}");
+    assert!(document.contains(" SEQ Equation \\* ARABIC "), "{document}");
+    assert!(document.contains("Equation\u{a0}("), "{document}");
+    assert!(document.contains(" REF _Ref1_eq_x \\h "), "{document}");
+    // The unnumbered one is a paragraph of its own, not a table.
+    assert_eq!(document.matches("<w:tbl>").count(), 1, "{document}");
+}
+
+#[test]
+fn a_formula_word_cannot_take_is_its_source_and_reported() {
+    let (written, parts) = exported("Here $nothing_known(x)$ stays.\n");
+    assert!(part(&parts, "word/document.xml").contains(">nothing_known(x)</w:t>"));
+    assert_eq!(written.diagnostics.len(), 1);
+    assert_eq!(written.diagnostics[0].code, "docx.formula");
+}
+
+#[test]
+fn figures_are_pictures_of_their_size_with_a_numbered_caption() {
+    let (_, parts) = exported(PAPER);
+    let document = part(&parts, "word/document.xml");
+    assert!(document.contains("<a:blip r:embed=\"rIdImage1\"/>"), "{document}");
+    // The same file is put in the package once.
+    assert!(!parts.contains_key("word/media/image2.png"));
+    // 60% of the width of the text of A4 with margins of 25 mm: 96 mm.
+    assert!(document.contains("<wp:extent cx=\"3456000\""), "{document}");
+    assert!(document.contains("w:name=\"_Ref3_fig_tank\"/><w:r><w:t xml:space=\"preserve\">Figure </w:t></w:r>"));
+    assert!(document.contains(" SEQ Figure \\* ARABIC "), "{document}");
+    assert!(document.contains(">The tank.</w:t>"), "{document}");
+    // The panels are a table, lettered.
+    assert!(document.contains(">(a)</w:t>") && document.contains(">(b)</w:t>"), "{document}");
+}
+
+#[test]
+fn a_picture_word_cannot_take_is_reported_and_left_as_its_name() {
+    let (written, parts) = exported("![A drawing.](figures/plan.svg)\n\n![Lost.](figures/none.png)\n");
+    let document = part(&parts, "word/document.xml");
+    assert!(document.contains(">[figures/plan.svg]</w:t>"), "{document}");
+    assert!(document.contains(">[figures/none.png]</w:t>"), "{document}");
+    let codes: Vec<&str> = written.diagnostics.iter().map(|diagnostic| diagnostic.code).collect();
+    assert_eq!(codes, ["docx.picture", "docx.picture"]);
+}
+
+#[test]
+fn tables_have_their_header_alignment_widths_and_merges() {
+    let text = "| A | B | C |\n|---|:-:|--:|\n| 1 | 2 | 3 |\n| 4 | 5 | 6 |\n\n\
+                : Merged. {#tab:m spans=\"0,0,1,2 1,2,2,1\"}\n\nSee @tab:m.\n";
+    let document = body(text);
+    assert!(document.contains("<w:tr><w:trPr><w:tblHeader/></w:trPr>"), "{document}");
+    assert!(document.contains("<w:gridSpan w:val=\"2\"/>"), "{document}");
+    assert!(document.contains("<w:vMerge w:val=\"restart\"/>") && document.contains("<w:vMerge/>"), "{document}");
+    assert!(document.contains("<w:jc w:val=\"right\"/>"), "{document}");
+    // The header row has two cells: the merged one, and C.
+    let header = &document[document.find("<w:tblHeader/>").unwrap_or(0)..];
+    let header = &header[..header.find("</w:tr>").unwrap_or(header.len())];
+    assert_eq!(header.matches("<w:tc>").count(), 2, "{header}");
+    assert!(document.contains(" SEQ Table \\* ARABIC "), "{document}");
+    assert!(document.contains(">Table 1</w:t>"), "the reference shows the number: {document}");
+}
+
+#[test]
+fn references_show_the_numbers_worked_out() {
+    let document = body(PAPER);
+    assert!(document.contains(" REF _Ref3_fig_tank \\h "), "{document}");
+    assert!(document.contains(">Figure 1</w:t>"), "{document}");
+    assert!(document.contains(">Equation\u{a0}(</w:t>"), "{document}");
+    assert!(document.contains(">Section\u{a0}</w:t>"), "{document}");
+    assert!(document.contains(" REF _Ref6_sec_intro \\r \\h "), "{document}");
+    assert!(document.contains(">Theorem </w:t>"), "{document}");
+    assert!(document.contains(" SEQ Theorem \\* ARABIC "), "{document}");
+}
+
+#[test]
+fn a_reference_to_nothing_is_reported() {
+    let (written, parts) = exported("+++\n+++\n\nSee @fig:none.\n");
+    let codes: Vec<&str> = written.diagnostics.iter().map(|diagnostic| diagnostic.code).collect();
+    // `@fig:none` names no label: it is read as a citation of a work not in a bibliography.
+    assert!(codes.contains(&"docx.citation"), "{codes:?}");
+    assert!(part(&parts, "word/document.xml").contains("?fig:none"));
+}
+
+#[test]
+fn citations_are_numbers_linked_to_the_list_of_works() {
+    let document = body(PAPER);
+    assert!(document.contains("w:anchor=\"_Cite1_stokes1847\""), "{document}");
+    assert!(document.contains(">[</w:t>"), "{document}");
+    assert!(document.contains(">, p. 3</w:t>"), "{document}");
+    assert!(document.contains(">Airy [</w:t>"), "a citation in the sentence names the author: {document}");
+    assert!(document.contains("<w:pStyle w:val=\"Bibliography\"/>"), "{document}");
+    assert!(document.contains(">References</w:t>"), "{document}");
+    assert!(document.contains(">G. G. Stokes. </w:t>"), "{document}");
+    assert!(document.contains("<w:rPr><w:i/></w:rPr><w:t xml:space=\"preserve\">Trans. Camb. Phil. Soc.</w:t>"));
+}
+
+#[test]
+fn an_author_year_style_cites_by_author_and_year() {
+    // The layout table goes before the `[[authors]]` tables, which close the plain keys.
+    let text = PAPER.replacen("[[authors]]", "[layout.citations]\nstyle = \"apa\"\n\n[[authors]]", 1);
+    let document = body(&text);
+    assert!(document.contains(">Stokes, 1847</w:t>"), "{document}");
+    assert!(document.contains(">Airy (</w:t>"), "{document}");
+}
+
+#[test]
+fn the_title_block_has_its_styles() {
+    let document = body(PAPER);
+    assert!(document.contains("<w:pStyle w:val=\"Title\"/></w:pPr><w:r><w:t xml:space=\"preserve\">Waves in a </w:t>"));
+    assert!(document.contains("<w:pStyle w:val=\"Author\"/>"), "{document}");
+    assert!(document.contains(">1,2,*</w:t>"), "{document}");
+    assert!(document.contains(">University of Brest</w:t>"), "{document}");
+    assert!(document.contains(">ana@example.org</w:t>"), "{document}");
+    assert!(document.contains(">Abstract. </w:t>"), "{document}");
+    assert!(document.contains(">waves, tanks</w:t>"), "{document}");
+}
+
+#[test]
+fn code_quotes_theorems_and_page_breaks_have_their_word_form() {
+    let document = body(PAPER);
+    assert!(document.contains(
+        "<w:pStyle w:val=\"SourceCode\"/></w:pPr><w:r><w:t xml:space=\"preserve\">print(&quot;tide&quot;)</w:t>"
+    ));
+    assert!(document.contains(" SEQ Listing \\* ARABIC "), "{document}");
+    assert!(
+        document.contains("<w:pStyle w:val=\"Quote\"/></w:pPr><w:r><w:t xml:space=\"preserve\">The sea is wide.</w:t>")
+    );
+    assert!(
+        document.contains("<w:pStyle w:val=\"Theorem\"/></w:pPr><w:r><w:t xml:space=\"preserve\">They break.</w:t>")
+    );
+    assert!(document.contains(">Proof. </w:t>") && document.contains("\u{220e}"), "{document}");
+    assert!(body("One.\n\n\\newpage\n\nTwo.\n").contains("<w:br w:type=\"page\"/>"));
+}
+
+#[test]
+fn the_page_and_its_sections_follow_the_layout() {
+    let text = "+++\n[layout]\nbase = \"Two-column article\"\n+++\n\nText.\n\n![Wide.](figures/tank.png){.wide}\n\n\
+                | a |\n|---|\n| b |\n\n: Turned. {.landscape}\n\nEnd.\n";
+    let document = body(text);
+    assert!(document.contains("<w:pgSz w:w=\"11906\" w:h=\"16838\"/>"), "{document}");
+    assert!(document.contains("<w:cols w:num=\"2\""), "{document}");
+    assert!(document.contains("w:orient=\"landscape\""), "{document}");
+    assert!(document.contains("<w:type w:val=\"continuous\"/>"), "{document}");
+    assert!(document.matches("<w:sectPr>").count() >= 4, "{document}");
+}
+
+#[test]
+fn a_table_of_contents_is_a_field_word_fills() {
+    let (_, parts) = exported("::: {.contents}\n:::\n\n# One\n\n## Two\n");
+    let document = part(&parts, "word/document.xml");
+    assert!(document.contains(" TOC \\o &quot;1-3&quot; \\h \\z \\u "), "{document}");
+    assert!(document.contains("<w:pStyle w:val=\"TOC2\"/>"), "{document}");
+    assert!(part(&parts, "word/settings.xml").contains("<w:updateFields w:val=\"true\"/>"));
+}

@@ -1,0 +1,333 @@
+//! The body of the document: the title block, then each block as Word paragraphs and
+//! tables, then the list of works when the document does not say where it goes, and the
+//! properties of the last section of pages.
+//!
+//! The document is a flat list of blocks; a block that continues another (the second
+//! paragraph of a quotation, a paragraph under a list item) says so. The writer keeps the
+//! block such paragraphs belong to ([`Container`]) and gives them its style.
+//!
+//! A block turned sideways, or across the columns of a page in columns, is a section of
+//! pages of its own: the section before it ends with a paragraph holding its properties
+//! (`<w:sectPr>`), as Word does when one inserts a section break.
+
+use decker_doc::{Block, BlockKind, Heading, ListItem, Theorem};
+use decker_text::Revision;
+
+use super::markup::{paragraph, plain_run, section_break, style, style_id, xml};
+use super::numbering::{APPENDICES, BULLETS, LEVELS};
+use super::sections::Shape;
+use super::Writer;
+
+/// The paragraph Word needs between two tables, which it would otherwise join into one:
+/// as small as Word allows.
+const SPACER: &str = "<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/>\
+                      <w:rPr><w:sz w:val=\"2\"/></w:rPr></w:pPr></w:p>";
+
+/// The block the next blocks may continue.
+#[derive(Debug, Clone, PartialEq)]
+enum Container {
+    /// None: a paragraph that says it continues is an ordinary one.
+    Nothing,
+    /// A quotation.
+    Quote,
+    /// A paragraph in a style of the document's own, by its id in Word.
+    Styled(String),
+    /// A list item, at its level.
+    Item(u8),
+    /// A theorem, with the id of its paragraph style.
+    Theorem(&'static str),
+}
+
+/// Where the writer is in the flow of the body.
+struct Flow {
+    /// The block continuing blocks belong to.
+    container: Container,
+    /// The instance of Word's numbering of the numbered list being written, if one is.
+    list: Option<usize>,
+    /// The numbers of the items of that list at each level, so far.
+    counts: [u32; LEVELS],
+    /// The shape of the pages of the current section.
+    shape: Shape,
+    /// The current section starts on the page the one before ends on.
+    continuous: bool,
+    /// No section has been ended yet: the current one is the first of the document.
+    first: bool,
+    /// What was written last ends with a table.
+    after_table: bool,
+}
+
+impl Writer<'_> {
+    /// The body: what goes inside `<w:body>`.
+    pub(super) fn body(&mut self) -> String {
+        let normal = Shape { landscape: false, columns: self.layout.page.columns };
+        let mut flow = Flow {
+            container: Container::Nothing,
+            list: None,
+            counts: [0; LEVELS],
+            shape: normal,
+            continuous: false,
+            first: true,
+            after_table: false,
+        };
+        let mut out = self.title_block();
+        if !out.is_empty() && normal.columns > 1 {
+            // The title block spans the columns: a section of one column of its own.
+            flow.shape = Shape { landscape: false, columns: 1 };
+        }
+        if !out.is_empty() && self.layout.page.title_page {
+            out.push_str("<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>");
+        }
+        let document = self.document;
+        for block in document.blocks() {
+            self.block = block.id;
+            let wanted = if block.attrs.continues { flow.shape } else { self.shape_of(block) };
+            out.push_str(&self.turn(&mut flow, wanted));
+            let written = self.write_block(block, &mut flow);
+            if flow.after_table && written.starts_with("<w:tbl>") {
+                out.push_str(SPACER);
+            }
+            if !written.is_empty() {
+                flow.after_table = written.ends_with("</w:tbl>");
+            }
+            out.push_str(&written);
+        }
+        self.block = decker_doc::BlockId(0);
+        if self.works.any() && !self.works.listed {
+            out.push_str(&self.bibliography());
+            flow.after_table = false;
+        }
+        let open = self.marks.close_all();
+        if flow.after_table || !open.is_empty() {
+            // Word wants a paragraph after a table, and comments end in one.
+            out.push_str(&paragraph("", &open));
+        }
+        out.push_str(&self.section(flow.shape, flow.continuous, flow.first));
+        out
+    }
+
+    /// The shape of the pages a block wants.
+    fn shape_of(&self, block: &Block) -> Shape {
+        let columns = self.layout.page.columns;
+        let wide = block.attrs.wide && columns > 1 && !block.attrs.landscape;
+        Shape { landscape: block.attrs.landscape, columns: if wide { 1 } else { columns } }
+    }
+
+    /// Ends the current section when the next block wants pages of another shape. A
+    /// section that only changes its columns continues on the same page.
+    fn turn(&mut self, flow: &mut Flow, wanted: Shape) -> String {
+        if wanted == flow.shape {
+            return String::new();
+        }
+        let ended = section_break(&self.section(flow.shape, flow.continuous, flow.first));
+        flow.continuous = wanted.landscape == flow.shape.landscape;
+        flow.shape = wanted;
+        flow.first = false;
+        flow.after_table = false;
+        ended
+    }
+
+    /// One block.
+    fn write_block(&mut self, block: &Block, flow: &mut Flow) -> String {
+        self.block_revision = block.attrs.revision.clone();
+        if !block.attrs.continues {
+            flow.container = self.container(&block.kind);
+            if !matches!(block.kind, BlockKind::ListItem(_)) {
+                flow.list = None;
+            }
+        }
+        let out = match &block.kind {
+            BlockKind::Paragraph(paragraph) => {
+                let properties = continued(&flow.container, &self.layout);
+                let content = self.text(&paragraph.text);
+                self.paragraph(&properties, &content)
+            }
+            BlockKind::Heading(heading) => self.heading(block, heading),
+            BlockKind::ListItem(item) => self.list_item(item, flow),
+            BlockKind::Equation(equation) => self.equation(block, equation),
+            BlockKind::Figure(figure) => self.figure(block, figure),
+            BlockKind::Table(table) => self.table(block, table),
+            BlockKind::Code(code) => self.code(block, code),
+            BlockKind::Theorem(theorem) => self.theorem(block, theorem),
+            BlockKind::Quote(quote) => {
+                let content = self.text(&quote.text);
+                self.paragraph(&style("Quote"), &content)
+            }
+            BlockKind::Styled(styled) => {
+                let content = self.text(&styled.text);
+                self.paragraph(&style(&style_id(&styled.style)), &content)
+            }
+            BlockKind::PageBreak => self.paragraph("", "<w:r><w:br w:type=\"page\"/></w:r>"),
+            BlockKind::Listing(listing) => self.listing(*listing),
+            BlockKind::Raw(_) => {
+                self.warn("docx.raw", String::from("A block of raw Typst or LaTeX has no Word form: it was left out."));
+                String::new()
+            }
+        };
+        self.block_revision = None;
+        out
+    }
+
+    /// What blocks continuing one of this kind belong to.
+    fn container(&self, kind: &BlockKind) -> Container {
+        match kind {
+            BlockKind::Quote(_) => Container::Quote,
+            BlockKind::Styled(styled) => Container::Styled(style_id(&styled.style)),
+            BlockKind::ListItem(item) => Container::Item(item.level),
+            BlockKind::Theorem(theorem) => Container::Theorem(theorem_style(&theorem.kind)),
+            _ => Container::Nothing,
+        }
+    }
+
+    /// A paragraph of the block being written: when the whole block is a tracked change,
+    /// its paragraph mark is one too, so that accepting or rejecting it joins or keeps the
+    /// paragraphs as they were.
+    pub(super) fn paragraph(&mut self, properties: &str, content: &str) -> String {
+        match self.block_revision.clone() {
+            Some(revision) => {
+                let mark = self.mark(&revision);
+                paragraph(&format!("{properties}<w:rPr>{mark}</w:rPr>"), content)
+            }
+            None => paragraph(properties, content),
+        }
+    }
+
+    /// The element that marks a paragraph mark as inserted or deleted.
+    fn mark(&mut self, revision: &Revision) -> String {
+        let id = self.next_id();
+        let element = match revision.change {
+            decker_text::Change::Inserted => "ins",
+            decker_text::Change::Deleted => "del",
+        };
+        let author = if revision.author.trim().is_empty() { "Unknown" } else { revision.author.trim() };
+        let date =
+            if revision.date.is_empty() { String::new() } else { format!(" w:date=\"{}\"", xml(&revision.date)) };
+        format!("<w:{element} w:id=\"{id}\" w:author=\"{}\"{date}/>", xml(author))
+    }
+
+    /// Content between the start and the end of a bookmark.
+    pub(super) fn bookmarked(&mut self, name: &str, content: &str) -> String {
+        let id = self.next_id();
+        format!("<w:bookmarkStart w:id=\"{id}\" w:name=\"{}\"/>{content}<w:bookmarkEnd w:id=\"{id}\"/>", xml(name))
+    }
+
+    /// Content in the bookmark of a label, when there is one.
+    pub(super) fn labelled(&mut self, label: Option<&String>, content: String) -> String {
+        match label.and_then(|label| self.bookmarks.get(label)).cloned() {
+            Some(name) => self.bookmarked(&name, &content),
+            None => content,
+        }
+    }
+
+    /// A heading, in its style, which numbers it when the layout numbers headings.
+    fn heading(&mut self, block: &Block, heading: &Heading) -> String {
+        let level = heading.level.clamp(1, 6);
+        let mut properties = style(&format!("Heading{level}"));
+        let numbered = self.layout.headings.numbering.is_some();
+        let appendix = self
+            .numbers
+            .blocks
+            .get(&block.id)
+            .is_some_and(|number| number.kind == super::numbers::Counted::Appendix && !number.text.is_empty());
+        if numbered && !heading.numbered {
+            // Out of the numbering the style gives.
+            properties.push_str("<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"0\"/></w:numPr>");
+        } else if numbered && appendix {
+            properties.push_str(&format!(
+                "<w:numPr><w:ilvl w:val=\"{}\"/><w:numId w:val=\"{APPENDICES}\"/></w:numPr>",
+                level - 1
+            ));
+        }
+        let content = self.text(&heading.text);
+        let content = self.labelled(block.attrs.label.as_ref(), content);
+        self.paragraph(&properties, &content)
+    }
+
+    /// An item of a list. Items numbered one after the other share an instance of Word's
+    /// numbering; an item with a number of its own starts a new one.
+    fn list_item(&mut self, item: &ListItem, flow: &mut Flow) -> String {
+        let level = usize::from(item.level).min(LEVELS - 1);
+        let instance = if item.ordered {
+            if let Some(start) = item.start {
+                // The levels above go on with their numbers; this one starts there.
+                let mut starts = [1u32; LEVELS];
+                for (depth, count) in flow.counts.iter().enumerate().take(level) {
+                    starts[depth] = count + 1;
+                }
+                starts[level] = start;
+                flow.list = Some(self.new_list(starts));
+            }
+            match flow.list {
+                Some(instance) => instance,
+                None => {
+                    let instance = self.new_list([1; LEVELS]);
+                    flow.list = Some(instance);
+                    instance
+                }
+            }
+        } else {
+            BULLETS
+        };
+        if item.ordered {
+            flow.counts[level] = item.start.unwrap_or(flow.counts[level] + 1);
+            flow.counts[level + 1..].fill(0);
+        }
+        let properties = format!(
+            "{}<w:numPr><w:ilvl w:val=\"{level}\"/><w:numId w:val=\"{instance}\"/></w:numPr>",
+            style("ListParagraph")
+        );
+        let content = self.text(&item.text);
+        self.paragraph(&properties, &content)
+    }
+
+    /// A theorem: its word and number in bold (a `SEQ` field Word renumbers), its name in
+    /// brackets, then its text. A proof starts with its word in italics and ends with a
+    /// square.
+    fn theorem(&mut self, block: &Block, theorem: &Theorem) -> String {
+        let name = theorem.name.trim();
+        let mut head = String::new();
+        if theorem.kind == "proof" {
+            let word = if name.is_empty() { self.layout.words.theorem("proof") } else { name.to_string() };
+            head.push_str(&plain_run("<w:i/>", &format!("{word}. ")));
+        } else {
+            let number = self.numbers.blocks.get(&block.id).cloned();
+            let (word, count) = number.map_or((String::new(), 0), |number| (number.word, number.count));
+            let shown = plain_run("<w:b/>", &count.to_string());
+            let mut numbered = plain_run("<w:b/>", &format!("{word} "));
+            numbered.push_str(&self.field("SEQ Theorem \\* ARABIC", &shown));
+            head.push_str(&self.labelled(block.attrs.label.as_ref(), numbered));
+            let named = if name.is_empty() { String::from(". ") } else { format!(" ({name}). ") };
+            head.push_str(&plain_run("<w:b/>", &named));
+        }
+        let mut content = head + &self.text(&theorem.text);
+        if theorem.kind == "proof" {
+            content.push_str(&plain_run("", "\u{a0}\u{220e}"));
+        }
+        self.paragraph(&style(theorem_style(&theorem.kind)), &content)
+    }
+}
+
+/// The properties of a paragraph that continues a block.
+fn continued(container: &Container, layout: &decker_layout::ResolvedLayout) -> String {
+    match container {
+        Container::Nothing => String::new(),
+        Container::Quote => style("Quote"),
+        Container::Styled(id) => style(id),
+        Container::Theorem(id) => style(id),
+        Container::Item(level) => {
+            // Under the text of the item, without a number.
+            let step = super::numbering::list_step(layout);
+            let left = super::markup::twips(step * (f64::from(*level) + 1.0));
+            format!("{}<w:ind w:left=\"{left}\" w:firstLine=\"0\"/>", style("ListParagraph"))
+        }
+    }
+}
+
+/// The paragraph style of a kind of theorem: theorems, lemmas, propositions and
+/// corollaries are slanted; definitions, remarks and examples are not.
+fn theorem_style(kind: &str) -> &'static str {
+    match kind {
+        "theorem" | "lemma" | "proposition" | "corollary" | "conjecture" => "Theorem",
+        "proof" => "Proof",
+        _ => "Definition",
+    }
+}

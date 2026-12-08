@@ -1,0 +1,177 @@
+//! `word/numbering.xml`: how Word numbers the headings and the items of lists.
+//!
+//! Word's numbering has two layers. An *abstract numbering* (`w:abstractNum`) says, for
+//! each level, how the number is written: its numeral (`w:numFmt`), and the text around
+//! it, where `%1`, `%2`… stand for the numbers of the levels (`w:lvlText="%1.%2."`). A
+//! *numbering instance* (`w:num`) uses an abstract numbering, and is what a paragraph
+//! refers to (`<w:numPr><w:numId w:val="3"/></w:numPr>`); paragraphs that share an
+//! instance are counted together, so each numbered list has an instance of its own,
+//! which can also say where it starts (`w:startOverride`).
+//!
+//! The instances of this export:
+//!
+//! | id | numbers |
+//! |----|---------|
+//! | 1 | the headings, by the pattern of the layout (in their styles) |
+//! | 2 | the bulleted items |
+//! | 3 and on | one numbered list each |
+//! | 1000 | the headings of the appendices: A, A.1 |
+
+use decker_layout::{Numeral, Pattern, ResolvedLayout};
+
+use super::markup::{twips, xml, HEAD, NAMESPACES};
+use super::Writer;
+
+/// How many levels lists and headings have in Word.
+pub(super) const LEVELS: usize = 6;
+
+/// The instance that numbers the headings.
+pub(super) const HEADINGS: usize = 1;
+
+/// The instance of the bulleted items.
+pub(super) const BULLETS: usize = 2;
+
+/// The first instance of a numbered list.
+const FIRST_LIST: usize = 3;
+
+/// The instance that numbers the headings of the appendices.
+pub(super) const APPENDICES: usize = 1000;
+
+/// The bullets of each level, in turn.
+const MARKS: [&str; 3] = ["•", "◦", "–"];
+
+/// How far each level of a list is pushed in, in points.
+pub(super) fn list_step(layout: &ResolvedLayout) -> f64 {
+    1.6 * layout.text.size
+}
+
+/// Word's name for a numeral.
+fn format(numeral: Numeral) -> &'static str {
+    match numeral {
+        Numeral::Arabic => "decimal",
+        Numeral::LowerLetter => "lowerLetter",
+        Numeral::UpperLetter => "upperLetter",
+        Numeral::LowerRoman => "lowerRoman",
+        Numeral::UpperRoman => "upperRoman",
+        Numeral::Symbol => "chicago",
+    }
+}
+
+/// The numeral and the text of a level of headings numbered by `pattern`: `%1.%2.` for
+/// the second level of `1.1.`.
+fn heading_level(pattern: &Pattern, level: usize) -> (Numeral, String) {
+    let at = |depth: usize| pattern.levels.get(depth).or(pattern.levels.last()).cloned();
+    let mut text = String::new();
+    for depth in 0..=level {
+        if let Some((before, _)) = at(depth) {
+            text.push_str(&before);
+            text.push_str(&format!("%{}", depth + 1));
+        }
+    }
+    text.push_str(&pattern.suffix);
+    let numeral = at(level).map_or(Numeral::Arabic, |(_, numeral)| numeral);
+    (numeral, text)
+}
+
+impl Writer<'_> {
+    /// A new instance of the numbering of lists, whose levels start at `starts`; gives
+    /// its id.
+    pub(super) fn new_list(&mut self, starts: [u32; LEVELS]) -> usize {
+        self.lists.push(starts);
+        FIRST_LIST + self.lists.len() - 1
+    }
+
+    /// `word/numbering.xml`.
+    pub(super) fn numbering_part(&self) -> String {
+        let mut out = format!("{HEAD}<w:numbering {NAMESPACES}>");
+        let pattern = self.layout.headings.numbering.clone().unwrap_or_else(|| Pattern::parse("1.1"));
+        out.push_str(&headings(0, &pattern, true));
+        let mut lettered = pattern.clone();
+        if let Some(first) = lettered.levels.first_mut() {
+            first.1 = Numeral::UpperLetter;
+        }
+        out.push_str(&headings(3, &lettered, false));
+        let step = list_step(&self.layout);
+        let indent = |level: usize| {
+            format!(
+                "<w:pPr><w:ind w:left=\"{}\" w:hanging=\"{}\"/></w:pPr>",
+                twips(step * (level as f64 + 1.0)),
+                twips(step)
+            )
+        };
+        out.push_str("<w:abstractNum w:abstractNumId=\"1\"><w:multiLevelType w:val=\"hybridMultilevel\"/>");
+        for level in 0..LEVELS {
+            out.push_str(&format!(
+                "<w:lvl w:ilvl=\"{level}\"><w:start w:val=\"1\"/><w:numFmt w:val=\"bullet\"/><w:lvlText w:val=\"{}\"/>\
+                 <w:lvlJc w:val=\"left\"/>{}</w:lvl>",
+                MARKS[level % MARKS.len()],
+                indent(level)
+            ));
+        }
+        out.push_str(
+            "</w:abstractNum><w:abstractNum w:abstractNumId=\"2\"><w:multiLevelType w:val=\"hybridMultilevel\"/>",
+        );
+        let items = &self.layout.list_numbering;
+        let before = items.levels.first().map(|(before, _)| xml(before)).unwrap_or_default();
+        for level in 0..LEVELS {
+            let numeral =
+                items.levels.get(level).or(items.levels.last()).map_or(Numeral::Arabic, |(_, numeral)| *numeral);
+            out.push_str(&format!(
+                "<w:lvl w:ilvl=\"{level}\"><w:start w:val=\"1\"/><w:numFmt w:val=\"{}\"/>\
+                 <w:lvlText w:val=\"{before}%{}{}\"/>\
+                 <w:lvlJc w:val=\"left\"/>{}</w:lvl>",
+                format(numeral),
+                level + 1,
+                xml(&items.suffix),
+                indent(level)
+            ));
+        }
+        out.push_str("</w:abstractNum>");
+        out.push_str(&format!("<w:num w:numId=\"{HEADINGS}\"><w:abstractNumId w:val=\"0\"/></w:num>"));
+        out.push_str(&format!("<w:num w:numId=\"{BULLETS}\"><w:abstractNumId w:val=\"1\"/></w:num>"));
+        for (rank, starts) in self.lists.iter().enumerate() {
+            out.push_str(&format!("<w:num w:numId=\"{}\"><w:abstractNumId w:val=\"2\"/>", FIRST_LIST + rank));
+            for (level, start) in starts.iter().enumerate() {
+                out.push_str(&format!(
+                    "<w:lvlOverride w:ilvl=\"{level}\"><w:startOverride w:val=\"{start}\"/></w:lvlOverride>"
+                ));
+            }
+            out.push_str("</w:num>");
+        }
+        out.push_str(&format!("<w:num w:numId=\"{APPENDICES}\"><w:abstractNumId w:val=\"3\"/></w:num>"));
+        out.push_str("</w:numbering>");
+        out
+    }
+}
+
+/// An abstract numbering of headings, of id `id`, by a pattern. When `styled`, each level
+/// is tied to the style of the headings of that level, which then numbers them; a style
+/// can be tied to one numbering only, so the appendices' is not.
+fn headings(id: usize, pattern: &Pattern, styled: bool) -> String {
+    let mut out = format!("<w:abstractNum w:abstractNumId=\"{id}\"><w:multiLevelType w:val=\"multilevel\"/>");
+    for level in 0..LEVELS {
+        let (numeral, text) = heading_level(pattern, level);
+        let style = if styled { format!("<w:pStyle w:val=\"Heading{}\"/>", level + 1) } else { String::new() };
+        out.push_str(&format!(
+            "<w:lvl w:ilvl=\"{level}\"><w:start w:val=\"1\"/><w:numFmt w:val=\"{}\"/>{style}\
+             <w:suff w:val=\"space\"/><w:lvlText w:val=\"{}\"/><w:lvlJc w:val=\"left\"/>\
+             <w:pPr><w:ind w:left=\"0\" w:firstLine=\"0\"/></w:pPr></w:lvl>",
+            format(numeral),
+            xml(&text)
+        ));
+    }
+    out.push_str("</w:abstractNum>");
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pattern_gives_the_text_of_each_level() {
+        let pattern = Pattern::parse("1.a.");
+        assert_eq!(heading_level(&pattern, 0), (Numeral::Arabic, String::from("%1.")));
+        assert_eq!(heading_level(&pattern, 2), (Numeral::LowerLetter, String::from("%1.%2.%3.")));
+    }
+}

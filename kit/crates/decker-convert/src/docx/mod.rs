@@ -1,0 +1,276 @@
+//! A document as a Word file (`.docx`): for co-authors who work in Word, a document to
+//! go on writing there, not a picture of the pages.
+//!
+//! # What a `.docx` is
+//!
+//! A `.docx` file is a zip archive of XML files, called *parts*, tied together by
+//! *relationships*:
+//!
+//! ```text
+//! [Content_Types].xml           the type of each part
+//! _rels/.rels                   where the document is (and its properties)
+//! docProps/core.xml             title and authors, as the file manager shows them
+//! word/document.xml             the text
+//! word/_rels/document.xml.rels  what the text refers to by an id: styles, pictures…
+//! word/styles.xml               the named styles: Normal, Title, Heading 1, Caption…
+//! word/numbering.xml            how headings and lists are numbered
+//! word/settings.xml             options of the whole file (tracked changes, notes)
+//! word/footnotes.xml            the notes, and word/endnotes.xml
+//! word/comments.xml             the comments, when there are some
+//! word/header1.xml …            the running head and foot
+//! word/media/image1.png …       the pictures
+//! ```
+//!
+//! The text, in `word/document.xml`, is a `<w:body>` of paragraphs (`<w:p>`) and tables
+//! (`<w:tbl>`). A paragraph is a list of *runs* (`<w:r>`), each a stretch of text with
+//! one set of properties:
+//!
+//! ```xml
+//! <w:p>
+//!   <w:pPr><w:pStyle w:val="Heading1"/></w:pPr>
+//!   <w:r><w:t>Deep </w:t></w:r>
+//!   <w:r><w:rPr><w:i/></w:rPr><w:t>water</w:t></w:r>
+//! </w:p>
+//! ```
+//!
+//! Around runs come the other things Word knows: `<w:ins>` and `<w:del>` (tracked
+//! changes, with author and date), `<w:commentRangeStart>` and `End` (the passage of a
+//! comment), `<w:bookmarkStart>` (a place a reference goes to), `<w:hyperlink>`, and
+//! *fields*: an instruction to Word (`SEQ Figure`, `REF _Ref1`, `TOC`) with the result it
+//! shows until Word computes it again. Formulas are Office Math (`<m:oMath>`), written by
+//! [`crate::math::omml`].
+//!
+//! # What is written
+//!
+//! - The text keeps its structure: named styles for the title block, the headings, the
+//!   lists, the captions, code and quotations; real footnotes; tracked changes that a
+//!   co-author can accept or reject; real comments with their replies.
+//! - Figures, tables, equations, listings and theorems are numbered with `SEQ` fields, and
+//!   a cross-reference is a `REF` field to a bookmark, so that Word renumbers them. The
+//!   text they show is worked out by `numbers.rs`, the way the Typst output numbers them.
+//! - Citations and the list of works are written as text, by number or by author and
+//!   year (`works`): Word has no citation styles to hand them to.
+//! - The page, its margins and columns, the fonts and sizes come from the resolved
+//!   layout, as for the other outputs.
+//!
+//! What Word cannot be given is not dropped silently: each such place is a
+//! [`Diagnostic`] in what [`write()`] gives.
+//!
+//! # The files of this module
+//!
+//! | file | holds |
+//! |------|-------|
+//! | `numbers.rs` | the numbering walk, which other exporters can use too |
+//! | `markup.rs` | small pieces of XML and Word's units |
+//! | `inline.rs` | a text as runs: styles, tracked changes, notes, fields |
+//! | `references.rs` | cross-references, acronyms, index marks |
+//! | `works.rs` | citations and the list of works |
+//! | `formula.rs` | formulas as Office Math |
+//! | `blocks.rs` | the body: paragraphs, headings, lists, theorems |
+//! | `title.rs` | the title block: title, authors, abstract, keywords |
+//! | `floats.rs` | equations, figures, code, captions |
+//! | `tables.rs` | tables |
+//! | `pictures.rs` | pictures: their size, their drawing |
+//! | `listings.rs` | the lists a document prints: contents, index, notations |
+//! | `sections.rs` | page setup (`w:sectPr`), running heads and feet |
+//! | `styles.rs` | `word/styles.xml` |
+//! | `numbering.rs` | `word/numbering.xml`: heading numbers and lists |
+//! | `comments.rs` | the passages of comments and `word/comments.xml` |
+//! | `package.rs` | the other parts, and the zip |
+
+mod blocks;
+mod comments;
+mod floats;
+mod formula;
+mod inline;
+mod listings;
+mod markup;
+mod numbering;
+pub(crate) mod numbers;
+mod package;
+mod pictures;
+mod references;
+mod sections;
+mod styles;
+mod tables;
+mod title;
+mod works;
+
+use std::collections::{BTreeSet, HashMap};
+use std::path::Path;
+
+use decker_doc::{BlockId, Diagnostic, Document, Place};
+use decker_layout::{resolve, ResolvedLayout};
+use decker_science::notations::NotationSet;
+use decker_text::Revision;
+
+use crate::ConvertError;
+use numbers::Numbers;
+
+/// A document written as a Word file.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Written {
+    /// The `.docx` file: a zip archive, ready to be saved.
+    pub bytes: Vec<u8>,
+    /// What could not be written as the document has it, and what was done instead.
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+/// What the functions of this module share while a document is written.
+struct Writer<'a> {
+    /// The document.
+    document: &'a Document,
+    /// Its folder, where its pictures and bibliography are read from.
+    folder: &'a Path,
+    /// Its layout, worked out.
+    layout: ResolvedLayout,
+    /// Its notations, if it has some.
+    notations: Option<&'a NotationSet>,
+    /// What the names of its notations stand for in a formula.
+    definitions: formula::Definitions,
+    /// The numbers of its blocks and what its labels stand for.
+    numbers: Numbers,
+    /// The name of the bookmark of each label.
+    bookmarks: HashMap<String, String>,
+    /// The bibliography and how citations are printed.
+    works: works::Works,
+    /// The styles of the document's own, by name.
+    own: styles::OwnStyles,
+    /// The notes written so far, as the content of their paragraph.
+    notes: Vec<String>,
+    /// The pictures put in the package so far.
+    media: Vec<pictures::Media>,
+    /// For each numbered list, the number each of its levels starts at: one instance of
+    /// Word's numbering each (see `numbering.rs`).
+    lists: Vec<[u32; numbering::LEVELS]>,
+    /// The last id given to a tracked change or a bookmark: Word wants them unique.
+    ids: usize,
+    /// The last id given to a picture.
+    drawings: usize,
+    /// The passages of the comments being written.
+    marks: comments::Marks,
+    /// The tracked change the runs being written are part of.
+    revision: Option<Revision>,
+    /// The tracked change the whole block being written is part of.
+    block_revision: Option<Revision>,
+    /// The text being written is the content of a note: no comment is marked there.
+    in_note: bool,
+    /// The acronyms already written in full.
+    expanded: BTreeSet<String>,
+    /// Word is to update the fields when it opens the file (a table of contents, pages).
+    update_fields: bool,
+    /// The block being written, for diagnostics.
+    block: BlockId,
+    /// What could not be written as it is.
+    diagnostics: Vec<Diagnostic>,
+}
+
+/// Writes a document as a Word file. `folder` is the document's folder, where its
+/// pictures and bibliography are read.
+///
+/// ```
+/// use std::collections::BTreeSet;
+///
+/// let document = decker_doc::format::read("# Waves\n\nDeep *water*.\n", &BTreeSet::new())?;
+/// let written = decker_convert::docx::write(&document, None, std::path::Path::new("."))?;
+/// assert!(written.bytes.starts_with(b"PK"), "a zip archive");
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+///
+/// # Errors
+///
+/// [`ConvertError::Zip`] if the archive cannot be made, which no document is known to
+/// cause. A picture or a bibliography that is not there is not an error: it is a
+/// diagnostic, and the rest is written.
+pub fn write(document: &Document, notations: Option<&NotationSet>, folder: &Path) -> Result<Written, ConvertError> {
+    let mut writer = Writer::new(document, notations, folder);
+    let body = writer.body();
+    let parts = writer.parts(body);
+    let bytes = package::zip(&parts)?;
+    Ok(Written { bytes, diagnostics: writer.diagnostics })
+}
+
+/// Writes `document`, whose folder is `from`, as the Word file `to`, making the folders
+/// it is in. Gives the diagnostics of [`write()`].
+///
+/// # Errors
+///
+/// [`ConvertError::Io`] when the file cannot be written, [`ConvertError::Zip`] as for
+/// [`write()`].
+pub fn export(
+    document: &Document,
+    notations: Option<&NotationSet>,
+    from: &Path,
+    to: &Path,
+) -> Result<Vec<Diagnostic>, ConvertError> {
+    let written = write(document, notations, from)?;
+    let io = |source| ConvertError::Io { path: to.display().to_string(), source };
+    if let Some(parent) = to.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent).map_err(io)?;
+    }
+    std::fs::write(to, &written.bytes).map_err(io)?;
+    Ok(written.diagnostics)
+}
+
+impl<'a> Writer<'a> {
+    /// A writer for a document, with its numbers worked out and its bibliography read.
+    fn new(document: &'a Document, notations: Option<&'a NotationSet>, folder: &'a Path) -> Writer<'a> {
+        let layout = resolve(&document.layout, &document.meta.language);
+        let numbers = numbers::number(document, &layout);
+        let mut diagnostics = Vec::new();
+        let works = works::Works::read(document, &layout, folder, &numbers.cited, &mut diagnostics);
+        // Bookmarks are named in the order of the labels, so that a document gives the
+        // same file every time.
+        let mut labels: Vec<&String> = numbers.labels.keys().collect();
+        labels.sort();
+        let bookmarks = labels
+            .iter()
+            .enumerate()
+            .map(|(rank, label)| (label.to_string(), markup::bookmark_name("_Ref", label, rank + 1)))
+            .collect();
+        let marks = comments::Marks::new(document, &mut diagnostics);
+        Writer {
+            document,
+            folder,
+            own: styles::OwnStyles::of(document),
+            layout,
+            notations,
+            definitions: formula::definitions(notations),
+            numbers,
+            bookmarks,
+            works,
+            notes: Vec::new(),
+            media: Vec::new(),
+            lists: Vec::new(),
+            ids: marks.count(),
+            drawings: 0,
+            marks,
+            revision: None,
+            block_revision: None,
+            in_note: false,
+            expanded: BTreeSet::new(),
+            update_fields: false,
+            block: BlockId(0),
+            diagnostics,
+        }
+    }
+
+    /// A new id for a tracked change or a bookmark.
+    fn next_id(&mut self) -> usize {
+        self.ids += 1;
+        self.ids
+    }
+
+    /// Reports something about the block being written.
+    fn warn(&mut self, code: &'static str, message: String) {
+        let place = if self.block == BlockId(0) { Place::Document } else { Place::Block(self.block) };
+        self.diagnostics.push(Diagnostic::warning(code, place, message));
+    }
+}
+
+#[cfg(test)]
+mod tests;
+#[cfg(test)]
+mod tests_blocks;
+#[cfg(test)]
+mod tests_review;

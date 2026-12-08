@@ -21,9 +21,13 @@ typst-syntax = "0.14"
 codex = "0.2"
 # Errors with a message, written with a derive.
 thiserror = "2"
+# Zip archives: a Word file is one. Only the deflate compression Word uses is built.
+zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 tempfile = "3"
+# Reads XML, to check in tests that the parts of a Word file are well formed.
+roxmltree = "0.21"
 
 [lints]
 workspace = true

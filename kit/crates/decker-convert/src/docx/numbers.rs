@@ -1,0 +1,326 @@
+//! The numbers of a document, worked out once: sections, figures and their panels, tables,
+//! equations, listings of code and theorems; what each label stands for; the works cited,
+//! in the order of their first citation.
+//!
+//! Word cannot count everything by itself, and what it counts it counts only once the
+//! reader updates the fields. So the exporter writes every number as text (inside a field
+//! where Word can renumber it), and that text comes from this walk, which numbers the
+//! blocks the way the Typst output does:
+//!
+//! - headings by the pattern of the layout (`1.1`), the appendices lettered (A, A.1);
+//! - equations, figures and tables through the document, or within the sections of
+//!   level 1 when the layout says so (2.1, 2.2…); tables in Roman numerals if asked;
+//! - the panels of a figure by its number and a letter (2a, 2b);
+//! - every kind of theorem in one sequence (Theorem 1, Lemma 2), proofs not at all.
+//!
+//! Nothing here is about Word: other exporters (pandoc, HTML) can take the same
+//! [`Numbers`]. A cross-reference is then a lookup in [`Numbers::labels`].
+
+use std::collections::HashMap;
+
+use decker_doc::{BlockId, BlockKind, Document};
+use decker_layout::{roman, Numeral, Pattern, ResolvedLayout};
+use decker_text::{InlineKind, Text};
+
+/// What a number counts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Counted {
+    /// A section, of any level.
+    Section,
+    /// A heading of level 1 when the layout has chapters.
+    Chapter,
+    /// A section of the appendices.
+    Appendix,
+    /// A displayed equation.
+    Equation,
+    /// A figure.
+    Figure,
+    /// A panel of a figure ("Figure 2b").
+    Panel,
+    /// A table.
+    Table,
+    /// A listing of code.
+    Code,
+    /// A theorem, a lemma, a definition… (not a proof, which has no number).
+    Theorem,
+}
+
+/// The number of a block, or of a panel of a figure.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Number {
+    /// What it counts.
+    pub kind: Counted,
+    /// The number as it is printed: `2`, `2.1`, `B.1`, `IV`, `2b`. Empty for a heading
+    /// that has no number.
+    pub text: String,
+    /// The plain count in its sequence through the document (the 4th table is 4, even
+    /// when it is printed IV or 2.1): what a counting field of Word starts from.
+    pub count: usize,
+    /// The word printed before the number: "Figure", "Section", "Lemma".
+    pub word: String,
+}
+
+/// What a label of the document stands for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Target {
+    /// The block that has the label.
+    pub block: BlockId,
+    /// For the label of a panel, its rank in the figure; `None` otherwise.
+    pub panel: Option<usize>,
+    /// Its number.
+    pub number: Number,
+}
+
+/// The numbers of a document.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Numbers {
+    /// The number of each block that has one, headings without a number included (with
+    /// an empty text), so that a reference to them still knows their kind.
+    pub blocks: HashMap<BlockId, Number>,
+    /// What each label stands for.
+    pub labels: HashMap<String, Target>,
+    /// The keys of the works cited, each once, in the order of their first citation
+    /// (notes included): what a numbered style numbers them by.
+    pub cited: Vec<String>,
+}
+
+/// The counters while the document is walked.
+#[derive(Default)]
+struct Counters {
+    /// The numbers of the headings of each level, the current section.
+    sections: [usize; 6],
+    /// Whether the appendices have started.
+    appendix: bool,
+    /// Equations so far (in the section, when they are numbered within sections).
+    equations: usize,
+    /// Figures so far, likewise.
+    figures: usize,
+    /// Tables so far, likewise.
+    tables: usize,
+    /// Equations, figures and tables through the whole document, for Word's fields.
+    totals: [usize; 3],
+    /// Listings of code so far.
+    codes: usize,
+    /// Theorems so far, all kinds in one sequence.
+    theorems: usize,
+}
+
+/// Numbers the blocks of a document as its layout says.
+pub(crate) fn number(document: &Document, layout: &ResolvedLayout) -> Numbers {
+    let mut numbers = Numbers::default();
+    let mut counters = Counters::default();
+    for block in document.blocks() {
+        let found = match &block.kind {
+            BlockKind::Heading(heading) => {
+                Some(heading_number(&mut counters, layout, heading.level, heading.numbered, heading.appendix))
+            }
+            BlockKind::Equation(equation) if equation.numbered => Some(counters.equation(layout)),
+            BlockKind::Figure(figure) => {
+                let number = counters.figure(layout);
+                for (rank, picture) in figure.pictures.iter().enumerate().filter(|_| figure.pictures.len() > 1) {
+                    if let Some(label) = &picture.label {
+                        let panel = Number {
+                            kind: Counted::Panel,
+                            text: format!("{}{}", number.text, Numeral::LowerLetter.write(rank + 1)),
+                            count: number.count,
+                            word: number.word.clone(),
+                        };
+                        let target = Target { block: block.id, panel: Some(rank), number: panel };
+                        numbers.labels.entry(label.clone()).or_insert(target);
+                    }
+                }
+                Some(number)
+            }
+            BlockKind::Table(_) => Some(counters.table(layout)),
+            // A listing is numbered when it has a caption or a label, as a figure of code.
+            BlockKind::Code(code) if !code.caption.is_empty() || block.attrs.label.is_some() => {
+                counters.codes += 1;
+                let count = counters.codes;
+                Some(Number { kind: Counted::Code, text: count.to_string(), count, word: layout.words.listing.clone() })
+            }
+            BlockKind::Theorem(theorem) if theorem.kind != "proof" => {
+                counters.theorems += 1;
+                let count = counters.theorems;
+                let word = layout.words.theorem(&theorem.kind);
+                Some(Number { kind: Counted::Theorem, text: count.to_string(), count, word })
+            }
+            _ => None,
+        };
+        if let Some(number) = found {
+            if let Some(label) = &block.attrs.label {
+                let target = Target { block: block.id, panel: None, number: number.clone() };
+                // The first block with a label keeps it, as Typst does.
+                numbers.labels.entry(label.clone()).or_insert(target);
+            }
+            numbers.blocks.insert(block.id, number);
+        }
+        for part in block.kind.parts() {
+            if let Some(text) = block.kind.text(&part) {
+                cite(text, &mut numbers.cited);
+            }
+        }
+    }
+    numbers
+}
+
+/// The number of a heading, and the counters moved on. A heading without a number keeps
+/// the counters as they are.
+fn heading_number(
+    counters: &mut Counters,
+    layout: &ResolvedLayout,
+    level: u8,
+    numbered: bool,
+    appendix: bool,
+) -> Number {
+    if appendix && !counters.appendix {
+        // The appendices count again from A.
+        counters.appendix = true;
+        counters.sections = [0; 6];
+    }
+    let depth = usize::from(level.clamp(1, 6));
+    let words = layout.words;
+    let (kind, word) = match (counters.appendix, depth == 1 && layout.headings.chapters) {
+        (true, _) => (Counted::Appendix, words.appendix.clone()),
+        (false, true) => (Counted::Chapter, words.chapter.clone()),
+        (false, false) => (Counted::Section, words.section.clone()),
+    };
+    let Some(pattern) = layout.headings.numbering.as_ref().filter(|_| numbered) else {
+        return Number { kind, text: String::new(), count: 0, word };
+    };
+    counters.sections[depth - 1] += 1;
+    counters.sections[depth..].fill(0);
+    if depth == 1 {
+        if layout.numbering.equations_by_section {
+            counters.equations = 0;
+        }
+        if layout.numbering.figures_by_section {
+            (counters.figures, counters.tables) = (0, 0);
+        }
+    }
+    let pattern = if counters.appendix { lettered(pattern) } else { pattern.clone() };
+    let text = pattern.format(&counters.sections[..depth]);
+    // "Section 2" and not "Section 2.": what the pattern prints after the last number is
+    // for the heading, not for a reference to it.
+    let text = text.trim_end_matches(['.', ' ', ':', ')']).to_string();
+    Number { kind, text, count: counters.sections[depth - 1], word }
+}
+
+/// A numbering pattern whose first level is written in capital letters: the appendices.
+fn lettered(pattern: &Pattern) -> Pattern {
+    let mut lettered = pattern.clone();
+    if let Some(first) = lettered.levels.first_mut() {
+        first.1 = Numeral::UpperLetter;
+    }
+    lettered
+}
+
+impl Counters {
+    /// The number of the current section of level 1 as it is printed in a number within
+    /// sections: `2`, or `B` in the appendices.
+    fn section(&self) -> String {
+        let numeral = if self.appendix { Numeral::UpperLetter } else { Numeral::Arabic };
+        numeral.write(self.sections[0])
+    }
+
+    /// A number within sections (`2.3`) when `within`, else the count alone.
+    fn within(&self, within: bool, count: &str) -> String {
+        if within {
+            format!("{}.{count}", self.section())
+        } else {
+            count.to_string()
+        }
+    }
+
+    /// The number of the next equation.
+    fn equation(&mut self, layout: &ResolvedLayout) -> Number {
+        self.equations += 1;
+        self.totals[0] += 1;
+        let text = self.within(layout.numbering.equations_by_section, &self.equations.to_string());
+        Number { kind: Counted::Equation, text, count: self.totals[0], word: layout.words.equation.clone() }
+    }
+
+    /// The number of the next figure.
+    fn figure(&mut self, layout: &ResolvedLayout) -> Number {
+        self.figures += 1;
+        self.totals[1] += 1;
+        let text = self.within(layout.numbering.figures_by_section, &self.figures.to_string());
+        Number { kind: Counted::Figure, text, count: self.totals[1], word: layout.captions.figure.clone() }
+    }
+
+    /// The number of the next table.
+    fn table(&mut self, layout: &ResolvedLayout) -> Number {
+        self.tables += 1;
+        self.totals[2] += 1;
+        let count = if layout.numbering.roman_tables { roman(self.tables) } else { self.tables.to_string() };
+        let text = self.within(layout.numbering.figures_by_section, &count);
+        Number { kind: Counted::Table, text, count: self.totals[2], word: layout.captions.table.clone() }
+    }
+}
+
+/// Adds the keys a text cites, notes included, to `cited`, each once.
+fn cite(text: &Text, cited: &mut Vec<String>) {
+    for inline in text.inlines() {
+        match &inline.kind {
+            InlineKind::Citation(citation) => {
+                for item in &citation.items {
+                    if !cited.contains(&item.key) {
+                        cited.push(item.key.clone());
+                    }
+                }
+            }
+            InlineKind::Note(note) => cite(&note.content, cited),
+            _ => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use super::*;
+
+    /// The numbers of a document given as its file.
+    fn numbers_of(source: &str) -> Numbers {
+        let document = decker_doc::format::read(source, &BTreeSet::new()).expect("a document");
+        number(&document, &decker_layout::resolve(&document.layout, "en"))
+    }
+
+    /// The printed number of a label.
+    fn text(numbers: &Numbers, label: &str) -> String {
+        numbers.labels.get(label).map(|target| target.number.text.clone()).unwrap_or_default()
+    }
+
+    #[test]
+    fn blocks_are_numbered_through_the_document_and_panels_by_letter() {
+        let source = "# One {#sec:one}\n\n## Two {#sec:two}\n\n$$ x $$ {#eq:x}\n\n![A](a.png){#fig:a}\n\n\
+                      ::: {#fig:b .subfigures}\n![P](a.png){#fig:p}\n![Q](a.png){#fig:q}\n\nTwo.\n:::\n\n\
+                      # Three {.unnumbered #sec:three}\n\n::: {#thm:t .lemma}\nTrue.\n:::\n";
+        let numbers = numbers_of(source);
+        assert_eq!(text(&numbers, "sec:one"), "1");
+        assert_eq!(text(&numbers, "sec:two"), "1.1");
+        assert_eq!(text(&numbers, "sec:three"), "");
+        assert_eq!(text(&numbers, "eq:x"), "1");
+        assert_eq!(text(&numbers, "fig:b"), "2");
+        assert_eq!(text(&numbers, "fig:q"), "2b");
+        assert_eq!(numbers.labels["thm:t"].number.word, "Lemma");
+    }
+
+    #[test]
+    fn appendices_are_lettered_and_numbers_can_go_by_section() {
+        let source = "+++\n[layout.numbering]\nequations_by_section = true\nroman_tables = true\n+++\n\n\
+                      # One\n\n$$ x $$\n\n# Extra {.appendix}\n\n$$ y $$ {#eq:y}\n\n## More {#sec:more}\n\n\
+                      | a |\n|---|\n| b |\n\n: T. {#tab:t}\n";
+        let numbers = numbers_of(source);
+        assert_eq!(text(&numbers, "eq:y"), "A.1");
+        assert_eq!(text(&numbers, "sec:more"), "A.1");
+        assert_eq!(numbers.labels["sec:more"].number.kind, Counted::Appendix);
+        assert_eq!(text(&numbers, "tab:t"), "I");
+    }
+
+    #[test]
+    fn works_are_cited_in_the_order_they_first_appear_notes_included() {
+        let numbers = numbers_of("See [@b; @a].^[As in @c.]\n\nAgain @a.\n");
+        assert_eq!(numbers.cited, ["b", "a", "c"]);
+    }
+}

@@ -1,0 +1,116 @@
+//! Cross-references, acronyms and index marks.
+//!
+//! A cross-reference is written the way Word writes its own: the target has a bookmark
+//! (around "Figure 2" in its caption, around the number of an equation, around the title
+//! of a section), and the reference is a `REF` field to that bookmark, whose result is the
+//! text [`super::numbers`] worked out. Word shows that text, and computes it again when the
+//! reader updates the fields, so a figure added in Word renumbers the references to the
+//! others. A reference to a panel ("Figure 2b"), which Word cannot compute, and a reference
+//! to the number alone are links to the bookmark, with the text as it is.
+
+use decker_text::{Acronym, AcronymForm, Reference, ReferenceForm};
+
+use super::markup::xml;
+use super::numbers::Counted;
+use super::Writer;
+
+/// A space that does not break, between a word and its number.
+const NO_BREAK: char = '\u{a0}';
+
+impl Writer<'_> {
+    /// A cross-reference.
+    pub(super) fn reference(&mut self, reference: &Reference) -> String {
+        let found = self.numbers.labels.get(&reference.label).cloned();
+        let bookmark = self.bookmarks.get(&reference.label).cloned();
+        let (Some(target), Some(bookmark)) = (found, bookmark) else {
+            let message = format!("The reference to {} goes nowhere: no block has this label.", reference.label);
+            self.warn("docx.reference", message);
+            return self.words(&format!("??{}", reference.label));
+        };
+        let number = target.number;
+        match reference.form {
+            ReferenceForm::Page => {
+                self.update_fields = true;
+                let result = self.words("?");
+                self.field(&format!("PAGEREF {bookmark} \\h"), &result)
+            }
+            ReferenceForm::Number => self.link(&bookmark, &number.text),
+            ReferenceForm::Full => match number.kind {
+                Counted::Panel => self.link(&bookmark, &format!("{}{NO_BREAK}{}", number.word, number.text)),
+                Counted::Figure | Counted::Table | Counted::Code | Counted::Theorem => {
+                    // The bookmark holds the word and the number, as Word's own captions do.
+                    let result = self.words(&format!("{} {}", number.word, number.text));
+                    self.field(&format!("REF {bookmark} \\h"), &result)
+                }
+                Counted::Equation => {
+                    let word = self.words(&format!("{}{NO_BREAK}(", number.word));
+                    let result = self.words(&number.text);
+                    let field = self.field(&format!("REF {bookmark} \\h"), &result);
+                    format!("{word}{field}{}", self.words(")"))
+                }
+                Counted::Section | Counted::Chapter | Counted::Appendix if number.text.is_empty() => {
+                    // A heading without a number is named by its title, which its bookmark
+                    // holds.
+                    let title = self.heading_title(target.block);
+                    let result = self.words(&title);
+                    self.field(&format!("REF {bookmark} \\h"), &result)
+                }
+                Counted::Section | Counted::Chapter | Counted::Appendix => {
+                    let word = self.words(&format!("{}{NO_BREAK}", number.word));
+                    let result = self.words(&number.text);
+                    // `\r` asks for the number of the paragraph the bookmark is in.
+                    format!("{word}{}", self.field(&format!("REF {bookmark} \\r \\h"), &result))
+                }
+            },
+        }
+    }
+
+    /// A link inside the document, to a bookmark, showing `words`.
+    pub(super) fn link(&mut self, bookmark: &str, words: &str) -> String {
+        let runs = self.words(words);
+        format!("<w:hyperlink w:anchor=\"{}\" w:history=\"1\">{runs}</w:hyperlink>", xml(bookmark))
+    }
+
+    /// The title of a heading, as plain text.
+    fn heading_title(&self, block: decker_doc::BlockId) -> String {
+        match self.document.block(block).map(|block| &block.kind) {
+            Some(decker_doc::BlockKind::Heading(heading)) => heading.text.to_plain(),
+            _ => String::new(),
+        }
+    }
+
+    /// An acronym of the notations, in the form asked for: the long form with the short
+    /// one in brackets at its first use, the short form after that.
+    pub(super) fn acronym(&mut self, acronym: &Acronym) -> String {
+        let language = self.document.meta.language.clone();
+        let found = self.notations.and_then(|set| {
+            let entry = set.acronyms.iter().find(|known| known.name == acronym.key)?;
+            let form = |text: &decker_science::notations::Translated| {
+                text.resolve(&language, set.default_language()).map(|rendered| rendered.typst.clone())
+            };
+            Some((form(&entry.short).unwrap_or_default(), form(&entry.long).unwrap_or_default(), entry.abbreviation))
+        });
+        let Some((short, long, abbreviation)) = found else {
+            let message = format!("The acronym {} is not in the notations: its name was written.", acronym.key);
+            self.warn("docx.acronym", message);
+            return self.words(&acronym.key);
+        };
+        let first = !abbreviation && !long.is_empty() && self.expanded.insert(acronym.key.clone());
+        let shown = match acronym.form {
+            AcronymForm::Short => short,
+            AcronymForm::Long => long,
+            AcronymForm::Auto if first => format!("{long} ({short})"),
+            AcronymForm::Auto => short,
+            AcronymForm::Plural if first => format!("{long}s ({short}s)"),
+            AcronymForm::Plural => format!("{short}s"),
+        };
+        self.words(&shown)
+    }
+
+    /// An index mark: an `XE` field, which shows nothing and puts its entry in the index
+    /// Word makes. The levels of the entry are set apart by `:`.
+    pub(super) fn index_mark(&mut self, entry: &[String]) -> String {
+        let quoted: Vec<String> = entry.iter().map(|level| level.replace('"', "'").replace(':', "\\:")).collect();
+        self.field(&format!("XE \"{}\"", quoted.join(":")), "")
+    }
+}

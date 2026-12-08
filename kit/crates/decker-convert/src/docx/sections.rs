@@ -1,0 +1,145 @@
+//! Sections of pages and their running heads and feet.
+//!
+//! Word keeps the page setup in the properties of a *section* (`<w:sectPr>`): the size
+//! and orientation of the sheet, the margins, the columns, the numbering of lines, the
+//! head and foot. The last section's properties close the body; each earlier one ends with
+//! a paragraph that holds its properties. A section says how it starts: on a new page, or
+//! continuous (on the page the one before ends on, which is how a block across two
+//! columns is set).
+//!
+//! The running head and foot are parts of their own (`word/header1.xml`,
+//! `word/footer1.xml`), each one paragraph with a centred and a right tab stop: the left,
+//! centre and right places of the layout are set apart by tabs. Their fields (the page,
+//! the number of pages, the current section) are Word fields.
+
+use decker_layout::{HeadPiece, ResolvedHeads};
+
+use super::markup::{plain_run, style, twips, HEAD, NAMESPACES};
+use super::Writer;
+
+/// The shape of the pages of a section.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Shape {
+    /// The sheet is turned sideways.
+    pub landscape: bool,
+    /// The number of columns.
+    pub columns: usize,
+}
+
+impl Writer<'_> {
+    /// The properties of a section of pages of a shape, in the order of Word's schema.
+    /// `continuous`: it starts on the page the one before ends on. `first`: it is the
+    /// first section, whose first page has no running head.
+    pub(super) fn section(&self, shape: Shape, continuous: bool, first: bool) -> String {
+        let page = &self.layout.page;
+        let mut out = String::from("<w:sectPr>");
+        let header = !self.layout.header.is_empty();
+        let footer = !self.layout.footer.is_empty();
+        if header {
+            out.push_str("<w:headerReference w:type=\"default\" r:id=\"rIdHeader\"/>");
+        }
+        if footer {
+            out.push_str("<w:footerReference w:type=\"default\" r:id=\"rIdFooter\"/>");
+            if first && header {
+                // The first page has the foot but not the head.
+                out.push_str("<w:footerReference w:type=\"first\" r:id=\"rIdFooter\"/>");
+            }
+        }
+        out.push_str(&self.note_numbering());
+        if continuous {
+            out.push_str("<w:type w:val=\"continuous\"/>");
+        }
+        let (width, height) = if shape.landscape { (page.height, page.width) } else { (page.width, page.height) };
+        let orient = if shape.landscape { " w:orient=\"landscape\"" } else { "" };
+        out.push_str(&format!("<w:pgSz w:w=\"{}\" w:h=\"{}\"{orient}/>", twips(width), twips(height)));
+        // Turned sideways, the margins turn with the sheet.
+        let (top, right, bottom, left) = if shape.landscape {
+            (page.left, page.top, page.right, page.bottom)
+        } else {
+            (page.top, page.right, page.bottom, page.left)
+        };
+        // The head and the foot sit at about a third of their margin from the text.
+        let size = self.layout.text.size;
+        let (head, foot) = ((0.7 * top - 1.2 * size).max(10.0), (0.7 * bottom - 1.2 * size).max(10.0));
+        out.push_str(&format!(
+            "<w:pgMar w:top=\"{}\" w:right=\"{}\" w:bottom=\"{}\" w:left=\"{}\" \
+             w:header=\"{}\" w:footer=\"{}\" w:gutter=\"0\"/>",
+            twips(top),
+            twips(right),
+            twips(bottom),
+            twips(left),
+            twips(head),
+            twips(foot)
+        ));
+        if self.layout.text.line_numbers {
+            out.push_str("<w:lnNumType w:countBy=\"1\" w:restart=\"continuous\"/>");
+        }
+        if shape.columns > 1 {
+            out.push_str(&format!("<w:cols w:num=\"{}\" w:space=\"{}\"/>", shape.columns, twips(page.gutter)));
+        } else {
+            out.push_str("<w:cols w:space=\"708\"/>");
+        }
+        if first && header {
+            out.push_str("<w:titlePg/>");
+        }
+        out.push_str("</w:sectPr>");
+        out
+    }
+
+    /// How the notes of a section are numbered, when not in figures: Word reads it from
+    /// the settings, LibreOffice from each section.
+    fn note_numbering(&self) -> String {
+        match note_format(self.layout.notes.numeral) {
+            Some(format) if self.layout.notes.endnotes => {
+                format!("<w:endnotePr><w:numFmt w:val=\"{format}\"/></w:endnotePr>")
+            }
+            Some(format) => format!("<w:footnotePr><w:numFmt w:val=\"{format}\"/></w:footnotePr>"),
+            None => String::new(),
+        }
+    }
+
+    /// The part of a running head (`hdr`) or foot (`ftr`).
+    pub(super) fn running(&mut self, tag: &str, heads: &ResolvedHeads) -> String {
+        let left = self.pieces(&heads.left);
+        let center = self.pieces(&heads.center);
+        let right = self.pieces(&heads.right);
+        let tab = "<w:r><w:tab/></w:r>";
+        let name = if tag == "hdr" { "Header" } else { "Footer" };
+        let content = format!("<w:p><w:pPr>{}</w:pPr>{left}{tab}{center}{tab}{right}</w:p>", style(name));
+        format!("{HEAD}<w:{tag} {NAMESPACES}>{content}</w:{tag}>")
+    }
+
+    /// The pieces of one place of a running head, as runs.
+    fn pieces(&mut self, pieces: &[HeadPiece]) -> String {
+        let mut out = String::new();
+        for piece in pieces {
+            let written = match piece {
+                HeadPiece::Words(words) => plain_run("", words),
+                HeadPiece::Title => plain_run("", &self.document.meta.title.to_plain()),
+                HeadPiece::Authors => {
+                    let names: Vec<&str> =
+                        self.document.meta.authors.iter().map(|author| author.name.as_str()).collect();
+                    plain_run("", &names.join(", "))
+                }
+                HeadPiece::Section => self.field("STYLEREF \"heading 1\"", ""),
+                HeadPiece::Page => self.field("PAGE", &plain_run("", "1")),
+                HeadPiece::Pages => self.field("NUMPAGES", &plain_run("", "1")),
+            };
+            out.push_str(&written);
+        }
+        out
+    }
+}
+
+/// Word's name for a numeral of notes; `None` for figures, Word's default.
+pub(super) fn note_format(numeral: decker_layout::Numeral) -> Option<&'static str> {
+    use decker_layout::Numeral;
+    match numeral {
+        Numeral::Arabic => None,
+        Numeral::Symbol => Some("chicago"),
+        Numeral::LowerLetter => Some("lowerLetter"),
+        Numeral::UpperLetter => Some("upperLetter"),
+        Numeral::LowerRoman => Some("lowerRoman"),
+        Numeral::UpperRoman => Some("upperRoman"),
+    }
+}
