@@ -34,6 +34,8 @@ export interface Window {
   changes: number;
   /** Opens the field of a new comment on the selected text. */
   comment: () => void;
+  /** Adds a block of code and opens its panel. */
+  insertCode: () => void;
   /** Asks for a picture and adds a figure with it. */
   insertFigure: () => void;
   /** Whether the command palette is open. */
@@ -117,6 +119,8 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "clearStyle", shortcut: "Mod+\\", run: () => document.input({ type: "Style", value: { type: "Clear" } }) },
     { id: "insertFormula", shortcut: "Mod+M", run: window.insertFormula },
     { id: "insertEquation", shortcut: "Mod+Shift+M", run: window.insertEquation },
+    { id: "insertNote", shortcut: "Mod+Alt+F", run: () => document.input({ type: "PutNote" }) },
+    { id: "insertCode", run: window.insertCode },
     { id: "insertFigure", run: window.insertFigure },
     { id: "insertTable", run: () => document.input({ type: "PutBlock", value: emptyTable(3, 3) }) },
     inTable("rowAbove"),

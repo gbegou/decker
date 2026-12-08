@@ -16,6 +16,18 @@ export interface ShapeChoice {
   words: keyof Words;
 }
 
+/** The kinds of theorem decker has the printed word of ("Theorem", "Lemma"…). */
+export const THEOREMS = [
+  "theorem",
+  "lemma",
+  "proposition",
+  "corollary",
+  "definition",
+  "remark",
+  "example",
+  "proof",
+] as const;
+
 /** The shapes offered, in the order of the list. */
 export const SHAPES: ShapeChoice[] = [
   { key: "paragraph", shape: { type: "Paragraph" }, words: "shape.paragraph" },
@@ -25,11 +37,16 @@ export const SHAPES: ShapeChoice[] = [
   { key: "bullets", shape: { type: "Item", value: { ordered: false } }, words: "shape.bullets" },
   { key: "numbers", shape: { type: "Item", value: { ordered: true } }, words: "shape.numbers" },
   { key: "quote", shape: { type: "Quote" }, words: "shape.quote" },
+  ...THEOREMS.map((kind) => ({
+    key: kind,
+    shape: { type: "Theorem" as const, value: kind },
+    words: `shape.${kind}` as const,
+  })),
 ];
 
 /**
  * The entry of the list for a shape; `null` for a shape the list does not offer (a
- * heading of level 5, a theorem, a named style), which the window then shows as it is.
+ * heading of level 5, a theorem of a kind of one's own, a named style), which the window then shows as it is.
  */
 export function choiceOf(shape: Shape): ShapeChoice | null {
   // Two shapes are the same when they are written the same as JSON: they are small

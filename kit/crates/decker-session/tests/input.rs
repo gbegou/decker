@@ -377,3 +377,21 @@ fn a_selection_whose_block_is_gone_is_dropped() {
     assert!(caret(&open).is_some_and(|(rank, _)| rank == 0) || open.selection() == &Selection::Nothing);
     press(&mut open, Key::Right);
 }
+
+#[test]
+fn a_note_is_put_at_the_caret_and_typed_in_at_once() {
+    let (_place, mut open) = open("Deep water.\n");
+    caret_at(&mut open, 0, 4);
+    assert!(open.input(Input::PutNote).expect("the note is put"));
+    type_in(&mut open, "How deep?");
+    assert_eq!(open.source().expect("written"), "Deep^[How deep?] water.\n");
+
+    // The caret is in the note, and the page shows it there (at the foot of the page).
+    let focus = open.selection().focus().cloned().expect("a caret");
+    assert_eq!((focus.part, focus.offset), (Part::Note { of: Box::new(Part::Body), at: 4 }, 9));
+    open.refresh(&Engine::new());
+    assert!(open.shown().caret.is_some(), "the caret is drawn in the note");
+
+    // A note is not put inside a note.
+    assert!(!open.input(Input::PutNote).expect("handled"));
+}

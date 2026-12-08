@@ -55,7 +55,7 @@ x: number,
 /**
  * From the top of the page.
  */
-y: number, } } | { "type": "SelectAll" } | { "type": "Style", "value": StyleChange } | { "type": "Select", "value": Selection } | { "type": "Put", "value": Text } | { "type": "Complete", "value": { 
+y: number, } } | { "type": "SelectAll" } | { "type": "Style", "value": StyleChange } | { "type": "Select", "value": Selection } | { "type": "Put", "value": Text } | { "type": "PutNote" } | { "type": "Complete", "value": { 
 /**
  * How many characters before the caret the offer replaces.
  */

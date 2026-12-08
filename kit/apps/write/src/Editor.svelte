@@ -70,6 +70,8 @@
       commenting = passageOf(document.shown?.selection);
       if (commenting) view.review = true;
     },
+    insertCode: () =>
+      insert({ type: "PutBlock", value: { type: "Code", value: { source: "", language: "", caption: [] } } }, false),
     insertFigure: () => void insertFigure(),
     open: () => onopen(),
     create: () => oncreate(),
@@ -86,7 +88,7 @@
     { title: "menu.file", items: ["newDocument", "open", "save", "|", "exportPdf", "|", "settings"] },
     { title: "menu.edit", items: ["undo", "redo", "|", "selectAll", "|", "palette"] },
     { title: "menu.format", items: ["bold", "italic", "underline", "strike", "code", "|", "clearStyle"] },
-    { title: "menu.insert", items: ["insertFormula", "insertEquation", "|", "insertFigure", "insertTable"] },
+    { title: "menu.insert", items: ["insertFormula", "insertEquation", "insertNote", "|", "insertFigure", "insertTable", "insertCode"] },
     {
       title: "menu.table",
       items: ["insertTable", "|", "rowAbove", "rowBelow", "columnLeft", "columnRight", "|", "removeRow", "removeColumn"],

@@ -222,6 +222,10 @@ Done:
   date, language) and the layout (the layout to start from, the paper, and the
   options most used). The fields of the layout are drawn from a description
   (`ui/src/document/fields.ts`): an option is added to the panel with one line.
+- Notes, code, theorems: a note is put at the caret, which goes into it
+  (`Input::PutNote`); a block of code is written in its panel; a paragraph becomes a
+  theorem, a lemma, a proof… from the list of paragraph styles, and is named in its
+  panel.
 - A menu bar with every command; shortcuts work wherever the keyboard is, except those
   a field has its own meaning for.
 - What a window is shown of the selection now carries the character style and the
@@ -235,10 +239,10 @@ Left in this stage:
 - Source editing: colouring of the header and of Typst formulas, completion,
   diagnostics underlined, a click on the page going to its source. Edits of the source
   are not tracked changes yet. Typst projects are stage 6.
-- Inspectors: code, theorems; cropping a picture, panels of a figure; affiliations of
+- Inspectors: cropping a picture, panels of a figure; affiliations of
   authors, margins and running heads of the layout. Those of blocks are written by
   hand; they can move to descriptions like the layout's.
-- Inserting: notes, code, theorems. Completion of notations in a formula.
+- Inserting: lists of contents and figures, page breaks. Completion of notations in a formula.
 - Reviewing: the changes of one author only, comments shown in the margin of the
   page, changes of a whole block made by the window.
 - Settings beyond the name: language of the interface, theme.

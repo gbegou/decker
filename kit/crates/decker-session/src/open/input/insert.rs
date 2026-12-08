@@ -2,9 +2,9 @@
 //! (formulas, citations), an atom edited in its panel, a whole block.
 
 use decker_doc::edit::{Command, EditError, Span};
-use decker_doc::{BlockKind, Position};
+use decker_doc::{BlockKind, Part, Position};
 use decker_text::{
-    Acronym, AcronymForm, CharStyle, Citation, CitationForm, CitationItem, Inline, InlineKind, Reference,
+    Acronym, AcronymForm, CharStyle, Citation, CitationForm, CitationItem, Inline, InlineKind, Note, Reference,
     ReferenceForm, Text,
 };
 
@@ -27,6 +27,26 @@ impl OpenDocument {
         self.delete_range()?;
         let Some(at) = self.selection.focus().cloned() else { return Ok(false) };
         self.command(Command::Insert { at, text })
+    }
+
+    /// Puts a note at the caret and the caret in it, ready for its words. A note is
+    /// not put inside another note.
+    pub(super) fn put_note(&mut self) -> Result<bool, EditError> {
+        let in_note = |position: &Position| matches!(position.part, Part::Note { .. });
+        if self.selection.focus().is_none_or(in_note) {
+            return Ok(false);
+        }
+        let mark = Inline::new(InlineKind::Note(Note { content: Text::new() }));
+        if !self.put(Text::from_inlines(vec![mark]))? {
+            return Ok(false);
+        }
+        // The caret is now just after the mark of the note: the note is the element
+        // before it.
+        if let Some(after) = self.selection.focus().cloned() {
+            let inside = Part::Note { of: Box::new(after.part), at: after.offset.saturating_sub(1) };
+            self.selection = Selection::caret(Position { block: after.block, part: inside, offset: 0 });
+        }
+        Ok(true)
     }
 
     /// Puts what an offer of the completion names in the place of the `back`

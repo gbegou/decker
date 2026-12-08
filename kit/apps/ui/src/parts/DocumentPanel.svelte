@@ -29,10 +29,19 @@
   /** The layouts a document can start from. They do not change: asked once. */
   let bases: Layout[] = $state([]);
 
+  /** How many changes were made in this panel. */
+  let changes = 0;
+
   // Asked again after every change of the document.
   $effect(() => {
     void document.revision;
+    const asked = changes;
     void document.whole().then((whole) => {
+      // An answer that was asked for before the last change made here shows the
+      // document as it was before it: it is dropped, and the answer to the question
+      // that follows the change is awaited. Without this, a field being typed in
+      // could be taken away for a moment.
+      if (asked !== changes) return;
       meta = whole?.meta ?? null;
       layout = whole?.layout ?? null;
     });
@@ -59,6 +68,7 @@
     // Shown at once, without waiting for the session to say so: a second change made
     // right after the first must start from it, not from the title block as it was.
     meta = copy;
+    changes += 1;
     document.run({ type: "SetMetadata", value: copy });
   }
 
@@ -72,6 +82,7 @@
   function setLayout(changed: Layout): void {
     // Shown at once, for the same reason as the title block.
     layout = changed;
+    changes += 1;
     document.run({ type: "SetLayout", value: changed });
   }
 

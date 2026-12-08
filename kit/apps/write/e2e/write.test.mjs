@@ -487,3 +487,35 @@ test("the title block and the layout are set in the panel of the document", asyn
   assert.match(text, /base = "JFM"/);
   await page.close();
 });
+
+test("a note, a lemma and a block of code are added and written in the file", async () => {
+  const { page, file } = await rig.open(TEXT);
+  await atEndOfMethod(page);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("End");
+  // The caret goes into the note as soon as it is there.
+  await menu(page, "Insert", "insertNote");
+  await page.keyboard.type("Seen twice.");
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /The second paragraph\.\^\[Seen twice\.\]/);
+
+  // Back in the paragraph, which becomes a lemma, named in its panel.
+  await atEndOfMethod(page);
+  await page.keyboard.press("ArrowDown");
+  await page.locator(".bar select").selectOption({ label: "Lemma" });
+  await menu(page, "View", "toggleInspector");
+  const panel = page.getByRole("region", { name: "Properties" });
+  await panel.getByLabel("Name, printed after the number").fill("Ana");
+  await panel.getByLabel("Name, printed after the number").press("Tab");
+
+  await menu(page, "Insert", "insertCode");
+  await panel.getByLabel("The code").fill("print(1)\n  # twice");
+  await panel.getByLabel("Language, for the colours").fill("python");
+  await panel.getByLabel("Language, for the colours").press("Tab");
+  await save(page);
+  const text = await readFile(file, "utf8");
+  assert.match(text, /lemma/);
+  assert.match(text, /Ana/);
+  assert.match(text, /```python\nprint\(1\)\n  # twice\n```/);
+  await page.close();
+});

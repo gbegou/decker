@@ -8,6 +8,7 @@
 -->
 <script lang="ts">
   import type { OpenDocument } from "../document/open.svelte";
+  import { THEOREMS } from "../document/shapes";
   import { cellOf } from "../document/tables";
   import type { Align } from "../wire/Align";
   import type { Block } from "../wire/Block";
@@ -28,13 +29,15 @@
   const selection = $derived(document.shown?.selection ?? null);
   /** The cell of a table the caret is in, if it is in one. */
   const cell = $derived(cellOf(selection));
+  /** Whether the caret is in the words of a theorem, which has a panel. */
+  const inTheorem = $derived(document.shown?.shape?.type === "Theorem");
   /** The id of the block the panel is about: one selected as a whole, or the table or
       the figure the caret is in (in a cell, in a caption). Ordinary text has no panel:
       its block is not asked for at every letter typed. */
   const blockId = $derived(
     selection?.type === "Block"
       ? selection.value
-      : selection?.type === "Text" && selection.value.focus.part.type !== "Body"
+      : selection?.type === "Text" && (selection.value.focus.part.type !== "Body" || inTheorem)
         ? selection.value.focus.block
         : null,
   );
@@ -44,12 +47,26 @@
   // Asked again when another block is selected, and after every change.
   $effect(() => {
     void document.revision;
+    const asked = changes;
     if (blockId === null) block = null;
-    else void document.block(blockId).then((found) => (block = found));
+    else {
+      void document.block(blockId).then((found) => {
+        // An answer asked for before the last change made here shows the block as it
+        // was before it: it is dropped, and the answer that follows the change is
+        // awaited (see `changeBlock`).
+        if (asked === changes) block = found;
+      });
+    }
   });
+
+  /** How many changes of a block were made in this panel. */
+  let changes = 0;
 
   /** The field of the formula, to give it the keyboard. */
   let formula: Formula | undefined = $state();
+
+  /** The field of the code of a block of code, to give it the keyboard. */
+  let codeField: HTMLTextAreaElement | undefined = $state();
 
   /** Whether the keyboard is wanted in the panel as soon as its field is there. */
   let wanted = false;
@@ -60,17 +77,18 @@
    */
   export function focusSoon(): void {
     wanted = true;
-    if (formula) take();
+    if (formula || codeField) take();
   }
 
   function take(): void {
     wanted = false;
     formula?.focus();
+    codeField?.focus();
   }
 
   // Runs when the field of the formula appears.
   $effect(() => {
-    if (formula && wanted) take();
+    if ((formula || codeField) && wanted) take();
   });
 
   const citationForms: Record<CitationForm, keyof Words> = {
@@ -95,10 +113,16 @@
     // A deep copy: the block shown must not change before the session says so.
     const copy = structuredClone($state.snapshot(block)) as Block;
     change(copy);
-    if (JSON.stringify(copy.kind) !== JSON.stringify(block.kind)) {
+    const before = block;
+    // Shown at once, without waiting for the session to say so: a second change made
+    // right after the first (two fields filled one after the other) must start from
+    // the first, not from the block as it was.
+    block = copy;
+    changes += 1;
+    if (JSON.stringify(copy.kind) !== JSON.stringify(before.kind)) {
       document.run({ type: "ChangeBlock", value: { block: copy.id, kind: copy.kind } });
     }
-    if (JSON.stringify(copy.attrs) !== JSON.stringify(block.attrs)) {
+    if (JSON.stringify(copy.attrs) !== JSON.stringify(before.attrs)) {
       document.run({ type: "ChangeAttrs", value: { block: copy.id, attrs: copy.attrs } });
     }
   }
@@ -239,6 +263,82 @@
           })}
       />
     </label>
+  {:else if block?.kind.type === "Code"}
+    {@const code = block.kind.value}
+    <h2>{say("inspector.code")}</h2>
+    <label>
+      <span>{say("code.language")}</span>
+      <input
+        value={code.language}
+        placeholder={say("code.languageHint")}
+        spellcheck="false"
+        onchange={(event) =>
+          changeBlock((copy) => {
+            if (copy.kind.type === "Code") copy.kind.value.language = event.currentTarget.value.trim();
+          })}
+      />
+    </label>
+    <label>
+      <span>{say("code.source")}</span>
+      <!-- Tab in the code would leave the field; code is indented with spaces here. -->
+      <textarea
+        bind:this={codeField}
+        class="code"
+        rows="12"
+        spellcheck="false"
+        value={code.source}
+        onchange={(event) =>
+          changeBlock((copy) => {
+            if (copy.kind.type === "Code") copy.kind.value.source = event.currentTarget.value;
+          })}
+      ></textarea>
+    </label>
+  {:else if block?.kind.type === "Theorem"}
+    {@const theorem = block.kind.value}
+    <h2>{say("inspector.theorem")}</h2>
+    <label>
+      <span>{say("theorem.kind")}</span>
+      <select
+        value={theorem.kind}
+        onchange={(event) => {
+          changeBlock((copy) => {
+            if (copy.kind.type === "Theorem") copy.kind.value.kind = event.currentTarget.value;
+          });
+          onwent?.();
+        }}
+      >
+        {#each THEOREMS as kind}
+          <option value={kind}>{say(`shape.${kind}`)}</option>
+        {/each}
+        <!-- A kind of one's own, written in the source, is kept as it is. -->
+        {#if !THEOREMS.some((kind) => kind === theorem.kind)}
+          <option value={theorem.kind}>{theorem.kind}</option>
+        {/if}
+      </select>
+    </label>
+    <label>
+      <span>{say("theorem.name")}</span>
+      <input
+        value={theorem.name}
+        placeholder={say("theorem.nameHint")}
+        onchange={(event) =>
+          changeBlock((copy) => {
+            if (copy.kind.type === "Theorem") copy.kind.value.name = event.currentTarget.value.trim();
+          })}
+      />
+    </label>
+    <label>
+      <span>{say("block.label")}</span>
+      <input
+        value={block.attrs.label ?? ""}
+        placeholder={say("theorem.labelHint")}
+        spellcheck="false"
+        onchange={(event) =>
+          changeBlock((copy) => {
+            copy.attrs.label = event.currentTarget.value.trim() || null;
+          })}
+      />
+    </label>
   {:else if block?.kind.type === "Figure"}
     {@const figure = block.kind.value}
     <h2>{say("inspector.figure")}</h2>
@@ -323,6 +423,17 @@
   }
   label > span {
     color: var(--ink-soft);
+  }
+  textarea.code {
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--paper);
+    color: #1d2230;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 12px;
+    resize: vertical;
+    white-space: pre;
   }
   input:not([type]),
   input[type="number"],

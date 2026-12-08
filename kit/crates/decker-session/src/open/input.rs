@@ -142,6 +142,8 @@ pub enum Input {
     /// Put this text in the place of the selection: a formula, a citation, pasted
     /// text. [`Input::Type`] is this with plain characters.
     Put(Text),
+    /// Put a note (a footnote) at the caret, and the caret in it.
+    PutNote,
     /// Chose an offer of the completion: the characters typed since `@` (`back` of
     /// them, the `@` included) are replaced by what the offer names, a citation, a
     /// cross-reference or an acronym.
@@ -212,6 +214,7 @@ impl OpenDocument {
             Input::Key { key, extend, word } => self.key(key, extend, word)?,
             Input::Type(text) => self.put(Text::plain(&text))?,
             Input::Put(text) => self.put(text)?,
+            Input::PutNote => self.put_note()?,
             Input::Complete { back, offer } => self.complete(back, &offer)?,
             Input::SetAtom(kind) => self.set_atom(kind)?,
             Input::PutBlock(kind) => self.put_block(*kind)?,

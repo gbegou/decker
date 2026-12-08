@@ -8,7 +8,8 @@ test("a shape of the list is found by its value", () => {
 
 test("a shape the list does not offer is not found", () => {
   expect(choiceOf({ type: "Heading", value: 5 })).toBeNull();
-  expect(choiceOf({ type: "Theorem", value: "lemma" })).toBeNull();
+  expect(choiceOf({ type: "Theorem", value: "conjecture" })).toBeNull();
+  expect(choiceOf({ type: "Theorem", value: "lemma" })?.key).toBe("lemma");
 });
 
 test("every entry has a key of its own", () => {
