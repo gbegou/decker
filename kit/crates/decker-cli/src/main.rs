@@ -6,15 +6,17 @@
 //! decker typeset report/document.md -o out.pdf
 //! decker typeset report/document.md --typst      prints the Typst source instead
 //! decker export report --to latex                writes the folder report-latex
+//! decker import paper/main.tex                    writes the folder paper-decker
 //! decker check report                            lists what is wrong with the document
 //! decker serve                                   lets a front end in a browser open documents
 //! ```
 //!
-//! *Four commands so far; the others (import, history) come with the stages of the
+//! *Five commands so far; the others (history) come with the stages of the
 //! rebuild.*
 
 mod check;
 mod export;
+mod import;
 mod report;
 mod serve;
 mod typeset;
@@ -42,6 +44,8 @@ enum Command {
     Typeset(typeset::Arguments),
     /// Writes a document in another format: LaTeX, pandoc Markdown, a Typst project.
     Export(export::Arguments),
+    /// Reads a LaTeX document as a decker document, in a new folder.
+    Import(import::Arguments),
     /// Lists what is wrong with a document: works and labels that are not found,
     /// missing pictures, what Typst refuses.
     Check(check::Arguments),
@@ -55,6 +59,7 @@ fn main() -> ExitCode {
     let result = match arguments.command {
         Command::Typeset(arguments) => typeset::run(&arguments),
         Command::Export(arguments) => export::run(&arguments),
+        Command::Import(arguments) => import::run(&arguments),
         Command::Check(arguments) => check::run(&arguments),
         Command::Serve(arguments) => serve::run(&arguments),
     };

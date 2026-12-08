@@ -358,7 +358,8 @@ Left for later in what is done:
   (title block, class, headings, paragraphs and styles, accents, citations,
   references, notes, lists, theorems, figures with panels, tables with
   `\multicolumn`, code). What is not known is a diagnostic with its line.
-  Formulas are not converted yet (their LaTeX stands in) and it is not in Write.
+  Formulas are not converted yet (their LaTeX stands in). At the terminal:
+  `decker import paper/main.tex`, which reads the `\input` files too; not in Write yet.
 
 To do, in this order:
 
