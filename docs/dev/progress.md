@@ -400,6 +400,8 @@ To do, in this order:
 
 - One `Imported` for all importers (the Word one has its own, with the content of
   its files).
-- The LaTeX importer: the three arXiv papers whose import does not typeset; missing
-  works.
-- The comparison with the old converter on the arXiv set.
+- The arXiv set (`kit/tests/arxiv/run.sh`), 9 December: 52 of 52 papers typeset
+  (old converter: 52), 12 typesetting errors in all, 43 formula remarks (old: 336
+  formulas left as LaTeX), 77 unknown commands (old: 187); but 19 of 45 papers
+  within a page of the original's length (old: 32). Page length is what is left to
+  reach the milestone of stage 7.

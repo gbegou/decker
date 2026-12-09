@@ -25,8 +25,10 @@ count() { awk -F'\t' -v prefix="$1" 'index($1, prefix) == 1 { sum += $2 } END { 
 for paper in $(tail -n +2 "$here/baseline.tsv" | cut -f1); do
   folder="$papers/$paper"
   original="$(awk -F'\t' -v paper="$paper" '$1 == paper { print $4 }' "$here/baseline.tsv")"
-  # The main file is the one with `\documentclass`; the largest when there are several.
-  main="$(grep -l '\\documentclass' "$folder"/*.tex "$folder"/*/*.tex 2>/dev/null | xargs -r ls -S | head -1)"
+  # The main file has `\documentclass` and `\begin{document}`; the largest when there
+  # are several. `-print0`, `-Z` and `-0` carry names with spaces whole.
+  main="$(find "$folder" -maxdepth 2 -name '*.tex' -print0 | xargs -0 -r grep -lZ '\\documentclass' \
+    | xargs -0 -r grep -lZ '\\begin{document}' | xargs -0 -r ls -S | head -1)"
   if [ -z "$main" ]; then
     printf '%s\tno LaTeX source\t\t%s\t\t\t\n' "$paper" "$original" >> "$table"
     continue
