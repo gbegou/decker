@@ -56,7 +56,10 @@ pub struct Section {
 ///
 /// Two presentations are equal when they say the same: the count that gives new ids is
 /// not compared, since undoing a change does not give its ids back.
-#[derive(Debug, Clone, Default)]
+///
+/// A presentation travels to a window as JSON, whole, when it is opened; after that the
+/// window follows the operations.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
 pub struct Presentation {
     /// The title block: title, authors, date, language, bibliography. It is the document's
     /// own, so that a talk and its paper say who wrote them the same way.
@@ -69,7 +72,8 @@ pub struct Presentation {
     layouts: Vec<Layout>,
     /// The slides, in order.
     slides: Vec<Slide>,
-    /// The last id given to a slide or an element.
+    /// The last id given to a slide or an element. It travels with the rest, so that a
+    /// presentation sent and received back still gives ids nothing has.
     next_id: u64,
 }
 

@@ -1,0 +1,328 @@
+//! The commands as data: what a window sends to ask for an edit.
+//!
+//! A command of [`Editor`] is a method; a method cannot be sent from one thread to
+//! another, written in a log or replayed. [`Command`] is the same list as values: one
+//! variant per method, holding what it needs besides the selection. [`Editor::run`]
+//! calls the method with the selection.
+//!
+//! The list is closed on purpose: the compiler then checks that every command a window
+//! can send is handled.
+
+use decker_doc::{Column, Merge, Metadata};
+use decker_text::{Color, StyleChange, Text};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use super::{
+    Alignment, Change, Clipboard, EditError, Editor, NewElement, Order, ParagraphChange, Selection, SlideChange,
+};
+use crate::animation::Step;
+use crate::element::{ElementAttrs, ElementId, ElementKind};
+use crate::geometry::{Axis, Point, Rect};
+use crate::presentation::Settings;
+use crate::theme::{Layout, Preset, Theme};
+
+/// One command, with what it needs besides the selection. Each variant is documented by
+/// the method of [`Editor`] it calls.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", content = "value")]
+pub enum Command {
+    /// [`Editor::place`]: elements dragged or resized to new rectangles.
+    Place(Vec<(ElementId, Rect)>),
+    /// [`Editor::rotate`]: the elements selected turned to an angle, in degrees.
+    Rotate(f64),
+    /// [`Editor::nudge`]: the elements selected moved by an offset, in points.
+    Nudge(Point),
+    /// [`Editor::align`].
+    Align(Alignment),
+    /// [`Editor::distribute`].
+    Distribute(Axis),
+    /// [`Editor::mirror`].
+    Mirror(Axis),
+    /// [`Editor::reorder`].
+    Reorder(Order),
+    /// [`Editor::group`].
+    Group,
+    /// [`Editor::ungroup`].
+    Ungroup,
+    /// [`Editor::insert_element`]: the Insert menu.
+    InsertElement {
+        /// What kind of element.
+        what: NewElement,
+        /// Where; `None` for where its kind suits.
+        rect: Option<Rect>,
+    },
+    /// [`Editor::change_element`]: an inspector changed the content of an element.
+    /// Boxed (kept behind a pointer) because a content is large and would make every
+    /// command as large.
+    ChangeElement(Box<ElementKind>),
+    /// [`Editor::change_attrs`]: an inspector changed the attributes of an element.
+    ChangeAttrs(ElementAttrs),
+    /// Deletes what is selected: [`Editor::delete_slides`],
+    /// [`Editor::delete_elements`] or [`Editor::delete_text`].
+    Delete,
+    /// Deletes what is selected, named "Cut": the session takes the clipboard first,
+    /// with [`Clipboard::copy`] (or calls [`Editor::cut`], which does both).
+    Cut,
+    /// Copies what is selected: [`Editor::duplicate_slides`] or
+    /// [`Editor::duplicate_elements`].
+    Duplicate,
+    /// [`Editor::paste`].
+    Paste(Clipboard),
+    /// [`Editor::insert`]: types a text over the selection.
+    Insert(Text),
+    /// [`Editor::split`]: the Enter key.
+    Split,
+    /// [`Editor::join_backward`]: Backspace at the start of a paragraph.
+    JoinBackward,
+    /// [`Editor::join_forward`]: Delete at the end of a paragraph.
+    JoinForward,
+    /// [`Editor::restyle`]: bold, italic and the rest.
+    Restyle(StyleChange),
+    /// [`Editor::format_paragraphs`]: alignment, bullet, size, font of paragraphs.
+    FormatParagraphs(ParagraphChange),
+    /// [`Editor::indent`]: Tab and Shift+Tab on bullets.
+    Indent {
+        /// Deeper, or back.
+        deeper: bool,
+    },
+    /// [`Editor::insert_row`].
+    InsertRow {
+        /// The rank the new row takes.
+        at: usize,
+    },
+    /// [`Editor::insert_column`].
+    InsertColumn {
+        /// The rank the new column takes.
+        at: usize,
+    },
+    /// [`Editor::remove_row`].
+    RemoveRow {
+        /// The row.
+        row: usize,
+    },
+    /// [`Editor::remove_column`].
+    RemoveColumn {
+        /// The column.
+        column: usize,
+    },
+    /// [`Editor::merge_cells`].
+    MergeCells(Merge),
+    /// [`Editor::unmerge_cells`].
+    UnmergeCells {
+        /// The row of the merged cell.
+        row: usize,
+        /// Its column.
+        column: usize,
+    },
+    /// [`Editor::set_column`].
+    SetColumn {
+        /// The column.
+        column: usize,
+        /// Its alignment and width now.
+        to: Column,
+    },
+    /// [`Editor::set_header_rows`]: how many of the first rows are headers.
+    SetHeaderRows(usize),
+    /// [`Editor::fill_cell`].
+    FillCell {
+        /// The row.
+        row: usize,
+        /// The column.
+        column: usize,
+        /// The colour; `None` for none.
+        color: Option<Color>,
+    },
+    /// [`Editor::add_step`].
+    AddStep(Step),
+    /// [`Editor::remove_step`]: by its rank among the element's steps.
+    RemoveStep(usize),
+    /// [`Editor::move_step`].
+    MoveStep {
+        /// The rank of the step.
+        from: usize,
+        /// The rank it takes.
+        to: usize,
+    },
+    /// [`Editor::change_step`].
+    ChangeStep {
+        /// The rank of the step.
+        index: usize,
+        /// What takes its place.
+        step: Step,
+    },
+    /// [`Editor::add_slide`].
+    AddSlide {
+        /// The layout or theme it uses, by name; `None` for none.
+        layout: Option<String>,
+    },
+    /// [`Editor::move_slides`].
+    MoveSlides {
+        /// The rank the first of them takes.
+        to: usize,
+    },
+    /// [`Editor::use_layout`]: a layout, a theme, or none, by name.
+    UseLayout(Option<String>),
+    /// [`Editor::change_slides`].
+    ChangeSlides(SlideChange),
+    /// [`Editor::set_notes`].
+    SetNotes(Text),
+    /// [`Editor::add_layout`].
+    AddLayout {
+        /// Its name.
+        name: String,
+        /// The placeholders it starts with.
+        preset: Preset,
+        /// The theme it belongs to; `None` for none.
+        theme: Option<String>,
+    },
+    /// [`Editor::remove_layout`], by name.
+    RemoveLayout(String),
+    /// [`Editor::rename_layout`].
+    RenameLayout {
+        /// The name it has.
+        old: String,
+        /// The name it takes.
+        new: String,
+    },
+    /// [`Editor::change_layout`].
+    ChangeLayout {
+        /// Its name.
+        name: String,
+        /// What takes its place, boxed as [`Command::ChangeElement`]'s content is.
+        layout: Box<Layout>,
+    },
+    /// [`Editor::add_theme`], by name.
+    AddTheme(String),
+    /// [`Editor::remove_theme`], by name.
+    RemoveTheme(String),
+    /// [`Editor::rename_theme`].
+    RenameTheme {
+        /// The name it has.
+        old: String,
+        /// The name it takes.
+        new: String,
+    },
+    /// [`Editor::change_theme`].
+    ChangeTheme {
+        /// Its name.
+        name: String,
+        /// What takes its place.
+        theme: Box<Theme>,
+    },
+    /// [`Editor::set_settings`].
+    SetSettings(Settings),
+    /// [`Editor::set_metadata`].
+    SetMetadata(Box<Metadata>),
+}
+
+impl Command {
+    /// Whether the command is typing or deleting inside a text: commands a person makes
+    /// many of in a row, which a session undoes together.
+    pub fn is_typing(&self, selection: &Selection) -> bool {
+        let in_text = matches!(selection, Selection::Text { .. });
+        in_text && matches!(self, Command::Insert(_) | Command::Delete)
+    }
+}
+
+impl Editor<'_> {
+    /// Runs a command given as data on a selection: calls the method it names.
+    ///
+    /// ```
+    /// use decker_slides::edit::{Alignment, Command, Editor, Selection, Stamp};
+    /// use decker_slides::{Container, ElementAttrs, ElementKind, Formula, Presentation, Rect, SlideAttrs};
+    ///
+    /// let mut presentation = Presentation::new();
+    /// let slide = presentation.push_slide(SlideAttrs::default());
+    /// let attrs = ElementAttrs { rect: Rect::new(100.0, 100.0, 60.0, 20.0), ..ElementAttrs::default() };
+    /// let kind = ElementKind::Formula(Formula::default());
+    /// let formula = presentation.push_element(&Container::Slide(slide), attrs, kind).unwrap();
+    ///
+    /// let selection = Selection::elements(Container::Slide(slide), vec![formula]);
+    /// let change = Editor::new(&mut presentation, Stamp::default()).run(Command::Align(Alignment::Left), &selection)?;
+    /// assert_eq!(presentation.element(formula).unwrap().attrs.rect.x, 0.0);
+    /// assert_eq!(change.selection, selection);
+    /// # Ok::<(), decker_slides::edit::EditError>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// The error of the method: see each. Nothing is changed then.
+    pub fn run(&mut self, command: Command, selection: &Selection) -> Result<Change, EditError> {
+        match command {
+            Command::Place(rects) => self.place(selection, &rects),
+            Command::Rotate(degrees) => self.rotate(selection, degrees),
+            Command::Nudge(by) => self.nudge(selection, by),
+            Command::Align(alignment) => self.align(selection, alignment),
+            Command::Distribute(axis) => self.distribute(selection, axis),
+            Command::Mirror(axis) => self.mirror(selection, axis),
+            Command::Reorder(order) => self.reorder(selection, order),
+            Command::Group => self.group(selection),
+            Command::Ungroup => self.ungroup(selection),
+            Command::InsertElement { what, rect } => self.insert_element(selection, what, rect),
+            // `*kind` takes the content out of its box.
+            Command::ChangeElement(kind) => self.change_element(selection, *kind),
+            Command::ChangeAttrs(attrs) => self.change_attrs(selection, attrs),
+            Command::Delete => self.remove(selection, "Delete"),
+            Command::Cut => self.remove(selection, "Cut"),
+            Command::Duplicate => match selection {
+                Selection::Slides(_) => self.duplicate_slides(selection),
+                _ => self.duplicate_elements(selection),
+            },
+            Command::Paste(clipboard) => self.paste(selection, clipboard),
+            other => self.run_text(other, selection),
+        }
+    }
+
+    /// The commands on text and tables, the second part of [`Editor::run`]. (Split in
+    /// parts so that no function is long.)
+    fn run_text(&mut self, command: Command, selection: &Selection) -> Result<Change, EditError> {
+        match command {
+            Command::Insert(text) => self.insert(selection, text),
+            Command::Split => self.split(selection),
+            Command::JoinBackward => self.join_backward(selection),
+            Command::JoinForward => self.join_forward(selection),
+            Command::Restyle(change) => self.restyle(selection, &change),
+            Command::FormatParagraphs(change) => self.format_paragraphs(selection, &change),
+            Command::Indent { deeper } => self.indent(selection, deeper),
+            Command::InsertRow { at } => self.insert_row(selection, at),
+            Command::InsertColumn { at } => self.insert_column(selection, at),
+            Command::RemoveRow { row } => self.remove_row(selection, row),
+            Command::RemoveColumn { column } => self.remove_column(selection, column),
+            Command::MergeCells(merge) => self.merge_cells(selection, merge),
+            Command::UnmergeCells { row, column } => self.unmerge_cells(selection, row, column),
+            Command::SetColumn { column, to } => self.set_column(selection, column, to),
+            Command::SetHeaderRows(rows) => self.set_header_rows(selection, rows),
+            Command::FillCell { row, column, color } => self.fill_cell(selection, row, column, color),
+            other => self.run_slides(other, selection),
+        }
+    }
+
+    /// The commands on builds, slides and the design, the last part of [`Editor::run`].
+    fn run_slides(&mut self, command: Command, selection: &Selection) -> Result<Change, EditError> {
+        match command {
+            Command::AddStep(step) => self.add_step(selection, &step),
+            Command::RemoveStep(index) => self.remove_step(selection, index),
+            Command::MoveStep { from, to } => self.move_step(selection, from, to),
+            Command::ChangeStep { index, step } => self.change_step(selection, index, step),
+            Command::AddSlide { layout } => self.add_slide(selection, layout.as_deref()),
+            Command::MoveSlides { to } => self.move_slides(selection, to),
+            Command::UseLayout(name) => self.use_layout(selection, name.as_deref()),
+            Command::ChangeSlides(change) => self.change_slides(selection, &change),
+            Command::SetNotes(notes) => self.set_notes(selection, notes),
+            Command::AddLayout { name, preset, theme } => self.add_layout(selection, &name, preset, theme.as_deref()),
+            Command::RemoveLayout(name) => self.remove_layout(selection, &name),
+            Command::RenameLayout { old, new } => self.rename_layout(selection, &old, &new),
+            Command::ChangeLayout { name, layout } => self.change_layout(selection, &name, *layout),
+            Command::AddTheme(name) => self.add_theme(selection, &name),
+            Command::RemoveTheme(name) => self.remove_theme(selection, &name),
+            Command::RenameTheme { old, new } => self.rename_theme(selection, &old, &new),
+            Command::ChangeTheme { name, theme } => self.change_theme(selection, &name, *theme),
+            Command::SetSettings(settings) => self.set_settings(selection, settings),
+            Command::SetMetadata(meta) => self.set_metadata(selection, *meta),
+            // The commands of the parts before. Each part hands on only what it does not
+            // handle, so this arm is never reached; it answers rather than stopping.
+            _ => Err(EditError::Unfit("a command the editor knows")),
+        }
+    }
+}

@@ -7,6 +7,8 @@
 
 use decker_doc::Metadata;
 use decker_text::{Text, TextError};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::element::{Element, ElementAttrs, ElementId, ElementKind, Part};
 use crate::presentation::{Container, Presentation, Settings};
@@ -14,7 +16,11 @@ use crate::slide::{Slide, SlideAttrs, SlideId};
 use crate::theme::{Layout, Theme};
 
 /// One change to a presentation.
-#[derive(Debug, Clone, PartialEq)]
+///
+/// Operations travel to a window (and back) as JSON, so that a window can follow what
+/// changed: `{"type": "RemoveSlide", "value": {"slide": 3}}`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", content = "value")]
 pub enum Operation {
     /// Adds a slide at a rank. The slide and its elements come with their ids, which
     /// nothing in the presentation may have: use [`Presentation::new_slide`] and
@@ -289,7 +295,7 @@ impl Presentation {
 }
 
 /// What a person does in one go: a few operations with a name, undone together.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct Transaction {
     /// What the action is called in the Edit menu: "Align left", "Group".
     pub name: String,

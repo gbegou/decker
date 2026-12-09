@@ -1,0 +1,438 @@
+//! Tests of the editor's commands: each does what it says on the selection it is given,
+//! gives the selection after, and the transaction it gives back undoes it exactly.
+#![allow(missing_docs, clippy::missing_docs_in_private_items)]
+
+use decker_doc::{Align, Merge, Table};
+use decker_slides::edit::{
+    Change, Clipboard, Command, EditError, Editor, NewElement, ParagraphChange, Position, Selection, SlideChange, Stamp,
+};
+use decker_slides::{
+    Container, ElementAttrs, ElementId, ElementKind, Formula, Group, Layout, Paragraph, Part, Point, Presentation,
+    Preset, Rect, ShapeKind, Size, SlideAttrs, SlideId, Step, TableBox, TextBody, TextBox, Theme,
+};
+use decker_text::{Color, StyleChange, Text};
+
+/// The ids of the sample.
+struct Ids {
+    /// The two slides.
+    slides: [SlideId; 2],
+    /// A text box of two paragraphs, the second bulleted, on the first slide.
+    text: ElementId,
+    /// A table of two rows and two columns, on the first slide.
+    table: ElementId,
+    /// A group of two formulas, on the first slide.
+    group: ElementId,
+    /// The formulas inside the group.
+    formulas: [ElementId; 2],
+}
+
+/// A presentation with a theme, a layout and two slides.
+fn sample() -> (Presentation, Ids) {
+    let mut presentation = Presentation::new();
+    presentation.push_theme(Theme::standard("Ocean", Size::default()));
+    let content = Layout { theme: Some("Ocean".into()), ..Layout::preset("Content", Preset::Content, Size::default()) };
+    presentation.push_layout(content);
+    let first = presentation.push_slide(SlideAttrs { layout: Some("Content".into()), ..SlideAttrs::default() });
+    let second = presentation.push_slide(SlideAttrs::default());
+    let on = Container::Slide(first);
+    let attrs = |x: f64| ElementAttrs { rect: Rect::new(x, x, 200.0, 100.0), ..ElementAttrs::default() };
+    let paragraphs = vec![Paragraph::plain("Deep water"), Paragraph { bullet: Some(0), ..Paragraph::plain("Tides") }];
+    let body = TextBody { paragraphs, ..TextBody::default() };
+    let text = presentation.push_element(&on, attrs(0.0), ElementKind::Text(TextBox { body, ..TextBox::default() }));
+    let table = ElementKind::Table(TableBox { table: Table::new(2, 2), ..TableBox::default() });
+    let table = presentation.push_element(&on, attrs(300.0), table);
+    let formula = |presentation: &mut Presentation, x: f64| {
+        let attrs = ElementAttrs { rect: Rect::new(x, 0.0, 0.5, 1.0), ..ElementAttrs::default() };
+        presentation.new_element(attrs, ElementKind::Formula(Formula::default()))
+    };
+    let (a, b) = (formula(&mut presentation, 0.0), formula(&mut presentation, 0.5));
+    let formulas = [a.id, b.id];
+    let group = presentation.push_element(&on, attrs(100.0), ElementKind::Group(Group { elements: vec![a, b] }));
+    let ids = Ids {
+        slides: [first, second],
+        text: text.expect("the slide exists"),
+        table: table.expect("the slide exists"),
+        group: group.expect("the slide exists"),
+        formulas,
+    };
+    (presentation, ids)
+}
+
+/// Runs a command on a copy of a presentation, checks that its undo gives the
+/// presentation back and that what it did, done again, gives the same; gives the
+/// presentation after and the change.
+fn run(presentation: &Presentation, command: Command, selection: &Selection) -> (Presentation, Change) {
+    let mut after = presentation.clone();
+    let change = Editor::new(&mut after, Stamp::default()).run(command, selection).expect("the command applies");
+    let mut undone = after.clone();
+    let redo = undone.apply_all(change.undo.clone()).expect("its undo applies");
+    assert_eq!(&undone, presentation, "undoing gives the presentation back");
+    let mut redone = undone.clone();
+    redone.apply_all(redo).expect("its redo applies");
+    assert_eq!(redone, after, "redoing gives the presentation after");
+    let mut again = presentation.clone();
+    again.apply_all(change.done.clone()).expect("what was done applies again");
+    assert_eq!(again, after, "what was done gives the presentation after");
+    (after, change)
+}
+
+/// Runs a command that must fail, and checks that nothing changed.
+fn refused(presentation: &Presentation, command: Command, selection: &Selection) -> EditError {
+    let mut copy = presentation.clone();
+    let error = Editor::new(&mut copy, Stamp::default()).run(command, selection).expect_err("the command is refused");
+    assert_eq!(&copy, presentation, "a command refused changes nothing");
+    error
+}
+
+/// The plain text of the paragraphs of an element, one per line.
+fn plain(presentation: &Presentation, id: ElementId) -> String {
+    let mut lines = Vec::new();
+    let mut index = 0;
+    while let Some(text) = presentation.element(id).expect("the element exists").kind.text(&Part::Paragraph(index)) {
+        lines.push(text.to_plain());
+        index += 1;
+    }
+    lines.join("|")
+}
+
+/// The paragraphs of a text box.
+fn paragraphs(presentation: &Presentation, id: ElementId) -> Vec<Paragraph> {
+    match &presentation.element(id).expect("the element exists").kind {
+        ElementKind::Text(text_box) => text_box.body.paragraphs.clone(),
+        _ => panic!("a text box"),
+    }
+}
+
+/// A caret in a paragraph.
+fn caret(element: ElementId, paragraph: usize, offset: usize) -> Selection {
+    Selection::caret(Position::paragraph(element, paragraph, offset))
+}
+
+/// A stretch from one place to another of paragraphs.
+fn stretch(element: ElementId, from: (usize, usize), to: (usize, usize)) -> Selection {
+    Selection::Text { from: Position::paragraph(element, from.0, from.1), to: Position::paragraph(element, to.0, to.1) }
+}
+
+#[test]
+fn elements_are_inserted_where_they_suit_and_selected() {
+    let (presentation, ids) = sample();
+    let shown = Selection::on(Container::Slide(ids.slides[0]));
+    let (after, change) = run(&presentation, Command::InsertElement { what: NewElement::Text, rect: None }, &shown);
+    let Selection::Text { from, .. } = &change.selection else { panic!("a new text box gets the caret") };
+    assert_eq!(after.element(from.element).unwrap().attrs.rect, Rect::new(96.0, 216.0, 768.0, 81.0));
+    let table = NewElement::Table { rows: 3, columns: 2 };
+    let (after, change) = run(&presentation, Command::InsertElement { what: table, rect: None }, &shown);
+    let Selection::Elements { elements, .. } = &change.selection else { panic!("the table is selected") };
+    let ElementKind::Table(table) = &after.element(elements[0]).unwrap().kind else { panic!("a table") };
+    assert_eq!((table.table.rows.len(), table.table.header_rows), (3, 1));
+    assert_eq!(table.table.rows[0][1].to_plain(), "Column 2");
+    let line = Command::InsertElement { what: NewElement::Shape(ShapeKind::Line), rect: None };
+    let (after, change) = run(&presentation, line, &shown);
+    let id = change.selection.element_ids()[0];
+    assert_eq!(after.element(id).unwrap().attrs.rect.height, 0.0, "a line is flat");
+    let placed = Rect::new(1.0, 2.0, 3.0, 4.0);
+    let formula = Command::InsertElement { what: NewElement::Formula { source: "x".into() }, rect: Some(placed) };
+    // Inside a group, a new element still goes on the slide.
+    let in_group = Selection::elements(Container::Group(ids.group), vec![ids.formulas[0]]);
+    let (after, change) = run(&presentation, formula, &in_group);
+    let id = change.selection.element_ids()[0];
+    assert_eq!(after.locate(id).map(|(container, _)| container), Some(Container::Slide(ids.slides[0])));
+    assert_eq!(after.element(id).unwrap().attrs.rect, placed);
+    let nothing = Command::InsertElement { what: NewElement::Outline, rect: None };
+    assert!(matches!(refused(&presentation, nothing, &Selection::Nothing), EditError::Unfit(_)));
+}
+
+#[test]
+fn typing_goes_at_the_caret_and_over_a_selection() {
+    let (presentation, ids) = sample();
+    let (after, change) = run(&presentation, Command::Insert(Text::plain(" cold")), &caret(ids.text, 0, 4));
+    assert_eq!(plain(&after, ids.text), "Deep cold water|Tides");
+    assert_eq!(change.selection, caret(ids.text, 0, 9));
+    let (after, change) = run(&after, Command::Insert(Text::plain("Low")), &stretch(ids.text, (0, 0), (1, 0)));
+    assert_eq!(plain(&after, ids.text), "LowTides", "the paragraphs selected across are joined");
+    assert_eq!(change.selection, caret(ids.text, 0, 3));
+    let cell = Position { element: ids.table, part: Part::Cell { row: 1, column: 0 }, offset: 0 };
+    let (after, _) = run(&presentation, Command::Insert(Text::plain("4 m")), &Selection::caret(cell.clone()));
+    assert_eq!(after.element(ids.table).unwrap().kind.text(&cell.part).unwrap().to_plain(), "4 m");
+    // A text box with no paragraph gets one.
+    let empty =
+        Command::InsertElement { what: NewElement::Kind(Box::new(ElementKind::Text(TextBox::default()))), rect: None };
+    let (after, change) = run(&presentation, empty, &Selection::on(Container::Slide(ids.slides[1])));
+    let id = change.selection.element_ids()[0];
+    let (after, _) = run(&after, Command::Insert(Text::plain("New")), &caret(id, 0, 0));
+    assert_eq!(plain(&after, id), "New");
+}
+
+#[test]
+fn enter_splits_a_paragraph_and_backspace_joins_it_again() {
+    let (presentation, ids) = sample();
+    let (after, change) = run(&presentation, Command::Split, &caret(ids.text, 1, 2));
+    assert_eq!(plain(&after, ids.text), "Deep water|Ti|des");
+    assert_eq!(paragraphs(&after, ids.text)[2].bullet, Some(0), "the new paragraph keeps the bullet");
+    assert_eq!(change.selection, caret(ids.text, 2, 0));
+    // Backspace at the start of a bulleted paragraph takes its bullet away first, then joins.
+    let (after, change) = run(&after, Command::JoinBackward, &change.selection);
+    assert_eq!((paragraphs(&after, ids.text)[2].bullet, change.selection.clone()), (None, caret(ids.text, 2, 0)));
+    let (after, change) = run(&after, Command::JoinBackward, &change.selection);
+    assert_eq!(plain(&after, ids.text), "Deep water|Tides");
+    assert_eq!(change.selection, caret(ids.text, 1, 2));
+    let (after, _) = run(&presentation, Command::JoinForward, &caret(ids.text, 0, 10));
+    assert_eq!(plain(&after, ids.text), "Deep waterTides");
+    assert_eq!(
+        refused(&presentation, Command::JoinForward, &caret(ids.text, 1, 5)),
+        EditError::NothingToJoin(ids.text)
+    );
+    // Enter in an empty bulleted paragraph leaves the list.
+    let (emptied, _) = run(&presentation, Command::Delete, &stretch(ids.text, (1, 0), (1, 5)));
+    let (after, change) = run(&emptied, Command::Split, &caret(ids.text, 1, 0));
+    assert_eq!((paragraphs(&after, ids.text).len(), paragraphs(&after, ids.text)[1].bullet), (2, None));
+    assert_eq!(change.selection, caret(ids.text, 1, 0));
+    let cell = Selection::caret(Position { element: ids.table, part: Part::Caption, offset: 0 });
+    assert_eq!(refused(&presentation, Command::Split, &cell), EditError::NotParagraph(Part::Caption));
+}
+
+#[test]
+fn deleting_across_paragraphs_joins_them_and_a_caret_deletes_nothing() {
+    let (presentation, ids) = sample();
+    let (after, change) = run(&presentation, Command::Delete, &stretch(ids.text, (1, 2), (0, 5)));
+    assert_eq!(plain(&after, ids.text), "Deep des");
+    assert_eq!(change.selection, caret(ids.text, 0, 5));
+    let (after, change) = run(&presentation, Command::Delete, &caret(ids.text, 0, 3));
+    assert_eq!((after, change.done.operations.len()), (presentation, 0));
+}
+
+#[test]
+fn styles_reach_the_text_selected_or_whole_elements() {
+    let (presentation, ids) = sample();
+    let bold = Command::Restyle(StyleChange::Bold(true));
+    let (after, _) = run(&presentation, bold.clone(), &stretch(ids.text, (0, 5), (1, 2)));
+    let texts = paragraphs(&after, ids.text);
+    assert!(!texts[0].text.style_at(5).bold && texts[0].text.style_at(6).bold && texts[1].text.style_at(1).bold);
+    assert!(!texts[1].text.style_at(3).bold);
+    let chosen = Selection::elements(Container::Slide(ids.slides[0]), vec![ids.text]);
+    let (after, _) = run(&presentation, bold, &chosen);
+    assert!(paragraphs(&after, ids.text).iter().all(|paragraph| paragraph.text.style_at(1).bold));
+    let centre = Command::FormatParagraphs(ParagraphChange::Align(Align::Center));
+    let (after, _) = run(&presentation, centre.clone(), &caret(ids.text, 1, 0));
+    let aligns: Vec<Align> = paragraphs(&after, ids.text).iter().map(|paragraph| paragraph.align).collect();
+    assert_eq!(aligns, [Align::Left, Align::Center]);
+    let (after, _) = run(&presentation, centre, &chosen);
+    assert!(paragraphs(&after, ids.text).iter().all(|paragraph| paragraph.align == Align::Center));
+    let (after, _) = run(&presentation, Command::Indent { deeper: true }, &chosen);
+    let bullets: Vec<Option<u8>> = paragraphs(&after, ids.text).iter().map(|paragraph| paragraph.bullet).collect();
+    assert_eq!(bullets, [None, Some(1)], "a paragraph without a bullet stays without");
+}
+
+#[test]
+fn elements_are_nudged_turned_duplicated_and_deleted() {
+    let (presentation, ids) = sample();
+    let slide = Container::Slide(ids.slides[0]);
+    let both = Selection::elements(slide.clone(), vec![ids.text, ids.group]);
+    let (after, _) = run(&presentation, Command::Nudge(Point { x: 10.0, y: -1.0 }), &both);
+    assert_eq!(after.element(ids.group).unwrap().attrs.rect, Rect::new(110.0, 99.0, 200.0, 100.0));
+    // Inside a group, a nudge in points is a fraction of the group.
+    let inner = Selection::elements(Container::Group(ids.group), vec![ids.formulas[1]]);
+    let (after, _) = run(&presentation, Command::Nudge(Point { x: 20.0, y: 0.0 }), &inner);
+    assert_eq!(after.element(ids.formulas[1]).unwrap().attrs.rect.x, 0.6);
+    let (after, _) = run(&presentation, Command::Rotate(45.0), &both);
+    assert_eq!(after.element(ids.text).unwrap().attrs.rotation, 45.0);
+    let (after, change) = run(&presentation, Command::Duplicate, &both);
+    let copies = change.selection.element_ids();
+    assert_eq!(copies.len(), 2);
+    assert_eq!(after.element(copies[0]).unwrap().attrs.rect, Rect::new(20.0, 20.0, 200.0, 100.0));
+    let ElementKind::Group(copy) = &after.element(copies[1]).unwrap().kind else { panic!("a group") };
+    assert!(copy.elements.iter().all(|inner| !ids.formulas.contains(&inner.id)), "what a copy holds has new ids");
+    // A group and an element inside it, deleted together, go once.
+    let with_inner = Selection::elements(slide.clone(), vec![ids.formulas[0], ids.group]);
+    let (after, change) = run(&presentation, Command::Delete, &with_inner);
+    assert_eq!((after.element(ids.formulas[0]), change.selection), (None, Selection::on(slide)));
+}
+
+#[test]
+fn groups_are_made_from_the_selection_and_taken_apart() {
+    let (presentation, ids) = sample();
+    let slide = Container::Slide(ids.slides[0]);
+    let (after, change) =
+        run(&presentation, Command::Group, &Selection::elements(slide.clone(), vec![ids.text, ids.table]));
+    let group = change.selection.element_ids()[0];
+    assert_eq!(after.elements(&Container::Group(group)).unwrap().len(), 2);
+    let both_groups = Selection::elements(slide, vec![ids.group, group]);
+    let (apart, change) = run(&after, Command::Ungroup, &both_groups);
+    let mut freed = change.selection.element_ids();
+    freed.sort_unstable();
+    let mut expected = vec![ids.text, ids.table, ids.formulas[0], ids.formulas[1]];
+    expected.sort_unstable();
+    assert_eq!(freed, expected);
+    assert_eq!(apart.slides()[0].elements.len(), 4);
+}
+
+#[test]
+fn elements_slides_and_text_are_copied_and_pasted() {
+    let (presentation, ids) = sample();
+    let slide = Container::Slide(ids.slides[0]);
+    let chosen = Selection::elements(Container::Group(ids.group), vec![ids.formulas[1]]);
+    let clipboard = Clipboard::copy(&presentation, &chosen).unwrap();
+    let Clipboard::Elements(copied) = &clipboard else { panic!("elements") };
+    assert_eq!(copied[0].attrs.rect, Rect::new(200.0, 100.0, 100.0, 100.0), "carried out of the group");
+    // Pasted on another slide, an element keeps its place; pasted where it is, it moves on.
+    let (after, change) =
+        run(&presentation, Command::Paste(clipboard.clone()), &Selection::Slides(vec![ids.slides[1]]));
+    let pasted = change.selection.element_ids()[0];
+    assert_eq!(after.element(pasted).unwrap().attrs.rect, Rect::new(200.0, 100.0, 100.0, 100.0));
+    let (after, change) = run(&after, Command::Paste(clipboard), &change.selection);
+    assert_eq!(after.element(change.selection.element_ids()[0]).unwrap().attrs.rect.x, 220.0);
+
+    let slides = Clipboard::copy(&presentation, &Selection::Slides(vec![ids.slides[0]])).unwrap();
+    let (after, change) = run(&presentation, Command::Paste(slides), &Selection::Slides(vec![ids.slides[1]]));
+    let Selection::Slides(new) = &change.selection else { panic!("the slides pasted are selected") };
+    assert_eq!((after.slide_index(new[0]), after.slides()[2].elements.len()), (Some(2), 3));
+
+    let text = Clipboard::copy(&presentation, &stretch(ids.text, (0, 5), (1, 3))).unwrap();
+    assert_eq!(text.to_plain(), "water\nTid");
+    let (after, change) = run(&presentation, Command::Paste(text.clone()), &caret(ids.text, 1, 5));
+    assert_eq!(plain(&after, ids.text), "Deep water|Tideswater|Tid");
+    assert_eq!(change.selection, caret(ids.text, 2, 3));
+    let cell = Selection::caret(Position { element: ids.table, part: Part::Cell { row: 0, column: 0 }, offset: 0 });
+    let (after, _) = run(&presentation, Command::Paste(text.clone()), &cell);
+    let cell_text = after.element(ids.table).unwrap().kind.text(&Part::Cell { row: 0, column: 0 }).unwrap();
+    assert_eq!(cell_text.to_plain(), "water\nTid", "one text, with a line break");
+    let (after, change) = run(&presentation, Command::Paste(text), &Selection::on(slide));
+    assert_eq!(plain(&after, change.selection.element_ids()[0]), "water|Tid", "a new text box");
+
+    let mut cut = presentation.clone();
+    let (clipboard, _) = Editor::new(&mut cut, Stamp::default()).cut(&stretch(ids.text, (0, 0), (0, 5))).unwrap();
+    assert_eq!((clipboard.to_plain(), plain(&cut, ids.text)), ("Deep ".into(), "water|Tides".into()));
+    assert_eq!(
+        refused(&presentation, Command::Paste(Clipboard::Elements(Vec::new())), &cell),
+        EditError::EmptyClipboard
+    );
+}
+
+#[test]
+fn tables_gain_and_lose_rows_and_their_colours_follow() {
+    let (presentation, ids) = sample();
+    let red = Color { red: 255, green: 0, blue: 0 };
+    let in_cell = Selection::caret(Position { element: ids.table, part: Part::Cell { row: 1, column: 1 }, offset: 0 });
+    let (after, change) = run(&presentation, Command::FillCell { row: 1, column: 1, color: Some(red) }, &in_cell);
+    assert_eq!(change.selection, Selection::elements(Container::Slide(ids.slides[0]), vec![ids.table]));
+    let (after, _) = run(&after, Command::InsertRow { at: 0 }, &change.selection);
+    let ElementKind::Table(table) = &after.element(ids.table).unwrap().kind else { panic!("a table") };
+    assert_eq!((table.table.rows.len(), table.fill(2, 1)), (3, Some(red)));
+    assert_eq!(after.element(ids.table).unwrap().attrs.rect.height, 150.0, "rows keep their height");
+    let (after, _) = run(&after, Command::RemoveColumn { column: 1 }, &change.selection);
+    let ElementKind::Table(table) = &after.element(ids.table).unwrap().kind else { panic!("a table") };
+    assert_eq!((table.table.columns.len(), table.fills.len()), (1, 0));
+    assert_eq!(
+        refused(&after, Command::RemoveColumn { column: 0 }, &change.selection),
+        EditError::OutOfTable(ids.table)
+    );
+    let merge = Command::MergeCells(Merge { row: 0, column: 0, rows: 1, columns: 2 });
+    let (merged, _) = run(&presentation, merge, &in_cell);
+    let (_, _) = run(&merged, Command::UnmergeCells { row: 0, column: 1 }, &in_cell);
+    let (after, _) = run(&presentation, Command::SetHeaderRows(1), &in_cell);
+    let ElementKind::Table(table) = &after.element(ids.table).unwrap().kind else { panic!("a table") };
+    assert_eq!(table.table.header_rows, 1);
+    let text = Selection::elements(Container::Slide(ids.slides[0]), vec![ids.text]);
+    assert_eq!(refused(&presentation, Command::InsertRow { at: 0 }, &text), EditError::NotATable(ids.text));
+}
+
+#[test]
+fn builds_are_added_in_the_order_of_their_clicks_moved_and_removed() {
+    let (presentation, ids) = sample();
+    let chosen = Selection::elements(Container::Slide(ids.slides[0]), vec![ids.text]);
+    let (after, _) = run(&presentation, Command::AddStep(Step::appear(2)), &chosen);
+    let (after, _) = run(&after, Command::AddStep(Step::disappear(3)), &chosen);
+    let (after, _) = run(&after, Command::AddStep(Step::appear(1)), &chosen);
+    let clicks = |presentation: &Presentation| -> Vec<u32> {
+        presentation.element(ids.text).unwrap().attrs.steps.iter().map(|step| step.at).collect()
+    };
+    assert_eq!(clicks(&after), [1, 2, 3]);
+    let (moved, _) = run(&after, Command::MoveStep { from: 0, to: 2 }, &chosen);
+    assert_eq!(clicks(&moved), [2, 3, 1]);
+    let (changed, _) = run(&after, Command::ChangeStep { index: 1, step: Step::appear(5) }, &chosen);
+    assert_eq!(clicks(&changed), [1, 5, 3]);
+    let (removed, _) = run(&after, Command::RemoveStep(0), &chosen);
+    assert_eq!(clicks(&removed), [2, 3]);
+    let error = refused(&after, Command::RemoveStep(3), &chosen);
+    assert_eq!(error, EditError::NoStep { element: ids.text, index: 3 });
+}
+
+#[test]
+fn slides_are_added_after_the_selection_moved_and_removed_but_not_the_last() {
+    let (presentation, ids) = sample();
+    let first = Selection::Slides(vec![ids.slides[0]]);
+    let (after, change) = run(&presentation, Command::AddSlide { layout: Some("Content".into()) }, &first);
+    let Selection::Slides(new) = &change.selection else { panic!("the new slide is selected") };
+    assert_eq!((after.slide_index(new[0]), after.slide(new[0]).unwrap().elements.len()), (Some(1), 2));
+    let order = |presentation: &Presentation| -> Vec<SlideId> { presentation.slides().iter().map(|s| s.id).collect() };
+    let (moved, _) = run(&after, Command::MoveSlides { to: 9 }, &Selection::Slides(vec![ids.slides[0], new[0]]));
+    assert_eq!(order(&moved), [ids.slides[1], ids.slides[0], new[0]]);
+    let (copied, change) = run(&presentation, Command::Duplicate, &Selection::Slides(ids.slides.to_vec()));
+    let Selection::Slides(copies) = &change.selection else { panic!("the copies are selected") };
+    assert_eq!(order(&copied), [ids.slides[0], copies[0], ids.slides[1], copies[1]]);
+    let (removed, change) = run(&presentation, Command::Delete, &first);
+    assert_eq!((order(&removed), change.selection), (vec![ids.slides[1]], Selection::Slides(vec![ids.slides[1]])));
+    assert_eq!(refused(&presentation, Command::Delete, &Selection::Slides(ids.slides.to_vec())), EditError::LastSlide);
+}
+
+#[test]
+fn slides_change_their_attributes_layout_and_notes() {
+    let (presentation, ids) = sample();
+    // An element chosen on a slide makes the slide the one changed.
+    let on_slide = Selection::elements(Container::Slide(ids.slides[0]), vec![ids.text]);
+    let (after, _) = run(&presentation, Command::ChangeSlides(SlideChange::Hidden(true)), &on_slide);
+    assert!(after.slides()[0].attrs.hidden && !after.slides()[1].attrs.hidden);
+    let blue = Some(Color { red: 0, green: 0, blue: 255 });
+    let both = Selection::Slides(ids.slides.to_vec());
+    let (after, _) = run(&presentation, Command::ChangeSlides(SlideChange::Background(blue)), &both);
+    assert!(after.slides().iter().all(|slide| slide.attrs.background == blue));
+    let (after, _) = run(&presentation, Command::UseLayout(Some("Ocean".into())), &both);
+    assert!(after.slides().iter().all(|slide| slide.attrs.layout.as_deref() == Some("Ocean")));
+    let (after, _) = run(&presentation, Command::SetNotes(Text::plain("Speak slowly")), &on_slide);
+    assert_eq!(after.slides()[0].notes.to_plain(), "Speak slowly");
+}
+
+#[test]
+fn layouts_and_themes_are_renamed_and_removed_and_what_names_them_follows() {
+    let (presentation, ids) = sample();
+    let in_layout = Selection::on(Container::Layout("Content".into()));
+    let rename = Command::RenameLayout { old: "Content".into(), new: "Main".into() };
+    let (after, change) = run(&presentation, rename, &in_layout);
+    assert_eq!(after.slides()[0].attrs.layout.as_deref(), Some("Main"));
+    assert_eq!(change.selection, Selection::on(Container::Layout("Main".into())));
+    let (after, change) = run(&presentation, Command::RemoveLayout("Content".into()), &in_layout);
+    assert_eq!(after.slides()[0].attrs.layout.as_deref(), Some("Ocean"), "its slides use its theme");
+    assert_eq!(change.selection, Selection::Nothing);
+    let (after, _) = run(&presentation, Command::RenameTheme { old: "Ocean".into(), new: "Sea".into() }, &in_layout);
+    assert_eq!(after.layout("Content").unwrap().theme.as_deref(), Some("Sea"));
+    let (after, _) = run(&presentation, Command::RemoveTheme("Ocean".into()), &in_layout);
+    assert_eq!((after.themes().len(), after.layout("Content").unwrap().theme.clone()), (0, None));
+    let add = Command::AddLayout { name: "Two".into(), preset: Preset::TwoContents, theme: Some("Ocean".into()) };
+    let (after, _) = run(&presentation, add, &in_layout);
+    assert_eq!(after.layout("Two").unwrap().placeholders.len(), 3);
+    let (after, _) = run(&presentation, Command::AddTheme("Sand".into()), &in_layout);
+    assert!(after.theme("Sand").is_some());
+    let taken = Command::AddTheme("Content".into());
+    assert_eq!(refused(&presentation, taken, &in_layout), EditError::NameTaken("Content".into()));
+    let _ = ids;
+}
+
+#[test]
+fn commands_selections_and_changes_travel_as_json() {
+    let (presentation, ids) = sample();
+    let command = Command::InsertElement { what: NewElement::Shape(ShapeKind::Arrow), rect: None };
+    let json = serde_json::to_string(&command).unwrap();
+    assert_eq!(json, r#"{"type":"InsertElement","value":{"what":{"type":"Shape","value":"Arrow"},"rect":null}}"#);
+    assert_eq!(serde_json::from_str::<Command>(&json).unwrap(), command);
+    let selection = Selection::on(Container::Slide(ids.slides[0]));
+    let (after, change) = run(&presentation, command, &selection);
+    let back: Change = serde_json::from_str(&serde_json::to_string(&change).unwrap()).unwrap();
+    assert_eq!(back, change);
+    let whole: Presentation = serde_json::from_str(&serde_json::to_string(&after).unwrap()).unwrap();
+    // The slides only: `serde_json` reads some numbers (367.20000000000005, in the
+    // layouts) back one bit off unless its feature `float_roundtrip` is on.
+    assert_eq!(whole.slides(), after.slides());
+    let clipboard = Clipboard::copy(&after, &Selection::Slides(vec![ids.slides[0]])).unwrap();
+    let back: Clipboard = serde_json::from_str(&serde_json::to_string(&clipboard).unwrap()).unwrap();
+    assert_eq!(back, clipboard);
+}

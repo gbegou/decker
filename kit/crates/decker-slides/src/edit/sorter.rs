@@ -1,0 +1,194 @@
+//! Commands on whole slides, as the sorter and the slide's inspector give them: adding,
+//! copying, removing and moving slides, their layout, their attributes, their notes.
+//!
+//! The slides are those chosen in the sorter, or the slide shown (see
+//! [`Selection::slides`]).
+
+use decker_text::{Color, Text};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use super::{add_slide, duplicate_slide, transaction, use_layout, Change, EditError, Editor, Selection};
+use crate::operation::Operation;
+use crate::slide::{SlideAttrs, SlideId, Transition};
+
+/// One change to the attributes of slides: what the slide's inspector sets.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", content = "value")]
+pub enum SlideChange {
+    /// The name of the slide; empty for none.
+    Name(String),
+    /// The section it starts, or none.
+    Section(Option<String>),
+    /// The subsection it starts, or none.
+    Subsection(Option<String>),
+    /// Its background colour; `None` for its layout's.
+    Background(Option<Color>),
+    /// How it comes in.
+    Transition(Transition),
+    /// Whether it is left out when presenting.
+    Hidden(bool),
+}
+
+impl SlideChange {
+    /// Makes the change to the attributes of a slide.
+    fn make(&self, attrs: &mut SlideAttrs) {
+        match self {
+            SlideChange::Name(name) => attrs.name.clone_from(name),
+            SlideChange::Section(section) => attrs.section.clone_from(section),
+            SlideChange::Subsection(subsection) => attrs.subsection.clone_from(subsection),
+            SlideChange::Background(color) => attrs.background = *color,
+            SlideChange::Transition(transition) => attrs.transition = *transition,
+            SlideChange::Hidden(hidden) => attrs.hidden = *hidden,
+        }
+    }
+}
+
+impl Editor<'_> {
+    /// The slides a command acts on, with their ranks, in the order of the presentation.
+    fn chosen_slides(&self, selection: &Selection) -> Result<Vec<(usize, SlideId)>, EditError> {
+        let mut chosen = Vec::new();
+        for id in selection.slides(self.presentation) {
+            let rank = self.presentation.slide_index(id).ok_or(EditError::NoSlide(id))?;
+            if !chosen.contains(&(rank, id)) {
+                chosen.push((rank, id));
+            }
+        }
+        if chosen.is_empty() {
+            return Err(EditError::Unfit("slides to be selected"));
+        }
+        chosen.sort_unstable();
+        Ok(chosen)
+    }
+
+    /// Adds a slide after those selected (at the end when none is), using a layout or a
+    /// theme by name: one empty text box for each of its placeholders. The new slide is
+    /// selected after.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::NoLayout`] when no layout nor theme has the name.
+    pub fn add_slide(&mut self, selection: &Selection, layout: Option<&str>) -> Result<Change, EditError> {
+        let index = match self.chosen_slides(selection) {
+            Ok(chosen) => chosen.last().map_or(0, |(rank, _)| rank + 1),
+            Err(_) => self.presentation.slides().len(),
+        };
+        let (adding, slide) = add_slide(self.presentation, index, layout)?;
+        self.commit(adding, Selection::Slides(vec![slide]))
+    }
+
+    /// Copies the slides selected, each copy after its slide; the copies are selected
+    /// after.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::Unfit`] when no slide is selected.
+    pub fn duplicate_slides(&mut self, selection: &Selection) -> Result<Change, EditError> {
+        let mut operations = Vec::new();
+        let mut copies = Vec::new();
+        // From the last: a copy put after a slide does not move those before it, whose
+        // ranks are worked out now.
+        for (_, id) in self.chosen_slides(selection)?.into_iter().rev() {
+            let (copying, copy) = duplicate_slide(self.presentation, id)?;
+            operations.extend(copying.operations);
+            copies.insert(0, copy);
+        }
+        self.commit(transaction("Duplicate slide", operations), Selection::Slides(copies))
+    }
+
+    /// Removes the slides selected. The slide that takes the place of the first is
+    /// selected after. A presentation keeps one slide at least.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::LastSlide`] when every slide is selected.
+    pub fn delete_slides(&mut self, selection: &Selection) -> Result<Change, EditError> {
+        self.remove_slides(selection, "Delete")
+    }
+
+    /// Removes the slides selected, under a name: "Delete", or "Cut".
+    pub(super) fn remove_slides(&mut self, selection: &Selection, name: &str) -> Result<Change, EditError> {
+        let chosen = self.chosen_slides(selection)?;
+        let is_chosen = |id: &SlideId| chosen.iter().any(|(_, own)| own == id);
+        let left: Vec<SlideId> =
+            self.presentation.slides().iter().map(|slide| slide.id).filter(|id| !is_chosen(id)).collect();
+        if left.is_empty() {
+            return Err(EditError::LastSlide);
+        }
+        let first = chosen.first().map_or(0, |(rank, _)| *rank);
+        let next = left[first.min(left.len() - 1)];
+        let operations = chosen.iter().map(|(_, id)| Operation::RemoveSlide { slide: *id }).collect();
+        self.commit(transaction(name, operations), Selection::Slides(vec![next]))
+    }
+
+    /// Moves the slides selected together to a rank: they keep their order and the first
+    /// of them is at `to` after the move (at the end when `to` is past it). A drag in the
+    /// sorter. The selection stays.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::Unfit`] when no slide is selected.
+    pub fn move_slides(&mut self, selection: &Selection, to: usize) -> Result<Change, EditError> {
+        let chosen: Vec<SlideId> = self.chosen_slides(selection)?.into_iter().map(|(_, id)| id).collect();
+        let all: Vec<SlideId> = self.presentation.slides().iter().map(|slide| slide.id).collect();
+        let mut wanted: Vec<SlideId> = all.iter().copied().filter(|id| !chosen.contains(id)).collect();
+        let to = to.min(wanted.len());
+        // `splice` puts a list in place of a range of another: here, of the empty range
+        // at `to`.
+        wanted.splice(to..to, chosen);
+        // The moves are worked out on a copy of the order, rank by rank from the first.
+        let mut current = all;
+        let mut operations = Vec::new();
+        for (index, id) in wanted.iter().enumerate() {
+            if current[index] != *id {
+                current.retain(|own| own != id);
+                current.insert(index, *id);
+                operations.push(Operation::MoveSlide { slide: *id, to: index });
+            }
+        }
+        self.commit(transaction("Move slides", operations), selection.clone())
+    }
+
+    /// Makes the slides selected use a layout, a theme, or none (see [`use_layout`]).
+    ///
+    /// # Errors
+    ///
+    /// As [`use_layout`], and [`EditError::Unfit`] when no slide is selected.
+    pub fn use_layout(&mut self, selection: &Selection, name: Option<&str>) -> Result<Change, EditError> {
+        let slides: Vec<SlideId> = self.chosen_slides(selection)?.into_iter().map(|(_, id)| id).collect();
+        let changing = use_layout(self.presentation, &slides, name)?;
+        self.commit(changing, selection.clone())
+    }
+
+    /// Changes an attribute of the slides selected: name, section, background,
+    /// transition, hidden.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::Unfit`] when no slide is selected.
+    pub fn change_slides(&mut self, selection: &Selection, change: &SlideChange) -> Result<Change, EditError> {
+        let mut operations = Vec::new();
+        for (_, id) in self.chosen_slides(selection)? {
+            let old = &self.presentation.slide(id).ok_or(EditError::NoSlide(id))?.attrs;
+            let mut attrs = old.clone();
+            change.make(&mut attrs);
+            if &attrs != old {
+                operations.push(Operation::SetSlideAttrs { slide: id, attrs });
+            }
+        }
+        self.commit(transaction("Change slide", operations), selection.clone())
+    }
+
+    /// Gives the slide selected (the first, when several are) new speaker notes.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::Unfit`] when no slide is selected.
+    pub fn set_notes(&mut self, selection: &Selection, notes: Text) -> Result<Change, EditError> {
+        let chosen = self.chosen_slides(selection)?;
+        let Some(&(_, slide)) = chosen.first() else { return Err(EditError::Unfit("a slide to be selected")) };
+        let end = self.presentation.slide(slide).map_or(0, |found| found.notes.len());
+        let operations = vec![Operation::ReplaceNotes { slide, start: 0, end, with: notes }];
+        self.commit(transaction("Notes", operations), selection.clone())
+    }
+}

@@ -229,6 +229,7 @@ fn slide_attrs() -> impl Strategy<Value = SlideAttrs> {
             subsection: None,
             background,
             transition: if fade { Transition { effect: Effect::Fade, duration: 0.5 } } else { Transition::default() },
+            hidden: fade,
         },
     )
 }

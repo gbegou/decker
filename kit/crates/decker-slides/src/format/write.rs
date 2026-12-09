@@ -138,6 +138,7 @@ fn slide(slide: &Slide) -> SlideRecord {
         background: color(attrs.background),
         transition: attrs.transition.effect,
         transition_duration: attrs.transition.duration,
+        hidden: attrs.hidden,
         notes: markdown::write(&slide.notes),
         elements: slide.elements.iter().map(element).collect(),
     }

@@ -49,6 +49,9 @@ pub struct SlideAttrs {
     pub background: Option<Color>,
     /// How it comes in.
     pub transition: Transition,
+    /// Left out when presenting and exporting, kept in the editor: a slide one may need,
+    /// for questions, or no longer wants to show.
+    pub hidden: bool,
 }
 
 /// A slide.

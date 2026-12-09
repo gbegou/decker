@@ -219,6 +219,7 @@ fn every_kind_of_element_comes_back_with_its_attributes() {
         name: "first".into(),
         background: Some(color("#101010")),
         transition,
+        hidden: true,
         ..SlideAttrs::default()
     });
     let step = Step {

@@ -4,7 +4,7 @@
 //! [`crate::Rect::inside`]): grouping puts each element's rectangle into those fractions,
 //! ungrouping takes it back out. Nothing moves on the slide either way.
 
-use super::{transaction, EditError, Selection};
+use super::{transaction, Chosen, EditError};
 use crate::element::{ElementAttrs, ElementId, ElementKind};
 use crate::geometry::Rect;
 use crate::kinds::Group;
@@ -22,7 +22,7 @@ use crate::presentation::{Container, Presentation};
 /// [`EditError::NoElement`] for an unknown id, [`EditError::Apart`] when the elements are
 /// in different places, [`EditError::TooFew`] for fewer than two.
 pub fn group(presentation: &mut Presentation, ids: &[ElementId]) -> Result<(Transaction, ElementId), EditError> {
-    let selection = Selection::of(presentation, ids, 2)?;
+    let selection = Chosen::of(presentation, ids, 2)?;
     let container = selection.container.clone();
     let first = selection.elements.first().map_or(0, |(index, _)| *index);
     let rects: Vec<Rect> = selection.elements.iter().map(|(_, element)| element.attrs.rect).collect();

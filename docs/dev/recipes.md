@@ -98,6 +98,30 @@ and applies them as one step of undo.
 
 How the command reaches a menu and a shortcut is added with stage 5.
 
+## Add an editing command for slides
+
+The same as for a document (above), in `kit/crates/decker-slides/src/edit/`, with one
+difference: a command of slides acts on the **selection** it is given
+(`Editor::run(command, &selection)`): the slides chosen, the elements chosen, or a caret
+or stretch in a text. Its variant of `Command` holds only what the selection cannot say
+(the text typed, the rank of a row, the name of a layout).
+
+1. A method of `Editor` in the file that fits (`elements.rs`, `insert.rs`,
+   `clipboard.rs`, `typing.rs`, `paragraphs.rs`, `tables.rs`, `builds.rs`, `sorter.rs`,
+   `design.rs`), taking `selection: &Selection` first: work out the operations and end
+   with `self.commit(transaction("Name in the Edit menu", operations), selection_after)`.
+   Give the selection after when the command moves it (the new slide, the elements
+   pasted, the caret after the text); else `selection.clone()`. What the command took
+   away is taken out of it by `commit`.
+2. A variant of `EditError` (in `edit/mod.rs`) if it can fail in a new way;
+   `EditError::Unfit("what it needs")` when the selection is not what it acts on.
+3. `edit/command.rs`: a variant of `Command` and its arm in `Editor::run` (or
+   `run_text`, `run_slides`).
+4. `kit/crates/decker-slides/tests/commands.rs`: a test with `run(&presentation, command,
+   &selection)`, which checks the undo and the redo by itself; and the command in a
+   function of `tests/commands_property.rs` so that the property test runs it among
+   random commands on random presentations.
+
 ## Add a check of the document (a diagnostic)
 
 A check reads the document and reports what a careful reader would point out.

@@ -227,6 +227,9 @@ pub(super) struct SlideRecord {
     /// How long that takes, in seconds.
     #[serde(skip_serializing_if = "is_default")]
     pub transition_duration: f64,
+    /// Whether it is left out when presenting.
+    #[serde(skip_serializing_if = "is_default")]
+    pub hidden: bool,
     /// The speaker notes, as Markdown, one sentence per line.
     #[serde(skip_serializing_if = "is_default")]
     pub notes: String,

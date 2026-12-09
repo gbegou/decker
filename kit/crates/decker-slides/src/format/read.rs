@@ -197,6 +197,7 @@ impl Reader<'_> {
             subsection: record.subsection,
             background: color(record.background)?,
             transition: Transition { effect: record.transition, duration: record.transition_duration },
+            hidden: record.hidden,
         };
         // The slide takes its id before its elements: ids are given in the order of the
         // file, as [`Presentation::renumbered`] gives them.

@@ -12,8 +12,14 @@
 //! [`decker_doc::Picture`]. It knows nothing of Typst or of windows.
 //!
 //! Every change is an [`Operation`], and applying one gives back its inverse
-//! ([`Presentation::apply`]). What a person does in one go (align, group, add a slide from
-//! its layout) is a [`Transaction`] built by a function of [`edit`].
+//! ([`Presentation::apply`]). What a person does in one go (type a word, align, group,
+//! paste, add a slide from its layout) is a command of [`edit::Editor`], run on what is
+//! selected ([`edit::Selection`]): it applies a [`Transaction`] and gives back the one
+//! that undoes it. A window sends the commands as data ([`edit::Command`]). This is the
+//! editing layer of documents (`decker_doc::edit`) again, with the same names.
+//!
+//! The model, the operations and the commands turn into JSON and into TypeScript types
+//! (with `serde` and `ts-rs`), so that they can travel to a window.
 //!
 //! A presentation is saved as `presentation.toml` ([`mod@format`]). A drawing inside a
 //! document is a presentation of one slide, saved the same way.
@@ -29,7 +35,7 @@
 //! | `theme.rs` | themes, layouts, placeholders |
 //! | `animation.rs` | builds: how elements change at each click |
 //! | `operation.rs`, `apply.rs` | the operations, and how each is applied |
-//! | `edit/` | commands: align, distribute, order, group, slides from layouts |
+//! | `edit/` | the editor: the selection, the commands and what they change (see [`edit`]) |
 //! | `format/` | the file |
 //!
 //! ```

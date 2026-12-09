@@ -8,7 +8,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::{transaction, EditError, Selection};
+use super::{transaction, Chosen, EditError};
 use crate::element::{Element, ElementId, ElementKind};
 use crate::geometry::{Axis, Rect};
 use crate::operation::{Operation, Transaction};
@@ -46,7 +46,7 @@ pub enum Order {
 
 /// The rectangle the elements of a selection are arranged in: their container's for one
 /// element, the one around them all for several.
-fn bounds(presentation: &Presentation, selection: &Selection) -> Rect {
+fn bounds(presentation: &Presentation, selection: &Chosen) -> Rect {
     let rects: Vec<Rect> = selection.elements.iter().map(|(_, element)| element.attrs.rect).collect();
     match Rect::bounding(&rects) {
         Some(around) if rects.len() > 1 => around,
@@ -87,7 +87,7 @@ pub fn place(presentation: &Presentation, rects: &[(ElementId, Rect)]) -> Result
 /// [`EditError::NoElement`] for an unknown id, [`EditError::Apart`] when the elements are
 /// in different places, [`EditError::TooFew`] for none.
 pub fn align(presentation: &Presentation, ids: &[ElementId], alignment: Alignment) -> Result<Transaction, EditError> {
-    let selection = Selection::of(presentation, ids, 1)?;
+    let selection = Chosen::of(presentation, ids, 1)?;
     let bounds = bounds(presentation, &selection);
     let mut operations = Vec::new();
     for (_, element) in &selection.elements {
@@ -112,7 +112,7 @@ pub fn align(presentation: &Presentation, ids: &[ElementId], alignment: Alignmen
 ///
 /// As [`align`], and [`EditError::TooFew`] for fewer than three elements.
 pub fn distribute(presentation: &Presentation, ids: &[ElementId], axis: Axis) -> Result<Transaction, EditError> {
-    let selection = Selection::of(presentation, ids, 3)?;
+    let selection = Chosen::of(presentation, ids, 3)?;
     let bounds = bounds(presentation, &selection);
     // Along the axis: where each element starts, and its length.
     let along = |rect: &Rect| match axis {
@@ -182,7 +182,7 @@ fn mirror_kind(kind: &ElementKind, axis: Axis) -> Option<ElementKind> {
 ///
 /// As [`align`].
 pub fn mirror(presentation: &Presentation, ids: &[ElementId], axis: Axis) -> Result<Transaction, EditError> {
-    let selection = Selection::of(presentation, ids, 1)?;
+    let selection = Chosen::of(presentation, ids, 1)?;
     let rects: Vec<Rect> = selection.elements.iter().map(|(_, element)| element.attrs.rect).collect();
     let around = Rect::bounding(&rects).unwrap_or_default();
     let mut operations = Vec::new();
@@ -232,7 +232,7 @@ fn reordered(all: &[ElementId], chosen: &[ElementId], order: Order) -> Vec<Eleme
 ///
 /// As [`align`].
 pub fn reorder(presentation: &Presentation, ids: &[ElementId], order: Order) -> Result<Transaction, EditError> {
-    let selection = Selection::of(presentation, ids, 1)?;
+    let selection = Chosen::of(presentation, ids, 1)?;
     let all: Vec<ElementId> =
         presentation.elements(&selection.container).unwrap_or_default().iter().map(|element| element.id).collect();
     let chosen: Vec<ElementId> = selection.elements.iter().map(|(_, element)| element.id).collect();

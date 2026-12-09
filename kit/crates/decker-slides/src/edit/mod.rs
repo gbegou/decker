@@ -1,56 +1,101 @@
 //! Editing commands: what a person does to a presentation, as transactions.
 //!
-//! An [`Operation`](crate::Operation) is a small, exact change; a command is what a
-//! button or a menu asks for: "align these to the left", "group them", "a new slide with
-//! this layout". A command looks at the presentation and works out the operations, as a
-//! [`Transaction`] with a name for the Edit menu. It does not apply them: the caller does,
-//! with [`Presentation::apply_all`], which gives back the transaction that undoes it. A
-//! session keeps that one for "Undo".
+//! An [`crate::Operation`] is a small, exact change; a command is what a key,
+//! a button or a menu asks for: "align these to the left", "group them", "type this
+//! here", "a new slide with this layout". This module is the same as the editing layer
+//! of a document (`decker_doc::edit`): whoever knows one knows the other.
+//!
+//! - [`Editor`] holds the presentation for the time of a few commands. Each command is a
+//!   method that looks at the presentation and at the [`Selection`], works out the
+//!   operations, applies them together and gives back a [`Change`]: what was done, the
+//!   transaction that undoes it, and what is selected after.
+//! - [`Command`] is the same list as data, for a window to send: [`Editor::run`] takes
+//!   a command and the selection it applies to.
+//! - [`Selection`] is what is selected: slides in the sorter, elements on a slide, or a
+//!   caret or a stretch in a text of an element.
+//!
+//! Most commands act on the selection: `Delete` deletes the slides, the elements or the
+//! text selected; `Align` aligns the elements selected; `InsertRow` adds a row to the
+//! table selected (or that the caret is in). A command carries only what the selection
+//! cannot say: the rectangles of a drag, the text typed, the name of a layout.
+//!
+//! The commands are grouped in files by what they act on:
 //!
 //! | File | Commands |
 //! |---|---|
-//! | `arrange.rs` | moving and resizing several elements, aligning, spreading out, mirroring, the order from back to front |
-//! | `group.rs` | grouping and ungrouping |
-//! | `slides.rs` | a new slide from a layout, a copy of a slide, changing the layout of slides, renaming a layout |
-//! | `text.rs` | styling a stretch of text |
+//! | `elements.rs` | moving, resizing, turning, nudging, aligning, grouping, deleting and duplicating elements; what an inspector changes |
+//! | `insert.rs` | a new element of each kind, with a rectangle that suits it |
+//! | `clipboard.rs` | copy, cut and paste of slides, elements and text |
+//! | `typing.rs` | typing and deleting in a text, paragraphs split and joined, character styles |
+//! | `paragraphs.rs` | the alignment, bullet, size and font of paragraphs |
+//! | `tables.rs` | rows, columns, merged cells, colours of cells |
+//! | `builds.rs` | the build steps of an element |
+//! | `sorter.rs` | adding, removing, moving and changing slides; their layout; their notes |
+//! | `design.rs` | layouts, themes, the settings, the title block |
 //!
-//! The commands that make new slides or elements take the presentation lent for changing
-//! (`&mut`): it gives the new ids. They change nothing else in it.
+//! Under them are functions that only work out a [`Transaction`] without applying it
+//! (`arrange.rs`, `group.rs`, `slides.rs`, `text.rs`): [`align`], [`group()`],
+//! [`add_slide`] and the like. A program that builds a presentation may call them
+//! directly; the [`Editor`] calls them too.
 //!
 //! ```
-//! use decker_slides::edit::{self, Alignment};
-//! use decker_slides::{Container, ElementAttrs, ElementKind, Formula, Presentation, Rect, SlideAttrs};
+//! use decker_slides::edit::{Command, Editor, NewElement, Selection, Stamp};
+//! use decker_slides::{Container, ElementKind, Presentation, SlideAttrs};
+//! use decker_text::Text;
 //!
 //! let mut presentation = Presentation::new();
 //! let slide = presentation.push_slide(SlideAttrs::default());
-//! let mut add = |x: f64, width: f64| {
-//!     let attrs = ElementAttrs { rect: Rect::new(x, x, width, 20.0), ..ElementAttrs::default() };
-//!     presentation.push_element(&Container::Slide(slide), attrs, ElementKind::Formula(Formula::default())).unwrap()
-//! };
-//! let (narrow, wide) = (add(100.0, 50.0), add(300.0, 200.0));
+//! let before = presentation.clone();
+//! let mut editor = Editor::new(&mut presentation, Stamp::default());
 //!
-//! let right = edit::align(&presentation, &[narrow, wide], Alignment::Right)?;
-//! let undo = presentation.apply_all(right)?;
-//! assert_eq!(presentation.element(narrow).unwrap().attrs.rect.x, 450.0);
+//! // A new text box: the caret is put in it, ready for typing.
+//! let on_slide = Selection::on(Container::Slide(slide));
+//! let added = editor.run(Command::InsertElement { what: NewElement::Text, rect: None }, &on_slide)?;
+//! let typed = editor.run(Command::Insert(Text::plain("Tides")), &added.selection)?;
+//! assert_eq!(presentation.slides()[0].title(), "Tides");
 //!
-//! presentation.apply_all(undo)?;
-//! assert_eq!(presentation.element(narrow).unwrap().attrs.rect.x, 100.0);
+//! // Undoing is applying the transactions given back, the last first.
+//! presentation.apply_all(typed.undo)?;
+//! presentation.apply_all(added.undo)?;
+//! assert_eq!(presentation, before);
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
 mod arrange;
+mod builds;
+mod clipboard;
+mod command;
+mod design;
+mod elements;
 mod group;
+mod insert;
+mod paragraphs;
+mod selection;
 mod slides;
+mod sorter;
+mod tables;
 mod text;
+mod typing;
 
-use crate::element::{Element, ElementId};
-use crate::operation::{OperationError, Transaction};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::element::{Element, ElementId, Part};
+use crate::operation::{Operation, OperationError, Transaction};
 use crate::presentation::{Container, Presentation};
 use crate::slide::SlideId;
 
 pub use arrange::{align, distribute, mirror, place, reorder, Alignment, Order};
+pub use clipboard::Clipboard;
+pub use command::Command;
+/// Who is editing and when: the same as a document's (see [`decker_doc::edit::Stamp`]).
+pub use decker_doc::edit::Stamp;
 pub use group::{group, ungroup};
+pub use insert::NewElement;
+pub use paragraphs::ParagraphChange;
+pub use selection::{Position, Selection};
 pub use slides::{add_slide, duplicate_slide, rename_layout, use_layout};
+pub use sorter::SlideChange;
 pub use text::restyle;
 
 /// Why a command cannot be done. Nothing is changed then.
@@ -65,6 +110,9 @@ pub enum EditError {
     /// No layout (nor theme) has this name.
     #[error("the presentation has no layout {0:?}")]
     NoLayout(String),
+    /// No theme has this name.
+    #[error("the presentation has no theme {0:?}")]
+    NoTheme(String),
     /// The elements are not all in the same place (one slide, one group).
     #[error("the elements are not all on the same slide or in the same group")]
     Apart,
@@ -77,24 +125,119 @@ pub enum EditError {
     /// An operation the command needs cannot be made (a text that has no such part).
     #[error(transparent)]
     Operation(#[from] OperationError),
+    /// What is selected is not what the command acts on: the words say what it needs.
+    #[error("this needs {0}")]
+    Unfit(&'static str),
+    /// The command splits or joins paragraphs, and the caret is in another text (a cell,
+    /// a caption).
+    #[error("this is done in a paragraph of a text box or a shape, not in {0:?}")]
+    NotParagraph(Part),
+    /// There is no paragraph to join this one with.
+    #[error("element {0:?} has no paragraph to join this one with")]
+    NothingToJoin(ElementId),
+    /// The element is not a table.
+    #[error("element {0:?} is not a table")]
+    NotATable(ElementId),
+    /// The row, the column or the cells named are not in the table.
+    #[error("the table {0:?} has no such row, column or cells")]
+    OutOfTable(ElementId),
+    /// The element has no build step of this rank.
+    #[error("element {element:?} has no build step {index}")]
+    NoStep {
+        /// The element.
+        element: ElementId,
+        /// The rank asked for.
+        index: usize,
+    },
+    /// The command would leave the presentation without a slide.
+    #[error("a presentation keeps at least one slide")]
+    LastSlide,
+    /// A layout or a theme already has the name.
+    #[error("a layout or a theme is already named {0:?}")]
+    NameTaken(String),
+    /// The clipboard holds nothing.
+    #[error("there is nothing to paste")]
+    EmptyClipboard,
+}
+
+/// What a command did.
+///
+/// It travels to a window with the rest: the window follows the operations of `done`,
+/// and shows `selection`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct Change {
+    /// What was done, as a transaction: applying it to the presentation as it was gives
+    /// the presentation as it is. A session keeps it for "Redo", and sends it to a window.
+    pub done: Transaction,
+    /// The transaction that undoes the command. Applying it gives, in turn, the
+    /// transaction that does the command again.
+    pub undo: Transaction,
+    /// What is selected after the command: the new slide, the elements pasted, the caret
+    /// after the text typed. It is the selection given when the command does not move
+    /// it, less what the command took away.
+    pub selection: Selection,
+}
+
+/// Edits a presentation: holds it for the time of a few commands, with who is editing.
+///
+/// `&'a mut Presentation` is an exclusive loan: while the editor lives, nothing else can
+/// read or change the presentation. Make one, call its commands, and let it go.
+pub struct Editor<'a> {
+    /// The presentation being edited.
+    presentation: &'a mut Presentation,
+    /// Who is editing, and when. Slides do not track changes yet, so no command signs
+    /// anything with it today; it is here so that an editor of slides is made as one of
+    /// a document is, and is ready for comments on slides.
+    stamp: Stamp,
+}
+
+impl<'a> Editor<'a> {
+    /// An editor of a presentation, for a person at a time.
+    pub fn new(presentation: &'a mut Presentation, stamp: Stamp) -> Editor<'a> {
+        Editor { presentation, stamp }
+    }
+
+    /// Who is editing.
+    pub fn stamp(&self) -> &Stamp {
+        &self.stamp
+    }
+
+    /// The presentation, to read.
+    pub fn presentation(&self) -> &Presentation {
+        self.presentation
+    }
+
+    /// Applies a command's transaction and gives what the command did. The selection
+    /// after is `selection`, less what is no longer there.
+    fn commit(&mut self, transaction: Transaction, selection: Selection) -> Result<Change, EditError> {
+        let done = transaction.clone();
+        let undo = self.presentation.apply_all(transaction)?;
+        let selection = selection.kept(self.presentation);
+        Ok(Change { done, undo, selection })
+    }
+
+    /// An element by its id.
+    fn element(&self, id: ElementId) -> Result<&Element, EditError> {
+        self.presentation.element(id).ok_or(EditError::NoElement(id))
+    }
 }
 
 /// What commands that act on several elements need: the elements, in the order of their
 /// container (back to front), and that container.
 ///
-/// `'a` (a "lifetime") says that the selection holds elements lent by the presentation,
-/// and cannot outlive it. It stays inside this module.
-struct Selection<'a> {
+/// `'a` (a "lifetime") says that it holds elements lent by the presentation, and cannot
+/// outlive it. It stays inside this module.
+struct Chosen<'a> {
     /// Where the elements are.
     container: Container,
     /// The elements with their rank in the container, back to front.
     elements: Vec<(usize, &'a Element)>,
 }
 
-impl<'a> Selection<'a> {
+impl<'a> Chosen<'a> {
     /// The elements of the given ids, which must all be in one container, and be at
     /// least `needed`. An id given twice counts once.
-    fn of(presentation: &'a Presentation, ids: &[ElementId], needed: usize) -> Result<Selection<'a>, EditError> {
+    fn of(presentation: &'a Presentation, ids: &[ElementId], needed: usize) -> Result<Chosen<'a>, EditError> {
         let mut container = None;
         let mut elements: Vec<(usize, &Element)> = Vec::new();
         for id in ids {
@@ -113,11 +256,40 @@ impl<'a> Selection<'a> {
             return Err(EditError::TooFew(needed));
         }
         elements.sort_by_key(|(index, _)| *index);
-        Ok(Selection { container, elements })
+        Ok(Chosen { container, elements })
     }
 }
 
 /// A transaction of a name.
-fn transaction(name: &str, operations: Vec<crate::operation::Operation>) -> Transaction {
+fn transaction(name: &str, operations: Vec<Operation>) -> Transaction {
     Transaction { name: name.to_string(), operations }
+}
+
+/// The ids of some elements without those inside another of them: deleting or copying a
+/// group takes what it holds along, so its elements must not be taken a second time.
+fn outermost(presentation: &Presentation, ids: &[ElementId]) -> Vec<ElementId> {
+    let mut kept = Vec::new();
+    for id in ids {
+        let inside_another = ids
+            .iter()
+            .any(|other| other != id && presentation.element(*other).is_some_and(|element| element.ids().contains(id)));
+        if !inside_another && !kept.contains(id) {
+            kept.push(*id);
+        }
+    }
+    kept
+}
+
+/// The list a container's elements are placed in at the top: the slide, layout or theme
+/// of a group, however deep (a group's own list is placed in fractions of the group).
+fn top(presentation: &Presentation, container: &Container) -> Container {
+    let mut container = container.clone();
+    // Each turn goes one group up; a group that cannot be found ends the climb.
+    while let Container::Group(group) = &container {
+        match presentation.locate(*group) {
+            Some((parent, _)) => container = parent,
+            None => break,
+        }
+    }
+    container
 }

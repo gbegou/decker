@@ -48,7 +48,7 @@
 //! | the top | the title block (as in `document.md`), `width`, `height`, `preamble`, `citation_style` |
 //! | `[[authors]]` | the authors |
 //! | `[[themes]]`, `[[layouts]]` | the themes and layouts, with their `placeholders` and `elements` |
-//! | `[[slides]]` | the slides: `layout`, `section`, `subsection`, `background`, `transition`, `notes` |
+//! | `[[slides]]` | the slides: `layout`, `section`, `subsection`, `background`, `transition`, `hidden`, `notes` |
 //! | `[[….elements]]` | an element: its `type`, `rect`, `rotation`, `name`, `steps`, and the fields of its kind |
 //!
 //! The fields of each kind of element are listed in `records.rs` (`ElementRecord`); the
