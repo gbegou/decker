@@ -8,7 +8,8 @@
 //! The calls that start with `Slides` are a presentation's own. Of the calls of
 //! documents, those that mean the same for a presentation are answered here when they
 //! name one: closing, saving, reading again, the recovery copy, every page again, the
-//! source, adding a picture, the name that signs. The others are answered as for a
+//! source, adding a picture, the name that signs, writing it in another format
+//! (PowerPoint). The others are answered as for a
 //! document, which says that no document is open under that number.
 
 use std::collections::HashMap;
@@ -18,7 +19,7 @@ use std::sync::{Arc, MutexGuard};
 use decker_session::{create_presentation, is_presentation, OpenPresentation, SlideRequest, SlideSession};
 
 use crate::host::Host;
-use crate::messages::{Call, OpenedKind, Push, Reply, SessionId};
+use crate::messages::{Call, ExportFormat, OpenedKind, Push, Reply, SessionId};
 
 /// A presentation's session and what is kept beside it.
 pub(crate) struct OpenedSlides {
@@ -127,6 +128,9 @@ impl Host {
                     Err(error) => Reply::Failed(error.to_string()),
                 }),
             ),
+            Call::Export { session, format, path } => {
+                self.ask_slides(session, Box::new(move |open| exported(open, format, &path)))
+            }
             // `shared_session` names only the calls above.
             other => return Err(other),
         };
@@ -193,7 +197,8 @@ fn shared_session(call: &Call) -> Option<SessionId> {
         | Call::SetAuthor { session, .. }
         | Call::Recover { session, .. }
         | Call::Source { session }
-        | Call::AddPicture { session, .. } => Some(*session),
+        | Call::AddPicture { session, .. }
+        | Call::Export { session, .. } => Some(*session),
         _ => None,
     }
 }
@@ -201,6 +206,19 @@ fn shared_session(call: &Call) -> Option<SessionId> {
 /// The answer to a call that names a presentation that is not open.
 fn unknown(session: SessionId) -> Reply {
     Reply::Failed(format!("No presentation is open under the number {}.", session.0))
+}
+
+/// Writes a presentation in another format: PowerPoint, the one there is for
+/// presentations. Gives what could not be written as the presentation has it.
+fn exported(open: &mut OpenPresentation, format: ExportFormat, path: &str) -> Reply {
+    if format != ExportFormat::PowerPoint {
+        return Reply::Failed("A presentation can only be written as PowerPoint.".to_string());
+    }
+    let notations = open.companions().notations.as_ref();
+    match decker_convert::pptx::export(open.presentation(), notations, open.folder().path(), Path::new(path)) {
+        Ok(remarks) => Reply::Exported(remarks),
+        Err(error) => Reply::Failed(error.to_string()),
+    }
 }
 
 /// Writes a PDF at a path.

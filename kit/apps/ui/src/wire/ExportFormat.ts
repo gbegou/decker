@@ -3,4 +3,4 @@
 /**
  * A format a document can be written in, besides PDF.
  */
-export type ExportFormat = "TypstProject" | "Latex" | "Pandoc" | "Word";
+export type ExportFormat = "TypstProject" | "Latex" | "Pandoc" | "Word" | "PowerPoint";

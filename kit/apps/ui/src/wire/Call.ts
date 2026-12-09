@@ -239,7 +239,8 @@ key: Access, } } | { "type": "Import", "value": {
  */
 source: string, 
 /**
- * The folder to make the document in; it must not hold one already.
+ * The folder to make the document (or the presentation) in; it must not hold
+ * one already.
  */
 path: string, } } | { "type": "MergeWord", "value": { 
 /**

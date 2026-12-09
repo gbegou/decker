@@ -243,11 +243,13 @@ pub enum Call {
     },
     /// Read a file of another format (LaTeX, pandoc Markdown, Typst, Word) and write
     /// it as a new document in a folder. Answered by [`Reply::Imported`]; the window
-    /// then opens the folder.
+    /// then opens the folder. A PowerPoint file (`.pptx`) is read as a new
+    /// presentation instead: the folder then holds a `presentation.toml`.
     Import {
         /// The file to read; its ending tells its format.
         source: String,
-        /// The folder to make the document in; it must not hold one already.
+        /// The folder to make the document (or the presentation) in; it must not hold
+        /// one already.
         path: String,
     },
     /// Merge a Word file a co-author sent back into the document: what they changed
@@ -258,7 +260,9 @@ pub enum Call {
         /// The Word file.
         path: String,
     },
-    /// Write the document in another format. Answered by [`Reply::Exported`].
+    /// Write the document in another format. Answered by [`Reply::Exported`]. A
+    /// presentation is written as PowerPoint only ([`ExportFormat::PowerPoint`]); a
+    /// document in any format but that one.
     Export {
         /// The session.
         session: SessionId,
@@ -375,6 +379,9 @@ pub enum ExportFormat {
     Pandoc,
     /// A Word file (`.docx`), with the tracked changes and the comments as Word's own.
     Word,
+    /// A PowerPoint file (`.pptx`), with the builds and the transitions as
+    /// PowerPoint's own. For presentations only.
+    PowerPoint,
 }
 
 /// One heading of an outline.

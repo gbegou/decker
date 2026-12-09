@@ -330,6 +330,9 @@ fn export(open: &decker_session::OpenDocument, engine: &Engine, format: ExportFo
             decker_convert::pandoc::export(document, notations, open.folder().path(), &to)
                 .map(|(written, _)| written.diagnostics)
         }
+        ExportFormat::PowerPoint => {
+            return Reply::Failed("A document cannot be written as PowerPoint: only a presentation can.".to_string())
+        }
     };
     match done {
         Ok(remarks) => Reply::Exported(remarks),
@@ -337,8 +340,16 @@ fn export(open: &decker_session::OpenDocument, engine: &Engine, format: ExportFo
     }
 }
 
-/// Reads a file of another format as a new document in the folder `path`.
+/// Reads a file of another format as a new document in the folder `path`; a
+/// PowerPoint file as a new presentation there.
 fn import(source: &str, path: &str) -> Reply {
+    let format = decker_convert::SourceFormat::of(Path::new(source));
+    if format.is_some_and(decker_convert::SourceFormat::is_presentation) {
+        return match decker_convert::import_presentation(Path::new(source), Path::new(path)) {
+            Ok((_, remarks)) => Reply::Imported(remarks),
+            Err(error) => Reply::Failed(error.to_string()),
+        };
+    }
     match decker_convert::import(Path::new(source), Path::new(path)) {
         Ok((_, remarks)) => Reply::Imported(remarks),
         Err(error) => Reply::Failed(error.to_string()),

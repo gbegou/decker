@@ -158,3 +158,23 @@ fn a_new_presentation_is_refused_where_there_is_one() {
     let opened = call(&host, json!({"type": "Open", "value": {"path": document, "author": "Ana"}}));
     assert_eq!(opened["value"]["kind"], "Document");
 }
+
+#[test]
+fn a_presentation_is_exported_as_powerpoint_and_imported_back_as_a_new_one() {
+    let (host, received, place, session) = opened();
+    next(&received, "SlideDelta");
+    let pptx = place.path().join("talk.pptx");
+    let export = json!({"type": "Export", "value": {"session": session, "format": "PowerPoint", "path": pptx}});
+    assert_eq!(call(&host, export)["type"], "Exported");
+    assert!(std::fs::read(&pptx).expect("written").starts_with(b"PK"));
+    // Another format is refused for a presentation.
+    let latex = place.path().join("latex");
+    let export = json!({"type": "Export", "value": {"session": session, "format": "Latex", "path": latex}});
+    assert_eq!(call(&host, export)["type"], "Failed");
+
+    let back = place.path().join("back");
+    let import = json!({"type": "Import", "value": {"source": pptx, "path": back}});
+    assert_eq!(call(&host, import)["type"], "Imported");
+    let opened = call(&host, json!({"type": "Open", "value": {"path": back, "author": "Ana"}}));
+    assert_eq!(opened["value"]["kind"], "Presentation");
+}
