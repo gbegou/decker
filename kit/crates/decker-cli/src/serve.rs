@@ -218,6 +218,21 @@ mod tests {
     }
 
     #[test]
+    fn a_presentation_is_opened_and_its_slides_arrive() {
+        let folder = tempfile::tempdir().unwrap();
+        decker_session::create_presentation(folder.path(), "Tides", "Ocean").unwrap();
+        let (mut socket, _) = tungstenite::connect(served()).unwrap();
+
+        let call = json!({"id": 1, "call": {"type": "Open", "value": {"path": folder.path(), "author": "A"}}});
+        socket.send(Message::text(call.to_string())).unwrap();
+        let reply = read_until(&mut socket, |value| value["id"] == 1);
+        assert_eq!(reply["reply"]["value"]["kind"], "Presentation");
+
+        let delta = read_until(&mut socket, |value| value["push"]["event"]["type"] == "SlideDelta");
+        assert_eq!(delta["push"]["event"]["value"]["pages"].as_array().map(Vec::len), Some(1));
+    }
+
+    #[test]
     fn a_text_that_is_not_a_call_is_answered_with_why() {
         let (mut socket, _) = tungstenite::connect(served()).unwrap();
         socket.send(Message::text("hello")).unwrap();

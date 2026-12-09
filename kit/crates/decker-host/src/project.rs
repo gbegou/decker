@@ -11,7 +11,7 @@ use std::sync::Arc;
 use decker_session::{ProjectRequest, ProjectSession};
 
 use crate::host::Host;
-use crate::messages::{Call, Push, Reply};
+use crate::messages::{Call, OpenedKind, Push, Reply};
 
 /// Whether a path names the main file of a Typst project.
 pub(crate) fn is_project(path: &str) -> bool {
@@ -27,7 +27,7 @@ impl Host {
         match ProjectSession::open(Path::new(path), Arc::clone(&self.engine), listener) {
             Ok(session) => {
                 self.projects().insert(id, session);
-                Reply::Opened { session: id, recovery: false, source_only: true }
+                Reply::Opened { session: id, recovery: false, source_only: true, kind: OpenedKind::Project }
             }
             Err(error) => Reply::Failed(error.to_string()),
         }

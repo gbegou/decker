@@ -15,6 +15,9 @@ use crate::slide::SlideId;
 
 /// A place in a text of an element: before the character at `offset`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+// In TypeScript it is `SlidePosition`: a window also knows the document's `Position`, and the two
+// would be written to one file.
+#[ts(rename = "SlidePosition")]
 pub struct Position {
     /// The element.
     pub element: ElementId,
@@ -50,6 +53,9 @@ impl Position {
 /// `{"type": "Slides", "value": [3, 4]}`.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(tag = "type", content = "value")]
+// In TypeScript it is `SlideSelection`: a window also knows the selection of a document's session, and the two
+// would be written to one file.
+#[ts(rename = "SlideSelection")]
 pub enum Selection {
     /// Nothing: no slide is shown.
     #[default]

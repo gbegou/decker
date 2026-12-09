@@ -1,0 +1,212 @@
+//! Presentations among the open sessions.
+//!
+//! A path that names a presentation (a folder with a `presentation.toml`, or that
+//! file) opens a presentation's session (`decker_session::SlideSession`) instead of a
+//! document's. The host keeps presentations beside documents and projects, as
+//! `project.rs` does projects; the three kinds share the numbers of the sessions.
+//!
+//! The calls that start with `Slides` are a presentation's own. Of the calls of
+//! documents, those that mean the same for a presentation are answered here when they
+//! name one: closing, saving, reading again, the recovery copy, every page again, the
+//! source, adding a picture, the name that signs. The others are answered as for a
+//! document, which says that no document is open under that number.
+
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::{Arc, MutexGuard};
+
+use decker_session::{create_presentation, is_presentation, OpenPresentation, SlideRequest, SlideSession};
+
+use crate::host::Host;
+use crate::messages::{Call, OpenedKind, Push, Reply, SessionId};
+
+/// A presentation's session and what is kept beside it.
+pub(crate) struct OpenedSlides {
+    /// The session.
+    session: SlideSession,
+    /// The text of the recovery copy found when it was opened, until the person has
+    /// said what to do with it.
+    recovery: Option<String>,
+}
+
+/// A question about an open presentation: a function that reads it and gives the reply.
+type Question = Box<dyn FnOnce(&mut OpenPresentation) -> Reply + Send>;
+
+impl Host {
+    /// The list of open presentations, locked for the caller.
+    fn presentations(&self) -> MutexGuard<'_, HashMap<SessionId, OpenedSlides>> {
+        self.presentations.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Answers a call about a presentation. A call about something else is given back
+    /// (`Err`), for the rest of the host to answer.
+    pub(crate) fn slides_call(&self, call: Call) -> Result<Reply, Call> {
+        let reply = match call {
+            Call::Open { path, author } if is_presentation(Path::new(&path)) => self.open_presentation(&path, &author),
+            Call::CreatePresentation { path, title, theme } => {
+                match create_presentation(Path::new(&path), &title, &theme) {
+                    Ok(_) => Reply::Done,
+                    Err(error) => Reply::Failed(error.to_string()),
+                }
+            }
+            Call::SlidesRun { session, command } => self.send_slides(session, SlideRequest::Run(*command)),
+            Call::SlidesSelect { session, selection } => self.send_slides(session, SlideRequest::Select(selection)),
+            Call::SlidesUndo { session } => self.send_slides(session, SlideRequest::Undo),
+            Call::SlidesRedo { session } => self.send_slides(session, SlideRequest::Redo),
+            other => return self.slides_question(other),
+        };
+        Ok(reply)
+    }
+
+    /// Answers the calls that are questions about a presentation, the second part of
+    /// [`Host::slides_call`].
+    fn slides_question(&self, call: Call) -> Result<Reply, Call> {
+        let engine = Arc::clone(&self.engine);
+        let (session, question): (SessionId, Question) = match call {
+            Call::SlidesModel { session } => {
+                (session, Box::new(|open| Reply::SlidesModel(Box::new(open.presentation().clone()))))
+            }
+            Call::SlidesCopy { session } => (
+                session,
+                Box::new(|open| match open.copy() {
+                    Ok(clipboard) => Reply::SlidesCopied { plain: clipboard.to_plain(), clipboard },
+                    Err(error) => Reply::Failed(error.to_string()),
+                }),
+            ),
+            Call::SlidesPresent { session, slide, click } => (
+                session,
+                Box::new(move |open| match open.presented(&engine, slide, click) {
+                    Ok(page) => Reply::SlidesPage(page.map(Box::new)),
+                    Err(why) => Reply::Failed(why),
+                }),
+            ),
+            Call::SlidesExportPdf { session, path, pages } => (
+                session,
+                Box::new(move |open| match open.pdf(&engine, pages) {
+                    Ok(pdf) => written(&path, &pdf),
+                    Err(why) => Reply::Failed(why),
+                }),
+            ),
+            other => return self.shared_call(other),
+        };
+        Ok(self.ask_slides(session, question))
+    }
+
+    /// Answers a call of documents that names a presentation and means the same for
+    /// it. Any other is given back.
+    fn shared_call(&self, call: Call) -> Result<Reply, Call> {
+        let named = shared_session(&call).is_some_and(|session| self.presentations().contains_key(&session));
+        if !named {
+            return Err(call);
+        }
+        let reply = match call {
+            Call::Close { session } => {
+                // Taken out of the list first, so that the lock is not held while the
+                // thread stops (dropping the session stops it).
+                let closed = self.presentations().remove(&session);
+                drop(closed);
+                Reply::Done
+            }
+            Call::Save { session } => self.send_slides(session, SlideRequest::Save),
+            Call::Reload { session } => self.send_slides(session, SlideRequest::Reload),
+            Call::ShowAll { session } => self.send_slides(session, SlideRequest::ShowAll),
+            Call::SetSource { session, text } => self.send_slides(session, SlideRequest::SetSource(text)),
+            Call::SetAuthor { session, author } => self.send_slides(session, SlideRequest::SetAuthor(author)),
+            Call::Recover { session, take } => self.recover_slides(session, take),
+            Call::Source { session } => self.ask_slides(
+                session,
+                Box::new(|open| match open.source() {
+                    Ok(text) => Reply::Source(text),
+                    Err(error) => Reply::Failed(error.to_string()),
+                }),
+            ),
+            Call::AddPicture { session, path } => self.ask_slides(
+                session,
+                Box::new(move |open| match open.folder().take_in(Path::new(&path)) {
+                    Ok(inside) => Reply::Path(inside),
+                    Err(error) => Reply::Failed(error.to_string()),
+                }),
+            ),
+            // `shared_session` names only the calls above.
+            other => return Err(other),
+        };
+        Ok(reply)
+    }
+
+    /// Opens a presentation.
+    fn open_presentation(&self, path: &str, author: &str) -> Reply {
+        let id = self.next_id();
+        let pusher = Arc::clone(&self.pusher);
+        let listener = move |event| pusher(Push { session: id, event });
+        match SlideSession::open(Path::new(path), author, Arc::clone(&self.engine), listener) {
+            Ok((session, recovery)) => {
+                let found = recovery.is_some();
+                self.presentations().insert(id, OpenedSlides { session, recovery });
+                Reply::Opened { session: id, recovery: found, source_only: false, kind: OpenedKind::Presentation }
+            }
+            Err(error) => Reply::Failed(error.to_string()),
+        }
+    }
+
+    /// Passes a request to a presentation's session.
+    fn send_slides(&self, session: SessionId, request: SlideRequest) -> Reply {
+        match self.presentations().get(&session) {
+            Some(opened) => {
+                opened.session.send(request);
+                Reply::Done
+            }
+            None => unknown(session),
+        }
+    }
+
+    /// Asks a presentation's session a question, and waits for its answer.
+    fn ask_slides(&self, session: SessionId, question: Question) -> Reply {
+        match self.presentations().get(&session) {
+            Some(opened) => opened.session.ask(question).unwrap_or_else(|| unknown(session)),
+            None => unknown(session),
+        }
+    }
+
+    /// Takes or drops the recovery copy of a presentation.
+    fn recover_slides(&self, session: SessionId, take: bool) -> Reply {
+        let mut presentations = self.presentations();
+        let Some(opened) = presentations.get_mut(&session) else { return unknown(session) };
+        // `take()` leaves `None` in the place of the text: the question is settled.
+        match (opened.recovery.take(), take) {
+            (Some(text), true) => opened.session.send(SlideRequest::UseRecovery(text)),
+            (Some(_), false) => opened.session.send(SlideRequest::ForgetRecovery),
+            (None, _) => {}
+        }
+        Reply::Done
+    }
+}
+
+/// The session a call of documents names, for the calls that mean the same for a
+/// presentation; `None` for the others.
+fn shared_session(call: &Call) -> Option<SessionId> {
+    match call {
+        Call::Close { session }
+        | Call::Save { session }
+        | Call::Reload { session }
+        | Call::ShowAll { session }
+        | Call::SetSource { session, .. }
+        | Call::SetAuthor { session, .. }
+        | Call::Recover { session, .. }
+        | Call::Source { session }
+        | Call::AddPicture { session, .. } => Some(*session),
+        _ => None,
+    }
+}
+
+/// The answer to a call that names a presentation that is not open.
+fn unknown(session: SessionId) -> Reply {
+    Reply::Failed(format!("No presentation is open under the number {}.", session.0))
+}
+
+/// Writes a PDF at a path.
+fn written(path: &str, pdf: &[u8]) -> Reply {
+    match std::fs::write(path, pdf) {
+        Ok(()) => Reply::Done,
+        Err(error) => Reply::Failed(format!("{path}: {error}")),
+    }
+}

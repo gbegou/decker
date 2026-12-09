@@ -29,4 +29,12 @@ name: string,
 /**
  * The line, counted from 1, when it is known.
  */
-line: number | null, } };
+line: number | null, } } | { "type": "Slide", "value": { 
+/**
+ * The slide.
+ */
+slide: number, 
+/**
+ * The element of the slide, when the remark is about one.
+ */
+element: number | null, } };

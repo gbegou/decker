@@ -8,6 +8,10 @@ import type { Position } from "./Position";
 import type { Query } from "./Query";
 import type { SessionId } from "./SessionId";
 import type { Signer } from "./Signer";
+import type { SlideCommand } from "./SlideCommand";
+import type { SlideId } from "./SlideId";
+import type { SlidePages } from "./SlidePages";
+import type { SlideSelection } from "./SlideSelection";
 import type { VersionId } from "./VersionId";
 
 /**
@@ -266,4 +270,72 @@ session: SessionId,
 /**
  * Where to write the file.
  */
-path: string, } };
+path: string, } } | { "type": "CreatePresentation", "value": { 
+/**
+ * The folder of the new presentation.
+ */
+path: string, 
+/**
+ * Its title, typed on the first slide.
+ */
+title: string, 
+/**
+ * The name of its theme.
+ */
+theme: string, } } | { "type": "SlidesRun", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The command. Boxed because a command is large.
+ */
+command: SlideCommand, } } | { "type": "SlidesSelect", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * What is selected now.
+ */
+selection: SlideSelection, } } | { "type": "SlidesUndo", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, } } | { "type": "SlidesRedo", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, } } | { "type": "SlidesModel", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, } } | { "type": "SlidesCopy", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, } } | { "type": "SlidesPresent", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The slide.
+ */
+slide: SlideId, 
+/**
+ * The click: 0 is the slide as it first appears.
+ */
+click: number, } } | { "type": "SlidesExportPdf", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * Where to write the file.
+ */
+path: string, 
+/**
+ * Which pages.
+ */
+pages: SlidePages, } };

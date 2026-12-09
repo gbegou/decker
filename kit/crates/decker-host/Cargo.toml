@@ -16,11 +16,14 @@ decker-doc.workspace = true
 decker-layout.workspace = true
 decker-typeset.workspace = true
 decker-session.workspace = true
+decker-slides.workspace = true
 decker-history.workspace = true
 decker-convert.workspace = true
 
 [dev-dependencies]
-serde_json = "1"
+# `float_roundtrip`: numbers read back from JSON are the very numbers written. Without
+# it, the rectangles of a presentation sent and received can come back one bit off.
+serde_json = { version = "1", features = ["float_roundtrip"] }
 tempfile = "3"
 # A test changes a Word file (a zip archive) as a co-author's Word would.
 zip = { version = "2", default-features = false, features = ["deflate"] }

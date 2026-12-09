@@ -4,7 +4,9 @@ use decker_doc::edit::{Command, Query, Span};
 use decker_doc::{Block, BlockId, Diagnostic, Metadata, Position, Review};
 use decker_history::{Access, Signer, VersionId};
 use decker_layout::Layout;
-use decker_session::{Event, Input, Offer};
+use decker_session::{Event, Input, Offer, SlidePage, SlidePages};
+use decker_slides::edit::{Clipboard, Command as SlideCommand, Selection as SlideSelection};
+use decker_slides::{Presentation, SlideId};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -24,7 +26,8 @@ pub struct SessionId(pub u32);
 pub enum Call {
     /// Open the document at a path (its folder, or its file). Answered by
     /// [`Reply::Opened`]; its pages follow as pushes. A path that ends in `.typ` opens
-    /// a Typst project, as source only.
+    /// a Typst project, as source only; a folder that holds a `presentation.toml`, or
+    /// that file, opens a presentation.
     Open {
         /// The path.
         path: String,
@@ -272,6 +275,90 @@ pub enum Call {
         /// Where to write the file.
         path: String,
     },
+    /// Make a new presentation in a folder, which is made if it is not there: a theme
+    /// of the name given, its usual layouts, and a title slide. Answered by
+    /// [`Reply::Done`]; the window then opens it with [`Call::Open`]. Refused when the
+    /// folder already holds a presentation or a document.
+    CreatePresentation {
+        /// The folder of the new presentation.
+        path: String,
+        /// Its title, typed on the first slide.
+        title: String,
+        /// The name of its theme.
+        theme: String,
+    },
+    /// Run an editing command of slides on what is selected in a presentation. The
+    /// pages and the selection follow as a push ([`Event::SlideDelta`]).
+    SlidesRun {
+        /// The session.
+        session: SessionId,
+        /// The command. Boxed because a command is large.
+        command: Box<SlideCommand>,
+    },
+    /// Select something else in a presentation: slides in the sorter, elements on the
+    /// canvas, a caret in a text. Answered at once; what to draw of it follows as a
+    /// push ([`Event::SlideShown`]).
+    SlidesSelect {
+        /// The session.
+        session: SessionId,
+        /// What is selected now.
+        selection: SlideSelection,
+    },
+    /// Undo the last command of a presentation.
+    SlidesUndo {
+        /// The session.
+        session: SessionId,
+    },
+    /// Do again the last command undone in a presentation.
+    SlidesRedo {
+        /// The session.
+        session: SessionId,
+    },
+    /// The presentation as it is now, whole: for the inspectors and the sorter, when
+    /// it is opened and when a delta says it changed. Answered by
+    /// [`Reply::SlidesModel`].
+    SlidesModel {
+        /// The session.
+        session: SessionId,
+    },
+    /// What is selected in a presentation, to put on the clipboard. Answered by
+    /// [`Reply::SlidesCopied`]; refused when nothing is selected. To cut, copy, then
+    /// run [`decker_slides::edit::Command::Cut`].
+    SlidesCopy {
+        /// The session.
+        session: SessionId,
+    },
+    /// The page of a slide at a click, to present it. Answered by
+    /// [`Reply::SlidesPage`].
+    SlidesPresent {
+        /// The session.
+        session: SessionId,
+        /// The slide.
+        slide: SlideId,
+        /// The click: 0 is the slide as it first appears.
+        click: u32,
+    },
+    /// Write a presentation as PDF at a path: one page a slide, or one a click.
+    SlidesExportPdf {
+        /// The session.
+        session: SessionId,
+        /// Where to write the file.
+        path: String,
+        /// Which pages.
+        pages: SlidePages,
+    },
+}
+
+/// What kind of file a session holds: what [`Reply::Opened`] says, so that a window
+/// knows which calls to make.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub enum OpenedKind {
+    /// A decker document: edited in its pages or as source.
+    Document,
+    /// A Typst project: edited as source only.
+    Project,
+    /// A presentation: edited with the calls that start with `Slides`.
+    Presentation,
 }
 
 /// A format a document can be written in, besides PDF.
@@ -317,8 +404,11 @@ pub enum Reply {
         /// take it, and [`Call::Recover`] says which.
         recovery: bool,
         /// Whether what was opened is a Typst project: it is edited as source only,
-        /// and few calls mean something for it (see `project.rs`).
+        /// and few calls mean something for it (see `project.rs`). The same as `kind`
+        /// being [`OpenedKind::Project`], kept for the windows that read it.
         source_only: bool,
+        /// What was opened.
+        kind: OpenedKind,
     },
     /// The headings of the document, in order.
     Outline(Vec<OutlineEntry>),
@@ -368,6 +458,19 @@ pub enum Reply {
         /// What was not understood in the file, and what was done instead.
         remarks: Vec<Diagnostic>,
     },
+    /// A presentation, whole. Boxed because it is large.
+    SlidesModel(Box<Presentation>),
+    /// What is selected in a presentation, copied.
+    SlidesCopied {
+        /// The copy: the window keeps it on the clipboard as its JSON, and sends it
+        /// back to paste ([`decker_slides::edit::Command::Paste`]).
+        clipboard: Clipboard,
+        /// The same as plain text, for other programs.
+        plain: String,
+    },
+    /// The page of a slide at a click; `None` when there is no such slide. Boxed
+    /// because a page is large.
+    SlidesPage(Option<Box<SlidePage>>),
 }
 
 /// What a session tells its window without being asked.

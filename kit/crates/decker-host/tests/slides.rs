@@ -1,0 +1,160 @@
+//! A presentation through the host, in JSON: the calls a window of slides makes, the
+//! replies and the pushes it receives.
+
+use std::sync::mpsc::{channel, Receiver};
+use std::time::Duration;
+
+use decker_host::{Call, Host, Push};
+use decker_slides::Presentation;
+use decker_text::Text;
+use serde_json::{json, Value};
+
+/// A host whose pushes are read from a channel, as JSON.
+fn host() -> (Host, Receiver<Value>) {
+    let (pushes, received) = channel();
+    let host = Host::new(move |push: Push| {
+        // The test may have stopped listening.
+        let _ = pushes.send(serde_json::to_value(push).expect("a push is JSON"));
+    });
+    (host, received)
+}
+
+/// Makes a call given as JSON and gives the reply as JSON.
+fn call(host: &Host, call: Value) -> Value {
+    let call: Call = serde_json::from_value(call).expect("a call the host knows");
+    serde_json::to_value(host.call(call)).expect("a reply is JSON")
+}
+
+/// Waits for the next push of a kind of event.
+fn next(received: &Receiver<Value>, kind: &str) -> Value {
+    loop {
+        let push = received.recv_timeout(Duration::from_secs(60)).expect("the session pushes");
+        if push["event"]["type"] == kind {
+            return push["event"]["value"].clone();
+        }
+    }
+}
+
+/// The presentation of a session, as JSON.
+fn model(host: &Host, session: u64) -> Value {
+    let reply = call(host, json!({"type": "SlidesModel", "value": {"session": session}}));
+    assert_eq!(reply["type"], "SlidesModel");
+    reply["value"].clone()
+}
+
+/// A new presentation in a folder, opened: the host, its pushes, the folder and the
+/// session's number.
+fn opened() -> (Host, Receiver<Value>, tempfile::TempDir, u64) {
+    let place = tempfile::tempdir().expect("a folder to write in");
+    let (host, received) = host();
+    let path = place.path().join("talk");
+    let made =
+        call(&host, json!({"type": "CreatePresentation", "value": {"path": path, "title": "Tides", "theme": "Ocean"}}));
+    assert_eq!(made, json!({"type": "Done"}));
+    let opened = call(&host, json!({"type": "Open", "value": {"path": path, "author": "Ana"}}));
+    assert_eq!(opened["value"]["kind"], "Presentation");
+    assert_eq!(opened["value"]["recovery"], false);
+    let session = opened["value"]["session"].as_u64().expect("a number");
+    (host, received, place, session)
+}
+
+#[test]
+fn a_window_opens_a_presentation_types_a_title_undoes_and_saves_all_in_json() {
+    let (host, received, place, session) = opened();
+    let delta = next(&received, "SlideDelta");
+    assert_eq!((delta["revision"].as_u64(), delta["pages"].as_array().map(Vec::len)), (Some(0), Some(1)));
+    let slide = delta["slides"][0].clone();
+    assert_eq!(delta["pages"][0]["slide"], slide);
+    assert_eq!(delta["shown"]["slide"], slide);
+    assert!(delta["pages"][0]["page"]["svg"].as_str().is_some_and(|svg| svg.starts_with("<svg")));
+
+    // The caret is put at the end of the title; the canvas hears what to draw.
+    let title = model(&host, session)["slides"][0]["elements"][0]["id"].clone();
+    let caret = json!({"element": title, "part": {"type": "Paragraph", "value": 0}, "offset": 5});
+    let selection = json!({"type": "Text", "value": {"from": caret, "to": caret}});
+    let selected = call(&host, json!({"type": "SlidesSelect", "value": {"session": session, "selection": selection}}));
+    assert_eq!(selected, json!({"type": "Done"}));
+    assert_eq!(next(&received, "SlideShown")["selection"], selection);
+
+    let typed = json!({"type": "Insert", "value": Text::plain(" rise")});
+    call(&host, json!({"type": "SlidesRun", "value": {"session": session, "command": typed}}));
+    let delta = next(&received, "SlideDelta");
+    assert_eq!((delta["revision"].as_u64(), delta["undo"].as_str()), (Some(1), Some("Typing")));
+    assert_eq!(delta["shown"]["selection"]["value"]["to"]["offset"], 10);
+
+    call(&host, json!({"type": "SlidesUndo", "value": {"session": session}}));
+    assert_eq!(next(&received, "SlideDelta")["redo"], "Typing");
+    call(&host, json!({"type": "SlidesRedo", "value": {"session": session}}));
+    next(&received, "SlideDelta");
+
+    call(&host, json!({"type": "Save", "value": {"session": session}}));
+    next(&received, "Saved");
+    let source = call(&host, json!({"type": "Source", "value": {"session": session}}));
+    let file = std::fs::read_to_string(place.path().join("talk/presentation.toml")).expect("the file");
+    assert_eq!(source["value"], file);
+    assert!(file.contains("Tides rise"));
+    assert_eq!(call(&host, json!({"type": "Close", "value": {"session": session}})), json!({"type": "Done"}));
+    assert_eq!(call(&host, json!({"type": "SlidesUndo", "value": {"session": session}}))["type"], "Failed");
+}
+
+#[test]
+fn a_presentation_and_its_rectangles_come_back_from_json_exactly() {
+    let (host, received, _place, session) = opened();
+    next(&received, "SlideDelta");
+    let sent = model(&host, session);
+    let read: Presentation = serde_json::from_value(sent.clone()).expect("a presentation");
+    assert_eq!(serde_json::to_value(&read).expect("JSON"), sent);
+
+    // An element dragged to where its frame says it is: nothing moves, to the bit.
+    let delta = {
+        let slide = sent["slides"][0]["id"].clone();
+        let shown =
+            json!({"type": "Elements", "value": {"container": {"type": "Slide", "value": slide}, "elements": []}});
+        call(&host, json!({"type": "SlidesSelect", "value": {"session": session, "selection": shown}}));
+        next(&received, "SlideShown")
+    };
+    let frame = &delta["frames"][0];
+    let place = json!({"type": "Place", "value": [[frame["element"], frame["rect"]]]});
+    call(&host, json!({"type": "SlidesRun", "value": {"session": session, "command": place}}));
+    next(&received, "SlideDelta");
+    assert_eq!(model(&host, session)["slides"][0]["elements"][0]["attrs"]["rect"], frame["rect"]);
+}
+
+#[test]
+fn a_slide_is_copied_presented_at_a_click_and_exported_as_pdf() {
+    let (host, received, place, session) = opened();
+    let delta = next(&received, "SlideDelta");
+    let slide = delta["slides"][0].clone();
+
+    let sorter = json!({"type": "Slides", "value": [slide]});
+    call(&host, json!({"type": "SlidesSelect", "value": {"session": session, "selection": sorter}}));
+    let copied = call(&host, json!({"type": "SlidesCopy", "value": {"session": session}}));
+    assert_eq!((copied["type"].as_str(), copied["value"]["plain"].as_str()), (Some("SlidesCopied"), Some("Tides")));
+    let paste = json!({"type": "Paste", "value": copied["value"]["clipboard"]});
+    call(&host, json!({"type": "SlidesRun", "value": {"session": session, "command": paste}}));
+    assert_eq!(next(&received, "SlideDelta")["slides"].as_array().map(Vec::len), Some(2));
+
+    let page = call(&host, json!({"type": "SlidesPresent", "value": {"session": session, "slide": slide, "click": 0}}));
+    assert_eq!(page["type"], "SlidesPage");
+    assert_eq!(page["value"]["slide"], slide);
+    let none = call(&host, json!({"type": "SlidesPresent", "value": {"session": session, "slide": 999, "click": 0}}));
+    assert_eq!(none, json!({"type": "SlidesPage", "value": null}));
+
+    let pdf = place.path().join("talk.pdf");
+    let export = json!({"type": "SlidesExportPdf", "value": {"session": session, "path": pdf, "pages": "Clicks"}});
+    assert_eq!(call(&host, export), json!({"type": "Done"}));
+    assert!(std::fs::read(&pdf).expect("written").starts_with(b"%PDF"));
+}
+
+#[test]
+fn a_new_presentation_is_refused_where_there_is_one() {
+    let (host, _received, place, _session) = opened();
+    let path = place.path().join("talk");
+    let again = call(&host, json!({"type": "CreatePresentation", "value": {"path": path, "title": "B", "theme": "C"}}));
+    assert_eq!(again["type"], "Failed");
+    // A document opened beside it says it is one.
+    let document = place.path().join("paper");
+    call(&host, json!({"type": "Create", "value": {"path": document, "title": "Paper"}}));
+    let opened = call(&host, json!({"type": "Open", "value": {"path": document, "author": "Ana"}}));
+    assert_eq!(opened["value"]["kind"], "Document");
+}

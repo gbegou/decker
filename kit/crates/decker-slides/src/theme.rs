@@ -159,6 +159,9 @@ impl Theme {
 
 /// A layout: what slides of one kind share.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+// In TypeScript it is `SlideLayout`: a window also knows the document's `Layout` (of `decker-layout`), and the two
+// would be written to one file.
+#[ts(rename = "SlideLayout")]
 pub struct Layout {
     /// Its name, which slides refer to it by.
     pub name: String,

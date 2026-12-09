@@ -43,6 +43,9 @@ pub struct PathNode {
 
 /// A shape.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+// In TypeScript it is `SlideShape`: a window also knows the document's `Shape`, and the two
+// would be written to one file.
+#[ts(rename = "SlideShape")]
 pub struct Shape {
     /// What it is.
     pub kind: ShapeKind,

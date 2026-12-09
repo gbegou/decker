@@ -82,6 +82,9 @@ pub enum ElementKind {
 /// an offset in that text.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(tag = "type", content = "value")]
+// In TypeScript it is `SlidePart`: a window also knows the document's `Part`, and the two
+// would be written to one file.
+#[ts(rename = "SlidePart")]
 pub enum Part {
     /// A paragraph of a text box or of a shape, counting from 0.
     Paragraph(usize),

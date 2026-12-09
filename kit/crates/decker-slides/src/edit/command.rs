@@ -26,6 +26,9 @@ use crate::theme::{Layout, Preset, Theme};
 /// the method of [`Editor`] it calls.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", content = "value")]
+// In TypeScript it is `SlideCommand`: a window also knows the document's `Command`, and the two
+// would be written to one file.
+#[ts(rename = "SlideCommand")]
 pub enum Command {
     /// [`Editor::place`]: elements dragged or resized to new rectangles.
     Place(Vec<(ElementId, Rect)>),

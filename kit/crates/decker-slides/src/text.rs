@@ -25,6 +25,9 @@ pub enum VerticalAlign {
 
 /// One paragraph of a text box.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+// In TypeScript it is `SlideParagraph`: a window also knows the document's `Paragraph`, and the two
+// would be written to one file.
+#[ts(rename = "SlideParagraph")]
 pub struct Paragraph {
     /// Its text.
     pub text: Text,

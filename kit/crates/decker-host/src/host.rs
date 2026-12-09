@@ -9,7 +9,8 @@ use decker_doc::{BlockKind, Part};
 use decker_session::{after_at, in_formula, Folder, ProjectSession, Request, Session};
 use decker_typeset::Engine;
 
-use crate::messages::{Call, ExportFormat, OutlineEntry, Push, Reply, SessionId};
+use crate::messages::{Call, ExportFormat, OpenedKind, OutlineEntry, Push, Reply, SessionId};
+use crate::slides::OpenedSlides;
 use crate::versions;
 
 /// How many candidates of each kind a completion offers.
@@ -43,6 +44,8 @@ pub struct Host {
     /// The open Typst projects (see `project.rs`). They share the numbers of the
     /// sessions: a number names one or the other.
     projects: Mutex<HashMap<SessionId, ProjectSession>>,
+    /// The open presentations (see `slides.rs`), under numbers of the same row.
+    pub(crate) presentations: Mutex<HashMap<SessionId, OpenedSlides>>,
     /// The number the next session gets. "Atomic" means it can be raised from several
     /// threads without a lock.
     next: AtomicU32,
@@ -57,13 +60,19 @@ impl Host {
             pusher: Arc::new(pusher),
             sessions: Mutex::new(HashMap::new()),
             projects: Mutex::new(HashMap::new()),
+            presentations: Mutex::new(HashMap::new()),
             next: AtomicU32::new(1),
         }
     }
 
     /// Answers a call.
     pub fn call(&self, call: Call) -> Reply {
-        // A call about a Typst project is answered there; the others come back.
+        // A call about a presentation or a Typst project is answered there; the others
+        // come back.
+        let call = match self.slides_call(call) {
+            Ok(reply) => return reply,
+            Err(call) => call,
+        };
         let call = match self.project_call(call) {
             Ok(reply) => return reply,
             Err(call) => call,
@@ -146,7 +155,7 @@ impl Host {
             Ok((session, recovery)) => {
                 let found = recovery.is_some();
                 self.sessions().insert(id, Opened { session, recovery });
-                Reply::Opened { session: id, recovery: found, source_only: false }
+                Reply::Opened { session: id, recovery: found, source_only: false, kind: OpenedKind::Document }
             }
             Err(error) => Reply::Failed(error.to_string()),
         }

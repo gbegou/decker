@@ -6,6 +6,9 @@
 //!   pressed this key", "what can complete `@fi`?";
 //! - a session sends a [`Push`] when it has something to show: pages, the caret.
 //!
+//! A session holds a document, a Typst project (`project.rs`) or a presentation
+//! (`slides.rs`); [`Reply::Opened`] says which ([`OpenedKind`]).
+//!
 //! [`Host`] keeps the open sessions of an app and answers the calls. It knows nothing
 //! of how messages travel: a Tauri app passes them through Tauri, the development
 //! server through a web socket, a test calls [`Host::call`] directly. That is why the
@@ -19,11 +22,12 @@ mod host;
 mod messages;
 mod project;
 mod sharing;
+mod slides;
 mod versions;
 pub mod wire;
 mod word;
 
 pub use host::Host;
-pub use messages::{Call, ExportFormat, OutlineEntry, Push, Reply, SessionId};
+pub use messages::{Call, ExportFormat, OpenedKind, OutlineEntry, Push, Reply, SessionId};
 pub use sharing::Received;
 pub use versions::VersionList;
