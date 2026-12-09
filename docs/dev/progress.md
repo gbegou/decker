@@ -372,10 +372,21 @@ Left for later in what is done:
   the `decker-tex` tree; the importer uses it. The 52 arXiv papers of the test set
   are all imported, and 49 of the imported documents typeset.
 
+- `from_latex`: the works of a `.bbl` file or of `thebibliography` become
+  `imported.bib` when the `.bib` is not shipped (arXiv papers seldom ship it); a
+  label in a paragraph names its section; labels are made safe for decker.
+- `decker-convert::from_pandoc`, `from_typst` and `from_docx` (with
+  `math::from_omml`, Word's math as Typst): pandoc Markdown, Typst written by hand
+  and Word files read as documents. Each module's documentation lists what does not
+  come back from decker's own export.
+- `decker import` reads all four, told apart by the ending of the file (`.tex`,
+  `.md`, `.typ`, `.docx`).
+
 To do, in this order:
 
-- The LaTeX importer: the works of a `.bbl` or of `thebibliography` (arXiv papers
-  seldom ship their `.bib`), labels on paragraphs, journals as records; in Write.
-- pandoc Markdown, Word and Typst in.
-- The other exports, and the imports, in `decker-cli`.
+- The imports in Write (File, "Import…") through the host.
+- One `Imported` for all importers (the Word one has its own, with the content of
+  its files).
+- The LaTeX importer: journals as records; the three arXiv papers whose import does
+  not typeset; missing works.
 - The comparison with the old converter on the arXiv set.
