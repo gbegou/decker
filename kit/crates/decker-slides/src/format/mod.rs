@@ -1,0 +1,155 @@
+//! The file of a presentation, `presentation.toml`: written and read.
+//!
+//! A presentation is a folder, as a document is: `presentation.toml`, its pictures and
+//! videos, its bibliography (`.bib`), its notations (`notations.toml`). A drawing inside a
+//! document is such a folder with one slide.
+//!
+//! The file is TOML, which a person can read and which compares line by line between two
+//! versions. Texts are inline Markdown, as in `document.md` (see
+//! [`decker_text::markdown`]); colours are `#rrggbb`; rectangles are
+//! `[x, y, width, height]` in points (in fractions of the group, inside a group). What is
+//! empty, false or usual is not written.
+//!
+//! ```toml
+//! title = "Why the sea rises"
+//! width = 960.0
+//! height = 540.0
+//!
+//! [[themes]]
+//! name = "Ocean"
+//! background = "#f4f8fb"
+//!
+//! [[themes.placeholders]]
+//! name = "title"
+//! rect = [57.6, 27.0, 844.8, 81.0]
+//! size = 40.0
+//! bold = true
+//!
+//! [[layouts]]
+//! name = "Title and content"
+//! theme = "Ocean"
+//!
+//! [[slides]]
+//! layout = "Title and content"
+//! section = "Tides"
+//! notes = "Start with the photograph.\nAsk who has seen a bore."
+//!
+//! [[slides.elements]]
+//! type = "text"
+//! rect = [57.6, 27.0, 844.8, 81.0]
+//! placeholder = "title"
+//!
+//! [[slides.elements.paragraphs]]
+//! text = "The moon *pulls*"
+//! ```
+//!
+//! | Table | Holds |
+//! |---|---|
+//! | the top | the title block (as in `document.md`), `width`, `height`, `preamble`, `citation_style` |
+//! | `[[authors]]` | the authors |
+//! | `[[themes]]`, `[[layouts]]` | the themes and layouts, with their `placeholders` and `elements` |
+//! | `[[slides]]` | the slides: `layout`, `section`, `subsection`, `background`, `transition`, `notes` |
+//! | `[[….elements]]` | an element: its `type`, `rect`, `rotation`, `name`, `steps`, and the fields of its kind |
+//!
+//! The fields of each kind of element are listed in `records.rs` (`ElementRecord`); the
+//! `type` is `text`, `picture`, `video`, `shape`, `table`, `formula`, `typst`, `plan` or
+//! `group`.
+//!
+//! # What comes back different
+//!
+//! Reading what was written gives the same presentation, apart from the ids of slides and
+//! elements (they are not saved: they live as long as the presentation is open) and from
+//! these cases:
+//!
+//! - what [`decker_text::markdown`] lists for texts, and the spaces at both ends of a
+//!   text;
+//! - the label of a picture ([`decker_doc::Picture::label`]), which slides do not use;
+//! - a row of a table with more or fewer cells than the table has columns is cut or
+//!   filled with empty cells;
+//! - two themes or two layouts of one name: the last one is kept.
+//!
+//! # Old files
+//!
+//! The `deck.json` files of the old decker are not read here. They describe the old model
+//! (runs with their own sizes, crops as fractions, placeholders with a list of what they
+//! override); reading them is an import, which belongs with the other importers in
+//! `decker-convert`, if it is wanted.
+
+mod read;
+mod records;
+mod write;
+
+#[cfg(test)]
+mod tests;
+
+use std::collections::BTreeSet;
+
+use decker_text::markdown::Names;
+
+use crate::presentation::Presentation;
+
+/// The name of the file of a presentation, in its folder.
+pub const FILE_NAME: &str = "presentation.toml";
+
+/// Why a file could not be read or written.
+#[derive(Debug, thiserror::Error)]
+pub enum FormatError {
+    /// The file is not valid TOML, or has a field decker does not know, with where and
+    /// why.
+    #[error("the presentation cannot be read: {0}")]
+    Read(#[from] toml::de::Error),
+    /// The file could not be written.
+    #[error("the presentation cannot be written: {0}")]
+    Write(#[from] toml::ser::Error),
+    /// A colour is not written `#rrggbb`.
+    #[error("the colour {0:?} cannot be read: it is written #rrggbb")]
+    Color(String),
+    /// An element has a `type` decker does not know.
+    #[error("an element has the type {0:?}, which decker does not know")]
+    Kind(String),
+    /// A picture has a `mask` decker does not know.
+    #[error("a picture has the mask {0:?}; it can be \"ellipse\" or \"rounded\"")]
+    Mask(String),
+}
+
+/// Writes a presentation as the text of its file.
+///
+/// # Errors
+///
+/// [`FormatError::Write`] if TOML cannot hold a value, which happens only for a number
+/// that is not a number (`NaN`) or an infinite one.
+pub fn write(presentation: &Presentation) -> Result<String, FormatError> {
+    Ok(toml::to_string(&write::file(presentation))?)
+}
+
+/// Reads a presentation from the text of its file.
+///
+/// `acronyms` are the keys of the acronyms of the presentation's `notations.toml`: they
+/// tell `@dns` the acronym from `@dns` the work cited.
+///
+/// ```
+/// use std::collections::BTreeSet;
+/// use decker_slides::{format, Container, ElementAttrs, ElementKind, Presentation, SlideAttrs, TextBody, TextBox};
+///
+/// let mut presentation = Presentation::new();
+/// let slide = presentation.push_slide(SlideAttrs { section: Some("Tides".into()), ..SlideAttrs::default() });
+/// let text = ElementKind::Text(TextBox { body: TextBody::plain(&["The moon pulls"]), ..TextBox::default() });
+/// presentation.push_element(&Container::Slide(slide), ElementAttrs::default(), text);
+///
+/// let written = format::write(&presentation)?;
+/// assert!(written.contains("section = \"Tides\""));
+/// assert_eq!(format::read(&written, &BTreeSet::new())?, presentation);
+/// # Ok::<(), decker_slides::format::FormatError>(())
+/// ```
+///
+/// # Errors
+///
+/// A [`FormatError`] when the file is not valid TOML, has a field decker does not know,
+/// or a value that cannot be read (a colour, the type of an element).
+pub fn read(source: &str, acronyms: &BTreeSet<String>) -> Result<Presentation, FormatError> {
+    let record = toml::from_str(source)?;
+    // Slides have no labels to refer to: `@name` is an acronym or a citation.
+    let names = Names { labels: BTreeSet::new(), acronyms: acronyms.clone() };
+    let reader = read::Reader { names: &names, presentation: Presentation::new() };
+    reader.file(record)
+}

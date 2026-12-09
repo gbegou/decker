@@ -324,6 +324,11 @@ impl Presentation {
         self.layouts.push(layout);
     }
 
+    /// The slides, lent for changing.
+    pub(crate) fn slides_mut(&mut self) -> &mut Vec<Slide> {
+        &mut self.slides
+    }
+
     /// A slide by its id, lent for changing.
     pub(crate) fn slide_mut(&mut self, id: SlideId) -> Option<&mut Slide> {
         self.slides.iter_mut().find(|slide| slide.id == id)

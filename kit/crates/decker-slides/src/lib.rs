@@ -11,7 +11,8 @@
 //! [`decker_text::Text`], a table is a [`decker_doc::Table`], a picture a
 //! [`decker_doc::Picture`]. It knows nothing of Typst or of windows.
 //!
-//! A drawing inside a document is a presentation of one slide.
+//! A presentation is saved as `presentation.toml` ([`mod@format`]). A drawing inside a
+//! document is a presentation of one slide, saved the same way.
 //!
 //! # Where to start reading
 //!
@@ -23,6 +24,7 @@
 //! | `kinds.rs`, `shape.rs`, `text.rs` | the kinds of elements |
 //! | `theme.rs` | themes, layouts, placeholders |
 //! | `animation.rs` | builds: how elements change at each click |
+//! | `format/` | the file |
 //!
 //! ```
 //! use decker_slides::{Container, ElementAttrs, ElementKind, Presentation, Rect, SlideAttrs, TextBody, TextBox};
@@ -38,6 +40,7 @@
 
 mod animation;
 mod element;
+pub mod format;
 mod geometry;
 mod kinds;
 mod presentation;

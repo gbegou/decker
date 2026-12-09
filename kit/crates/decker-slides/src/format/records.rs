@@ -1,0 +1,466 @@
+//! The file as written: one structure per table of the TOML.
+//!
+//! These mirror the model with what the file wants different: texts as Markdown, colours
+//! as `#rrggbb`, rectangles as `[x, y, width, height]`, nothing written for what is empty,
+//! no ids. `serde` turns them into TOML and back; the `#[serde(...)]` lines say how:
+//! `default` lets a field be absent from the file, `skip_serializing_if` leaves out what
+//! is empty, and `deny_unknown_fields` refuses a misspelt name rather than dropping it
+//! silently.
+//!
+//! An element is one flat structure for every kind ([`ElementRecord`]): its `type` says
+//! which fields mean something. It is plainer to read than one structure per kind, and
+//! the file stays flat.
+
+use decker_doc::Align;
+use serde::{Deserialize, Serialize};
+
+use crate::animation::{Easing, Trigger};
+use crate::kinds::Play;
+use crate::shape::ShapeKind;
+use crate::slide::Effect;
+use crate::text::VerticalAlign;
+
+/// Whether a value is the default of its type: what is not written.
+///
+/// `T: Default + PartialEq` reads "for any type `T` that has a default value and can be
+/// compared".
+pub(super) fn is_default<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
+}
+
+/// The whole file.
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct FileRecord {
+    /// The title, as Markdown.
+    #[serde(skip_serializing_if = "is_default")]
+    pub title: String,
+    /// The date.
+    #[serde(skip_serializing_if = "is_default")]
+    pub date: String,
+    /// The language.
+    #[serde(skip_serializing_if = "is_default")]
+    pub language: String,
+    /// The keywords.
+    #[serde(skip_serializing_if = "is_default")]
+    pub keywords: Vec<String>,
+    /// The institutions of the authors.
+    #[serde(skip_serializing_if = "is_default")]
+    pub affiliations: Vec<String>,
+    /// The abstract, as Markdown.
+    #[serde(rename = "abstract", skip_serializing_if = "is_default")]
+    pub summary: String,
+    /// The files of the bibliography.
+    #[serde(skip_serializing_if = "is_default")]
+    pub bibliography: Vec<String>,
+    /// Whether edits are tracked.
+    #[serde(skip_serializing_if = "is_default")]
+    pub track_changes: bool,
+    /// The width of the slides, in points.
+    pub width: f64,
+    /// The height of the slides, in points.
+    pub height: f64,
+    /// The Typst put before formulas and Typst elements.
+    #[serde(skip_serializing_if = "is_default")]
+    pub preamble: String,
+    /// The style of citations.
+    #[serde(skip_serializing_if = "is_default")]
+    pub citation_style: String,
+    /// The authors.
+    #[serde(skip_serializing_if = "is_default")]
+    pub authors: Vec<AuthorRecord>,
+    /// The themes.
+    #[serde(skip_serializing_if = "is_default")]
+    pub themes: Vec<ThemeRecord>,
+    /// The layouts.
+    #[serde(skip_serializing_if = "is_default")]
+    pub layouts: Vec<LayoutRecord>,
+    /// The slides.
+    #[serde(skip_serializing_if = "is_default")]
+    pub slides: Vec<SlideRecord>,
+}
+
+/// An author as written.
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct AuthorRecord {
+    /// The name.
+    pub name: String,
+    /// The author's institutions, counted from 1.
+    #[serde(skip_serializing_if = "is_default")]
+    pub affiliations: Vec<usize>,
+    /// The e-mail address.
+    #[serde(skip_serializing_if = "is_default")]
+    pub email: String,
+    /// The ORCID identifier.
+    #[serde(skip_serializing_if = "is_default")]
+    pub orcid: String,
+    /// Whether this is the author to write to.
+    #[serde(skip_serializing_if = "is_default")]
+    pub corresponding: bool,
+}
+
+/// The fonts and colours of a theme or a layout, as written.
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct StyleRecord {
+    /// The font.
+    #[serde(skip_serializing_if = "is_default")]
+    pub font: Option<String>,
+    /// The size, in points.
+    #[serde(skip_serializing_if = "is_default")]
+    pub size: Option<f64>,
+    /// The colour of text.
+    #[serde(skip_serializing_if = "is_default")]
+    pub color: Option<String>,
+    /// The accent.
+    #[serde(skip_serializing_if = "is_default")]
+    pub accent: Option<String>,
+    /// The palette.
+    #[serde(skip_serializing_if = "is_default")]
+    pub palette: Vec<String>,
+}
+
+/// A placeholder as written.
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct PlaceholderRecord {
+    /// Its name.
+    pub name: String,
+    /// Its rectangle, `[x, y, width, height]`.
+    #[serde(skip_serializing_if = "is_default")]
+    pub rect: Option<[f64; 4]>,
+    /// The size of its text.
+    #[serde(skip_serializing_if = "is_default")]
+    pub size: Option<f64>,
+    /// Whether its text is bold.
+    #[serde(skip_serializing_if = "is_default")]
+    pub bold: Option<bool>,
+    /// The colour of its text.
+    #[serde(skip_serializing_if = "is_default")]
+    pub color: Option<String>,
+    /// The font of its text.
+    #[serde(skip_serializing_if = "is_default")]
+    pub font: Option<String>,
+    /// How its lines are aligned.
+    #[serde(skip_serializing_if = "is_default")]
+    pub align: Option<Align>,
+    /// Whether its paragraphs have bullets.
+    #[serde(skip_serializing_if = "is_default")]
+    pub bullets: Option<bool>,
+    /// Where its text sits.
+    #[serde(skip_serializing_if = "is_default")]
+    pub vertical: Option<VerticalAlign>,
+    /// The text shown before the slide's own.
+    #[serde(skip_serializing_if = "is_default")]
+    pub prefix: String,
+}
+
+/// A theme as written.
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct ThemeRecord {
+    /// Its name.
+    pub name: String,
+    /// Its background.
+    #[serde(skip_serializing_if = "is_default")]
+    pub background: Option<String>,
+    /// Its fonts and colours.
+    #[serde(skip_serializing_if = "is_default")]
+    pub style: StyleRecord,
+    /// Its placeholders.
+    #[serde(skip_serializing_if = "is_default")]
+    pub placeholders: Vec<PlaceholderRecord>,
+    /// Its elements.
+    #[serde(skip_serializing_if = "is_default")]
+    pub elements: Vec<ElementRecord>,
+}
+
+/// A layout as written.
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct LayoutRecord {
+    /// Its name.
+    pub name: String,
+    /// Its theme.
+    #[serde(skip_serializing_if = "is_default")]
+    pub theme: Option<String>,
+    /// Its background.
+    #[serde(skip_serializing_if = "is_default")]
+    pub background: Option<String>,
+    /// Whether the theme's elements are hidden.
+    #[serde(skip_serializing_if = "is_default")]
+    pub hide_theme_elements: bool,
+    /// What it changes of the theme's fonts and colours.
+    #[serde(skip_serializing_if = "is_default")]
+    pub style: StyleRecord,
+    /// Its placeholders.
+    #[serde(skip_serializing_if = "is_default")]
+    pub placeholders: Vec<PlaceholderRecord>,
+    /// Its elements.
+    #[serde(skip_serializing_if = "is_default")]
+    pub elements: Vec<ElementRecord>,
+}
+
+/// A slide as written.
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct SlideRecord {
+    /// Its name.
+    #[serde(skip_serializing_if = "is_default")]
+    pub name: String,
+    /// Its layout.
+    #[serde(skip_serializing_if = "is_default")]
+    pub layout: Option<String>,
+    /// The section it starts.
+    #[serde(skip_serializing_if = "is_default")]
+    pub section: Option<String>,
+    /// The subsection it starts.
+    #[serde(skip_serializing_if = "is_default")]
+    pub subsection: Option<String>,
+    /// Its background.
+    #[serde(skip_serializing_if = "is_default")]
+    pub background: Option<String>,
+    /// How it comes in.
+    #[serde(skip_serializing_if = "is_default")]
+    pub transition: Effect,
+    /// How long that takes, in seconds.
+    #[serde(skip_serializing_if = "is_default")]
+    pub transition_duration: f64,
+    /// The speaker notes, as Markdown, one sentence per line.
+    #[serde(skip_serializing_if = "is_default")]
+    pub notes: String,
+    /// Its elements.
+    #[serde(skip_serializing_if = "is_default")]
+    pub elements: Vec<ElementRecord>,
+}
+
+/// A paragraph of a text box or a shape, as written.
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct ParagraphRecord {
+    /// Its text, as Markdown on one line.
+    pub text: String,
+    /// How its lines are aligned.
+    #[serde(skip_serializing_if = "is_default")]
+    pub align: Align,
+    /// Its bullet level.
+    #[serde(skip_serializing_if = "is_default")]
+    pub bullet: Option<u8>,
+    /// Its size.
+    #[serde(skip_serializing_if = "is_default")]
+    pub size: Option<f64>,
+    /// Its font.
+    #[serde(skip_serializing_if = "is_default")]
+    pub font: Option<String>,
+}
+
+/// A line around something, as written.
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct StrokeRecord {
+    /// Its colour.
+    pub color: String,
+    /// Its width.
+    pub width: f64,
+}
+
+/// A build step, as written.
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct StepRecord {
+    /// The click.
+    pub at: u32,
+    /// The rectangle it moves to.
+    #[serde(skip_serializing_if = "is_default")]
+    pub rect: Option<[f64; 4]>,
+    /// The rotation it turns to.
+    #[serde(skip_serializing_if = "is_default")]
+    pub rotation: Option<f64>,
+    /// The opacity it goes to.
+    #[serde(skip_serializing_if = "is_default")]
+    pub opacity: Option<f64>,
+    /// The fill it takes.
+    #[serde(skip_serializing_if = "is_default")]
+    pub fill: Option<String>,
+    /// The colour of text it takes.
+    #[serde(skip_serializing_if = "is_default")]
+    pub color: Option<String>,
+    /// How long it takes.
+    #[serde(skip_serializing_if = "is_default")]
+    pub duration: f64,
+    /// How long it waits.
+    #[serde(skip_serializing_if = "is_default")]
+    pub delay: f64,
+    /// How it goes.
+    #[serde(skip_serializing_if = "is_default")]
+    pub easing: Easing,
+    /// When it starts in its click.
+    #[serde(skip_serializing_if = "is_default")]
+    pub trigger: Trigger,
+    /// Its rank in its click.
+    #[serde(skip_serializing_if = "is_default")]
+    pub order: u32,
+}
+
+/// A node of a path, as written: the point and its handles, `[x, y]`.
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct NodeRecord {
+    /// The point.
+    pub point: [f64; 2],
+    /// The handle before it.
+    #[serde(skip_serializing_if = "is_default")]
+    pub before: Option<[f64; 2]>,
+    /// The handle after it.
+    #[serde(skip_serializing_if = "is_default")]
+    pub after: Option<[f64; 2]>,
+}
+
+/// A column of a table, as written.
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct ColumnRecord {
+    /// How its cells are aligned.
+    #[serde(skip_serializing_if = "is_default")]
+    pub align: Align,
+    /// Its width, as a fraction of the table's.
+    #[serde(skip_serializing_if = "is_default")]
+    pub width: Option<f64>,
+}
+
+/// The colour of a cell, as written.
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct FillRecord {
+    /// The row.
+    pub row: usize,
+    /// The column.
+    pub column: usize,
+    /// The colour.
+    pub color: String,
+}
+
+/// An element as written, whatever its kind: `kind` (written `type`) says which of the
+/// other fields mean something; the rest are left out.
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct ElementRecord {
+    /// The kind: `text`, `picture`, `video`, `shape`, `table`, `formula`, `typst`,
+    /// `plan`, `group`.
+    #[serde(rename = "type")]
+    pub kind: String,
+    /// Its name.
+    #[serde(skip_serializing_if = "is_default")]
+    pub name: String,
+    /// Its rectangle, `[x, y, width, height]`.
+    pub rect: [f64; 4],
+    /// Its rotation.
+    #[serde(skip_serializing_if = "is_default")]
+    pub rotation: f64,
+    /// Text box: the placeholder it fills.
+    #[serde(skip_serializing_if = "is_default")]
+    pub placeholder: Option<String>,
+    /// Shape: what it is.
+    #[serde(skip_serializing_if = "is_default")]
+    pub shape: ShapeKind,
+    /// Text box, shape: where the text sits.
+    #[serde(skip_serializing_if = "is_default")]
+    pub vertical: VerticalAlign,
+    /// Text box, shape: whether the text shrinks to fit.
+    #[serde(skip_serializing_if = "is_default")]
+    pub shrink: bool,
+    /// Text box, shape: the colour inside.
+    #[serde(skip_serializing_if = "is_default")]
+    pub fill: Option<String>,
+    /// Text box, shape, table: the line around, or between the cells.
+    #[serde(skip_serializing_if = "is_default")]
+    pub stroke: Option<StrokeRecord>,
+    /// Shape: a line from the bottom-left corner.
+    #[serde(skip_serializing_if = "is_default")]
+    pub flip: bool,
+    /// Shape: the arrowhead at the start.
+    #[serde(skip_serializing_if = "is_default")]
+    pub reverse: bool,
+    /// Shape: the path is closed.
+    #[serde(skip_serializing_if = "is_default")]
+    pub closed: bool,
+    /// Picture, video, formula, Typst: the file, or the formula, or the markup.
+    #[serde(skip_serializing_if = "is_default")]
+    pub source: String,
+    /// Picture, table: the caption, as Markdown.
+    #[serde(skip_serializing_if = "is_default")]
+    pub caption: String,
+    /// Picture: what it shows.
+    #[serde(skip_serializing_if = "is_default")]
+    pub alt: String,
+    /// Picture: what is cut off each side, `[left, bottom, right, top]` in points.
+    #[serde(skip_serializing_if = "is_default")]
+    pub crop: Option<[f64; 4]>,
+    /// Picture: `ellipse`, or `rounded` with `radius`; nothing for a rectangle.
+    #[serde(skip_serializing_if = "is_default")]
+    pub mask: String,
+    /// Picture: the radius of rounded corners.
+    #[serde(skip_serializing_if = "is_default")]
+    pub radius: f64,
+    /// Picture: mirrored left to right.
+    #[serde(skip_serializing_if = "is_default")]
+    pub flip_horizontal: bool,
+    /// Picture: mirrored top to bottom.
+    #[serde(skip_serializing_if = "is_default")]
+    pub flip_vertical: bool,
+    /// Video: the still shown before it plays.
+    #[serde(skip_serializing_if = "is_default")]
+    pub poster: Option<String>,
+    /// Video: when it plays.
+    #[serde(skip_serializing_if = "is_default")]
+    pub play: Play,
+    /// Video: whether it starts again.
+    #[serde(skip_serializing_if = "is_default")]
+    pub looping: bool,
+    /// Video: its length.
+    #[serde(skip_serializing_if = "is_default")]
+    pub duration: Option<f64>,
+    /// Video: whether its sound is heard.
+    #[serde(skip_serializing_if = "is_default")]
+    pub sound: bool,
+    /// Table, formula, plan: the size of the text.
+    #[serde(skip_serializing_if = "is_default")]
+    pub size: Option<f64>,
+    /// Formula, plan: the colour of the text.
+    #[serde(skip_serializing_if = "is_default")]
+    pub color: Option<String>,
+    /// Plan: the colour of the current section.
+    #[serde(skip_serializing_if = "is_default")]
+    pub highlight: Option<String>,
+    /// Plan: `false` when the subsections are not listed.
+    #[serde(skip_serializing_if = "is_default")]
+    pub subsections: Option<bool>,
+    /// Table: the number of header rows.
+    #[serde(skip_serializing_if = "is_default")]
+    pub header_rows: usize,
+    /// Table: the merged cells, `[row, column, rows, columns]`.
+    #[serde(skip_serializing_if = "is_default")]
+    pub merges: Vec<[usize; 4]>,
+    /// Table: the rows, each a list of cells as Markdown.
+    #[serde(skip_serializing_if = "is_default")]
+    pub rows: Vec<Vec<String>>,
+    /// Table: the columns.
+    #[serde(skip_serializing_if = "is_default")]
+    pub columns: Vec<ColumnRecord>,
+    /// Table: the cells with a colour.
+    #[serde(skip_serializing_if = "is_default")]
+    pub fills: Vec<FillRecord>,
+    /// Text box, shape: the paragraphs.
+    #[serde(skip_serializing_if = "is_default")]
+    pub paragraphs: Vec<ParagraphRecord>,
+    /// Shape: the nodes of the path.
+    #[serde(skip_serializing_if = "is_default")]
+    pub path: Vec<NodeRecord>,
+    /// The build steps.
+    #[serde(skip_serializing_if = "is_default")]
+    pub steps: Vec<StepRecord>,
+    /// Group: its elements.
+    #[serde(skip_serializing_if = "is_default")]
+    pub elements: Vec<ElementRecord>,
+}

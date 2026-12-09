@@ -1,0 +1,332 @@
+//! The records of a file (`records.rs`) turned into a presentation.
+//!
+//! Every element and slide gets a new id here, from the presentation being built: ids
+//! are not saved.
+
+use decker_doc::{Author, Column, Crop, Merge, Metadata, Picture, Table};
+use decker_text::markdown::{self, Names};
+use decker_text::{Color, Text};
+
+use super::records::{
+    AuthorRecord, ElementRecord, FileRecord, LayoutRecord, NodeRecord, ParagraphRecord, PlaceholderRecord, SlideRecord,
+    StepRecord, StrokeRecord, StyleRecord, ThemeRecord,
+};
+use super::FormatError;
+use crate::animation::{Changes, Step};
+use crate::element::{Element, ElementAttrs, ElementId, ElementKind};
+use crate::geometry::{Point, Rect, Size};
+use crate::kinds::{CellFill, Formula, Group, Mask, Outline, PictureBox, TableBox, TextBox, TypstBox, Video};
+use crate::presentation::{Presentation, Settings};
+use crate::shape::{PathNode, Shape};
+use crate::slide::{Slide, SlideAttrs, Transition};
+use crate::style::{Stroke, Style};
+use crate::text::{Paragraph, TextBody};
+use crate::theme::{Layout, Placeholder, PlaceholderStyle, Theme};
+
+/// What reading needs as it goes: the names `@name` may stand for, and the presentation
+/// being built, which gives the ids.
+///
+/// `'a` (a "lifetime") says that the reader holds the names lent to it, and cannot outlive
+/// them; it stays inside this module.
+pub(super) struct Reader<'a> {
+    /// The names of the presentation (its acronyms).
+    pub names: &'a Names,
+    /// The presentation being built.
+    pub presentation: Presentation,
+}
+
+/// A colour from `#rrggbb`.
+fn color(text: Option<String>) -> Result<Option<Color>, FormatError> {
+    // `transpose` turns an `Option` of a `Result` into a `Result` of an `Option`, so that
+    // `?` can stop at a colour that cannot be read.
+    text.map(|text| Color::from_hex(&text).ok_or(FormatError::Color(text))).transpose()
+}
+
+/// A rectangle from `[x, y, width, height]`.
+fn rect(values: [f64; 4]) -> Rect {
+    let [x, y, width, height] = values;
+    Rect::new(x, y, width, height)
+}
+
+/// A point from `[x, y]`.
+fn point(values: [f64; 2]) -> Point {
+    Point { x: values[0], y: values[1] }
+}
+
+/// A line from what is written.
+fn stroke(record: Option<StrokeRecord>) -> Result<Option<Stroke>, FormatError> {
+    let Some(record) = record else { return Ok(None) };
+    let color = Color::from_hex(&record.color).ok_or(FormatError::Color(record.color))?;
+    Ok(Some(Stroke { color, width: record.width }))
+}
+
+/// An author from what is written.
+fn author(record: AuthorRecord) -> Author {
+    Author {
+        name: record.name,
+        // Counted from 1 in the file, from 0 in the model.
+        affiliations: record.affiliations.iter().map(|number| number.saturating_sub(1)).collect(),
+        email: record.email,
+        orcid: record.orcid,
+        corresponding: record.corresponding,
+    }
+}
+
+/// Fonts and colours from what is written.
+fn style(record: StyleRecord) -> Result<Style, FormatError> {
+    let palette = record.palette.into_iter().map(|own| color(Some(own)));
+    // Collecting into a `Result` stops at the first colour that cannot be read.
+    let palette: Vec<Option<Color>> = palette.collect::<Result<_, _>>()?;
+    Ok(Style {
+        font: record.font,
+        size: record.size,
+        color: color(record.color)?,
+        accent: color(record.accent)?,
+        palette: palette.into_iter().flatten().collect(),
+    })
+}
+
+/// A placeholder from what is written.
+fn placeholder(record: PlaceholderRecord) -> Result<Placeholder, FormatError> {
+    let style = PlaceholderStyle {
+        size: record.size,
+        bold: record.bold,
+        color: color(record.color)?,
+        font: record.font,
+        align: record.align,
+        bullets: record.bullets,
+        vertical: record.vertical,
+    };
+    Ok(Placeholder { name: record.name, rect: record.rect.map(rect), style, prefix: record.prefix })
+}
+
+/// A build step from what is written.
+fn step(record: StepRecord) -> Result<Step, FormatError> {
+    let changes = Changes {
+        rect: record.rect.map(rect),
+        rotation: record.rotation,
+        opacity: record.opacity,
+        fill: color(record.fill)?,
+        color: color(record.color)?,
+    };
+    Ok(Step {
+        at: record.at,
+        changes,
+        duration: record.duration,
+        delay: record.delay,
+        easing: record.easing,
+        trigger: record.trigger,
+        order: record.order,
+    })
+}
+
+impl Reader<'_> {
+    /// A text from its Markdown.
+    fn text(&self, source: &str) -> Text {
+        markdown::read(source.trim(), self.names)
+    }
+
+    /// The whole presentation from its file.
+    pub(super) fn file(mut self, record: FileRecord) -> Result<Presentation, FormatError> {
+        self.presentation.meta = Metadata {
+            title: self.text(&record.title),
+            authors: record.authors.into_iter().map(author).collect(),
+            affiliations: record.affiliations,
+            summary: self.text(&record.summary),
+            keywords: record.keywords,
+            date: record.date,
+            language: record.language,
+            bibliography: record.bibliography,
+            track_changes: record.track_changes,
+        };
+        self.presentation.settings = Settings {
+            size: Size { width: record.width, height: record.height },
+            preamble: record.preamble,
+            citation_style: record.citation_style,
+        };
+        for theme in record.themes {
+            let theme = self.theme(theme)?;
+            self.presentation.push_theme(theme);
+        }
+        for layout in record.layouts {
+            let layout = self.layout(layout)?;
+            self.presentation.push_layout(layout);
+        }
+        for slide in record.slides {
+            let slide = self.slide(slide)?;
+            self.presentation.slides_mut().push(slide);
+        }
+        Ok(self.presentation)
+    }
+
+    /// Elements from what is written.
+    fn elements(&mut self, records: Vec<ElementRecord>) -> Result<Vec<Element>, FormatError> {
+        records.into_iter().map(|record| self.element(record)).collect()
+    }
+
+    /// A theme from what is written.
+    fn theme(&mut self, record: ThemeRecord) -> Result<Theme, FormatError> {
+        Ok(Theme {
+            name: record.name,
+            style: style(record.style)?,
+            background: color(record.background)?,
+            elements: self.elements(record.elements)?,
+            placeholders: record.placeholders.into_iter().map(placeholder).collect::<Result<_, _>>()?,
+        })
+    }
+
+    /// A layout from what is written.
+    fn layout(&mut self, record: LayoutRecord) -> Result<Layout, FormatError> {
+        Ok(Layout {
+            name: record.name,
+            theme: record.theme,
+            style: style(record.style)?,
+            background: color(record.background)?,
+            elements: self.elements(record.elements)?,
+            placeholders: record.placeholders.into_iter().map(placeholder).collect::<Result<_, _>>()?,
+            hide_theme_elements: record.hide_theme_elements,
+        })
+    }
+
+    /// A slide from what is written.
+    fn slide(&mut self, record: SlideRecord) -> Result<Slide, FormatError> {
+        let attrs = SlideAttrs {
+            name: record.name,
+            layout: record.layout,
+            section: record.section,
+            subsection: record.subsection,
+            background: color(record.background)?,
+            transition: Transition { effect: record.transition, duration: record.transition_duration },
+        };
+        // The slide takes its id before its elements: ids are given in the order of the
+        // file, as [`Presentation::renumbered`] gives them.
+        let mut slide = self.presentation.new_slide(attrs);
+        slide.notes = self.text(&record.notes);
+        slide.elements = self.elements(record.elements)?;
+        Ok(slide)
+    }
+
+    /// An element from what is written, with a new id.
+    fn element(&mut self, mut record: ElementRecord) -> Result<Element, FormatError> {
+        // A group takes its id before the elements it holds, as in the file.
+        let id = ElementId(self.presentation.fresh_id());
+        let steps = std::mem::take(&mut record.steps).into_iter().map(step).collect::<Result<_, _>>()?;
+        let attrs = ElementAttrs {
+            name: std::mem::take(&mut record.name),
+            rect: rect(record.rect),
+            rotation: record.rotation,
+            steps,
+        };
+        let kind = match record.kind.as_str() {
+            "text" => ElementKind::Text(self.text_box(record)?),
+            "picture" => ElementKind::Picture(self.picture(record)?),
+            "video" => ElementKind::Video(video(record)),
+            "shape" => ElementKind::Shape(self.shape(record)?),
+            "table" => ElementKind::Table(self.table(record)?),
+            "formula" => {
+                ElementKind::Formula(Formula { source: record.source, size: record.size, color: color(record.color)? })
+            }
+            "typst" => ElementKind::Typst(TypstBox { source: record.source }),
+            "plan" => ElementKind::Outline(Outline {
+                size: record.size,
+                color: color(record.color)?,
+                highlight: color(record.highlight)?,
+                subsections: record.subsections.unwrap_or(true),
+            }),
+            "group" => ElementKind::Group(Group { elements: self.elements(record.elements)? }),
+            _ => return Err(FormatError::Kind(record.kind)),
+        };
+        Ok(Element { id, attrs, kind })
+    }
+
+    /// The paragraphs of a text from what is written.
+    fn body(&self, record: &mut ElementRecord) -> TextBody {
+        let paragraph = |paragraph: ParagraphRecord| Paragraph {
+            text: self.text(&paragraph.text),
+            align: paragraph.align,
+            bullet: paragraph.bullet,
+            size: paragraph.size,
+            font: paragraph.font,
+        };
+        let paragraphs = std::mem::take(&mut record.paragraphs).into_iter().map(paragraph).collect();
+        TextBody { paragraphs, align: record.vertical, shrink: record.shrink }
+    }
+
+    /// A text box from what is written.
+    fn text_box(&self, mut record: ElementRecord) -> Result<TextBox, FormatError> {
+        Ok(TextBox {
+            body: self.body(&mut record),
+            placeholder: record.placeholder,
+            fill: color(record.fill)?,
+            stroke: stroke(record.stroke)?,
+        })
+    }
+
+    /// A picture from what is written.
+    fn picture(&self, record: ElementRecord) -> Result<PictureBox, FormatError> {
+        let mask = match record.mask.as_str() {
+            "" => Mask::Rectangle,
+            "ellipse" => Mask::Ellipse,
+            "rounded" => Mask::Rounded(record.radius),
+            _ => return Err(FormatError::Mask(record.mask)),
+        };
+        let crop = record.crop.map(|[left, bottom, right, top]| Crop { left, bottom, right, top });
+        let picture =
+            Picture { source: record.source, caption: self.text(&record.caption), label: None, alt: record.alt, crop };
+        Ok(PictureBox { picture, mask, flip_horizontal: record.flip_horizontal, flip_vertical: record.flip_vertical })
+    }
+
+    /// A shape from what is written.
+    fn shape(&self, mut record: ElementRecord) -> Result<Shape, FormatError> {
+        let node = |node: NodeRecord| PathNode {
+            point: point(node.point),
+            before: node.before.map(point),
+            after: node.after.map(point),
+        };
+        Ok(Shape {
+            body: self.body(&mut record),
+            kind: record.shape,
+            fill: color(record.fill)?,
+            stroke: stroke(record.stroke)?,
+            flip: record.flip,
+            reverse: record.reverse,
+            path: record.path.into_iter().map(node).collect(),
+            closed: record.closed,
+        })
+    }
+
+    /// A table from what is written. Rows shorter or longer than the columns are made to
+    /// fit, so that the grid is full as [`Table`] wants it.
+    fn table(&self, record: ElementRecord) -> Result<TableBox, FormatError> {
+        let columns: Vec<Column> =
+            record.columns.iter().map(|column| Column { align: column.align, width: column.width }).collect();
+        let row = |cells: Vec<String>| {
+            let mut row: Vec<Text> = cells.iter().map(|cell| self.text(cell)).collect();
+            row.resize(columns.len(), Text::new());
+            row
+        };
+        let rows = record.rows.into_iter().map(row).collect();
+        let merge = |[row, column, rows, columns]: [usize; 4]| Merge { row, column, rows, columns };
+        let merges = record.merges.into_iter().map(merge).collect();
+        let caption = self.text(&record.caption);
+        let table = Table { columns, rows, header_rows: record.header_rows, merges, caption };
+        let mut fills = Vec::new();
+        for fill in record.fills {
+            let color = Color::from_hex(&fill.color).ok_or(FormatError::Color(fill.color))?;
+            fills.push(CellFill { row: fill.row, column: fill.column, color });
+        }
+        Ok(TableBox { table, fills, stroke: stroke(record.stroke)?, size: record.size })
+    }
+}
+
+/// A video from what is written.
+fn video(record: ElementRecord) -> Video {
+    Video {
+        source: record.source,
+        poster: record.poster,
+        play: record.play,
+        looping: record.looping,
+        duration: record.duration,
+        sound: record.sound,
+    }
+}

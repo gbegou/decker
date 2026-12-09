@@ -1,0 +1,296 @@
+//! Tests of the file format: presentations written and read back.
+
+use std::collections::BTreeSet;
+
+use decker_doc::{Align, Author, Crop, Merge, Metadata, Picture, Table};
+use decker_text::markdown::{self, Names};
+use decker_text::{Color, Text};
+
+use super::{read, write, FormatError};
+use crate::animation::{Changes, Easing, Step, Trigger};
+use crate::element::{ElementAttrs, ElementKind};
+use crate::geometry::{Point, Rect, Size};
+use crate::kinds::{CellFill, Formula, Group, Mask, Outline, PictureBox, Play, TableBox, TextBox, TypstBox, Video};
+use crate::presentation::{Container, Presentation, Settings};
+use crate::shape::{PathNode, Shape, ShapeKind};
+use crate::slide::{Effect, SlideAttrs, Transition};
+use crate::style::{Stroke, Style};
+use crate::text::{Paragraph, TextBody, VerticalAlign};
+use crate::theme::{Layout, PlaceholderStyle, Preset, Theme};
+
+/// A text from its Markdown.
+fn text(source: &str) -> Text {
+    markdown::read(source, &Names::default())
+}
+
+/// A colour from `#rrggbb`.
+fn color(hex: &str) -> Color {
+    Color::from_hex(hex).unwrap()
+}
+
+/// Checks that a presentation is written as `expected` (when given), and that reading it
+/// gives it back.
+fn check(presentation: &Presentation, expected: Option<&str>) {
+    let written = write(presentation).expect("the presentation is written");
+    if let Some(expected) = expected {
+        assert_eq!(written, expected, "written:\n{written}");
+    }
+    let back = read(&written, &BTreeSet::new()).expect("the file is read");
+    // Ids are not saved: they are given again in the order of the file.
+    assert_eq!(back.renumbered(), presentation.renumbered(), "read back from:\n{written}");
+}
+
+#[test]
+fn a_small_presentation_is_written_as_expected() {
+    let mut presentation = Presentation::new();
+    presentation.meta.title = text("Why the sea *rises*");
+    let attrs = SlideAttrs { layout: Some("Content".into()), section: Some("Tides".into()), ..SlideAttrs::default() };
+    let slide = presentation.push_slide(attrs);
+    let title = TextBox {
+        placeholder: Some("title".into()),
+        body: TextBody {
+            paragraphs: vec![Paragraph { text: text("The moon *pulls*"), ..Paragraph::default() }],
+            ..TextBody::default()
+        },
+        ..TextBox::default()
+    };
+    let rect = Rect::new(60.0, 30.0, 840.0, 80.0);
+    presentation.push_element(
+        &Container::Slide(slide),
+        ElementAttrs { rect, ..ElementAttrs::default() },
+        ElementKind::Text(title),
+    );
+    let expected = "\
+title = \"Why the sea *rises*\"
+width = 960.0
+height = 540.0
+
+[[slides]]
+layout = \"Content\"
+section = \"Tides\"
+
+[[slides.elements]]
+type = \"text\"
+rect = [60.0, 30.0, 840.0, 80.0]
+placeholder = \"title\"
+
+[[slides.elements.paragraphs]]
+text = \"The moon *pulls*\"
+";
+    check(&presentation, Some(expected));
+}
+
+#[test]
+fn the_title_block_and_settings_come_back() {
+    let mut presentation = Presentation::new();
+    presentation.meta = Metadata {
+        title: text("Tides"),
+        authors: vec![Author { name: "Ana".into(), affiliations: vec![0], corresponding: true, ..Author::default() }],
+        affiliations: vec!["University of Brest".into()],
+        summary: text("We look at the sea.\nThen at the moon."),
+        keywords: vec!["tides".into()],
+        date: "2026-12-09".into(),
+        language: "fr".into(),
+        bibliography: vec!["references.bib".into()],
+        track_changes: true,
+    };
+    presentation.settings = Settings {
+        size: Size { width: 720.0, height: 540.0 },
+        preamble: "#let rho = $ρ$".into(),
+        citation_style: "apa".into(),
+    };
+    check(&presentation, None);
+}
+
+#[test]
+fn themes_and_layouts_come_back() {
+    let mut presentation = Presentation::new();
+    let mut theme = Theme::standard("Ocean", Size::default());
+    theme.background = Some(color("#f4f8fb"));
+    theme.style =
+        Style { font: Some("Fira Sans".into()), palette: vec![color("#003366"), color("#cc0000")], ..Style::default() };
+    theme.placeholders[0].prefix = "{{section}}: ".into();
+    theme.elements.push(
+        presentation.new_element(ElementAttrs::default(), ElementKind::Typst(TypstBox { source: "#line()".into() })),
+    );
+    presentation.push_theme(theme);
+    let mut layout = Layout::preset("Content", Preset::Content, Size::default());
+    layout.theme = Some("Ocean".into());
+    layout.hide_theme_elements = true;
+    layout.placeholders[1].rect = None;
+    layout.placeholders[1].style = PlaceholderStyle {
+        color: Some(color("#333333")),
+        vertical: Some(VerticalAlign::Middle),
+        align: Some(Align::Right),
+        ..PlaceholderStyle::default()
+    };
+    presentation.push_layout(layout);
+    check(&presentation, None);
+}
+
+/// A table with a merged cell, a coloured cell and a caption.
+fn table_box() -> TableBox {
+    let mut table = Table::new(2, 2);
+    table.rows[0][0] = text("*Depth*");
+    table.columns[1].align = Align::Right;
+    table.columns[1].width = Some(0.25);
+    table.merges.push(Merge { row: 1, column: 0, rows: 1, columns: 2 });
+    table.caption = text("The runs");
+    let stroke = Some(Stroke { color: color("#000000"), width: 0.75 });
+    let fills = vec![CellFill { row: 0, column: 1, color: color("#eeeeee") }];
+    TableBox { table, fills, stroke, size: Some(14.0) }
+}
+
+/// A text of two paragraphs, with most of their fields set.
+fn body() -> TextBody {
+    let paragraph = Paragraph {
+        text: text("**Lift** $L = 1/2 rho v^2$"),
+        align: Align::Center,
+        bullet: Some(1),
+        size: Some(18.0),
+        font: Some("Lato".into()),
+    };
+    TextBody { paragraphs: vec![paragraph, Paragraph::plain("Drag")], align: VerticalAlign::Bottom, shrink: true }
+}
+
+/// One element of each kind but groups, with most of their fields set.
+fn every_kind() -> Vec<ElementKind> {
+    let stroke = Some(Stroke { color: color("#000000"), width: 0.75 });
+    let body = body();
+    let picture = Picture {
+        source: "figures/wave.png".into(),
+        caption: text("A wave"),
+        label: None,
+        alt: "A breaking wave".into(),
+        crop: Some(Crop { left: 1.0, bottom: 2.0, right: 3.0, top: 4.0 }),
+    };
+    let node = PathNode { point: Point { x: 0.0, y: 1.0 }, before: None, after: Some(Point { x: 0.2, y: -0.1 }) };
+    vec![
+        ElementKind::Text(TextBox {
+            placeholder: Some("body".into()),
+            body: body.clone(),
+            fill: Some(color("#ffffff")),
+            stroke,
+        }),
+        ElementKind::Picture(PictureBox {
+            picture,
+            mask: Mask::Rounded(0.2),
+            flip_horizontal: true,
+            flip_vertical: false,
+        }),
+        ElementKind::Picture(PictureBox { mask: Mask::Ellipse, ..PictureBox::default() }),
+        ElementKind::Video(Video {
+            source: "clip.mp4".into(),
+            poster: Some("clip.png".into()),
+            play: Play::OnClick,
+            looping: true,
+            duration: Some(3.5),
+            sound: true,
+        }),
+        ElementKind::Shape(Shape {
+            kind: ShapeKind::Path,
+            fill: Some(color("#00ff00")),
+            stroke,
+            body,
+            flip: true,
+            reverse: true,
+            path: vec![node, PathNode::default()],
+            closed: true,
+        }),
+        ElementKind::Table(table_box()),
+        ElementKind::Formula(Formula { source: "E = m c^2".into(), size: Some(30.0), color: Some(color("#123456")) }),
+        ElementKind::Typst(TypstBox { source: "#import \"@preview/cetz:0.3.4\"\n#cetz.canvas({})".into() }),
+        ElementKind::Outline(Outline {
+            size: Some(20.0),
+            color: None,
+            highlight: Some(color("#ff0000")),
+            subsections: false,
+        }),
+        ElementKind::Outline(Outline::default()),
+    ]
+}
+
+#[test]
+fn every_kind_of_element_comes_back_with_its_attributes() {
+    let mut presentation = Presentation::new();
+    let transition = Transition { effect: Effect::Fade, duration: 0.5 };
+    let slide = presentation.push_slide(SlideAttrs {
+        name: "first".into(),
+        background: Some(color("#101010")),
+        transition,
+        ..SlideAttrs::default()
+    });
+    let step = Step {
+        at: 2,
+        changes: Changes {
+            rect: Some(Rect::new(1.0, 2.0, 3.0, 4.0)),
+            rotation: Some(90.0),
+            opacity: Some(0.5),
+            fill: Some(color("#ff00ff")),
+            color: Some(color("#00ffff")),
+        },
+        duration: 1.0,
+        delay: 0.25,
+        easing: Easing::Linear,
+        trigger: Trigger::After,
+        order: 3,
+    };
+    for (rank, kind) in every_kind().into_iter().enumerate() {
+        let offset = rank as f64;
+        let attrs = ElementAttrs {
+            name: format!("element {rank}"),
+            rect: Rect::new(offset, 2.0 * offset, 100.0, 50.5),
+            rotation: offset * 10.0,
+            steps: vec![Step::appear(1), step.clone()],
+        };
+        presentation.push_element(&Container::Slide(slide), attrs, kind);
+    }
+    check(&presentation, None);
+}
+
+#[test]
+fn groups_and_notes_come_back() {
+    let mut presentation = Presentation::new();
+    let slide = presentation.push_slide(SlideAttrs::default());
+    let inner = presentation.new_element(
+        ElementAttrs { rect: Rect::new(0.0, 0.0, 0.5, 1.0), ..ElementAttrs::default() },
+        ElementKind::Formula(Formula::default()),
+    );
+    let nested = presentation.new_element(ElementAttrs::default(), ElementKind::Group(Group { elements: vec![inner] }));
+    let outer = ElementKind::Group(Group { elements: vec![nested] });
+    presentation.push_element(&Container::Slide(slide), ElementAttrs::default(), outer);
+    presentation.slides_mut()[0].notes = text("Say hello.\nThen show the [@knuth1984] book.");
+    check(&presentation, None);
+}
+
+#[test]
+fn what_cannot_be_read_says_why() {
+    let cases = [
+        ("width = 1.0\nheight = 1.0\ncolour = \"red\"\n", "unknown field `colour`"),
+        ("width = 1.0\nheight = 1.0\n[[slides]]\nbackground = \"red\"\n", "the colour \"red\" cannot be read"),
+        ("width = 1.0\nheight = 1.0\n[[slides]]\n[[slides.elements]]\ntype = \"sound\"\nrect = [0, 0, 1, 1]\n", "the type \"sound\""),
+        ("width = 1.0\nheight = 1.0\n[[slides]]\n[[slides.elements]]\ntype = \"picture\"\nrect = [0, 0, 1, 1]\nmask = \"star\"\n", "the mask \"star\""),
+    ];
+    for (source, message) in cases {
+        let error: FormatError = read(source, &BTreeSet::new()).unwrap_err();
+        assert!(error.to_string().contains(message), "{error} should say {message}");
+    }
+}
+
+#[test]
+fn an_acronym_is_told_from_a_citation() {
+    let source = "width = 1.0\nheight = 1.0\n[[slides]]\nnotes = \"@cfd and @knuth1984\"\n";
+    let acronyms = BTreeSet::from(["cfd".to_string()]);
+    let presentation = read(source, &acronyms).unwrap();
+    let kinds: Vec<&str> = presentation.slides()[0]
+        .notes
+        .inlines()
+        .iter()
+        .map(|inline| match &inline.kind {
+            decker_text::InlineKind::Acronym(_) => "acronym",
+            decker_text::InlineKind::Citation(_) => "citation",
+            _ => "other",
+        })
+        .collect();
+    assert_eq!(kinds, ["acronym", "other", "citation"]);
+}
