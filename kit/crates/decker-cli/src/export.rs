@@ -157,7 +157,7 @@ fn presentation(arguments: &Arguments) -> Result<(), String> {
     };
     let remarks = decker_convert::pptx::export(&presentation, notations.as_ref(), &folder, &to)
         .map_err(|error| error.to_string())?;
-    report::print_all(&remarks);
+    report::print_presentation(&presentation, &remarks);
     println!("{}", to.display());
     Ok(())
 }

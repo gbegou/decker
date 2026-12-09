@@ -48,9 +48,9 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     };
     let diagnostics = if format.is_presentation() {
         // A presentation's remarks name their slide in their message.
-        let (_, diagnostics) =
+        let (presentation, diagnostics) =
             decker_convert::import_presentation(source, &output).map_err(|error| error.to_string())?;
-        report::print_all(&diagnostics);
+        report::print_presentation(&presentation, &diagnostics);
         diagnostics
     } else {
         let (document, diagnostics) = decker_convert::import(source, &output).map_err(|error| error.to_string())?;
