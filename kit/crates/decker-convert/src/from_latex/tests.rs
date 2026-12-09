@@ -118,3 +118,27 @@ fn formulas_become_typst_math() {
     assert!(written.contains("$$ E = m c^2 $$ {#eq:one}"), "{written}");
     assert!(written.contains("$$ x $$ {.unnumbered}"), "{written}");
 }
+
+#[test]
+fn the_works_the_source_lists_itself_become_a_bibliography_file() {
+    let source = "\\documentclass{article}\n\\begin{document}\nSee \\cite{stokes}.\n\\begin{thebibliography}{9}\n\
+                  \\bibitem{stokes} G. G. Stokes, \\emph{On waves}, 1847.\n\\bibitem[Airy(1845)]{airy} G. B. Airy, Tides.\n\
+                  \\end{thebibliography}\n\\end{document}\n";
+    let imported = read(source, "main.tex");
+    assert_eq!(imported.document.meta.bibliography, ["imported.bib"]);
+    let (name, text) = &imported.made[0];
+    assert_eq!(name, "imported.bib");
+    assert!(text.contains("@misc{stokes,\n  note = {G. G. Stokes, On waves, 1847.},\n}"), "{text}");
+    assert!(text.contains("@misc{airy,"), "{text}");
+    assert!(imported.files.is_empty() && imported.diagnostics.is_empty(), "{:?}", imported.diagnostics);
+}
+
+#[test]
+fn a_label_in_a_paragraph_names_its_section() {
+    let written = clean(
+        "\\section{One}\nWords.\\label{here}\n\\section{Two}\\label{sec two}\nSee \\ref{here} and \\ref{sec two}.",
+    );
+    assert!(written.contains("# One {#here}"), "{written}");
+    assert!(written.contains("# Two {#sec-two}"), "{written}");
+    assert!(written.contains("See -@here and -@sec-two."), "{written}");
+}

@@ -16,6 +16,7 @@
 //! | `inline.rs` | a text: words and their styles, citations, references, notes |
 //! | `characters.rs` | the characters LaTeX writes as commands (`\'e`, `\ss`, `---`) |
 //! | `formula.rs` | formulas, given to `crate::math` |
+//! | `works.rs` | the works cited, when the source lists them itself (`thebibliography`) |
 //!
 //! Reading never fails: LaTeX is a programming language and nobody reads all of it.
 //! What is not understood is left out or kept as text, and said: each such place is
@@ -27,8 +28,9 @@ mod floats;
 mod formula;
 mod front;
 mod inline;
+mod works;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use decker_doc::{BlockAttrs, BlockKind, Diagnostic, Document, Place};
@@ -51,6 +53,9 @@ pub struct Imported {
     /// The files the document names: its pictures and its bibliographies, as they are
     /// written in the document (relative to its folder).
     pub files: Vec<String>,
+    /// The files the import makes, with the text of each: the bibliography, when the
+    /// source lists its works itself and has no `.bib` file.
+    pub made: Vec<(String, String)>,
     /// What was not understood, and what was done instead.
     pub diagnostics: Vec<Diagnostic>,
 }
@@ -72,6 +77,11 @@ struct Importer<'a> {
     appendix: bool,
     /// The pictures met.
     pictures: Vec<String>,
+    /// The works the source lists itself: the key of each, and its text.
+    works: Vec<(String, String)>,
+    /// The labels that name no block of their own (one written in a paragraph names
+    /// the section it is in), with the label that stands for each.
+    aliases: BTreeMap<String, String>,
     /// The file a picture is in, from the name the source gives it.
     picture: &'a dyn Fn(&str) -> Option<String>,
     /// The environments already reported as unknown.
@@ -101,13 +111,14 @@ struct Importer<'a> {
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 pub fn read(source: &str, file: &str) -> Imported {
-    read_with(source, file, &|_| None)
+    read_with(source, file, &|_| None, None)
 }
 
 /// Reads LaTeX source as [`read`] does. `picture` gives the file a picture is in from
 /// the name the source gives it (which may lack its extension), or `None` to keep the
-/// name as it is.
-fn read_with(source: &str, file: &str, picture: &dyn Fn(&str) -> Option<String>) -> Imported {
+/// name as it is. `bbl` is the text of the file BibTeX made beside the source, if
+/// there is one: the works are read from it when the `.bib` file is not there.
+fn read_with(source: &str, file: &str, picture: &dyn Fn(&str) -> Option<String>, bbl: Option<&str>) -> Imported {
     let tree = reader().read_document(source);
     let mut importer = Importer {
         source,
@@ -117,6 +128,8 @@ fn read_with(source: &str, file: &str, picture: &dyn Fn(&str) -> Option<String>)
         theorems: blocks::usual_theorems(),
         appendix: false,
         pictures: Vec::new(),
+        works: Vec::new(),
+        aliases: BTreeMap::new(),
         picture,
         unknown_environments: BTreeSet::new(),
         unknown: BTreeSet::new(),
@@ -127,6 +140,11 @@ fn read_with(source: &str, file: &str, picture: &dyn Fn(&str) -> Option<String>)
     }
     importer.front(&tree);
     importer.body(&tree.body);
+    if let Some(bbl) = bbl {
+        importer.listed_works(&reader().read(bbl).nodes);
+    }
+    let made: Vec<(String, String)> = importer.bibliography_file().into_iter().collect();
+    importer.resolve_aliases();
     for (attrs, kind) in std::mem::take(&mut importer.blocks) {
         let end = importer.document.blocks().len();
         importer.document.insert(end, attrs, kind);
@@ -137,7 +155,9 @@ fn read_with(source: &str, file: &str, picture: &dyn Fn(&str) -> Option<String>)
     // `retain` keeps the names the function says yes to; `insert` says whether the
     // name is new to the set.
     files.retain(|name| seen.insert(name.clone()));
-    Imported { document: importer.document, files, diagnostics: importer.diagnostics }
+    // The files the import makes are not copied from beside the source.
+    files.retain(|name| !made.iter().any(|(made, _): &(String, String)| made == name));
+    Imported { document: importer.document, files, made, diagnostics: importer.diagnostics }
 }
 
 /// Reads the LaTeX file `from`, with the files it reads with `\input`, and writes the
@@ -160,7 +180,15 @@ pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
     };
     let inlined = inline_inputs(&main, &input, INPUT_DEPTH);
     let name = from.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-    let mut imported = read_with(&inlined.text, &name, &|picture| picture_file(folder, picture));
+    // BibTeX writes the works it found in a `.bbl` file named after the source; arXiv
+    // papers ship it, and seldom the `.bib` file. It is used when a `.bib` is missing.
+    let bbl = std::fs::read(from.with_extension("bbl")).ok().map(decode);
+    let has_bib = |text: &str| !text.contains("\\bibliography{") || bib_files_exist(folder, text);
+    let bbl = bbl.filter(|_| !has_bib(&inlined.text));
+    let mut imported = read_with(&inlined.text, &name, &|picture| picture_file(folder, picture), bbl.as_deref());
+    for (made, text) in &imported.made {
+        crate::files::write(to, made, text.as_bytes())?;
+    }
     for problem in &inlined.problems {
         let place = Place::File { name: name.clone(), line: Some(problem.line(&inlined.text)) };
         imported.diagnostics.push(Diagnostic::warning(problem.kind.code(), place, problem.message.clone()));
@@ -276,6 +304,17 @@ fn reader() -> Reader {
 fn decode(bytes: Vec<u8>) -> String {
     // `from_utf8` gives the bytes back in its error when they are not UTF-8.
     String::from_utf8(bytes).unwrap_or_else(|error| error.into_bytes().into_iter().map(char::from).collect())
+}
+
+/// Whether the `.bib` files a source names with `\bibliography{a,b}` are all in its
+/// folder.
+fn bib_files_exist(folder: &Path, source: &str) -> bool {
+    let Some((_, after)) = source.split_once("\\bibliography{") else { return true };
+    let names = after.split('}').next().unwrap_or_default();
+    names.split(',').map(str::trim).filter(|name| !name.is_empty()).all(|name| {
+        let file = if name.ends_with(".bib") { name.to_string() } else { format!("{name}.bib") };
+        folder.join(file).is_file()
+    })
 }
 
 /// The file a picture is in: LaTeX lets the source name it without its extension, and

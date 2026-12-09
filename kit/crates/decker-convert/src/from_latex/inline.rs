@@ -6,6 +6,7 @@ use decker_text::{
     CharStyle, Citation, CitationForm, CitationItem, Color, Inline, InlineKind, Reference, ReferenceForm, Script, Text,
 };
 
+use super::blocks::label_name;
 use super::characters::{accent, accented, ligatures, symbol};
 use super::{trimmed, Importer};
 
@@ -87,7 +88,7 @@ impl Importer<'_> {
         } else if let Some(form) = reference_form(name) {
             // `\ref{a,b}` (cleveref) names several labels: one reference each.
             for label in trimmed(argument).split(',').map(str::trim).filter(|label| !label.is_empty()) {
-                let reference = Reference { label: label.to_string(), form };
+                let reference = Reference { label: label_name(label), form };
                 out.push(Inline::new(InlineKind::Reference(reference)));
             }
         } else {

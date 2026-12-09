@@ -78,11 +78,27 @@ impl Importer<'_> {
         self.blocks.push((attrs, kind));
     }
 
-    /// Gives a label to the last block, when it has none.
+    /// Gives a label to what it names: the last block when that is a block LaTeX
+    /// numbers (a heading, a theorem, a formula…) with no label yet. A label written
+    /// anywhere else names the section it is in: it becomes another name of the
+    /// label of the last heading (see `Importer::aliases`).
     pub(super) fn label_last(&mut self, label: String) {
-        if let Some((attrs, _)) = self.blocks.last_mut() {
-            // `get_or_insert` keeps the label that is there, or puts this one.
-            attrs.label.get_or_insert(label);
+        let numbered =
+            |kind: &BlockKind| !matches!(kind, BlockKind::Paragraph(_) | BlockKind::ListItem(_) | BlockKind::Quote(_));
+        if let Some((attrs, kind)) = self.blocks.last_mut() {
+            if numbered(kind) && attrs.label.is_none() {
+                attrs.label = Some(label);
+                return;
+            }
+        }
+        // `rev` looks for the heading from the end: the last one before here.
+        let heading = self.blocks.iter_mut().rev().find(|(_, kind)| matches!(kind, BlockKind::Heading(_)));
+        if let Some((attrs, _)) = heading {
+            // `get_or_insert_with` keeps the label the heading has, or gives it this one.
+            let known = attrs.label.get_or_insert_with(|| label.clone()).clone();
+            if known != label {
+                self.aliases.insert(label, known);
+            }
         }
     }
 
@@ -151,10 +167,7 @@ impl Importer<'_> {
             "lstlisting" | "verbatim" | "Verbatim" | "minted" => self.code(environment, inside),
             "abstract" => self.document.meta.summary = self.text(&environment.body),
             "quote" | "quotation" | "verse" => self.container(environment, BlockKind::Quote(Quote::default()), inside),
-            "thebibliography" => {
-                let message = "The works listed in the source itself (thebibliography) were not read: use a .bib file.";
-                self.remark("latex.thebibliography", node.span, message.to_string());
-            }
+            "thebibliography" => self.listed_works(std::slice::from_ref(node)),
             _ => self.other_environment(environment, node, inside),
         }
     }
@@ -349,5 +362,13 @@ fn is_block_command(name: &str) -> bool {
 /// The name a `\label` node gives; `None` for another node.
 pub(super) fn label_of(node: &Node) -> Option<String> {
     let command = node.as_command().filter(|command| command.name == "label")?;
-    Some(trimmed(command.mandatory(0)?)).filter(|label| !label.is_empty())
+    Some(label_name(&trimmed(command.mandatory(0)?))).filter(|label| !label.is_empty())
+}
+
+/// A label as decker writes it: LaTeX lets a label hold any character (spaces,
+/// commas), decker's are letters, digits and `: _ . -`. The others become `-`, the
+/// same way where the label is given and where it is referred to.
+pub(super) fn label_name(label: &str) -> String {
+    let kept = |character: char| character.is_alphanumeric() || matches!(character, ':' | '_' | '.' | '-');
+    label.trim().chars().map(|character| if kept(character) { character } else { '-' }).collect()
 }

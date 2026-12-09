@@ -4,7 +4,7 @@ use decker_doc::{Align, BlockKind, Code, Column, Figure, Merge, Picture, Table};
 use decker_tex::{find_all, Command, Environment, Node, NodeKind};
 use decker_text::Text;
 
-use super::blocks::{label_of, Inside};
+use super::blocks::{label_name, label_of, Inside};
 use super::{trimmed, Importer};
 
 impl Importer<'_> {
@@ -197,7 +197,7 @@ impl Importer<'_> {
         self.verbatim(&source, &language.unwrap_or_default().to_lowercase(), inside);
         if let Some((attrs, BlockKind::Code(code))) = self.blocks.last_mut() {
             code.caption = option("caption").map(|caption| Text::plain(&caption)).unwrap_or_default();
-            attrs.label = option("label");
+            attrs.label = option("label").map(|label| label_name(&label));
         }
     }
 
