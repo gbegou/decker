@@ -11,6 +11,7 @@ use crate::animation::{Changes, Easing, Step, Trigger};
 use crate::element::{ElementAttrs, ElementKind};
 use crate::geometry::{Point, Rect, Size};
 use crate::kinds::{CellFill, Formula, Group, Mask, Outline, PictureBox, Play, TableBox, TextBox, TypstBox, Video};
+use crate::operation::Operation;
 use crate::presentation::{Container, Presentation, Settings};
 use crate::shape::{PathNode, Shape, ShapeKind};
 use crate::slide::{Effect, SlideAttrs, Transition};
@@ -259,7 +260,9 @@ fn groups_and_notes_come_back() {
     let nested = presentation.new_element(ElementAttrs::default(), ElementKind::Group(Group { elements: vec![inner] }));
     let outer = ElementKind::Group(Group { elements: vec![nested] });
     presentation.push_element(&Container::Slide(slide), ElementAttrs::default(), outer);
-    presentation.slides_mut()[0].notes = text("Say hello.\nThen show the [@knuth1984] book.");
+    let notes =
+        Operation::ReplaceNotes { slide, start: 0, end: 0, with: text("Say hello.\nThen show the [@knuth1984] book.") };
+    presentation.apply(notes).unwrap();
     check(&presentation, None);
 }
 

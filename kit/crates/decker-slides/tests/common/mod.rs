@@ -233,13 +233,13 @@ fn slide_attrs() -> impl Strategy<Value = SlideAttrs> {
     )
 }
 
-/// A slide: its attributes, its elements.
-type SlideDraft = (SlideAttrs, Vec<(ElementAttrs, ElementKind)>);
+/// A slide: its attributes, its notes, its elements.
+type SlideDraft = (SlideAttrs, Text, Vec<(ElementAttrs, ElementKind)>);
 
 /// A presentation of up to four slides, with a theme and a layout, its ids given in the
 /// order of the file.
 pub fn presentation() -> impl Strategy<Value = Presentation> {
-    let slide = (slide_attrs(), proptest::collection::vec(element(), 0..4));
+    let slide = (slide_attrs(), text(), proptest::collection::vec(element(), 0..4));
     let slides = proptest::collection::vec(slide, 0..4);
     (text(), theme("Ocean"), proptest::collection::vec(element(), 0..2), slides).prop_map(
         |(title, theme, layout_elements, slides): (Text, Theme, _, Vec<SlideDraft>)| {
@@ -253,11 +253,13 @@ pub fn presentation() -> impl Strategy<Value = Presentation> {
             for (attrs, kind) in layout_elements {
                 presentation.push_element(&Container::Layout("Waves".into()), attrs, kind);
             }
-            for (attrs, elements) in slides {
+            for (attrs, notes, elements) in slides {
                 let id = presentation.push_slide(attrs);
                 for (attrs, kind) in elements {
                     presentation.push_element(&Container::Slide(id), attrs, kind);
                 }
+                let notes = decker_slides::Operation::ReplaceNotes { slide: id, start: 0, end: 0, with: notes };
+                presentation.apply(notes).expect("empty notes take any text");
             }
             presentation.renumbered()
         },

@@ -279,13 +279,22 @@ impl Presentation {
         self.next_id
     }
 
-    /// Makes an element with an id nothing has. The elements inside a group must have
-    /// been made by this function too.
+    /// Notes an id that is in use (of a slide or an element), so that
+    /// [`Presentation::fresh_id`] never gives it: an element put back by an undo, or
+    /// pasted from elsewhere, may have an id larger than any given so far.
+    pub(crate) fn keep_above(&mut self, id: u64) {
+        self.next_id = self.next_id.max(id);
+    }
+
+    /// Makes an element with an id nothing has, ready for
+    /// [`crate::Operation::InsertElement`]. The elements inside a group must have been
+    /// made by this function too.
     pub fn new_element(&mut self, attrs: ElementAttrs, kind: ElementKind) -> Element {
         Element { id: ElementId(self.fresh_id()), attrs, kind }
     }
 
-    /// Makes an empty slide with an id nothing has.
+    /// Makes an empty slide with an id nothing has, ready for
+    /// [`crate::Operation::InsertSlide`].
     pub fn new_slide(&mut self, attrs: SlideAttrs) -> Slide {
         Slide { id: SlideId(self.fresh_id()), attrs, elements: Vec::new(), notes: Default::default() }
     }
@@ -327,6 +336,16 @@ impl Presentation {
     /// The slides, lent for changing.
     pub(crate) fn slides_mut(&mut self) -> &mut Vec<Slide> {
         &mut self.slides
+    }
+
+    /// The layouts, lent for changing.
+    pub(crate) fn layouts_mut(&mut self) -> &mut Vec<Layout> {
+        &mut self.layouts
+    }
+
+    /// The themes, lent for changing.
+    pub(crate) fn themes_mut(&mut self) -> &mut Vec<Theme> {
+        &mut self.themes
     }
 
     /// A slide by its id, lent for changing.

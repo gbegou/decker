@@ -11,6 +11,10 @@
 //! [`decker_text::Text`], a table is a [`decker_doc::Table`], a picture a
 //! [`decker_doc::Picture`]. It knows nothing of Typst or of windows.
 //!
+//! Every change is an [`Operation`], and applying one gives back its inverse
+//! ([`Presentation::apply`]). What a person does in one go (align, group, add a slide from
+//! its layout) is a [`Transaction`] built by a function of [`edit`].
+//!
 //! A presentation is saved as `presentation.toml` ([`mod@format`]). A drawing inside a
 //! document is a presentation of one slide, saved the same way.
 //!
@@ -24,6 +28,8 @@
 //! | `kinds.rs`, `shape.rs`, `text.rs` | the kinds of elements |
 //! | `theme.rs` | themes, layouts, placeholders |
 //! | `animation.rs` | builds: how elements change at each click |
+//! | `operation.rs`, `apply.rs` | the operations, and how each is applied |
+//! | `edit/` | commands: align, distribute, order, group, slides from layouts |
 //! | `format/` | the file |
 //!
 //! ```
@@ -39,10 +45,13 @@
 //! ```
 
 mod animation;
+mod apply;
+pub mod edit;
 mod element;
 pub mod format;
 mod geometry;
 mod kinds;
+mod operation;
 mod presentation;
 mod shape;
 mod slide;
@@ -54,6 +63,7 @@ pub use animation::{Changes, Easing, Look, Step, Trigger};
 pub use element::{Element, ElementAttrs, ElementId, ElementKind, Part};
 pub use geometry::{Axis, Point, Rect, Size};
 pub use kinds::{CellFill, Formula, Group, Mask, Outline, PictureBox, Play, TableBox, TextBox, TypstBox, Video};
+pub use operation::{Operation, OperationError, Transaction};
 pub use presentation::{Container, Presentation, Section, Settings};
 pub use shape::{PathNode, Shape, ShapeKind};
 pub use slide::{Effect, Slide, SlideAttrs, SlideId, Transition};
