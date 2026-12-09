@@ -65,6 +65,7 @@
 //! list ([`Parsed::problems`], [`Document::problems`]) with its place and a sentence.
 
 mod define;
+mod delimited;
 mod document;
 mod expand;
 mod input;

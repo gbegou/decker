@@ -131,8 +131,16 @@ impl Expander<'_> {
 
     /// Replaces the use of a macro, whose name `call` was just read, by its body.
     fn use_macro(&mut self, definition: &Macro, call: &Token) {
-        let (arguments, end) =
-            self.read_arguments(definition.parameters, definition.default.as_ref(), &definition.name, call.span);
+        let read = if definition.delimiters.is_empty() {
+            Some(self.read_arguments(definition.parameters, definition.default.as_ref(), &definition.name, call.span))
+        } else {
+            self.read_delimited(definition, call.span)
+        };
+        // A use that does not match its `\def` is left as it is.
+        let Some((arguments, end)) = read else {
+            self.output.push(call.clone());
+            return;
+        };
         let span = Span::new(call.span.start, end);
         let body = substitute(&definition.body, &arguments, span);
         if definition.rescan {
@@ -265,7 +273,7 @@ impl Expander<'_> {
     }
 
     /// Reads a group, the next token being its `{`: its tokens without the braces.
-    fn read_group(&mut self) -> (Vec<Token>, Span) {
+    pub(crate) fn read_group(&mut self) -> (Vec<Token>, Span) {
         let mut span = self.peek().map(|token| token.span).unwrap_or_default();
         self.pending.pop();
         let mut tokens = Vec::new();

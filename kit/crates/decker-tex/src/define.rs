@@ -14,8 +14,9 @@
 //! ```
 //!
 //! `\def` with a *delimited* parameter text (`\def\a#1.{…}`, where the argument runs up
-//! to a full stop) is not supported: it is reported and skipped. `\edef` and `\xdef` are
-//! read as `\def`, without expanding the body at the time of the definition.
+//! to a full stop) keeps its delimiters, which the `delimited` module reads at each use.
+//! `\edef` and `\xdef` are read as `\def`, without expanding the body at the time
+//! of the definition.
 
 use crate::expand::Expander;
 use crate::macros::{EnvironmentDefinition, Macro};
@@ -100,7 +101,7 @@ impl Expander<'_> {
             return;
         }
         let span = span.join(place);
-        self.table.insert(Macro { name, parameters, default, body, rescan: true, span });
+        self.table.insert(Macro { name, parameters, default, body, delimiters: Vec::new(), rescan: true, span });
     }
 
     /// `\def\name#1#2{body}`.
@@ -111,15 +112,24 @@ impl Expander<'_> {
         };
         // The parameter text: everything up to the `{` of the body. A paragraph break
         // stops it too, so that a `\def` with no body does not swallow the document.
-        let mut parameters = 0;
-        let mut delimited = false;
+        // `delimiters[0]` is what must follow the name; `delimiters[n]` what ends `#n`.
+        let mut delimiters: Vec<Vec<Token>> = vec![Vec::new()];
+        let mut in_order = true;
         let in_parameter_text =
             |token: &Token| !matches!(token.kind, TokenKind::BeginGroup | TokenKind::ParagraphBreak);
         while self.peek().is_some_and(in_parameter_text) {
             let Some(token) = self.pending.pop() else { break };
-            match token.kind {
-                TokenKind::Parameter(number) if usize::from(number) == parameters + 1 => parameters += 1,
-                _ => delimited = true,
+            match &token.kind {
+                TokenKind::Parameter(number) if usize::from(*number) == delimiters.len() => {
+                    delimiters.push(Vec::new());
+                }
+                // `#` followed by something other than the next number: TeX rejects it.
+                TokenKind::Parameter(_) => in_order = false,
+                _ => {
+                    if let Some(last) = delimiters.last_mut() {
+                        last.push(token);
+                    }
+                }
             }
         }
         let Some((body, place)) = self.read_argument() else {
@@ -127,15 +137,20 @@ impl Expander<'_> {
             return;
         };
         let span = span.join(place);
-        if delimited {
+        if !in_order {
             let message = format!(
-                "`\\def\\{name}` has a parameter text other than `#1#2…`, which is not supported: \
+                "`\\def\\{name}` numbers its parameters out of order, which TeX does not allow: \
                  the definition is skipped and the uses of `\\{name}` are left as they are."
             );
             self.problems.push(Problem::new(ProblemKind::UnsupportedDefinition, span, message));
             return;
         }
-        self.table.insert(Macro { name, parameters, default: None, body, rescan: true, span });
+        let parameters = delimiters.len() - 1;
+        // A plain `#1#2…` is read the usual way; anything else keeps its delimiters.
+        if delimiters.iter().all(Vec::is_empty) {
+            delimiters.clear();
+        }
+        self.table.insert(Macro { name, parameters, default: None, body, delimiters, rescan: true, span });
     }
 
     /// `\let\name\other` or `\let\name=\other`: `\name` means what `\other` means now.
@@ -161,7 +176,15 @@ impl Expander<'_> {
         };
         let definition = match copied {
             Some(copied) => Macro { name, span, ..copied },
-            None => Macro { name, parameters: 0, default: None, body: vec![value], rescan: false, span },
+            None => Macro {
+                name,
+                parameters: 0,
+                default: None,
+                body: vec![value],
+                delimiters: Vec::new(),
+                rescan: false,
+                span,
+            },
         };
         self.table.insert(definition);
     }
@@ -186,7 +209,15 @@ impl Expander<'_> {
         body.push(Token::new(TokenKind::BeginGroup, span));
         body.extend(text);
         body.push(Token::new(TokenKind::EndGroup, span));
-        self.table.insert(Macro { name, parameters: 0, default: None, body, rescan: true, span });
+        self.table.insert(Macro {
+            name,
+            parameters: 0,
+            default: None,
+            body,
+            delimiters: Vec::new(),
+            rescan: true,
+            span,
+        });
     }
 
     /// `\newenvironment{name}[n][default]{begin}{end}`.

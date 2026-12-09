@@ -40,6 +40,10 @@ pub struct Macro {
     /// What a use of it is replaced by, with [`TokenKind::Parameter`](crate::TokenKind)
     /// tokens where the arguments go.
     pub body: Vec<Token>,
+    /// The parameter text of a `\def` that has more than `#1#2…`: what must come right
+    /// after the name, then what ends each argument (`\def\upto#1.{…}` gives `[[], ["."]]`).
+    /// Empty for every other macro, whose arguments are groups or single tokens.
+    pub delimiters: Vec<Vec<Token>>,
     /// Whether the body is read again for macros once put in. It is not for `\let\a\b`
     /// when `\b` is not a macro of the document: `\a` then means what `\b` meant at that
     /// moment, even if `\b` is redefined later (a common idiom to wrap a command).
@@ -88,8 +92,15 @@ impl MacroTable {
     /// Defines a macro from LaTeX source: `define("norm", 1, "\\lVert #1 \\rVert")`.
     pub fn define(&mut self, name: &str, parameters: usize, body: &str) {
         let body = tokenize(body, &mut Vec::new());
-        let definition =
-            Macro { name: name.to_string(), parameters, default: None, body, rescan: true, span: Span::default() };
+        let definition = Macro {
+            name: name.to_string(),
+            parameters,
+            default: None,
+            body,
+            delimiters: Vec::new(),
+            rescan: true,
+            span: Span::default(),
+        };
         self.insert(definition);
     }
 

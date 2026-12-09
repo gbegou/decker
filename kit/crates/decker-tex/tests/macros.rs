@@ -53,12 +53,30 @@ fn def_with_undelimited_parameters_is_a_macro() {
 }
 
 #[test]
-fn def_with_delimited_parameters_is_reported_and_skipped() {
-    let parsed = read(r"\def\upto#1.{[#1]}\upto a.");
+fn def_with_delimited_parameters_reads_up_to_the_delimiters() {
+    assert_eq!(plain(r"\def\upto#1.{[#1]}\upto a b. c"), "[a b] c");
+    // A delimiter inside braces does not count; one group alone loses its braces.
+    assert_eq!(plain(r"\def\upto#1.{[#1]}\upto a{.}b."), "[a.b]");
+    assert_eq!(plain(r"\def\upto#1.{[#1]}\upto{x}."), "[x]");
+    // What follows the name, delimiters of several characters, and an undelimited last one.
+    assert_eq!(plain(r"\def\pair(#1,#2)#3{#1-#2-#3}\pair(a,bc)d"), "a-bc-d");
+    assert_eq!(plain(r"\def\between#1\stop{<#1>}\between x y\stop"), "<x y>");
+}
+
+#[test]
+fn a_use_that_does_not_match_its_def_is_reported_and_left() {
+    let parsed = read(r"\def\pair(#1){#1}\pair x");
+    assert_eq!(parsed.problems[0].kind, ProblemKind::MissingArgument);
+    assert!(parsed.nodes[0].is_command("pair"));
+    let parsed = read(r"\def\upto#1.{[#1]}\upto a");
+    assert_eq!(parsed.problems[0].kind, ProblemKind::MissingArgument);
+}
+
+#[test]
+fn def_with_parameters_out_of_order_is_reported_and_skipped() {
+    let parsed = read(r"\def\bad#2{x}\bad");
     assert_eq!(parsed.problems[0].kind, ProblemKind::UnsupportedDefinition);
-    assert!(parsed.problems[0].message.contains("\\upto"));
-    assert!(!parsed.macros.contains("upto"));
-    assert!(parsed.nodes[0].is_command("upto"));
+    assert!(!parsed.macros.contains("bad"));
 }
 
 #[test]

@@ -83,8 +83,8 @@ pub enum ProblemKind {
     UnclosedVerbatim,
     /// A definition (`\newcommand`, `\def`, …) that cannot be read.
     MalformedDefinition,
-    /// A definition of a form this reader does not support, such as `\def` with delimited
-    /// parameters. It is skipped.
+    /// A definition of a form this reader does not support, such as `\def` with parameters
+    /// numbered out of order. It is skipped.
     UnsupportedDefinition,
     /// Macro expansion went on too long: a macro calling itself, or growing without end.
     ExpansionLimit,
