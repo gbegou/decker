@@ -327,7 +327,20 @@ const SIGNATURES: [(&str, &str); 36] = [
     ("graphicspath", "m"),
 ];
 
-/// The reader of `decker-tex`, with the signatures of [`SIGNATURES`].
+/// Macros of LaTeX's kernel that the definitions of papers and of the lists of works
+/// BibTeX makes rely on (`\providecommand\bibinfo[0]{\@secondoftwo}`): their name,
+/// their number of arguments, and what they give.
+const KERNEL: [(&str, usize, &str); 6] = [
+    ("@firstofone", 1, "#1"),
+    ("@firstoftwo", 2, "#1"),
+    ("@secondoftwo", 2, "#2"),
+    ("@gobble", 1, ""),
+    ("@gobbletwo", 2, ""),
+    ("@empty", 0, ""),
+];
+
+/// The reader of `decker-tex`, with the signatures of [`SIGNATURES`] and the macros of
+/// [`KERNEL`].
 fn reader() -> Reader {
     let mut reader = Reader::new();
     for (name, letters) in SIGNATURES {
@@ -338,6 +351,9 @@ fn reader() -> Reader {
     // The commands of the journals' title blocks (`\ead`), as their records give them.
     for (name, letters) in front::journal_signatures() {
         let _ = reader.signatures.add_command(name, letters);
+    }
+    for (name, parameters, body) in KERNEL {
+        reader.macros.define(name, parameters, body);
     }
     reader
 }

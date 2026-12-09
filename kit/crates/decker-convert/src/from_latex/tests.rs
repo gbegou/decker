@@ -228,6 +228,12 @@ fn a_picture_named_with_other_capitals_is_found() {
 }
 
 #[test]
+fn the_macros_of_the_kernel_that_lists_of_works_use_are_known() {
+    let written = clean("\\providecommand\\bibinfo[0]{\\@secondoftwo}\nBy \\bibinfo{author}{Ann}\\@gobble{x}.");
+    assert!(written.contains("By Ann."), "{written}");
+}
+
+#[test]
 fn a_list_of_works_inside_a_group_is_read() {
     let source =
         "\\documentclass{article}\n\\begin{document}\nSee \\cite{stokes}.\n{\\small\n\\begin{thebibliography}{9}\n\
