@@ -1,0 +1,20 @@
+# Elsevier's journals, as `elsarticle` sets them with its option `5p`: A4, two columns
+# of 10 pt type in a block of 522 by 682 TeX points, centred. The page is approximate;
+# the LaTeX export uses the class itself.
+base = "Elsevier 5p"
+
+[page]
+margins = { top = "81.2pt", bottom = "81.2pt", left = "37.6pt", right = "37.6pt" }
+columns = 2
+gutter = "17.93pt"
+
+[text]
+size = "10pt"
+leading = 0.53
+indent = "10pt"
+
+[headings]
+sizes = ["10pt", "10pt", "10pt"]
+
+[output]
+latex_class = { name = "elsarticle", options = ["5p"] }

@@ -1,0 +1,19 @@
+# Elsevier's journals, as `elsarticle` sets them with its option `3p`: A4, one column
+# of 10 pt type in a block of 468 by 622 TeX points, centred (two columns with the
+# option `twocolumn`). The page is approximate; the LaTeX export uses the class itself.
+base = "Elsevier 3p"
+
+[page]
+margins = { top = "111.1pt", bottom = "111.1pt", left = "64.5pt", right = "64.5pt" }
+gutter = "23.9pt"
+
+[text]
+size = "10pt"
+leading = 0.53
+indent = "10pt"
+
+[headings]
+sizes = ["10pt", "10pt", "10pt"]
+
+[output]
+latex_class = { name = "elsarticle", options = ["3p"] }

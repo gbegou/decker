@@ -62,6 +62,11 @@ impl Importer<'_> {
             }
         } else {
             self.document.layout = journal.layout(&kept);
+            // A package of fonts the preamble loads (`times`) changes the journal's too.
+            if let Some((font, fallback)) = page::font_of(&preamble) {
+                self.document.layout.text.font = font.to_string();
+                self.document.layout.text.fallback = fallback;
+            }
         }
         // `\linespread`, `\doublespacing`: on any page.
         let nominal = page::nominal(self.document.layout.text.size.points() / page::PT);
@@ -262,6 +267,15 @@ mod tests {
         let layout = &plain.document.layout;
         assert_eq!((layout.page.columns, layout.output.latex_class.name.as_str()), (2, ""));
         assert_eq!(layout.text.font, "New Computer Modern");
+    }
+
+    #[test]
+    fn an_option_of_a_journal_class_chooses_its_page_and_a_package_its_font() {
+        let source = "\\documentclass[5p,times]{elsarticle}\n\\usepackage{mathptmx}\n\
+                      \\begin{document}\nText.\n\\end{document}\n";
+        let layout = read(source, "a.tex").document.layout;
+        assert_eq!((layout.base.as_str(), layout.page.columns), ("Elsevier 5p", 2));
+        assert_eq!(layout.text.font, "Times New Roman");
     }
 
     #[test]

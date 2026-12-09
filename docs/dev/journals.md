@@ -53,6 +53,7 @@ classes = ["myjournal"]          # the names of its class
 when = []                        # options that choose this record (see below)
 one_column = ["onecolumn"]       # options that set one column…
 two_columns = ["twocolumn"]      # …or two, on import
+pages = { small = "My Small" }   # options that choose another base layout (a page)
 not_loaded = ["natbib"]          # packages the class loads itself, or clashes with
 defines = ["theorem"]            # environments the class already defines
 

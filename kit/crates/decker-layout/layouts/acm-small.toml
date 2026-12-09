@@ -1,0 +1,22 @@
+# The journals of the ACM, as `acmart` sets them with its option `acmsmall`: a page of
+# 6.75 by 10 inches, one column of 10 pt Libertine. The page is approximate; the LaTeX
+# export uses the class itself.
+base = "ACM small"
+
+[page]
+width = "6.75in"
+height = "10in"
+# `acmart` leaves 58 pt above the running head and 44 pt below the foot.
+margins = { top = "84pt", bottom = "68pt", left = "46pt", right = "46pt" }
+
+[text]
+font = "Libertinus Serif"
+size = "10pt"
+leading = 0.53
+indent = "10pt"
+
+[headings]
+sizes = ["10pt", "10pt", "10pt"]
+
+[output]
+latex_class = { name = "acmart", options = ["acmsmall"] }

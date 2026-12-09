@@ -8,6 +8,8 @@ base = "Elsevier article"
 classes = ["elsarticle"]
 one_column = ["preprint", "1p", "3p", "onecolumn"]
 two_columns = ["5p", "twocolumn"]
+# The options of the journals' own pages: `5p` is two columns on a wide block.
+pages = { "1p" = "Elsevier 1p", "3p" = "Elsevier 3p", "5p" = "Elsevier 5p" }
 # The class loads natbib itself.
 not_loaded = ["natbib"]
 

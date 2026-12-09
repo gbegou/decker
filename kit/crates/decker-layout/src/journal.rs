@@ -116,6 +116,10 @@ pub struct JournalClass {
     pub one_column: Vec<String>,
     /// The class options that set the text in two columns.
     pub two_columns: Vec<String>,
+    /// The class options that put the text on another page than the record's base,
+    /// each with the name of the base layout of that page: `acmsmall = "ACM small"`,
+    /// `5p = "Elsevier 5p"`. The first option given that is named here wins.
+    pub pages: BTreeMap<String, String>,
     /// The packages the export must not load: the class loads them itself, with its own
     /// options, or clashes with them.
     pub not_loaded: Vec<String>,
@@ -359,7 +363,9 @@ impl Journal {
     /// assert_eq!(layout.output.latex_class, class);
     /// ```
     pub fn layout(&self, class: &LatexClass) -> Layout {
-        let mut layout = newest_base(&self.base).cloned().unwrap_or_default();
+        // An option may choose another page of the class (`acmsmall`).
+        let page = class.options.iter().find_map(|option| self.latex.pages.get(option.trim()));
+        let mut layout = newest_base(page.unwrap_or(&self.base)).cloned().unwrap_or_default();
         let given = |list: &[String]| class.options.iter().any(|option| list.contains(&option.trim().to_string()));
         if given(&self.latex.one_column) {
             layout.page.columns = 1;
@@ -417,6 +423,9 @@ mod tests {
         for file in FILES {
             let record: Journal = toml::from_str(file).unwrap_or_else(|error| panic!("{error}\nin:\n{file}"));
             assert!(base(&record.base, 1).is_some(), "{}: no base `{}`", record.name, record.base);
+            for (option, page) in &record.latex.pages {
+                assert!(base(page, 1).is_some(), "{}: no base `{page}` for `{option}`", record.name);
+            }
             assert!(!record.latex.classes.is_empty(), "{}: no class", record.name);
             for (name, letters) in &record.reading.signatures {
                 // The letters of `decker-tex`: a star, optional and mandatory arguments.
@@ -464,6 +473,23 @@ mod tests {
         let aps = class("revtex4-2", &[]);
         let layout = aps.journal().layout(&aps);
         assert_eq!((layout.page.columns, layout.citations.style.as_str()), (2, "american-physics-society"));
+    }
+
+    #[test]
+    fn an_option_of_the_class_may_choose_another_page() {
+        let class = |name: &str, options: &[&str]| LatexClass {
+            name: name.to_string(),
+            options: options.iter().map(|option| option.to_string()).collect(),
+            preamble: String::new(),
+        };
+        let small = class("acmart", &["acmsmall"]);
+        let layout = small.journal().layout(&small);
+        assert_eq!((layout.base.as_str(), layout.page.columns), ("ACM small", 1));
+        assert_eq!(layout.output.latex_class, small);
+        let elsevier = class("elsarticle", &["final", "5p", "times"]);
+        let layout = elsevier.journal().layout(&elsevier);
+        assert_eq!((layout.base.as_str(), layout.page.columns), ("Elsevier 5p", 2));
+        assert_eq!(layout.text.size, Length::points_of(10.0));
     }
 
     #[test]

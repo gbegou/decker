@@ -301,7 +301,7 @@ pub(super) fn stretch_lines(layout: &mut Layout, stretch: f64) {
 /// The font of the text a preamble chooses, by a package (`times`, `mathptmx`,
 /// `palatino`…) or by redefining `\rmdefault`: the font, and the fonts tried after it.
 /// `None` for a font decker does not know, or none: the text keeps Computer Modern.
-fn font_of(preamble: &Preamble) -> Option<(&'static str, Vec<String>)> {
+pub(super) fn font_of(preamble: &Preamble) -> Option<(&'static str, Vec<String>)> {
     // Typst has no Times nor Palatino of its own: Libertinus Serif is the nearest it
     // comes with, and is tried when they are not installed.
     let times = ("Times New Roman", vec![String::from("TeX Gyre Termes"), String::from("Libertinus Serif")]);

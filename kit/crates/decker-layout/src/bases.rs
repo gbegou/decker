@@ -13,12 +13,15 @@ use std::sync::OnceLock;
 use crate::model::Layout;
 
 /// The files of the bases, in the order they are offered.
-const FILES: [&str; 13] = [
+const FILES: [&str; 17] = [
     include_str!("../layouts/us-letter-article.toml"),
     include_str!("../layouts/two-column-article.toml"),
     include_str!("../layouts/technical-report.toml"),
     include_str!("../layouts/jfm.toml"),
     include_str!("../layouts/elsevier-article.toml"),
+    include_str!("../layouts/elsevier-1p.toml"),
+    include_str!("../layouts/elsevier-3p.toml"),
+    include_str!("../layouts/elsevier-5p.toml"),
     include_str!("../layouts/ieee-journal.toml"),
     include_str!("../layouts/aps-revtex.toml"),
     include_str!("../layouts/springer-lncs.toml"),
@@ -26,6 +29,7 @@ const FILES: [&str; 13] = [
     include_str!("../layouts/mnras.toml"),
     include_str!("../layouts/aa.toml"),
     include_str!("../layouts/acm.toml"),
+    include_str!("../layouts/acm-small.toml"),
     include_str!("../layouts/ams-article.toml"),
 ];
 
@@ -76,6 +80,9 @@ mod tests {
                 "Technical report",
                 "JFM",
                 "Elsevier article",
+                "Elsevier 1p",
+                "Elsevier 3p",
+                "Elsevier 5p",
                 "IEEE journal",
                 "APS (REVTeX)",
                 "Springer LNCS",
@@ -83,6 +90,7 @@ mod tests {
                 "MNRAS",
                 "A&A",
                 "ACM",
+                "ACM small",
                 "AMS article"
             ]
         );
@@ -96,7 +104,22 @@ mod tests {
             bases().iter().map(|base| base.output.latex_class.name.as_str()).filter(|name| !name.is_empty()).collect();
         assert_eq!(
             classes,
-            ["jfm", "elsarticle", "IEEEtran", "revtex4-2", "llncs", "svjour3", "mnras", "aa", "acmart", "amsart"]
+            [
+                "jfm",
+                "elsarticle",
+                "elsarticle",
+                "elsarticle",
+                "elsarticle",
+                "IEEEtran",
+                "revtex4-2",
+                "llncs",
+                "svjour3",
+                "mnras",
+                "aa",
+                "acmart",
+                "acmart",
+                "amsart"
+            ]
         );
     }
 }
