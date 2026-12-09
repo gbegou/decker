@@ -255,7 +255,8 @@ fn leading(baselines: f64) -> f64 {
     ((baselines - CAP).max(0.0) * 1000.0).round() / 1000.0
 }
 
-/// How much the space between lines is stretched, as `\linespread{1.5}`, `setspace`'s
+/// How much the space between lines is stretched, as `\linespread{1.5}` (or
+/// `\baselinestretch` redefined), `setspace`'s
 /// `\doublespacing` and `\onehalfspacing` (the commands or the options of the package)
 /// or `\setstretch{2}` say; `None` when nothing says. The last one said wins.
 ///
@@ -268,7 +269,7 @@ pub(super) fn line_stretch(preamble: &Preamble, nominal: u8) -> Option<f64> {
         12 => (1.655, 1.241),
         _ => (1.667, 1.25),
     };
-    let mut stretch = None;
+    let mut stretch = preamble.baselinestretch.as_deref().and_then(|text| text.parse::<f64>().ok());
     for option in preamble.package("setspace").unwrap_or_default() {
         match option.trim() {
             "doublespacing" => stretch = Some(double),

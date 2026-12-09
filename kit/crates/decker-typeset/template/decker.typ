@@ -487,6 +487,10 @@
     number-align: if numbers.equations-left { left } else { right },
     supplement: words.equation,
   )
+  // A displayed formula keeps its distance from the text, as LaTeX's
+  // `\abovedisplayskip` (one size of the text) does. Typst measures from the baseline
+  // of the line above, LaTeX from the bottom of its letters: a fifth more above.
+  show math.equation.where(block: true): set block(above: 1.2em, below: 1em)
 
   // Figures, tables and listings.
   let table-pattern = if numbers.roman-tables { "I" } else { "1" }
@@ -499,6 +503,10 @@
   show figure.where(kind: table): set figure.caption(position: top) if layout.captions.table-above
   show figure.where(kind: raw): set figure(supplement: words.listing)
   show figure.where(kind: "decker-panel"): it => it.body
+  // A figure or a table set in the text is apart from it, as LaTeX's `\intextsep`
+  // (12 pt at 10 pt) sets it.
+  show figure.where(kind: image): set block(spacing: 1.4em)
+  show figure.where(kind: table): set block(spacing: 1.4em)
   // Theorems are figures of a kind of their own, printed as paragraphs.
   show figure: it => if type(it.kind) == str and it.kind.starts-with("decker-") and it.kind != "decker-panel" {
     theorem-shown(it)

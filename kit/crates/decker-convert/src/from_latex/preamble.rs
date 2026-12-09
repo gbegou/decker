@@ -66,6 +66,9 @@ pub(super) struct Preamble {
     /// The font family of the text a style or the preamble names (`\rmdefault`,
     /// redefined to `ptm` for Times), if one does.
     pub(super) roman: Option<String>,
+    /// What `\baselinestretch` is redefined to (`\def\baselinestretch{1.4}`, an old
+    /// way of `\linespread`), if it is.
+    pub(super) baselinestretch: Option<String>,
 }
 
 impl Preamble {
@@ -81,14 +84,16 @@ impl Preamble {
             // The style read as the preamble of an empty document, so that its
             // `\usepackage` and `\RequirePackage` are found as packages.
             let read = super::reader().read_document(&format!("{text}\n\\begin{{document}}\\end{{document}}"));
-            preamble.roman = roman(&read).or(preamble.roman);
+            preamble.roman = defined(&read, "rmdefault").or(preamble.roman);
+            preamble.baselinestretch = defined(&read, "baselinestretch").or(preamble.baselinestretch);
             preamble.said.extend(said(&read.preamble));
             preamble.packages.extend(read.packages);
         }
         preamble.packages.extend(tree.packages.iter().cloned());
         preamble.said.extend(said(&tree.preamble));
         preamble.body = said(&tree.body);
-        preamble.roman = roman(tree).or(preamble.roman);
+        preamble.roman = defined(tree, "rmdefault").or(preamble.roman);
+        preamble.baselinestretch = defined(tree, "baselinestretch").or(preamble.baselinestretch);
         preamble
     }
 
@@ -98,10 +103,11 @@ impl Preamble {
     }
 }
 
-/// The family `\rmdefault` is redefined to in a document, if it is.
-fn roman(tree: &Document) -> Option<String> {
-    let definition = tree.macros.get("rmdefault")?;
-    let family: String = definition
+/// The text a macro without arguments is defined to in a document (`ptm` for
+/// `\rmdefault`), if it is defined.
+fn defined(tree: &Document, name: &str) -> Option<String> {
+    let definition = tree.macros.get(name)?;
+    let text: String = definition
         .body
         .iter()
         .filter_map(|token| match &token.kind {
@@ -109,7 +115,7 @@ fn roman(tree: &Document) -> Option<String> {
             _ => None,
         })
         .collect();
-    Some(family.trim().to_string())
+    Some(text.trim().to_string())
 }
 
 /// The commands of a list of nodes, outside any group but those of `\AtBeginDocument`,
@@ -153,13 +159,14 @@ mod tests {
     fn a_style_beside_the_source_is_read_before_the_preamble() {
         let source = "\\documentclass{article}\n\\usepackage{mystyle}\n\\setlength{\\textwidth}{6in}\n\
                       \\begin{document}\n\\doublespacing\nText.\n\\end{document}\n";
-        let style = "\\RequirePackage{times}\n\\oddsidemargin -0.25in\n\\renewcommand{\\rmdefault}{ptm}\n\
+        let style = "\\RequirePackage{times}\n\\oddsidemargin -0.25in\n\\renewcommand{\\rmdefault}{ptm}\n\\def\\baselinestretch{1.4}\n\
                      \\AtBeginDocument{\\twocolumn}\n";
         let tree = super::super::reader().read_document(source);
         let given = |name: &str| (name == "mystyle").then(|| style.to_string());
         let preamble = Preamble::of(&tree, &given);
         assert!(preamble.package("times").is_some());
         assert_eq!(preamble.roman.as_deref(), Some("ptm"));
+        assert_eq!(preamble.baselinestretch.as_deref(), Some("1.4"));
         let names: Vec<(&str, &str)> =
             preamble.said.iter().map(|said| (said.name.as_str(), said.argument(1))).collect();
         assert_eq!(names, [("setlength", "-0.25in"), ("twocolumn", ""), ("setlength", "6in")]);

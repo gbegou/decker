@@ -260,6 +260,15 @@ fn a_work_that_no_bibliography_holds_is_said_once() {
 }
 
 #[test]
+fn the_length_after_a_skip_is_not_text_and_a_title_page_ends_its_page() {
+    let written = clean(
+        "\\begin{titlepage}\n\\centerline{Title}\n\\vskip 1.5cm plus 2pt\n\\centerline{Ada}\n\\end{titlepage}\nText.",
+    );
+    assert!(!written.contains("1.5cm") && !written.contains("plus"), "{written}");
+    assert!(written.contains("Ada") && written.contains("\\newpage"), "{written}");
+}
+
+#[test]
 fn a_postscript_picture_is_shown_as_the_pdf_it_is_to_be_converted_to() {
     let (written, codes) =
         imported("\\begin{figure}\n\\includegraphics[scale=0.5]{plot.eps}\n\\caption{A plot.}\n\\end{figure}");

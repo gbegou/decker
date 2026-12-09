@@ -49,6 +49,12 @@ impl Importer<'_> {
                         index += usize::from(self.accent(mark, nodes.get(index), &style, out));
                     } else if let Some(changed) = switched(&command.name, &style) {
                         style = changed;
+                    } else if SKIPS.contains(&command.name.as_str()) {
+                        // `\vskip 1cm`: the length is not words of the text.
+                        if let Some(NodeKind::Text(text)) = nodes.get(index).map(|next| &next.kind) {
+                            out.push(Inline::run(&ligatures(after_length(text)), style.clone()));
+                            index += 1;
+                        }
                     } else {
                         self.command(command, node, &style, out);
                     }
@@ -211,6 +217,35 @@ impl Importer<'_> {
         }
         Inline::new(InlineKind::Citation(Citation { items, form }))
     }
+}
+
+/// TeX's commands that move what follows by a length written after them, without
+/// braces: `\vskip 1cm`, `\hskip -2pt plus 1fil`, `\kern3pt`.
+const SKIPS: [&str; 3] = ["vskip", "hskip", "kern"];
+
+/// What follows the length at the start of a text, with its stretch (`plus 1fil`) and
+/// shrink (`minus 2pt`): ` 1cm plus 2pt Text` gives ` Text`. A text that does not start
+/// with a length is given whole.
+fn after_length(text: &str) -> &str {
+    let mut rest = text;
+    for (rank, word) in ["", "plus", "minus"].into_iter().enumerate() {
+        let Some(after) = rest.trim_start().strip_prefix(word) else { continue };
+        let after = after.trim_start();
+        // A number, then the letters of its unit (`cm`, `fil`, `fill`).
+        let digits = after.find(|character: char| !(character.is_ascii_digit() || ".-+".contains(character)));
+        let digits = digits.unwrap_or(after.len());
+        let letters = after[digits..].find(|character: char| !character.is_ascii_alphabetic());
+        let unit = letters.unwrap_or(after.len() - digits);
+        // The length itself must be there; `plus` and `minus` may not be.
+        if digits == 0 || unit == 0 {
+            if rank == 0 {
+                return text;
+            }
+            continue;
+        }
+        rest = &after[digits + unit..];
+    }
+    rest
 }
 
 /// The commands that print nothing in a text: they place it, size it, or say something

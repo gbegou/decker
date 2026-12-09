@@ -160,8 +160,10 @@ fn set_length(lengths: &mut Lengths, sheet: &mut Sheet, name: &str, value: &str,
     match name.trim_start_matches('\\') {
         "textwidth" => set(&mut lengths.text_width),
         "textheight" => set(&mut lengths.text_height),
-        // Most papers that change one change both, to the same value.
-        "oddsidemargin" | "evensidemargin" => set(&mut lengths.odd_side),
+        // The left margin of a page printed on one side, and the inner one of a
+        // two-sided document, is `\oddsidemargin`; `\evensidemargin` is that of the left
+        // pages, which the layout makes the mirror of the right ones: it is not read.
+        "oddsidemargin" => set(&mut lengths.odd_side),
         "topmargin" => set(&mut lengths.top_margin),
         "headheight" => set(&mut lengths.head_height),
         "headsep" => set(&mut lengths.head_sep),

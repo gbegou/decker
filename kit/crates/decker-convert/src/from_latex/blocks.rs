@@ -197,9 +197,14 @@ impl Importer<'_> {
         match environment.name.trim_end_matches('*') {
             // What only places or sizes what it holds is gone through.
             "center" | "flushleft" | "flushright" | "minipage" | "multicols" | "small" | "frontmatter"
-            | "titlepage" | "sloppypar" | "spacing" | "document" | "tiny" | "footnotesize" | "large" | "Large"
-            | "LARGE" | "framed" | "subequations" | "widetext" | "landscape" => self.blocks(&environment.body, *inside),
+            | "sloppypar" | "spacing" | "document" | "tiny" | "footnotesize" | "large" | "Large" | "LARGE"
+            | "framed" | "subequations" | "widetext" | "landscape" => self.blocks(&environment.body, *inside),
             "comment" | "CCSXML" => {}
+            // A page of its own: what follows starts on the next page.
+            "titlepage" => {
+                self.blocks(&environment.body, *inside);
+                self.add(BlockKind::PageBreak, inside);
+            }
             "keywords" | "keyword" | "IEEEkeywords" => {
                 let words = self.text(&environment.body).to_plain();
                 let words = words.split([',', ';']).map(str::trim).filter(|word| !word.is_empty());
