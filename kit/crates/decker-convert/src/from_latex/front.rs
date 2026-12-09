@@ -12,7 +12,8 @@ use decker_doc::Author;
 use decker_layout::{default_journal, journal_of_package, journals, Journal, LatexClass};
 use decker_tex::{find_all, Command, Document, Node, NodeKind};
 
-use super::{trimmed, Importer};
+use super::preamble::Preamble;
+use super::{page, trimmed, Importer};
 
 impl Importer<'_> {
     /// Reads the title block and what applies to the whole document.
@@ -48,11 +49,25 @@ impl Importer<'_> {
             kept.preamble = format!("\\usepackage{{{}}}", package.name);
         }
         let journal = kept.journal();
-        // LaTeX's own classes are no journal's: there is no class to keep.
-        if journal.is_default() && journal.latex.classes.contains(&kept.name) {
-            return journal;
+        // The styles of the author's own beside the source set the page too.
+        let style = |name: &str| (self.beside.file)(&format!("{name}.sty"));
+        let preamble = Preamble::of(tree, &style);
+        if journal.is_default() {
+            // LaTeX's own classes, and the classes no record names: the page as
+            // `article` makes it of their options and the preamble.
+            self.document.layout = page::standard_layout(&preamble);
+            // LaTeX's own classes are no journal's: there is no class to keep.
+            if !journal.latex.classes.contains(&kept.name) {
+                self.document.layout.output.latex_class = kept;
+            }
+        } else {
+            self.document.layout = journal.layout(&kept);
         }
-        self.document.layout = journal.layout(&kept);
+        // `\linespread`, `\doublespacing`: on any page.
+        let nominal = page::nominal(self.document.layout.text.size.points() / page::PT);
+        if let Some(stretch) = page::line_stretch(&preamble, nominal) {
+            page::stretch_lines(&mut self.document.layout, stretch);
+        }
         journal
     }
 
@@ -242,8 +257,23 @@ mod tests {
         assert_eq!((layout.base.as_str(), layout.page.columns), ("APS (REVTeX)", 1));
         assert_eq!(layout.output.latex_class.options, ["aps", "preprint"]);
         assert_eq!(layout.citations.style, "american-physics-society");
+        // LaTeX's own class keeps no class, but its page is read from its options.
         let plain = read("\\documentclass[twocolumn]{article}\n\\begin{document}\nText.\n\\end{document}\n", "a.tex");
-        assert_eq!(plain.document.layout, decker_layout::Layout::default());
+        let layout = &plain.document.layout;
+        assert_eq!((layout.page.columns, layout.output.latex_class.name.as_str()), (2, ""));
+        assert_eq!(layout.text.font, "New Computer Modern");
+    }
+
+    #[test]
+    fn a_class_no_record_names_is_set_as_article_and_kept() {
+        let source = "\\documentclass[12pt]{labreport}\n\\usepackage{setspace}\n\\doublespacing\n\
+                      \\begin{document}\nText.\n\\end{document}\n";
+        let layout = read(source, "a.tex").document.layout;
+        assert_eq!(layout.output.latex_class.name, "labreport");
+        assert!((layout.text.size.points() - 12.0 * super::page::PT).abs() < 0.01);
+        // Double spacing: the baselines 1.655 times as far apart as `article`'s 14.5 pt.
+        let baselines = (layout.text.leading + 0.67) * 12.0;
+        assert!((baselines - 1.655 * 14.5).abs() < 0.05, "{baselines}");
     }
 
     #[test]

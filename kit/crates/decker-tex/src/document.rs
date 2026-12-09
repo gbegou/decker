@@ -81,6 +81,28 @@ fn options(node: &Node) -> Vec<String> {
     split_list(&text)
 }
 
+/// The name of a class or of packages, as written: `usenix_2019` keeps its `_`,
+/// which the tree reads as a subscript.
+fn name_text(command: &crate::tree::Command) -> String {
+    let mut out = String::new();
+    name_into(command.mandatory(0).unwrap_or_default(), &mut out);
+    out
+}
+
+/// Adds the characters of a name to `out` (see [`name_text`]).
+fn name_into(nodes: &[Node], out: &mut String) {
+    for node in nodes {
+        match &node.kind {
+            NodeKind::Subscript(inside) => {
+                out.push('_');
+                name_into(inside, out);
+            }
+            NodeKind::Group(inside) => name_into(inside, out),
+            _ => out.push_str(&node.text()),
+        }
+    }
+}
+
 /// A list separated by commas, each item trimmed, empty ones left out.
 fn split_list(text: &str) -> Vec<String> {
     text.split(',').map(str::trim).filter(|item| !item.is_empty()).map(str::to_string).collect()
@@ -97,11 +119,11 @@ fn take_class_and_packages(nodes: Vec<Node>, document: &mut Document) -> Vec<Nod
         };
         match command.name.as_str() {
             "documentclass" => {
-                let name = command.mandatory_text(0).unwrap_or_default().trim().to_string();
+                let name = name_text(command).trim().to_string();
                 document.class = Some(DocumentClass { name, options: options(&node), span: node.span });
             }
             "usepackage" | "RequirePackage" => {
-                let names = command.mandatory_text(0).unwrap_or_default();
+                let names = name_text(command);
                 for name in split_list(&names) {
                     document.packages.push(Package { name, options: options(&node), span: node.span });
                 }

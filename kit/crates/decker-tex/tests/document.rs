@@ -23,6 +23,15 @@ fn each_package_is_listed_with_its_options() {
 }
 
 #[test]
+fn a_name_with_an_underscore_keeps_it() {
+    let document =
+        read_document("\\documentclass{my_class}\n\\usepackage{style_2019, b}\n\\begin{document}\\end{document}");
+    assert_eq!(document.class.unwrap().name, "my_class");
+    let names: Vec<&str> = document.packages.iter().map(|package| package.name.as_str()).collect();
+    assert_eq!(names, ["style_2019", "b"]);
+}
+
+#[test]
 fn the_rest_of_the_preamble_is_a_tree_without_class_packages_and_definitions() {
     let source = "\\documentclass{article}\n\\usepackage{x}\n\\newcommand{\\R}{\\mathbb{R}}\n\\title{On \\R}\n\
                   \\begin{document}\\maketitle\\end{document}";

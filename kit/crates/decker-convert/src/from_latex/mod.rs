@@ -11,6 +11,9 @@
 //! |---|---|
 //! | `mod.rs` (this file) | the interface, and what the others share |
 //! | `front.rs` | the title, the authors, the abstract, the class |
+//! | `page.rs` | the page of LaTeX's own classes: paper, size of type, columns, spacing |
+//! | `geometry.rs` | the margins the preamble sets: `geometry`, `fullpage`, `\setlength` |
+//! | `preamble.rs` | what the preamble and the styles beside the source say of the page |
 //! | `blocks.rs` | the body: paragraphs, headings, lists, theorems, formulas |
 //! | `floats.rs` | figures, tables and code |
 //! | `inline.rs` | a text: words and their styles, citations, references, notes |
@@ -31,7 +34,10 @@ mod checks;
 mod floats;
 mod formula;
 mod front;
+mod geometry;
 mod inline;
+mod page;
+mod preamble;
 mod works;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -288,7 +294,7 @@ fn name_into(nodes: &[Node], out: &mut String) {
 
 /// The commands the importer knows the arguments of, besides those `decker-tex`
 /// knows: without this, their arguments would be read as words of the text.
-const SIGNATURES: [(&str, &str); 36] = [
+const SIGNATURES: [(&str, &str); 42] = [
     ("texorpdfstring", "mm"),
     ("rotatebox", "omm"),
     ("raisebox", "moom"),
@@ -325,6 +331,12 @@ const SIGNATURES: [(&str, &str); 36] = [
     ("adjustbox", "mm"),
     ("diagbox", "omm"),
     ("graphicspath", "m"),
+    ("linespread", "m"),
+    ("setstretch", "m"),
+    ("geometry", "m"),
+    ("addtolength", "mm"),
+    ("newgeometry", "m"),
+    ("AtBeginDocument", "m"),
 ];
 
 /// Macros of LaTeX's kernel that the definitions of papers and of the lists of works
