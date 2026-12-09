@@ -1,0 +1,299 @@
+//! From a presentation to pages: the path of a document, for slides.
+//!
+//! A [`Presentation`] goes the same way as a document, with the same vocabulary:
+//!
+//! 1. [`write()`]: the presentation becomes Typst source, one page a slide (or a click,
+//!    see [`Pages`]). Each element is placed at its rectangle, turned by its rotation;
+//!    what it is (`slides.text-box(..)`, `slides.picture(..)`…) is a call of a function
+//!    of the template. The texts inside are written by the document's own writer of
+//!    texts, so a citation, a formula or an acronym is printed as in a document.
+//! 2. `template/slides.typ`: *how* a slide looks, in Typst, served as `/slides.typ`
+//!    beside `decker.typ`, whose small functions it uses.
+//! 3. [`typeset()`]: compiles; an element Typst refuses is set aside, shown as a box with
+//!    the error, and the rest is compiled again ([`Typeset::diagnostics`] names the
+//!    slide and the element).
+//! 4. [`frames()`]: where each element's frame is on a page, for the canvas.
+//! 5. Pages as SVG and the PDF come from [`crate::Compiled`], as for a document.
+//!
+//! # Where to start reading
+//!
+//! | File | What it holds |
+//! |---|---|
+//! | `mod.rs` | the options, what is written, the start of the source |
+//! | `page.rs` | one page: the background, the layout's elements, the slide's |
+//! | `elements.rs` | one element: its place, its look at a click, groups |
+//! | `text.rs` | text boxes, with the look of their placeholder and theme |
+//! | `kinds.rs` | the other kinds: shapes, pictures, videos, tables, formulas, Typst, plans |
+//! | `variables.rs` | `{{slide}}`, `{{section}}`… in the texts of themes and layouts |
+//! | `typeset.rs` | compiling, and setting aside what Typst refuses |
+//! | `frames.rs` | where the elements are, for a click |
+
+mod elements;
+mod frames;
+mod kinds;
+mod page;
+mod text;
+mod typeset;
+mod variables;
+
+#[cfg(test)]
+mod tests;
+
+use std::collections::BTreeMap;
+use std::ops::Range;
+
+use decker_doc::{BlockId, Document};
+use decker_science::notations::NOTATIONS_MODULE;
+use decker_slides::{ElementId, Part, Presentation, SlideId, Stroke};
+use decker_text::Color;
+
+use crate::source::{Arg, Call, Content, Piece, Placed, Value};
+use crate::write::{language, TextWriter};
+
+pub use frames::{frames, hit, Frame};
+pub use typeset::{typeset, Typeset};
+pub use variables::Variables;
+
+/// Which pages a presentation is typeset into.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Pages {
+    /// One page a slide, with every element at its own place, as if no build had played:
+    /// what the canvas edits, and what a handout prints.
+    #[default]
+    Slides,
+    /// One page a click: a slide as first shown (click 0), then after each click, with
+    /// the builds played up to it ([`decker_slides::Look::at`]). What a PDF to present
+    /// from holds.
+    Clicks,
+}
+
+/// What [`write()`] is told besides the presentation.
+#[derive(Debug, Clone, Default)]
+pub struct Options {
+    /// What the texts need, as for a document: the works that can be cited, the acronyms,
+    /// the notations, how tracked changes are shown. Its `failed` is not used: elements
+    /// are set aside by [`Options::failed`].
+    pub texts: crate::Options,
+    /// One page a slide, or one a click.
+    pub pages: Pages,
+    /// The elements Typst could not typeset, with what it said: each is written as a box
+    /// that says so, wherever it is drawn.
+    pub failed: BTreeMap<ElementId, String>,
+    /// Leaves out the presentation's preamble ([`decker_slides::Settings::preamble`]):
+    /// so it is typeset again when Typst refused the preamble itself.
+    pub without_preamble: bool,
+}
+
+/// Which slide a page shows, and at which click.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PageOf {
+    /// The slide.
+    pub slide: SlideId,
+    /// The click: 0 is the slide as first shown. `None` with [`Pages::Slides`], where no
+    /// build is played.
+    pub click: Option<u32>,
+}
+
+/// An element written in the source: of which slide (an element of a layout or a theme
+/// is written on each slide that uses it).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WrittenElement {
+    /// The slide it was written on.
+    pub slide: SlideId,
+    /// The element.
+    pub element: ElementId,
+}
+
+/// A text of an element that was written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SlideText {
+    /// The element it is in.
+    pub element: ElementId,
+    /// Which text of the element; `None` for the text of a note inside one.
+    pub part: Option<Part>,
+    /// How many places it has.
+    pub len: usize,
+}
+
+/// The source of a presentation and the way back from it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Written {
+    /// The Typst source.
+    pub source: String,
+    /// What each page shows, in order: page 0 is `pages[0]`.
+    pub pages: Vec<PageOf>,
+    /// Where each element went in the source, in the order of the source. An element of
+    /// a group is inside the group's range.
+    pub elements: Vec<(Range<usize>, WrittenElement)>,
+    /// Where the preamble went, when there is one.
+    pub preamble: Option<Range<usize>>,
+    /// The texts that were written: a number in [`Placed::text`] is a rank in this list.
+    pub texts: Vec<SlideText>,
+    /// Where the characters of those texts went in the source, in its order. With
+    /// these, the caret of a text box can later be found as a document's is.
+    pub placed: Vec<Placed>,
+}
+
+/// The tag of the region of the preamble; those of the elements are their ranks in
+/// [`Writer::regions`].
+const PREAMBLE_TAG: usize = usize::MAX;
+
+/// What the functions of this module share while a presentation is written.
+struct Writer<'a> {
+    /// The presentation.
+    presentation: &'a Presentation,
+    /// What was asked.
+    options: &'a Options,
+    /// The document's writer of texts.
+    texts: TextWriter<'a>,
+    /// Which text of which element each text number is, for those written here (the
+    /// texts of notes are numbered by the writer of texts alone).
+    parts: BTreeMap<usize, Part>,
+    /// The elements written so far: the tag of a region is a rank in this list.
+    regions: Vec<WrittenElement>,
+    /// What each page shows, so far.
+    pages: Vec<PageOf>,
+}
+
+impl Writer<'_> {
+    /// Notes an element as written on a slide and gives the tag of its region.
+    fn tag(&mut self, slide: SlideId, element: ElementId) -> usize {
+        self.regions.push(WrittenElement { slide, element });
+        self.regions.len() - 1
+    }
+
+    /// Writes a text of an element; the characters written are noted under it.
+    fn text(&mut self, text: &decker_text::Text, element: ElementId, part: Part) -> Content {
+        // The writer of texts knows blocks; the element's id stands for one, and which
+        // text of the element it is is kept here.
+        let (content, number) = self.texts.text(text, BlockId(element.0), decker_doc::Part::Body);
+        self.parts.insert(number, part);
+        content
+    }
+}
+
+/// A colour as a Typst value: `rgb("#003366")`.
+fn colour(colour: Color) -> Value {
+    Value::Call(Call::new("rgb").arg(colour.to_hex()))
+}
+
+/// A colour that may be absent, as a Typst value: `none` when it is.
+fn maybe_colour(maybe: Option<Color>) -> Value {
+    maybe.map_or(Value::None, colour)
+}
+
+/// A line as a Typst stroke, `(paint: rgb(..), thickness: 2pt)`; `none` for none.
+fn stroke(stroke: Option<Stroke>) -> Value {
+    stroke.map_or(Value::None, |stroke| {
+        Value::dict([("paint", colour(stroke.color)), ("thickness", Value::Pt(stroke.width))])
+    })
+}
+
+/// The document whose title block, bibliography and citation style the texts of a
+/// presentation are written with. It has no blocks.
+fn lender(presentation: &Presentation) -> Document {
+    let mut document = Document::new();
+    document.meta = presentation.meta.clone();
+    document.layout.citations.style = presentation.settings.citation_style.clone();
+    document
+}
+
+/// Writes a presentation as Typst source.
+///
+/// ```
+/// use decker_slides::{Container, ElementAttrs, ElementKind, Presentation, Rect, SlideAttrs, TextBody, TextBox};
+/// use decker_typeset::slides::{self, Options, Pages};
+/// use decker_typeset::{Engine, Files};
+///
+/// let mut presentation = Presentation::new();
+/// let slide = presentation.push_slide(SlideAttrs::default());
+/// let attrs = ElementAttrs { rect: Rect::new(60.0, 40.0, 840.0, 80.0), ..ElementAttrs::default() };
+/// let title = ElementKind::Text(TextBox { body: TextBody::plain(&["Why the sea rises"]), ..TextBox::default() });
+/// presentation.push_element(&Container::Slide(slide), attrs, title);
+///
+/// let written = slides::write(&presentation, &Options::default());
+/// assert_eq!(written.pages.len(), 1);
+/// assert!(written.source.contains("Why the sea rises"));
+/// let compiled = Engine::new().compile(&written.source, &Files::none())?;
+/// assert_eq!(compiled.page_count(), 1);
+/// # Ok::<(), decker_typeset::CompileError>(())
+/// ```
+pub fn write(presentation: &Presentation, options: &Options) -> Written {
+    let document = lender(presentation);
+    let texts = TextWriter::new(&document, &options.texts);
+    let mut writer =
+        Writer { presentation, options, texts, parts: BTreeMap::new(), regions: Vec::new(), pages: Vec::new() };
+    let mut content = Content::new();
+    content.pieces.push(Piece::Markup(String::from("#import \"decker.typ\"\n#import \"slides.typ\"\n")));
+    if options.texts.notations.is_some() {
+        content.pieces.push(Piece::Markup(format!("#import \"{NOTATIONS_MODULE}\": *\n")));
+    }
+    let preamble = presentation.settings.preamble.trim();
+    if !preamble.is_empty() && !options.without_preamble {
+        let mut written = Content::new();
+        written.pieces.push(Piece::Markup(format!("{preamble}\n")));
+        content.region(written, PREAMBLE_TAG);
+    }
+    content.rule(writer.presentation_call());
+    for (index, slide) in presentation.slides().iter().enumerate() {
+        writer.write_slide(index, slide, &mut content);
+    }
+    if let Some(bibliography) = writer.texts.bibliography() {
+        on_last_page(&mut content, Call::new("slides.unseen").arg(bibliography));
+    }
+    let rendered = content.render();
+    let mut elements = Vec::new();
+    let mut preamble = None;
+    for (range, tag) in rendered.regions {
+        match writer.regions.get(tag) {
+            Some(written) => elements.push((range, *written)),
+            None => preamble = Some(range),
+        }
+    }
+    let parts = writer.parts;
+    let texts = writer.texts.into_texts().into_iter().enumerate().map(|(number, text)| SlideText {
+        element: ElementId(text.block.0),
+        part: parts.get(&number).cloned(),
+        len: text.len,
+    });
+    Written {
+        source: rendered.text,
+        pages: writer.pages,
+        elements,
+        preamble,
+        texts: texts.collect(),
+        placed: rendered.placed,
+    }
+}
+
+/// Adds something to the last page: the list of works, which Typst wants somewhere when
+/// a work is cited. Anything after the last page would make a page of its own.
+fn on_last_page(content: &mut Content, call: Call) {
+    // The last piece is the call of the last page, whose last argument is what the page
+    // holds. `if let` with a pattern reaches inside both at once.
+    if let Some(Piece::Value(Value::Call(page))) = content.pieces.last_mut() {
+        if let Some(Arg { value: Value::Content(body), .. }) = page.args.last_mut() {
+            body.value(call);
+        }
+    }
+}
+
+impl Writer<'_> {
+    /// The rule that sets up the pages and the text of the presentation.
+    fn presentation_call(&self) -> Call {
+        let size = self.presentation.settings.size;
+        let meta = &self.presentation.meta;
+        let authors = meta.authors.iter().map(|author| Value::string(&author.name)).collect();
+        let title = meta.title.to_plain();
+        let meta = Value::dict([
+            ("title", if title.is_empty() { Value::None } else { Value::string(&title) }),
+            ("authors", Value::Array(authors)),
+            ("language", Value::string(&language(&meta.language))),
+        ]);
+        Call::new("slides.presentation")
+            .named("width", Value::Pt(size.width))
+            .named("height", Value::Pt(size.height))
+            .named("meta", meta)
+            .named("acronyms", self.texts.acronyms())
+    }
+}

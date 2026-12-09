@@ -1,0 +1,320 @@
+// The Typst side of decker's presentations: the functions the source of a presentation
+// calls.
+//
+// As for documents (`decker.typ`), decker writes a presentation as calls of these
+// functions with plain values: lengths in points, colours, strings, content. How a slide
+// looks is decided here. The source of a presentation starts with
+//
+//   #import "decker.typ"
+//   #import "slides.typ"
+//   #show: slides.presentation.with(width: 960pt, height: 540pt, meta: (…), acronyms: (…))
+//
+// and goes on with one `slides.slide(..)` a page, each holding its elements, each element
+// a `slides.element(..)` at its place around what it is (`slides.text-box(..)`,
+// `slides.picture(..)`…). The texts inside are written as in a document, with the
+// functions of `decker.typ` (a formula that cannot be read, a missing work…).
+//
+// Written for Typst 0.14.
+
+#import "decker.typ"
+
+// ---------------------------------------------------------------------------------------
+// Colours and sizes
+// ---------------------------------------------------------------------------------------
+
+// The size of text where neither the paragraph, the placeholder nor the theme gives one.
+#let text-size = 20pt
+// What stands out where the theme has no accent: the header of a table, the current
+// section of a plan.
+#let default-accent = rgb("#4472c4")
+// The sections of a plan that are not the current one, where the plan sets no colour.
+#let default-other = luma(140)
+// The space between the edge of a text box and its text: what PowerPoint leaves.
+#let text-inset = (x: 7.2pt, y: 3.6pt)
+// The bullets of the first three levels; deeper levels start again.
+#let bullets = ([•], [–], [◦])
+
+// ---------------------------------------------------------------------------------------
+// The presentation and its slides
+// ---------------------------------------------------------------------------------------
+
+// Sets up the pages (the size of a slide, no margins), the text, and what the functions
+// of `decker.typ` look up while texts are printed (the acronyms).
+#let presentation(width: 960pt, height: 540pt, meta: (:), acronyms: (:), body) = {
+  // `decker.typ` reads the numerals of notes and the acronyms from here.
+  decker.setup.update((layout: (notes: (numeral: "1")), meta: meta, acronyms: acronyms))
+  set std.document(title: meta.at("title", default: none), author: meta.at("authors", default: ()))
+  set page(width: width, height: height, margin: 0pt)
+  set text(size: text-size, lang: meta.at("language", default: "en"))
+  set par(justify: false, spacing: 0.6em)
+  // Sections and titles are headings so that the PDF has bookmarks; they print nothing.
+  show heading: none
+  show link: set text(fill: rgb("#0b57d0"))
+  // Notes at the foot of a slide, which has no margin: kept off its edges.
+  set footnote.entry(indent: 16pt)
+  show footnote.entry: it => pad(right: 16pt, bottom: 8pt, text(size: 12pt, it))
+  body
+}
+
+// One page: a slide, or a slide at one click. `marks` are the headings that give the PDF
+// its bookmarks: `(level:, title:)`, the section, the subsection, the title of the slide.
+#let slide(background: none, marks: (), body) = page(fill: background, {
+  for mark in marks { heading(level: mark.level, mark.title) }
+  body
+})
+
+// An element at its place: its left and top edges, its size, turned clockwise about its
+// centre by `rotation` degrees. What it is goes inside a box of its size.
+#let element(x: 0pt, y: 0pt, width: 0pt, height: 0pt, rotation: 0, body) = place(
+  top + left,
+  dx: x,
+  dy: y,
+  rotate(rotation * 1deg, reflow: false, box(width: width, height: height, body)),
+)
+
+// Something on a page that is not seen and takes no room: the list of works, which
+// Typst wants somewhere when a work is cited.
+#let unseen(body) = place(hide(box(height: 0pt, clip: true, body)))
+
+// An element Typst refused, with what it said, in its place.
+#let broken(message) = block(
+  width: 100%,
+  height: 100%,
+  stroke: 0.5pt + decker.problem-colour,
+  inset: 6pt,
+  text(fill: decker.problem-colour, size: 12pt, message),
+)
+
+// ---------------------------------------------------------------------------------------
+// Fitting
+// ---------------------------------------------------------------------------------------
+
+// Text drawn smaller when it is taller than its box (PowerPoint's "shrink text on
+// overflow"). The text is set as if the box were wider, then the whole is scaled down,
+// so that lines break as they will once shrunk.
+#let shrunk(body) = layout(size => {
+  let natural = measure(block(width: size.width, body)).height
+  if natural <= size.height or natural == 0pt { return body }
+  let factor = size.height / natural
+  scale(factor * 100%, origin: top + left, reflow: true, block(width: size.width / factor, body))
+})
+
+// Something scaled down, never up, to fit in its box: a formula, a Typst drawing.
+#let fitted(body) = layout(size => {
+  let natural = measure(body)
+  if natural.width == 0pt or natural.height == 0pt { return body }
+  let factor = calc.min(1, size.width / natural.width, size.height / natural.height)
+  if factor >= 1 { body } else { scale(factor * 100%, reflow: true, body) }
+})
+
+// ---------------------------------------------------------------------------------------
+// Text
+// ---------------------------------------------------------------------------------------
+
+// One paragraph of a text box: its alignment, its bullet level (`none` for none), and
+// the size and font it sets for itself (`none` for those of the box).
+#let paragraph(align: left, bullet: none, size: none, font: none, body) = {
+  set text(size: size) if size != none
+  set text(font: font) if font != none
+  let shown = if bullet == none { body } else {
+    list(marker: bullets.at(calc.rem(bullet, bullets.len())), indent: bullet * 1.2em, body)
+  }
+  std.align(align, shown)
+}
+
+// A box of text. `paragraphs` are contents (see `paragraph`); `vertical` is where they sit
+// (`top`, `horizon`, `bottom`); `size`, `font`, `colour` and `bold` are what the
+// placeholder and the theme give the text.
+#let text-box(
+  paragraphs,
+  fill: none,
+  stroke: none,
+  vertical: top,
+  shrink: false,
+  size: text-size,
+  font: none,
+  colour: black,
+  bold: false,
+) = block(width: 100%, height: 100%, fill: fill, stroke: stroke, inset: text-inset, {
+  set text(size: size, fill: colour, weight: if bold { "bold" } else { "regular" })
+  set text(font: font) if font != none
+  let body = paragraphs.join(parbreak())
+  align(vertical, if shrink { shrunk(body) } else { body })
+})
+
+// ---------------------------------------------------------------------------------------
+// Shapes
+// ---------------------------------------------------------------------------------------
+
+// A straight line across the box, from the top-left corner to the bottom-right one
+// (bottom-left to top-right when `flip`), with a head at its end for an arrow (at its
+// start when `reverse`).
+#let line-shape(width, height, stroke: none, arrow: false, flip: false, reverse: false) = {
+  let stroke = if stroke == none { 1pt + black } else { stroke }
+  let (start, end) = if flip { ((0pt, height), (width, 0pt)) } else { ((0pt, 0pt), (width, height)) }
+  if reverse { (start, end) = (end, start) }
+  let (dx, dy) = (end.at(0) - start.at(0), end.at(1) - start.at(1))
+  let length = calc.max(0.01pt, calc.sqrt(calc.pow(dx.pt(), 2) + calc.pow(dy.pt(), 2)) * 1pt)
+  // The head is a triangle four strokes long and three wide; the line stops at its base.
+  let thickness = if type(stroke) == dictionary { stroke.at("thickness", default: 1pt) } else {
+    std.stroke(stroke).thickness
+  }
+  let head = if arrow { calc.min(calc.max(thickness * 4, 8pt), length) } else { 0pt }
+  let (ux, uy) = (dx / length, dy / length)
+  let base = (end.at(0) - ux * head, end.at(1) - uy * head)
+  place(line(start: start, end: base, stroke: stroke))
+  if arrow {
+    let half = head * 0.375
+    let paint = std.stroke(stroke).paint
+    place(polygon(
+      fill: if paint == auto { black } else { paint },
+      end,
+      (base.at(0) - uy * half, base.at(1) + ux * half),
+      (base.at(0) + uy * half, base.at(1) - ux * half),
+    ))
+  }
+}
+
+// A path through nodes, each `(point:, before:, after:)` in points of the box, `before`
+// and `after` the control points of the curve around it (`none` for a corner). A closed
+// path is filled.
+#let path-shape(nodes, closed: false, fill: none, stroke: none) = {
+  if nodes.len() == 0 { return }
+  let piece(from, to) = if from.after == none and to.before == none { curve.line(to.point) } else {
+    curve.cubic(
+      if from.after == none { from.point } else { from.after },
+      if to.before == none { to.point } else { to.before },
+      to.point,
+    )
+  }
+  let pieces = (curve.move(nodes.first().point),)
+  for index in range(1, nodes.len()) { pieces.push(piece(nodes.at(index - 1), nodes.at(index))) }
+  if closed {
+    pieces.push(piece(nodes.last(), nodes.first()))
+    pieces.push(curve.close(mode: "straight"))
+  }
+  let stroke = if stroke == none and fill == none { 1pt + black } else { stroke }
+  place(curve(fill: if closed { fill } else { none }, stroke: stroke, ..pieces))
+}
+
+// A shape filling its box: `kind` is "rectangle", "ellipse", "line", "arrow" or "path".
+// Its text, if any, is a text box drawn over it.
+#let shape(kind, width: 0pt, height: 0pt, fill: none, stroke: none, flip: false, reverse: false, nodes: (), closed: false) = {
+  if kind == "rectangle" { place(rect(width: width, height: height, fill: fill, stroke: stroke)) } else if (
+    kind == "ellipse"
+  ) { place(ellipse(width: width, height: height, fill: fill, stroke: stroke)) } else if kind == "path" {
+    path-shape(nodes, closed: closed, fill: fill, stroke: stroke)
+  } else {
+    line-shape(width, height, stroke: stroke, arrow: kind == "arrow", flip: flip, reverse: reverse)
+  }
+}
+
+// ---------------------------------------------------------------------------------------
+// Pictures and videos
+// ---------------------------------------------------------------------------------------
+
+// A picture filling its box. `crop` is what is cut off its edges (left, bottom, right,
+// top, in points of its natural size); what is left is stretched to the box, as
+// PowerPoint does. `radius` rounds the corners (half the shorter side for an ellipse);
+// `flip-x` and `flip-y` mirror it.
+#let picture(source, crop: none, radius: 0pt, flip-x: false, flip-y: false, alt: none) = {
+  // The file is read here, before `layout`: a missing file is then reported at the call
+  // of `picture`, in the element it belongs to. Inside `layout`, Typst no longer knows
+  // where the call came from.
+  let file = image(source)
+  let crop = if crop == none { (left: 0pt, bottom: 0pt, right: 0pt, top: 0pt) } else { crop }
+  layout(size => {
+    let natural = measure(file)
+    let kept-width = calc.max(1pt, natural.width - crop.left - crop.right)
+    let kept-height = calc.max(1pt, natural.height - crop.top - crop.bottom)
+    let (across, down) = (size.width / kept-width, size.height / kept-height)
+    let whole = image(source, width: natural.width * across, height: natural.height * down, fit: "stretch", alt: alt)
+    let window = box(width: size.width, height: size.height, clip: true, radius: radius, move(
+      dx: -crop.left * across,
+      dy: -crop.top * down,
+      whole,
+    ))
+    if flip-x or flip-y {
+      scale(x: if flip-x { -100% } else { 100% }, y: if flip-y { -100% } else { 100% }, window)
+    } else { window }
+  })
+}
+
+// A picture with its caption under it, when it has one.
+#let captioned(body, caption: none) = if caption == none { body } else {
+  grid(rows: (1fr, auto), row-gutter: 4pt, body, align(center, text(size: 0.7em, caption)))
+}
+
+// A video, which a page cannot play: its still picture (`poster`, content made by
+// `picture`) when it has one, else a grey box with the name of its file.
+#let video(source, poster: none) = if poster != none { poster } else {
+  block(width: 100%, height: 100%, fill: luma(80), align(center + horizon, text(
+    fill: white,
+    size: 14pt,
+  )[▶ #source]))
+}
+
+// ---------------------------------------------------------------------------------------
+// Tables, formulas, Typst, plans
+// ---------------------------------------------------------------------------------------
+
+// A table filling its box. `cells` are in reading order, each `(row:, colspan:, rowspan:,
+// fill:, body:)`; `widths` and `aligns` are per column; the first `header` rows take the
+// accent and bold white text, unless a cell has a colour of its own.
+#let table-box(
+  cells,
+  columns: 1,
+  rows: 1,
+  widths: (),
+  aligns: (),
+  header: 0,
+  stroke: none,
+  size: none,
+  accent: none,
+  caption: none,
+) = {
+  set text(size: size) if size != none
+  let accent = if accent == none { default-accent } else { accent }
+  let cell-of(cell) = {
+    let head = cell.row < header
+    let fill = if cell.fill != none { cell.fill } else if head { accent } else { none }
+    let body = if head { text(fill: white, weight: "bold", cell.body) } else { cell.body }
+    table.cell(colspan: cell.colspan, rowspan: cell.rowspan, fill: fill, body)
+  }
+  let made = table(
+    columns: if widths.len() == columns { widths } else { (1fr,) * columns },
+    rows: (1fr,) * rows,
+    align: if aligns.len() == columns { aligns } else { left },
+    stroke: stroke,
+    inset: 4pt,
+    ..cells.map(cell-of),
+  )
+  captioned(block(width: 100%, height: 100%, made), caption: caption)
+}
+
+// A displayed formula, centred in its box and made smaller if it does not fit.
+#let formula(size: none, colour: none, body) = {
+  set text(size: size) if size != none
+  set text(fill: colour) if colour != none
+  align(center + horizon, fitted(body))
+}
+
+// Typst markup written by the person, in its box from the top left, made smaller if it
+// does not fit.
+#let typst-box(body) = fitted(body)
+
+// The sections of the presentation, the current one stressed. `entries` are `(level:,
+// title:, current:)`; subsections are indented under their section.
+#let plan(entries, size: none, colour: none, highlight: none, accent: none) = {
+  set text(size: size) if size != none
+  let other = if colour == none { default-other } else { colour }
+  let stressed = if highlight != none { highlight } else if accent != none { accent } else { default-accent }
+  block(width: 100%, height: 100%, inset: text-inset, {
+    for entry in entries {
+      let shown = if entry.current { text(fill: stressed, weight: "bold", entry.title) } else {
+        text(fill: other, entry.title)
+      }
+      pad(left: (entry.level - 1) * 1.5em, if entry.level > 1 { text(size: 0.85em, shown) } else { shown })
+    }
+  })
+}

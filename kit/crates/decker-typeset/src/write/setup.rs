@@ -4,18 +4,24 @@
 use decker_doc::Part;
 use decker_layout::{HeadPiece, ResolvedHeads};
 
-use super::{Writer, TITLE_BLOCK};
+use super::{Options, Writer, TITLE_BLOCK};
 use crate::source::{Call, Value};
 
 /// The call of the template's `document` function.
 pub(super) fn document_call(writer: &mut Writer) -> Call {
-    let acronyms = writer.options.acronyms.iter().map(|(key, (short, long))| {
-        (key.clone(), Value::dict([("short", Value::string(short)), ("long", Value::string(long))]))
-    });
     Call::new("decker.document")
         .named("layout", layout(writer))
         .named("meta", meta(writer))
-        .named("acronyms", Value::Dict(acronyms.collect()))
+        .named("acronyms", acronyms(writer.options))
+}
+
+/// The acronyms that can be used, each with its short and long form: what the template's
+/// `acronym` function looks them up in.
+pub(super) fn acronyms(options: &Options) -> Value {
+    let acronyms = options.acronyms.iter().map(|(key, (short, long))| {
+        (key.clone(), Value::dict([("short", Value::string(short)), ("long", Value::string(long))]))
+    });
+    Value::Dict(acronyms.collect())
 }
 
 /// A list of strings as a value.
@@ -114,6 +120,18 @@ fn head_piece(piece: &HeadPiece) -> Value {
     }
 }
 
+/// A language as Typst wants it: two or three lowercase letters (`en-GB` is given as
+/// `en`); English for what is not a language code.
+pub(crate) fn language(code: &str) -> String {
+    let language = code.split(['-', '_']).next().unwrap_or_default().to_ascii_lowercase();
+    let known = (2..=3).contains(&language.len()) && language.chars().all(|c| c.is_ascii_lowercase());
+    if known {
+        language
+    } else {
+        String::from("en")
+    }
+}
+
 /// The words of the language the template prints.
 fn words(writer: &Writer) -> Value {
     let words = writer.layout.words;
@@ -156,9 +174,6 @@ fn meta(writer: &mut Writer) -> Value {
             ("corresponding", author.corresponding.into()),
         ])
     });
-    // Typst wants a language as two or three letters; `en-GB` is given as `en`.
-    let language = meta.language.split(['-', '_']).next().unwrap_or_default().to_ascii_lowercase();
-    let known = (2..=3).contains(&language.len()) && language.chars().all(|c| c.is_ascii_lowercase());
     Value::dict([
         ("title", title.unwrap_or(Value::None)),
         ("authors", Value::Array(authors.collect())),
@@ -166,6 +181,6 @@ fn meta(writer: &mut Writer) -> Value {
         ("abstract", summary.unwrap_or(Value::None)),
         ("keywords", strings(&meta.keywords)),
         ("date", Value::string(&meta.date)),
-        ("language", Value::string(if known { &language } else { "en" })),
+        ("language", Value::string(&language(&meta.language))),
     ])
 }

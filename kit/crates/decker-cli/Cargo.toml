@@ -18,6 +18,8 @@ clap = { version = "4", features = ["derive"] }
 decker-doc.workspace = true
 decker-science.workspace = true
 decker-layout.workspace = true
+# `decker typeset` and `decker check` on a folder that holds a presentation.
+decker-slides.workspace = true
 decker-typeset.workspace = true
 decker-session.workspace = true
 decker-convert.workspace = true

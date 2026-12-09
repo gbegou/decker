@@ -31,6 +31,14 @@ fn place(document: &Document, place: &Place) -> Option<String> {
     }
 }
 
+/// Prints diagnostics that are about no block (those of a presentation: their places are
+/// files, or the whole), and says whether one of them is an error.
+pub fn print_all(diagnostics: &[Diagnostic]) -> bool {
+    // A document with no blocks: a place in a block would not be found, but there are
+    // none in these.
+    print(&Document::new(), diagnostics)
+}
+
 /// Prints diagnostics on the error output, and says whether one of them is an error.
 pub fn print(document: &Document, diagnostics: &[Diagnostic]) -> bool {
     for diagnostic in diagnostics {

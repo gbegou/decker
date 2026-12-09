@@ -171,6 +171,34 @@ What `decker-typeset` does, in the order of its modules:
    text is: that is how the caret is drawn and how a click finds its place.
 6. `output`: pages as SVG for the window, PDF for export.
 
+## From a presentation to its pages
+
+A presentation takes the same road, through `decker-typeset/src/slides/`, with the
+same words (`write`, `Written`, `typeset`, `Typeset`, `Options`):
+
+1. `slides::write`: one page a slide, or one a click (`Pages::Slides` for the canvas
+   and handouts, `Pages::Clicks` to present from: `Look::at(click)` of
+   `decker-slides` says what each element looks like then). Each element is
+   `slides.element(x:, y:, width:, height:, rotation:, [what it is])`; a group's
+   elements are placed inside its box. The layout's elements (the theme's footer)
+   come first, their `{{slide}}`, `{{section}}`… filled in (`variables.rs`). The look
+   of a text box comes from its paragraph, then its placeholder, then the layout and
+   theme (`text.rs`).
+2. The texts inside elements are written by the document's own writer of texts
+   (`write::TextWriter`), so citations, notes, formulas and acronyms are printed as in
+   a document; the notations and the bibliography come in the same `Options`.
+3. `template/slides.typ`: how a slide looks, served as `/slides.typ`; it uses the
+   small functions of `decker.typ`.
+4. `slides::typeset`: an element Typst refuses is set aside wherever it is drawn,
+   shown as a red box, and named by its slide in a `Diagnostic`
+   (`Typeset::diagnostics`). A preamble or notations Typst refuses are left out.
+5. `slides::frames`: where each element's frame is on its page, for the canvas. It is
+   worked out from the model, not read from the pages: a page has the slide's size and
+   no margin, and an element is placed exactly at its rectangle, so the rectangle *is*
+   the frame. `slides::hit` gives the element a click selects.
+6. SVG and PDF come from `Compiled`, as for a document. `decker typeset` and
+   `decker check` tell a presentation by the `presentation.toml` in the folder.
+
 ## Versions and working with others
 
 A *version* is the folder of a document as it was when the person chose "Save a

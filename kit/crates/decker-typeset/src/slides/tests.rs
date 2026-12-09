@@ -1,0 +1,377 @@
+//! Tests of the presentation path: each kind of element is written, compiles, and is
+//! where it should be.
+
+use decker_doc::{Crop, Picture, Table};
+use decker_slides::{
+    Changes, Container, ElementAttrs, ElementId, ElementKind, Formula, Group, Layout, Mask, Outline, Paragraph,
+    PathNode, PictureBox, Placeholder, PlaceholderStyle, Point, Presentation, Rect, Shape, ShapeKind, SlideAttrs,
+    SlideId, Step, Stroke, TableBox, TextBody, TextBox, Theme, TypstBox, Video,
+};
+use decker_text::{Color, Inline, Text};
+
+use super::{frames, hit, typeset, write, Options, Pages, Typeset};
+use crate::{Engine, Files};
+
+/// The picture the tests place.
+const TANK: &[u8] = include_bytes!("../../tests/samples/tank.png");
+
+/// The rectangle most tests place their element in.
+const RECT: Rect = Rect::new(100.0, 80.0, 400.0, 200.0);
+
+/// A presentation of one slide holding one element, and the ids of both.
+fn one(kind: ElementKind) -> (Presentation, SlideId, ElementId) {
+    let mut presentation = Presentation::new();
+    let slide = presentation.push_slide(SlideAttrs::default());
+    let attrs = ElementAttrs { rect: RECT, ..ElementAttrs::default() };
+    let id = presentation.push_element(&Container::Slide(slide), attrs, kind).unwrap();
+    (presentation, slide, id)
+}
+
+/// Typesets a presentation with the test picture, and checks that nothing was set aside.
+fn sound(presentation: &Presentation, options: &Options) -> Typeset {
+    let files = Files::none().with("tank.png", TANK.to_vec());
+    let typeset = typeset(&Engine::new(), presentation, &files, options).unwrap_or_else(|errors| {
+        panic!("{errors:?}\n{}", write(presentation, options).source);
+    });
+    assert!(typeset.failed.is_empty(), "{:?}\n{}", typeset.failed, typeset.written.source);
+    typeset
+}
+
+/// Typesets a presentation of one element, and gives its source.
+fn source_of(kind: ElementKind) -> String {
+    let (presentation, _, _) = one(kind);
+    let typeset = sound(&presentation, &Options::default());
+    assert_eq!(typeset.compiled.page_count(), 1);
+    typeset.written.source
+}
+
+#[test]
+fn an_empty_presentation_has_no_pages_to_speak_of() {
+    let written = write(&Presentation::new(), &Options::default());
+    assert!(written.pages.is_empty());
+    Engine::new().compile(&written.source, &Files::none()).unwrap();
+}
+
+#[test]
+fn an_element_is_placed_at_its_rectangle_turned_by_its_rotation() {
+    let (mut presentation, _, id) = one(ElementKind::Text(TextBox::default()));
+    let attrs = ElementAttrs { rect: RECT, rotation: 30.0, ..ElementAttrs::default() };
+    presentation.push_element(
+        &Container::Slide(presentation.slides()[0].id),
+        attrs,
+        ElementKind::Group(Group::default()),
+    );
+    let typeset = sound(&presentation, &Options::default());
+    let source = &typeset.written.source;
+    assert!(source.contains("slides.element(x: 100pt, y: 80pt, width: 400pt, height: 200pt, rotation: 0"), "{source}");
+    assert!(source.contains("rotation: 30"), "{source}");
+    assert_eq!(typeset.written.elements[0].1.element, id);
+}
+
+#[test]
+fn a_text_box_takes_the_look_of_its_placeholder() {
+    let mut presentation = Presentation::new();
+    let mut theme = Theme::standard("Ocean", presentation.settings.size);
+    theme.style.font = Some("Libertinus Serif".into());
+    theme.placeholders[0].style.color = Some(Color { red: 0, green: 51, blue: 102 });
+    presentation.push_theme(theme);
+    let slide = presentation.push_slide(SlideAttrs { layout: Some("Ocean".into()), ..SlideAttrs::default() });
+    let body = TextBody {
+        paragraphs: vec![
+            Paragraph::plain("Why the sea *rises* #1"),
+            Paragraph { bullet: Some(1), size: Some(18.0), ..Paragraph::plain("Second") },
+        ],
+        ..TextBody::default()
+    };
+    let title = TextBox { placeholder: Some("title".into()), body, ..TextBox::default() };
+    presentation.push_element(
+        &Container::Slide(slide),
+        ElementAttrs { rect: RECT, ..ElementAttrs::default() },
+        ElementKind::Text(title),
+    );
+    let source = sound(&presentation, &Options::default()).written.source;
+    // The title of the standard theme: 40 points, bold, the theme's font, its colour.
+    assert!(source.contains("size: 40pt, font: \"Libertinus Serif\", colour: rgb(\"#003366\")"), "{source}");
+    assert!(source.contains("bold: true"), "{source}");
+    assert!(source.contains("bullet: 1, size: 18pt"), "{source}");
+    // The text is escaped by the source tree.
+    assert!(source.contains("Why the sea \\*rises\\* \\#1"), "{source}");
+}
+
+#[test]
+fn the_texts_of_a_text_box_are_noted_by_their_paragraph() {
+    let body = TextBody::plain(&["One", "Two"]);
+    let (presentation, _, id) = one(ElementKind::Text(TextBox { body, ..TextBox::default() }));
+    let written = write(&presentation, &Options::default());
+    let parts: Vec<_> = written.texts.iter().map(|text| (text.element, text.part.clone(), text.len)).collect();
+    let paragraph = |at| Some(decker_slides::Part::Paragraph(at));
+    assert_eq!(parts, [(id, paragraph(0), 3), (id, paragraph(1), 3)]);
+    assert_eq!(written.placed.len(), 2);
+}
+
+#[test]
+fn a_text_with_a_note_a_formula_and_a_missing_citation_is_written_as_in_a_document() {
+    let text = Text::from_inlines(vec![
+        Inline::run("Waves ", decker_text::CharStyle::default()),
+        Inline::math("c = sqrt(g h)"),
+        Inline::note(Text::plain("Shallow water.")),
+        Inline::new(decker_text::InlineKind::Citation(decker_text::Citation {
+            items: vec![decker_text::CitationItem { key: "lost".into(), ..Default::default() }],
+            form: decker_text::CitationForm::default(),
+        })),
+    ]);
+    let body = TextBody { paragraphs: vec![Paragraph { text, ..Paragraph::default() }], ..TextBody::default() };
+    let source = source_of(ElementKind::Text(TextBox { body, ..TextBox::default() }));
+    assert!(source.contains("$c = sqrt(g h)$"), "{source}");
+    assert!(source.contains("#footnote([Shallow water.])"), "{source}");
+    assert!(source.contains("decker.missing(\"lost\")"), "{source}");
+}
+
+#[test]
+fn shapes_of_every_kind_are_drawn() {
+    let black = Some(Stroke { color: Color { red: 0, green: 0, blue: 0 }, width: 2.0 });
+    for kind in [ShapeKind::Rectangle, ShapeKind::Ellipse, ShapeKind::Line, ShapeKind::Arrow] {
+        let shape = Shape { kind, stroke: black, body: TextBody::plain(&["Inside"]), flip: true, ..Shape::default() };
+        let source = source_of(ElementKind::Shape(shape));
+        assert!(source.contains("slides.shape("), "{source}");
+    }
+    let corner = |x, y| PathNode { point: Point { x, y }, ..PathNode::default() };
+    let curved = PathNode { after: Some(Point { x: 0.25, y: 0.5 }), ..corner(1.0, 1.0) };
+    let path = Shape {
+        kind: ShapeKind::Path,
+        path: vec![corner(0.0, 0.0), curved, corner(0.0, 1.0)],
+        closed: true,
+        fill: Some(Color { red: 200, green: 0, blue: 0 }),
+        ..Shape::default()
+    };
+    let source = source_of(ElementKind::Shape(path));
+    // The control point is the node's point plus its handle, in points of the box.
+    assert!(source.contains("\"after\": (500pt, 300pt)"), "{source}");
+}
+
+#[test]
+fn a_picture_is_cut_masked_mirrored_and_captioned() {
+    let picture = Picture {
+        source: "tank.png".into(),
+        crop: Some(Crop { left: 10.0, ..Crop::default() }),
+        caption: Text::plain("A tank"),
+        alt: "A wave tank".into(),
+        ..Picture::default()
+    };
+    let boxed = PictureBox { picture, mask: Mask::Ellipse, flip_horizontal: true, ..PictureBox::default() };
+    let source = source_of(ElementKind::Picture(boxed));
+    assert!(
+        source
+            .contains("slides.picture(\"tank.png\", radius: 100pt, flip-x: true, flip-y: false, crop: (\"left\": 10pt"),
+        "{source}"
+    );
+    assert!(source.contains("slides.captioned("), "{source}");
+}
+
+#[test]
+fn a_video_shows_its_poster_or_a_box() {
+    let source = source_of(ElementKind::Video(Video { source: "clip.mp4".into(), ..Video::default() }));
+    assert!(source.contains("slides.video(\"clip.mp4\")"), "{source}");
+    let with_poster = Video { source: "clip.mp4".into(), poster: Some("tank.png".into()), ..Video::default() };
+    assert!(source_of(ElementKind::Video(with_poster)).contains("poster: [#slides.picture(\"tank.png\");]"));
+}
+
+#[test]
+fn a_table_has_its_cells_merges_and_colours() {
+    let mut table = Table::new(3, 2);
+    table.rows[0][0] = Text::plain("Depth");
+    table.rows[1][0] = Text::plain("merged");
+    table.merges.push(decker_doc::Merge { row: 1, column: 0, rows: 1, columns: 2 });
+    table.caption = Text::plain("Depths");
+    let fill = decker_slides::CellFill { row: 2, column: 1, color: Color { red: 255, green: 255, blue: 0 } };
+    let boxed = TableBox { table, fills: vec![fill], size: Some(14.0), ..TableBox::default() };
+    let source = source_of(ElementKind::Table(boxed));
+    assert!(source.contains("\"colspan\": 2"), "{source}");
+    assert!(source.contains("\"fill\": rgb(\"#ffff00\")"), "{source}");
+    assert!(source.contains("columns: 2, rows: 3"), "{source}");
+    assert!(source.contains("caption: [Depths]"), "{source}");
+}
+
+#[test]
+fn a_formula_is_displayed_and_one_typst_cannot_read_is_shown_as_its_source() {
+    let source =
+        source_of(ElementKind::Formula(Formula { source: "E = m c^2".into(), size: Some(32.0), ..Formula::default() }));
+    assert!(source.contains("slides.formula(size: 32pt, [$ E = m c^2 $])"), "{source}");
+    let source = source_of(ElementKind::Formula(Formula { source: "sqrt(a".into(), ..Formula::default() }));
+    assert!(source.contains("decker.broken-math(\"sqrt(a\")"), "{source}");
+}
+
+#[test]
+fn typst_markup_is_put_in_as_it_is() {
+    let source = source_of(ElementKind::Typst(TypstBox { source: "#circle(radius: 20pt)".into() }));
+    assert!(source.contains("slides.typst-box([#circle(radius: 20pt)])"), "{source}");
+}
+
+#[test]
+fn a_plan_stresses_the_section_of_its_slide() {
+    let mut presentation = Presentation::new();
+    let section = |title: &str| SlideAttrs { section: Some(title.into()), ..SlideAttrs::default() };
+    presentation.push_slide(section("Tides"));
+    let slide = presentation.push_slide(section("Waves"));
+    presentation.push_slide(SlideAttrs { subsection: Some("Breaking".into()), ..SlideAttrs::default() });
+    presentation.push_element(
+        &Container::Slide(slide),
+        ElementAttrs { rect: RECT, ..ElementAttrs::default() },
+        ElementKind::Outline(Outline::default()),
+    );
+    let source = sound(&presentation, &Options::default()).written.source;
+    assert!(source.contains("(\"level\": 1, \"title\": \"Tides\", \"current\": false)"), "{source}");
+    assert!(source.contains("(\"level\": 1, \"title\": \"Waves\", \"current\": true)"), "{source}");
+    assert!(source.contains("(\"level\": 2, \"title\": \"Breaking\", \"current\": false)"), "{source}");
+}
+
+#[test]
+fn the_elements_of_a_group_are_placed_in_fractions_of_it() {
+    let mut presentation = Presentation::new();
+    let slide = presentation.push_slide(SlideAttrs::default());
+    let half = ElementAttrs { rect: Rect::new(0.5, 0.0, 0.5, 1.0), ..ElementAttrs::default() };
+    let child =
+        presentation.new_element(half, ElementKind::Formula(Formula { source: "x".into(), ..Formula::default() }));
+    let child_id = child.id;
+    let attrs = ElementAttrs { rect: RECT, rotation: 90.0, ..ElementAttrs::default() };
+    let group = presentation
+        .push_element(&Container::Slide(slide), attrs, ElementKind::Group(Group { elements: vec![child] }))
+        .unwrap();
+    let typeset = sound(&presentation, &Options::default());
+    assert!(typeset.written.source.contains("slides.element(x: 200pt, y: 0pt, width: 200pt, height: 200pt"));
+    // The frame of the child is carried out of the group and turned with it about the
+    // group's centre (300, 180): its centre (400, 180) goes to (300, 280).
+    let found = frames(&presentation, slide, None);
+    assert_eq!(found.len(), 2);
+    let inner = found[1];
+    assert_eq!((inner.element, inner.group, inner.rotation), (child_id, Some(group), 90.0));
+    assert!((inner.rect.x - 200.0).abs() < 1e-9 && (inner.rect.y - 180.0).abs() < 1e-9, "{:?}", inner.rect);
+    // A click selects the group, whole.
+    assert_eq!(hit(&found, Point { x: 300.0, y: 270.0 }), Some(group));
+}
+
+#[test]
+fn a_turned_frame_holds_what_is_under_it_once_turned() {
+    let (mut presentation, slide, id) = one(ElementKind::Text(TextBox::default()));
+    // A tall thin box turned a quarter is wide and flat.
+    let tall = Rect::new(290.0, 80.0, 20.0, 200.0);
+    let attrs = ElementAttrs { rect: tall, rotation: 90.0, ..ElementAttrs::default() };
+    presentation.apply(decker_slides::Operation::SetElementAttrs { element: id, attrs }).unwrap();
+    let found = frames(&presentation, slide, None);
+    assert_eq!(hit(&found, Point { x: 380.0, y: 180.0 }), Some(id));
+    assert_eq!(hit(&found, Point { x: 300.0, y: 100.0 }), None);
+}
+
+#[test]
+fn builds_give_one_page_a_click_and_hide_what_is_not_yet_shown() {
+    let (mut presentation, slide, _) =
+        one(ElementKind::Text(TextBox { body: TextBody::plain(&["Always"]), ..TextBox::default() }));
+    let hidden = Step { changes: Changes { opacity: Some(0.0), ..Changes::default() }, ..Step::default() };
+    let attrs = ElementAttrs { rect: RECT, steps: vec![hidden, Step::appear(2)], ..ElementAttrs::default() };
+    let later = presentation
+        .push_element(
+            &Container::Slide(slide),
+            attrs,
+            ElementKind::Text(TextBox { body: TextBody::plain(&["Later"]), ..TextBox::default() }),
+        )
+        .unwrap();
+    let options = Options { pages: Pages::Clicks, ..Options::default() };
+    let typeset = sound(&presentation, &options);
+    assert_eq!(typeset.compiled.page_count(), 3);
+    let clicks: Vec<_> = typeset.written.pages.iter().map(|page| page.click).collect();
+    assert_eq!(clicks, [Some(0), Some(1), Some(2)]);
+    assert_eq!(typeset.written.source.matches("[Later]").count(), 1);
+    // The canvas does not find it before it is shown.
+    assert!(!frames(&presentation, slide, Some(1)).iter().any(|frame| frame.element == later));
+    assert!(frames(&presentation, slide, Some(2)).iter().any(|frame| frame.element == later));
+    // One page a slide shows every element.
+    let typeset = sound(&presentation, &Options::default());
+    assert_eq!(typeset.compiled.page_count(), 1);
+    assert_eq!(typeset.written.pages[0].click, None);
+}
+
+#[test]
+fn a_theme_gives_the_background_and_a_footer_with_the_number_of_each_slide() {
+    let mut presentation = Presentation::new();
+    let mut theme = Theme::standard("Ocean", presentation.settings.size);
+    theme.background = Some(Color { red: 244, green: 248, blue: 251 });
+    let footer = TextBox { body: TextBody::plain(&["{{slide}} / {{slides}} {{section}}"]), ..TextBox::default() };
+    theme.elements.push(
+        presentation.new_element(ElementAttrs { rect: RECT, ..ElementAttrs::default() }, ElementKind::Text(footer)),
+    );
+    presentation.push_theme(theme);
+    let mut layout = Layout::preset("Content", decker_slides::Preset::Content, presentation.settings.size);
+    layout.theme = Some("Ocean".into());
+    layout.placeholders.push(Placeholder {
+        name: "body9".into(),
+        style: PlaceholderStyle::default(),
+        ..Placeholder::default()
+    });
+    presentation.push_layout(layout);
+    for title in ["Tides", "Waves"] {
+        presentation.push_slide(SlideAttrs {
+            layout: Some("Content".into()),
+            section: Some(title.into()),
+            ..SlideAttrs::default()
+        });
+    }
+    let typeset = sound(&presentation, &Options::default());
+    let source = &typeset.written.source;
+    assert!(source.contains("background: rgb(\"#f4f8fb\")"), "{source}");
+    assert!(source.contains("[1 / 2 Tides]") && source.contains("[2 / 2 Waves]"), "{source}");
+    assert_eq!(typeset.compiled.page_count(), 2);
+    assert!(typeset.compiled.svg(1).is_some_and(|svg| svg.starts_with("<svg")));
+    assert!(typeset.compiled.pdf("", None).unwrap().starts_with(b"%PDF"));
+}
+
+#[test]
+fn a_broken_element_is_set_aside_named_and_the_rest_typeset() {
+    let (mut presentation, slide, _) =
+        one(ElementKind::Formula(Formula { source: "x^2".into(), ..Formula::default() }));
+    let broken = ElementKind::Typst(TypstBox { source: "#no-such-function()".into() });
+    let wrong = presentation
+        .push_element(&Container::Slide(slide), ElementAttrs { rect: RECT, ..ElementAttrs::default() }, broken)
+        .unwrap();
+    let missing = ElementKind::Picture(PictureBox {
+        picture: Picture { source: "gone.png".into(), ..Picture::default() },
+        ..PictureBox::default()
+    });
+    let gone = presentation
+        .push_element(&Container::Slide(slide), ElementAttrs { rect: RECT, ..ElementAttrs::default() }, missing)
+        .unwrap();
+    let typeset = typeset(&Engine::new(), &presentation, &Files::none(), &Options::default()).unwrap();
+    assert_eq!(typeset.failed.keys().copied().collect::<Vec<_>>(), [wrong, gone]);
+    assert!(typeset.written.source.contains("slides.broken(\"unknown variable: no-such-function\")"));
+    let diagnostics = typeset.diagnostics(&presentation);
+    assert_eq!(diagnostics.len(), 2);
+    assert_eq!(diagnostics[0].message, "Slide 1, Typst: unknown variable: no-such-function.");
+    assert_eq!(diagnostics[0].code, "slides.element-refused");
+    assert_eq!(typeset.compiled.page_count(), 1);
+}
+
+#[test]
+fn a_preamble_typst_refuses_is_left_out() {
+    let (mut presentation, _, _) = one(ElementKind::Formula(Formula { source: "x".into(), ..Formula::default() }));
+    presentation.settings.preamble = "#let = 1".into();
+    let typeset = typeset(&Engine::new(), &presentation, &Files::none(), &Options::default()).unwrap();
+    assert!(typeset.preamble_problem.is_some());
+    assert!(typeset.diagnostics(&presentation).iter().any(|found| found.code == "slides.preamble-refused"));
+}
+
+#[test]
+fn a_preamble_defines_names_formulas_use() {
+    let (mut presentation, _, _) = one(ElementKind::Formula(Formula { source: "rho".into(), ..Formula::default() }));
+    presentation.settings.preamble = "#let rho = $ρ$".into();
+    sound(&presentation, &Options::default());
+}
+
+#[test]
+fn the_variables_of_a_text_are_filled_run_by_run() {
+    let variables = super::Variables { slide: 4, section: "Tides".into(), ..super::Variables::default() };
+    let text = Text::from_inlines(vec![Inline::run("{{section}} — {{slide}}", decker_text::CharStyle::default())]);
+    assert_eq!(variables.text(&text).to_plain(), "Tides — 4");
+    // Inside an element that is not a layout's, nothing is filled.
+    let body = TextBody::plain(&["{{slide}}"]);
+    let source = source_of(ElementKind::Text(TextBox { body, ..TextBox::default() }));
+    assert!(source.contains("{{slide}}"), "{source}");
+}

@@ -1,0 +1,84 @@
+//! One element: where it is on the page, how it looks at a click, and groups.
+//!
+//! Every element is written the same way, whatever its kind:
+//! `slides.element(x:, y:, width:, height:, rotation:, [what it is])`, in a region of the
+//! source that remembers which element it is (so that an error Typst finds there sets
+//! that element aside). What it is depends on its kind (`text.rs`, `kinds.rs`).
+
+use decker_slides::{Element, ElementKind, Look, Rect, Size};
+
+use super::page::Scene;
+use super::Writer;
+use crate::source::{Call, Content, Value};
+
+/// How an element looks on a page that shows a click; with no click (one page a slide),
+/// its own rectangle and rotation, fully seen.
+pub(super) fn look_of(element: &Element, click: Option<u32>) -> Look {
+    match click {
+        Some(click) => element.look_at(click),
+        None => {
+            Look { rect: element.attrs.rect, rotation: element.attrs.rotation, opacity: 1.0, fill: None, color: None }
+        }
+    }
+}
+
+impl Writer<'_> {
+    /// Writes an element at its place. `group` is the size of the group it is in, whose
+    /// fractions its rectangle is given in; `None` for an element of a slide or a layout,
+    /// whose rectangle is in points of the page.
+    ///
+    /// An element not seen at the click (its opacity is 0) is not written. One seen in
+    /// part is drawn fully: Typst cannot make any content see-through.
+    pub(super) fn element(&mut self, scene: &Scene, element: &Element, group: Option<Size>, out: &mut Content) {
+        let look = look_of(element, scene.click);
+        if look.opacity <= 0.0 {
+            return;
+        }
+        let rect = match group {
+            Some(size) => look.rect.outside(&Rect::of_size(size)),
+            None => look.rect,
+        };
+        let tag = self.tag(scene.slide, element.id);
+        let body = match self.options.failed.get(&element.id) {
+            Some(message) => {
+                let mut broken = Content::new();
+                broken.value(Call::new("slides.broken").arg(message.as_str()));
+                broken
+            }
+            None => self.kind(scene, element, &look, Size { width: rect.width.max(0.0), height: rect.height.max(0.0) }),
+        };
+        let call = Call::new("slides.element")
+            .named("x", Value::Pt(rect.x))
+            .named("y", Value::Pt(rect.y))
+            .named("width", Value::Pt(rect.width.max(0.0)))
+            .named("height", Value::Pt(rect.height.max(0.0)))
+            .named("rotation", Value::Float(look.rotation));
+        let mut placed = Content::new();
+        placed.value(call.arg(body));
+        out.region(placed, tag);
+    }
+
+    /// Writes what an element is, in a box of `size`.
+    fn kind(&mut self, scene: &Scene, element: &Element, look: &Look, size: Size) -> Content {
+        let id = element.id;
+        match &element.kind {
+            ElementKind::Text(text_box) => self.text_box(scene, id, text_box, look),
+            ElementKind::Shape(shape) => self.shape(scene, id, shape, look, size),
+            ElementKind::Picture(picture) => self.picture(id, picture, size),
+            ElementKind::Video(video) => super::kinds::video(video),
+            ElementKind::Table(table) => self.table(scene, id, table),
+            ElementKind::Formula(formula) => super::kinds::formula(scene, formula, look),
+            ElementKind::Typst(typst) => super::kinds::typst(typst),
+            ElementKind::Outline(outline) => self.plan(scene, outline),
+            ElementKind::Group(group) => {
+                // The elements of a group are placed in the group's box, which is turned
+                // with them.
+                let mut inside = Content::new();
+                for child in &group.elements {
+                    self.element(scene, child, Some(size), &mut inside);
+                }
+                inside
+            }
+        }
+    }
+}

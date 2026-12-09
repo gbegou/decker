@@ -1000,6 +1000,7 @@ dependencies = [
  "decker-layout",
  "decker-science",
  "decker-session",
+ "decker-slides",
  "decker-typeset",
  "serde",
  "serde_json",

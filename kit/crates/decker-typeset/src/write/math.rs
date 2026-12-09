@@ -9,7 +9,7 @@ use typst::syntax::{parse_math, SyntaxKind, SyntaxNode};
 /// would end it early in the source, so they make it unsound too.
 ///
 /// *Written for Typst 0.14 (`typst::syntax::parse_math`).*
-pub(super) fn is_sound(source: &str) -> bool {
+pub(crate) fn is_sound(source: &str) -> bool {
     if source.trim().is_empty() {
         return false;
     }

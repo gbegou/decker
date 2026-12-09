@@ -30,10 +30,12 @@ use decker_layout::{resolve, ResolvedLayout};
 use decker_science::notations::NOTATIONS_MODULE;
 use decker_science::NotationSet;
 
-use crate::source::{Content, Piece, Placed};
+use crate::source::{Call, Content, Piece, Placed, Value};
 
 pub(crate) use blocks::BLOCK_LABEL;
 pub(crate) use inline::{ATOM_LABEL, TEXT_LABEL};
+pub(crate) use math::is_sound;
+pub(crate) use setup::language;
 
 /// How tracked changes are shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -183,13 +185,9 @@ fn starts_main_matter(block: &Block) -> bool {
 /// # Ok::<(), decker_typeset::CompileError>(())
 /// ```
 pub fn write(document: &Document, options: &Options) -> Written {
-    let layout = resolve(&document.layout, &document.meta.language);
-    let labels = blocks::referable_labels(document, &options.failed);
-    let (labelled, texts, blocks) = (BTreeSet::new(), Vec::new(), Vec::new());
+    let mut writer = Writer::new(document, options);
     // Without a numbered section there is no main matter to tell the front matter from.
-    let front = layout.numbering.roman_front_matter && document.blocks().iter().any(starts_main_matter);
-    let mut writer =
-        Writer { document, layout, options, labels, labelled, texts, blocks, cited: false, listed: false, front };
+    writer.front = writer.layout.numbering.roman_front_matter && document.blocks().iter().any(starts_main_matter);
     let mut content = Content::new();
     content.pieces.push(Piece::Markup(String::from("#import \"decker.typ\"\n")));
     if options.notations.is_some() {
@@ -207,6 +205,59 @@ pub fn write(document: &Document, options: &Options) -> Written {
         blocks: rendered.regions.into_iter().map(|(range, tag)| (range, writer.blocks[tag])).collect(),
         texts: writer.texts,
         placed: rendered.placed,
+    }
+}
+
+impl<'a> Writer<'a> {
+    /// A writer at the start of a document, with nothing written yet.
+    fn new(document: &'a Document, options: &'a Options) -> Writer<'a> {
+        let layout = resolve(&document.layout, &document.meta.language);
+        let labels = blocks::referable_labels(document, &options.failed);
+        let (labelled, texts, blocks) = (BTreeSet::new(), Vec::new(), Vec::new());
+        Writer { document, layout, options, labels, labelled, texts, blocks, cited: false, listed: false, front: false }
+    }
+}
+
+/// The writer of texts, for what is not a block of a document: the texts of the elements
+/// of a presentation (`crate::slides`).
+///
+/// It is the document's own writer, over a document with no blocks (only a title block
+/// and a layout), so that a citation, a note, a formula, an acronym or a tracked change is
+/// printed in a slide exactly as in a document: that code is written once.
+pub(crate) struct TextWriter<'a> {
+    /// The document's writer.
+    writer: Writer<'a>,
+}
+
+impl<'a> TextWriter<'a> {
+    /// A writer of texts for a document that only lends its title block, layout and
+    /// bibliography (its blocks are not looked at).
+    pub(crate) fn new(document: &'a Document, options: &'a Options) -> TextWriter<'a> {
+        TextWriter { writer: Writer::new(document, options) }
+    }
+
+    /// Writes a text, noted as the text `part` of `block`; gives it and its number (a
+    /// rank in [`TextWriter::into_texts`]). An empty text is an anchor the caret can stand in.
+    pub(crate) fn text(&mut self, text: &decker_text::Text, block: BlockId, part: Part) -> (Content, usize) {
+        let number = self.writer.text_number(block, part);
+        (self.writer.text_or_anchor(text, number), number)
+    }
+
+    /// The call that lists the works cited, when a text cited one: Typst refuses a
+    /// citation without a bibliography somewhere. `None` when nothing was cited.
+    pub(crate) fn bibliography(&mut self) -> Option<Call> {
+        (self.writer.cited && !self.writer.listed).then(|| self.writer.bibliography())
+    }
+
+    /// The acronyms, as the template's `setup` wants them.
+    pub(crate) fn acronyms(&self) -> Value {
+        setup::acronyms(self.writer.options)
+    }
+
+    /// The texts written so far, by their numbers: those written by
+    /// [`TextWriter::text`] and those inside them (notes).
+    pub(crate) fn into_texts(self) -> Vec<WrittenText> {
+        self.writer.texts
     }
 }
 

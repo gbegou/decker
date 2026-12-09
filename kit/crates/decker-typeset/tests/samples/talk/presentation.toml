@@ -1,0 +1,212 @@
+title = "Why the sea *rises*"
+date = "2026-12-09"
+bibliography = ["references.bib"]
+width = 960.0
+height = 540.0
+preamble = "#let depth = $h$"
+
+[[authors]]
+name = "Ana Lopes"
+
+# The theme: its fonts and colours, the look of its placeholders, and a footer drawn on
+# every slide, with the number of the slide and its section.
+[[themes]]
+name = "Ocean"
+background = "#f4f8fb"
+
+[themes.style]
+color = "#1b2a3a"
+accent = "#0b6e99"
+
+[[themes.placeholders]]
+name = "title"
+rect = [57.6, 27.0, 844.8, 81.0]
+size = 40.0
+bold = true
+color = "#0b3d5c"
+
+[[themes.placeholders]]
+name = "body"
+rect = [57.6, 129.6, 844.8, 367.2]
+size = 24.0
+
+[[themes.elements]]
+type = "text"
+rect = [600.0, 500.0, 330.0, 30.0]
+
+[[themes.elements.paragraphs]]
+text = "{{section}} — {{slide}} / {{slides}}"
+align = "Right"
+size = 12.0
+
+[[themes.elements]]
+type = "shape"
+rect = [0.0, 0.0, 960.0, 8.0]
+fill = "#0b6e99"
+
+[[layouts]]
+name = "Title and content"
+theme = "Ocean"
+
+[[layouts]]
+name = "Title slide"
+theme = "Ocean"
+hide_theme_elements = true
+background = "#0b3d5c"
+
+[[layouts.placeholders]]
+name = "title"
+rect = [96.0, 151.2, 768.0, 108.0]
+size = 48.0
+color = "#ffffff"
+align = "Center"
+vertical = "Middle"
+
+[[layouts.placeholders]]
+name = "subtitle"
+rect = [144.0, 280.8, 672.0, 75.6]
+size = 26.0
+color = "#d6e9f5"
+align = "Center"
+
+# Slide 1: the title slide.
+[[slides]]
+layout = "Title slide"
+notes = "Start with the photograph."
+
+[[slides.elements]]
+type = "text"
+rect = [96.0, 151.2, 768.0, 108.0]
+placeholder = "title"
+
+[[slides.elements.paragraphs]]
+text = "Why the sea *rises*"
+
+[[slides.elements]]
+type = "text"
+rect = [144.0, 280.8, 672.0, 75.6]
+placeholder = "subtitle"
+
+[[slides.elements.paragraphs]]
+text = "Ana Lopes, with @cfd"
+
+# Slide 2: a plan, then text with bullets that appear one click after the other, a
+# formula with the notations, a citation.
+[[slides]]
+layout = "Title and content"
+section = "Tides"
+
+[[slides.elements]]
+type = "text"
+rect = [57.6, 27.0, 844.8, 81.0]
+placeholder = "title"
+
+[[slides.elements.paragraphs]]
+text = "The moon *pulls*"
+
+[[slides.elements]]
+type = "text"
+rect = [57.6, 129.6, 560.0, 367.2]
+placeholder = "body"
+shrink = true
+
+[[slides.elements.paragraphs]]
+text = "The speed of a wave $velocity = sqrt(g depth)$ in shallow water."
+bullet = 0
+
+[[slides.elements.paragraphs]]
+text = "Known since @knuth1984.^[Not really.]"
+bullet = 1
+
+[[slides.elements.steps]]
+opacity = 0.0
+
+[[slides.elements.steps]]
+at = 1
+opacity = 1.0
+duration = 0.3
+
+[[slides.elements]]
+type = "plan"
+rect = [660.0, 129.6, 260.0, 200.0]
+
+[[slides.elements]]
+type = "formula"
+rect = [660.0, 360.0, 260.0, 100.0]
+source = "F = G (m_1 m_2) / r^2"
+
+[[slides.elements.steps]]
+opacity = 0.0
+
+[[slides.elements.steps]]
+at = 2
+opacity = 1.0
+
+# Slide 3: a picture, cut and rounded, a table, shapes, Typst markup and a group.
+[[slides]]
+layout = "Title and content"
+section = "Waves"
+subsection = "Measured"
+
+[[slides.elements]]
+type = "text"
+rect = [57.6, 27.0, 844.8, 81.0]
+placeholder = "title"
+
+[[slides.elements.paragraphs]]
+text = "In the tank"
+
+[[slides.elements]]
+type = "picture"
+rect = [57.6, 130.0, 300.0, 220.0]
+source = "tank.png"
+caption = "The wave tank"
+alt = "A long glass tank with a wave in it"
+crop = [10.0, 0.0, 10.0, 0.0]
+mask = "rounded"
+radius = 0.1
+
+[[slides.elements]]
+type = "table"
+rect = [400.0, 130.0, 500.0, 150.0]
+header_rows = 1
+columns = [{ align = "Left" }, { align = "Right", width = 0.4 }]
+rows = [["Depth", "Speed"], ["1 m", "3.1 m/s"], ["10 m", "9.9 m/s"]]
+fills = [{ row = 2, column = 1, color = "#fff3b0" }]
+
+[[slides.elements]]
+type = "shape"
+rect = [400.0, 320.0, 160.0, 80.0]
+shape = "Ellipse"
+fill = "#d6e9f5"
+stroke = { color = "#0b6e99", width = 2.0 }
+
+[[slides.elements.paragraphs]]
+text = "Crest"
+
+[[slides.elements]]
+type = "shape"
+rect = [580.0, 320.0, 120.0, 80.0]
+shape = "Arrow"
+stroke = { color = "#0b3d5c", width = 3.0 }
+
+[[slides.elements]]
+type = "typst"
+rect = [720.0, 300.0, 180.0, 120.0]
+source = "#circle(radius: 40pt, fill: rgb(\"#0b6e99\"))"
+rotation = 15.0
+
+[[slides.elements]]
+type = "group"
+rect = [57.6, 400.0, 300.0, 80.0]
+rotation = -5.0
+
+[[slides.elements.elements]]
+type = "shape"
+rect = [0.0, 0.0, 0.5, 1.0]
+fill = "#0b6e99"
+
+[[slides.elements.elements]]
+type = "formula"
+rect = [0.5, 0.0, 0.5, 1.0]
+source = "depth"

@@ -27,6 +27,10 @@ const MAIN: &str = "/main.typ";
 /// The path of decker's template, which the source imports.
 pub(crate) const TEMPLATE: &str = "/decker.typ";
 
+/// The path of decker's template for presentations, which the source of a presentation
+/// imports beside the other.
+pub(crate) const SLIDES_TEMPLATE: &str = "/slides.typ";
+
 /// The name of the main file of a document written as a Typst project.
 pub const MAIN_FILE: &str = "main.typ";
 
@@ -37,6 +41,12 @@ pub const TEMPLATE_FILE: &str = "decker.typ";
 /// exported as a Typst project carries a copy, so that Typst alone can typeset it.
 pub fn template() -> &'static str {
     include_str!("../template/decker.typ")
+}
+
+/// decker's template for presentations: the Typst functions the source of a presentation
+/// calls (`template/slides.typ`), beside those of [`template()`].
+pub fn slides_template() -> &'static str {
+    include_str!("../template/slides.typ")
 }
 
 /// Typst and its fonts, loaded once and used for every compilation.
@@ -52,6 +62,8 @@ pub struct Engine {
     fonts: Vec<Font>,
     /// decker's template: the Typst functions the source of a document calls.
     template: Source,
+    /// decker's template for presentations.
+    slides_template: Source,
 }
 
 /// Something Typst says about the source: an error that stopped it, or a warning.
@@ -114,12 +126,14 @@ impl Engine {
                 fonts.push(font);
             }
         }
-        let template = FileId::new(None, VirtualPath::new(TEMPLATE));
+        let main_template = FileId::new(None, VirtualPath::new(TEMPLATE));
+        let slides = FileId::new(None, VirtualPath::new(SLIDES_TEMPLATE));
         Engine {
             library: LazyHash::new(Library::default()),
             book: LazyHash::new(book),
             fonts,
-            template: Source::new(template, include_str!("../template/decker.typ").to_string()),
+            template: Source::new(main_template, template().to_string()),
+            slides_template: Source::new(slides, slides_template().to_string()),
         }
     }
 
@@ -226,14 +240,17 @@ impl World for DeckerWorld<'_> {
         self.main.id()
     }
 
-    /// A source file: the one being compiled, the template, or a `.typ` file of the
-    /// document's folder.
+    /// A source file: the one being compiled, one of the templates, or a `.typ` file of
+    /// the document's folder.
     fn source(&self, id: FileId) -> FileResult<Source> {
         if id == self.main.id() {
             return Ok(self.main.clone());
         }
         if id == self.engine.template.id() {
             return Ok(self.engine.template.clone());
+        }
+        if id == self.engine.slides_template.id() {
+            return Ok(self.engine.slides_template.clone());
         }
         let path = id.vpath().as_rootless_path();
         if let Some((_, text)) = self.modules.iter().find(|(module, _)| std::path::Path::new(module) == path) {

@@ -1,0 +1,155 @@
+//! From a presentation to pages, in one call: what Typst refuses is set aside.
+
+use std::collections::BTreeMap;
+
+use decker_doc::{Diagnostic, Place};
+use decker_science::notations::{NOTATIONS_FILE, NOTATIONS_MODULE};
+use decker_slides::{ElementId, Presentation};
+
+use super::{write, Options, Written};
+use crate::engine::{CompileError, Compiled, Engine};
+use crate::files::Files;
+
+/// How many times a presentation is written again with what Typst refused set aside.
+/// Each round sets aside at least one more element (or the notations, or the preamble).
+const ROUNDS: usize = 16;
+
+/// A typeset presentation.
+#[derive(Debug, Clone)]
+pub struct Typeset {
+    /// The pages.
+    pub compiled: Compiled,
+    /// The source they were compiled from, and what each page shows.
+    pub written: Written,
+    /// The elements Typst could not typeset, with what it said. Each is shown on its
+    /// pages as a box that says so.
+    pub failed: BTreeMap<ElementId, String>,
+    /// What Typst said of the notations, when it could not read their module: the
+    /// presentation is then typeset without them.
+    pub notations_problem: Option<String>,
+    /// What Typst said of the presentation's preamble, when it refused it: the
+    /// presentation is then typeset without it.
+    pub preamble_problem: Option<String>,
+}
+
+/// Typesets a presentation.
+///
+/// One element Typst refuses (a formula that uses a name it does not know, a picture
+/// whose file is missing, Typst markup with a mistake) does not stop the rest: the
+/// element is set aside, shown as a box with what Typst said, and the presentation is
+/// typeset again without it.
+///
+/// # Errors
+///
+/// [`CompileError`] when what Typst refuses is not in an element (so cannot be set
+/// aside), or when too many elements are refused.
+///
+/// ```
+/// use decker_slides::{Container, ElementAttrs, ElementKind, Formula, Presentation, Rect, SlideAttrs};
+/// use decker_typeset::slides::{self, Options};
+/// use decker_typeset::{Engine, Files};
+///
+/// let mut presentation = Presentation::new();
+/// let slide = presentation.push_slide(SlideAttrs::default());
+/// let attrs = ElementAttrs { rect: Rect::new(100.0, 100.0, 400.0, 100.0), ..ElementAttrs::default() };
+/// // `speed` is not a name Typst's formulas know.
+/// let wrong = ElementKind::Formula(Formula { source: "speed = d/t".into(), ..Formula::default() });
+/// let id = presentation.push_element(&Container::Slide(slide), attrs, wrong).unwrap();
+///
+/// let typeset = slides::typeset(&Engine::new(), &presentation, &Files::none(), &Options::default())?;
+/// assert_eq!(typeset.compiled.page_count(), 1);
+/// assert_eq!(typeset.failed[&id], "unknown variable: speed");
+/// assert!(typeset.diagnostics(&presentation)[0].message.starts_with("Slide 1, Formula"));
+/// # Ok::<(), decker_typeset::CompileError>(())
+/// ```
+pub fn typeset(
+    engine: &Engine,
+    presentation: &Presentation,
+    files: &Files,
+    options: &Options,
+) -> Result<Typeset, CompileError> {
+    // A copy the rounds can add to; the caller's options are not touched.
+    let mut options = options.clone();
+    let (mut notations_problem, mut preamble_problem) = (None, None);
+    let mut round = 0;
+    loop {
+        let written = write(presentation, &options);
+        let module = options.texts.notations.as_deref().map(|text| (NOTATIONS_MODULE, text));
+        let errors = match engine.compile_with(&written.source, files, module.as_slice()) {
+            Ok(compiled) => {
+                let failed = options.failed;
+                return Ok(Typeset { compiled, written, failed, notations_problem, preamble_problem });
+            }
+            Err(errors) => errors,
+        };
+        round += 1;
+        let first = || errors.0.first().map(|error| error.message.clone());
+        // A mistake that is not in the source and comes with notations is taken to be
+        // theirs: the presentation is typeset without them, once.
+        if options.texts.notations.is_some() && errors.0.iter().all(|error| error.source.is_none()) {
+            notations_problem = first();
+            options.texts.notations = None;
+            continue;
+        }
+        // A mistake in the preamble: without it, once.
+        if let Some(preamble) = &written.preamble {
+            if errors.0.iter().any(|error| error.source.as_ref().is_some_and(|at| preamble.contains(&at.start))) {
+                preamble_problem = first();
+                options.without_preamble = true;
+                continue;
+            }
+        }
+        let before = options.failed.len();
+        for error in &errors.0 {
+            if let Some(element) = error.source.as_ref().and_then(|range| element_at(&written, range.start)) {
+                // `entry(…).or_insert_with(…)` keeps the first thing said of an element.
+                options.failed.entry(element).or_insert_with(|| error.message.clone());
+            }
+        }
+        // Nothing more to set aside: the errors are the answer.
+        if options.failed.len() == before || round == ROUNDS {
+            return Err(errors);
+        }
+    }
+}
+
+/// The element whose source holds a place of the source: the innermost one, when an
+/// element is inside a group.
+fn element_at(written: &Written, at: usize) -> Option<ElementId> {
+    let holding = written.elements.iter().filter(|(range, _)| range.contains(&at));
+    holding.min_by_key(|(range, _)| range.len()).map(|(_, written)| written.element)
+}
+
+impl Typeset {
+    /// What there is to say of the typesetting, for the person: each element set aside,
+    /// named by its slide and its label; the notations or the preamble left out.
+    pub fn diagnostics(&self, presentation: &Presentation) -> Vec<Diagnostic> {
+        let mut found = Vec::new();
+        for (element, message) in &self.failed {
+            // An element of a layout is on several slides: the first one names it.
+            let slide = self.written.elements.iter().find(|(_, written)| written.element == *element);
+            let rank = slide.and_then(|(_, written)| presentation.slide_index(written.slide));
+            let label =
+                presentation.element(*element).map_or_else(|| String::from("An element"), |found| found.label());
+            let at = rank.map_or_else(String::new, |rank| format!("Slide {}, ", rank + 1));
+            found.push(
+                Diagnostic::error("slides.element-refused", Place::Document, format!("{at}{label}: {message}."))
+                    .with_hint("It is shown as a box with this message; the rest of the presentation is typeset."),
+            );
+        }
+        if let Some(message) = &self.notations_problem {
+            let place = Place::File { name: NOTATIONS_FILE.to_string(), line: None };
+            found.push(
+                Diagnostic::error("notations.refused", place, format!("Typst cannot read the notations: {message}."))
+                    .with_hint("The presentation is shown without its notations."),
+            );
+        }
+        if let Some(message) = &self.preamble_problem {
+            found.push(
+                Diagnostic::error("slides.preamble-refused", Place::Document, format!("The preamble: {message}."))
+                    .with_hint("The presentation is shown without its preamble."),
+            );
+        }
+        found
+    }
+}

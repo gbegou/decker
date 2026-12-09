@@ -1,0 +1,231 @@
+//! The kinds of elements but text boxes and groups: shapes, pictures, videos, tables,
+//! formulas, Typst markup and plans. One function each, writing a call of the template.
+
+use decker_doc::Align;
+use decker_slides::{
+    ElementId, Formula, Look, Mask, Outline, Part, PathNode, PictureBox, Point, Shape, ShapeKind, Size, TableBox,
+    TypstBox, VerticalAlign, Video,
+};
+
+use super::page::Scene;
+use super::text::{align_value, text_look, TextLook};
+use super::{colour, maybe_colour, stroke, Writer};
+use crate::source::{Call, Content, Piece, Value};
+use crate::write::is_sound;
+
+/// A call as content.
+fn content_of(call: Call) -> Content {
+    let mut out = Content::new();
+    out.value(call);
+    out
+}
+
+/// A point of a box, given in fractions of it, as Typst's `(x, y)` in points.
+fn point(at: Point, size: Size) -> Value {
+    Value::Array(vec![Value::Pt(at.x * size.width), Value::Pt(at.y * size.height)])
+}
+
+/// The widths of the columns of a table, as shares of its width (`0.4fr`). The columns
+/// without a width share equally what the others leave.
+fn column_widths(table: &decker_doc::Table) -> Vec<Value> {
+    let given: f64 = table.columns.iter().filter_map(|column| column.width).sum();
+    let unset = table.columns.iter().filter(|column| column.width.is_none()).count();
+    // `as f64` turns a count into a number with a fraction; counts of columns are small.
+    let left = if unset == 0 { 0.0 } else { (1.0 - given).max(0.0) / unset as f64 };
+    // Nothing left (the others take it all): an unset column still gets an equal share.
+    let left = if left > 0.0 { left } else { 1.0 / table.columns.len().max(1) as f64 };
+    table.columns.iter().map(|column| Value::Fr(column.width.unwrap_or(left))).collect()
+}
+
+/// A node of a path as the template wants it: its point and its two control points, in
+/// points of the box. The model gives the control points as offsets from the point.
+fn node(node: &PathNode, size: Size) -> Value {
+    let control = |handle: Option<Point>| {
+        handle
+            .map_or(Value::None, |handle| point(Point { x: node.point.x + handle.x, y: node.point.y + handle.y }, size))
+    };
+    Value::dict([("point", point(node.point, size)), ("before", control(node.before)), ("after", control(node.after))])
+}
+
+impl Writer<'_> {
+    /// Writes a shape, and its text over it.
+    pub(super) fn shape(&mut self, scene: &Scene, id: ElementId, shape: &Shape, look: &Look, size: Size) -> Content {
+        let kind = match shape.kind {
+            ShapeKind::Rectangle => "rectangle",
+            ShapeKind::Ellipse => "ellipse",
+            ShapeKind::Line => "line",
+            ShapeKind::Arrow => "arrow",
+            ShapeKind::Path => "path",
+        };
+        let mut call = Call::new("slides.shape")
+            .arg(kind)
+            .named("width", Value::Pt(size.width))
+            .named("height", Value::Pt(size.height))
+            .named("fill", maybe_colour(look.fill.or(shape.fill)))
+            .named("stroke", stroke(shape.stroke));
+        call = match shape.kind {
+            ShapeKind::Line | ShapeKind::Arrow => call.named("flip", shape.flip).named("reverse", shape.reverse),
+            ShapeKind::Path => {
+                let nodes = shape.path.iter().map(|one| node(one, size)).collect();
+                call.named("nodes", Value::Array(nodes)).named("closed", shape.closed)
+            }
+            ShapeKind::Rectangle | ShapeKind::Ellipse => call,
+        };
+        let mut out = content_of(call);
+        if !shape.body.paragraphs.is_empty() {
+            // The text of a shape is centred both ways unless it says otherwise, as in
+            // PowerPoint.
+            let centred = TextLook {
+                align: Some(Align::Center),
+                vertical: Some(VerticalAlign::Middle),
+                ..text_look(scene, None)
+            };
+            out.value(self.text_call(scene, id, &shape.body, &centred, look));
+        }
+        out
+    }
+
+    /// Writes a picture, cut and mirrored, with its caption under it when it has one.
+    ///
+    /// An ellipse is drawn as a box whose corners are rounded by half its shorter side:
+    /// a circle for a square picture, a rounded oblong otherwise. Typst clips to a
+    /// rounded box, not to an ellipse.
+    pub(super) fn picture(&mut self, id: ElementId, picture_box: &PictureBox, size: Size) -> Content {
+        let picture = &picture_box.picture;
+        let shorter = size.width.min(size.height);
+        let radius = match picture_box.mask {
+            Mask::Rectangle => 0.0,
+            Mask::Ellipse => shorter / 2.0,
+            Mask::Rounded(share) => share.clamp(0.0, 0.5) * shorter,
+        };
+        let mut call = Call::new("slides.picture")
+            .arg(picture.source.as_str())
+            .named("radius", Value::Pt(radius))
+            .named("flip-x", picture_box.flip_horizontal)
+            .named("flip-y", picture_box.flip_vertical);
+        if let Some(crop) = picture.crop {
+            let cut = [("left", crop.left), ("bottom", crop.bottom), ("right", crop.right), ("top", crop.top)];
+            call = call.named("crop", Value::dict(cut.map(|(side, points)| (side, Value::Pt(points)))));
+        }
+        if !picture.alt.is_empty() {
+            call = call.named("alt", picture.alt.as_str());
+        }
+        if picture.caption.is_empty() {
+            return content_of(call);
+        }
+        let caption = self.text(&picture.caption, id, Part::Caption);
+        content_of(Call::new("slides.captioned").arg(content_of(call)).named("caption", caption))
+    }
+
+    /// Writes a table filling its box.
+    pub(super) fn table(&mut self, scene: &Scene, id: ElementId, table_box: &TableBox) -> Content {
+        let table = &table_box.table;
+        let mut cells = Vec::new();
+        for (row, texts) in table.rows.iter().enumerate() {
+            for (column, text) in texts.iter().enumerate() {
+                // A cell under a merged one is not printed.
+                if table.is_covered(row, column) {
+                    continue;
+                }
+                let (rows, columns) = table.merge_at(row, column).map_or((1, 1), |merge| (merge.rows, merge.columns));
+                let body = self.text(text, id, Part::Cell { row, column });
+                cells.push(Value::dict([
+                    ("row", row.into()),
+                    ("colspan", columns.into()),
+                    ("rowspan", rows.into()),
+                    ("fill", maybe_colour(table_box.fill(row, column))),
+                    ("body", Value::Content(body)),
+                ]));
+            }
+        }
+        let count = table.columns.len().max(1);
+        let widths = column_widths(table);
+        let aligns = table.columns.iter().map(|column| align_value(column.align));
+        let mut call = Call::new("slides.table-box")
+            .arg(cells)
+            .named("columns", count)
+            .named("rows", table.rows.len().max(1))
+            .named("widths", Value::Array(widths))
+            .named("aligns", Value::Array(aligns.collect()))
+            .named("header", table.header_rows)
+            .named("stroke", stroke(table_box.stroke))
+            .named("accent", maybe_colour(scene.layout.style.accent));
+        if let Some(size) = table_box.size.or(scene.layout.style.size) {
+            call = call.named("size", Value::Pt(size));
+        }
+        if !table.caption.is_empty() {
+            call = call.named("caption", self.text(&table.caption, id, Part::Caption));
+        }
+        content_of(call)
+    }
+
+    /// Writes a plan: the sections of the presentation, the slide's own stressed, and
+    /// the subsections of that one under it when the plan asks for them.
+    pub(super) fn plan(&mut self, scene: &Scene, outline: &Outline) -> Content {
+        let sections = self.presentation.outline();
+        // The section and the subsection the slide is in: the last of each that starts
+        // at or before it (a subsection only if it comes after that section).
+        let current = sections.iter().rposition(|section| section.level == 1 && section.slide <= scene.index);
+        let current_sub = sections
+            .iter()
+            .enumerate()
+            .rposition(|(rank, section)| section.level == 2 && section.slide <= scene.index && Some(rank) > current);
+        let mut entries = Vec::new();
+        let mut in_current = false;
+        for (rank, section) in sections.iter().enumerate() {
+            if section.level == 1 {
+                in_current = Some(rank) == current;
+            } else if !(outline.subsections && in_current) {
+                continue;
+            }
+            let stressed = Some(rank) == current || Some(rank) == current_sub;
+            entries.push(Value::dict([
+                ("level", section.level.into()),
+                ("title", Value::string(&section.title)),
+                ("current", stressed.into()),
+            ]));
+        }
+        let mut call = Call::new("slides.plan")
+            .arg(entries)
+            .named("colour", maybe_colour(outline.color))
+            .named("highlight", maybe_colour(outline.highlight))
+            .named("accent", maybe_colour(scene.layout.style.accent));
+        if let Some(size) = outline.size.or(scene.layout.style.size) {
+            call = call.named("size", Value::Pt(size));
+        }
+        content_of(call)
+    }
+}
+
+/// Writes a video: its still picture, or a grey box. A page cannot play it.
+pub(super) fn video(video: &Video) -> Content {
+    let mut call = Call::new("slides.video").arg(video.source.as_str());
+    if let Some(poster) = &video.poster {
+        call = call.named("poster", content_of(Call::new("slides.picture").arg(poster.as_str())));
+    }
+    content_of(call)
+}
+
+/// Writes a formula, centred in its box; one Typst cannot read is shown as its source.
+pub(super) fn formula(scene: &Scene, formula: &Formula, look: &Look) -> Content {
+    if !is_sound(&formula.source) {
+        return content_of(Call::new("decker.broken-math").arg(formula.source.as_str()));
+    }
+    let mut math = Content::new();
+    math.math(&formula.source, true);
+    let mut call = Call::new("slides.formula");
+    if let Some(size) = formula.size.or(scene.layout.style.size) {
+        call = call.named("size", Value::Pt(size));
+    }
+    if let Some(chosen) = look.color.or(formula.color).or(scene.layout.style.color) {
+        call = call.named("colour", colour(chosen));
+    }
+    content_of(call.arg(math))
+}
+
+/// Writes Typst markup as the person wrote it, in its box.
+pub(super) fn typst(typst: &TypstBox) -> Content {
+    let mut markup = Content::new();
+    markup.pieces.push(Piece::Markup(typst.source.clone()));
+    content_of(Call::new("slides.typst-box").arg(markup))
+}

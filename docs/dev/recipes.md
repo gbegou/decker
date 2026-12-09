@@ -246,6 +246,32 @@ The words ("Figure", "Contents", "References") are in
   test fails if one is missing). Pass it to the template in `write/setup.rs` (`words`).
 - A language: a file `words/xx.toml` and its line in `src/words.rs`.
 
+## Add a kind of slide element
+
+A kind of element is a structure and a variant of `ElementKind`, as a kind of block is
+for documents. The compiler then points at every `match` that must handle it.
+
+1. `kit/crates/decker-slides/src/kinds.rs`: the structure, its fields documented, with
+   a `Default`; `src/element.rs`: the variant of `ElementKind`, its word in
+   `ElementKind::word`, and its texts in `text` and `text_mut` if it has any (a
+   variant of `Part` only if none fits). `src/lib.rs`: the structure in the
+   `pub use kinds::{…}` line.
+2. `kit/crates/decker-slides/src/format/`: its `type` and its fields in
+   `ElementRecord` (`records.rs`), written in `write.rs` (`element`) and read in
+   `read.rs` (`element`); the `type` in the list at the top of `format/mod.rs`.
+3. Tests of the file: the kind in `every_kind()` of `src/format/tests.rs`.
+4. How it is printed: a function in `kit/crates/decker-typeset/template/slides.typ`
+   that draws it in the box of its element, and its arm in `Writer::kind`
+   (`src/slides/elements.rs`), calling a function of `src/slides/kinds.rs` that writes
+   the call (its texts through `self.text(…)`, so that they are printed as in a
+   document).
+5. A test in `kit/crates/decker-typeset/src/slides/tests.rs` that typesets it
+   (`source_of(ElementKind::…)`), and the kind in the sample
+   `kit/crates/decker-typeset/tests/samples/talk/presentation.toml`.
+
+Its place, its rotation, its builds, its frame for the canvas and the setting aside of
+what Typst refuses come with every element: nothing to add for them.
+
 ## Add a field to a notation or an acronym
 
 1. `kit/crates/decker-science/src/notations/model.rs`: the field, documented.
@@ -308,12 +334,6 @@ models to read first).
 An importer is the mirror: `read` gives a document and diagnostics, `import` writes the
 folder; add its ending to `SourceFormat` in `decker-convert/src/lib.rs` and both the
 terminal and Write offer it.
-
-## To come
-
-| Recipe | Written in stage |
-|---|---|
-| Add a kind of slide element | 8 |
 
 ## Add an option of the layout to the panel of the document
 

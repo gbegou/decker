@@ -8,6 +8,8 @@
 //! decker export report --to latex                writes the folder report-latex
 //! decker import paper/main.tex                    writes the folder paper-decker
 //! decker check report                            lists what is wrong with the document
+//! decker typeset talk                            writes talk/presentation.pdf, one page a slide
+//! decker typeset talk --clicks                   one page a click, to present from
 //! decker serve                                   lets a front end in a browser open documents
 //! ```
 //!
@@ -17,6 +19,7 @@
 mod check;
 mod export;
 mod import;
+mod presentation;
 mod report;
 mod serve;
 mod typeset;
@@ -40,13 +43,13 @@ struct Arguments {
 /// The commands of `decker`.
 #[derive(Subcommand)]
 enum Command {
-    /// Typesets a document to PDF.
+    /// Typesets a document or a presentation to PDF.
     Typeset(typeset::Arguments),
     /// Writes a document in another format: LaTeX, Word, pandoc Markdown, a Typst project.
     Export(export::Arguments),
     /// Reads a LaTeX document as a decker document, in a new folder.
     Import(import::Arguments),
-    /// Lists what is wrong with a document: works and labels that are not found,
+    /// Lists what is wrong with a document or a presentation: works and labels that are not found,
     /// missing pictures, what Typst refuses.
     Check(check::Arguments),
     /// Serves documents to a front end that runs in a browser (for development).

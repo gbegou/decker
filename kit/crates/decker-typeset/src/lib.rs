@@ -12,17 +12,21 @@
 //! 4. `typeset`: a block Typst refuses is set aside and the rest is typeset;
 //! 5. `geometry`: where every character is on the pages;
 //! 6. `output`: pages as pictures, the document as PDF.
+//!
+//! A presentation goes the same way, through the module [`slides`]: its own writer and
+//! template (`template/slides.typ`), the same engine, setting aside and output.
 
 mod engine;
 mod files;
 mod geometry;
 mod mend;
 mod output;
+pub mod slides;
 pub mod source;
 mod typeset;
 mod write;
 
-pub use engine::{template, CompileError, Compiled, Diagnostic, Engine, MAIN_FILE, TEMPLATE_FILE};
+pub use engine::{slides_template, template, CompileError, Compiled, Diagnostic, Engine, MAIN_FILE, TEMPLATE_FILE};
 pub use files::Files;
 pub use geometry::{BlockGeometry, Caret, Geometry, Spot, TextGeometry};
 pub use mend::{readable_bib, Mended};
