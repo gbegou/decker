@@ -169,7 +169,7 @@ fn read_with(source: &str, file: &str, beside: &Beside) -> Imported {
         Some(bbl) => importer.listed_works(&reader().read(bbl).nodes),
         None => {}
     }
-    let made: Vec<(String, String)> = importer.bibliography_file().into_iter().collect();
+    let made = importer.bibliography_files();
     importer.resolve_aliases();
     importer.unknown_references();
     importer.unknown_citations(&made);

@@ -15,6 +15,12 @@ use super::{trimmed, Importer};
 /// The name of the bibliography file an import makes.
 const WORKS_FILE: &str = "imported.bib";
 
+/// The name of the citation style an import makes when every work is a text.
+const STYLE_FILE: &str = "imported.csl";
+
+/// That style: numbers, and the text of each work (see the comment in the file).
+const STYLE: &str = include_str!("listed-works.csl");
+
 impl Importer<'_> {
     /// Reads the `\bibitem`s found anywhere in `nodes`.
     pub(super) fn listed_works(&mut self, nodes: &[Node]) {
@@ -34,12 +40,14 @@ impl Importer<'_> {
         }
     }
 
-    /// The bibliography file of the works the source lists itself: its name and its
-    /// text. The document then names this file as its bibliography, and prints the
-    /// list at its end. `None` when the source lists no work.
-    pub(super) fn bibliography_file(&mut self) -> Option<(String, String)> {
+    /// The files of the works the source lists itself, each with its name and its
+    /// text: the bibliography, which the document then names and prints at its end,
+    /// and, when every work is only a text, the citation style that prints them (the
+    /// usual styles print the fields of a work, and a note is none of them). Nothing
+    /// when the source lists no work.
+    pub(super) fn bibliography_files(&mut self) -> Vec<(String, String)> {
         if self.works.is_empty() && self.entries.is_empty() {
-            return None;
+            return Vec::new();
         }
         // The entries biblatex wrote have their fields; the works listed as text are
         // notes, for the keys the entries do not have.
@@ -53,7 +61,12 @@ impl Importer<'_> {
         if !listed {
             self.blocks.push((Default::default(), BlockKind::Listing(Listing::Bibliography)));
         }
-        Some((WORKS_FILE.to_string(), text))
+        let mut files = vec![(WORKS_FILE.to_string(), text)];
+        if self.entries.is_empty() {
+            self.document.layout.citations.style = STYLE_FILE.to_string();
+            files.push((STYLE_FILE.to_string(), STYLE.to_string()));
+        }
+        files
     }
 }
 

@@ -131,6 +131,10 @@ fn the_works_the_source_lists_itself_become_a_bibliography_file() {
     assert!(text.contains("@misc{stokes,\n  note = {G. G. Stokes, On waves, 1847.},\n}"), "{text}");
     assert!(text.contains("@misc{airy,"), "{text}");
     assert!(imported.files.is_empty() && imported.diagnostics.is_empty(), "{:?}", imported.diagnostics);
+    // The usual styles print no note: the import makes the style that prints them.
+    assert_eq!(imported.document.layout.citations.style, "imported.csl");
+    let (name, style) = &imported.made[1];
+    assert!(name == "imported.csl" && style.contains("<text variable=\"note\"/>"), "{style}");
 }
 
 #[test]

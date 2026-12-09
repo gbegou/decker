@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The citation style of a document imported from LaTeX whose works were listed as text
+  (a `thebibliography` environment, or the `.bbl` file BibTeX made): each work is only
+  its text, kept as the note of a `.bib` entry, and the usual styles print no note.
+  This one prints the note after the number of the work, as LaTeX printed the list.
+-->
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info>
+    <title>Works listed as text</title>
+    <id>decker-listed-works</id>
+    <updated>2026-12-09T00:00:00+00:00</updated>
+  </info>
+  <citation collapse="citation-number">
+    <sort>
+      <key variable="citation-number"/>
+    </sort>
+    <layout prefix="[" suffix="]" delimiter=", ">
+      <text variable="citation-number"/>
+    </layout>
+  </citation>
+  <bibliography second-field-align="flush">
+    <layout>
+      <text variable="citation-number" prefix="[" suffix="] "/>
+      <text variable="note"/>
+    </layout>
+  </bibliography>
+</style>
