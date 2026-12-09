@@ -1,0 +1,43 @@
+[package]
+name = "decker-stage"
+description = "decker Stage, the slide tool: the Rust side of its window"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+# Tauri builds the app from a library (`decker_stage_lib`), which the small program in
+# `src/main.rs` starts. The three kinds are what its build for phones asks for.
+[lib]
+name = "decker_stage_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+# A development build shows the page served by `npm run dev`. With this feature the
+# built page (`../dist`) is put inside the program instead, as in a release.
+# `npm run tauri build` turns it on by itself; to try a build made with plain cargo:
+# `cargo build -p decker-stage --features custom-protocol`.
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# The window, its web view, the messages between the page and Rust.
+tauri = { version = "2", features = [] }
+# The "open" and "save as" dialogs of the system.
+tauri-plugin-dialog = "2"
+# The clipboard of the system, read and written as text: copy and paste.
+tauri-plugin-clipboard-manager = "2"
+# The sessions and the messages, shared with the other apps.
+decker-host.workspace = true
+# Tauri carries the calls as JSON with serde_json. `float_roundtrip`: numbers read back
+# from JSON are the very numbers written. Without it, the rectangles of a presentation
+# sent and received can come back one bit off, and a slide the window sends back would
+# not be the slide the session has. (Asking for the feature here turns it on for the
+# serde_json Tauri uses: Cargo builds one serde_json with every feature asked for.)
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[lints]
+workspace = true

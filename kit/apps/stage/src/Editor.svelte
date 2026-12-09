@@ -1,0 +1,354 @@
+<!--
+  The window of an open presentation: menus, toolbar, the strip of slides, the canvas
+  with the notes under it, the panels on the right, the status bar.
+
+  The parts come from the shared front end (kit/apps/ui); this file only says which
+  ones decker Stage shows and where.
+-->
+<script lang="ts">
+  import type { Backend } from "$ui/backend/backend";
+  import { onMac } from "$ui/commands/shortcut";
+  import Menus, { type Menu } from "$ui/parts/Menus.svelte";
+  import Palette from "$ui/parts/Palette.svelte";
+  import Remarks from "$ui/parts/Remarks.svelte";
+  import Source from "$ui/parts/Source.svelte";
+  import StatusBar from "$ui/parts/StatusBar.svelte";
+  import Toolbar from "$ui/parts/Toolbar.svelte";
+  import Canvas from "$ui/parts/slides/Canvas.svelte";
+  import Notes from "$ui/parts/slides/Notes.svelte";
+  import Present from "$ui/parts/slides/Present.svelte";
+  import SlideInspector from "$ui/parts/slides/SlideInspector.svelte";
+  import Sorter from "$ui/parts/slides/Sorter.svelte";
+  import type { OpenPresentation } from "$ui/slides/open.svelte";
+  import type { SlidePages } from "$ui/wire/SlidePages";
+  import { say } from "$ui/words/words";
+  import { commandsOf, type Window } from "./commands";
+
+  interface Props {
+    backend: Backend;
+    presentation: OpenPresentation;
+    /** Asks which presentation and opens it instead of this one. */
+    onopen: () => void;
+    /** Asks where and makes a new presentation, opened instead of this one. */
+    oncreate: () => void;
+    /** Asks for a PowerPoint file and opens it as a new presentation. */
+    onimport: () => void;
+    /** Opens the box where the person sets their name. */
+    onsettings: () => void;
+  }
+  let { backend, presentation, onopen, oncreate, onimport, onsettings }: Props = $props();
+
+  /** The canvas, to give it the keyboard back after a click elsewhere. */
+  let canvas: Canvas | undefined = $state();
+
+  /** What the person set in this window. `$state` makes the toolbar follow it. */
+  const view: Window = $state({
+    zoom: 1,
+    sorter: true,
+    notes: true,
+    inspector: true,
+    remarks: false,
+    source: false,
+    palette: false,
+    presenting: false,
+    open: () => onopen(),
+    create: () => oncreate(),
+    importFile: () => onimport(),
+    settings: () => onsettings(),
+    exportSlidesPdf: () => void exportPdf("Slides", `${presentation.name}.pdf`),
+    exportClicksPdf: () => void exportPdf("Clicks", `${presentation.name}-clicks.pdf`),
+    exportPowerPoint: () => void exportPowerPoint(),
+    insertPicture: () => void insertPicture(),
+  });
+  // The editor is made anew for another presentation (see App.svelte), so the
+  // presentation of the first drawing is the presentation for good.
+  // svelte-ignore state_referenced_locally
+  const commands = commandsOf(presentation, view);
+
+  /** The menu bar: every command is in one of these. */
+  const menus: Menu[] = [
+    {
+      title: "menu.file",
+      items: [
+        "newPresentation", "openPresentation", "importPowerPoint", "save", "|",
+        "exportSlidesPdf", "exportClicksPdf", "exportPowerPoint", "|", "present", "|", "settings",
+      ],
+    },
+    {
+      title: "menu.edit",
+      items: ["undo", "redo", "|", "cut", "copy", "paste", "duplicate", "deleteSelection", "|", "selectAllElements", "|", "palette"],
+    },
+    {
+      title: "menu.insert",
+      items: [
+        "insertTextBox", "|", "insertRectangle", "insertEllipse", "insertLine", "insertArrow", "|",
+        "insertPicture", "insertSlideTable", "insertFormulaBox",
+      ],
+    },
+    { title: "menu.slide", items: ["newSlide", "duplicateSlide", "deleteSlide", "hideSlide"] },
+    {
+      title: "menu.arrange",
+      items: [
+        "bringToFront", "sendToBack", "|", "groupElements", "ungroupElements", "|",
+        "alignLeft", "alignCenter", "alignRight", "alignTop", "alignMiddle", "alignBottom",
+      ],
+    },
+    {
+      title: "menu.view",
+      items: [
+        "toggleSorter", "toggleNotes", "toggleInspector", "toggleSlideSource", "toggleRemarks", "|",
+        "zoomIn", "zoomOut", "zoomReset",
+      ],
+    },
+  ];
+
+  /** Shortcuts work in the whole window, whichever part has the keyboard. */
+  function keyDown(event: KeyboardEvent): void {
+    // While presenting, the keys are the presentation's.
+    if (view.presenting) return;
+    if (event.key === "F5" && presentation.slides.length > 0) {
+      event.preventDefault();
+      view.presenting = true;
+      return;
+    }
+    const target = event.target as HTMLElement;
+    const inField = target.matches("input, textarea, select, [contenteditable=true]");
+    if (commands.press(event, onMac(), inField)) event.preventDefault();
+  }
+
+  /** Says why something the person asked could not be done. */
+  function refuse(error: unknown): void {
+    presentation.refused = String(error instanceof Error ? error.message : error);
+  }
+
+  /** What was just exported: where, and what could not be written as it is. */
+  let exported = $state<{ path: string; remarks: string[] } | null>(null);
+
+  async function exportPdf(pages: SlidePages, name: string): Promise<void> {
+    const path = await backend.chooseTarget(name);
+    if (!path) return;
+    try {
+      await presentation.exportPdf(path, pages);
+      exported = { path, remarks: [] };
+    } catch (error) {
+      refuse(error);
+    }
+  }
+
+  async function exportPowerPoint(): Promise<void> {
+    const path = await backend.chooseTarget(`${presentation.name}.pptx`);
+    if (!path) return;
+    try {
+      const remarks = await presentation.exportPowerPoint(path);
+      exported = { path, remarks: remarks.map((remark) => remark.message) };
+    } catch (error) {
+      refuse(error);
+    }
+  }
+
+  /** Asks for a picture, makes it part of the presentation, and puts it on the slide. */
+  async function insertPicture(): Promise<void> {
+    const path = await backend.choosePicture();
+    if (!path) return;
+    try {
+      const source = await presentation.addPicture(path);
+      presentation.run({ type: "InsertElement", value: { what: { type: "Picture", value: { source } }, rect: null } });
+    } catch (error) {
+      refuse(error);
+    }
+    canvas?.focus();
+  }
+
+  /** What the status bar counts: the slides, and which one is shown. */
+  const counts = $derived.by(() => {
+    const count = presentation.slides.length;
+    const rank = presentation.slide === null ? -1 : presentation.slides.indexOf(presentation.slide);
+    const slides = count === 1 ? say("slideStatus.slide") : say("slideStatus.slides", { count });
+    const all = [{ name: "slides", text: slides }];
+    if (rank >= 0) all.push({ name: "shown", text: say("slideStatus.shown", { number: rank + 1, count }) });
+    return all;
+  });
+
+  // The remarks panel opens by itself when the presentation has an error.
+  $effect(() => {
+    if (presentation.diagnostics.some((remark) => remark.severity === "Error")) view.remarks = true;
+  });
+
+  // The name of the presentation, with a dot when it is not saved, as the window's title.
+  $effect(() => {
+    window.document.title = `${presentation.modified ? "• " : ""}${presentation.name} — decker Stage`;
+  });
+</script>
+
+<svelte:window onkeydown={keyDown} />
+
+<div class="editor">
+  <Menus {commands} {menus} onclose={() => canvas?.focus()} />
+  <div class="bar">
+    <Toolbar {commands} items={["undo", "redo", "|", "newSlide", "|"]} signs={{ undo: "↶", redo: "↷" }} />
+    <Toolbar
+      {commands}
+      items={["insertTextBox", "insertRectangle", "insertEllipse", "insertArrow", "insertPicture", "insertSlideTable", "insertFormulaBox", "|"]}
+    />
+    <Toolbar {commands} items={["present", "|", "zoomOut", "zoomIn"]} signs={{ zoomOut: "−", zoomIn: "+" }} />
+  </div>
+
+  {#if presentation.recovery}
+    <div class="question" role="alert">
+      {say("recovery.question")}
+      <button type="button" data-answer="take" onclick={() => presentation.recover(true)}>{say("recovery.take")}</button>
+      <button type="button" data-answer="drop" onclick={() => presentation.recover(false)}>{say("recovery.drop")}</button>
+    </div>
+  {/if}
+  {#if exported}
+    <div class="question" role="status">
+      {say("export.done")} {exported.path}
+      <button type="button" onclick={() => (exported = null)}>OK</button>
+      {#if exported.remarks.length > 0}
+        <ul class="export-remarks" aria-label={say("export.remarks")}>
+          {#each exported.remarks as remark}<li>{remark}</li>{/each}
+        </ul>
+      {/if}
+    </div>
+  {/if}
+  {#if presentation.outside === "Conflict"}
+    <div class="question" role="alert">
+      {say("outside.conflict")}
+      <button type="button" onclick={() => (presentation.outside = "Nothing")}>{say("outside.keep")}</button>
+      <button type="button" onclick={() => presentation.reload()}>{say("outside.reload")}</button>
+    </div>
+  {:else if presentation.outside === "Reloaded"}
+    <div class="question">
+      {say("outside.reloaded")}
+      <button type="button" onclick={() => (presentation.outside = "Nothing")}>OK</button>
+    </div>
+  {/if}
+
+  <div class="middle">
+    {#if view.sorter}
+      <aside class="left"><Sorter {presentation} onadd={() => commands.get("newSlide").run()} /></aside>
+    {/if}
+    {#if view.source}
+      <section class="source"><Source document={presentation} markdown={false} title="slideSource.title" /></section>
+    {/if}
+    <main>
+      <div class="stage"><Canvas bind:this={canvas} source={presentation} zoom={view.zoom} /></div>
+      {#if view.notes}
+        <div class="notes"><Notes {presentation} /></div>
+      {/if}
+    </main>
+    {#if view.inspector || view.remarks}
+      <aside class="right">
+        {#if view.inspector}
+          <div class="half"><SlideInspector {presentation} /></div>
+        {/if}
+        {#if view.remarks}
+          <div class="half"><Remarks document={presentation} onwent={() => canvas?.focus()} /></div>
+        {/if}
+      </aside>
+    {/if}
+  </div>
+
+  <StatusBar document={presentation} {counts} zoom={view.zoom} />
+
+  {#if view.palette}
+    <Palette
+      {commands}
+      onclose={() => {
+        view.palette = false;
+        canvas?.focus();
+      }}
+    />
+  {/if}
+  {#if view.presenting}
+    <Present
+      {presentation}
+      onleave={() => {
+        view.presenting = false;
+        canvas?.focus();
+      }}
+    />
+  {/if}
+</div>
+
+<style>
+  .editor {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 4px 8px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+  }
+  .middle {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+  main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .stage {
+    flex: 1;
+    min-height: 0;
+  }
+  .notes {
+    height: 110px;
+    flex: none;
+    border-top: 1px solid var(--line);
+  }
+  .source {
+    flex: 1;
+    min-width: 0;
+    border-right: 1px solid var(--line);
+  }
+  aside.left {
+    width: 200px;
+    flex: none;
+    border-right: 1px solid var(--line);
+  }
+  aside.right {
+    width: 280px;
+    flex: none;
+    border-left: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+  }
+  /* The panels of the right side share its height. */
+  .half {
+    flex: 1;
+    min-height: 0;
+  }
+  .half + .half {
+    border-top: 1px solid var(--line);
+  }
+  .question {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 12px;
+    background: var(--accent-soft);
+    border-bottom: 1px solid var(--line);
+  }
+  .export-remarks {
+    flex-basis: 100%;
+    margin: 0;
+    padding-left: 1.2rem;
+  }
+  .question button {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    padding: 3px 10px;
+    cursor: pointer;
+  }
+</style>

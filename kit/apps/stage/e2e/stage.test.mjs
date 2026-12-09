@@ -1,0 +1,300 @@
+// decker Stage from end to end: what a person does in the window, and what it leaves
+// in the presentation's file.
+//
+// Every test opens a fresh copy of the sample presentation
+// (kit/crates/decker-typeset/tests/samples/talk): three slides, the second with clicks,
+// the third with a picture, a table, shapes and a group.
+
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { start, until } from "./harness.mjs";
+
+let rig;
+before(async () => {
+  rig = await start();
+});
+after(() => rig.stop());
+
+/** The text of the status bar's part with a name. */
+const status = (page, name) => page.locator(`[data-status=${name}]`).innerText();
+
+/** The ids of the slides, in the order of the sorter. */
+const slides = (page) => page.locator("[data-slide-item]").evaluateAll((items) => items.map((item) => item.dataset.slideItem));
+
+/** The top-level elements of the slide shown, back to front. */
+const elements = (page) => page.locator("rect.frame[data-element]").evaluateAll((all) => all.map((one) => one.dataset.element));
+
+/** Saves with the keyboard and waits for the file to be written. */
+async function save(page) {
+  await until(async () => (await status(page, "saved")) === "Not saved", "the change to be shown");
+  await page.keyboard.press("Control+s");
+  await until(async () => (await status(page, "saved")) === "Saved", "the presentation to be saved");
+}
+
+/** Picks a command in a menu of the menu bar, named by its id. */
+async function menu(page, title, command) {
+  await page.getByRole("menuitem", { name: title, exact: true }).click();
+  await page.locator(`[data-menu-command=${command}]`).click();
+}
+
+/** The middle of an element on the canvas, in the page. */
+async function middleOf(page, element) {
+  const box = await page.locator(`rect.frame[data-element="${element}"]`).boundingBox();
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/** Shows a slide by its rank (0 is the first) through the sorter. */
+async function showSlide(page, rank) {
+  const id = (await slides(page))[rank];
+  await page.locator(`[data-slide-item="${id}"]`).click();
+  await page.waitForSelector(`.sheet[data-slide="${id}"] img`);
+  await until(async () => (await elements(page)).length > 0, "the elements of the slide");
+}
+
+/**
+ * The places of the elements of the file that have a line, as `[x, y, width, height]`.
+ * `line` is a line of the element's table in presentation.toml, such as `shape = "Arrow"`.
+ */
+function rectOf(toml, line) {
+  const block = toml.split("[[slides.elements]]").find((one) => one.includes(line));
+  assert.ok(block, `no element with ${line}`);
+  const rect = /^rect = \[([^\]]*)\]/m.exec(block);
+  return rect[1].split(",").map(Number);
+}
+
+/** The arrow of the third slide: shows that slide and selects the arrow, its fifth element. */
+async function selectArrow(page) {
+  await showSlide(page, 2);
+  // Title, picture, table, ellipse, arrow, Typst, group.
+  const arrow = (await elements(page))[4];
+  const middle = await middleOf(page, arrow);
+  await page.mouse.click(middle.x, middle.y);
+  await page.waitForSelector(`[data-element-panel="${arrow}"]`);
+  return arrow;
+}
+
+test("a presentation opens with its slides", async () => {
+  const { page } = await rig.open();
+  assert.equal(await status(page, "slides"), "3 slides");
+  assert.equal(await status(page, "shown"), "Slide 1 of 3");
+  assert.equal(await status(page, "saved"), "Saved");
+  assert.equal((await slides(page)).length, 3);
+  // Every slide has its picture in the sorter.
+  await until(async () => (await page.locator("[data-slide-item] img").count()) === 3, "the pictures of the slides");
+  // The notes of the first slide show under it.
+  assert.equal(await page.locator("[data-notes]").inputValue(), "Start with the photograph.");
+  await page.close();
+});
+
+test("an element is selected and moved by dragging, then nudged, and its place is saved", async () => {
+  const { page, file } = await rig.open();
+  const arrow = await selectArrow(page);
+  assert.deepEqual(rectOf(await readFile(file, "utf8"), 'shape = "Arrow"'), [580, 320, 120, 80]);
+  // The arrow is dragged to the left and down.
+  const middle = await middleOf(page, arrow);
+  await page.mouse.move(middle.x, middle.y);
+  await page.mouse.down();
+  await page.mouse.move(middle.x - 60, middle.y + 50, { steps: 8 });
+  await page.mouse.up();
+  const left = page.locator('[data-field="rect.x"]');
+  await until(async () => Number(await left.inputValue()) < 560, "the arrow to move left");
+  const dragged = Number(await left.inputValue());
+  // Shift and an arrow key nudge it by ten points.
+  await page.keyboard.press("Shift+ArrowRight");
+  await until(async () => Number(await left.inputValue()) === dragged + 10, "the nudge");
+  await save(page);
+  const [x, y, width, height] = rectOf(await readFile(file, "utf8"), 'shape = "Arrow"');
+  assert.equal(x, dragged + 10);
+  assert.equal(y, Number(await page.locator('[data-field="rect.y"]').inputValue()));
+  assert.ok(y > 330, `the arrow went down (${y})`);
+  // Moving does not change the size.
+  assert.deepEqual([width, height], [120, 80]);
+  await page.close();
+});
+
+test("a slide is added, moved, deleted, and all of it undone and redone", async () => {
+  const { page, file } = await rig.open();
+  const [first, second, third] = await slides(page);
+  await page.locator("[data-command=newSlide]").click();
+  await until(async () => (await slides(page)).length === 4, "a fourth slide");
+  // The new slide comes after the slide shown, and is shown.
+  const added = (await slides(page))[1];
+  assert.ok(![first, second, third].includes(added));
+  assert.equal(await status(page, "shown"), "Slide 2 of 4");
+
+  // The third slide is dragged above the first one in the sorter.
+  const from = await page.locator(`[data-slide-item="${third}"]`).boundingBox();
+  const to = await page.locator(`[data-slide-item="${first}"]`).boundingBox();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + 4, { steps: 10 });
+  await page.mouse.up();
+  await until(async () => (await slides(page))[0] === third, "the third slide to come first");
+  assert.deepEqual(await slides(page), [third, first, added, second]);
+
+  // The new slide is deleted from the sorter, with the Delete key.
+  await page.locator(`[data-slide-item="${added}"]`).click();
+  await page.keyboard.press("Delete");
+  await until(async () => (await slides(page)).length === 3, "the new slide to go");
+  assert.deepEqual(await slides(page), [third, first, second]);
+
+  // Undo brings it back, redo takes it away again.
+  await page.locator("[data-command=undo]").click();
+  await until(async () => (await slides(page)).length === 4, "the slide to come back");
+  await page.locator("[data-command=redo]").click();
+  await until(async () => (await slides(page)).length === 3, "the slide to go again");
+  // Two more undos put the slides back in their first order.
+  await page.locator("[data-command=undo]").click();
+  await page.locator("[data-command=undo]").click();
+  await until(async () => (await slides(page))[0] === first, "the first order");
+  assert.deepEqual(await slides(page), [first, added, second, third]);
+
+  await save(page);
+  const toml = await readFile(file, "utf8");
+  assert.equal(toml.match(/^\[\[slides\]\]$/gm).length, 4);
+  await page.close();
+});
+
+test("a text box is added and typed in, and its text is saved", async () => {
+  const { page, file } = await rig.open();
+  await showSlide(page, 2);
+  const before = (await elements(page)).length;
+  await page.locator("[data-command=insertTextBox]").click();
+  // The new box has a caret: what is typed goes into it.
+  const editor = page.locator("[data-editing]");
+  await editor.waitFor();
+  await page.keyboard.type("Waves break");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("on the shore");
+  await page.keyboard.press("Escape");
+  await until(async () => (await editor.count()) === 0, "the text to be left");
+  assert.equal((await elements(page)).length, before + 1);
+  await save(page);
+  const toml = await readFile(file, "utf8");
+  assert.match(toml, /text = "Waves break"\n/);
+  assert.match(toml, /text = "on the shore"\n/);
+
+  // A double click on the box types in it again; the text shows as it is.
+  const box = (await elements(page)).at(-1);
+  const middle = await middleOf(page, box);
+  await page.mouse.dblclick(middle.x, middle.y);
+  await editor.waitFor();
+  assert.equal(await editor.inputValue(), "Waves break\non the shore");
+  await page.keyboard.type(" at night");
+  await page.keyboard.press("Escape");
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /text = "on the shore at night"\n/);
+  await page.close();
+});
+
+test("an element is resized by a handle, duplicated, and deleted", async () => {
+  const { page, file } = await rig.open();
+  await selectArrow(page);
+  const count = (await elements(page)).length;
+  // The handle at the bottom right corner is pulled out.
+  const corner = await page.locator('rect.handle[data-handle="se"]').boundingBox();
+  await page.mouse.move(corner.x + corner.width / 2, corner.y + corner.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(corner.x + 50, corner.y + 30, { steps: 6 });
+  await page.mouse.up();
+  const width = page.locator('[data-field="rect.width"]');
+  await until(async () => Number(await width.inputValue()) > 120, "the arrow to grow");
+  await save(page);
+  const [x, y, wide, high] = rectOf(await readFile(file, "utf8"), 'shape = "Arrow"');
+  // The opposite corner stays where it was.
+  assert.deepEqual([x, y], [580, 320]);
+  assert.ok(wide > 120 && high > 80, `the arrow grew (${wide} × ${high})`);
+
+  await page.keyboard.press("Control+d");
+  await until(async () => (await elements(page)).length === count + 1, "a copy of the arrow");
+  await page.keyboard.press("Delete");
+  await until(async () => (await elements(page)).length === count, "the copy to go");
+  await page.close();
+});
+
+test("a property changed in the inspector changes the element in the file", async () => {
+  const { page, file } = await rig.open();
+  await selectArrow(page);
+  const width = page.locator('[data-field="rect.width"]');
+  await width.fill("200");
+  await width.press("Enter");
+  await save(page);
+  assert.deepEqual(rectOf(await readFile(file, "utf8"), 'shape = "Arrow"'), [580, 320, 200, 80]);
+  // The selection outline follows the new width.
+  assert.equal(await width.inputValue(), "200");
+  await page.close();
+});
+
+test("the notes of a slide are typed under it and saved", async () => {
+  const { page, file } = await rig.open();
+  const notes = page.locator("[data-notes]");
+  await notes.fill("Start with the photograph.\nThen the moon.");
+  await notes.blur();
+  await save(page);
+  // Notes are one text: a new line in them is a line break, written `\` at the end of a
+  // line in a multi-line string.
+  assert.match(await readFile(file, "utf8"), /notes = '''\nStart with the photograph.\\\nThen the moon.'''/);
+  await page.close();
+});
+
+test("present mode goes from click to click and slide to slide, and Escape leaves it", async () => {
+  const { page } = await rig.open();
+  const [first, second] = await slides(page);
+  await showSlide(page, 1);
+  await page.keyboard.press("F5");
+  const screen = page.locator("[data-present]");
+  await screen.waitFor();
+  await page.waitForSelector("[data-present] img");
+  // The presentation starts at the slide shown. Its body appears at click 1, its formula at click 2.
+  assert.equal(await screen.getAttribute("data-moment"), `${second}:0`);
+  await page.keyboard.press("ArrowRight");
+  await until(async () => (await screen.getAttribute("data-moment")) === `${second}:1`, "the first click");
+  await page.keyboard.press("Space");
+  await until(async () => (await screen.getAttribute("data-moment")) === `${second}:2`, "the second click");
+  await page.keyboard.press("ArrowRight");
+  await until(async () => (await screen.getAttribute("data-moment")) !== `${second}:2`, "the next slide");
+  // Back to the first slide, with Home.
+  await page.keyboard.press("Home");
+  await until(async () => (await screen.getAttribute("data-moment")) === `${first}:0`, "the first slide");
+  await page.keyboard.press("Escape");
+  await until(async () => (await screen.count()) === 0, "present mode to end");
+  await page.close();
+});
+
+test("exports write a PDF of the slides, a PDF of the clicks and a PowerPoint file", async () => {
+  const { page } = await rig.open();
+  const out = await mkdtemp(join(tmpdir(), "decker-stage-export-"));
+  for (const [command, name] of [
+    ["exportSlidesPdf", "slides.pdf"],
+    ["exportClicksPdf", "clicks.pdf"],
+    ["exportPowerPoint", "talk.pptx"],
+  ]) {
+    const path = join(out, name);
+    page.once("dialog", (dialog) => dialog.accept(path));
+    await menu(page, "File", command);
+    await until(() => stat(path).then((found) => found.size > 0, () => false), `${name} to be written`, 20000);
+    await page.locator(".question", { hasText: path }).getByRole("button", { name: "OK" }).click();
+  }
+  // The PDF of the clicks has a page for every click: more pages than slides.
+  const pagesOf = async (name) => ((await readFile(join(out, name), "latin1")).match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+  assert.equal(await pagesOf("slides.pdf"), 3);
+  assert.ok((await pagesOf("clicks.pdf")) > 3);
+  // A PowerPoint file is a zip archive.
+  assert.equal((await readFile(join(out, "talk.pptx"))).subarray(0, 2).toString(), "PK");
+  await page.close();
+});
+
+test("the start screen makes a new presentation and opens it", async () => {
+  const page = await rig.startScreen();
+  const folder = join(await mkdtemp(join(tmpdir(), "decker-stage-new-")), "tides");
+  page.once("dialog", (dialog) => dialog.accept(folder));
+  await page.getByRole("button", { name: "New presentation…" }).click();
+  await page.waitForSelector(".sheet img");
+  assert.equal(await status(page, "slides"), "1 slide");
+  const toml = await readFile(join(folder, "presentation.toml"), "utf8");
+  assert.match(toml, /title = "tides"/);
+  await page.close();
+});

@@ -1,11 +1,14 @@
 {
   "name": "decker-apps",
   "private": true,
-  "description": "The front ends of the decker apps: what they share (ui) and the apps themselves (write).",
-  "workspaces": ["ui", "write"],
+  "description": "The front ends of the decker apps: what they share (ui) and the apps themselves (write, stage).",
+  "workspaces": ["ui", "write", "stage"],
   "scripts": {
     "check": "npm run check --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "e2e": "npm run e2e --workspace write"
+    "build": "npm run build --workspace write && npm run build --workspace stage",
+    "e2e": "npm run e2e --workspace write && npm run e2e --workspace stage",
+    "e2e:write": "npm run e2e --workspace write",
+    "e2e:stage": "npm run e2e --workspace stage"
   }
 }

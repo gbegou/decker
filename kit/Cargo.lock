@@ -1135,6 +1135,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "decker-stage"
+version = "0.1.0"
+dependencies = [
+ "decker-host",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-clipboard-manager",
+ "tauri-plugin-dialog",
+]
+
+[[package]]
 name = "decker-tex"
 version = "0.1.0"
 dependencies = [
