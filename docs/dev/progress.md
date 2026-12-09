@@ -108,7 +108,7 @@ Known limits, for later stages:
 - A citation's prefix ("see") is not printed.
 - Named character and paragraph styles are printed plain: the styles of a document come
   with the inspectors of stage 5.
-- Pictures that are Typst files or drawings are not handled (drawings are stage 8).
+- Pictures that are Typst files are not handled (drawings came with stage 8).
 - No Typst package is bundled (`cetz` and others): to decide with stage 6, Typst projects.
 - The numbers of sections and figures are Typst's. The walker that computes them once
   for every output comes with the exports of stage 7.
@@ -472,6 +472,18 @@ Done:
   methods; Escape leaves the text. A formula is one place. The cells of a table are
   clicked and typed on the canvas. Bold, italic, underline, strike and clear style are
   in Stage's Format menu and toolbar, with Write's names and shortcuts.
+- Drawings inside Write (see the architecture, "Drawings in a document"). A drawing is
+  a folder `*.drawing` in the document that holds a presentation of one slide; the
+  figure names it. On the pages it is a vector picture (SVG) in the document's fonts;
+  what Typst refuses in it is a warning at the figure. Exports: a Typst project gets the
+  SVG, LaTeX and pandoc a PDF, Word a PNG, with a diagnostic when a drawing cannot be
+  made. The host has `AddDrawing`, `OpenDrawing` and `Refresh`. Write has Insert >
+  Drawing and Insert > Edit the drawing, a double click on the figure, a button in the
+  inspector; the canvas of Stage with its insert tools, typing on the slide, the
+  `ElementPanel`, the size of the drawing; Done goes back to the text. While a drawing
+  is open undo is the drawing's; it is saved on Done and on Mod+S, and the pages follow.
+  Tests in Rust (doc, slides, typeset, convert, session, host), vitest
+  (`document/drawing.ts`) and one more browser test in `apps/write/e2e` (33).
 
 Left, in this order:
 
@@ -480,8 +492,13 @@ Left, in this order:
   in a browser (`decker serve` serves no files); the footer's `{{slide}}` and
   `{{slides}}` count hidden slides; Stage has no "Present with decker Talk" (two
   programs); no pointer or pen on the slide; the notes are shown, not typeset.
-- Drawings inside Write: a figure whose picture is a one-slide presentation, edited in
-  its own session, with the canvas of Stage (it takes any `SlideSource`).
+- Drawings, what is still limited: the pages follow a drawing when it is saved (Done,
+  Mod+S), not at each change; the text of a drawing takes the document's fonts but the
+  slide's size of letters; a drawing is typeset again only when its `presentation.toml`
+  changes, not when only a picture inside it does; undoing the insertion leaves the
+  drawing's folder; the drawing takes the place of the pages while it is edited, rather
+  than being edited on the page; Word gets a raster picture; a missing drawing is told
+  twice (the missing picture and the figure set aside).
 - Typing on the slide, what is still limited: the letters are where the last
   typesetting put them, so just after a key the caret is drawn on the old page until
   the new one arrives (a fraction of a second); a style cannot be set at a bare caret

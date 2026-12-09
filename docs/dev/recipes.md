@@ -339,7 +339,9 @@ models to read first).
    resolved layout (`decker_layout::resolve`). Formulas go through `math/`.
 2. `export(document, notations, from, to)`: calls `write`, writes the result at `to`
    and copies the companions (pictures, bibliography) with `files::write`, which
-   refuses a path that leaves the folder.
+   refuses a path that leaves the folder. Drawings are folders, not pictures: turn
+   them into pictures first with `drawings::as_pictures` (PDF or PNG, as the format
+   takes), write those, and skip the drawings among the companions.
 3. What the format cannot say is a `Diagnostic` (code `myformat.something`), never a
    silent loss.
 4. Tests: one per kind of block, and one that opens the result with the real program

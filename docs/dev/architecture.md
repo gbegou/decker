@@ -93,7 +93,8 @@ draws over it, in an SVG in slide points (`Overlay.svelte`), what the frames of 
 session say: an invisible box a top-level element to hit, the selection with its eight
 handles and its knob to turn, the ghosts of a drag and the guides it snaps to. It knows
 nothing of the app: it takes a `SlideSource` (`slides/source.ts`), which
-`OpenPresentation` is, and a drawing in Write can be one later.
+`OpenPresentation` is, both for Stage and for a drawing in Write (see "Drawings in a
+document" below).
 
 A drag is drawn as ghosts until the session answers: on release one command goes
 (`Place`, `Rotate`); arrows send `Nudge`. A click selects at once on screen
@@ -452,12 +453,53 @@ my-paper/
   document.md      the text: a TOML header, then Markdown, one sentence per line
   references.bib   the bibliography
   notations.toml   the notations and acronyms
-  figures/         the pictures
+  figures/         the pictures, and the drawings (folders ending in .drawing)
   .git/            its versions (hidden)
 ```
 
 One sentence per line makes versions readable and lets two people change different
 sentences of a paragraph without conflict.
+
+## Drawings in a document
+
+A drawing is a figure whose picture is a presentation of one slide, drawn with the
+canvas of Stage.
+
+- **Storage.** A drawing is a folder whose name ends in `.drawing`, such as
+  `figures/drawing-1.drawing/`. It holds `presentation.toml`: one slide, no theme, the
+  slide the size of the drawing (360 × 216 points at first, no side under 24). The
+  figure names the folder as it would a picture: `![A pump](figures/pump.drawing)`.
+  The pictures put in the drawing are kept in its folder. `decker_doc::is_drawing`
+  tells a drawing from a picture; `decker_slides::new_drawing` makes the presentation.
+- **On the pages.** Before a document is compiled, `decker_typeset::drawing::prepare`
+  typesets each drawing as a presentation, in the text fonts of the document, and puts
+  its page as SVG among the files under `{source}.svg`. The writer names that file in
+  the figure, so the drawing is vector on the page. The SVGs are kept in the `Engine`
+  by a hash of the drawing's text, folder and fonts (64 at most). A drawing that cannot
+  be read or typeset sets its figure aside, as a picture that is missing does; an
+  element Typst refuses gives a `typeset.drawing` warning placed at the figure.
+- **Exports.** A Typst project copies the SVG with the other files used. LaTeX and
+  pandoc get a PDF of the drawing (`{source}.pdf`), Word a PNG
+  (`decker-convert/src/drawings.rs`). A drawing that cannot be made into a picture
+  gives `latex.drawing`, `pandoc.drawing` or `word.drawing`.
+- **Session and host.** `Call::AddDrawing` makes a new drawing folder in the document
+  and answers its path (`decker_session::create_drawing`); Write then puts the figure.
+  `Call::OpenDrawing` opens the drawing in a presentation session of its own, as Stage
+  opens a presentation (`Reply::Opened`). `Call::Refresh` asks the document to typeset
+  again, since a drawing's file changed under it.
+- **Undo and save.** While a drawing is open, undo and redo are the drawing's alone;
+  the document's undo does not reach into it. The drawing is saved to its file on Done
+  and on each Mod+S, whether the document is saved or not, and the pages are typeset
+  again after each save. Undoing the insertion of a drawing removes the figure but
+  leaves its folder, as a picture taken into the folder stays.
+- **In Write.** Insert > Drawing makes one and opens it. A double click on the figure,
+  the inspector's "Edit the drawing", or Insert > Edit the drawing (with the figure or
+  its caption selected) opens it. `Drawing.svelte` then takes the place of the pages:
+  a bar with the insert tools and Done, the `Canvas` with the drawing as its
+  `SlideSource`, and `DrawingPanel.svelte` (the `ElementPanel` of the element
+  selected, or the width and height of the drawing). Its commands are in
+  `write/src/drawingCommands.ts`; Done (or Mod+Enter) saves, closes and goes back to
+  the text.
 
 ## Where to look
 

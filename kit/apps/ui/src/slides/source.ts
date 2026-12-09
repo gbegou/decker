@@ -4,7 +4,7 @@
 //
 // The canvas knows nothing more of where these come from. decker Stage gives it its
 // `OpenPresentation`; a drawing inside a document (a one-slide presentation with a
-// session of its own) will give it the same.
+// session of its own) gives it the same, opened by `OpenPresentation.openDrawing`.
 
 import type { Element } from "../wire/Element";
 import type { ElementFrame } from "../wire/ElementFrame";
