@@ -314,7 +314,7 @@ To do:
   of its folder, and *Import* into a decker document from the window. The command
   palette still lists the commands of a document.
 
-## Stage 7: exports and imports (in progress)
+## Stage 7: exports and imports (done, with the leftovers listed)
 
 Done:
 
@@ -409,7 +409,7 @@ To do, in this order:
   cause not checked), papers whose TikZ figures are left out, and two papers whose
   reference page count looks wrong.
 
-## Stage 8: slides (in progress)
+## Stage 8: slides (done, with the leftovers listed)
 
 Done:
 
