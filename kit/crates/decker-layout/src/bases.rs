@@ -13,7 +13,7 @@ use std::sync::OnceLock;
 use crate::model::Layout;
 
 /// The files of the bases, in the order they are offered.
-const FILES: [&str; 8] = [
+const FILES: [&str; 13] = [
     include_str!("../layouts/us-letter-article.toml"),
     include_str!("../layouts/two-column-article.toml"),
     include_str!("../layouts/technical-report.toml"),
@@ -22,6 +22,11 @@ const FILES: [&str; 8] = [
     include_str!("../layouts/ieee-journal.toml"),
     include_str!("../layouts/aps-revtex.toml"),
     include_str!("../layouts/springer-lncs.toml"),
+    include_str!("../layouts/springer-journal.toml"),
+    include_str!("../layouts/mnras.toml"),
+    include_str!("../layouts/aa.toml"),
+    include_str!("../layouts/acm.toml"),
+    include_str!("../layouts/ams-article.toml"),
 ];
 
 /// The base layouts, the default one first. They are read once.
@@ -73,7 +78,12 @@ mod tests {
                 "Elsevier article",
                 "IEEE journal",
                 "APS (REVTeX)",
-                "Springer LNCS"
+                "Springer LNCS",
+                "Springer journal",
+                "MNRAS",
+                "A&A",
+                "ACM",
+                "AMS article"
             ]
         );
         assert_eq!(bases()[0], Layout::default());
@@ -84,6 +94,9 @@ mod tests {
         assert!(base("JFM", 1).is_some() && base("JFM", 2).is_none() && base("Nature", 1).is_none());
         let classes: Vec<&str> =
             bases().iter().map(|base| base.output.latex_class.name.as_str()).filter(|name| !name.is_empty()).collect();
-        assert_eq!(classes, ["jfm", "elsarticle", "IEEEtran", "revtex4-2", "llncs"]);
+        assert_eq!(
+            classes,
+            ["jfm", "elsarticle", "IEEEtran", "revtex4-2", "llncs", "svjour3", "mnras", "aa", "acmart", "amsart"]
+        );
     }
 }

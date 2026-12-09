@@ -1,0 +1,33 @@
+# Astronomy & Astrophysics, with `aa`: the authors marked with `\inst`, the institutions
+# in one `\institute`, the abstract and the keywords as commands before `\maketitle`.
+name = "Astronomy & Astrophysics"
+base = "A&A"
+
+[latex]
+classes = ["aa"]
+one_column = ["onecolumn", "referee"]
+
+[title_block]
+form = "listed"
+author = '#1#2#3'
+mark = '\inst{#1}'
+email = '\thanks{\email{#1}}'
+authors = '\author{#1}'
+author_separator = ' \and '
+affiliation = '#1'
+affiliations = '\institute{#1}'
+affiliation_separator = ' \and '
+abstract = '\abstract{#1}'
+keywords = '\keywords{#1}'
+keyword_separator = ' -- '
+abstract_first = true
+
+[reading]
+affiliation = ["institute"]
+email = ["email"]
+keywords = ["keywords"]
+marks = ["inst", "fnmsep"]
+signatures = { inst = "m", fnmsep = "" }
+
+[bibliography]
+latex = "aa"

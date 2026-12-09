@@ -1,0 +1,25 @@
+# Monthly Notices of the Royal Astronomical Society, as `mnras` sets them: a page of
+# 210 by 276 mm, two columns of 9 pt Times. The page is approximate; the LaTeX export
+# uses the class itself.
+base = "MNRAS"
+
+[page]
+width = "210mm"
+height = "276mm"
+margins = { top = "53pt", bottom = "50pt", left = "42pt", right = "47pt" }
+columns = 2
+gutter = "20pt"
+
+[text]
+font = "Times New Roman"
+fallback = ["TeX Gyre Termes", "Libertinus Serif"]
+size = "9pt"
+leading = 0.55
+indent = "9pt"
+
+[headings]
+sizes = ["9pt", "9pt", "9pt"]
+
+[output]
+# With `usenatbib` the class cites with natbib, as the export does.
+latex_class = { name = "mnras", options = ["usenatbib"] }

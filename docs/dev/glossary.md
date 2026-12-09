@@ -111,8 +111,9 @@ tell a fresh answer from a stale one.
 
 **Layout.** How a document looks: page, fonts, headings, numbering. **Resolved layout.**
 The same after every option has been worked out into the values the outputs print.
-**Journal.** The record of a journal's class: its layout and how its title block is
-written.
+**Journal.** The record of a journal's class (a file under
+`decker-layout/journals/`): the base layout of its page, how its title block is written
+and read, its bibliography style. See [Add a journal](journals.md).
 
 **Notation.** A command of one's own for formulas, with a name, arguments and a body.
 

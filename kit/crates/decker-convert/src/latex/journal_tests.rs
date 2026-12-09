@@ -1,0 +1,141 @@
+//! Tests of the LaTeX export for journals: the title block each journal's record asks
+//! for, and that LaTeX typesets the document with each journal's class installed here.
+//!
+//! A class that is not installed is skipped, with a line saying so: the machines of
+//! continuous integration have them all.
+
+use std::process::Command;
+
+use super::export;
+use super::tests::{read, run, PAPER, PICTURE, REFERENCES};
+
+/// `PAPER` with an abstract, written for a class with its options.
+fn paper_for(class: &str, options: &[&str]) -> String {
+    let options: Vec<String> = options.iter().map(|option| format!("\"{option}\"")).collect();
+    let class = format!("\n[layout.output.latex_class]\nname = \"{class}\"\noptions = [{}]\n+++\n", options.join(", "));
+    // The abstract goes first, before the tables of the header; the class last, before
+    // the `+++` that ends the header (the first `+++` has no line before it).
+    let paper = PAPER.replacen("+++\n", "+++\nabstract = \"We measure waves.\"\n", 1);
+    paper.replacen("\n+++\n", &class, 1)
+}
+
+/// The LaTeX of `PAPER` written for a class with its options.
+fn tex_for(class: &str, options: &[&str]) -> String {
+    super::write(&read(&paper_for(class, options)), None).tex
+}
+
+#[test]
+fn revtex_follows_each_author_with_their_address_and_institutions() {
+    let tex = tex_for("revtex4-2", &["aps", "reprint"]);
+    let block = "\\author{Ana Le Gall}\n\\email{ana@example.org}\n\\affiliation{University of Brest}\n\
+                 \\affiliation{Ifremer}\n\\author{Ben O'Neil}\n\\affiliation{Ifremer}\n";
+    assert!(tex.contains(block), "{tex}");
+    // The abstract and the keywords come before `\maketitle`.
+    let end = "\\begin{abstract}\nWe measure waves.\n\\end{abstract}\n\\keywords{waves, tanks}\n\\maketitle\n";
+    assert!(tex.contains(end), "{tex}");
+    // The class loads natbib and chooses the style of the works itself.
+    assert!(!tex.contains("{natbib}") && !tex.contains("\\bibliographystyle"), "{tex}");
+}
+
+#[test]
+fn elsevier_numbers_the_institutions_in_its_front_matter() {
+    let tex = tex_for("elsarticle", &["preprint"]);
+    let block = "\\begin{frontmatter}\n\\title{Waves in a \\emph{shallow} tank}\n\\author[1,2]{Ana Le Gall}\n\
+                 \\ead{ana@example.org}\n\\author[2]{Ben O'Neil}\n\\affiliation[1]{University of Brest}\n\
+                 \\affiliation[2]{Ifremer}\n";
+    assert!(tex.contains(block), "{tex}");
+    assert!(tex.contains("\\begin{keyword}\nwaves \\sep tanks\n\\end{keyword}\n\\end{frontmatter}\n\n"), "{tex}");
+    assert!(!tex.contains("\\maketitle"), "{tex}");
+    assert!(tex.contains("\\bibliographystyle{elsarticle-num}"), "{tex}");
+}
+
+#[test]
+fn springer_puts_the_institutions_in_one_command_and_the_keywords_in_the_abstract() {
+    let tex = tex_for("llncs", &[]);
+    assert!(
+        tex.contains("\\author{Ana Le Gall\\inst{1,2}\\thanks{\\email{ana@example.org}} \\and Ben O'Neil\\inst{2}}")
+    );
+    assert!(tex.contains("\\institute{University of Brest \\and Ifremer}"), "{tex}");
+    let summary = "\\maketitle\n\n\\begin{abstract}\nWe measure waves.\n\\keywords{waves \\and tanks}\n\\end{abstract}";
+    assert!(tex.contains(summary), "{tex}");
+}
+
+#[test]
+fn ieee_writes_a_block_for_each_author() {
+    let tex = tex_for("IEEEtran", &["journal"]);
+    let block = "\\author{\\IEEEauthorblockN{Ana Le Gall}\n\\IEEEauthorblockA{ana@example.org}\n\
+                 \\IEEEauthorblockA{University of Brest}\n\\IEEEauthorblockA{Ifremer}\n\\and\n\
+                 \\IEEEauthorblockN{Ben O'Neil}\n\\IEEEauthorblockA{Ifremer}}";
+    assert!(tex.contains(block), "{tex}");
+    assert!(tex.contains("\\begin{IEEEkeywords}\nwaves, tanks\n\\end{IEEEkeywords}"), "{tex}");
+}
+
+#[test]
+fn jhep_is_found_by_its_package() {
+    let text =
+        paper_for("article", &[]).replace("options = []", "options = []\npreamble = \"\\\\usepackage{jheppub}\"");
+    let tex = super::write(&read(&text), None).tex;
+    assert!(tex.contains("\\author[1,2]{Ana Le Gall}\n\\emailAdd{ana@example.org}"), "{tex}");
+    assert!(tex.contains("\\abstract{We measure waves.}\n\\keywords{waves, tanks}\n\\maketitle"), "{tex}");
+    assert!(!tex.contains("\\usepackage{hyperref}"), "{tex}");
+}
+
+/// Whether LaTeX has a file (a class, a style), as `kpsewhich` finds it.
+fn installed(file: &str) -> bool {
+    Command::new("kpsewhich").arg(file).output().is_ok_and(|output| output.status.success())
+}
+
+/// Exports `PAPER` for a class and typesets it, if the class is installed. Gives the
+/// log of LaTeX when it fails.
+fn typesets(class: &str, options: &[&str]) {
+    if !installed(&format!("{class}.cls")) {
+        eprintln!("skipped: the class {class} is not installed here");
+        return;
+    }
+    let place = tempfile::tempdir().expect("a folder");
+    let (from, to) = (place.path().join("paper"), place.path().join("exported"));
+    std::fs::create_dir_all(from.join("figures")).expect("made");
+    std::fs::write(from.join("figures/tank.png"), PICTURE).expect("written");
+    std::fs::write(from.join("references.bib"), REFERENCES).expect("written");
+    let (written, _) = export(&read(&paper_for(class, options)), None, &from, &to).expect("exported");
+    assert!(written.diagnostics.is_empty(), "{:?}", written.diagnostics);
+    let passed = run("pdflatex", "main.tex", &to);
+    let log = std::fs::read_to_string(to.join("main.log")).unwrap_or_default();
+    assert!(passed, "{class}:\n{}\n{log}", written.tex);
+    // The works are listed with the journal's style: BibTeX must find it.
+    let bibtex = Command::new("bibtex").arg("main").current_dir(&to).output().expect("bibtex runs");
+    assert!(bibtex.status.success(), "{class}: {}", String::from_utf8_lossy(&bibtex.stdout));
+    assert!(run("pdflatex", "main.tex", &to), "{class}: the second run fails");
+}
+
+#[test]
+fn latex_typesets_the_journals_of_physics() {
+    typesets("revtex4-2", &["aps", "reprint"]);
+    typesets("revtex4-1", &["aps", "prl", "reprint"]);
+    typesets("revtex4-2", &["aip", "reprint"]);
+}
+
+#[test]
+fn latex_typesets_the_journals_of_elsevier_and_springer() {
+    typesets("elsarticle", &["preprint", "12pt"]);
+    typesets("llncs", &[]);
+    typesets("svjour3", &[]);
+}
+
+#[test]
+fn latex_typesets_the_journals_of_astronomy() {
+    typesets("mnras", &["usenatbib"]);
+    typesets("aa", &[]);
+}
+
+#[test]
+fn latex_typesets_the_journals_of_engineering_and_computing() {
+    typesets("IEEEtran", &["journal"]);
+    typesets("acmart", &["sigconf"]);
+}
+
+#[test]
+fn latex_typesets_the_journals_of_mathematics_and_mechanics() {
+    typesets("amsart", &[]);
+    typesets("jfm", &[]);
+}

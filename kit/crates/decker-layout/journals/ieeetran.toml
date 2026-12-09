@@ -1,0 +1,39 @@
+# IEEE's journals and conferences, with `IEEEtran`: one `\author` of blocks, a name
+# (`\IEEEauthorblockN`) and its lines (`\IEEEauthorblockA`) for each author; the keywords
+# in the environment `IEEEkeywords`, after the abstract.
+name = "IEEE"
+base = "IEEE journal"
+
+[latex]
+classes = ["IEEEtran"]
+one_column = ["onecolumn", "draftcls"]
+two_columns = ["twocolumn"]
+
+[title_block]
+form = "each"
+author = '''
+\IEEEauthorblockN{#1}
+#3'''
+email = '\IEEEauthorblockA{#1}'
+authors = '\author{#1}'
+author_separator = '''
+
+\and
+'''
+affiliation = '\IEEEauthorblockA{#1}'
+keywords = '''
+\begin{IEEEkeywords}
+#1
+\end{IEEEkeywords}'''
+
+[reading]
+affiliation = []
+email = []
+keywords = []
+marks = ["IEEEauthorrefmark", "IEEEmembership"]
+signatures = { IEEEauthorblockN = "m", IEEEauthorblockA = "m", IEEEauthorrefmark = "m", IEEEmembership = "m" }
+
+[bibliography]
+style = "ieee"
+latex = "IEEEtran"
+natbib = "numbers"

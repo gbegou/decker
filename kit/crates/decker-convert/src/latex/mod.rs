@@ -14,8 +14,8 @@
 //!
 //! The modules are read in this order: `inline` (a text: words, styles, formulas,
 //! citations), `blocks` (paragraphs, headings, lists, formulas), `floats` (figures,
-//! tables, code), `preamble`
-//! (the class, the packages, the title), and this file, which puts them together.
+//! tables, code), `preamble` (the class, the packages), `title` (the title block, as
+//! the journal's record says), and this file, which puts them together.
 //!
 //! What LaTeX cannot be told is not dropped silently: each such place is a
 //! [`Diagnostic`] in what [`write()`] gives.
@@ -27,6 +27,7 @@ mod floats;
 mod formula;
 mod inline;
 mod preamble;
+mod title;
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -175,5 +176,7 @@ pub(crate) fn escape(text: &str) -> String {
     out
 }
 
+#[cfg(test)]
+mod journal_tests;
 #[cfg(test)]
 mod tests;

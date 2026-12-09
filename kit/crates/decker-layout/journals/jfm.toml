@@ -1,0 +1,33 @@
+# The Journal of Fluid Mechanics, with `jfm` (Cambridge University Press): one `\author`
+# with `\aff` marks and `\corresp` for the address, one `\affiliation` with each
+# institution after its `\aff`, the keywords in the environment `keywords`.
+name = "Journal of Fluid Mechanics"
+base = "JFM"
+
+[latex]
+classes = ["jfm"]
+
+[title_block]
+form = "listed"
+author = '#1#2#3'
+mark = '\aff{#1}'
+email = '\corresp{\email{#1}}'
+authors = '\author{#1}'
+author_separator = ' \and '
+affiliation = '#2#1'
+affiliations = '\affiliation{#1}'
+affiliation_separator = ' '
+keywords = '''
+\begin{keywords}
+#1
+\end{keywords}'''
+
+[reading]
+affiliation = ["affiliation"]
+email = ["email"]
+keywords = []
+marks = ["aff", "corresp"]
+signatures = { aff = "m", corresp = "m" }
+
+[bibliography]
+latex = "jfm"

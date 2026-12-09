@@ -3,62 +3,88 @@
 //!
 //! These commands are met in the preamble or in the body, depending on the class and
 //! on the author's habits: both are searched.
+//!
+//! The class is a journal's when a record of `decker-layout` names it
+//! ([`decker_layout::Journal`]). The record gives the document its page, and says which
+//! commands of the title block name an institution, an e-mail address or keywords.
 
 use decker_doc::Author;
+use decker_layout::{default_journal, journal_of_package, journals, Journal, LatexClass};
 use decker_tex::{find_all, Command, Document, Node, NodeKind};
 
 use super::{trimmed, Importer};
 
-/// The classes of LaTeX itself: a document of one of them has no class to keep.
-const PLAIN_CLASSES: [&str; 5] = ["article", "report", "book", "scrartcl", "scrreprt"];
-
 impl Importer<'_> {
     /// Reads the title block and what applies to the whole document.
     pub(super) fn front(&mut self, tree: &Document) {
-        if let Some(class) = &tree.class {
-            if !PLAIN_CLASSES.contains(&class.name.as_str()) {
-                // The LaTeX export writes the document for this class again.
-                let kept = &mut self.document.layout.output.latex_class;
-                kept.name = class.name.clone();
-                kept.options = class.options.clone();
-            }
-        }
+        let journal = self.class(tree);
         if let Some(babel) = tree.packages.iter().find(|package| package.name == "babel") {
             // The last language named is the main one.
             let language = babel.options.iter().rev().find_map(|option| language_code(option));
             self.document.meta.language = language.unwrap_or_default().to_string();
         }
         // The commands of both parts, in the order of the source.
-        let wanted =
-            |node: &Node| node.as_command().is_some_and(|command| FRONT_COMMANDS.contains(&command.name.as_str()));
+        let wanted = |node: &Node| node.as_command().is_some_and(|command| is_front_command(journal, &command.name));
         let mut found = find_all(&tree.preamble, &wanted);
         found.extend(find_all(&tree.body, &wanted));
         for node in found {
             if let Some(command) = node.as_command() {
-                self.front_command(command);
+                self.front_command(command, journal);
             }
         }
     }
 
-    /// One command of the title block.
-    fn front_command(&mut self, command: &Command) {
+    /// The class of the document: if it is a journal's, the document takes the
+    /// journal's page and keeps the class for the LaTeX export. Gives the journal's
+    /// record, `article`'s for a class no record names.
+    fn class(&mut self, tree: &Document) -> &'static Journal {
+        let Some(class) = &tree.class else {
+            return default_journal();
+        };
+        let mut kept = LatexClass { name: class.name.clone(), options: class.options.clone(), preamble: String::new() };
+        // A journal can be a package loaded by a plain class (`jheppub`): the export
+        // loads it again.
+        if let Some(package) = tree.packages.iter().find(|package| journal_of_package(&package.name).is_some()) {
+            kept.preamble = format!("\\usepackage{{{}}}", package.name);
+        }
+        let journal = kept.journal();
+        // LaTeX's own classes are no journal's: there is no class to keep.
+        if journal.is_default() && journal.latex.classes.contains(&kept.name) {
+            return journal;
+        }
+        self.document.layout = journal.layout(&kept);
+        journal
+    }
+
+    /// One command of the title block. Which commands name an institution, an e-mail
+    /// address or keywords is the journal's to say.
+    fn front_command(&mut self, command: &Command, journal: &Journal) {
+        let argument = command.mandatory(0).unwrap_or_default();
+        let name = command.name.as_str();
+        let reading = &journal.reading;
+        if listed(&reading.affiliation, name) {
+            self.affiliation(command);
+        } else if listed(&reading.email, name) {
+            if let Some(author) = self.document.meta.authors.last_mut() {
+                author.email = trimmed(argument);
+            }
+        } else if listed(&reading.keywords, name) {
+            let words = self.text(argument).to_plain();
+            // Authors separate their keywords with commas or semicolons.
+            let words = words.split([',', ';']).map(str::trim).filter(|word| !word.is_empty());
+            self.document.meta.keywords = words.map(str::to_string).collect();
+        } else {
+            self.general_command(command);
+        }
+    }
+
+    /// One command of the title block that every class has.
+    fn general_command(&mut self, command: &Command) {
         let argument = command.mandatory(0).unwrap_or_default();
         match command.name.as_str() {
             "title" => self.document.meta.title = self.text(argument),
             "date" => self.document.meta.date = self.text(argument).to_plain(),
             "author" => self.authors(command),
-            "affiliation" | "affil" | "address" | "institute" => self.affiliation(command),
-            "email" => {
-                if let Some(author) = self.document.meta.authors.last_mut() {
-                    author.email = trimmed(argument);
-                }
-            }
-            "keywords" => {
-                let words = self.text(argument).to_plain();
-                // Authors separate their keywords with commas or semicolons.
-                let words = words.split([',', ';']).map(str::trim).filter(|word| !word.is_empty());
-                self.document.meta.keywords = words.map(str::to_string).collect();
-            }
             "abstract" => self.document.meta.summary = self.text(argument),
             "bibliography" | "addbibresource" => {
                 for name in trimmed(argument).split(',').map(str::trim).filter(|name| !name.is_empty()) {
@@ -84,6 +110,7 @@ impl Importer<'_> {
     /// The authors of one `\author` command: `\author{Ana \and Ben}`, or one author
     /// with the numbers of their institutions (`\author[1,2]{Ana}`, the `authblk` way).
     fn authors(&mut self, command: &Command) {
+        let journal = self.document.layout.output.latex_class.journal();
         let numbers = command.optional_text(0).unwrap_or_default();
         // The ranks count from 0 in the document; authors count from 1.
         let affiliations: Vec<usize> = numbers
@@ -96,14 +123,16 @@ impl Importer<'_> {
         for one in nodes.split(|node| node.is_command("and")) {
             // What follows a line break is an address, in the plain classes.
             let name = one.split(|node| node.is_command("\\")).next().unwrap_or_default();
-            let name: Vec<Node> = name.iter().filter(|node| !is_mark(node)).cloned().collect();
+            let name: Vec<Node> = name.iter().filter(|node| !is_mark(node, journal)).cloned().collect();
             let name = self.text(&name).to_plain();
             if !name.is_empty() {
                 let author = Author { name, affiliations: affiliations.clone(), ..Author::default() };
                 self.document.meta.authors.push(author);
             }
-            if let Some(thanks) = one.iter().find(|node| node.is_command("email")).and_then(Node::as_command) {
-                self.front_command(thanks);
+            let email =
+                |node: &&Node| node.as_command().is_some_and(|inner| listed(&journal.reading.email, &inner.name));
+            if let Some(address) = one.iter().find(email).and_then(Node::as_command) {
+                self.front_command(address, journal);
             }
         }
     }
@@ -139,28 +168,44 @@ impl Importer<'_> {
     }
 }
 
-/// The commands [`Importer::front`] looks for.
-const FRONT_COMMANDS: [&str; 12] = [
-    "title",
-    "date",
-    "author",
-    "affiliation",
-    "affil",
-    "address",
-    "institute",
-    "email",
-    "keywords",
-    "bibliography",
-    "addbibresource",
-    "newtheorem",
-];
+/// The arguments of the commands of every journal's title block, as the records give
+/// them: (name, signature). The reader is made before the class is known, so it learns
+/// those of all the journals.
+pub(super) fn journal_signatures() -> Vec<(&'static str, &'static str)> {
+    let mut all = Vec::new();
+    for journal in journals() {
+        all.extend(journal.reading.signatures.iter().map(|(name, letters)| (name.as_str(), letters.as_str())));
+    }
+    all
+}
+
+/// The commands [`Importer::front`] looks for in every class; the journal's record adds
+/// its own (see [`is_front_command`]).
+const FRONT_COMMANDS: [&str; 6] = ["title", "date", "author", "bibliography", "addbibresource", "newtheorem"];
+
+/// Whether `name` is in a list of names of commands.
+fn listed(names: &[String], name: &str) -> bool {
+    names.iter().any(|one| one == name)
+}
+
+/// Whether a command is one of the title block, in every class or in the journal's.
+fn is_front_command(journal: &Journal, name: &str) -> bool {
+    let reading = &journal.reading;
+    FRONT_COMMANDS.contains(&name)
+        || listed(&reading.affiliation, name)
+        || listed(&reading.email, name)
+        || listed(&reading.keywords, name)
+}
 
 /// Whether a node of an author's name is a mark beside it and not part of it: a note
-/// of thanks, a raised number, an e-mail address.
-fn is_mark(node: &Node) -> bool {
+/// of thanks, a raised number, an e-mail address, a mark the journal uses (`\inst`).
+fn is_mark(node: &Node, journal: &Journal) -> bool {
     match &node.kind {
         NodeKind::Command(command) => {
-            matches!(command.name.as_str(), "thanks" | "textsuperscript" | "footnote" | "email" | "inst" | "orcidlink")
+            let name = command.name.as_str();
+            matches!(name, "thanks" | "textsuperscript" | "footnote" | "orcidlink")
+                || listed(&journal.reading.marks, name)
+                || listed(&journal.reading.email, name)
         }
         NodeKind::Math(_) | NodeKind::Superscript(_) => true,
         _ => false,
@@ -183,4 +228,53 @@ fn language_code(name: &str) -> Option<&'static str> {
         _ => return None,
     };
     Some(code)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::read;
+
+    #[test]
+    fn a_journal_class_gives_its_page_and_keeps_its_options() {
+        let imported =
+            read("\\documentclass[aps,preprint]{revtex4-2}\n\\begin{document}\nText.\n\\end{document}\n", "a.tex");
+        let layout = &imported.document.layout;
+        assert_eq!((layout.base.as_str(), layout.page.columns), ("APS (REVTeX)", 1));
+        assert_eq!(layout.output.latex_class.options, ["aps", "preprint"]);
+        assert_eq!(layout.citations.style, "american-physics-society");
+        let plain = read("\\documentclass[twocolumn]{article}\n\\begin{document}\nText.\n\\end{document}\n", "a.tex");
+        assert_eq!(plain.document.layout, decker_layout::Layout::default());
+    }
+
+    #[test]
+    fn the_journal_says_which_commands_name_institutions_and_addresses() {
+        let source = "\\documentclass{elsarticle}\n\\begin{document}\n\\begin{frontmatter}\n\\title{T}\n\
+                      \\author[a]{Ada Lovelace\\corref{cor}}\n\\ead{ada@example.org}\n\\address[a]{London}\n\
+                      \\end{frontmatter}\nText.\n\\end{document}\n";
+        let meta = read(source, "a.tex").document.meta;
+        assert_eq!(
+            (meta.authors[0].name.as_str(), meta.authors[0].email.as_str()),
+            ("Ada Lovelace", "ada@example.org")
+        );
+        assert_eq!(meta.affiliations, ["London"]);
+        let source = "\\documentclass{amsart}\n\\begin{document}\n\\title{T}\n\\author{Ada Lovelace}\n\
+                      \\address{London}\n\\email{ada@example.org}\n\\keywords{waves; tides}\n\\maketitle\nText.\n\\end{document}\n";
+        let meta = read(source, "a.tex").document.meta;
+        assert_eq!(
+            (meta.authors[0].affiliations.as_slice(), meta.affiliations.as_slice()),
+            ([0].as_slice(), ["London".to_string()].as_slice())
+        );
+        assert_eq!(meta.keywords, ["waves", "tides"]);
+    }
+
+    #[test]
+    fn a_journal_that_is_a_package_keeps_it_for_the_export() {
+        let source = "\\documentclass[a4paper,11pt]{article}\n\\usepackage{jheppub}\n\\title{T}\n\\author[a]{Ada}\n\
+                      \\affiliation[a]{London}\n\\emailAdd{ada@example.org}\n\\begin{document}\nText.\n\\end{document}\n";
+        let imported = read(source, "a.tex");
+        let class = &imported.document.layout.output.latex_class;
+        assert_eq!((class.name.as_str(), class.preamble.as_str()), ("article", "\\usepackage{jheppub}"));
+        assert_eq!(class.journal().name, "Journal of High Energy Physics");
+        assert_eq!(imported.document.meta.authors[0].email, "ada@example.org");
+    }
 }

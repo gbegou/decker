@@ -182,7 +182,17 @@ impl Writer<'_> {
         }
         // BibTeX wants the names without `.bib`.
         let names: Vec<&str> = files.iter().map(|file| file.trim_end_matches(".bib")).collect();
-        format!("\\bibliography{{{}}}", names.join(","))
+        let listing = format!("\\bibliography{{{}}}", names.join(","));
+        // A journal's style is named here, where its template names it: some classes
+        // (`amsart`) do not take it in the preamble. A document without a class of its
+        // own has it named in the preamble, with natbib.
+        let class = &self.layout.latex_class;
+        let style = &class.journal().bibliography.latex;
+        if class.name.is_empty() || style.is_empty() {
+            listing
+        } else {
+            format!("\\bibliographystyle{{{style}}}\n{listing}")
+        }
     }
 
     /// The items of a list and what continues them. The document keeps the items one

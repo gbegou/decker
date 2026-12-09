@@ -1,0 +1,40 @@
+# Monthly Notices of the Royal Astronomical Society, with `mnras`: one `\author` holds
+# the names, marked with raised numbers, and under them the institutions. The keywords
+# are the environment `keywords`, after the abstract.
+name = "Monthly Notices of the RAS"
+base = "MNRAS"
+
+[latex]
+classes = ["mnras"]
+one_column = ["onecolumn"]
+# With its option `usenatbib` the class loads natbib itself. It has its own `proof`,
+# which amsthm's would clash with.
+not_loaded = ["natbib", "amsthm"]
+
+[title_block]
+form = "listed"
+author = '#1#2#3'
+mark = '$^{#1}$'
+email = '\thanks{E-mail: #1}'
+author_separator = ', '
+affiliation = '#2#1'
+affiliation_separator = '''
+\\
+'''
+people = '''
+\author{#1
+\\
+#2}'''
+keywords = '''
+\begin{keywords}
+#1
+\end{keywords}'''
+
+[reading]
+affiliation = []
+email = []
+keywords = []
+marks = []
+
+[bibliography]
+latex = "mnras"

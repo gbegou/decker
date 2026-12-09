@@ -344,9 +344,8 @@ Done:
 
 Left for later in what is done:
 
-- LaTeX export: affiliations are written under the names for every class (journals
-  have their own commands: with the journal records); a named character or paragraph
-  style is not written; SVG pictures are reported, not converted.
+- LaTeX export: a named character or paragraph style is not written; SVG pictures are
+  reported, not converted.
 - `decker-tex`: `\def` with delimited parameters, catcode changes and group scoping
   of definitions are not supported (see the crate's documentation).
 
@@ -390,11 +389,17 @@ Left for later in what is done:
   kept document seen through Word (`from_docx/back.rs`), so that what Word cannot
   hold is not lost.
 - `kit/tests/arxiv/run.sh`: the run over the arXiv set, compared with the baseline.
+- Journals as records (`decker-layout/journals/`, [Add a journal](journals.md)): 14
+  records (REVTeX for the APS, PRL and AIP, `elsarticle`, `aa`, `mnras`, JHEP,
+  `acmart`, `IEEEtran`, `svjour3`, `llncs`, `jfm`, `amsart`, and `article`) and five
+  more bases for their pages. The importer takes a journal's page and reads its title
+  block with its commands; the LaTeX export writes the title block with them. A test
+  typesets a paper with each class installed.
 
 To do, in this order:
 
 - One `Imported` for all importers (the Word one has its own, with the content of
   its files).
-- The LaTeX importer: journals as records; the three arXiv papers whose import does
-  not typeset; missing works.
+- The LaTeX importer: the three arXiv papers whose import does not typeset; missing
+  works.
 - The comparison with the old converter on the arXiv set.

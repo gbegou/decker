@@ -1,0 +1,20 @@
+# The journals of the American Mathematical Society, as `amsart` sets them: US Letter, a
+# narrow block of 10 pt text. The page is approximate; the LaTeX export uses the class
+# itself.
+base = "AMS article"
+
+[page]
+width = "8.5in"
+height = "11in"
+margins = { top = "95pt", bottom = "116pt", left = "126pt", right = "126pt" }
+
+[text]
+size = "10pt"
+leading = 0.526
+indent = "10pt"
+
+[headings]
+sizes = ["10pt", "10pt", "10pt"]
+
+[output]
+latex_class = { name = "amsart" }

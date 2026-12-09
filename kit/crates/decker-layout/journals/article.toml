@@ -1,0 +1,10 @@
+# LaTeX's own classes: the default record. A class no other record names is written and
+# read as these are. Every field this file leaves out has the value given in
+# `src/journal.rs`, which is that of `article`: the other records start from it.
+name = "Article"
+base = "A4 article"
+
+[latex]
+classes = ["article", "report", "book", "scrartcl", "scrreprt"]
+one_column = ["onecolumn"]
+two_columns = ["twocolumn"]

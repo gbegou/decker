@@ -1,10 +1,16 @@
-//! What comes before the text: the class, the packages, the title and its authors.
+//! What comes before the text: the class and the packages.
 //!
 //! A document whose layout names a LaTeX class (a journal's) is written for that
 //! class, which then decides of the page and of the type. Without one the document is
 //! an `article` (a `report` when it has chapters), with the page of its layout.
+//!
+//! What a journal's class asks of the preamble (the packages it loads itself, its
+//! bibliography style) is in the journal's record, found with
+//! [`LatexClass::journal`](decker_layout::LatexClass::journal).
 
 use std::fmt::Write as _;
+
+use decker_layout::Journal;
 
 use super::blocks::environment_name;
 use super::floats::number;
@@ -36,30 +42,39 @@ impl Writer<'_> {
     pub(super) fn preamble(&mut self) -> String {
         let class = self.layout.latex_class.clone();
         let own = class.name.is_empty();
+        let journal = class.journal();
+        // What the class loads itself, or clashes with, is not loaded again.
+        let wanted = |package: &str| !journal.latex.not_loaded.iter().any(|name| name == package);
         self.indexed = self.packages.contains("makeidx");
         let mut out = if own { self.own_class() } else { class_line(&class.name, &class.options) };
         out.push_str("\\usepackage[T1]{fontenc}\n\\usepackage[utf8]{inputenc}\n");
         if let Some(language) = babel(&self.document.meta.language) {
             let _ = writeln!(out, "\\usepackage[{language}]{{babel}}");
         }
-        out.push_str("\\usepackage{amsmath}\n\\usepackage{amssymb}\n");
+        for package in ["amsmath", "amssymb"].into_iter().filter(|package| wanted(package)) {
+            out.push_str(&usepackage(package, ""));
+        }
         if self.notations.is_some() {
             self.packages.extend(["nomencl", "acro"]);
         }
         // First the packages of the table, in its order, then those the formulas asked
         // for, which the table does not know.
         for (package, options) in PACKAGES {
-            if self.packages.remove(package) {
+            if self.packages.remove(package) && wanted(package) {
                 out.push_str(&usepackage(package, options));
             }
         }
         for package in self.packages.iter().filter(|package| !matches!(**package, "amsmath" | "amssymb")) {
-            out.push_str(&usepackage(package, ""));
+            if wanted(package) {
+                out.push_str(&usepackage(package, ""));
+            }
         }
         if self.cited {
-            out.push_str(&self.natbib(own));
+            out.push_str(&if own { self.natbib() } else { journal_natbib(journal) });
         }
-        out.push_str("\\usepackage{hyperref}\n");
+        if wanted("hyperref") {
+            out.push_str("\\usepackage{hyperref}\n");
+        }
         out.push_str(&self.declarations());
         if !class.preamble.is_empty() {
             let _ = writeln!(out, "{}", class.preamble.trim_end());
@@ -97,12 +112,9 @@ impl Writer<'_> {
         out
     }
 
-    /// The lines that load `natbib` and choose how the works are listed. A journal's
-    /// class chooses for itself: only the package is loaded then.
-    fn natbib(&self, own: bool) -> String {
-        if !own {
-            return String::from("\\usepackage{natbib}\n");
-        }
+    /// The lines that load `natbib` and choose how the works are listed, for a
+    /// document that names no class.
+    fn natbib(&self) -> String {
         // The layout names a CSL style; LaTeX has its own. What matters most is kept:
         // whether works are cited by number or by author and year.
         let style = self.layout.citation_style.to_lowercase();
@@ -118,9 +130,11 @@ impl Writer<'_> {
     /// What the body needs declared: the kinds of theorems, the index, the notations.
     fn declarations(&mut self) -> String {
         let mut out = String::new();
+        // Some journals' classes define the usual theorems themselves.
+        let defined = &self.layout.latex_class.journal().latex.defines;
         for kind in &self.theorems {
             // `proof` is an environment `amsthm` already has.
-            if kind != "proof" {
+            if kind != "proof" && !defined.contains(&environment_name(kind)) {
                 let title = escape(&self.layout.words.theorem(kind));
                 let _ = writeln!(out, "\\newtheorem{{{}}}{{{title}}}", environment_name(kind));
             }
@@ -133,68 +147,6 @@ impl Writer<'_> {
         }
         out
     }
-
-    /// The title, the authors and the abstract: the lines after `\begin{document}`.
-    /// Empty for a document that has no title.
-    pub(super) fn title(&mut self) -> String {
-        let meta = &self.document.meta;
-        let mut out = String::new();
-        if !meta.title.is_empty() {
-            let block = self.document.blocks().first().map_or(decker_doc::BlockId(0), |block| block.id);
-            let title = self.text(&meta.title.clone(), block);
-            let _ = writeln!(out, "\\title{{{title}}}");
-            out.push_str(&self.authors());
-            let _ = writeln!(out, "\\date{{{}}}\n\\maketitle\n", escape(&self.document.meta.date));
-        }
-        let meta = &self.document.meta;
-        if !meta.summary.is_empty() {
-            let block = self.document.blocks().first().map_or(decker_doc::BlockId(0), |block| block.id);
-            let summary = self.text(&meta.summary.clone(), block);
-            let _ = writeln!(out, "\\begin{{abstract}}\n{summary}\n\\end{{abstract}}\n");
-        }
-        let keywords = &self.document.meta.keywords;
-        if !keywords.is_empty() {
-            let words: Vec<String> = keywords.iter().map(|word| escape(word)).collect();
-            let title = escape(&self.layout.words.keywords);
-            let _ = writeln!(out, "\\noindent\\textbf{{{title}}} {}\n", words.join(", "));
-        }
-        out
-    }
-
-    /// The authors, for `\maketitle`: each with the numbers of their institutions, and
-    /// the institutions under them. Classes each have their own commands for this;
-    /// these lines are what every class reads.
-    fn authors(&self) -> String {
-        let meta = &self.document.meta;
-        let numbered = meta.affiliations.len() > 1;
-        let mut names = Vec::new();
-        for author in &meta.authors {
-            let mut name = escape(&author.name);
-            if numbered && !author.affiliations.is_empty() {
-                // The ranks count from 0; readers count from 1.
-                let ranks: Vec<String> = author.affiliations.iter().map(|rank| (rank + 1).to_string()).collect();
-                let _ = write!(name, "\\textsuperscript{{{}}}", ranks.join(","));
-            }
-            if !author.email.is_empty() {
-                let _ = write!(name, "\\thanks{{\\texttt{{{}}}}}", escape(&author.email));
-            }
-            names.push(name);
-        }
-        let mut lines: Vec<String> = Vec::new();
-        for (rank, affiliation) in meta.affiliations.iter().enumerate() {
-            let mark = if numbered { format!("\\textsuperscript{{{}}}", rank + 1) } else { String::new() };
-            // Smaller than the names. Each line of `\author` is a cell of a table, and
-            // a size lasts to the end of its cell: it is said again on each line.
-            lines.push(format!("\\small {mark}{}", escape(affiliation)));
-        }
-        let mut out = format!("\\author{{{}", names.join(" \\and "));
-        if !lines.is_empty() {
-            // Under the names: `\\` starts a line inside `\author`.
-            let _ = write!(out, "\\\\[1ex]\n  {}", lines.join("\\\\\n  "));
-        }
-        out.push_str("}\n");
-        out
-    }
 }
 
 /// The line that names a class, with its options.
@@ -203,6 +155,17 @@ fn class_line(name: &str, options: &[String]) -> String {
         format!("\\documentclass{{{name}}}\n")
     } else {
         format!("\\documentclass[{}]{{{name}}}\n", options.join(","))
+    }
+}
+
+/// The line that loads `natbib` for a journal's class, with the options of its
+/// record; empty when the class loads it itself. (The style of the works is named
+/// with their list, in the body: `blocks.rs`.)
+fn journal_natbib(journal: &Journal) -> String {
+    if journal.latex.not_loaded.iter().any(|name| name == "natbib") {
+        String::new()
+    } else {
+        usepackage("natbib", &journal.bibliography.natbib)
     }
 }
 

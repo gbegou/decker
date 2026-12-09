@@ -1,0 +1,46 @@
+# Springer's journals, with `svjour3`: the authors marked with `\inst`, the institutions
+# in one `\institute`, the keywords inside the abstract.
+name = "Springer journals"
+base = "Springer journal"
+
+[latex]
+classes = ["svjour3"]
+one_column = ["onecolumn"]
+two_columns = ["twocolumn"]
+# The class has its own `proof`, which amsthm's would clash with, and the usual theorems.
+not_loaded = ["amsthm"]
+defines = [
+    "theorem", "lemma", "corollary", "proposition", "definition", "example", "exercise", "note", "problem",
+    "property", "question", "remark", "solution", "claim", "case", "conjecture",
+]
+
+[title_block]
+form = "listed"
+author = '#1#2#3'
+mark = '\inst{#1}'
+email = '\thanks{\email{#1}}'
+authors = '\author{#1}'
+author_separator = ' \and '
+affiliation = '#1'
+affiliations = '\institute{#1}'
+affiliation_separator = ' \and '
+abstract = '''
+\begin{abstract}
+#1
+#2
+\end{abstract}'''
+keywords = '\keywords{#1}'
+keyword_separator = ' \and '
+keywords_in_abstract = true
+
+[reading]
+affiliation = ["institute"]
+email = ["email"]
+keywords = ["keywords"]
+marks = ["inst", "at"]
+signatures = { inst = "m", at = "" }
+
+[bibliography]
+style = "springer-mathphys"
+latex = "spmpsci"
+natbib = "numbers"

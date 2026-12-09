@@ -1,0 +1,35 @@
+# The Journal of High Energy Physics: `article` with the package `jheppub`. Authors and
+# institutions are paired by marks, `\emailAdd` gives the addresses, and the abstract
+# and the keywords are commands before `\maketitle`.
+name = "Journal of High Energy Physics"
+base = "A4 article"
+
+[latex]
+classes = ["article"]
+package = "jheppub"
+one_column = ["onecolumn"]
+two_columns = ["twocolumn"]
+# The package loads hyperref itself, with its own options.
+not_loaded = ["hyperref"]
+
+[title_block]
+form = "listed"
+author = '''
+\author#2{#1}
+#3'''
+mark = '[#1]'
+email = '\emailAdd{#1}'
+affiliation = '\affiliation#2{#1}'
+abstract = '\abstract{#1}'
+keywords = '\keywords{#1}'
+abstract_first = true
+
+[reading]
+affiliation = ["affiliation"]
+email = ["emailAdd"]
+keywords = ["keywords"]
+marks = []
+signatures = { emailAdd = "m" }
+
+[bibliography]
+latex = "JHEP"

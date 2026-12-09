@@ -1,0 +1,46 @@
+# Springer's Lecture Notes in Computer Science, with `llncs`: the authors marked with
+# `\inst`, the institutions in one `\institute`, the keywords inside the abstract.
+name = "Springer LNCS"
+base = "Springer LNCS"
+
+[latex]
+classes = ["llncs"]
+# The class has its own `proof`, which amsthm's would clash with, and the usual theorems.
+not_loaded = ["amsthm"]
+defines = [
+    "theorem", "lemma", "corollary", "proposition", "definition", "example", "exercise", "note", "problem",
+    "property", "question", "remark", "solution", "claim", "case", "conjecture",
+]
+
+[title_block]
+form = "listed"
+author = '#1#2#3'
+mark = '\inst{#1}'
+email = '\thanks{\email{#1}}'
+authors = '\author{#1}'
+author_separator = ' \and '
+affiliation = '#1'
+affiliations = '\institute{#1}'
+affiliation_separator = ' \and '
+abstract = '''
+\begin{abstract}
+#1
+#2
+\end{abstract}'''
+keywords = '\keywords{#1}'
+keyword_separator = ' \and '
+keywords_in_abstract = true
+# The class prints no date.
+date = ''
+
+[reading]
+affiliation = ["institute"]
+email = ["email"]
+keywords = ["keywords"]
+marks = ["inst", "orcidID"]
+signatures = { inst = "m", orcidID = "m" }
+
+[bibliography]
+style = "springer-lecture-notes-in-computer-science"
+latex = "splncs04"
+natbib = "numbers"

@@ -29,10 +29,13 @@
 //! # Ok::<(), decker_layout::LayoutError>(())
 //! ```
 //!
-//! *Being built (stage 3 of the rebuild): journals as records with their title block and
-//! bibliography style come with the exports, in stage 7.*
+//! A journal is a record ([`Journal`], one file under `journals/`): its LaTeX class, the
+//! base layout of its page, how its title block is written and read, its bibliography
+//! style. [`journal()`] finds the record of a class; the LaTeX importer and export both
+//! read it.
 
 mod bases;
+mod journal;
 mod length;
 mod model;
 mod numbering;
@@ -41,6 +44,10 @@ mod store;
 mod words;
 
 pub use bases::{base, bases, newest_base};
+pub use journal::{
+    default_journal, fill, journal, journal_of_package, journals, AuthorsForm, Bibliography, Journal, JournalClass,
+    Reading, TitleBlock,
+};
 pub use length::{Length, LengthError};
 pub use model::{
     Captions, Citations, Headings, Heads, LatexClass, Layout, Lists, Margins, Notes, Numbering, Output, Page, Running,

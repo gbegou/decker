@@ -1,0 +1,35 @@
+# The ACM, with `acmart`: each author followed by their e-mail address and their
+# institutions (an `\institution` inside `\affiliation`), the abstract and the keywords
+# before `\maketitle`. The class brings its own fonts, natbib and hyperref.
+name = "ACM"
+base = "ACM"
+
+[latex]
+classes = ["acmart"]
+one_column = ["manuscript", "acmsmall", "acmlarge", "acmtog"]
+two_columns = ["sigconf", "sigplan", "sigchi"]
+# The class loads natbib and hyperref with its own options, and its fonts clash with
+# amssymb's symbols.
+not_loaded = ["natbib", "hyperref", "amssymb"]
+
+[title_block]
+form = "each"
+author = '''
+\author{#1}
+#3'''
+email = '\email{#1}'
+# The class asks for a country, which decker does not know apart: it is left empty.
+affiliation = '\affiliation{\institution{#1}\country{}}'
+keywords = '\keywords{#1}'
+abstract_first = true
+date = ''
+
+[reading]
+affiliation = ["affiliation"]
+email = ["email"]
+keywords = ["keywords"]
+marks = []
+
+[bibliography]
+style = "association-for-computing-machinery"
+latex = "ACM-Reference-Format"

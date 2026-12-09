@@ -1,0 +1,19 @@
+# Astronomy & Astrophysics, as `aa` sets it: A4, a text 184 mm wide in two columns. The
+# page is approximate; the LaTeX export uses the class itself.
+base = "A&A"
+
+[page]
+margins = { top = "56pt", bottom = "84pt", left = "13mm", right = "13mm" }
+columns = 2
+gutter = "4mm"
+
+[text]
+size = "10pt"
+leading = 0.526
+indent = "10pt"
+
+[headings]
+sizes = ["10pt", "10pt", "10pt"]
+
+[output]
+latex_class = { name = "aa" }

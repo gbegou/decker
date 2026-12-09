@@ -1,0 +1,34 @@
+# Physical Review and the other journals of the American Physical Society, with REVTeX.
+# Each author is followed by their e-mail address and their institutions; the abstract
+# and the keywords come before `\maketitle`.
+name = "Physical Review (APS)"
+base = "APS (REVTeX)"
+
+[latex]
+classes = ["revtex4-2", "revtex4-1", "revtex4"]
+one_column = ["preprint", "onecolumn"]
+two_columns = ["reprint", "twocolumn"]
+# REVTeX loads natbib itself, with its own options.
+not_loaded = ["natbib"]
+
+[title_block]
+form = "each"
+author = '''
+\author{#1}
+#3'''
+email = '\email{#1}'
+affiliation = '\affiliation{#1}'
+keywords = '\keywords{#1}'
+abstract_first = true
+
+[reading]
+affiliation = ["affiliation", "altaffiliation"]
+email = ["email"]
+keywords = ["keywords"]
+marks = []
+signatures = { altaffiliation = "om" }
+
+[bibliography]
+style = "american-physics-society"
+# REVTeX chooses its own (`apsrev4-2`).
+latex = ""

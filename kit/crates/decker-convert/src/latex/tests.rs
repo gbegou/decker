@@ -9,7 +9,7 @@ use decker_doc::Document;
 use super::{export, write, Written};
 
 /// A document that has a bit of everything.
-const PAPER: &str = r#"+++
+pub(super) const PAPER: &str = r#"+++
 title = "Waves in a *shallow* tank"
 language = "en"
 affiliations = ["University of Brest", "Ifremer"]
@@ -87,12 +87,13 @@ $$ integral_0^oo e^(-x) dif x = 1 $$ {#eq:one}
 "#;
 
 /// The works `PAPER` cites.
-const REFERENCES: &str = "@article{stokes1847, author={Stokes, G. G.}, title={On the theory of oscillatory waves}, \
+pub(super) const REFERENCES: &str =
+    "@article{stokes1847, author={Stokes, G. G.}, title={On the theory of oscillatory waves}, \
      journal={Trans. Camb. Phil. Soc.}, year={1847}}\n\
      @book{airy1845, author={Airy, G. B.}, title={Tides and waves}, publisher={Fellowes}, year={1845}}\n";
 
 /// A picture of one white point, as a PNG file.
-const PICTURE: [u8; 67] = [
+pub(super) const PICTURE: [u8; 67] = [
     0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00,
     0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x00, 0x00, 0x00, 0x00, 0x3a, 0x7e, 0x9b, 0x55, 0x00, 0x00, 0x00, 0x0a, 0x49,
     0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xfa, 0x0f, 0x00, 0x01, 0x05, 0x01, 0x02, 0xcf, 0xa0, 0x2e, 0xcd, 0x00, 0x00,
@@ -100,7 +101,7 @@ const PICTURE: [u8; 67] = [
 ];
 
 /// Reads a document from its file format.
-fn read(text: &str) -> Document {
+pub(super) fn read(text: &str) -> Document {
     decker_doc::format::read(text, &BTreeSet::new()).expect("a document")
 }
 
@@ -234,7 +235,7 @@ fn notations_are_the_commands_of_their_file() {
 }
 
 /// Runs a program of LaTeX in a folder, and says whether it ended well.
-fn run(program: &str, argument: &str, folder: &Path) -> bool {
+pub(super) fn run(program: &str, argument: &str, folder: &Path) -> bool {
     let output = Command::new(program).args(["-interaction=nonstopmode", argument]).current_dir(folder).output();
     output.is_ok_and(|output| output.status.success())
 }

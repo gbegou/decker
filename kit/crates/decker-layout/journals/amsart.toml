@@ -1,0 +1,28 @@
+# The American Mathematical Society, with `amsart` and `amsproc`: each author followed by
+# their `\email` and their `\address`es, the abstract and the keywords before
+# `\maketitle`.
+name = "American Mathematical Society"
+base = "AMS article"
+
+[latex]
+classes = ["amsart", "amsproc"]
+
+[title_block]
+form = "each"
+author = '''
+\author{#1}
+#3'''
+email = '\email{#1}'
+affiliation = '\address{#1}'
+keywords = '\keywords{#1}'
+abstract_first = true
+
+[reading]
+affiliation = ["address"]
+email = ["email"]
+keywords = ["keywords"]
+marks = []
+
+[bibliography]
+latex = "amsplain"
+natbib = "numbers"

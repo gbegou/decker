@@ -285,6 +285,10 @@ fn reader() -> Reader {
         // and would only leave the command without arguments.
         let _ = reader.signatures.add_command(name, letters);
     }
+    // The commands of the journals' title blocks (`\ead`), as their records give them.
+    for (name, letters) in front::journal_signatures() {
+        let _ = reader.signatures.add_command(name, letters);
+    }
     reader
 }
 

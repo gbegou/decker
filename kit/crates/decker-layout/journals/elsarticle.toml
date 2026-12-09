@@ -1,0 +1,42 @@
+# Elsevier's journals, with `elsarticle`. The whole title block is the environment
+# `frontmatter`: authors with the numbers of their institutions, `\ead` for an e-mail
+# address, the keywords in the environment `keyword`, separated by `\sep`.
+name = "Elsevier"
+base = "Elsevier article"
+
+[latex]
+classes = ["elsarticle"]
+one_column = ["preprint", "1p", "3p", "onecolumn"]
+two_columns = ["5p", "twocolumn"]
+# The class loads natbib itself.
+not_loaded = ["natbib"]
+
+[title_block]
+form = "listed"
+begin = '\begin{frontmatter}'
+end = '\end{frontmatter}'
+author = '''
+\author#2{#1}
+#3'''
+mark = '[#1]'
+email = '\ead{#1}'
+affiliation = '\affiliation#2{#1}'
+keywords = '''
+\begin{keyword}
+#1
+\end{keyword}'''
+keyword_separator = ' \sep '
+abstract_first = true
+# `\end{frontmatter}` prints the title block.
+maketitle = ''
+
+[reading]
+affiliation = ["affiliation", "address"]
+email = ["ead"]
+keywords = []
+marks = ["corref", "fnref", "ead"]
+signatures = { ead = "om", corref = "m", fnref = "m", cortext = "om", fntext = "om" }
+
+[bibliography]
+style = "elsevier-with-titles"
+latex = "elsarticle-num"

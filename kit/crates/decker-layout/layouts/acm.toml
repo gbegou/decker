@@ -1,0 +1,23 @@
+# The conferences of the ACM, as `acmart` sets them with its option `sigconf`: US Letter,
+# two columns of 9 pt Libertine. The page is approximate; the LaTeX export uses the
+# class itself.
+base = "ACM"
+
+[page]
+width = "8.5in"
+height = "11in"
+margins = { top = "53pt", bottom = "65pt", left = "54pt", right = "54pt" }
+columns = 2
+gutter = "24pt"
+
+[text]
+font = "Libertinus Serif"
+size = "9pt"
+leading = 0.55
+indent = "9pt"
+
+[headings]
+sizes = ["9pt", "9pt", "9pt"]
+
+[output]
+latex_class = { name = "acmart", options = ["sigconf"] }

@@ -1,0 +1,17 @@
+# Springer's journals, as `svjour3` sets them: A4, a text 119 mm wide. The page is
+# approximate; the LaTeX export uses the class itself.
+base = "Springer journal"
+
+[page]
+margins = { top = "46mm", bottom = "56mm", left = "45.5mm", right = "45.5mm" }
+
+[text]
+size = "10pt"
+leading = 0.526
+indent = "10pt"
+
+[headings]
+sizes = ["10pt", "10pt", "10pt"]
+
+[output]
+latex_class = { name = "svjour3" }

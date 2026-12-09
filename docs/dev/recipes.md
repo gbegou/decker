@@ -201,7 +201,7 @@ the base, and the round-trip test covers every field through `Layout`.
 The LaTeX and Word exports read the same `ResolvedLayout` (stage 7); this recipe will
 then list them.
 
-## Add a base layout (a journal, for now)
+## Add a base layout
 
 1. `kit/crates/decker-layout/layouts/my-journal.toml`: `base = "My Journal"`,
    `base_version = 1`, then only what differs from "A4 article". Write lengths as round
@@ -210,8 +210,8 @@ then list them.
 3. Run the tests: one checks that every base file is read and written back the same.
 
 A base that is published is never changed: to improve one, add a file with the same
-name and the next `base_version`. Journals as full records (LaTeX class, Word template,
-rules of submission) come with stage 7.
+name and the next `base_version`. A journal's class, title block and bibliography style
+are its record, not its base: see [Add a journal](journals.md).
 
 ## Add a word a layout prints, or a language
 
@@ -235,7 +235,6 @@ The words ("Figure", "Contents", "References") are in
 
 | Recipe | Written in stage |
 |---|---|
-| Add a journal as a full record | 7 |
 | Add a LaTeX command or environment the importer understands | 7 |
 | Add an export format | 7 |
 | Add a kind of slide element | 8 |
