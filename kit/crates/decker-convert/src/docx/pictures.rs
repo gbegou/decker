@@ -33,13 +33,13 @@ pub(super) struct Media {
 
 /// What the header of a picture says of it.
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct Size {
+pub(crate) struct Size {
     /// Its width in pixels.
-    width: u32,
+    pub(crate) width: u32,
     /// Its height in pixels.
-    height: u32,
+    pub(crate) height: u32,
     /// Its resolution in pixels per inch, when it says it.
-    dpi: Option<f64>,
+    pub(crate) dpi: Option<f64>,
 }
 
 impl Writer<'_> {
@@ -127,7 +127,7 @@ impl Writer<'_> {
 }
 
 /// The size of a PNG, JPEG or GIF picture, from its header.
-fn size(bytes: &[u8]) -> Option<Size> {
+pub(crate) fn size(bytes: &[u8]) -> Option<Size> {
     if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         png_size(bytes)
     } else if bytes.starts_with(&[0xff, 0xd8]) {

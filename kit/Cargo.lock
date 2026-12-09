@@ -1020,9 +1020,11 @@ dependencies = [
  "decker-text",
  "decker-typeset",
  "roxmltree 0.21.2",
+ "serde_json",
  "tempfile",
  "thiserror 2.0.21",
  "typst-syntax",
+ "unicode-normalization",
  "yaml-rust",
  "zip",
 ]

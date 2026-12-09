@@ -14,6 +14,7 @@
 //! | [`from_pandoc`] | reads a pandoc Markdown file as a decker document |
 //! | [`from_typst`] | reads a Typst document written by hand as a decker document |
 //! | [`docx`] | writes a document as a Word file, with tracked changes and comments |
+//! | [`from_docx`] | reads a Word file as a decker document, with its tracked changes and comments |
 //! | [`math`] | writes a formula as LaTeX or as Word's math, and reads LaTeX math |
 //!
 //! *The other formats are being written: stage 7 of the rebuild (see
@@ -21,6 +22,7 @@
 
 pub mod docx;
 mod files;
+pub mod from_docx;
 pub mod from_latex;
 pub mod from_pandoc;
 pub mod from_typst;
@@ -62,7 +64,10 @@ pub enum ConvertError {
     /// A file of the document would be written outside the folder of the export.
     #[error("{0}: this path leads out of the folder")]
     Outside(String),
-    /// A zip archive (a Word file is one) could not be made.
-    #[error("the archive could not be made: {0}")]
+    /// A zip archive (a Word file is one) could not be made or read.
+    #[error("the archive could not be made or read: {0}")]
     Zip(#[from] zip::result::ZipError),
+    /// The file read is not a Word document.
+    #[error("the file is not a Word document: {0}")]
+    NotWord(String),
 }

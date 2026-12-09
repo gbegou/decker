@@ -107,7 +107,7 @@ pub fn read(source: &str, file: &str) -> Imported {
         document.insert(usize::MAX, attrs, kind);
     }
     let files = crate::files::companions(&document);
-    Imported { document, files, diagnostics: importer.diagnostics }
+    Imported { document, files, made: Vec::new(), diagnostics: importer.diagnostics }
 }
 
 /// Reads the Typst file `from` and writes the decker document in the folder `to`:

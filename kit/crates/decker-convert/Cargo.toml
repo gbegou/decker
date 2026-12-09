@@ -25,11 +25,15 @@ thiserror = "2"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 # Reads the YAML header of a pandoc Markdown file: small, written in Rust alone.
 yaml-rust = "0.4"
+# Reads XML into a tree, for the parts of a Word file the importer reads.
+roxmltree = "0.21"
+# Reads JSON, for the works a reference manager stores in the citations of a Word file.
+serde_json = "1"
+# Unicode normal forms: Word's mathematical letters (𝑥) as plain ones, accents off keys.
+unicode-normalization = "0.1"
 
 [dev-dependencies]
 tempfile = "3"
-# Reads XML, to check in tests that the parts of a Word file are well formed.
-roxmltree = "0.21"
 
 [lints]
 workspace = true

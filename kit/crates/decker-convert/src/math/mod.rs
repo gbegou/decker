@@ -11,8 +11,10 @@
 //! | [`latex`] | a formula to LaTeX math, for the LaTeX and pandoc exports |
 //! | [`omml`] | a formula to Office Math Markup, for the Word export |
 //! | [`from_latex`] | LaTeX math to a formula, for the LaTeX importer |
+//! | [`from_omml`] | Word's math to a formula, for the Word importer |
 
 pub mod from_latex;
+pub mod from_omml;
 pub mod latex;
 pub mod omml;
 mod symbols;

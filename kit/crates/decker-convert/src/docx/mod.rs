@@ -88,7 +88,7 @@ mod markup;
 mod numbering;
 pub(crate) mod numbers;
 mod package;
-mod pictures;
+pub(crate) mod pictures;
 mod references;
 mod sections;
 mod styles;
