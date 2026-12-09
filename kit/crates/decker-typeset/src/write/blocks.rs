@@ -1,8 +1,8 @@
 //! One function per kind of block.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use decker_doc::{Block, BlockKind, Code, Document, Equation, Figure, Heading, Listing, Part, Theorem};
+use decker_doc::{Block, BlockId, BlockKind, Code, Document, Equation, Figure, Heading, Listing, Part, Theorem};
 
 use super::inline::with_change;
 use super::{math, Writer};
@@ -13,10 +13,11 @@ use crate::source::{Call, Content, Piece, Value};
 pub(crate) const BLOCK_LABEL: &str = "decker-b-";
 
 /// The labels a cross-reference can name: those of blocks that have a number. Typst
-/// refuses a reference to anything else.
-pub(super) fn referable_labels(document: &Document) -> BTreeSet<String> {
+/// refuses a reference to anything else, and to a block set aside because it could
+/// not be typeset (`failed`): its label is not on the page either.
+pub(super) fn referable_labels(document: &Document, failed: &BTreeMap<BlockId, String>) -> BTreeSet<String> {
     let mut labels = BTreeSet::new();
-    for block in document.blocks() {
+    for block in document.blocks().iter().filter(|block| !failed.contains_key(&block.id)) {
         if let (Some(label), true) = (&block.attrs.label, has_number(&block.kind)) {
             labels.insert(label.clone());
         }

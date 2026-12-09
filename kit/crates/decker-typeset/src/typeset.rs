@@ -81,7 +81,15 @@ pub fn typeset(
             continue;
         }
         let before = options.failed.len();
-        for error in &errors.0 {
+        // A block that refers to a block Typst refused fails too, only because the
+        // label is not on the page: it is set aside only when nothing else is wrong.
+        // Once the refused block is set aside, its references are written as missing.
+        let located = |error: &&crate::engine::Diagnostic| {
+            error.source.as_ref().and_then(|range| block_at(&written, range.start)).is_some()
+        };
+        let causes = errors.0.iter().filter(|error| !is_missing_label(&error.message)).filter(located).count();
+        let set_aside = errors.0.iter().filter(|error| causes == 0 || !is_missing_label(&error.message));
+        for error in set_aside {
             if let Some(block) = error.source.as_ref().and_then(|range| block_at(&written, range.start)) {
                 // `entry(…).or_insert_with(…)` keeps the first thing said of a block.
                 options.failed.entry(block).or_insert_with(|| error.message.clone());
@@ -92,6 +100,12 @@ pub fn typeset(
             return Err(errors);
         }
     }
+}
+
+/// Whether Typst says a label is not in the document: a reference to a block that
+/// could not be typeset says so.
+fn is_missing_label(message: &str) -> bool {
+    message.starts_with("label `") && message.contains("does not exist in the document")
 }
 
 /// The block whose source holds a place of the source: the innermost one, when a block
@@ -127,6 +141,22 @@ mod tests {
         assert_eq!(typeset.failed.keys().copied().collect::<Vec<_>>(), [no_file, raw]);
         assert!(typeset.failed[&no_file].contains("file not found"), "{}", typeset.failed[&no_file]);
         assert!(typeset.written.source.contains("decker.broken-block(\"unknown variable: no-such-function\")"));
+    }
+
+    #[test]
+    fn a_reference_to_a_block_set_aside_does_not_set_its_paragraph_aside() {
+        let mut document = Document::new();
+        let figure = Figure {
+            pictures: vec![Picture { source: "missing.png".into(), ..Picture::default() }],
+            ..Figure::default()
+        };
+        let attrs = decker_doc::BlockAttrs { label: Some("fig:a".into()), ..decker_doc::BlockAttrs::default() };
+        let no_file = document.insert(usize::MAX, attrs, BlockKind::Figure(figure));
+        let reference = decker_text::Reference { label: "fig:a".into(), form: decker_text::ReferenceForm::Full };
+        let text = Text::from_inlines(vec![Inline::new(decker_text::InlineKind::Reference(reference))]);
+        document.push(BlockKind::Paragraph(Paragraph { text }));
+        let typeset = typeset(&Engine::new(), &document, &Files::none(), &Options::default()).unwrap();
+        assert_eq!(typeset.failed.keys().copied().collect::<Vec<_>>(), [no_file]);
     }
 
     #[test]

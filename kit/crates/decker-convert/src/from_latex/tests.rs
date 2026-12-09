@@ -217,6 +217,17 @@ fn pictures_are_looked_for_in_the_folders_of_graphicspath() {
 }
 
 #[test]
+fn a_picture_named_with_other_capitals_is_found() {
+    let folder = std::env::temp_dir().join(format!("decker-capitals-{}", std::process::id()));
+    std::fs::create_dir_all(folder.join("Plots")).expect("folder");
+    std::fs::write(folder.join("Plots/Fig1.PDF"), b"%PDF").expect("file");
+    assert_eq!(super::picture_file(&folder, "Plots/fig1.pdf").as_deref(), Some("Plots/Fig1.PDF"));
+    assert_eq!(super::picture_file(&folder, "./Plots/fig1").as_deref(), Some("Plots/Fig1.PDF"));
+    assert_eq!(super::picture_file(&folder, "fig2"), None);
+    std::fs::remove_dir_all(&folder).expect("removed");
+}
+
+#[test]
 fn a_list_of_works_inside_a_group_is_read() {
     let source =
         "\\documentclass{article}\n\\begin{document}\nSee \\cite{stokes}.\n{\\small\n\\begin{thebibliography}{9}\n\

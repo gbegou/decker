@@ -361,13 +361,35 @@ fn bib_files_exist(folder: &Path, source: &str) -> bool {
 }
 
 /// The file a picture is in: LaTeX lets the source name it without its extension, and
-/// with `./` before it.
+/// with `./` before it. Many papers are written on systems where `fig1.pdf` and
+/// `Fig1.pdf` are the same file: when no file has the very name, one whose name differs
+/// only by its capitals is taken.
 fn picture_file(folder: &Path, name: &str) -> Option<String> {
     let name = name.trim_start_matches("./");
-    let candidates = std::iter::once(name.to_string())
-        .chain(["pdf", "png", "jpg", "jpeg", "eps", "svg"].map(|extension| format!("{name}.{extension}")));
+    let candidates: Vec<String> = std::iter::once(name.to_string())
+        .chain(["pdf", "png", "jpg", "jpeg", "eps", "svg"].map(|extension| format!("{name}.{extension}")))
+        .collect();
     // `find` gives the first candidate that is a file of the folder.
-    candidates.into_iter().find(|candidate| folder.join(candidate).is_file())
+    let exact = candidates.iter().find(|candidate| folder.join(candidate).is_file());
+    exact.cloned().or_else(|| candidates.iter().find_map(|candidate| other_capitals(folder, candidate)))
+}
+
+/// The file of `folder` whose path is `name` but for its capitals, if there is one.
+fn other_capitals(folder: &Path, name: &str) -> Option<String> {
+    let (inner, file) = match name.rsplit_once('/') {
+        Some((inner, file)) => (folder.join(inner), file),
+        None => (folder.to_path_buf(), name),
+    };
+    let entries = std::fs::read_dir(&inner).ok()?;
+    // `flatten` skips the entries that could not be read.
+    let found = entries
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .find(|entry| entry.eq_ignore_ascii_case(file) && inner.join(entry).is_file())?;
+    Some(match name.rsplit_once('/') {
+        Some((before, _)) => format!("{before}/{found}"),
+        None => found,
+    })
 }
 
 #[cfg(test)]

@@ -184,7 +184,7 @@ fn starts_main_matter(block: &Block) -> bool {
 /// ```
 pub fn write(document: &Document, options: &Options) -> Written {
     let layout = resolve(&document.layout, &document.meta.language);
-    let labels = blocks::referable_labels(document);
+    let labels = blocks::referable_labels(document, &options.failed);
     let (labelled, texts, blocks) = (BTreeSet::new(), Vec::new(), Vec::new());
     // Without a numbered section there is no main matter to tell the front matter from.
     let front = layout.numbering.roman_front_matter && document.blocks().iter().any(starts_main_matter);
