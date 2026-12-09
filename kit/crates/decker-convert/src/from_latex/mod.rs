@@ -70,6 +70,9 @@ struct Importer<'a> {
     appendix: bool,
     /// The pictures met.
     pictures: Vec<String>,
+    /// The folders `\graphicspath` names, where pictures are looked for too
+    /// (`images/`).
+    picture_folders: Vec<String>,
     /// The works the source lists itself: the key of each, and its text.
     works: Vec<(String, String)>,
     /// The works of a `.bbl` file made by biblatex: the key of each, and its entry
@@ -139,6 +142,7 @@ fn read_with(source: &str, file: &str, beside: &Beside) -> Imported {
         theorems: blocks::usual_theorems(),
         appendix: false,
         pictures: Vec::new(),
+        picture_folders: floats::picture_folders(&tree.preamble),
         works: Vec::new(),
         entries: Vec::new(),
         aliases: BTreeMap::new(),
@@ -284,7 +288,7 @@ fn name_into(nodes: &[Node], out: &mut String) {
 
 /// The commands the importer knows the arguments of, besides those `decker-tex`
 /// knows: without this, their arguments would be read as words of the text.
-const SIGNATURES: [(&str, &str); 35] = [
+const SIGNATURES: [(&str, &str); 36] = [
     ("texorpdfstring", "mm"),
     ("rotatebox", "omm"),
     ("raisebox", "moom"),
@@ -320,6 +324,7 @@ const SIGNATURES: [(&str, &str); 35] = [
     ("code", "m"),
     ("adjustbox", "mm"),
     ("diagbox", "omm"),
+    ("graphicspath", "m"),
 ];
 
 /// The reader of `decker-tex`, with the signatures of [`SIGNATURES`].

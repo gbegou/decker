@@ -207,6 +207,16 @@ fn commands_of_formulas_journals_and_links_in_the_text_are_understood() {
 }
 
 #[test]
+fn pictures_are_looked_for_in_the_folders_of_graphicspath() {
+    let source = "\\documentclass{article}\n\\graphicspath{{./images/}{plots}}\n\\begin{document}\n\
+                  \\begin{figure}\\includegraphics{wave}\\caption{Wave.}\\end{figure}\n\\end{document}\n";
+    let picture = |name: &str| (name == "plots/wave").then(|| "plots/wave.pdf".to_string());
+    let beside = super::Beside { picture: &picture, file: &|_| None, bbl: None };
+    let imported = super::read_with(source, "main.tex", &beside);
+    assert_eq!(imported.files, ["plots/wave.pdf"]);
+}
+
+#[test]
 fn a_list_of_works_inside_a_group_is_read() {
     let source =
         "\\documentclass{article}\n\\begin{document}\nSee \\cite{stokes}.\n{\\small\n\\begin{thebibliography}{9}\n\

@@ -74,7 +74,7 @@ impl Importer<'_> {
     /// as a share of the text's when the options give one.
     fn picture(&mut self, command: &Command) -> (Picture, Option<f64>) {
         let named = trimmed(command.mandatory(0).unwrap_or_default());
-        let source = (self.beside.picture)(&named).unwrap_or_else(|| named.trim_start_matches("./").to_string());
+        let source = self.find_picture(&named).unwrap_or_else(|| named.trim_start_matches("./").to_string());
         let source = self.readable_picture(source, command);
         // The options with their commands (`\linewidth`) written out: the text alone
         // would lose the unit.
@@ -94,6 +94,15 @@ impl Importer<'_> {
             }
         });
         (Picture { source, ..Picture::default() }, width.filter(|share| *share > 0.0 && *share < 1.0))
+    }
+
+    /// The file of a picture the source names: beside the source, or in one of the
+    /// folders of `\graphicspath`. `None` when it is in none of them.
+    fn find_picture(&self, named: &str) -> Option<String> {
+        let beside = (self.beside.picture)(named);
+        beside.or_else(|| {
+            self.picture_folders.iter().find_map(|folder| (self.beside.picture)(&format!("{folder}{named}")))
+        })
     }
 
     /// The picture a figure shows, from the file the source names, which is noted to be
@@ -231,6 +240,23 @@ impl Importer<'_> {
         let source = source.trim_matches('\n').to_string();
         self.add(BlockKind::Code(Code { source, language: language.to_string(), caption: Text::new() }), inside);
     }
+}
+
+/// The folders `\graphicspath{{images/}{plots/}}` names in the preamble, each ending
+/// with `/` and without a `./` before it.
+pub(super) fn picture_folders(preamble: &[Node]) -> Vec<String> {
+    let mut folders = Vec::new();
+    for found in find_all(preamble, &|node| node.is_command("graphicspath")) {
+        let argument = found.as_command().and_then(|command| command.mandatory(0)).unwrap_or_default();
+        for folder in argument.iter().filter(|node| matches!(node.kind, NodeKind::Group(_))) {
+            let name = trimmed(std::slice::from_ref(folder));
+            let name = name.trim_start_matches("./").trim_end_matches('/');
+            if !name.is_empty() {
+                folders.push(format!("{name}/"));
+            }
+        }
+    }
+    folders
 }
 
 /// The environments that only place or size what a figure holds.
