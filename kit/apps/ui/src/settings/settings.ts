@@ -50,6 +50,7 @@ export function forget(storage: Storage, path: string): void {
 export function nameOf(path: string): string {
   const parts = path.split(/[\\/]/).filter(Boolean);
   const last = parts.pop() ?? "";
-  // A path may name the file inside the folder; the folder is the document.
-  return last.endsWith(".md") ? (parts.pop() ?? last) : last;
+  // A path may name the file inside the folder (`document.md`, `presentation.toml`);
+  // the folder is the document or the presentation.
+  return last.endsWith(".md") || last.endsWith(".toml") ? (parts.pop() ?? last) : last;
 }

@@ -1,0 +1,429 @@
+// An open presentation, as a window sees it: the twin of `OpenDocument` for slides.
+//
+// The presentation lives on the Rust side, in a session. This class is the window's
+// end of it: it sends selections and editing commands, and keeps what the session
+// answers for the components to draw:
+//
+// - the order of the slides and their pages, kept by slide (`SlideDelta`);
+// - the slide shown, what is selected and the frames of its elements (`SlideShown`);
+// - the presentation itself, whole (`SlidesModel`), asked again each time the revision
+//   moves, for the panels and the sorter;
+// - remarks, whether it is saved, what undo and redo would do.
+//
+// The fields marked `$state` are Svelte "runes": a component that reads one is drawn
+// again when it changes. That is why this file is called `.svelte.ts`.
+
+import type { Backend } from "../backend/backend";
+import { CallFailed } from "../backend/backend";
+import { textOf } from "../document/plain";
+import { nameOf } from "../settings/settings";
+import type { Call } from "../wire/Call";
+import type { Clipboard } from "../wire/Clipboard";
+import type { Diagnostic } from "../wire/Diagnostic";
+import type { Element } from "../wire/Element";
+import type { ElementFrame } from "../wire/ElementFrame";
+import type { ElementId } from "../wire/ElementId";
+import type { Event } from "../wire/Event";
+import type { Outside } from "../wire/Outside";
+import type { PageView } from "../wire/PageView";
+import type { Presentation } from "../wire/Presentation";
+import type { Push } from "../wire/Push";
+import type { SessionId } from "../wire/SessionId";
+import type { Size } from "../wire/Size";
+import type { SlideCommand } from "../wire/SlideCommand";
+import type { SlideDelta } from "../wire/SlideDelta";
+import type { SlideId } from "../wire/SlideId";
+import type { SlidePages } from "../wire/SlidePages";
+import type { SlideSelection } from "../wire/SlideSelection";
+import type { SlideShown } from "../wire/SlideShown";
+import { findElement } from "./model";
+import { mergeSlidePages } from "./pages";
+import { onSlide } from "./selection";
+import type { SlideSource } from "./source";
+
+/**
+ * What decker last copied: the copy as the session gave it, and the same as plain
+ * text. The clipboard of the system only holds the text: when it still holds this
+ * text, a paste takes the copy (with its elements and styles), not the text.
+ */
+let copied: { clipboard: Clipboard; plain: string } | null = null;
+
+/** The size of a slide when nothing says otherwise: 16:9, as a new presentation has. */
+const USUAL_SIZE: Size = { width: 960, height: 540 };
+
+export class OpenPresentation implements SlideSource {
+  /** The slides, in order. */
+  slides = $state.raw<SlideId[]>([]);
+  /** The page of each slide, once it has arrived. */
+  pages = $state.raw<Map<SlideId, PageView>>(new Map());
+  /** What is selected and the frames of the slide shown, as the session last said. */
+  shown = $state.raw<SlideShown | null>(null);
+  /** The presentation, whole, as it was at the revision `modelRevision`. */
+  model = $state.raw<Presentation | null>(null);
+  /** The revision the model is of. */
+  modelRevision = $state(-1);
+  /** What there is to say about the presentation, the most serious first. */
+  diagnostics = $state.raw<Diagnostic[]>([]);
+  /** Whether it has changes that are not saved. */
+  modified = $state(false);
+  /** The names of what undo and redo would do, `null` when there is nothing. */
+  undoName = $state<string | null>(null);
+  redoName = $state<string | null>(null);
+  /** The number of the state of the presentation: it grows with every change. */
+  revision = $state(0);
+  /** Why the last thing asked was refused, until the next thing asked. */
+  refused = $state<string | null>(null);
+  /** Whether unsaved work of an earlier run waits for the person to decide. */
+  recovery = $state(false);
+  /** What happened to the file outside decker, until the person has seen it. */
+  outside = $state<Outside>("Nothing");
+
+  /** The name of the person: it signs what is signed. */
+  author = "";
+
+  /** Sends what a field holds back, when one does: see `holdsUnsent`. */
+  private unsent: (() => void) | null = null;
+  /** Stops listening to the pushes. */
+  private stop: () => void = () => {};
+  /** Whether the model is being asked for now. */
+  private pulling = false;
+  /**
+   * How many selections were asked for and not yet answered. While one is on its way,
+   * what the session says of an earlier one is out of date: a text left with Escape
+   * must not open again because the answer to typing in it comes after.
+   */
+  private selecting = 0;
+
+  private constructor(
+    private backend: Backend,
+    /** The number of the session. */
+    readonly session: SessionId,
+    /** Where the presentation is. */
+    readonly path: string,
+  ) {}
+
+  /**
+   * Opens the presentation at a path (its folder, or its `presentation.toml`).
+   * Throws `CallFailed` with the reason when it cannot be opened, or when what is
+   * there is a document and not a presentation.
+   */
+  static async open(backend: Backend, path: string, author: string, notPresentation: string): Promise<OpenPresentation> {
+    // The first pages may be pushed before the answer to "open" is handled: pushes are
+    // kept from now, and those of this session are read once its number is known.
+    const early: Push[] = [];
+    const stopEarly = backend.listen((push) => early.push(push));
+    const reply = await backend.call({ type: "Open", value: { path, author } });
+    stopEarly();
+    if (reply.type !== "Opened") throw new CallFailed(reply.type === "Failed" ? reply.value : "unexpected answer");
+    if (reply.value.kind !== "Presentation") {
+      await backend.call({ type: "Close", value: { session: reply.value.session } });
+      throw new CallFailed(notPresentation);
+    }
+    const open = new OpenPresentation(backend, reply.value.session, path);
+    open.recovery = reply.value.recovery;
+    open.author = author;
+    const hear = (push: Push) => {
+      if (push.session === open.session) open.receive(push.event);
+    };
+    early.forEach(hear);
+    open.stop = backend.listen(hear);
+    void open.pull();
+    return open;
+  }
+
+  /** Makes a new presentation in a folder, with a title and a theme of that name. */
+  static async create(backend: Backend, path: string, title: string, theme: string): Promise<void> {
+    const reply = await backend.call({ type: "CreatePresentation", value: { path, title, theme } });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
+  }
+
+  /**
+   * Reads a PowerPoint file as a new presentation in the folder `path`. Gives what was
+   * not understood; throws `CallFailed` with the reason when it cannot be read.
+   */
+  static async importFrom(backend: Backend, source: string, path: string): Promise<Diagnostic[]> {
+    const reply = await backend.call({ type: "Import", value: { source, path } });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
+    return reply.type === "Imported" ? reply.value : [];
+  }
+
+  /** The name of the presentation: its folder's name. */
+  get name(): string {
+    return nameOf(this.path);
+  }
+
+  /** The slide shown on the canvas; `null` when none is. */
+  get slide(): SlideId | null {
+    return this.shown?.slide ?? null;
+  }
+
+  /** The page of the slide shown. */
+  get page(): PageView | undefined {
+    const slide = this.slide;
+    return slide === null ? undefined : this.pages.get(slide);
+  }
+
+  /** The frames of the elements of the slide shown, back to front. */
+  get frames(): ElementFrame[] {
+    return this.shown?.frames ?? [];
+  }
+
+  /** What is selected. */
+  get selection(): SlideSelection | null {
+    return this.shown?.selection ?? null;
+  }
+
+  /** The size of the slides, in points. */
+  get size(): Size {
+    return this.model?.settings.size ?? USUAL_SIZE;
+  }
+
+  /** An element as the presentation last sent has it. */
+  element(id: ElementId): Element | null {
+    return findElement(this.model, id);
+  }
+
+  /** Signs what is signed from now on with a name. */
+  setAuthor(author: string): void {
+    this.author = author;
+    void this.backend.call({ type: "SetAuthor", value: { session: this.session, author } });
+  }
+
+  /**
+   * Selects something else. Elements of the slide shown, and slides, are chosen at once
+   * (a key pressed right after acts on them); what the session says of it follows, with
+   * the slide it shows.
+   */
+  select(selection: SlideSelection): void {
+    const shown = this.shown;
+    if (shown && selection.type === "Elements" && selection.value.container.type === "Slide") {
+      if (selection.value.container.value === shown.slide) this.shown = { ...shown, selection };
+    } else if (shown && selection.type === "Slides") {
+      this.shown = { ...shown, selection };
+    }
+    this.selecting += 1;
+    this.ask({ type: "SlidesSelect", value: { session: this.session, selection } }, () => {
+      // A selection refused is not answered with a `SlideShown`.
+      this.selecting = Math.max(0, this.selecting - 1);
+    });
+  }
+
+  /** Shows a slide, with nothing on it chosen. */
+  show(slide: SlideId): void {
+    this.select(onSlide(slide));
+  }
+
+  /** Runs an editing command on what is selected. */
+  run(command: SlideCommand): void {
+    this.ask({ type: "SlidesRun", value: { session: this.session, command } });
+  }
+
+  undo(): void {
+    this.flush();
+    this.ask({ type: "SlidesUndo", value: { session: this.session } });
+  }
+
+  redo(): void {
+    this.ask({ type: "SlidesRedo", value: { session: this.session } });
+  }
+
+  save(): void {
+    this.flush();
+    this.ask({ type: "Save", value: { session: this.session } });
+  }
+
+  /** Says how to send what a field holds back; `null` when the field goes away. */
+  holdsUnsent(send: (() => void) | null): void {
+    this.unsent = send;
+  }
+
+  /** Has what was typed and not sent yet sent now. */
+  flush(): void {
+    this.unsent?.();
+  }
+
+  /** Reads the presentation again from its file, dropping what was not saved. */
+  reload(): void {
+    this.outside = "Nothing";
+    this.ask({ type: "Reload", value: { session: this.session } });
+  }
+
+  /** Takes the recovered work as the presentation, or drops it. */
+  recover(take: boolean): void {
+    this.recovery = false;
+    this.ask({ type: "Recover", value: { session: this.session, take } });
+  }
+
+  /** Puts what is selected on the clipboard. Gives whether there was something. */
+  async copy(): Promise<boolean> {
+    this.flush();
+    const reply = await this.backend.call({ type: "SlidesCopy", value: { session: this.session } });
+    if (reply.type !== "SlidesCopied") return false;
+    copied = reply.value;
+    await this.backend.copy(reply.value.plain);
+    return true;
+  }
+
+  /** Copies what is selected, then removes it. */
+  async cut(): Promise<void> {
+    if (await this.copy()) this.run({ type: "Cut" });
+  }
+
+  /**
+   * Pastes. What decker copied comes back as it was (slides, elements, styled text);
+   * text copied in another program is typed where the caret is, or put in a new text
+   * box on the slide.
+   */
+  async paste(): Promise<void> {
+    const text = await this.backend.pasted();
+    if (copied && text === copied.plain) {
+      this.run({ type: "Paste", value: copied.clipboard });
+    } else if (text !== "" && this.selection?.type === "Text") {
+      this.run({ type: "Insert", value: textOf(text.replace(/\s*\n\s*/g, " ")) });
+    } else if (text !== "") {
+      const paragraphs = text.split("\n").map((line) => ({ text: textOf(line), align: "Left" as const, bullet: null, size: null, font: null }));
+      const body = { paragraphs, align: "Top" as const, shrink: false };
+      const kind = { type: "Text" as const, value: { placeholder: null, body, fill: null, stroke: null } };
+      this.run({ type: "InsertElement", value: { what: { type: "Kind", value: kind }, rect: null } });
+    }
+  }
+
+  /**
+   * Makes a picture part of the presentation (it is copied into its folder unless it is
+   * there already) and gives the path an element names it by.
+   */
+  async addPicture(path: string): Promise<string> {
+    const reply = await this.backend.call({ type: "AddPicture", value: { session: this.session, path } });
+    if (reply.type === "Path") return reply.value;
+    throw new CallFailed(reply.type === "Failed" ? reply.value : "no path");
+  }
+
+  /** Writes a PDF: one page a slide, or one a click. Resolves when it is written. */
+  async exportPdf(path: string, pages: SlidePages): Promise<void> {
+    this.flush();
+    const reply = await this.backend.call({ type: "SlidesExportPdf", value: { session: this.session, path, pages } });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
+  }
+
+  /** Writes a PowerPoint file. Gives what could not be written as the presentation has it. */
+  async exportPowerPoint(path: string): Promise<Diagnostic[]> {
+    this.flush();
+    const value = { session: this.session, format: "PowerPoint" as const, path };
+    const reply = await this.backend.call({ type: "Export", value });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
+    return reply.type === "Exported" ? reply.value : [];
+  }
+
+  /** The page of a slide at a click, to present it; `null` when there is no such slide. */
+  async present(slide: SlideId, click: number): Promise<PageView | null> {
+    const reply = await this.backend.call({ type: "SlidesPresent", value: { session: this.session, slide, click } });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
+    return reply.type === "SlidesPage" && reply.value ? reply.value.page : null;
+  }
+
+  /** The presentation as its file, `presentation.toml`, as it would be saved now. */
+  async source(): Promise<string> {
+    const reply = await this.backend.call({ type: "Source", value: { session: this.session } });
+    return reply.type === "Source" ? reply.value : "";
+  }
+
+  /** Makes the presentation the one this text of `presentation.toml` describes. */
+  setSource(text: string): void {
+    this.ask({ type: "SetSource", value: { session: this.session, text } });
+  }
+
+  /**
+   * What to do to show the place of a remark (the slide it is about, and its element),
+   * `null` when it has no place on a slide.
+   */
+  reach(remark: Diagnostic): (() => void) | null {
+    const place = remark.place;
+    if (place.type !== "Slide") return null;
+    const { slide, element } = place.value;
+    const container = { type: "Slide" as const, value: slide };
+    return () => this.select({ type: "Elements", value: { container, elements: element === null ? [] : [element] } });
+  }
+
+  /** Closes the session. Unsaved work is kept by the Rust side in a recovery copy. */
+  async close(): Promise<void> {
+    this.flush();
+    this.stop();
+    await this.backend.call({ type: "Close", value: { session: this.session } });
+  }
+
+  /** Makes a call whose result comes as pushes; a refusal is kept for the window. */
+  private ask(call: Call, failed?: () => void): void {
+    this.refused = null;
+    void this.backend.call(call).then((reply) => {
+      if (reply.type !== "Failed") return;
+      this.refused = reply.value;
+      failed?.();
+    });
+  }
+
+  /**
+   * Asks for the presentation, whole, until the one received is of the latest
+   * revision. One question at a time: changes made while it is asked are covered by
+   * the next.
+   */
+  private async pull(): Promise<void> {
+    if (this.pulling) return;
+    this.pulling = true;
+    try {
+      while (this.modelRevision !== this.revision) {
+        const asked = this.revision;
+        const reply = await this.backend.call({ type: "SlidesModel", value: { session: this.session } });
+        if (reply.type !== "SlidesModel") break;
+        this.model = reply.value;
+        this.modelRevision = asked;
+      }
+    } finally {
+      this.pulling = false;
+    }
+  }
+
+  /** Takes in a delta: the slides, their pages, the selection and the rest. */
+  private takeDelta(delta: SlideDelta): void {
+    // A delta older than what is shown is out of date.
+    if (delta.revision < this.revision) return;
+    this.slides = delta.slides;
+    this.pages = mergeSlidePages(this.pages, delta);
+    // While a selection is on its way, the one shown is kept (with the new frames).
+    const kept = this.shown;
+    const keep = this.selecting > 0 && kept !== null && delta.shown !== null && kept.slide === delta.shown.slide;
+    this.shown = keep && delta.shown ? { ...delta.shown, selection: kept.selection } : delta.shown;
+    this.diagnostics = delta.diagnostics;
+    this.modified = delta.modified;
+    this.undoName = delta.undo;
+    this.redoName = delta.redo;
+    this.revision = delta.revision;
+    void this.pull();
+  }
+
+  /** Takes in what the session says. */
+  private receive(event: Event): void {
+    switch (event.type) {
+      case "SlideDelta":
+        this.takeDelta(event.value);
+        break;
+      case "SlideShown":
+        // Each selection asked for is answered by one `SlideShown`; only the answer to
+        // the last one is shown.
+        this.selecting = Math.max(0, this.selecting - 1);
+        if (this.selecting === 0 && event.value.revision >= this.revision) this.shown = event.value;
+        break;
+      case "Refused":
+        this.refused = event.value;
+        break;
+      case "Saved":
+        this.modified = false;
+        break;
+      case "Outside":
+        this.outside = event.value;
+        break;
+      default:
+        // The events of documents (`Delta`, `Shown`, `Done`) are not sent for slides.
+        break;
+    }
+  }
+}

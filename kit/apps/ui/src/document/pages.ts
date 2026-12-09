@@ -6,6 +6,7 @@
 
 import type { Delta } from "../wire/Delta";
 import type { PageView } from "../wire/PageView";
+import { say } from "../words/words";
 
 /**
  * The list of pages after a delta: the changed pages replace the old ones at their
@@ -19,6 +20,17 @@ export function mergePages(pages: readonly (PageView | undefined)[], delta: Delt
     if (page.index < delta.page_count) merged[page.index] = page;
   }
   return merged;
+}
+
+/**
+ * What the status bar counts of a document: its pages and its words, with the words
+ * that say how many.
+ */
+export function documentCounts(pages: number, words: number): { name: string; text: string }[] {
+  return [
+    { name: "pages", text: pages === 1 ? say("status.page") : say("status.pages", { count: pages }) },
+    { name: "words", text: words === 1 ? say("status.word") : say("status.words", { count: words }) },
+  ];
 }
 
 /** How many CSS pixels a typographic point takes on screen at zoom 1 (96 / 72). */

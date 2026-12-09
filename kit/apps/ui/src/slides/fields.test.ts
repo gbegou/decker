@@ -1,0 +1,55 @@
+import { expect, test } from "vitest";
+import { colorOf, decimalOf, hexOf } from "../document/fields";
+import type { SlideAttrs } from "../wire/SlideAttrs";
+import { en } from "../words/en";
+import { FORMULA, PARAGRAPHS, paragraphChanges, PICTURE, PLACE, SHAPE, SLIDE, slideChanges, TABLE, TEXT_BOX, TYPST } from "./fields";
+
+test("every field of the panels of slides has its words", () => {
+  for (const group of [...PLACE, ...TEXT_BOX, ...SHAPE, ...PICTURE, ...TABLE, ...FORMULA, ...TYPST, ...PARAGRAPHS, ...SLIDE]) {
+    expect(en[group.title]).toBeTruthy();
+    for (const field of group.fields) {
+      expect(en[field.words], field.path).toBeTruthy();
+      if (field.kind === "choice") for (const choice of field.choices) expect(en[choice.words]).toBeTruthy();
+    }
+  }
+});
+
+test("a colour goes to the form of a colour field and back", () => {
+  expect(hexOf({ red: 11, green: 110, blue: 153 })).toBe("#0b6e99");
+  expect(colorOf("#0B6E99")).toEqual({ red: 11, green: 110, blue: 153 });
+  expect(colorOf("blue")).toBeNull();
+});
+
+test("a decimal field keeps to its bounds, and an empty one is null only where that is allowed", () => {
+  expect(decimalOf("12.345", {})).toBe(12.35);
+  expect(decimalOf("-5", { min: 0 })).toBe(0);
+  expect(decimalOf("", { nullable: true })).toBeNull();
+  expect(decimalOf("", {})).toBeUndefined();
+  expect(decimalOf("abc", {})).toBeUndefined();
+});
+
+test("a slide's changed attributes become the changes the session takes", () => {
+  const before: SlideAttrs = {
+    name: "",
+    layout: null,
+    section: null,
+    subsection: null,
+    background: null,
+    transition: { effect: "Cut", duration: 0.5 },
+    hidden: false,
+  };
+  const after = { ...before, hidden: true, transition: { effect: "Fade" as const, duration: 0.5 } };
+  expect(slideChanges(before, after)).toEqual([
+    { type: "Transition", value: { effect: "Fade", duration: 0.5 } },
+    { type: "Hidden", value: true },
+  ]);
+  expect(slideChanges(before, before)).toEqual([]);
+});
+
+test("a paragraph's changed options become changes of paragraphs", () => {
+  const before = { text: [], align: "Left" as const, bullet: null, size: null, font: null };
+  expect(paragraphChanges(before, { ...before, bullet: 0, size: 20 })).toEqual([
+    { type: "Bullet", value: 0 },
+    { type: "Size", value: 20 },
+  ]);
+});

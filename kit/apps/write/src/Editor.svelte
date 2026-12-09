@@ -25,6 +25,7 @@
   import StatusBar from "$ui/parts/StatusBar.svelte";
   import Toolbar from "$ui/parts/Toolbar.svelte";
   import { passageOf } from "$ui/document/review";
+  import { documentCounts } from "$ui/document/pages";
   import type { Review as Reviewed } from "$ui/wire/Review";
   import type { Span } from "$ui/wire/Span";
   import type { InlineKind } from "$ui/wire/InlineKind";
@@ -361,7 +362,7 @@
     {/if}
   </div>
 
-  <StatusBar {document} zoom={view.zoom} />
+  <StatusBar {document} counts={documentCounts(document.pages.length, document.counts.words)} zoom={view.zoom} />
 
   {#if view.palette}
     <Palette

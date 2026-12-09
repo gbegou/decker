@@ -22,10 +22,22 @@ export type Field =
   | (Common & { kind: "check" })
   /** A whole number between two bounds. */
   | (Common & { kind: "number"; min: number; max: number })
-  /** A text; `hint` is shown while it is empty. */
-  | (Common & { kind: "text"; hint?: keyof Words })
-  /** One of a few values. */
-  | (Common & { kind: "choice"; choices: { value: string | number; words: keyof Words }[] });
+  /**
+   * A number with decimals (a length in points, an angle). `nullable`: an empty field
+   * stands for `null` ("the theme's").
+   */
+  | (Common & { kind: "decimal"; min?: number; max?: number; nullable?: boolean })
+  /**
+   * A text; `hint` is shown while it is empty. `nullable`: an empty field stands for
+   * `null` rather than an empty text.
+   */
+  | (Common & { kind: "text"; hint?: keyof Words; nullable?: boolean })
+  /** One of a few values; `null` may be one of them ("none"). */
+  | (Common & { kind: "choice"; choices: { value: string | number | null; words: keyof Words }[] })
+  /** A colour (`Color`), or none (`null`): a box to tick, and the colour. */
+  | (Common & { kind: "color" })
+  /** A line (`Stroke`: a colour and a width), or none (`null`). */
+  | (Common & { kind: "stroke" });
 
 /** Fields under a title. */
 export interface Group {
@@ -52,6 +64,42 @@ export function withValue<T>(object: T, path: string, value: unknown): T {
   for (const name of names) inside = inside[name] as Record<string, unknown>;
   inside[last] = value;
   return copy;
+}
+
+/** A colour as its red, green and blue parts, from 0 to 255. */
+export interface Rgb {
+  red: number;
+  green: number;
+  blue: number;
+}
+
+/** A colour written as a colour field of a web page writes it: `#0b6e99`. */
+export function hexOf(color: Rgb): string {
+  const part = (value: number) => Math.round(Math.min(Math.max(value, 0), 255)).toString(16).padStart(2, "0");
+  return `#${part(color.red)}${part(color.green)}${part(color.blue)}`;
+}
+
+/** A colour from its form `#0b6e99`; `null` when the text is not one. */
+export function colorOf(hex: string): Rgb | null {
+  const found = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim());
+  if (!found) return null;
+  return { red: parseInt(found[1]!, 16), green: parseInt(found[2]!, 16), blue: parseInt(found[3]!, 16) };
+}
+
+/** The colour a colour field starts with when the person ticks it: a mid grey. */
+export const GREY: Rgb = { red: 128, green: 128, blue: 128 };
+
+/**
+ * The number a decimal field gives: what was typed, kept between its bounds and
+ * rounded to a hundredth of a point; `null` for an empty field that may be empty, and
+ * `undefined` for something that is no number (the field is left as it was).
+ */
+export function decimalOf(typed: string, field: { min?: number; max?: number; nullable?: boolean }): number | null | undefined {
+  if (typed.trim() === "") return field.nullable ? null : undefined;
+  const value = Number(typed);
+  if (!Number.isFinite(value)) return undefined;
+  const kept = Math.min(Math.max(value, field.min ?? -Infinity), field.max ?? Infinity);
+  return Math.round(kept * 100) / 100;
 }
 
 /** The sizes of paper offered, as the width and the height of a page. */

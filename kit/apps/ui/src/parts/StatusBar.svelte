@@ -1,21 +1,30 @@
-<!-- The line at the bottom of the window: how long the document is, whether it is
-     saved, the zoom. -->
+<!-- The line at the bottom of the window: how long the document (or the presentation)
+     is, whether it is saved, the zoom. -->
 <script lang="ts">
-  import type { OpenDocument } from "../document/open.svelte";
   import { say } from "../words/words";
 
+  /** What is open, as far as this bar is concerned: an open document or presentation. */
+  interface Open {
+    modified: boolean;
+    refused: string | null;
+  }
+
   interface Props {
-    document: OpenDocument;
+    document: Open;
+    /**
+     * What is counted, first in the bar, each under a name (its `data-status`, which
+     * tests read): the pages and words of a document, the slides of a presentation.
+     */
+    counts: { name: string; text: string }[];
     zoom: number;
   }
-  let { document, zoom }: Props = $props();
-
-  const pages = $derived(document.pages.length);
+  let { document, counts, zoom }: Props = $props();
 </script>
 
 <div class="status">
-  <span data-status="pages">{pages === 1 ? say("status.page") : say("status.pages", { count: pages })}</span>
-  <span data-status="words">{document.counts.words === 1 ? say("status.word") : say("status.words", { count: document.counts.words })}</span>
+  {#each counts as count}
+    <span data-status={count.name}>{count.text}</span>
+  {/each}
   <span data-status="saved" class:modified={document.modified}>
     {document.modified ? say("status.modified") : say("status.saved")}
   </span>

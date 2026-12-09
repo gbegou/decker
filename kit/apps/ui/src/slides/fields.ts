@@ -1,0 +1,203 @@
+// The panels of slides, described as fields (see document/fields.ts): what the
+// inspector shows of an element, of the paragraphs of a text, and of a slide. A panel
+// gives back a changed copy of the object; the functions at the bottom turn that copy
+// into the commands the session takes.
+
+import type { Group } from "../document/fields";
+import type { ParagraphChange } from "../wire/ParagraphChange";
+import type { SlideAttrs } from "../wire/SlideAttrs";
+import type { SlideChange } from "../wire/SlideChange";
+import type { SlideParagraph } from "../wire/SlideParagraph";
+
+/** The place, size and turn of any element: fields of `ElementAttrs`. */
+export const PLACE: Group[] = [
+  {
+    title: "inspect.place",
+    fields: [
+      { kind: "decimal", path: "rect.x", words: "inspect.x" },
+      { kind: "decimal", path: "rect.y", words: "inspect.y" },
+      { kind: "decimal", path: "rect.width", words: "inspect.width", min: 0 },
+      { kind: "decimal", path: "rect.height", words: "inspect.height", min: 0 },
+      { kind: "decimal", path: "rotation", words: "inspect.rotation", min: -360, max: 360 },
+      { kind: "text", path: "name", words: "inspect.name" },
+    ],
+  },
+];
+
+/** Where the text sits in its box, for text boxes and shapes: fields of their `TextBody`. */
+const BODY = [
+  {
+    kind: "choice" as const,
+    path: "body.align",
+    words: "inspect.vertical" as const,
+    choices: [
+      { value: "Top", words: "inspect.top" as const },
+      { value: "Middle", words: "inspect.middle" as const },
+      { value: "Bottom", words: "inspect.bottom" as const },
+    ],
+  },
+];
+
+/** A text box: fields of `TextBox`. */
+export const TEXT_BOX: Group[] = [
+  {
+    title: "inspect.textBox",
+    fields: [
+      ...BODY,
+      { kind: "check", path: "body.shrink", words: "inspect.shrink" },
+      { kind: "color", path: "fill", words: "inspect.fill" },
+      { kind: "stroke", path: "stroke", words: "inspect.stroke" },
+    ],
+  },
+];
+
+/** A shape: fields of `SlideShape`. */
+export const SHAPE: Group[] = [
+  {
+    title: "inspect.shape",
+    fields: [
+      {
+        kind: "choice",
+        path: "kind",
+        words: "inspect.shapeKind",
+        choices: [
+          { value: "Rectangle", words: "slideShape.rectangle" },
+          { value: "Ellipse", words: "slideShape.ellipse" },
+          { value: "Line", words: "slideShape.line" },
+          { value: "Arrow", words: "slideShape.arrow" },
+        ],
+      },
+      { kind: "color", path: "fill", words: "inspect.fill" },
+      { kind: "stroke", path: "stroke", words: "inspect.stroke" },
+      ...BODY,
+    ],
+  },
+];
+
+/** A picture: fields of `PictureBox`. */
+export const PICTURE: Group[] = [
+  {
+    title: "inspect.picture",
+    fields: [
+      { kind: "text", path: "picture.source", words: "inspect.source" },
+      { kind: "text", path: "picture.alt", words: "inspect.alt" },
+      { kind: "check", path: "flip_horizontal", words: "inspect.flipHorizontal" },
+      { kind: "check", path: "flip_vertical", words: "inspect.flipVertical" },
+    ],
+  },
+];
+
+/** A table: fields of `TableBox` (its rows and columns have buttons of their own). */
+export const TABLE: Group[] = [
+  {
+    title: "inspect.table",
+    fields: [
+      { kind: "number", path: "table.header_rows", words: "inspect.headerRows", min: 0, max: 30 },
+      { kind: "decimal", path: "size", words: "inspect.textSize", min: 1, max: 400, nullable: true },
+      { kind: "stroke", path: "stroke", words: "inspect.rules" },
+    ],
+  },
+];
+
+/** A formula: fields of `Formula`. */
+export const FORMULA: Group[] = [
+  {
+    title: "inspect.formula",
+    fields: [
+      { kind: "text", path: "source", words: "inspect.formulaSource" },
+      { kind: "decimal", path: "size", words: "inspect.textSize", min: 1, max: 400, nullable: true },
+      { kind: "color", path: "color", words: "inspect.formulaColor" },
+    ],
+  },
+];
+
+/** Typst markup: fields of `TypstBox`. */
+export const TYPST: Group[] = [
+  { title: "inspect.typst", fields: [{ kind: "text", path: "source", words: "inspect.typstSource" }] },
+];
+
+/** The paragraphs of a text: fields of `SlideParagraph` (all paragraphs are set at once). */
+export const PARAGRAPHS: Group[] = [
+  {
+    title: "inspect.paragraphs",
+    fields: [
+      {
+        kind: "choice",
+        path: "align",
+        words: "inspect.align",
+        choices: [
+          { value: "Left", words: "inspect.left" },
+          { value: "Center", words: "inspect.center" },
+          { value: "Right", words: "inspect.right" },
+        ],
+      },
+      {
+        kind: "choice",
+        path: "bullet",
+        words: "inspect.bullet",
+        choices: [
+          { value: null, words: "inspect.noBullet" },
+          { value: 0, words: "inspect.bullet1" },
+          { value: 1, words: "inspect.bullet2" },
+          { value: 2, words: "inspect.bullet3" },
+        ],
+      },
+      { kind: "decimal", path: "size", words: "inspect.textSize", min: 1, max: 400, nullable: true },
+      { kind: "text", path: "font", words: "inspect.font", hint: "inspect.themeFont", nullable: true },
+    ],
+  },
+];
+
+/** A slide: fields of `SlideAttrs` (its layout has a list of its own). */
+export const SLIDE: Group[] = [
+  {
+    title: "inspect.slide",
+    fields: [
+      { kind: "text", path: "name", words: "inspect.slideName" },
+      { kind: "text", path: "section", words: "inspect.section", nullable: true },
+      { kind: "color", path: "background", words: "inspect.background" },
+      { kind: "check", path: "hidden", words: "inspect.hidden" },
+    ],
+  },
+  {
+    title: "inspect.transition",
+    fields: [
+      {
+        kind: "choice",
+        path: "transition.effect",
+        words: "inspect.effect",
+        choices: [
+          { value: "Cut", words: "inspect.cut" },
+          { value: "Fade", words: "inspect.fade" },
+          { value: "Push", words: "inspect.push" },
+        ],
+      },
+      { kind: "decimal", path: "transition.duration", words: "inspect.duration", min: 0, max: 10 },
+    ],
+  },
+];
+
+/** Whether two values say the same (they travel as JSON, so compared as JSON). */
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** The changes of slides that turn the attributes of a slide into others. */
+export function slideChanges(before: SlideAttrs, after: SlideAttrs): SlideChange[] {
+  const changes: SlideChange[] = [];
+  if (before.name !== after.name) changes.push({ type: "Name", value: after.name });
+  if (before.section !== after.section) changes.push({ type: "Section", value: after.section });
+  if (before.subsection !== after.subsection) changes.push({ type: "Subsection", value: after.subsection });
+  if (!same(before.background, after.background)) changes.push({ type: "Background", value: after.background });
+  if (!same(before.transition, after.transition)) changes.push({ type: "Transition", value: after.transition });
+  if (before.hidden !== after.hidden) changes.push({ type: "Hidden", value: after.hidden });
+  return changes;
+}
+
+/** The changes of paragraphs that turn the options of a paragraph into others. */
+export function paragraphChanges(before: SlideParagraph, after: SlideParagraph): ParagraphChange[] {
+  const changes: ParagraphChange[] = [];
+  if (before.align !== after.align) changes.push({ type: "Align", value: after.align });
+  if (before.bullet !== after.bullet) changes.push({ type: "Bullet", value: after.bullet });
+  if (before.size !== after.size) changes.push({ type: "Size", value: after.size });
+  if (before.font !== after.font) changes.push({ type: "Font", value: after.font });
+  return changes;
+}

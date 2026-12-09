@@ -37,4 +37,5 @@ test("a document is named after its folder, on every system", () => {
   expect(nameOf("/home/ana/papers/tank")).toBe("tank");
   expect(nameOf("/home/ana/papers/tank/document.md")).toBe("tank");
   expect(nameOf("C:\\Users\\Ana\\tank\\")).toBe("tank");
+  expect(nameOf("/home/ana/talks/tides/presentation.toml")).toBe("tides");
 });

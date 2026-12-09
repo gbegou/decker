@@ -405,6 +405,19 @@ export class OpenDocument {
     this.ask({ type: "SetSource", value: { session: this.session, text } });
   }
 
+  /**
+   * What to do to show the place of a remark (its block, or its stretch of text);
+   * `null` when it has no place in the document.
+   */
+  reach(remark: Diagnostic): (() => void) | null {
+    const place = remark.place;
+    if (place.type === "Block") return () => this.input({ type: "Select", value: { type: "Block", value: place.value } });
+    if (place.type !== "Text") return null;
+    const { block, part, start, end } = place.value;
+    const value = { anchor: { block, part, offset: start }, focus: { block, part, offset: end } };
+    return () => this.input({ type: "Select", value: { type: "Text", value } });
+  }
+
   /** Closes the session. Unsaved work is kept by the Rust side in a recovery copy. */
   async close(): Promise<void> {
     this.stop();

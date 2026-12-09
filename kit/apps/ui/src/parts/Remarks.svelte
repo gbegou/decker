@@ -1,17 +1,25 @@
 <!--
-  What decker has to say about the document: works that are not found, pictures that
-  are missing, what the typesetter refuses. A click on a remark about a place of the
-  document goes there.
+  What decker has to say about a document or a presentation: works that are not
+  found, pictures that are missing, what the typesetter refuses. A click on a remark
+  about a place goes there.
 -->
 <script lang="ts">
-  import type { OpenDocument } from "../document/open.svelte";
   import type { Diagnostic } from "../wire/Diagnostic";
-  import type { Selection } from "../wire/Selection";
   import type { Words } from "../words/en";
   import { say } from "../words/words";
 
+  /**
+   * What has remarks: an open document or an open presentation. `reach` gives what
+   * to do to show the place of a remark, `null` when it has no place to show.
+   */
+  export interface Remarked {
+    diagnostics: Diagnostic[];
+    reach(remark: Diagnostic): (() => void) | null;
+  }
+
   interface Props {
-    document: OpenDocument;
+    document: Remarked;
+    /** Called after the place of a remark was shown: the keyboard goes back. */
     onwent?: () => void;
   }
   let { document, onwent }: Props = $props();
@@ -23,24 +31,10 @@
     Note: "remarks.note",
   };
 
-  /** What to select to show the place of a remark; `null` when it has no place. */
-  function target(remark: Diagnostic): Selection | null {
-    const place = remark.place;
-    if (place.type === "Block") return { type: "Block", value: place.value };
-    if (place.type === "Text") {
-      const { block, part, start, end } = place.value;
-      return {
-        type: "Text",
-        value: { anchor: { block, part, offset: start }, focus: { block, part, offset: end } },
-      };
-    }
-    return null;
-  }
-
   function go(remark: Diagnostic): void {
-    const selection = target(remark);
-    if (!selection) return;
-    document.input({ type: "Select", value: selection });
+    const show = document.reach(remark);
+    if (!show) return;
+    show();
     onwent?.();
   }
 </script>
@@ -48,7 +42,7 @@
 <section class="remarks" aria-label={say("remarks.title")}>
   <h2>{say("remarks.title")}</h2>
   {#each document.diagnostics as remark}
-    <button type="button" class={remark.severity.toLowerCase()} disabled={!target(remark)} onclick={() => go(remark)}>
+    <button type="button" class={remark.severity.toLowerCase()} disabled={!document.reach(remark)} onclick={() => go(remark)}>
       <strong>{say(severities[remark.severity])}</strong>
       {remark.message}
       {#if remark.hint}<em>{remark.hint}</em>{/if}

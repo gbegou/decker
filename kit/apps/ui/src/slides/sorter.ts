@@ -1,0 +1,28 @@
+// The maths of the sorter: where slides dragged in the strip of thumbnails land.
+
+import type { SlideId } from "../wire/SlideId";
+
+/**
+ * The gap a drag ends in, from the middles of the thumbnails (top to bottom) and the
+ * height of the pointer: 0 is before the first slide, `middles.length` after the last.
+ */
+export function gapAt(middles: readonly number[], y: number): number {
+  const after = middles.findIndex((middle) => y < middle);
+  return after < 0 ? middles.length : after;
+}
+
+/**
+ * The rank to send with `MoveSlides` for slides dropped in a gap: the rank the first of
+ * them takes once they are out of the list (the session's meaning of `to`).
+ */
+export function moveTarget(order: readonly SlideId[], moving: readonly SlideId[], gap: number): number {
+  return gap - order.slice(0, gap).filter((slide) => moving.includes(slide)).length;
+}
+
+/** Whether a move to that rank changes the order: dropping slides where they are does not. */
+export function movesAnything(order: readonly SlideId[], moving: readonly SlideId[], to: number): boolean {
+  const others = order.filter((slide) => !moving.includes(slide));
+  const ranked = moving.slice().sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  others.splice(to, 0, ...ranked);
+  return others.some((slide, rank) => slide !== order[rank]);
+}

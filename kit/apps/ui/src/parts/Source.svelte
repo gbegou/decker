@@ -15,13 +15,34 @@
   import { markdown } from "@codemirror/lang-markdown";
   import { EditorView, basicSetup } from "codemirror";
   import { onDestroy, onMount } from "svelte";
-  import type { OpenDocument } from "../document/open.svelte";
+  import type { Words } from "../words/en";
   import { say } from "../words/words";
 
-  interface Props {
-    document: OpenDocument;
+  /**
+   * What has a source: an open document (its Markdown) or an open presentation (its
+   * `presentation.toml`).
+   */
+  interface Sourced {
+    /** Whether it has changes that are not saved; set here as soon as a key is typed. */
+    modified: boolean;
+    /** The number of its state: the text is read again when it moves. */
+    revision: number;
+    /** Its source as it is now. */
+    source(): Promise<string>;
+    /** Makes it what this source describes. */
+    setSource(text: string): void;
+    /** Says how to send what this editor holds back (`null` when it goes away). */
+    holdsUnsent(send: (() => void) | null): void;
   }
-  let { document }: Props = $props();
+
+  interface Props {
+    document: Sourced;
+    /** Whether the source is Markdown, coloured as such (a document's); else plain text. */
+    markdown?: boolean;
+    /** What the editor is called, for a screen reader. */
+    title?: keyof Words;
+  }
+  let { document, markdown: isMarkdown = true, title = "source.title" }: Props = $props();
 
   /** How long after the last key the text is sent, in milliseconds. */
   const PAUSE = 300;
@@ -55,9 +76,9 @@
       parent: place,
       extensions: [
         basicSetup,
-        markdown(),
+        isMarkdown ? markdown() : [],
         EditorView.lineWrapping,
-        EditorView.contentAttributes.of({ "aria-label": say("source.title") }),
+        EditorView.contentAttributes.of({ "aria-label": say(title) }),
         // Called after every change of the editor's state.
         EditorView.updateListener.of((update) => {
           if (update.docChanged && !filling) {
