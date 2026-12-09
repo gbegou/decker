@@ -231,12 +231,64 @@ The words ("Figure", "Contents", "References") are in
    `notations/latex/`.
 4. `notations/tests.rs`: an example read, written and read again.
 
+## Add a LaTeX command or environment the importer understands
+
+The importer is `kit/crates/decker-convert/src/from_latex/`; it walks the tree the
+reader `decker-tex` gives. Start from a paper where the command shows as a remark
+("The command \\foo is not known").
+
+1. **Its arguments.** The reader must know how many the command takes, or what follows
+   it is read as text. Commands of LaTeX and of the common packages are in
+   `decker-tex`; one that only the importer cares about goes in `SIGNATURES`
+   (`from_latex/mod.rs`): `("foo", "om")` is one optional and one mandatory argument.
+2. **What it means.**
+   - In a line (a style, a symbol, a reference): `from_latex/inline.rs`, in `command`.
+     A command with no meaning for a document (`\\vspace`, `\\noindent`) goes in `SILENT`:
+     it is left out without a remark.
+   - A block or an environment: `from_latex/blocks.rs` (lists, theorems, quotations),
+     `floats.rs` (figures, tables, code).
+   - In a formula: `math/from_latex/` (see its module documentation: most symbols are
+     found in Typst's own table and need nothing).
+   - A title-block command of a journal: not here, in the journal's record
+     ([Add a journal](journals.md)).
+3. **A test** in `from_latex/tests.rs` with a made-up source of a few lines. Never paste
+   text from a real paper.
+4. **Check on real papers**: `kit/tests/arxiv/run.sh` (see `kit/tests/arxiv/README.md`)
+   must not do worse than before.
+
+What cannot be converted is never dropped silently: call `remark` with a code and the
+place, and write something that typesets.
+
+## Add an export format
+
+An exporter is a module of `decker-convert` (`latex/`, `docx/`, `pandoc/` are the
+models to read first).
+
+1. `write(document, notations, …) -> Written { text or bytes, diagnostics }`: the
+   document in the format, nothing written to disk. Numbers and cross-references come
+   from the shared walk (`docx/numbers.rs` shows its use); lengths and names from the
+   resolved layout (`decker_layout::resolve`). Formulas go through `math/`.
+2. `export(document, notations, from, to)`: calls `write`, writes the result at `to`
+   and copies the companions (pictures, bibliography) with `files::write`, which
+   refuses a path that leaves the folder.
+3. What the format cannot say is a `Diagnostic` (code `myformat.something`), never a
+   silent loss.
+4. Tests: one per kind of block, and one that opens the result with the real program
+   when it is installed (pdflatex, pandoc, LibreOffice: see the existing tests).
+5. Make it reachable: a variant of `ExportFormat` in `decker-host/src/messages.rs` and
+   its arm in `host.rs` (`export`), then
+   [the types of the window](#change-a-type-that-travels-to-a-window); `--to` in
+   `decker-cli/src/export.rs`; a command in Write
+   ([Add a command of the interface](#add-a-command-of-the-interface-toolbar-shortcut)).
+
+An importer is the mirror: `read` gives a document and diagnostics, `import` writes the
+folder; add its ending to `SourceFormat` in `decker-convert/src/lib.rs` and both the
+terminal and Write offer it.
+
 ## To come
 
 | Recipe | Written in stage |
 |---|---|
-| Add a LaTeX command or environment the importer understands | 7 |
-| Add an export format | 7 |
 | Add a kind of slide element | 8 |
 
 ## Add an option of the layout to the panel of the document
