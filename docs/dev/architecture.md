@@ -47,7 +47,7 @@ without a window.
 
 ## The apps
 
-Under `kit/apps/`, one npm workspace (`talk/` comes later in stage 8):
+Under `kit/apps/`, one npm workspace:
 
 - `ui/`: what the three apps share, in Svelte and TypeScript.
 - `write/`: **decker Write**, for documents.
@@ -55,7 +55,8 @@ Under `kit/apps/`, one npm workspace (`talk/` comes later in stage 8):
 - `talk/`: **decker Talk**, for presenting.
 
 An app is a thin Tauri program: its Rust side (`write/src-tauri/src/lib.rs`, one
-command; `stage/src-tauri/src/lib.rs` is the same) passes messages between the window
+command; `stage/src-tauri/src/lib.rs` is the same; `talk/src-tauri/src/lib.rs` adds the
+commands that open and close the audience's window) passes messages between the window
 and sessions; it holds no document logic. Its front end (`write/src/`, `stage/src/`)
 says which parts of `ui/` it shows and which commands it has. Each also runs in a
 plain browser against `decker serve` (`?serve=port&open=path` in the address), which is
@@ -68,10 +69,10 @@ Inside `ui/src/`:
 | `wire/` | The TypeScript types of the messages, written from the Rust types. Never edited by hand |
 | `backend/` | `Backend`: how a window makes calls and hears pushes, asks for files, reads and writes the clipboard. One form for a browser (`socket.ts`); the Tauri form is in each app |
 | `document/` | `OpenDocument`: the window's end of a session (it sends inputs, keeps pages and caret). `keys.ts`: which key means what. Small helpers for tables, reviewing, plain texts; `fields.ts`: panels described as lists of fields |
-| `slides/` | `OpenPresentation`, the twin of `OpenDocument` for a presentation (slides, their pages, the slide shown with its selection and frames, the model). The canvas's logic, with no window: `geometry.ts` (hits, handles, resizing a turned box), `snap.ts`, `keys.ts`, `selection.ts`, `text.ts` (what changed in a typed text), `sorter.ts`, `present.ts` (the clicks), `fields.ts` (the inspector's fields). `source.ts`: `SlideSource`, all the canvas needs |
+| `slides/` | `OpenPresentation`, the twin of `OpenDocument` for a presentation (slides, their pages, the slide shown with its selection and frames, the model). The canvas's logic, with no window: `geometry.ts` (hits, handles, resizing a turned box), `snap.ts`, `keys.ts`, `selection.ts`, `text.ts` (what changed in a typed text), `sorter.ts`, `present.ts` (the clicks, the moments of a talk, the keys of a speaker, transitions, videos), `fields.ts` (the inspector's fields). `source.ts`: `SlideSource`, all the canvas needs. For decker Talk: `talk.svelte.ts` (the presenter's state), `follow.svelte.ts` (the audience's end of a session), `timer.ts`, `notes.ts` (notes to read) |
 | `commands/` | The registry of commands: each command once, with its shortcut. Toolbars and shortcuts read it |
 | `words/` | Every word the person reads, in one table per language |
-| `parts/` | The components: pages, source editor, menu bar, toolbar, paragraph style, outline, panel of what is selected (`Inspector`), panel of the document (`DocumentPanel`), changes and comments (`Review`), find and replace (`FindBar`), remarks, command palette, settings, status bar. `parts/slides/`: the canvas, the sorter, the notes, the inspector of slides and elements, present mode |
+| `parts/` | The components: pages, source editor, menu bar, toolbar, paragraph style, outline, panel of what is selected (`Inspector`), panel of the document (`DocumentPanel`), changes and comments (`Review`), find and replace (`FindBar`), remarks, command palette, settings, status bar. `parts/slides/`: the canvas, the sorter, the notes, the inspector of slides and elements, present mode; for Talk the screen of a moment (`Screen`), the presenter's view (`Presenter`), the strip of slides, the notes to read |
 | `settings/` | What the app remembers from one run to the next: the name of the person, the documents opened lately |
 | `theme.css` | Every colour and size, as named variables |
 
@@ -106,6 +107,50 @@ the box, one line a paragraph; what changed is found by `slides/text.ts` and sen
 `Insert` and `Split` on that stretch, so the words not touched keep their styles. The
 field is not turned with a turned box, shows no styles, and shows a formula as one
 sign; the cells of a table are typed in the inspector, not on the canvas.
+
+### decker Talk: presenting with two windows
+
+decker Talk (`kit/apps/talk/`) opens a presentation (start screen: open, recent) and
+presents it in two windows: the **presenter's** (`Presenting.svelte`, drawing
+`parts/slides/Presenter.svelte`): the moment the audience sees, the next moment (the
+next click, or the next slide), the notes, "Slide 2 of 5 · click 1 of 2", the clock
+and a timer, a strip of the slides to go to; and the **audience's**
+(`Audience.svelte`): only the moment, as large as fits, black around.
+
+The moments are those of Stage's present mode (`slides/present.ts`: every click of
+every slide not hidden). Numbers count the slides presented, so a hidden slide has
+none. The keys of a speaker have no modifier, so they are not shortcuts of the
+registry: `talkKey` (in `present.ts`) reads them (arrows, Space, Page Up/Down,
+Home/End, digits then Enter to jump, B or `.` to black the audience, Escape to end,
+or to drop digits typed) and `talk/src/commands.ts` names the command each runs.
+
+**How the two windows stay in step: through the session.** Only the presenter's
+window opens the presentation. Each time its moment changes, or B is pressed, it
+sends `SlidesShowMoment` (a `Presenting`: slide, click, black). The host keeps the
+moment beside the session and pushes it as `Event::Presenting` with the session's
+number. The audience's page has `?audience=<session>` in its address; it sends
+`SlidesFollow` once (answered with the moment shown now), then shows each
+`Presenting` pushed, asking the page of the moment with `SlidesPresent` as the
+presenter's does (`slides/follow.svelte.ts`). It never closes the session.
+
+- In the app both windows share the one `Host` of the app, and Tauri gives a push to
+  every window. `open_audience` makes the second window, full screen on a screen that
+  is not the main one when there is one.
+- In a browser, the audience is a second tab opened by the "Audience window" button.
+  `decker serve` keeps **one host for all tabs**: a tab hears the pushes of the
+  sessions it opened or follows (`SlidesFollow`), no others, and the sessions it
+  opened are closed when it leaves.
+
+A slide comes in as its transition says: `Cut` at once, `Fade` fading over the slide
+before for its duration; `Push` is drawn as a fade (the window has no push yet). A
+click shows at once. Videos placed on the slide (not in a group) play over their place
+in the app, from their file through Tauri's asset protocol; in a browser `decker serve`
+serves no files, so the slide's own picture of the video (its poster) stays.
+
+Stage's "Present" keeps its own simple mode (`parts/slides/Present.svelte`). A Stage
+command "Present with decker Talk" is not there: the two apps are two programs (and
+two pages on two ports in a browser), so starting one from the other is not a small
+thing; a presentation saved in Stage is opened in Talk.
 
 ## The path of an edit
 
@@ -361,6 +406,8 @@ What differs, and why:
   the preamble changes, or a file of the folder does.
 - **Presenting asks for a page.** `SlidesPresent` gives the page of a slide at a click;
   the presentation is then typeset one page a click, kept until the next change.
+  The moment decker Talk presents (`SlidesShowMoment`, `SlidesFollow`) is kept by the
+  host, not the session: nothing of the presentation changes.
 - **The source is the file.** `SetSource` reads the text of `presentation.toml` and
   changes the open presentation into it (`Editor::rewrite` in
   `decker-slides/src/edit/rewrite.rs`): the slides that did not change keep their ids,

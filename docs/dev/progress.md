@@ -451,12 +451,24 @@ Done:
   source of `presentation.toml`; exports to PDF (slides or clicks) and to PowerPoint;
   present mode (F5 or Mod+Enter, Esc leaves). Its Tauri side mirrors Write's. Browser
   tests in `apps/stage/e2e` (10).
+- decker Talk (`apps/talk`, see the architecture): start screen (open, recent); the
+  presenter's view (the moment shown, the next one, the notes with their styles, slide n
+  of N and the click, clock, timer to start, pause and reset, a strip to go to any
+  slide, the keys of a speaker: arrows, Space, Page Up/Down, Home/End, digits and Enter,
+  B, Escape; hidden slides skipped); the audience's window (the moment, black around,
+  cut and fade transitions, videos in the app). The two windows stay in step through
+  the session (`SlidesShowMoment`, `SlidesFollow`, `Event::Presenting`); `decker serve`
+  shares one host between tabs for it. Its Tauri side opens the audience on the second
+  screen. Pure logic in `ui/src/slides` (`present.ts`, `timer.ts`, `notes.ts`) with
+  tests; browser tests in `apps/talk/e2e` (6).
 
 Left, in this order:
 
-- decker Talk (audience and presenter windows): present mode in Stage
-  (`parts/slides/Present.svelte`, `slides/present.ts`) is its start; Talk adds the
-  presenter's view (notes, next slide, time) and a second window.
+- decker Talk, smaller: a push transition is drawn as a fade, and builds show at
+  once (their fades are not played); videos inside a group do not play, nor any video
+  in a browser (`decker serve` serves no files); the footer's `{{slide}}` and
+  `{{slides}}` count hidden slides; Stage has no "Present with decker Talk" (two
+  programs); no pointer or pen on the slide; the notes are shown, not typeset.
 - Drawings inside Write: a figure whose picture is a one-slide presentation, edited in
   its own session, with the canvas of Stage (it takes any `SlideSource`).
 - Typing on the slide itself: the session should say where the letters of a text box
