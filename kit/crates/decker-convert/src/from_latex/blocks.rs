@@ -257,7 +257,10 @@ impl Importer<'_> {
         let name = environment.optional_text(0).unwrap_or_default().trim().to_string();
         let theorem = Theorem { kind: kind.to_string(), name, text: Text::new() };
         let before = self.blocks.len();
-        self.blocks(&environment.body, Inside { continues: true });
+        // The label of the theorem is its own: read with the body, it would go to the
+        // block before the theorem (the heading of its section).
+        let body: Vec<Node> = environment.body.iter().filter(|node| label_of(node).is_none()).cloned().collect();
+        self.blocks(&body, Inside { continues: true });
         self.adopt(before, BlockKind::Theorem(theorem), inside);
         self.label_inside(environment, before);
     }

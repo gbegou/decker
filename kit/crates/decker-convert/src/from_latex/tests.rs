@@ -172,6 +172,16 @@ fn each_label_of_a_formula_of_several_lines_reaches_it() {
 }
 
 #[test]
+fn the_label_of_a_theorem_is_not_given_to_the_heading_before_it() {
+    let written = clean(
+        "\\section{Bounds}\n\\begin{theorem}\\label{thm:a}\nIt holds.\n\\begin{equation}x_1 \\label{eq_x}\\end{equation}\n\\end{theorem}\nBy \\ref{thm:a} and \\eqref{eq_x}.",
+    );
+    assert!(written.contains("# Bounds\n"), "{written}");
+    assert!(written.contains("{#thm:a .theorem}"), "{written}");
+    assert!(written.contains("By -@thm:a and -@eq_x."), "{written}");
+}
+
+#[test]
 fn a_list_of_works_inside_a_group_is_read() {
     let source =
         "\\documentclass{article}\n\\begin{document}\nSee \\cite{stokes}.\n{\\small\n\\begin{thebibliography}{9}\n\

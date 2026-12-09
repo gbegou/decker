@@ -97,7 +97,7 @@ impl Converter {
     /// `\tag`, `\nonumber`, and those left out. Gives whether the command was one.
     fn mark(&mut self, command: &Command) -> bool {
         match command.name.as_str() {
-            "label" => self.labels.extend(command.mandatory_text(0).map(|key| key.trim().to_string())),
+            "label" => self.labels.extend(command.mandatory(0).map(|key| written_name(key).trim().to_string())),
             "tag" => self.tag = command.mandatory_text(0),
             "nonumber" | "notag" => self.unnumbered = true,
             name => return DROPPED.contains(&name),
@@ -324,6 +324,28 @@ impl Converter {
         items.push(Item::atom(quoted(&text)));
         next
     }
+}
+
+/// A name written in a formula (the key of a `\label`), as it is written: inside a
+/// formula `_` and `^` are read as scripts, but in a name they are its characters
+/// (`eq_one`).
+fn written_name(nodes: &[Node]) -> String {
+    let mut name = String::new();
+    for node in nodes {
+        match &node.kind {
+            NodeKind::Subscript(inside) => {
+                name.push('_');
+                name.push_str(&written_name(inside));
+            }
+            NodeKind::Superscript(inside) => {
+                name.push('^');
+                name.push_str(&written_name(inside));
+            }
+            NodeKind::Group(inside) => name.push_str(&written_name(inside)),
+            _ => name.push_str(&node.text()),
+        }
+    }
+    name
 }
 
 /// A script as Typst writes it after its sign: alone, or in parentheses.

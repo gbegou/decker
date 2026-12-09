@@ -316,3 +316,9 @@ fn the_formulas_of_a_document_convert_from_their_nodes() {
     assert_eq!(displayed.typst, "alpha");
     assert!(displayed.display && !displayed.numbered);
 }
+
+#[test]
+fn a_label_keeps_the_underscores_a_formula_reads_as_scripts() {
+    let converted = to_typst(r"\begin{equation} x \label{eq_one^a} \end{equation}");
+    assert_eq!(converted.labels, ["eq_one^a"]);
+}
