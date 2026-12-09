@@ -39,10 +39,12 @@
     onopen: () => void;
     /** Asks where and makes a new document, opened instead of this one. */
     oncreate: () => void;
+    /** Asks for a file of another format and opens it as a new document. */
+    onimport: () => void;
     /** Opens the box where the person sets their name. */
     onsettings: () => void;
   }
-  let { backend, document, onopen, oncreate, onsettings }: Props = $props();
+  let { backend, document, onopen, oncreate, onimport, onsettings }: Props = $props();
 
   /** The pages component, to give it the keyboard back after a click elsewhere. */
   let pages: Pages | undefined = $state();
@@ -80,6 +82,7 @@
     insertFigure: () => void insertFigure(),
     open: () => onopen(),
     create: () => oncreate(),
+    importFile: () => onimport(),
     settings: () => onsettings(),
     exportPdf: () => void exportPdf(),
     exportTypst: () => void exportFolder("TypstProject", "typst"),
@@ -94,13 +97,13 @@
 
   /** The menus of a Typst project: it is edited as source, so most commands are not for it. */
   const projectMenus: Menu[] = [
-    { title: "menu.file", items: ["newDocument", "open", "save", "|", "exportPdf", "|", "settings"] },
+    { title: "menu.file", items: ["newDocument", "open", "importFile", "save", "|", "exportPdf", "|", "settings"] },
     { title: "menu.view", items: ["toggleRemarks", "|", "zoomIn", "zoomOut", "zoomReset"] },
   ];
 
   /** The menu bar: every command is in one of these. */
   const documentMenus: Menu[] = [
-    { title: "menu.file", items: ["newDocument", "open", "save", "toggleVersions", "|", "exportPdf", "exportTypst", "exportLatex", "exportWord", "exportPandoc", "|", "settings"] },
+    { title: "menu.file", items: ["newDocument", "open", "importFile", "save", "toggleVersions", "|", "exportPdf", "exportTypst", "exportLatex", "exportWord", "exportPandoc", "|", "settings"] },
     { title: "menu.edit", items: ["undo", "redo", "|", "cut", "copy", "paste", "pasteSource", "|", "find", "selectAll", "|", "palette"] },
     { title: "menu.format", items: ["bold", "italic", "underline", "strike", "code", "|", "clearStyle"] },
     { title: "menu.insert", items: ["insertFormula", "insertEquation", "insertNote", "|", "insertFigure", "insertTable", "insertCode"] },

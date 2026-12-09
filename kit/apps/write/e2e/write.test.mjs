@@ -736,6 +736,25 @@ test("the document is exported as a Word file", async () => {
   await page.close();
 });
 
+test("a LaTeX file is imported as a new document, with what was not understood", async () => {
+  const { page } = await rig.open(TEXT);
+  const from = await mkdtemp(join(tmpdir(), "decker-import-"));
+  const source = join(from, "main.tex");
+  const tex = "\\documentclass{article}\n\\begin{document}\nImported words. \\nosuchcommand\n\\end{document}\n";
+  await writeFile(source, tex);
+  const target = join(from, "paper");
+  // Two questions, answered in turn: which file, then which folder.
+  const answers = [source, target];
+  const answer = (dialog) => dialog.accept(answers.shift());
+  page.on("dialog", answer);
+  await menu(page, "File", "importFile");
+  const remarks = page.getByRole("list", { name: "What was not understood in the file" });
+  await remarks.getByText("nosuchcommand").waitFor();
+  page.off("dialog", answer);
+  assert.match(await readFile(join(target, "document.md"), "utf8"), /Imported words\./);
+  await page.close();
+});
+
 test("an export says what it could not write", async () => {
   const { page } = await rig.open("A formula $nope(1)$ that LaTeX is not told.\n");
   const target = join(await mkdtemp(join(tmpdir(), "decker-export-")), "paper-latex");

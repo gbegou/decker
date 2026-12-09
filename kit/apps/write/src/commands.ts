@@ -55,6 +55,8 @@ export interface Window {
   open: () => void;
   /** Asks where and makes a new document. */
   create: () => void;
+  /** Asks for a file of another format and reads it as a new document. */
+  importFile: () => void;
   /** Opens the box where the person sets their name. */
   settings: () => void;
 }
@@ -113,6 +115,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     },
     { id: "newDocument", shortcut: "Mod+N", run: window.create, everywhere: true },
     { id: "open", shortcut: "Mod+O", run: window.open, everywhere: true },
+    { id: "importFile", run: window.importFile, everywhere: true },
     { id: "settings", shortcut: "Mod+,", run: window.settings, everywhere: true },
     { id: "exportPdf", shortcut: "Mod+Shift+E", run: window.exportPdf, everywhere: true },
     { id: "exportTypst", run: window.exportTypst },

@@ -107,6 +107,7 @@ impl Host {
             Call::Send { session, key, signer } => self.send_versions(session, key, signer),
             Call::Receive { session, key, signer } => self.receive(session, &key, signer),
             Call::Join { place, path, key } => crate::sharing::join(&place, &path, &key),
+            Call::Import { source, path } => import(&source, &path),
             Call::CompareVersion { session, version } => {
                 match self.question(session, Box::new(move |open| versions::text_at(open, &version))) {
                     Reply::Source(earlier) => self.send(session, Request::ShowChangesSince(earlier)),
@@ -322,6 +323,14 @@ fn export(open: &decker_session::OpenDocument, engine: &Engine, format: ExportFo
     };
     match done {
         Ok(remarks) => Reply::Exported(remarks),
+        Err(error) => Reply::Failed(error.to_string()),
+    }
+}
+
+/// Reads a file of another format as a new document in the folder `path`.
+fn import(source: &str, path: &str) -> Reply {
+    match decker_convert::import(Path::new(source), Path::new(path)) {
+        Ok((_, remarks)) => Reply::Imported(remarks),
         Err(error) => Reply::Failed(error.to_string()),
     }
 }

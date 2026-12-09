@@ -11,7 +11,7 @@
 
 use std::path::{Path, PathBuf};
 
-use decker_doc::{Diagnostic, Document};
+use decker_convert::{ConvertError, SourceFormat};
 
 use crate::report;
 
@@ -32,47 +32,17 @@ pub struct Arguments {
 /// what was not understood.
 pub fn run(arguments: &Arguments) -> Result<(), String> {
     let source = &arguments.source;
-    let format = Format::of(source)?;
+    let unknown = || ConvertError::UnknownFormat(source.display().to_string()).to_string();
+    let format = SourceFormat::of(source).ok_or_else(unknown)?;
     let output = match &arguments.output {
         Some(output) => output.clone(),
         None => default_folder(source, format)?,
     };
-    // A document that is there is not written over: an import is a new document.
-    if output.join("document.md").exists() {
-        return Err(format!("{} already holds a document", output.display()));
-    }
-    let (document, diagnostics) = read(format, source, &output).map_err(|error| error.to_string())?;
+    let (document, diagnostics) = decker_convert::import(source, &output).map_err(|error| error.to_string())?;
     report::print(&document, &diagnostics);
     let remarks = diagnostics.len();
     println!("{} ({remarks} remark{})", output.display(), if remarks == 1 { "" } else { "s" });
     Ok(())
-}
-
-/// The formats `decker import` reads.
-#[derive(Clone, Copy, PartialEq)]
-enum Format {
-    /// A LaTeX document: its main `.tex` file, with the files it names around it.
-    Latex,
-    /// A pandoc Markdown file.
-    Pandoc,
-    /// A Typst file written by hand.
-    Typst,
-    /// A Word file.
-    Word,
-}
-
-impl Format {
-    /// The format of a file, told by its ending (`.tex`, `.md`, `.typ`, `.docx`).
-    fn of(source: &Path) -> Result<Format, String> {
-        let ending = source.extension().map(|ending| ending.to_string_lossy().to_lowercase()).unwrap_or_default();
-        match ending.as_str() {
-            "tex" | "ltx" => Ok(Format::Latex),
-            "md" | "markdown" => Ok(Format::Pandoc),
-            "typ" => Ok(Format::Typst),
-            "docx" => Ok(Format::Word),
-            _ => Err(format!("{}: only .tex, .md, .typ and .docx files can be imported", source.display())),
-        }
-    }
 }
 
 /// The folder a document is written in when none is given.
@@ -80,39 +50,15 @@ impl Format {
 /// A LaTeX document is a folder already, so the new one is named after that folder
 /// (`paper` gives `paper-decker`). Any other source is one file, and the folder takes
 /// its name (`thesis.docx` gives `thesis`).
-fn default_folder(source: &Path, format: Format) -> Result<PathBuf, String> {
+fn default_folder(source: &Path, format: SourceFormat) -> Result<PathBuf, String> {
     // `canonicalize` gives the full path, so that the folder of `main.tex` has a name
     // even when the command is run inside it.
     let full = source.canonicalize().map_err(|error| format!("{}: {error}", source.display()))?;
-    if format == Format::Latex {
+    if format == SourceFormat::Latex {
         let folder = full.parent().ok_or("the source has no folder")?;
         let name = folder.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
         Ok(folder.with_file_name(format!("{name}-decker")))
     } else {
         Ok(full.with_extension(""))
     }
-}
-
-/// Reads the source with the importer of its format and writes the document in `output`.
-/// Gives the document and what was not understood.
-fn read(
-    format: Format,
-    source: &Path,
-    output: &Path,
-) -> Result<(Document, Vec<Diagnostic>), decker_convert::ConvertError> {
-    use decker_convert::{from_docx, from_latex, from_pandoc, from_typst};
-    // The Word importer gives its files with their content, the others by name: only
-    // the document and the remarks are the same for all.
-    Ok(match format {
-        Format::Latex => {
-            from_latex::import(source, output).map(|imported| (imported.document, imported.diagnostics))?
-        }
-        Format::Pandoc => {
-            from_pandoc::import(source, output).map(|imported| (imported.document, imported.diagnostics))?
-        }
-        Format::Typst => {
-            from_typst::import(source, output).map(|imported| (imported.document, imported.diagnostics))?
-        }
-        Format::Word => from_docx::import(source, output).map(|imported| (imported.document, imported.diagnostics))?,
-    })
 }

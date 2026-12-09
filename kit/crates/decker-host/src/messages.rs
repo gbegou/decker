@@ -238,6 +238,15 @@ pub enum Call {
         /// What opens the shared place, if it asks.
         key: Access,
     },
+    /// Read a file of another format (LaTeX, pandoc Markdown, Typst, Word) and write
+    /// it as a new document in a folder. Answered by [`Reply::Imported`]; the window
+    /// then opens the folder.
+    Import {
+        /// The file to read; its ending tells its format.
+        source: String,
+        /// The folder to make the document in; it must not hold one already.
+        path: String,
+    },
     /// Write the document in another format. Answered by [`Reply::Exported`].
     Export {
         /// The session.
@@ -338,6 +347,9 @@ pub enum Reply {
     /// The document was written in another format: what could not be written as the
     /// document has it, and what was done instead. Empty when all of it was.
     Exported(Vec<Diagnostic>),
+    /// A file of another format was read as a new document: what was not understood,
+    /// and what was done instead. Empty when all of it was.
+    Imported(Vec<Diagnostic>),
 }
 
 /// What a session tells its window without being asked.

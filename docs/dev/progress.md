@@ -380,11 +380,12 @@ Left for later in what is done:
   and Word files read as documents. Each module's documentation lists what does not
   come back from decker's own export.
 - `decker import` reads all four, told apart by the ending of the file (`.tex`,
-  `.md`, `.typ`, `.docx`).
+  `.md`, `.typ`, `.docx`): `decker_convert::import`. In Write: "Import…" on the
+  start screen and in the File menu (`Call::Import`); the new document opens with
+  the list of what was not understood.
 
 To do, in this order:
 
-- The imports in Write (File, "Import…") through the host.
 - One `Imported` for all importers (the Word one has its own, with the content of
   its files).
 - The LaTeX importer: journals as records; the three arXiv papers whose import does

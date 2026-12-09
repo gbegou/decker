@@ -11,6 +11,7 @@
   import KeyFields from "$ui/parts/KeyFields.svelte";
   import Settings from "$ui/parts/Settings.svelte";
   import { author, forget, nameOf, recent, remember, setAuthor } from "$ui/settings/settings";
+  import type { Diagnostic } from "$ui/wire/Diagnostic";
   import { say } from "$ui/words/words";
   import Editor from "./Editor.svelte";
 
@@ -65,6 +66,28 @@
     await open(path);
   }
 
+  /** What the last import did not understand; `null` when nothing was imported. */
+  let imported: Diagnostic[] | null = $state(null);
+
+  /**
+   * Asks for a file of another format and for a folder, reads the file as a new
+   * document there, and opens it.
+   */
+  async function importFile(): Promise<void> {
+    const source = await backend.chooseImport();
+    if (!source) return;
+    const path = await backend.chooseNewDocument();
+    if (!path) return;
+    failure = null;
+    try {
+      const remarks = await OpenDocument.importFrom(backend, source, path);
+      await open(path);
+      imported = remarks;
+    } catch (error) {
+      failure = error instanceof Error ? error.message : String(error);
+    }
+  }
+
   /** Whether the person is saying which shared document to join. */
   let joining = $state(false);
   /** Where the document to join is shared. */
@@ -116,8 +139,22 @@
 {#if document}
   <!-- The key makes a fresh editor for another document. -->
   {#key document.session}
-    <Editor {backend} {document} onopen={choose} oncreate={create} onsettings={() => (settings = true)} />
+    <Editor {backend} {document} onopen={choose} oncreate={create} onimport={importFile} onsettings={() => (settings = true)} />
   {/key}
+  {#if imported}
+    <!-- What the import did not understand, until the person has read it. -->
+    <div class="toast notice" role="status">
+      {say("import.done")}
+      {#if imported.length > 0}
+        <ul class="remarks" aria-label={say("import.remarks")}>
+          {#each imported as remark}
+            <li>{remark.message}</li>
+          {/each}
+        </ul>
+      {/if}
+      <button type="button" onclick={() => (imported = null)}>OK</button>
+    </div>
+  {/if}
   {#if failure}
     <!-- Another document was asked for and could not be had: this one stays. -->
     <div class="toast" role="alert">
@@ -132,6 +169,7 @@
     <div class="row">
       <button type="button" class="main" onclick={create}>{say("start.new")}</button>
       <button type="button" class="main" onclick={choose}>{say("start.open")}</button>
+      <button type="button" class="main" onclick={importFile}>{say("start.import")}</button>
       <button type="button" class="main" onclick={() => (joining = !joining)}>{say("start.join")}</button>
     </div>
     {#if joining}
@@ -294,5 +332,18 @@
     background: var(--panel);
     color: var(--error);
     z-index: 15;
+  }
+
+  /* Good news is not written in the colour of errors; a long list scrolls. */
+  .toast.notice {
+    border-color: var(--line);
+    color: inherit;
+    max-height: 40vh;
+    overflow-y: auto;
+  }
+
+  .toast .remarks {
+    margin: 6px 0;
+    padding-left: 1.2rem;
   }
 </style>

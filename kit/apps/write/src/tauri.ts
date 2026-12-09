@@ -38,6 +38,12 @@ export class TauriBackend implements Backend {
     return open({ multiple: false, filters });
   }
 
+  async chooseImport(): Promise<string | null> {
+    // The formats decker reads: the ending of the file tells which.
+    const extensions = ["tex", "md", "typ", "docx"];
+    return open({ multiple: false, filters: [{ name: "LaTeX, Markdown, Typst, Word", extensions }] });
+  }
+
   copy(text: string): Promise<void> {
     return writeText(text);
   }

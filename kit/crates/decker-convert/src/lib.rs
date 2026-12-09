@@ -70,4 +70,74 @@ pub enum ConvertError {
     /// The file read is not a Word document.
     #[error("the file is not a Word document: {0}")]
     NotWord(String),
+    /// The file to import is of no format decker reads.
+    #[error("{0}: only .tex, .md, .typ and .docx files can be imported")]
+    UnknownFormat(String),
+    /// The folder to import into holds a document already: an import is a new
+    /// document, it never writes over one.
+    #[error("{0} already holds a document")]
+    Occupied(String),
+}
+
+/// The formats decker reads as documents.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SourceFormat {
+    /// A LaTeX document: its main `.tex` file, with the files it names around it.
+    Latex,
+    /// A pandoc Markdown file.
+    Pandoc,
+    /// A Typst file written by hand.
+    Typst,
+    /// A Word file.
+    Word,
+}
+
+impl SourceFormat {
+    /// The format of a file, told by its ending (`.tex`, `.md`, `.typ`, `.docx`).
+    /// `None` for any other ending.
+    pub fn of(file: &std::path::Path) -> Option<SourceFormat> {
+        let ending = file.extension()?.to_string_lossy().to_lowercase();
+        match ending.as_str() {
+            "tex" | "ltx" => Some(SourceFormat::Latex),
+            "md" | "markdown" => Some(SourceFormat::Pandoc),
+            "typ" => Some(SourceFormat::Typst),
+            "docx" => Some(SourceFormat::Word),
+            _ => None,
+        }
+    }
+}
+
+/// Reads a file of another format (see [`SourceFormat`]) and writes it as a decker
+/// document in the folder `to`, with its pictures and its bibliography.
+///
+/// Gives the document and what was not understood. Refused when the format is not
+/// known, and when `to` holds a document already.
+pub fn import(
+    from: &std::path::Path,
+    to: &std::path::Path,
+) -> Result<(decker_doc::Document, Vec<decker_doc::Diagnostic>), ConvertError> {
+    let format = SourceFormat::of(from).ok_or_else(|| ConvertError::UnknownFormat(from.display().to_string()))?;
+    if to.join("document.md").exists() {
+        return Err(ConvertError::Occupied(to.display().to_string()));
+    }
+    // The Word importer gives its files with their content, the others by name: only
+    // the document and the remarks are the same for all.
+    Ok(match format {
+        SourceFormat::Latex => {
+            let imported = from_latex::import(from, to)?;
+            (imported.document, imported.diagnostics)
+        }
+        SourceFormat::Pandoc => {
+            let imported = from_pandoc::import(from, to)?;
+            (imported.document, imported.diagnostics)
+        }
+        SourceFormat::Typst => {
+            let imported = from_typst::import(from, to)?;
+            (imported.document, imported.diagnostics)
+        }
+        SourceFormat::Word => {
+            let imported = from_docx::import(from, to)?;
+            (imported.document, imported.diagnostics)
+        }
+    })
 }

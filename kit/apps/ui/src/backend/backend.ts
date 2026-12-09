@@ -37,6 +37,12 @@ export interface Backend {
    */
   chooseDocument(): Promise<string | null>;
 
+  /**
+   * Asks the person which file of another format to import (LaTeX, pandoc Markdown,
+   * Typst, Word). Gives its path, or `null` when they change their mind.
+   */
+  chooseImport(): Promise<string | null>;
+
   /** Puts a text on the clipboard of the system. */
   copy(text: string): Promise<void>;
 

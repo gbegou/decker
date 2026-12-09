@@ -229,7 +229,15 @@ path: string,
 /**
  * What opens the shared place, if it asks.
  */
-key: Access, } } | { "type": "Export", "value": { 
+key: Access, } } | { "type": "Import", "value": { 
+/**
+ * The file to read; its ending tells its format.
+ */
+source: string, 
+/**
+ * The folder to make the document in; it must not hold one already.
+ */
+path: string, } } | { "type": "Export", "value": { 
 /**
  * The session.
  */

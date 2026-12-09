@@ -135,6 +135,17 @@ export class OpenDocument {
     return reply.type === "NeedsKey" ? "NeedsKey" : "Done";
   }
 
+  /**
+   * Reads a file of another format (LaTeX, pandoc Markdown, Typst, Word) as a new
+   * document in the folder `path`. Gives what was not understood; throws `CallFailed`
+   * with the reason when the file cannot be read or the folder holds a document.
+   */
+  static async importFrom(backend: Backend, source: string, path: string): Promise<Diagnostic[]> {
+    const reply = await backend.call({ type: "Import", value: { source, path } });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
+    return reply.type === "Imported" ? reply.value : [];
+  }
+
   /** The name of the document: its folder's name. */
   get name(): string {
     return nameOf(this.path);
