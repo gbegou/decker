@@ -32,6 +32,7 @@
 //! | `builds.rs` | the build steps of an element |
 //! | `sorter.rs` | adding, removing, moving and changing slides; their layout; their notes |
 //! | `design.rs` | layouts, themes, the settings, the title block |
+//! | `rewrite.rs` | the presentation made another one, from its edited source |
 //!
 //! Under them are functions that only work out a [`Transaction`] without applying it
 //! (`arrange.rs`, `group.rs`, `slides.rs`, `text.rs`): [`align`], [`group()`],
@@ -70,6 +71,7 @@ mod elements;
 mod group;
 mod insert;
 mod paragraphs;
+mod rewrite;
 mod selection;
 mod slides;
 mod sorter;

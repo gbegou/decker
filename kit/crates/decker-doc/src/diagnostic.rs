@@ -53,6 +53,15 @@ pub enum Place {
         /// The line, counted from 1, when it is known.
         line: Option<usize>,
     },
+    /// A slide of a presentation, or an element on it. The ids are those of
+    /// `decker_slides` (`SlideId`, `ElementId`) as plain numbers: this crate comes
+    /// before the presentation's and cannot name its types.
+    Slide {
+        /// The slide.
+        slide: u64,
+        /// The element of the slide, when the remark is about one.
+        element: Option<u64>,
+    },
 }
 
 impl Place {
@@ -60,7 +69,7 @@ impl Place {
     pub fn block(&self) -> Option<BlockId> {
         match self {
             Place::Block(block) | Place::Text { block, .. } => Some(*block),
-            Place::Document | Place::File { .. } => None,
+            Place::Document | Place::File { .. } | Place::Slide { .. } => None,
         }
     }
 }

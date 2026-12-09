@@ -1,0 +1,298 @@
+//! An open presentation: the session of decker Stage.
+//!
+//! It is built as the session of a document is, and shares with it all that is not
+//! about documents:
+//!
+//! | Shared with documents | Its own |
+//! |---|---|
+//! | the folder: saving without half a file, the recovery copy, pictures taken in (`folder.rs`) | the file is `presentation.toml`, read and written by [`decker_slides::format`] |
+//! | the notations and the bibliography (`companions.rs`) | a whole [`Selection`] (slides, elements, or text) where a document has a caret |
+//! | the clock that signs changes, the pause that ends a run of typing | undo and redo of the presentation's transactions (`history.rs`) |
+//! | the watch on changes made outside decker ([`Outside`]) | pages reported by slide, not by rank, and elements Typst refused kept aside (`view.rs`) |
+//! | the thread and its loop: requests, coalesced typesetting, recovery now and then | the values sent to a window: [`SlideDelta`], [`SlideShown`] (`shown.rs`) |
+//! | the typesetter ([`decker_typeset::Engine`]) and the [`Event`](crate::Event)s it is pushed with | presenting a slide at a click, a PDF of slides or of clicks |
+//!
+//! Like the document's, it is read in two halves: [`OpenPresentation`] (this file and
+//! `edit.rs`) is the logic as plain calls, tested without a thread;
+//! [`SlideSession`] (`worker.rs`) is the thread that makes them.
+//!
+//! There is no keyboard here: a window of slides sends editing commands
+//! ([`decker_slides::edit::Command`]) and selections as they are, since what a click on
+//! the canvas means is found from the frames the session sends ([`SlideShown::frames`],
+//! [`decker_typeset::slides::hit`]).
+
+mod create;
+mod edit;
+mod history;
+mod shown;
+mod view;
+mod worker;
+
+use std::path::Path;
+use std::time::{Instant, SystemTime};
+
+use decker_slides::edit::Selection;
+use decker_slides::{format, Container, Presentation};
+use decker_typeset::Files;
+
+use crate::companions::Companions;
+use crate::folder::{Folder, FolderError};
+use crate::open::Outside;
+
+pub use create::create_presentation;
+pub use edit::SlideSourceError;
+pub use history::{SlideHistory, SlideStepped};
+pub use shown::{ElementFrame, SlideDelta, SlidePage, SlidePages, SlideShown};
+pub use worker::{SlideRequest, SlideSession};
+
+use view::SlideView;
+
+/// The last typing command: what the next one may continue.
+#[derive(Debug)]
+struct Typing {
+    /// What it left selected (the caret after the letters).
+    selection: Selection,
+    /// When it was made.
+    at: Instant,
+}
+
+/// A presentation that is open: its content, its files, its history, its pages, what
+/// is selected.
+#[derive(Debug)]
+pub struct OpenPresentation {
+    /// Where it lives.
+    folder: Folder,
+    /// The presentation.
+    presentation: Presentation,
+    /// Its notations and bibliography.
+    companions: Companions,
+    /// What can be undone and redone.
+    history: SlideHistory,
+    /// Its pages.
+    view: SlideView,
+    /// Who edits: signs what is signed.
+    author: String,
+    /// The number of the present state: up by one with every change.
+    revision: u64,
+    /// The revision that is in the file.
+    saved: u64,
+    /// The revision that is in the recovery copy.
+    kept: u64,
+    /// The last command, when it was typing.
+    typing: Option<Typing>,
+    /// What is selected.
+    selection: Selection,
+    /// When each file was last written, as last seen (see [`Folder::stamps`]).
+    seen: Vec<Option<SystemTime>>,
+}
+
+impl OpenPresentation {
+    /// Opens the presentation at a path (its folder, or its `presentation.toml`).
+    /// `author` signs what is signed. The first slide is shown, nothing on it selected.
+    ///
+    /// Also gives the text of a recovery copy, when the last run left one: the caller
+    /// asks the person, then calls [`OpenPresentation::use_recovery`] or
+    /// [`OpenPresentation::forget_recovery`].
+    ///
+    /// # Errors
+    ///
+    /// [`FolderError`] when the file cannot be read or is not a presentation.
+    pub fn open(path: &Path, author: &str) -> Result<(OpenPresentation, Option<String>), FolderError> {
+        let folder = Folder::of_presentation(path);
+        let (presentation, companions) = read(&folder)?;
+        let recovery = folder.recovery();
+        let mut open = OpenPresentation {
+            selection: first_slide(&presentation),
+            folder,
+            presentation,
+            companions,
+            history: SlideHistory::default(),
+            view: SlideView::default(),
+            author: author.to_string(),
+            revision: 0,
+            saved: 0,
+            kept: 0,
+            typing: None,
+            seen: Vec::new(),
+        };
+        open.seen = open.stamps();
+        Ok((open, recovery))
+    }
+
+    /// The presentation.
+    pub fn presentation(&self) -> &Presentation {
+        &self.presentation
+    }
+
+    /// Its notations and bibliography.
+    pub fn companions(&self) -> &Companions {
+        &self.companions
+    }
+
+    /// Where it lives.
+    pub fn folder(&self) -> &Folder {
+        &self.folder
+    }
+
+    /// The number of its present state.
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// What is selected.
+    pub fn selection(&self) -> &Selection {
+        &self.selection
+    }
+
+    /// Whether it has changes that are not saved.
+    pub fn is_modified(&self) -> bool {
+        self.revision != self.saved
+    }
+
+    /// Changes the name that signs what is signed from now on.
+    pub fn set_author(&mut self, author: &str) {
+        self.author = author.to_string();
+    }
+
+    /// Saves the presentation.
+    ///
+    /// # Errors
+    ///
+    /// [`FolderError`] when the file cannot be written; the presentation stays
+    /// modified.
+    pub fn save(&mut self) -> Result<(), FolderError> {
+        self.folder.save_text(&self.text()?)?;
+        self.saved = self.revision;
+        self.kept = self.revision;
+        self.seen = self.stamps();
+        Ok(())
+    }
+
+    /// Writes the recovery copy, if the presentation changed since the last one.
+    /// Meant to be called now and then.
+    ///
+    /// # Errors
+    ///
+    /// [`FolderError`] when the copy cannot be written.
+    pub fn keep_recovery(&mut self) -> Result<(), FolderError> {
+        if self.is_modified() && self.kept != self.revision {
+            self.folder.keep_recovery_text(&self.text()?)?;
+            self.kept = self.revision;
+        }
+        Ok(())
+    }
+
+    /// Takes the text of a recovery copy as the presentation: the work the last run
+    /// did not save. The presentation is then modified, and the copy stays until it is
+    /// saved.
+    ///
+    /// # Errors
+    ///
+    /// [`FolderError::Slides`] when the copy cannot be read; nothing changes.
+    pub fn use_recovery(&mut self, text: &str) -> Result<(), FolderError> {
+        let recovered = parse(&self.folder, text, &self.companions)?;
+        self.replace(recovered);
+        Ok(())
+    }
+
+    /// Drops the recovery copy: the person chose the saved file.
+    pub fn forget_recovery(&self) {
+        self.folder.forget_recovery();
+    }
+
+    /// Looks whether the files changed outside decker, and reads again what can be
+    /// read without losing work. Meant to be called now and then. As a document's (see
+    /// [`crate::OpenDocument::look_outside`]).
+    pub fn look_outside(&mut self) -> Outside {
+        let now = self.stamps();
+        if now == self.seen {
+            return Outside::Nothing;
+        }
+        // The first stamp is that of the file; the others are the companions'.
+        let file_changed = now.first() != self.seen.first();
+        if file_changed && self.is_modified() {
+            return Outside::Conflict;
+        }
+        if file_changed && self.reload().is_ok() {
+            return Outside::Reloaded;
+        }
+        self.companions.read_notations(&self.folder);
+        self.companions.read_bibliography(&self.folder, &self.presentation.meta.bibliography);
+        // An element Typst refused may have needed what changed.
+        self.view.forget_failed();
+        self.seen = now;
+        Outside::Companions
+    }
+
+    /// Reads the presentation and its companions again from the files, dropping
+    /// unsaved changes and the undo history.
+    ///
+    /// # Errors
+    ///
+    /// [`FolderError`] when the file cannot be read; the open presentation is
+    /// unchanged.
+    pub fn reload(&mut self) -> Result<(), FolderError> {
+        let (presentation, companions) = read(&self.folder)?;
+        self.companions = companions;
+        self.replace(presentation);
+        self.view.forget_failed();
+        self.saved = self.revision;
+        self.kept = self.revision;
+        self.seen = self.stamps();
+        Ok(())
+    }
+
+    /// Forgets which pages were reported: the next refresh sends them all.
+    pub fn forget_reported(&mut self) {
+        self.view.forget_reported();
+    }
+
+    /// Puts another presentation in the place of the open one. The undo history is
+    /// about the old one and is dropped; so is the selection, whose ids mean nothing
+    /// in the new one (ids are given anew when a file is read).
+    fn replace(&mut self, presentation: Presentation) {
+        self.selection = first_slide(&presentation);
+        self.presentation = presentation;
+        self.history = SlideHistory::default();
+        self.typing = None;
+        self.revision += 1;
+    }
+
+    /// The presentation as the text of its file.
+    fn text(&self) -> Result<String, FolderError> {
+        format::write(&self.presentation)
+            .map_err(|source| FolderError::Slides { path: self.folder.file().display().to_string(), source })
+    }
+
+    /// The files Typst may read, and what it is told of the companions.
+    fn typesetting(&self) -> (Files, decker_typeset::slides::Options) {
+        let texts = self.companions.options(&self.presentation.meta.language);
+        (self.companions.files(&self.folder), decker_typeset::slides::Options { texts, ..Default::default() })
+    }
+
+    /// When each file was last written: the presentation, the notations, the
+    /// bibliography files.
+    fn stamps(&self) -> Vec<Option<SystemTime>> {
+        self.folder.stamps(&self.presentation.meta.bibliography)
+    }
+}
+
+/// Reads the presentation of a folder and its companions: the notations first, whose
+/// acronyms are needed to read the texts, then the bibliography it names.
+fn read(folder: &Folder) -> Result<(Presentation, Companions), FolderError> {
+    let mut companions = Companions::of(folder);
+    let presentation = parse(folder, &folder.read_text()?, &companions)?;
+    companions.read_bibliography(folder, &presentation.meta.bibliography);
+    Ok((presentation, companions))
+}
+
+/// Reads a presentation from a text of its file.
+fn parse(folder: &Folder, text: &str, companions: &Companions) -> Result<Presentation, FolderError> {
+    format::read(text, &companions.acronyms())
+        .map_err(|source| FolderError::Slides { path: folder.file().display().to_string(), source })
+}
+
+/// The first slide shown with nothing on it selected; nothing when there is no slide.
+fn first_slide(presentation: &Presentation) -> Selection {
+    presentation.slides().first().map_or(Selection::Nothing, |slide| Selection::on(Container::Slide(slide.id)))
+}

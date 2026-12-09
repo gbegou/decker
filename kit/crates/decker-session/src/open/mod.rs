@@ -32,7 +32,7 @@ pub use input::{Input, Key, Selection, Shown};
 pub use source::SourceError;
 
 /// Typing goes on as one step of undo until the person stops for this long.
-const TYPING_PAUSE: Duration = Duration::from_secs(2);
+pub(crate) const TYPING_PAUSE: Duration = Duration::from_secs(2);
 
 /// What a command, an undo or a redo did.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -386,10 +386,6 @@ impl OpenDocument {
     /// When each file was last written: the text, the notations, the bibliography
     /// files.
     fn stamps(&self) -> Vec<Option<SystemTime>> {
-        let written =
-            |name: &str| std::fs::metadata(self.folder.path().join(name)).and_then(|metadata| metadata.modified()).ok();
-        let mut stamps = vec![self.folder.changed(), written(decker_science::notations::NOTATIONS_FILE)];
-        stamps.extend(self.document.meta.bibliography.iter().map(|name| written(name)));
-        stamps
+        self.folder.stamps(&self.document.meta.bibliography)
     }
 }

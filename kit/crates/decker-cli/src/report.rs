@@ -2,6 +2,7 @@
 
 use decker_doc::{Diagnostic, Document, Place, Severity};
 use decker_session::describe_block;
+use decker_slides::{ElementId, Presentation, SlideId};
 
 /// One diagnostic as a line: what it says, then where.
 ///
@@ -18,9 +19,9 @@ pub fn line(document: &Document, diagnostic: &Diagnostic) -> String {
 /// A place in words; `None` for the document as a whole.
 fn place(document: &Document, place: &Place) -> Option<String> {
     match place {
-        Place::Document => None,
-        Place::File { name, line: Some(line) } => Some(format!("{name}, line {line}")),
-        Place::File { name, line: None } => Some(name.clone()),
+        // A slide is not a place of a document.
+        Place::Document | Place::Slide { .. } => None,
+        Place::File { .. } => place_of_files(place),
         Place::Block(_) | Place::Text { .. } => {
             let id = place.block()?;
             let rank = document.index_of(id)?;
@@ -31,12 +32,49 @@ fn place(document: &Document, place: &Place) -> Option<String> {
     }
 }
 
-/// Prints diagnostics that are about no block (those of a presentation: their places are
-/// files, or the whole), and says whether one of them is an error.
-pub fn print_all(diagnostics: &[Diagnostic]) -> bool {
-    // A document with no blocks: a place in a block would not be found, but there are
-    // none in these.
-    print(&Document::new(), diagnostics)
+/// A place of a presentation in words: a file, a slide and an element on it; `None`
+/// for the presentation as a whole.
+///
+/// ```text
+/// error: Formula: unknown variable: speed. (It is shown as a box…) [slide 2, Formula]
+/// ```
+fn slide_place(presentation: &Presentation, place: &Place) -> Option<String> {
+    match place {
+        Place::Slide { slide, element } => {
+            // People count from 1.
+            let rank = presentation.slide_index(SlideId(*slide)).map(|rank| rank + 1);
+            let slide = rank.map_or_else(|| String::from("a slide"), |rank| format!("slide {rank}"));
+            let element = element.and_then(|id| presentation.element(ElementId(id)));
+            Some(match element {
+                Some(element) => format!("{slide}, {}", element.label()),
+                None => slide,
+            })
+        }
+        // A presentation has no blocks: what is left are its files, or the whole.
+        _ => place_of_files(place),
+    }
+}
+
+/// A place that is a file in words, for a document or a presentation; `None` for
+/// any other.
+fn place_of_files(place: &Place) -> Option<String> {
+    match place {
+        Place::File { name, line: Some(line) } => Some(format!("{name}, line {line}")),
+        Place::File { name, line: None } => Some(name.clone()),
+        _ => None,
+    }
+}
+
+/// Prints the diagnostics of a presentation on the error output, each with its slide
+/// and element, and says whether one of them is an error.
+pub fn print_presentation(presentation: &Presentation, diagnostics: &[Diagnostic]) -> bool {
+    for diagnostic in diagnostics {
+        match slide_place(presentation, &diagnostic.place) {
+            Some(place) => eprintln!("{diagnostic} [{place}]"),
+            None => eprintln!("{diagnostic}"),
+        }
+    }
+    diagnostics.iter().any(|one| one.severity == Severity::Error)
 }
 
 /// Prints diagnostics on the error output, and says whether one of them is an error.

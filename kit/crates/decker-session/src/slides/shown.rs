@@ -1,0 +1,109 @@
+//! What a window receives of an open presentation: the values that travel.
+//!
+//! They play the parts of the document's [`Delta`](crate::Delta) and
+//! [`Shown`](crate::Shown): a [`SlideDelta`] after every change, with the pages of the
+//! slides that changed; a [`SlideShown`] when only the selection moved.
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use decker_doc::Diagnostic;
+use decker_slides::edit::Selection;
+use decker_slides::{ElementId, Rect, SlideId};
+
+use crate::view::PageView;
+
+/// The page of one slide, as a window draws it.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct SlidePage {
+    /// The slide it shows.
+    pub slide: SlideId,
+    /// The page: its rank is the slide's rank, its size the slide's.
+    pub page: PageView,
+}
+
+/// Where an element is on the page of its slide: what the canvas needs to draw the
+/// frame of what is selected and to find what a click is on. (The typesetter's
+/// [`decker_typeset::slides::Frame`], in a form that travels.)
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, TS)]
+pub struct ElementFrame {
+    /// The element.
+    pub element: ElementId,
+    /// The group it is in; `None` for an element of the slide itself. A click on the
+    /// slide selects a group whole.
+    pub group: Option<ElementId>,
+    /// Its rectangle on the page, in points from the top left corner, before it is
+    /// turned.
+    pub rect: Rect,
+    /// How far it is turned clockwise about the centre of `rect`, in degrees.
+    pub rotation: f64,
+}
+
+impl From<decker_typeset::slides::Frame> for ElementFrame {
+    fn from(frame: decker_typeset::slides::Frame) -> ElementFrame {
+        ElementFrame { element: frame.element, group: frame.group, rect: frame.rect, rotation: frame.rotation }
+    }
+}
+
+/// What is selected, and what the canvas draws of it.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct SlideShown {
+    /// The revision of the presentation this is about.
+    pub revision: u64,
+    /// What is selected.
+    pub selection: Selection,
+    /// The slide shown on the canvas: the one the selection is on, or the first of
+    /// those chosen in the sorter; `None` when nothing is selected, or a layout or a
+    /// theme is being edited.
+    pub slide: Option<SlideId>,
+    /// The frames of the elements of that slide, back to front (see
+    /// [`decker_typeset::slides::frames`]): every element, those in groups after their
+    /// group.
+    pub frames: Vec<ElementFrame>,
+}
+
+/// What a window needs to show the presentation as it is now, after what it showed
+/// before.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct SlideDelta {
+    /// The revision of the presentation this describes.
+    pub revision: u64,
+    /// The slides, in order: the page of the slide at rank `i` is page `i`. A window
+    /// keeps the pages it has by slide, so a slide moved in the sorter is not sent
+    /// again.
+    pub slides: Vec<SlideId>,
+    /// The pages that differ from those sent before (a new slide, a slide edited, a
+    /// slide whose number in a footer changed). The others are still good. A page of a
+    /// slide that is no longer in `slides` is dropped.
+    pub pages: Vec<SlidePage>,
+    /// What is selected after the change, and the frames of the shown slide.
+    pub shown: SlideShown,
+    /// Everything there is to say about the presentation, the most serious first. The
+    /// whole list each time: it replaces the one before.
+    pub diagnostics: Vec<Diagnostic>,
+    /// Whether the presentation has changes that are not saved.
+    pub modified: bool,
+    /// The name of the command the Edit menu offers to undo, if any.
+    pub undo: Option<String>,
+    /// The name of the command it offers to redo, if any.
+    pub redo: Option<String>,
+}
+
+/// Which pages a presentation is exported or presented with: the window's form of
+/// [`decker_typeset::slides::Pages`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub enum SlidePages {
+    /// One page a slide, every element at its place: a handout.
+    Slides,
+    /// One page a click, the builds played: to present from.
+    Clicks,
+}
+
+impl From<SlidePages> for decker_typeset::slides::Pages {
+    fn from(pages: SlidePages) -> decker_typeset::slides::Pages {
+        match pages {
+            SlidePages::Slides => decker_typeset::slides::Pages::Slides,
+            SlidePages::Clicks => decker_typeset::slides::Pages::Clicks,
+        }
+    }
+}

@@ -2,8 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use decker_session::OpenDocument;
-use decker_typeset::slides::Pages;
+use decker_session::{is_presentation, OpenDocument};
 use decker_typeset::Engine;
 
 use crate::{presentation, report};
@@ -19,8 +18,8 @@ pub struct Arguments {
 /// Runs the command: typesets the document, runs the checks, prints what they find.
 /// Fails when something found is an error, so that a script can stop on it.
 pub fn run(arguments: &Arguments) -> Result<(), String> {
-    if let Some(folder) = presentation::folder_of(&arguments.document) {
-        return run_presentation(&folder);
+    if is_presentation(&arguments.document) {
+        return run_presentation(&arguments.document);
     }
     let (mut open, _) = OpenDocument::open(&arguments.document, "").map_err(|error| error.to_string())?;
     let delta = open.refresh(&Engine::new());
@@ -30,14 +29,13 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     outcome(errors, "the document has errors")
 }
 
-/// Runs the command on the presentation of a folder: what its companions and the
-/// typesetting have to say (the elements Typst refuses, named by slide).
-fn run_presentation(folder: &Path) -> Result<(), String> {
-    let opened = presentation::open(folder)?;
-    let typeset = opened.typeset(Pages::Slides)?;
-    let diagnostics = opened.diagnostics(&typeset);
-    let errors = report::print_all(&diagnostics);
-    println!("{} slide(s), {} remark(s)", opened.presentation.slides().len(), diagnostics.len());
+/// Runs the command on a presentation: what its companions and the typesetting have to
+/// say (the elements Typst refuses, placed at their slide).
+fn run_presentation(path: &Path) -> Result<(), String> {
+    let mut open = presentation::open(path)?;
+    let delta = open.refresh(&Engine::new());
+    let errors = report::print_presentation(open.presentation(), &delta.diagnostics);
+    println!("{} slide(s), {} remark(s)", delta.slides.len(), delta.diagnostics.len());
     outcome(errors, "the presentation has errors")
 }
 

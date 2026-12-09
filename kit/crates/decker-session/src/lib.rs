@@ -8,6 +8,11 @@
 //! bibliography), `history` (undo), `view` (the pages), `check`, `count`, `complete`,
 //! then `open` ([`OpenDocument`]: all of it together, as plain calls, with the keyboard
 //! and the mouse in `open/input`), and last `worker` ([`Session`]: the thread).
+//!
+//! Two other kinds of open file reuse those parts: a Typst project (`project`,
+//! [`ProjectSession`]), and a presentation (`slides/`, [`OpenPresentation`] and
+//! [`SlideSession`]), which shares with documents the folder, the companions, the
+//! clock, the recovery copy, the watch on the files and the shape of the thread.
 
 mod check;
 mod clock;
@@ -18,6 +23,7 @@ mod folder;
 mod history;
 mod open;
 mod project;
+mod slides;
 mod view;
 mod worker;
 
@@ -25,9 +31,13 @@ pub use check::{check, Checked};
 pub use companions::{Bibliography, Companions};
 pub use complete::{after_at, describe_block, in_formula, Offer, Offered};
 pub use count::{count, count_block, Counts};
-pub use folder::{Folder, FolderError, DOCUMENT_FILE};
+pub use folder::{is_presentation, Folder, FolderError, DOCUMENT_FILE, PRESENTATION_FILE};
 pub use history::{History, Stepped};
 pub use open::{Delta, Done, Input, Key, OpenDocument, Outside, Selection, Shown, SourceError};
 pub use project::{OpenProject, ProjectRequest, ProjectSession};
+pub use slides::{
+    create_presentation, ElementFrame, OpenPresentation, SlideDelta, SlideHistory, SlidePage, SlidePages, SlideRequest,
+    SlideSession, SlideShown, SlideSourceError, SlideStepped,
+};
 pub use view::{PageView, View};
 pub use worker::{Event, Request, Session};

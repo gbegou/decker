@@ -1,0 +1,252 @@
+//! The thread of an open presentation.
+//!
+//! It works as the thread of a document does (`worker.rs`, which explains the
+//! channel, the questions and why typesetting waits for the queue to be empty), and
+//! sends the same [`Event`]s: [`Event::SlideDelta`] and [`Event::SlideShown`] where a
+//! document sends [`Event::Delta`] and [`Event::Shown`]; [`Event::Refused`],
+//! [`Event::Saved`] and [`Event::Outside`] as a document does.
+//!
+//! The loop is written again here rather than shared: it is short, and the two differ
+//! in what they ask of what they hold.
+
+use std::path::Path;
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
+use std::sync::Arc;
+use std::thread::JoinHandle;
+use std::time::Instant;
+
+use decker_slides::edit::{Command, Selection};
+use decker_typeset::Engine;
+
+use super::OpenPresentation;
+use crate::folder::FolderError;
+use crate::open::Outside;
+use crate::worker::{Event, RECOVERY_EVERY, TICK};
+
+/// A function run on the thread with the open presentation: see
+/// [`SlideSession::ask`]. It may change what the presentation keeps beside it (the
+/// pages of clicks typeset for presenting), so it is lent the presentation to change
+/// (`&mut`); the questions of the host change nothing a person made.
+type Question = Box<dyn FnOnce(&mut OpenPresentation) + Send>;
+
+/// What an app asks of an open presentation.
+pub enum SlideRequest {
+    /// Run an editing command on what is selected.
+    Run(Command),
+    /// Select something else.
+    Select(Selection),
+    /// Undo the last command.
+    Undo,
+    /// Do again the last command undone.
+    Redo,
+    /// Make the presentation the one this text of `presentation.toml` describes: what
+    /// a source view sends.
+    SetSource(String),
+    /// From now on, sign with this name.
+    SetAuthor(String),
+    /// Save the presentation.
+    Save,
+    /// Read the presentation again from its file, dropping unsaved changes.
+    Reload,
+    /// Take the text of the recovery copy as the presentation.
+    UseRecovery(String),
+    /// Drop the recovery copy.
+    ForgetRecovery,
+    /// Send every page again: a window opened on the presentation.
+    ShowAll,
+    /// Run a function on the presentation: made by [`SlideSession::ask`].
+    Ask(Question),
+    /// Stop the thread.
+    Close,
+}
+
+/// The function an app gives to receive the events.
+type Listener = Box<dyn FnMut(Event) + Send>;
+
+/// An open presentation on its thread, as the app holds it. Dropping it stops the
+/// thread, after a recovery copy of unsaved work is written.
+pub struct SlideSession {
+    /// The end of the channel requests are sent into.
+    requests: Sender<SlideRequest>,
+    /// The thread, to wait for when closing.
+    thread: Option<JoinHandle<()>>,
+}
+
+impl SlideSession {
+    /// Opens the presentation at a path (its folder or its `presentation.toml`) and
+    /// starts its thread. The first event is a [`Event::SlideDelta`] with every page.
+    /// Also gives the text of the recovery copy when there is one: ask the person, then
+    /// send [`SlideRequest::UseRecovery`] or [`SlideRequest::ForgetRecovery`].
+    ///
+    /// # Errors
+    ///
+    /// [`FolderError`] when the presentation cannot be read; no thread is started.
+    pub fn open(
+        path: &Path,
+        author: &str,
+        engine: Arc<Engine>,
+        listener: impl FnMut(Event) + Send + 'static,
+    ) -> Result<(SlideSession, Option<String>), FolderError> {
+        let (open, recovery) = OpenPresentation::open(path, author)?;
+        let (requests, received) = channel();
+        let worker = Worker { open, engine, listener: Box::new(listener), stale: true, kept: Instant::now() };
+        let thread = std::thread::spawn(move || worker.work(&received));
+        Ok((SlideSession { requests, thread: Some(thread) }, recovery))
+    }
+
+    /// Sends a request; what it did comes back as events.
+    pub fn send(&self, request: SlideRequest) {
+        // Fails only when the thread is gone: there is nobody to do the request.
+        let _ = self.requests.send(request);
+    }
+
+    /// Runs `question` on the presentation's thread, after the requests sent before,
+    /// and waits for its answer. `None` when the session is closed.
+    pub fn ask<T: Send + 'static>(
+        &self,
+        question: impl FnOnce(&mut OpenPresentation) -> T + Send + 'static,
+    ) -> Option<T> {
+        let (answer, answered) = channel();
+        let question: Question = Box::new(move |open| {
+            let _ = answer.send(question(open));
+        });
+        self.requests.send(SlideRequest::Ask(question)).ok()?;
+        answered.recv().ok()
+    }
+}
+
+// A session nobody holds any more does not leave its thread behind.
+impl Drop for SlideSession {
+    fn drop(&mut self) {
+        let _ = self.requests.send(SlideRequest::Close);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+/// What lives on the thread.
+struct Worker {
+    /// The open presentation.
+    open: OpenPresentation,
+    /// The typesetter.
+    engine: Arc<Engine>,
+    /// Where events go.
+    listener: Listener,
+    /// Whether the presentation changed since it was last typeset.
+    stale: bool,
+    /// When a recovery copy was last looked after.
+    kept: Instant,
+}
+
+impl Worker {
+    /// The life of the thread: do what is asked; when nothing is, typeset if needed
+    /// and look after the files.
+    fn work(mut self, received: &Receiver<SlideRequest>) {
+        loop {
+            let next = if self.stale {
+                received.try_recv().map_err(|_| RecvTimeoutError::Timeout)
+            } else {
+                received.recv_timeout(TICK)
+            };
+            match next {
+                Ok(SlideRequest::Close) => break,
+                Ok(request) => self.handle(request),
+                Err(RecvTimeoutError::Timeout) if self.stale => self.show(),
+                Err(RecvTimeoutError::Timeout) => self.look_after(),
+                Err(RecvTimeoutError::Disconnected) => break,
+            }
+        }
+        // Work that was not saved is kept for the next opening.
+        let _ = self.open.keep_recovery();
+    }
+
+    /// Does one request.
+    fn handle(&mut self, request: SlideRequest) {
+        match request {
+            SlideRequest::Run(command) => {
+                let done = self.open.run(command).map(|()| true).map_err(|error| error.to_string());
+                self.did(done);
+            }
+            SlideRequest::Select(selection) => {
+                let shown = self.open.select(&selection);
+                self.emit(Event::SlideShown(shown));
+            }
+            SlideRequest::Undo => {
+                let done = self.open.undo().map_err(|error| error.to_string());
+                self.did(done);
+            }
+            SlideRequest::Redo => {
+                let done = self.open.redo().map_err(|error| error.to_string());
+                self.did(done);
+            }
+            SlideRequest::SetSource(text) => {
+                let done = self.open.set_source(&text).map_err(|error| error.to_string());
+                self.did(done);
+            }
+            SlideRequest::SetAuthor(author) => self.open.set_author(&author),
+            SlideRequest::Save => match self.open.save() {
+                Ok(()) => {
+                    self.emit(Event::Saved);
+                    // The delta says whether the presentation is modified.
+                    self.stale = true;
+                }
+                Err(error) => self.emit(Event::Refused(error.to_string())),
+            },
+            SlideRequest::Reload => {
+                let done = self.open.reload().map(|()| true).map_err(|error| error.to_string());
+                self.did(done);
+            }
+            SlideRequest::UseRecovery(text) => {
+                let done = self.open.use_recovery(&text).map(|()| true).map_err(|error| error.to_string());
+                self.did(done);
+            }
+            SlideRequest::ForgetRecovery => self.open.forget_recovery(),
+            SlideRequest::ShowAll => {
+                self.open.forget_reported();
+                self.stale = true;
+            }
+            SlideRequest::Ask(question) => question(&mut self.open),
+            // Taken by `work` before it gets here.
+            SlideRequest::Close => {}
+        }
+    }
+
+    /// Tells what a change did: when it changed something, the pages follow; when it
+    /// could not be done, why.
+    fn did(&mut self, done: Result<bool, String>) {
+        match done {
+            Ok(changed) => self.stale |= changed,
+            Err(why) => self.emit(Event::Refused(why)),
+        }
+    }
+
+    /// Typesets the presentation and sends what changed, with the selection.
+    fn show(&mut self) {
+        let delta = self.open.refresh(&self.engine);
+        self.stale = false;
+        self.emit(Event::SlideDelta(delta));
+    }
+
+    /// What is done when nothing is asked: a recovery copy now and then, and a look at
+    /// the files.
+    fn look_after(&mut self) {
+        if self.kept.elapsed() >= RECOVERY_EVERY {
+            self.kept = Instant::now();
+            if let Err(error) = self.open.keep_recovery() {
+                self.emit(Event::Refused(format!("The recovery copy cannot be written: {error}")));
+            }
+        }
+        let outside = self.open.look_outside();
+        if outside != Outside::Nothing {
+            // A conflict changes nothing; anything else is shown.
+            self.stale = outside != Outside::Conflict;
+            self.emit(Event::Outside(outside));
+        }
+    }
+
+    /// Sends an event to the app.
+    fn emit(&mut self, event: Event) {
+        (self.listener)(event);
+    }
+}

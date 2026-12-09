@@ -33,12 +33,13 @@ use decker_typeset::Engine;
 
 use crate::folder::FolderError;
 use crate::open::{Delta, Done, Input, OpenDocument, Outside, Shown};
+use crate::slides::{SlideDelta, SlideShown};
 
 /// How long the thread waits for a request before looking after the files.
-const TICK: Duration = Duration::from_millis(500);
+pub(crate) const TICK: Duration = Duration::from_millis(500);
 
 /// How often a recovery copy is written while the document has unsaved changes.
-const RECOVERY_EVERY: Duration = Duration::from_secs(15);
+pub(crate) const RECOVERY_EVERY: Duration = Duration::from_secs(15);
 
 /// A function run on the thread with the open document: see [`Session::ask`].
 ///
@@ -97,7 +98,7 @@ pub enum Request {
     Close,
 }
 
-/// What an open document tells the app.
+/// What an open document, project or presentation tells the app.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(tag = "type", content = "value")]
 pub enum Event {
@@ -116,6 +117,13 @@ pub enum Event {
     Saved,
     /// The files changed outside decker.
     Outside(Outside),
+    /// The presentation as it is now: the pages of the slides that changed, what is
+    /// selected, the diagnostics. What a presentation sends where a document sends
+    /// [`Event::Delta`] (see [`crate::SlideSession`]).
+    SlideDelta(SlideDelta),
+    /// What is selected in a presentation moved, and nothing else changed: what to draw
+    /// of it.
+    SlideShown(SlideShown),
 }
 
 /// The function an app gives to receive the events. `FnMut` because it may keep

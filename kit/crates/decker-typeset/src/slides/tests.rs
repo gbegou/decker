@@ -344,7 +344,8 @@ fn a_broken_element_is_set_aside_named_and_the_rest_typeset() {
     assert!(typeset.written.source.contains("slides.broken(\"unknown variable: no-such-function\")"));
     let diagnostics = typeset.diagnostics(&presentation);
     assert_eq!(diagnostics.len(), 2);
-    assert_eq!(diagnostics[0].message, "Slide 1, Typst: unknown variable: no-such-function.");
+    assert_eq!(diagnostics[0].message, "This element cannot be typeset: unknown variable: no-such-function.");
+    assert_eq!(diagnostics[0].place, decker_doc::Place::Slide { slide: slide.0, element: Some(wrong.0) });
     assert_eq!(diagnostics[0].code, "slides.element-refused");
     assert_eq!(typeset.compiled.page_count(), 1);
 }

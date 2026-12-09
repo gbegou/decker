@@ -1,8 +1,10 @@
-//! The files of a document: read, saved, and a recovery copy.
+//! The files of a document or a presentation: read, saved, and a recovery copy.
 //!
 //! A document is a folder (see `docs/dev/architecture.md`): `document.md`, and beside it
-//! what the text uses, the notations, the bibliography files, the pictures. This module is
-//! the only place of the session that touches the disk.
+//! what the text uses, the notations, the bibliography files, the pictures. A
+//! presentation is the same with `presentation.toml`. This module is the only place of
+//! the session that touches the disk; what it does with text (saving, the recovery
+//! copy, the pictures) serves both.
 //!
 //! Two rules protect a person's work:
 //!
@@ -29,6 +31,26 @@ pub const PICTURES_FOLDER: &str = "figures";
 /// The name of the file of a document in its folder.
 pub const DOCUMENT_FILE: &str = "document.md";
 
+/// The name of the file of a presentation in its folder.
+pub const PRESENTATION_FILE: &str = decker_slides::format::FILE_NAME;
+
+/// Whether a path names a presentation: a folder that holds a `presentation.toml`, or
+/// that file itself.
+///
+/// ```
+/// use decker_session::is_presentation;
+/// use std::path::Path;
+///
+/// assert!(is_presentation(Path::new("talk/presentation.toml")));
+/// assert!(!is_presentation(Path::new("paper/document.md")));
+/// ```
+pub fn is_presentation(path: &Path) -> bool {
+    if path.is_dir() {
+        return path.join(PRESENTATION_FILE).is_file();
+    }
+    path.file_name().is_some_and(|name| name == PRESENTATION_FILE)
+}
+
 /// Why a document could not be opened or saved.
 #[derive(Debug, thiserror::Error)]
 pub enum FolderError {
@@ -54,6 +76,14 @@ pub enum FolderError {
         path: String,
         /// What is wrong with it.
         source: FormatError,
+    },
+    /// The file is there but is not a presentation decker can read.
+    #[error("{path}: {source}")]
+    Slides {
+        /// The file.
+        path: String,
+        /// What is wrong with it.
+        source: decker_slides::format::FormatError,
     },
 }
 
@@ -85,6 +115,23 @@ impl Folder {
         // A file named without a folder (`paper.md`) is in the current one, written `.`.
         let folder = path.parent().filter(|parent| !parent.as_os_str().is_empty()).unwrap_or(Path::new("."));
         Folder { folder: folder.to_path_buf(), file: path.to_path_buf() }
+    }
+
+    /// The folder of a presentation, from what a person points at: the folder itself, or
+    /// its `presentation.toml`.
+    ///
+    /// ```
+    /// use decker_session::Folder;
+    /// use std::path::Path;
+    ///
+    /// let folder = Folder::of_presentation(Path::new("talk/presentation.toml"));
+    /// assert_eq!(folder.path(), Path::new("talk"));
+    /// ```
+    pub fn of_presentation(path: &Path) -> Folder {
+        if path.is_dir() {
+            return Folder { folder: path.to_path_buf(), file: path.join(PRESENTATION_FILE) };
+        }
+        Folder::at(path)
     }
 
     /// Makes a new document: a folder with a `document.md` that holds a title and an
@@ -159,6 +206,27 @@ impl Folder {
     pub fn save(&self, document: &Document) -> Result<(), FolderError> {
         let text = decker_doc::format::write(document)
             .map_err(|source| FolderError::Format { path: self.file.display().to_string(), source })?;
+        self.save_text(&text)
+    }
+
+    /// Reads the text of the file, whatever it holds: a presentation reads its own this
+    /// way.
+    ///
+    /// # Errors
+    ///
+    /// [`FolderError::Io`] when the file cannot be read.
+    pub fn read_text(&self) -> Result<String, FolderError> {
+        std::fs::read_to_string(&self.file).map_err(|source| self.io(&self.file, source))
+    }
+
+    /// Saves a text as the file, never leaving half of it (see the top of this module),
+    /// and removes the recovery copy. What a document and a presentation share.
+    ///
+    /// # Errors
+    ///
+    /// [`FolderError::Io`] when the file cannot be written; the file that was there is
+    /// then left as it was.
+    pub fn save_text(&self, text: &str) -> Result<(), FolderError> {
         let beside = self.beside("saving");
         std::fs::write(&beside, text).map_err(|source| self.io(&beside, source))?;
         std::fs::rename(&beside, &self.file).map_err(|source| self.io(&self.file, source))?;
@@ -181,8 +249,29 @@ impl Folder {
     pub fn keep_recovery(&self, document: &Document) -> Result<(), FolderError> {
         let text = decker_doc::format::write(document)
             .map_err(|source| FolderError::Format { path: self.file.display().to_string(), source })?;
+        self.keep_recovery_text(&text)
+    }
+
+    /// Writes a text as the recovery copy: what a document and a presentation share.
+    ///
+    /// # Errors
+    ///
+    /// [`FolderError::Io`] when it cannot be written.
+    pub fn keep_recovery_text(&self, text: &str) -> Result<(), FolderError> {
         let copy = self.beside("recovery");
         std::fs::write(&copy, text).map_err(|source| self.io(&copy, source))
+    }
+
+    /// When each file a document or a presentation reads was last written, as the
+    /// system says: its own file, the notations, then the bibliography files named
+    /// (`None` for a file that is not there). Two of these lists that differ tell that
+    /// something changed outside decker.
+    pub fn stamps(&self, bibliography: &[String]) -> Vec<Option<SystemTime>> {
+        let written =
+            |name: &str| std::fs::metadata(self.folder.join(name)).and_then(|metadata| metadata.modified()).ok();
+        let mut stamps = vec![self.changed(), written(decker_science::notations::NOTATIONS_FILE)];
+        stamps.extend(bibliography.iter().map(|name| written(name)));
+        stamps
     }
 
     /// The text of the recovery copy, when there is one and it differs from the saved

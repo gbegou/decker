@@ -59,7 +59,9 @@ pub struct Typeset {
 /// let typeset = slides::typeset(&Engine::new(), &presentation, &Files::none(), &Options::default())?;
 /// assert_eq!(typeset.compiled.page_count(), 1);
 /// assert_eq!(typeset.failed[&id], "unknown variable: speed");
-/// assert!(typeset.diagnostics(&presentation)[0].message.starts_with("Slide 1, Formula"));
+/// let said = &typeset.diagnostics(&presentation)[0];
+/// assert_eq!(said.message, "This element cannot be typeset: unknown variable: speed.");
+/// assert_eq!(said.place, decker_doc::Place::Slide { slide: slide.0, element: Some(id.0) });
 /// # Ok::<(), decker_typeset::CompileError>(())
 /// ```
 pub fn typeset(
@@ -122,18 +124,28 @@ fn element_at(written: &Written, at: usize) -> Option<ElementId> {
 
 impl Typeset {
     /// What there is to say of the typesetting, for the person: each element set aside,
-    /// named by its slide and its label; the notations or the preamble left out.
+    /// placed at its slide (the message does not repeat which: a window or the terminal
+    /// names it from the place); the notations or the preamble left out.
     pub fn diagnostics(&self, presentation: &Presentation) -> Vec<Diagnostic> {
         let mut found = Vec::new();
         for (element, message) in &self.failed {
             // An element of a layout is on several slides: the first one names it.
             let slide = self.written.elements.iter().find(|(_, written)| written.element == *element);
-            let rank = slide.and_then(|(_, written)| presentation.slide_index(written.slide));
-            let label =
-                presentation.element(*element).map_or_else(|| String::from("An element"), |found| found.label());
-            let at = rank.map_or_else(String::new, |rank| format!("Slide {}, ", rank + 1));
+            let place = slide.map_or(Place::Document, |(_, written)| Place::Slide {
+                slide: written.slide.0,
+                element: Some(element.0),
+            });
+            // An element that was not written cannot have been refused; should it happen,
+            // its label says which it is.
+            let message = match &place {
+                Place::Slide { .. } => format!("This element cannot be typeset: {message}."),
+                _ => {
+                    let label = presentation.element(*element).map_or_else(String::new, |found| found.label());
+                    format!("{label} cannot be typeset: {message}.")
+                }
+            };
             found.push(
-                Diagnostic::error("slides.element-refused", Place::Document, format!("{at}{label}: {message}."))
+                Diagnostic::error("slides.element-refused", place, message)
                     .with_hint("It is shown as a box with this message; the rest of the presentation is typeset."),
             );
         }

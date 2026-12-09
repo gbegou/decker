@@ -2,8 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use decker_session::OpenDocument;
-use decker_typeset::slides::{self, Pages};
+use decker_session::{is_presentation, OpenDocument, SlidePages};
 use decker_typeset::{write, Engine};
 
 use crate::{presentation, report};
@@ -32,8 +31,8 @@ pub struct Arguments {
 /// line and the apps read the folder, mend the bibliography and report problems the
 /// same way.
 pub fn run(arguments: &Arguments) -> Result<(), String> {
-    if let Some(folder) = presentation::folder_of(&arguments.document) {
-        return run_presentation(arguments, &folder);
+    if is_presentation(&arguments.document) {
+        return run_presentation(arguments);
     }
     // The recovery copy, if any, is not used here: the command typesets what is saved.
     let (mut open, _) = OpenDocument::open(&arguments.document, "").map_err(|error| error.to_string())?;
@@ -51,20 +50,20 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     save(&output, &pdf, delta.page_count)
 }
 
-/// Runs the command on the presentation of a folder.
-fn run_presentation(arguments: &Arguments, folder: &Path) -> Result<(), String> {
-    let opened = presentation::open(folder)?;
-    let pages = if arguments.clicks { Pages::Clicks } else { Pages::Slides };
+/// Runs the command on a presentation.
+fn run_presentation(arguments: &Arguments) -> Result<(), String> {
+    let mut open = presentation::open(&arguments.document)?;
+    let pages = if arguments.clicks { SlidePages::Clicks } else { SlidePages::Slides };
     if arguments.typst {
-        println!("{}", slides::write(&opened.presentation, &opened.options(pages)).source);
+        println!("{}", presentation::source(&open, pages));
         return Ok(());
     }
-    let typeset = opened.typeset(pages)?;
-    report::print_all(&opened.diagnostics(&typeset));
-    // A presentation has no standard of its own to meet (that is a document's layout).
-    let pdf = typeset.compiled.pdf("", None).map_err(|error| error.to_string())?;
-    let output = arguments.output.clone().unwrap_or_else(|| folder.join("presentation.pdf"));
-    save(&output, &pdf, typeset.compiled.page_count())
+    let engine = Engine::new();
+    let delta = open.refresh(&engine);
+    report::print_presentation(open.presentation(), &delta.diagnostics);
+    let pdf = open.pdf(&engine, pages)?;
+    let output = arguments.output.clone().unwrap_or_else(|| open.folder().path().join("presentation.pdf"));
+    save(&output, &pdf, presentation::page_count(&open, pages))
 }
 
 /// Writes a PDF and says where, with its number of pages.
