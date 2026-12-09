@@ -15,14 +15,22 @@
 //!
 //! This is a tool for development, not a way to share documents: it listens on this
 //! computer only, and refuses pages that do not come from this computer.
+//!
+//! All the tabs share one [`Host`], so that a second tab can follow a presentation
+//! the first one opened: the audience's page of decker Talk sends
+//! [`Call::SlidesFollow`] with the number of the presenter's session, and from then on
+//! receives that session's pushes too. A tab receives the pushes of the sessions it
+//! opened or follows, no others; the sessions a tab opened are closed when it leaves.
 
+use std::collections::HashSet;
 use std::io::ErrorKind;
 use std::net::{TcpListener, TcpStream};
-use std::sync::mpsc;
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use decker_host::{Call, Host, Push, Reply};
+use decker_host::{Call, Host, Push, Reply, SessionId};
 use serde::{Deserialize, Serialize};
 use tungstenite::handshake::server::{ErrorResponse, Request, Response};
 use tungstenite::http::StatusCode;
@@ -49,25 +57,58 @@ struct Asked {
     call: Call,
 }
 
-/// What the command sends. `untagged` means the JSON holds the fields alone, without
-/// the name of the variant: the browser tells the two apart by the fields they have.
+/// The answer to a call, as the command sends it.
 #[derive(Serialize)]
-#[serde(untagged)]
-enum Sent {
-    /// The answer to a call.
-    Answer {
-        /// The number of the question.
-        id: u64,
-        /// The answer.
-        reply: Reply,
-    },
-    /// What a session says on its own.
-    Told {
-        /// What it says. In a `Box` (behind a pointer) because a push, which can hold
-        /// pages, is much larger than an answer, and an enum is as big as its biggest
-        /// variant.
-        push: Box<Push>,
-    },
+struct Answer {
+    /// The number of the question.
+    id: u64,
+    /// The answer.
+    reply: Reply,
+}
+
+/// What a session says on its own, as the command sends it. The browser tells it from
+/// an [`Answer`] by its field. `'a` (a *lifetime*) says that it only borrows the push
+/// for the time it is written: a push, which can hold pages, is not copied for each tab.
+#[derive(Serialize)]
+struct Told<'a> {
+    /// What the session says.
+    push: &'a Push,
+}
+
+/// The channels of the open tabs, into which every push is sent. A push is shared
+/// between them through an `Arc` (a pointer several owners hold), not copied.
+type Tabs = Arc<Mutex<Vec<Sender<Arc<Push>>>>>;
+
+/// The sessions a tab hears of.
+#[derive(Default)]
+struct Heard {
+    /// The sessions the tab opened: closed when it leaves.
+    opened: HashSet<SessionId>,
+    /// The sessions another tab opened and this one follows (see [`Call::SlidesFollow`]).
+    followed: HashSet<SessionId>,
+}
+
+impl Heard {
+    /// Notes what a call and its answer change: a session opened, followed or closed.
+    fn note(&mut self, call: &Call, reply: &Reply) {
+        match (call, reply) {
+            (_, Reply::Opened { session, .. }) => {
+                self.opened.insert(*session);
+            }
+            (Call::SlidesFollow { session }, Reply::Presenting(_)) => {
+                self.followed.insert(*session);
+            }
+            (Call::Close { session }, _) => {
+                self.opened.remove(session);
+            }
+            _ => {}
+        }
+    }
+
+    /// Whether the tab is to hear of a session.
+    fn hears(&self, session: SessionId) -> bool {
+        self.opened.contains(&session) || self.followed.contains(&session)
+    }
 }
 
 /// Runs the command: listens until the program is stopped.
@@ -80,11 +121,28 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
 }
 
 /// Accepts connections for as long as the listener lives. Every connection gets its own
-/// thread and its own sessions: closing a browser tab closes its documents.
+/// thread; they share one host, whose pushes go to every connection.
 fn serve(listener: &TcpListener) {
+    let tabs: Tabs = Arc::default();
+    let pushed_to = Arc::clone(&tabs);
+    let host = Arc::new(Host::new(move |push| {
+        let push = Arc::new(push);
+        let mut all = pushed_to.lock().unwrap_or_else(PoisonError::into_inner);
+        // A tab that left has dropped its end of the channel: it is forgotten.
+        all.retain(|tab| tab.send(Arc::clone(&push)).is_ok());
+    }));
     for stream in listener.incoming().flatten() {
+        let (pushes_in, pushes_out) = mpsc::channel();
+        tabs.lock().unwrap_or_else(PoisonError::into_inner).push(pushes_in);
+        let host = Arc::clone(&host);
         thread::spawn(move || {
-            if let Err(message) = connection(stream) {
+            let mut heard = Heard::default();
+            let ended = connection(stream, &host, &pushes_out, &mut heard);
+            // Closing a browser tab closes the sessions it opened.
+            for session in heard.opened {
+                host.call(Call::Close { session });
+            }
+            if let Err(message) = ended {
                 // A tab that was closed while something was being sent to it is the
                 // ordinary end of a connection, not something to report.
                 if !message.contains("Broken pipe") && !message.contains("Connection reset") {
@@ -96,20 +154,17 @@ fn serve(listener: &TcpListener) {
 }
 
 /// Serves one browser tab until it leaves.
-fn connection(stream: TcpStream) -> Result<(), String> {
+fn connection(stream: TcpStream, host: &Host, pushes: &Receiver<Arc<Push>>, heard: &mut Heard) -> Result<(), String> {
     let mut socket = tungstenite::accept_hdr(stream, from_this_computer).map_err(|error| error.to_string())?;
     // The socket is read with a time limit: one thread both answers calls and passes
     // pushes on, so it must not wait for ever on a browser that says nothing.
     socket.get_ref().set_read_timeout(Some(WAIT)).map_err(|error| error.to_string())?;
-    // A channel carries the pushes from the threads of the sessions to this one.
-    let (pushes_in, pushes_out) = mpsc::channel();
-    let host = Host::new(move |push| {
-        // Fails only once the connection is gone: there is no one to tell.
-        let _ = pushes_in.send(push);
-    });
     loop {
         match socket.read() {
-            Ok(Message::Text(text)) => send(&mut socket, &answer(&host, text.as_str()))?,
+            Ok(Message::Text(text)) => {
+                let answer = answer(host, text.as_str(), heard);
+                send(&mut socket, &answer)?;
+            }
             Ok(Message::Close(_)) => return Ok(()),
             // Pings and the like: the library answers them itself.
             Ok(_) => {}
@@ -119,25 +174,34 @@ fn connection(stream: TcpStream) -> Result<(), String> {
             Err(tungstenite::Error::ConnectionClosed | tungstenite::Error::AlreadyClosed) => return Ok(()),
             Err(error) => return Err(error.to_string()),
         }
-        // `try_iter` gives the pushes that are waiting, without waiting for more.
-        for push in pushes_out.try_iter() {
-            send(&mut socket, &Sent::Told { push: Box::new(push) })?;
+        // `try_iter` gives the pushes that are waiting, without waiting for more. They
+        // are read after the call is answered, so the pushes of a session this tab just
+        // opened are heard.
+        for push in pushes.try_iter() {
+            if heard.hears(push.session) {
+                send(&mut socket, &Told { push: &push })?;
+            }
         }
     }
 }
 
-/// Answers one text from the browser.
-fn answer(host: &Host, text: &str) -> Sent {
+/// Answers one text from the browser, and notes the sessions it opened or follows.
+fn answer(host: &Host, text: &str, heard: &mut Heard) -> Answer {
     match serde_json::from_str::<Asked>(text) {
-        Ok(asked) => Sent::Answer { id: asked.id, reply: host.call(asked.call) },
+        Ok(asked) => {
+            let reply = host.call(asked.call.clone());
+            heard.note(&asked.call, &reply);
+            Answer { id: asked.id, reply }
+        }
         // A text that is not a call has no number to answer to; 0 is never given by the
         // front end, which starts at 1.
-        Err(error) => Sent::Answer { id: 0, reply: Reply::Failed(format!("not a call: {error}")) },
+        Err(error) => Answer { id: 0, reply: Reply::Failed(format!("not a call: {error}")) },
     }
 }
 
-/// Sends a message as JSON.
-fn send(socket: &mut WebSocket<TcpStream>, message: &Sent) -> Result<(), String> {
+/// Sends a message as JSON: an [`Answer`] or a [`Told`]. `impl Serialize` means any
+/// type that can be written as JSON.
+fn send(socket: &mut WebSocket<TcpStream>, message: &impl Serialize) -> Result<(), String> {
     let text = serde_json::to_string(message).map_err(|error| error.to_string())?;
     socket.send(Message::text(text)).map_err(|error| error.to_string())
 }
@@ -230,6 +294,34 @@ mod tests {
 
         let delta = read_until(&mut socket, |value| value["push"]["event"]["type"] == "SlideDelta");
         assert_eq!(delta["push"]["event"]["value"]["pages"].as_array().map(Vec::len), Some(1));
+    }
+
+    #[test]
+    fn a_second_tab_follows_the_moments_of_a_presentation_the_first_opened() {
+        let folder = tempfile::tempdir().unwrap();
+        decker_session::create_presentation(folder.path(), "Tides", "Ocean").unwrap();
+        let address = served();
+        let (mut presenter, _) = tungstenite::connect(&address).unwrap();
+        let (mut audience, _) = tungstenite::connect(&address).unwrap();
+
+        let call = json!({"id": 1, "call": {"type": "Open", "value": {"path": folder.path(), "author": "A"}}});
+        presenter.send(Message::text(call.to_string())).unwrap();
+        let session = read_until(&mut presenter, |value| value["id"] == 1)["reply"]["value"]["session"].clone();
+        let slide = read_until(&mut presenter, |value| value["push"]["event"]["type"] == "SlideDelta")["push"]["event"]
+            ["value"]["slides"][0]
+            .clone();
+
+        let follow = json!({"id": 1, "call": {"type": "SlidesFollow", "value": {"session": session}}});
+        audience.send(Message::text(follow.to_string())).unwrap();
+        let reply = read_until(&mut audience, |value| value["id"] == 1);
+        assert_eq!(reply["reply"], json!({"type": "Presenting", "value": null}));
+
+        let moment = json!({"slide": slide, "click": 0, "black": true});
+        let show =
+            json!({"id": 2, "call": {"type": "SlidesShowMoment", "value": {"session": session, "moment": moment}}});
+        presenter.send(Message::text(show.to_string())).unwrap();
+        let heard = read_until(&mut audience, |value| value["push"]["event"]["type"] == "Presenting");
+        assert_eq!(heard["push"]["event"]["value"], moment);
     }
 
     #[test]

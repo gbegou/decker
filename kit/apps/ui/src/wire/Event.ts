@@ -2,6 +2,7 @@
 import type { Delta } from "./Delta";
 import type { Done } from "./Done";
 import type { Outside } from "./Outside";
+import type { Presenting } from "./Presenting";
 import type { Shown } from "./Shown";
 import type { SlideDelta } from "./SlideDelta";
 import type { SlideShown } from "./SlideShown";
@@ -9,4 +10,4 @@ import type { SlideShown } from "./SlideShown";
 /**
  * What an open document, project or presentation tells the app.
  */
-export type Event = { "type": "Done", "value": Done } | { "type": "Refused", "value": string } | { "type": "Delta", "value": Delta } | { "type": "Shown", "value": Shown } | { "type": "Saved" } | { "type": "Outside", "value": Outside } | { "type": "SlideDelta", "value": SlideDelta } | { "type": "SlideShown", "value": SlideShown };
+export type Event = { "type": "Done", "value": Done } | { "type": "Refused", "value": string } | { "type": "Delta", "value": Delta } | { "type": "Shown", "value": Shown } | { "type": "Saved" } | { "type": "Outside", "value": Outside } | { "type": "SlideDelta", "value": SlideDelta } | { "type": "SlideShown", "value": SlideShown } | { "type": "Presenting", "value": Presenting };

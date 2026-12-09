@@ -33,7 +33,7 @@ use decker_typeset::Engine;
 
 use crate::folder::FolderError;
 use crate::open::{Delta, Done, Input, OpenDocument, Outside, Shown};
-use crate::slides::{SlideDelta, SlideShown};
+use crate::slides::{Presenting, SlideDelta, SlideShown};
 
 /// How long the thread waits for a request before looking after the files.
 pub(crate) const TICK: Duration = Duration::from_millis(500);
@@ -124,6 +124,10 @@ pub enum Event {
     /// What is selected in a presentation moved, and nothing else changed: what to draw
     /// of it.
     SlideShown(SlideShown),
+    /// The moment a presentation is presented at moved: what the audience is to see.
+    /// Not sent by a session but by the host, to every window of the presentation,
+    /// when the presenter's window says so (see [`Presenting`]).
+    Presenting(Presenting),
 }
 
 /// The function an app gives to receive the events. `FnMut` because it may keep

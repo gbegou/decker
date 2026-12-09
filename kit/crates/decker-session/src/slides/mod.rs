@@ -24,6 +24,7 @@
 mod create;
 mod edit;
 mod history;
+mod presenting;
 mod shown;
 mod view;
 mod worker;
@@ -42,6 +43,7 @@ use crate::open::Outside;
 pub use create::create_presentation;
 pub use edit::SlideSourceError;
 pub use history::{SlideHistory, SlideStepped};
+pub use presenting::Presenting;
 pub use shown::{ElementFrame, SlideDelta, SlidePage, SlidePages, SlideShown};
 pub use worker::{SlideRequest, SlideSession};
 

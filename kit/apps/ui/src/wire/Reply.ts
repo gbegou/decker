@@ -8,6 +8,7 @@ import type { Offer } from "./Offer";
 import type { OpenedKind } from "./OpenedKind";
 import type { OutlineEntry } from "./OutlineEntry";
 import type { Presentation } from "./Presentation";
+import type { Presenting } from "./Presenting";
 import type { Received } from "./Received";
 import type { Review } from "./Review";
 import type { SessionId } from "./SessionId";
@@ -67,4 +68,4 @@ clipboard: Clipboard,
 /**
  * The same as plain text, for other programs.
  */
-plain: string, } } | { "type": "SlidesPage", "value": SlidePage | null };
+plain: string, } } | { "type": "SlidesPage", "value": SlidePage | null } | { "type": "Presenting", "value": Presenting | null };

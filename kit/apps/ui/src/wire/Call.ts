@@ -5,6 +5,7 @@ import type { Command } from "./Command";
 import type { ExportFormat } from "./ExportFormat";
 import type { Input } from "./Input";
 import type { Position } from "./Position";
+import type { Presenting } from "./Presenting";
 import type { Query } from "./Query";
 import type { SessionId } from "./SessionId";
 import type { Signer } from "./Signer";
@@ -339,4 +340,16 @@ path: string,
 /**
  * Which pages.
  */
-pages: SlidePages, } };
+pages: SlidePages, } } | { "type": "SlidesShowMoment", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * What the audience is to see now.
+ */
+moment: Presenting, } } | { "type": "SlidesFollow", "value": { 
+/**
+ * The session, opened by the other window.
+ */
+session: SessionId, } };

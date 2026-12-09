@@ -4,7 +4,7 @@ use decker_doc::edit::{Command, Query, Span};
 use decker_doc::{Block, BlockId, Diagnostic, Metadata, Position, Review};
 use decker_history::{Access, Signer, VersionId};
 use decker_layout::Layout;
-use decker_session::{Event, Input, Offer, SlidePage, SlidePages};
+use decker_session::{Event, Input, Offer, Presenting, SlidePage, SlidePages};
 use decker_slides::edit::{Clipboard, Command as SlideCommand, Selection as SlideSelection};
 use decker_slides::{Presentation, SlideId};
 use serde::{Deserialize, Serialize};
@@ -351,6 +351,22 @@ pub enum Call {
         /// Which pages.
         pages: SlidePages,
     },
+    /// The presenter's window moved to another moment (decker Talk). The host keeps
+    /// it and pushes it to every window as [`Event::Presenting`], for the audience's
+    /// window to follow. Answered by [`Reply::Done`].
+    SlidesShowMoment {
+        /// The session.
+        session: SessionId,
+        /// What the audience is to see now.
+        moment: Presenting,
+    },
+    /// A window follows the moments of a presentation another window opened: the
+    /// audience's window of decker Talk. Answered by [`Reply::Presenting`] with the
+    /// moment shown now; the next ones come as pushes ([`Event::Presenting`]).
+    SlidesFollow {
+        /// The session, opened by the other window.
+        session: SessionId,
+    },
 }
 
 /// What kind of file a session holds: what [`Reply::Opened`] says, so that a window
@@ -478,6 +494,9 @@ pub enum Reply {
     /// The page of a slide at a click; `None` when there is no such slide. Boxed
     /// because a page is large.
     SlidesPage(Option<Box<SlidePage>>),
+    /// The moment a presentation is presented at; `None` before the presenter has
+    /// shown one.
+    Presenting(Option<Presenting>),
 }
 
 /// What a session tells its window without being asked.

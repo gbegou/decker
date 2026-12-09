@@ -147,6 +147,25 @@ fn a_slide_is_copied_presented_at_a_click_and_exported_as_pdf() {
 }
 
 #[test]
+fn the_moment_presented_is_kept_and_pushed_for_the_audience() {
+    let (host, received, _place, session) = opened();
+    let slide = next(&received, "SlideDelta")["slides"][0].clone();
+    // Before the presenter shows anything, a window that follows learns there is nothing yet.
+    let before = call(&host, json!({"type": "SlidesFollow", "value": {"session": session}}));
+    assert_eq!(before, json!({"type": "Presenting", "value": null}));
+
+    let moment = json!({"slide": slide, "click": 1, "black": false});
+    let shown = call(&host, json!({"type": "SlidesShowMoment", "value": {"session": session, "moment": moment}}));
+    assert_eq!(shown, json!({"type": "Done"}));
+    assert_eq!(next(&received, "Presenting"), moment);
+    let now = call(&host, json!({"type": "SlidesFollow", "value": {"session": session}}));
+    assert_eq!(now, json!({"type": "Presenting", "value": moment}));
+
+    let unknown = call(&host, json!({"type": "SlidesFollow", "value": {"session": 999}}));
+    assert_eq!(unknown["type"], "Failed");
+}
+
+#[test]
 fn a_new_presentation_is_refused_where_there_is_one() {
     let (host, _received, place, _session) = opened();
     let path = place.path().join("talk");
