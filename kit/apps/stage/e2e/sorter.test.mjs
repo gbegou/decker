@@ -1,5 +1,5 @@
 // decker Stage from end to end, in the sorter: the menu of a slide, opened by a right
-// click on its thumbnail or by its "⋯" button, duplicates, hides and deletes it, and
+// click on its thumbnail or by its "⋯" button, duplicates, drafts and deletes it, and
 // adds a slide after it with a chosen layout.
 //
 // Every test opens a fresh copy of the sample presentation: three slides, and the
@@ -31,7 +31,7 @@ async function rightClick(page, id) {
   await page.locator("[data-slide-menu]").waitFor();
 }
 
-test("the menu of a slide duplicates, hides and deletes it", async () => {
+test("the menu of a slide duplicates, drafts and deletes it", async () => {
   const { page } = await rig.open();
   const [first, second] = await count(page, 3);
 
@@ -42,11 +42,11 @@ test("the menu of a slide duplicates, hides and deletes it", async () => {
   assert.equal(four[1], second, "the copy comes after the slide");
 
   await rightClick(page, first);
-  await page.locator("[data-slide-menu] [data-command=hideSlide]").click();
-  await page.locator(`[data-slide-item="${first}"].hidden`).waitFor();
-  // Its menu now says it is hidden; choosing again brings it back.
+  await page.locator("[data-slide-menu] [data-command=draftSlide]").click();
+  await page.locator(`[data-slide-item="${first}"].draft`).waitFor();
+  // Its menu now says it is a draft; choosing again brings it back.
   await rightClick(page, first);
-  assert.equal(await page.locator("[data-slide-menu] [data-command=hideSlide]").getAttribute("aria-checked"), "true");
+  assert.equal(await page.locator("[data-slide-menu] [data-command=draftSlide]").getAttribute("aria-checked"), "true");
   await page.keyboard.press("Escape");
   await page.locator("[data-slide-menu]").waitFor({ state: "detached" });
 

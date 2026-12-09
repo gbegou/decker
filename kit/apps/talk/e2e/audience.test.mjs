@@ -3,7 +3,8 @@
 // presentation's folder only), and the speaker's pointer.
 //
 // The copy of the sample is that of talk.test.mjs (see harness.mjs): slide 1; slide 2
-// with two clicks, the first fading in over 0.3 s; slide 3 hidden; slide 4, last.
+// with two clicks, the first fading in over 0.3 s; slide 3 in the handout only, then a
+// draft, both skipped; slide 4, last.
 
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";

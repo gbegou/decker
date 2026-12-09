@@ -3,9 +3,9 @@
 //
 // Every test opens a fresh copy of the sample presentation
 // (kit/crates/decker-typeset/tests/samples/talk) changed by the harness: the first
-// slide has notes, the second two clicks, the third is hidden, and a fourth comes in
-// with a fade. So the talk is slide 1; slide 2 at clicks 0, 1, 2; then slide 4, which
-// the presenter numbers 3 of 3.
+// slide has notes, the second two clicks, the third is in the handout only, a draft
+// follows, and a fourth slide comes in with a fade. So the talk is slide 1; slide 2 at
+// clicks 0, 1, 2; then slide 4, which the presenter numbers 3 of 3: talk numbers.
 
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
@@ -58,7 +58,7 @@ test("the presenter sees the slide, what comes next, the notes and where the tal
   const next = await momentOf(page, "next");
   assert.notEqual(next.split(":")[0], current.split(":")[0], "the next moment is the next slide");
   assert.match(await page.locator("[data-speaker-notes]").innerText(), /Start with the photograph\./);
-  // The strip holds the three slides presented, the hidden one left out.
+  // The strip holds the three slides of the talk: the handout's slide and the draft left out.
   assert.equal(await page.locator("[data-strip-slide]").count(), 3);
   if (shots) {
     await mkdir(shots, { recursive: true });
@@ -66,7 +66,7 @@ test("the presenter sees the slide, what comes next, the notes and where the tal
   }
 });
 
-test("going on shows each click, then the next slide; the hidden slide is skipped", async () => {
+test("going on shows each click, then the next slide; the handout's slide and the draft are skipped", async () => {
   const { page } = await rig.open();
   const first = await momentOf(page, "current");
   const second = await press(page, "ArrowRight");
@@ -77,11 +77,13 @@ test("going on shows each click, then the next slide; the hidden slide is skippe
   await placeIs(page, "Slide 2 of 3 · click 2 of 2");
   const last = await press(page, "ArrowRight");
   await placeIs(page, "Slide 3 of 3");
-  // Three slides were shown, the hidden one never: ids are given in order, so the
-  // last is not the one right after the second.
+  // Three slides were shown, the two others never: ids are given in order (with the
+  // elements' between them), so the last is not the one right after the second.
   const ids = [first, second, last].map((moment) => Number(moment.split(":")[0]));
   assert.equal(new Set(ids).size, 3);
   assert.notEqual(ids[2], ids[1] + 1);
+  // The strip numbers the slides of the talk: the last is 3.
+  assert.equal(await page.locator("[data-strip-slide]").last().getAttribute("data-strip-slide"), "3");
   await page.waitForSelector("[data-end]");
   // Back goes to the last click of the slide before; Home and End go to the ends.
   assert.equal(await press(page, "ArrowLeft"), second.replace(/:0$/, ":2"));

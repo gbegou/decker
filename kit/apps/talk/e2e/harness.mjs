@@ -28,11 +28,22 @@ const decker = process.env.DECKER ?? join(app, "../../target/debug/decker");
 const sample = join(app, "../../crates/decker-typeset/tests/samples/talk");
 
 /**
- * A fourth slide, added to the copy of the sample: it comes in with a fade and has
- * notes in italics. The third slide of the sample is hidden in the copy, so the talk
- * goes from the second slide to this one.
+ * Two slides added to the copy of the sample: a draft, then a fourth slide that comes in
+ * with a fade and has notes in italics. The third slide of the sample is in the handout
+ * only in the copy, so the talk goes from the second slide to the fourth, past the draft.
  */
 const FOURTH = `
+[[slides]]
+visibility = "draft"
+
+[[slides.elements]]
+type = "text"
+rect = [57.6, 27.0, 844.8, 81.0]
+placeholder = "title"
+
+[[slides.elements.paragraphs]]
+text = "Not yet"
+
 [[slides]]
 layout = "Title and content"
 transition = "Fade"
@@ -60,7 +71,8 @@ function freePort() {
 }
 
 /**
- * A fresh copy of the sample, with its third slide hidden and a fourth slide. Gives its
+ * A fresh copy of the sample, its third slide in the handout only, then a draft and a
+ * fourth slide. Gives its
  * folder. `change`, if given, is called with the folder and the text of the
  * presentation, and gives the text to write: a test changes the copy that way.
  */
@@ -69,7 +81,7 @@ async function copyOfSample(change = async (_folder, toml) => toml) {
   await cp(sample, folder, { recursive: true });
   const file = join(folder, "presentation.toml");
   const toml = await readFile(file, "utf8");
-  const changed = await change(folder, toml.replace('section = "Waves"', 'section = "Waves"\nhidden = true') + FOURTH);
+  const changed = await change(folder, toml.replace('section = "Waves"', 'section = "Waves"\nvisibility = "handout"') + FOURTH);
   await writeFile(file, changed);
   return folder;
 }

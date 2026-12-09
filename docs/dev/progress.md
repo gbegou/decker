@@ -442,7 +442,7 @@ Done:
   with the opposite one fixed, Shift to keep the proportions, turn by a knob in steps
   of 15° with Shift, nudge by arrows, Tab to the next element, Delete, copy, cut,
   paste, duplicate); the sorter (select, drag to
-  reorder, add, Delete; duplicate and hide by the Slide menu on the slides chosen
+  reorder, add, Delete; duplicate and draft by the Slide menu on the slides chosen
   there); the notes; the inspector built from field descriptions (place, the fields
   of each kind of element, paragraphs, builds, the slide's layout, section,
   background, transition); present mode. The pure logic has vitest tests.
@@ -455,7 +455,7 @@ Done:
   presenter's view (the moment shown, the next one, the notes with their styles, slide n
   of N and the click, clock, timer to start, pause and reset, a strip to go to any
   slide, the keys of a speaker: arrows, Space, Page Up/Down, Home/End, digits and Enter,
-  B, Escape; hidden slides skipped); the audience's window (the moment, black around,
+  B, Escape; the slides not in the talk skipped); the audience's window (the moment, black around,
   cut and fade transitions, videos in the app). The two windows stay in step through
   the session (`SlidesShowMoment`, `SlidesFollow`, `Event::Presenting`); `decker serve`
   shares one host between tabs for it. Its Tauri side opens the audience on the second
@@ -495,9 +495,17 @@ Done:
   `SlideDelta::design`) with the frames of its elements, which are selected, moved,
   resized, inserted and deleted as a slide's; its font, size, colours and background
   are in the inspector. Browser test in `apps/stage/e2e/design.test.mjs`.
-- Hidden slides and numbers: `{{slide}}` and `{{slides}}` count only the slides shown
-  (a hidden slide's own `{{slide}}` is empty), and both PDFs (slides and clicks) leave
-  hidden slides out, as presenting does (`Compiled::pdf_of_pages`).
+- A slide's visibility (see the architecture, "Visibility: the talk and the handout"):
+  in the talk and the handout, the talk only, the handout only, or a draft
+  (`decker_slides::Visibility`; `visibility = "talk" | "handout" | "draft"` in the file,
+  the old `hidden = true` read as a draft). `{{slide}}` and `{{slides}}` count the
+  slides of the output being made (the output is an option of the compile); the editor
+  shows the talk number, else the handout number. Three PDFs: the talk (one page a
+  click), the handout (one page a slide), everything with drafts; `decker typeset --of`.
+  Talk and present mode skip what is not in the talk. Stage: the four values in the
+  slide's menu and inspector, marks on the thumbnails, "Draft" to toggle. PowerPoint:
+  what is not in the talk is a hidden slide; a hidden slide comes back in the handout
+  only. Tests in Rust, vitest and both apps' browser tests (`stage/e2e/visibility.test.mjs`).
 - decker Talk, more: a slide with a Push transition pushes the one before out; the
   builds of a click fade in for as long as they take; videos inside a group play,
   turned with it; `decker serve` gives the files of an open presentation's folder
@@ -506,8 +514,8 @@ Done:
   while L is held or the Pointer button is on. Browser tests in
   `apps/talk/e2e/audience.test.mjs`.
 - The sorter's menu: a right click on a thumbnail, or its "⋯" button, duplicates,
-  hides (shown checked when hidden) or deletes the slide, or adds one after it, with
-  a layout chosen from the presentation's. Browser tests in
+  drafts (shown checked when a draft) or deletes the slide, sets its visibility, or
+  adds one after it, with a layout chosen from the presentation's. Browser tests in
   `apps/stage/e2e/sorter.test.mjs`.
 
 Left, in this order:
@@ -532,6 +540,11 @@ Left, in this order:
   until a letter is typed (it is not on the page); the texts of the elements of a
   layout or a theme are not typed on the canvas (their letters are not read from the
   layout's page), only in the source.
+- Visibility, what is still limited: the PDF of the handout is typeset at each export
+  (not kept); a round trip through PowerPoint turns a draft into a slide of the
+  handout only, and a slide of the talk only into one shown everywhere (PowerPoint has
+  one switch); the numbers of a thumbnail follow the editor's rule, so a slide of the
+  handout only shows its handout number there.
 - Smaller: the strip of layouts and themes lists names, not pictures, and has no
   buttons to add, rename or delete one (the commands exist: `AddLayout`,
   `RenameLayout`…); the placeholders of a layout are not drawn on its page, nor

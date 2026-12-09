@@ -84,8 +84,8 @@ window is in plain `.ts` files with unit tests beside them (`keys.test.ts`).
 
 decker Stage (`kit/apps/stage/`) has a start screen (new, open, recent, import of a
 .pptx) and the window of a presentation: the sorter on the left (a right click on a thumbnail, or its "⋯" button, opens the
-slide's menu, `SlideMenu.svelte`: duplicate, hide, delete, new slide, and a new slide
-after it with each layout), the canvas with the
+slide's menu, `SlideMenu.svelte`: duplicate, draft, delete, new slide, its visibility,
+and a new slide after it with each layout), the canvas with the
 notes under it, the inspector and the remarks on the right, the source of
 `presentation.toml` beside the canvas when asked. Its commands are in
 `stage/src/commands.ts`, its menus in `stage/src/Editor.svelte`, as in Write.
@@ -168,12 +168,8 @@ and a timer, a strip of the slides to go to; and the **audience's**
 (`Audience.svelte`): only the moment, as large as fits, black around.
 
 The moments are those of Stage's present mode (`slides/present.ts`: every click of
-every slide not hidden). Numbers count the slides presented, so a hidden slide has
-none. The PDF follows the same rule: a hidden slide is left out of both PDFs (one page
-a slide, one a click; `SlideView::pdf` keeps only the pages of the slides shown). The
-old tool had no hidden slides; PowerPoint leaves them out of a PDF by default, and
-Stage's own words for "Hide" say so ("left out when presenting and exporting"). To
-print one, unhide it. The keys of a speaker have no modifier, so they are not shortcuts of the
+every slide of the talk, see "Visibility" below). Numbers count the slides of the
+talk, so a slide in the handout only, or a draft, is skipped and has none there. The keys of a speaker have no modifier, so they are not shortcuts of the
 registry: `talkKey` (in `present.ts`) reads them (arrows, Space, Page Up/Down,
 Home/End, digits then Enter to jump, B or `.` to black the audience, Escape to end,
 or to drop digits typed) and `talk/src/commands.ts` names the command each runs.
@@ -225,6 +221,61 @@ Stage's "Present" keeps its own simple mode (`parts/slides/Present.svelte`). A S
 command "Present with decker Talk" is not there: the two apps are two programs (and
 two pages on two ports in a browser), so starting one from the other is not a small
 thing; a presentation saved in Stage is opened in Talk.
+
+### Visibility: the talk and the handout
+
+A slide's visibility (`decker_slides::Visibility`, `SlideAttrs::visibility`) says
+where it is shown. A presentation is made into two outputs (`decker_slides::Output`):
+the **talk** (decker Talk, Stage's present mode, the PDF of one page a click) and the
+**handout** (the PDF of one page a slide).
+
+| Visibility | In the talk | In the handout | In `presentation.toml` |
+|---|---|---|---|
+| `Everywhere` (the default) | yes | yes | no key |
+| `TalkOnly` | yes | no | `visibility = "talk"` |
+| `HandoutOnly` | no | yes | `visibility = "handout"` |
+| `Draft` | no | no | `visibility = "draft"` |
+
+A file of before, with `hidden = true`, still opens: the slide is a draft, written back
+with the new key.
+
+**Numbers count the slides of the output being made.** `{{slide}}` and `{{slides}}`
+are talk numbers in the talk and handout numbers in the handout, so a slide can have
+two numbers. The editor (the canvas, the thumbnails) shows a slide's talk number when
+it is in the talk, else its handout number; a draft shows none (`editor_number`, and
+`editorNumbers` in `slides/visibility.ts`).
+
+**How it is typeset: the output is an option of the compile.**
+`decker_typeset::slides::Options::output` is `None` for every slide, numbered as in
+the editor, or `Some(output)`: then only the slides of that output are written, and
+numbered among themselves (`Variables::of`). There are three compiles, each kept as
+long as it is worth it (`decker-session/src/slides/view.rs`):
+
+| Pages | Output | Kept | Used by |
+|---|---|---|---|
+| one a slide | none (all) | until the next change | the canvas, the thumbnails, the PDF "everything, drafts too" |
+| one a click | the talk | until the next change, made when first asked | present mode, decker Talk, the PDF of the talk |
+| one a slide | the handout | not kept: made at each export | the PDF of the handout |
+
+Each PDF is then the whole of its compile; an output with no slide gives no PDF but a
+sentence that says why. Stage's File menu has the three PDFs ("Export the handout as
+PDF (one page per slide)", "Export the talk as PDF (one page per click)", "Export
+everything as PDF, drafts too"); the terminal has `decker typeset talk --of
+handout|talk|everything` (handout by default). The window asks for one with
+`Call::SlidesExportPdf { of: SlidesPdf }`.
+
+**In Stage**, the slide's menu in the sorter and the slide's inspector offer the four
+values ("Talk and handout", "Talk only", "Handout only", "Draft"); a thumbnail of a
+slide not shown everywhere has a small mark (T, H or D, with a tooltip), and a draft is
+drawn pale. "Draft" in the menu toggles between draft and everywhere.
+
+**PowerPoint** has one switch, a hidden slide (`show="0"`), skipped when presenting and
+printed by default. The export hides the slides not in the talk (`HandoutOnly`,
+`Draft`); the import reads a hidden slide as `HandoutOnly`. So a draft comes back in
+the handout only, and a slide in the talk only comes back everywhere.
+
+**A drawing** in Write is a presentation of one slide: it is typeset with no output, so
+its visibility never matters, and nothing in Write offers it.
 
 ## The path of an edit
 
@@ -333,8 +384,9 @@ same words (`write`, `Written`, `typeset`, `Typeset`, `Options`):
    `decker-slides` says what each element looks like then). Each element is
    `slides.element(x:, y:, width:, height:, rotation:, [what it is])`; a group's
    elements are placed inside its box. The layout's elements (the theme's footer)
-   come first, their `{{slide}}`, `{{section}}`… filled in (`variables.rs`; hidden
-   slides are not counted, and a hidden slide's `{{slide}}` is empty). The look
+   come first, their `{{slide}}`, `{{section}}`… filled in (`variables.rs`; numbers
+   count the slides of the output made, see "Visibility" above). With
+   `Options::output`, only the slides of the talk or of the handout are written. The look
    of a text box comes from its paragraph, then its placeholder, then the layout and
    theme (`text.rs`).
 2. The texts inside elements are written by the document's own writer of texts
@@ -497,7 +549,8 @@ What differs, and why:
   not tried again at every change (each try costs a compilation) until it is edited,
   the preamble changes, or a file of the folder does.
 - **Presenting asks for a page.** `SlidesPresent` gives the page of a slide at a click;
-  the presentation is then typeset one page a click, kept until the next change.
+  the talk is then typeset one page a click, kept until the next change. A slide not
+  in the talk has no such page.
   The moment decker Talk presents (`SlidesShowMoment`, `SlidesFollow`) is kept by the
   host, not the session: nothing of the presentation changes.
 - **The source is the file.** `SetSource` reads the text of `presentation.toml` and

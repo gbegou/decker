@@ -363,7 +363,7 @@ test("present mode goes from click to click and slide to slide, and Escape leave
   await page.close();
 });
 
-test("exports write a PDF of the slides, a PDF of the clicks and a PowerPoint file", async () => {
+test("exports write a PDF of the handout, a PDF of the talk and a PowerPoint file", async () => {
   const { page } = await rig.open();
   const out = await mkdtemp(join(tmpdir(), "decker-stage-export-"));
   for (const [command, name] of [
