@@ -44,6 +44,10 @@ export class TauriBackend implements Backend {
     return open({ multiple: false, filters: [{ name: "LaTeX, Markdown, Typst, Word", extensions }] });
   }
 
+  async chooseWordFile(): Promise<string | null> {
+    return open({ multiple: false, filters: [{ name: "Word", extensions: ["docx"] }] });
+  }
+
   copy(text: string): Promise<void> {
     return writeText(text);
   }

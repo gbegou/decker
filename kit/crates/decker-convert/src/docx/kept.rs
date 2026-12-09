@@ -11,6 +11,7 @@
 //!   <file name="other.bib" missing="true"/>            (it could not be read)
 //!   <name bookmark="_Ref3_fig_tank_a">fig:tank-a</name>
 //!   <name bookmark="_Cite1_doe_2020">doe-2020</name>
+//!   <document>+++ … the document in its file format … </document>
 //! </kept>
 //! ```
 //!
@@ -30,8 +31,8 @@ pub(crate) const PART: &str = "customXml/item1.xml";
 pub(crate) const NAMESPACE: &str = "urn:decker:word";
 
 impl Writer<'_> {
-    /// The part: the bibliography files of the document that can be read, and the
-    /// label or key each bookmark stands for.
+    /// The part: the bibliography files of the document that can be read, the label or
+    /// key each bookmark stands for, and the document itself.
     pub(super) fn kept(&self) -> String {
         let mut out = format!("{HEAD}<kept xmlns=\"{NAMESPACE}\">");
         for name in &self.document.meta.bibliography {
@@ -47,6 +48,12 @@ impl Writer<'_> {
         names.sort();
         for (name, bookmark) in names {
             out.push_str(&format!("<name bookmark=\"{}\">{}</name>", xml(bookmark), xml(name)));
+        }
+        // The document as it is, for the merge when the file comes back
+        // (`from_docx/back.rs`). One that cannot be written is left out: the merge
+        // then compares the file with the open document.
+        if let Ok(text) = decker_doc::format::write(self.document) {
+            out.push_str(&format!("<document>{}</document>", xml(&text)));
         }
         out.push_str("</kept>");
         out

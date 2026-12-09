@@ -369,6 +369,18 @@ export class OpenDocument {
   }
 
   /**
+   * Merges a Word file a co-author sent back: what they changed shows as tracked
+   * changes under their name. Gives their name, how many places both changed, and what
+   * was not understood in the file.
+   */
+  async mergeWord(path: string): Promise<{ from: string; conflicts: number; remarks: Diagnostic[] }> {
+    this.flush();
+    const reply = await this.backend.call({ type: "MergeWord", value: { session: this.session, path } });
+    if (reply.type === "Merged") return reply.value;
+    throw new CallFailed(reply.type === "Failed" ? reply.value : "not merged");
+  }
+
+  /**
    * Makes a picture part of the document (it is copied into the document's folder
    * unless it is there already) and gives the path a figure names it by.
    */

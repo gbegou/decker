@@ -43,6 +43,12 @@ export interface Backend {
    */
   chooseImport(): Promise<string | null>;
 
+  /**
+   * Asks the person for a Word file a co-author sent back. Gives its path, or `null`
+   * when they change their mind.
+   */
+  chooseWordFile(): Promise<string | null>;
+
   /** Puts a text on the clipboard of the system. */
   copy(text: string): Promise<void>;
 

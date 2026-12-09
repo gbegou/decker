@@ -108,6 +108,7 @@ impl Host {
             Call::Receive { session, key, signer } => self.receive(session, &key, signer),
             Call::Join { place, path, key } => crate::sharing::join(&place, &path, &key),
             Call::Import { source, path } => import(&source, &path),
+            Call::MergeWord { session, path } => self.merge_word(session, path),
             Call::CompareVersion { session, version } => {
                 match self.question(session, Box::new(move |open| versions::text_at(open, &version))) {
                     Reply::Source(earlier) => self.send(session, Request::ShowChangesSince(earlier)),

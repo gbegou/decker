@@ -21,6 +21,7 @@ mod project;
 mod sharing;
 mod versions;
 pub mod wire;
+mod word;
 
 pub use host::Host;
 pub use messages::{Call, ExportFormat, OutlineEntry, Push, Reply, SessionId};

@@ -51,6 +51,8 @@ export interface Window {
   exportLatex: () => void;
   exportWord: () => void;
   exportPandoc: () => void;
+  /** Asks for a Word file a co-author sent back and merges it. */
+  mergeWord: () => void;
   /** Asks which document and opens it. */
   open: () => void;
   /** Asks where and makes a new document. */
@@ -122,6 +124,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "exportLatex", run: window.exportLatex },
     { id: "exportWord", run: window.exportWord },
     { id: "exportPandoc", run: window.exportPandoc },
+    { id: "mergeWord", run: window.mergeWord },
     {
       id: "undo",
       shortcut: "Mod+Z",

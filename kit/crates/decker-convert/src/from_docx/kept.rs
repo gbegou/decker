@@ -1,7 +1,8 @@
 //! What decker's export kept in a Word file for the way back.
 //!
 //! The export adds a part of its own to the package (see `docx/kept.rs`): the
-//! bibliography files of the document, and the label or key each bookmark stands for.
+//! bibliography files of the document, the label or key each bookmark stands for, and
+//! the document itself as it was.
 //! With it, a document that went to a co-author as a Word file comes back with its
 //! bibliography and its exact labels. A Word file from elsewhere has no such part, and
 //! [`Kept`] is then empty.
@@ -21,6 +22,8 @@ pub(super) struct Kept {
     pub files: Vec<File>,
     /// The label or the citation key each bookmark stands for, by the bookmark's name.
     pub names: HashMap<String, String>,
+    /// The document as it was exported, in the file format.
+    pub original: Option<String>,
 }
 
 impl Kept {
@@ -44,6 +47,7 @@ impl Kept {
                         kept.files.push(File { name: name.to_string(), content: content.as_bytes().to_vec() });
                     }
                 }
+                "document" => kept.original = Some(content.to_string()),
                 "name" => {
                     if let Some(bookmark) = node.attribute("bookmark") {
                         kept.names.insert(bookmark.to_string(), content.to_string());

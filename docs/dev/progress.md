@@ -383,6 +383,13 @@ Left for later in what is done:
   `.md`, `.typ`, `.docx`): `decker_convert::import`. In Write: "Import…" on the
   start screen and in the File menu (`Call::Import`); the new document opens with
   the list of what was not understood.
+- A Word file keeps, in a part of its own (`docx/kept.rs`), the bibliography files,
+  the exact labels and keys, and the document it was made from. "Merge a Word
+  file…" in Write (`Call::MergeWord`, `decker-host/src/word.rs`) brings in what a
+  co-author changed in Word as tracked changes: a three-way merge whose base is the
+  kept document seen through Word (`from_docx/back.rs`), so that what Word cannot
+  hold is not lost.
+- `kit/tests/arxiv/run.sh`: the run over the arXiv set, compared with the baseline.
 
 To do, in this order:
 

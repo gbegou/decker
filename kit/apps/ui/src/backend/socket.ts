@@ -65,6 +65,10 @@ export class SocketBackend implements Backend {
     return window.prompt("Path of the file to import (.tex, .md, .typ or .docx)");
   }
 
+  async chooseWordFile(): Promise<string | null> {
+    return window.prompt("Path of the Word file (.docx)");
+  }
+
   copy(text: string): Promise<void> {
     return navigator.clipboard.writeText(text);
   }

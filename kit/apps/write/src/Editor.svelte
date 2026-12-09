@@ -85,6 +85,7 @@
     importFile: () => onimport(),
     settings: () => onsettings(),
     exportPdf: () => void exportPdf(),
+    mergeWord: () => void mergeWord(),
     exportTypst: () => void exportFolder("TypstProject", "typst"),
     exportLatex: () => void exportFolder("Latex", "latex"),
     exportWord: () => void exportTo("Word", `${document.name}.docx`),
@@ -103,7 +104,7 @@
 
   /** The menu bar: every command is in one of these. */
   const documentMenus: Menu[] = [
-    { title: "menu.file", items: ["newDocument", "open", "importFile", "save", "toggleVersions", "|", "exportPdf", "exportTypst", "exportLatex", "exportWord", "exportPandoc", "|", "settings"] },
+    { title: "menu.file", items: ["newDocument", "open", "importFile", "save", "toggleVersions", "|", "exportPdf", "exportTypst", "exportLatex", "exportWord", "exportPandoc", "|", "mergeWord", "|", "settings"] },
     { title: "menu.edit", items: ["undo", "redo", "|", "cut", "copy", "paste", "pasteSource", "|", "find", "selectAll", "|", "palette"] },
     { title: "menu.format", items: ["bold", "italic", "underline", "strike", "code", "|", "clearStyle"] },
     { title: "menu.insert", items: ["insertFormula", "insertEquation", "insertNote", "|", "insertFigure", "insertTable", "insertCode"] },
@@ -202,6 +203,23 @@
     }
   }
 
+  /** What was just merged from a Word file, until the person has seen it. */
+  let merged = $state<{ from: string; conflicts: number; remarks: string[] } | null>(null);
+
+  /** Asks for the Word file a co-author sent back and merges what they changed. */
+  async function mergeWord(): Promise<void> {
+    const path = await backend.chooseWordFile();
+    if (!path) return;
+    try {
+      const done = await document.mergeWord(path);
+      merged = { from: done.from, conflicts: done.conflicts, remarks: done.remarks.map((remark) => remark.message) };
+      // Their changes are there to accept or reject: the panel that lists them opens.
+      view.review = true;
+    } catch (error) {
+      refuse(error);
+    }
+  }
+
   // The panel of what is selected opens by itself when a formula, a citation or a
   // whole block gets selected.
   $effect(() => {
@@ -269,6 +287,18 @@
       {say("recovery.question")}
       <button type="button" data-answer="take" onclick={() => document.recover(true)}>{say("recovery.take")}</button>
       <button type="button" data-answer="drop" onclick={() => document.recover(false)}>{say("recovery.drop")}</button>
+    </div>
+  {/if}
+  {#if merged}
+    <div class="question" role="status">
+      {say("merge.done")} {merged.from}. {say("merge.how")}
+      {#if merged.conflicts > 0}{say("sharing.conflicts")} {merged.conflicts}{/if}
+      <button type="button" onclick={() => (merged = null)}>OK</button>
+      {#if merged.remarks.length > 0}
+        <ul class="export-remarks" aria-label={say("merge.remarks")}>
+          {#each merged.remarks as remark}<li>{remark}</li>{/each}
+        </ul>
+      {/if}
     </div>
   {/if}
   {#if exported}

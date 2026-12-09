@@ -237,6 +237,14 @@ source: string,
 /**
  * The folder to make the document in; it must not hold one already.
  */
+path: string, } } | { "type": "MergeWord", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The Word file.
+ */
 path: string, } } | { "type": "Export", "value": { 
 /**
  * The session.

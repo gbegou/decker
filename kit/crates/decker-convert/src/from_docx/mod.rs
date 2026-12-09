@@ -94,6 +94,7 @@
 //! | `labels.rs` | bookmarks made labels, and references pointed at them |
 //! | `text.rs` | small changes to texts: trimming, cutting a head off |
 
+mod back;
 mod blocks;
 mod citations;
 mod comments;
@@ -110,6 +111,8 @@ mod styles;
 mod tables;
 mod text;
 mod works;
+
+pub use back::{back, Back};
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
@@ -135,6 +138,9 @@ pub struct Imported {
     /// The files the document needs beside it: its pictures, and the bibliography made
     /// from the citations of a reference manager, at the names the document gives them.
     pub files: Vec<File>,
+    /// The document as it was when decker wrote the file, in the file format; `None`
+    /// for a file decker did not write. A merge starts from it (see [`back()`]).
+    pub original: Option<String>,
     /// What was not understood, and what was done instead.
     pub diagnostics: Vec<Diagnostic>,
 }
@@ -421,7 +427,8 @@ impl<'p> Importer<'p> {
             // Putting a comment cannot fail.
             let _ = self.document.apply(Operation::PutComment { comment });
         }
-        Imported { document: self.document, files: self.files, diagnostics: self.diagnostics }
+        let original = self.kept.original.take();
+        Imported { document: self.document, files: self.files, original, diagnostics: self.diagnostics }
     }
 
     /// Reads `word/settings.xml`: whether Word was tracking changes, which decker goes
@@ -447,6 +454,8 @@ impl<'p> Importer<'p> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_back;
 #[cfg(test)]
 mod tests_round_trip;
 #[cfg(test)]

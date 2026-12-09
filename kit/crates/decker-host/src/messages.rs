@@ -247,6 +247,14 @@ pub enum Call {
         /// The folder to make the document in; it must not hold one already.
         path: String,
     },
+    /// Merge a Word file a co-author sent back into the document: what they changed
+    /// shows as tracked changes under their name. Answered by [`Reply::Merged`].
+    MergeWord {
+        /// The session.
+        session: SessionId,
+        /// The Word file.
+        path: String,
+    },
     /// Write the document in another format. Answered by [`Reply::Exported`].
     Export {
         /// The session.
@@ -350,6 +358,16 @@ pub enum Reply {
     /// A file of another format was read as a new document: what was not understood,
     /// and what was done instead. Empty when all of it was.
     Imported(Vec<Diagnostic>),
+    /// A Word file was merged into the document.
+    Merged {
+        /// Who saved the file last: their name signs the changes.
+        from: String,
+        /// How many places both sides had changed: their wording shows there as a
+        /// change, and rejecting it keeps ours.
+        conflicts: usize,
+        /// What was not understood in the file, and what was done instead.
+        remarks: Vec<Diagnostic>,
+    },
 }
 
 /// What a session tells its window without being asked.

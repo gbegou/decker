@@ -736,6 +736,21 @@ test("the document is exported as a Word file", async () => {
   await page.close();
 });
 
+test("a Word file that comes back is merged, and says whose changes it brings", async () => {
+  const { page } = await rig.open(TEXT);
+  const target = join(await mkdtemp(join(tmpdir(), "decker-merge-")), "paper.docx");
+  // The same answer twice: where to write the Word file, then which file to merge.
+  const answer = (dialog) => dialog.accept(target);
+  page.on("dialog", answer);
+  await menu(page, "File", "exportWord");
+  await page.getByText("Exported to").waitFor();
+  await menu(page, "File", "mergeWord");
+  // Nobody changed the file: its last author is "Word", and no change comes with it.
+  await page.getByText("Merged the changes of Word.").waitFor();
+  page.off("dialog", answer);
+  await page.close();
+});
+
 test("a LaTeX file is imported as a new document, with what was not understood", async () => {
   const { page } = await rig.open(TEXT);
   const from = await mkdtemp(join(tmpdir(), "decker-import-"));
