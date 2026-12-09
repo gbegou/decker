@@ -284,7 +284,7 @@ fn name_into(nodes: &[Node], out: &mut String) {
 
 /// The commands the importer knows the arguments of, besides those `decker-tex`
 /// knows: without this, their arguments would be read as words of the text.
-const SIGNATURES: [(&str, &str); 24] = [
+const SIGNATURES: [(&str, &str); 35] = [
     ("texorpdfstring", "mm"),
     ("rotatebox", "omm"),
     ("raisebox", "moom"),
@@ -309,6 +309,17 @@ const SIGNATURES: [(&str, &str); 24] = [
     ("vskip", ""),
     ("rule", "omm"),
     ("lstset", "m"),
+    ("citetalias", "m"),
+    ("citepalias", "oom"),
+    ("captionsetup", "om"),
+    ("addcontentsline", "mmm"),
+    ("refstepcounter", "m"),
+    ("newcolumntype", "mom"),
+    ("addlinespace", "o"),
+    ("doi", "m"),
+    ("code", "m"),
+    ("adjustbox", "mm"),
+    ("diagbox", "omm"),
 ];
 
 /// The reader of `decker-tex`, with the signatures of [`SIGNATURES`].

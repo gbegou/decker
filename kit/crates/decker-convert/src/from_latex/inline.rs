@@ -1,10 +1,12 @@
 //! A text read from LaTeX: words and their styles, formulas, notes, citations and
 //! cross-references.
 
-use decker_tex::{Command, Node, NodeKind};
+use decker_tex::{Command, Math, MathDelimiter, Node, NodeKind};
 use decker_text::{
     CharStyle, Citation, CitationForm, CitationItem, Color, Inline, InlineKind, Reference, ReferenceForm, Script, Text,
 };
+
+use crate::math::from_latex::math_to_typst;
 
 use super::blocks::label_name;
 use super::characters::{accent, accented, ligatures, symbol};
@@ -124,13 +126,32 @@ impl Importer<'_> {
             "mbox" | "fbox" | "textrm" | "textnormal" | "textup" | "textmd" | "textsf" | "text" | "centerline"
             | "rlap" | "smash" | "texorpdfstring" | "makecell" => self.inlines(argument, style, out),
             // The words are the last argument of these.
-            "multirow" | "rotatebox" | "raisebox" | "parbox" | "makebox" | "resizebox" | "scalebox" => {
+            "multirow" | "rotatebox" | "raisebox" | "parbox" | "makebox" | "resizebox" | "scalebox" | "hyperlink"
+            | "adjustbox" | "diagbox" => {
                 let last = command.arguments.iter().rev().find_map(|argument| argument.value.as_deref());
                 self.inlines(last.unwrap_or_default(), style, out);
             }
             "subref" => self.reference(label_name(&trimmed(argument)), ReferenceForm::Number, node, out),
+            "footnotetext" => out.push(Inline::note(self.text(argument))),
+            "doi" => {
+                let address = format!("https://doi.org/{}", trimmed(argument));
+                out.push(Inline::run(&trimmed(argument), CharStyle { link: Some(address), ..style.clone() }));
+            }
+            "ensuremath" => {
+                let math = Math {
+                    display: false,
+                    delimiter: MathDelimiter::Dollar,
+                    arguments: Vec::new(),
+                    body: argument.to_vec(),
+                };
+                let formula = self.formula(&math, node);
+                out.push(Inline::math(&formula.typst));
+            }
             name if SILENT.contains(&name) => {}
             name => {
+                if self.math_in_text(node, out) {
+                    return;
+                }
                 self.unknown_command(name, node.span);
                 // The arguments of a command that is not known are most often words.
                 for argument in &command.arguments {
@@ -138,6 +159,20 @@ impl Importer<'_> {
                 }
             }
         }
+    }
+
+    /// A command of formulas written in the text (`\theta`, `\mathrm{d}`), most often
+    /// through an author's macro meant for both: it is a formula of its own when the
+    /// conversion of formulas knows it. Says whether it was one.
+    fn math_in_text(&mut self, node: &Node, out: &mut Vec<Inline>) -> bool {
+        let math =
+            Math { display: false, delimiter: MathDelimiter::Dollar, arguments: Vec::new(), body: vec![node.clone()] };
+        let converted = math_to_typst(&math);
+        if !converted.problems.is_empty() || converted.typst.trim().is_empty() {
+            return false;
+        }
+        out.push(Inline::math(&converted.typst));
+        true
     }
 
     /// A cross-reference to a label, noted with its place (`node`) so that a label
@@ -180,7 +215,7 @@ impl Importer<'_> {
 
 /// The commands that print nothing in a text: they place it, size it, or say something
 /// the importer reads elsewhere.
-const SILENT: [&str; 58] = [
+const SILENT: &[&str] = &[
     "label",
     "vspace",
     "hspace",
@@ -239,6 +274,26 @@ const SILENT: [&str; 58] = [
     "qed",
     "qedhere",
     "and",
+    // The words between the parts of a work in a list BibTeX made.
+    "newblock",
+    // Groups and spacing written as commands.
+    "begingroup",
+    "endgroup",
+    "bgroup",
+    "egroup",
+    "unskip",
+    "ignorespaces",
+    "balance",
+    "makeatletter",
+    "makeatother",
+    // Settings of captions, tables and counters.
+    "captionsetup",
+    "addlinespace",
+    "addcontentsline",
+    "refstepcounter",
+    "newcolumntype",
+    "tablewidth",
+    "mathsurround",
 ];
 
 /// The style an old command (`\bf`, `\it`, `\em`) switches to for the rest of its
@@ -268,7 +323,7 @@ fn styled(name: &str, style: &CharStyle) -> Option<CharStyle> {
         "textit" | "textsl" => style.italic = true,
         // Emphasis inside emphasis is upright again.
         "emph" => style.italic = !style.italic,
-        "texttt" => style.code = true,
+        "texttt" | "code" => style.code = true,
         "textsc" => style.small_caps = true,
         "underline" | "uline" => style.underline = true,
         "sout" | "st" => style.strike = true,
@@ -282,10 +337,10 @@ fn styled(name: &str, style: &CharStyle) -> Option<CharStyle> {
 /// How a citation command cites; `None` for a command that is not a citation.
 fn citation_form(name: &str) -> Option<CitationForm> {
     match name {
-        "cite" | "citep" | "citealp" | "parencite" | "autocite" | "footcite" | "onlinecite" => {
+        "cite" | "citep" | "citealp" | "parencite" | "autocite" | "footcite" | "onlinecite" | "citepalias" => {
             Some(CitationForm::Parenthetical)
         }
-        "citet" | "citealt" | "textcite" | "citeauthor" | "newcite" => Some(CitationForm::Narrative),
+        "citet" | "citealt" | "textcite" | "citeauthor" | "newcite" | "citetalias" => Some(CitationForm::Narrative),
         "citeyear" | "citeyearpar" => Some(CitationForm::YearOnly),
         _ => None,
     }

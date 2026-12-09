@@ -14,13 +14,16 @@ impl Importer<'_> {
         let mut figure = Figure::default();
         let mut caption = None;
         let mut label = None;
-        for node in &environment.body {
+        for node in &flattened(&environment.body) {
             if let Some(panel) =
                 node.as_environment().filter(|inner| matches!(inner.name.as_str(), "subfigure" | "minipage"))
             {
                 figure.pictures.extend(self.panel(panel));
             } else if node.is_command("caption") {
-                caption = node.as_command().and_then(|command| command.mandatory(0)).map(|nodes| self.text(nodes));
+                let text = node.as_command().and_then(|command| command.mandatory(0)).unwrap_or_default();
+                caption = Some(self.text(text));
+                // A label may be written inside the caption: `\caption{… \label{fig:a}}`.
+                label = label.or_else(|| text.iter().find_map(label_of));
             } else if let Some(name) = label_of(node) {
                 label = Some(name);
             } else {
@@ -58,10 +61,11 @@ impl Importer<'_> {
         let mut pictures: Vec<Picture> =
             found.iter().filter_map(|node| node.as_command()).map(|command| self.picture(command).0).collect();
         let caption = panel.body.iter().find(|node| node.is_command("caption")).and_then(Node::as_command);
+        let caption = caption.and_then(|command| command.mandatory(0)).unwrap_or_default();
         if let Some(first) = pictures.first_mut() {
-            first.caption =
-                caption.and_then(|command| command.mandatory(0)).map(|nodes| self.text(nodes)).unwrap_or_default();
-            first.label = panel.body.iter().find_map(label_of);
+            first.caption = self.text(caption);
+            // The label of the panel, beside its caption or inside it.
+            first.label = panel.body.iter().find_map(label_of).or_else(|| caption.iter().find_map(label_of));
         }
         pictures
     }
@@ -209,12 +213,8 @@ impl Importer<'_> {
             })
             .collect();
         // `[language=Python, caption={…}]`, or `{python}` for `minted`.
-        let options = environment.optional_text(0).unwrap_or_default();
-        let option = |name: &str| {
-            let (_, value) =
-                options.split(',').filter_map(|option| option.split_once('=')).find(|(key, _)| key.trim() == name)?;
-            Some(value.trim().trim_matches(['{', '}']).to_string())
-        };
+        let options = key_values(environment.optional(0).unwrap_or_default());
+        let option = |name: &str| options.iter().find(|(key, _)| key == name).map(|(_, value)| value.clone());
         let language = match environment.name.as_str() {
             "minted" => environment.arguments.iter().rev().find_map(|argument| argument.value.as_deref()).map(trimmed),
             _ => option("language"),
@@ -231,6 +231,57 @@ impl Importer<'_> {
         let source = source.trim_matches('\n').to_string();
         self.add(BlockKind::Code(Code { source, language: language.to_string(), caption: Text::new() }), inside);
     }
+}
+
+/// The environments that only place or size what a figure holds.
+const PLACING: [&str; 7] = ["center", "flushleft", "flushright", "small", "footnotesize", "scriptsize", "tiny"];
+
+/// The nodes of a figure, with what only places them gone through: the caption and the
+/// label of `\begin{center}…\caption{…}\label{…}\end{center}` are the figure's.
+fn flattened(nodes: &[Node]) -> Vec<Node> {
+    let mut out = Vec::new();
+    for node in nodes {
+        match &node.kind {
+            NodeKind::Group(inner) => out.extend(flattened(inner)),
+            NodeKind::Environment(inner) if PLACING.contains(&inner.name.as_str()) => {
+                out.extend(flattened(&inner.body))
+            }
+            _ => out.push(node.clone()),
+        }
+    }
+    out
+}
+
+/// The options `key=value, key={a, b}` of an environment, in order. A value in braces
+/// is one value, commas included, and a name keeps its `_` (`label=lst:a_b`).
+fn key_values(nodes: &[Node]) -> Vec<(String, String)> {
+    let mut pairs = Vec::new();
+    let (mut key, mut value, mut in_value) = (String::new(), String::new(), false);
+    for node in nodes {
+        let NodeKind::Text(text) = &node.kind else {
+            let written = trimmed(std::slice::from_ref(node));
+            if in_value {
+                value.push_str(&written)
+            } else {
+                key.push_str(&written)
+            }
+            continue;
+        };
+        for character in text.chars() {
+            match character {
+                ',' => {
+                    pairs.push((key.trim().to_string(), value.trim().to_string()));
+                    (key, value, in_value) = (String::new(), String::new(), false);
+                }
+                '=' if !in_value => in_value = true,
+                _ if in_value => value.push(character),
+                _ => key.push(character),
+            }
+        }
+    }
+    pairs.push((key.trim().to_string(), value.trim().to_string()));
+    pairs.retain(|(key, _)| !key.is_empty());
+    pairs
 }
 
 /// The name of a PostScript picture (`plot.eps`, `plot.ps`) without its extension;

@@ -2,7 +2,7 @@
 //! their own line. Figures, tables and code are in `floats`.
 
 use decker_doc::{BlockAttrs, BlockKind, Equation, Heading, ListItem, Listing, Paragraph, Part, Quote, Theorem};
-use decker_tex::{Command, Environment, Math, Node, NodeKind};
+use decker_tex::{find_all, Command, Environment, Math, Node, NodeKind};
 use decker_text::Text;
 
 use super::{trimmed, Importer};
@@ -157,9 +157,14 @@ impl Importer<'_> {
             "appendix" => self.appendix = true,
             name => {
                 if let Some(level) = heading_level(name) {
-                    let text = self.text(command.mandatory(0).unwrap_or_default());
+                    let title = command.mandatory(0).unwrap_or_default();
+                    let text = self.text(title);
                     let heading = Heading { level, text, numbered: !command.star, appendix: self.appendix };
                     self.add(BlockKind::Heading(heading), inside);
+                    // `\section{\label{sec:a}Title}`: the label is written in the title.
+                    if let Some(label) = title.iter().find_map(label_of) {
+                        self.label_last(label);
+                    }
                 }
                 // The others (`\maketitle`, `\bibliographystyle`…) print nothing here.
             }
@@ -214,6 +219,7 @@ impl Importer<'_> {
             "algorithm" | "algorithmic" | "algorithm2e" => {
                 let source = node.span.slice(self.source).to_string();
                 self.verbatim(&source, "latex", inside);
+                self.caption_listing(environment);
             }
             name => {
                 if self.unknown_environments.insert(name.to_string()) {
@@ -222,6 +228,21 @@ impl Importer<'_> {
                 }
                 self.blocks(&environment.body, *inside);
             }
+        }
+    }
+
+    /// Gives the listing just added the caption and the label written in its
+    /// environment (`\caption{…}\label{alg:a}` of an `algorithm`), so that references
+    /// to it reach it.
+    fn caption_listing(&mut self, environment: &Environment) {
+        let found = find_all(&environment.body, &|node| node.is_command("caption"));
+        let caption = found.first().and_then(|node| node.as_command()).and_then(|command| command.mandatory(0));
+        let caption = caption.map(|nodes| self.text(nodes)).unwrap_or_default();
+        let labels = find_all(&environment.body, &|node| label_of(node).is_some());
+        let label = labels.first().and_then(|node| label_of(node));
+        if let Some((attrs, BlockKind::Code(code))) = self.blocks.last_mut() {
+            code.caption = caption;
+            attrs.label = label;
         }
     }
 

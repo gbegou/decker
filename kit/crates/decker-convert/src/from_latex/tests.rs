@@ -182,6 +182,31 @@ fn the_label_of_a_theorem_is_not_given_to_the_heading_before_it() {
 }
 
 #[test]
+fn labels_written_inside_captions_titles_centerings_and_options_are_found() {
+    let written = clean(
+        "\\section{\\label{sec:a}Start}\n\\begin{figure}\\begin{center}\\includegraphics{a.png}\n\
+         \\caption{A.\\label{fig:a}}\\end{center}\\end{figure}\n\
+         \\begin{lstlisting}[caption={Code, short}, label={lst:a_b}]\nx = 1\n\\end{lstlisting}\n\
+         \\begin{algorithm}\\caption{Sort.}\\label{alg:sort}\\end{algorithm}\n\
+         See \\ref{sec:a}, \\ref{fig:a}, \\ref{lst:a_b} and \\ref{alg:sort}.",
+    );
+    assert!(written.contains("# Start {#sec:a}"), "{written}");
+    assert!(written.contains("![A.](a.png){#fig:a}"), "{written}");
+    assert!(written.contains("lst:a_b") && written.contains("Code, short"), "{written}");
+    assert!(written.contains("See -@sec:a, -@fig:a, -@lst:a_b and -@alg:sort."), "{written}");
+}
+
+#[test]
+fn commands_of_formulas_journals_and_links_in_the_text_are_understood() {
+    let written = clean(
+        "At 3\\degree{} \\theta, \\ensuremath{x^2} in \\apj, \\doi{10.1/x}; \\hyperlink{top}{up} \
+         \\captionsetup{font=small}\\newblock done\\footnotemark\\footnotetext{Aside.}",
+    );
+    assert!(written.contains("At 3° $theta$, $x^2$ in ApJ, "), "{written}");
+    assert!(written.contains("[10.1/x](https://doi.org/10.1/x); up done^[Aside.]"), "{written}");
+}
+
+#[test]
 fn a_list_of_works_inside_a_group_is_read() {
     let source =
         "\\documentclass{article}\n\\begin{document}\nSee \\cite{stokes}.\n{\\small\n\\begin{thebibliography}{9}\n\

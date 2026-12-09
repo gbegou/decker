@@ -54,9 +54,45 @@ pub(super) fn symbol(name: &str) -> Option<&'static str> {
         "LaTeX" => "LaTeX",
         "TeX" => "TeX",
         "today" => "",
-        _ => return None,
+        "textdagger" => "†",
+        "textdaggerdbl" => "‡",
+        "degree" => "°",
+        "arcsec" => "″",
+        "arcmin" => "′",
+        "textmu" => "µ",
+        "textperthousand" => "‰",
+        name => return journal(name),
     };
     Some(character)
+}
+
+/// The abbreviation of a journal of astronomy that the classes of the American
+/// Astronomical Society and of the MNRAS write as a command (`\apj`), for the lists of
+/// works; `None` for another command.
+fn journal(name: &str) -> Option<&'static str> {
+    let abbreviation = match name {
+        "aj" => "AJ",
+        "apj" => "ApJ",
+        "apjl" => "ApJL",
+        "apjs" => "ApJS",
+        "aap" | "astap" => "A&A",
+        "aaps" => "A&AS",
+        "aapr" => "A&A Rev.",
+        "araa" => "ARA&A",
+        "mnras" => "MNRAS",
+        "pasp" => "PASP",
+        "pasa" => "PASA",
+        "pasj" => "PASJ",
+        "nat" => "Nature",
+        "prd" => "Phys. Rev. D",
+        "prl" => "Phys. Rev. Lett.",
+        "jcap" => "JCAP",
+        "icarus" => "Icarus",
+        "ssr" => "Space Sci. Rev.",
+        "apss" => "Ap&SS",
+        _ => return None,
+    };
+    Some(abbreviation)
 }
 
 /// The combining mark of an accent command (`\'`, `\"`, `\c`): the Unicode character
