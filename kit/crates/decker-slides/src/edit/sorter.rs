@@ -11,6 +11,7 @@ use ts_rs::TS;
 use super::{add_slide, duplicate_slide, transaction, use_layout, Change, EditError, Editor, Selection};
 use crate::operation::Operation;
 use crate::slide::{SlideAttrs, SlideId, Transition};
+use crate::visibility::Visibility;
 
 /// One change to the attributes of slides: what the slide's inspector sets.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -26,8 +27,8 @@ pub enum SlideChange {
     Background(Option<Color>),
     /// How it comes in.
     Transition(Transition),
-    /// Whether it is left out when presenting.
-    Hidden(bool),
+    /// Whether it is in the talk, the handout, both, or neither.
+    Visibility(Visibility),
 }
 
 impl SlideChange {
@@ -39,7 +40,7 @@ impl SlideChange {
             SlideChange::Subsection(subsection) => attrs.subsection.clone_from(subsection),
             SlideChange::Background(color) => attrs.background = *color,
             SlideChange::Transition(transition) => attrs.transition = *transition,
-            SlideChange::Hidden(hidden) => attrs.hidden = *hidden,
+            SlideChange::Visibility(visibility) => attrs.visibility = *visibility,
         }
     }
 }
@@ -161,7 +162,7 @@ impl Editor<'_> {
     }
 
     /// Changes an attribute of the slides selected: name, section, background,
-    /// transition, hidden.
+    /// transition, visibility.
     ///
     /// # Errors
     ///

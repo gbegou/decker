@@ -6,7 +6,7 @@ use decker_text::Color;
 
 use super::records::{
     AuthorRecord, ColumnRecord, ElementRecord, FileRecord, FillRecord, LayoutRecord, NodeRecord, ParagraphRecord,
-    PlaceholderRecord, SlideRecord, StepRecord, StrokeRecord, StyleRecord, ThemeRecord,
+    PlaceholderRecord, SlideRecord, StepRecord, StrokeRecord, StyleRecord, ThemeRecord, VisibilityRecord,
 };
 use crate::animation::Step;
 use crate::element::{Element, ElementKind};
@@ -138,7 +138,8 @@ fn slide(slide: &Slide) -> SlideRecord {
         background: color(attrs.background),
         transition: attrs.transition.effect,
         transition_duration: attrs.transition.duration,
-        hidden: attrs.hidden,
+        visibility: VisibilityRecord::of(attrs.visibility),
+        hidden: false,
         notes: markdown::write(&slide.notes),
         elements: slide.elements.iter().map(element).collect(),
     }

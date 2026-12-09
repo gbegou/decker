@@ -11,7 +11,7 @@ use decker_slides::{
     CellFill, Changes, Container, Easing, Effect, ElementAttrs, ElementKind, Formula, Group, Layout, Mask, Outline,
     Paragraph, PathNode, PictureBox, Placeholder, PlaceholderStyle, Play, Point, Presentation, Rect, Settings, Shape,
     ShapeKind, Size, SlideAttrs, Step, Stroke, Style, TableBox, TextBody, TextBox, Theme, Transition, Trigger,
-    TypstBox, VerticalAlign, Video,
+    TypstBox, VerticalAlign, Video, Visibility,
 };
 use decker_text::markdown::{self, Names};
 use decker_text::{Color, Text};
@@ -218,18 +218,22 @@ fn theme(name: &'static str) -> impl Strategy<Value = Theme> {
     })
 }
 
+/// The four visibilities, to pick one by a number.
+pub const VISIBILITIES: [Visibility; 4] =
+    [Visibility::Everywhere, Visibility::TalkOnly, Visibility::HandoutOnly, Visibility::Draft];
+
 /// The attributes of a slide.
 fn slide_attrs() -> impl Strategy<Value = SlideAttrs> {
     let name = || proptest::option::of(one_of(&["Tides", "Waves"]));
-    (one_of(&["", "intro"]), name(), name(), color(), any::<bool>()).prop_map(
-        |(slide_name, layout, section, background, fade)| SlideAttrs {
+    (one_of(&["", "intro"]), name(), name(), color(), any::<bool>(), 0..4usize).prop_map(
+        |(slide_name, layout, section, background, fade, shown)| SlideAttrs {
             name: slide_name,
             layout,
             section,
             subsection: None,
             background,
             transition: if fade { Transition { effect: Effect::Fade, duration: 0.5 } } else { Transition::default() },
-            hidden: fade,
+            visibility: VISIBILITIES[shown],
         },
     )
 }

@@ -8,7 +8,7 @@ use decker_slides::edit::{
 };
 use decker_slides::{
     Container, ElementAttrs, ElementId, ElementKind, Formula, Group, Layout, Paragraph, Part, Point, Presentation,
-    Preset, Rect, ShapeKind, Size, SlideAttrs, SlideId, Step, TableBox, TextBody, TextBox, Theme,
+    Preset, Rect, ShapeKind, Size, SlideAttrs, SlideId, Step, TableBox, TextBody, TextBox, Theme, Visibility,
 };
 use decker_text::{Color, StyleChange, Text};
 
@@ -380,8 +380,11 @@ fn slides_change_their_attributes_layout_and_notes() {
     let (presentation, ids) = sample();
     // An element chosen on a slide makes the slide the one changed.
     let on_slide = Selection::elements(Container::Slide(ids.slides[0]), vec![ids.text]);
-    let (after, _) = run(&presentation, Command::ChangeSlides(SlideChange::Hidden(true)), &on_slide);
-    assert!(after.slides()[0].attrs.hidden && !after.slides()[1].attrs.hidden);
+    for visibility in [Visibility::TalkOnly, Visibility::HandoutOnly, Visibility::Draft] {
+        let (after, _) = run(&presentation, Command::ChangeSlides(SlideChange::Visibility(visibility)), &on_slide);
+        let visibilities = after.slides().iter().map(|slide| slide.attrs.visibility).collect::<Vec<_>>();
+        assert_eq!(visibilities, [visibility, Visibility::Everywhere]);
+    }
     let blue = Some(Color { red: 0, green: 0, blue: 255 });
     let both = Selection::Slides(ids.slides.to_vec());
     let (after, _) = run(&presentation, Command::ChangeSlides(SlideChange::Background(blue)), &both);

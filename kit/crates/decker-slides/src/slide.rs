@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::element::{Element, ElementKind, Part};
+use crate::visibility::Visibility;
 
 /// The identity of a slide while the presentation is open; not saved, like
 /// [`crate::ElementId`].
@@ -49,9 +50,8 @@ pub struct SlideAttrs {
     pub background: Option<Color>,
     /// How it comes in.
     pub transition: Transition,
-    /// Left out when presenting and exporting, kept in the editor: a slide one may need,
-    /// for questions, or no longer wants to show.
-    pub hidden: bool,
+    /// Whether it is in the talk, the handout, both, or neither (a draft).
+    pub visibility: Visibility,
 }
 
 /// A slide.

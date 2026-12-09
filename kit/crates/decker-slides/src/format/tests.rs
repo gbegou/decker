@@ -18,6 +18,7 @@ use crate::slide::{Effect, SlideAttrs, Transition};
 use crate::style::{Stroke, Style};
 use crate::text::{Paragraph, TextBody, VerticalAlign};
 use crate::theme::{Layout, PlaceholderStyle, Preset, Theme};
+use crate::visibility::Visibility;
 
 /// A text from its Markdown.
 fn text(source: &str) -> Text {
@@ -219,7 +220,7 @@ fn every_kind_of_element_comes_back_with_its_attributes() {
         name: "first".into(),
         background: Some(color("#101010")),
         transition,
-        hidden: true,
+        visibility: Visibility::TalkOnly,
         ..SlideAttrs::default()
     });
     let step = Step {
@@ -297,4 +298,45 @@ fn an_acronym_is_told_from_a_citation() {
         })
         .collect();
     assert_eq!(kinds, ["acronym", "other", "citation"]);
+}
+
+#[test]
+fn each_visibility_is_written_as_one_key_and_comes_back() {
+    let mut presentation = Presentation::new();
+    let visibilities = [Visibility::Everywhere, Visibility::TalkOnly, Visibility::HandoutOnly, Visibility::Draft];
+    for visibility in visibilities {
+        presentation.push_slide(SlideAttrs { visibility, ..SlideAttrs::default() });
+    }
+    let expected = "\
+width = 960.0
+height = 540.0
+
+[[slides]]
+
+[[slides]]
+visibility = \"talk\"
+
+[[slides]]
+visibility = \"handout\"
+
+[[slides]]
+visibility = \"draft\"
+";
+    check(&presentation, Some(expected));
+}
+
+#[test]
+fn a_slide_hidden_in_an_older_file_is_a_draft_and_is_written_with_the_new_key() {
+    let source = "width = 960.0\nheight = 540.0\n\n[[slides]]\nhidden = true\n\n[[slides]]\nhidden = false\n";
+    let presentation = read(source, &BTreeSet::new()).unwrap();
+    let read: Vec<Visibility> = presentation.slides().iter().map(|slide| slide.attrs.visibility).collect();
+    assert_eq!(read, [Visibility::Draft, Visibility::Everywhere]);
+    let written = write(&presentation).unwrap();
+    assert!(written.contains("visibility = \"draft\"") && !written.contains("hidden"), "{written}");
+}
+
+#[test]
+fn a_visibility_not_known_is_refused() {
+    let source = "width = 1.0\nheight = 1.0\n[[slides]]\nvisibility = \"nowhere\"\n";
+    assert!(read(source, &BTreeSet::new()).is_err());
 }

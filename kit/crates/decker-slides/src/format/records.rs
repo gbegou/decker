@@ -19,6 +19,7 @@ use crate::kinds::Play;
 use crate::shape::ShapeKind;
 use crate::slide::Effect;
 use crate::text::VerticalAlign;
+use crate::visibility::Visibility;
 
 /// Whether a value is the default of its type: what is not written.
 ///
@@ -227,8 +228,11 @@ pub(super) struct SlideRecord {
     /// How long that takes, in seconds.
     #[serde(skip_serializing_if = "is_default")]
     pub transition_duration: f64,
-    /// Whether it is left out when presenting.
+    /// Where it is shown; absent when in the talk and the handout.
     #[serde(skip_serializing_if = "is_default")]
+    pub visibility: VisibilityRecord,
+    /// The key of older files: `hidden = true` is read as a draft, never written.
+    #[serde(skip_serializing)]
     pub hidden: bool,
     /// The speaker notes, as Markdown, one sentence per line.
     #[serde(skip_serializing_if = "is_default")]
@@ -236,6 +240,46 @@ pub(super) struct SlideRecord {
     /// Its elements.
     #[serde(skip_serializing_if = "is_default")]
     pub elements: Vec<ElementRecord>,
+}
+
+/// A slide's visibility as written: `visibility = "talk"`, `"handout"` or `"draft"`.
+// `rename_all` writes the names of the variants in small letters.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum VisibilityRecord {
+    /// In the talk and the handout: not written.
+    #[default]
+    Everywhere,
+    /// In the talk only.
+    Talk,
+    /// In the handout only.
+    Handout,
+    /// In neither.
+    Draft,
+}
+
+impl VisibilityRecord {
+    /// The visibility of a slide, as written.
+    pub(super) fn of(visibility: Visibility) -> VisibilityRecord {
+        match visibility {
+            Visibility::Everywhere => VisibilityRecord::Everywhere,
+            Visibility::TalkOnly => VisibilityRecord::Talk,
+            Visibility::HandoutOnly => VisibilityRecord::Handout,
+            Visibility::Draft => VisibilityRecord::Draft,
+        }
+    }
+
+    /// The visibility read, with the `hidden` key of older files: a hidden slide was in
+    /// neither output, so it is a draft.
+    pub(super) fn read(self, hidden: bool) -> Visibility {
+        match self {
+            VisibilityRecord::Everywhere if hidden => Visibility::Draft,
+            VisibilityRecord::Everywhere => Visibility::Everywhere,
+            VisibilityRecord::Talk => Visibility::TalkOnly,
+            VisibilityRecord::Handout => Visibility::HandoutOnly,
+            VisibilityRecord::Draft => Visibility::Draft,
+        }
+    }
 }
 
 /// A paragraph of a text box or a shape, as written.

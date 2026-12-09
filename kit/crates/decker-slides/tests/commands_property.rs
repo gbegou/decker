@@ -223,7 +223,7 @@ fn on_slides(presentation: &Presentation, pick: &Pick) -> (Command, Selection) {
         0 => Command::AddSlide { layout: (pick.b % 2 == 0).then_some(name) },
         1 => Command::MoveSlides { to: pick.c % 4 },
         2 => Command::UseLayout(Some(name)),
-        3 => Command::ChangeSlides(SlideChange::Hidden(pick.c % 2 == 0)),
+        3 => Command::ChangeSlides(SlideChange::Visibility(common::VISIBILITIES[pick.c % 4])),
         4 => Command::SetNotes(Text::plain("say it")),
         5 => Command::Duplicate,
         6 => Command::Delete,
