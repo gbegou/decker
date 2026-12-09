@@ -18,15 +18,14 @@ clap = { version = "4", features = ["derive"] }
 decker-doc.workspace = true
 decker-science.workspace = true
 decker-layout.workspace = true
-# `decker typeset` and `decker check` on a folder that holds a presentation.
+# Presentations: `decker typeset`, `decker check` and `decker export --to powerpoint`
+# on a folder that holds one.
 decker-slides.workspace = true
 decker-typeset.workspace = true
 decker-session.workspace = true
 decker-convert.workspace = true
 decker-history.workspace = true
 decker-host.workspace = true
-# Presentations: `presentation.toml` read for `decker export --to powerpoint`.
-decker-slides.workspace = true
 # `decker serve`: the web socket a front end under development talks through, and the
 # JSON of its messages.
 tungstenite = "0.30"
