@@ -5,7 +5,8 @@
 // answers for the components to draw:
 //
 // - the order of the slides and their pages, kept by slide (`SlideDelta`);
-// - the slide shown, what is selected and the frames of its elements (`SlideShown`);
+// - the slide shown, what is selected and the frames of its elements, and the caret in
+//   a text (`SlideShown`);
 // - the presentation itself, whole (`SlidesModel`), asked again each time the revision
 //   moves, for the panels and the sorter;
 // - remarks, whether it is saved, what undo and redo would do.
@@ -35,7 +36,9 @@ import type { SlideDelta } from "../wire/SlideDelta";
 import type { SlideId } from "../wire/SlideId";
 import type { SlidePages } from "../wire/SlidePages";
 import type { SlideSelection } from "../wire/SlideSelection";
+import type { SlideInput } from "../wire/SlideInput";
 import type { SlideShown } from "../wire/SlideShown";
+import type { TextShown } from "../wire/TextShown";
 import { findElement } from "./model";
 import { mergeSlidePages } from "./pages";
 import { onSlide } from "./selection";
@@ -173,6 +176,11 @@ export class OpenPresentation implements SlideSource {
     return this.shown?.selection ?? null;
   }
 
+  /** The caret and the selected letters of a text being typed, as the session last said. */
+  get text(): TextShown | null {
+    return this.shown?.text ?? null;
+  }
+
   /** The size of the slides, in points. */
   get size(): Size {
     return this.model?.settings.size ?? USUAL_SIZE;
@@ -216,6 +224,17 @@ export class OpenPresentation implements SlideSource {
   /** Runs an editing command on what is selected. */
   run(command: SlideCommand): void {
     this.ask({ type: "SlidesRun", value: { session: this.session, command } });
+  }
+
+  /**
+   * Sends a key or a click in the text being typed. Each is answered by a `SlideShown`,
+   * as a selection is, so it is counted with the selections on their way.
+   */
+  input(input: SlideInput): void {
+    this.selecting += 1;
+    this.ask({ type: "SlidesInput", value: { session: this.session, input } }, () => {
+      this.selecting = Math.max(0, this.selecting - 1);
+    });
   }
 
   undo(): void {
@@ -391,7 +410,7 @@ export class OpenPresentation implements SlideSource {
     // While a selection is on its way, the one shown is kept (with the new frames).
     const kept = this.shown;
     const keep = this.selecting > 0 && kept !== null && delta.shown !== null && kept.slide === delta.shown.slide;
-    this.shown = keep && delta.shown ? { ...delta.shown, selection: kept.selection } : delta.shown;
+    this.shown = keep && delta.shown ? { ...delta.shown, selection: kept.selection, text: kept.text } : delta.shown;
     this.diagnostics = delta.diagnostics;
     this.modified = delta.modified;
     this.undoName = delta.undo;

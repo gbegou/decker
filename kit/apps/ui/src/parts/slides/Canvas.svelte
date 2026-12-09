@@ -9,7 +9,11 @@
     snapping); Shift keeps proportions, or turns by steps of 15°.
   - The arrows nudge (Shift: by ten), Delete deletes, Tab goes to the next element,
     Escape chooses nothing.
-  - A double click on a text box or a shape (or Enter) types in it (see SlideText).
+  - A double click on a text box, a shape or a table types in it, the word under the
+    mouse selected; Enter types at the end of its text. While a text is typed, the
+    keys and the mouse go to the session (`source.input`), which moves the caret; the
+    caret and the selected letters are drawn by the Overlay, turned with the box.
+    Escape, or a click outside the box, leaves the text.
 
   Nothing is changed here: what a drag means is sent as one command (`Place`,
   `Rotate`) when the mouse is released, and the session answers with the new page and
@@ -20,6 +24,7 @@
 -->
 <script lang="ts">
   import { onDestroy } from "svelte";
+  import { onMac } from "../../commands/shortcut";
   import type { ElementFrame } from "../../wire/ElementFrame";
   import type { ElementId } from "../../wire/ElementId";
   import type { Point } from "../../wire/Point";
@@ -28,6 +33,8 @@
     angleAt,
     boundsOf,
     centerOf,
+    contains,
+    turned,
     handleAt,
     hitAt,
     moved,
@@ -43,10 +50,9 @@
   import { afterClick, chosenElements, editedElement, nextElement, onSlide } from "../../slides/selection";
   import { snapMove, snapResize, targetsOf, type Guides } from "../../slides/snap";
   import type { SlideSource } from "../../slides/source";
-  import { plainLine } from "../../slides/text";
+  import { leavesText, nextPress, startOfTyping, typable as typableElement, typingInputOf, type Press } from "../../slides/typing";
   import { say } from "../../words/words";
   import Overlay from "./Overlay.svelte";
-  import SlideText from "./SlideText.svelte";
 
   interface Props {
     source: SlideSource;
@@ -85,7 +91,20 @@
   /** The element whose text is typed, if any, and its frame. */
   const editing = $derived(editedElement(source.selection));
   const editedFrame = $derived(source.frames.find((frame) => frame.element === editing) ?? null);
-  const editedModel = $derived(editing === null ? null : source.element(editing));
+  /** The caret and the selected letters, when they are of the element typed in. */
+  const text = $derived(source.text !== null && source.text.element === editing ? source.text : null);
+
+  const mac = onMac();
+  /** The hidden field that receives the keys and the letters while a text is typed. */
+  let field: HTMLTextAreaElement | undefined = $state();
+  /** Whether the field has the keyboard: the caret blinks only then. */
+  let focused = $state(false);
+  /** Whether an input method is composing a character (an accent, Chinese…). */
+  let composing = false;
+  /** Whether the mouse was pressed in the text typed and is held: moves select. */
+  let selectingText = false;
+  /** The last press of the mouse, to count double and triple clicks. */
+  let lastPress: Press | null = null;
 
   /** A drag under way: what it does, where it started, what it moves as it was then. */
   interface Drag {
@@ -121,10 +140,26 @@
     }
   });
 
-  /** Gives the keyboard to the canvas. */
+  /** Gives the keyboard to the canvas: to the text, when one is typed. */
   export function focus(): void {
-    area?.focus({ preventScroll: true });
+    if (editing !== null) field?.focus({ preventScroll: true });
+    else area?.focus({ preventScroll: true });
   }
+
+  // Typing starts (a new text box, a double click) or ends: the keyboard follows.
+  $effect(() => {
+    if (editing !== null) field?.focus({ preventScroll: true });
+  });
+
+  // The hidden field follows the caret, so that the window of an input method opens
+  // next to it.
+  $effect(() => {
+    const caret = text?.caret;
+    if (!field || !caret || !editedFrame) return;
+    const at = turned({ x: caret.x, y: caret.top }, centerOf(editedFrame.rect), editedFrame.rotation);
+    field.style.left = `${at.x * scale}px`;
+    field.style.top = `${at.y * scale}px`;
+  });
 
   /** The place of a mouse event on the slide, in points. */
   function pointOf(event: MouseEvent): Point {
@@ -134,19 +169,14 @@
 
   /** Whether an element holds a text the canvas can type in. */
   function typable(id: ElementId): boolean {
-    const kind = source.element(id)?.kind.type;
-    return kind === "Text" || kind === "Shape";
+    return typableElement(source.element(id));
   }
 
-  /** Puts a caret at the end of the text of an element: its field opens. */
+  /** Puts a caret at the end of the text of an element: typing starts there. */
   function startTyping(id: ElementId): void {
     const element = source.element(id);
-    if (!element || (element.kind.type !== "Text" && element.kind.type !== "Shape")) return;
-    const paragraphs = element.kind.value.body.paragraphs;
-    const last = Math.max(paragraphs.length - 1, 0);
-    const offset = Array.from(plainLine(paragraphs[last]?.text ?? [])).length;
-    const at = { element: id, part: { type: "Paragraph" as const, value: last }, offset };
-    source.select({ type: "Text", value: { from: at, to: at } });
+    const at = element ? startOfTyping(element) : null;
+    if (at) source.select({ type: "Text", value: { from: at, to: at } });
   }
 
   /** What a press at a point would take: a handle or the knob of what is selected. */
@@ -172,18 +202,43 @@
     sheet?.setPointerCapture(event.pointerId);
   }
 
-  /** A double click on a text box or a shape types in it. */
+  /**
+   * A double click on a text box, a shape or a table types in it: the session puts the
+   * caret where the letters are, the word there selected. (In a text already typed,
+   * the press itself said so: see `pressedInText`.)
+   */
   function doubleClicked(event: MouseEvent): void {
-    const hit = hitAt(source.frames, pointOf(event));
-    if (hit && typable(hit.element)) startTyping(hit.element);
+    if (editing !== null) return;
+    const point = pointOf(event);
+    const hit = hitAt(source.frames, point);
+    // Inside a group, the session finds the element whose text is under the mouse.
+    if (!hit || !(typable(hit.element) || source.element(hit.element)?.kind.type === "Group")) return;
+    source.input({ type: "Click", value: { x: point.x, y: point.y, extend: false, count: 2 } });
+  }
+
+  /**
+   * A press in the text being typed: the caret goes there (with Shift, the selection
+   * grows to there; twice, a word; three times, the whole text). Gives whether the
+   * press was in it.
+   */
+  function pressedInText(event: PointerEvent, point: Point): boolean {
+    if (editing === null || !editedFrame || !contains(editedFrame, point)) return false;
+    field?.focus({ preventScroll: true });
+    selectingText = true;
+    sheet?.setPointerCapture(event.pointerId);
+    const count = lastPress?.count ?? 1;
+    source.input({ type: "Click", value: { x: point.x, y: point.y, extend: event.shiftKey, count } });
+    return true;
   }
 
   function pressed(event: PointerEvent): void {
     const slide = source.slide;
     if (event.button !== 0 || slide === null) return;
     event.preventDefault();
-    focus();
+    lastPress = nextPress(lastPress, event.timeStamp, event.clientX, event.clientY);
     const point = pointOf(event);
+    if (pressedInText(event, point)) return;
+    area?.focus({ preventScroll: true });
     const grab = grabbed(point);
     if (grab) return begin(grab.kind, event, grab.frames, grab.handle);
     const hit = hitAt(source.frames, point);
@@ -204,6 +259,13 @@
   }
 
   function movedOver(event: PointerEvent): void {
+    if (selectingText) {
+      // `buttons` says which buttons are held now: the drag ends if the button was
+      // released outside the window.
+      if ((event.buttons & 1) === 0) selectingText = false;
+      else source.input({ type: "Drag", value: pointOf(event) });
+      return;
+    }
     if (!drag) {
       cursor = cursorAt(pointOf(event));
       return;
@@ -242,6 +304,7 @@
   }
 
   function released(): void {
+    selectingText = false;
     const done = drag;
     drag = null;
     guides = { xs: [], ys: [] };
@@ -291,6 +354,31 @@
   function leaveText(): void {
     const slide = source.slide;
     if (editing !== null && slide !== null) source.select(afterClick(null, slide, editing, false));
+    area?.focus({ preventScroll: true });
+  }
+
+  /** A key in the text being typed: sent to the session, or Escape, which leaves. */
+  function keyInText(event: KeyboardEvent): void {
+    if (composing) return;
+    const input = leavesText(event) ? null : typingInputOf(event, mac);
+    // The key is the text's: neither the canvas (an arrow would move the box) nor the
+    // app (Control with Enter would present) takes it too. Other shortcuts (Mod+B…)
+    // go on to the app, which hears them on the whole window.
+    if (input || leavesText(event) || !(event.ctrlKey || event.metaKey)) event.stopPropagation();
+    if (leavesText(event)) {
+      event.preventDefault();
+      leaveText();
+    } else if (input) {
+      event.preventDefault();
+      source.input(input);
+    }
+  }
+
+  /** Sends what was typed into the hidden field, and empties it. */
+  function typed(): void {
+    if (composing || !field || field.value === "") return;
+    source.input({ type: "Type", value: field.value });
+    field.value = "";
   }
 </script>
 
@@ -335,13 +423,31 @@
         {guides}
         handle={HANDLE}
         stem={STEM}
+        edited={editedFrame}
+        {text}
+        blinking={focused}
       />
-      {#if editing !== null && editedFrame && editedModel}
-        <!-- The key makes a new field for another box. -->
-        {#key editing}
-          <SlideText {source} element={editedModel} frame={editedFrame} {scale} onleave={leaveText} />
-        {/key}
-      {/if}
+      <!-- The hidden field that receives the keys while a text is typed. It follows the
+           caret (see the effect above). -->
+      <textarea
+        class="field"
+        bind:this={field}
+        data-editing={editing}
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        tabindex={editing === null ? -1 : 0}
+        aria-label={say("canvas.editing")}
+        onkeydown={keyInText}
+        oninput={typed}
+        oncompositionstart={() => (composing = true)}
+        oncompositionend={() => {
+          composing = false;
+          typed();
+        }}
+        onfocus={() => (focused = true)}
+        onblur={() => (focused = false)}
+      ></textarea>
     </div>
   {:else}
     <p class="empty">{say("canvas.empty")}</p>
@@ -375,6 +481,21 @@
     width: 100%;
     height: 100%;
     user-select: none;
+    pointer-events: none;
+  }
+  /* The field is there for the keyboard, not to be seen. */
+  .field {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1px;
+    height: 1em;
+    padding: 0;
+    border: 0;
+    outline: none;
+    resize: none;
+    overflow: hidden;
+    opacity: 0;
     pointer-events: none;
   }
   .empty {

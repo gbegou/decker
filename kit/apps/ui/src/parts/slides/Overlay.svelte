@@ -1,7 +1,9 @@
 <!--
   What the canvas draws over the page of a slide: the frames of the elements, the
   frame of what is selected with its handles and the knob that turns it, the outlines
-  of what is being dragged, and the guides of a snap.
+  of what is being dragged, and the guides of a snap. While the text of an element is
+  typed: the caret (blinking) and the boxes behind the selected letters, which the
+  session gives as if the element were not turned, drawn turned with it.
 
   It only draws (it lets the mouse through); the canvas decides what a click means.
   It is an SVG picture whose units are points of the slide, laid over the page at its
@@ -10,6 +12,7 @@
 <script lang="ts">
   import type { ElementFrame } from "../../wire/ElementFrame";
   import type { Size } from "../../wire/Size";
+  import type { TextShown } from "../../wire/TextShown";
   import { boundsOf, centerOf, HANDLES, handlePoint, rotateKnob, type Turned } from "../../slides/geometry";
   import type { Guides } from "../../slides/snap";
 
@@ -29,8 +32,14 @@
     /** How big a handle is drawn, and how far the knob is above the frame, in pixels. */
     handle: number;
     stem: number;
+    /** The frame of the element whose text is typed, if any. */
+    edited: ElementFrame | null;
+    /** The caret and the selected letters in it, in its own directions. */
+    text: TextShown | null;
+    /** Whether the caret blinks: the keyboard is in the text. */
+    blinking: boolean;
   }
-  let { size, scale, frames, chosen, ghosts, guides, handle, stem }: Props = $props();
+  let { size, scale, frames, chosen, ghosts, guides, handle, stem, edited, text, blinking }: Props = $props();
 
   /** The frame the handles are on: that of the one element chosen, or the box around several. */
   const handled = $derived.by((): Turned | null => {
@@ -97,6 +106,24 @@
       <circle class="knob" data-handle="rotate" cx={knob.x} cy={knob.y} r={points(handle) * 0.7} />
     {/if}
   {/if}
+  {#if edited}
+    <g transform={turn(edited)} data-text={edited.element}>
+      <rect class="typed" x={edited.rect.x} y={edited.rect.y} width={edited.rect.width} height={edited.rect.height} />
+      {#if text}
+        {#each text.boxes as box}
+          <rect class="letters" x={box.left} y={box.top} width={box.right - box.left} height={box.bottom - box.top} />
+        {/each}
+        {#if text.caret}
+          {@const caret = text.caret}
+          <!-- The key makes the caret anew when it moves, which restarts its blinking:
+               a caret that was just moved is always seen. -->
+          {#key `${caret.x}:${caret.top}`}
+            <line class="caret" class:blinking data-caret x1={caret.x} y1={caret.top} x2={caret.x} y2={caret.bottom} />
+          {/key}
+        {/if}
+      {/if}
+    </g>
+  {/if}
   {#each ghosts as ghost}
     <rect class="ghost" x={ghost.rect.x} y={ghost.rect.y} width={ghost.rect.width} height={ghost.rect.height} transform={turn(ghost)} />
   {/each}
@@ -145,6 +172,29 @@
     stroke-width: 1px;
     stroke-dasharray: 4 3;
     vector-effect: non-scaling-stroke;
+  }
+  .typed {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1px;
+    stroke-dasharray: 4 3;
+    vector-effect: non-scaling-stroke;
+  }
+  .letters {
+    fill: var(--accent-soft);
+  }
+  .caret {
+    stroke: var(--accent);
+    stroke-width: 1.5px;
+    vector-effect: non-scaling-stroke;
+  }
+  .caret.blinking {
+    animation: blink 1.1s steps(1) infinite;
+  }
+  @keyframes blink {
+    50% {
+      opacity: 0;
+    }
   }
   .guide {
     stroke: var(--error);

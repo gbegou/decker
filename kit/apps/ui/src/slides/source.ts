@@ -1,5 +1,6 @@
 // What the canvas needs of a presentation: the slide to show, the frames of its
-// elements, what is selected, and a way to send selections and commands.
+// elements, what is selected, the caret in a text, and a way to send selections,
+// commands and the keys of a text.
 //
 // The canvas knows nothing more of where these come from. decker Stage gives it its
 // `OpenPresentation`; a drawing inside a document (a one-slide presentation with a
@@ -12,7 +13,9 @@ import type { PageView } from "../wire/PageView";
 import type { Size } from "../wire/Size";
 import type { SlideCommand } from "../wire/SlideCommand";
 import type { SlideId } from "../wire/SlideId";
+import type { SlideInput } from "../wire/SlideInput";
 import type { SlideSelection } from "../wire/SlideSelection";
+import type { TextShown } from "../wire/TextShown";
 
 export interface SlideSource {
   /** The slide shown; `null` when none is. */
@@ -34,8 +37,10 @@ export interface SlideSource {
   /** Runs an editing command on what is selected. */
   run(command: SlideCommand): void;
   /**
-   * Says how to send what a field holds back (the text of a box being typed), so that
-   * a save sends it first; `null` when the field goes away.
+   * What to draw of the caret and of the selected letters, when the selection is in the
+   * text of an element of the slide shown; `null` otherwise.
    */
-  holdsUnsent(send: (() => void) | null): void;
+  readonly text: TextShown | null;
+  /** Sends a key or a click in the text of an element: the session moves the caret, types. */
+  input(input: SlideInput): void;
 }

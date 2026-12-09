@@ -9,7 +9,9 @@ import { findSlide } from "$ui/slides/model";
 import type { OpenPresentation } from "$ui/slides/open.svelte";
 import { chosenElements, chosenSlides } from "$ui/slides/selection";
 import type { Alignment } from "$ui/wire/Alignment";
+import type { CharStyle } from "$ui/wire/CharStyle";
 import type { NewElement } from "$ui/wire/NewElement";
+import type { StyleChange } from "$ui/wire/StyleChange";
 
 /** What the commands need from the window besides the presentation. */
 export interface Window {
@@ -70,6 +72,28 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     enabled: elements,
     run: () => presentation.run({ type: "Align", value: alignment }),
   });
+  /** Whether a text is being typed on the canvas. */
+  const inText = (): boolean => presentation.selection?.type === "Text";
+  /** Whether letters are selected in a text, or elements whose whole text a style changes. */
+  const styleable = (): boolean => {
+    const selection = presentation.selection;
+    if (selection?.type === "Elements") return selection.value.elements.length > 0;
+    if (selection?.type !== "Text") return false;
+    return JSON.stringify(selection.value.from) !== JSON.stringify(selection.value.to);
+  };
+  /** A command that switches a yes-or-no style, such as bold: as Write's, on the text of a slide. */
+  const toggle = (
+    id: "bold" | "italic" | "underline" | "strike",
+    is: (style: CharStyle) => boolean,
+    change: (on: boolean) => StyleChange,
+    shortcut: string,
+  ) => {
+    const now = (): boolean => {
+      const style = presentation.text?.style;
+      return style ? is(style) : false;
+    };
+    return { id, shortcut, enabled: styleable, active: now, run: () => presentation.run({ type: "Restyle", value: change(!now()) }) };
+  };
   /** Chooses the slide shown in the sorter (unless slides are chosen there), then runs a command on it. */
   const onSlides = (command: () => void) => () => {
     if (chosenSlides(presentation.selection).length === 0 && presentation.slide !== null) {
@@ -100,6 +124,8 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
       shortcut: "Mod+A",
       enabled: shown,
       run: () => {
+        // While a text is typed, its whole text.
+        if (inText()) return presentation.input({ type: "SelectAll" });
         const slide = presentation.slide;
         if (slide === null) return;
         const elements = presentation.frames.filter((frame) => frame.group === null).map((frame) => frame.element);
@@ -114,6 +140,11 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
         presentation.run({ type: "AddSlide", value: { layout } });
       },
     },
+    toggle("bold", (style) => style.bold, (on) => ({ type: "Bold", value: on }), "Mod+B"),
+    toggle("italic", (style) => style.italic, (on) => ({ type: "Italic", value: on }), "Mod+I"),
+    toggle("underline", (style) => style.underline, (on) => ({ type: "Underline", value: on }), "Mod+U"),
+    toggle("strike", (style) => style.strike, (on) => ({ type: "Strike", value: on }), "Mod+Shift+X"),
+    { id: "clearStyle", shortcut: "Mod+\\", enabled: styleable, run: () => presentation.run({ type: "Restyle", value: { type: "Clear" } }) },
     { id: "duplicateSlide", enabled: shown, run: onSlides(() => presentation.run({ type: "Duplicate" })) },
     { id: "deleteSlide", enabled: shown, run: onSlides(() => presentation.run({ type: "Delete" })) },
     {

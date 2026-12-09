@@ -177,16 +177,115 @@ test("a text box is added and typed in, and its text is saved", async () => {
   assert.match(toml, /text = "Waves break"\n/);
   assert.match(toml, /text = "on the shore"\n/);
 
-  // A double click on the box types in it again; the text shows as it is.
+  // A double click on the box types in it again, on the slide itself: the caret is drawn.
   const box = (await elements(page)).at(-1);
   const middle = await middleOf(page, box);
   await page.mouse.dblclick(middle.x, middle.y);
   await editor.waitFor();
-  assert.equal(await editor.inputValue(), "Waves break\non the shore");
+  await page.locator("line[data-caret]").waitFor({ state: "attached" });
+  await page.keyboard.press("Control+End");
   await page.keyboard.type(" at night");
   await page.keyboard.press("Escape");
   await save(page);
   assert.match(await readFile(file, "utf8"), /text = "on the shore at night"\n/);
+  await page.close();
+});
+
+/** Where the caret is drawn on the screen: the middle of its line. */
+async function caretAt(page) {
+  const caret = page.locator("line[data-caret]");
+  // A caret is a line without width, which is never "visible" to the browser; and it is
+  // drawn anew each time it moves, so it may be gone between two questions.
+  const box = await until(() => caret.boundingBox({ timeout: 1000 }).catch(() => null), "the caret");
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/** Waits until the caret is drawn somewhere else than at a point. */
+async function caretMoved(page, from) {
+  await until(async () => {
+    const now = await caretAt(page);
+    return Math.abs(now.x - from.x) > 1 || Math.abs(now.y - from.y) > 1;
+  }, "the caret to move");
+}
+
+/** Shows the second slide and starts typing in its title ("The moon *pulls*"), by a double click. */
+async function typeInTitle(page) {
+  await showSlide(page, 1);
+  const title = (await elements(page))[0];
+  const middle = await middleOf(page, title);
+  await page.mouse.dblclick(middle.x, middle.y);
+  await page.locator(`[data-editing="${title}"]`).waitFor();
+  await caretAt(page);
+  return title;
+}
+
+test("letters are typed at the caret, which the arrows move through the text", async () => {
+  const { page, file } = await rig.open();
+  await typeInTitle(page);
+  let before = await caretAt(page);
+  await page.keyboard.press("Home");
+  await caretMoved(page, before);
+  await page.keyboard.type("See: ");
+  // Four places to the right: after "The ".
+  before = await caretAt(page);
+  for (let step = 0; step < 4; step++) await page.keyboard.press("ArrowRight");
+  await caretMoved(page, before);
+  await page.keyboard.type("full ");
+  await page.keyboard.press("Escape");
+  await until(async () => (await page.locator("[data-editing]").count()) === 0, "the text to be left");
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /text = "See: The full moon \*pulls\*"\n/);
+  await page.close();
+});
+
+test("a word chosen by a double click is made bold, and the file says so", async () => {
+  const { page, file } = await rig.open();
+  await typeInTitle(page);
+  // The caret goes into "moon": the start of the line, then five places on.
+  let before = await caretAt(page);
+  await page.keyboard.press("Home");
+  await caretMoved(page, before);
+  before = await caretAt(page);
+  for (let step = 0; step < 6; step++) await page.keyboard.press("ArrowRight");
+  await caretMoved(page, before);
+  const inMoon = await caretAt(page);
+  await page.mouse.dblclick(inMoon.x, inMoon.y);
+  // The word is selected: a box is drawn behind its letters.
+  await until(async () => (await page.locator("rect.letters").count()) === 1, "the word to be selected");
+  await page.keyboard.press("Control+b");
+  await until(async () => (await page.locator(`[data-command="bold"][aria-pressed="true"]`).count()) === 1, "bold to be on");
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /text = "The \*\*moon\*\* \*pulls\*"\n/);
+  await page.close();
+});
+
+test("a turned box is typed in on the slide, and undo and redo take the typing back and forth", async () => {
+  const { page, file } = await rig.open();
+  await showSlide(page, 1);
+  const title = (await elements(page))[0];
+  const middle = await middleOf(page, title);
+  await page.mouse.click(middle.x, middle.y);
+  const rotation = page.locator('[data-field="rotation"]');
+  await rotation.fill("20");
+  await rotation.press("Enter");
+  await until(async () => ((await page.locator(`rect.frame[data-element="${title}"]`).getAttribute("transform")) ?? "").startsWith("rotate(20"), "the box to turn");
+  // A double click on its middle types in it; the caret is drawn turned with the box.
+  await page.mouse.dblclick(middle.x, middle.y);
+  await page.locator(`[data-editing="${title}"]`).waitFor();
+  assert.match(await page.locator(`g[data-text="${title}"]`).getAttribute("transform"), /^rotate\(20 /);
+  const before = await caretAt(page);
+  await page.keyboard.press("Home");
+  await caretMoved(page, before);
+  await page.keyboard.type("Now ");
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /text = "Now The moon \*pulls\*"\n/);
+  // Undo takes the four letters back in one step; redo brings them again.
+  await page.keyboard.press("Control+z");
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /text = "The moon \*pulls\*"\n/);
+  await page.keyboard.press("Control+Shift+z");
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /text = "Now The moon \*pulls\*"\n/);
   await page.close();
 });
 

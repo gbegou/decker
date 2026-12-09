@@ -85,6 +85,7 @@
         "insertPicture", "insertSlideTable", "insertFormulaBox",
       ],
     },
+    { title: "menu.format", items: ["bold", "italic", "underline", "strike", "|", "clearStyle"] },
     { title: "menu.slide", items: ["newSlide", "duplicateSlide", "deleteSlide", "hideSlide"] },
     {
       title: "menu.arrange",
@@ -112,7 +113,9 @@
       return;
     }
     const target = event.target as HTMLElement;
-    const inField = target.matches("input, textarea, select, [contenteditable=true]");
+    // The hidden field of the canvas (`.field`), which takes the keys of a text typed on
+    // the slide, is not a field of a panel: the shortcuts (bold, undo) work there.
+    const inField = target.matches("input, textarea:not(.field), select, [contenteditable=true]");
     if (commands.press(event, onMac(), inField)) event.preventDefault();
   }
 
@@ -186,6 +189,7 @@
   <Menus {commands} {menus} onclose={() => canvas?.focus()} />
   <div class="bar">
     <Toolbar {commands} items={["undo", "redo", "|", "newSlide", "|"]} signs={{ undo: "↶", redo: "↷" }} />
+    <Toolbar {commands} items={["bold", "italic", "underline", "strike", "|"]} signs={{ bold: "B", italic: "I", underline: "U", strike: "S" }} />
     <Toolbar
       {commands}
       items={["insertTextBox", "insertRectangle", "insertEllipse", "insertArrow", "insertPicture", "insertSlideTable", "insertFormulaBox", "|"]}
