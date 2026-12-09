@@ -1,14 +1,19 @@
-//! `decker export`: a document written in another format.
+//! `decker export`: a document or a presentation written in another format.
 //!
 //! ```text
 //! decker export report --to latex              writes the folder report-latex/
 //! decker export report --to typst -o out/      writes the folder out/
 //! decker export report --to pandoc             writes report-pandoc/main.md
 //! decker export report --to word               writes report.docx
+//! decker export talk --to powerpoint           writes talk.pptx
 //! ```
+//!
+//! PowerPoint is the one format for presentations: its source is a folder with
+//! `presentation.toml`, the others' a folder with `document.md`.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
+use decker_science::NotationSet;
 use decker_session::OpenDocument;
 use decker_typeset::Engine;
 
@@ -27,6 +32,8 @@ pub enum Format {
     Pandoc,
     /// A Word file, with the tracked changes and the comments as Word's own.
     Word,
+    /// A PowerPoint file, from a presentation, with its builds and transitions.
+    Powerpoint,
 }
 
 impl Format {
@@ -37,6 +44,7 @@ impl Format {
             Format::Typst => "typst",
             Format::Pandoc => "pandoc",
             Format::Word => "word",
+            Format::Powerpoint => "powerpoint",
         }
     }
 }
@@ -44,13 +52,15 @@ impl Format {
 /// The arguments of `decker export`.
 #[derive(clap::Args)]
 pub struct Arguments {
-    /// The document: a `document.md` file, or the folder that holds one.
+    /// The document: a `document.md` file, or the folder that holds one. For PowerPoint,
+    /// the presentation: a `presentation.toml` file, or the folder that holds one.
     document: PathBuf,
     /// The format to write.
     #[arg(long, value_enum)]
     to: Format,
-    /// The folder to write in (the file, for Word). Without it, next to the document's
-    /// folder, named after it and the format (`report-latex`, `report.docx`).
+    /// The folder to write in (the file, for Word and PowerPoint). Without it, next to
+    /// the document's folder, named after it and the format (`report-latex`,
+    /// `report.docx`, `talk.pptx`).
     #[arg(short, long)]
     output: Option<PathBuf>,
 }
@@ -58,6 +68,9 @@ pub struct Arguments {
 /// Runs the command: opens the document as an app does, writes it, and prints what
 /// could not be written as the document has it.
 pub fn run(arguments: &Arguments) -> Result<(), String> {
+    if matches!(arguments.to, Format::Powerpoint) {
+        return presentation(arguments);
+    }
     let (open, _) = OpenDocument::open(&arguments.document, "").map_err(|error| error.to_string())?;
     let (document, companions) = (open.document(), open.companions());
     let folder = open.folder().path();
@@ -101,6 +114,8 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
             decker_convert::typst_project::export(&Engine::new(), document, &files, &options, &output)
                 .map_err(|error| error.to_string())?
         }
+        // Presentations are written by `presentation`, above.
+        Format::Powerpoint => return presentation(arguments),
     };
     println!("{} ({} file{})", output.display(), files.len(), if files.len() == 1 { "" } else { "s" });
     Ok(())
@@ -108,7 +123,41 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
 
 /// The Word file written when no place is given: beside the document's folder, with
 /// its name (`report-word` is the name the other formats would give their folder).
-fn word_file(folder: &std::path::Path) -> PathBuf {
+fn word_file(folder: &Path) -> PathBuf {
     let name = folder.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
     folder.with_file_name(format!("{}.docx", name.trim_end_matches("-word")))
+}
+
+/// Writes a presentation as a PowerPoint file: reads `presentation.toml` and the
+/// notations beside it, writes the `.pptx` file, and prints what could not be written
+/// as the presentation has it.
+fn presentation(arguments: &Arguments) -> Result<(), String> {
+    let given = &arguments.document;
+    let (folder, file) = if given.is_dir() {
+        (given.clone(), given.join(decker_slides::format::FILE_NAME))
+    } else {
+        // `presentation.toml` alone has the empty path as its parent: the folder is `.`.
+        let parent = given.parent().filter(|parent| !parent.as_os_str().is_empty());
+        (parent.map_or_else(|| PathBuf::from("."), Path::to_path_buf), given.clone())
+    };
+    let text = std::fs::read_to_string(&file).map_err(|error| format!("{}: {error}", file.display()))?;
+    let notations = NotationSet::load(&folder).map_err(|error| format!("{}: {error}", folder.display()))?;
+    let acronyms = notations.iter().flat_map(NotationSet::acronym_names).collect();
+    let presentation =
+        decker_slides::format::read(&text, &acronyms).map_err(|error| format!("{}: {error}", file.display()))?;
+    let to = match &arguments.output {
+        Some(output) => output.clone(),
+        None => {
+            // `canonicalize` gives the full path, so that `decker export .` knows the
+            // name of the folder it is in.
+            let full = folder.canonicalize().map_err(|error| format!("{}: {error}", folder.display()))?;
+            let name = full.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+            full.with_file_name(format!("{name}.pptx"))
+        }
+    };
+    let remarks = decker_convert::pptx::export(&presentation, notations.as_ref(), &folder, &to)
+        .map_err(|error| error.to_string())?;
+    report::print_all(&remarks);
+    println!("{}", to.display());
+    Ok(())
 }

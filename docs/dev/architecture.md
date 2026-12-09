@@ -238,6 +238,14 @@ Everything about other formats is in `decker-convert`, one module a direction:
 | LaTeX | `latex` | `from_latex`, on the reader `decker-tex` |
 | Word | `docx` | `from_docx` |
 | pandoc Markdown | `pandoc` | `from_pandoc` |
+| PowerPoint (presentations) | `pptx` | `from_pptx` (PowerPoint's, LibreOffice's and decker's files) |
+
+PowerPoint is the one format for presentations: `pptx` writes a `decker_slides`
+presentation and `from_pptx` reads one, sharing with Word the zip, the XML, the
+relationships, the sizes of pictures and the formulas (`docx/omml`). Placeholders are
+written on the masters and layouts, so a file edited in PowerPoint keeps its themes;
+builds and transitions are PowerPoint's own. On the way in, what a theme or a layout
+already says is not repeated on the slide.
 
 Formulas have their own modules under `math`: `latex` and `omml` write a formula (Typst
 math) as LaTeX and as Word's math, `from_latex` and `from_omml` read them. Typst's own
@@ -262,7 +270,11 @@ What all of them share:
 
 The ways in from outside are few: `decker_convert::import` (which tells the format by
 the ending of the file) is called by `decker import` and by the host (`Call::Import`);
-the exporters are called by `decker export` and by the host (`Call::Export`).
+the exporters are called by `decker export` and by the host (`Call::Export`). A
+`.pptx` file is a presentation, not a document: `SourceFormat::is_presentation` says
+so, `import` refuses it, and `decker_convert::import_presentation` reads it into a
+folder with `presentation.toml` (`decker import talk.pptx`; `decker export talk --to
+powerpoint` goes the other way).
 
 Two things are particular to Word, because Word is where co-authors are:
 

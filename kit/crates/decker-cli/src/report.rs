@@ -46,3 +46,16 @@ pub fn print(document: &Document, diagnostics: &[Diagnostic]) -> bool {
     }
     diagnostics.iter().any(|one| one.severity == Severity::Error)
 }
+
+/// Prints diagnostics that name no block of a document (those of a presentation, whose
+/// messages name the slide), and says whether one of them is an error.
+pub fn print_all(diagnostics: &[Diagnostic]) -> bool {
+    for diagnostic in diagnostics {
+        match &diagnostic.place {
+            Place::File { name, line: Some(line) } => eprintln!("{diagnostic} [{name}, line {line}]"),
+            Place::File { name, line: None } => eprintln!("{diagnostic} [{name}]"),
+            _ => eprintln!("{diagnostic}"),
+        }
+    }
+    diagnostics.iter().any(|one| one.severity == Severity::Error)
+}

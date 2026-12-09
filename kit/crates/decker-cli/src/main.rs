@@ -6,7 +6,9 @@
 //! decker typeset report/document.md -o out.pdf
 //! decker typeset report/document.md --typst      prints the Typst source instead
 //! decker export report --to latex                writes the folder report-latex
+//! decker export talk --to powerpoint             writes talk.pptx
 //! decker import paper/main.tex                    writes the folder paper-decker
+//! decker import talk.pptx                        writes the presentation folder talk
 //! decker check report                            lists what is wrong with the document
 //! decker typeset talk                            writes talk/presentation.pdf, one page a slide
 //! decker typeset talk --clicks                   one page a click, to present from
@@ -45,9 +47,11 @@ struct Arguments {
 enum Command {
     /// Typesets a document or a presentation to PDF.
     Typeset(typeset::Arguments),
-    /// Writes a document in another format: LaTeX, Word, pandoc Markdown, a Typst project.
+    /// Writes a document in another format: LaTeX, Word, pandoc Markdown, a Typst
+    /// project; or a presentation as PowerPoint.
     Export(export::Arguments),
-    /// Reads a LaTeX document as a decker document, in a new folder.
+    /// Reads a LaTeX, Markdown, Typst or Word document as a decker document, or a
+    /// PowerPoint file as a decker presentation, in a new folder.
     Import(import::Arguments),
     /// Lists what is wrong with a document or a presentation: works and labels that are not found,
     /// missing pictures, what Typst refuses.

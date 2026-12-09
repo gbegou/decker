@@ -16,9 +16,15 @@
 //! | [`docx`] | writes a document as a Word file, with tracked changes and comments |
 //! | [`from_docx`] | reads a Word file as a decker document, with its tracked changes and comments |
 //! | [`math`] | writes a formula as LaTeX or as Word's math, and reads LaTeX math |
+//! | [`pptx`] | writes a presentation as a PowerPoint file, with its builds and transitions |
+//! | [`from_pptx`] | reads a PowerPoint file (PowerPoint's, LibreOffice's, decker's) as a presentation |
 //!
-//! *The other formats are being written: stage 7 of the rebuild (see
-//! `docs/design/design.md`, section 16, and `docs/dev/progress.md`).*
+//! [`import`] reads a document of any format but PowerPoint; [`import_presentation`]
+//! reads a PowerPoint file as a presentation. [`SourceFormat::is_presentation`] tells
+//! which of the two a file needs.
+//!
+//! *See `docs/design/design.md`, section 16, and `docs/dev/progress.md` for what is
+//! left.*
 
 pub mod docx;
 mod files;
@@ -76,15 +82,21 @@ pub enum ConvertError {
     #[error("the file is not a PowerPoint presentation: {0}")]
     NotPowerPoint(String),
     /// The file to import is of no format decker reads.
-    #[error("{0}: only .tex, .md, .typ and .docx files can be imported")]
+    #[error("{0}: only .tex, .md, .typ, .docx and .pptx files can be imported")]
     UnknownFormat(String),
+    /// The file is a presentation, read with [`import_presentation`], not a document.
+    #[error("{0} is a presentation, not a document")]
+    NotDocument(String),
+    /// The file is a document, read with [`import`], not a presentation.
+    #[error("{0} is a document, not a presentation")]
+    NotPresentation(String),
     /// The folder to import into holds a document already: an import is a new
     /// document, it never writes over one.
-    #[error("{0} already holds a document")]
+    #[error("{0} already holds a document or a presentation")]
     Occupied(String),
 }
 
-/// The formats decker reads as documents.
+/// The formats decker reads: as documents, and one (PowerPoint) as presentations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SourceFormat {
     /// A LaTeX document: its main `.tex` file, with the files it names around it.
@@ -95,11 +107,13 @@ pub enum SourceFormat {
     Typst,
     /// A Word file.
     Word,
+    /// A PowerPoint file: read as a presentation, by [`import_presentation`].
+    PowerPoint,
 }
 
 impl SourceFormat {
-    /// The format of a file, told by its ending (`.tex`, `.md`, `.typ`, `.docx`).
-    /// `None` for any other ending.
+    /// The format of a file, told by its ending (`.tex`, `.md`, `.typ`, `.docx`,
+    /// `.pptx`). `None` for any other ending.
     pub fn of(file: &std::path::Path) -> Option<SourceFormat> {
         let ending = file.extension()?.to_string_lossy().to_lowercase();
         match ending.as_str() {
@@ -107,8 +121,15 @@ impl SourceFormat {
             "md" | "markdown" => Some(SourceFormat::Pandoc),
             "typ" => Some(SourceFormat::Typst),
             "docx" => Some(SourceFormat::Word),
+            "pptx" => Some(SourceFormat::PowerPoint),
             _ => None,
         }
+    }
+
+    /// Whether files of this format are read as presentations ([`import_presentation`])
+    /// rather than as documents ([`import`]).
+    pub fn is_presentation(self) -> bool {
+        self == SourceFormat::PowerPoint
     }
 }
 
@@ -116,12 +137,16 @@ impl SourceFormat {
 /// document in the folder `to`, with its pictures and its bibliography.
 ///
 /// Gives the document and what was not understood. Refused when the format is not
-/// known, and when `to` holds a document already.
+/// known, when the file is a presentation ([`ConvertError::NotDocument`]: see
+/// [`import_presentation`]), and when `to` holds a document already.
 pub fn import(
     from: &std::path::Path,
     to: &std::path::Path,
 ) -> Result<(decker_doc::Document, Vec<decker_doc::Diagnostic>), ConvertError> {
     let format = SourceFormat::of(from).ok_or_else(|| ConvertError::UnknownFormat(from.display().to_string()))?;
+    if format.is_presentation() {
+        return Err(ConvertError::NotDocument(from.display().to_string()));
+    }
     if to.join("document.md").exists() {
         return Err(ConvertError::Occupied(to.display().to_string()));
     }
@@ -144,5 +169,50 @@ pub fn import(
             let imported = from_docx::import(from, to)?;
             (imported.document, imported.diagnostics)
         }
+        SourceFormat::PowerPoint => return Err(ConvertError::NotDocument(from.display().to_string())),
     })
+}
+
+/// Reads a presentation of another format (a PowerPoint file) and writes it as a decker
+/// presentation in the folder `to`: `presentation.toml` and its pictures.
+///
+/// Gives the presentation and what was not understood. Refused when the format is not
+/// known, when the file is a document ([`ConvertError::NotPresentation`]: see [`import`]),
+/// and when `to` holds a presentation already.
+pub fn import_presentation(
+    from: &std::path::Path,
+    to: &std::path::Path,
+) -> Result<(decker_slides::Presentation, Vec<decker_doc::Diagnostic>), ConvertError> {
+    let format = SourceFormat::of(from).ok_or_else(|| ConvertError::UnknownFormat(from.display().to_string()))?;
+    if !format.is_presentation() {
+        return Err(ConvertError::NotPresentation(from.display().to_string()));
+    }
+    if to.join(decker_slides::format::FILE_NAME).exists() {
+        return Err(ConvertError::Occupied(to.display().to_string()));
+    }
+    let imported = from_pptx::import(from, to)?;
+    Ok((imported.presentation, imported.diagnostics))
+}
+
+#[cfg(test)]
+mod tests {
+    //! The choice between documents and presentations.
+
+    use super::*;
+
+    /// A PowerPoint file is a presentation; the other formats are documents, and each
+    /// import refuses the other kind.
+    #[test]
+    fn documents_and_presentations() {
+        let deck = std::path::Path::new("talk.pptx");
+        let paper = std::path::Path::new("paper.docx");
+        assert_eq!(SourceFormat::of(deck), Some(SourceFormat::PowerPoint));
+        assert!(SourceFormat::PowerPoint.is_presentation());
+        assert!(!SourceFormat::Word.is_presentation());
+        let out = std::path::Path::new("nowhere");
+        assert!(matches!(import(deck, out), Err(ConvertError::NotDocument(_))));
+        assert!(matches!(import_presentation(paper, out), Err(ConvertError::NotPresentation(_))));
+        let unknown = import_presentation(std::path::Path::new("notes.txt"), out);
+        assert!(matches!(unknown, Err(ConvertError::UnknownFormat(_))));
+    }
 }

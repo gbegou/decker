@@ -95,9 +95,6 @@ use crate::from_docx::File;
 use crate::ConvertError;
 use xml::{child, children, number, points, relation, Scheme, P};
 
-/// The name of the file of a presentation in its folder.
-const PRESENTATION_FILE: &str = "presentation.toml";
-
 /// A PowerPoint file read as a decker presentation.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Imported {
@@ -206,10 +203,10 @@ pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
     let bytes = std::fs::read(from).map_err(|source| ConvertError::Io { path: from.display().to_string(), source })?;
     let imported = read(&bytes)?;
     let text = decker_slides::format::write(&imported.presentation).map_err(|error| ConvertError::Io {
-        path: PRESENTATION_FILE.to_string(),
+        path: decker_slides::format::FILE_NAME.to_string(),
         source: std::io::Error::other(error.to_string()),
     })?;
-    crate::files::write(to, PRESENTATION_FILE, text.as_bytes())?;
+    crate::files::write(to, decker_slides::format::FILE_NAME, text.as_bytes())?;
     for file in &imported.files {
         crate::files::write(to, &file.name, &file.content)?;
     }

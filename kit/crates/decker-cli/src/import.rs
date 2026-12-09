@@ -1,13 +1,15 @@
-//! `decker import`: a document of another format read as a decker document.
+//! `decker import`: a document of another format read as a decker document, or a
+//! PowerPoint file read as a decker presentation.
 //!
 //! ```text
 //! decker import paper/main.tex              writes the folder paper-decker/
 //! decker import paper/main.tex -o report    writes the folder report/
 //! decker import thesis.docx                 writes the folder thesis/
+//! decker import talk.pptx                   writes the folder talk/, with presentation.toml
 //! ```
 //!
 //! The format is told by the ending of the file: `.tex` is LaTeX, `.md` pandoc Markdown,
-//! `.typ` Typst and `.docx` Word.
+//! `.typ` Typst, `.docx` Word and `.pptx` PowerPoint.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -20,11 +22,12 @@ use crate::report;
 #[derive(clap::Args)]
 pub struct Arguments {
     /// The file to read: the main `.tex` file of a LaTeX document, a pandoc Markdown
-    /// file (`.md`), a Typst file (`.typ`) or a Word file (`.docx`).
+    /// file (`.md`), a Typst file (`.typ`), a Word file (`.docx`) or a PowerPoint file
+    /// (`.pptx`, read as a presentation).
     source: PathBuf,
     /// The folder to write the document in. Without it: for LaTeX, next to the folder
     /// of the source and named after it (`paper-decker`); for a single file, next to
-    /// the file and named after it (`thesis.docx` gives `thesis`).
+    /// the file and named after it (`thesis.docx` gives `thesis`, `talk.pptx` `talk`).
     #[arg(short, long)]
     output: Option<PathBuf>,
     /// Also print how many remarks there are of each kind, one kind a line
@@ -43,8 +46,17 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
         Some(output) => output.clone(),
         None => default_folder(source, format)?,
     };
-    let (document, diagnostics) = decker_convert::import(source, &output).map_err(|error| error.to_string())?;
-    report::print(&document, &diagnostics);
+    let diagnostics = if format.is_presentation() {
+        // A presentation's remarks name their slide in their message.
+        let (_, diagnostics) =
+            decker_convert::import_presentation(source, &output).map_err(|error| error.to_string())?;
+        report::print_all(&diagnostics);
+        diagnostics
+    } else {
+        let (document, diagnostics) = decker_convert::import(source, &output).map_err(|error| error.to_string())?;
+        report::print(&document, &diagnostics);
+        diagnostics
+    };
     let remarks = diagnostics.len();
     println!("{} ({remarks} remark{})", output.display(), if remarks == 1 { "" } else { "s" });
     if arguments.tally {
