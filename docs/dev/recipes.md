@@ -157,6 +157,11 @@ To let a window use it: a variant of `Call` in
 new), its arm in `Host::call` or `Host::ask` (`src/host.rs`), then
 `cargo run -p decker-host --example wire` to write the TypeScript types again.
 
+For a presentation it is the same in `kit/crates/decker-session/src/slides/`: a method
+of `OpenPresentation` (`edit.rs`) with a test in `tests/slides.rs`, a variant of
+`SlideRequest` and its arm in `worker.rs`; on the host's side, a `Slides…` call
+answered in `decker-host/src/slides.rs`.
+
 ## Change a type that travels to a window
 
 Any type under `kit/apps/ui/src/wire/` (a block, a layout option, a diagnostic…): change

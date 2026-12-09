@@ -405,3 +405,42 @@ To do, in this order:
   formulas left as LaTeX), 77 unknown commands (old: 187); but 19 of 45 papers
   within a page of the original's length (old: 32). Page length is what is left to
   reach the milestone of stage 7.
+
+## Stage 8: slides (in progress)
+
+Done:
+
+- `decker-slides`, the model: slides, elements (text boxes, pictures, videos, shapes,
+  tables, formulas, Typst, plans, groups), themes, layouts and placeholders, builds
+  (`Look::at` a click), the title block shared with documents.
+- The file, `presentation.toml` (`decker_slides::format`), with round-trip tests.
+- Operations with inverses (`Presentation::apply`), and property tests.
+- The editor (`decker_slides::edit`): the selection, the commands as data
+  (`Command`), copy and paste (`Clipboard`), each command a transaction with its undo.
+  `Editor::rewrite` changes a presentation into another (an edited source).
+- Typesetting (`decker_typeset::slides`): one page a slide or a click, elements Typst
+  refuses set aside and placed at their slide (`Place::Slide` in `decker-doc`'s
+  diagnostics), the frames of the elements for the canvas, `hit`. `decker typeset` and
+  `decker check` on a presentation, through its session; `decker check` names the slide
+  and the element.
+- The session of a presentation (`decker-session/src/slides/`, see the architecture):
+  commands, selection, undo with typing grouped, saving, recovery, the watch on the
+  files, the source, copy, pages by slide, presenting at a click, PDF of slides or of
+  clicks, a new presentation from a title and a theme.
+- In the host: presentations beside documents and projects, their calls
+  (`CreatePresentation`, `SlidesRun`, `SlidesSelect`, `SlidesUndo`, `SlidesRedo`,
+  `SlidesModel`, `SlidesCopy`, `SlidesPresent`, `SlidesExportPdf`) and pushes
+  (`SlideDelta`, `SlideShown`), in the wire; `decker serve` serves them.
+
+Left, in this order:
+
+- The canvas in `apps/ui` (selection, drag, snap, resize, text boxes), the sorter,
+  the inspectors of elements, and the apps decker Stage and decker Talk (audience and
+  presenter windows). The Tauri side of an app that passes presentations as JSON needs
+  serde_json's `float_roundtrip`, as `decker serve` has.
+- PowerPoint in and out, in `decker-convert` (being written).
+- Drawings inside Write: a figure whose picture is a one-slide presentation, edited in
+  its own session.
+- Smaller: a caret in a text box is not drawn by the session yet (the frames say where
+  the box is, not where the letters are); a layout or a theme edited on the canvas has
+  no frames; a slide moved to or from the first rank is sent again.

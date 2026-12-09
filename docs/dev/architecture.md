@@ -149,6 +149,8 @@ the fingers. A source that cannot be read changes nothing and is reported.
 | `open/mod.rs` | `OpenDocument`: all of the above put together, as plain calls |
 | `open/input.rs`, `input/keys.rs`, `input/mouse.rs` | The selection, and what each key and click does |
 | `worker.rs` | `Session`: the thread, which only carries messages to an `OpenDocument` |
+| `project.rs` | A Typst project (see below) |
+| `slides/` | A presentation: `OpenPresentation` and `SlideSession` (see below) |
 
 The logic is in `OpenDocument` and is tested without a thread (`tests/open.rs`); the
 thread is tested for what only it does (`tests/session.rs`): order, coalescing, closing.
@@ -296,6 +298,49 @@ smaller, that sends the same events; the host keeps projects beside the document
 (`decker-host/src/project.rs`) and answers the few calls that mean something for
 them (source, save, pages, PDF). The window shows the source editor beside pages
 that are only looked at.
+
+## The session of a presentation
+
+A folder with a `presentation.toml` (or that file) opens a presentation. Its session
+is in `decker-session/src/slides/` and is built like the document's, from the same
+parts wherever they are not about documents:
+
+| Shared with documents | Its own |
+|---|---|
+| `folder.rs`: saving without half a file, the recovery copy, pictures taken into the folder, the dates of the files | the file is `presentation.toml`, read and written by `decker_slides::format` |
+| `companions.rs`: the notations and the bibliography | the selection is `decker_slides::edit::Selection` (slides, elements, or text) |
+| the clock, the pause that ends a run of typing, `Outside` | undo and redo of the presentation's transactions (`slides/history.rs`) |
+| the shape of the thread: requests, typesetting when the queue is empty, recovery now and then | `slides/view.rs`: pages reported **by slide** |
+| the `Event`s it sends: `Refused`, `Saved`, `Outside` | `Event::SlideDelta` and `Event::SlideShown` instead of `Delta` and `Shown` |
+
+What differs, and why:
+
+- **There is no keyboard on this side.** A window of slides sends editing commands
+  (`decker_slides::edit::Command`) and selections as they are: what a click on the
+  canvas selects is found from the frames the session sends (`SlideShown::frames`,
+  worked out from the model by `decker_typeset::slides::frames`).
+- **Pages are reported by slide.** The presentation is typeset one page a slide; a
+  page is sent again only when its drawing changed, and kept by the window under its
+  slide's id. A slide moved in the sorter is not sent again; typing on one slide of a
+  hundred sends one page. Typst's fingerprint of a page changes when a slide is added
+  anywhere, so when it changes the page is drawn and its drawing compared (without the
+  labels of texts, which are numbered across the whole presentation).
+- **What Typst refuses stays aside while it is unchanged.** An element Typst refused is
+  not tried again at every change (each try costs a compilation) until it is edited,
+  the preamble changes, or a file of the folder does.
+- **Presenting asks for a page.** `SlidesPresent` gives the page of a slide at a click;
+  the presentation is then typeset one page a click, kept until the next change.
+- **The source is the file.** `SetSource` reads the text of `presentation.toml` and
+  changes the open presentation into it (`Editor::rewrite` in
+  `decker-slides/src/edit/rewrite.rs`): the slides that did not change keep their ids,
+  so their pages are not drawn again.
+
+In the host, `decker-host/src/slides.rs` keeps presentations beside documents and
+projects, as `project.rs` does projects. The calls that start with `Slides` are a
+presentation's own; `Close`, `Save`, `Reload`, `ShowAll`, `Source`, `SetSource`,
+`Recover`, `SetAuthor` and `AddPicture` serve both. `Reply::Opened` says what was
+opened (`OpenedKind`). The slide types that have a document's name are renamed in
+TypeScript (`SlideCommand`, `SlideSelection`, `SlidePosition`…).
 
 ## The files of a document
 
