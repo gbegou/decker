@@ -1,0 +1,328 @@
+//! The slide master, the layouts and the theme part.
+//!
+//! PowerPoint's file has one slide master here, made from decker's first theme: its
+//! background, its elements, its placeholders (the look of each kind of text), and its
+//! fonts and colours, which go in the theme part (`theme1.xml`: `a:clrScheme`,
+//! `a:fontScheme`) and in the master's text styles (`p:txStyles`). Under it come the
+//! layouts:
+//!
+//! - every layout of the presentation, in order. One of the master's theme says only what
+//!   it changes, as in decker; one of another theme is written with that theme's look
+//!   folded in ([`Layout::resolved`]), since the file has one master;
+//! - each theme a slide uses as its layout, under the theme's name;
+//! - a blank layout without a name, last, for the slides that use none.
+//!
+//! A placeholder is a `p:sp` with a `p:ph` that says its kind and its index; a slide's
+//! text box that fills it has the same `p:ph`. The kinds are PowerPoint's: `title`,
+//! `subtitle` (`subTitle`), `date` (`dt`), `footer` (`ftr`), `number` (`sldNum`), and the
+//! body for every other name. The look of its text is the first level of its list style
+//! (`a:lvl1pPr`), with only what decker sets.
+
+use decker_doc::Align;
+use decker_slides::{Layout, Placeholder, PlaceholderStyle, Slide, Style, Theme, VerticalAlign};
+use decker_text::Color;
+
+use super::markup::{
+    hundredths, rgb, solid, xml, Relations, DRAWING, HEAD, NAMESPACES, OFFICE, OFFICE_ACCENTS, TREE_START,
+};
+use super::{Part, Writer};
+
+/// How the master's colours map to the names text and backgrounds use: as Office's.
+const COLOR_MAP: &str = "<p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" \
+     accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" \
+     hlink=\"hlink\" folHlink=\"folHlink\"/>";
+
+/// The first id of a layout in the master's list: PowerPoint counts them on from the
+/// master's id, 2 147 483 648.
+const FIRST_LAYOUT_ID: u64 = 2_147_483_649;
+
+/// The master and the layouts as PowerPoint is given them.
+pub(super) struct Plan {
+    /// The theme that is the slide master; `None` when the presentation has no theme.
+    pub master: Option<Theme>,
+    /// The layouts as written: the presentation's, the themes slides use as layouts, and
+    /// the blank one, last.
+    pub layouts: Vec<Layout>,
+}
+
+impl Plan {
+    /// The rank of the layout a slide uses: the one of its name, else the blank one.
+    pub(super) fn layout_of(&self, slide: &Slide) -> usize {
+        let named = slide.attrs.layout.as_deref().filter(|name| !name.is_empty());
+        let found = named.and_then(|name| self.layouts.iter().position(|layout| layout.name == name));
+        found.unwrap_or(self.layouts.len().saturating_sub(1))
+    }
+}
+
+/// The `p:ph` of a placeholder of a layout, from its name and its rank in the layout;
+/// `None` when the layout has no placeholder of that name.
+pub(super) fn placeholder_tag(layout: &Layout, name: &str) -> Option<String> {
+    let rank = layout.placeholders.iter().position(|placeholder| placeholder.name == name)?;
+    Some(tag(name, rank))
+}
+
+/// The `p:ph` of a placeholder of a name, `rank` in its list. The index ties a slide's
+/// placeholder to its layout's; the kinds of PowerPoint have the indexes PowerPoint
+/// gives them, the bodies come after.
+fn tag(name: &str, rank: usize) -> String {
+    match name {
+        "title" => String::from("<p:ph type=\"title\"/>"),
+        "subtitle" => String::from("<p:ph type=\"subTitle\" idx=\"1\"/>"),
+        "date" => String::from("<p:ph type=\"dt\" sz=\"half\" idx=\"10\"/>"),
+        "footer" => String::from("<p:ph type=\"ftr\" sz=\"quarter\" idx=\"11\"/>"),
+        "number" => String::from("<p:ph type=\"sldNum\" sz=\"quarter\" idx=\"12\"/>"),
+        _ => format!("<p:ph type=\"body\" idx=\"{}\"/>", 13 + rank),
+    }
+}
+
+impl Writer<'_> {
+    /// The master and the layouts to write.
+    pub(super) fn plan(&mut self) -> Plan {
+        let presentation = self.presentation;
+        let master = presentation.themes().first().cloned();
+        let master_name = master.as_ref().map(|theme| theme.name.clone());
+        let mut layouts = Vec::new();
+        for layout in presentation.layouts() {
+            if layout.style != Style::default() {
+                self.once("pptx.layout-style", "PowerPoint layouts cannot change the fonts and colours of their theme: those of layouts are left out.");
+            }
+            layouts.push(self.as_written(layout, master_name.as_deref()));
+        }
+        // The themes slides use as their layout, each once.
+        for slide in presentation.slides() {
+            let Some(name) = slide.attrs.layout.as_deref() else { continue };
+            if presentation.layout(name).is_some() || layouts.iter().any(|layout| layout.name == name) {
+                continue;
+            }
+            if let Some(theme) = presentation.theme(name) {
+                layouts.push(self.as_written(&theme.as_layout(), master_name.as_deref()));
+            }
+        }
+        layouts.push(Layout::default());
+        Plan { master, layouts }
+    }
+
+    /// A layout as it is written: as it is under the master's theme, with its own theme
+    /// folded in otherwise.
+    fn as_written(&mut self, layout: &Layout, master: Option<&str>) -> Layout {
+        let theme = layout.theme.as_deref().and_then(|name| self.presentation.theme(name));
+        match theme {
+            Some(theme) if Some(theme.name.as_str()) != master => {
+                self.once("pptx.theme", "A PowerPoint file has one master, made from the first theme: the layouts of the other themes are written with their theme's look.");
+                let mut resolved = layout.resolved(Some(theme));
+                resolved.theme = master.map(String::from);
+                resolved
+            }
+            _ => layout.clone(),
+        }
+    }
+
+    /// The slide master (`slideMaster1.xml`) and its relationships, which name the
+    /// layouts and the theme part.
+    pub(super) fn master_part(&mut self, plan: &Plan) -> (String, Relations) {
+        let theme = plan.master.clone().unwrap_or_default();
+        let mut part = Part::new(format!("The theme “{}”", theme.name), None);
+        let mut ids = String::new();
+        for rank in 0..plan.layouts.len() {
+            let id = part.relations.id("slideLayout", &format!("../slideLayouts/slideLayout{}.xml", rank + 1));
+            ids.push_str(&format!("<p:sldLayoutId id=\"{}\" r:id=\"{id}\"/>", FIRST_LAYOUT_ID + rank as u64));
+        }
+        part.relations.id("theme", "../theme/theme1.xml");
+        let background = match theme.background {
+            Some(color) => background(Some(color)),
+            None => String::from("<p:bg><p:bgRef idx=\"1001\"><a:schemeClr val=\"bg1\"/></p:bgRef></p:bg>"),
+        };
+        let (elements, _) = self.shapes(&mut part, &theme.elements, decker_slides::Rect::UNIT, None);
+        let placeholders = self.placeholder_shapes(&mut part, &theme.placeholders);
+        let xml = format!(
+            "{HEAD}<p:sldMaster {NAMESPACES}><p:cSld>{background}{TREE_START}{elements}{placeholders}</p:spTree></p:cSld>\
+             {COLOR_MAP}<p:sldLayoutIdLst>{ids}</p:sldLayoutIdLst>{}</p:sldMaster>",
+            text_styles(&theme.style)
+        );
+        (xml, part.relations)
+    }
+
+    /// The part of a layout and its relationships.
+    pub(super) fn layout_part(&mut self, layout: &Layout) -> (String, Relations) {
+        let place = if layout.name.is_empty() {
+            String::from("The blank layout")
+        } else {
+            format!("The layout “{}”", layout.name)
+        };
+        let mut part = Part::new(place, None);
+        part.relations.id("slideMaster", "../slideMasters/slideMaster1.xml");
+        let (elements, _) = self.shapes(&mut part, &layout.elements, decker_slides::Rect::UNIT, None);
+        let placeholders = self.placeholder_shapes(&mut part, &layout.placeholders);
+        let mut attributes = String::from(" preserve=\"1\"");
+        if layout.hide_theme_elements {
+            attributes.push_str(" showMasterSp=\"0\"");
+        }
+        if layout.name.is_empty() {
+            attributes.push_str(" type=\"blank\"");
+        }
+        let xml = format!(
+            "{HEAD}<p:sldLayout {NAMESPACES}{attributes}><p:cSld name=\"{}\">{}{TREE_START}{elements}{placeholders}\
+             </p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>",
+            xml(&layout.name),
+            background(layout.background)
+        );
+        (xml, part.relations)
+    }
+
+    /// The shapes of placeholders: each with its kind, its place when it has one, and the
+    /// look of its text.
+    fn placeholder_shapes(&mut self, part: &mut Part, placeholders: &[Placeholder]) -> String {
+        let mut out = String::new();
+        for (rank, placeholder) in placeholders.iter().enumerate() {
+            let id = part.next_id();
+            let frame = placeholder
+                .rect
+                .map(|rect| super::markup::frame("a:xfrm", rect, super::markup::Turn::default()))
+                .unwrap_or_default();
+            let style = &placeholder.style;
+            let anchor = style.vertical.map(|vertical| format!(" anchor=\"{}\"", anchor(vertical))).unwrap_or_default();
+            // A slide number shows the number on the layout too, as PowerPoint's.
+            let content = if placeholder.kind() == "number" {
+                "<a:fld id=\"{B6F5B7C2-0000-4000-8000-000000000000}\" type=\"slidenum\"><a:rPr/><a:t>‹#›</a:t></a:fld>"
+            } else {
+                ""
+            };
+            out.push_str(&format!(
+                "<p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"{}\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr>\
+                 <p:nvPr>{}</p:nvPr></p:nvSpPr><p:spPr>{frame}</p:spPr><p:txBody><a:bodyPr{anchor}/>\
+                 <a:lstStyle>{}</a:lstStyle><a:p>{content}<a:endParaRPr/></a:p></p:txBody></p:sp>",
+                xml(&placeholder.name),
+                tag(&placeholder.name, rank),
+                level_style(style)
+            ));
+        }
+        out
+    }
+
+    /// The theme part: the master theme's colours and fonts. A theme that chose none is
+    /// written with Office's, under Office's name, which the importer takes as no choice.
+    pub(super) fn theme_part(&self, theme: Option<&Theme>) -> String {
+        let theme = theme.cloned().unwrap_or_default();
+        let style = &theme.style;
+        let mut colors: Vec<Color> = style.palette.clone();
+        if colors.is_empty() {
+            colors.extend(style.accent);
+        }
+        let color_name = if colors.is_empty() { OFFICE.to_string() } else { theme.name.clone() };
+        let accents: String = (0..6)
+            .map(|rank| {
+                let value = colors.get(rank).map_or_else(|| OFFICE_ACCENTS[rank].to_string(), |color| hex(*color));
+                format!("<a:accent{n}><a:srgbClr val=\"{value}\"/></a:accent{n}>", n = rank + 1)
+            })
+            .collect();
+        let text = style.color.map_or_else(|| String::from("000000"), hex);
+        let (font_name, major, minor) = match &style.font {
+            Some(font) => (theme.name.clone(), font.clone(), font.clone()),
+            None => (OFFICE.to_string(), String::from("Calibri Light"), String::from("Calibri")),
+        };
+        let font = |tag: &str, face: &str| {
+            format!(
+                "<a:{tag}><a:latin typeface=\"{}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:{tag}>",
+                xml(face)
+            )
+        };
+        format!(
+            "{HEAD}<a:theme xmlns:a=\"{DRAWING}\" name=\"{}\"><a:themeElements><a:clrScheme name=\"{}\">\
+             <a:dk1><a:srgbClr val=\"{text}\"/></a:dk1><a:lt1><a:srgbClr val=\"FFFFFF\"/></a:lt1>\
+             <a:dk2><a:srgbClr val=\"44546A\"/></a:dk2><a:lt2><a:srgbClr val=\"E7E6E6\"/></a:lt2>{accents}\
+             <a:hlink><a:srgbClr val=\"0563C1\"/></a:hlink><a:folHlink><a:srgbClr val=\"954F72\"/></a:folHlink>\
+             </a:clrScheme><a:fontScheme name=\"{}\">{}{}</a:fontScheme>{FORMATS}</a:themeElements></a:theme>",
+            xml(&theme.name),
+            xml(&color_name),
+            xml(&font_name),
+            font("majorFont", &major),
+            font("minorFont", &minor)
+        )
+    }
+}
+
+/// The fills, lines, effects and backgrounds a theme must list, which decker does not
+/// use: the plainest of each.
+const FORMATS: &str =
+    "<a:fmtScheme name=\"Office\"><a:fillStyleLst><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>\
+     <a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>\
+     </a:fillStyleLst><a:lnStyleLst><a:ln w=\"6350\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill></a:ln>\
+     <a:ln w=\"12700\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill></a:ln><a:ln w=\"19050\"><a:solidFill>\
+     <a:schemeClr val=\"phClr\"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/>\
+     </a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle>\
+     </a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:solidFill>\
+     <a:schemeClr val=\"phClr\"/></a:solidFill><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>\
+     </a:bgFillStyleLst></a:fmtScheme>";
+
+/// A colour as six hexadecimal digits, as the theme part writes it.
+fn hex(color: Color) -> String {
+    crate::docx::markup::color(color)
+}
+
+/// The background of a slide, a layout or the master, when it has a colour of its own.
+pub(super) fn background(color: Option<Color>) -> String {
+    color.map(|color| format!("<p:bg><p:bgPr>{}<a:effectLst/></p:bgPr></p:bg>", solid(color))).unwrap_or_default()
+}
+
+/// Where text sits in its box, as PowerPoint's anchor.
+fn anchor(vertical: VerticalAlign) -> &'static str {
+    match vertical {
+        VerticalAlign::Top => "t",
+        VerticalAlign::Middle => "ctr",
+        VerticalAlign::Bottom => "b",
+    }
+}
+
+/// The look of a placeholder's text as the first level of a list style: only what the
+/// style sets, so that the rest comes from the master as it does in decker.
+fn level_style(style: &PlaceholderStyle) -> String {
+    let mut attributes = String::new();
+    if let Some(align) = style.align {
+        let value = match align {
+            Align::Left => "l",
+            Align::Center => "ctr",
+            Align::Right => "r",
+        };
+        attributes.push_str(&format!(" algn=\"{value}\""));
+    }
+    let bullet = match style.bullets {
+        Some(true) => {
+            attributes.push_str(" marL=\"342900\" indent=\"-342900\"");
+            "<a:buFont typeface=\"Arial\"/><a:buChar char=\"•\"/>"
+        }
+        Some(false) => "<a:buNone/>",
+        None => "",
+    };
+    let mut run = String::new();
+    if let Some(size) = style.size {
+        run.push_str(&format!(" sz=\"{}\"", hundredths(size)));
+    }
+    if let Some(bold) = style.bold {
+        run.push_str(if bold { " b=\"1\"" } else { " b=\"0\"" });
+    }
+    let mut children = style.color.map(solid).unwrap_or_default();
+    if let Some(font) = &style.font {
+        children.push_str(&format!("<a:latin typeface=\"{}\"/>", xml(font)));
+    }
+    if attributes.is_empty() && bullet.is_empty() && run.is_empty() && children.is_empty() {
+        return String::new();
+    }
+    format!("<a:lvl1pPr{attributes}>{bullet}<a:defRPr{run}>{children}</a:defRPr></a:lvl1pPr>")
+}
+
+/// The master's text styles: the theme's size, colour and font for titles, bodies and
+/// other text. A theme without a font names the theme part's fonts (`+mj-lt`, `+mn-lt`).
+fn text_styles(style: &Style) -> String {
+    let level = |theme_font: &str| {
+        let size = style.size.map(|size| format!(" sz=\"{}\"", hundredths(size))).unwrap_or_default();
+        let color = style.color.map(|color| format!("<a:solidFill>{}</a:solidFill>", rgb(color))).unwrap_or_default();
+        let font = style.font.as_deref().map_or_else(|| theme_font.to_string(), xml);
+        format!("<a:lvl1pPr><a:defRPr{size}>{color}<a:latin typeface=\"{font}\"/></a:defRPr></a:lvl1pPr>")
+    };
+    format!(
+        "<p:txStyles><p:titleStyle>{}</p:titleStyle><p:bodyStyle>{}</p:bodyStyle><p:otherStyle>{}</p:otherStyle></p:txStyles>",
+        level("+mj-lt"),
+        level("+mn-lt"),
+        level("+mn-lt")
+    )
+}

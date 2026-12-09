@@ -1,0 +1,246 @@
+//! A presentation as a PowerPoint file (`.pptx`): for a talk given from someone else's
+//! computer, or for co-authors who work in PowerPoint.
+//!
+//! # What a `.pptx` is
+//!
+//! A `.pptx` file is a zip archive of XML parts tied by relationships, as a Word file is
+//! (see [`crate::docx`]):
+//!
+//! ```text
+//! [Content_Types].xml                       the type of each part
+//! _rels/.rels                               where the presentation is
+//! docProps/core.xml                         title and authors
+//! ppt/presentation.xml                      the list of slides, their size, the sections
+//! ppt/slideMasters/slideMaster1.xml         the slide master: decker's theme
+//! ppt/slideLayouts/slideLayout1.xml …       the layouts, with their placeholders
+//! ppt/theme/theme1.xml                      the theme's colours and fonts
+//! ppt/slides/slide1.xml …                   the slides
+//! ppt/notesSlides/notesSlide1.xml …         the speaker notes
+//! ppt/media/image1.png …                    the pictures
+//! ```
+//!
+//! A slide is a tree of shapes (`p:spTree`): `p:sp` (a text box or a drawn shape, which
+//! may hold text), `p:pic` (a picture), `p:graphicFrame` (a table), `p:grpSp` (a group).
+//! Each has a frame (`a:xfrm`): its place and size in English Metric Units, its turn. Its
+//! text is a `p:txBody` of paragraphs (`a:p`) made of runs (`a:r`), as in Word:
+//!
+//! ```xml
+//! <p:sp>
+//!   <p:nvSpPr><p:cNvPr id="2" name="Title 2"/><p:cNvSpPr/><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>
+//!   <p:spPr><a:xfrm><a:off x="731520" y="342900"/><a:ext cx="10728960" cy="1028700"/></a:xfrm></p:spPr>
+//!   <p:txBody><a:bodyPr anchor="t"/><a:lstStyle/>
+//!     <a:p><a:r><a:rPr b="1"/><a:t>The moon pulls</a:t></a:r></a:p>
+//!   </p:txBody>
+//! </p:sp>
+//! ```
+//!
+//! A shape that fills a placeholder of its layout says so (`p:ph`) and takes from it what
+//! it does not set: the layout from the master, the master from its text styles.
+//!
+//! # What is written
+//!
+//! - The size of the slides; the first theme as the slide master, with its colours and
+//!   fonts (`theme1.xml`), its background, its elements and its placeholders; every
+//!   layout, with its background, elements and placeholders and the look of their text;
+//!   the themes slides use as layouts.
+//! - Slides with their layout, name, background and section (PowerPoint's sections), and
+//!   their elements: text boxes with paragraphs, runs and their character styles, bullets
+//!   and their levels, alignment; pictures with their crop, mask and mirroring; shapes,
+//!   lines, arrows and paths; tables with merged cells, fills and rules; groups; turns.
+//! - Formulas as Office math (the Word export's [`crate::math::omml`]), in the text and
+//!   as elements of their own; speaker notes; the slide number as PowerPoint's field
+//!   (`{{number}}` in a text); transitions; builds as PowerPoint's animations (fades in
+//!   and out, motion, growing, turning, colours).
+//!
+//! What PowerPoint cannot be given is not dropped silently: each such place is a
+//! [`Diagnostic`] naming its slide in what [`write()`] gives. Typst elements are not
+//! typeset here: a placeholder stands in their place.
+//!
+//! # The files of this module
+//!
+//! | file | holds |
+//! |------|-------|
+//! | `markup.rs` | small pieces of XML, PowerPoint's units, relationships |
+//! | `package.rs` | the parts around the slides: presentation, types, properties |
+//! | `master.rs` | the slide master, the layouts and the theme part |
+//! | `slides.rs` | slides, their backgrounds and their notes |
+//! | `elements.rs` | elements: text boxes, shapes, formulas, groups and the rest |
+//! | `text.rs` | text bodies: paragraphs, runs, fields, formulas in the text |
+//! | `pictures.rs` | pictures and their files |
+//! | `tables.rs` | tables |
+//! | `builds.rs` | builds as animations, and transitions |
+
+mod builds;
+mod elements;
+pub(crate) mod markup;
+mod master;
+mod package;
+mod pictures;
+mod slides;
+mod tables;
+mod text;
+
+#[cfg(test)]
+pub(crate) mod tests;
+#[cfg(test)]
+mod tests_elements;
+
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use decker_doc::{Diagnostic, Place};
+use decker_science::notations::NotationSet;
+use decker_slides::Presentation;
+
+use crate::docx::formula::{definitions, Definitions};
+use crate::docx::pictures::Media;
+use crate::ConvertError;
+use markup::Relations;
+
+/// A presentation written as a PowerPoint file.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Written {
+    /// The `.pptx` file: a zip archive, ready to be saved.
+    pub bytes: Vec<u8>,
+    /// What could not be written as the presentation has it, and what was done instead.
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+/// What the functions of this module share while a presentation is written.
+struct Writer<'a> {
+    /// The presentation.
+    presentation: &'a Presentation,
+    /// Its folder, where its pictures are read from.
+    folder: &'a Path,
+    /// Its notations, if it has some: the long and short forms of its acronyms.
+    notations: Option<&'a NotationSet>,
+    /// What the names of its notations stand for in a formula.
+    definitions: Definitions,
+    /// The pictures put in the package so far.
+    media: Vec<Media>,
+    /// The acronyms already written in full.
+    expanded: BTreeSet<String>,
+    /// The last number given to a field (the slide number), whose id PowerPoint wants
+    /// unique.
+    fields: usize,
+    /// The text being written is the stand-in of a shape for programs that do not read
+    /// Office math: its formulas are written as their source.
+    math_as_text: bool,
+    /// The text written last held a formula as Office math, so that its shape needs a
+    /// stand-in (see `elements.rs`).
+    wrote_math: bool,
+    /// The kinds of remarks made once for the whole file.
+    said: BTreeSet<&'static str>,
+    /// What could not be written as it is.
+    diagnostics: Vec<Diagnostic>,
+}
+
+/// A part with shapes being written: a slide, a layout, the master.
+struct Part {
+    /// What its ids name: its layout, its pictures, its links.
+    relations: Relations,
+    /// The last id given to a shape: PowerPoint wants them unique in a part.
+    shape_id: u32,
+    /// Where it is, in words, for the diagnostics: "Slide 3", "The layout “Title”".
+    place: String,
+    /// The rank of the slide, from 0, for a slide: what its plan and its fields show.
+    slide: Option<usize>,
+}
+
+impl Part {
+    /// A new part, `place` naming it in diagnostics.
+    fn new(place: String, slide: Option<usize>) -> Part {
+        // Id 1 is the list of shapes itself.
+        Part { relations: Relations::default(), shape_id: 1, place, slide }
+    }
+
+    /// An id for a new shape.
+    fn next_id(&mut self) -> u32 {
+        self.shape_id += 1;
+        self.shape_id
+    }
+}
+
+/// Writes a presentation as a PowerPoint file. `folder` is the presentation's folder,
+/// where its pictures are read; `notations` gives the forms of its acronyms and what the
+/// names in its formulas stand for.
+///
+/// ```
+/// use decker_slides::{Container, ElementAttrs, ElementKind, Presentation, Rect, SlideAttrs, TextBody, TextBox};
+///
+/// let mut presentation = Presentation::new();
+/// let slide = presentation.push_slide(SlideAttrs::default());
+/// let attrs = ElementAttrs { rect: Rect::new(60.0, 40.0, 840.0, 80.0), ..ElementAttrs::default() };
+/// let title = ElementKind::Text(TextBox { body: TextBody::plain(&["Why the sea rises"]), ..TextBox::default() });
+/// presentation.push_element(&Container::Slide(slide), attrs, title);
+///
+/// let written = decker_convert::pptx::write(&presentation, None, std::path::Path::new("."))?;
+/// assert!(written.bytes.starts_with(b"PK"), "a zip archive");
+/// assert!(written.diagnostics.is_empty());
+/// # Ok::<(), decker_convert::ConvertError>(())
+/// ```
+///
+/// # Errors
+///
+/// [`ConvertError::Zip`] if the archive cannot be made, which no presentation is known to
+/// cause. A picture that is not there is not an error: it is a diagnostic, and a
+/// placeholder stands in its place.
+pub fn write(
+    presentation: &Presentation,
+    notations: Option<&NotationSet>,
+    folder: &Path,
+) -> Result<Written, ConvertError> {
+    let mut writer = Writer {
+        presentation,
+        folder,
+        notations,
+        definitions: definitions(notations),
+        media: Vec::new(),
+        expanded: BTreeSet::new(),
+        fields: 0,
+        math_as_text: false,
+        wrote_math: false,
+        said: BTreeSet::new(),
+        diagnostics: Vec::new(),
+    };
+    let parts = writer.parts();
+    let bytes = crate::docx::package::zip(&parts)?;
+    Ok(Written { bytes, diagnostics: writer.diagnostics })
+}
+
+/// Writes `presentation`, whose folder is `from`, as the PowerPoint file `to`, making the
+/// folders it is in. Gives the diagnostics of [`write()`].
+///
+/// # Errors
+///
+/// [`ConvertError::Io`] when the file cannot be written, [`ConvertError::Zip`] as for
+/// [`write()`].
+pub fn export(
+    presentation: &Presentation,
+    notations: Option<&NotationSet>,
+    from: &Path,
+    to: &Path,
+) -> Result<Vec<Diagnostic>, ConvertError> {
+    let written = write(presentation, notations, from)?;
+    let io = |source| ConvertError::Io { path: to.display().to_string(), source };
+    if let Some(parent) = to.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent).map_err(io)?;
+    }
+    std::fs::write(to, &written.bytes).map_err(io)?;
+    Ok(written.diagnostics)
+}
+
+impl Writer<'_> {
+    /// Reports something about a place of the presentation (`place` is "Slide 3", "The
+    /// layout “Title”"…).
+    fn warn(&mut self, place: &str, code: &'static str, message: &str) {
+        self.diagnostics.push(Diagnostic::warning(code, Place::Document, format!("{place}: {message}")));
+    }
+
+    /// Reports something once for the whole file, however often it comes.
+    fn once(&mut self, code: &'static str, message: &str) {
+        if self.said.insert(code) {
+            self.diagnostics.push(Diagnostic::note(code, Place::Document, message));
+        }
+    }
+}

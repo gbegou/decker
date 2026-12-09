@@ -11,7 +11,7 @@
 pub(super) use crate::math::omml::xml;
 
 /// The first line of every XML part.
-pub(super) const HEAD: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
+pub(crate) const HEAD: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
 
 /// The namespaces of the parts that hold text: Word's own (`w:`), relationships (`r:`),
 /// math (`m:`), and those of pictures (`wp:`, `a:`, `pic:`).
@@ -34,7 +34,7 @@ pub(super) fn half_points(points: f64) -> i64 {
 }
 
 /// A length in points as English Metric Units, the unit of pictures.
-pub(super) fn emu(points: f64) -> i64 {
+pub(crate) fn emu(points: f64) -> i64 {
     (points * 12_700.0).round() as i64
 }
 
@@ -92,7 +92,7 @@ pub(super) fn style_id(name: &str) -> String {
 }
 
 /// A colour as Word writes it: six hexadecimal digits in capitals, without `#`.
-pub(super) fn color(color: decker_text::Color) -> String {
+pub(crate) fn color(color: decker_text::Color) -> String {
     color.to_hex().trim_start_matches('#').to_uppercase()
 }
 

@@ -19,16 +19,16 @@ use super::Writer;
 use crate::ConvertError;
 
 /// Where the types of the parts are said.
-const TYPES: &str = "http://schemas.openxmlformats.org/package/2006/content-types";
+pub(crate) const TYPES: &str = "http://schemas.openxmlformats.org/package/2006/content-types";
 
 /// The namespace of relationships.
-const RELATIONSHIPS: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
+pub(crate) const RELATIONSHIPS: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
 
 /// The start of the type of a relationship of the document.
-const KINDS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+pub(crate) const KINDS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 
 /// The start of the name of the type of a part, in `[Content_Types].xml`.
-const OFFICE_TYPE: &str = "application/vnd.openxmlformats-officedocument";
+pub(crate) const OFFICE_TYPE: &str = "application/vnd.openxmlformats-officedocument";
 
 /// `_rels/.rels`: the main document and its properties.
 fn root_relationships() -> String {
@@ -41,7 +41,7 @@ fn root_relationships() -> String {
 }
 
 /// The parts of a package, by their names, with their content.
-type Parts = Vec<(String, Vec<u8>)>;
+pub(crate) type Parts = Vec<(String, Vec<u8>)>;
 
 impl Writer<'_> {
     /// Every part of the package, the body given.
@@ -244,7 +244,7 @@ impl Writer<'_> {
 /// # Errors
 ///
 /// [`ConvertError::Zip`] when the archive cannot be written.
-pub(super) fn zip(parts: &Parts) -> Result<Vec<u8>, ConvertError> {
+pub(crate) fn zip(parts: &Parts) -> Result<Vec<u8>, ConvertError> {
     let mut archive = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
     let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
     for (name, bytes) in parts {

@@ -17,11 +17,11 @@ use crate::math::omml::{to_omml, Definition};
 ///
 /// `Rc` is a pointer shared by several owners, counted: each formula's lookup holds one
 /// to the same table, which is built once.
-pub(super) type Definitions = Rc<HashMap<String, Definition>>;
+pub(crate) type Definitions = Rc<HashMap<String, Definition>>;
 
 /// The table of what the names of the notations stand for: each notation, and each
 /// style, which takes the symbol it is applied to as its one argument.
-pub(super) fn definitions(notations: Option<&NotationSet>) -> Definitions {
+pub(crate) fn definitions(notations: Option<&NotationSet>) -> Definitions {
     let mut table = HashMap::new();
     let Some(set) = notations else { return Rc::new(table) };
     for style in &set.styles {
@@ -42,6 +42,20 @@ pub(super) fn definitions(notations: Option<&NotationSet>) -> Definitions {
     Rc::new(table)
 }
 
+/// The OMML of a formula (the content of its `<m:oMath>`), the notations' names replaced
+/// by what they stand for. The PowerPoint export calls it too.
+///
+/// # Errors
+///
+/// A sentence saying why Office math cannot show it.
+pub(crate) fn omml(definitions: &Definitions, source: &str) -> Result<String, String> {
+    let table = Rc::clone(definitions);
+    // A closure that answers for a name what it stands for; `to_omml` calls it for each
+    // name it does not know itself. `move` gives it its own pointer to the table.
+    let lookup = move |name: &str| table.get(name).cloned();
+    to_omml(source, &lookup).map_err(|error| error.to_string())
+}
+
 impl Writer<'_> {
     /// The OMML of a formula: the content of its `<m:oMath>`.
     ///
@@ -49,11 +63,7 @@ impl Writer<'_> {
     ///
     /// A sentence saying why Word math cannot show it.
     pub(super) fn omml(&self, source: &str) -> Result<String, String> {
-        let table = Rc::clone(&self.definitions);
-        // A closure that answers for a name what it stands for; `to_omml` calls it for each
-        // name it does not know itself. `move` gives it its own pointer to the table.
-        let lookup = move |name: &str| table.get(name).cloned();
-        to_omml(source, &lookup).map_err(|error| error.to_string())
+        omml(&self.definitions, source)
     }
 
     /// Reports a formula that could not be written as Word math.

@@ -22,13 +22,13 @@ use super::Writer;
 const USUAL_DPI: f64 = 72.0;
 
 /// A picture put in the package.
-pub(super) struct Media {
+pub(crate) struct Media {
     /// The file it was read from, relative to the document's folder.
-    pub source: String,
+    pub(crate) source: String,
     /// Its name in `word/media/`: `image1.png`.
-    pub name: String,
+    pub(crate) name: String,
     /// The content of the file.
-    pub bytes: Vec<u8>,
+    pub(crate) bytes: Vec<u8>,
 }
 
 /// What the header of a picture says of it.
@@ -61,8 +61,7 @@ impl Writer<'_> {
     /// The run that draws a picture, or why it cannot be drawn.
     fn try_drawing(&mut self, picture: &Picture, width: Option<f64>, limit: f64) -> Result<String, String> {
         let (rank, size) = self.media_of(&picture.source)?;
-        let dpi = size.dpi.filter(|dpi| *dpi > 0.0).unwrap_or(USUAL_DPI);
-        let natural = (f64::from(size.width) * 72.0 / dpi, f64::from(size.height) * 72.0 / dpi);
+        let natural = size.points();
         // Word's crop is in thousandths of a percent of the picture, off each edge.
         let crop = picture.crop.unwrap_or_default();
         let share = |cut: f64, whole: f64| (cut.max(0.0) / whole).min(0.45);
@@ -123,6 +122,16 @@ impl Writer<'_> {
         let rank = self.media.len() + 1;
         self.media.push(Media { source: source.to_string(), name: format!("image{rank}.{kind}"), bytes });
         Ok((rank, size))
+    }
+}
+
+impl Size {
+    /// Its natural size in points, width and height: at its own resolution, or at
+    /// [`USUAL_DPI`] when it says none. The PowerPoint export and import measure crops in
+    /// it too.
+    pub(crate) fn points(self) -> (f64, f64) {
+        let dpi = self.dpi.filter(|dpi| *dpi > 0.0).unwrap_or(USUAL_DPI);
+        (f64::from(self.width) * 72.0 / dpi, f64::from(self.height) * 72.0 / dpi)
     }
 }
 

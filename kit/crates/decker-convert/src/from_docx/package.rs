@@ -31,18 +31,21 @@ pub(super) const PIC: &str = "http://schemas.openxmlformats.org/drawingml/2006/p
 pub(super) const V: &str = "urn:schemas-microsoft-com:vml";
 
 /// The parts of a Word file, by their names (`word/document.xml`).
-pub(super) struct Package {
+pub(crate) struct Package {
     /// The content of each part.
     parts: HashMap<String, Vec<u8>>,
 }
 
 /// What a relationship of a part ties an id to.
 #[derive(Debug, Clone)]
-pub(super) struct Relationship {
+pub(crate) struct Relationship {
     /// The part it names (`word/media/image1.png`), or the address of a link.
-    pub target: String,
+    pub(crate) target: String,
     /// The target is outside the package: an address on the web.
-    pub external: bool,
+    pub(crate) external: bool,
+    /// What the target is to the part: the end of the relationship's type, after its
+    /// last `/` (`image`, `slideLayout`, `hyperlink`).
+    pub(crate) kind: String,
 }
 
 impl Package {
@@ -53,6 +56,21 @@ impl Package {
     /// [`ConvertError::Zip`] when the bytes are not a zip archive or a part cannot be
     /// read; [`ConvertError::NotWord`] when the archive has no `word/document.xml`.
     pub(super) fn open(bytes: &[u8]) -> Result<Package, ConvertError> {
+        let package = Package::read(bytes)?;
+        if !package.parts.contains_key("word/document.xml") {
+            return Err(ConvertError::NotWord(String::from("it has no word/document.xml")));
+        }
+        Ok(package)
+    }
+
+    /// The parts of any zip archive of Office (a Word or a PowerPoint file), whatever
+    /// they are.
+    ///
+    /// # Errors
+    ///
+    /// [`ConvertError::Zip`] when the bytes are not a zip archive or a part cannot be
+    /// read.
+    pub(crate) fn read(bytes: &[u8]) -> Result<Package, ConvertError> {
         let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))?;
         let mut parts = HashMap::new();
         for rank in 0..archive.len() {
@@ -65,33 +83,30 @@ impl Package {
             file.read_to_end(&mut content).map_err(|error| ConvertError::Zip(zip::result::ZipError::Io(error)))?;
             parts.insert(file.name().trim_start_matches('/').to_string(), content);
         }
-        if !parts.contains_key("word/document.xml") {
-            return Err(ConvertError::NotWord(String::from("it has no word/document.xml")));
-        }
         Ok(Package { parts })
     }
 
     /// The bytes of a part, if the package has it.
-    pub(super) fn bytes(&self, name: &str) -> Option<&[u8]> {
+    pub(crate) fn bytes(&self, name: &str) -> Option<&[u8]> {
         self.parts.get(name).map(Vec::as_slice)
     }
 
     /// The text of an XML part, if the package has it, without the mark some writers put
     /// at the start of a UTF-8 file.
-    pub(super) fn text(&self, name: &str) -> Option<String> {
+    pub(crate) fn text(&self, name: &str) -> Option<String> {
         let bytes = self.parts.get(name)?;
         let text = String::from_utf8_lossy(bytes);
         Some(text.trim_start_matches('\u{feff}').to_string())
     }
 
     /// The names of the parts, in no particular order.
-    pub(super) fn names(&self) -> Vec<&String> {
+    pub(crate) fn names(&self) -> Vec<&String> {
         self.parts.keys().collect()
     }
 
     /// The relationships of a part, by their ids, their targets made names of parts.
     /// The relationships of `word/document.xml` are in `word/_rels/document.xml.rels`.
-    pub(super) fn relationships(&self, part: &str) -> HashMap<String, Relationship> {
+    pub(crate) fn relationships(&self, part: &str) -> HashMap<String, Relationship> {
         let (folder, file) = part.rsplit_once('/').unwrap_or(("", part));
         let Some(text) = self.text(&format!("{folder}/_rels/{file}.rels")) else { return HashMap::new() };
         let Ok(tree) = roxmltree::Document::parse(&text) else { return HashMap::new() };
@@ -100,7 +115,8 @@ impl Package {
             let (Some(id), Some(target)) = (node.attribute("Id"), node.attribute("Target")) else { continue };
             let external = node.attribute("TargetMode") == Some("External");
             let target = if external { target.to_string() } else { resolved(folder, target) };
-            found.insert(id.to_string(), Relationship { target, external });
+            let kind = node.attribute("Type").and_then(|kind| kind.rsplit('/').next()).unwrap_or_default();
+            found.insert(id.to_string(), Relationship { target, external, kind: kind.to_string() });
         }
         found
     }

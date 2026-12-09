@@ -106,7 +106,7 @@ mod inline;
 mod kept;
 mod labels;
 mod lists;
-mod package;
+pub(crate) mod package;
 mod styles;
 mod tables;
 mod text;

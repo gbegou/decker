@@ -29,6 +29,7 @@ pub mod from_typst;
 pub mod latex;
 pub mod math;
 pub mod pandoc;
+pub mod pptx;
 pub mod typst_project;
 
 /// A document read from another format, by one of the importers ([`from_latex`],

@@ -1,0 +1,417 @@
+//! Elements as shapes of a slide, a layout or the master.
+//!
+//! Every element is one shape of the part's list (`p:spTree`), with an id unique in the
+//! part, a name (the element's, or its kind and id as PowerPoint names its own), and a
+//! frame. Text boxes, shapes, formulas, Typst elements and plans are `p:sp`, pictures
+//! `p:pic` (`pictures.rs`), tables `p:graphicFrame` (`tables.rs`), groups `p:grpSp`.
+//!
+//! The elements of a group are placed in fractions of the group; PowerPoint places them
+//! in the group's own space (`a:chOff`, `a:chExt`), which is written as the group's size
+//! in points, so that a fraction is a length there.
+//!
+//! A shape whose text holds a formula is written twice, inside `mc:AlternateContent`:
+//! with Office math for the programs that read Office 2010's extensions
+//! (`Requires="a14"`), and with the formulas' sources for the others, as PowerPoint does.
+
+use decker_slides::{
+    Element, ElementKind, Formula, Group, Layout, Outline, Paragraph, PathNode, Rect, Shape, ShapeKind, TextBody,
+    TextBox, TypstBox, VerticalAlign,
+};
+use decker_text::{CharStyle, Color, Text};
+
+use super::markup::{emu, fill, frame, geometry, outline, xml, Turn};
+use super::text::{paragraph_properties, with_run_properties, Look, CODE_FONT};
+use super::{Part, Writer};
+use crate::pptx::master::placeholder_tag;
+
+/// The size of the space a path is drawn in: its points are fractions of the shape
+/// written as 100 000ths, so that five decimals come back as they were.
+const PATH_SPACE: f64 = 100_000.0;
+
+/// The font of formulas, as PowerPoint writes it.
+const MATH_FONT: &str = "Cambria Math";
+
+/// An element about to be written: its id in the part, and where it stands.
+pub(super) struct Placed<'e> {
+    /// The element.
+    pub element: &'e Element,
+    /// Its id in the part.
+    pub id: u32,
+    /// Its rectangle in points, in the space of the list it is in.
+    pub rect: Rect,
+}
+
+impl Placed<'_> {
+    /// The non-visual properties every shape starts with (`p:cNvPr`): id, name, the
+    /// description `description` gives (empty for none), and whether it is hidden until a
+    /// build shows it.
+    pub(super) fn identity(&self, description: &str) -> String {
+        let attrs = &self.element.attrs;
+        let name = if attrs.name.is_empty() {
+            format!("{} {}", self.element.kind.word(), self.id)
+        } else {
+            attrs.name.clone()
+        };
+        let description =
+            if description.is_empty() { String::new() } else { format!(" descr=\"{}\"", xml(description)) };
+        let hidden = if super::builds::hidden(self.element) { " hidden=\"1\"" } else { "" };
+        format!("<p:cNvPr id=\"{}\" name=\"{}\"{description}{hidden}/>", self.id, xml(&name))
+    }
+
+    /// The frame of the shape, turned as the element is.
+    pub(super) fn frame(&self, tag: &str, turn: Turn) -> String {
+        frame(tag, self.rect, Turn { rotation: self.element.attrs.rotation, ..turn })
+    }
+}
+
+impl Writer<'_> {
+    /// The shapes of a list of elements, the first at the back, their rectangles taken
+    /// in `space` (the unit square for a slide, whose rectangles are in points; the
+    /// group's size for its elements). `layout` is the layout as written, whose
+    /// placeholders text boxes may fill. Gives the XML and the id of each element's shape.
+    pub(super) fn shapes(
+        &mut self,
+        part: &mut Part,
+        elements: &[Element],
+        space: Rect,
+        layout: Option<&Layout>,
+    ) -> (String, Vec<u32>) {
+        let mut out = String::new();
+        let mut ids = Vec::new();
+        for element in elements {
+            let placed = Placed { element, id: part.next_id(), rect: element.attrs.rect.outside(&space) };
+            ids.push(placed.id);
+            out.push_str(&self.shape(part, &placed, layout));
+        }
+        (out, ids)
+    }
+
+    /// The shape of one element.
+    fn shape(&mut self, part: &mut Part, placed: &Placed<'_>, layout: Option<&Layout>) -> String {
+        match &placed.element.kind {
+            ElementKind::Text(text_box) => {
+                self.twice(part, |writer, part| writer.text_box(part, placed, text_box, layout))
+            }
+            ElementKind::Shape(shape) => self.twice(part, |writer, part| writer.drawn(part, placed, shape)),
+            ElementKind::Picture(picture) => self.picture(part, placed, picture),
+            ElementKind::Video(video) => self.video(part, placed, video),
+            ElementKind::Table(table) => self.twice(part, |writer, part| writer.table(part, placed, table)),
+            ElementKind::Formula(formula) => self.formula(part, placed, formula),
+            ElementKind::Typst(typst) => self.typst(part, placed, typst),
+            ElementKind::Outline(plan) => self.outline(part, placed, plan),
+            ElementKind::Group(group) => self.group(part, placed, group),
+        }
+    }
+
+    /// A shape written by `write`, twice when its text holds Office math: the second time
+    /// with the formulas as their sources, for the programs that do not read Office math.
+    ///
+    /// `write` is a closure: a function written in place, which can use the variables
+    /// around it (`placed`, `text_box`…). `impl Fn(…)` takes any such closure.
+    fn twice(&mut self, part: &mut Part, write: impl Fn(&mut Writer<'_>, &mut Part) -> String) -> String {
+        self.wrote_math = false;
+        let shape = write(self, part);
+        if !self.wrote_math {
+            return shape;
+        }
+        // The stand-in says again what the shape said: its remarks are not made twice.
+        let said = self.diagnostics.len();
+        self.math_as_text = true;
+        let stand_in = write(self, part);
+        self.math_as_text = false;
+        self.wrote_math = false;
+        self.diagnostics.truncate(said);
+        format!(
+            "<mc:AlternateContent><mc:Choice Requires=\"a14\">{shape}</mc:Choice>\
+             <mc:Fallback>{stand_in}</mc:Fallback></mc:AlternateContent>"
+        )
+    }
+
+    /// A text box: a placeholder of its layout when it fills one that is there, a text
+    /// box of its own otherwise.
+    fn text_box(
+        &mut self,
+        part: &mut Part,
+        placed: &Placed<'_>,
+        text_box: &TextBox,
+        layout: Option<&Layout>,
+    ) -> String {
+        let tag =
+            text_box.placeholder.as_deref().and_then(|name| layout.and_then(|layout| placeholder_tag(layout, name)));
+        if let (Some(name), None) = (&text_box.placeholder, &tag) {
+            let place = part.place.clone();
+            let message = format!("A text box fills the placeholder “{name}”, which its layout does not have.");
+            self.warn(&place, "pptx.placeholder", &message);
+        }
+        let kind = match &tag {
+            Some(tag) => format!("<p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr>{tag}</p:nvPr>"),
+            None => String::from("<p:cNvSpPr txBox=\"1\"/><p:nvPr/>"),
+        };
+        let body = self.with_prefix(part, text_box);
+        let text = self.body(part, "p:txBody", &body);
+        format!(
+            "<p:sp><p:nvSpPr>{}{kind}</p:nvSpPr><p:spPr>{}{}{}{}</p:spPr>{text}</p:sp>",
+            placed.identity(""),
+            placed.frame("a:xfrm", Turn::default()),
+            geometry("rect"),
+            fill(text_box.fill),
+            outline(text_box.stroke, "")
+        )
+    }
+
+    /// The text of a box that fills a placeholder with a prefix (`{{section}}: `), the
+    /// prefix written before it: PowerPoint has nothing that adds text to a placeholder.
+    fn with_prefix(&mut self, part: &Part, text_box: &TextBox) -> TextBody {
+        let mut body = text_box.body.clone();
+        let (Some(name), Some(rank)) = (&text_box.placeholder, part.slide) else { return body };
+        let Some(slide) = self.presentation.slides().get(rank) else { return body };
+        let resolved = self.presentation.layout_of(slide);
+        let Some(placeholder) = resolved.as_ref().and_then(|layout| layout.placeholder(name)) else { return body };
+        if placeholder.prefix.is_empty() {
+            return body;
+        }
+        self.once("pptx.prefix", "The prefixes of placeholders are written in the text of each slide.");
+        let (section, subsection) = self.presentation.section_of(rank);
+        let prefix = placeholder
+            .prefix
+            .replace("{{section}}", section.unwrap_or_default())
+            .replace("{{subsection}}", subsection.unwrap_or_default())
+            .replace("{{title}}", &self.presentation.meta.title.to_plain());
+        match body.paragraphs.first_mut() {
+            Some(first) => {
+                let mut text = Text::plain(&prefix);
+                text.append(std::mem::take(&mut first.text));
+                first.text = text;
+            }
+            None => body.paragraphs.push(Paragraph::plain(&prefix)),
+        }
+        body
+    }
+
+    /// A drawn shape: a rectangle, an ellipse, a line, an arrow or a path, with its text.
+    fn drawn(&mut self, part: &mut Part, placed: &Placed<'_>, shape: &Shape) -> String {
+        let lines = matches!(shape.kind, ShapeKind::Line | ShapeKind::Arrow);
+        let turn = Turn { flip_vertical: lines && shape.flip, ..Turn::default() };
+        let shape_geometry = match shape.kind {
+            ShapeKind::Rectangle => geometry("rect"),
+            ShapeKind::Ellipse => geometry("ellipse"),
+            ShapeKind::Line | ShapeKind::Arrow => geometry("line"),
+            ShapeKind::Path => path(&shape.path, shape.closed),
+        };
+        // An arrow is a line with a head at its end, or at its start when reversed.
+        let ends = match (shape.kind, shape.reverse) {
+            (ShapeKind::Arrow, false) => "<a:tailEnd type=\"triangle\"/>",
+            (ShapeKind::Arrow, true) => "<a:headEnd type=\"triangle\"/>",
+            _ => "",
+        };
+        // A line and an open path have no inside.
+        let inside = if lines || (shape.kind == ShapeKind::Path && !shape.closed) { None } else { shape.fill };
+        let text = self.body(part, "p:txBody", &shape.body);
+        format!(
+            "<p:sp><p:nvSpPr>{}<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{}{shape_geometry}{}{}</p:spPr>{text}</p:sp>",
+            placed.identity(""),
+            placed.frame("a:xfrm", turn),
+            fill(inside),
+            outline(shape.stroke, ends)
+        )
+    }
+
+    /// A formula: a text box of one paragraph of Office math, with the source in its
+    /// stand-in; a text box of its source when Office math cannot hold it.
+    fn formula(&mut self, part: &mut Part, placed: &Placed<'_>, formula: &Formula) -> String {
+        let look = Look { size: formula.size, font: Some(String::from(MATH_FONT)) };
+        let style = CharStyle { italic: true, color: formula.color, ..CharStyle::default() };
+        let properties = self.properties(part, &style, &look);
+        let omml = match crate::docx::formula::omml(&self.definitions, &formula.source) {
+            Ok(omml) => omml,
+            Err(why) => {
+                let place = part.place.clone();
+                let message = format!("A formula could not be written as Office math: {why}. Its source is written.");
+                self.warn(&place, "pptx.formula", &message);
+                return self.source_box(part, placed, &formula.source, formula.size);
+            }
+        };
+        let paragraph = format!(
+            "<a:p>{}<a14:m><m:oMathPara><m:oMathParaPr><m:jc m:val=\"centerGroup\"/></m:oMathParaPr>\
+             <m:oMath>{}</m:oMath></m:oMathPara></a14:m><a:endParaRPr/></a:p>",
+            paragraph_properties(decker_doc::Align::Center, None),
+            with_run_properties(&omml, &properties)
+        );
+        let shape = format!(
+            "<p:sp><p:nvSpPr>{}<p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr>{}{}<a:noFill/></p:spPr>\
+             <p:txBody><a:bodyPr wrap=\"square\" rtlCol=\"0\" anchor=\"ctr\"/><a:lstStyle/>{paragraph}</p:txBody></p:sp>",
+            placed.identity(""),
+            placed.frame("a:xfrm", Turn::default()),
+            geometry("rect")
+        );
+        let stand_in = self.source_box(part, placed, &formula.source, formula.size);
+        format!(
+            "<mc:AlternateContent><mc:Choice Requires=\"a14\">{shape}</mc:Choice>\
+             <mc:Fallback>{stand_in}</mc:Fallback></mc:AlternateContent>"
+        )
+    }
+
+    /// A text box that shows a source as code, centred.
+    fn source_box(&mut self, part: &mut Part, placed: &Placed<'_>, source: &str, size: Option<f64>) -> String {
+        let text = Text::styled(source, CharStyle { code: true, ..CharStyle::default() });
+        let paragraph = Paragraph { text, align: decker_doc::Align::Center, size, ..Paragraph::default() };
+        let body = TextBody { paragraphs: vec![paragraph], align: VerticalAlign::Middle, shrink: false };
+        let text = self.body(part, "p:txBody", &body);
+        format!(
+            "<p:sp><p:nvSpPr>{}<p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr>{}{}<a:noFill/></p:spPr>{text}</p:sp>",
+            placed.identity(""),
+            placed.frame("a:xfrm", Turn::default()),
+            geometry("rect")
+        )
+    }
+
+    /// A Typst element, which is not typeset here: a framed placeholder that says so,
+    /// its source in its description.
+    fn typst(&mut self, part: &mut Part, placed: &Placed<'_>, typst: &TypstBox) -> String {
+        let place = part.place.clone();
+        let message = "A Typst element cannot be drawn in PowerPoint: a placeholder stands in its place.";
+        self.warn(&place, "pptx.typst", message);
+        let grey = Color { red: 0x80, green: 0x80, blue: 0x80 };
+        let words =
+            Text::styled("Typst drawing", CharStyle { italic: true, color: Some(grey), ..CharStyle::default() });
+        let paragraph = Paragraph { text: words, align: decker_doc::Align::Center, ..Paragraph::default() };
+        let body = TextBody { paragraphs: vec![paragraph], align: VerticalAlign::Middle, shrink: false };
+        let text = self.body(part, "p:txBody", &body);
+        format!(
+            "<p:sp><p:nvSpPr>{}<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{}{}<a:noFill/>\
+             <a:ln w=\"12700\">{}<a:prstDash val=\"dash\"/></a:ln></p:spPr>{text}</p:sp>",
+            placed.identity(&typst.source),
+            placed.frame("a:xfrm", Turn::default()),
+            geometry("rect"),
+            super::markup::solid(grey)
+        )
+    }
+
+    /// A plan: the sections of the presentation as text, as they read on its slide.
+    fn outline(&mut self, part: &mut Part, placed: &Placed<'_>, plan: &Outline) -> String {
+        self.once("pptx.plan", "A plan is written as the text it shows on its slide; it is not updated in PowerPoint.");
+        let (current, _) = part.slide.map_or((None, None), |rank| self.presentation.section_of(rank));
+        let grey = Color { red: 0x80, green: 0x80, blue: 0x80 };
+        let mut paragraphs = Vec::new();
+        let mut in_current = false;
+        for section in self.presentation.outline() {
+            if section.level == 1 {
+                in_current = Some(section.title.as_str()) == current;
+            } else if !(in_current && plan.subsections) {
+                continue;
+            }
+            let color =
+                if in_current && section.level == 1 { plan.highlight } else { Some(plan.color.unwrap_or(grey)) };
+            let style = CharStyle { bold: in_current && section.level == 1, color, ..CharStyle::default() };
+            let bullet = (section.level == 2).then_some(1);
+            let text = Text::styled(&section.title, style);
+            paragraphs.push(Paragraph { text, bullet, size: plan.size, ..Paragraph::default() });
+        }
+        let body = TextBody { paragraphs, align: VerticalAlign::Middle, shrink: false };
+        let text = self.body(part, "p:txBody", &body);
+        format!(
+            "<p:sp><p:nvSpPr>{}<p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr>{}{}<a:noFill/></p:spPr>{text}</p:sp>",
+            placed.identity(""),
+            placed.frame("a:xfrm", Turn::default()),
+            geometry("rect")
+        )
+    }
+
+    /// A group: its elements in its own space, which is its size in points.
+    fn group(&mut self, part: &mut Part, placed: &Placed<'_>, group: &Group) -> String {
+        let rect = placed.rect;
+        let space = Rect::new(0.0, 0.0, rect.width, rect.height);
+        let (children, _) = self.shapes(part, &group.elements, space, None);
+        if group.elements.iter().any(|child| !child.attrs.steps.is_empty()) {
+            let place = part.place.clone();
+            self.warn(
+                &place,
+                "pptx.build",
+                "PowerPoint builds a group as a whole: the builds of its elements are left out.",
+            );
+        }
+        let rotation = placed.element.attrs.rotation;
+        let turn = if rotation == 0.0 { String::new() } else { format!(" rot=\"{}\"", super::markup::angle(rotation)) };
+        format!(
+            "<p:grpSp><p:nvGrpSpPr>{}<p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm{turn}>\
+             <a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/><a:chOff x=\"0\" y=\"0\"/>\
+             <a:chExt cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm></p:grpSpPr>{children}</p:grpSp>",
+            placed.identity(""),
+            emu(rect.x),
+            emu(rect.y),
+            cx = emu(rect.width.max(0.0)),
+            cy = emu(rect.height.max(0.0)),
+        )
+    }
+
+    /// A framed placeholder with words in it, for what cannot be put in the file (a
+    /// picture that is not there): it keeps the element's place.
+    pub(super) fn stand_in(&mut self, part: &mut Part, placed: &Placed<'_>, words: &str) -> String {
+        let grey = Color { red: 0x80, green: 0x80, blue: 0x80 };
+        let text = Text::styled(words, CharStyle { italic: true, color: Some(grey), ..CharStyle::default() });
+        let paragraph = Paragraph {
+            text,
+            align: decker_doc::Align::Center,
+            font: Some(String::from(CODE_FONT)),
+            ..Paragraph::default()
+        };
+        let body = TextBody { paragraphs: vec![paragraph], align: VerticalAlign::Middle, shrink: false };
+        let text = self.body(part, "p:txBody", &body);
+        format!(
+            "<p:sp><p:nvSpPr>{}<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{}{}<a:noFill/>{}</p:spPr>{text}</p:sp>",
+            placed.identity(""),
+            placed.frame("a:xfrm", Turn::default()),
+            geometry("rect"),
+            outline(Some(decker_slides::Stroke { color: grey, width: 1.0 }), "")
+        )
+    }
+}
+
+/// A path as PowerPoint's own geometry (`a:custGeom`): a move to the first node, then a
+/// line or a curve to each next one, and back to the first when it is closed.
+fn path(nodes: &[PathNode], closed: bool) -> String {
+    let point =
+        |x: f64, y: f64| format!("<a:pt x=\"{}\" y=\"{}\"/>", (x * PATH_SPACE).round(), (y * PATH_SPACE).round());
+    let mut out = String::new();
+    if let Some(first) = nodes.first() {
+        out.push_str(&format!("<a:moveTo>{}</a:moveTo>", point(first.point.x, first.point.y)));
+        // `windows(2)` gives each node with the next one.
+        for pair in nodes.windows(2) {
+            out.push_str(&segment(&pair[0], &pair[1], &point));
+        }
+        if closed && nodes.len() > 1 {
+            if let Some(last) = nodes.last() {
+                // A straight way back needs nothing: closing the path draws it.
+                if last.after.is_some() || first.before.is_some() {
+                    out.push_str(&segment(last, first, &point));
+                }
+            }
+            out.push_str("<a:close/>");
+        }
+    }
+    let no_fill = if closed { "" } else { " fill=\"none\"" };
+    format!(
+        "<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l=\"0\" t=\"0\" r=\"r\" b=\"b\"/><a:pathLst>\
+         <a:path w=\"{space}\" h=\"{space}\"{no_fill}>{out}</a:path></a:pathLst></a:custGeom>",
+        space = PATH_SPACE
+    )
+}
+
+/// The piece of a path from one node to the next: a line, or a cubic curve when either
+/// has a handle on that side.
+///
+/// `&dyn Fn(f64, f64) -> String` is a reference to any function or closure of that
+/// shape: here the closure that writes a point.
+fn segment(from: &PathNode, to: &PathNode, point: &dyn Fn(f64, f64) -> String) -> String {
+    if from.after.is_none() && to.before.is_none() {
+        return format!("<a:lnTo>{}</a:lnTo>", point(to.point.x, to.point.y));
+    }
+    let out = from.after.unwrap_or_default();
+    let into = to.before.unwrap_or_default();
+    format!(
+        "<a:cubicBezTo>{}{}{}</a:cubicBezTo>",
+        point(from.point.x + out.x, from.point.y + out.y),
+        point(to.point.x + into.x, to.point.y + into.y),
+        point(to.point.x, to.point.y)
+    )
+}

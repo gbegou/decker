@@ -1,0 +1,349 @@
+//! Text bodies: the paragraphs of a text box, a shape or a cell, as DrawingML.
+//!
+//! A body (`p:txBody`, `a:txBody` in a cell) has its properties (`a:bodyPr`: where the
+//! text sits, whether it shrinks), a list style (empty: the look comes from the
+//! placeholder or the master), then paragraphs. A paragraph (`a:p`) has its properties
+//! (`a:pPr`: alignment, bullet and level) and runs (`a:r`), each characters with one look
+//! (`a:rPr`):
+//!
+//! ```xml
+//! <a:p>
+//!   <a:pPr lvl="1" marL="457200" indent="-228600" algn="l"><a:buChar char="•"/></a:pPr>
+//!   <a:r><a:rPr lang="en" sz="2400" i="1"/><a:t>water</a:t></a:r>
+//! </a:p>
+//! ```
+//!
+//! decker gives a size and a font to a paragraph, PowerPoint to each run: every run of a
+//! paragraph gets the paragraph's. The slide number is a field (`a:fld`), written where a
+//! text says `{{number}}`. A formula in the text is Office math (`a14:m`), which only the
+//! programs that know Office 2010's extensions read: a shape that has one is written a
+//! second time with the formulas as their source, for the others (see `elements.rs`).
+
+use decker_doc::Align;
+use decker_slides::{Paragraph, TextBody, VerticalAlign};
+use decker_text::{AcronymForm, Change, CharStyle, Inline, InlineKind, Script, Text};
+
+use super::markup::{emu, hundredths, solid, xml};
+use super::{Part, Writer};
+
+/// The words that stand for the slide number in a text.
+pub(super) const NUMBER: [&str; 2] = ["{{number}}", "{{slide}}"];
+
+/// The bullet character.
+const BULLET: &str = "•";
+
+/// The font code is written in.
+pub(super) const CODE_FONT: &str = "Consolas";
+
+/// What all the runs of a paragraph (or a cell) are given.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Look {
+    /// The size of their characters, in points.
+    pub size: Option<f64>,
+    /// Their font.
+    pub font: Option<String>,
+}
+
+impl Writer<'_> {
+    /// A text body: `tag` is `p:txBody` for a shape, `a:txBody` for a cell.
+    pub(super) fn body(&mut self, part: &mut Part, tag: &str, body: &TextBody) -> String {
+        let anchor = match body.align {
+            VerticalAlign::Top => "t",
+            VerticalAlign::Middle => "ctr",
+            VerticalAlign::Bottom => "b",
+        };
+        let fit = if body.shrink { "<a:normAutofit/>" } else { "" };
+        let mut out =
+            format!("<{tag}><a:bodyPr wrap=\"square\" rtlCol=\"0\" anchor=\"{anchor}\">{fit}</a:bodyPr><a:lstStyle/>");
+        for paragraph in &body.paragraphs {
+            out.push_str(&self.paragraph(part, paragraph));
+        }
+        // A body has at least one paragraph.
+        if body.paragraphs.is_empty() {
+            out.push_str("<a:p><a:endParaRPr lang=\"en-US\"/></a:p>");
+        }
+        out.push_str(&format!("</{tag}>"));
+        out
+    }
+
+    /// One paragraph.
+    pub(super) fn paragraph(&mut self, part: &mut Part, paragraph: &Paragraph) -> String {
+        let look = Look { size: paragraph.size, font: paragraph.font.clone() };
+        let runs = self.runs(part, &paragraph.text, &look);
+        let end = format!("<a:endParaRPr{}/>", self.size_attributes(&look));
+        format!("<a:p>{}{runs}{end}</a:p>", paragraph_properties(paragraph.align, paragraph.bullet))
+    }
+
+    /// The runs of a text, each with `look`.
+    pub(super) fn runs(&mut self, part: &mut Part, text: &Text, look: &Look) -> String {
+        let mut out = String::new();
+        for inline in text.inlines() {
+            if inline.revision.as_ref().is_some_and(|revision| revision.change == Change::Deleted) {
+                // The text as it now reads: what a tracked change took out is left out.
+                self.once("pptx.revision", "Tracked changes are not kept: the text is written as it now reads.");
+                continue;
+            }
+            out.push_str(&self.inline(part, inline, look));
+        }
+        out
+    }
+
+    /// One element of a text.
+    fn inline(&mut self, part: &mut Part, inline: &Inline, look: &Look) -> String {
+        let plain = CharStyle::default();
+        match &inline.kind {
+            InlineKind::Run(run) => self.styled(part, &run.text, &run.style, look),
+            InlineKind::Math(math) => self.inline_formula(part, &math.source, look),
+            InlineKind::LineBreak => format!("<a:br>{}</a:br>", self.properties(part, &plain, look)),
+            InlineKind::Note(note) => {
+                let place = part.place.clone();
+                self.warn(&place, "pptx.note", "PowerPoint has no notes: the note is written in brackets.");
+                let content = note.content.to_plain();
+                self.styled(part, &format!(" [{content}]"), &plain, look)
+            }
+            InlineKind::Citation(citation) => {
+                let place = part.place.clone();
+                self.warn(&place, "pptx.citation", "PowerPoint cannot print citations: their keys are written.");
+                let keys: Vec<&str> = citation.items.iter().map(|item| item.key.as_str()).collect();
+                self.styled(part, &format!("[{}]", keys.join("; ")), &plain, look)
+            }
+            InlineKind::Reference(reference) => {
+                let place = part.place.clone();
+                self.warn(&place, "pptx.reference", "A cross-reference has nothing to point at: its label is written.");
+                self.styled(part, &reference.label, &plain, look)
+            }
+            InlineKind::Acronym(acronym) => {
+                let shown = self.acronym(&part.place.clone(), &acronym.key, acronym.form);
+                self.styled(part, &shown, &plain, look)
+            }
+            // An index mark prints nothing; slides have no index.
+            InlineKind::IndexMark(_) => String::new(),
+        }
+    }
+
+    /// Characters with their style; the slide number where the text names it.
+    fn styled(&mut self, part: &mut Part, characters: &str, style: &CharStyle, look: &Look) -> String {
+        let mut out = String::new();
+        let mut rest = characters;
+        // Each turn writes the characters before the next `{{number}}`, then its field.
+        while let Some((at, word)) = NUMBER.iter().filter_map(|word| rest.find(word).map(|at| (at, *word))).min() {
+            out.push_str(&self.plain_run(part, &rest[..at], style, look));
+            out.push_str(&self.number_field(part, style, look));
+            rest = &rest[at + word.len()..];
+        }
+        out.push_str(&self.plain_run(part, rest, style, look));
+        out
+    }
+
+    /// A run of characters, without fields.
+    fn plain_run(&mut self, part: &mut Part, characters: &str, style: &CharStyle, look: &Look) -> String {
+        if characters.is_empty() {
+            return String::new();
+        }
+        let properties = self.properties(part, style, look);
+        format!("<a:r>{properties}<a:t>{}</a:t></a:r>", xml(characters))
+    }
+
+    /// The slide number, as PowerPoint's field: it shows the number of the slide it is on,
+    /// on a slide and on a layout or the master alike.
+    fn number_field(&mut self, part: &mut Part, style: &CharStyle, look: &Look) -> String {
+        self.fields += 1;
+        // What the field shows until PowerPoint works it out: the slide's number, or `‹#›`
+        // on a layout, as PowerPoint writes it.
+        let shown = part.slide.map_or_else(|| String::from("‹#›"), |rank| (rank + 1).to_string());
+        let properties = self.properties(part, style, look);
+        format!(
+            "<a:fld id=\"{{B6F5B7C2-0000-4000-8000-{:012X}}}\" type=\"slidenum\">{properties}<a:t>{shown}</a:t></a:fld>",
+            self.fields
+        )
+    }
+
+    /// The size and the language of a run, as attributes.
+    fn size_attributes(&self, look: &Look) -> String {
+        let language = &self.presentation.meta.language;
+        let mut out = if language.is_empty() { String::new() } else { format!(" lang=\"{}\"", xml(language)) };
+        if let Some(size) = look.size {
+            out.push_str(&format!(" sz=\"{}\"", hundredths(size)));
+        }
+        out
+    }
+
+    /// The properties of a run (`a:rPr`): its look, then its colour, highlight, font and
+    /// link in the order of the schema.
+    pub(super) fn properties(&mut self, part: &mut Part, style: &CharStyle, look: &Look) -> String {
+        let mut attributes = self.size_attributes(look);
+        let switches = [
+            (style.bold, " b=\"1\""),
+            (style.italic, " i=\"1\""),
+            (style.underline, " u=\"sng\""),
+            (style.strike, " strike=\"sngStrike\""),
+            (style.small_caps, " cap=\"small\""),
+        ];
+        for (on, attribute) in switches {
+            if on {
+                attributes.push_str(attribute);
+            }
+        }
+        match style.script {
+            Script::Superscript => attributes.push_str(" baseline=\"30000\""),
+            Script::Subscript => attributes.push_str(" baseline=\"-25000\""),
+            Script::Normal => {}
+        }
+        let mut children = String::new();
+        if let Some(color) = style.color {
+            children.push_str(&solid(color));
+        }
+        if let Some(color) = style.highlight {
+            children.push_str(&format!("<a:highlight>{}</a:highlight>", super::markup::rgb(color)));
+        }
+        let font = if style.code { Some(CODE_FONT) } else { look.font.as_deref() };
+        if let Some(font) = font {
+            children.push_str(&format!("<a:latin typeface=\"{}\"/>", xml(font)));
+        }
+        if let Some(link) = &style.link {
+            let id = part.relations.link(link);
+            children.push_str(&format!("<a:hlinkClick r:id=\"{id}\"/>"));
+        }
+        if style.named.is_some() {
+            self.once("pptx.style", "PowerPoint has no character styles: their names are not kept.");
+        }
+        if children.is_empty() {
+            format!("<a:rPr{attributes} dirty=\"0\"/>")
+        } else {
+            format!("<a:rPr{attributes} dirty=\"0\">{children}</a:rPr>")
+        }
+    }
+
+    /// A formula in the line: Office math, or its source when Office math cannot hold it
+    /// or the text is the stand-in for programs that do not read it.
+    fn inline_formula(&mut self, part: &mut Part, source: &str, look: &Look) -> String {
+        let code = CharStyle { code: true, ..CharStyle::default() };
+        if self.math_as_text {
+            return self.plain_run(part, source, &code, look);
+        }
+        match crate::docx::formula::omml(&self.definitions, source) {
+            Ok(omml) => {
+                self.wrote_math = true;
+                let properties = self.properties(part, &CharStyle { italic: true, ..CharStyle::default() }, look);
+                format!("<a14:m><m:oMath>{}</m:oMath></a14:m>", with_run_properties(&omml, &properties))
+            }
+            Err(why) => {
+                let place = part.place.clone();
+                let message = format!("A formula could not be written as Office math: {why}. Its source is written.");
+                self.warn(&place, "pptx.formula", &message);
+                self.plain_run(part, source, &code, look)
+            }
+        }
+    }
+
+    /// An acronym, in the form asked, from the notations.
+    fn acronym(&mut self, place: &str, key: &str, form: AcronymForm) -> String {
+        let language = self.presentation.meta.language.clone();
+        let found = self.notations.and_then(|set| {
+            let entry = set.acronyms.iter().find(|known| known.name == key)?;
+            let form = |text: &decker_science::notations::Translated| {
+                text.resolve(&language, set.default_language()).map(|rendered| rendered.typst.clone())
+            };
+            Some((form(&entry.short).unwrap_or_default(), form(&entry.long).unwrap_or_default(), entry.abbreviation))
+        });
+        let Some((short, long, abbreviation)) = found else {
+            let message = format!("The acronym {key} is not in the notations: its name was written.");
+            self.warn(place, "pptx.acronym", &message);
+            return key.to_string();
+        };
+        // The long form at its first use in the whole presentation, as in a document.
+        let first = !abbreviation && !long.is_empty() && self.expanded.insert(key.to_string());
+        match form {
+            AcronymForm::Short => short,
+            AcronymForm::Long => long,
+            AcronymForm::Auto if first => format!("{long} ({short})"),
+            AcronymForm::Auto => short,
+            AcronymForm::Plural if first => format!("{long}s ({short}s)"),
+            AcronymForm::Plural => format!("{short}s"),
+        }
+    }
+}
+
+/// The properties of a paragraph (`a:pPr`): its alignment, always written so that the
+/// placeholder's does not take over, and its bullet. A bullet of level `n` is indented
+/// half an inch a level, as PowerPoint's bodies are.
+pub(super) fn paragraph_properties(align: Align, bullet: Option<u8>) -> String {
+    let align = match align {
+        Align::Left => "l",
+        Align::Center => "ctr",
+        Align::Right => "r",
+    };
+    match bullet {
+        Some(level) => {
+            let margin = emu(27.0 + 36.0 * f64::from(level));
+            format!(
+                "<a:pPr lvl=\"{level}\" marL=\"{margin}\" indent=\"{}\" algn=\"{align}\"><a:buFont typeface=\"Arial\"/>\
+                 <a:buChar char=\"{BULLET}\"/></a:pPr>",
+                -emu(27.0)
+            )
+        }
+        None => format!("<a:pPr marL=\"0\" indent=\"0\" algn=\"{align}\"><a:buNone/></a:pPr>"),
+    }
+}
+
+/// OMML with DrawingML's run properties put in each of its runs (`m:r`), after the math
+/// properties of the run when it has some: that is where PowerPoint reads the size, the
+/// colour and the font of a formula.
+pub(super) fn with_run_properties(omml: &str, properties: &str) -> String {
+    let mut out = String::with_capacity(omml.len() * 2);
+    let mut rest = omml;
+    while let Some(at) = rest.find("<m:r>") {
+        let (before, after) = rest.split_at(at + "<m:r>".len());
+        out.push_str(before);
+        rest = after;
+        // `m:rPr` comes first in a run; the drawing's properties go after it.
+        if rest.starts_with("<m:rPr>") {
+            if let Some(end) = rest.find("</m:rPr>") {
+                let (math, after) = rest.split_at(end + "</m:rPr>".len());
+                out.push_str(math);
+                rest = after;
+            }
+        }
+        out.push_str(properties);
+    }
+    out.push_str(rest);
+    out
+}
+
+/// A text cut at its line breaks: one text a line, as the paragraphs of speaker notes.
+pub(super) fn lines(text: &Text) -> Vec<Text> {
+    let mut lines = vec![Vec::new()];
+    for inline in text.inlines() {
+        if matches!(inline.kind, InlineKind::LineBreak) {
+            lines.push(Vec::new());
+        } else if let Some(line) = lines.last_mut() {
+            line.push(inline.clone());
+        }
+    }
+    lines.into_iter().map(Text::from_inlines).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn run_properties_go_after_the_math_properties_of_each_run() {
+        let omml = "<m:r><m:t>x</m:t></m:r><m:r><m:rPr><m:sty m:val=\"p\"/></m:rPr><m:t>2</m:t></m:r>";
+        assert_eq!(
+            with_run_properties(omml, "<a:rPr/>"),
+            "<m:r><a:rPr/><m:t>x</m:t></m:r><m:r><m:rPr><m:sty m:val=\"p\"/></m:rPr><a:rPr/><m:t>2</m:t></m:r>"
+        );
+    }
+
+    #[test]
+    fn a_text_is_cut_at_its_line_breaks() {
+        let text = Text::from_inlines(vec![
+            Inline::run("one", CharStyle::default()),
+            Inline::new(InlineKind::LineBreak),
+            Inline::run("two", CharStyle::default()),
+        ]);
+        let cut: Vec<String> = lines(&text).iter().map(Text::to_plain).collect();
+        assert_eq!(cut, ["one", "two"]);
+    }
+}

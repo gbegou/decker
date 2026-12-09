@@ -1,0 +1,114 @@
+//! Tables, as PowerPoint's own (`a:tbl` in a `p:graphicFrame`).
+//!
+//! A table has a grid of columns with their widths (`a:tblGrid`), then rows (`a:tr`) of
+//! cells (`a:tc`). A merged cell spans columns (`gridSpan`) and rows (`rowSpan`); the
+//! cells it covers stay in the grid, marked `hMerge` or `vMerge`, as decker keeps them.
+//! A cell's properties (`a:tcPr`) hold its borders and its colour.
+//!
+//! No table style is named, so that PowerPoint adds no colours of its own: the header row
+//! is only marked (`firstRow`), and the rules are the borders of the cells.
+
+use decker_doc::Align;
+use decker_slides::TableBox;
+
+use super::elements::Placed;
+use super::markup::{emu, frame, hundredths, solid, Turn};
+use super::text::{paragraph_properties, Look};
+use super::{Part, Writer};
+
+impl Writer<'_> {
+    /// A table, in a frame of its own.
+    pub(super) fn table(&mut self, part: &mut Part, placed: &Placed<'_>, table: &TableBox) -> String {
+        if placed.element.attrs.rotation != 0.0 {
+            let place = part.place.clone();
+            self.warn(&place, "pptx.table", "PowerPoint cannot turn a table: it is written upright.");
+        }
+        if !table.table.caption.is_empty() {
+            let place = part.place.clone();
+            self.warn(&place, "pptx.caption", "PowerPoint tables have no caption: the caption is left out.");
+        }
+        let grid: String = widths(table, placed.rect.width)
+            .iter()
+            .map(|width| format!("<a:gridCol w=\"{}\"/>", emu(*width)))
+            .collect();
+        let rows = table.table.rows.len().max(1);
+        let height = emu(placed.rect.height / rows as f64);
+        let mut body = String::new();
+        for row in 0..table.table.rows.len() {
+            body.push_str(&format!("<a:tr h=\"{height}\">"));
+            for column in 0..table.table.columns.len() {
+                body.push_str(&self.cell(part, table, row, column));
+            }
+            body.push_str("</a:tr>");
+        }
+        let header = if table.table.header_rows > 0 { " firstRow=\"1\"" } else { "" };
+        // The frame of a table is never turned.
+        let frame = frame("p:xfrm", placed.rect, Turn::default());
+        format!(
+            "<p:graphicFrame><p:nvGraphicFramePr>{}<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"/>\
+             </p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>{frame}<a:graphic>\
+             <a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\"><a:tbl>\
+             <a:tblPr{header}/><a:tblGrid>{grid}</a:tblGrid>{body}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>",
+            placed.identity(""),
+        )
+    }
+
+    /// One cell: its text, aligned as its column, then its borders and colour.
+    fn cell(&mut self, part: &mut Part, table: &TableBox, row: usize, column: usize) -> String {
+        let grid = &table.table;
+        let mut attributes = String::new();
+        match grid.merge_at(row, column) {
+            Some(merge) if (merge.row, merge.column) == (row, column) => {
+                if merge.columns > 1 {
+                    attributes.push_str(&format!(" gridSpan=\"{}\"", merge.columns));
+                }
+                if merge.rows > 1 {
+                    attributes.push_str(&format!(" rowSpan=\"{}\"", merge.rows));
+                }
+            }
+            Some(merge) => {
+                if column > merge.column {
+                    attributes.push_str(" hMerge=\"1\"");
+                }
+                if row > merge.row {
+                    attributes.push_str(" vMerge=\"1\"");
+                }
+            }
+            None => {}
+        }
+        let align = grid.columns.get(column).map(|own| own.align).unwrap_or(Align::Left);
+        let look = Look { size: table.size, font: None };
+        let text = grid.cell(row, column).cloned().unwrap_or_default();
+        let runs = self.runs(part, &text, &look);
+        let size = table.size.map(|size| format!(" sz=\"{}\"", hundredths(size))).unwrap_or_default();
+        let end = format!("<a:endParaRPr{size}/>");
+        let mut properties = String::new();
+        if let Some(stroke) = table.stroke {
+            for side in ["lnL", "lnR", "lnT", "lnB"] {
+                properties.push_str(&format!(
+                    "<a:{side} w=\"{}\">{}</a:{side}>",
+                    emu(stroke.width),
+                    solid(stroke.color)
+                ));
+            }
+        }
+        if let Some(color) = table.fill(row, column) {
+            properties.push_str(&solid(color));
+        }
+        format!(
+            "<a:tc{attributes}><a:txBody><a:bodyPr/><a:lstStyle/><a:p>{}{runs}{end}</a:p></a:txBody>\
+             <a:tcPr>{properties}</a:tcPr></a:tc>",
+            paragraph_properties(align, None)
+        )
+    }
+}
+
+/// The widths of the columns, in points, for a table `total` points wide: those that
+/// have a width take it (a share of the table), the others share what is left.
+fn widths(table: &TableBox, total: f64) -> Vec<f64> {
+    let columns = &table.table.columns;
+    let given: f64 = columns.iter().filter_map(|column| column.width).sum();
+    let free = columns.iter().filter(|column| column.width.is_none()).count();
+    let each = if free == 0 { 0.0 } else { ((1.0 - given).max(0.0) / free as f64).max(0.05) };
+    columns.iter().map(|column| column.width.unwrap_or(each) * total).collect()
+}

@@ -82,14 +82,14 @@
 mod blocks;
 mod comments;
 mod floats;
-mod formula;
+pub(crate) mod formula;
 mod inline;
 pub(crate) mod kept;
 mod listings;
-mod markup;
+pub(crate) mod markup;
 mod numbering;
 pub(crate) mod numbers;
-mod package;
+pub(crate) mod package;
 pub(crate) mod pictures;
 mod references;
 mod sections;
@@ -271,7 +271,7 @@ impl<'a> Writer<'a> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 #[cfg(test)]
 mod tests_blocks;
 #[cfg(test)]
