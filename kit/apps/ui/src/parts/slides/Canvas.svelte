@@ -29,6 +29,7 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
   import { onMac } from "../../commands/shortcut";
+  import type { Container } from "../../wire/Container";
   import type { ElementFrame } from "../../wire/ElementFrame";
   import type { ElementId } from "../../wire/ElementId";
   import type { Point } from "../../wire/Point";
@@ -54,7 +55,7 @@
   import { canvasAction } from "../../slides/keys";
   import { SlideImages } from "../../slides/pages";
   import { isPicture, placePicture } from "../../slides/pictures";
-  import { afterBand, afterClick, chosenElements, editedElement, nextElement, onSlide } from "../../slides/selection";
+  import { afterBand, afterClick, chosenElements, editedElement, nextElement, nothingIn } from "../../slides/selection";
   import { snapMove, snapResize, targetsOf, type Guides } from "../../slides/snap";
   import type { SlideSource } from "../../slides/source";
   import { enteredBy, leavesText, nextPress, startOfTyping, typable as typableElement, typingInputOf, type Press } from "../../slides/typing";
@@ -88,6 +89,13 @@
   let sheet: HTMLDivElement | undefined = $state();
 
   const size = $derived(source.size);
+  /** Where the elements shown are: the slide, or the layout or the theme being edited. */
+  const place = $derived.by((): Container | null => {
+    if (source.design) return source.design;
+    return source.slide === null ? null : { type: "Slide", value: source.slide };
+  });
+  /** The key the picture of the page is kept under. */
+  const pageKey = $derived(place === null ? "" : place.type === "Slide" ? place.value : `${place.type}:${place.value}`);
   /** How many pixels a point takes: the slide fits the area at zoom 1. */
   const scale = $derived(
     Math.max(0.05, Math.min((areaWidth - 2 * MARGIN) / size.width, (areaHeight - 2 * MARGIN) / size.height)) * zoom,
@@ -248,7 +256,7 @@
   }
 
   function pressed(event: PointerEvent): void {
-    const slide = source.slide;
+    const slide = place;
     if (event.button !== 0 || slide === null) return;
     event.preventDefault();
     lastPress = nextPress(lastPress, event.timeStamp, event.clientX, event.clientY);
@@ -347,7 +355,7 @@
   /** A rubber band let go: what it touched is selected (with Shift, added). */
   function bandReleased(drawn: Rect | null, add: boolean): void {
     band = null;
-    const slide = source.slide;
+    const slide = place;
     if (drawn === null || slide === null) return;
     const touched = touchedBy(source.frames, drawn).map((frame) => frame.element);
     source.select(afterBand(source.selection, slide, touched, add));
@@ -374,7 +382,7 @@
   }
 
   function keyDown(event: KeyboardEvent): void {
-    const slide = source.slide;
+    const slide = place;
     if (slide === null || editing !== null) return;
     const action = canvasAction(event);
     if (!action) return;
@@ -388,7 +396,7 @@
         if (chosen.length > 0) source.run({ type: "Delete" });
         break;
       case "deselect":
-        source.select(onSlide(slide));
+        source.select(nothingIn(slide));
         break;
       case "next": {
         const next = nextElement(top, chosen[0] ?? null, action.back);
@@ -406,7 +414,7 @@
 
   /** The person left the text of a box: the box itself is selected again. */
   function leaveText(): void {
-    const slide = source.slide;
+    const slide = place;
     if (editing !== null && slide !== null) source.select(afterClick(null, slide, editing, false));
     area?.focus({ preventScroll: true });
   }
@@ -451,13 +459,14 @@
   ondragover={draggedOver}
   ondrop={dropped}
 >
-  {#if source.slide !== null}
+  {#if place !== null}
     <!-- The pointer is the way to work on the sheet; the keyboard goes through the area. -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
       class="sheet"
       bind:this={sheet}
       data-slide={source.slide}
+      data-design={source.design?.value}
       style:width="{size.width * scale}px"
       style:height="{size.height * scale}px"
       style:cursor={cursor}
@@ -468,7 +477,7 @@
       onpointercancel={released}
     >
       {#if source.page}
-        <img src={images.of(source.slide, source.page)} alt="" draggable="false" decoding="sync" />
+        <img src={images.of(pageKey, source.page)} alt="" draggable="false" decoding="sync" />
       {/if}
       <Overlay
         {size}

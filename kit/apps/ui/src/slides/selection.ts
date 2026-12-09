@@ -25,21 +25,41 @@ export function editedElement(selection: SlideSelection | null | undefined): Ele
 
 /** A slide shown with nothing on it chosen. */
 export function onSlide(slide: SlideId): SlideSelection {
-  return { type: "Elements", value: { container: { type: "Slide", value: slide }, elements: [] } };
+  return nothingIn({ type: "Slide", value: slide });
+}
+
+/** A slide, a layout or a theme shown on the canvas with nothing on it chosen. */
+export function nothingIn(container: Container): SlideSelection {
+  return { type: "Elements", value: { container, elements: [] } };
 }
 
 /**
- * What is selected after a click on the canvas of a slide: the element clicked alone,
- * or, with Shift (`add`), added to those chosen or taken out of them. A click beside
- * every element chooses nothing (unless Shift is held: then nothing changes).
+ * The layout or the theme being edited on the canvas: the one the selection is in;
+ * `null` when the selection is on a slide, or on nothing.
+ */
+export function designOf(selection: SlideSelection | null | undefined): Container | null {
+  if (selection?.type !== "Elements") return null;
+  const container = selection.value.container;
+  return container.type === "Layout" || container.type === "Theme" ? container : null;
+}
+
+/** Whether two containers are the same slide, group, layout or theme. */
+export function sameContainer(one: Container | null, other: Container | null): boolean {
+  return one !== null && other !== null && one.type === other.type && one.value === other.value;
+}
+
+/**
+ * What is selected after a click on the canvas of a slide (or of a layout or a theme
+ * edited: its `container`): the element clicked alone, or, with Shift (`add`), added to
+ * those chosen or taken out of them. A click beside every element chooses nothing
+ * (unless Shift is held: then nothing changes).
  */
 export function afterClick(
   selection: SlideSelection | null | undefined,
-  slide: SlideId,
+  container: Container,
   element: ElementId | null,
   add: boolean,
 ): SlideSelection {
-  const container: Container = { type: "Slide", value: slide };
   const before = selection?.type === "Elements" ? selection.value.elements : [];
   if (element === null) return { type: "Elements", value: { container, elements: add ? before : [] } };
   if (!add) return { type: "Elements", value: { container, elements: [element] } };
@@ -51,8 +71,12 @@ export function afterClick(
  * What is selected after a rubber band on the canvas of a slide: the elements it
  * touched, or, with Shift (`add`), those added to the ones chosen before.
  */
-export function afterBand(selection: SlideSelection | null | undefined, slide: SlideId, touched: readonly ElementId[], add: boolean): SlideSelection {
-  const container: Container = { type: "Slide", value: slide };
+export function afterBand(
+  selection: SlideSelection | null | undefined,
+  container: Container,
+  touched: readonly ElementId[],
+  add: boolean,
+): SlideSelection {
   const before = add && selection?.type === "Elements" ? selection.value.elements : [];
   const elements = [...before, ...touched.filter((id) => !before.includes(id))];
   return { type: "Elements", value: { container, elements } };

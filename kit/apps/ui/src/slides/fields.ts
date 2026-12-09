@@ -148,6 +148,23 @@ export const PARAGRAPHS: Group[] = [
   },
 ];
 
+/**
+ * A theme or a layout: the fonts and colours of its text and its background, fields of
+ * `Theme` and `Layout` alike. In a layout, what is left empty comes from its theme.
+ */
+export const DESIGN: Group[] = [
+  {
+    title: "inspect.design",
+    fields: [
+      { kind: "text", path: "style.font", words: "inspect.font", hint: "inspect.designFont", nullable: true },
+      { kind: "decimal", path: "style.size", words: "inspect.textSize", min: 1, max: 400, nullable: true },
+      { kind: "color", path: "style.color", words: "inspect.textColor" },
+      { kind: "color", path: "style.accent", words: "inspect.accent" },
+      { kind: "color", path: "background", words: "inspect.background" },
+    ],
+  },
+];
+
 /** A slide: fields of `SlideAttrs` (its layout has a list of its own). */
 export const SLIDE: Group[] = [
   {

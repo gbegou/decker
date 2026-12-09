@@ -279,6 +279,37 @@ fn a_file_changed_outside_is_read_again_when_nothing_is_unsaved() {
 }
 
 #[test]
+fn a_layout_is_edited_on_its_own_page_with_the_frames_of_its_elements() {
+    let place = folder();
+    let mut open = open(place.path());
+    open.refresh(&Engine::new());
+    let layout = Container::Layout("Title and content".into());
+    let shown = open.select(&Selection::elements(layout.clone(), Vec::new()));
+    assert_eq!((shown.slide, shown.frames.len()), (None, 0));
+    assert_eq!(open.shown_design(), Some(layout.clone()));
+
+    // A logo put on the layout: it has a frame, and the layout's page is sent.
+    let rect = Rect::new(800.0, 20.0, 100.0, 50.0);
+    open.run(Command::InsertElement { what: NewElement::Shape(decker_slides::ShapeKind::Rectangle), rect: Some(rect) })
+        .expect("put on the layout");
+    let delta = open.refresh(&Engine::new());
+    assert_eq!(delta.shown.frames.len(), 1);
+    assert_eq!(delta.shown.frames[0].rect, rect);
+    let page = delta.design.expect("the page of the layout");
+    assert!(page.svg.starts_with("<svg"));
+    assert_eq!(open.presentation().layout("Title and content").expect("the layout").elements.len(), 1);
+
+    // A nudge moves it there; the slides' own pages stay as they are.
+    open.run(Command::Nudge(decker_slides::Point { x: -10.0, y: 0.0 })).expect("nudged");
+    let delta = open.refresh(&Engine::new());
+    assert_eq!(delta.shown.frames[0].rect.x, 790.0);
+
+    // Back on a slide, no page of a design is sent.
+    open.select(&Selection::on(Container::Slide(slide(&open, 0))));
+    assert!(open.refresh(&Engine::new()).design.is_none());
+}
+
+#[test]
 fn a_new_presentation_never_replaces_one() {
     let place = folder();
     let again = create_presentation(place.path(), "Other", "Plain");

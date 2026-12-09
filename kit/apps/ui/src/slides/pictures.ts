@@ -91,7 +91,7 @@ async function sizeOf(blob: Blob): Promise<Size | null> {
  * that cannot take pictures as bytes places none.
  */
 export async function placePicture(source: SlideSource, blob: Blob, name: string, at: Point | null): Promise<boolean> {
-  if (!source.addPictureData || source.slide === null) return false;
+  if (!source.addPictureData || (source.slide === null && !source.design)) return false;
   const [bytes, size] = await Promise.all([blob.arrayBuffer(), sizeOf(blob)]);
   const path = await source.addPictureData(pictureName(name, blob.type), base64Of(new Uint8Array(bytes)));
   const rect = pictureRect(size, at, source.size);

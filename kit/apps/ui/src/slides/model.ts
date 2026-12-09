@@ -1,7 +1,10 @@
 // Finding things in the presentation the session sent whole (`SlidesModel`): an
 // element by its id, the slide it is on.
 
+import type { Container } from "../wire/Container";
 import type { Element } from "../wire/Element";
+import type { SlideLayout } from "../wire/SlideLayout";
+import type { Theme } from "../wire/Theme";
 import type { ElementId } from "../wire/ElementId";
 import type { Presentation } from "../wire/Presentation";
 import type { Slide } from "../wire/Slide";
@@ -19,12 +22,20 @@ export function findIn(elements: readonly Element[], id: ElementId): Element | n
   return null;
 }
 
-/** An element of a slide of a presentation; `null` when no slide has it. */
+/** An element of a slide, a layout or a theme of a presentation; `null` when none has it. */
 export function findElement(presentation: Presentation | null, id: ElementId): Element | null {
-  for (const slide of presentation?.slides ?? []) {
-    const found = findIn(slide.elements, id);
+  const all = [...(presentation?.slides ?? []), ...(presentation?.layouts ?? []), ...(presentation?.themes ?? [])];
+  for (const holder of all) {
+    const found = findIn(holder.elements, id);
     if (found) return found;
   }
+  return null;
+}
+
+/** The layout or the theme a container names; `null` for a slide, a group, or one not there. */
+export function findDesign(presentation: Presentation | null, container: Container | null): SlideLayout | Theme | null {
+  if (container?.type === "Layout") return presentation?.layouts.find((layout) => layout.name === container.value) ?? null;
+  if (container?.type === "Theme") return presentation?.themes.find((theme) => theme.name === container.value) ?? null;
   return null;
 }
 
@@ -37,4 +48,18 @@ export function findSlide(presentation: Presentation | null, id: SlideId | null)
 export function layoutNames(presentation: Presentation | null): string[] {
   if (!presentation) return [];
   return [...presentation.layouts.map((layout) => layout.name), ...presentation.themes.map((theme) => theme.name)];
+}
+
+/**
+ * The layout or the theme to edit first: the one a slide uses (its layout names a
+ * layout, or a theme used as one), else the first layout, else the first theme.
+ */
+export function designToEdit(model: Presentation | null, used: string | null): Container | null {
+  if (!model) return null;
+  if (used !== null && model.layouts.some((layout) => layout.name === used)) return { type: "Layout", value: used };
+  if (used !== null && model.themes.some((theme) => theme.name === used)) return { type: "Theme", value: used };
+  const layout = model.layouts[0];
+  if (layout) return { type: "Layout", value: layout.name };
+  const theme = model.themes[0];
+  return theme ? { type: "Theme", value: theme.name } : null;
 }

@@ -11,7 +11,7 @@
 //! Inside a group, an element's rectangle is a fraction of the group's: its frame is
 //! carried out of the group, and turned with it.
 
-use decker_slides::{Element, ElementId, Point, Presentation, Rect, SlideId};
+use decker_slides::{Container, Element, ElementId, Point, Presentation, Rect, SlideId};
 
 use super::elements::look_of;
 
@@ -75,12 +75,27 @@ fn turned(offset: Point, degrees: f64) -> Point {
 /// assert_eq!(hit(&found, Point { x: 50.0, y: 120.0 }), None);
 /// ```
 pub fn frames(presentation: &Presentation, slide: SlideId, click: Option<u32>) -> Vec<Frame> {
-    let mut found = Vec::new();
-    if let Some(slide) = presentation.slide(slide) {
-        let page = Frame { element: ElementId(0), group: None, rect: Rect::default(), rotation: 0.0 };
-        for element in &slide.elements {
-            add(element, None, &page, click, &mut found);
+    presentation.slide(slide).map_or_else(Vec::new, |slide| frames_of(&slide.elements, click))
+}
+
+/// The frames of the elements of a layout or a theme, as they stand on the slides that
+/// use it: what the canvas shows while the layout or the theme is edited. Empty for a
+/// slide, a group, or a layout or a theme that does not exist.
+pub fn design_frames(presentation: &Presentation, container: &Container) -> Vec<Frame> {
+    match container {
+        Container::Layout(_) | Container::Theme(_) => {
+            presentation.elements(container).map_or_else(Vec::new, |elements| frames_of(elements, None))
         }
+        Container::Slide(_) | Container::Group(_) => Vec::new(),
+    }
+}
+
+/// The frames of some elements placed on the page, and of those inside them.
+fn frames_of(elements: &[Element], click: Option<u32>) -> Vec<Frame> {
+    let mut found = Vec::new();
+    let page = Frame { element: ElementId(0), group: None, rect: Rect::default(), rotation: 0.0 };
+    for element in elements {
+        add(element, None, &page, click, &mut found);
     }
     found
 }

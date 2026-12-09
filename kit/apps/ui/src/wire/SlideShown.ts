@@ -25,7 +25,8 @@ slide: SlideId | null,
 /**
  * The frames of the elements of that slide, back to front (see
  * [`decker_typeset::slides::frames`]): every element, those in groups after their
- * group.
+ * group. While a layout or a theme is edited, the frames of its elements (see
+ * [`decker_typeset::slides::design_frames`]).
  */
 frames: Array<ElementFrame>, 
 /**

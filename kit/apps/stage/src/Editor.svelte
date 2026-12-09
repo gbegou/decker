@@ -15,6 +15,7 @@
   import StatusBar from "$ui/parts/StatusBar.svelte";
   import Toolbar from "$ui/parts/Toolbar.svelte";
   import Canvas from "$ui/parts/slides/Canvas.svelte";
+  import DesignSorter from "$ui/parts/slides/DesignSorter.svelte";
   import Notes from "$ui/parts/slides/Notes.svelte";
   import Present from "$ui/parts/slides/Present.svelte";
   import SlideInspector from "$ui/parts/slides/SlideInspector.svelte";
@@ -86,7 +87,7 @@
       ],
     },
     { title: "menu.format", items: ["bold", "italic", "underline", "strike", "|", "clearStyle"] },
-    { title: "menu.slide", items: ["newSlide", "duplicateSlide", "deleteSlide", "hideSlide"] },
+    { title: "menu.slide", items: ["newSlide", "duplicateSlide", "deleteSlide", "hideSlide", "|", "editLayouts"] },
     {
       title: "menu.arrange",
       items: [
@@ -230,7 +231,14 @@
 
   <div class="middle">
     {#if view.sorter}
-      <aside class="left"><Sorter {presentation} onadd={() => commands.get("newSlide").run()} /></aside>
+      <aside class="left">
+        <!-- While layouts and themes are edited, the strip lists them instead of the slides. -->
+        {#if presentation.design}
+          <DesignSorter {presentation} />
+        {:else}
+          <Sorter {presentation} onadd={() => commands.get("newSlide").run()} />
+        {/if}
+      </aside>
     {/if}
     {#if view.source}
       <section class="source"><Source document={presentation} markdown={false} title="slideSource.title" /></section>

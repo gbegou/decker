@@ -53,7 +53,7 @@ use decker_text::Color;
 use crate::source::{Arg, Call, Content, Piece, Placed, Value};
 use crate::write::{language, TextWriter};
 
-pub use frames::{frames, hit, Frame};
+pub use frames::{design_frames, frames, hit, Frame};
 pub use geometry::{geometry, ElementGeometry, SlideGeometry};
 pub use typeset::{typeset, Typeset};
 pub use variables::Variables;

@@ -60,7 +60,8 @@ pub struct SlideShown {
     pub slide: Option<SlideId>,
     /// The frames of the elements of that slide, back to front (see
     /// [`decker_typeset::slides::frames`]): every element, those in groups after their
-    /// group.
+    /// group. While a layout or a theme is edited, the frames of its elements (see
+    /// [`decker_typeset::slides::design_frames`]).
     pub frames: Vec<ElementFrame>,
     /// What to draw of a caret or of selected text, when the selection is in a text of
     /// an element of that slide; `None` otherwise.
@@ -102,6 +103,10 @@ pub struct SlideDelta {
     pub pages: Vec<SlidePage>,
     /// What is selected after the change, and the frames of the shown slide.
     pub shown: SlideShown,
+    /// While a layout or a theme is edited (the selection is in it): its page, as a
+    /// slide that uses it and has nothing of its own shows it. Sent with every delta
+    /// then; `None` otherwise.
+    pub design: Option<PageView>,
     /// Everything there is to say about the presentation, the most serious first. The
     /// whole list each time: it replaces the one before.
     pub diagnostics: Vec<Diagnostic>,

@@ -490,6 +490,11 @@ Done:
   Enter enters a group as a double click does; the caption of a picture is typed on
   the canvas. A style set at a bare caret (bold, then type) is taken by the letters
   typed next. Browser tests in `apps/stage/e2e/canvas.test.mjs`.
+- Layouts and themes on the canvas: Slide › "Edit layouts and themes" shows a strip of
+  the themes and layouts; the one chosen is drawn on the canvas (its own page,
+  `SlideDelta::design`) with the frames of its elements, which are selected, moved,
+  resized, inserted and deleted as a slide's; its font, size, colours and background
+  are in the inspector. Browser test in `apps/stage/e2e/design.test.mjs`.
 
 Left, in this order:
 
@@ -511,8 +516,12 @@ Left, in this order:
   the letter goes before Typst sets it would be wrong at line ends, in formulas, with
   kerning); a selection stays in one text, so it
   cannot cross the cells of a table; an empty caption of a picture has no caret drawn
-  until a letter is typed (it is not on the page); the elements of a layout or a theme
-  cannot be typed on the canvas.
-- Smaller: a layout or a theme edited on the canvas has no frames; a slide moved to
+  until a letter is typed (it is not on the page); the texts of the elements of a
+  layout or a theme are not typed on the canvas (their letters are not read from the
+  layout's page), only in the source.
+- Smaller: the strip of layouts and themes lists names, not pictures, and has no
+  buttons to add, rename or delete one (the commands exist: `AddLayout`,
+  `RenameLayout`…); the placeholders of a layout are not drawn on its page, nor
+  moved there (their places are in the source); a slide moved to
   or from the first rank is sent again; a picture dropped or pasted travels whole in
   one message (base64), so one of more than about 48 MB is refused by `decker serve`.

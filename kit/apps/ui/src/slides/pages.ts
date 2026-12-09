@@ -27,11 +27,11 @@ export function mergeSlidePages(pages: ReadonlyMap<SlideId, PageView>, delta: Sl
  * `clear`.
  */
 export class SlideImages {
-  /** For each slide, the SVG the address was made from, and the address. */
-  private made = new Map<SlideId, { svg: string; address: string }>();
+  /** For each slide (or layout, by a name), the SVG the address was made from, and the address. */
+  private made = new Map<SlideId | string, { svg: string; address: string }>();
 
-  /** The address of the picture of a slide's page. */
-  of(slide: SlideId, page: PageView): string {
+  /** The address of the picture of a slide's page (or of a layout's, by a name). */
+  of(slide: SlideId | string, page: PageView): string {
     const known = this.made.get(slide);
     if (known?.svg === page.svg) return known.address;
     if (known) URL.revokeObjectURL(known.address);

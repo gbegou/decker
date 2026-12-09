@@ -5,9 +5,11 @@
 // (kit/apps/ui/src/words/en.ts) under the same id.
 
 import { Registry } from "$ui/commands/registry";
-import { findSlide } from "$ui/slides/model";
+import { designToEdit, findSlide } from "$ui/slides/model";
 import type { OpenPresentation } from "$ui/slides/open.svelte";
-import { chosenElements, chosenSlides } from "$ui/slides/selection";
+import { chosenElements, chosenSlides, nothingIn } from "$ui/slides/selection";
+import type { Container } from "$ui/wire/Container";
+import type { SlideId } from "$ui/wire/SlideId";
 import type { Alignment } from "$ui/wire/Alignment";
 import type { CharStyle } from "$ui/wire/CharStyle";
 import type { NewElement } from "$ui/wire/NewElement";
@@ -61,6 +63,21 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
   const registry = new Registry();
   /** Whether a slide is shown. */
   const shown = (): boolean => presentation.slide !== null;
+  /** Whether the canvas shows something to put elements on: a slide, a layout or a theme. */
+  const onCanvas = (): boolean => shown() || presentation.design !== null;
+  /** The slide shown before layouts were edited, to come back to. */
+  let slideBefore: SlideId | null = null;
+  /** Goes into editing the layouts (the one of the slide shown first), or back to the slides. */
+  const editLayouts = (): void => {
+    if (presentation.design !== null) {
+      const back = slideBefore !== null && presentation.slides.includes(slideBefore) ? slideBefore : presentation.slides[0];
+      if (back !== undefined) presentation.show(back);
+      return;
+    }
+    slideBefore = presentation.slide;
+    const design = designToEdit(presentation.model, findSlide(presentation.model, presentation.slide)?.attrs.layout ?? null);
+    if (design) presentation.select(nothingIn(design));
+  };
   /** Whether elements (or slides) are chosen. */
   const elements = (): boolean => chosenElements(presentation.selection).length > 0;
   const anything = (): boolean => elements() || chosenSlides(presentation.selection).length > 0;
@@ -118,20 +135,21 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "redo", shortcut: "Mod+Shift+Z", run: () => presentation.redo(), enabled: () => presentation.redoName !== null },
     { id: "cut", shortcut: "Mod+X", run: () => void presentation.cut(), enabled: anything },
     { id: "copy", shortcut: "Mod+C", run: () => void presentation.copy(), enabled: anything },
-    { id: "paste", shortcut: "Mod+V", run: () => void presentation.paste(), enabled: shown },
+    { id: "paste", shortcut: "Mod+V", run: () => void presentation.paste(), enabled: onCanvas },
     { id: "duplicate", shortcut: "Mod+D", run: () => presentation.run({ type: "Duplicate" }), enabled: anything },
     { id: "deleteSelection", run: () => presentation.run({ type: "Delete" }), enabled: anything },
     {
       id: "selectAllElements",
       shortcut: "Mod+A",
-      enabled: shown,
+      enabled: onCanvas,
       run: () => {
         // While a text is typed, its whole text.
         if (inText()) return presentation.input({ type: "SelectAll" });
         const slide = presentation.slide;
-        if (slide === null) return;
+        const container: Container | null = presentation.design ?? (slide === null ? null : { type: "Slide", value: slide });
+        if (container === null) return;
         const elements = presentation.frames.filter((frame) => frame.group === null).map((frame) => frame.element);
-        presentation.select({ type: "Elements", value: { container: { type: "Slide", value: slide }, elements } });
+        presentation.select({ type: "Elements", value: { container, elements } });
       },
     },
     {
@@ -158,14 +176,14 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
         presentation.run({ type: "ChangeSlides", value: { type: "Hidden", value: !hidden } });
       },
     },
-    { id: "insertTextBox", shortcut: "Mod+Shift+T", enabled: shown, run: insert({ type: "Text" }) },
-    { id: "insertRectangle", enabled: shown, run: insert({ type: "Shape", value: "Rectangle" }) },
-    { id: "insertEllipse", enabled: shown, run: insert({ type: "Shape", value: "Ellipse" }) },
-    { id: "insertLine", enabled: shown, run: insert({ type: "Shape", value: "Line" }) },
-    { id: "insertArrow", enabled: shown, run: insert({ type: "Shape", value: "Arrow" }) },
-    { id: "insertPicture", enabled: shown, run: window.insertPicture },
-    { id: "insertSlideTable", enabled: shown, run: insert({ type: "Table", value: { rows: 3, columns: 3 } }) },
-    { id: "insertFormulaBox", enabled: shown, run: insert({ type: "Formula", value: { source: "E = m c^2" } }) },
+    { id: "insertTextBox", shortcut: "Mod+Shift+T", enabled: onCanvas, run: insert({ type: "Text" }) },
+    { id: "insertRectangle", enabled: onCanvas, run: insert({ type: "Shape", value: "Rectangle" }) },
+    { id: "insertEllipse", enabled: onCanvas, run: insert({ type: "Shape", value: "Ellipse" }) },
+    { id: "insertLine", enabled: onCanvas, run: insert({ type: "Shape", value: "Line" }) },
+    { id: "insertArrow", enabled: onCanvas, run: insert({ type: "Shape", value: "Arrow" }) },
+    { id: "insertPicture", enabled: onCanvas, run: window.insertPicture },
+    { id: "insertSlideTable", enabled: onCanvas, run: insert({ type: "Table", value: { rows: 3, columns: 3 } }) },
+    { id: "insertFormulaBox", enabled: onCanvas, run: insert({ type: "Formula", value: { source: "E = m c^2" } }) },
     { id: "bringToFront", enabled: elements, run: () => presentation.run({ type: "Reorder", value: "Front" }) },
     { id: "sendToBack", enabled: elements, run: () => presentation.run({ type: "Reorder", value: "Back" }) },
     { id: "groupElements", shortcut: "Mod+G", enabled: elements, run: () => presentation.run({ type: "Group" }) },
@@ -179,6 +197,7 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "zoomIn", shortcut: "Mod+=", run: () => (window.zoom = zoomStep(window.zoom, 1)), everywhere: true },
     { id: "zoomOut", shortcut: "Mod+-", run: () => (window.zoom = zoomStep(window.zoom, -1)), everywhere: true },
     { id: "zoomReset", shortcut: "Mod+0", run: () => (window.zoom = 1), everywhere: true },
+    { id: "editLayouts", run: editLayouts, active: () => presentation.design !== null, enabled: () => presentation.model !== null },
     { id: "toggleSorter", run: () => (window.sorter = !window.sorter), active: () => window.sorter },
     { id: "toggleNotes", run: () => (window.notes = !window.notes), active: () => window.notes },
     { id: "toggleInspector", run: () => (window.inspector = !window.inspector), active: () => window.inspector },

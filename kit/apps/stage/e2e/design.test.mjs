@@ -1,0 +1,63 @@
+// decker Stage from end to end: layouts and themes edited on the canvas, as slides are.
+//
+// The sample presentation has a theme, "Ocean" (with a footer and a bar along the top)
+// and two layouts; its first slide uses "Title slide".
+
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { after, before, test } from "node:test";
+import { start, until } from "./harness.mjs";
+
+let rig;
+before(async () => {
+  rig = await start();
+});
+after(() => rig.stop());
+
+/** The top-level elements shown on the canvas, back to front. */
+const elements = (page) => page.locator("rect.frame[data-element]").evaluateAll((all) => all.map((one) => one.dataset.element));
+
+/** Picks a command in a menu of the menu bar, named by its id. */
+async function menu(page, title, command) {
+  await page.getByRole("menuitem", { name: title, exact: true }).click();
+  await page.locator(`[data-menu-command=${command}]`).click();
+}
+
+test("the theme's elements are moved on the canvas and its font set in its panel, then the slides come back", async () => {
+  const { page, file } = await rig.open();
+  await menu(page, "Slide", "editLayouts");
+  // The layout of the slide shown comes first; the strip lists the layouts and themes.
+  await page.locator('[data-design-item="Layout:Title slide"][aria-current="true"]').waitFor();
+  assert.equal(await page.locator("[data-slide-item]").count(), 0);
+
+  await page.locator('[data-design-item="Theme:Ocean"]').click();
+  await page.waitForSelector('.sheet[data-design="Ocean"] img');
+  await until(async () => (await elements(page)).length === 2, "the footer and the bar of the theme");
+  // The footer is chosen by a click, and nudged ten points to the left.
+  const footer = (await elements(page))[0];
+  const box = await page.locator(`rect.frame[data-element="${footer}"]`).boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.locator(`[data-element-panel="${footer}"]`).waitFor();
+  await page.keyboard.press("Shift+ArrowLeft");
+  const left = page.locator('[data-field="rect.x"]');
+  await until(async () => Number(await left.inputValue()) === 590, "the footer to move");
+
+  // With nothing chosen, the panel is the theme's: its font is set there.
+  await page.keyboard.press("Escape");
+  const font = page.locator('[data-design-panel="Ocean"] [data-field="style.font"]');
+  await font.fill("Fira Sans");
+  await font.press("Enter");
+  const saved = page.locator("[data-status=saved]");
+  await until(async () => (await saved.innerText()) === "Not saved", "the change to be shown");
+  await page.keyboard.press("Control+s");
+  await until(async () => (await saved.innerText()) === "Saved", "the presentation to be saved");
+  const toml = await readFile(file, "utf8");
+  assert.match(toml, /\[themes\.style\]\nfont = "Fira Sans"/);
+  assert.match(toml, /\[\[themes\.elements\]\]\ntype = "text"\nrect = \[590\.0, 500\.0, 330\.0, 30\.0\]/);
+
+  // Again, and the slides are back, the first one shown.
+  await menu(page, "Slide", "editLayouts");
+  await until(async () => (await page.locator("[data-slide-item]").count()) === 3, "the slides in the strip");
+  await page.waitForSelector(".sheet[data-slide] img");
+  await page.close();
+});

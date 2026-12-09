@@ -25,12 +25,12 @@
 use std::collections::{BTreeMap, HashMap};
 
 use decker_doc::{Diagnostic, Place};
-use decker_slides::{Element, ElementId, Presentation, SlideId};
+use decker_slides::{Container, Element, ElementId, Presentation, SlideAttrs, SlideId};
 use decker_typeset::slides::{geometry, typeset, Options, PageOf, Pages, SlideGeometry, Typeset};
 use decker_typeset::{Compiled, Engine, Files, Moment, PdfError};
 
 use super::shown::{SlidePage, SlidePages};
-use crate::view::page;
+use crate::view::{page, PageView};
 
 /// The typeset pages of a presentation, kept from one change to the next.
 #[derive(Debug, Default)]
@@ -150,6 +150,33 @@ impl SlideView {
             self.letters = Some((slide, geometry(done, slide)));
         }
         self.letters.as_ref().map(|(_, found)| found)
+    }
+
+    /// The page of a layout or a theme, as the canvas shows it while it is edited: the
+    /// page of a slide that uses it and has nothing of its own. `None` for a slide or a
+    /// group, or when Typst refuses it.
+    ///
+    /// It is typeset apart, as a presentation of that one slide (with the same themes,
+    /// layouts and settings): the slides' own pages are not touched.
+    pub fn design_page(asked: &Asked<'_>, container: &Container) -> Option<PageView> {
+        let name = match container {
+            Container::Layout(name) | Container::Theme(name) => name.clone(),
+            Container::Slide(_) | Container::Group(_) => return None,
+        };
+        let source = asked.presentation;
+        let mut design = Presentation::new();
+        design.meta = source.meta.clone();
+        design.settings = source.settings.clone();
+        for theme in source.themes() {
+            design.push_theme(theme.clone());
+        }
+        for layout in source.layouts() {
+            design.push_layout(layout.clone());
+        }
+        design.push_slide(SlideAttrs { layout: Some(name), ..SlideAttrs::default() });
+        let options = Options { pages: Pages::Slides, ..asked.options.clone() };
+        let done = typeset(asked.engine, &design, asked.files, &options).ok()?;
+        page(&done.compiled, 0)
     }
 
     /// The compiled pages, one a slide; `None` before the first run.

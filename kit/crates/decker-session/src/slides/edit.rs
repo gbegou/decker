@@ -6,15 +6,16 @@ use std::time::Instant;
 use decker_doc::Diagnostic;
 use decker_slides::edit::{Clipboard, Command, EditError, Editor, Selection, Stamp};
 use decker_slides::{format, Container, OperationError, SlideId};
-use decker_typeset::slides::frames;
+use decker_typeset::slides::{design_frames, frames};
 use decker_typeset::Engine;
 
 use super::shown::{ElementFrame, SlideDelta, SlidePage, SlidePages, SlideShown};
 use super::typing::follows;
-use super::view::Asked;
+use super::view::{Asked, SlideView};
 use super::{parse, OpenPresentation, Typing};
 use crate::folder::FolderError;
 use crate::open::TYPING_PAUSE;
+use crate::view::PageView;
 
 /// Why a source was not taken as the presentation.
 #[derive(Debug, thiserror::Error)]
@@ -161,13 +162,17 @@ impl OpenPresentation {
     /// elements, and the caret and selected letters of a text (on the pages as last
     /// typeset).
     pub fn shown(&mut self) -> SlideShown {
-        let slide = match self.selection.container(&self.presentation) {
+        let container = self.selection.container(&self.presentation);
+        let slide = match container {
             Some(Container::Slide(slide)) => Some(slide),
             _ => None,
         };
-        let frames = slide.map_or_else(Vec::new, |slide| {
-            frames(&self.presentation, slide, None).into_iter().map(ElementFrame::from).collect()
-        });
+        let found = match (slide, &container) {
+            (Some(slide), _) => frames(&self.presentation, slide, None),
+            (None, Some(design)) => design_frames(&self.presentation, design),
+            (None, None) => Vec::new(),
+        };
+        let frames = found.into_iter().map(ElementFrame::from).collect();
         let text = slide.and_then(|slide| self.text_shown(slide));
         SlideShown { revision: self.revision, selection: self.selection.clone(), slide, frames, text }
     }
@@ -181,16 +186,40 @@ impl OpenPresentation {
         diagnostics.extend(typeset_said);
         // A stable sort keeps the order of the slides among equals.
         diagnostics.sort_by_key(|one| one.severity);
+        let design = self.design_page(engine);
         SlideDelta {
             revision: self.revision,
             slides: self.presentation.slides().iter().map(|slide| slide.id).collect(),
             pages,
             shown: self.shown(),
+            design,
             diagnostics,
             modified: self.is_modified(),
             undo: self.history.undo_name().map(str::to_string),
             redo: self.history.redo_name().map(str::to_string),
         }
+    }
+
+    /// The layout or the theme being edited: the one the selection is in. `None` while
+    /// the selection is on a slide, or on nothing.
+    pub fn shown_design(&self) -> Option<Container> {
+        self.selection
+            .container(&self.presentation)
+            .filter(|container| matches!(container, Container::Layout(_) | Container::Theme(_)))
+    }
+
+    /// The page of the layout or the theme being edited, typeset now; `None` when none is.
+    fn design_page(&self, engine: &Engine) -> Option<PageView> {
+        let design = self.shown_design()?;
+        let (files, options) = self.typesetting();
+        let asked = Asked {
+            engine,
+            presentation: &self.presentation,
+            files: &files,
+            options: &options,
+            revision: self.revision,
+        };
+        SlideView::design_page(&asked, &design)
     }
 
     /// The elements Typst refused at the last refresh, with what it said.

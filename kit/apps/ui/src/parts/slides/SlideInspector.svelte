@@ -1,17 +1,18 @@
 <!--
   The panel on the right of decker Stage: what can be changed of what is selected.
   One element: its panel (ElementPanel). Several: how many. None: the panel of the
-  slide shown (SlidePanel).
+  slide shown (SlidePanel), or of the layout or the theme being edited (DesignPanel).
 
   It reads the presentation the session last sent whole (`model`), which follows the
   edits a moment after them.
 -->
 <script lang="ts">
   import type { OpenPresentation } from "../../slides/open.svelte";
-  import { findSlide, layoutNames } from "../../slides/model";
+  import { findDesign, findSlide, layoutNames } from "../../slides/model";
   import { clicksOf } from "../../slides/present";
   import { chosenElements } from "../../slides/selection";
   import { say } from "../../words/words";
+  import DesignPanel from "./DesignPanel.svelte";
   import ElementPanel from "./ElementPanel.svelte";
   import SlidePanel from "./SlidePanel.svelte";
 
@@ -23,18 +24,24 @@
   const chosen = $derived(chosenElements(presentation.selection));
   const element = $derived(chosen.length === 1 ? presentation.element(chosen[0]!) : null);
   const slide = $derived(findSlide(presentation.model, presentation.slide));
+  /** The layout or the theme being edited, if one is. */
+  const design = $derived(findDesign(presentation.model, presentation.design));
 </script>
 
 <section class="inspector" aria-label={say("inspect.title")}>
   <h2>{say("inspect.title")}</h2>
   <div class="body">
-    {#if element && slide}
+    {#if element && (slide || design)}
       <!-- The key makes the fields new for another element, so that none shows the value of the last. -->
       {#key element.id}
-        <ElementPanel {element} clicks={clicksOf(slide)} run={(command) => presentation.run(command)} />
+        <ElementPanel {element} clicks={slide ? clicksOf(slide) : 0} run={(command) => presentation.run(command)} />
       {/key}
     {:else if chosen.length > 1}
       <p>{say("inspect.several", { count: chosen.length })}</p>
+    {:else if design && presentation.design}
+      {#key design.name}
+        <DesignPanel container={presentation.design} {design} run={(command) => presentation.run(command)} />
+      {/key}
     {:else if slide}
       {#key slide.id}
         <SlidePanel {slide} layouts={layoutNames(presentation.model)} run={(command) => presentation.run(command)} />

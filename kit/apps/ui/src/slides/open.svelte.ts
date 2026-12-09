@@ -20,6 +20,7 @@ import { textOf } from "../document/plain";
 import { nameOf } from "../settings/settings";
 import type { Call } from "../wire/Call";
 import type { Clipboard } from "../wire/Clipboard";
+import type { Container } from "../wire/Container";
 import type { Diagnostic } from "../wire/Diagnostic";
 import type { Element } from "../wire/Element";
 import type { ElementFrame } from "../wire/ElementFrame";
@@ -42,7 +43,7 @@ import type { TextShown } from "../wire/TextShown";
 import { findElement } from "./model";
 import { mergeSlidePages } from "./pages";
 import { placePicture } from "./pictures";
-import { onSlide } from "./selection";
+import { designOf, onSlide, sameContainer } from "./selection";
 import type { SlideSource } from "./source";
 
 /**
@@ -60,6 +61,8 @@ export class OpenPresentation implements SlideSource {
   slides = $state.raw<SlideId[]>([]);
   /** The page of each slide, once it has arrived. */
   pages = $state.raw<Map<SlideId, PageView>>(new Map());
+  /** The page of the layout or the theme being edited, as the session last sent it. */
+  designPage = $state.raw<PageView | null>(null);
   /** What is selected and the frames of the slide shown, as the session last said. */
   shown = $state.raw<SlideShown | null>(null);
   /** The presentation, whole, as it was at the revision `modelRevision`. */
@@ -184,8 +187,14 @@ export class OpenPresentation implements SlideSource {
     return this.shown?.slide ?? null;
   }
 
-  /** The page of the slide shown. */
+  /** The layout or the theme being edited on the canvas; `null` while a slide is shown. */
+  get design(): Container | null {
+    return designOf(this.selection);
+  }
+
+  /** The page of the slide shown, or of the layout or the theme being edited. */
   get page(): PageView | undefined {
+    if (this.design !== null) return this.designPage ?? undefined;
     const slide = this.slide;
     return slide === null ? undefined : this.pages.get(slide);
   }
@@ -230,6 +239,8 @@ export class OpenPresentation implements SlideSource {
     const shown = this.shown;
     if (shown && selection.type === "Elements" && selection.value.container.type === "Slide") {
       if (selection.value.container.value === shown.slide) this.shown = { ...shown, selection };
+    } else if (shown && selection.type === "Elements" && sameContainer(selection.value.container, this.design)) {
+      this.shown = { ...shown, selection };
     } else if (shown && selection.type === "Slides") {
       this.shown = { ...shown, selection };
     }
@@ -445,6 +456,7 @@ export class OpenPresentation implements SlideSource {
     if (delta.revision < this.revision) return;
     this.slides = delta.slides;
     this.pages = mergeSlidePages(this.pages, delta);
+    if (delta.design) this.designPage = delta.design;
     // While a selection is on its way, the one shown is kept (with the new frames).
     const kept = this.shown;
     const keep = this.selecting > 0 && kept !== null && delta.shown !== null && kept.slide === delta.shown.slide;

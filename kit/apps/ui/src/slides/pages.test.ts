@@ -27,8 +27,8 @@ test("an element is found on its slide, inside a group too", () => {
   const group = { id: 8, attrs: {}, kind: { type: "Group", value: { elements: [inner] } } };
   const presentation = {
     slides: [{ id: 1, elements: [group] }],
-    layouts: [{ name: "Title" }],
-    themes: [{ name: "Ocean" }],
+    layouts: [{ name: "Title", elements: [] }],
+    themes: [{ name: "Ocean", elements: [] }],
   } as unknown as Presentation;
   expect(findElement(presentation, 9)?.id).toBe(9);
   expect(findElement(presentation, 99)).toBeNull();

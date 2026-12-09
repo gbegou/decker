@@ -2,10 +2,12 @@
 // elements, what is selected, the caret in a text, and a way to send selections,
 // commands and the keys of a text.
 //
-// The canvas knows nothing more of where these come from. decker Stage gives it its
+// The canvas knows nothing more of where these come from (nor whether it shows a slide
+// or a layout being edited). decker Stage gives it its
 // `OpenPresentation`; a drawing inside a document (a one-slide presentation with a
 // session of its own) gives it the same, opened by `OpenPresentation.openDrawing`.
 
+import type { Container } from "../wire/Container";
 import type { Element } from "../wire/Element";
 import type { ElementFrame } from "../wire/ElementFrame";
 import type { ElementId } from "../wire/ElementId";
@@ -20,6 +22,12 @@ import type { TextShown } from "../wire/TextShown";
 export interface SlideSource {
   /** The slide shown; `null` when none is. */
   readonly slide: SlideId | null;
+  /**
+   * The layout or the theme shown instead of a slide, while it is edited; `null` (or
+   * left out) when a slide is shown. Its elements are then those the frames and the
+   * selection are about, and `page` is its page.
+   */
+  readonly design?: Container | null;
   /** Its page, once it has arrived. */
   readonly page: PageView | undefined;
   /** The frames of its elements, back to front. */

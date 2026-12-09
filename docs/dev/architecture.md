@@ -110,7 +110,24 @@ is placed at its proportions where it was dropped (`slides/pictures.ts`). This i
 same in the app and in a browser: Stage's window turns off Tauri's own handling of
 dropped files (`dragDropEnabled: false`) so that the page receives them, and its
 backend reads a pasted picture through the clipboard plugin. A `SlideSource` without
-`addPictureData` takes no dropped pictures. A click selects at once on screen
+`addPictureData` takes no dropped pictures.
+
+**Layouts and themes are edited on the same canvas.** Slide › "Edit layouts and
+themes" selects a layout (or a theme) with nothing of it chosen:
+`Selection::Elements` whose container is `Container::Layout` or `Container::Theme`.
+Everything follows from that selection. The session sends the frames of that layout's
+elements (`decker_typeset::slides::design_frames`) in `SlideShown`, and, in each
+`SlideDelta` while it is edited, its page (`SlideDelta::design`): a presentation of one
+empty slide that uses it, typeset apart (`SlideView::design_page`), so the slides' own
+pages are not touched. The window's `SlideSource.design` names the layout shown;
+`Canvas.svelte` builds its selections in that container instead of a slide's, so a
+click, a rubber band, a drag, a nudge, an insert, a paste or a drop act on the
+layout's elements with the same commands. The strip on the left lists the themes and
+layouts (`DesignSorter.svelte`); with nothing chosen, the inspector shows the font,
+size, colours and background of the layout or theme (`DesignPanel.svelte`, sent back
+whole as `ChangeLayout` or `ChangeTheme`). The same command again goes back to the
+slide shown before. The texts of a layout's elements are not typed on the canvas (the
+letters are read from the slides' pages only); they are edited in the source. A click selects at once on screen
 (`OpenPresentation.select` is optimistic for elements and slides); the session's answer
 follows. While a selection is on its way, what the session says of an earlier one is
 not shown.

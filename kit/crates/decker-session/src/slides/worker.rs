@@ -175,6 +175,8 @@ impl Worker {
             SlideRequest::Select(selection) => {
                 let shown = self.open.select(&selection);
                 self.emit(Event::SlideShown(shown));
+                // The page of a layout or a theme comes with the next delta.
+                self.stale |= self.open.shown_design().is_some();
             }
             SlideRequest::Input(input) => {
                 let done = self.open.input(input).map_err(|error| error.to_string());
