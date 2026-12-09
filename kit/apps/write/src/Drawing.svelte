@@ -91,6 +91,8 @@
 
 <style>
   .drawing {
+    /* Takes all the width of the row it sits in (the pages' place in the editor). */
+    flex: 1;
     display: flex;
     flex-direction: column;
     height: 100%;
