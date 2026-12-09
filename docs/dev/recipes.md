@@ -189,6 +189,20 @@ The compiler refuses an id that has no words. What `run` does is usually one lin
 `document.input(…)` for what acts on the selection, `document.run(…)` for an editing
 command (see "Add an editing command").
 
+### Add a command to Stage
+
+The same steps, in decker Stage's files:
+
+1. Its words in `en.ts`, with `.help`.
+2. An entry of `registry.add(…)` in `kit/apps/stage/src/commands.ts`. What `run` does is
+   usually `presentation.run({ type: "…" })`, a `SlideCommand` on the selection (see "Add
+   an editing command for slides" for a new one in the session); `presentation.select(…)`
+   changes the selection. A command that needs the window (a dialog, a panel) is a
+   function of `Window` in the same file, written in `Editor.svelte`.
+3. Its id in `menus` in `kit/apps/stage/src/Editor.svelte`, and in a `Toolbar` if it has a
+   button.
+4. A step in `kit/apps/stage/e2e/stage.test.mjs` that uses it and reads the file.
+
 ## Add a panel for something that can be selected
 
 The panel on the right (`kit/apps/ui/src/parts/Inspector.svelte`) shows the fields of

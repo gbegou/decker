@@ -433,17 +433,38 @@ Done:
 - In the host: presentations beside documents and projects, their calls
   (`CreatePresentation`, `SlidesRun`, `SlidesSelect`, `SlidesUndo`, `SlidesRedo`,
   `SlidesModel`, `SlidesCopy`, `SlidesPresent`, `SlidesExportPdf`) and pushes
-  (`SlideDelta`, `SlideShown`), in the wire; `decker serve` serves them.
+  (`SlideDelta`, `SlideShown`), in the wire; `decker serve` serves them. `Export` with
+  `ExportFormat::PowerPoint` writes a presentation as a .pptx; `Import` of a .pptx makes
+  a presentation.
+- The shared front end for slides (`apps/ui/src/slides`, `apps/ui/src/parts/slides`):
+  `OpenPresentation`; the canvas (select, Shift to add, drag with snapping to the
+  edges and middles of the slide and of the other elements, resize by eight handles
+  with the opposite one fixed, Shift to keep the proportions, turn by a knob in steps
+  of 15° with Shift, nudge by arrows, Tab to the next element, Delete, copy, cut,
+  paste, duplicate, typing in a plain field over a box); the sorter (select, drag to
+  reorder, add, Delete; duplicate and hide by the Slide menu on the slides chosen
+  there); the notes; the inspector built from field descriptions (place, the fields
+  of each kind of element, paragraphs, builds, the slide's layout, section,
+  background, transition); present mode. The pure logic has vitest tests.
+- decker Stage (`apps/stage`): start screen with new, open, recent and import of a
+  .pptx; the editor window with menus, toolbar, palette, status bar, remarks, the
+  source of `presentation.toml`; exports to PDF (slides or clicks) and to PowerPoint;
+  present mode (F5 or Mod+Enter, Esc leaves). Its Tauri side mirrors Write's. Browser
+  tests in `apps/stage/e2e` (10).
 
 Left, in this order:
 
-- The canvas in `apps/ui` (selection, drag, snap, resize, text boxes), the sorter,
-  the inspectors of elements, and the apps decker Stage and decker Talk (audience and
-  presenter windows). The Tauri side of an app that passes presentations as JSON needs
-  serde_json's `float_roundtrip`, as `decker serve` has.
-- PowerPoint in and out, in `decker-convert` (being written).
+- decker Talk (audience and presenter windows): present mode in Stage
+  (`parts/slides/Present.svelte`, `slides/present.ts`) is its start; Talk adds the
+  presenter's view (notes, next slide, time) and a second window.
 - Drawings inside Write: a figure whose picture is a one-slide presentation, edited in
-  its own session.
-- Smaller: a caret in a text box is not drawn by the session yet (the frames say where
-  the box is, not where the letters are); a layout or a theme edited on the canvas has
-  no frames; a slide moved to or from the first rank is sent again.
+  its own session, with the canvas of Stage (it takes any `SlideSource`).
+- Typing on the slide itself: the session should say where the letters of a text box
+  are (the rectangle of each place, or of each line) and take a caret moved by keys,
+  as the session of a document does. Stage would then draw the caret and the selected
+  text on the page and drop the plain field laid over the box, which is not turned
+  with a turned box, shows no styles, and shows a formula as one sign.
+- Smaller: the cells of a table are typed in the inspector only; there is no rubber
+  band to select several elements (Shift-click does it); a picture is placed by path,
+  not dropped; a layout or a theme edited on the canvas has no frames; a slide moved to
+  or from the first rank is sent again.

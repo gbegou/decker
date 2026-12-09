@@ -47,7 +47,7 @@ without a window.
 
 ## The apps
 
-Under `kit/apps/`, one npm workspace (`stage/` and `talk/` come in stage 8):
+Under `kit/apps/`, one npm workspace (`talk/` comes later in stage 8):
 
 - `ui/`: what the three apps share, in Svelte and TypeScript.
 - `write/`: **decker Write**, for documents.
@@ -55,9 +55,11 @@ Under `kit/apps/`, one npm workspace (`stage/` and `talk/` come in stage 8):
 - `talk/`: **decker Talk**, for presenting.
 
 An app is a thin Tauri program: its Rust side (`write/src-tauri/src/lib.rs`, one
-command) passes messages between the window and sessions; it holds no document logic.
-Its front end (`write/src/`) says which parts of `ui/` it shows and which commands it
-has.
+command; `stage/src-tauri/src/lib.rs` is the same) passes messages between the window
+and sessions; it holds no document logic. Its front end (`write/src/`, `stage/src/`)
+says which parts of `ui/` it shows and which commands it has. Each also runs in a
+plain browser against `decker serve` (`?serve=port&open=path` in the address), which is
+how its tests in `e2e/` drive it.
 
 Inside `ui/src/`:
 
@@ -66,15 +68,44 @@ Inside `ui/src/`:
 | `wire/` | The TypeScript types of the messages, written from the Rust types. Never edited by hand |
 | `backend/` | `Backend`: how a window makes calls and hears pushes, asks for files, reads and writes the clipboard. One form for a browser (`socket.ts`); the Tauri form is in each app |
 | `document/` | `OpenDocument`: the window's end of a session (it sends inputs, keeps pages and caret). `keys.ts`: which key means what. Small helpers for tables, reviewing, plain texts; `fields.ts`: panels described as lists of fields |
+| `slides/` | `OpenPresentation`, the twin of `OpenDocument` for a presentation (slides, their pages, the slide shown with its selection and frames, the model). The canvas's logic, with no window: `geometry.ts` (hits, handles, resizing a turned box), `snap.ts`, `keys.ts`, `selection.ts`, `text.ts` (what changed in a typed text), `sorter.ts`, `present.ts` (the clicks), `fields.ts` (the inspector's fields). `source.ts`: `SlideSource`, all the canvas needs |
 | `commands/` | The registry of commands: each command once, with its shortcut. Toolbars and shortcuts read it |
 | `words/` | Every word the person reads, in one table per language |
-| `parts/` | The components: pages, source editor, menu bar, toolbar, paragraph style, outline, panel of what is selected (`Inspector`), panel of the document (`DocumentPanel`), changes and comments (`Review`), find and replace (`FindBar`), remarks, command palette, settings, status bar |
+| `parts/` | The components: pages, source editor, menu bar, toolbar, paragraph style, outline, panel of what is selected (`Inspector`), panel of the document (`DocumentPanel`), changes and comments (`Review`), find and replace (`FindBar`), remarks, command palette, settings, status bar. `parts/slides/`: the canvas, the sorter, the notes, the inspector of slides and elements, present mode |
 | `settings/` | What the app remembers from one run to the next: the name of the person, the documents opened lately |
 | `theme.css` | Every colour and size, as named variables |
 
 The front end decides nothing about the document. A key press is sent as it is; the
 session answers with pages and a caret; the components draw them. Logic that needs no
 window is in plain `.ts` files with unit tests beside them (`keys.test.ts`).
+
+### decker Stage and the canvas
+
+decker Stage (`kit/apps/stage/`) has a start screen (new, open, recent, import of a
+.pptx) and the window of a presentation: the sorter on the left, the canvas with the
+notes under it, the inspector and the remarks on the right, the source of
+`presentation.toml` beside the canvas when asked. Its commands are in
+`stage/src/commands.ts`, its menus in `stage/src/Editor.svelte`, as in Write.
+
+The canvas (`parts/slides/Canvas.svelte`) shows the page of the slide as a picture and
+draws over it, in an SVG in slide points (`Overlay.svelte`), what the frames of the
+session say: an invisible box a top-level element to hit, the selection with its eight
+handles and its knob to turn, the ghosts of a drag and the guides it snaps to. It knows
+nothing of the app: it takes a `SlideSource` (`slides/source.ts`), which
+`OpenPresentation` is, and a drawing in Write can be one later.
+
+A drag is drawn as ghosts until the session answers: on release one command goes
+(`Place`, `Rotate`); arrows send `Nudge`. A click selects at once on screen
+(`OpenPresentation.select` is optimistic for elements and slides); the session's answer
+follows. While a selection is on its way, what the session says of an earlier one is
+not shown.
+
+Typing in a box: the session does not say yet where the letters of a box are, so
+there is no caret on the page. A plain text field (`SlideText.svelte`) is laid over
+the box, one line a paragraph; what changed is found by `slides/text.ts` and sent as
+`Insert` and `Split` on that stretch, so the words not touched keep their styles. The
+field is not turned with a turned box, shows no styles, and shows a formula as one
+sign; the cells of a table are typed in the inspector, not on the canvas.
 
 ## The path of an edit
 
