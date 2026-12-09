@@ -8,6 +8,7 @@ import type { ParagraphChange } from "../wire/ParagraphChange";
 import type { SlideAttrs } from "../wire/SlideAttrs";
 import type { SlideChange } from "../wire/SlideChange";
 import type { SlideParagraph } from "../wire/SlideParagraph";
+import { VISIBILITIES } from "./visibility";
 
 /** The place, size and turn of any element: fields of `ElementAttrs`. */
 export const PLACE: Group[] = [
@@ -173,7 +174,7 @@ export const SLIDE: Group[] = [
       { kind: "text", path: "name", words: "inspect.slideName" },
       { kind: "text", path: "section", words: "inspect.section", nullable: true },
       { kind: "color", path: "background", words: "inspect.background" },
-      { kind: "check", path: "hidden", words: "inspect.hidden" },
+      { kind: "choice", path: "visibility", words: "inspect.visibility", choices: VISIBILITIES },
     ],
   },
   {
@@ -205,7 +206,7 @@ export function slideChanges(before: SlideAttrs, after: SlideAttrs): SlideChange
   if (before.subsection !== after.subsection) changes.push({ type: "Subsection", value: after.subsection });
   if (!same(before.background, after.background)) changes.push({ type: "Background", value: after.background });
   if (!same(before.transition, after.transition)) changes.push({ type: "Transition", value: after.transition });
-  if (before.hidden !== after.hidden) changes.push({ type: "Hidden", value: after.hidden });
+  if (before.visibility !== after.visibility) changes.push({ type: "Visibility", value: after.visibility });
   return changes;
 }
 

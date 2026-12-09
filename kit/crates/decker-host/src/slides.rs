@@ -91,9 +91,9 @@ impl Host {
                     Err(why) => Reply::Failed(why),
                 }),
             ),
-            Call::SlidesExportPdf { session, path, pages } => (
+            Call::SlidesExportPdf { session, path, of } => (
                 session,
-                Box::new(move |open| match open.pdf(&engine, pages) {
+                Box::new(move |open| match open.pdf(&engine, of) {
                     Ok(pdf) => written(&path, &pdf),
                     Err(why) => Reply::Failed(why),
                 }),

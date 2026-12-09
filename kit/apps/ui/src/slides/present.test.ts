@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import type { Element } from "../wire/Element";
 import type { Presentation } from "../wire/Presentation";
 import type { Slide } from "../wire/Slide";
+import type { Visibility } from "../wire/Visibility";
 import {
   appearSteps,
   clicksOf,
@@ -33,7 +34,7 @@ const element = (id: number, clicks: number[]): Element => ({
   kind: { type: "Formula", value: { source: "x" } } as never,
 });
 
-const slide = (id: number, elements: Element[], hidden = false): Slide => ({
+const slide = (id: number, elements: Element[], visibility: Visibility = "Everywhere"): Slide => ({
   id,
   attrs: {
     name: "",
@@ -42,7 +43,7 @@ const slide = (id: number, elements: Element[], hidden = false): Slide => ({
     subsection: null,
     background: null,
     transition: { effect: "Cut", duration: 0 },
-    hidden,
+    visibility,
   },
   elements,
   notes: [],
@@ -58,9 +59,14 @@ test("a slide has as many clicks as its last build, those inside groups too", ()
   expect(clicksOf(slide(1, [group]))).toBe(3);
 });
 
-test("presenting goes through every click of every slide that is not hidden", () => {
+test("presenting goes through every click of every slide of the talk", () => {
   const presentation = {
-    slides: [slide(1, [element(1, [1])]), slide(2, [], true), slide(3, [])],
+    slides: [
+      slide(1, [element(1, [1])]),
+      slide(2, [], "HandoutOnly"),
+      slide(3, [], "TalkOnly"),
+      slide(4, [], "Draft"),
+    ],
   } as unknown as Presentation;
   const moments = momentsOf(presentation);
   expect(moments).toEqual([
@@ -87,12 +93,12 @@ test("appearing at a click is hidden at first, then shown at that click", () => 
   expect([hide.at, hide.changes.opacity, show.at, show.changes.opacity]).toEqual([0, 0, 2, 1]);
 });
 
-/** Four slides: the first with two clicks, the second hidden. */
+/** Four slides: the first with two clicks, the second a draft. */
 const talk = {
-  slides: [slide(1, [element(1, [1, 2])]), slide(2, [], true), slide(3, []), slide(4, [element(2, [1])])],
+  slides: [slide(1, [element(1, [1, 2])]), slide(2, [], "Draft"), slide(3, []), slide(4, [element(2, [1])])],
 } as unknown as Presentation;
 
-test("the presenter sees where a moment is and what comes next, hidden slides left out", () => {
+test("the presenter sees where a moment is and what comes next, slides not in the talk left out", () => {
   const moments = momentsOf(talk);
   expect(moments.map((moment) => moment.slide)).toEqual([1, 1, 1, 3, 4, 4]);
   expect(placeOf(moments, 1)).toEqual({

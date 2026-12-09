@@ -1,6 +1,6 @@
 <!--
   The panel of the slide shown, when no element of it is selected: its name, its
-  layout, its background, its section, whether it is hidden, its transition.
+  layout, its background, its section, its visibility, its transition.
 -->
 <script lang="ts">
   import type { Slide } from "../../wire/Slide";

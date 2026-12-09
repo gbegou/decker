@@ -3,7 +3,8 @@
 //! A [`Presentation`] goes the same way as a document, with the same vocabulary:
 //!
 //! 1. [`write()`]: the presentation becomes Typst source, one page a slide (or a click,
-//!    see [`Pages`]). Each element is placed at its rectangle, turned by its rotation;
+//!    see [`Pages`]), of every slide or of the slides of one output (the talk or the
+//!    handout, [`Options::output`]). Each element is placed at its rectangle, turned by its rotation;
 //!    what it is (`slides.text-box(..)`, `slides.picture(..)`…) is a call of a function
 //!    of the template. The texts inside are written by the document's own writer of
 //!    texts, so a citation, a formula or an acronym is printed as in a document.
@@ -47,7 +48,7 @@ use std::ops::Range;
 
 use decker_doc::{BlockId, Document};
 use decker_science::notations::NOTATIONS_MODULE;
-use decker_slides::{ElementId, Part, Presentation, SlideId, Stroke};
+use decker_slides::{ElementId, Output, Part, Presentation, Slide, SlideId, Stroke};
 use decker_text::Color;
 
 use crate::source::{Arg, Call, Content, Piece, Placed, Value};
@@ -80,6 +81,9 @@ pub struct Options {
     pub texts: crate::Options,
     /// One page a slide, or one a click.
     pub pages: Pages,
+    /// The output made: only its slides are written, numbered among themselves. `None`
+    /// (the editor's pages, and a drawing) writes every slide, drafts included.
+    pub output: Option<Output>,
     /// The elements Typst could not typeset, with what it said: each is written as a box
     /// that says so, wherever it is drawn.
     pub failed: BTreeMap<ElementId, String>,
@@ -243,7 +247,9 @@ pub fn write(presentation: &Presentation, options: &Options) -> Written {
         content.region(written, PREAMBLE_TAG);
     }
     content.rule(writer.presentation_call());
-    for (index, slide) in presentation.slides().iter().enumerate() {
+    // A slide keeps its rank among all: its section and numbers are worked out from it.
+    let in_output = |slide: &&Slide| options.output.is_none_or(|output| slide.attrs.visibility.is_in(output));
+    for (index, slide) in presentation.slides().iter().enumerate().filter(|(_, slide)| in_output(slide)) {
         writer.write_slide(index, slide, &mut content);
     }
     if let Some(bibliography) = writer.texts.bibliography() {

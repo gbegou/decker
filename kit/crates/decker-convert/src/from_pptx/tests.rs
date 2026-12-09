@@ -4,7 +4,7 @@
 use decker_doc::Picture;
 use decker_slides::{
     Changes, Container, Effect, ElementAttrs, ElementKind, Formula, Presentation, Rect, Shape, SlideAttrs, Step,
-    Transition, TypstBox,
+    Transition, TypstBox, Visibility,
 };
 use decker_text::{Inline, InlineKind, Text};
 
@@ -208,4 +208,23 @@ fn import_writes_the_presentation_and_its_pictures() {
     let again = decker_slides::format::read(&text, &std::collections::BTreeSet::new()).expect("read");
     assert_eq!(again.renumbered(), imported.presentation.renumbered());
     assert!(to.join("media/image1.png").exists());
+}
+
+#[test]
+fn a_slide_not_in_the_talk_is_hidden_and_comes_back_in_the_handout_only() {
+    let mut presentation = Presentation::new();
+    let visibilities = [Visibility::Everywhere, Visibility::TalkOnly, Visibility::HandoutOnly, Visibility::Draft];
+    for visibility in visibilities {
+        presentation.push_slide(SlideAttrs { visibility, ..SlideAttrs::default() });
+    }
+    let written = write(&presentation, None, std::path::Path::new(".")).expect("written");
+    let parts = crate::pptx::tests::parts(&written.bytes);
+    let hidden: Vec<bool> = (1..=4)
+        .map(|rank| crate::pptx::tests::part(&parts, &format!("ppt/slides/slide{rank}.xml")).contains(" show=\"0\""))
+        .collect();
+    assert_eq!(hidden, [false, false, true, true]);
+    let back = read(&written.bytes).expect("read");
+    let read: Vec<Visibility> = back.presentation.slides().iter().map(|slide| slide.attrs.visibility).collect();
+    use Visibility::*;
+    assert_eq!(read, [Everywhere, Everywhere, HandoutOnly, HandoutOnly]);
 }

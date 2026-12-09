@@ -7,8 +7,8 @@
 //!
 //! | Name | Is |
 //! |---|---|
-//! | `slide` | the number of the slide, from 1, among those shown; empty on a hidden slide |
-//! | `slides` | how many slides are shown (hidden slides are not counted) |
+//! | `slide` | the number of the slide, from 1, among the slides of the output; empty on a draft |
+//! | `slides` | how many slides the output has |
 //! | `section`, `subsection` | the section and the subsection the slide is in |
 //! | `title` | the title of the slide ([`decker_slides::Slide::title`]) |
 //! | `presentation` | the title of the presentation |
@@ -18,18 +18,23 @@
 //! mistake shows on the slide. The date is the one the presentation gives, never the
 //! day it is typeset on: a PDF made twice is the same.
 //!
-//! A hidden slide is left out when presenting and in the PDF, so it is not counted: the
-//! slide after it keeps the number the audience saw last plus one.
+//! The numbers count the slides of the output being made ([`Options::output`]): talk
+//! numbers in the talk, handout numbers in the handout, so a slide may have two. The
+//! editor's pages (no output) show a slide's talk number when it is in the talk, else
+//! its handout number, with the count of that output; a draft has no number, and the
+//! count of the talk.
+//!
+//! [`Options::output`]: super::Options::output
 
-use decker_slides::Presentation;
+use decker_slides::{editor_output, slide_count, slide_number, Output, Presentation};
 use decker_text::{Inline, InlineKind, Text};
 
 /// The values of the variables for one slide.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Variables {
-    /// The number of the slide, from 1, among the slides shown; 0 for a hidden slide.
+    /// The number of the slide, from 1, in its output; 0 for none (a draft).
     pub slide: usize,
-    /// How many slides are shown.
+    /// How many slides the output has.
     pub slides: usize,
     /// The section the slide is in; empty for none.
     pub section: String,
@@ -44,15 +49,16 @@ pub struct Variables {
 }
 
 impl Variables {
-    /// The values for the slide of a rank (from 0) of a presentation.
-    pub fn of(presentation: &Presentation, index: usize) -> Variables {
+    /// The values for the slide of a rank (from 0) of a presentation, in an output; with
+    /// `None`, as the editor shows it (see the top of this module).
+    pub fn of(presentation: &Presentation, index: usize, output: Option<Output>) -> Variables {
         let (section, subsection) = presentation.section_of(index);
         let slides = presentation.slides();
-        let shown = |slide: &&decker_slides::Slide| !slide.attrs.hidden;
-        let hidden = slides.get(index).is_some_and(|slide| slide.attrs.hidden);
+        let visibility = slides.get(index).map(|slide| slide.attrs.visibility).unwrap_or_default();
+        let numbered = output.or_else(|| editor_output(visibility));
         Variables {
-            slide: if hidden { 0 } else { slides.iter().take(index + 1).filter(shown).count() },
-            slides: slides.iter().filter(shown).count(),
+            slide: numbered.and_then(|output| slide_number(slides, index, output)).unwrap_or(0),
+            slides: slide_count(slides, numbered.unwrap_or(Output::Talk)),
             section: section.unwrap_or_default().to_string(),
             subsection: subsection.unwrap_or_default().to_string(),
             title: presentation.slides().get(index).map(decker_slides::Slide::title).unwrap_or_default(),
@@ -64,7 +70,7 @@ impl Variables {
     /// The value of a variable; `None` for a name decker does not know.
     fn value(&self, name: &str) -> Option<String> {
         match name.trim() {
-            // 0 is no number: the slide is hidden.
+            // 0 is no number: the slide is a draft, or not in the output.
             "slide" if self.slide == 0 => Some(String::new()),
             "slide" => Some(self.slide.to_string()),
             "slides" => Some(self.slides.to_string()),

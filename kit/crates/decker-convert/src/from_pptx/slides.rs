@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 
-use decker_slides::{Operation, SlideAttrs};
+use decker_slides::{Operation, SlideAttrs, Visibility};
 use decker_text::Text;
 use roxmltree::Node;
 
@@ -66,6 +66,12 @@ impl Reader<'_> {
             section,
             background: tree_node.and_then(|node| background(node, &sheet.scheme)),
             transition: self.transition(&sheet, root),
+            // PowerPoint prints a hidden slide by default: the nearest is the handout.
+            visibility: if root.attribute("show") == Some("0") {
+                Visibility::HandoutOnly
+            } else {
+                Visibility::Everywhere
+            },
             ..SlideAttrs::default()
         };
         let shapes = tree_node.and_then(|node| child(node, P, "spTree"));

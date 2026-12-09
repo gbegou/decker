@@ -1,7 +1,7 @@
 <!--
   Presenting, simply: the slide on the whole window, click by click. A click, Space,
   Enter or an arrow goes on; Backspace or the arrow back goes back; Escape leaves.
-  Hidden slides are left out.
+  Only the slides of the talk are shown.
 
   Each moment (a slide at a click) is asked of the session (`SlidesPresent`), which
   typesets the presentation one page a click. (decker Talk, with the presenter's

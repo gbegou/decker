@@ -9,8 +9,9 @@ use ts_rs::TS;
 
 use decker_doc::Diagnostic;
 use decker_slides::edit::Selection;
-use decker_slides::{ElementId, Rect, SlideId};
+use decker_slides::{ElementId, Output, Rect, SlideId};
 use decker_text::CharStyle;
+use decker_typeset::slides::Pages;
 use decker_typeset::{Caret, Spot};
 
 use crate::view::PageView;
@@ -118,21 +119,26 @@ pub struct SlideDelta {
     pub redo: Option<String>,
 }
 
-/// Which pages a presentation is exported or presented with: the window's form of
-/// [`decker_typeset::slides::Pages`].
+/// Which PDF of a presentation is made.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub enum SlidePages {
-    /// One page a slide, every element at its place: a handout.
-    Slides,
-    /// One page a click, the builds played: to present from.
-    Clicks,
+pub enum SlidesPdf {
+    /// The talk: one page a click, the builds played, the slides of the talk only.
+    Talk,
+    /// The handout: one page a slide, every element at its place, the slides of the
+    /// handout only.
+    Handout,
+    /// Every slide, drafts too, one page a slide, numbered as in the editor: to
+    /// proofread.
+    Everything,
 }
 
-impl From<SlidePages> for decker_typeset::slides::Pages {
-    fn from(pages: SlidePages) -> decker_typeset::slides::Pages {
-        match pages {
-            SlidePages::Slides => decker_typeset::slides::Pages::Slides,
-            SlidePages::Clicks => decker_typeset::slides::Pages::Clicks,
+impl SlidesPdf {
+    /// The pages and the output the PDF is typeset with; no output for every slide.
+    pub fn typesetting(self) -> (Pages, Option<Output>) {
+        match self {
+            SlidesPdf::Talk => (Pages::Clicks, Some(Output::Talk)),
+            SlidesPdf::Handout => (Pages::Slides, Some(Output::Handout)),
+            SlidesPdf::Everything => (Pages::Slides, None),
         }
     }
 }

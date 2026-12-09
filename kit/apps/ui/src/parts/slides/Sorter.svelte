@@ -4,7 +4,9 @@
   A click shows a slide and chooses it (Shift or Control adds it to those chosen); a
   drag moves the slides chosen to where it ends; Delete deletes them; the arrows go to
   the slide before or after. The button at the bottom adds a slide after the one shown.
-  A hidden slide is drawn pale, with a mark. With `commands`, a right click on a
+  A slide not in both the talk and the handout has a small mark (T, H or D, with a
+  tooltip); a draft is drawn pale. The number beside a thumbnail is the one the
+  editor shows: the talk's, else the handout's, none for a draft. With `commands`, a right click on a
   thumbnail, or its "⋯" button, opens the slide's menu (SlideMenu.svelte): the slide
   is chosen first, unless it is among those chosen already.
 -->
@@ -17,6 +19,7 @@
   import { SlideImages } from "../../slides/pages";
   import { afterSorterClick, chosenSlides } from "../../slides/selection";
   import { gapAt, movesAnything, moveTarget } from "../../slides/sorter";
+  import { editorNumbers, markOf } from "../../slides/visibility";
   import { say } from "../../words/words";
   import SlideMenu from "./SlideMenu.svelte";
 
@@ -28,10 +31,14 @@
     commands?: Registry;
     /** The commands of a slide's menu, in order. */
     menuItems?: CommandId[];
+    /** The commands of a slide's menu that set its visibility. */
+    visibilityItems?: CommandId[];
     /** Adds a slide after the one shown, with a layout (the menu's last part). */
     onaddWith?: (layout: string) => void;
   }
-  let { presentation, onadd, commands, menuItems = [], onaddWith = () => {} }: Props = $props();
+  let { presentation, onadd, commands, menuItems = [], visibilityItems = [], onaddWith = () => {} }: Props =
+    $props();
+  const numbers = $derived(editorNumbers(presentation.model?.slides ?? []));
 
   /** The menu open: of which slide, and where. */
   let menu: { slide: SlideId; x: number; y: number } | null = $state(null);
@@ -123,13 +130,15 @@
   <ol bind:this={list} tabindex="0" onkeydown={keyDown}>
     {#each presentation.slides as slide, rank (slide)}
       {@const page = presentation.pages.get(slide)}
-      {@const hidden = findSlide(presentation.model, slide)?.attrs.hidden ?? false}
+      {@const visibility = findSlide(presentation.model, slide)?.attrs.visibility ?? "Everywhere"}
+      {@const mark = markOf(visibility)}
       {#if gap === rank}<li class="drop" aria-hidden="true"></li>{/if}
       <li
         data-slide-item={slide}
         class:shown={presentation.slide === slide}
         class:chosen={chosen.includes(slide)}
-        class:hidden
+        class:draft={visibility === "Draft"}
+        data-visibility={visibility}
         aria-label={say("sorter.slide", { number: rank + 1 })}
         aria-current={presentation.slide === slide ? "true" : undefined}
         onpointerdown={(event) => pressed(event, slide)}
@@ -142,11 +151,15 @@
           openMenu(slide, event.clientX, event.clientY);
         }}
       >
-        <span class="rank">{rank + 1}</span>
+        <span class="rank">{numbers.get(slide) ?? ""}</span>
         <div class="thumb" style:aspect-ratio="{presentation.size.width} / {presentation.size.height}">
           {#if page}<img src={images.of(slide, page)} alt="" draggable="false" />{/if}
         </div>
-        {#if hidden}<span class="mark">{say("sorter.hidden")}</span>{/if}
+        {#if mark}
+          <span class="mark {visibility}" data-visibility-mark={visibility} title={say(mark.words)} aria-label={say(mark.words)}
+            >{mark.sign}</span
+          >
+        {/if}
         {#if commands}
           <button
             type="button"
@@ -171,6 +184,7 @@
   <SlideMenu
     {commands}
     items={menuItems}
+    visibility={visibilityItems}
     {layouts}
     at={menu}
     number={presentation.slides.indexOf(menu.slide) + 1}
@@ -223,13 +237,33 @@
   li.shown .thumb {
     box-shadow: 0 0 0 2px var(--accent);
   }
-  li.hidden .thumb {
+  li.draft .thumb {
     opacity: 0.4;
   }
+  /* The mark of a visibility, on the thumbnail's bottom left corner. */
   .mark {
-    grid-column: 2;
-    font-size: 11px;
-    color: var(--ink-soft);
+    position: absolute;
+    left: 26px;
+    bottom: 4px;
+    min-width: 14px;
+    padding: 0 3px;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 14px;
+    text-align: center;
+    color: var(--panel);
+  }
+  .mark.TalkOnly {
+    background: var(--accent);
+  }
+  .mark.HandoutOnly {
+    background: var(--ink-soft);
+  }
+  .mark.Draft {
+    background: var(--panel);
+    color: var(--ink);
+    box-shadow: 0 0 0 1px var(--line);
   }
   /* The button of a slide's menu, over the thumbnail's corner, seen on hover. */
   .more {

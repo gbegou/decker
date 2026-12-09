@@ -4,7 +4,7 @@
 // command palette read the registry. Their names and help are in the words table
 // (kit/apps/ui/src/words/en.ts) under the same id.
 
-import { Registry } from "$ui/commands/registry";
+import { Registry, type Command, type CommandId } from "$ui/commands/registry";
 import { designToEdit, findSlide } from "$ui/slides/model";
 import type { OpenPresentation } from "$ui/slides/open.svelte";
 import { chosenElements, chosenSlides, nothingIn } from "$ui/slides/selection";
@@ -14,6 +14,8 @@ import type { Alignment } from "$ui/wire/Alignment";
 import type { CharStyle } from "$ui/wire/CharStyle";
 import type { NewElement } from "$ui/wire/NewElement";
 import type { StyleChange } from "$ui/wire/StyleChange";
+import type { Visibility } from "$ui/wire/Visibility";
+import { toggledDraft } from "$ui/slides/visibility";
 
 /** What the commands need from the window besides the presentation. */
 export interface Window {
@@ -40,9 +42,10 @@ export interface Window {
   importFile: () => void;
   /** Opens the box where the person sets their name. */
   settings: () => void;
-  /** Asks where and writes a PDF of the slides, or of the clicks. */
+  /** Asks where and writes a PDF of the handout, of the talk, or of every slide. */
   exportSlidesPdf: () => void;
   exportClicksPdf: () => void;
+  exportEverythingPdf: () => void;
   /** Asks where and writes a PowerPoint file. */
   exportPowerPoint: () => void;
   /** Asks for a picture and puts it on the slide. */
@@ -120,6 +123,19 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     }
     command();
   };
+  /** The visibility of the slide shown. */
+  const visibilityShown = (): Visibility =>
+    findSlide(presentation.model, presentation.slide)?.attrs.visibility ?? "Everywhere";
+  /** Gives the slides chosen (or the one shown) a visibility. */
+  const setVisibility = (visibility: Visibility): void =>
+    presentation.run({ type: "ChangeSlides", value: { type: "Visibility", value: visibility } });
+  /** The command that gives the slides chosen a visibility, on when the slide shown has it. */
+  const visibilityCommand = (id: CommandId, visibility: Visibility): Command => ({
+    id,
+    enabled: shown,
+    active: () => visibilityShown() === visibility,
+    run: onSlides(() => setVisibility(visibility)),
+  });
 
   registry.add(
     { id: "save", shortcut: "Mod+S", run: () => presentation.save(), enabled: () => presentation.modified, everywhere: true },
@@ -129,6 +145,7 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "settings", shortcut: "Mod+,", run: window.settings, everywhere: true },
     { id: "exportSlidesPdf", shortcut: "Mod+Shift+E", run: window.exportSlidesPdf, everywhere: true },
     { id: "exportClicksPdf", run: window.exportClicksPdf },
+    { id: "exportEverythingPdf", run: window.exportEverythingPdf },
     { id: "exportPowerPoint", run: window.exportPowerPoint },
     { id: "present", shortcut: "Mod+Enter", run: () => (window.presenting = true), enabled: () => presentation.slides.length > 0, everywhere: true },
     { id: "undo", shortcut: "Mod+Z", run: () => presentation.undo(), enabled: () => presentation.undoName !== null },
@@ -168,14 +185,15 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "duplicateSlide", enabled: shown, run: onSlides(() => presentation.run({ type: "Duplicate" })) },
     { id: "deleteSlide", enabled: shown, run: onSlides(() => presentation.run({ type: "Delete" })) },
     {
-      id: "hideSlide",
+      id: "draftSlide",
       enabled: shown,
-      active: () => findSlide(presentation.model, presentation.slide)?.attrs.hidden ?? false,
-      run: () => {
-        const hidden = findSlide(presentation.model, presentation.slide)?.attrs.hidden ?? false;
-        presentation.run({ type: "ChangeSlides", value: { type: "Hidden", value: !hidden } });
-      },
+      active: () => visibilityShown() === "Draft",
+      run: onSlides(() => setVisibility(toggledDraft(visibilityShown()))),
     },
+    visibilityCommand("visibilityEverywhere", "Everywhere"),
+    visibilityCommand("visibilityTalkOnly", "TalkOnly"),
+    visibilityCommand("visibilityHandoutOnly", "HandoutOnly"),
+    visibilityCommand("visibilityDraft", "Draft"),
     { id: "insertTextBox", shortcut: "Mod+Shift+T", enabled: onCanvas, run: insert({ type: "Text" }) },
     { id: "insertRectangle", enabled: onCanvas, run: insert({ type: "Shape", value: "Rectangle" }) },
     { id: "insertEllipse", enabled: onCanvas, run: insert({ type: "Shape", value: "Ellipse" }) },

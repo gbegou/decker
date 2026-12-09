@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use decker_doc::Place;
-use decker_session::{create_presentation, OpenPresentation, Outside, SlidePages, PRESENTATION_FILE};
+use decker_session::{create_presentation, OpenPresentation, Outside, SlidesPdf, PRESENTATION_FILE};
 use decker_slides::edit::{Command, NewElement, Position, Selection};
 use decker_slides::{Container, ElementId, Rect, SlideId, Step};
 use decker_text::Text;
@@ -226,29 +226,51 @@ fn a_presentation_is_presented_click_by_click_and_exported_as_pdf() {
     assert_eq!(clicked.page.svg, past.page.svg, "past the last click, the last page");
     assert_eq!(open.presented(&engine, SlideId(999), 0), Ok(None));
 
-    let slides = open.pdf(&engine, SlidePages::Slides).expect("a PDF");
-    let clicks = open.pdf(&engine, SlidePages::Clicks).expect("a PDF");
+    let slides = open.pdf(&engine, SlidesPdf::Handout).expect("a PDF");
+    let clicks = open.pdf(&engine, SlidesPdf::Talk).expect("a PDF");
     assert!(slides.starts_with(b"%PDF") && clicks.starts_with(b"%PDF"));
-    assert!(clicks.len() > slides.len(), "two pages against one");
+    assert_eq!((pages_of(&slides), pages_of(&clicks)), (1, 2), "two pages against one");
+}
+
+/// How many pages a PDF has: its objects of type `/Page`.
+fn pages_of(pdf: &[u8]) -> usize {
+    let page = b"/Type /Page";
+    let at = |index: usize| pdf.get(index..index + page.len() + 1);
+    (0..pdf.len()).filter_map(at).filter(|window| window.starts_with(page) && window[page.len()] != b's').count()
 }
 
 #[test]
-fn a_hidden_slide_is_left_out_of_the_pdf() {
+fn each_pdf_holds_the_slides_of_its_output() {
+    use decker_slides::edit::SlideChange;
+    use decker_slides::Visibility;
     let place = folder();
     let mut open = open(place.path());
     let engine = Engine::new();
-    open.select(&Selection::Slides(vec![slide(&open, 0)]));
-    open.run(Command::AddSlide { layout: None }).expect("a second slide");
+    // Four slides: everywhere, talk only, handout only, draft.
+    for _ in 0..3 {
+        open.select(&Selection::Slides(vec![slide(&open, 0)]));
+        open.run(Command::AddSlide { layout: None }).expect("a slide");
+    }
+    let visibilities = [Visibility::TalkOnly, Visibility::HandoutOnly, Visibility::Draft];
+    for (rank, visibility) in visibilities.into_iter().enumerate() {
+        open.select(&Selection::Slides(vec![slide(&open, rank + 1)]));
+        open.run(Command::ChangeSlides(SlideChange::Visibility(visibility))).expect("changed");
+    }
     open.refresh(&engine);
-    let both = open.pdf(&engine, SlidePages::Slides).expect("a PDF");
-
-    open.select(&Selection::Slides(vec![slide(&open, 1)]));
-    open.run(Command::ChangeSlides(decker_slides::edit::SlideChange::Hidden(true))).expect("hidden");
+    let pages = |open: &mut OpenPresentation, of| pages_of(&open.pdf(&engine, of).expect("a PDF"));
+    assert_eq!(pages(&mut open, SlidesPdf::Talk), 2);
+    assert_eq!(pages(&mut open, SlidesPdf::Handout), 2);
+    assert_eq!(pages(&mut open, SlidesPdf::Everything), 4);
+    // The talk skips the handout's slide and the draft.
+    assert_eq!(open.presented(&engine, slide(&open, 2), 0), Ok(None));
+    assert!(open.presented(&engine, slide(&open, 1), 0).expect("typeset").is_some());
+    // An output with no slide has no PDF.
+    open.select(&Selection::Slides((0..4).map(|rank| slide(&open, rank)).collect()));
+    open.run(Command::ChangeSlides(SlideChange::Visibility(Visibility::Draft))).expect("all drafts");
     open.refresh(&engine);
-    let one = open.pdf(&engine, SlidePages::Slides).expect("a PDF");
-    let clicks = open.pdf(&engine, SlidePages::Clicks).expect("a PDF");
-    assert!(one.len() < both.len(), "{} pages, then {}", both.len(), one.len());
-    assert!(clicks.len() < both.len(), "the clicks leave it out too");
+    assert!(open.pdf(&engine, SlidesPdf::Handout).is_err());
+    assert!(open.pdf(&engine, SlidesPdf::Talk).is_err());
+    assert_eq!(pages(&mut open, SlidesPdf::Everything), 4);
 }
 
 #[test]

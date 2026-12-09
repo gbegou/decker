@@ -7,8 +7,8 @@
 
 use std::path::Path;
 
-use decker_session::{OpenPresentation, SlidePages};
-use decker_typeset::slides::{self, Options};
+use decker_session::{OpenPresentation, SlidesPdf};
+use decker_typeset::slides::{self, Options, Pages};
 
 /// Opens the presentation at a path (its folder or its file). The recovery copy, if
 /// any, is not used: the command works on what is saved.
@@ -20,20 +20,24 @@ pub fn open(path: &Path) -> Result<OpenPresentation, String> {
     OpenPresentation::open(path, "").map(|(open, _)| open).map_err(|error| error.to_string())
 }
 
-/// The Typst source of a presentation, for `--typst`.
-pub fn source(open: &OpenPresentation, pages: SlidePages) -> String {
+/// The Typst source of a PDF of a presentation, for `--typst`.
+pub fn source(open: &OpenPresentation, of: SlidesPdf) -> String {
     let presentation = open.presentation();
     let texts = open.companions().options(&presentation.meta.language);
-    slides::write(presentation, &Options { texts, pages: pages.into(), ..Options::default() }).source
+    let (pages, output) = of.typesetting();
+    slides::write(presentation, &Options { texts, pages, output, ..Options::default() }).source
 }
 
-/// How many pages a PDF of the presentation has: one a slide, or one a click.
-pub fn page_count(open: &OpenPresentation, pages: SlidePages) -> usize {
-    let slides = open.presentation().slides();
+/// How many pages a PDF of the presentation has: one a slide, or one a click, of the
+/// slides of its output.
+pub fn page_count(open: &OpenPresentation, of: SlidesPdf) -> usize {
+    let (pages, output) = of.typesetting();
+    let slides = open.presentation().slides().iter();
+    let made = slides.filter(|slide| output.is_none_or(|output| slide.attrs.visibility.is_in(output)));
     match pages {
-        SlidePages::Slides => slides.len(),
+        Pages::Slides => made.count(),
         // `as usize` widens the number of clicks, which always fits.
-        SlidePages::Clicks => slides.iter().map(|slide| slide.last_step() as usize + 1).sum(),
+        Pages::Clicks => made.map(|slide| slide.last_step() as usize + 1).sum(),
     }
 }
 
@@ -54,8 +58,8 @@ mod tests {
         assert!(opened.companions().notations.is_some());
         let delta = opened.refresh(&Engine::new());
         assert!(delta.diagnostics.is_empty(), "{:?}", delta.diagnostics);
-        assert_eq!(page_count(&opened, SlidePages::Clicks), 5);
-        assert!(opened.pdf(&Engine::new(), SlidePages::Clicks).unwrap().starts_with(b"%PDF"));
-        assert!(source(&opened, SlidePages::Slides).contains("slides.presentation"));
+        assert_eq!(page_count(&opened, SlidesPdf::Talk), 5);
+        assert!(opened.pdf(&Engine::new(), SlidesPdf::Talk).unwrap().starts_with(b"%PDF"));
+        assert!(source(&opened, SlidesPdf::Handout).contains("slides.presentation"));
     }
 }

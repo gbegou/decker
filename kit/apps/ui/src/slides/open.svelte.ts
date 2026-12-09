@@ -35,7 +35,7 @@ import type { Size } from "../wire/Size";
 import type { SlideCommand } from "../wire/SlideCommand";
 import type { SlideDelta } from "../wire/SlideDelta";
 import type { SlideId } from "../wire/SlideId";
-import type { SlidePages } from "../wire/SlidePages";
+import type { SlidesPdf } from "../wire/SlidesPdf";
 import type { SlideSelection } from "../wire/SlideSelection";
 import type { SlideInput } from "../wire/SlideInput";
 import type { SlideShown } from "../wire/SlideShown";
@@ -366,10 +366,10 @@ export class OpenPresentation implements SlideSource {
     throw new CallFailed(this.refused);
   }
 
-  /** Writes a PDF: one page a slide, or one a click. Resolves when it is written. */
-  async exportPdf(path: string, pages: SlidePages): Promise<void> {
+  /** Writes a PDF: of the handout, of the talk, or of every slide. Resolves when it is written. */
+  async exportPdf(path: string, of: SlidesPdf): Promise<void> {
     this.flush();
-    const reply = await this.backend.call({ type: "SlidesExportPdf", value: { session: this.session, path, pages } });
+    const reply = await this.backend.call({ type: "SlidesExportPdf", value: { session: this.session, path, of } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
   }
 

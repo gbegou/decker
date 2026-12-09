@@ -1,6 +1,6 @@
 <!--
   The slides presented, in a row of small pictures with their numbers: a click goes to
-  a slide (decker Talk). Hidden slides are not in it: they are not presented. The
+  a slide (decker Talk). Only the slides of the talk are in it: the others are not presented. The
   slide shown is marked, and kept in view.
 -->
 <script lang="ts">

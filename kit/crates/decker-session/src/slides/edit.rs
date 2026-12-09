@@ -9,7 +9,7 @@ use decker_slides::{format, Container, OperationError, SlideId};
 use decker_typeset::slides::{design_frames, frames};
 use decker_typeset::Engine;
 
-use super::shown::{ElementFrame, SlideDelta, SlidePage, SlidePages, SlideShown};
+use super::shown::{ElementFrame, SlideDelta, SlidePage, SlideShown, SlidesPdf};
 use super::typing::follows;
 use super::view::{Asked, SlideView};
 use super::{parse, OpenPresentation, Typing};
@@ -232,15 +232,16 @@ impl OpenPresentation {
         self.view.page_count()
     }
 
-    /// The presentation as PDF: one page a slide (as last typeset, so call
-    /// [`OpenPresentation::refresh`] first), or one a click (typeset then, if the
-    /// presentation changed since that was last done).
+    /// A PDF of the presentation: the talk (one page a click, typeset then if the
+    /// presentation changed since that was last done), the handout (typeset then), or
+    /// every slide as the editor has them (as last typeset, so call
+    /// [`OpenPresentation::refresh`] first).
     ///
     /// # Errors
     ///
     /// A sentence for the person: no pages yet, Typst refused the presentation, the
     /// PDF could not be made.
-    pub fn pdf(&mut self, engine: &Engine, pages: SlidePages) -> Result<Vec<u8>, String> {
+    pub fn pdf(&mut self, engine: &Engine, of: SlidesPdf) -> Result<Vec<u8>, String> {
         let (files, options) = self.typesetting();
         let asked = Asked {
             engine,
@@ -249,7 +250,7 @@ impl OpenPresentation {
             options: &options,
             revision: self.revision,
         };
-        self.view.pdf(asked, pages)
+        self.view.pdf(asked, of)
     }
 
     /// The page that shows a slide at a click, to present it: click 0 is the slide as

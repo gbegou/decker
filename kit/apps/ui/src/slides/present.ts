@@ -2,7 +2,7 @@
 //
 // A slide has as many clicks as its last build asks for: an element that appears at
 // the second click makes the slide shown three times (as it first appears, then at
-// clicks 1 and 2). Hidden slides are left out when presenting.
+// clicks 1 and 2). Only the slides of the talk are presented (see `visibility.ts`).
 //
 // Stage's present mode uses the moments and the keys; decker Talk adds what the
 // presenter's window needs: where a moment is ("slide 2 of 5, click 1 of 2"), the moment
@@ -18,6 +18,7 @@ import type { Slide } from "../wire/Slide";
 import type { SlideId } from "../wire/SlideId";
 import type { Step } from "../wire/Step";
 import type { Video } from "../wire/Video";
+import { isIn } from "./visibility";
 
 /** One thing shown while presenting: a slide at a click (0 is how it first appears). */
 export interface Moment {
@@ -41,7 +42,7 @@ export function clicksOf(slide: Slide): number {
 export function momentsOf(presentation: Presentation): Moment[] {
   const moments: Moment[] = [];
   for (const slide of presentation.slides) {
-    if (slide.attrs.hidden) continue;
+    if (!isIn(slide.attrs.visibility, "Talk")) continue;
     for (let click = 0; click <= clicksOf(slide); click++) moments.push({ slide: slide.id, click });
   }
   return moments;
@@ -49,7 +50,7 @@ export function momentsOf(presentation: Presentation): Moment[] {
 
 /**
  * The rank of the moment to start presenting from: the first click of a slide (the one
- * shown in the editor), or the very first moment when that slide is hidden or unknown.
+ * shown in the editor), or the very first moment when that slide is not in the talk or unknown.
  */
 export function startAt(moments: readonly Moment[], slide: SlideId | null): number {
   const found = moments.findIndex((moment) => moment.slide === slide);
@@ -97,7 +98,7 @@ export function nextMoment(moments: readonly Moment[], rank: number): Moment | n
   return moments[rank + 1] ?? null;
 }
 
-/** The slides presented, in order: those that are not hidden. */
+/** The slides presented, in order: those of the talk. */
 export function presentedSlides(moments: readonly Moment[]): SlideId[] {
   const slides: SlideId[] = [];
   for (const moment of moments) if (slides.at(-1) !== moment.slide) slides.push(moment.slide);

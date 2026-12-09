@@ -12,8 +12,8 @@ import type { Signer } from "./Signer";
 import type { SlideCommand } from "./SlideCommand";
 import type { SlideId } from "./SlideId";
 import type { SlideInput } from "./SlideInput";
-import type { SlidePages } from "./SlidePages";
 import type { SlideSelection } from "./SlideSelection";
+import type { SlidesPdf } from "./SlidesPdf";
 import type { VersionId } from "./VersionId";
 
 /**
@@ -379,9 +379,9 @@ session: SessionId,
  */
 path: string, 
 /**
- * Which pages.
+ * Which PDF.
  */
-pages: SlidePages, } } | { "type": "SlidesShowMoment", "value": { 
+of: SlidesPdf, } } | { "type": "SlidesShowMoment", "value": { 
 /**
  * The session.
  */

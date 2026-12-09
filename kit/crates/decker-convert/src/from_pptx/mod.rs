@@ -10,7 +10,8 @@
 //!   of each from its list style and the master's text styles;
 //! - each layout as a layout of that theme: its name, background, shapes and placeholders,
 //!   and whether it hides the master's shapes;
-//! - each slide: its name, layout, background, section and transition, its shapes, its
+//! - each slide: its name, layout, background, section, transition and visibility (a
+//!   hidden slide is in the handout only), its shapes, its
 //!   builds (PowerPoint's animations of the main sequence) and its speaker notes;
 //! - the title, the authors, the keywords and the language of `docProps/core.xml`.
 //!
@@ -53,7 +54,11 @@
 //!   ranks among the steps of a click are numbered again; a change at click 0 other than
 //!   hiding is not written, and steps of the elements of a group neither;
 //! - a table is never turned, its columns come back without widths when they are all
-//!   alike, and its header is one row at most.
+//!   alike, and its header is one row at most;
+//! - visibility: PowerPoint has one switch, a hidden slide (`show="0"`), which it skips
+//!   when presenting and prints. A slide in the handout only and a draft are both
+//!   written hidden, and a hidden slide is read as in the handout only: a draft comes
+//!   back in the handout only, and a slide in the talk only comes back everywhere.
 //!
 //! # The files of this module
 //!

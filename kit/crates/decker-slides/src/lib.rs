@@ -80,5 +80,5 @@ pub use shape::{PathNode, Shape, ShapeKind};
 pub use slide::{Effect, Slide, SlideAttrs, SlideId, Transition};
 pub use style::{Stroke, Style};
 pub use text::{Paragraph, TextBody, VerticalAlign};
-pub use visibility::{editor_number, editor_output, slide_count, slide_number, Output, Visibility};
 pub use theme::{Layout, Placeholder, PlaceholderStyle, Preset, Theme};
+pub use visibility::{editor_number, editor_output, slide_count, slide_number, Output, Visibility};

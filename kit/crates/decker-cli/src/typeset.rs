@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use decker_session::{is_presentation, OpenDocument, SlidePages};
+use decker_session::{is_presentation, OpenDocument, SlidesPdf};
 use decker_typeset::{write, Engine};
 
 use crate::{presentation, report};
@@ -19,10 +19,35 @@ pub struct Arguments {
     /// Prints the Typst source instead of writing a PDF.
     #[arg(long)]
     typst: bool,
-    /// For a presentation: one page a click, with its builds, to present from. Without
-    /// it, one page a slide.
-    #[arg(long)]
-    clicks: bool,
+    /// For a presentation, which PDF: `handout` (one page a slide, the slides of the
+    /// handout), `talk` (one page a click, the slides of the talk), or `everything`
+    /// (one page a slide, drafts too, to proofread).
+    #[arg(long, value_enum, default_value = "handout")]
+    of: Of,
+}
+
+/// Which PDF of a presentation `decker typeset --of` makes.
+// `clap::ValueEnum` makes the names of the variants, in small letters, the words the
+// person types after `--of`.
+#[derive(Clone, Copy, clap::ValueEnum)]
+pub enum Of {
+    /// One page a slide, the slides of the handout.
+    Handout,
+    /// One page a click, the slides of the talk.
+    Talk,
+    /// One page a slide, every slide, drafts too.
+    Everything,
+}
+
+impl Of {
+    /// The session's name for it.
+    fn pdf(self) -> SlidesPdf {
+        match self {
+            Of::Handout => SlidesPdf::Handout,
+            Of::Talk => SlidesPdf::Talk,
+            Of::Everything => SlidesPdf::Everything,
+        }
+    }
 }
 
 /// Runs the command. An error is a message for the person at the terminal.
@@ -53,7 +78,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
 /// Runs the command on a presentation.
 fn run_presentation(arguments: &Arguments) -> Result<(), String> {
     let mut open = presentation::open(&arguments.document)?;
-    let pages = if arguments.clicks { SlidePages::Clicks } else { SlidePages::Slides };
+    let pages = arguments.of.pdf();
     if arguments.typst {
         println!("{}", presentation::source(&open, pages));
         return Ok(());

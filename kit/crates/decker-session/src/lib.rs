@@ -38,8 +38,8 @@ pub use open::{Delta, Done, Input, Key, OpenDocument, Outside, Selection, Shown,
 pub use project::{OpenProject, ProjectRequest, ProjectSession};
 pub use slides::{
     create_drawing, create_presentation, drawing_folder, ElementFrame, OpenPresentation, Pointer, Presenting,
-    SlideDelta, SlideHistory, SlideInput, SlidePage, SlidePages, SlideRequest, SlideSession, SlideShown,
-    SlideSourceError, SlideStepped, TextShown,
+    SlideDelta, SlideHistory, SlideInput, SlidePage, SlideRequest, SlideSession, SlideShown, SlideSourceError,
+    SlideStepped, SlidesPdf, TextShown,
 };
 pub use view::{PageView, View};
 pub use worker::{Event, Request, Session};

@@ -10,8 +10,8 @@
 //! decker import paper/main.tex                    writes the folder paper-decker
 //! decker import talk.pptx                        writes the presentation folder talk
 //! decker check report                            lists what is wrong with the document
-//! decker typeset talk                            writes talk/presentation.pdf, one page a slide
-//! decker typeset talk --clicks                   one page a click, to present from
+//! decker typeset talk                            writes talk/presentation.pdf: the handout, one page a slide
+//! decker typeset talk --of talk                  the talk: one page a click, to present from
 //! decker serve                                   lets a front end in a browser open documents
 //! ```
 //!

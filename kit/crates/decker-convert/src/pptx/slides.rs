@@ -6,7 +6,7 @@
 //! (`ppt/notesSlides/notesSlideN.xml`): a picture of the slide (`sldImg`) and a body
 //! placeholder with the notes, a paragraph a line.
 
-use decker_slides::{Paragraph, Rect, Slide};
+use decker_slides::{Output, Paragraph, Rect, Slide};
 
 use super::markup::{Relations, HEAD, NAMESPACES, TREE_START};
 use super::master::{background, Plan};
@@ -54,8 +54,11 @@ impl Writer<'_> {
         } else {
             format!(" name=\"{}\"", super::markup::xml(&slide.attrs.name))
         };
+        // PowerPoint has one switch, `show`: a hidden slide is skipped when presenting
+        // and printed. Those not in the talk are hidden.
+        let show = if slide.attrs.visibility.is_in(Output::Talk) { "" } else { " show=\"0\"" };
         let xml = format!(
-            "{HEAD}<p:sld {NAMESPACES}><p:cSld{name}>{}{TREE_START}{shapes}</p:spTree></p:cSld>\
+            "{HEAD}<p:sld {NAMESPACES}{show}><p:cSld{name}>{}{TREE_START}{shapes}</p:spTree></p:cSld>\
              <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>{transition}{timing}</p:sld>",
             background(slide.attrs.background)
         );

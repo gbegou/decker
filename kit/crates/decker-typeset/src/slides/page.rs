@@ -39,7 +39,7 @@ impl Writer<'_> {
         // `unwrap_or_default` gives an empty layout to a slide that names none.
         let layout = self.presentation.layout_of(slide).unwrap_or_default();
         let theme = layout.theme.as_deref().and_then(|name| self.presentation.theme(name));
-        let variables = Variables::of(self.presentation, index);
+        let variables = Variables::of(self.presentation, index, self.options.output);
         let clicks: Vec<Option<u32>> = match self.options.pages {
             Pages::Slides => vec![None],
             Pages::Clicks => (0..=slide.last_step()).map(Some).collect(),

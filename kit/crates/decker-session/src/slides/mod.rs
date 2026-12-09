@@ -53,7 +53,7 @@ pub use drawing::{create_drawing, drawing_folder};
 pub use edit::SlideSourceError;
 pub use history::{SlideHistory, SlideStepped};
 pub use presenting::{Pointer, Presenting};
-pub use shown::{ElementFrame, SlideDelta, SlidePage, SlidePages, SlideShown, TextShown};
+pub use shown::{ElementFrame, SlideDelta, SlidePage, SlideShown, SlidesPdf, TextShown};
 pub use typing::SlideInput;
 pub use worker::{SlideRequest, SlideSession};
 

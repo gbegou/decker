@@ -21,7 +21,7 @@
   import SlideInspector from "$ui/parts/slides/SlideInspector.svelte";
   import Sorter from "$ui/parts/slides/Sorter.svelte";
   import type { OpenPresentation } from "$ui/slides/open.svelte";
-  import type { SlidePages } from "$ui/wire/SlidePages";
+  import type { SlidesPdf } from "$ui/wire/SlidesPdf";
   import { say } from "$ui/words/words";
   import { commandsOf, type Window } from "./commands";
 
@@ -56,8 +56,9 @@
     create: () => oncreate(),
     importFile: () => onimport(),
     settings: () => onsettings(),
-    exportSlidesPdf: () => void exportPdf("Slides", `${presentation.name}.pdf`),
-    exportClicksPdf: () => void exportPdf("Clicks", `${presentation.name}-clicks.pdf`),
+    exportSlidesPdf: () => void exportPdf("Handout", `${presentation.name}.pdf`),
+    exportClicksPdf: () => void exportPdf("Talk", `${presentation.name}-talk.pdf`),
+    exportEverythingPdf: () => void exportPdf("Everything", `${presentation.name}-everything.pdf`),
     exportPowerPoint: () => void exportPowerPoint(),
     insertPicture: () => void insertPicture(),
   });
@@ -72,7 +73,7 @@
       title: "menu.file",
       items: [
         "newPresentation", "openPresentation", "importPowerPoint", "save", "|",
-        "exportSlidesPdf", "exportClicksPdf", "exportPowerPoint", "|", "present", "|", "settings",
+        "exportSlidesPdf", "exportClicksPdf", "exportEverythingPdf", "exportPowerPoint", "|", "present", "|", "settings",
       ],
     },
     {
@@ -87,7 +88,14 @@
       ],
     },
     { title: "menu.format", items: ["bold", "italic", "underline", "strike", "|", "clearStyle"] },
-    { title: "menu.slide", items: ["newSlide", "duplicateSlide", "deleteSlide", "hideSlide", "|", "editLayouts"] },
+    {
+      title: "menu.slide",
+      items: [
+        "newSlide", "duplicateSlide", "deleteSlide", "|",
+        "visibilityEverywhere", "visibilityTalkOnly", "visibilityHandoutOnly", "visibilityDraft", "|",
+        "editLayouts",
+      ],
+    },
     {
       title: "menu.arrange",
       items: [
@@ -128,7 +136,7 @@
   /** What was just exported: where, and what could not be written as it is. */
   let exported = $state<{ path: string; remarks: string[] } | null>(null);
 
-  async function exportPdf(pages: SlidePages, name: string): Promise<void> {
+  async function exportPdf(pages: SlidesPdf, name: string): Promise<void> {
     const path = await backend.chooseTarget(name);
     if (!path) return;
     try {
@@ -240,7 +248,8 @@
             {presentation}
             onadd={() => commands.get("newSlide").run()}
             {commands}
-            menuItems={["duplicateSlide", "hideSlide", "deleteSlide", "newSlide"]}
+            menuItems={["duplicateSlide", "draftSlide", "deleteSlide", "newSlide"]}
+            visibilityItems={["visibilityEverywhere", "visibilityTalkOnly", "visibilityHandoutOnly", "visibilityDraft"]}
             onaddWith={(layout) => presentation.run({ type: "AddSlide", value: { layout } })}
           />
         {/if}

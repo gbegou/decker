@@ -7,6 +7,7 @@ use decker_slides::{
     PathNode, PictureBox, Placeholder, PlaceholderStyle, Point, Presentation, Rect, Shape, ShapeKind, SlideAttrs,
     SlideId, Step, Stroke, TableBox, TextBody, TextBox, Theme, TypstBox, Video,
 };
+use decker_slides::{Output, Visibility};
 use decker_text::{Color, Inline, Text};
 
 use super::{frames, hit, typeset, write, Options, Pages, Typeset};
@@ -377,12 +378,49 @@ fn the_variables_of_a_text_are_filled_run_by_run() {
     assert!(source.contains("{{slide}}"), "{source}");
 }
 
-#[test]
-fn a_hidden_slide_is_not_counted_and_has_no_number() {
+/// A presentation of four slides: talk only, handout only, draft, everywhere, all of a
+/// layout whose footer numbers them.
+fn four_visibilities() -> Presentation {
     let mut presentation = Presentation::new();
-    presentation.push_slide(SlideAttrs::default());
-    presentation.push_slide(SlideAttrs { hidden: true, ..SlideAttrs::default() });
-    presentation.push_slide(SlideAttrs::default());
-    let numbers = (0..3).map(|index| super::Variables::of(&presentation, index).fill("{{slide}}/{{slides}}"));
-    assert_eq!(numbers.collect::<Vec<_>>(), ["1/2", "/2", "2/2"]);
+    presentation.push_layout(Layout { name: "Numbered".into(), ..Layout::default() });
+    let footer = ElementAttrs { rect: RECT, ..ElementAttrs::default() };
+    let body = TextBody::plain(&["Page {{slide}} of {{slides}}"]);
+    let numbered = Container::Layout("Numbered".into());
+    presentation.push_element(&numbered, footer, ElementKind::Text(TextBox { body, ..TextBox::default() }));
+    for visibility in [Visibility::TalkOnly, Visibility::HandoutOnly, Visibility::Draft, Visibility::Everywhere] {
+        let layout = Some("Numbered".into());
+        presentation.push_slide(SlideAttrs { visibility, layout, ..SlideAttrs::default() });
+    }
+    presentation
+}
+
+#[test]
+fn numbers_count_the_slides_of_the_output_made() {
+    let presentation = four_visibilities();
+    let numbers = |output| -> Vec<String> {
+        let of = |index| super::Variables::of(&presentation, index, output).fill("{{slide}}/{{slides}}");
+        (0..4).map(of).collect()
+    };
+    assert_eq!(numbers(Some(Output::Talk)), ["1/2", "/2", "/2", "2/2"]);
+    assert_eq!(numbers(Some(Output::Handout)), ["/2", "1/2", "/2", "2/2"]);
+    // The editor: the talk number, else the handout number; none for a draft.
+    assert_eq!(numbers(None), ["1/2", "1/2", "/2", "2/2"]);
+}
+
+#[test]
+fn an_output_has_only_its_slides_and_the_editor_has_them_all() {
+    let presentation = four_visibilities();
+    let ids: Vec<SlideId> = presentation.slides().iter().map(|slide| slide.id).collect();
+    let pages = |output| {
+        let typeset = sound(&presentation, &Options { output, ..Options::default() });
+        let slides: Vec<SlideId> = typeset.written.pages.iter().map(|page| page.slide).collect();
+        (typeset.compiled.page_count(), slides, typeset.written.source)
+    };
+    let (count, slides, source) = pages(Some(Output::Talk));
+    assert_eq!((count, slides), (2, vec![ids[0], ids[3]]));
+    assert!(source.contains("Page 1 of 2") && source.contains("Page 2 of 2"), "{source}");
+    let (count, slides, _) = pages(Some(Output::Handout));
+    assert_eq!((count, slides), (2, vec![ids[1], ids[3]]));
+    let (count, slides, _) = pages(None);
+    assert_eq!((count, slides), (4, ids));
 }

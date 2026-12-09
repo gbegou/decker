@@ -1,7 +1,8 @@
 <!--
   The menu of a slide in the sorter, opened by a right click on its thumbnail or by its
-  "⋯" button: the commands given (duplicate, hide, delete…, from the app's registry),
-  then a new slide after it with each layout of the presentation.
+  "⋯" button: the commands given (duplicate, draft, delete…, from the app's registry),
+  then the visibilities to choose from (the talk, the handout…), then a new slide after
+  it with each layout of the presentation.
 
   It closes when one is chosen, on Escape, or on a press outside it.
 -->
@@ -15,6 +16,8 @@
     commands: Registry;
     /** The commands of the menu, in order. */
     items: CommandId[];
+    /** The commands that set the visibility, under their heading; none when empty. */
+    visibility?: CommandId[];
     /** The names of the layouts a new slide can take. */
     layouts: string[];
     /** Where it was asked for, on the screen. */
@@ -26,7 +29,7 @@
     /** Closes the menu. */
     onclose: () => void;
   }
-  let { commands, items, layouts, at, number, onlayout, onclose }: Props = $props();
+  let { commands, items, visibility = [], layouts, at, number, onlayout, onclose }: Props = $props();
 
   let menu: HTMLDivElement | undefined = $state();
   let place = $state({ x: 0, y: 0 });
@@ -80,6 +83,23 @@
       <span class="check" aria-hidden="true">{command.active?.() ? "✓" : ""}</span>{commands.name(id)}
     </button>
   {/each}
+  {#if visibility.length > 0}
+    <div class="heading" role="presentation">{say("inspect.visibility")}</div>
+    {#each visibility as id (id)}
+      {@const command = commands.get(id)}
+      <button
+        type="button"
+        role="menuitemradio"
+        aria-checked={command.active?.() ?? false}
+        data-command={id}
+        title={commands.help(id)}
+        disabled={!(command.enabled?.() ?? true)}
+        onclick={() => chose(command.run)}
+      >
+        <span class="check" aria-hidden="true">{command.active?.() ? "•" : ""}</span>{commands.name(id)}
+      </button>
+    {/each}
+  {/if}
   {#if layouts.length > 0}
     <div class="heading" role="presentation">{say("sorter.newWith")}</div>
     {#each layouts as layout (layout)}

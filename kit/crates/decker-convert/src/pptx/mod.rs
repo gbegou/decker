@@ -43,7 +43,8 @@
 //!   fonts (`theme1.xml`), its background, its elements and its placeholders; every
 //!   layout, with its background, elements and placeholders and the look of their text;
 //!   the themes slides use as layouts.
-//! - Slides with their layout, name, background and section (PowerPoint's sections), and
+//! - Slides with their layout, name, background, section (PowerPoint's sections) and
+//!   visibility (a slide not in the talk is a hidden slide, `show="0"`), and
 //!   their elements: text boxes with paragraphs, runs and their character styles, bullets
 //!   and their levels, alignment; pictures with their crop, mask and mirroring; shapes,
 //!   lines, arrows and paths; tables with merged cells, fills and rules; groups; turns.

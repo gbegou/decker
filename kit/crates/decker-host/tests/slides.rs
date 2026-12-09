@@ -152,7 +152,7 @@ fn a_slide_is_copied_presented_at_a_click_and_exported_as_pdf() {
     assert_eq!(none, json!({"type": "SlidesPage", "value": null}));
 
     let pdf = place.path().join("talk.pdf");
-    let export = json!({"type": "SlidesExportPdf", "value": {"session": session, "path": pdf, "pages": "Clicks"}});
+    let export = json!({"type": "SlidesExportPdf", "value": {"session": session, "path": pdf, "of": "Talk"}});
     assert_eq!(call(&host, export), json!({"type": "Done"}));
     assert!(std::fs::read(&pdf).expect("written").starts_with(b"%PDF"));
 }

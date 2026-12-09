@@ -47,7 +47,7 @@ export class Talk {
 
   /** The presentation, opened by this window. */
   readonly presentation: OpenPresentation;
-  /** Every moment of the presentation, hidden slides left out: they follow the model. */
+  /** Every moment of the talk (its slides only): they follow the model. */
   readonly moments: Moment[];
 
   /** The last moment told to the host, so that the same is not told twice. */
@@ -89,7 +89,7 @@ export class Talk {
     return rank !== null;
   }
 
-  /** Shows a slide as it first appears (a slide hidden is not presented: nothing happens). */
+  /** Shows a slide as it first appears (a slide not in the talk is not presented: nothing happens). */
   show(slide: SlideId): void {
     if (this.moments.some((moment) => moment.slide === slide)) this.rank = startAt(this.moments, slide);
   }

@@ -36,12 +36,12 @@ test("a slide's changed attributes become the changes the session takes", () => 
     subsection: null,
     background: null,
     transition: { effect: "Cut", duration: 0.5 },
-    hidden: false,
+    visibility: "Everywhere",
   };
-  const after = { ...before, hidden: true, transition: { effect: "Fade" as const, duration: 0.5 } };
+  const after = { ...before, visibility: "TalkOnly" as const, transition: { effect: "Fade" as const, duration: 0.5 } };
   expect(slideChanges(before, after)).toEqual([
     { type: "Transition", value: { effect: "Fade", duration: 0.5 } },
-    { type: "Hidden", value: true },
+    { type: "Visibility", value: "TalkOnly" },
   ]);
   expect(slideChanges(before, before)).toEqual([]);
 });

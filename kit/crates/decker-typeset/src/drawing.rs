@@ -186,6 +186,15 @@ mod tests {
     }
 
     #[test]
+    fn a_drawing_is_drawn_whatever_the_visibility_of_its_slide() {
+        let text = decker_slides::format::write(&new_drawing(Size { width: 200.0, height: 100.0 })).unwrap_or_default();
+        let text = text.replace("[[slides]]", "[[slides]]\nvisibility = \"draft\"");
+        assert!(text.contains("draft"), "{text}");
+        let done = typeset_drawing(&Engine::new(), &text, None, "figures/pump.drawing", &[]).expect("drawn");
+        assert_eq!(done.compiled.page_count(), 1);
+    }
+
+    #[test]
     fn a_missing_drawing_sets_its_figure_aside_and_says_why() {
         let (document, id) = document("figures/lost.drawing");
         let done = typeset(&Engine::new(), &document, &Files::none(), &Options::default()).expect("typeset");

@@ -4,7 +4,7 @@ use decker_doc::edit::{Command, Query, Span};
 use decker_doc::{Block, BlockId, Diagnostic, Metadata, Position, Review};
 use decker_history::{Access, Signer, VersionId};
 use decker_layout::Layout;
-use decker_session::{Event, Input, Offer, Presenting, SlideInput, SlidePage, SlidePages};
+use decker_session::{Event, Input, Offer, Presenting, SlideInput, SlidePage, SlidesPdf};
 use decker_slides::edit::{Clipboard, Command as SlideCommand, Selection as SlideSelection};
 use decker_slides::{Presentation, SlideId};
 use serde::{Deserialize, Serialize};
@@ -384,14 +384,14 @@ pub enum Call {
         /// The click: 0 is the slide as it first appears.
         click: u32,
     },
-    /// Write a presentation as PDF at a path: one page a slide, or one a click.
+    /// Write a PDF of a presentation at a path: the talk, the handout, or everything.
     SlidesExportPdf {
         /// The session.
         session: SessionId,
         /// Where to write the file.
         path: String,
-        /// Which pages.
-        pages: SlidePages,
+        /// Which PDF.
+        of: SlidesPdf,
     },
     /// The presenter's window moved to another moment (decker Talk). The host keeps
     /// it and pushes it to every window as [`Event::Presenting`], for the audience's

@@ -25,11 +25,11 @@
 use std::collections::{BTreeMap, HashMap};
 
 use decker_doc::{Diagnostic, Place};
-use decker_slides::{Container, Element, ElementId, Presentation, SlideAttrs, SlideId};
+use decker_slides::{slide_count, Container, Element, ElementId, Output, Presentation, SlideAttrs, SlideId};
 use decker_typeset::slides::{geometry, typeset, Options, PageOf, Pages, SlideGeometry, Typeset};
 use decker_typeset::{Engine, Files, Moment, PdfError};
 
-use super::shown::{SlidePage, SlidePages};
+use super::shown::{SlidePage, SlidesPdf};
 use crate::view::{page, PageView};
 
 /// The typeset pages of a presentation, kept from one change to the next.
@@ -43,8 +43,9 @@ pub(crate) struct SlideView {
     reported: HashMap<SlideId, Reported>,
     /// The elements Typst refused, as they were then, with what it said.
     failed: BTreeMap<ElementId, (Element, String)>,
-    /// The pages with one page a click, for presenting, with the revision they were
-    /// typeset at: made when first asked for, and again when the presentation changed.
+    /// The pages of the talk, one page a click, for presenting, with the revision they
+    /// were typeset at: made when first asked for, and again when the presentation
+    /// changed.
     clicks: Option<(u64, Typeset)>,
     /// The preamble of the presentation at the last run: when it changes, what Typst
     /// refused is tried again, since elements may use what it defines.
@@ -179,9 +180,9 @@ impl SlideView {
         page(&done.compiled, 0)
     }
 
-    /// The presentation typeset one page a click, at `revision`: kept, and made again
-    /// only when the revision moved. The elements refused on the canvas are set aside
-    /// here too.
+    /// The talk typeset one page a click, at `revision`: kept, and made again only when
+    /// the revision moved. Only the slides of the talk are in it, numbered among
+    /// themselves. The elements refused on the canvas are set aside here too.
     ///
     /// # Errors
     ///
@@ -196,7 +197,8 @@ impl SlideView {
     ) -> Result<&Typeset, String> {
         let fresh = self.clicks.as_ref().is_some_and(|(at, _)| *at == revision);
         if !fresh {
-            let options = Options { pages: Pages::Clicks, failed: self.still_failed(presentation), ..options.clone() };
+            let failed = self.still_failed(presentation);
+            let options = Options { pages: Pages::Clicks, output: Some(Output::Talk), failed, ..options.clone() };
             let done = typeset(engine, presentation, files, &options).map_err(|error| error.to_string())?;
             self.clicks = Some((revision, done));
         }
@@ -204,32 +206,48 @@ impl SlideView {
         self.clicks.as_ref().map(|(_, done)| done).ok_or_else(|| String::from("The clicks were not typeset."))
     }
 
-    /// The PDF of pages typeset, as last typeset for one a slide, or one a click (made
-    /// then if needed). The pages of a hidden slide are left out, as when presenting.
+    /// A PDF of the presentation. The talk is the pages kept for presenting (made then
+    /// if needed); every slide is the editor's pages, as last typeset; the handout is
+    /// typeset then and not kept: it is made only on export, and its numbers differ
+    /// from the editor's.
     ///
     /// # Errors
     ///
-    /// A sentence: there are no pages yet, Typst refused the presentation, or the PDF
-    /// could not be written.
-    pub fn pdf(&mut self, asked: Asked<'_>, pages: SlidePages) -> Result<Vec<u8>, String> {
+    /// A sentence: there are no pages yet, the output has no slide, Typst refused the
+    /// presentation, or the PDF could not be written.
+    pub fn pdf(&mut self, asked: Asked<'_>, of: SlidesPdf) -> Result<Vec<u8>, String> {
         let presentation = asked.presentation;
-        let done = match pages {
-            SlidePages::Slides => {
+        let (pages, output) = of.typesetting();
+        // An output of no slide would still be one empty page: Typst always makes one.
+        match output {
+            Some(Output::Talk) if slide_count(presentation.slides(), Output::Talk) == 0 => {
+                return Err(String::from("No slide is in the talk: each is a draft or in the handout only."));
+            }
+            Some(Output::Handout) if slide_count(presentation.slides(), Output::Handout) == 0 => {
+                return Err(String::from("No slide is in the handout: each is a draft or in the talk only."));
+            }
+            _ => {}
+        }
+        let handout;
+        let done = match of {
+            SlidesPdf::Everything => {
                 self.typeset.as_ref().ok_or_else(|| String::from("The presentation has no pages yet."))?
             }
-            SlidePages::Clicks => {
-                self.clicks(asked.engine, presentation, asked.files, asked.options, asked.revision)?
+            SlidesPdf::Talk => self.clicks(asked.engine, presentation, asked.files, asked.options, asked.revision)?,
+            SlidesPdf::Handout => {
+                let failed = self.still_failed(presentation);
+                let options = Options { pages, output, failed, ..asked.options.clone() };
+                handout =
+                    typeset(asked.engine, presentation, asked.files, &options).map_err(|error| error.to_string())?;
+                &handout
             }
         };
-        let hidden = |slide| presentation.slide(slide).is_some_and(|slide| slide.attrs.hidden);
-        let shown = done.written.pages.iter().enumerate().filter(|(_, of)| !hidden(of.slide));
-        let kept: Vec<usize> = shown.map(|(page, _)| page).collect();
-        done.compiled.pdf_of_pages("", Moment::now(), &kept).map_err(|error: PdfError| error.to_string())
+        done.compiled.pdf("", Moment::now()).map_err(|error: PdfError| error.to_string())
     }
 
     /// The page that shows a slide at a click, to present: the slide as first shown at
     /// click 0, then with its builds played up to the click. A click past the slide's
-    /// last gives its last page. `Ok(None)` when there is no such slide.
+    /// last gives its last page. `Ok(None)` when there is no such slide in the talk.
     ///
     /// # Errors
     ///
