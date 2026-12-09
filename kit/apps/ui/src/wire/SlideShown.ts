@@ -2,6 +2,7 @@
 import type { ElementFrame } from "./ElementFrame";
 import type { SlideId } from "./SlideId";
 import type { SlideSelection } from "./SlideSelection";
+import type { TextShown } from "./TextShown";
 
 /**
  * What is selected, and what the canvas draws of it.
@@ -26,4 +27,9 @@ slide: SlideId | null,
  * [`decker_typeset::slides::frames`]): every element, those in groups after their
  * group.
  */
-frames: Array<ElementFrame>, };
+frames: Array<ElementFrame>, 
+/**
+ * What to draw of a caret or of selected text, when the selection is in a text of
+ * an element of that slide; `None` otherwise.
+ */
+text: TextShown | null, };

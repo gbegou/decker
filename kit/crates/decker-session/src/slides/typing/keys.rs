@@ -1,0 +1,186 @@
+//! What each key does in the text of an element.
+
+use decker_doc::word_boundary;
+use decker_slides::edit::{Command, EditError, Position, Selection};
+use decker_slides::{ElementId, ElementKind, Part};
+use decker_text::Text;
+
+use crate::open::Key;
+use crate::slides::OpenPresentation;
+
+impl OpenPresentation {
+    /// Does what a key asks. Gives whether the presentation changed.
+    pub(super) fn key(&mut self, key: Key, extend: bool, word: bool) -> Result<bool, EditError> {
+        let Selection::Text { to: focus, .. } = self.selection.clone() else { return Ok(false) };
+        let target = match key {
+            Key::Left | Key::Right => self.sideways(&focus, key == Key::Right, extend, word),
+            Key::Up | Key::Down => self.vertical(&focus, key == Key::Down),
+            Key::LineStart | Key::LineEnd => self.line_edge(&focus, key == Key::LineStart),
+            Key::DocumentStart => self.edge(focus.element, true),
+            Key::DocumentEnd => self.edge(focus.element, false),
+            Key::Backspace => return self.erase(&focus, false, word),
+            Key::Delete => return self.erase(&focus, true, word),
+            Key::Enter => return self.quietly(Command::Split),
+            Key::Tab => return self.tab(&focus, !extend),
+        };
+        if let Some(at) = target {
+            self.selection = self.moved_to(at, extend);
+        }
+        // The arrows move the selection and leave the presentation as it is.
+        Ok(false)
+    }
+
+    /// Where the left and right arrows go: a place, a word, or into the next text of
+    /// the element. Without Shift, an arrow on selected text goes to its end on the
+    /// side of the arrow.
+    fn sideways(&mut self, focus: &Position, forward: bool, extend: bool, word: bool) -> Option<Position> {
+        if let (Ok((first, last)), false) = (self.selection.text_range(), extend) {
+            if first != last {
+                return Some(if forward { last } else { first });
+            }
+        }
+        let text = self.text_of(focus)?;
+        let length = text.len();
+        let next = if word {
+            word_boundary(text, focus.offset, forward)
+        } else if forward {
+            (focus.offset + 1).min(length)
+        } else {
+            focus.offset.saturating_sub(1)
+        };
+        if next != focus.offset {
+            return Some(Position { offset: next, ..focus.clone() });
+        }
+        // At the edge of the text: into the text before or after it.
+        let parts = self.parts_of(focus.element);
+        let rank = parts.iter().position(|part| *part == focus.part)?;
+        let beside = if forward { parts.get(rank + 1) } else { rank.checked_sub(1).and_then(|rank| parts.get(rank)) };
+        let part = beside?.clone();
+        let offset = if forward { 0 } else { self.length(focus.element, &part) };
+        Some(Position { element: focus.element, part, offset })
+    }
+
+    /// Where the up and down arrows go: the line above or below on the page, or the
+    /// start (the end) of the element's texts from the first (last) line.
+    fn vertical(&mut self, focus: &Position, down: bool) -> Option<Position> {
+        let slide = self.shown_slide()?;
+        // The column is where the caret was when the arrows started: going through a
+        // short line does not pull it to the left for good.
+        let letters = self.view.letters(slide).and_then(|found| found.element(focus.element));
+        let column = self.column.or_else(|| letters.and_then(|letters| letters.caret(focus)).map(|caret| caret.x));
+        let found = column.and_then(|x| letters.and_then(|letters| letters.vertical(focus, down, x)));
+        self.column = column;
+        found.or_else(|| self.edge(focus.element, !down))
+    }
+
+    /// Where Home and End go: the ends of the line, or of the text when its lines are
+    /// not known.
+    fn line_edge(&mut self, focus: &Position, start: bool) -> Option<Position> {
+        let slide = self.shown_slide()?;
+        let letters = self.view.letters(slide).and_then(|found| found.element(focus.element));
+        let line = letters.and_then(|letters| letters.line(focus));
+        let offset = match line {
+            Some((first, last)) => {
+                if start {
+                    first
+                } else {
+                    last
+                }
+            }
+            None if start => 0,
+            None => self.length(focus.element, &focus.part),
+        };
+        Some(Position { offset, ..focus.clone() })
+    }
+
+    /// The first (`start`) or the last place of the texts of an element.
+    fn edge(&self, element: ElementId, start: bool) -> Option<Position> {
+        let parts = self.parts_of(element);
+        let part = if start { parts.first() } else { parts.last() }?.clone();
+        let offset = if start { 0 } else { self.length(element, &part) };
+        Some(Position { element, part, offset })
+    }
+
+    /// The length of a text of an element; 0 for one it does not have.
+    fn length(&self, element: ElementId, part: &Part) -> usize {
+        let text = self.presentation.element(element).and_then(|found| found.kind.text(part));
+        text.map_or(0, Text::len)
+    }
+
+    /// Backspace (`forward` false) and Delete (`forward` true): the selected text, else
+    /// a letter or a word beside the caret, else the line end between two paragraphs.
+    fn erase(&mut self, focus: &Position, forward: bool, word: bool) -> Result<bool, EditError> {
+        if let Ok((first, last)) = self.selection.text_range() {
+            if first != last {
+                self.run(Command::Delete)?;
+                return Ok(true);
+            }
+        }
+        let Some(text) = self.text_of(focus) else { return Ok(false) };
+        let other = if word {
+            word_boundary(text, focus.offset, forward)
+        } else if forward {
+            (focus.offset + 1).min(text.len())
+        } else {
+            focus.offset.saturating_sub(1)
+        };
+        if other != focus.offset {
+            let (start, end) = (other.min(focus.offset), other.max(focus.offset));
+            self.selection = Selection::Text {
+                from: Position { offset: start, ..focus.clone() },
+                to: Position { offset: end, ..focus.clone() },
+            };
+            self.run(Command::Delete)?;
+            return Ok(true);
+        }
+        self.quietly(if forward { Command::JoinForward } else { Command::JoinBackward })
+    }
+
+    /// Runs a command that may not apply where the caret is (Enter in a cell, Backspace
+    /// at the start of the first paragraph): then the key does nothing, which is not an
+    /// error to tell the person about.
+    fn quietly(&mut self, command: Command) -> Result<bool, EditError> {
+        match self.run(command) {
+            Ok(()) => Ok(true),
+            Err(EditError::NothingToJoin(_) | EditError::NotParagraph(_)) => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Tab: the next cell of a table (`forward`) or the one before, its text selected;
+    /// a level deeper (or back) in a bulleted paragraph.
+    fn tab(&mut self, focus: &Position, forward: bool) -> Result<bool, EditError> {
+        match &focus.part {
+            Part::Cell { .. } => {
+                let parts = self.parts_of(focus.element);
+                let cells: Vec<&Part> = parts.iter().filter(|part| matches!(part, Part::Cell { .. })).collect();
+                let rank = cells.iter().position(|part| **part == focus.part).unwrap_or(0);
+                let next = if forward { cells.get(rank + 1) } else { rank.checked_sub(1).and_then(|at| cells.get(at)) };
+                if let Some(part) = next {
+                    let part = (*part).clone();
+                    let end = self.length(focus.element, &part);
+                    let from = Position { element: focus.element, part: part.clone(), offset: 0 };
+                    self.selection =
+                        Selection::Text { from, to: Position { element: focus.element, part, offset: end } };
+                }
+                Ok(false)
+            }
+            Part::Paragraph(index) => {
+                let body = match self.presentation.element(focus.element).map(|found| &found.kind) {
+                    Some(ElementKind::Text(text_box)) => Some(&text_box.body),
+                    Some(ElementKind::Shape(shape)) => Some(&shape.body),
+                    _ => None,
+                };
+                let bullet = body.and_then(|body| body.paragraphs.get(*index)).and_then(|paragraph| paragraph.bullet);
+                if bullet.is_none() {
+                    return Ok(false);
+                }
+                let selection = self.selection.clone();
+                self.run(Command::Indent { deeper: forward })?;
+                self.selection = selection;
+                Ok(true)
+            }
+            Part::Caption => Ok(false),
+        }
+    }
+}

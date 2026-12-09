@@ -16,16 +16,19 @@
 //! `edit.rs`) is the logic as plain calls, tested without a thread;
 //! [`SlideSession`] (`worker.rs`) is the thread that makes them.
 //!
-//! There is no keyboard here: a window of slides sends editing commands
-//! ([`decker_slides::edit::Command`]) and selections as they are, since what a click on
-//! the canvas means is found from the frames the session sends ([`SlideShown::frames`],
-//! [`decker_typeset::slides::hit`]).
+//! A window of slides sends editing commands ([`decker_slides::edit::Command`]) and
+//! selections as they are: what a click on the canvas selects is found from the frames
+//! the session sends ([`SlideShown::frames`], [`decker_typeset::slides::hit`]). Inside
+//! the text of an element it sends keys and clicks ([`SlideInput`], `typing.rs`), as the
+//! pages of a document do, and the session moves the caret from where the letters are
+//! on the page ([`SlideShown::text`]).
 
 mod create;
 mod edit;
 mod history;
 mod presenting;
 mod shown;
+mod typing;
 mod view;
 mod worker;
 
@@ -44,7 +47,8 @@ pub use create::create_presentation;
 pub use edit::SlideSourceError;
 pub use history::{SlideHistory, SlideStepped};
 pub use presenting::Presenting;
-pub use shown::{ElementFrame, SlideDelta, SlidePage, SlidePages, SlideShown};
+pub use shown::{ElementFrame, SlideDelta, SlidePage, SlidePages, SlideShown, TextShown};
+pub use typing::SlideInput;
 pub use worker::{SlideRequest, SlideSession};
 
 use view::SlideView;
@@ -86,6 +90,9 @@ pub struct OpenPresentation {
     selection: Selection,
     /// When each file was last written, as last seen (see [`Folder::stamps`]).
     seen: Vec<Option<SystemTime>>,
+    /// Where the up and down arrows aim, across the page, while they are pressed one
+    /// after the other (see `typing/keys.rs`).
+    column: Option<f64>,
 }
 
 impl OpenPresentation {
@@ -116,6 +123,7 @@ impl OpenPresentation {
             kept: 0,
             typing: None,
             seen: Vec::new(),
+            column: None,
         };
         open.seen = open.stamps();
         Ok((open, recovery))

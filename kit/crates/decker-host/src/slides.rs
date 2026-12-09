@@ -56,6 +56,7 @@ impl Host {
             }
             Call::SlidesRun { session, command } => self.send_slides(session, SlideRequest::Run(*command)),
             Call::SlidesSelect { session, selection } => self.send_slides(session, SlideRequest::Select(selection)),
+            Call::SlidesInput { session, input } => self.send_slides(session, SlideRequest::Input(input)),
             Call::SlidesUndo { session } => self.send_slides(session, SlideRequest::Undo),
             Call::SlidesRedo { session } => self.send_slides(session, SlideRequest::Redo),
             Call::SlidesShowMoment { session, moment } => self.show_moment(session, moment),

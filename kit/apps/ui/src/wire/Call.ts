@@ -11,6 +11,7 @@ import type { SessionId } from "./SessionId";
 import type { Signer } from "./Signer";
 import type { SlideCommand } from "./SlideCommand";
 import type { SlideId } from "./SlideId";
+import type { SlideInput } from "./SlideInput";
 import type { SlidePages } from "./SlidePages";
 import type { SlideSelection } from "./SlideSelection";
 import type { VersionId } from "./VersionId";
@@ -300,7 +301,15 @@ session: SessionId,
 /**
  * What is selected now.
  */
-selection: SlideSelection, } } | { "type": "SlidesUndo", "value": { 
+selection: SlideSelection, } } | { "type": "SlidesInput", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * What the person did.
+ */
+input: SlideInput, } } | { "type": "SlidesUndo", "value": { 
 /**
  * The session.
  */

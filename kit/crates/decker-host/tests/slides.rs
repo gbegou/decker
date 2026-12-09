@@ -74,7 +74,18 @@ fn a_window_opens_a_presentation_types_a_title_undoes_and_saves_all_in_json() {
     let selection = json!({"type": "Text", "value": {"from": caret, "to": caret}});
     let selected = call(&host, json!({"type": "SlidesSelect", "value": {"session": session, "selection": selection}}));
     assert_eq!(selected, json!({"type": "Done"}));
-    assert_eq!(next(&received, "SlideShown")["selection"], selection);
+    let shown = next(&received, "SlideShown");
+    assert_eq!(shown["selection"], selection);
+    // Where to draw the caret, from the letters on the page.
+    assert!(shown["text"]["caret"]["x"].as_f64().is_some_and(|x| x > 0.0), "{shown}");
+
+    // A key in the text: answered by what to draw, the caret one place to the left.
+    let left = json!({"type": "Key", "value": {"key": "Left", "extend": false, "word": false}});
+    call(&host, json!({"type": "SlidesInput", "value": {"session": session, "input": left}}));
+    assert_eq!(next(&received, "SlideShown")["selection"]["value"]["to"]["offset"], 4);
+    let right = json!({"type": "Key", "value": {"key": "LineEnd", "extend": false, "word": false}});
+    call(&host, json!({"type": "SlidesInput", "value": {"session": session, "input": right}}));
+    assert_eq!(next(&received, "SlideShown")["selection"]["value"]["to"]["offset"], 5);
 
     let typed = json!({"type": "Insert", "value": Text::plain(" rise")});
     call(&host, json!({"type": "SlidesRun", "value": {"session": session, "command": typed}}));

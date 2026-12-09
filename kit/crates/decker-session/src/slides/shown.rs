@@ -10,6 +10,8 @@ use ts_rs::TS;
 use decker_doc::Diagnostic;
 use decker_slides::edit::Selection;
 use decker_slides::{ElementId, Rect, SlideId};
+use decker_text::CharStyle;
+use decker_typeset::{Caret, Spot};
 
 use crate::view::PageView;
 
@@ -60,6 +62,28 @@ pub struct SlideShown {
     /// [`decker_typeset::slides::frames`]): every element, those in groups after their
     /// group.
     pub frames: Vec<ElementFrame>,
+    /// What to draw of a caret or of selected text, when the selection is in a text of
+    /// an element of that slide; `None` otherwise.
+    pub text: Option<TextShown>,
+}
+
+/// What a window draws of a selection in the text of an element: the caret, the boxes
+/// behind the selected letters, the style typing takes.
+///
+/// The caret and the boxes are in points of the page **as if the element were not
+/// turned**: a window draws them turned with the element, by the rotation of its frame
+/// about the centre of the frame (see [`ElementFrame`]).
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct TextShown {
+    /// The element the text is in.
+    pub element: ElementId,
+    /// Where the caret stands, when the place is on the page as last typeset.
+    pub caret: Option<Caret>,
+    /// The boxes to paint behind the selected text, one a line.
+    pub boxes: Vec<Spot>,
+    /// The character style at the selection: that of its first letter, or the one
+    /// typing would take at a bare caret. A toolbar shows it (bold is on).
+    pub style: CharStyle,
 }
 
 /// What a window needs to show the presentation as it is now, after what it showed

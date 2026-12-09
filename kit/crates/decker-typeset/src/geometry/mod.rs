@@ -16,6 +16,8 @@
 
 mod read;
 
+pub(crate) use read::{read_pages, Traces, ELEMENT_LABEL};
+
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use ts_rs::TS;
@@ -98,6 +100,13 @@ impl Geometry {
         let (texts, blocks) = read::read(compiled, written);
         let by_part = texts.iter().enumerate().map(|(rank, text)| ((text.block, text.part.clone()), rank)).collect();
         Geometry { texts, blocks, by_part }
+    }
+
+    /// Where texts are, with no blocks around them: what a presentation gives for the
+    /// texts of one element (`crate::slides::ElementGeometry`).
+    pub(crate) fn of_texts(texts: Vec<TextGeometry>) -> Geometry {
+        let by_part = texts.iter().enumerate().map(|(rank, text)| ((text.block, text.part.clone()), rank)).collect();
+        Geometry { texts, blocks: Vec::new(), by_part }
     }
 
     /// The texts, in the order they were written.

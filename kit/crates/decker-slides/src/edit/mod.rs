@@ -99,6 +99,7 @@ pub use selection::{Position, Selection};
 pub use slides::{add_slide, duplicate_slide, rename_layout, use_layout};
 pub use sorter::SlideChange;
 pub use text::restyle;
+pub use typing::stretches;
 
 /// Why a command cannot be done. Nothing is changed then.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]

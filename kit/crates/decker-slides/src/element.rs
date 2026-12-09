@@ -112,6 +112,25 @@ impl ElementKind {
         }
     }
 
+    /// Every text of the element, in reading order: its paragraphs, the cells of a table
+    /// row by row then its caption, a picture's caption. None for the other kinds.
+    pub fn parts(&self) -> Vec<Part> {
+        match self {
+            ElementKind::Text(text_box) => (0..text_box.body.paragraphs.len()).map(Part::Paragraph).collect(),
+            ElementKind::Shape(shape) => (0..shape.body.paragraphs.len()).map(Part::Paragraph).collect(),
+            ElementKind::Table(table) => {
+                let mut parts = Vec::new();
+                for (row, cells) in table.table.rows.iter().enumerate() {
+                    parts.extend((0..cells.len()).map(|column| Part::Cell { row, column }));
+                }
+                parts.push(Part::Caption);
+                parts
+            }
+            ElementKind::Picture(_) => vec![Part::Caption],
+            _ => Vec::new(),
+        }
+    }
+
     /// A text of the element, lent for changing; `None` when it has no such part.
     pub fn text_mut(&mut self, part: &Part) -> Option<&mut Text> {
         match (self, part) {

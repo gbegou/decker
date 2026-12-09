@@ -1,0 +1,207 @@
+//! Typing on the slide: the caret in the text of an element, moved by keys and the
+//! mouse, as decker Stage sends them, without the thread.
+
+use std::path::Path;
+
+use decker_session::{create_presentation, Key, OpenPresentation, SlideInput};
+use decker_slides::edit::{Command, Position, Selection};
+use decker_slides::{Container, ElementId, Part, SlideId};
+use decker_text::StyleChange;
+use decker_typeset::Engine;
+
+/// A folder with a new presentation in it ("Tides", theme "Ocean"), removed when the
+/// value is dropped.
+fn folder() -> tempfile::TempDir {
+    let place = tempfile::tempdir().expect("a folder to write in");
+    create_presentation(place.path(), "Tides", "Ocean").expect("the presentation is made");
+    place
+}
+
+/// Opens the presentation of a folder and typesets it.
+fn open(place: &Path) -> OpenPresentation {
+    let (mut open, _) = OpenPresentation::open(place, "Ana").expect("the presentation opens");
+    open.refresh(&Engine::new());
+    open
+}
+
+/// The first slide and its title.
+fn title(open: &OpenPresentation) -> (SlideId, ElementId) {
+    let slide = &open.presentation().slides()[0];
+    (slide.id, slide.elements[0].id)
+}
+
+/// A key without Shift or the key of words.
+fn key(open: &mut OpenPresentation, key: Key) -> bool {
+    open.input(SlideInput::Key { key, extend: false, word: false }).expect("the key is taken")
+}
+
+/// The text of the paragraphs of the title.
+fn paragraphs(open: &OpenPresentation) -> Vec<String> {
+    let (_, id) = title(open);
+    let kind = &open.presentation().element(id).expect("the title").kind;
+    kind.parts().iter().map(|part| kind.text(part).map(|text| text.to_plain()).unwrap_or_default()).collect()
+}
+
+/// Where the caret is drawn now, after the pages are typeset again: a point a click there
+/// would be at.
+fn caret_point(open: &mut OpenPresentation) -> (f64, f64) {
+    let shown = open.shown();
+    let caret = shown.text.and_then(|text| text.caret).expect("a caret");
+    (caret.x + 0.1, f64::midpoint(caret.top, caret.bottom))
+}
+
+#[test]
+fn letters_are_typed_at_the_caret_which_the_arrows_move() {
+    let place = folder();
+    let mut open = open(place.path());
+    let (_, id) = title(&open);
+    open.select(&Selection::caret(Position::paragraph(id, 0, 5)));
+    assert!(open.input(SlideInput::Type("!".into())).unwrap());
+    assert_eq!(paragraphs(&open), ["Tides!"]);
+    for _ in 0..3 {
+        key(&mut open, Key::Left);
+    }
+    open.input(SlideInput::Type("-".into())).unwrap();
+    assert_eq!(paragraphs(&open), ["Tid-es!"]);
+    // Home and End go to the ends of the line, read from the page.
+    open.refresh(&Engine::new());
+    key(&mut open, Key::LineStart);
+    assert_eq!(open.selection(), &Selection::caret(Position::paragraph(id, 0, 0)));
+    key(&mut open, Key::LineEnd);
+    assert_eq!(open.selection(), &Selection::caret(Position::paragraph(id, 0, 7)));
+    // Backspace takes the letter before, Delete the one after.
+    key(&mut open, Key::Backspace);
+    assert_eq!(paragraphs(&open), ["Tid-es"]);
+    key(&mut open, Key::DocumentStart);
+    key(&mut open, Key::Delete);
+    assert_eq!(paragraphs(&open), ["id-es"]);
+}
+
+#[test]
+fn enter_splits_a_paragraph_backspace_joins_it_and_the_arrows_cross_between() {
+    let place = folder();
+    let mut open = open(place.path());
+    let (_, id) = title(&open);
+    open.select(&Selection::caret(Position::paragraph(id, 0, 3)));
+    assert!(key(&mut open, Key::Enter));
+    assert_eq!(paragraphs(&open), ["Tid", "es"]);
+    assert_eq!(open.selection(), &Selection::caret(Position::paragraph(id, 1, 0)));
+    // Left at the start of a paragraph goes to the end of the one before.
+    key(&mut open, Key::Left);
+    assert_eq!(open.selection(), &Selection::caret(Position::paragraph(id, 0, 3)));
+    // Down goes to the line below, on the page.
+    open.refresh(&Engine::new());
+    key(&mut open, Key::Down);
+    assert_eq!(open.selection().element_ids(), [id]);
+    let Selection::Text { to, .. } = open.selection().clone() else { panic!("a caret") };
+    assert_eq!(to.part, Part::Paragraph(1));
+    key(&mut open, Key::Down);
+    assert_eq!(open.selection(), &Selection::caret(Position::paragraph(id, 1, 2)), "past the last line: its end");
+    key(&mut open, Key::LineStart);
+    assert!(key(&mut open, Key::Backspace));
+    assert_eq!(paragraphs(&open), ["Tides"]);
+    // Backspace at the start of the first paragraph does nothing, and says nothing.
+    key(&mut open, Key::DocumentStart);
+    assert!(!key(&mut open, Key::Backspace));
+}
+
+#[test]
+fn shift_extends_by_words_and_select_all_takes_the_whole_box() {
+    let place = folder();
+    let mut open = open(place.path());
+    let (_, id) = title(&open);
+    open.select(&Selection::caret(Position::paragraph(id, 0, 5)));
+    open.input(SlideInput::Type(" rise high".into())).unwrap();
+    open.input(SlideInput::Key { key: Key::Left, extend: true, word: true }).unwrap();
+    let from = Position::paragraph(id, 0, 15);
+    assert_eq!(open.selection(), &Selection::Text { from: from.clone(), to: Position::paragraph(id, 0, 11) });
+    // Without Shift, the left arrow goes to the start of what was selected.
+    key(&mut open, Key::Left);
+    assert_eq!(open.selection(), &Selection::caret(Position::paragraph(id, 0, 11)));
+    open.input(SlideInput::SelectAll).unwrap();
+    assert_eq!(
+        open.selection(),
+        &Selection::Text { from: Position::paragraph(id, 0, 0), to: Position::paragraph(id, 0, 15) }
+    );
+    // Typing over a selection replaces it.
+    open.input(SlideInput::Type("Waves".into())).unwrap();
+    assert_eq!(paragraphs(&open), ["Waves"]);
+}
+
+#[test]
+fn a_click_places_the_caret_a_double_click_selects_a_word_and_it_is_made_bold() {
+    let place = folder();
+    let mut open = open(place.path());
+    let (_, id) = title(&open);
+    open.select(&Selection::caret(Position::paragraph(id, 0, 5)));
+    open.input(SlideInput::Type(" rise".into())).unwrap();
+    open.refresh(&Engine::new());
+    // Where the caret is drawn after "Ti", a click puts it again.
+    open.select(&Selection::caret(Position::paragraph(id, 0, 2)));
+    let (x, y) = caret_point(&mut open);
+    open.select(&Selection::on(Container::Slide(title(&open).0)));
+    open.input(SlideInput::Click { x, y, extend: false, count: 1 }).unwrap();
+    assert_eq!(open.selection(), &Selection::caret(Position::paragraph(id, 0, 2)));
+    // A double click there selects the word, which is shown as boxes.
+    open.input(SlideInput::Click { x, y, extend: false, count: 2 }).unwrap();
+    let word = Selection::Text { from: Position::paragraph(id, 0, 0), to: Position::paragraph(id, 0, 5) };
+    assert_eq!(open.selection(), &word);
+    assert_eq!(open.shown().text.expect("text").boxes.len(), 1);
+    open.run(Command::Restyle(StyleChange::Bold(true))).unwrap();
+    open.refresh(&Engine::new());
+    assert!(open.shown().text.expect("text").style.bold, "the style of the selection is told");
+    let text = open.presentation().element(id).unwrap().kind.text(&Part::Paragraph(0)).unwrap().clone();
+    assert!(text.style_at(3).bold && !text.style_at(7).bold);
+    // A click with Shift extends the selection; a drag too.
+    open.select(&Selection::caret(Position::paragraph(id, 0, 9)));
+    let end = caret_point(&mut open);
+    open.select(&Selection::caret(Position::paragraph(id, 0, 1)));
+    open.input(SlideInput::Drag { x: end.0, y: end.1 }).unwrap();
+    assert_eq!(
+        open.selection(),
+        &Selection::Text { from: Position::paragraph(id, 0, 1), to: Position::paragraph(id, 0, 9) }
+    );
+}
+
+#[test]
+fn a_turned_box_is_typed_in_where_its_letters_are_drawn() {
+    let place = folder();
+    let mut open = open(place.path());
+    let (slide, id) = title(&open);
+    let mut attrs = open.presentation().element(id).unwrap().attrs.clone();
+    attrs.rotation = 30.0;
+    open.select(&Selection::elements(Container::Slide(slide), vec![id]));
+    open.run(Command::ChangeAttrs(attrs.clone())).unwrap();
+    open.refresh(&Engine::new());
+    // The caret is told in the box's own directions; on the page it is turned about
+    // the centre of the box.
+    open.select(&Selection::caret(Position::paragraph(id, 0, 3)));
+    let (x, y) = caret_point(&mut open);
+    let rect = attrs.rect;
+    let centre = (rect.x + rect.width / 2.0, rect.y + rect.height / 2.0);
+    let (sin, cos) = 30_f64.to_radians().sin_cos();
+    let (dx, dy) = (x - centre.0, y - centre.1);
+    let (page_x, page_y) = (centre.0 + dx * cos - dy * sin, centre.1 + dx * sin + dy * cos);
+    open.select(&Selection::elements(Container::Slide(slide), vec![id]));
+    open.input(SlideInput::Click { x: page_x, y: page_y, extend: false, count: 1 }).unwrap();
+    assert_eq!(open.selection(), &Selection::caret(Position::paragraph(id, 0, 3)));
+    open.input(SlideInput::Type("-".into())).unwrap();
+    assert_eq!(paragraphs(&open), ["Tid-es"]);
+}
+
+#[test]
+fn letters_typed_and_deleted_in_a_row_are_one_step_of_undo() {
+    let place = folder();
+    let mut open = open(place.path());
+    let (_, id) = title(&open);
+    open.select(&Selection::caret(Position::paragraph(id, 0, 5)));
+    open.input(SlideInput::Type(" r".into())).unwrap();
+    open.input(SlideInput::Type("x".into())).unwrap();
+    key(&mut open, Key::Backspace);
+    open.input(SlideInput::Type("ise".into())).unwrap();
+    assert_eq!(paragraphs(&open), ["Tides rise"]);
+    assert!(open.undo().unwrap());
+    assert_eq!(paragraphs(&open), ["Tides"]);
+    assert!(open.redo().unwrap());
+    assert_eq!(paragraphs(&open), ["Tides rise"]);
+}

@@ -12,7 +12,8 @@
 //! 3. [`typeset()`]: compiles; an element Typst refuses is set aside, shown as a box with
 //!    the error, and the rest is compiled again ([`Typeset::diagnostics`] names the
 //!    slide and the element).
-//! 4. [`frames()`]: where each element's frame is on a page, for the canvas.
+//! 4. [`frames()`]: where each element's frame is on a page, for the canvas;
+//!    [`geometry()`]: where the letters of its texts are, for the caret.
 //! 5. Pages as SVG and the PDF come from [`crate::Compiled`], as for a document.
 //!
 //! # Where to start reading
@@ -27,9 +28,11 @@
 //! | `variables.rs` | `{{slide}}`, `{{section}}`… in the texts of themes and layouts |
 //! | `typeset.rs` | compiling, and setting aside what Typst refuses |
 //! | `frames.rs` | where the elements are, for a click |
+//! | `geometry.rs` | where the letters of their texts are, for the caret |
 
 mod elements;
 mod frames;
+mod geometry;
 mod kinds;
 mod page;
 mod text;
@@ -51,6 +54,7 @@ use crate::source::{Arg, Call, Content, Piece, Placed, Value};
 use crate::write::{language, TextWriter};
 
 pub use frames::{frames, hit, Frame};
+pub use geometry::{geometry, ElementGeometry, SlideGeometry};
 pub use typeset::{typeset, Typeset};
 pub use variables::Variables;
 
@@ -130,7 +134,7 @@ pub struct Written {
     /// The texts that were written: a number in [`Placed::text`] is a rank in this list.
     pub texts: Vec<SlideText>,
     /// Where the characters of those texts went in the source, in its order. With
-    /// these, the caret of a text box can later be found as a document's is.
+    /// these, the letters of a text box are found as a document's are ([`geometry()`]).
     pub placed: Vec<Placed>,
 }
 

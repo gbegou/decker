@@ -31,24 +31,10 @@ pub(super) fn with_body(kind: &ElementKind, body: TextBody) -> Option<ElementKin
     }
 }
 
-/// Every text of a content: its paragraphs, the cells of a table, a caption.
+/// Every text of a content: its paragraphs, the cells of a table, a caption (see
+/// [`ElementKind::parts`]).
 pub(super) fn parts_of(kind: &ElementKind) -> Vec<Part> {
-    match kind {
-        ElementKind::Text(_) | ElementKind::Shape(_) => {
-            let count = body(kind).map_or(0, |body| body.paragraphs.len());
-            (0..count).map(Part::Paragraph).collect()
-        }
-        ElementKind::Table(table) => {
-            let mut parts = Vec::new();
-            for (row, cells) in table.table.rows.iter().enumerate() {
-                parts.extend((0..cells.len()).map(|column| Part::Cell { row, column }));
-            }
-            parts.push(Part::Caption);
-            parts
-        }
-        ElementKind::Picture(_) => vec![Part::Caption],
-        _ => Vec::new(),
-    }
+    kind.parts()
 }
 
 /// The paragraph a place is in.
@@ -81,7 +67,7 @@ pub(super) fn delete_across(body: &mut TextBody, from: (usize, usize), to: (usiz
 
 /// The stretches of text between two places of an element, one per text: in one text,
 /// or each paragraph from the first to the last.
-pub(super) fn stretches(presentation: &Presentation, from: &Position, to: &Position) -> Vec<(Part, usize, usize)> {
+pub fn stretches(presentation: &Presentation, from: &Position, to: &Position) -> Vec<(Part, usize, usize)> {
     if from.part == to.part {
         return vec![(from.part.clone(), from.offset, to.offset)];
     }

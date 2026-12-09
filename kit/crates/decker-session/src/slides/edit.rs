@@ -10,6 +10,7 @@ use decker_typeset::slides::frames;
 use decker_typeset::Engine;
 
 use super::shown::{ElementFrame, SlideDelta, SlidePage, SlidePages, SlideShown};
+use super::typing::follows;
 use super::view::Asked;
 use super::{parse, OpenPresentation, Typing};
 use crate::folder::FolderError;
@@ -43,7 +44,10 @@ impl OpenPresentation {
         let before = self.selection.clone();
         let typing = command.is_typing(&before);
         let continues = typing
-            && self.typing.as_ref().is_some_and(|last| last.selection == before && last.at.elapsed() < TYPING_PAUSE);
+            && self
+                .typing
+                .as_ref()
+                .is_some_and(|last| follows(&last.selection, &before) && last.at.elapsed() < TYPING_PAUSE);
         let stamp = Stamp { author: self.author.clone(), date: crate::clock::now() };
         let change = Editor::new(&mut self.presentation, stamp).run(command, &before)?;
         self.history.did(change.undo, before, continues);
@@ -146,9 +150,10 @@ impl OpenPresentation {
         Clipboard::copy(&self.presentation, &self.selection)
     }
 
-    /// What to draw of the selection: the slide it is on, and the frames of that
-    /// slide's elements.
-    pub fn shown(&self) -> SlideShown {
+    /// What to draw of the selection: the slide it is on, the frames of that slide's
+    /// elements, and the caret and selected letters of a text (on the pages as last
+    /// typeset).
+    pub fn shown(&mut self) -> SlideShown {
         let slide = match self.selection.container(&self.presentation) {
             Some(Container::Slide(slide)) => Some(slide),
             _ => None,
@@ -156,7 +161,8 @@ impl OpenPresentation {
         let frames = slide.map_or_else(Vec::new, |slide| {
             frames(&self.presentation, slide, None).into_iter().map(ElementFrame::from).collect()
         });
-        SlideShown { revision: self.revision, selection: self.selection.clone(), slide, frames }
+        let text = slide.and_then(|slide| self.text_shown(slide));
+        SlideShown { revision: self.revision, selection: self.selection.clone(), slide, frames, text }
     }
 
     /// Typesets the presentation as it is now and gives what a window needs to show

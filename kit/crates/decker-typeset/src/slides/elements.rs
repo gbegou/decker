@@ -3,13 +3,31 @@
 //! Every element is written the same way, whatever its kind:
 //! `slides.element(x:, y:, width:, height:, rotation:, [what it is])`, in a region of the
 //! source that remembers which element it is (so that an error Typst finds there sets
-//! that element aside). What it is depends on its kind (`text.rs`, `kinds.rs`).
+//! that element aside). What it is depends on its kind (`text.rs`, `kinds.rs`). What an
+//! element with text holds is put in a box labelled with the element (`slides.own`), so
+//! that the places of its letters can be read back (`geometry.rs`).
 
-use decker_slides::{Element, ElementKind, Look, Rect, Size};
+use decker_slides::{Element, ElementId, ElementKind, Look, Rect, Size};
 
 use super::page::Scene;
 use super::Writer;
+use crate::geometry::ELEMENT_LABEL;
 use crate::source::{Call, Content, Value};
+
+/// Whether an element holds text a person can type in on the canvas: the place of its
+/// letters is then wanted (see `geometry.rs`).
+fn has_text(kind: &ElementKind) -> bool {
+    matches!(kind, ElementKind::Text(_) | ElementKind::Shape(_) | ElementKind::Table(_) | ElementKind::Picture(_))
+}
+
+/// What an element holds, in a box labelled with the element: the box is found again on
+/// the page, and what is inside it is read as if the element were not turned.
+fn labelled(body: Content, element: ElementId) -> Content {
+    let mut out = Content::new();
+    out.value(Call::new("slides.own").arg(body));
+    out.label(&format!("{ELEMENT_LABEL}{}", element.0));
+    out
+}
 
 /// How an element looks on a page that shows a click; with no click (one page a slide),
 /// its own rectangle and rotation, fully seen.
@@ -45,7 +63,15 @@ impl Writer<'_> {
                 broken.value(Call::new("slides.broken").arg(message.as_str()));
                 broken
             }
-            None => self.kind(scene, element, &look, Size { width: rect.width.max(0.0), height: rect.height.max(0.0) }),
+            None => {
+                let size = Size { width: rect.width.max(0.0), height: rect.height.max(0.0) };
+                let body = self.kind(scene, element, &look, size);
+                if has_text(&element.kind) {
+                    labelled(body, element.id)
+                } else {
+                    body
+                }
+            }
         };
         let call = Call::new("slides.element")
             .named("x", Value::Pt(rect.x))

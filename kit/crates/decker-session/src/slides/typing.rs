@@ -1,0 +1,299 @@
+//! Typing on the slide: a caret in a text of an element, moved by keys and the mouse.
+//!
+//! As in a document (`open/input.rs`), a window does not decide what a key means: it
+//! sends what the person did as a [`SlideInput`], and the open presentation works out
+//! the rest from the selection ([`Selection::Text`]) and from where the letters are on
+//! the page as last typeset ([`decker_typeset::slides::ElementGeometry`]). Typing,
+//! deleting and splitting are the editor's own commands ([`Command`]), run at the
+//! caret.
+//!
+//! The caret stays inside one element. It goes from a paragraph to the next of a text
+//! box or a shape, and from a cell to the next of a table; Escape (in the window)
+//! leaves the text, which selects the element again.
+//!
+//! A click comes in points of the slide's page. A turned element's letters are known as
+//! if it were not turned, so the click is first turned back about the centre of the
+//! element's frame ([`decker_typeset::slides::Frame::unturn`]).
+
+mod keys;
+
+use decker_doc::word_around;
+use decker_slides::edit::{stretches, Command, EditError, Position, Selection};
+use decker_slides::{Container, ElementId, Part, Point, SlideId};
+use decker_text::{CharStyle, Inline, Text};
+use decker_typeset::slides::{frames, Frame};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use super::shown::TextShown;
+use super::OpenPresentation;
+use crate::open::Key;
+
+/// What a person did on the canvas while typing in an element.
+///
+/// The variants are adjacently tagged for JSON, as every enumeration that travels:
+/// `{"type": "Type", "value": "a"}`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", content = "value")]
+pub enum SlideInput {
+    /// Pressed a key that is not a character. `extend` is Shift (the selection grows);
+    /// `word` is the key that moves by words (Ctrl, or Option on a Mac). The keys of a
+    /// document's pages, with the same meaning: the document's start and end are those
+    /// of the element.
+    Key {
+        /// The key.
+        key: Key,
+        /// Whether the selection is extended.
+        extend: bool,
+        /// Whether the move is by words.
+        word: bool,
+    },
+    /// Typed characters.
+    Type(String),
+    /// Pressed the mouse at a point of the slide shown, in points from the top left
+    /// corner of its page. `count` is 1 for a click, 2 for a double click (a word), 3
+    /// for a triple (the whole text). `extend` is Shift.
+    Click {
+        /// From the left of the page.
+        x: f64,
+        /// From the top of the page.
+        y: f64,
+        /// Whether the selection is extended up to the point.
+        extend: bool,
+        /// How many clicks in a row.
+        count: u8,
+    },
+    /// Moved the mouse with the button held: the selection follows.
+    Drag {
+        /// From the left of the page.
+        x: f64,
+        /// From the top of the page.
+        y: f64,
+    },
+    /// Selects the whole text of the element: every paragraph of a box, or the cell.
+    SelectAll,
+}
+
+impl OpenPresentation {
+    /// Does what a key or a click asks, in the text of an element. Gives whether the
+    /// presentation changed (its pages are then to be typeset again); the selection may
+    /// have changed either way.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError`] when a command does not apply; nothing is changed then.
+    pub fn input(&mut self, input: SlideInput) -> Result<bool, EditError> {
+        self.selection = self.selection.kept(&self.presentation);
+        // The column the up and down arrows follow is kept only between such moves.
+        let keeps_column = matches!(input, SlideInput::Key { key: Key::Up | Key::Down, .. });
+        let changed = match input {
+            SlideInput::Key { key, extend, word } => self.key(key, extend, word)?,
+            SlideInput::Type(text) => self.type_text(&text)?,
+            SlideInput::Click { x, y, extend, count } => {
+                self.click(Point { x, y }, extend, count);
+                false
+            }
+            SlideInput::Drag { x, y } => {
+                self.drag(Point { x, y });
+                false
+            }
+            SlideInput::SelectAll => {
+                self.select_all_text();
+                false
+            }
+        };
+        if !keeps_column {
+            self.column = None;
+        }
+        Ok(changed)
+    }
+
+    /// What to draw of a selection in a text, on the pages as last typeset; `None`
+    /// when the selection is not in a text of an element of `slide`.
+    pub(super) fn text_shown(&mut self, slide: SlideId) -> Option<TextShown> {
+        let Selection::Text { from, to } = self.selection.clone() else { return None };
+        let style = self.style_at(&from, &to);
+        let ranges = match self.selection.text_range() {
+            Ok((first, last)) if first != last => stretches(&self.presentation, &first, &last),
+            _ => Vec::new(),
+        };
+        let letters = self.view.letters(slide).and_then(|found| found.element(from.element));
+        let caret = letters.and_then(|letters| letters.caret(&to));
+        let boxes = letters.map_or_else(Vec::new, |letters| {
+            ranges.iter().flat_map(|(part, start, end)| letters.stretch(part, *start, *end)).collect()
+        });
+        Some(TextShown { element: from.element, caret, boxes, style })
+    }
+
+    /// The character style of a selection: that of its first letter, or the one typing
+    /// takes at a bare caret.
+    fn style_at(&self, from: &Position, to: &Position) -> CharStyle {
+        let (first, last) = self.selection.text_range().unwrap_or((from.clone(), to.clone()));
+        let Some(text) = self.text_of(&first) else { return CharStyle::default() };
+        // `style_at` gives the style of the letter before an offset; with a stretch
+        // selected, its first letter is the one after its start.
+        let offset = if first == last { first.offset } else { (first.offset + 1).min(text.len()) };
+        text.style_at(offset)
+    }
+
+    /// The text a place is in.
+    pub(super) fn text_of(&self, at: &Position) -> Option<&Text> {
+        self.presentation.element(at.element)?.kind.text(&at.part)
+    }
+
+    /// The texts of an element, in reading order.
+    pub(super) fn parts_of(&self, element: ElementId) -> Vec<Part> {
+        self.presentation.element(element).map(|found| found.kind.parts()).unwrap_or_default()
+    }
+
+    /// Types characters over the selection, in the style of the letter before.
+    fn type_text(&mut self, typed: &str) -> Result<bool, EditError> {
+        let Selection::Text { from, to } = &self.selection else { return Ok(false) };
+        if typed.is_empty() {
+            return Ok(false);
+        }
+        let style = self.style_at(from, to);
+        let text = Text::from_inlines(vec![Inline::run(typed, style)]);
+        self.run(Command::Insert(text))?;
+        Ok(true)
+    }
+
+    /// The frame of an element on the slide shown, and that slide.
+    fn frame_of(&self, element: ElementId) -> Option<Frame> {
+        let slide = self.shown_slide()?;
+        frames(&self.presentation, slide, None).into_iter().find(|frame| frame.element == element)
+    }
+
+    /// The slide the selection is on, if any.
+    pub(super) fn shown_slide(&self) -> Option<SlideId> {
+        match self.selection.container(&self.presentation) {
+            Some(Container::Slide(slide)) => Some(slide),
+            _ => None,
+        }
+    }
+
+    /// The place in the text of an element nearest to a point of the page; `None` when
+    /// the element has no text there. An element with no paragraph yet (an empty text
+    /// box) has its caret at the start of its first.
+    fn place_in(&mut self, element: ElementId, point: Point) -> Option<Position> {
+        let frame = self.frame_of(element)?;
+        let slide = self.shown_slide()?;
+        let own = frame.unturn(point);
+        let found = self.view.letters(slide).and_then(|found| found.element(element)).and_then(|at| at.hit(own));
+        let typable =
+            self.presentation.element(element).is_some_and(|found| found.kind.text(&Part::Paragraph(0)).is_some());
+        found.or_else(|| typable.then(|| Position::paragraph(element, 0, 0)))
+    }
+
+    /// The element a click at a point types in: the one whose text is selected, when the
+    /// point is in its frame; else the frontmost element with text under the point
+    /// (inside a group, the element itself, not the group).
+    fn element_at(&mut self, point: Point) -> Option<ElementId> {
+        let slide = self.shown_slide()?;
+        let all = frames(&self.presentation, slide, None);
+        if let Selection::Text { from, .. } = &self.selection {
+            if all.iter().any(|frame| frame.element == from.element && frame.contains(point)) {
+                return Some(from.element);
+            }
+        }
+        let has_text =
+            |id: ElementId| self.presentation.element(id).is_some_and(|found| !found.kind.parts().is_empty());
+        // The last drawn is in front; an element of a group comes after its group.
+        all.iter().rev().find(|frame| frame.contains(point) && has_text(frame.element)).map(|frame| frame.element)
+    }
+
+    /// A press of the mouse: places the caret, selects a word or the whole text.
+    fn click(&mut self, point: Point, extend: bool, count: u8) {
+        let Some(element) = self.element_at(point) else { return };
+        let Some(at) = self.place_in(element, point) else { return };
+        let Some(text) = self.text_of(&at).cloned() else {
+            self.selection = Selection::caret(at);
+            return;
+        };
+        self.selection = match count {
+            2 => {
+                let (start, end) = word_around(&text, at.offset);
+                Selection::Text { from: Position { offset: start, ..at.clone() }, to: Position { offset: end, ..at } }
+            }
+            3.. => Selection::Text {
+                from: Position { offset: 0, ..at.clone() },
+                to: Position { offset: text.len(), ..at },
+            },
+            _ => self.moved_to(at, extend),
+        };
+        // A click elsewhere ends a run of typing.
+        self.typing = None;
+    }
+
+    /// The mouse moved with its button held: the selection grows to the point.
+    fn drag(&mut self, point: Point) {
+        let Selection::Text { from, .. } = &self.selection else { return };
+        let element = from.element;
+        if let Some(at) = self.place_in(element, point) {
+            self.selection = self.moved_to(at, true);
+        }
+    }
+
+    /// Selects the whole text the caret is in: every paragraph of a text box or a
+    /// shape, or the cell or caption.
+    fn select_all_text(&mut self) {
+        let Selection::Text { to, .. } = &self.selection else { return };
+        let to = to.clone();
+        let parts = self.parts_of(to.element);
+        let (first, last) = match to.part {
+            Part::Paragraph(_) => (parts.first().cloned(), parts.last().cloned()),
+            _ => (Some(to.part.clone()), Some(to.part.clone())),
+        };
+        let (Some(first), Some(last)) = (first, last) else { return };
+        let end = self.presentation.element(to.element).and_then(|found| found.kind.text(&last)).map_or(0, Text::len);
+        self.selection = Selection::Text {
+            from: Position { element: to.element, part: first, offset: 0 },
+            to: Position { element: to.element, part: last, offset: end },
+        };
+    }
+
+    /// The selection the caret makes when it moves to a place: a caret there, or, with
+    /// `extend`, the selection from where it started to there. A selection runs inside
+    /// one text, or across the paragraphs of a box; it does not leave a cell.
+    pub(super) fn moved_to(&self, at: Position, extend: bool) -> Selection {
+        match (&self.selection, extend) {
+            (Selection::Text { from, .. }, true) if from.element == at.element => {
+                let paragraphs = matches!((&from.part, &at.part), (Part::Paragraph(_), Part::Paragraph(_)));
+                if from.part == at.part || paragraphs {
+                    Selection::Text { from: from.clone(), to: at }
+                } else {
+                    self.selection.clone()
+                }
+            }
+            _ => Selection::caret(at),
+        }
+    }
+}
+
+/// Whether a command on `now` continues the run of typing that left `last` selected:
+/// the same selection, or a stretch that ends at the caret it left (Backspace after
+/// typing deletes the letter before the caret: one step of undo with the typing).
+pub(super) fn follows(last: &Selection, now: &Selection) -> bool {
+    if last == now {
+        return true;
+    }
+    let (Selection::Text { from: caret, to: same }, Selection::Text { from, to }) = (last, now) else { return false };
+    caret == same && (caret == from || caret == to)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn deleting_beside_the_caret_typing_left_continues_the_typing() {
+        let element = ElementId(1);
+        let caret = Selection::caret(Position::paragraph(element, 0, 5));
+        let before =
+            Selection::Text { from: Position::paragraph(element, 0, 4), to: Position::paragraph(element, 0, 5) };
+        assert!(follows(&caret, &caret));
+        assert!(follows(&caret, &before));
+        let elsewhere = Selection::caret(Position::paragraph(element, 0, 2));
+        assert!(!follows(&caret, &elsewhere));
+    }
+}

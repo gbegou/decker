@@ -26,7 +26,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use decker_doc::{Diagnostic, Place};
 use decker_slides::{Element, ElementId, Presentation, SlideId};
-use decker_typeset::slides::{typeset, Options, PageOf, Pages, Typeset};
+use decker_typeset::slides::{geometry, typeset, Options, PageOf, Pages, SlideGeometry, Typeset};
 use decker_typeset::{Compiled, Engine, Files, Moment, PdfError};
 
 use super::shown::{SlidePage, SlidePages};
@@ -49,6 +49,9 @@ pub(crate) struct SlideView {
     /// The preamble of the presentation at the last run: when it changes, what Typst
     /// refused is tried again, since elements may use what it defines.
     preamble: String,
+    /// Where the letters of the slide last asked for are, on the pages as last typeset:
+    /// read when first asked for, kept until the next run.
+    letters: Option<(SlideId, SlideGeometry)>,
 }
 
 impl SlideView {
@@ -105,6 +108,7 @@ impl SlideView {
             .collect();
         let diagnostics = done.diagnostics(presentation);
         self.typeset = Some(done);
+        self.letters = None;
         (pages, diagnostics)
     }
 
@@ -135,6 +139,17 @@ impl SlideView {
     /// How many pages there are: one a slide.
     pub fn page_count(&self) -> usize {
         self.typeset.as_ref().map_or(0, |done| done.compiled.page_count())
+    }
+
+    /// Where the letters of the elements of a slide are, on the pages as last typeset;
+    /// `None` before the first run. Read from the page the first time it is asked for,
+    /// then kept until the next run.
+    pub fn letters(&mut self, slide: SlideId) -> Option<&SlideGeometry> {
+        let done = self.typeset.as_ref()?;
+        if self.letters.as_ref().is_none_or(|(of, _)| *of != slide) {
+            self.letters = Some((slide, geometry(done, slide)));
+        }
+        self.letters.as_ref().map(|(_, found)| found)
     }
 
     /// The compiled pages, one a slide; `None` before the first run.

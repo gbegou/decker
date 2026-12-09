@@ -34,10 +34,17 @@ impl Frame {
     pub fn contains(&self, point: Point) -> bool {
         // The point is turned back about the centre, then tested against the rectangle
         // as if it were not turned.
+        let Point { x, y } = self.unturn(point);
+        x >= self.rect.x && x <= self.rect.right() && y >= self.rect.y && y <= self.rect.bottom()
+    }
+
+    /// A point of the page turned back about the centre of the frame: where it is in
+    /// the element's own directions, as if the element were not turned. The places of
+    /// the letters of an element ([`super::ElementGeometry`]) are given so.
+    pub fn unturn(&self, point: Point) -> Point {
         let (centre_x, centre_y) = (self.rect.x + self.rect.width / 2.0, self.rect.y + self.rect.height / 2.0);
         let back = turned(Point { x: point.x - centre_x, y: point.y - centre_y }, -self.rotation);
-        let (x, y) = (back.x + centre_x, back.y + centre_y);
-        x >= self.rect.x && x <= self.rect.right() && y >= self.rect.y && y <= self.rect.bottom()
+        Point { x: back.x + centre_x, y: back.y + centre_y }
     }
 }
 

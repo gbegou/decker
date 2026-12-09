@@ -18,7 +18,7 @@ use std::time::Instant;
 use decker_slides::edit::{Command, Selection};
 use decker_typeset::Engine;
 
-use super::OpenPresentation;
+use super::{OpenPresentation, SlideInput};
 use crate::folder::FolderError;
 use crate::open::Outside;
 use crate::worker::{Event, RECOVERY_EVERY, TICK};
@@ -35,6 +35,10 @@ pub enum SlideRequest {
     Run(Command),
     /// Select something else.
     Select(Selection),
+    /// A key or a click in the text of an element. Answered by a [`Event::SlideShown`]
+    /// (even when it is refused), then, if it changed the presentation, by a
+    /// [`Event::SlideDelta`].
+    Input(SlideInput),
     /// Undo the last command.
     Undo,
     /// Do again the last command undone.
@@ -170,6 +174,12 @@ impl Worker {
             }
             SlideRequest::Select(selection) => {
                 let shown = self.open.select(&selection);
+                self.emit(Event::SlideShown(shown));
+            }
+            SlideRequest::Input(input) => {
+                let done = self.open.input(input).map_err(|error| error.to_string());
+                self.did(done);
+                let shown = self.open.shown();
                 self.emit(Event::SlideShown(shown));
             }
             SlideRequest::Undo => {

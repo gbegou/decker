@@ -72,6 +72,11 @@
   rotate(rotation * 1deg, reflow: false, box(width: width, height: height, body)),
 )
 
+// The box of what an element holds, as large as the element. decker labels it with the
+// element (`<decker-e-7>`) when the element has text: the box is then found on the page,
+// and the places of its letters are read as if the element were not turned.
+#let own(body) = box(width: 100%, height: 100%, body)
+
 // Something on a page that is not seen and takes no room: the list of works, which
 // Typst wants somewhere when a work is cited.
 #let unseen(body) = place(hide(box(height: 0pt, clip: true, body)))

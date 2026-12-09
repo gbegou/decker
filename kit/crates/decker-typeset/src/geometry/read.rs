@@ -7,11 +7,17 @@
 //! What has no usable span (a picture, the text Typst makes for a reference) is found
 //! by the label of the box the writer put it in.
 //!
+//! The same reading serves a presentation (`crate::slides::geometry`): what it needs of
+//! what was written is gathered in [`Traces`], which both writers can give. One label is
+//! a presentation's own: the box of an element ([`ELEMENT_LABEL`]), read as if it were
+//! not turned, so that the places of a turned text box are in its own directions.
+//!
 //! *Written for Typst 0.14. What to check at an upgrade: `Frame::items`, `FrameItem`,
 //! `TextItem` and `Glyph` (their spans and ranges), `GroupItem::label`,
 //! `Source::range`.*
 
 use std::collections::HashMap;
+use std::ops::Range;
 
 use decker_doc::BlockId;
 use typst::layout::{Abs, Frame, FrameItem, Point, Transform};
@@ -26,12 +32,39 @@ use crate::write::{Written, ATOM_LABEL, BLOCK_LABEL, TEXT_LABEL};
 /// contents, a running head): it is not read.
 const COPY_LABEL: &str = "decker-copy";
 
+/// The start of the label of the box that holds what an element of a slide is:
+/// `decker-e-7` is element 7. What is inside is read as if the element were not turned.
+pub(crate) const ELEMENT_LABEL: &str = "decker-e-";
+
+/// What the reading needs to know of what the pages were written from: the same for a
+/// document and a presentation.
+pub(crate) struct Traces<'a> {
+    /// Where the characters of the texts went in the source, in its order.
+    pub(crate) placed: &'a [Placed],
+    /// For each text, by its number: how many places it has, and the block it is in
+    /// (`None` for a text that is in no block, as those of a slide).
+    pub(crate) texts: Vec<(usize, Option<BlockId>)>,
+    /// Where each block went in the source, in the order of the source (empty for a
+    /// presentation).
+    pub(crate) blocks: &'a [(Range<usize>, BlockId)],
+}
+
+/// What the reading found, by text and by block.
+pub(crate) struct Found {
+    /// For each text, the box of each of its places.
+    pub(crate) spots: Vec<Vec<Option<Spot>>>,
+    /// For each text, its anchor, when it is empty.
+    pub(crate) anchors: Vec<Option<Spot>>,
+    /// For each block of [`Traces::blocks`], its boxes.
+    pub(crate) boxes: Vec<Vec<Spot>>,
+}
+
 /// What is known while the pages are read.
 struct Reader<'a> {
     /// The source the pages were compiled from.
     source: &'a Source,
     /// What the pages were written from.
-    written: &'a Written,
+    written: &'a Traces<'a>,
     /// The places that are not atoms, in the order of the source: none is inside
     /// another.
     leaves: Vec<&'a Placed>,
@@ -53,29 +86,49 @@ struct Reader<'a> {
     starts: Vec<(u64, usize)>,
 }
 
-/// Reads the pages.
+/// Reads the pages of a document.
 pub(super) fn read(compiled: &Compiled, written: &Written) -> (Vec<TextGeometry>, Vec<BlockGeometry>) {
+    let traces = Traces {
+        placed: &written.placed,
+        texts: written.texts.iter().map(|text| (text.len, Some(text.block))).collect(),
+        blocks: &written.blocks,
+    };
+    let found = read_pages(compiled, &traces, 0..compiled.document.pages.len());
+    let texts = written.texts.iter().zip(found.spots).zip(found.anchors);
+    let texts =
+        texts.map(|((text, spots), anchor)| TextGeometry { block: text.block, part: text.part.clone(), spots, anchor });
+    let blocks = written.blocks.iter().zip(found.boxes).filter(|(_, boxes)| !boxes.is_empty());
+    let blocks = blocks.map(|((_, id), boxes)| BlockGeometry { id: *id, boxes });
+    (texts.collect(), blocks.collect())
+}
+
+/// Reads some pages (`pages`, by rank): where the places of the texts are on them.
+/// What is on other pages is not looked at.
+pub(crate) fn read_pages(compiled: &Compiled, written: &Traces<'_>, pages: Range<usize>) -> Found {
     let mut reader = Reader {
         source: &compiled.source,
         written,
         leaves: written.placed.iter().filter(|placed| !placed.atom).collect(),
         atoms: written.placed.iter().filter(|placed| placed.atom).collect(),
-        spots: written.texts.iter().map(|text| vec![None; text.len]).collect(),
+        spots: written.texts.iter().map(|(len, _)| vec![None; *len]).collect(),
         anchors: vec![None; written.texts.len()],
         boxes: vec![Vec::new(); written.blocks.len()],
         by_id: written.blocks.iter().enumerate().map(|(rank, (_, id))| (*id, rank)).collect(),
-        outer: outer_blocks(written),
+        outer: outer_blocks(written.blocks),
         starts: span_starts(&compiled.source),
     };
-    for (page, sheet) in compiled.document.pages.iter().enumerate() {
+    for (page, sheet) in compiled.document.pages.iter().enumerate().filter(|(page, _)| pages.contains(page)) {
         reader.frame(&sheet.frame, Transform::identity(), page);
     }
-    let texts = written.texts.iter().zip(reader.spots).zip(reader.anchors);
-    let texts =
-        texts.map(|((text, spots), anchor)| TextGeometry { block: text.block, part: text.part.clone(), spots, anchor });
-    let blocks = written.blocks.iter().zip(reader.boxes).filter(|(_, boxes)| !boxes.is_empty());
-    let blocks = blocks.map(|((_, id), boxes)| BlockGeometry { id: *id, boxes });
-    (texts.collect(), blocks.collect())
+    Found { spots: reader.spots, anchors: reader.anchors, boxes: reader.boxes }
+}
+
+/// Where the inside of a frame is on its page once its turn is taken away: moved so
+/// that its centre stays where it is. `inside` is how the frame is placed, turn
+/// included; `size` is its size.
+fn unturned(inside: Transform, size: Point) -> Transform {
+    let centre = Point::new(size.x * 0.5, size.y * 0.5).transform(inside);
+    Transform::translate(centre.x - size.x * 0.5, centre.y - size.y * 0.5)
 }
 
 /// The box around two corners once moved by a transform.
@@ -98,11 +151,12 @@ impl Reader<'_> {
             let here = transform.pre_concat(Transform::translate(position.x, position.y));
             match item {
                 FrameItem::Group(group) => {
-                    let inside = here.pre_concat(group.transform);
+                    let mut inside = here.pre_concat(group.transform);
                     let size = Point::new(group.frame.width(), group.frame.height());
                     let label = group.label.map(|label| label.resolve());
                     match label.as_ref().map(|label| label.as_str()) {
                         Some(COPY_LABEL) => continue,
+                        Some(label) if label.starts_with(ELEMENT_LABEL) => inside = unturned(inside, size),
                         Some(label) => self.labelled(label, spot(page, inside, Point::zero(), size)),
                         None => {}
                     }
@@ -184,7 +238,7 @@ impl Reader<'_> {
 
     /// Widens the boxes of the block a text is in.
     fn in_block_of_text(&mut self, text: usize, found: Spot) {
-        let block = self.written.texts.get(text).map(|text| text.block);
+        let block = self.written.texts.get(text).and_then(|(_, block)| *block);
         if let Some(rank) = block.and_then(|block| self.by_id.get(&block)).copied() {
             extend(&mut self.boxes[rank], found);
         }
@@ -257,13 +311,13 @@ fn span_starts(source: &Source) -> Vec<(u64, usize)> {
 }
 
 /// For each block, the rank of the block it is directly inside, if any.
-fn outer_blocks(written: &Written) -> Vec<Option<usize>> {
+fn outer_blocks(blocks: &[(Range<usize>, BlockId)]) -> Vec<Option<usize>> {
     // The blocks that are still open at the block being looked at, outermost first.
     let mut open: Vec<usize> = Vec::new();
-    let mut outer = Vec::with_capacity(written.blocks.len());
-    for (rank, (range, _)) in written.blocks.iter().enumerate() {
+    let mut outer = Vec::with_capacity(blocks.len());
+    for (rank, (range, _)) in blocks.iter().enumerate() {
         // Blocks that ended before this one starts are closed.
-        while open.last().is_some_and(|last| written.blocks[*last].0.end <= range.start) {
+        while open.last().is_some_and(|last| blocks[*last].0.end <= range.start) {
             open.pop();
         }
         outer.push(open.last().copied());

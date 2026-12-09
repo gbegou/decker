@@ -4,7 +4,7 @@ use decker_doc::edit::{Command, Query, Span};
 use decker_doc::{Block, BlockId, Diagnostic, Metadata, Position, Review};
 use decker_history::{Access, Signer, VersionId};
 use decker_layout::Layout;
-use decker_session::{Event, Input, Offer, Presenting, SlidePage, SlidePages};
+use decker_session::{Event, Input, Offer, Presenting, SlideInput, SlidePage, SlidePages};
 use decker_slides::edit::{Clipboard, Command as SlideCommand, Selection as SlideSelection};
 use decker_slides::{Presentation, SlideId};
 use serde::{Deserialize, Serialize};
@@ -307,6 +307,15 @@ pub enum Call {
         session: SessionId,
         /// What is selected now.
         selection: SlideSelection,
+    },
+    /// A key or a click in the text of an element of a presentation, as it is: the
+    /// session moves the caret, types, deletes. Answered at once; what to draw follows
+    /// as a push ([`Event::SlideShown`]), then the pages if the text changed.
+    SlidesInput {
+        /// The session.
+        session: SessionId,
+        /// What the person did.
+        input: SlideInput,
     },
     /// Undo the last command of a presentation.
     SlidesUndo {

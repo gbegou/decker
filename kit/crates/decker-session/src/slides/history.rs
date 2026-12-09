@@ -46,8 +46,9 @@ impl SlideHistory {
         self.redo.clear();
         match self.undo.last_mut() {
             // The later command is undone first: its operations go in front. The
-            // selection goes back to what it was before the first.
-            Some(last) if continues && last.transaction.name == undo.name => {
+            // selection goes back to what it was before the first, and the step keeps
+            // the name of the first (typing, then Backspace, is still "Typing").
+            Some(last) if continues => {
                 let earlier = std::mem::take(&mut last.transaction.operations);
                 last.transaction.operations = undo.operations;
                 last.transaction.operations.extend(earlier);
