@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { gapAt, moveTarget, movesAnything } from "./sorter";
+import { gapAt, menuAt, moveTarget, movesAnything } from "./sorter";
 
 test("the gap of a drop is before the first thumbnail whose middle is below the pointer", () => {
   const middles = [50, 150, 250];
@@ -21,4 +21,12 @@ test("dropping slides where they are moves nothing", () => {
   expect(movesAnything(order, [2], moveTarget(order, [2], 1))).toBe(false);
   expect(movesAnything(order, [2], moveTarget(order, [2], 2))).toBe(false);
   expect(movesAnything(order, [2], moveTarget(order, [2], 4))).toBe(true);
+});
+
+test("a menu opens where it is asked, moved back inside the window when it would leave it", () => {
+  const menu = { width: 200, height: 300 };
+  const room = { width: 1000, height: 800 };
+  expect(menuAt(100, 100, menu, room)).toEqual({ x: 100, y: 100 });
+  expect(menuAt(900, 700, menu, room)).toEqual({ x: 800, y: 500 });
+  expect(menuAt(50, 50, menu, { width: 100, height: 100 })).toEqual({ x: 0, y: 0 });
 });

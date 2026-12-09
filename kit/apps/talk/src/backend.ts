@@ -20,11 +20,15 @@ const inApp = (): boolean => "__TAURI_INTERNALS__" in window;
 /** The backend of this window: Tauri's in the app, a web socket in a browser. */
 export function chooseBackend(): Backend {
   if (inApp()) return new TauriBackend();
-  const port = new URLSearchParams(location.search).get("serve") ?? "4780";
-  return new SocketBackend(`ws://127.0.0.1:${port}`);
+  return new SocketBackend(`ws://127.0.0.1:${servePort()}`);
+}
+
+/** The port of `decker serve`, from the address of the page (`?serve=4781`). */
+function servePort(): string {
+  return new URLSearchParams(location.search).get("serve") ?? "4780";
 }
 
 /** How this window opens the audience's: a window of the app, or a tab of the browser. */
 export function chooseWindows(): Windows {
-  return inApp() ? new TauriWindows() : new BrowserWindows();
+  return inApp() ? new TauriWindows() : new BrowserWindows(servePort());
 }

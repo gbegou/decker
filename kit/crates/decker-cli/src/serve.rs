@@ -21,6 +21,9 @@
 //! [`Call::SlidesFollow`] with the number of the presenter's session, and from then on
 //! receives that session's pushes too. A tab receives the pushes of the sessions it
 //! opened or follows, no others; the sessions a tab opened are closed when it leaves.
+//!
+//! The same port answers a plain request for a file of an open presentation, so that
+//! its videos play in a browser too (`GET /media/<session>/<path>`, see `media.rs`).
 
 use std::collections::HashSet;
 use std::io::ErrorKind;
@@ -140,6 +143,12 @@ fn serve(listener: &TcpListener) {
         tabs.lock().unwrap_or_else(PoisonError::into_inner).push(pushes_in);
         let host = Arc::clone(&host);
         thread::spawn(move || {
+            if crate::media::is_file_request(&stream) {
+                if let Err(message) = crate::media::answer(stream, &host, is_local) {
+                    eprintln!("decker serve: {message}");
+                }
+                return;
+            }
             let mut heard = Heard::default();
             let ended = connection(stream, &host, &pushes_out, &mut heard);
             // Closing a browser tab closes the sessions it opened.
@@ -339,6 +348,37 @@ mod tests {
         socket.send(Message::text("hello")).unwrap();
         let reply = read_until(&mut socket, |value| value["id"] == 0);
         assert_eq!(reply["reply"]["type"], "Failed");
+    }
+
+    #[test]
+    fn a_file_of_an_open_presentation_is_served_and_no_other() {
+        use std::io::{Read, Write};
+        let folder = tempfile::tempdir().unwrap();
+        decker_session::create_presentation(folder.path(), "Tides", "Ocean").unwrap();
+        std::fs::write(folder.path().join("tide clip.webm"), b"0123456789").unwrap();
+        let address = served();
+        let (mut socket, _) = tungstenite::connect(&address).unwrap();
+        let call = json!({"id": 1, "call": {"type": "Open", "value": {"path": folder.path(), "author": "A"}}});
+        socket.send(Message::text(call.to_string())).unwrap();
+        let session = read_until(&mut socket, |value| value["id"] == 1)["reply"]["value"]["session"].clone();
+
+        let get = |request: String| {
+            let mut stream = TcpStream::connect(address.trim_start_matches("ws://")).unwrap();
+            stream.write_all(request.as_bytes()).unwrap();
+            let mut answer = String::new();
+            stream.read_to_string(&mut answer).unwrap();
+            answer
+        };
+        let whole = get(format!("GET /media/{session}/tide%20clip.webm HTTP/1.1\r\n\r\n"));
+        assert!(whole.starts_with("HTTP/1.1 200") && whole.ends_with("0123456789"), "{whole}");
+        assert!(whole.contains("Content-Type: video/webm"));
+        let part = get(format!("GET /media/{session}/tide%20clip.webm HTTP/1.1\r\nRange: bytes=2-4\r\n\r\n"));
+        assert!(part.starts_with("HTTP/1.1 206") && part.ends_with("\r\n\r\n234"), "{part}");
+        let out = get(format!("GET /media/{session}/..%2F..%2Fetc%2Fpasswd HTTP/1.1\r\n\r\n"));
+        assert!(out.starts_with("HTTP/1.1 404"), "{out}");
+        let elsewhere =
+            format!("GET /media/{session}/tide%20clip.webm HTTP/1.1\r\nReferer: https://example.com/\r\n\r\n");
+        assert!(get(elsewhere).starts_with("HTTP/1.1 403"));
     }
 
     #[test]

@@ -8,8 +8,8 @@
 //! keeps its fingerprint and is not. In a talk of a hundred slides, typing in a title
 //! sends one page.
 //!
-//! Typst's fingerprint of a page ([`Compiled::page_fingerprint`]) is quick, but it
-//! also covers what is not drawn (where the page's bookmarks are among all of them),
+//! Typst's fingerprint of a page
+//! ([`Compiled::page_fingerprint`](decker_typeset::Compiled::page_fingerprint)) is quick, but it also covers what is not drawn (where the page's bookmarks are among all of them),
 //! and changes on every page when a slide is added. So when it changes, the page is
 //! drawn, and sent only if the drawing differs from the one sent before. Each page is
 //! drawn at most once a refresh, and only when Typst says something about it moved.

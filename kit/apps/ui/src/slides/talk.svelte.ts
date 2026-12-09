@@ -1,5 +1,5 @@
 // The presenter's side of decker Talk: which moment is shown, whether the audience
-// sees black, the digits of a slide being typed, the timer.
+// sees black, where the speaker points, the digits of a slide being typed, the timer.
 //
 // The logic is in `present.ts` and `timer.ts`, plain functions with tests; this class
 // only keeps the state between them, as `$state` the components draw, and tells the
@@ -7,6 +7,7 @@
 // follows the same session and shows what the host pushes (see `follow.svelte.ts`).
 
 import type { Backend } from "../backend/backend";
+import type { Pointer } from "../wire/Pointer";
 import type { Presenting } from "../wire/Presenting";
 import type { SlideId } from "../wire/SlideId";
 import type { OpenPresentation } from "./open.svelte";
@@ -22,6 +23,7 @@ import {
   type Moment,
   type Place,
 } from "./present";
+import { shownPointer } from "./pointer";
 import { paused, RESET, started, type Timer } from "./timer";
 
 /** What a speaker can ask by a key or a button. */
@@ -32,6 +34,12 @@ export class Talk {
   rank = $state(0);
   /** Whether the audience sees a black screen. */
   black = $state(false);
+  /** Whether the pointer is turned on (a button), for the audience to see. */
+  pointing = $state(false);
+  /** Whether the pointer's key (L) is held: the pointer shows while it is. */
+  holding = $state(false);
+  /** Where the speaker points on the slide of the presenter's view; `null` off it. */
+  pointer = $state<Pointer | null>(null);
   /** The digits of a slide's number typed so far, before Enter. */
   digits = $state("");
   /** The timer of the talk. */
@@ -91,6 +99,16 @@ export class Talk {
     this.black = !this.black;
   }
 
+  /** Turns the pointer on, or off. */
+  togglePointer(): void {
+    this.pointing = !this.pointing;
+  }
+
+  /** The pointer the audience sees; `null` when it is off or off the slide. */
+  get shownPointer(): Pointer | null {
+    return shownPointer(this.pointer, this.pointing || this.holding);
+  }
+
   /** Starts the timer, or pauses it. */
   toggleTimer(now: number): void {
     this.timer = this.timer.since === null ? started(this.timer, now) : paused(this.timer, now);
@@ -121,6 +139,8 @@ export class Talk {
     const moment = this.moment;
     if (!moment) return;
     const presenting: Presenting = { slide: moment.slide, click: moment.click, black: this.black };
+    const pointer = this.shownPointer;
+    if (pointer) presenting.pointer = pointer;
     const said = JSON.stringify(presenting);
     if (said === this.told) return;
     this.told = said;

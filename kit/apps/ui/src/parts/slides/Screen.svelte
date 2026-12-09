@@ -3,15 +3,18 @@
   audience's window of decker Talk, and the slide shown in the presenter's.
 
   The page of the moment is asked by `present` (the session typesets one page a click).
-  With `transitions`, a slide that comes in fades over the old one when its transition
-  says so (`comingOf` in slides/present.ts); a click on the same slide shows at once.
+  With `transitions`, a slide that comes in fades over the old one, or pushes it out to
+  the left, as its transition says (`comingOf` in slides/present.ts); the next click on
+  the same slide fades in for as long as its builds take (`clickComingOf`). Without,
+  everything shows at once.
   The videos of the slide play over their place, when `videoAddress` gives an address
   for their file (inside the app); elsewhere the slide's own picture of them stays.
 -->
 <script lang="ts">
   import { onDestroy } from "svelte";
-  import { comingOf, videosAt, type Moment } from "../../slides/present";
+  import { clickComingOf, comingOf, videosAt, type Coming, type Moment } from "../../slides/present";
   import type { PageView } from "../../wire/PageView";
+  import type { Pointer } from "../../wire/Pointer";
   import type { Size } from "../../wire/Size";
   import type { Slide } from "../../wire/Slide";
   import type { SlideId } from "../../wire/SlideId";
@@ -32,16 +35,19 @@
     transitions?: boolean;
     /** The address a video file can be played from; `null` when it cannot. */
     videoAddress?: (source: string) => string | null;
+    /** Where the speaker points, drawn as a red dot; `null` for no dot. */
+    pointer?: Pointer | null;
     /** A name for the test that finds it. */
     name: string;
   }
-  let { present, moment, slide, size, black = false, transitions = false, videoAddress = () => null, name }: Props = $props();
+  let { present, moment, slide, size, black = false, transitions = false, videoAddress = () => null, pointer = null, name }: Props = $props();
 
-  /** A picture shown: the moment it is of, its address, and how long it takes to come in. */
+  /** A picture shown: the moment it is of, its address, and how it comes in. */
   interface Layer {
     moment: Moment;
     address: string;
     seconds: number;
+    effect: Coming["effect"];
   }
   /** The pictures shown, the last on top; those under it go once it has come in. */
   let layers: Layer[] = $state([]);
@@ -64,15 +70,22 @@
     });
   });
 
-  /** Shows a picture: at once, or fading in over the one before when a slide comes in. */
+  /** How a moment comes in after the one shown: by its slide's transition, or its click's builds. */
+  function comingAfter(before: Layer | undefined, shown: Moment): Coming {
+    if (!transitions || !before) return { effect: "cut", seconds: 0 };
+    if (before.moment.slide !== shown.slide) return comingOf(slide);
+    // Going back, or jumping over clicks, shows at once.
+    return shown.click === before.moment.click + 1 ? clickComingOf(slide, shown.click) : { effect: "cut", seconds: 0 };
+  }
+
+  /** Shows a picture: at once, or coming in over the one before. */
   function put(shown: Moment, address: string): void {
-    const before = layers.at(-1);
-    const coming = transitions && before && before.moment.slide !== shown.slide ? comingOf(slide) : null;
-    if (coming?.effect === "fade") {
-      layers = [...layers, { moment: shown, address, seconds: coming.seconds }];
+    const coming = comingAfter(layers.at(-1), shown);
+    if (coming.effect !== "cut") {
+      layers = [...layers, { moment: shown, address, seconds: coming.seconds, effect: coming.effect }];
     } else {
       layers.forEach((layer) => URL.revokeObjectURL(layer.address));
-      layers = [{ moment: shown, address, seconds: 0 }];
+      layers = [{ moment: shown, address, seconds: 0, effect: "cut" }];
     }
   }
 
@@ -96,14 +109,19 @@
   data-black={black}
 >
   {#if !black && top}
-    <div class="slide" style:width="{size.width * scale}px" style:height="{size.height * scale}px">
-      {#each layers as layer (layer.address)}
+    <div class="slide" data-slide style:width="{size.width * scale}px" style:height="{size.height * scale}px">
+      {#each layers as layer, rank (layer.address)}
+        <!-- Under a picture that pushes, the one before leaves to the left as long. -->
+        {@const leaving = top.effect === "push" && rank < layers.length - 1}
         <img
           src={layer.address}
           alt={say("present.where", { slide: layer.moment.slide, click: layer.moment.click })}
           draggable="false"
-          class:fading={layer.seconds > 0}
-          style:animation-duration="{layer.seconds}s"
+          data-coming={layer.effect}
+          class:fading={layer.effect === "fade"}
+          class:pushing={layer.effect === "push"}
+          class:leaving
+          style:animation-duration="{leaving ? top.seconds : layer.seconds}s"
           onanimationend={() => cameIn(layer)}
         />
       {/each}
@@ -122,9 +140,13 @@
             style:top="{showing.rect.y * scale}px"
             style:width="{showing.rect.width * scale}px"
             style:height="{showing.rect.height * scale}px"
+            style:transform={showing.rotation === 0 ? undefined : `rotate(${showing.rotation}deg)`}
           ></video>
         {/if}
       {/each}
+      {#if pointer}
+        <span class="pointer" data-pointer style:left="{pointer.x / 10}%" style:top="{pointer.y / 10}%"></span>
+      {/if}
     </div>
   {/if}
 </div>
@@ -143,6 +165,8 @@
   .slide {
     position: relative;
     flex: none;
+    /* A slide pushed out, or pushing in, is not seen beside the screen's slide. */
+    overflow: hidden;
   }
   img,
   video {
@@ -161,6 +185,45 @@
     animation-name: fade-in;
     animation-timing-function: ease-in-out;
     animation-fill-mode: both;
+  }
+  /* A slide that comes in pushing the one before out to the left. */
+  img.pushing,
+  img.leaving {
+    animation-timing-function: ease-in-out;
+    animation-fill-mode: both;
+  }
+  img.pushing {
+    animation-name: push-in;
+  }
+  img.leaving {
+    animation-name: push-out;
+  }
+  /* The speaker's pointer: a red dot, as a laser's, centred on the place pointed at. */
+  .pointer {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+    border-radius: 50%;
+    background: var(--pointer);
+    box-shadow: 0 0 8px 3px var(--pointer-glow);
+    pointer-events: none;
+  }
+  @keyframes push-in {
+    from {
+      transform: translateX(100%);
+    }
+    to {
+      transform: translateX(0);
+    }
+  }
+  @keyframes push-out {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-100%);
+    }
   }
   @keyframes fade-in {
     from {

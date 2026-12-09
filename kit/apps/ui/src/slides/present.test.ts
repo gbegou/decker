@@ -5,8 +5,10 @@ import type { Slide } from "../wire/Slide";
 import {
   appearSteps,
   clicksOf,
+  clickComingOf,
   comingOf,
   jumpNumber,
+  mediaAddress,
   momentsOf,
   nextMoment,
   placeOf,
@@ -14,6 +16,7 @@ import {
   rankOfNumber,
   startAt,
   stepped,
+  placedIn,
   talkKey,
   videosAt,
 } from "./present";
@@ -21,13 +24,26 @@ import {
 /** An element with builds at some clicks. */
 const element = (id: number, clicks: number[]): Element => ({
   id,
-  attrs: { name: "", rect: { x: 0, y: 0, width: 1, height: 1 }, rotation: 0, steps: clicks.map((at) => appearSteps(at)[1]) },
+  attrs: {
+    name: "",
+    rect: { x: 0, y: 0, width: 1, height: 1 },
+    rotation: 0,
+    steps: clicks.map((at) => appearSteps(at)[1]),
+  },
   kind: { type: "Formula", value: { source: "x" } } as never,
 });
 
 const slide = (id: number, elements: Element[], hidden = false): Slide => ({
   id,
-  attrs: { name: "", layout: null, section: null, subsection: null, background: null, transition: { effect: "Cut", duration: 0 }, hidden },
+  attrs: {
+    name: "",
+    layout: null,
+    section: null,
+    subsection: null,
+    background: null,
+    transition: { effect: "Cut", duration: 0 },
+    hidden,
+  },
   elements,
   notes: [],
 });
@@ -35,12 +51,17 @@ const slide = (id: number, elements: Element[], hidden = false): Slide => ({
 test("a slide has as many clicks as its last build, those inside groups too", () => {
   expect(clicksOf(slide(1, []))).toBe(0);
   expect(clicksOf(slide(1, [element(1, [1]), element(2, [2])]))).toBe(2);
-  const group: Element = { ...element(3, []), kind: { type: "Group", value: { elements: [element(4, [3])] } } };
+  const group: Element = {
+    ...element(3, []),
+    kind: { type: "Group", value: { elements: [element(4, [3])] } },
+  };
   expect(clicksOf(slide(1, [group]))).toBe(3);
 });
 
 test("presenting goes through every click of every slide that is not hidden", () => {
-  const presentation = { slides: [slide(1, [element(1, [1])]), slide(2, [], true), slide(3, [])] } as unknown as Presentation;
+  const presentation = {
+    slides: [slide(1, [element(1, [1])]), slide(2, [], true), slide(3, [])],
+  } as unknown as Presentation;
   const moments = momentsOf(presentation);
   expect(moments).toEqual([
     { slide: 1, click: 0 },
@@ -74,8 +95,18 @@ const talk = {
 test("the presenter sees where a moment is and what comes next, hidden slides left out", () => {
   const moments = momentsOf(talk);
   expect(moments.map((moment) => moment.slide)).toEqual([1, 1, 1, 3, 4, 4]);
-  expect(placeOf(moments, 1)).toEqual({ number: 1, count: 3, click: 1, clicks: 2 });
-  expect(placeOf(moments, 3)).toEqual({ number: 2, count: 3, click: 0, clicks: 0 });
+  expect(placeOf(moments, 1)).toEqual({
+    number: 1,
+    count: 3,
+    click: 1,
+    clicks: 2,
+  });
+  expect(placeOf(moments, 3)).toEqual({
+    number: 2,
+    count: 3,
+    click: 0,
+    clicks: 0,
+  });
   expect(placeOf(moments, 9)).toBeNull();
   expect(nextMoment(moments, 1)).toEqual({ slide: 1, click: 2 });
   expect(nextMoment(moments, 2)).toEqual({ slide: 3, click: 0 });
@@ -108,20 +139,87 @@ test("a speaker's keys: digits then Enter jump, B blacks, Escape drops the digit
 test("a slide comes in at once, or fades; a push fades, as the window draws no push", () => {
   const coming = (effect: "Cut" | "Fade" | "Push", duration: number) => {
     const one = slide(1, []);
-    return comingOf({ ...one, attrs: { ...one.attrs, transition: { effect, duration } } });
+    return comingOf({
+      ...one,
+      attrs: { ...one.attrs, transition: { effect, duration } },
+    });
   };
   expect(coming("Cut", 1)).toEqual({ effect: "cut", seconds: 0 });
   expect(coming("Fade", 0.5)).toEqual({ effect: "fade", seconds: 0.5 });
-  expect(coming("Push", 0.7)).toEqual({ effect: "fade", seconds: 0.7 });
+  expect(coming("Push", 0.7)).toEqual({ effect: "push", seconds: 0.7 });
   expect(coming("Fade", 0)).toEqual({ effect: "cut", seconds: 0 });
   expect(comingOf(null)).toEqual({ effect: "cut", seconds: 0 });
 });
 
 test("the videos of a slide show from the click their builds make them appear", () => {
-  const video = { source: "clip.mp4", poster: null, play: "WhenShown", looping: false, duration: null, sound: true };
-  const clip: Element = { ...element(7, [2]), kind: { type: "Video", value: video } as never };
+  const video = {
+    source: "clip.mp4",
+    poster: null,
+    play: "WhenShown",
+    looping: false,
+    duration: null,
+    sound: true,
+  };
+  const clip: Element = {
+    ...element(7, [2]),
+    kind: { type: "Video", value: video } as never,
+  };
   clip.attrs.steps.unshift(appearSteps(2)[0]);
   const shown = slide(1, [element(1, []), clip]);
   expect(videosAt(shown, 1)).toEqual([]);
-  expect(videosAt(shown, 2)).toEqual([{ element: 7, video, rect: { x: 0, y: 0, width: 1, height: 1 } }]);
+  expect(videosAt(shown, 2)).toEqual([
+    {
+      element: 7,
+      video,
+      rect: { x: 0, y: 0, width: 1, height: 1 },
+      rotation: 0,
+    },
+  ]);
+});
+
+test("a video inside a group is found, placed in the group's rectangle", () => {
+  const video = {
+    source: "clip.mp4",
+    poster: null,
+    play: "WhenShown",
+    looping: false,
+    duration: null,
+    sound: true,
+  };
+  const clip: Element = {
+    ...element(7, []),
+    kind: { type: "Video", value: video } as never,
+  };
+  clip.attrs.rect = { x: 0.5, y: 0, width: 0.5, height: 1 };
+  const group: Element = {
+    ...element(8, []),
+    kind: { type: "Group", value: { elements: [clip] } } as never,
+  };
+  group.attrs.rect = { x: 100, y: 100, width: 200, height: 50 };
+  expect(videosAt(slide(1, [group]), 0)).toEqual([
+    {
+      element: 7,
+      video,
+      rect: { x: 200, y: 100, width: 100, height: 50 },
+      rotation: 0,
+    },
+  ]);
+});
+
+test("a child of a group turned a half turn is on the other side of the group's middle", () => {
+  const rect = placedIn({ x: 0, y: 0, width: 0.5, height: 1 }, { x: 0, y: 0, width: 100, height: 20 }, 180);
+  // `+ 0` turns -0 into 0.
+  expect([Math.round(rect.x) + 0, Math.round(rect.y) + 0, rect.width, rect.height]).toEqual([50, 0, 50, 20]);
+});
+
+test("a click whose builds fade in comes in fading for as long as they take; one without, at once", () => {
+  const one = slide(1, [element(1, [1]), element(2, [2])]);
+  one.elements[1]!.attrs.steps[0]!.delay = 0.2;
+  expect(clickComingOf(one, 1)).toEqual({ effect: "fade", seconds: 0.3 });
+  expect(clickComingOf(one, 2).seconds).toBeCloseTo(0.5);
+  expect(clickComingOf(one, 3)).toEqual({ effect: "cut", seconds: 0 });
+});
+
+test("a file of the presentation is asked of decker serve by session and path, each part escaped", () => {
+  expect(mediaAddress("4781", 3, "clips/tide clip.mp4")).toBe("http://127.0.0.1:4781/media/3/clips/tide%20clip.mp4");
 });

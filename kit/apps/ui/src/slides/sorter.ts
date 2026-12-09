@@ -1,4 +1,5 @@
-// The maths of the sorter: where slides dragged in the strip of thumbnails land.
+// The maths of the sorter: where slides dragged in the strip of thumbnails land, and
+// where the menu of a slide opens.
 
 import type { SlideId } from "../wire/SlideId";
 
@@ -25,4 +26,21 @@ export function movesAnything(order: readonly SlideId[], moving: readonly SlideI
   const ranked = moving.slice().sort((a, b) => order.indexOf(a) - order.indexOf(b));
   others.splice(to, 0, ...ranked);
   return others.some((slide, rank) => slide !== order[rank]);
+}
+
+/** A place or a size on the screen, in pixels. */
+interface Size {
+  width: number;
+  height: number;
+}
+
+/**
+ * Where a menu opened at (x, y) is drawn: there, or moved left or up as little as
+ * needed for all of it to be inside the window (`room`), never past its top left.
+ */
+export function menuAt(x: number, y: number, menu: Size, room: Size): { x: number; y: number } {
+  return {
+    x: Math.max(0, Math.min(x, room.width - menu.width)),
+    y: Math.max(0, Math.min(y, room.height - menu.height)),
+  };
 }

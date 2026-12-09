@@ -236,7 +236,13 @@
         {#if presentation.design}
           <DesignSorter {presentation} />
         {:else}
-          <Sorter {presentation} onadd={() => commands.get("newSlide").run()} />
+          <Sorter
+            {presentation}
+            onadd={() => commands.get("newSlide").run()}
+            {commands}
+            menuItems={["duplicateSlide", "hideSlide", "deleteSlide", "newSlide"]}
+            onaddWith={(layout) => presentation.run({ type: "AddSlide", value: { layout } })}
+          />
         {/if}
       </aside>
     {/if}

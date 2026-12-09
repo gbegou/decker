@@ -37,9 +37,9 @@ pub use history::{History, Stepped};
 pub use open::{Delta, Done, Input, Key, OpenDocument, Outside, Selection, Shown, SourceError};
 pub use project::{OpenProject, ProjectRequest, ProjectSession};
 pub use slides::{
-    create_drawing, create_presentation, drawing_folder, ElementFrame, OpenPresentation, Presenting, SlideDelta,
-    SlideHistory, SlideInput, SlidePage, SlidePages, SlideRequest, SlideSession, SlideShown, SlideSourceError,
-    SlideStepped, TextShown,
+    create_drawing, create_presentation, drawing_folder, ElementFrame, OpenPresentation, Pointer, Presenting,
+    SlideDelta, SlideHistory, SlideInput, SlidePage, SlidePages, SlideRequest, SlideSession, SlideShown,
+    SlideSourceError, SlideStepped, TextShown,
 };
 pub use view::{PageView, View};
 pub use worker::{Event, Request, Session};

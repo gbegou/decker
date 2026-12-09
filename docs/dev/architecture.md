@@ -83,7 +83,9 @@ window is in plain `.ts` files with unit tests beside them (`keys.test.ts`).
 ### decker Stage and the canvas
 
 decker Stage (`kit/apps/stage/`) has a start screen (new, open, recent, import of a
-.pptx) and the window of a presentation: the sorter on the left, the canvas with the
+.pptx) and the window of a presentation: the sorter on the left (a right click on a thumbnail, or its "⋯" button, opens the
+slide's menu, `SlideMenu.svelte`: duplicate, hide, delete, new slide, and a new slide
+after it with each layout), the canvas with the
 notes under it, the inspector and the remarks on the right, the source of
 `presentation.toml` beside the canvas when asked. Its commands are in
 `stage/src/commands.ts`, its menus in `stage/src/Editor.svelte`, as in Write.
@@ -178,7 +180,8 @@ or to drop digits typed) and `talk/src/commands.ts` names the command each runs.
 
 **How the two windows stay in step: through the session.** Only the presenter's
 window opens the presentation. Each time its moment changes, or B is pressed, it
-sends `SlidesShowMoment` (a `Presenting`: slide, click, black). The host keeps the
+sends `SlidesShowMoment` (a `Presenting`: slide, click, black, and where the speaker
+points, if the pointer is on). The host keeps the
 moment beside the session and pushes it as `Event::Presenting` with the session's
 number. The audience's page has `?audience=<session>` in its address; it sends
 `SlidesFollow` once (answered with the moment shown now), then shows each
@@ -193,11 +196,30 @@ presenter's does (`slides/follow.svelte.ts`). It never closes the session.
   sessions it opened or follows (`SlidesFollow`), no others, and the sessions it
   opened are closed when it leaves.
 
-A slide comes in as its transition says: `Cut` at once, `Fade` fading over the slide
-before for its duration; `Push` is drawn as a fade (the window has no push yet). A
-click shows at once. Videos placed on the slide (not in a group) play over their place
-in the app, from their file through Tauri's asset protocol; in a browser `decker serve`
-serves no files, so the slide's own picture of the video (its poster) stays.
+A slide comes in as its transition says (`Screen.svelte`, `comingOf`): `Cut` at once,
+`Fade` fading over the slide before for its duration, `Push` sliding in from the right
+while the slide before leaves to the left. The next click fades in for as long as its
+builds take (`clickComingOf`: the longest delay and duration of the builds at that
+click); the window shows pictures of whole moments, so a build that moves or grows is
+drawn as a fade to where it ends. Going back, or jumping, shows at once.
+
+Videos play over their place, those inside a group too (`videosAt` places them by the
+group's box and turn). In the app they play from their file through Tauri's asset
+protocol. In a browser `decker serve` gives them on the port of its web socket:
+`GET /media/<session>/<path>` (`decker-cli/src/media.rs`) answers only with a file
+inside the folder of a presentation open under that number
+(`Host::presentation_file`: the path is followed to where it really is, links and
+`..` included, and must still be inside the folder), refuses a request a page of
+another site makes, and gives parts of a file (`Range`) so a video can be played from
+its middle.
+
+**The pointer.** While L is held, or the "Pointer" button of the presenter's bar is
+on, where the mouse is on the slide of the presenter's view travels with the moment
+(`Presenting.pointer`, in thousandths of the slide's width and height, so it lands at
+the same place on any screen) and the audience sees a red dot there
+(`slides/pointer.ts`). The notes are shown with their styles; a formula in them is
+shown as written, not typeset (typesetting notes would need a page of their own from
+the session for each slide).
 
 Stage's "Present" keeps its own simple mode (`parts/slides/Present.svelte`). A Stage
 command "Present with decker Talk" is not there: the two apps are two programs (and

@@ -13,6 +13,7 @@ import type { Element } from "../wire/Element";
 import type { ElementId } from "../wire/ElementId";
 import type { Presentation } from "../wire/Presentation";
 import type { Rect } from "../wire/Rect";
+import type { SessionId } from "../wire/SessionId";
 import type { Slide } from "../wire/Slide";
 import type { SlideId } from "../wire/SlideId";
 import type { Step } from "../wire/Step";
@@ -121,7 +122,12 @@ export function placeOf(moments: readonly Moment[], rank: number): Place | null 
   if (!moment) return null;
   const slides = presentedSlides(moments);
   const clicks = moments.filter((other) => other.slide === moment.slide).length - 1;
-  return { number: slides.indexOf(moment.slide) + 1, count: slides.length, click: moment.click, clicks };
+  return {
+    number: slides.indexOf(moment.slide) + 1,
+    count: slides.length,
+    click: moment.click,
+    clicks,
+  };
 }
 
 /** The rank of the first moment of the slide of a number (from 1); `null` when there is none such. */
@@ -166,12 +172,12 @@ export function jumpNumber(digits: string): number | null {
 }
 
 /**
- * How the audience sees a slide come in: at once (`cut`) or fading in over some
- * seconds. A transition the window cannot draw yet (`Push`) fades; a fade of no time
- * is a cut.
+ * How the audience sees a slide (or a click) come in: at once (`cut`), fading in over
+ * the one before, or pushing it out to the left from the right (`push`), over some
+ * seconds. A transition of no time is a cut.
  */
 export interface Coming {
-  effect: "cut" | "fade";
+  effect: "cut" | "fade" | "push";
   /** How long it takes, in seconds. */
   seconds: number;
 }
@@ -180,7 +186,29 @@ export interface Coming {
 export function comingOf(slide: Slide | null): Coming {
   const transition = slide?.attrs.transition;
   if (!transition || transition.effect === "Cut" || transition.duration <= 0) return { effect: "cut", seconds: 0 };
-  return { effect: "fade", seconds: transition.duration };
+  return {
+    effect: transition.effect === "Push" ? "push" : "fade",
+    seconds: transition.duration,
+  };
+}
+
+/** The builds of an element and of the elements of its groups. */
+function stepsOf(element: Element): Step[] {
+  if (element.kind.type !== "Group") return element.attrs.steps;
+  return [...element.attrs.steps, ...element.kind.value.elements.flatMap(stepsOf)];
+}
+
+/**
+ * How a click comes in on the same slide: its builds play. The page of the click fades
+ * in over the page before for as long as the builds of that click take (their delay
+ * and duration); a click whose builds take no time shows at once. An element that
+ * moves is seen to fade from its old place to its new one, not to glide: the window
+ * has the pages of the clicks, not the elements.
+ */
+export function clickComingOf(slide: Slide | null, click: number): Coming {
+  const steps = (slide?.elements ?? []).flatMap(stepsOf).filter((step) => step.at === click);
+  const seconds = Math.max(0, ...steps.map((step) => step.delay + step.duration));
+  return seconds > 0 ? { effect: "fade", seconds } : { effect: "cut", seconds: 0 };
 }
 
 /** A video of a slide that shows at a click, with where it is on the slide. */
@@ -191,32 +219,85 @@ export interface Showing {
   video: Video;
   /** Its rectangle at that click, in points from the top left corner of the slide. */
   rect: Rect;
+  /** How far it is turned clockwise about the middle of `rect`, in degrees (by its groups). */
+  rotation: number;
+}
+
+/** Where an element is at a click, and whether it is seen then: `Look::at` of the Rust side. */
+function lookAt(element: Element, click: number): { rect: Rect; rotation: number; seen: boolean } {
+  let [rect, rotation, opacity] = [element.attrs.rect, element.attrs.rotation, 1];
+  for (const step of element.attrs.steps.filter((one) => one.at <= click)) {
+    rect = step.changes.rect ?? rect;
+    rotation = step.changes.rotation ?? rotation;
+    opacity = step.changes.opacity ?? opacity;
+  }
+  return { rect, rotation, seen: opacity > 0 };
+}
+
+/**
+ * Where an element inside a group is on the slide: its rectangle is given in fractions
+ * of the group's, and it is turned with the group about the group's middle (as
+ * `frames.rs` places it on the Rust side).
+ */
+export function placedIn(inner: Rect, group: Rect, turn: number): Rect {
+  const [width, height] = [inner.width * group.width, inner.height * group.height];
+  const middle = {
+    x: group.x + (inner.x + inner.width / 2) * group.width,
+    y: group.y + (inner.y + inner.height / 2) * group.height,
+  };
+  const [cx, cy] = [group.x + group.width / 2, group.y + group.height / 2];
+  const angle = (turn * Math.PI) / 180;
+  const [dx, dy] = [middle.x - cx, middle.y - cy];
+  const x = cx + dx * Math.cos(angle) - dy * Math.sin(angle);
+  const y = cy + dx * Math.sin(angle) + dy * Math.cos(angle);
+  return { x: x - width / 2, y: y - height / 2, width, height };
 }
 
 /**
  * The videos of a slide that show at a click (an element hidden by its builds does
- * not), with their rectangles then: `Look::at` of the Rust side, for videos. Only the
- * videos placed on the slide itself are found, not those inside a group.
+ * not, nor one in a group hidden then), with their rectangles then, those inside
+ * groups too.
  */
 export function videosAt(slide: Slide | null, click: number): Showing[] {
   const showing: Showing[] = [];
-  for (const element of slide?.elements ?? []) {
-    if (element.kind.type !== "Video") continue;
-    let rect = element.attrs.rect;
-    let opacity = 1;
-    for (const step of element.attrs.steps.filter((one) => one.at <= click)) {
-      rect = step.changes.rect ?? rect;
-      opacity = step.changes.opacity ?? opacity;
+  const visit = (elements: readonly Element[], group: { rect: Rect; rotation: number } | null) => {
+    for (const element of elements) {
+      const look = lookAt(element, click);
+      if (!look.seen) continue;
+      const rect = group ? placedIn(look.rect, group.rect, group.rotation) : look.rect;
+      const rotation = (group?.rotation ?? 0) + look.rotation;
+      if (element.kind.type === "Video")
+        showing.push({
+          element: element.id,
+          video: element.kind.value,
+          rect,
+          rotation,
+        });
+      if (element.kind.type === "Group") visit(element.kind.value.elements, { rect, rotation });
     }
-    if (opacity > 0) showing.push({ element: element.id, video: element.kind.value, rect });
-  }
+  };
+  visit(slide?.elements ?? [], null);
   return showing;
 }
 
 /** A step that shows or hides an element at a click, at once or fading in. */
 function visibility(at: number, opacity: number, duration: number): Step {
-  const changes = { rect: null, rotation: null, opacity, fill: null, color: null };
-  return { at, changes, duration, delay: 0, easing: "EaseInOut", trigger: "With", order: 0 };
+  const changes = {
+    rect: null,
+    rotation: null,
+    opacity,
+    fill: null,
+    color: null,
+  };
+  return {
+    at,
+    changes,
+    duration,
+    delay: 0,
+    easing: "EaseInOut",
+    trigger: "With",
+    order: 0,
+  };
 }
 
 /**
@@ -225,4 +306,14 @@ function visibility(at: number, opacity: number, duration: number): Step {
  */
 export function appearSteps(at: number): [Step, Step] {
   return [visibility(0, 0, 0), visibility(at, 1, 0.3)];
+}
+
+/**
+ * The address `decker serve` gives a file of an open presentation from: on the port of
+ * its web socket, `/media/<session>/<path inside the folder>`, each part of the path
+ * escaped. It gives only the files inside the presentation's folder.
+ */
+export function mediaAddress(port: string, session: SessionId, source: string): string {
+  const path = source.split("/").map(encodeURIComponent).join("/");
+  return `http://127.0.0.1:${port}/media/${session}/${path}`;
 }

@@ -59,13 +59,18 @@ function freePort() {
   });
 }
 
-/** A fresh copy of the sample, with its third slide hidden and a fourth slide. Gives its folder. */
-async function copyOfSample() {
+/**
+ * A fresh copy of the sample, with its third slide hidden and a fourth slide. Gives its
+ * folder. `change`, if given, is called with the folder and the text of the
+ * presentation, and gives the text to write: a test changes the copy that way.
+ */
+async function copyOfSample(change = async (_folder, toml) => toml) {
   const folder = await mkdtemp(join(tmpdir(), "decker-talk-e2e-"));
   await cp(sample, folder, { recursive: true });
   const file = join(folder, "presentation.toml");
   const toml = await readFile(file, "utf8");
-  await writeFile(file, toml.replace('section = "Waves"', 'section = "Waves"\nhidden = true') + FOURTH);
+  const changed = await change(folder, toml.replace('section = "Waves"', 'section = "Waves"\nhidden = true') + FOURTH);
+  await writeFile(file, changed);
   return folder;
 }
 
@@ -88,11 +93,12 @@ export async function start() {
   return {
     /**
      * Opens a fresh copy of the sample in the presenter's window, a new page of the
-     * browser. Gives the page and the folder. `scale` is the device scale factor (2 for
-     * screenshots).
+     * browser. Gives the page, the folder and the port of `decker serve`. `scale` is
+     * the device scale factor (2 for screenshots); `change` changes the copy (see
+     * `copyOfSample`).
      */
-    async open(scale = 1) {
-      const folder = await copyOfSample();
+    async open(scale = 1, change = undefined) {
+      const folder = await copyOfSample(change);
       // One context a test: the audience's tab it opens belongs to it.
       const context = await browser.newContext({ viewport: { width: 1300, height: 820 }, deviceScaleFactor: scale });
       const page = await context.newPage();
@@ -102,7 +108,7 @@ export async function start() {
       });
       await page.goto(`${address}?serve=${servePort}&open=${encodeURIComponent(folder)}`);
       await page.waitForSelector("[data-screen=current] img");
-      return { page, folder };
+      return { page, folder, servePort };
     },
     /** A new page on the start screen, with nothing open. */
     async startScreen(scale = 1) {

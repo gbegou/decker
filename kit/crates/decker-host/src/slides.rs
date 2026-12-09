@@ -13,7 +13,7 @@
 //! document, which says that no document is open under that number.
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, MutexGuard};
 
 use decker_session::{
@@ -194,6 +194,21 @@ impl Host {
             Some(opened) => opened.session.ask(question).unwrap_or_else(|| unknown(session)),
             None => unknown(session),
         }
+    }
+
+    /// A file of an open presentation's folder, named by its path inside the folder as
+    /// the presentation writes it (`clips/tide.mp4`): what a page shows as a video. `None`
+    /// when no presentation is open under that number, when there is no such file, or
+    /// when the path leads out of the folder (`../`, an absolute path, a link that points
+    /// elsewhere): only the files of the folder are given.
+    pub fn presentation_file(&self, session: SessionId, inside: &str) -> Option<PathBuf> {
+        let folder = |open: &mut OpenPresentation| Reply::Path(open.folder().path().display().to_string());
+        let Reply::Path(folder) = self.ask_slides(session, Box::new(folder)) else { return None };
+        // `canonicalize` follows every link and `..`: what is left is where the file
+        // really is, which must still be inside the folder, itself followed the same way.
+        let folder = Path::new(&folder).canonicalize().ok()?;
+        let file = folder.join(inside).canonicalize().ok()?;
+        (file.starts_with(&folder) && file.is_file()).then_some(file)
     }
 
     /// Takes or drops the recovery copy of a presentation.

@@ -450,7 +450,7 @@ Done:
   .pptx; the editor window with menus, toolbar, palette, status bar, remarks, the
   source of `presentation.toml`; exports to PDF (slides or clicks) and to PowerPoint;
   present mode (F5 or Mod+Enter, Esc leaves). Its Tauri side mirrors Write's. Browser
-  tests in `apps/stage/e2e` (13).
+  tests in `apps/stage/e2e` (21).
 - decker Talk (`apps/talk`, see the architecture): start screen (open, recent); the
   presenter's view (the moment shown, the next one, the notes with their styles, slide n
   of N and the click, clock, timer to start, pause and reset, a strip to go to any
@@ -460,7 +460,7 @@ Done:
   the session (`SlidesShowMoment`, `SlidesFollow`, `Event::Presenting`); `decker serve`
   shares one host between tabs for it. Its Tauri side opens the audience on the second
   screen. Pure logic in `ui/src/slides` (`present.ts`, `timer.ts`, `notes.ts`) with
-  tests; browser tests in `apps/talk/e2e` (6).
+  tests; browser tests in `apps/talk/e2e` (9).
 - Typing on the slide itself. `decker_typeset::slides::geometry` reads where the
   letters of each element are from the slide's page, with the document's own reading
   and `Geometry`; a turned element's letters are given in its own directions. The
@@ -498,13 +498,24 @@ Done:
 - Hidden slides and numbers: `{{slide}}` and `{{slides}}` count only the slides shown
   (a hidden slide's own `{{slide}}` is empty), and both PDFs (slides and clicks) leave
   hidden slides out, as presenting does (`Compiled::pdf_of_pages`).
+- decker Talk, more: a slide with a Push transition pushes the one before out; the
+  builds of a click fade in for as long as they take; videos inside a group play,
+  turned with it; `decker serve` gives the files of an open presentation's folder
+  (`/media/<session>/<path>`, nothing outside the folder, not to pages of other
+  sites), so videos play in a browser too; a red pointer dot on the audience's window
+  while L is held or the Pointer button is on. Browser tests in
+  `apps/talk/e2e/audience.test.mjs`.
+- The sorter's menu: a right click on a thumbnail, or its "⋯" button, duplicates,
+  hides (shown checked when hidden) or deletes the slide, or adds one after it, with
+  a layout chosen from the presentation's. Browser tests in
+  `apps/stage/e2e/sorter.test.mjs`.
 
 Left, in this order:
 
-- decker Talk, smaller: a push transition is drawn as a fade, and builds show at
-  once (their fades are not played); videos inside a group do not play, nor any video
-  in a browser (`decker serve` serves no files); Stage has no "Present with decker Talk" (two
-  programs); no pointer or pen on the slide; the notes are shown, not typeset.
+- decker Talk, smaller: a build that moves or grows is drawn as a fade to where it
+  ends (the window shows pictures of whole moments); Stage has no "Present with decker
+  Talk" (two programs); no pen on the slide; a formula in the notes is shown as
+  written, not typeset.
 - Drawings, what is still limited: the pages follow a drawing when it is saved (Done,
   Mod+S), not at each change; the text of a drawing takes the document's fonts but the
   slide's size of letters; a drawing is typeset again only when its `presentation.toml`

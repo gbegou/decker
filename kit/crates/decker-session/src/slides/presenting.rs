@@ -21,4 +21,20 @@ pub struct Presenting {
     pub click: u32,
     /// Whether the audience sees a black screen instead (the speaker pressed B).
     pub black: bool,
+    /// Where the speaker points on the slide, drawn as a red dot for the audience; `None`
+    /// (left out of the JSON) when the speaker does not point.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub pointer: Option<Pointer>,
+}
+
+/// A place on the slide the speaker points at, in thousandths of the slide's width and
+/// height from its top left corner: (500, 500) is the middle, whatever the size of the
+/// windows. Whole numbers keep the moment comparable as a whole.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Pointer {
+    /// Across, from 0 (left edge) to 1000 (right edge).
+    pub x: u16,
+    /// Down, from 0 (top edge) to 1000 (bottom edge).
+    pub y: u16,
 }

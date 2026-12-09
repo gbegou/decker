@@ -55,8 +55,9 @@
       {slide}
       size={followed.model?.settings.size ?? USUAL}
       black={moment.black}
+      pointer={moment.pointer ?? null}
       transitions
-      videoAddress={(source) => windows.fileAddress(folder, source)}
+      videoAddress={(source) => windows.fileAddress(session, folder, source)}
     />
   {:else}
     <p class="waiting">{lost ? say("talk.lost") : say("talk.waiting")}</p>

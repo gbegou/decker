@@ -1,0 +1,70 @@
+// decker Stage from end to end, in the sorter: the menu of a slide, opened by a right
+// click on its thumbnail or by its "⋯" button, duplicates, hides and deletes it, and
+// adds a slide after it with a chosen layout.
+//
+// Every test opens a fresh copy of the sample presentation: three slides, and the
+// layouts "Title and content" and "Title slide".
+
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { after, before, test } from "node:test";
+import { start, until } from "./harness.mjs";
+
+let rig;
+before(async () => {
+  rig = await start();
+});
+after(() => rig.stop());
+
+/** The ids of the slides, in the order of the sorter. */
+const slides = (page) => page.locator("[data-slide-item]").evaluateAll((items) => items.map((item) => item.dataset.slideItem));
+
+/** Waits until the sorter holds that many slides, and gives their ids. */
+async function count(page, wanted) {
+  await until(async () => (await slides(page)).length === wanted, `${wanted} slides in the sorter`);
+  return slides(page);
+}
+
+/** Opens the menu of a slide by a right click on its thumbnail. */
+async function rightClick(page, id) {
+  await page.locator(`[data-slide-item="${id}"]`).click({ button: "right" });
+  await page.locator("[data-slide-menu]").waitFor();
+}
+
+test("the menu of a slide duplicates, hides and deletes it", async () => {
+  const { page } = await rig.open();
+  const [first, second] = await count(page, 3);
+
+  await rightClick(page, second);
+  await page.locator("[data-slide-menu] [data-command=duplicateSlide]").click();
+  await page.locator("[data-slide-menu]").waitFor({ state: "detached" });
+  const four = await count(page, 4);
+  assert.equal(four[1], second, "the copy comes after the slide");
+
+  await rightClick(page, first);
+  await page.locator("[data-slide-menu] [data-command=hideSlide]").click();
+  await page.locator(`[data-slide-item="${first}"].hidden`).waitFor();
+  // Its menu now says it is hidden; choosing again brings it back.
+  await rightClick(page, first);
+  assert.equal(await page.locator("[data-slide-menu] [data-command=hideSlide]").getAttribute("aria-checked"), "true");
+  await page.keyboard.press("Escape");
+  await page.locator("[data-slide-menu]").waitFor({ state: "detached" });
+
+  await page.locator(`[data-slide-item="${four[2]}"]`).hover();
+  await page.locator(`[data-slide-menu-button="${four[2]}"]`).click();
+  await page.locator("[data-slide-menu] [data-command=deleteSlide]").click();
+  const three = await count(page, 3);
+  assert.ok(!three.includes(four[2]));
+});
+
+test("the menu of a slide adds one after it with the layout chosen", async () => {
+  const { page, file } = await rig.open();
+  const before = await count(page, 3);
+  await rightClick(page, before[0]);
+  await page.locator('[data-slide-menu] [data-new-slide-layout="Title slide"]').click();
+  const now = await count(page, 4);
+  assert.ok(!before.includes(now[1]), "the new slide comes right after the first");
+  // The sample's first slide has that layout; the new one has it too.
+  await page.keyboard.press("Control+s");
+  await until(async () => (await readFile(file, "utf8")).split('layout = "Title slide"').length === 3, "the new slide saved");
+});

@@ -21,6 +21,7 @@
 mod check;
 mod export;
 mod import;
+mod media;
 mod presentation;
 mod report;
 mod serve;

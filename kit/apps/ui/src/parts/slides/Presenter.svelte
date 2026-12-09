@@ -1,7 +1,8 @@
 <!--
   The presenter's view of decker Talk: the moment the audience sees, the one that comes
   next, the speaker's notes, where the talk is, the clock and the timer, and the slides
-  in a strip to go to any of them.
+  in a strip to go to any of them. Where the mouse is on the moment shown is where the
+  speaker points (`Talk.pointer`; slides/pointer.ts), drawn there too while it is on.
 
   It draws a `Talk` (slides/talk.svelte.ts) and runs nothing itself: its buttons are
   commands of the app's registry, and its keys are read by the app.
@@ -10,6 +11,7 @@
   import { onDestroy } from "svelte";
   import type { CommandId, Registry } from "../../commands/registry";
   import { findSlide } from "../../slides/model";
+  import { pointerOn } from "../../slides/pointer";
   import { presentedSlides } from "../../slides/present";
   import type { Talk } from "../../slides/talk.svelte";
   import { clockText, elapsed, lengthText } from "../../slides/timer";
@@ -39,6 +41,12 @@
   let now = $state(Date.now());
   const ticking = setInterval(() => (now = Date.now()), 250);
   onDestroy(() => clearInterval(ticking));
+
+  /** Notes where the mouse is on the slide shown, for the pointer. */
+  function pointed(event: PointerEvent): void {
+    const drawn = (event.currentTarget as HTMLElement).querySelector("[data-slide]");
+    talk.pointer = drawn ? pointerOn(event.clientX, event.clientY, drawn.getBoundingClientRect()) : null;
+  }
 </script>
 
 <div class="presenter" data-presenter>
@@ -63,8 +71,20 @@
   </header>
 
   <div class="middle">
-    <section class="current" aria-label={say("talk.now")}>
-      <Screen name="current" {present} moment={talk.moment} {slide} size={presentation.size} />
+    <section
+      class="current"
+      aria-label={say("talk.now")}
+      onpointermove={pointed}
+      onpointerleave={() => (talk.pointer = null)}
+    >
+      <Screen
+        name="current"
+        {present}
+        moment={talk.moment}
+        {slide}
+        size={presentation.size}
+        pointer={talk.shownPointer}
+      />
     </section>
     <aside>
       <section class="next" aria-label={say("talk.next")}>

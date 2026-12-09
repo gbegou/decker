@@ -4,10 +4,13 @@
   A click shows a slide and chooses it (Shift or Control adds it to those chosen); a
   drag moves the slides chosen to where it ends; Delete deletes them; the arrows go to
   the slide before or after. The button at the bottom adds a slide after the one shown.
-  A hidden slide is drawn pale, with a mark.
+  A hidden slide is drawn pale, with a mark. With `commands`, a right click on a
+  thumbnail, or its "⋯" button, opens the slide's menu (SlideMenu.svelte): the slide
+  is chosen first, unless it is among those chosen already.
 -->
 <script lang="ts">
   import { onDestroy } from "svelte";
+  import type { CommandId, Registry } from "../../commands/registry";
   import type { SlideId } from "../../wire/SlideId";
   import type { OpenPresentation } from "../../slides/open.svelte";
   import { findSlide } from "../../slides/model";
@@ -15,13 +18,31 @@
   import { afterSorterClick, chosenSlides } from "../../slides/selection";
   import { gapAt, movesAnything, moveTarget } from "../../slides/sorter";
   import { say } from "../../words/words";
+  import SlideMenu from "./SlideMenu.svelte";
 
   interface Props {
     presentation: OpenPresentation;
     /** Adds a slide after the one shown (the app's command, with its layout). */
     onadd: () => void;
+    /** The app's commands, for the menu of a slide; no menu without. */
+    commands?: Registry;
+    /** The commands of a slide's menu, in order. */
+    menuItems?: CommandId[];
+    /** Adds a slide after the one shown, with a layout (the menu's last part). */
+    onaddWith?: (layout: string) => void;
   }
-  let { presentation, onadd }: Props = $props();
+  let { presentation, onadd, commands, menuItems = [], onaddWith = () => {} }: Props = $props();
+
+  /** The menu open: of which slide, and where. */
+  let menu: { slide: SlideId; x: number; y: number } | null = $state(null);
+  const layouts = $derived(presentation.model?.layouts.map((layout) => layout.name) ?? []);
+
+  /** Opens the menu of a slide, choosing it first unless it is among those chosen. */
+  function openMenu(slide: SlideId, x: number, y: number): void {
+    if (!commands) return;
+    if (!chosen.includes(slide)) presentation.select(afterSorterClick(presentation.selection, slide, false));
+    menu = { slide, x, y };
+  }
 
   /** How far the mouse must go before a press becomes a drag, in pixels. */
   const START = 4;
@@ -115,18 +136,48 @@
         onpointermove={movedOver}
         onpointerup={released}
         onpointercancel={released}
+        oncontextmenu={(event) => {
+          if (!commands) return;
+          event.preventDefault();
+          openMenu(slide, event.clientX, event.clientY);
+        }}
       >
         <span class="rank">{rank + 1}</span>
         <div class="thumb" style:aspect-ratio="{presentation.size.width} / {presentation.size.height}">
           {#if page}<img src={images.of(slide, page)} alt="" draggable="false" />{/if}
         </div>
         {#if hidden}<span class="mark">{say("sorter.hidden")}</span>{/if}
+        {#if commands}
+          <button
+            type="button"
+            class="more"
+            data-slide-menu-button={slide}
+            aria-label={say("sorter.menu", { number: rank + 1 })}
+            title={say("sorter.menu", { number: rank + 1 })}
+            onpointerdown={(event) => event.stopPropagation()}
+            onclick={(event) => {
+              const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+              openMenu(slide, box.left, box.bottom);
+            }}>⋯</button
+          >
+        {/if}
       </li>
     {/each}
     {#if gap === presentation.slides.length}<li class="drop" aria-hidden="true"></li>{/if}
   </ol>
   <button type="button" class="add" data-sorter-add onclick={onadd}>+ {say("sorter.add")}</button>
 </section>
+{#if menu && commands}
+  <SlideMenu
+    {commands}
+    items={menuItems}
+    {layouts}
+    at={menu}
+    number={presentation.slides.indexOf(menu.slide) + 1}
+    onlayout={onaddWith}
+    onclose={() => (menu = null)}
+  />
+{/if}
 
 <style>
   .sorter {
@@ -144,6 +195,7 @@
     outline: none;
   }
   li {
+    position: relative;
     display: grid;
     grid-template-columns: 22px 1fr;
     align-items: start;
@@ -178,6 +230,25 @@
     grid-column: 2;
     font-size: 11px;
     color: var(--ink-soft);
+  }
+  /* The button of a slide's menu, over the thumbnail's corner, seen on hover. */
+  .more {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    padding: 0 6px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--panel);
+    color: var(--ink);
+    line-height: 16px;
+    cursor: pointer;
+    opacity: 0;
+  }
+  li:hover .more,
+  li.shown .more,
+  .more:focus-visible {
+    opacity: 1;
   }
   img {
     display: block;

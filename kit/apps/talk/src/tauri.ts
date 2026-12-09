@@ -77,7 +77,7 @@ export class TauriWindows implements Windows {
     void invoke("close_audience");
   }
 
-  fileAddress(folder: string, source: string): string | null {
+  fileAddress(_session: SessionId, folder: string, source: string): string | null {
     // The asset protocol of Tauri serves the files of the computer to the page
     // (`assetProtocol` in tauri.conf.json).
     return convertFileSrc(`${folder}/${source}`);

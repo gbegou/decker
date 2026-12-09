@@ -11,6 +11,7 @@
   import { onMac } from "$ui/commands/shortcut";
   import Presenter from "$ui/parts/slides/Presenter.svelte";
   import type { OpenPresentation } from "$ui/slides/open.svelte";
+  import { isPointerKey } from "$ui/slides/pointer";
   import { Talk } from "$ui/slides/talk.svelte";
   import { say } from "$ui/words/words";
   import { commandOfKey, commandsOf, type Window } from "./commands";
@@ -62,6 +63,12 @@
     }
     const target = event.target as HTMLElement;
     if (target.matches("input, textarea, select")) return;
+    if (isPointerKey(event.key)) {
+      // Held: the audience sees the pointer until the key is let go.
+      talk.holding = true;
+      event.preventDefault();
+      return;
+    }
     const key = talk.read(event.key);
     if (key === null) return;
     event.preventDefault();
@@ -74,7 +81,7 @@
   });
 </script>
 
-<svelte:window onkeydown={keyDown} />
+<svelte:window onkeydown={keyDown} onkeyup={(event) => isPointerKey(event.key) && (talk.holding = false)} onblur={() => (talk.holding = false)} />
 
 {#if presentation.model && talk.moments.length === 0}
   <div class="empty" role="alert">
@@ -86,7 +93,7 @@
     {talk}
     {commands}
     notesSize={view.notesSize}
-    items={["talkPrevious", "talkNext", "|", "talkBlack", "|", "timerToggle", "timerReset", "|", "notesSmaller", "notesLarger", "|", "openAudience", "talkEnd"]}
+    items={["talkPrevious", "talkNext", "|", "talkBlack", "talkPointer", "|", "timerToggle", "timerReset", "|", "notesSmaller", "notesLarger", "|", "openAudience", "talkEnd"]}
   />
 {/if}
 

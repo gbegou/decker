@@ -4,7 +4,7 @@
 use std::sync::mpsc::{channel, Receiver};
 use std::time::Duration;
 
-use decker_host::{Call, Host, Push};
+use decker_host::{Call, Host, Push, SessionId};
 use decker_slides::Presentation;
 use decker_text::Text;
 use serde_json::{json, Value};
@@ -171,6 +171,10 @@ fn the_moment_presented_is_kept_and_pushed_for_the_audience() {
     assert_eq!(next(&received, "Presenting"), moment);
     let now = call(&host, json!({"type": "SlidesFollow", "value": {"session": session}}));
     assert_eq!(now, json!({"type": "Presenting", "value": moment}));
+    // Where the speaker points goes with the moment.
+    let pointed = json!({"slide": slide, "click": 1, "black": false, "pointer": {"x": 250, "y": 900}});
+    call(&host, json!({"type": "SlidesShowMoment", "value": {"session": session, "moment": pointed}}));
+    assert_eq!(next(&received, "Presenting"), pointed);
 
     let unknown = call(&host, json!({"type": "SlidesFollow", "value": {"session": 999}}));
     assert_eq!(unknown["type"], "Failed");
@@ -220,4 +224,23 @@ fn a_picture_sent_as_bytes_is_written_into_the_folder_of_the_presentation() {
     assert_eq!(std::fs::read(place.path().join("talk/figures/wave.png")).expect("the copy"), b"PNG!");
     let broken = json!({"type": "AddPictureData", "value": {"session": session, "name": "a.png", "data": "%%"}});
     assert_eq!(call(&host, broken)["type"], "Failed");
+}
+
+#[test]
+fn only_the_files_inside_the_folder_of_a_presentation_are_given_to_a_page() {
+    let (host, received, place, session) = opened();
+    next(&received, "SlideDelta");
+    let clips = place.path().join("talk/clips");
+    std::fs::create_dir_all(&clips).expect("a folder");
+    std::fs::write(clips.join("tide.webm"), b"clip").expect("written");
+    std::fs::write(place.path().join("secret.txt"), b"no").expect("written");
+
+    let session = SessionId(u32::try_from(session).expect("small"));
+    let found = host.presentation_file(session, "clips/tide.webm").expect("inside");
+    assert_eq!(std::fs::read(found).expect("read"), b"clip");
+    assert_eq!(host.presentation_file(session, "../secret.txt"), None);
+    assert_eq!(host.presentation_file(session, &place.path().join("secret.txt").display().to_string()), None);
+    assert_eq!(host.presentation_file(session, "clips"), None, "a folder is not a file");
+    assert_eq!(host.presentation_file(session, "clips/none.webm"), None);
+    assert_eq!(host.presentation_file(SessionId(999), "clips/tide.webm"), None);
 }

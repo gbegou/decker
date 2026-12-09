@@ -60,6 +60,7 @@ export function commandsOf(talk: Talk, window: Window): Registry {
     { id: "talkFirst", run: () => talk.go("first"), enabled: notFirst },
     { id: "talkLast", run: () => talk.go("last"), enabled: notLast },
     { id: "talkBlack", run: () => talk.toggleBlack(), active: () => talk.black },
+    { id: "talkPointer", run: () => talk.togglePointer(), active: () => talk.pointing },
     { id: "timerToggle", run: () => talk.toggleTimer(Date.now()), active: () => talk.timer.since !== null },
     { id: "timerReset", run: () => talk.resetTimer(Date.now()) },
     { id: "notesLarger", shortcut: "Mod+=", run: () => (window.notesSize = notesStep(window.notesSize, 1)) },
