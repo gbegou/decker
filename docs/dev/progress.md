@@ -402,9 +402,12 @@ To do, in this order:
   its files).
 - The arXiv set (`kit/tests/arxiv/run.sh`), 9 December: 52 of 52 papers typeset
   (old converter: 52), 12 typesetting errors in all, 43 formula remarks (old: 336
-  formulas left as LaTeX), 77 unknown commands (old: 187); but 19 of 45 papers
-  within a page of the original's length (old: 32). Page length is what is left to
-  reach the milestone of stage 7.
+  formulas left as LaTeX), 77 unknown commands (old: 187), and 33 of 45 papers
+  within a page of the original's length (old: 32). An imported paper now takes the
+  page its class, its preamble and the style files beside it set. Still off: classes
+  with no journal record (`epl2`, `aastex63`), the MNRAS papers (1 to 4 pages long,
+  cause not checked), papers whose TikZ figures are left out, and two papers whose
+  reference page count looks wrong.
 
 ## Stage 8: slides (in progress)
 
