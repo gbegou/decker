@@ -27,8 +27,8 @@ Words used in the tables:
 
 ## Summary
 
-Of **247** capabilities of the old code listed below: **110 has**, **73 partly**,
-**62 missing**, **2 dropped** on purpose (12 more rows list what only the Kit has, marked
+Of **247** capabilities of the old code listed below: **111 has**, **71 partly**,
+**63 missing**, **2 dropped** on purpose (12 more rows list what only the Kit has, marked
 "new", and are not counted).
 
 The Kit is ahead of the old code in several places the old one never had: versions and
@@ -109,7 +109,7 @@ Kit paths are under `kit/`.
 | Code (monospace) | not in the old app | **has** (new): `code`, Mod+E |
 | Clear formatting | not in the old app | **has** (new): `clearStyle` |
 | Links: Ctrl+K, edit, remove, open; Ctrl+click opens | `papers.md`, lines 250–253; `paper_open_link` | **partly**: a link is a character style (`StyleChange::Link`), written and read; no command, nothing opens it |
-| Bare addresses become links | `papers.md`, line 700 | **partly**: not checked in `decker-text/src/markdown` |
+| Bare addresses become links | `papers.md`, line 700 | **partly**: links are written `[text](address)` (`decker-text/src/markdown/mod.rs`); a bare address is not made a link there |
 | Character styles of one's own (Typst functions) | `papers.md`, lines 175–186 | **partly**: `Style::named` is kept and exported; printed plain (`progress.md`, line 109); no menu; no Typst definitions to define them |
 | Inline formula `$…$`, shown as source while the caret is in it | `papers.md`, lines 41–46 | **has**: `insertFormula` (Mod+M), the formula panel |
 | Footnote `^[…]` | `papers.md`, line 690 | **has**: `insertNote` (Mod+Alt+F) |
@@ -141,7 +141,7 @@ Kit paths are under `kit/`.
 | Figure of panels (a), (b) | `papers.md`, lines 738–746 | **partly**: `Figure::pictures` (several), exported; no panel to add one (`progress.md`, line 250) |
 | Crop of a picture | `papers.md`, lines 782–787 | **partly**: `Picture::crop`; no field (`progress.md`, line 250) |
 | Landscape page, across the columns | `papers.md`, lines 748–764 | **partly**: `BlockAttrs::landscape`, `wide`; source only |
-| Long tables over pages, header repeated | `papers.md`, lines 766–773 | **partly**: not checked in `template/decker.typ`; LaTeX `longtable` not found in `decker-convert/src/latex` |
+| Long tables over pages, header repeated | `papers.md`, lines 766–773 | **partly**: the PDF repeats the header rows (`decker-typeset/template/decker.typ`, line 197); the LaTeX export writes no `longtable` |
 | Table: insert, Tab between cells, rows and columns | `papers.md`, lines 67–76 | **has**: `insertTable`, `rowAbove`… |
 | Table: column alignment, header rows | `papers.md`, lines 77–79 | **has**: `table.align`, `table.headerRows` |
 | Table: column widths | `papers.md`, lines 80–82 | **partly**: `Column::width`; no field |
@@ -208,7 +208,7 @@ Kit paths are under `kit/`.
 | Import Word (text, lists, notes, equations, pictures, tables, comments, tracked changes, title block, layout) | `papers.md`, lines 424–488 | **has**: `decker-convert/src/from_docx` |
 | Word: citations of Zotero, Mendeley, EndNote | `papers.md`, lines 467–473 | **has**: `from_docx/fields.rs` |
 | Word: charts and SmartArt as Typst figures | `papers.md`, lines 457–464; `crates/deck-convert/src/paper_from_docx/chart.rs`, `smartart.rs` | **missing**: left out with a remark (`from_docx/floats.rs`, line 61) |
-| Word: theorems from bold "Theorem 2." | `papers.md`, lines 442–446 | **partly**: not checked |
+| Word: theorems from bold "Theorem 2." | `papers.md`, lines 442–446 | **partly**: heads as decker's export writes them (`from_docx/heads.rs`, with a `SEQ Theorem` field); a head typed by hand was not checked |
 | Merge a co-author's Word file as tracked changes | not in the old code | **has** (new): `mergeWord` |
 | Import pandoc Markdown | `papers.md`, lines 490–515 | **has**: `decker-convert/src/from_pandoc` |
 | Import Typst | `papers.md`, lines 517–548 | **has**: `decker-convert/src/from_typst` |
@@ -219,7 +219,7 @@ Kit paths are under `kit/`.
 | Capability | Old | Kit |
 |---|---|---|
 | New, open, save; import a `.pptx` | `docs/src/keys.md` "Deck" | **has**: `apps/stage/src/commands.ts` |
-| Open a `.pptm` (macros left out) | `docs/src/import.md`, line 3 | **partly**: `SourceFormat::of` not checked for `.pptm` |
+| Open a `.pptm` (macros left out) | `docs/src/import.md`, line 3 | **missing**: `SourceFormat::of` (`decker-convert/src/lib.rs`) takes `.pptx` only; a small change |
 | Save as; a `.deckz` single file | `keys.md`; `docs/src/reuse.md` | **missing** |
 | Thumbnails: go, reorder by drag and Ctrl+Up/Down, several chosen | `docs/src/slides.md` | **has**: `apps/ui/src/parts/slides/Sorter.svelte` |
 | Slide menu: new after (with a layout), duplicate, hide, delete | `slides.md` | **has**: `SlideMenu.svelte` |
@@ -348,7 +348,7 @@ Kit paths are under `kit/`.
 | `fonts/` folder of a document or presentation | `text.md`, lines 68–70 | **missing**: `Engine::with_fonts` never called with them |
 | Bundled fonts (DejaVu Sans, Libertinus, New Computer Modern, DejaVu Sans Mono) | `text.md` | **has**: `decker-typeset/template`, `typst-assets` |
 | Bibliography: `.bib` read, mended when Typst refuses an entry | `papers.md`, lines 379–383 | **has**: `decker-typeset/src/mend.rs` |
-| Hayagriva `.yml` bibliography | `citations.md`, line 9 | **partly**: not checked |
+| Hayagriva `.yml` bibliography | `citations.md`, line 9 | **has**: its keys are read for completion and checks (`decker-science/src/bib/keys.rs`); Typst reads the file |
 | Citation styles by name; a CSL file | `citations.md` | **has**: `decker-science/src/csl.rs` |
 
 ### Command line
@@ -516,11 +516,10 @@ with its pandoc and PowerPoint exports as the route.
   not run: building the old program with Typst takes long. What each loses is read from
   the documentation of both sides.
 - **Small behaviours not checked in the code**: whether panel sizes are remembered,
-  whether bare web addresses become links, whether long tables repeat their header,
-  whether `.pptm` files are accepted, whether unused pictures are removed on save, whether
-  the presenter view names the section, Hayagriva `.yml` bibliographies, Word paragraphs
-  starting with a bold "Theorem 2." read as theorems, `\alpha` in a slide's formula read
-  as `alpha`. They are marked **partly** above, which may be too low or too high.
+  whether unused pictures are removed on save, whether the presenter view names the
+  section, Word paragraphs starting with a bold "Theorem 2." typed by hand read as
+  theorems, `\alpha` in a slide's formula read as `alpha`. They are marked **partly**
+  above, which may be too low or too high.
 - **Speed on long documents** against the old app: the Kit measures 60 ms a keystroke on
   19 pages (`progress.md`, line 162); the old app was not measured (audit, "Not covered").
 - The `decker` binary used for the checks above was the one built in the main checkout on
