@@ -1,0 +1,116 @@
+//! Pictures and videos, and their files.
+//!
+//! A picture (`p:pic`) names its file by a relationship of the part (`a:blip r:embed`),
+//! says what is cut off it (`a:srcRect`, in 100 000ths of the picture off each edge), and
+//! has a frame, mirrored or not, and the shape it is cut to (`a:prstGeom`). decker
+//! measures a crop in points of the picture's natural size, read from the header of its
+//! file ([`crate::docx::pictures::size`]).
+//!
+//! A video is a picture (its still) that also names a film (`a:videoFile`, or
+//! PowerPoint 2010's `p14:media`). The files are written beside the presentation under
+//! `media/`.
+
+use decker_doc::{Crop, Picture};
+use decker_slides::{ElementKind, Mask, PictureBox, Play, Video};
+use roxmltree::Node;
+
+use super::shapes::{frame, identity, Read, Space};
+use super::xml::{child, descendant, number, relation, A, P};
+use super::{Reader, Sheet};
+use crate::docx::pictures::size;
+
+impl Reader<'_> {
+    /// A picture, or a video when it names a film; also a shape filled with a picture.
+    pub(super) fn picture(&mut self, sheet: &Sheet, node: Node<'_, '_>, space: &Space) -> Option<Read> {
+        let (id, mut attrs, description) = identity(node);
+        let properties = child(node, P, "spPr");
+        let xfrm = properties.and_then(|properties| child(properties, A, "xfrm"));
+        let (rect, turn) = xfrm.map(|xfrm| frame(xfrm, space)).unwrap_or_default();
+        attrs.rect = rect;
+        attrs.rotation = turn.rotation;
+        // A picture's own fill, or the picture a shape is filled with (LibreOffice's way).
+        let fill =
+            child(node, P, "blipFill").or_else(|| properties.and_then(|properties| child(properties, A, "blipFill")));
+        let blip = fill.and_then(|fill| child(fill, A, "blip"));
+        let part = blip.and_then(|blip| relation(blip, "embed")).and_then(|id| self.part_of(sheet, id));
+        let Some(part) = part else {
+            let message = "A picture whose file is not in the PowerPoint file (a link) is left out.";
+            self.warn(&sheet.place, "pptx.picture", message);
+            return None;
+        };
+        let source = self.file_of(&part)?;
+        if let Some(film) = self.film(sheet, node) {
+            let video = Video { source: film, poster: Some(source), play: Play::OnClick, ..Video::default() };
+            return Some(Read { id, attrs, kind: ElementKind::Video(video) });
+        }
+        let natural = self.package.bytes(&part).and_then(size).map(|size| size.points());
+        let crop = fill.and_then(|fill| child(fill, A, "srcRect")).and_then(|cut| crop(cut, natural));
+        let picture = PictureBox {
+            picture: Picture { source, alt: description, crop, ..Picture::default() },
+            mask: properties.map(mask).unwrap_or_default(),
+            flip_horizontal: turn.flip_horizontal,
+            flip_vertical: turn.flip_vertical,
+        };
+        Some(Read { id, attrs, kind: ElementKind::Picture(picture) })
+    }
+
+    /// The part a relationship of the sheet names inside the package.
+    fn part_of(&self, sheet: &Sheet, id: &str) -> Option<String> {
+        let found = sheet.relationships.get(id)?;
+        (!found.external).then(|| found.target.clone())
+    }
+
+    /// The file of the film a picture plays, written beside the presentation; `None`
+    /// when it plays none, or one outside the file (reported).
+    fn film(&mut self, sheet: &Sheet, node: Node<'_, '_>) -> Option<String> {
+        let names = child(node, P, "nvPicPr").and_then(|names| child(names, P, "nvPr"))?;
+        let linked = descendant(names, A, "videoFile").and_then(|video| relation(video, "link"));
+        let embedded = names
+            .descendants()
+            .find(|candidate| candidate.tag_name().name() == "media")
+            .and_then(|media| relation(media, "embed"));
+        let id = embedded.or(linked)?;
+        match self.part_of(sheet, id) {
+            Some(part) => self.file_of(&part),
+            None => {
+                self.warn(
+                    &sheet.place,
+                    "pptx.video",
+                    "A video outside the PowerPoint file is shown as its still picture.",
+                );
+                None
+            }
+        }
+    }
+}
+
+/// What is cut off a picture (`a:srcRect`), in points of its natural size; `None` when
+/// nothing is, or the size is not known.
+fn crop(cut: Node<'_, '_>, natural: Option<(f64, f64)>) -> Option<Crop> {
+    let (width, height) = natural?;
+    let share = |name: &str| number(cut, name).unwrap_or(0.0) / 100_000.0;
+    let crop = Crop {
+        left: share("l") * width,
+        top: share("t") * height,
+        right: share("r") * width,
+        bottom: share("b") * height,
+    };
+    (crop != Crop::default()).then_some(crop)
+}
+
+/// The shape a picture is cut to, from its preset geometry: an ellipse, a rectangle with
+/// rounded corners (its radius a share of the shorter side, PowerPoint's sixth when it
+/// says none), or its rectangle.
+fn mask(properties: Node<'_, '_>) -> Mask {
+    let Some(preset) = child(properties, A, "prstGeom") else { return Mask::Rectangle };
+    match preset.attribute("prst") {
+        Some("ellipse") => Mask::Ellipse,
+        Some("roundRect") => {
+            let adjusted = descendant(preset, A, "gd").and_then(|guide| guide.attribute("fmla"));
+            let value =
+                adjusted.and_then(|formula| formula.strip_prefix("val ")).and_then(|value| value.trim().parse().ok());
+            Mask::Rounded(value.unwrap_or(16_667.0) / 100_000.0)
+        }
+        _ => Mask::Rectangle,
+    }
+}

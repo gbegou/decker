@@ -25,6 +25,7 @@ mod files;
 pub mod from_docx;
 pub mod from_latex;
 pub mod from_pandoc;
+pub mod from_pptx;
 pub mod from_typst;
 pub mod latex;
 pub mod math;
@@ -71,6 +72,9 @@ pub enum ConvertError {
     /// The file read is not a Word document.
     #[error("the file is not a Word document: {0}")]
     NotWord(String),
+    /// The file read is not a PowerPoint presentation.
+    #[error("the file is not a PowerPoint presentation: {0}")]
+    NotPowerPoint(String),
     /// The file to import is of no format decker reads.
     #[error("{0}: only .tex, .md, .typ and .docx files can be imported")]
     UnknownFormat(String),

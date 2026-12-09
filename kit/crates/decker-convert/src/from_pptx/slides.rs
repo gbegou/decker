@@ -1,0 +1,128 @@
+//! Slides, their speaker notes and sections, and the properties of the file.
+//!
+//! A slide part names its layout and its notes by relationships, and holds its name
+//! (`p:cSld name`), its background, its shapes, its transition and its animations. Its
+//! notes are the body placeholder of its notes part. Sections are an extension of
+//! PowerPoint 2010 in `ppt/presentation.xml` (`p14:sectionLst`), each naming its slides
+//! by their ids; the first section of the slides before any other, which PowerPoint
+//! makes and names "Default Section", is no section.
+
+use std::collections::HashMap;
+
+use decker_slides::{Operation, SlideAttrs};
+use decker_text::Text;
+use roxmltree::Node;
+
+use super::master::{background, placeholder_of};
+use super::shapes::Space;
+use super::xml::{child, P};
+use super::{Reader, Sheet};
+use crate::pptx::DEFAULT_SECTION;
+
+/// The sections of a presentation part: the name of each section, by the id of its first
+/// slide.
+pub(super) fn sections(root: Node<'_, '_>) -> HashMap<String, String> {
+    let mut found = HashMap::new();
+    let lists = root.descendants().filter(|node| node.tag_name().name() == "sectionLst");
+    for (rank, section) in
+        lists.flat_map(|list| list.children().filter(|node| node.tag_name().name() == "section")).enumerate()
+    {
+        let name = section.attribute("name").unwrap_or_default();
+        if rank == 0 && name == DEFAULT_SECTION {
+            continue;
+        }
+        let first =
+            section.descendants().find(|node| node.tag_name().name() == "sldId" && node.attribute("id").is_some());
+        if let Some(id) = first.and_then(|first| first.attribute("id")) {
+            found.insert(id.to_string(), name.to_string());
+        }
+    }
+    found
+}
+
+impl Reader<'_> {
+    /// The slide of rank `rank` (from 0), from its part, starting the section `section`.
+    pub(super) fn slide_part(&mut self, rank: usize, part: &str, section: Option<String>) {
+        let place = format!("Slide {}", rank + 1);
+        let Some(text) = self.text_of(part, &place) else { return };
+        let Ok(tree) = roxmltree::Document::parse(&text) else { return };
+        let root = tree.root_element();
+        let relationships = self.package.relationships(part);
+        let layout_part =
+            relationships.values().find(|found| found.kind == "slideLayout").map(|found| found.target.clone());
+        let layout = layout_part.and_then(|name| self.layouts.get(&name).cloned());
+        let master = layout.as_ref().and_then(|layout| self.masters.get(&layout.master).cloned());
+        let scheme = master.as_ref().map(|master| master.scheme.clone()).unwrap_or_default();
+        let placeholders = layout.as_ref().map(|layout| layout.spots.clone()).unwrap_or_default();
+        let notes_part =
+            relationships.values().find(|found| found.kind == "notesSlide").map(|found| found.target.clone());
+        let fallback = master.map(|master| master.spots).unwrap_or_default();
+        let layout_name = layout.as_ref().and_then(|layout| layout.layout.clone());
+        let sheet = Sheet { place, relationships, scheme, placeholders, fallback, layout: layout_name.clone() };
+        let tree_node = child(root, P, "cSld");
+        let attrs = SlideAttrs {
+            name: tree_node.and_then(|node| node.attribute("name")).unwrap_or_default().to_string(),
+            layout: layout_name,
+            section,
+            background: tree_node.and_then(|node| background(node, &sheet.scheme)),
+            transition: self.transition(&sheet, root),
+            ..SlideAttrs::default()
+        };
+        let shapes = tree_node.and_then(|node| child(node, P, "spTree"));
+        let nodes = shapes.map(super::xml::elements).unwrap_or_default();
+        let mut reads = self.shapes(&sheet, &nodes, &Space::SLIDE);
+        self.timing(&sheet, root, &mut reads);
+        let mut slide = self.presentation.new_slide(attrs);
+        slide.elements = reads.into_iter().map(|read| self.presentation.new_element(read.attrs, read.kind)).collect();
+        slide.notes = notes_part.map(|notes| self.notes(&sheet, &notes)).unwrap_or_default();
+        let index = self.presentation.slides().len();
+        // Inserting a new slide at the end cannot fail.
+        let _ = self.presentation.apply(Operation::InsertSlide { index, slide });
+    }
+
+    /// The speaker notes of a slide: the text of the body placeholder of its notes part.
+    fn notes(&mut self, sheet: &Sheet, part: &str) -> Text {
+        let Some(text) = self.text_of(part, &sheet.place) else { return Text::new() };
+        let Ok(tree) = roxmltree::Document::parse(&text) else { return Text::new() };
+        let shapes = tree.root_element().descendants().find(|node| super::xml::is(*node, P, "spTree"));
+        let body = shapes
+            .into_iter()
+            .flat_map(super::xml::elements)
+            .find(|node| placeholder_of(*node).is_some_and(|ph| matches!(ph.attribute("type"), None | Some("body"))));
+        let notes_sheet = Sheet {
+            place: sheet.place.clone(),
+            relationships: self.package.relationships(part),
+            scheme: sheet.scheme.clone(),
+            ..Sheet::default()
+        };
+        let text_body = body.and_then(|body| child(body, P, "txBody"));
+        text_body.map(|body| self.plain_paragraphs(&notes_sheet, body)).unwrap_or_default()
+    }
+
+    /// The title, authors, keywords and language of `docProps/core.xml`. Authors and
+    /// keywords are separated by `;` (or `,` for keywords without one).
+    pub(super) fn properties(&mut self) {
+        let Some(text) = self.package.text("docProps/core.xml") else { return };
+        let Ok(tree) = roxmltree::Document::parse(&text) else { return };
+        let root = tree.root_element();
+        let field = |name: &str| {
+            let node = root.children().find(|node| node.is_element() && node.tag_name().name() == name);
+            node.and_then(|node| node.text()).map(str::trim).unwrap_or_default().to_string()
+        };
+        let split = |value: &str, by: char| -> Vec<String> {
+            value.split(by).map(str::trim).filter(|part| !part.is_empty()).map(String::from).collect()
+        };
+        let meta = &mut self.presentation.meta;
+        let title = field("title");
+        if !title.is_empty() {
+            meta.title = Text::plain(&title);
+        }
+        meta.authors = split(&field("creator"), ';')
+            .into_iter()
+            .map(|name| decker_doc::Author { name, ..decker_doc::Author::default() })
+            .collect();
+        let keywords = field("keywords");
+        meta.keywords = split(&keywords, if keywords.contains(';') { ';' } else { ',' });
+        meta.language = field("language");
+    }
+}

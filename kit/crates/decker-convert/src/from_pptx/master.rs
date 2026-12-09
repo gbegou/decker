@@ -1,0 +1,452 @@
+//! Slide masters as themes, layouts as layouts, and their placeholders.
+//!
+//! A master (`ppt/slideMasters/slideMasterN.xml`) is read as a theme named after its
+//! theme part (`a:theme name`): the colours of the theme part (`a:clrScheme`, the accents
+//! as the palette), the size, colour and font of the master's text styles (`p:txStyles`,
+//! its "other" text), the background, the shapes and the placeholders.
+//!
+//! A placeholder is a shape with `p:ph`, of a kind (`title`, `body`, `dt`…) and an index
+//! that ties the slides' placeholders to it. decker's export names it with decker's name
+//! (`body1`); a file of PowerPoint names it its own way (`Title 1`), and the placeholder is
+//! named after its kind. The look of its text is the first level of its list style,
+//! over the master's text style of its kind.
+//!
+//! A theme that chose no colours or fonts is written by decker's export with Office's,
+//! under Office's name: what is named so is not taken as a choice. Two layouts the export
+//! adds are not layouts of the presentation: a theme a slide used as its layout (named
+//! as the theme) and the blank layout without a name.
+
+use decker_doc::Align;
+use decker_slides::{Element, Layout, Placeholder, PlaceholderStyle, Rect, Style, Theme, VerticalAlign};
+use decker_text::Color;
+use roxmltree::Node;
+
+use super::shapes::Space;
+use super::xml::{child, children, descendant, number, on, relation, Scheme, A, P};
+use super::{Reader, Sheet};
+use crate::pptx::markup::{OFFICE, OFFICE_ACCENTS};
+
+/// A placeholder as the slides find it: by its kind and index, with its decker name,
+/// where it stands and the look of its text, the master's under the layout's.
+#[derive(Debug, Clone)]
+pub(super) struct Spot {
+    /// PowerPoint's kind: `title`, `subTitle`, `dt`, `ftr`, `sldNum`, or `body` for any
+    /// other (a centred title is a `title`).
+    pub kind: String,
+    /// Its index, 0 for none.
+    pub index: u32,
+    /// Its name in decker.
+    pub name: String,
+    /// Where it stands, in points.
+    pub rect: Option<Rect>,
+    /// The look of its text.
+    pub style: PlaceholderStyle,
+}
+
+/// A master read: the theme it is, its colours, and its placeholders.
+#[derive(Debug, Clone)]
+pub(super) struct Master {
+    /// The name of the theme.
+    pub theme: String,
+    /// The colours of its theme part.
+    pub scheme: Scheme,
+    /// Its placeholders.
+    pub spots: Vec<Spot>,
+}
+
+/// A layout part read: the layout its slides use, and the placeholders their own take
+/// from.
+#[derive(Debug, Clone)]
+pub(super) struct LayoutPart {
+    /// The name of the layout (or theme) slides on it use; `None` for the blank layout
+    /// of decker's export.
+    pub layout: Option<String>,
+    /// The part of its master.
+    pub master: String,
+    /// Its placeholders, with what they leave unset taken from the master's.
+    pub spots: Vec<Spot>,
+}
+
+/// The fonts of a theme part, and whether they are Office's (no choice).
+#[derive(Debug, Clone, Default)]
+struct Fonts {
+    /// The font of headings (`+mj-lt`).
+    major: Option<String>,
+    /// The font of the rest (`+mn-lt`).
+    minor: Option<String>,
+}
+
+/// What a theme part gives: its name, its colours and its fonts, and the palette chosen.
+#[derive(Debug, Clone, Default)]
+struct ThemePart {
+    /// The name of the theme.
+    name: String,
+    /// Its twelve colours.
+    scheme: Scheme,
+    /// The accents chosen; empty when the theme has Office's colours.
+    palette: Vec<Color>,
+    /// The fonts chosen.
+    fonts: Fonts,
+}
+
+/// The master's text styles: the first level of each, title, body and other text.
+#[derive(Debug, Clone, Default)]
+struct TextStyles {
+    /// For titles.
+    title: PlaceholderStyle,
+    /// For bodies and subtitles.
+    body: PlaceholderStyle,
+    /// For the rest: the theme's own size, colour and font.
+    other: PlaceholderStyle,
+}
+
+impl Reader<'_> {
+    /// A slide master, as a theme with its elements and placeholders, then its layouts.
+    pub(super) fn master_part(&mut self, part: &str) {
+        let place = format!("The master {part}");
+        let Some(text) = self.text_of(part, &place) else { return };
+        let Ok(tree) = roxmltree::Document::parse(&text) else { return };
+        let root = tree.root_element();
+        let relationships = self.package.relationships(part);
+        let theme_part = relationships.values().find(|found| found.kind == "theme").map(|found| found.target.clone());
+        let theme_part = theme_part.map(|name| self.theme_part(&name)).unwrap_or_default();
+        let styles = text_styles(root, &theme_part.scheme);
+        let mut theme = Theme { name: self.unique_theme(&theme_part.name), ..Theme::default() };
+        theme.style = theme_style(&styles.other, &theme_part);
+        let sheet = Sheet { place, relationships, scheme: theme_part.scheme.clone(), ..Sheet::default() };
+        let tree_node = child(root, P, "cSld");
+        theme.background = tree_node.and_then(|node| background(node, &sheet.scheme));
+        let (spots, others) = self.spots(&sheet, tree_node, true);
+        for spot in &spots {
+            let base = match spot.kind.as_str() {
+                "title" => &styles.title,
+                "body" | "subTitle" => &styles.body,
+                _ => &styles.other,
+            };
+            let own = Placeholder {
+                name: spot.name.clone(),
+                rect: spot.rect,
+                style: spot.style.clone(),
+                ..Placeholder::default()
+            };
+            theme.placeholders.push(Placeholder { style: own.style.over(&minus(base, &theme.style)), ..own });
+        }
+        theme.elements = self.elements_of(&sheet, &others);
+        let spots = spots
+            .into_iter()
+            .map(|spot| {
+                let base = if spot.kind == "title" { &styles.title } else { &styles.body };
+                Spot { style: spot.style.over(base), ..spot }
+            })
+            .collect();
+        let name = theme.name.clone();
+        self.presentation.push_theme(theme);
+        let master = Master { theme: name, scheme: theme_part.scheme, spots };
+        self.masters.insert(part.to_string(), master);
+        let layouts = child(root, P, "sldLayoutIdLst").into_iter().flat_map(|list| children(list, P, "sldLayoutId"));
+        let targets: Vec<String> = layouts
+            .filter_map(|layout| relation(layout, "id").and_then(|id| sheet.relationships.get(id)))
+            .map(|found| found.target.clone())
+            .collect();
+        for target in targets {
+            self.layout_part(&target, part);
+        }
+    }
+
+    /// A layout part, as a layout of its master's theme (or as the theme or the blank
+    /// layout decker's export adds).
+    fn layout_part(&mut self, part: &str, master_part: &str) {
+        let Some(master) = self.masters.get(master_part).cloned() else { return };
+        let Some(text) = self.text_of(part, &format!("The layout {part}")) else { return };
+        let Ok(tree) = roxmltree::Document::parse(&text) else { return };
+        let root = tree.root_element();
+        let tree_node = child(root, P, "cSld");
+        let name = tree_node.and_then(|node| node.attribute("name")).unwrap_or_default().to_string();
+        let place = format!("The layout “{name}”");
+        let relationships = self.package.relationships(part);
+        let sheet = Sheet {
+            place,
+            relationships,
+            scheme: master.scheme.clone(),
+            placeholders: master.spots.clone(),
+            ..Sheet::default()
+        };
+        let (own, others) = self.spots(&sheet, tree_node, false);
+        // Where the layout says nothing, its placeholders stand and look as the master's.
+        let spots: Vec<Spot> = own
+            .iter()
+            .map(|spot| match master.spots.iter().find(|base| base.kind == spot.kind) {
+                Some(base) => {
+                    Spot { rect: spot.rect.or(base.rect), style: spot.style.over(&base.style), ..spot.clone() }
+                }
+                None => spot.clone(),
+            })
+            .collect();
+        let blank = name.is_empty() && root.attribute("type") == Some("blank");
+        let used_as = if blank {
+            None
+        } else if self.presentation.theme(&name).is_some() {
+            Some(name.clone())
+        } else {
+            let mut layout = Layout {
+                name: self.unique_layout(&name),
+                theme: Some(master.theme.clone()),
+                background: tree_node.and_then(|node| background(node, &sheet.scheme)),
+                hide_theme_elements: on(root, "showMasterSp") == Some(false),
+                ..Layout::default()
+            };
+            for spot in &own {
+                let placeholder = Placeholder {
+                    name: spot.name.clone(),
+                    rect: spot.rect,
+                    style: spot.style.clone(),
+                    ..Placeholder::default()
+                };
+                layout.placeholders.push(placeholder);
+            }
+            layout.elements = self.elements_of(&sheet, &others);
+            let name = layout.name.clone();
+            self.presentation.push_layout(layout);
+            Some(name)
+        };
+        self.layouts.insert(part.to_string(), LayoutPart { layout: used_as, master: master_part.to_string(), spots });
+    }
+
+    /// The placeholders of a master's or a layout's shapes, and the other shapes.
+    /// `master` says which: a master names its bodies `body`, a layout `body1`.
+    fn spots<'a, 'input>(
+        &mut self,
+        sheet: &Sheet,
+        tree_node: Option<Node<'a, 'input>>,
+        master: bool,
+    ) -> (Vec<Spot>, Vec<Node<'a, 'input>>) {
+        let mut spots = Vec::new();
+        let mut others = Vec::new();
+        let Some(shapes) = tree_node.and_then(|node| child(node, P, "spTree")) else { return (spots, others) };
+        let mut bodies = 0;
+        for node in super::xml::elements(shapes) {
+            let ph = placeholder_of(node);
+            let Some(ph) = ph.filter(|_| super::xml::is(node, P, "sp")) else {
+                others.push(node);
+                continue;
+            };
+            let (kind, index) = kind_of(ph);
+            let own_name = child(node, P, "nvSpPr").and_then(|names| child(names, P, "cNvPr"));
+            let own_name = own_name.and_then(|names| names.attribute("name")).unwrap_or_default();
+            let name = spot_name(&kind, own_name, &mut bodies, master);
+            let properties = child(node, P, "spPr");
+            let rect = properties
+                .and_then(|properties| child(properties, A, "xfrm"))
+                .map(|xfrm| super::shapes::frame(xfrm, &Space::SLIDE).0);
+            let mut style = child(node, P, "txBody").map(|body| body_style(body, &sheet.scheme)).unwrap_or_default();
+            if style.font.as_deref().is_some_and(|font| font.starts_with('+')) {
+                style.font = None;
+            }
+            spots.push(Spot { kind, index, name, rect, style });
+        }
+        (spots, others)
+    }
+
+    /// The elements of a master or a layout, made with ids.
+    fn elements_of(&mut self, sheet: &Sheet, nodes: &[Node<'_, '_>]) -> Vec<Element> {
+        let read = self.shapes(sheet, nodes, &Space::SLIDE);
+        read.into_iter().map(|one| self.presentation.new_element(one.attrs, one.kind)).collect()
+    }
+
+    /// A theme part: its name, its colours, the accents chosen and the fonts chosen.
+    fn theme_part(&mut self, part: &str) -> ThemePart {
+        let Some(text) = self.text_of(part, &format!("The theme {part}")) else { return ThemePart::default() };
+        let Ok(tree) = roxmltree::Document::parse(&text) else { return ThemePart::default() };
+        let root = tree.root_element();
+        let mut found =
+            ThemePart { name: root.attribute("name").unwrap_or("Theme").to_string(), ..ThemePart::default() };
+        if let Some(colors) = descendant(root, A, "clrScheme") {
+            found.scheme = Scheme::read(colors);
+            if colors.attribute("name") != Some(OFFICE) {
+                found.palette = palette(&found.scheme);
+            }
+        }
+        if let Some(fonts) = descendant(root, A, "fontScheme").filter(|fonts| fonts.attribute("name") != Some(OFFICE)) {
+            let face = |tag: &str| {
+                let latin = child(child(fonts, A, tag)?, A, "latin")?;
+                latin.attribute("typeface").filter(|face| !face.is_empty()).map(String::from)
+            };
+            found.fonts = Fonts { major: face("majorFont"), minor: face("minorFont") };
+        }
+        found
+    }
+
+    /// A name for a theme that no theme has yet.
+    fn unique_theme(&self, name: &str) -> String {
+        let name = if name.is_empty() { "Theme" } else { name };
+        unique(name, |candidate| self.presentation.theme(candidate).is_some())
+    }
+
+    /// A name for a layout that no layout has yet.
+    fn unique_layout(&self, name: &str) -> String {
+        let name = if name.is_empty() { "Layout" } else { name };
+        unique(name, |candidate| self.presentation.layout(candidate).is_some())
+    }
+}
+
+/// `name`, or `name 2`, `name 3`… when it is taken.
+fn unique(name: &str, taken: impl Fn(&str) -> bool) -> String {
+    let mut candidate = name.to_string();
+    let mut rank = 1;
+    while taken(&candidate) {
+        rank += 1;
+        candidate = format!("{name} {rank}");
+    }
+    candidate
+}
+
+/// The accents of a theme's colours that are a choice: those after the last that
+/// differs from Office's are left out, as decker's export pads the palette with them.
+fn palette(scheme: &Scheme) -> Vec<Color> {
+    let mut accents: Vec<Color> = (1..=6).filter_map(|rank| scheme.named(&format!("accent{rank}"))).collect();
+    while let Some(last) = accents.last() {
+        let office = OFFICE_ACCENTS.get(accents.len() - 1).and_then(|value| super::xml::hex(value));
+        if Some(*last) != office {
+            break;
+        }
+        accents.pop();
+    }
+    accents
+}
+
+/// The `p:ph` of a shape, if it is a placeholder.
+pub(super) fn placeholder_of<'a, 'input>(node: Node<'a, 'input>) -> Option<Node<'a, 'input>> {
+    let names =
+        node.children().find(|candidate| candidate.is_element() && candidate.tag_name().name().starts_with("nv"))?;
+    child(child(names, P, "nvPr")?, P, "ph")
+}
+
+/// The kind and index of a placeholder (`p:ph`): a centred title is a title, and every
+/// kind decker does not name (content, picture, table…) a body.
+pub(super) fn kind_of(ph: Node<'_, '_>) -> (String, u32) {
+    let kind = match ph.attribute("type").unwrap_or("body") {
+        "title" | "ctrTitle" => "title",
+        kind @ ("subTitle" | "dt" | "ftr" | "sldNum") => kind,
+        _ => "body",
+    };
+    let index = ph.attribute("idx").and_then(|index| index.parse().ok()).unwrap_or(0);
+    (kind.to_string(), index)
+}
+
+/// The decker name of a placeholder: its own when it is one decker gives (lower-case
+/// letters, then digits), else from its kind; `bodies` counts the bodies so far.
+fn spot_name(kind: &str, own: &str, bodies: &mut usize, master: bool) -> String {
+    let letters = own.trim_end_matches(|c: char| c.is_ascii_digit());
+    if !letters.is_empty() && letters.chars().all(|c| c.is_ascii_lowercase()) {
+        return own.to_string();
+    }
+    match kind {
+        "title" => String::from("title"),
+        "subTitle" => String::from("subtitle"),
+        "dt" => String::from("date"),
+        "ftr" => String::from("footer"),
+        "sldNum" => String::from("number"),
+        _ => {
+            *bodies += 1;
+            match (master, *bodies) {
+                (true, 1) => String::from("body"),
+                (_, rank) => format!("body{rank}"),
+            }
+        }
+    }
+}
+
+/// The look of a body's text: the first level of its list style, and where it sits.
+fn body_style(body: Node<'_, '_>, scheme: &Scheme) -> PlaceholderStyle {
+    let level = child(body, A, "lstStyle").and_then(|list| child(list, A, "lvl1pPr"));
+    let mut style = level.map(|level| level_style(level, scheme)).unwrap_or_default();
+    let anchor = child(body, A, "bodyPr").and_then(|properties| properties.attribute("anchor"));
+    style.vertical = anchor.map(vertical);
+    style
+}
+
+/// Where text sits in its box, from PowerPoint's anchor.
+pub(super) fn vertical(anchor: &str) -> VerticalAlign {
+    match anchor {
+        "ctr" => VerticalAlign::Middle,
+        "b" => VerticalAlign::Bottom,
+        _ => VerticalAlign::Top,
+    }
+}
+
+/// An alignment of PowerPoint's (`algn`).
+pub(super) fn align(value: &str) -> Align {
+    match value {
+        "ctr" => Align::Center,
+        "r" => Align::Right,
+        _ => Align::Left,
+    }
+}
+
+/// The look a level of a list style gives (`a:lvl1pPr`): alignment, bullets, and the
+/// size, boldness, colour and font of its characters (`a:defRPr`). A font that names the
+/// theme's (`+mn-lt`) is kept as written, for the caller to resolve.
+fn level_style(level: Node<'_, '_>, scheme: &Scheme) -> PlaceholderStyle {
+    let mut style = PlaceholderStyle { align: level.attribute("algn").map(align), ..PlaceholderStyle::default() };
+    for bullet in level.children().filter(Node::is_element) {
+        match bullet.tag_name().name() {
+            "buChar" | "buAutoNum" | "buBlip" => style.bullets = Some(true),
+            "buNone" => style.bullets = Some(false),
+            _ => {}
+        }
+    }
+    if let Some(run) = child(level, A, "defRPr") {
+        style.size = number(run, "sz").map(|size| size / 100.0);
+        style.bold = on(run, "b");
+        style.color = child(run, A, "solidFill").and_then(|fill| scheme.color_in(fill));
+        style.font = child(run, A, "latin").and_then(|latin| latin.attribute("typeface")).map(String::from);
+    }
+    style
+}
+
+/// The master's text styles, at their first level.
+fn text_styles(root: Node<'_, '_>, scheme: &Scheme) -> TextStyles {
+    let Some(styles) = child(root, P, "txStyles") else { return TextStyles::default() };
+    let first = |tag: &str| {
+        let level = child(styles, P, tag).and_then(|style| child(style, A, "lvl1pPr"));
+        level.map(|level| level_style(level, scheme)).unwrap_or_default()
+    };
+    TextStyles { title: first("titleStyle"), body: first("bodyStyle"), other: first("otherStyle") }
+}
+
+/// The theme's style: the size, colour and font of the master's other text, with a font
+/// that names the theme part's taken from it, and the accents chosen.
+fn theme_style(other: &PlaceholderStyle, theme: &ThemePart) -> Style {
+    let font = match other.font.as_deref() {
+        Some("+mj-lt") => theme.fonts.major.clone(),
+        Some(font) if font.starts_with('+') => theme.fonts.minor.clone(),
+        Some(font) => Some(font.to_string()),
+        None => theme.fonts.minor.clone(),
+    };
+    Style {
+        font,
+        size: other.size,
+        color: other.color,
+        accent: theme.palette.first().copied(),
+        palette: theme.palette.clone(),
+    }
+}
+
+/// A text style without what the theme's style says already, and without fonts that
+/// name the theme part's: what is left is the placeholder's own.
+fn minus(style: &PlaceholderStyle, theme: &Style) -> PlaceholderStyle {
+    PlaceholderStyle {
+        size: style.size.filter(|size| Some(*size) != theme.size),
+        color: style.color.filter(|color| Some(*color) != theme.color),
+        font: style.font.clone().filter(|font| !font.starts_with('+') && Some(font) != theme.font.as_ref()),
+        ..style.clone()
+    }
+}
+
+/// The background colour of a slide, a layout or a master (`p:bg` in `p:cSld`): one of
+/// its own (`p:bgPr`) only; a reference to the theme's backgrounds is none.
+pub(super) fn background(tree_node: Node<'_, '_>, scheme: &Scheme) -> Option<Color> {
+    let properties = child(child(tree_node, P, "bg")?, P, "bgPr")?;
+    let fill = child(properties, A, "solidFill")?;
+    scheme.color_in(fill)
+}

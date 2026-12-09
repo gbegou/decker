@@ -263,9 +263,10 @@ fn step_effects(clock: &mut Clock, played: &Played<'_>, node: &str, slide: Size)
 
 /// A change of opacity: a fade in to 1, a fade out to 0, transparency in between.
 fn visibility(clock: &mut Clock, opacity: f64, duration: i64, target: &str) -> Behaviour {
-    let set = |clock: &mut Clock, delay: i64, attribute: &str, value: &str| {
+    // A setting that holds from `delay` on, taking `length` milliseconds (1 for at once).
+    let set = |clock: &mut Clock, delay: i64, length: i64, attribute: &str, value: &str| {
         format!(
-            "<p:set><p:cBhvr><p:cTn id=\"{}\" dur=\"1\" fill=\"hold\"><p:stCondLst><p:cond delay=\"{delay}\"/>\
+            "<p:set><p:cBhvr><p:cTn id=\"{}\" dur=\"{length}\" fill=\"hold\"><p:stCondLst><p:cond delay=\"{delay}\"/>\
              </p:stCondLst></p:cTn>{target}<p:attrNameLst><p:attrName>{attribute}</p:attrName></p:attrNameLst>\
              </p:cBhvr><p:to><p:strVal val=\"{value}\"/></p:to></p:set>",
             clock.next()
@@ -279,13 +280,14 @@ fn visibility(clock: &mut Clock, opacity: f64, duration: i64, target: &str) -> B
         )
     };
     if opacity >= 1.0 {
-        let shown = set(clock, 0, "style.visibility", "visible");
+        let shown = set(clock, 0, 1, "style.visibility", "visible");
         (10, "entr", format!("{shown}{}", fade(clock, "in")))
     } else if opacity <= 0.0 {
         let faded = fade(clock, "out");
-        (10, "exit", format!("{faded}{}", set(clock, duration - 1, "style.visibility", "hidden")))
+        (10, "exit", format!("{faded}{}", set(clock, duration - 1, 1, "style.visibility", "hidden")))
     } else {
-        (9, "emph", set(clock, 0, "style.opacity", &opacity.to_string()))
+        // PowerPoint's transparency holds the value for the length of the effect.
+        (9, "emph", set(clock, 0, duration, "style.opacity", &opacity.to_string()))
     }
 }
 

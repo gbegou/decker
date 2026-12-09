@@ -96,6 +96,7 @@ use crate::docx::formula::{definitions, Definitions};
 use crate::docx::pictures::Media;
 use crate::ConvertError;
 use markup::Relations;
+pub(crate) use package::DEFAULT_SECTION;
 
 /// A presentation written as a PowerPoint file.
 #[derive(Debug, Clone, PartialEq)]

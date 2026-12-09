@@ -1,0 +1,295 @@
+//! A PowerPoint file (`.pptx`) read as a decker presentation: one written by PowerPoint,
+//! by LibreOffice, or by decker's own export ([`crate::pptx`]).
+//!
+//! A `.pptx` is a zip archive of XML parts (see [`crate::pptx`] for its shape). This
+//! module reads `ppt/presentation.xml` for the size of the slides, their order and their
+//! sections, then:
+//!
+//! - each slide master as a theme: the name of its theme part, its colours (the accents
+//!   as the palette) and fonts, its background, its shapes and its placeholders, the look
+//!   of each from its list style and the master's text styles;
+//! - each layout as a layout of that theme: its name, background, shapes and placeholders,
+//!   and whether it hides the master's shapes;
+//! - each slide: its name, layout, background, section and transition, its shapes, its
+//!   builds (PowerPoint's animations of the main sequence) and its speaker notes;
+//! - the title, the authors, the keywords and the language of `docProps/core.xml`.
+//!
+//! Shapes become elements: a text box or a placeholder a [`decker_slides::TextBox`], a
+//! drawn shape a [`decker_slides::Shape`] (rectangles, ellipses, lines, arrows, paths),
+//! a picture a [`decker_slides::PictureBox`] with its crop, mask and mirroring, a table a
+//! [`decker_slides::TableBox`], a group a [`decker_slides::Group`], a text box of one
+//! formula a [`decker_slides::Formula`]. Formulas are read from Office math
+//! ([`crate::math::from_omml`]); the slide number field is `{{number}}`.
+//!
+//! Reading never fails on what PowerPoint wrote: what is not understood (charts,
+//! SmartArt, embedded objects, ink, sound) is left out and said, as a [`Diagnostic`]
+//! whose code starts with `pptx.` and whose message names the slide.
+//!
+//! # What comes back different from decker's own export
+//!
+//! A presentation exported with [`crate::pptx::write`] and read back is the same
+//! presentation, with these differences, which the format does not carry:
+//!
+//! - pictures come back under the names of the file (`media/image1.png`); a picture
+//!   PowerPoint does not take (SVG, PDF), a video, a plan and a Typst element that could
+//!   not be shown come back as what stood in their place (a still picture, a text box);
+//!   a Typst element comes back whole, from the description of its placeholder;
+//! - every layout belongs to the first theme (the file has one master), and those of
+//!   other themes come back with their theme's look folded in; a layout's own fonts and
+//!   colours, a subsection, a placeholder's prefix (written into each slide's text), a
+//!   caption, a character style's name, and tracked changes (the text as it reads) are
+//!   not kept;
+//! - a theme with an accent and no palette comes back with the accent as its palette;
+//!   a style of a placeholder equal to the theme's (the same size, colour or font) comes
+//!   back unset;
+//! - formulas come back in Typst written anew (`omega` is `ω`); notes, citations,
+//!   cross-references and acronyms come back as the words printed; a paragraph whose runs
+//!   have several sizes or fonts comes back with the first; a text of one empty
+//!   paragraph comes back empty;
+//! - an element with the name PowerPoint would give it (`Text 3`, `Picture 2`) comes back
+//!   without a name; the handles of a path that are at their node come back as none;
+//! - builds: the first step of a click starts with it whatever its trigger; two steps of
+//!   one element in one click that start together and last as long come back as one;
+//!   ranks among the steps of a click are numbered again; a change at click 0 other than
+//!   hiding is not written, and steps of the elements of a group neither;
+//! - a table is never turned, its columns come back without widths when they are all
+//!   alike, and its header is one row at most.
+//!
+//! # The files of this module
+//!
+//! | file | reads |
+//! |------|-------|
+//! | `mod.rs` (this file) | the interface, the presentation part, what the others share |
+//! | `xml.rs` | namespaces, helpers, units and colours |
+//! | `master.rs` | slide masters as themes, layouts, placeholders and their looks |
+//! | `slides.rs` | slides, their notes, sections, the properties of the file |
+//! | `shapes.rs` | the shapes of a slide as elements: text boxes, shapes, groups |
+//! | `text.rs` | text bodies: paragraphs, runs, fields, formulas |
+//! | `pictures.rs` | pictures, videos and their files |
+//! | `tables.rs` | tables |
+//! | `builds.rs` | animations as builds, and transitions |
+
+mod builds;
+mod master;
+mod pictures;
+mod shapes;
+mod slides;
+mod tables;
+mod text;
+mod xml;
+
+#[cfg(test)]
+mod tests;
+#[cfg(test)]
+mod tests_powerpoint;
+
+use std::collections::{BTreeSet, HashMap};
+use std::path::Path;
+
+use decker_doc::{Diagnostic, Place};
+use decker_slides::{Presentation, Size};
+use roxmltree::Node;
+
+use crate::from_docx::package::{Package, Relationship};
+use crate::from_docx::File;
+use crate::ConvertError;
+use xml::{child, children, number, points, relation, Scheme, P};
+
+/// The name of the file of a presentation in its folder.
+const PRESENTATION_FILE: &str = "presentation.toml";
+
+/// A PowerPoint file read as a decker presentation.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Imported {
+    /// The presentation.
+    pub presentation: Presentation,
+    /// The files the presentation needs beside it, its pictures and videos, at the names
+    /// it gives them.
+    pub files: Vec<File>,
+    /// What was not understood, and what was done instead.
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+/// What the parts of this module share while a file is read.
+struct Reader<'p> {
+    /// The parts of the file.
+    package: &'p Package,
+    /// The presentation being built.
+    presentation: Presentation,
+    /// The masters read, by the names of their parts.
+    masters: HashMap<String, master::Master>,
+    /// The layouts read, by the names of their parts.
+    layouts: HashMap<String, master::LayoutPart>,
+    /// The files to write beside the presentation.
+    files: Vec<File>,
+    /// The name each part of the package was written under, by the part's name.
+    written: HashMap<String, String>,
+    /// What was not understood.
+    diagnostics: Vec<Diagnostic>,
+    /// The kinds of things already reported, each said once.
+    said: BTreeSet<&'static str>,
+}
+
+/// A part with shapes being read: a slide, a layout or a master.
+#[derive(Default)]
+struct Sheet {
+    /// What the part is, for the messages: "Slide 3", "The layout “Title”".
+    place: String,
+    /// Its relationships, by their ids.
+    relationships: HashMap<String, Relationship>,
+    /// The colours of its theme.
+    scheme: Scheme,
+    /// The placeholders its own placeholders take from: the layout's for a slide (with
+    /// the master's under them), the master's for a layout.
+    placeholders: Vec<master::Spot>,
+    /// The master's placeholders under a slide's layout, for a slide that fills one its
+    /// layout does not have (LibreOffice writes its layouts empty).
+    fallback: Vec<master::Spot>,
+    /// The layout of a slide, which takes in the master's placeholders the slide fills.
+    layout: Option<String>,
+}
+
+/// Reads a PowerPoint file, given as its bytes, as a decker presentation.
+///
+/// ```
+/// use decker_slides::{Container, ElementAttrs, ElementKind, Presentation, Rect, SlideAttrs, TextBody, TextBox};
+///
+/// let mut presentation = Presentation::new();
+/// let slide = presentation.push_slide(SlideAttrs::default());
+/// let text = ElementKind::Text(TextBox { body: TextBody::plain(&["The moon pulls"]), ..TextBox::default() });
+/// let attrs = ElementAttrs { rect: Rect::new(10.0, 10.0, 300.0, 40.0), ..ElementAttrs::default() };
+/// presentation.push_element(&Container::Slide(slide), attrs, text);
+///
+/// let written = decker_convert::pptx::write(&presentation, None, std::path::Path::new("."))?;
+/// let imported = decker_convert::from_pptx::read(&written.bytes)?;
+/// // The file's slide master comes back as a theme; the slides as they were.
+/// assert_eq!(imported.presentation.renumbered().slides(), presentation.renumbered().slides());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+///
+/// # Errors
+///
+/// [`ConvertError::Zip`] when the bytes are not a zip archive,
+/// [`ConvertError::NotPowerPoint`] when the archive is not a presentation or its main
+/// part is not well-formed XML. Anything else not understood is not an error: it is a
+/// diagnostic.
+pub fn read(bytes: &[u8]) -> Result<Imported, ConvertError> {
+    let package = Package::read(bytes)?;
+    let text = package
+        .text("ppt/presentation.xml")
+        .ok_or_else(|| ConvertError::NotPowerPoint(String::from("it has no ppt/presentation.xml")))?;
+    let tree = roxmltree::Document::parse(&text)
+        .map_err(|error| ConvertError::NotPowerPoint(format!("ppt/presentation.xml is not well formed: {error}")))?;
+    let mut reader = Reader {
+        package: &package,
+        presentation: Presentation::new(),
+        masters: HashMap::new(),
+        layouts: HashMap::new(),
+        files: Vec::new(),
+        written: HashMap::new(),
+        diagnostics: Vec::new(),
+        said: BTreeSet::new(),
+    };
+    reader.presentation_part(tree.root_element());
+    reader.properties();
+    Ok(Imported { presentation: reader.presentation, files: reader.files, diagnostics: reader.diagnostics })
+}
+
+/// Reads the PowerPoint file `from` and writes the decker presentation in the folder
+/// `to`: `presentation.toml`, and beside it its pictures and videos.
+///
+/// # Errors
+///
+/// [`ConvertError::Io`] when `from` cannot be read or a file cannot be written, and the
+/// errors of [`read`].
+pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
+    let bytes = std::fs::read(from).map_err(|source| ConvertError::Io { path: from.display().to_string(), source })?;
+    let imported = read(&bytes)?;
+    let text = decker_slides::format::write(&imported.presentation).map_err(|error| ConvertError::Io {
+        path: PRESENTATION_FILE.to_string(),
+        source: std::io::Error::other(error.to_string()),
+    })?;
+    crate::files::write(to, PRESENTATION_FILE, text.as_bytes())?;
+    for file in &imported.files {
+        crate::files::write(to, &file.name, &file.content)?;
+    }
+    Ok(imported)
+}
+
+impl Reader<'_> {
+    /// Reports something about a place of the presentation ("Slide 3").
+    fn warn(&mut self, place: &str, code: &'static str, message: &str) {
+        self.diagnostics.push(Diagnostic::warning(code, Place::Document, format!("{place}: {message}")));
+    }
+
+    /// Reports something once for the whole file, however often it comes, naming the
+    /// first place it was seen.
+    fn once(&mut self, place: &str, code: &'static str, message: &str) {
+        if self.said.insert(code) {
+            self.warn(place, code, message);
+        }
+    }
+
+    /// The text of a part, checked to be XML; `None`, reported, when the part is not
+    /// there or not well-formed XML.
+    fn text_of(&mut self, part: &str, place: &str) -> Option<String> {
+        let text = self.package.text(part);
+        let well_formed = text.as_deref().is_some_and(|text| roxmltree::Document::parse(text).is_ok());
+        if !well_formed {
+            self.warn(place, "pptx.part", &format!("The part {part} is missing or not well formed: it is left out."));
+            return None;
+        }
+        text
+    }
+
+    /// `ppt/presentation.xml`: the size of the slides, then the masters with their
+    /// layouts, then the slides in order with their sections.
+    fn presentation_part(&mut self, root: Node<'_, '_>) {
+        if let Some(size) = child(root, P, "sldSz") {
+            let width = number(size, "cx").map_or(960.0, points);
+            let height = number(size, "cy").map_or(540.0, points);
+            self.presentation.settings.size = Size { width, height };
+        }
+        let relationships = self.package.relationships("ppt/presentation.xml");
+        let masters = child(root, P, "sldMasterIdLst").into_iter().flat_map(|list| children(list, P, "sldMasterId"));
+        for master in masters {
+            let target = relation(master, "id").and_then(|id| relationships.get(id)).map(|found| found.target.clone());
+            if let Some(target) = target {
+                self.master_part(&target);
+            }
+        }
+        let mut slides = Vec::new();
+        for slide in child(root, P, "sldIdLst").into_iter().flat_map(|list| children(list, P, "sldId")) {
+            let id = slide.attribute("id").unwrap_or_default().to_string();
+            let target = relation(slide, "id").and_then(|id| relationships.get(id)).map(|found| found.target.clone());
+            if let Some(target) = target {
+                slides.push((id, target));
+            }
+        }
+        let sections = slides::sections(root);
+        for (rank, (id, part)) in slides.iter().enumerate() {
+            self.slide_part(rank, part, sections.get(id).cloned());
+        }
+    }
+
+    /// The name a part of the package is written under beside the presentation
+    /// (`media/image1.png` for `ppt/media/image1.png`), putting its bytes among the
+    /// files the first time.
+    fn file_of(&mut self, part: &str) -> Option<String> {
+        if let Some(name) = self.written.get(part) {
+            return Some(name.clone());
+        }
+        let bytes = self.package.bytes(part)?.to_vec();
+        let file = part.rsplit('/').next().unwrap_or(part);
+        let mut name = format!("media/{file}");
+        // Two parts of one file name in different folders are told apart.
+        let mut rank = 1;
+        while self.files.iter().any(|written| written.name == name) {
+            rank += 1;
+            name = format!("media/{rank}-{file}");
+        }
+        self.files.push(File { name: name.clone(), content: bytes });
+        self.written.insert(part.to_string(), name.clone());
+        Some(name)
+    }
+}

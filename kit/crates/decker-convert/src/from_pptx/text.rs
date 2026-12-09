@@ -1,0 +1,212 @@
+//! Text bodies: the paragraphs of a text box, a shape, a cell or the notes.
+//!
+//! A body (`p:txBody`, `a:txBody` in a cell) has its properties (`a:bodyPr`: where the
+//! text sits, whether it shrinks), then paragraphs (`a:p`): their properties (`a:pPr`:
+//! alignment, bullet, level) and runs (`a:r`), line breaks (`a:br`), fields (`a:fld`)
+//! and formulas (`a14:m`, Office math).
+//!
+//! What a paragraph does not say comes from its placeholder: its alignment, and whether
+//! its paragraphs have bullets. A run's size and font are the paragraph's in decker: the
+//! first run's are taken. The slide number field is `{{number}}`; a run in a font for
+//! code (`Consolas`, `Courier New`) is code.
+
+use decker_slides::{Paragraph, PlaceholderStyle, TextBody};
+use decker_text::{CharStyle, Inline, InlineKind, Script, Text};
+use roxmltree::Node;
+
+use super::master::{align, vertical};
+use super::xml::{child, children, number, on, relation, A};
+use super::{Reader, Sheet};
+
+/// The fonts a run in code is written in.
+const CODE_FONTS: [&str; 3] = ["Consolas", "Courier New", "Courier"];
+
+/// The font of formulas, which is not a font of the paragraph.
+const MATH_FONT: &str = "Cambria Math";
+
+/// What the runs of a paragraph give it: its size and its font, from the first run that
+/// has them, and whether runs disagree.
+#[derive(Debug, Clone, Default)]
+struct Look {
+    /// The size of the characters, in points.
+    size: Option<f64>,
+    /// The font of the characters.
+    font: Option<String>,
+    /// Some run has another size or font.
+    mixed: bool,
+}
+
+impl Look {
+    /// Takes the size and font of a run.
+    fn take(&mut self, size: Option<f64>, font: Option<String>) {
+        match (self.size, size) {
+            (None, Some(size)) => self.size = Some(size),
+            (Some(own), Some(size)) if own != size => self.mixed = true,
+            _ => {}
+        }
+        match (&self.font, font) {
+            (None, Some(font)) => self.font = Some(font),
+            (Some(own), Some(font)) if *own != font => self.mixed = true,
+            _ => {}
+        }
+    }
+}
+
+impl Reader<'_> {
+    /// A text body; `inherit` is the look of its placeholder, for what its paragraphs do
+    /// not say.
+    pub(super) fn body(&mut self, sheet: &Sheet, body: Node<'_, '_>, inherit: &PlaceholderStyle) -> TextBody {
+        let properties = child(body, A, "bodyPr");
+        let anchor = properties.and_then(|properties| properties.attribute("anchor"));
+        let mut text = TextBody {
+            paragraphs: Vec::new(),
+            align: anchor.map(vertical).or(inherit.vertical).unwrap_or_default(),
+            shrink: properties.is_some_and(|properties| child(properties, A, "normAutofit").is_some()),
+        };
+        let paragraphs: Vec<Node<'_, '_>> = children(body, A, "p").collect();
+        // An empty body is written with one paragraph without text.
+        if let [only] = paragraphs.as_slice() {
+            let says_nothing =
+                super::xml::elements(*only).iter().all(|node| matches!(node.tag_name().name(), "pPr" | "endParaRPr"));
+            if says_nothing {
+                return text;
+            }
+        }
+        for paragraph in paragraphs {
+            text.paragraphs.push(self.paragraph(sheet, paragraph, inherit));
+        }
+        text
+    }
+
+    /// One paragraph.
+    pub(super) fn paragraph(&mut self, sheet: &Sheet, node: Node<'_, '_>, inherit: &PlaceholderStyle) -> Paragraph {
+        let properties = child(node, A, "pPr");
+        let level = properties.and_then(|properties| number(properties, "lvl")).unwrap_or(0.0).clamp(0.0, 8.0) as u8;
+        let mut bullet = (inherit.bullets == Some(true)).then_some(level);
+        for mark in properties.into_iter().flat_map(|properties| properties.children().filter(Node::is_element)) {
+            match mark.tag_name().name() {
+                "buChar" | "buAutoNum" | "buBlip" => bullet = Some(level),
+                "buNone" => bullet = None,
+                _ => {}
+            }
+        }
+        let align = properties.and_then(|properties| properties.attribute("algn")).map(align);
+        let mut look = Look::default();
+        let inlines = self.inlines(sheet, node, &mut look);
+        if inlines.is_empty() {
+            let end = child(node, A, "endParaRPr");
+            look.take(end.and_then(|end| number(end, "sz")).map(|size| size / 100.0), None);
+        }
+        if look.mixed {
+            let message = "A paragraph has characters of several sizes or fonts: it takes those of its first.";
+            self.once(&sheet.place, "pptx.sizes", message);
+        }
+        Paragraph {
+            text: Text::from_inlines(inlines),
+            align: align.or(inherit.align).unwrap_or_default(),
+            bullet,
+            size: look.size,
+            font: look.font,
+        }
+    }
+
+    /// The text of a body as one text, its paragraphs joined by line breaks: speaker
+    /// notes, which are one text in decker.
+    pub(super) fn plain_paragraphs(&mut self, sheet: &Sheet, body: Node<'_, '_>) -> Text {
+        let mut inlines = Vec::new();
+        for (rank, paragraph) in children(body, A, "p").enumerate() {
+            if rank > 0 {
+                inlines.push(Inline::new(InlineKind::LineBreak));
+            }
+            inlines.extend(self.inlines(sheet, paragraph, &mut Look::default()));
+        }
+        // A text that ends on breaks has empty paragraphs at its end, which are dropped.
+        while inlines.last().is_some_and(|inline| matches!(inline.kind, InlineKind::LineBreak)) {
+            inlines.pop();
+        }
+        Text::from_inlines(inlines)
+    }
+
+    /// The runs, breaks, fields and formulas of a paragraph, with the size and font of
+    /// its runs given to `look`.
+    fn inlines(&mut self, sheet: &Sheet, paragraph: Node<'_, '_>, look: &mut Look) -> Vec<Inline> {
+        let mut inlines = Vec::new();
+        for node in super::xml::elements(paragraph) {
+            match node.tag_name().name() {
+                "r" | "fld" => {
+                    let properties = child(node, A, "rPr");
+                    let (style, size, font) = self.run_style(sheet, properties);
+                    look.take(size, font);
+                    let words: String = children(node, A, "t").filter_map(|text| text.text()).collect();
+                    let slide_number = node.tag_name().name() == "fld" && node.attribute("type") == Some("slidenum");
+                    let words = if slide_number { String::from("{{number}}") } else { words };
+                    if !words.is_empty() {
+                        inlines.push(Inline::run(&words, style));
+                    }
+                }
+                "br" => inlines.push(Inline::new(InlineKind::LineBreak)),
+                "m" => {
+                    for math in node.children().filter(Node::is_element) {
+                        let source = self.formula_source(sheet, math);
+                        inlines.push(Inline::math(&source));
+                    }
+                }
+                _ => {}
+            }
+        }
+        inlines
+    }
+
+    /// A formula of Office math (`m:oMath`, `m:oMathPara`) in Typst; when Typst cannot
+    /// read what comes out, its text in quotes, reported.
+    pub(super) fn formula_source(&mut self, sheet: &Sheet, node: Node<'_, '_>) -> String {
+        let source = crate::math::from_omml::formula(node);
+        let root = typst_syntax::parse_math(&source);
+        let Some(error) = root.errors().first().map(|error| error.message.to_string()) else { return source };
+        let short: String = source.chars().take(60).collect();
+        let message = format!("A formula could not be read as Typst ({error}); its text is kept: {short}");
+        self.warn(&sheet.place, "pptx.formula", &message);
+        format!("\"{}\"", source.replace('\\', "\\\\").replace('"', "\\\""))
+    }
+
+    /// The style of a run (`a:rPr`), with its size and its font: a font for code makes
+    /// the run code, and names of the theme's fonts (`+mn-lt`) are no font.
+    fn run_style(
+        &mut self,
+        sheet: &Sheet,
+        properties: Option<Node<'_, '_>>,
+    ) -> (CharStyle, Option<f64>, Option<String>) {
+        let Some(properties) = properties else { return (CharStyle::default(), None, None) };
+        let baseline = number(properties, "baseline").unwrap_or(0.0);
+        let mut style = CharStyle {
+            bold: on(properties, "b").unwrap_or(false),
+            italic: on(properties, "i").unwrap_or(false),
+            underline: properties.attribute("u").is_some_and(|line| line != "none"),
+            strike: properties.attribute("strike").is_some_and(|line| line != "noStrike"),
+            small_caps: properties.attribute("cap") == Some("small"),
+            script: if baseline > 0.0 {
+                Script::Superscript
+            } else if baseline < 0.0 {
+                Script::Subscript
+            } else {
+                Script::Normal
+            },
+            color: child(properties, A, "solidFill").and_then(|fill| sheet.scheme.color_in(fill)),
+            highlight: child(properties, A, "highlight").and_then(|fill| sheet.scheme.color_in(fill)),
+            ..CharStyle::default()
+        };
+        let link = child(properties, A, "hlinkClick").and_then(|link| relation(link, "id"));
+        style.link = link
+            .and_then(|id| sheet.relationships.get(id))
+            .filter(|found| found.external)
+            .map(|found| found.target.clone());
+        let size = number(properties, "sz").map(|size| size / 100.0);
+        let mut font = child(properties, A, "latin").and_then(|latin| latin.attribute("typeface")).map(String::from);
+        if font.as_deref().is_some_and(|font| CODE_FONTS.contains(&font)) {
+            style.code = true;
+            font = None;
+        }
+        let font = font.filter(|font| !font.starts_with('+') && !font.is_empty() && font != MATH_FONT);
+        (style, size, font)
+    }
+}
