@@ -7,8 +7,8 @@
 //!
 //! | Name | Is |
 //! |---|---|
-//! | `slide` | the number of the slide, from 1 |
-//! | `slides` | how many slides there are |
+//! | `slide` | the number of the slide, from 1, among those shown; empty on a hidden slide |
+//! | `slides` | how many slides are shown (hidden slides are not counted) |
 //! | `section`, `subsection` | the section and the subsection the slide is in |
 //! | `title` | the title of the slide ([`decker_slides::Slide::title`]) |
 //! | `presentation` | the title of the presentation |
@@ -17,6 +17,9 @@
 //! A name decker does not know is left as it is written, braces included, so that a
 //! mistake shows on the slide. The date is the one the presentation gives, never the
 //! day it is typeset on: a PDF made twice is the same.
+//!
+//! A hidden slide is left out when presenting and in the PDF, so it is not counted: the
+//! slide after it keeps the number the audience saw last plus one.
 
 use decker_slides::Presentation;
 use decker_text::{Inline, InlineKind, Text};
@@ -24,9 +27,9 @@ use decker_text::{Inline, InlineKind, Text};
 /// The values of the variables for one slide.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Variables {
-    /// The number of the slide, from 1.
+    /// The number of the slide, from 1, among the slides shown; 0 for a hidden slide.
     pub slide: usize,
-    /// How many slides there are.
+    /// How many slides are shown.
     pub slides: usize,
     /// The section the slide is in; empty for none.
     pub section: String,
@@ -44,9 +47,12 @@ impl Variables {
     /// The values for the slide of a rank (from 0) of a presentation.
     pub fn of(presentation: &Presentation, index: usize) -> Variables {
         let (section, subsection) = presentation.section_of(index);
+        let slides = presentation.slides();
+        let shown = |slide: &&decker_slides::Slide| !slide.attrs.hidden;
+        let hidden = slides.get(index).is_some_and(|slide| slide.attrs.hidden);
         Variables {
-            slide: index + 1,
-            slides: presentation.slides().len(),
+            slide: if hidden { 0 } else { slides.iter().take(index + 1).filter(shown).count() },
+            slides: slides.iter().filter(shown).count(),
             section: section.unwrap_or_default().to_string(),
             subsection: subsection.unwrap_or_default().to_string(),
             title: presentation.slides().get(index).map(decker_slides::Slide::title).unwrap_or_default(),
@@ -58,6 +64,8 @@ impl Variables {
     /// The value of a variable; `None` for a name decker does not know.
     fn value(&self, name: &str) -> Option<String> {
         match name.trim() {
+            // 0 is no number: the slide is hidden.
+            "slide" if self.slide == 0 => Some(String::new()),
             "slide" => Some(self.slide.to_string()),
             "slides" => Some(self.slides.to_string()),
             "section" => Some(self.section.clone()),

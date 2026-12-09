@@ -495,13 +495,15 @@ Done:
   `SlideDelta::design`) with the frames of its elements, which are selected, moved,
   resized, inserted and deleted as a slide's; its font, size, colours and background
   are in the inspector. Browser test in `apps/stage/e2e/design.test.mjs`.
+- Hidden slides and numbers: `{{slide}}` and `{{slides}}` count only the slides shown
+  (a hidden slide's own `{{slide}}` is empty), and both PDFs (slides and clicks) leave
+  hidden slides out, as presenting does (`Compiled::pdf_of_pages`).
 
 Left, in this order:
 
 - decker Talk, smaller: a push transition is drawn as a fade, and builds show at
   once (their fades are not played); videos inside a group do not play, nor any video
-  in a browser (`decker serve` serves no files); the footer's `{{slide}}` and
-  `{{slides}}` count hidden slides; Stage has no "Present with decker Talk" (two
+  in a browser (`decker serve` serves no files); Stage has no "Present with decker Talk" (two
   programs); no pointer or pen on the slide; the notes are shown, not typeset.
 - Drawings, what is still limited: the pages follow a drawing when it is saved (Done,
   Mod+S), not at each change; the text of a drawing takes the document's fonts but the

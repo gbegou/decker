@@ -1,9 +1,12 @@
 //! What is made of compiled pages: pictures for the screen, PDF for the rest.
 //!
 //! *Written for Typst 0.14. What to check at an upgrade: `typst_svg::svg`, `typst_render::render`,
-//! `typst_pdf::{pdf, PdfOptions, PdfStandard}`.*
+//! `typst_pdf::{pdf, PdfOptions, PdfStandard}`, `typst::layout::PageRanges`.*
+
+use std::num::NonZeroUsize;
 
 use typst::foundations::Datetime;
+use typst::layout::PageRanges;
 use typst_pdf::{PdfOptions, PdfStandard, PdfStandards, Timestamp};
 
 use crate::engine::Compiled;
@@ -93,10 +96,33 @@ impl Compiled {
     /// [`PdfError::UnknownStandard`] for a standard decker does not know;
     /// [`PdfError::Typst`] when the document does not meet the standard.
     pub fn pdf(&self, standard: &str, created: Option<Moment>) -> Result<Vec<u8>, PdfError> {
+        self.pdf_with(standard, created, None)
+    }
+
+    /// The document as a PDF of some of its pages only: those whose numbers (from 0)
+    /// are given, in the order of the document. As [`Compiled::pdf`] otherwise.
+    ///
+    /// # Errors
+    ///
+    /// As [`Compiled::pdf`].
+    pub fn pdf_of_pages(&self, standard: &str, created: Option<Moment>, pages: &[usize]) -> Result<Vec<u8>, PdfError> {
+        // Typst counts pages from 1, in ranges; each page kept is a range of its own.
+        let ranges = pages.iter().filter_map(|page| NonZeroUsize::new(page + 1)).map(|one| Some(one)..=Some(one));
+        self.pdf_with(standard, created, Some(PageRanges::new(ranges.collect())))
+    }
+
+    /// The document as a PDF, of the pages in `ranges` or of all of them.
+    fn pdf_with(
+        &self,
+        standard: &str,
+        created: Option<Moment>,
+        ranges: Option<PageRanges>,
+    ) -> Result<Vec<u8>, PdfError> {
         let timestamp = created
             .and_then(|at| Datetime::from_ymd_hms(at.year, at.month, at.day, at.hour, at.minute, at.second))
             .map(Timestamp::new_utc);
-        let options = PdfOptions { standards: standards(standard)?, timestamp, ..PdfOptions::default() };
+        let options =
+            PdfOptions { standards: standards(standard)?, timestamp, page_ranges: ranges, ..PdfOptions::default() };
         let describe = |errors: &[typst::diag::SourceDiagnostic]| {
             errors.iter().map(|error| error.message.to_string()).collect::<Vec<_>>().join("; ")
         };
@@ -156,6 +182,7 @@ mod tests {
         assert!(compiled.svg(0).unwrap().starts_with("<svg"));
         assert!(compiled.svg(1).is_none());
         assert!(compiled.pdf("", None).unwrap().starts_with(b"%PDF"));
+        assert!(compiled.pdf_of_pages("", None, &[0]).unwrap().starts_with(b"%PDF"));
         assert!(compiled.pdf("a-2b", Moment::from_unix(0)).unwrap().starts_with(b"%PDF"));
         assert_eq!(compiled.pdf("b-52", None), Err(PdfError::UnknownStandard("b-52".into())));
     }

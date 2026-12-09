@@ -167,7 +167,11 @@ and a timer, a strip of the slides to go to; and the **audience's**
 
 The moments are those of Stage's present mode (`slides/present.ts`: every click of
 every slide not hidden). Numbers count the slides presented, so a hidden slide has
-none. The keys of a speaker have no modifier, so they are not shortcuts of the
+none. The PDF follows the same rule: a hidden slide is left out of both PDFs (one page
+a slide, one a click; `SlideView::pdf` keeps only the pages of the slides shown). The
+old tool had no hidden slides; PowerPoint leaves them out of a PDF by default, and
+Stage's own words for "Hide" say so ("left out when presenting and exporting"). To
+print one, unhide it. The keys of a speaker have no modifier, so they are not shortcuts of the
 registry: `talkKey` (in `present.ts`) reads them (arrows, Space, Page Up/Down,
 Home/End, digits then Enter to jump, B or `.` to black the audience, Escape to end,
 or to drop digits typed) and `talk/src/commands.ts` names the command each runs.
@@ -307,7 +311,8 @@ same words (`write`, `Written`, `typeset`, `Typeset`, `Options`):
    `decker-slides` says what each element looks like then). Each element is
    `slides.element(x:, y:, width:, height:, rotation:, [what it is])`; a group's
    elements are placed inside its box. The layout's elements (the theme's footer)
-   come first, their `{{slide}}`, `{{section}}`… filled in (`variables.rs`). The look
+   come first, their `{{slide}}`, `{{section}}`… filled in (`variables.rs`; hidden
+   slides are not counted, and a hidden slide's `{{slide}}` is empty). The look
    of a text box comes from its paragraph, then its placeholder, then the layout and
    theme (`text.rs`).
 2. The texts inside elements are written by the document's own writer of texts

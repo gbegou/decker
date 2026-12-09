@@ -376,3 +376,13 @@ fn the_variables_of_a_text_are_filled_run_by_run() {
     let source = source_of(ElementKind::Text(TextBox { body, ..TextBox::default() }));
     assert!(source.contains("{{slide}}"), "{source}");
 }
+
+#[test]
+fn a_hidden_slide_is_not_counted_and_has_no_number() {
+    let mut presentation = Presentation::new();
+    presentation.push_slide(SlideAttrs::default());
+    presentation.push_slide(SlideAttrs { hidden: true, ..SlideAttrs::default() });
+    presentation.push_slide(SlideAttrs::default());
+    let numbers = (0..3).map(|index| super::Variables::of(&presentation, index).fill("{{slide}}/{{slides}}"));
+    assert_eq!(numbers.collect::<Vec<_>>(), ["1/2", "/2", "2/2"]);
+}

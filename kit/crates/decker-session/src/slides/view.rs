@@ -27,7 +27,7 @@ use std::collections::{BTreeMap, HashMap};
 use decker_doc::{Diagnostic, Place};
 use decker_slides::{Container, Element, ElementId, Presentation, SlideAttrs, SlideId};
 use decker_typeset::slides::{geometry, typeset, Options, PageOf, Pages, SlideGeometry, Typeset};
-use decker_typeset::{Compiled, Engine, Files, Moment, PdfError};
+use decker_typeset::{Engine, Files, Moment, PdfError};
 
 use super::shown::{SlidePage, SlidePages};
 use crate::view::{page, PageView};
@@ -179,11 +179,6 @@ impl SlideView {
         page(&done.compiled, 0)
     }
 
-    /// The compiled pages, one a slide; `None` before the first run.
-    pub fn compiled(&self) -> Option<&Compiled> {
-        self.typeset.as_ref().map(|done| &done.compiled)
-    }
-
     /// The presentation typeset one page a click, at `revision`: kept, and made again
     /// only when the revision moved. The elements refused on the canvas are set aside
     /// here too.
@@ -210,21 +205,26 @@ impl SlideView {
     }
 
     /// The PDF of pages typeset, as last typeset for one a slide, or one a click (made
-    /// then if needed).
+    /// then if needed). The pages of a hidden slide are left out, as when presenting.
     ///
     /// # Errors
     ///
     /// A sentence: there are no pages yet, Typst refused the presentation, or the PDF
     /// could not be written.
     pub fn pdf(&mut self, asked: Asked<'_>, pages: SlidePages) -> Result<Vec<u8>, String> {
-        let compiled = match pages {
-            SlidePages::Slides => self.compiled().ok_or_else(|| String::from("The presentation has no pages yet."))?,
+        let presentation = asked.presentation;
+        let done = match pages {
+            SlidePages::Slides => {
+                self.typeset.as_ref().ok_or_else(|| String::from("The presentation has no pages yet."))?
+            }
             SlidePages::Clicks => {
-                let done = self.clicks(asked.engine, asked.presentation, asked.files, asked.options, asked.revision)?;
-                &done.compiled
+                self.clicks(asked.engine, presentation, asked.files, asked.options, asked.revision)?
             }
         };
-        compiled.pdf("", Moment::now()).map_err(|error: PdfError| error.to_string())
+        let hidden = |slide| presentation.slide(slide).is_some_and(|slide| slide.attrs.hidden);
+        let shown = done.written.pages.iter().enumerate().filter(|(_, of)| !hidden(of.slide));
+        let kept: Vec<usize> = shown.map(|(page, _)| page).collect();
+        done.compiled.pdf_of_pages("", Moment::now(), &kept).map_err(|error: PdfError| error.to_string())
     }
 
     /// The page that shows a slide at a click, to present: the slide as first shown at

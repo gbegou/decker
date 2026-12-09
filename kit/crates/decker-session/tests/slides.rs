@@ -233,6 +233,25 @@ fn a_presentation_is_presented_click_by_click_and_exported_as_pdf() {
 }
 
 #[test]
+fn a_hidden_slide_is_left_out_of_the_pdf() {
+    let place = folder();
+    let mut open = open(place.path());
+    let engine = Engine::new();
+    open.select(&Selection::Slides(vec![slide(&open, 0)]));
+    open.run(Command::AddSlide { layout: None }).expect("a second slide");
+    open.refresh(&engine);
+    let both = open.pdf(&engine, SlidePages::Slides).expect("a PDF");
+
+    open.select(&Selection::Slides(vec![slide(&open, 1)]));
+    open.run(Command::ChangeSlides(decker_slides::edit::SlideChange::Hidden(true))).expect("hidden");
+    open.refresh(&engine);
+    let one = open.pdf(&engine, SlidePages::Slides).expect("a PDF");
+    let clicks = open.pdf(&engine, SlidePages::Clicks).expect("a PDF");
+    assert!(one.len() < both.len(), "{} pages, then {}", both.len(), one.len());
+    assert!(clicks.len() < both.len(), "the clicks leave it out too");
+}
+
+#[test]
 fn the_source_is_the_file_and_an_edited_source_is_one_step_of_undo() {
     let place = folder();
     let mut open = open(place.path());
