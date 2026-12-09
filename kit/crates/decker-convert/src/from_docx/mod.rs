@@ -38,14 +38,16 @@
 //!
 //! - the layout: page, fonts, numbering patterns, notes as endnotes, title page (whose
 //!   page break comes back as a page break), and the language's region;
-//! - labels are rebuilt from the names of bookmarks, which keep letters and digits only:
-//!   `fig:tank-a` comes back `fig:tank_a`; a label nothing refers to and that has no
-//!   bookmark is lost (a paragraph's);
-//! - citation keys likewise (`doe:book` comes back `doe_book`); a citation's form is
-//!   parenthetical or narrative only (year-only comes back parenthetical); the
-//!   bibliography files are not named in the document, and the list of works is not
-//!   read (it is made again from the works): one at the end of the document is left out,
-//!   one elsewhere is a [`Listing::Bibliography`];
+//! - labels, citation keys and the bibliography files come back as they were, from the
+//!   part the export adds for that (`kept.rs`). When a program other than Word dropped
+//!   that part, labels are rebuilt from the names of bookmarks, which keep letters and
+//!   digits only (`fig:tank-a` comes back `fig:tank_a`, the key `doe:book` comes back
+//!   `doe_book`), and the document names no bibliography file;
+//! - a label nothing refers to and that has no bookmark is lost (a paragraph's);
+//! - a citation's form is parenthetical or narrative only (year-only comes back
+//!   parenthetical); the list of works is not read (it is made again from the works):
+//!   one at the end of the document is left out, one elsewhere is a
+//!   [`Listing::Bibliography`];
 //! - comments are numbered again from 1 in their order;
 //! - a figure without a width of its own comes back with the width it had on the page
 //!   when that is not its natural size; column widths come back as fractions, or none
@@ -100,6 +102,7 @@ mod floats;
 mod front;
 mod heads;
 mod inline;
+mod kept;
 mod labels;
 mod lists;
 mod package;
@@ -233,6 +236,8 @@ struct Importer<'p> {
     section_start: usize,
     /// The works cited through reference managers.
     works: works::Works,
+    /// What decker's export kept in the file: bibliography files, exact labels.
+    kept: kept::Kept,
     /// What was not understood.
     diagnostics: Vec<Diagnostic>,
     /// The kinds of things already reported, each said once.
@@ -325,6 +330,7 @@ impl<'p> Importer<'p> {
             bibliography_at: None,
             section_start: 0,
             works: works::Works::default(),
+            kept: kept::Kept::read(package),
             diagnostics: Vec::new(),
             said: BTreeSet::new(),
         };
@@ -395,6 +401,9 @@ impl<'p> Importer<'p> {
         }
         self.settings();
         self.tie_labels();
+        // The bibliography decker's export kept in the file, under its own name.
+        self.document.meta.bibliography.append(&mut self.kept.bibliography);
+        self.files.append(&mut self.kept.files);
         if let Some(file) = self.works.file() {
             self.document.meta.bibliography.push(file.name.clone());
             self.files.push(file);

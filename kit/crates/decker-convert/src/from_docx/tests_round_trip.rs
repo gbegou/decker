@@ -143,8 +143,8 @@ fn everything_else_comes_back() {
     let imported = read(&written.bytes).expect("read");
     let back = decker_doc::format::write(&imported.document).unwrap_or_default();
     let went = decker_doc::format::write(&original).unwrap_or_default();
-    // The bibliography's file is not named in the Word file, nor the language of code.
-    let went = went.replace("bibliography = [\"references.bib\"]\n", "").replace("```python", "```");
+    // The language of code is not said in a Word file.
+    let went = went.replace("```python", "```");
     assert_eq!(went, back, "{:?}", imported.diagnostics);
     assert!(imported.diagnostics.is_empty(), "{:?}", imported.diagnostics);
 }
@@ -157,4 +157,23 @@ fn widths_pages_and_lists_of_the_document_come_back() {
          | Run | Depth |\n|-----|------:|\n| 1   | 0.4   |\n\n: Sideways. {#tab:side .landscape widths=\"30% 70%\"}\n\n\
          ::: {custom-style=\"Key point\"}\nRemember.\n\nAnd this.\n:::\n\n3. Three.\n4. Four.\n",
     );
+}
+
+#[test]
+fn the_bibliography_and_the_exact_labels_come_back() {
+    // A bookmark of Word cannot be named `fig:tank-a` or `doe-2020`: the export keeps
+    // the names, and the bibliography file, in a part of its own.
+    let text = "+++\nlanguage = \"en\"\nbibliography = [\"references.bib\"]\n+++\n\n\
+        ![The tank.](figures/tank.png){#fig:tank-a}\n\nSee @fig:tank-a and [@doe-2020].\n";
+    let works = "@book{doe-2020, author = {Doe, Jane}, title = {Waves}, year = {2020}}\n";
+    let place = tempfile::tempdir().expect("a folder");
+    std::fs::create_dir_all(place.path().join("figures")).expect("made");
+    std::fs::write(place.path().join("figures/tank.png"), PICTURE).expect("written");
+    std::fs::write(place.path().join("references.bib"), works).expect("written");
+    let original = document(text);
+    let written = crate::docx::write(&original, None, place.path()).expect("written");
+    let imported = read(&written.bytes).expect("read");
+    assert_eq!(imported.document, original, "{:?}", imported.diagnostics);
+    let file = imported.files.iter().find(|file| file.name == "references.bib").expect("the bibliography");
+    assert_eq!(String::from_utf8_lossy(&file.content), works);
 }

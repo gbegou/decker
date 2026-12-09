@@ -34,6 +34,8 @@ impl Importer<'_> {
                 }
             }
         });
+        // Copied, because the blocks are changed while it is read.
+        let kept = self.kept.names.clone();
         let mut labels: HashMap<String, String> = HashMap::new();
         let mut taken: BTreeSet<String> = BTreeSet::new();
         for rank in 0..self.blocks.len() {
@@ -43,12 +45,12 @@ impl Importer<'_> {
                     labels.insert(bookmark, label);
                     continue;
                 }
-                let Some(label) = new_label(&bookmark, prefix, &referenced, &mut taken) else { continue };
+                let Some(label) = new_label(&bookmark, prefix, &kept, &referenced, &mut taken) else { continue };
                 self.blocks[rank].attrs.label = Some(label.clone());
                 labels.insert(bookmark, label);
             }
             for (bookmark, panel) in self.blocks[rank].panels.clone() {
-                let Some(label) = new_label(&bookmark, "fig", &referenced, &mut taken) else { continue };
+                let Some(label) = new_label(&bookmark, "fig", &kept, &referenced, &mut taken) else { continue };
                 if let BlockKind::Figure(figure) = &mut self.blocks[rank].kind {
                     if let Some(picture) = figure.pictures.get_mut(panel) {
                         picture.label = Some(label.clone());
@@ -113,15 +115,17 @@ fn pending(label: &str) -> Option<(&str, &str)> {
     label.strip_prefix(PENDING)?.split_once(PENDING)
 }
 
-/// The label of a bookmark: its own when decker's export named it, else one made from
-/// `prefix` when something points at it; `None` for a bookmark nothing needs.
+/// The label of a bookmark: the one decker's export kept for it (`kept`) or named it
+/// after, else one made from `prefix` when something points at it; `None` for a bookmark
+/// nothing needs.
 fn new_label(
     bookmark: &str,
     prefix: &str,
+    kept: &HashMap<String, String>,
     referenced: &BTreeSet<String>,
     taken: &mut BTreeSet<String>,
 ) -> Option<String> {
-    let base = match own_label(bookmark) {
+    let base = match kept.get(bookmark).cloned().or_else(|| own_label(bookmark)) {
         Some(label) => label,
         None if referenced.contains(bookmark) => format!("{prefix}:1"),
         None => return None,
@@ -179,8 +183,8 @@ mod tests {
         assert_eq!(own_label("_Toc3_x"), None);
         let mut taken = BTreeSet::new();
         let referenced: BTreeSet<String> = ["_Ref1".to_string(), "_Ref2".to_string()].into();
-        assert_eq!(new_label("_Ref1", "fig", &referenced, &mut taken).as_deref(), Some("fig:1"));
-        assert_eq!(new_label("_Ref2", "fig", &referenced, &mut taken).as_deref(), Some("fig:2"));
-        assert_eq!(new_label("_Hlk5", "fig", &referenced, &mut taken), None);
+        assert_eq!(new_label("_Ref1", "fig", &HashMap::new(), &referenced, &mut taken).as_deref(), Some("fig:1"));
+        assert_eq!(new_label("_Ref2", "fig", &HashMap::new(), &referenced, &mut taken).as_deref(), Some("fig:2"));
+        assert_eq!(new_label("_Hlk5", "fig", &HashMap::new(), &referenced, &mut taken), None);
     }
 }

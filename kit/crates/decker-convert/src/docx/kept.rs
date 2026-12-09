@@ -1,0 +1,54 @@
+//! What a Word file cannot say, kept in the file for the way back.
+//!
+//! A Word file names no bibliography file, and its bookmarks cannot be named as
+//! decker's labels and keys are (`fig:tank-a` becomes `_Ref3_fig_tank_a`). So that a
+//! document sent to a co-author who works in Word comes back whole, the export adds a
+//! small part of its own to the package, `customXml/item1.xml`:
+//!
+//! ```xml
+//! <kept xmlns="urn:decker:word">
+//!   <file name="references.bib">@book{doe, …}</file>
+//!   <file name="other.bib" missing="true"/>            (it could not be read)
+//!   <name bookmark="_Ref3_fig_tank_a">fig:tank-a</name>
+//!   <name bookmark="_Cite1_doe_2020">doe-2020</name>
+//! </kept>
+//! ```
+//!
+//! Word keeps the "custom XML" parts of a file it does not understand when it saves,
+//! which is why this one is such a part. The importer reads it
+//! (`from_docx/kept.rs`); a Word file without it is read all the same, with labels
+//! made from the names of the bookmarks.
+
+use super::markup::HEAD;
+use super::Writer;
+use crate::math::omml::xml;
+
+/// The name of the part in the package.
+pub(crate) const PART: &str = "customXml/item1.xml";
+
+/// The namespace of the part's elements: what tells it from the custom parts of others.
+pub(crate) const NAMESPACE: &str = "urn:decker:word";
+
+impl Writer<'_> {
+    /// The part: the bibliography files of the document that can be read, and the
+    /// label or key each bookmark stands for.
+    pub(super) fn kept(&self) -> String {
+        let mut out = format!("{HEAD}<kept xmlns=\"{NAMESPACE}\">");
+        for name in &self.document.meta.bibliography {
+            // A file that cannot be read was reported when the works were read: its
+            // name is kept all the same, so that the document names it when it is back.
+            match std::fs::read_to_string(self.folder.join(name)) {
+                Ok(text) => out.push_str(&format!("<file name=\"{}\">{}</file>", xml(name), xml(&text))),
+                Err(_) => out.push_str(&format!("<file name=\"{}\" missing=\"true\"/>", xml(name))),
+            }
+        }
+        // In the order of the names, so that a document gives the same file every time.
+        let mut names: Vec<(&String, &String)> = self.bookmarks.iter().chain(self.works.bookmarks()).collect();
+        names.sort();
+        for (name, bookmark) in names {
+            out.push_str(&format!("<name bookmark=\"{}\">{}</name>", xml(bookmark), xml(name)));
+        }
+        out.push_str("</kept>");
+        out
+    }
+}

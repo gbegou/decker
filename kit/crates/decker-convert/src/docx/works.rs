@@ -41,6 +41,11 @@ pub(super) struct Works {
 }
 
 impl Works {
+    /// The bookmark of each work cited, by the work's key.
+    pub(super) fn bookmarks(&self) -> &HashMap<String, String> {
+        &self.bookmarks
+    }
+
     /// Reads the bibliographies of a document from its folder. A file that cannot be read
     /// is reported; its works are then cited by their keys.
     pub(super) fn read(

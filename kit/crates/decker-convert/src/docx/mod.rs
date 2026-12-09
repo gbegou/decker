@@ -9,6 +9,7 @@
 //! ```text
 //! [Content_Types].xml           the type of each part
 //! _rels/.rels                   where the document is (and its properties)
+//! customXml/item1.xml         what Word cannot say, kept for the way back (`kept.rs`)
 //! docProps/core.xml             title and authors, as the file manager shows them
 //! word/document.xml             the text
 //! word/_rels/document.xml.rels  what the text refers to by an id: styles, pictures…
@@ -83,6 +84,7 @@ mod comments;
 mod floats;
 mod formula;
 mod inline;
+pub(crate) mod kept;
 mod listings;
 mod markup;
 mod numbering;

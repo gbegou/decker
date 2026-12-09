@@ -211,7 +211,12 @@ impl Importer<'_> {
             let shown = field.shown_plain();
             if let Some(key) = anchor.strip_prefix(CITED) {
                 // `_Cite3_doe_book`: the key is after the rank.
-                let key = key.split_once('_').map_or(key, |(_, key)| key).to_string();
+                // The exact key when the export kept it: the name of a bookmark
+                // cannot hold every character of a key.
+                let key = match self.kept.names.get(&anchor) {
+                    Some(key) => key.clone(),
+                    None => key.split_once('_').map_or(key, |(_, key)| key).to_string(),
+                };
                 let at = self.revision_of(&field);
                 let item = decker_text::CitationItem { key, prefix: String::new(), locator: String::new() };
                 let citation = Citation { items: vec![item], form: CitationForm::Parenthetical };

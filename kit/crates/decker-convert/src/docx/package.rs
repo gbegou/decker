@@ -74,6 +74,7 @@ impl Writer<'_> {
             parts.push((String::from("word/comments.xml"), self.marks.part(self.document).into_bytes()));
             parts.push((String::from("word/commentsExtended.xml"), self.marks.extended(self.document).into_bytes()));
         }
+        parts.push((String::from(super::kept::PART), self.kept().into_bytes()));
         for media in std::mem::take(&mut self.media) {
             parts.push((format!("word/media/{}", media.name), media.bytes));
         }
@@ -151,6 +152,9 @@ impl Writer<'_> {
                  Target=\"commentsExtended.xml\"/>",
             );
         }
+        // The part is beside `word/`, not in it: hence the `../`.
+        let kept = super::kept::PART;
+        out.push_str(&format!("<Relationship Id=\"rIdKept\" Type=\"{KINDS}/customXml\" Target=\"../{kept}\"/>"));
         for (rank, media) in self.media.iter().enumerate() {
             out.push_str(&format!(
                 "<Relationship Id=\"rIdImage{}\" Type=\"{KINDS}/image\" Target=\"media/{}\"/>",
