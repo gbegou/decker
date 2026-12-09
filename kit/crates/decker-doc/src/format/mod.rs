@@ -12,6 +12,7 @@
 //! | list item | `- text` or `1. text`, four spaces deeper per level |
 //! | formula | `$$ a = b $$ {#eq:name}`, or on several lines between two `$$` |
 //! | figure | `![Caption](file.png){#fig:name width=60%}` |
+//! | drawing | a figure whose file is a drawing's folder: `![Caption](figures/pump.drawing)` |
 //! | table | a pipe table, then `: Caption {#tab:name}` |
 //! | code | between two lines of backticks, then `: Caption {#lst:name}` |
 //! | raw markup | code whose language is `{=typst}`, then `{=latex}` |
@@ -24,6 +25,13 @@
 //! A block that continues another ([`crate::BlockAttrs::continues`]) is written inside
 //! it: within the `:::` of a theorem, after the `>` of a quotation, indented under a list
 //! item.
+//!
+//! A **drawing** made with decker's canvas is not in `document.md`: it is a folder of
+//! the document's folder whose name ends in `.drawing`, holding a presentation of one
+//! slide in the presentation's own file (`figures/pump.drawing/presentation.toml`, see
+//! `decker_slides::format`). The slide has the size of the drawing, not of a screen.
+//! The pictures placed in a drawing are kept in its folder. A figure names the
+//! drawing's folder as it names an image ([`crate::Picture::is_drawing`]).
 //!
 //! Each kind of block has its file in this folder, with its writing and its reading side
 //! by side: to change how a kind is saved, that file is the only place.

@@ -37,6 +37,7 @@
 //! | `operation.rs`, `apply.rs` | the operations, and how each is applied |
 //! | `edit/` | the editor: the selection, the commands and what they change (see [`edit`]) |
 //! | `format/` | the file |
+//! | `drawing.rs` | a drawing of a document: a presentation of one slide of its own size |
 //!
 //! ```
 //! use decker_slides::{Container, ElementAttrs, ElementKind, Presentation, Rect, SlideAttrs, TextBody, TextBox};
@@ -52,6 +53,7 @@
 
 mod animation;
 mod apply;
+mod drawing;
 pub mod edit;
 mod element;
 pub mod format;
@@ -66,6 +68,7 @@ mod text;
 mod theme;
 
 pub use animation::{Changes, Easing, Look, Step, Trigger};
+pub use drawing::{new_drawing, DRAWING_MIN_SIDE, DRAWING_SIZE};
 pub use element::{Element, ElementAttrs, ElementId, ElementKind, Part};
 pub use geometry::{Axis, Point, Rect, Size};
 pub use kinds::{CellFill, Formula, Group, Mask, Outline, PictureBox, Play, TableBox, TextBox, TypstBox, Video};

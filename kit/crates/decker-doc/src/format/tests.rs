@@ -177,6 +177,33 @@ Both.
 }
 
 #[test]
+fn a_drawing_is_a_figure_that_names_its_folder() {
+    let pump = Picture { source: "figures/pump.drawing".into(), alt: "A pump".into(), ..Picture::default() };
+    let figure = Figure { pictures: vec![pump], caption: text("The pump."), width: Some(0.5) };
+    let blocks = vec![(labelled("fig:pump"), BlockKind::Figure(figure))];
+    let expected = "![The pump.](figures/pump.drawing){#fig:pump width=\"50%\" alt=\"A pump\"}\n";
+    check(&document(blocks.clone()), expected);
+    let back = read(expected, &BTreeSet::new()).expect("read");
+    let BlockKind::Figure(figure) = &back.blocks()[0].kind else { panic!("a figure") };
+    assert!(figure.pictures[0].is_drawing());
+    assert_eq!(crate::drawing_file(&figure.pictures[0].source), "figures/pump.drawing/presentation.toml");
+}
+
+#[test]
+fn only_a_folder_named_as_a_drawing_is_one() {
+    for (source, drawing) in [
+        ("figures/pump.drawing", true),
+        ("pump.drawing/", true),
+        ("figures/.drawing", false),
+        ("figures/pump.drawing.svg", false),
+        ("figures/drawing", false),
+    ] {
+        assert_eq!(crate::is_drawing(source), drawing, "{source}");
+    }
+    assert_eq!(crate::drawing_picture("figures/pump.drawing", "pdf"), "figures/pump.drawing.pdf");
+}
+
+#[test]
 fn tables_with_their_caption_and_what_else_they_have() {
     let mut runs = Table::new(2, 2);
     runs.rows = vec![vec![text("Run"), text("Depth $|h|$")], vec![text("a | b"), text("")]];

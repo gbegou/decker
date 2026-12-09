@@ -1,4 +1,10 @@
 //! Figures: pictures with their captions.
+//!
+//! A picture is a file of the document's folder: an image (`figures/tank.png`), or a
+//! **drawing** made with decker's canvas. A drawing is a folder whose name ends in
+//! `.drawing` (`figures/pump.drawing/`), holding a presentation of one slide in the file
+//! of presentations, `presentation.toml`; the slide has the size of the drawing. The
+//! figure names the folder as it would name an image: `![The pump.](figures/pump.drawing)`.
 
 use decker_text::Text;
 use serde::{Deserialize, Serialize};
@@ -32,6 +38,47 @@ pub struct Picture {
     pub alt: String,
     /// What is cut off the picture; `None` shows all of it.
     pub crop: Option<Crop>,
+}
+
+/// The ending of the name of a drawing's folder.
+pub const DRAWING_ENDING: &str = ".drawing";
+
+/// The file inside a drawing's folder that holds the drawing: a presentation of one slide.
+pub const DRAWING_FILE: &str = "presentation.toml";
+
+impl Picture {
+    /// Whether the picture is a drawing made with decker's canvas, not an image: its
+    /// file is a folder whose name ends in `.drawing`.
+    ///
+    /// ```
+    /// use decker_doc::Picture;
+    ///
+    /// let drawing = Picture { source: "figures/pump.drawing".into(), ..Picture::default() };
+    /// assert!(drawing.is_drawing());
+    /// assert!(!Picture { source: "figures/pump.png".into(), ..Picture::default() }.is_drawing());
+    /// ```
+    pub fn is_drawing(&self) -> bool {
+        is_drawing(&self.source)
+    }
+}
+
+/// Whether a path names a drawing: a folder whose name ends in `.drawing`.
+pub fn is_drawing(source: &str) -> bool {
+    let name = source.trim_end_matches('/').rsplit('/').next().unwrap_or_default();
+    name.len() > DRAWING_ENDING.len() && name.ends_with(DRAWING_ENDING)
+}
+
+/// The file that holds a drawing, from the drawing's path: `figures/pump.drawing` gives
+/// `figures/pump.drawing/presentation.toml`.
+pub fn drawing_file(source: &str) -> String {
+    format!("{}/{DRAWING_FILE}", source.trim_end_matches('/'))
+}
+
+/// The name of the picture a drawing is turned into where a drawing cannot go as it is
+/// (the pages, an export): beside its folder, with the ending of the picture's format.
+/// `figures/pump.drawing` with `svg` gives `figures/pump.drawing.svg`.
+pub fn drawing_picture(source: &str, extension: &str) -> String {
+    format!("{}.{extension}", source.trim_end_matches('/'))
 }
 
 /// What is cut off the edges of a picture, in points (1/72 of an inch) of its natural
