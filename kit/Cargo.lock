@@ -1122,8 +1122,13 @@ dependencies = [
 name = "decker-slides"
 version = "0.1.0"
 dependencies = [
- "decker-science",
+ "decker-doc",
  "decker-text",
+ "proptest",
+ "serde",
+ "thiserror 2.0.21",
+ "toml 0.9.12+spec-1.1.0",
+ "ts-rs",
 ]
 
 [[package]]

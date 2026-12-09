@@ -9,7 +9,21 @@ rust-version.workspace = true
 
 [dependencies]
 decker-text.workspace = true
-decker-science.workspace = true
+# Tables, pictures, crops, alignment and the title block are the document's own structures,
+# shared with slides (design, section 6).
+decker-doc.workspace = true
+# Writes the TypeScript types of the values a window receives (see `kit/apps`).
+ts-rs.workspace = true
+# Turns the model into data and back: TOML for the file, JSON for the windows.
+serde = { version = "1", features = ["derive"] }
+# The error enumerations.
+thiserror = "2"
+# The file of a presentation, `presentation.toml`.
+toml = "0.9"
+
+[dev-dependencies]
+# Random presentations and operations for the property tests.
+proptest = "1"
 
 [lints]
 workspace = true

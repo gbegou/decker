@@ -1,0 +1,167 @@
+//! The kinds of elements, but shapes (`shape.rs`): one structure each.
+//!
+//! Tables and pictures hold the structures of documents ([`decker_doc::Table`],
+//! [`decker_doc::Picture`]), with what a slide adds around them.
+
+use decker_doc::{Picture, Table};
+use decker_text::Color;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::element::Element;
+use crate::style::Stroke;
+use crate::text::TextBody;
+
+/// A box of text.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+pub struct TextBox {
+    /// The placeholder of the slide's layout this box fills (`title`, `body2`), by name;
+    /// `None` for a box of its own. A box that fills a placeholder takes its look (size,
+    /// font, bullets…) from it, wherever its paragraphs set none.
+    pub placeholder: Option<String>,
+    /// The text.
+    pub body: TextBody,
+    /// The colour inside the box; `None` for none.
+    pub fill: Option<Color>,
+    /// The line around the box; `None` for none.
+    pub stroke: Option<Stroke>,
+}
+
+/// The shape a picture is cut to.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, TS)]
+#[serde(tag = "type", content = "value")]
+pub enum Mask {
+    /// Its rectangle: nothing is cut.
+    #[default]
+    Rectangle,
+    /// The ellipse inside its rectangle.
+    Ellipse,
+    /// Its rectangle with rounded corners, the radius a fraction (0 to 0.5) of the shorter
+    /// side.
+    Rounded(f64),
+}
+
+/// A picture placed on a slide.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+pub struct PictureBox {
+    /// The picture, as in a figure of a document: its file, its description, what is cut
+    /// off it. Its caption, when there is one, is printed under it; its label is not used.
+    pub picture: Picture,
+    /// The shape it is cut to.
+    pub mask: Mask,
+    /// Drawn mirrored, left to right.
+    pub flip_horizontal: bool,
+    /// Drawn mirrored, top to bottom.
+    pub flip_vertical: bool,
+}
+
+/// When a video starts playing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+pub enum Play {
+    /// As soon as it is shown.
+    #[default]
+    WhenShown,
+    /// When the presenter clicks the button drawn over it.
+    OnClick,
+}
+
+/// A video (`mp4`, `webm`), or an animated picture (`gif`), played on the slide.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+pub struct Video {
+    /// The file, relative to the presentation's folder.
+    pub source: String,
+    /// A still picture shown before it plays, and wherever it cannot play (a PDF, a
+    /// thumbnail); `None` for none.
+    pub poster: Option<String>,
+    /// When it starts playing.
+    pub play: Play,
+    /// Whether it starts again at the end, rather than stopping on its last picture.
+    pub looping: bool,
+    /// Its length in seconds, when known.
+    pub duration: Option<f64>,
+    /// Whether its sound is heard.
+    pub sound: bool,
+}
+
+/// The colour of the cells of a table that have one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CellFill {
+    /// The row, from 0.
+    pub row: usize,
+    /// The column, from 0.
+    pub column: usize,
+    /// The colour inside the cell.
+    pub color: Color,
+}
+
+/// A table placed on a slide.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+pub struct TableBox {
+    /// The table, as in a document: its grid of texts, its columns, its header rows, its
+    /// merged cells. The table fills the element's rectangle.
+    pub table: Table,
+    /// The cells that have a colour of their own.
+    pub fills: Vec<CellFill>,
+    /// The lines between the cells; `None` for a table without rules.
+    pub stroke: Option<Stroke>,
+    /// The size of the text of the cells, in points; `None` for the theme's.
+    pub size: Option<f64>,
+}
+
+impl TableBox {
+    /// The colour of a cell, if it has one.
+    pub fn fill(&self, row: usize, column: usize) -> Option<Color> {
+        let fill = self.fills.iter().find(|fill| fill.row == row && fill.column == column)?;
+        Some(fill.color)
+    }
+}
+
+/// A displayed formula.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+pub struct Formula {
+    /// The formula, in Typst's math (`E = m c^2`), with the presentation's notations.
+    pub source: String,
+    /// Its size, in points; `None` for the theme's size of text.
+    pub size: Option<f64>,
+    /// Its colour; `None` for the theme's colour of text.
+    pub color: Option<Color>,
+}
+
+/// Typst markup typeset into the element's rectangle: a drawing, a plot, anything Typst
+/// and its packages make.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+pub struct TypstBox {
+    /// The markup.
+    pub source: String,
+}
+
+/// The sections of the presentation as a list, the one the slide belongs to stressed and
+/// its subsections under it: a "plan" slide that comes back at each section.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct Outline {
+    /// The size of its text, in points; `None` for the theme's.
+    pub size: Option<f64>,
+    /// The colour of the other sections; `None` for grey.
+    pub color: Option<Color>,
+    /// The colour of the current section; `None` for the theme's accent.
+    pub highlight: Option<Color>,
+    /// Whether the subsections of the current section are listed under it.
+    pub subsections: bool,
+}
+
+impl Default for Outline {
+    /// A plan with the subsections of the current section.
+    fn default() -> Outline {
+        Outline { size: None, color: None, highlight: None, subsections: true }
+    }
+}
+
+/// Elements moved, resized and built together.
+///
+/// The rectangles of its elements are fractions of the group's rectangle, so that moving
+/// or resizing the group is one change, of the group only.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+pub struct Group {
+    /// Its elements, the first at the back.
+    pub elements: Vec<Element>,
+}

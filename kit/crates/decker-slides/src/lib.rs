@@ -1,8 +1,59 @@
 //! The presentation: the model decker Stage edits and decker Talk shows.
 //!
-//! Slides hold elements (text boxes, pictures, shapes, tables, charts); themes and layouts
-//! give them their look. As in `decker-doc`, every change is an operation with an inverse.
-//! The drawing elements are also what a figure drawn inside a document is made of.
+//! A [`Presentation`] is a list of [`Slide`]s, its [`Layout`]s and [`Theme`]s, its title
+//! block (a [`decker_doc::Metadata`], as a document's) and its [`Settings`] (the size of
+//! the slides…). A slide holds [`Element`]s: text boxes, pictures, videos, shapes, tables,
+//! formulas, Typst drawings, plans and groups. An element is `Element { id, attrs, kind }`,
+//! as a block of a document is: [`ElementAttrs`] holds what any element has (its
+//! rectangle, its rotation, its builds), [`ElementKind`] what it is.
 //!
-//! *Not built yet: this crate is written in stage 8 of the rebuild (see
-//! `docs/design/design.md`, section 16, and `docs/dev/progress.md`).*
+//! It shares with documents what they have in common: the text of a text box is a
+//! [`decker_text::Text`], a table is a [`decker_doc::Table`], a picture a
+//! [`decker_doc::Picture`]. It knows nothing of Typst or of windows.
+//!
+//! A drawing inside a document is a presentation of one slide.
+//!
+//! # Where to start reading
+//!
+//! | File | What it holds |
+//! |---|---|
+//! | `presentation.rs` | the presentation, where elements are kept ([`Container`]) and found |
+//! | `slide.rs` | slides |
+//! | `element.rs` | elements, and the texts inside them ([`Part`]) |
+//! | `kinds.rs`, `shape.rs`, `text.rs` | the kinds of elements |
+//! | `theme.rs` | themes, layouts, placeholders |
+//! | `animation.rs` | builds: how elements change at each click |
+//!
+//! ```
+//! use decker_slides::{Container, ElementAttrs, ElementKind, Presentation, Rect, SlideAttrs, TextBody, TextBox};
+//!
+//! let mut presentation = Presentation::new();
+//! let slide = presentation.push_slide(SlideAttrs { section: Some("Tides".into()), ..SlideAttrs::default() });
+//! let attrs = ElementAttrs { rect: Rect::new(60.0, 40.0, 840.0, 80.0), ..ElementAttrs::default() };
+//! let title = ElementKind::Text(TextBox { body: TextBody::plain(&["Why the sea rises"]), ..TextBox::default() });
+//! presentation.push_element(&Container::Slide(slide), attrs, title);
+//!
+//! assert_eq!(presentation.slides()[0].title(), "Why the sea rises");
+//! ```
+
+mod animation;
+mod element;
+mod geometry;
+mod kinds;
+mod presentation;
+mod shape;
+mod slide;
+mod style;
+mod text;
+mod theme;
+
+pub use animation::{Changes, Easing, Look, Step, Trigger};
+pub use element::{Element, ElementAttrs, ElementId, ElementKind, Part};
+pub use geometry::{Axis, Point, Rect, Size};
+pub use kinds::{CellFill, Formula, Group, Mask, Outline, PictureBox, Play, TableBox, TextBox, TypstBox, Video};
+pub use presentation::{Container, Presentation, Section, Settings};
+pub use shape::{PathNode, Shape, ShapeKind};
+pub use slide::{Effect, Slide, SlideAttrs, SlideId, Transition};
+pub use style::{Stroke, Style};
+pub use text::{Paragraph, TextBody, VerticalAlign};
+pub use theme::{Layout, Placeholder, PlaceholderStyle, Preset, Theme};

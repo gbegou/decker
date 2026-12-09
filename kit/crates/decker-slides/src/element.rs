@@ -1,0 +1,222 @@
+//! Elements: what is placed on a slide.
+//!
+//! An element is `Element { id, attrs, kind }`, like a block of a document: `attrs` holds
+//! what any element has (its rectangle, its rotation, its builds), `kind` is one of named
+//! structures (`kinds.rs`, `shape.rs`). The elements of a slide are drawn in order: the
+//! first is at the back.
+
+use decker_text::Text;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::animation::{Look, Step};
+use crate::geometry::Rect;
+use crate::kinds::{Formula, Group, Outline, PictureBox, TableBox, TextBox, TypstBox, Video};
+use crate::shape::Shape;
+
+/// The identity of an element while the presentation is open.
+///
+/// Operations name an element by its id, never by its rank, so that they stay right when
+/// elements are added or moved around it. Ids are given by the presentation
+/// ([`crate::Presentation::new_element`]), never twice, and are not saved.
+///
+/// `ElementId(pub u64)` is a "newtype": a number wrapped in a type of its own, so that the
+/// compiler refuses an element id where a slide id or another number is expected.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS)]
+pub struct ElementId(pub u64);
+
+/// Something placed on a slide, a layout or a theme, or inside a group.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct Element {
+    /// Its identity.
+    pub id: ElementId,
+    /// What any element has.
+    pub attrs: ElementAttrs,
+    /// What it is, with what belongs to that kind.
+    pub kind: ElementKind,
+}
+
+/// What any element has, whatever its kind.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+pub struct ElementAttrs {
+    /// A name of the person's choosing, shown in the list of builds (PowerPoint keeps it
+    /// in its selection pane); empty for none.
+    pub name: String,
+    /// Where it stands and how big it is: in points on a slide, in fractions of the group
+    /// inside a group (see [`Rect`]).
+    pub rect: Rect,
+    /// How far it is turned clockwise about its centre, in degrees.
+    pub rotation: f64,
+    /// How it changes as the presenter clicks, in the order of their clicks.
+    pub steps: Vec<Step>,
+}
+
+/// What an element is.
+///
+/// Each kind is a structure of its own, so that a field added to one kind touches that
+/// structure, its reading and writing in the file, and what draws it; nothing else.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", content = "value")]
+pub enum ElementKind {
+    /// A box of text.
+    Text(TextBox),
+    /// A picture from a file.
+    Picture(PictureBox),
+    /// A video, or an animated picture.
+    Video(Video),
+    /// A rectangle, an ellipse, a line, an arrow, a path; it may hold text.
+    Shape(Shape),
+    /// A table.
+    Table(TableBox),
+    /// A displayed formula.
+    Formula(Formula),
+    /// Typst markup: a drawing or a plot made with Typst's packages.
+    Typst(TypstBox),
+    /// The sections of the presentation, the current one stressed: a "plan".
+    Outline(Outline),
+    /// Elements moved, resized and built together.
+    Group(Group),
+}
+
+/// Which text of an element: a place in a presentation's text is an element, a part and
+/// an offset in that text.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(tag = "type", content = "value")]
+pub enum Part {
+    /// A paragraph of a text box or of a shape, counting from 0.
+    Paragraph(usize),
+    /// The text of a cell of a table. Rows and columns count from 0.
+    Cell {
+        /// The row.
+        row: usize,
+        /// The column.
+        column: usize,
+    },
+    /// The caption of a table or of a picture.
+    Caption,
+}
+
+impl ElementKind {
+    /// A text of the element; `None` when it has no such part.
+    pub fn text(&self, part: &Part) -> Option<&Text> {
+        match (self, part) {
+            (ElementKind::Text(text_box), Part::Paragraph(at)) => Some(&text_box.body.paragraphs.get(*at)?.text),
+            (ElementKind::Shape(shape), Part::Paragraph(at)) => Some(&shape.body.paragraphs.get(*at)?.text),
+            (ElementKind::Table(table), Part::Cell { row, column }) => table.table.cell(*row, *column),
+            (ElementKind::Table(table), Part::Caption) => Some(&table.table.caption),
+            (ElementKind::Picture(picture), Part::Caption) => Some(&picture.picture.caption),
+            _ => None,
+        }
+    }
+
+    /// A text of the element, lent for changing; `None` when it has no such part.
+    pub fn text_mut(&mut self, part: &Part) -> Option<&mut Text> {
+        match (self, part) {
+            (ElementKind::Text(text_box), Part::Paragraph(at)) => {
+                Some(&mut text_box.body.paragraphs.get_mut(*at)?.text)
+            }
+            (ElementKind::Shape(shape), Part::Paragraph(at)) => Some(&mut shape.body.paragraphs.get_mut(*at)?.text),
+            (ElementKind::Table(table), Part::Cell { row, column }) => table.table.cell_mut(*row, *column),
+            (ElementKind::Table(table), Part::Caption) => Some(&mut table.table.caption),
+            (ElementKind::Picture(picture), Part::Caption) => Some(&mut picture.picture.caption),
+            _ => None,
+        }
+    }
+
+    /// The elements the kind holds: those of a group; none for every other kind.
+    pub fn children(&self) -> &[Element] {
+        match self {
+            ElementKind::Group(group) => &group.elements,
+            _ => &[],
+        }
+    }
+
+    /// What kind of element this is, in a word, for a label or a message.
+    pub fn word(&self) -> &'static str {
+        match self {
+            ElementKind::Text(_) => "Text",
+            ElementKind::Picture(_) => "Picture",
+            ElementKind::Video(_) => "Video",
+            ElementKind::Shape(_) => "Shape",
+            ElementKind::Table(_) => "Table",
+            ElementKind::Formula(_) => "Formula",
+            ElementKind::Typst(_) => "Typst",
+            ElementKind::Outline(_) => "Plan",
+            ElementKind::Group(_) => "Group",
+        }
+    }
+}
+
+impl Element {
+    /// The ids of this element and of every element inside it, at any depth.
+    pub fn ids(&self) -> Vec<ElementId> {
+        let mut ids = vec![self.id];
+        for child in self.kind.children() {
+            ids.extend(child.ids());
+        }
+        ids
+    }
+
+    /// The click of the last step of the element: how many clicks it takes to show it all
+    /// (0 when it does not change).
+    pub fn last_step(&self) -> u32 {
+        self.attrs.steps.iter().map(|step| step.at).max().unwrap_or(0)
+    }
+
+    /// How the element looks at a click (see [`Look::at`]).
+    pub fn look_at(&self, click: u32) -> Look {
+        Look::at(self.attrs.rect, self.attrs.rotation, &self.attrs.steps, click)
+    }
+
+    /// A label for a list such as the builds of a slide: the element's name, else its
+    /// kind and the start of its text.
+    pub fn label(&self) -> String {
+        if !self.attrs.name.is_empty() {
+            return self.attrs.name.clone();
+        }
+        let start = match &self.kind {
+            ElementKind::Text(text_box) => text_box.body.to_plain(),
+            ElementKind::Shape(shape) => shape.body.to_plain(),
+            ElementKind::Formula(formula) => formula.source.clone(),
+            _ => String::new(),
+        };
+        // The first line, cut at 24 characters: enough to recognise it.
+        let line = start.lines().next().unwrap_or_default().trim();
+        if line.is_empty() {
+            return self.kind.word().to_string();
+        }
+        let short: String = line.chars().take(24).collect();
+        let more = if short.len() < line.len() { "…" } else { "" };
+        format!("{} “{short}{more}”", self.kind.word())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::text::TextBody;
+
+    /// An element with no id that matters.
+    fn element(kind: ElementKind) -> Element {
+        Element { id: ElementId(1), attrs: ElementAttrs::default(), kind }
+    }
+
+    #[test]
+    fn a_label_is_the_name_else_the_kind_and_the_start_of_the_text() {
+        let long =
+            TextBox { body: TextBody::plain(&["A title much longer than a label", "more"]), ..TextBox::default() };
+        let mut text = element(ElementKind::Text(long));
+        assert_eq!(text.label(), "Text “A title much longer than…”");
+        text.attrs.name = "Title".into();
+        assert_eq!(text.label(), "Title");
+        assert_eq!(element(ElementKind::Group(Group::default())).label(), "Group");
+    }
+
+    #[test]
+    fn texts_are_found_by_their_part() {
+        let text = element(ElementKind::Text(TextBox { body: TextBody::plain(&["One", "Two"]), ..TextBox::default() }));
+        assert_eq!(text.kind.text(&Part::Paragraph(1)).map(Text::to_plain), Some("Two".into()));
+        assert_eq!(text.kind.text(&Part::Paragraph(2)), None);
+        assert_eq!(text.kind.text(&Part::Caption), None);
+    }
+}
