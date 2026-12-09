@@ -12,7 +12,8 @@
 //! Two other kinds of open file reuse those parts: a Typst project (`project`,
 //! [`ProjectSession`]), and a presentation (`slides/`, [`OpenPresentation`] and
 //! [`SlideSession`]), which shares with documents the folder, the companions, the
-//! clock, the recovery copy, the watch on the files and the shape of the thread.
+//! clock, the recovery copy, the watch on the files and the shape of the thread. A
+//! drawing of a document is such a presentation, of one slide (`slides/drawing.rs`).
 
 mod check;
 mod clock;
@@ -36,8 +37,9 @@ pub use history::{History, Stepped};
 pub use open::{Delta, Done, Input, Key, OpenDocument, Outside, Selection, Shown, SourceError};
 pub use project::{OpenProject, ProjectRequest, ProjectSession};
 pub use slides::{
-    create_presentation, ElementFrame, OpenPresentation, Presenting, SlideDelta, SlideHistory, SlideInput, SlidePage,
-    SlidePages, SlideRequest, SlideSession, SlideShown, SlideSourceError, SlideStepped, TextShown,
+    create_drawing, create_presentation, drawing_folder, ElementFrame, OpenPresentation, Presenting, SlideDelta,
+    SlideHistory, SlideInput, SlidePage, SlidePages, SlideRequest, SlideSession, SlideShown, SlideSourceError,
+    SlideStepped, TextShown,
 };
 pub use view::{PageView, View};
 pub use worker::{Event, Request, Session};

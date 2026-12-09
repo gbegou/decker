@@ -77,6 +77,10 @@ impl Host {
             Ok(reply) => return reply,
             Err(call) => call,
         };
+        let call = match self.drawing_call(call) {
+            Ok(reply) => return reply,
+            Err(call) => call,
+        };
         match call {
             Call::Open { path, .. } if crate::project::is_project(&path) => self.open_project(&path),
             Call::Open { path, author } => self.open(&path, &author),

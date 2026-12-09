@@ -155,7 +155,27 @@ session: SessionId,
 /**
  * The file the person chose.
  */
-path: string, } } | { "type": "Versions", "value": { 
+path: string, } } | { "type": "AddDrawing", "value": { 
+/**
+ * The session of the document.
+ */
+session: SessionId, } } | { "type": "OpenDrawing", "value": { 
+/**
+ * The session of the document.
+ */
+session: SessionId, 
+/**
+ * The drawing, as its figure names it.
+ */
+source: string, 
+/**
+ * The name that signs what is signed.
+ */
+author: string, } } | { "type": "Refresh", "value": { 
+/**
+ * The session of the document.
+ */
+session: SessionId, } } | { "type": "Versions", "value": { 
 /**
  * The session.
  */

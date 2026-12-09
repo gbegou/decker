@@ -167,6 +167,28 @@ pub enum Call {
         /// The file the person chose.
         path: String,
     },
+    /// Make a new, empty drawing in the document's folder (`figures/drawing-1.drawing`).
+    /// Answered by [`Reply::Path`], the path to name in a figure (see `drawing.rs`).
+    AddDrawing {
+        /// The session of the document.
+        session: SessionId,
+    },
+    /// Open a drawing of the document to edit it, in a session of its own: a
+    /// presentation of one slide, edited with the calls that start with `Slides`.
+    /// Answered by [`Reply::Opened`].
+    OpenDrawing {
+        /// The session of the document.
+        session: SessionId,
+        /// The drawing, as its figure names it.
+        source: String,
+        /// The name that signs what is signed.
+        author: String,
+    },
+    /// Typeset the document again: a file it shows changed (a drawing was saved).
+    Refresh {
+        /// The session of the document.
+        session: SessionId,
+    },
     /// The versions of the document. Answered by [`Reply::Versions`].
     Versions {
         /// The session.

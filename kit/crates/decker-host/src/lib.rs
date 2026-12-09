@@ -7,7 +7,8 @@
 //! - a session sends a [`Push`] when it has something to show: pages, the caret.
 //!
 //! A session holds a document, a Typst project (`project.rs`) or a presentation
-//! (`slides.rs`); [`Reply::Opened`] says which ([`OpenedKind`]).
+//! (`slides.rs`); [`Reply::Opened`] says which ([`OpenedKind`]). A drawing of a document
+//! is opened as a presentation of one slide (`drawing.rs`).
 //!
 //! [`Host`] keeps the open sessions of an app and answers the calls. It knows nothing
 //! of how messages travel: a Tauri app passes them through Tauri, the development
@@ -18,6 +19,7 @@
 //! (`cargo run -p decker-host --example wire`), so the two sides cannot drift apart:
 //! see [`wire`].
 
+mod drawing;
 mod host;
 mod messages;
 mod project;

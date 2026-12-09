@@ -22,8 +22,12 @@
 //! the text of an element it sends keys and clicks ([`SlideInput`], `typing.rs`), as the
 //! pages of a document do, and the session moves the caret from where the letters are
 //! on the page ([`SlideShown::text`]).
+//!
+//! A drawing of a document is a presentation of one slide in a folder of the document,
+//! edited by a session of this kind (`drawing.rs`).
 
 mod create;
+mod drawing;
 mod edit;
 mod history;
 mod presenting;
@@ -44,6 +48,7 @@ use crate::folder::{Folder, FolderError};
 use crate::open::Outside;
 
 pub use create::create_presentation;
+pub use drawing::{create_drawing, drawing_folder};
 pub use edit::SlideSourceError;
 pub use history::{SlideHistory, SlideStepped};
 pub use presenting::Presenting;

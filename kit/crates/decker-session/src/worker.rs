@@ -90,6 +90,9 @@ pub enum Request {
     UseRecovery(String),
     /// Drop the recovery copy.
     ForgetRecovery,
+    /// Typeset again: a file the document shows changed (a drawing of it was saved).
+    /// The pages that changed are sent.
+    Refresh,
     /// Send every page again: a window opened on the document.
     ShowAll,
     /// Run a function on the document: made by [`Session::ask`].
@@ -320,6 +323,8 @@ impl Worker {
             Request::UseRecovery(text) => self.replaced(|open| open.use_recovery(&text)),
             Request::ForgetRecovery => self.open.forget_recovery(),
             Request::SetAuthor(author) => self.open.set_author(&author),
+            // The files changed under the document (a drawing was saved): typeset again.
+            Request::Refresh => self.stale = true,
             Request::ShowAll => {
                 self.open.view_mut().forget_reported();
                 self.stale = true;

@@ -154,7 +154,10 @@ fn missing_pictures(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
     for block in checked.document.blocks() {
         let BlockKind::Figure(figure) = &block.kind else { continue };
         for picture in figure.pictures.iter().filter(|picture| !picture.source.is_empty()) {
-            if !folder.path().join(&picture.source).is_file() {
+            // A drawing is a folder: the file that holds it is looked for inside.
+            let file =
+                if picture.is_drawing() { decker_doc::drawing_file(&picture.source) } else { picture.source.clone() };
+            if !folder.path().join(&file).is_file() {
                 let message = format!("The picture {} is not in the document's folder.", picture.source);
                 found.push(Diagnostic::error("picture.missing", Place::Block(block.id), message));
             }

@@ -148,7 +148,7 @@ impl Host {
     }
 
     /// Opens a presentation.
-    fn open_presentation(&self, path: &str, author: &str) -> Reply {
+    pub(crate) fn open_presentation(&self, path: &str, author: &str) -> Reply {
         let id = self.next_id();
         let pusher = Arc::clone(&self.pusher);
         let listener = move |event| pusher(Push { session: id, event });
