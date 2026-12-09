@@ -70,8 +70,8 @@ impl Importer<'_> {
     /// as a share of the text's when the options give one.
     fn picture(&mut self, command: &Command) -> (Picture, Option<f64>) {
         let named = trimmed(command.mandatory(0).unwrap_or_default());
-        let source = (self.picture)(&named).unwrap_or_else(|| named.trim_start_matches("./").to_string());
-        self.pictures.push(source.clone());
+        let source = (self.beside.picture)(&named).unwrap_or_else(|| named.trim_start_matches("./").to_string());
+        let source = self.readable_picture(source, command);
         // The options with their commands (`\linewidth`) written out: the text alone
         // would lose the unit.
         let options: String = command.optional(0).unwrap_or_default().iter().map(written).collect();
@@ -90,6 +90,31 @@ impl Importer<'_> {
             }
         });
         (Picture { source, ..Picture::default() }, width.filter(|share| *share > 0.0 && *share < 1.0))
+    }
+
+    /// The picture a figure shows, from the file the source names, which is noted to be
+    /// copied. Typst cannot read an EPS or PostScript picture, and a document that
+    /// shows one cannot be typeset at all: the same picture in PDF or PNG beside it is
+    /// taken instead when there is one. Otherwise the EPS file is copied, the figure
+    /// shows the PDF it is to be converted to (missing until then, which only that
+    /// figure suffers from), and it is said.
+    fn readable_picture(&mut self, source: String, command: &Command) -> String {
+        let Some(stem) = postscript_stem(&source) else {
+            self.pictures.push(source.clone());
+            return source;
+        };
+        let converted = (self.beside.picture)(&stem).filter(|found| postscript_stem(found).is_none());
+        if let Some(converted) = converted {
+            self.pictures.push(converted.clone());
+            return converted;
+        }
+        self.pictures.push(source.clone());
+        let pdf = format!("{stem}.pdf");
+        let message = format!("The picture {source} is in PostScript, which Typst cannot show: convert it to {pdf}.");
+        // The name of the file is the last argument; the optional ones may be left out.
+        let span = command.arguments.last().map_or(decker_tex::Span::new(0, 0), |argument| argument.span);
+        self.remark("latex.postscript-picture", span, message);
+        pdf
     }
 
     /// A `table` environment: the caption, the label, and the `tabular` inside.
@@ -206,6 +231,14 @@ impl Importer<'_> {
         let source = source.trim_matches('\n').to_string();
         self.add(BlockKind::Code(Code { source, language: language.to_string(), caption: Text::new() }), inside);
     }
+}
+
+/// The name of a PostScript picture (`plot.eps`, `plot.ps`) without its extension;
+/// `None` for a picture of another kind.
+fn postscript_stem(file: &str) -> Option<String> {
+    let (stem, extension) = file.rsplit_once('.')?;
+    let postscript = extension.eq_ignore_ascii_case("eps") || extension.eq_ignore_ascii_case("ps");
+    postscript.then(|| stem.to_string())
 }
 
 /// The rows a `\multirow{2}{*}{…}` node takes, when it takes more than one.

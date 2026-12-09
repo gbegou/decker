@@ -316,14 +316,14 @@ mod tests {
     }
 
     #[test]
-    fn what_typst_could_not_read_is_written_as_none() {
+    fn what_typst_could_not_read_is_written_as_none_and_odd_labels_as_calls() {
         let mut content = Content::new();
         content.value(Value::name("not a name"));
         content.value(Value::Label("a b".into()));
         content.value(Value::Float(f64::NAN));
         content.value(Call::new("f(x)"));
         content.value(Call::new("f").named("a b", 1_i64));
-        assert_eq!(content.render().text, "#none;#none;#0;#none;#f(1);");
+        assert_eq!(content.render().text, "#none;#label(\"a b\");#0;#none;#f(1);");
     }
 
     #[test]

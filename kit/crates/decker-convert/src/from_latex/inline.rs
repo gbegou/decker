@@ -84,12 +84,17 @@ impl Importer<'_> {
         } else if let Some(styled) = styled(name, style) {
             self.inlines(argument, &styled, out);
         } else if let Some(form) = citation_form(name) {
-            out.push(self.citation(command, form));
+            let citation = self.citation(command, form);
+            if let InlineKind::Citation(cited) = &citation.kind {
+                for item in &cited.items {
+                    self.citations.entry(item.key.clone()).or_insert(node.span);
+                }
+            }
+            out.push(citation);
         } else if let Some(form) = reference_form(name) {
             // `\ref{a,b}` (cleveref) names several labels: one reference each.
             for label in trimmed(argument).split(',').map(str::trim).filter(|label| !label.is_empty()) {
-                let reference = Reference { label: label_name(label), form };
-                out.push(Inline::new(InlineKind::Reference(reference)));
+                self.reference(label_name(label), form, node, out);
             }
         } else {
             self.other_command(command, node, style, out);
@@ -123,10 +128,7 @@ impl Importer<'_> {
                 let last = command.arguments.iter().rev().find_map(|argument| argument.value.as_deref());
                 self.inlines(last.unwrap_or_default(), style, out);
             }
-            "subref" => out.push(Inline::new(InlineKind::Reference(Reference {
-                label: trimmed(argument),
-                form: ReferenceForm::Number,
-            }))),
+            "subref" => self.reference(label_name(&trimmed(argument)), ReferenceForm::Number, node, out),
             name if SILENT.contains(&name) => {}
             name => {
                 self.unknown_command(name, node.span);
@@ -136,6 +138,13 @@ impl Importer<'_> {
                 }
             }
         }
+    }
+
+    /// A cross-reference to a label, noted with its place (`node`) so that a label
+    /// nothing has can be said where it is used (see `checks.rs`).
+    fn reference(&mut self, label: String, form: ReferenceForm, node: &Node, out: &mut Vec<Inline>) {
+        self.references.entry(label.clone()).or_insert(node.span);
+        out.push(Inline::new(InlineKind::Reference(Reference { label, form })));
     }
 
     /// A citation: `\citep[see][p.~3]{a,b}`. natbib reads a lone note as what comes

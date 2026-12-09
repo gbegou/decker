@@ -8,7 +8,7 @@
 
 use decker_doc::{BlockKind, Listing};
 use decker_tex::{find_all, Node};
-use decker_text::{Inline, InlineKind, Text};
+use decker_text::{InlineKind, Text};
 
 use super::{trimmed, Importer};
 
@@ -26,7 +26,7 @@ impl Importer<'_> {
             let items = list.body.iter().filter(|node| node.is_command("bibitem"));
             for (text, item) in texts.zip(items) {
                 let key = item.as_command().and_then(|command| command.mandatory(0)).map(trimmed).unwrap_or_default();
-                let text = self.text(text).to_plain();
+                let text = work_text(&self.text(text));
                 if !key.is_empty() && !self.works.iter().any(|(known, _)| *known == key) {
                     self.works.push((key, text));
                 }
@@ -43,10 +43,7 @@ impl Importer<'_> {
         }
         let mut text = String::new();
         for (key, work) in &self.works {
-            // Braces must pair in a `.bib` file, and `%` starts a comment for some
-            // readers: the text is a note to print, they are not needed.
-            let note: String = work.chars().filter(|character| !matches!(character, '{' | '}' | '%' | '\\')).collect();
-            text.push_str(&format!("@misc{{{key},\n  note = {{{}}},\n}}\n\n", note.trim()));
+            text.push_str(&format!("@misc{{{key},\n  note = {{{}}},\n}}\n\n", bib_note(work)));
         }
         self.document.meta.bibliography = vec![WORKS_FILE.to_string()];
         let listed = self.blocks.iter().any(|(_, kind)| matches!(kind, BlockKind::Listing(Listing::Bibliography)));
@@ -55,37 +52,39 @@ impl Importer<'_> {
         }
         Some((WORKS_FILE.to_string(), text))
     }
-
-    /// Makes the references to a label that names no block point at the label that
-    /// stands for it (see `Importer::aliases`).
-    pub(super) fn resolve_aliases(&mut self) {
-        if self.aliases.is_empty() {
-            return;
-        }
-        let aliases = &self.aliases;
-        for (_, kind) in &mut self.blocks {
-            for part in kind.parts() {
-                let Some(text) = kind.text_mut(&part) else { continue };
-                *text = renamed(text, &|label| aliases.get(label).cloned());
-            }
-        }
-    }
 }
 
-/// A text with its cross-references renamed: `rename` gives the new label of one, or
-/// `None` to keep it. The notes of the text are gone through too.
-fn renamed(text: &Text, rename: &dyn Fn(&str) -> Option<String>) -> Text {
-    let mut inlines: Vec<Inline> = text.inlines().to_vec();
-    for inline in &mut inlines {
-        match &mut inline.kind {
-            InlineKind::Reference(reference) => {
-                if let Some(label) = rename(&reference.label) {
-                    reference.label = label;
-                }
-            }
-            InlineKind::Note(note) => note.content = renamed(&note.content, rename),
+/// The text of a work in plain characters: a formula in it (`$L_q$`) is written as
+/// its Typst math, a note left out.
+fn work_text(text: &Text) -> String {
+    let mut plain = String::new();
+    for inline in text.inlines() {
+        match &inline.kind {
+            InlineKind::Run(run) => plain.push_str(&run.text),
+            InlineKind::Math(math) => plain.push_str(&math.source),
+            InlineKind::LineBreak => plain.push(' '),
             _ => {}
         }
     }
-    Text::from_inlines(inlines)
+    plain
+}
+
+/// The text of a work as the note of a `.bib` entry. Braces must pair in a `.bib`
+/// file, and a lone `$` opens a formula that never ends for the reader of Typst, which
+/// then refuses the whole file: the text is a note to print, they are left out. `&`,
+/// `#`, `_` and `%` mean something to that reader too, and are written after a
+/// backslash, which makes them the characters themselves.
+fn bib_note(work: &str) -> String {
+    let mut note = String::new();
+    for character in work.trim().chars() {
+        match character {
+            '{' | '}' | '\\' | '$' => {}
+            '&' | '#' | '_' | '%' => {
+                note.push('\\');
+                note.push(character);
+            }
+            _ => note.push(character),
+        }
+    }
+    note
 }

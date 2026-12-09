@@ -45,7 +45,12 @@ impl Importer<'_> {
     fn blocks(&mut self, nodes: &[Node], mut inside: Inside) {
         let mut paragraph: Vec<Node> = Vec::new();
         for node in nodes {
-            if self.is_block(node) {
+            if let Some(inner) = self.group_of_blocks(node) {
+                // `{\small \begin{table}…\end{table}}`: the group only limits a size or
+                // a font; what it holds is read as blocks.
+                self.paragraph(&mut paragraph, &mut inside);
+                self.blocks(inner, inside);
+            } else if self.is_block(node) {
                 self.paragraph(&mut paragraph, &mut inside);
                 self.block(node, &mut inside);
             } else if matches!(node.kind, NodeKind::ParagraphBreak) {
@@ -100,6 +105,16 @@ impl Importer<'_> {
                 self.aliases.insert(label, known);
             }
         }
+    }
+
+    /// What a group in braces holds, when it holds a block (an environment, a heading)
+    /// or a paragraph break: it is then not a part of a paragraph. `None` for another
+    /// node. The lifetime `'n` says that the nodes given back are those inside `node`,
+    /// borrowed from it, not from `self`.
+    fn group_of_blocks<'n>(&self, node: &'n Node) -> Option<&'n [Node]> {
+        let NodeKind::Group(inner) = &node.kind else { return None };
+        let blocks = inner.iter().any(|node| self.is_block(node) || matches!(node.kind, NodeKind::ParagraphBreak));
+        blocks.then_some(inner.as_slice())
     }
 
     /// Whether a node is a block by itself and not part of a paragraph.

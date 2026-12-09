@@ -6,6 +6,7 @@ use decker_tex::{Math, Node};
 
 use crate::math::from_latex::math_to_typst;
 
+use super::blocks::label_name;
 use super::Importer;
 
 /// A formula read from LaTeX.
@@ -38,6 +39,15 @@ impl Importer<'_> {
                 _ => self.remark(problem.code, span, problem.message),
             }
         }
-        Formula { typst: converted.typst, numbered: converted.numbered, label: converted.labels.into_iter().next() }
+        // A formula of several lines may label each; decker numbers the formula as a
+        // whole, so the first label names it and the others stand for it.
+        let mut labels = converted.labels.iter().map(|label| label_name(label)).filter(|label| !label.is_empty());
+        let label = labels.next();
+        if let Some(first) = &label {
+            for other in labels.filter(|other| other != first) {
+                self.aliases.insert(other, first.clone());
+            }
+        }
+        Formula { typst: converted.typst, numbered: converted.numbered, label }
     }
 }

@@ -17,6 +17,7 @@
 //! | `characters.rs` | the characters LaTeX writes as commands (`\'e`, `\ss`, `---`) |
 //! | `formula.rs` | formulas, given to `crate::math` |
 //! | `works.rs` | the works cited, when the source lists them itself (`thebibliography`) |
+//! | `checks.rs` | the labels and the works the text names, checked at the end |
 //!
 //! Reading never fails: LaTeX is a programming language and nobody reads all of it.
 //! What is not understood is left out or kept as text, and said: each such place is
@@ -24,6 +25,7 @@
 
 mod blocks;
 mod characters;
+mod checks;
 mod floats;
 mod formula;
 mod front;
@@ -71,8 +73,13 @@ struct Importer<'a> {
     /// The labels that name no block of their own (one written in a paragraph names
     /// the section it is in), with the label that stands for each.
     aliases: BTreeMap<String, String>,
-    /// The file a picture is in, from the name the source gives it.
-    picture: &'a dyn Fn(&str) -> Option<String>,
+    /// The labels referred to, each with the place of its first reference: those that
+    /// name nothing are said once the whole document is read.
+    references: BTreeMap<String, Span>,
+    /// The keys of the works cited, each with the place of its first citation.
+    citations: BTreeMap<String, Span>,
+    /// The files beside the source: its pictures, its bibliography.
+    beside: &'a Beside<'a>,
     /// The environments already reported as unknown.
     unknown_environments: BTreeSet<String>,
     /// The commands already reported as unknown: each is said once.
@@ -100,14 +107,24 @@ struct Importer<'a> {
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 pub fn read(source: &str, file: &str) -> Imported {
-    read_with(source, file, &|_| None, None)
+    read_with(source, file, &Beside { picture: &|_| None, file: &|_| None, bbl: None })
 }
 
-/// Reads LaTeX source as [`read`] does. `picture` gives the file a picture is in from
-/// the name the source gives it (which may lack its extension), or `None` to keep the
-/// name as it is. `bbl` is the text of the file BibTeX made beside the source, if
-/// there is one: the works are read from it when the `.bib` file is not there.
-fn read_with(source: &str, file: &str, picture: &dyn Fn(&str) -> Option<String>, bbl: Option<&str>) -> Imported {
+/// What the importer may read beside the source: [`read`] has nothing beside it,
+/// [`import`] reads the folder of the source.
+struct Beside<'a> {
+    /// The file a picture is in, from the name the source gives it (which may lack its
+    /// extension), or `None` to keep the name as it is.
+    picture: &'a dyn Fn(&str) -> Option<String>,
+    /// The text of a file of the folder, by its name; `None` when it is not there.
+    file: &'a dyn Fn(&str) -> Option<String>,
+    /// The text of the file BibTeX made beside the source, if there is one: the works
+    /// are read from it when the `.bib` file is not there.
+    bbl: Option<&'a str>,
+}
+
+/// Reads LaTeX source as [`read`] does, with the files beside it.
+fn read_with(source: &str, file: &str, beside: &Beside) -> Imported {
     let tree = reader().read_document(source);
     let mut importer = Importer {
         source,
@@ -119,7 +136,9 @@ fn read_with(source: &str, file: &str, picture: &dyn Fn(&str) -> Option<String>,
         pictures: Vec::new(),
         works: Vec::new(),
         aliases: BTreeMap::new(),
-        picture,
+        references: BTreeMap::new(),
+        citations: BTreeMap::new(),
+        beside,
         unknown_environments: BTreeSet::new(),
         unknown: BTreeSet::new(),
         diagnostics: Vec::new(),
@@ -129,11 +148,13 @@ fn read_with(source: &str, file: &str, picture: &dyn Fn(&str) -> Option<String>,
     }
     importer.front(&tree);
     importer.body(&tree.body);
-    if let Some(bbl) = bbl {
+    if let Some(bbl) = beside.bbl {
         importer.listed_works(&reader().read(bbl).nodes);
     }
     let made: Vec<(String, String)> = importer.bibliography_file().into_iter().collect();
     importer.resolve_aliases();
+    importer.unknown_references();
+    importer.unknown_citations(&made);
     for (attrs, kind) in std::mem::take(&mut importer.blocks) {
         let end = importer.document.blocks().len();
         importer.document.insert(end, attrs, kind);
@@ -174,7 +195,12 @@ pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
     let bbl = std::fs::read(from.with_extension("bbl")).ok().map(decode);
     let has_bib = |text: &str| !text.contains("\\bibliography{") || bib_files_exist(folder, text);
     let bbl = bbl.filter(|_| !has_bib(&inlined.text));
-    let mut imported = read_with(&inlined.text, &name, &|picture| picture_file(folder, picture), bbl.as_deref());
+    let beside = Beside {
+        picture: &|picture| picture_file(folder, picture),
+        file: &|name| std::fs::read(folder.join(name)).ok().map(decode),
+        bbl: bbl.as_deref(),
+    };
+    let mut imported = read_with(&inlined.text, &name, &beside);
     for (made, text) in &imported.made {
         crate::files::write(to, made, text.as_bytes())?;
     }

@@ -38,7 +38,7 @@ fn accents_and_special_characters() {
 #[test]
 fn citations_references_and_notes() {
     let written = clean(
-        "\\section{One}\\label{sec:one}\nSee \\citep[p.~3]{stokes1847}, as \\citet{airy1845,stokes1847} said\\footnote{A note.} in Section~\\ref{sec:one}.",
+        "\\section{One}\\label{sec:one}\nSee \\citep[p.~3]{stokes1847}, as \\citet{airy1845,stokes1847} said\\footnote{A note.} in Section~\\ref{sec:one}.\n\\bibliography{refs}",
     );
     assert!(written.contains("[@stokes1847, p.\u{a0}3]"), "{written}");
     assert!(written.contains("@airy1845"), "{written}");
@@ -141,4 +141,63 @@ fn a_label_in_a_paragraph_names_its_section() {
     assert!(written.contains("# One {#here}"), "{written}");
     assert!(written.contains("# Two {#sec-two}"), "{written}");
     assert!(written.contains("See -@here and -@sec-two."), "{written}");
+}
+
+/// Reads LaTeX with files beside it, given as texts by name: the document as its
+/// file, the diagnostics' codes and their messages.
+fn imported_beside(body: &str, files: &[(&str, &str)]) -> (String, Vec<&'static str>, Vec<String>) {
+    let source = format!("\\documentclass{{article}}\n\\begin{{document}}\n{body}\n\\end{{document}}\n");
+    let file = |name: &str| files.iter().find(|(known, _)| *known == name).map(|(_, text)| text.to_string());
+    let beside = super::Beside { picture: &|_| None, file: &file, bbl: None };
+    let imported = super::read_with(&source, "main.tex", &beside);
+    let written = decker_doc::format::write(&imported.document).expect("written");
+    let messages = imported.diagnostics.iter().map(|diagnostic| diagnostic.message.clone()).collect();
+    (written, imported.diagnostics.iter().map(|diagnostic| diagnostic.code).collect(), messages)
+}
+
+#[test]
+fn a_reference_to_a_label_nothing_has_is_said_and_printed_as_latex_does() {
+    let (written, codes) = imported("\\section{One}\\label{one}\nSee \\ref{one}, \\ref{lost} and \\eqref{lost}.");
+    assert_eq!(codes, ["latex.unknown-label"]);
+    assert!(written.contains("See -@one, ?? and ??."), "{written}");
+}
+
+#[test]
+fn each_label_of_a_formula_of_several_lines_reaches_it() {
+    let written = clean(
+        "\\begin{align}\na &= b \\label{eq:a} \\\\\nc &= d \\label{eq:c}\n\\end{align}\nSee \\eqref{eq:a} and \\eqref{eq:c}.",
+    );
+    assert!(written.contains("{#eq:a}"), "{written}");
+    assert!(written.contains("See -@eq:a and -@eq:a."), "{written}");
+}
+
+#[test]
+fn a_list_of_works_inside_a_group_is_read() {
+    let source =
+        "\\documentclass{article}\n\\begin{document}\nSee \\cite{stokes}.\n{\\small\n\\begin{thebibliography}{9}\n\
+                  \\bibitem{stokes} G. Stokes, $x$ \\& 50\\%, 1847.\n\\end{thebibliography}\n}\n\\end{document}\n";
+    let imported = read(source, "main.tex");
+    assert!(imported.diagnostics.is_empty(), "{:?}", imported.diagnostics);
+    let (_, text) = &imported.made[0];
+    // The formula is its Typst; `&` and `%` are the characters themselves.
+    assert!(text.contains("note = {G. Stokes, x \\& 50\\%, 1847.}"), "{text}");
+}
+
+#[test]
+fn a_work_that_no_bibliography_holds_is_said_once() {
+    let bib = "@article{known, title = {Known}}";
+    let body = "See \\cite{known,lost} and \\citep{lost}.\n\\bibliography{refs}";
+    let (_, codes, messages) = imported_beside(body, &[("refs.bib", bib)]);
+    assert_eq!(codes, ["latex.unknown-work"]);
+    assert!(messages[0].contains("\"lost\""), "{messages:?}");
+    let (_, codes, _) = imported_beside("See \\cite{known}.", &[]);
+    assert_eq!(codes, ["latex.no-bibliography"]);
+}
+
+#[test]
+fn a_postscript_picture_is_shown_as_the_pdf_it_is_to_be_converted_to() {
+    let (written, codes) =
+        imported("\\begin{figure}\n\\includegraphics[scale=0.5]{plot.eps}\n\\caption{A plot.}\n\\end{figure}");
+    assert_eq!(codes, ["latex.postscript-picture"]);
+    assert!(written.contains("![A plot.](plot.pdf)"), "{written}");
 }
