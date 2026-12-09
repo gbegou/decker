@@ -20,7 +20,7 @@ mod keys;
 use decker_doc::word_around;
 use decker_slides::edit::{stretches, Command, EditError, Position, Selection};
 use decker_slides::{Container, ElementId, ElementKind, Part, Point, SlideId};
-use decker_text::{CharStyle, Inline, Text};
+use decker_text::{CharStyle, Inline, StyleChange, Text};
 use decker_typeset::slides::{frames, Frame};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -112,7 +112,7 @@ impl OpenPresentation {
     /// when the selection is not in a text of an element of `slide`.
     pub(super) fn text_shown(&mut self, slide: SlideId) -> Option<TextShown> {
         let Selection::Text { from, to } = self.selection.clone() else { return None };
-        let style = self.style_at(&from, &to);
+        let style = self.typing_style(&from, &to);
         let ranges = match self.selection.text_range() {
             Ok((first, last)) if first != last => stretches(&self.presentation, &first, &last),
             _ => Vec::new(),
@@ -123,6 +123,28 @@ impl OpenPresentation {
             ranges.iter().flat_map(|(part, start, end)| letters.stretch(part, *start, *end)).collect()
         });
         Some(TextShown { element: from.element, caret, boxes, style })
+    }
+
+    /// The style letters typed at the selection take: the one set at this very caret
+    /// (see [`OpenPresentation::restyle_caret`]), else that of the selection.
+    fn typing_style(&self, from: &Position, to: &Position) -> CharStyle {
+        match &self.caret_style {
+            Some((caret, style)) if caret == &self.selection => style.clone(),
+            _ => self.style_at(from, to),
+        }
+    }
+
+    /// Sets a style at a bare caret: nothing changes in the text, but the next letters
+    /// typed there take it (Bold, then typing, types bold). A second change adds to the
+    /// first (bold, then italic). Gives whether the selection was a bare caret.
+    pub(super) fn restyle_caret(&mut self, change: &StyleChange) -> bool {
+        let Selection::Text { from, to } = self.selection.clone() else { return false };
+        if from != to {
+            return false;
+        }
+        let style = self.typing_style(&from, &to).with(change);
+        self.caret_style = Some((self.selection.clone(), style));
+        true
     }
 
     /// The character style of a selection: that of its first letter, or the one typing
@@ -152,7 +174,7 @@ impl OpenPresentation {
         if typed.is_empty() {
             return Ok(false);
         }
-        let style = self.style_at(from, to);
+        let style = self.typing_style(from, to);
         let text = Text::from_inlines(vec![Inline::run(typed, style)]);
         self.run(Command::Insert(text))?;
         Ok(true)

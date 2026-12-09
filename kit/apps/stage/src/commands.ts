@@ -74,12 +74,14 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
   });
   /** Whether a text is being typed on the canvas. */
   const inText = (): boolean => presentation.selection?.type === "Text";
-  /** Whether letters are selected in a text, or elements whose whole text a style changes. */
+  /**
+   * Whether a style can be set: on letters selected, at a bare caret (for the letters
+   * typed next), or on elements whose whole text it changes.
+   */
   const styleable = (): boolean => {
     const selection = presentation.selection;
     if (selection?.type === "Elements") return selection.value.elements.length > 0;
-    if (selection?.type !== "Text") return false;
-    return JSON.stringify(selection.value.from) !== JSON.stringify(selection.value.to);
+    return selection?.type === "Text";
   };
   /** A command that switches a yes-or-no style, such as bold: as Write's, on the text of a slide. */
   const toggle = (

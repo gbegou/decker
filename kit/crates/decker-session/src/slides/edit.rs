@@ -41,6 +41,13 @@ impl OpenPresentation {
     ///
     /// [`EditError`] when the command does not apply; nothing changes then.
     pub fn run(&mut self, command: Command) -> Result<(), EditError> {
+        // A change of style at a bare caret changes no text: it is kept for the letters
+        // typed next at that caret.
+        if let Command::Restyle(change) = &command {
+            if self.restyle_caret(change) {
+                return Ok(());
+            }
+        }
         let before = self.selection.clone();
         let typing = command.is_typing(&before);
         let continues = typing

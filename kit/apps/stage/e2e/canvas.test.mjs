@@ -158,3 +158,28 @@ test("Enter on a group types in its first element with a text, and on a picture 
   assert.match(toml, /text = "Crests"/);
   await page.close();
 });
+
+test("bold set at a bare caret makes the letters typed next bold, and set off again plain", async () => {
+  const { page, file } = await rig.open();
+  // The second slide's title, "The moon *pulls*", typed in by a double click.
+  const id = (await slides(page))[1];
+  await page.locator(`[data-slide-item="${id}"]`).click();
+  await page.waitForSelector(`.sheet[data-slide="${id}"] img`);
+  await until(async () => (await elements(page)).length > 0, "the elements of the slide");
+  const title = await page.locator(`rect.frame[data-element="${(await elements(page))[0]}"]`).boundingBox();
+  await page.mouse.dblclick(title.x + title.width / 2, title.y + title.height / 2);
+  await page.locator("line[data-caret]").waitFor({ state: "attached" });
+  await page.keyboard.press("Home");
+  const bold = (on) => page.locator(`[data-command="bold"][aria-pressed="${on}"]`).count();
+  await until(async () => (await bold(false)) === 1, "bold off at the start");
+  await page.keyboard.press("Control+b");
+  await until(async () => (await bold(true)) === 1, "bold on at the caret");
+  await page.keyboard.type("Look");
+  await page.keyboard.press("Control+b");
+  await until(async () => (await bold(false)) === 1, "bold off again");
+  await page.keyboard.type(": ");
+  await page.keyboard.press("Escape");
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /text = "\*\*Look\*\*: The moon \*pulls\*"\n/);
+  await page.close();
+});

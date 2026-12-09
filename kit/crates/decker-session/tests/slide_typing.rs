@@ -224,3 +224,29 @@ fn letters_typed_and_deleted_in_a_row_are_one_step_of_undo() {
     assert!(open.redo().unwrap());
     assert_eq!(paragraphs(&open), ["Tides rise"]);
 }
+
+#[test]
+fn a_style_set_at_a_bare_caret_is_taken_by_the_letters_typed_next() {
+    let place = folder();
+    let mut open = open(place.path());
+    let (_, id) = title(&open);
+    open.select(&Selection::caret(Position::paragraph(id, 0, 5)));
+    let revision = open.revision();
+    open.run(Command::Restyle(StyleChange::Bold(true))).unwrap();
+    open.run(Command::Restyle(StyleChange::Italic(true))).unwrap();
+    // Nothing changed in the text, but the style is shown at the caret.
+    assert_eq!(open.revision(), revision);
+    let style = open.shown().text.expect("text").style;
+    assert!(style.bold && style.italic);
+    open.input(SlideInput::Type(" rise".into())).unwrap();
+    let text = open.presentation().element(id).unwrap().kind.text(&Part::Paragraph(0)).unwrap().clone();
+    assert!(!text.style_at(5).bold, "the letters before keep their style");
+    assert!(text.style_at(10).bold && text.style_at(10).italic);
+    // Once the caret moved elsewhere, the style set there is forgotten.
+    open.select(&Selection::caret(Position::paragraph(id, 0, 2)));
+    open.run(Command::Restyle(StyleChange::Bold(true))).unwrap();
+    key(&mut open, Key::Right);
+    open.input(SlideInput::Type("x".into())).unwrap();
+    let text = open.presentation().element(id).unwrap().kind.text(&Part::Paragraph(0)).unwrap().clone();
+    assert!(!text.style_at(4).bold);
+}

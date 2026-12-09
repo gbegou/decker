@@ -488,7 +488,8 @@ Done:
   dropped on the canvas or pasted from the clipboard is copied into the folder
   (`AddPictureData`, in the app and in a browser) and placed where it was dropped;
   Enter enters a group as a double click does; the caption of a picture is typed on
-  the canvas. Browser tests in `apps/stage/e2e/canvas.test.mjs`.
+  the canvas. A style set at a bare caret (bold, then type) is taken by the letters
+  typed next. Browser tests in `apps/stage/e2e/canvas.test.mjs`.
 
 Left, in this order:
 
@@ -506,8 +507,9 @@ Left, in this order:
   twice (the missing picture and the figure set aside).
 - Typing on the slide, what is still limited: the letters are where the last
   typesetting put them, so just after a key the caret is drawn on the old page until
-  the new one arrives (a fraction of a second); a style cannot be set at a bare caret
-  for the next letters, only on selected text; a selection stays in one text, so it
+  the new one arrives (a fraction of a second; left so on purpose: a guess of where
+  the letter goes before Typst sets it would be wrong at line ends, in formulas, with
+  kerning); a selection stays in one text, so it
   cannot cross the cells of a table; an empty caption of a picture has no caret drawn
   until a letter is typed (it is not on the page); the elements of a layout or a theme
   cannot be typed on the canvas.

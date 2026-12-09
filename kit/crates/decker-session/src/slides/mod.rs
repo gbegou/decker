@@ -41,6 +41,7 @@ use std::time::{Instant, SystemTime};
 
 use decker_slides::edit::Selection;
 use decker_slides::{format, Container, Presentation};
+use decker_text::CharStyle;
 use decker_typeset::Files;
 
 use crate::companions::Companions;
@@ -98,6 +99,9 @@ pub struct OpenPresentation {
     /// Where the up and down arrows aim, across the page, while they are pressed one
     /// after the other (see `typing/keys.rs`).
     column: Option<f64>,
+    /// The style set at a bare caret (bold, then type), with the caret it was set at:
+    /// the next letters typed there take it. Forgotten once the selection moves.
+    caret_style: Option<(Selection, CharStyle)>,
 }
 
 impl OpenPresentation {
@@ -129,6 +133,7 @@ impl OpenPresentation {
             typing: None,
             seen: Vec::new(),
             column: None,
+            caret_style: None,
         };
         open.seen = open.stamps();
         Ok((open, recovery))

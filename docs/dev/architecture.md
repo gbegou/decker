@@ -129,6 +129,15 @@ draws them in a group turned with the box (`rotate(angle cx cy)` about the centr
 its frame), the caret blinking while the keyboard is there. Escape, or a press
 outside the box, leaves the text and selects the box. Bold, italic, underline and
 strike are Stage's commands with Write's names and shortcuts; they send `Restyle`.
+At a bare caret a `Restyle` changes no text: the session keeps the style with the
+caret it was set at (`restyle_caret` in `slides/typing.rs`), shows it as the caret's
+style (so the button is "on"), and the letters typed next at that caret take it; once
+the caret moves, it is forgotten.
+
+Just after a key, the caret is drawn where the letters were on the page last typeset,
+until the new page arrives (a fraction of a second). Guessing where a letter goes
+before Typst has set it would be wrong at the end of a line, in a formula, with
+kerning; so the window does not guess.
 
 ### decker Talk: presenting with two windows
 
