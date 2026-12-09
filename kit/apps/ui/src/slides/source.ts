@@ -43,4 +43,9 @@ export interface SlideSource {
   readonly text: TextShown | null;
   /** Sends a key or a click in the text of an element: the session moves the caret, types. */
   input(input: SlideInput): void;
+  /**
+   * Makes a picture given as bytes (base64) part of the presentation, and gives the
+   * path an element names it by. A source without it takes no dropped pictures.
+   */
+  addPictureData?(name: string, data: string): Promise<string>;
 }

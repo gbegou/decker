@@ -64,6 +64,36 @@ export function boundsOf(rects: readonly Rect[]): Rect {
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
+/** The straight rectangle around a turned one: the box its four corners make on the page. */
+export function outerBox(frame: Turned): Rect {
+  const center = centerOf(frame.rect);
+  const { x, y, width, height } = frame.rect;
+  const corners = [
+    { x, y },
+    { x: x + width, y },
+    { x, y: y + height },
+    { x: x + width, y: y + height },
+  ].map((corner) => turned(corner, center, frame.rotation));
+  return boundsOf(corners.map((corner) => ({ ...corner, width: 0, height: 0 })));
+}
+
+/** The rectangle two points make, as the corners of a rubber band. */
+export function rectBetween(one: Point, other: Point): Rect {
+  return { x: Math.min(one.x, other.x), y: Math.min(one.y, other.y), width: Math.abs(other.x - one.x), height: Math.abs(other.y - one.y) };
+}
+
+/**
+ * The elements of the slide (not those inside groups) a rubber band touches: those
+ * whose box on the page meets the band, back to front.
+ */
+export function touchedBy(frames: readonly ElementFrame[], band: Rect): ElementFrame[] {
+  return frames.filter((frame) => {
+    if (frame.group !== null) return false;
+    const box = outerBox(frame);
+    return box.x <= band.x + band.width && band.x <= box.x + box.width && box.y <= band.y + band.height && band.y <= box.y + box.height;
+  });
+}
+
 /** A handle of the frame of what is selected: a corner or the middle of a side, by compass. */
 export type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 

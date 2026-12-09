@@ -19,7 +19,7 @@ mod keys;
 
 use decker_doc::word_around;
 use decker_slides::edit::{stretches, Command, EditError, Position, Selection};
-use decker_slides::{Container, ElementId, Part, Point, SlideId};
+use decker_slides::{Container, ElementId, ElementKind, Part, Point, SlideId};
 use decker_text::{CharStyle, Inline, Text};
 use decker_typeset::slides::{frames, Frame};
 use serde::{Deserialize, Serialize};
@@ -174,15 +174,21 @@ impl OpenPresentation {
 
     /// The place in the text of an element nearest to a point of the page; `None` when
     /// the element has no text there. An element with no paragraph yet (an empty text
-    /// box) has its caret at the start of its first.
+    /// box) has its caret at the start of its first; a picture, at the end of its
+    /// caption (an empty caption is not on the page: it has no letters to hit).
     fn place_in(&mut self, element: ElementId, point: Point) -> Option<Position> {
         let frame = self.frame_of(element)?;
         let slide = self.shown_slide()?;
         let own = frame.unturn(point);
         let found = self.view.letters(slide).and_then(|found| found.element(element)).and_then(|at| at.hit(own));
-        let typable =
-            self.presentation.element(element).is_some_and(|found| found.kind.text(&Part::Paragraph(0)).is_some());
-        found.or_else(|| typable.then(|| Position::paragraph(element, 0, 0)))
+        let kind = &self.presentation.element(element)?.kind;
+        let fallback = match kind {
+            ElementKind::Picture(picture) => {
+                Some(Position { element, part: Part::Caption, offset: picture.picture.caption.len() })
+            }
+            _ => kind.text(&Part::Paragraph(0)).is_some().then(|| Position::paragraph(element, 0, 0)),
+        };
+        found.or(fallback)
     }
 
     /// The element a click at a point types in: the one whose text is selected, when the

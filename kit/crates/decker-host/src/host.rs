@@ -266,6 +266,9 @@ impl Host {
                     Err(error) => Reply::Failed(error.to_string()),
                 }),
             ),
+            Call::AddPictureData { session, name, data } => {
+                (session, Box::new(move |open| picture_from(open.folder(), &name, &data)))
+            }
             Call::ExportPdf { session, path } => (session, Box::new(move |open| export_pdf(open, &path))),
             Call::Versions { session } => (session, Box::new(versions::listed)),
             Call::Export { session, format, path } => {
@@ -282,6 +285,21 @@ impl Host {
 /// The answer to a call that names a session that is not open.
 pub(crate) fn unknown(session: SessionId) -> Reply {
     Reply::Failed(format!("No document is open under the number {}.", session.0))
+}
+
+/// Writes a picture sent as bytes in base64 into a folder (see
+/// [`Call::AddPictureData`]), and answers with its path as the folder's file names it.
+pub(crate) fn picture_from(folder: &Folder, name: &str, data: &str) -> Reply {
+    // `Engine` is a trait of the `base64` crate; `decode` comes from it.
+    use base64::Engine as _;
+    let bytes = match base64::engine::general_purpose::STANDARD.decode(data) {
+        Ok(bytes) => bytes,
+        Err(error) => return Reply::Failed(format!("The picture did not arrive whole: {error}")),
+    };
+    match folder.take_in_bytes(name, &bytes) {
+        Ok(inside) => Reply::Path(inside),
+        Err(error) => Reply::Failed(error.to_string()),
+    }
 }
 
 /// The headings of a document.

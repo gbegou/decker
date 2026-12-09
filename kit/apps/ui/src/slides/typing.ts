@@ -28,10 +28,25 @@ export function leavesText(pressed: Pressed): boolean {
   return pressed.key === "Escape";
 }
 
-/** Whether an element has a text that can be typed in on the canvas. */
+/** Whether an element has a text that can be typed in on the canvas (a picture: its caption). */
 export function typable(element: Element | null | undefined): boolean {
   const kind = element?.kind.type;
-  return kind === "Text" || kind === "Shape" || kind === "Table";
+  return kind === "Text" || kind === "Shape" || kind === "Table" || kind === "Picture";
+}
+
+/**
+ * The element whose text Enter types in: the element itself, or, for a group, the
+ * first element inside it (inside its groups too) that has a text: a shape drawn
+ * without words has none. `null` when none has.
+ */
+export function enteredBy(element: Element | null | undefined): Element | null {
+  if (!element) return null;
+  if (element.kind.type !== "Group") return typable(element) ? element : null;
+  for (const inside of element.kind.value.elements) {
+    const found = enteredBy(inside);
+    if (found && !(found.kind.type === "Shape" && found.kind.value.body.paragraphs.length === 0)) return found;
+  }
+  return null;
 }
 
 /** How many places a text has: one a character (not a unit of JavaScript), one an atom. */
@@ -57,6 +72,9 @@ export function startOfTyping(element: Element): SlidePosition | null {
     const first = element.kind.value.table.rows[0]?.[0];
     if (first === undefined) return null;
     return { element: id, part: { type: "Cell", value: { row: 0, column: 0 } }, offset: placesOf(first) };
+  }
+  if (element.kind.type === "Picture") {
+    return { element: id, part: { type: "Caption" }, offset: placesOf(element.kind.value.picture.caption) };
   }
   return null;
 }

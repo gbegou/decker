@@ -189,6 +189,17 @@ pub enum Call {
         /// The session of the document.
         session: SessionId,
     },
+    /// Make a picture part of the document or presentation from its bytes: one dropped
+    /// in a browser or pasted from the clipboard, which has no file of its own. It is
+    /// written into the folder's `figures/`. Answered by [`Reply::Path`].
+    AddPictureData {
+        /// The session.
+        session: SessionId,
+        /// The name of the picture, such as `tank.png`: its ending says its kind.
+        name: String,
+        /// Its bytes, in base64 (JSON has no bytes).
+        data: String,
+    },
     /// The versions of the document. Answered by [`Reply::Versions`].
     Versions {
         /// The session.

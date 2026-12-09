@@ -56,6 +56,12 @@ export interface Backend {
   pasted(): Promise<string>;
 
   /**
+   * The picture the clipboard of the system holds, `null` when it holds none. A
+   * backend without it pastes no pictures.
+   */
+  pastedPicture?(): Promise<Blob | null>;
+
+  /**
    * Asks the person where to make a new document: the folder it will be. `null` when
    * they change their mind.
    */

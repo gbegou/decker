@@ -11,6 +11,8 @@ rust-version.workspace = true
 # Turns the messages into JSON and back.
 serde = { version = "1", features = ["derive"] }
 ts-rs.workspace = true
+# Reads the bytes of a picture a window sends as text (`Call::AddPictureData`).
+base64 = "0.22"
 decker-text.workspace = true
 decker-doc.workspace = true
 decker-layout.workspace = true

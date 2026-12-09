@@ -11,6 +11,9 @@ import {
   resizedTurned,
   scaledInto,
   turned,
+  outerBox,
+  rectBetween,
+  touchedBy,
 } from "./geometry";
 
 const frame = (element: number, x: number, y: number, width: number, height: number, rotation = 0, group: number | null = null): ElementFrame => ({
@@ -106,4 +109,19 @@ test("the angle of the knob is 0 straight up, clockwise, and snaps to quarters o
   expect(angleAt(center, { x: 10, y: 0 }, false)).toBe(90);
   expect(angleAt(center, { x: -10, y: 0.3 }, false)).toBe(270);
   expect(angleAt(center, { x: 10, y: -9 }, true)).toBe(45);
+});
+
+test("a rubber band is the rectangle between where it started and where it is, either way", () => {
+  expect(rectBetween({ x: 50, y: 10 }, { x: 20, y: 40 })).toEqual({ x: 20, y: 10, width: 30, height: 30 });
+});
+
+test("the box around a quarter-turned rectangle is its turned shape", () => {
+  expect(round(outerBox({ rect: { x: 0, y: 0, width: 40, height: 20 }, rotation: 90 }))).toEqual({ x: 10, y: -10, width: 20, height: 40 });
+});
+
+test("a rubber band selects the elements of the slide it touches, not those inside groups", () => {
+  const frames = [frame(1, 0, 0, 10, 10), frame(2, 100, 100, 10, 10), frame(3, 5, 5, 10, 10, 0, 9), frame(4, 50, 0, 10, 10)];
+  const touched = touchedBy(frames, { x: 8, y: 8, width: 45, height: 2 });
+  expect(touched.map((one) => one.element)).toEqual([1, 4]);
+  expect(touchedBy(frames, { x: 200, y: 200, width: 5, height: 5 })).toEqual([]);
 });

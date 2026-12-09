@@ -34,11 +34,15 @@ use decker_host::{Call, Host, Push, Reply, SessionId};
 use serde::{Deserialize, Serialize};
 use tungstenite::handshake::server::{ErrorResponse, Request, Response};
 use tungstenite::http::StatusCode;
+use tungstenite::protocol::WebSocketConfig;
 use tungstenite::{Message, WebSocket};
 
 /// How long a connection waits for a call before it looks whether its sessions have
 /// something to push. Short, so that a page reaches the browser soon after it is ready.
 const WAIT: Duration = Duration::from_millis(5);
+
+/// The largest message a page may send, in bytes: a picture of about 48 MB in base64.
+const LARGEST_MESSAGE: usize = 64 << 20;
 
 /// The arguments of `decker serve`.
 #[derive(clap::Args)]
@@ -155,7 +159,12 @@ fn serve(listener: &TcpListener) {
 
 /// Serves one browser tab until it leaves.
 fn connection(stream: TcpStream, host: &Host, pushes: &Receiver<Arc<Push>>, heard: &mut Heard) -> Result<(), String> {
-    let mut socket = tungstenite::accept_hdr(stream, from_this_computer).map_err(|error| error.to_string())?;
+    // A picture dropped in the page travels as one message: the library's limit of
+    // 16 MB a frame is raised to that of a message.
+    let config =
+        WebSocketConfig::default().max_frame_size(Some(LARGEST_MESSAGE)).max_message_size(Some(LARGEST_MESSAGE));
+    let mut socket = tungstenite::accept_hdr_with_config(stream, from_this_computer, Some(config))
+        .map_err(|error| error.to_string())?;
     // The socket is read with a time limit: one thread both answers calls and passes
     // pushes on, so it must not wait for ever on a browser that says nothing.
     socket.get_ref().set_read_timeout(Some(WAIT)).map_err(|error| error.to_string())?;

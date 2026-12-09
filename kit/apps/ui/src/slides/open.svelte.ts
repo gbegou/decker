@@ -41,6 +41,7 @@ import type { SlideShown } from "../wire/SlideShown";
 import type { TextShown } from "../wire/TextShown";
 import { findElement } from "./model";
 import { mergeSlidePages } from "./pages";
+import { placePicture } from "./pictures";
 import { onSlide } from "./selection";
 import type { SlideSource } from "./source";
 
@@ -318,7 +319,12 @@ export class OpenPresentation implements SlideSource {
    */
   async paste(): Promise<void> {
     const text = await this.backend.pasted();
-    if (copied && text === copied.plain) {
+    // A clipboard with no text may hold a picture: it goes in the middle of the slide.
+    const picture = text === "" ? await this.backend.pastedPicture?.() : null;
+    if (picture) {
+      // A refusal is kept in `refused` by `addPictureData`.
+      await placePicture(this, picture, "", null).catch(() => {});
+    } else if (copied && text === copied.plain) {
       this.run({ type: "Paste", value: copied.clipboard });
     } else if (text !== "" && this.selection?.type === "Text") {
       this.run({ type: "Insert", value: textOf(text.replace(/\s*\n\s*/g, " ")) });
@@ -338,6 +344,15 @@ export class OpenPresentation implements SlideSource {
     const reply = await this.backend.call({ type: "AddPicture", value: { session: this.session, path } });
     if (reply.type === "Path") return reply.value;
     throw new CallFailed(reply.type === "Failed" ? reply.value : "no path");
+  }
+
+  /** Makes a picture given as bytes (base64) part of the presentation: see `AddPictureData`. */
+  async addPictureData(name: string, data: string): Promise<string> {
+    const reply = await this.backend.call({ type: "AddPictureData", value: { session: this.session, name, data } });
+    if (reply.type === "Path") return reply.value;
+    // The window shows why, wherever the picture came from (a drop, a paste).
+    this.refused = reply.type === "Failed" ? reply.value : "no path";
+    throw new CallFailed(this.refused);
   }
 
   /** Writes a PDF: one page a slide, or one a click. Resolves when it is written. */

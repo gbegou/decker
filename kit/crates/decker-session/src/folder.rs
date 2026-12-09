@@ -28,6 +28,9 @@ use decker_text::Text;
 /// copied.
 pub const PICTURES_FOLDER: &str = "figures";
 
+/// The endings of the names of pictures the typesetter reads, small letters.
+const PICTURE_EXTENSIONS: [&str; 7] = ["png", "jpg", "jpeg", "gif", "webp", "svg", "pdf"];
+
 /// The name of the file of a document in its folder.
 pub const DOCUMENT_FILE: &str = "document.md";
 
@@ -85,6 +88,9 @@ pub enum FolderError {
         /// What is wrong with it.
         source: decker_slides::format::FormatError,
     },
+    /// A file given as a picture does not have the name of one (`.png`, `.jpg`…).
+    #[error("{0}: this is not a picture decker can show (png, jpg, gif, webp, svg or pdf)")]
+    NotPicture(String),
 }
 
 /// Where a document lives on the disk.
@@ -307,11 +313,40 @@ impl Folder {
         if let Ok(inside) = full.strip_prefix(&folder) {
             return Ok(written(inside));
         }
-        let pictures = folder.join(PICTURES_FOLDER);
-        std::fs::create_dir_all(&pictures).map_err(|source| self.io(&pictures, source))?;
         let bytes = std::fs::read(&full).map_err(|source| self.io(picture, source))?;
         let stem = full.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
         let extension = full.extension().map(|end| format!(".{}", end.to_string_lossy())).unwrap_or_default();
+        self.store(&folder, &stem, &extension, &bytes)
+    }
+
+    /// Makes a picture part of the document from its bytes: a picture dropped from a
+    /// browser or pasted from the clipboard has no file of its own. It is written into
+    /// `figures/` under its name (only the last part of it: a name cannot lead out of
+    /// the folder), as [`Folder::take_in`] writes a copy. Gives its path as the
+    /// document writes it.
+    ///
+    /// # Errors
+    ///
+    /// [`FolderError::NotPicture`] when the name does not end as a picture does;
+    /// [`FolderError::Io`] when the copy cannot be written.
+    pub fn take_in_bytes(&self, name: &str, bytes: &[u8]) -> Result<String, FolderError> {
+        // Only the last part of the name, whatever separator the system that sent it uses.
+        let last = name.rsplit(['/', '\\']).next().unwrap_or_default();
+        let (stem, extension) = last.rsplit_once('.').unwrap_or((last, ""));
+        let extension = extension.to_lowercase();
+        if !PICTURE_EXTENSIONS.contains(&extension.as_str()) {
+            return Err(FolderError::NotPicture(last.to_string()));
+        }
+        let stem = if stem.is_empty() || stem.starts_with('.') { "picture" } else { stem };
+        let folder = self.folder.canonicalize().map_err(|source| self.io(&self.folder, source))?;
+        self.store(&folder, stem, &format!(".{extension}"), bytes)
+    }
+
+    /// Writes a picture into `figures/` under the first name that is free (`tank.png`,
+    /// `tank-2.png`…), or gives the one that holds these very bytes already.
+    fn store(&self, folder: &Path, stem: &str, extension: &str, bytes: &[u8]) -> Result<String, FolderError> {
+        let pictures = folder.join(PICTURES_FOLDER);
+        std::fs::create_dir_all(&pictures).map_err(|source| self.io(&pictures, source))?;
         // The first name that is free, or that holds this very picture already.
         let mut number = 1;
         let target = loop {
@@ -319,12 +354,12 @@ impl Folder {
             let target = pictures.join(name);
             match std::fs::read(&target) {
                 Ok(there) if there != bytes => number += 1,
-                Ok(_) => return Ok(written(target.strip_prefix(&folder).unwrap_or(&target))),
+                Ok(_) => return Ok(written(target.strip_prefix(folder).unwrap_or(&target))),
                 Err(_) => break target,
             }
         };
         std::fs::write(&target, bytes).map_err(|source| self.io(&target, source))?;
-        Ok(written(target.strip_prefix(&folder).unwrap_or(&target)))
+        Ok(written(target.strip_prefix(folder).unwrap_or(&target)))
     }
 
     /// A file beside the text, for a purpose: `document.md` gives `.document.md.recovery`.
@@ -432,5 +467,17 @@ mod tests {
         std::fs::write(home.path().join("plots/a.svg"), "<svg/>").unwrap();
         assert_eq!(folder.take_in(&home.path().join("plots/a.svg")).unwrap(), "plots/a.svg");
         assert!(folder.take_in(&elsewhere.path().join("missing.png")).is_err());
+    }
+
+    #[test]
+    fn a_picture_given_as_bytes_is_written_in_the_folder_under_its_last_name() {
+        let home = tempfile::tempdir().unwrap();
+        let folder = Folder::at(home.path());
+        assert_eq!(folder.take_in_bytes("../../etc/tank.PNG", b"one").unwrap(), "figures/tank.png");
+        assert_eq!(folder.take_in_bytes("C:\\x\\tank.png", b"one").unwrap(), "figures/tank.png");
+        assert_eq!(folder.take_in_bytes("tank.png", b"two").unwrap(), "figures/tank-2.png");
+        assert_eq!(folder.take_in_bytes(".png", b"three").unwrap(), "figures/picture.png");
+        assert!(matches!(folder.take_in_bytes("notes.txt", b"x"), Err(FolderError::NotPicture(_))));
+        assert_eq!(std::fs::read(home.path().join("figures/tank-2.png")).unwrap(), b"two");
     }
 }

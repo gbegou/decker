@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { SlideSelection } from "../wire/SlideSelection";
-import { afterClick, afterSorterClick, chosenElements, editedElement, nextElement } from "./selection";
+import { afterBand, afterClick, afterSorterClick, chosenElements, editedElement, nextElement } from "./selection";
 
 const on = (elements: number[]): SlideSelection => ({
   type: "Elements",
@@ -13,6 +13,12 @@ test("a click chooses the element alone; shift adds it or takes it out", () => {
   expect(afterClick(on([1, 2]), 7, 1, true)).toEqual(on([2]));
   expect(afterClick(on([1, 2]), 7, null, false)).toEqual(on([]));
   expect(afterClick(on([1, 2]), 7, null, true)).toEqual(on([1, 2]));
+});
+
+test("a rubber band chooses what it touched; with shift it adds that to what was chosen", () => {
+  expect(afterBand(on([1]), 7, [2, 3], false)).toEqual(on([2, 3]));
+  expect(afterBand(on([1, 2]), 7, [2, 3], true)).toEqual(on([1, 2, 3]));
+  expect(afterBand(null, 7, [], true)).toEqual(on([]));
 });
 
 test("a click in the sorter chooses the slide; with shift it adds it, and the last one stays", () => {

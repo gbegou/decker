@@ -208,3 +208,16 @@ fn a_presentation_is_exported_as_powerpoint_and_imported_back_as_a_new_one() {
     let opened = call(&host, json!({"type": "Open", "value": {"path": back, "author": "Ana"}}));
     assert_eq!(opened["value"]["kind"], "Presentation");
 }
+
+#[test]
+fn a_picture_sent_as_bytes_is_written_into_the_folder_of_the_presentation() {
+    let (host, received, place, session) = opened();
+    next(&received, "SlideDelta");
+    // "PNG!" in base64.
+    let sent =
+        json!({"type": "AddPictureData", "value": {"session": session, "name": "../wave.png", "data": "UE5HIQ=="}});
+    assert_eq!(call(&host, sent), json!({"type": "Path", "value": "figures/wave.png"}));
+    assert_eq!(std::fs::read(place.path().join("talk/figures/wave.png")).expect("the copy"), b"PNG!");
+    let broken = json!({"type": "AddPictureData", "value": {"session": session, "name": "a.png", "data": "%%"}});
+    assert_eq!(call(&host, broken)["type"], "Failed");
+}

@@ -48,6 +48,17 @@ export function afterClick(
 }
 
 /**
+ * What is selected after a rubber band on the canvas of a slide: the elements it
+ * touched, or, with Shift (`add`), those added to the ones chosen before.
+ */
+export function afterBand(selection: SlideSelection | null | undefined, slide: SlideId, touched: readonly ElementId[], add: boolean): SlideSelection {
+  const container: Container = { type: "Slide", value: slide };
+  const before = add && selection?.type === "Elements" ? selection.value.elements : [];
+  const elements = [...before, ...touched.filter((id) => !before.includes(id))];
+  return { type: "Elements", value: { container, elements } };
+}
+
+/**
  * What is selected after a click on a slide in the sorter: that slide alone, or, with
  * Shift or Control (`add`), added to the slides chosen or taken out of them (the last
  * one stays).

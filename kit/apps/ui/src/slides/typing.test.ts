@@ -3,7 +3,7 @@ import type { Pressed } from "../commands/shortcut";
 import { textOf } from "../document/plain";
 import type { Element } from "../wire/Element";
 import type { Text } from "../wire/Text";
-import { leavesText, nextPress, placesOf, startOfTyping, typable, typingInputOf } from "./typing";
+import { enteredBy, leavesText, nextPress, placesOf, startOfTyping, typable, typingInputOf } from "./typing";
 
 const press = (key: string, held: Partial<Pressed> = {}): Pressed => ({
   key,
@@ -55,9 +55,21 @@ test("typing starts at the end of the last paragraph of a box, or of the first c
   expect(startOfTyping(textBox())).toEqual({ element: 7, part: { type: "Paragraph", value: 0 }, offset: 0 });
   const table = { id: 3, kind: { type: "Table", value: { table: { rows: [[textOf("Depth"), []]] } } } } as unknown as Element;
   expect(startOfTyping(table)).toEqual({ element: 3, part: { type: "Cell", value: { row: 0, column: 0 } }, offset: 5 });
-  const picture = { id: 4, kind: { type: "Picture", value: {} } } as unknown as Element;
-  expect(startOfTyping(picture)).toBeNull();
-  expect([typable(textBox()), typable(table), typable(picture), typable(null)]).toEqual([true, true, false, false]);
+  const picture = { id: 4, kind: { type: "Picture", value: { picture: { caption: textOf("A tank") } } } } as unknown as Element;
+  expect(startOfTyping(picture)).toEqual({ element: 4, part: { type: "Caption" }, offset: 6 });
+  const formula = { id: 5, kind: { type: "Formula", value: {} } } as unknown as Element;
+  expect(startOfTyping(formula)).toBeNull();
+  expect([typable(textBox()), typable(table), typable(picture), typable(formula), typable(null)]).toEqual([true, true, true, false, false]);
+});
+
+test("Enter on a group types in the first element inside it that has a text, not in a bare shape", () => {
+  const formula = { id: 5, kind: { type: "Formula", value: {} } } as unknown as Element;
+  const bare = { id: 6, kind: { type: "Shape", value: { body: { paragraphs: [] } } } } as unknown as Element;
+  const inner = { id: 8, kind: { type: "Group", value: { elements: [formula, textBox()] } } } as unknown as Element;
+  const group = { id: 9, kind: { type: "Group", value: { elements: [bare, formula, inner] } } } as unknown as Element;
+  expect(enteredBy(group)?.id).toBe(7);
+  expect(enteredBy(formula)).toBeNull();
+  expect(enteredBy(textBox())?.id).toBe(7);
 });
 
 test("presses quick and near one another count as a double and a triple click", () => {

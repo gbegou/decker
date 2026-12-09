@@ -10,7 +10,7 @@ import type { Push } from "$ui/wire/Push";
 import type { Reply } from "$ui/wire/Reply";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
+import { readImage, readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { open, save } from "@tauri-apps/plugin-dialog";
 
 /** The backend of the app's window: Tauri's commands, events and dialogs. */
@@ -53,6 +53,21 @@ export class TauriBackend implements Backend {
   pasted(): Promise<string> {
     // The plugin refuses when the clipboard holds no text (a picture): nothing to paste.
     return readText().catch(() => "");
+  }
+
+  async pastedPicture(): Promise<Blob | null> {
+    // The plugin gives the pixels (red, green, blue, alpha); a canvas of the page writes
+    // them as a PNG file. It refuses when the clipboard holds no picture.
+    try {
+      const image = await readImage();
+      const [pixels, size] = await Promise.all([image.rgba(), image.size()]);
+      const canvas = new OffscreenCanvas(size.width, size.height);
+      const drawn = new ImageData(new Uint8ClampedArray(pixels), size.width, size.height);
+      canvas.getContext("2d")?.putImageData(drawn, 0, 0);
+      return await canvas.convertToBlob({ type: "image/png" });
+    } catch {
+      return null;
+    }
   }
 
   async chooseNewDocument(): Promise<string | null> {

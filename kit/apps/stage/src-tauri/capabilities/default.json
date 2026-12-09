@@ -1,10 +1,11 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the window of decker Stage may ask of Tauri: its own commands, events, the file dialogs, and the clipboard as text",
+  "description": "What the window of decker Stage may ask of Tauri: its own commands, events, the file dialogs, and the clipboard as text and pictures",
   "windows": ["main"],
   "permissions": ["core:default", "core:event:default", "dialog:default",
     "clipboard-manager:allow-read-text",
+    "clipboard-manager:allow-read-image",
     "clipboard-manager:allow-write-text"
   ]
 }

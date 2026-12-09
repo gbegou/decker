@@ -155,27 +155,19 @@ session: SessionId,
 /**
  * The file the person chose.
  */
-path: string, } } | { "type": "AddDrawing", "value": { 
+path: string, } } | { "type": "AddPictureData", "value": { 
 /**
- * The session of the document.
- */
-session: SessionId, } } | { "type": "OpenDrawing", "value": { 
-/**
- * The session of the document.
+ * The session.
  */
 session: SessionId, 
 /**
- * The drawing, as its figure names it.
+ * The name of the picture, such as `tank.png`: its ending says its kind.
  */
-source: string, 
+name: string, 
 /**
- * The name that signs what is signed.
+ * Its bytes, in base64 (JSON has no bytes).
  */
-author: string, } } | { "type": "Refresh", "value": { 
-/**
- * The session of the document.
- */
-session: SessionId, } } | { "type": "Versions", "value": { 
+data: string, } } | { "type": "Versions", "value": { 
 /**
  * The session.
  */

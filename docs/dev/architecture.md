@@ -97,14 +97,29 @@ nothing of the app: it takes a `SlideSource` (`slides/source.ts`), which
 document" below).
 
 A drag is drawn as ghosts until the session answers: on release one command goes
-(`Place`, `Rotate`); arrows send `Nudge`. A click selects at once on screen
+(`Place`, `Rotate`); arrows send `Nudge`. A drag that starts beside every element
+is a rubber band: on release the elements whose box it touches are selected (Shift
+adds them; `touchedBy` in `geometry.ts`, `afterBand` in `selection.ts`).
+
+A picture dropped on the canvas, or pasted when the clipboard holds a picture and no
+text, has no file decker can name (a browser never says where a dropped file is; a
+pasted picture has none). Its bytes go to the session in base64 (`AddPictureData`),
+which writes them into the folder's `figures/` (`Folder::take_in_bytes`: only the last
+part of the name is used, and only the endings of pictures are taken), and the picture
+is placed at its proportions where it was dropped (`slides/pictures.ts`). This is the
+same in the app and in a browser: Stage's window turns off Tauri's own handling of
+dropped files (`dragDropEnabled: false`) so that the page receives them, and its
+backend reads a pasted picture through the clipboard plugin. A `SlideSource` without
+`addPictureData` takes no dropped pictures. A click selects at once on screen
 (`OpenPresentation.select` is optimistic for elements and slides); the session's answer
 follows. While a selection is on its way, what the session says of an earlier one is
 not shown.
 
 Typing in a box happens on the slide itself, as on the pages of a document. A double
-click on a text box, a shape or a table (or Enter on the one selected) puts a caret
-in its text. From then on the canvas decides nothing about the text: a hidden field
+click on a text box, a shape, a table or a picture (or Enter on the one selected) puts
+a caret in its text; a picture's text is its caption (an empty caption is not on the
+page, so its caret is drawn once a letter is). Enter on a group types in the first
+element inside it that has a text (`enteredBy` in `typing.ts`). From then on the canvas decides nothing about the text: a hidden field
 takes the keyboard (and the input methods, as in `Pages.svelte`), the keys are named
 as in a document (`slides/typing.ts` reuses `document/keys.ts`) and sent as
 `SlidesInput`; a press, a drag, a double or triple click inside the box are sent as

@@ -138,6 +138,9 @@ impl Host {
                     Err(error) => Reply::Failed(error.to_string()),
                 }),
             ),
+            Call::AddPictureData { session, name, data } => {
+                self.ask_slides(session, Box::new(move |open| crate::host::picture_from(open.folder(), &name, &data)))
+            }
             Call::Export { session, format, path } => {
                 self.ask_slides(session, Box::new(move |open| exported(open, format, &path)))
             }
@@ -220,6 +223,7 @@ fn shared_session(call: &Call) -> Option<SessionId> {
         | Call::Recover { session, .. }
         | Call::Source { session }
         | Call::AddPicture { session, .. }
+        | Call::AddPictureData { session, .. }
         | Call::Export { session, .. } => Some(*session),
         _ => None,
     }

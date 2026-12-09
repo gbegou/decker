@@ -4,8 +4,8 @@
 use std::path::Path;
 
 use decker_session::{create_presentation, Key, OpenPresentation, SlideInput};
-use decker_slides::edit::{Command, Position, Selection};
-use decker_slides::{Container, ElementId, Part, SlideId};
+use decker_slides::edit::{Command, NewElement, Position, Selection};
+use decker_slides::{Container, ElementId, Part, Rect, SlideId};
 use decker_text::StyleChange;
 use decker_typeset::Engine;
 
@@ -187,6 +187,25 @@ fn a_turned_box_is_typed_in_where_its_letters_are_drawn() {
     assert_eq!(open.selection(), &Selection::caret(Position::paragraph(id, 0, 3)));
     open.input(SlideInput::Type("-".into())).unwrap();
     assert_eq!(paragraphs(&open), ["Tid-es"]);
+}
+
+#[test]
+fn a_double_click_on_a_picture_types_its_caption() {
+    let place = folder();
+    let mut open = open(place.path());
+    let (slide, _) = title(&open);
+    open.select(&Selection::on(Container::Slide(slide)));
+    let rect = Rect { x: 100.0, y: 100.0, width: 200.0, height: 150.0 };
+    let what = NewElement::Picture { source: "tank.png".into() };
+    open.run(Command::InsertElement { what, rect: Some(rect) }).unwrap();
+    let picture = open.selection().element_ids()[0];
+    open.refresh(&Engine::new());
+    open.input(SlideInput::Click { x: 200.0, y: 170.0, extend: false, count: 1 }).unwrap();
+    let caret = Position { element: picture, part: Part::Caption, offset: 0 };
+    assert_eq!(open.selection(), &Selection::caret(caret));
+    open.input(SlideInput::Type("A tank".into())).unwrap();
+    let caption = open.presentation().element(picture).unwrap().kind.text(&Part::Caption).unwrap().to_plain();
+    assert_eq!(caption, "A tank");
 }
 
 #[test]

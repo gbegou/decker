@@ -3,7 +3,8 @@
   mouse and the keyboard turned into selections and commands.
 
   - A click selects the element under it (Shift adds it or takes it out); a click
-    beside every element chooses nothing.
+    beside every element chooses nothing, and a drag from there is a rubber band that
+    selects what it touches (Shift: adds it).
   - A drag moves what is selected; the handles resize it, the knob above turns it.
     Sides and middles snap to those of the slide and of the other elements (Alt: no
     snapping); Shift keeps proportions, or turns by steps of 15°.
@@ -13,7 +14,10 @@
     mouse selected; Enter types at the end of its text. While a text is typed, the
     keys and the mouse go to the session (`source.input`), which moves the caret; the
     caret and the selected letters are drawn by the Overlay, turned with the box.
-    Escape, or a click outside the box, leaves the text.
+    Escape, or a click outside the box, leaves the text. Enter on a group types in the
+    first element inside it with a text; on a picture, in its caption.
+  - A picture dropped from the file manager is put where it was dropped (when the
+    source takes pictures as bytes: `addPictureData`).
 
   Nothing is changed here: what a drag means is sent as one command (`Place`,
   `Rotate`) when the mouse is released, and the session answers with the new page and
@@ -39,6 +43,8 @@
     hitAt,
     moved,
     onKnob,
+    rectBetween,
+    touchedBy,
     resized,
     resizedTurned,
     scaledInto,
@@ -47,10 +53,11 @@
   } from "../../slides/geometry";
   import { canvasAction } from "../../slides/keys";
   import { SlideImages } from "../../slides/pages";
-  import { afterClick, chosenElements, editedElement, nextElement, onSlide } from "../../slides/selection";
+  import { isPicture, placePicture } from "../../slides/pictures";
+  import { afterBand, afterClick, chosenElements, editedElement, nextElement, onSlide } from "../../slides/selection";
   import { snapMove, snapResize, targetsOf, type Guides } from "../../slides/snap";
   import type { SlideSource } from "../../slides/source";
-  import { leavesText, nextPress, startOfTyping, typable as typableElement, typingInputOf, type Press } from "../../slides/typing";
+  import { enteredBy, leavesText, nextPress, startOfTyping, typable as typableElement, typingInputOf, type Press } from "../../slides/typing";
   import { say } from "../../words/words";
   import Overlay from "./Overlay.svelte";
 
@@ -108,14 +115,14 @@
 
   /** A drag under way: what it does, where it started, what it moves as it was then. */
   interface Drag {
-    kind: "move" | "resize" | "rotate";
+    kind: "move" | "resize" | "rotate" | "band";
     /** Where the mouse was pressed, in pixels of the window. */
     start: Point;
     /** The handle dragged, for a resize. */
     handle: Handle | null;
     /** The frames moved, as they were. */
     frames: ElementFrame[];
-    /** The box around them, as it was. */
+    /** The box around them, as it was; for a rubber band, where it started (no size). */
     box: Rect;
     /** Whether the mouse has gone far enough to be a drag. */
     begun: boolean;
@@ -126,6 +133,8 @@
   /** Where what is dragged would go, drawn until the session has answered. */
   let ghosts: Turned[] = $state([]);
   let guides: Guides = $state({ xs: [], ys: [] });
+  /** The rubber band being drawn, in points; `null` when none is. */
+  let band: Rect | null = $state(null);
   /** The revision the ghosts wait to see pass. */
   let waitingFor = -1;
   /** The cursor over the slide: what a press there would do. */
@@ -202,6 +211,13 @@
     sheet?.setPointerCapture(event.pointerId);
   }
 
+  /** Starts a rubber band at a point of the slide. */
+  function beginBand(event: PointerEvent, point: Point): void {
+    const box = { x: point.x, y: point.y, width: 0, height: 0 };
+    drag = { kind: "band", start: { x: event.clientX, y: event.clientY }, handle: null, frames: [], box, begun: false, angle: 0 };
+    sheet?.setPointerCapture(event.pointerId);
+  }
+
   /**
    * A double click on a text box, a shape or a table types in it: the session puts the
    * caret where the letters are, the word there selected. (In a text already typed,
@@ -244,6 +260,7 @@
     const hit = hitAt(source.frames, point);
     if (event.shiftKey || !hit) {
       source.select(afterClick(source.selection, slide, hit?.element ?? null, event.shiftKey));
+      if (!hit) beginBand(event, point);
       return;
     }
     if (!chosen.includes(hit.element)) source.select(afterClick(source.selection, slide, hit.element, false));
@@ -273,6 +290,10 @@
     const [dx, dy] = [(event.clientX - drag.start.x) / scale, (event.clientY - drag.start.y) / scale];
     if (!drag.begun && Math.hypot(dx * scale, dy * scale) < START) return;
     drag.begun = true;
+    if (drag.kind === "band") {
+      band = rectBetween(drag.box, pointOf(event));
+      return;
+    }
     const ids = drag.frames.map((frame) => frame.element);
     const targets = targetsOf(source.frames, ids, size);
     const reach = event.altKey ? 0 : SNAP / scale;
@@ -303,11 +324,12 @@
     return rects.map((rect, rank) => ({ rect, rotation: drag.frames[rank]!.rotation }));
   }
 
-  function released(): void {
+  function released(event: PointerEvent): void {
     selectingText = false;
     const done = drag;
     drag = null;
     guides = { xs: [], ys: [] };
+    if (done?.kind === "band") return bandReleased(band, event.shiftKey);
     if (!done?.begun || ghosts.length === 0) {
       ghosts = [];
       return;
@@ -320,6 +342,35 @@
     setTimeout(() => {
       if (waitingFor === asked) ghosts = [];
     }, 3000);
+  }
+
+  /** A rubber band let go: what it touched is selected (with Shift, added). */
+  function bandReleased(drawn: Rect | null, add: boolean): void {
+    band = null;
+    const slide = source.slide;
+    if (drawn === null || slide === null) return;
+    const touched = touchedBy(source.frames, drawn).map((frame) => frame.element);
+    source.select(afterBand(source.selection, slide, touched, add));
+  }
+
+  /** Whether a drag over the canvas carries files: the canvas takes pictures then. */
+  function draggedOver(event: DragEvent): void {
+    if (!source.addPictureData || !event.dataTransfer?.types.includes("Files")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+  }
+
+  /** Pictures dropped on the canvas: each copied into the presentation and put where it was dropped. */
+  async function dropped(event: DragEvent): Promise<void> {
+    const files = Array.from(event.dataTransfer?.files ?? []).filter((file) => isPicture(file.name, file.type));
+    if (files.length === 0 || !sheet) return;
+    event.preventDefault();
+    const point = pointOf(event);
+    for (const [rank, file] of files.entries()) {
+      // Several pictures go a little apart. A refusal is shown by the window (`refused`).
+      const at = { x: point.x + rank * 20, y: point.y + rank * 20 };
+      await placePicture(source, file, file.name, at).catch(() => {});
+    }
   }
 
   function keyDown(event: KeyboardEvent): void {
@@ -344,9 +395,12 @@
         if (next !== null) source.select(afterClick(source.selection, slide, next, false));
         break;
       }
-      case "edit":
-        if (chosen.length === 1 && typable(chosen[0]!)) startTyping(chosen[0]!);
+      case "edit": {
+        // A group is entered: typing goes to the first element inside with a text.
+        const entered = chosen.length === 1 ? enteredBy(source.element(chosen[0]!)) : null;
+        if (entered) startTyping(entered.id);
         break;
+      }
     }
   }
 
@@ -394,6 +448,8 @@
   aria-label={say("canvas.title")}
   data-canvas
   onkeydown={keyDown}
+  ondragover={draggedOver}
+  ondrop={dropped}
 >
   {#if source.slide !== null}
     <!-- The pointer is the way to work on the sheet; the keyboard goes through the area. -->
@@ -421,6 +477,7 @@
         chosen={editing === null ? chosenFrames : []}
         {ghosts}
         {guides}
+        {band}
         handle={HANDLE}
         stem={STEM}
         edited={editedFrame}

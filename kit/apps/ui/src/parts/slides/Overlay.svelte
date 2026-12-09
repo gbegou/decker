@@ -1,7 +1,7 @@
 <!--
   What the canvas draws over the page of a slide: the frames of the elements, the
   frame of what is selected with its handles and the knob that turns it, the outlines
-  of what is being dragged, and the guides of a snap. While the text of an element is
+  of what is being dragged, the guides of a snap, and a rubber band. While the text of an element is
   typed: the caret (blinking) and the boxes behind the selected letters, which the
   session gives as if the element were not turned, drawn turned with it.
 
@@ -11,6 +11,7 @@
 -->
 <script lang="ts">
   import type { ElementFrame } from "../../wire/ElementFrame";
+  import type { Rect } from "../../wire/Rect";
   import type { Size } from "../../wire/Size";
   import type { TextShown } from "../../wire/TextShown";
   import { boundsOf, centerOf, HANDLES, handlePoint, rotateKnob, type Turned } from "../../slides/geometry";
@@ -38,8 +39,10 @@
     text: TextShown | null;
     /** Whether the caret blinks: the keyboard is in the text. */
     blinking: boolean;
+    /** The rubber band being drawn, if any. */
+    band?: Rect | null;
   }
-  let { size, scale, frames, chosen, ghosts, guides, handle, stem, edited, text, blinking }: Props = $props();
+  let { size, scale, frames, chosen, ghosts, guides, handle, stem, edited, text, blinking, band = null }: Props = $props();
 
   /** The frame the handles are on: that of the one element chosen, or the box around several. */
   const handled = $derived.by((): Turned | null => {
@@ -127,6 +130,9 @@
   {#each ghosts as ghost}
     <rect class="ghost" x={ghost.rect.x} y={ghost.rect.y} width={ghost.rect.width} height={ghost.rect.height} transform={turn(ghost)} />
   {/each}
+  {#if band}
+    <rect class="band" data-band x={band.x} y={band.y} width={band.width} height={band.height} />
+  {/if}
   {#each guides.xs as x}
     <line class="guide" x1={x} y1="0" x2={x} y2={size.height} />
   {/each}
@@ -171,6 +177,12 @@
     stroke: var(--accent);
     stroke-width: 1px;
     stroke-dasharray: 4 3;
+    vector-effect: non-scaling-stroke;
+  }
+  .band {
+    fill: var(--accent-soft);
+    stroke: var(--accent);
+    stroke-width: 1px;
     vector-effect: non-scaling-stroke;
   }
   .typed {

@@ -484,6 +484,11 @@ Done:
   is open undo is the drawing's; it is saved on Done and on Mod+S, and the pages follow.
   Tests in Rust (doc, slides, typeset, convert, session, host), vitest
   (`document/drawing.ts`) and one more browser test in `apps/write/e2e` (33).
+- The canvas, more: a rubber band selects what it touches (Shift adds); a picture
+  dropped on the canvas or pasted from the clipboard is copied into the folder
+  (`AddPictureData`, in the app and in a browser) and placed where it was dropped;
+  Enter enters a group as a double click does; the caption of a picture is typed on
+  the canvas. Browser tests in `apps/stage/e2e/canvas.test.mjs`.
 
 Left, in this order:
 
@@ -503,10 +508,9 @@ Left, in this order:
   typesetting put them, so just after a key the caret is drawn on the old page until
   the new one arrives (a fraction of a second); a style cannot be set at a bare caret
   for the next letters, only on selected text; a selection stays in one text, so it
-  cannot cross the cells of a table; the caption of a picture is typed in the
-  inspector, not on the canvas; a group is entered by a double click only (Enter does
-  not); the elements of a layout or a theme cannot be typed on the canvas.
-- Smaller: there is no rubber
-  band to select several elements (Shift-click does it); a picture is placed by path,
-  not dropped; a layout or a theme edited on the canvas has no frames; a slide moved to
-  or from the first rank is sent again.
+  cannot cross the cells of a table; an empty caption of a picture has no caret drawn
+  until a letter is typed (it is not on the page); the elements of a layout or a theme
+  cannot be typed on the canvas.
+- Smaller: a layout or a theme edited on the canvas has no frames; a slide moved to
+  or from the first rank is sent again; a picture dropped or pasted travels whole in
+  one message (base64), so one of more than about 48 MB is refused by `decker serve`.

@@ -28,7 +28,8 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 # The "open" and "save as" dialogs of the system.
 tauri-plugin-dialog = "2"
-# The clipboard of the system, read and written as text: copy and paste.
+# The clipboard of the system, read and written as text (copy and paste), and read
+# as a picture (a picture pasted on a slide).
 tauri-plugin-clipboard-manager = "2"
 # The sessions and the messages, shared with the other apps.
 decker-host.workspace = true

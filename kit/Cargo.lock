@@ -1067,6 +1067,7 @@ dependencies = [
 name = "decker-host"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "decker-convert",
  "decker-doc",
  "decker-history",
