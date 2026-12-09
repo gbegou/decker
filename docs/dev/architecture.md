@@ -69,7 +69,7 @@ Inside `ui/src/`:
 | `wire/` | The TypeScript types of the messages, written from the Rust types. Never edited by hand |
 | `backend/` | `Backend`: how a window makes calls and hears pushes, asks for files, reads and writes the clipboard. One form for a browser (`socket.ts`); the Tauri form is in each app |
 | `document/` | `OpenDocument`: the window's end of a session (it sends inputs, keeps pages and caret). `keys.ts`: which key means what. Small helpers for tables, reviewing, plain texts; `fields.ts`: panels described as lists of fields |
-| `slides/` | `OpenPresentation`, the twin of `OpenDocument` for a presentation (slides, their pages, the slide shown with its selection and frames, the model). The canvas's logic, with no window: `geometry.ts` (hits, handles, resizing a turned box), `snap.ts`, `keys.ts`, `selection.ts`, `text.ts` (what changed in a typed text), `sorter.ts`, `present.ts` (the clicks, the moments of a talk, the keys of a speaker, transitions, videos), `fields.ts` (the inspector's fields). `source.ts`: `SlideSource`, all the canvas needs. For decker Talk: `talk.svelte.ts` (the presenter's state), `follow.svelte.ts` (the audience's end of a session), `timer.ts`, `notes.ts` (notes to read) |
+| `slides/` | `OpenPresentation`, the twin of `OpenDocument` for a presentation (slides, their pages, the slide shown with its selection and frames, the model). The canvas's logic, with no window: `geometry.ts` (hits, handles, resizing a turned box), `snap.ts`, `keys.ts`, `selection.ts`, `typing.ts` (typing on the slide: which elements, where the caret starts, the keys, double clicks), `text.ts` (the notes in a plain field), `sorter.ts`, `present.ts` (the clicks, the moments of a talk, the keys of a speaker, transitions, videos), `fields.ts` (the inspector's fields). `source.ts`: `SlideSource`, all the canvas needs. For decker Talk: `talk.svelte.ts` (the presenter's state), `follow.svelte.ts` (the audience's end of a session), `timer.ts`, `notes.ts` (notes to read) |
 | `commands/` | The registry of commands: each command once, with its shortcut. Toolbars and shortcuts read it |
 | `words/` | Every word the person reads, in one table per language |
 | `parts/` | The components: pages, source editor, menu bar, toolbar, paragraph style, outline, panel of what is selected (`Inspector`), panel of the document (`DocumentPanel`), changes and comments (`Review`), find and replace (`FindBar`), remarks, command palette, settings, status bar. `parts/slides/`: the canvas, the sorter, the notes, the inspector of slides and elements, present mode; for Talk the screen of a moment (`Screen`), the presenter's view (`Presenter`), the strip of slides, the notes to read |
@@ -101,12 +101,18 @@ A drag is drawn as ghosts until the session answers: on release one command goes
 follows. While a selection is on its way, what the session says of an earlier one is
 not shown.
 
-Typing in a box: the session does not say yet where the letters of a box are, so
-there is no caret on the page. A plain text field (`SlideText.svelte`) is laid over
-the box, one line a paragraph; what changed is found by `slides/text.ts` and sent as
-`Insert` and `Split` on that stretch, so the words not touched keep their styles. The
-field is not turned with a turned box, shows no styles, and shows a formula as one
-sign; the cells of a table are typed in the inspector, not on the canvas.
+Typing in a box happens on the slide itself, as on the pages of a document. A double
+click on a text box, a shape or a table (or Enter on the one selected) puts a caret
+in its text. From then on the canvas decides nothing about the text: a hidden field
+takes the keyboard (and the input methods, as in `Pages.svelte`), the keys are named
+as in a document (`slides/typing.ts` reuses `document/keys.ts`) and sent as
+`SlidesInput`; a press, a drag, a double or triple click inside the box are sent as
+points of the slide. The session answers with `SlideShown::text`: the caret and the
+boxes behind the selected letters, in the box's own directions; `Overlay.svelte`
+draws them in a group turned with the box (`rotate(angle cx cy)` about the centre of
+its frame), the caret blinking while the keyboard is there. Escape, or a press
+outside the box, leaves the text and selects the box. Bold, italic, underline and
+strike are Stage's commands with Write's names and shortcuts; they send `Restyle`.
 
 ### decker Talk: presenting with two windows
 
@@ -274,7 +280,15 @@ same words (`write`, `Written`, `typeset`, `Typeset`, `Options`):
    worked out from the model, not read from the pages: a page has the slide's size and
    no margin, and an element is placed exactly at its rectangle, so the rectangle *is*
    the frame. `slides::hit` gives the element a click selects.
-6. SVG and PDF come from `Compiled`, as for a document. `decker typeset` and
+6. `slides::geometry`: where the letters of the texts of a slide are, for the caret.
+   This one *is* read from the page (only Typst knows where it broke the lines), by the
+   document's own reading (`geometry/read.rs`, given `Traces` instead of a document's
+   `Written`), and answered by the document's own `Geometry` (caret, stretch, hit,
+   line, vertical), one for each element: an `ElementGeometry` only translates the
+   names of its texts. What an element with text holds is written in a labelled box
+   (`slides.own`, label `decker-e-<id>`); the reading takes the turn away at that box,
+   so the places of a turned element are given in its own directions.
+7. SVG and PDF come from `Compiled`, as for a document. `decker typeset` and
    `decker check` tell a presentation by the `presentation.toml` in the folder.
 
 ## Versions and working with others
@@ -391,10 +405,19 @@ parts wherever they are not about documents:
 
 What differs, and why:
 
-- **There is no keyboard on this side.** A window of slides sends editing commands
-  (`decker_slides::edit::Command`) and selections as they are: what a click on the
-  canvas selects is found from the frames the session sends (`SlideShown::frames`,
-  worked out from the model by `decker_typeset::slides::frames`).
+- **The keyboard is on this side only inside a text.** A window of slides sends
+  editing commands (`decker_slides::edit::Command`) and selections as they are: what a
+  click on the canvas selects is found from the frames the session sends
+  (`SlideShown::frames`, worked out from the model by
+  `decker_typeset::slides::frames`). While a text is typed, it sends keys and clicks
+  (`SlideInput`, `slides/typing.rs` and `typing/keys.rs`): the session moves the
+  caret from where the letters are on the page as last typeset (the geometry of the
+  slide shown is read once after each typesetting and kept), and types, deletes and
+  splits with the editor's commands. Each input is answered by a `SlideShown`, whose
+  `text` says where to draw the caret and the selection; a turned element's caret is
+  given unturned, with its frame's rotation to turn it by. A click on a turned box is
+  turned back by its frame (`Frame::unturn`) before it is looked up. Letters typed and
+  deleted in a row are one step of undo.
 - **Pages are reported by slide.** The presentation is typeset one page a slide; a
   page is sent again only when its drawing changed, and kept by the window under its
   slide's id. A slide moved in the sorter is not sent again; typing on one slide of a
@@ -415,7 +438,7 @@ What differs, and why:
 
 In the host, `decker-host/src/slides.rs` keeps presentations beside documents and
 projects, as `project.rs` does projects. The calls that start with `Slides` are a
-presentation's own; `Close`, `Save`, `Reload`, `ShowAll`, `Source`, `SetSource`,
+presentation's own (`SlidesInput` carries the keys and clicks of a text); `Close`, `Save`, `Reload`, `ShowAll`, `Source`, `SetSource`,
 `Recover`, `SetAuthor` and `AddPicture` serve both. `Reply::Opened` says what was
 opened (`OpenedKind`). The slide types that have a document's name are renamed in
 TypeScript (`SlideCommand`, `SlideSelection`, `SlidePosition`…).

@@ -433,7 +433,7 @@ Done:
 - In the host: presentations beside documents and projects, their calls
   (`CreatePresentation`, `SlidesRun`, `SlidesSelect`, `SlidesUndo`, `SlidesRedo`,
   `SlidesModel`, `SlidesCopy`, `SlidesPresent`, `SlidesExportPdf`) and pushes
-  (`SlideDelta`, `SlideShown`), in the wire; `decker serve` serves them. `Export` with
+  (`SlideDelta`, `SlideShown`), and `SlidesInput` for the keys and clicks of a text, in the wire; `decker serve` serves them. `Export` with
   `ExportFormat::PowerPoint` writes a presentation as a .pptx; `Import` of a .pptx makes
   a presentation.
 - The shared front end for slides (`apps/ui/src/slides`, `apps/ui/src/parts/slides`):
@@ -441,7 +441,7 @@ Done:
   edges and middles of the slide and of the other elements, resize by eight handles
   with the opposite one fixed, Shift to keep the proportions, turn by a knob in steps
   of 15° with Shift, nudge by arrows, Tab to the next element, Delete, copy, cut,
-  paste, duplicate, typing in a plain field over a box); the sorter (select, drag to
+  paste, duplicate); the sorter (select, drag to
   reorder, add, Delete; duplicate and hide by the Slide menu on the slides chosen
   there); the notes; the inspector built from field descriptions (place, the fields
   of each kind of element, paragraphs, builds, the slide's layout, section,
@@ -450,7 +450,7 @@ Done:
   .pptx; the editor window with menus, toolbar, palette, status bar, remarks, the
   source of `presentation.toml`; exports to PDF (slides or clicks) and to PowerPoint;
   present mode (F5 or Mod+Enter, Esc leaves). Its Tauri side mirrors Write's. Browser
-  tests in `apps/stage/e2e` (10).
+  tests in `apps/stage/e2e` (13).
 - decker Talk (`apps/talk`, see the architecture): start screen (open, recent); the
   presenter's view (the moment shown, the next one, the notes with their styles, slide n
   of N and the click, clock, timer to start, pause and reset, a strip to go to any
@@ -461,6 +461,17 @@ Done:
   shares one host between tabs for it. Its Tauri side opens the audience on the second
   screen. Pure logic in `ui/src/slides` (`present.ts`, `timer.ts`, `notes.ts`) with
   tests; browser tests in `apps/talk/e2e` (6).
+- Typing on the slide itself. `decker_typeset::slides::geometry` reads where the
+  letters of each element are from the slide's page, with the document's own reading
+  and `Geometry`; a turned element's letters are given in its own directions. The
+  session keeps a caret and a selection in one element (`SlideInput`: arrows, words,
+  line and text ends, Shift to extend, select all, click, drag, double click for a
+  word, triple for a paragraph, typing, deleting, Enter, Tab to the next cell) and
+  sends them in `SlideShown::text`. Stage draws the caret (blinking) and the selection
+  on the canvas, turned with the box; a hidden field takes the keys and the input
+  methods; Escape leaves the text. A formula is one place. The cells of a table are
+  clicked and typed on the canvas. Bold, italic, underline, strike and clear style are
+  in Stage's Format menu and toolbar, with Write's names and shortcuts.
 
 Left, in this order:
 
@@ -471,12 +482,14 @@ Left, in this order:
   programs); no pointer or pen on the slide; the notes are shown, not typeset.
 - Drawings inside Write: a figure whose picture is a one-slide presentation, edited in
   its own session, with the canvas of Stage (it takes any `SlideSource`).
-- Typing on the slide itself: the session should say where the letters of a text box
-  are (the rectangle of each place, or of each line) and take a caret moved by keys,
-  as the session of a document does. Stage would then draw the caret and the selected
-  text on the page and drop the plain field laid over the box, which is not turned
-  with a turned box, shows no styles, and shows a formula as one sign.
-- Smaller: the cells of a table are typed in the inspector only; there is no rubber
+- Typing on the slide, what is still limited: the letters are where the last
+  typesetting put them, so just after a key the caret is drawn on the old page until
+  the new one arrives (a fraction of a second); a style cannot be set at a bare caret
+  for the next letters, only on selected text; a selection stays in one text, so it
+  cannot cross the cells of a table; the caption of a picture is typed in the
+  inspector, not on the canvas; a group is entered by a double click only (Enter does
+  not); the elements of a layout or a theme cannot be typed on the canvas.
+- Smaller: there is no rubber
   band to select several elements (Shift-click does it); a picture is placed by path,
   not dropped; a layout or a theme edited on the canvas has no frames; a slide moved to
   or from the first rank is sent again.
