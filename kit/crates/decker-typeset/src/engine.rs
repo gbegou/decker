@@ -10,6 +10,7 @@
 //! of `typst::compile`, `Font::iter`.*
 
 use std::ops::Range;
+use std::sync::Mutex;
 
 use typst::diag::{FileError, FileResult, Severity, SourceDiagnostic};
 use typst::foundations::{Bytes, Datetime};
@@ -19,6 +20,7 @@ use typst::text::{Font, FontBook};
 use typst::utils::LazyHash;
 use typst::{Library, LibraryExt, World};
 
+use crate::drawing::{Kept, KeptDrawings};
 use crate::files::Files;
 
 /// The path of the source being compiled, in the world.
@@ -64,6 +66,9 @@ pub struct Engine {
     template: Source,
     /// decker's template for presentations.
     slides_template: Source,
+    /// The drawings of documents already typeset, kept so that a drawing that did not
+    /// change is not typeset again at every keystroke (see `drawing.rs`).
+    drawings: Mutex<KeptDrawings>,
 }
 
 /// Something Typst says about the source: an error that stopped it, or a warning.
@@ -134,7 +139,24 @@ impl Engine {
             fonts,
             template: Source::new(main_template, template().to_string()),
             slides_template: Source::new(slides, slides_template().to_string()),
+            drawings: Mutex::new(KeptDrawings::new()),
         }
+    }
+
+    /// A drawing kept typeset under its fingerprint, if there is one.
+    pub(crate) fn kept_drawing(&self, print: u64) -> Option<Kept> {
+        let kept = self.drawings.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        kept.get(&print).cloned()
+    }
+
+    /// Keeps a drawing typeset under its fingerprint. When `most` are kept already,
+    /// they are all forgotten first.
+    pub(crate) fn keep_drawing(&self, print: u64, drawing: Kept, most: usize) {
+        let mut kept = self.drawings.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if kept.len() >= most {
+            kept.clear();
+        }
+        kept.insert(print, drawing);
     }
 
     /// The families of the fonts that can be used, in alphabetical order, each once.

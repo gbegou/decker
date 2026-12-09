@@ -1,6 +1,6 @@
 //! What is made of compiled pages: pictures for the screen, PDF for the rest.
 //!
-//! *Written for Typst 0.14. What to check at an upgrade: `typst_svg::svg`,
+//! *Written for Typst 0.14. What to check at an upgrade: `typst_svg::svg`, `typst_render::render`,
 //! `typst_pdf::{pdf, PdfOptions, PdfStandard}`.*
 
 use typst::foundations::Datetime;
@@ -73,6 +73,14 @@ impl Compiled {
     /// A page as an SVG picture; `None` when there is no such page.
     pub fn svg(&self, page: usize) -> Option<String> {
         self.document.pages.get(page).map(typst_svg::svg)
+    }
+
+    /// A page painted in pixels, as a PNG picture, `pixels` pixels to a point; `None`
+    /// when there is no such page or it cannot be painted. For a format that takes no
+    /// vector picture (a Word file).
+    pub fn png(&self, page: usize, pixels: f32) -> Option<Vec<u8>> {
+        let page = self.document.pages.get(page)?;
+        typst_render::render(page, pixels).encode_png().ok()
     }
 
     /// The document as a PDF.

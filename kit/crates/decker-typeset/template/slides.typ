@@ -40,12 +40,14 @@
 
 // Sets up the pages (the size of a slide, no margins), the text, and what the functions
 // of `decker.typ` look up while texts are printed (the acronyms).
-#let presentation(width: 960pt, height: 540pt, meta: (:), acronyms: (:), body) = {
+#let presentation(width: 960pt, height: 540pt, meta: (:), acronyms: (:), fonts: (), body) = {
   // `decker.typ` reads the numerals of notes and the acronyms from here.
   decker.setup.update((layout: (notes: (numeral: "1")), meta: meta, acronyms: acronyms))
   set std.document(title: meta.at("title", default: none), author: meta.at("authors", default: ()))
   set page(width: width, height: height, margin: 0pt)
   set text(size: text-size, lang: meta.at("language", default: "en"))
+  // The fonts of a drawing in a document: those of its text.
+  set text(font: fonts) if fonts.len() > 0
   set par(justify: false, spacing: 0.6em)
   // Sections and titles are headings so that the PDF has bookmarks; they print nothing.
   show heading: none

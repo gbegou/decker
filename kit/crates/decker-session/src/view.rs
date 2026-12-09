@@ -118,6 +118,8 @@ fn said(done: &Typeset) -> Vec<Diagnostic> {
             Diagnostic::error("typeset.block", Place::Block(*block), message)
         })
         .collect();
+    // What Typst refused inside a drawing, placed at its figure.
+    diagnostics.extend(done.drawings.iter().cloned());
     if let Some(problem) = &done.notations_problem {
         let place = Place::File { name: decker_science::notations::NOTATIONS_FILE.to_string(), line: None };
         diagnostics.push(

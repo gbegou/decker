@@ -127,10 +127,19 @@ pub fn export(
     let Some(name) = to.file_name().and_then(|name| name.to_str()) else {
         return Err(ConvertError::Outside(to.display().to_string()));
     };
+    // pandoc knows no drawing of decker: each is written as a PDF beside its folder.
+    let pictured = crate::drawings::as_pictures(document, from, crate::drawings::Kind::Pdf, "pandoc.drawing");
+    let document = pictured.document.as_ref();
     let mut written = write(document, notations);
+    written.diagnostics.extend(pictured.diagnostics);
     crate::files::write(folder, name, written.markdown.as_bytes())?;
     let mut files = vec![name.to_string()];
     for companion in crate::files::companions(document) {
+        if let Some((_, content)) = pictured.pictures.iter().find(|(made, _)| *made == companion) {
+            crate::files::write(folder, &companion, content)?;
+            files.push(companion);
+            continue;
+        }
         match std::fs::read(from.join(&companion)) {
             Ok(content) => {
                 crate::files::write(folder, &companion, &content)?;

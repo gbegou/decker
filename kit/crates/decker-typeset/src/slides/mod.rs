@@ -86,6 +86,10 @@ pub struct Options {
     /// Leaves out the presentation's preamble ([`decker_slides::Settings::preamble`]):
     /// so it is typeset again when Typst refused the preamble itself.
     pub without_preamble: bool,
+    /// The fonts of the texts that name none (no font of their own, of their
+    /// placeholder or of their theme), tried in order; empty for decker's own. A drawing
+    /// in a document is given the fonts of the document's text.
+    pub fonts: Vec<String>,
 }
 
 /// Which slide a page shows, and at which click.
@@ -294,10 +298,15 @@ impl Writer<'_> {
             ("authors", Value::Array(authors)),
             ("language", Value::string(&language(&meta.language))),
         ]);
-        Call::new("slides.presentation")
+        let call = Call::new("slides.presentation")
             .named("width", Value::Pt(size.width))
             .named("height", Value::Pt(size.height))
             .named("meta", meta)
-            .named("acronyms", self.texts.acronyms())
+            .named("acronyms", self.texts.acronyms());
+        if self.options.fonts.is_empty() {
+            return call;
+        }
+        let fonts = self.options.fonts.iter().map(|font| Value::string(font)).collect();
+        call.named("fonts", Value::Array(fonts))
     }
 }

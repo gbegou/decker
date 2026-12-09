@@ -185,7 +185,14 @@ struct Writer<'a> {
 /// cause. A picture or a bibliography that is not there is not an error: it is a
 /// diagnostic, and the rest is written.
 pub fn write(document: &Document, notations: Option<&NotationSet>, folder: &Path) -> Result<Written, ConvertError> {
-    let mut writer = Writer::new(document, notations, folder);
+    // Word takes no drawing of decker, nor a vector picture: each drawing is a PNG.
+    let pictured = crate::drawings::as_pictures(document, folder, crate::drawings::Kind::Png, "word.drawing");
+    let mut writer = Writer::new(&pictured.document, notations, folder);
+    for (source, bytes) in pictured.pictures {
+        let name = format!("image{}.png", writer.media.len() + 1);
+        writer.media.push(pictures::Media { source, name, bytes });
+    }
+    writer.diagnostics.extend(pictured.diagnostics);
     let body = writer.body();
     let parts = writer.parts(body);
     let bytes = package::zip(&parts)?;

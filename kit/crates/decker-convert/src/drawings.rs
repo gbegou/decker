@@ -1,0 +1,174 @@
+//! Drawings for the formats that cannot hold one: each becomes a picture.
+//!
+//! A drawing of a document (`figures/pump.drawing`, a presentation of one slide) means
+//! nothing to LaTeX, pandoc or Word. Before such an export, each drawing is typeset on
+//! its own ([`decker_typeset::typeset_drawing`]) and written as a picture the format
+//! takes, beside the drawing's folder (`figures/pump.drawing.pdf`); the copy of the
+//! document that is exported names that picture instead. A PDF stays vector (LaTeX and
+//! pandoc take it); Word takes no PDF, so it gets a PNG.
+//!
+//! The Typst project needs none of this: the SVG picture the pages are made with is
+//! among the files the typesetter read, and is copied with them.
+
+use std::borrow::Cow;
+use std::path::Path;
+
+use decker_doc::{drawing_file, drawing_picture, BlockKind, Diagnostic, Document, Operation, Place};
+use decker_typeset::{typeset_drawing, Engine};
+
+/// How many pixels a point of a drawing is painted with for a Word file: about 220
+/// dots to the inch, sharp in print.
+const PIXELS_PER_POINT: f32 = 3.0;
+
+/// The kind of picture a format takes for a drawing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Kind {
+    /// A PDF: vector, for LaTeX and pandoc.
+    Pdf,
+    /// A PNG, in pixels: for Word.
+    Png,
+}
+
+/// A document ready for a format that cannot hold drawings.
+pub(crate) struct Pictured<'a> {
+    /// The document, its drawings named by their pictures; the same document when it
+    /// has no drawing.
+    pub document: Cow<'a, Document>,
+    /// The pictures made, each with its path in the folder and its content.
+    pub pictures: Vec<(String, Vec<u8>)>,
+    /// The drawings that could not be made into pictures, placed at their figures.
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+/// Makes a picture of each drawing of `document`, whose folder is `from`. `code` is
+/// the code of the diagnostic for a drawing that cannot be made (`latex.drawing`…).
+pub(crate) fn as_pictures<'a>(document: &'a Document, from: &Path, kind: Kind, code: &'static str) -> Pictured<'a> {
+    let mut pictured = Pictured { document: Cow::Borrowed(document), pictures: Vec::new(), diagnostics: Vec::new() };
+    // The engine loads its fonts when made: only when there is a drawing.
+    let mut engine: Option<Engine> = None;
+    for block in document.blocks() {
+        let BlockKind::Figure(figure) = &block.kind else { continue };
+        if !figure.pictures.iter().any(decker_doc::Picture::is_drawing) {
+            continue;
+        }
+        let engine = engine.get_or_insert_with(Engine::new);
+        let mut changed = figure.clone();
+        for picture in changed.pictures.iter_mut().filter(|picture| picture.is_drawing()) {
+            match picture_of(engine, document, from, &picture.source, kind) {
+                Ok(bytes) => {
+                    let name = drawing_picture(&picture.source, extension(kind));
+                    pictured.pictures.push((name.clone(), bytes));
+                    picture.source = name;
+                }
+                Err(why) => {
+                    let message = format!("The drawing {} could not be made into a picture: {why}.", picture.source);
+                    pictured.diagnostics.push(Diagnostic::warning(code, Place::Block(block.id), message));
+                }
+            }
+        }
+        let set = Operation::SetKind { block: block.id, kind: BlockKind::Figure(changed) };
+        // The block is in the document: setting its content cannot fail.
+        let _ = pictured.document.to_mut().apply(set);
+    }
+    pictured
+}
+
+/// The ending of the name of a picture of a kind.
+fn extension(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Pdf => "pdf",
+        Kind::Png => "png",
+    }
+}
+
+/// One drawing typeset and written as a picture of a kind.
+fn picture_of(engine: &Engine, document: &Document, from: &Path, source: &str, kind: Kind) -> Result<Vec<u8>, String> {
+    let file = from.join(drawing_file(source));
+    let text =
+        std::fs::read_to_string(&file).map_err(|error| format!("{} cannot be read ({error})", file.display()))?;
+    let fonts = decker_layout::resolve(&document.layout, &document.meta.language).text.fonts;
+    let done = typeset_drawing(engine, &text, Some(from), source, &fonts)?;
+    match kind {
+        Kind::Pdf => done.compiled.pdf("", None).map_err(|error| error.to_string()),
+        Kind::Png => done.compiled.png(0, PIXELS_PER_POINT).ok_or_else(|| String::from("it cannot be painted")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+    use std::path::PathBuf;
+
+    use decker_slides::{new_drawing, Container, ElementAttrs, ElementKind, Rect, Shape, ShapeKind, Size};
+
+    use super::*;
+
+    /// A document folder with a figure showing a drawing of a rectangle and a figure
+    /// whose drawing is lost, and the document; all is removed when the first value is
+    /// dropped.
+    fn folder() -> (tempfile::TempDir, PathBuf, Document) {
+        let place = tempfile::tempdir().expect("a folder");
+        let from = place.path().join("paper");
+        let mut drawing = new_drawing(Size { width: 120.0, height: 60.0 });
+        let slide = Container::Slide(drawing.slides()[0].id);
+        let attrs = ElementAttrs { rect: Rect::new(10.0, 10.0, 100.0, 40.0), ..ElementAttrs::default() };
+        let shape = ElementKind::Shape(Shape { kind: ShapeKind::Rectangle, ..Shape::default() });
+        drawing.push_element(&slide, attrs, shape);
+        std::fs::create_dir_all(from.join("figures/pump.drawing")).expect("made");
+        let text = decker_slides::format::write(&drawing).expect("written");
+        std::fs::write(from.join("figures/pump.drawing/presentation.toml"), text).expect("written");
+        let markdown = "# Pumps\n\n![The pump.](figures/pump.drawing){#fig:pump}\n\n![Lost.](figures/lost.drawing)\n";
+        let document = decker_doc::format::read(markdown, &BTreeSet::new()).expect("read");
+        (place, from, document)
+    }
+
+    /// The codes of the diagnostics given.
+    fn codes(diagnostics: &[Diagnostic]) -> Vec<&'static str> {
+        diagnostics.iter().map(|said| said.code).collect()
+    }
+
+    #[test]
+    fn latex_gets_each_drawing_as_a_pdf_beside_its_folder() {
+        let (place, from, document) = folder();
+        let to = place.path().join("latex");
+        let (written, files) = crate::latex::export(&document, None, &from, &to).expect("exported");
+        assert!(written.tex.contains("figures/pump.drawing.pdf"), "{}", written.tex);
+        assert!(files.contains(&"figures/pump.drawing.pdf".to_string()), "{files:?}");
+        let pdf = std::fs::read(to.join("figures/pump.drawing.pdf")).expect("the picture is there");
+        assert!(pdf.starts_with(b"%PDF"));
+        // The drawing that is not there is said, at its figure.
+        assert_eq!(codes(&written.diagnostics), ["latex.drawing", "latex.missing-file"]);
+    }
+
+    #[test]
+    fn pandoc_gets_each_drawing_as_a_pdf() {
+        let (place, from, document) = folder();
+        let to = place.path().join("pandoc/paper.md");
+        let (written, files) = crate::pandoc::export(&document, None, &from, &to).expect("exported");
+        assert!(written.markdown.contains("](figures/pump.drawing.pdf)"), "{}", written.markdown);
+        assert!(files.contains(&"figures/pump.drawing.pdf".to_string()), "{files:?}");
+        assert!(place.path().join("pandoc/figures/pump.drawing.pdf").exists());
+    }
+
+    #[test]
+    fn word_gets_each_drawing_as_a_png() {
+        let (place, from, document) = folder();
+        let to = place.path().join("paper.docx");
+        let said = crate::docx::export(&document, None, &from, &to).expect("exported");
+        let bytes = std::fs::read(&to).expect("the file is there");
+        let holds = |name: &[u8]| bytes.windows(name.len()).any(|window| window == name);
+        assert!(holds(b"word/media/image1.png"), "the drawing is a picture of the file");
+        assert!(codes(&said).contains(&"word.drawing"), "the lost drawing is said: {said:?}");
+    }
+
+    #[test]
+    fn a_typst_project_carries_the_svg_picture_of_each_drawing() {
+        let (place, from, document) = folder();
+        let to = place.path().join("typst");
+        let files = decker_typeset::Files::folder(&from);
+        let options = decker_typeset::Options::default();
+        let written = crate::typst_project::export(&Engine::new(), &document, &files, &options, &to).expect("exported");
+        assert!(written.contains(&"figures/pump.drawing.svg".to_string()), "{written:?}");
+        assert!(to.join("figures/pump.drawing.svg").exists());
+    }
+}

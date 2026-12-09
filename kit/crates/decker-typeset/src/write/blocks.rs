@@ -180,7 +180,13 @@ impl Writer<'_> {
         let mut pictures = Vec::new();
         let mut panels = Vec::new();
         for (index, picture) in figure.pictures.iter().enumerate() {
-            let mut call = Call::new("decker.picture").arg(picture.source.as_str());
+            // A drawing is shown by the SVG picture made of it (`drawing.rs`).
+            let source = if picture.is_drawing() {
+                decker_doc::drawing_picture(&picture.source, "svg")
+            } else {
+                picture.source.clone()
+            };
+            let mut call = Call::new("decker.picture").arg(source.as_str());
             // Panels share the width of the figure; a picture alone takes all of it.
             call = call
                 .named("width", if several || figure.width.is_some() { Value::Percent(100.0) } else { Value::Auto });

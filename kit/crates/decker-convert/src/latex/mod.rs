@@ -124,9 +124,16 @@ pub fn export(
     from: &Path,
     to: &Path,
 ) -> Result<(Written, Vec<String>), ConvertError> {
+    // LaTeX knows no drawing of decker: each is written as a PDF beside its folder.
+    let pictured = crate::drawings::as_pictures(document, from, crate::drawings::Kind::Pdf, "latex.drawing");
+    let document = pictured.document.as_ref();
     let mut written = write(document, notations);
+    written.diagnostics.extend(pictured.diagnostics);
     let mut files = vec![MAIN_FILE.to_string()];
     crate::files::write(to, MAIN_FILE, written.tex.as_bytes())?;
+    for (name, content) in &pictured.pictures {
+        crate::files::write(to, name, content)?;
+    }
     if let Some(set) = notations {
         match set.to_latex(&document.meta.language, LatexTarget::NomenclAcro, "") {
             Ok(commands) => {
@@ -141,6 +148,10 @@ pub fn export(
         }
     }
     for name in crate::files::companions(document) {
+        if pictured.pictures.iter().any(|(made, _)| *made == name) {
+            files.push(name);
+            continue;
+        }
         match std::fs::read(from.join(&name)) {
             Ok(content) => {
                 crate::files::write(to, &name, &content)?;

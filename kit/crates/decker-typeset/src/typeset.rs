@@ -26,6 +26,9 @@ pub struct Typeset {
     /// What Typst said of the notations, when it could not read their module: the
     /// document is then typeset without them.
     pub notations_problem: Option<String>,
+    /// What Typst refused inside the drawings of the document, each placed at its
+    /// figure (see `drawing.rs`). A drawing that cannot be shown at all is in `failed`.
+    pub drawings: Vec<decker_doc::Diagnostic>,
 }
 
 /// Typesets a document.
@@ -64,12 +67,17 @@ pub fn typeset(
     // `clone` makes a copy the rounds can add to; the caller's options are not touched.
     let mut options = options.clone();
     let mut notations_problem = None;
+    // The drawings are typeset first, in the fonts of the text, and given to the files.
+    let fonts = decker_layout::resolve(&document.layout, &document.meta.language).text.fonts;
+    let drawings = crate::drawing::prepare(engine, document, files, &fonts, &mut options.failed);
     let mut round = 0;
     loop {
         let written = write(document, &options);
         let module = options.notations.as_deref().map(|text| (NOTATIONS_MODULE, text));
         let errors = match engine.compile_with(&written.source, files, module.as_slice()) {
-            Ok(compiled) => return Ok(Typeset { compiled, written, failed: options.failed, notations_problem }),
+            Ok(compiled) => {
+                return Ok(Typeset { compiled, written, failed: options.failed, notations_problem, drawings });
+            }
             Err(errors) => errors,
         };
         round += 1;

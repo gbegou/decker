@@ -21,12 +21,15 @@
 //!
 //! [`import`] reads a document of any format but PowerPoint; [`import_presentation`]
 //! reads a PowerPoint file as a presentation. [`SourceFormat::is_presentation`] tells
-//! which of the two a file needs.
+//! which of the two a file needs. A drawing of a document (a presentation of one slide)
+//! is exported as a picture the format takes: a PDF for LaTeX and pandoc, a PNG for
+//! Word, the SVG of the pages for a Typst project (`drawings.rs`).
 //!
 //! *See `docs/design/design.md`, section 16, and `docs/dev/progress.md` for what is
 //! left.*
 
 pub mod docx;
+mod drawings;
 mod files;
 pub mod from_docx;
 pub mod from_latex;

@@ -15,7 +15,11 @@
 //!
 //! A presentation goes the same way, through the module [`slides`]: its own writer and
 //! template (`template/slides.typ`), the same engine, setting aside and output.
+//!
+//! A drawing in a document (a figure whose picture is a presentation of one slide) is
+//! typeset as a presentation and put on the page as an SVG picture (`drawing.rs`).
 
+mod drawing;
 mod engine;
 mod files;
 mod geometry;
@@ -26,6 +30,7 @@ pub mod source;
 mod typeset;
 mod write;
 
+pub use drawing::{typeset_drawing, DrawingTypeset};
 pub use engine::{slides_template, template, CompileError, Compiled, Diagnostic, Engine, MAIN_FILE, TEMPLATE_FILE};
 pub use files::Files;
 pub use geometry::{BlockGeometry, Caret, Geometry, Spot, TextGeometry};

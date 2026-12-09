@@ -15,6 +15,9 @@ use typst::foundations::Bytes;
 pub struct Files {
     /// Files given with their content, by path.
     given: HashMap<String, Bytes>,
+    /// Files made while the document is typeset, by path: the pictures of its drawings
+    /// (see `drawing.rs`).
+    made: Mutex<HashMap<String, Bytes>>,
     /// The folder the other files are read from, if any.
     folder: Option<PathBuf>,
     /// The files already read from the folder, with when they were last changed: a
@@ -46,6 +49,18 @@ impl Files {
         self
     }
 
+    /// The folder the files are read from, if any.
+    pub(crate) fn folder_path(&self) -> Option<&Path> {
+        self.folder.as_deref()
+    }
+
+    /// Adds a file made while the document is typeset (the picture of a drawing), found
+    /// before the files of the folder. Through a shared `&Files`, as the files read are.
+    pub(crate) fn put(&self, path: &str, content: Bytes) {
+        let mut made = self.made.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        made.insert(path.to_string(), content);
+    }
+
     /// The content of a file, or `None` when there is no such file.
     pub(crate) fn read(&self, path: &Path) -> Option<Bytes> {
         // Paths are compared with `/` whatever the system.
@@ -75,6 +90,13 @@ impl Files {
     fn find(&self, name: &str, path: &Path) -> Option<Bytes> {
         if let Some(bytes) = self.given.get(name) {
             return Some(bytes.clone());
+        }
+        {
+            // In a block of its own, so that the lock is let go before the folder is read.
+            let made = self.made.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Some(bytes) = made.get(name) {
+                return Some(bytes.clone());
+            }
         }
         let folder = self.folder.as_ref()?;
         // Only plain names go down from the folder: `..` or a root would leave it.
