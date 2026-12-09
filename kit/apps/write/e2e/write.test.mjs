@@ -791,3 +791,70 @@ test("the document is exported as a Typst project with what it needs", async () 
   assert.match(await readFile(join(target, "decker.typ"), "utf8"), /#let/);
   await page.close();
 });
+
+/** The elements of the drawing being edited, back to front. */
+const drawn = (page) => page.locator("[data-testid=drawing] rect.frame[data-element]").evaluateAll((all) => all.map((one) => one.dataset.element));
+
+/** The text of the SVG picture of the first page of the document. */
+const firstPage = (page) => page.locator(".sheet img").first().evaluate(async (img) => (await fetch(img.src)).text());
+
+/** The middle of an element of the drawing, in the page. */
+async function middleOfDrawn(page, element) {
+  const box = await page.locator(`[data-testid=drawing] rect.frame[data-element="${element}"]`).boundingBox();
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+test("a drawing is inserted, drawn on the canvas, shown on the page, saved, and edited again with undo", async () => {
+  const { page, file, folder } = await rig.open(TEXT);
+  const drawingFile = join(folder, "figures", "drawing-1.drawing", "presentation.toml");
+  const before = await firstPage(page);
+  await atEndOfMethod(page);
+  await menu(page, "Insert", "insertDrawing");
+  const drawing = page.locator("[data-testid=drawing]");
+  await drawing.locator(".sheet img").waitFor();
+
+  // A rectangle, then a text box typed in on the canvas, as in decker Stage.
+  await drawing.locator("[data-command=insertRectangle]").click();
+  await until(async () => (await drawn(page)).length === 1, "the rectangle");
+  await drawing.locator("[data-command=insertTextBox]").click();
+  await page.locator("[data-editing]").waitFor();
+  await page.keyboard.type("Pump");
+  await page.keyboard.press("Escape");
+  await until(async () => (await drawn(page)).length === 2, "the text box");
+
+  // Done: the drawing is saved and the page shows it.
+  await drawing.locator("[data-command=closeDrawing]").click();
+  await drawing.waitFor({ state: "detached" });
+  await until(async () => (await firstPage(page)) !== before && (await firstPage(page)).includes("<image"), "the drawing on the page");
+  const toml = await readFile(drawingFile, "utf8");
+  assert.match(toml, /type = "shape"/);
+  assert.match(toml, /text = "Pump"/);
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /!\[\]\(figures\/drawing-1\.drawing\)/);
+
+  // Opened again from the figure still selected: the rectangle is moved, the move
+  // undone and done again with the drawing's own undo.
+  await menu(page, "Insert", "editDrawing");
+  await drawing.locator(".sheet img").waitFor();
+  await until(async () => (await drawn(page)).length === 2, "the elements of the drawing");
+  const rectangle = (await drawn(page))[0];
+  const middle = await middleOfDrawn(page, rectangle);
+  await page.mouse.click(middle.x, middle.y);
+  const left = page.locator('[data-field="rect.x"]');
+  await left.waitFor();
+  const start = Number(await left.inputValue());
+  await page.mouse.move(middle.x, middle.y);
+  await page.mouse.down();
+  await page.mouse.move(middle.x - 60, middle.y + 20, { steps: 8 });
+  await page.mouse.up();
+  await until(async () => Number(await left.inputValue()) < start - 10, "the rectangle to move left");
+  const moved = Number(await left.inputValue());
+  await page.keyboard.press("Control+z");
+  await until(async () => Number(await left.inputValue()) === start, "the move to be undone");
+  await page.keyboard.press("Control+Shift+z");
+  await until(async () => Number(await left.inputValue()) === moved, "the move to be done again");
+  await drawing.locator("[data-command=closeDrawing]").click();
+  await drawing.waitFor({ state: "detached" });
+  await until(async () => (await readFile(drawingFile, "utf8")).includes(`rect = [${moved}`), "the drawing to be saved");
+  await page.close();
+});

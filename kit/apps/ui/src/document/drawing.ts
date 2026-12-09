@@ -7,7 +7,9 @@
 // the command that resizes the drawing's area.
 
 import type { Block } from "../wire/Block";
+import type { BlockId } from "../wire/BlockId";
 import type { BlockKind } from "../wire/BlockKind";
+import type { Selection } from "../wire/Selection";
 import type { Settings } from "../wire/Settings";
 import type { SlideCommand } from "../wire/SlideCommand";
 
@@ -30,6 +32,18 @@ export function isDrawing(source: string): boolean {
 export function drawingOf(block: Block | null): string | null {
   if (block?.kind.type !== "Figure") return null;
   return block.kind.value.pictures.find((picture) => isDrawing(picture.source))?.source ?? null;
+}
+
+/**
+ * The block a selection may show a figure of: one selected whole, or the one whose
+ * caption the caret is in (a new figure starts with the caret in its caption);
+ * `null` otherwise, so that the block is not asked for at every letter of a paragraph.
+ */
+export function figureCandidate(selection: Selection | null | undefined): BlockId | null {
+  if (selection?.type === "Block") return selection.value;
+  if (selection?.type !== "Text") return null;
+  const part = selection.value.focus.part.type;
+  return part === "Caption" || part === "Picture" ? selection.value.focus.block : null;
 }
 
 /** The figure to put in the document for a drawing: as for a picture, with no caption yet. */

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Block } from "../wire/Block";
 import type { Settings } from "../wire/Settings";
-import { drawingFigure, drawingOf, isDrawing, MAX_SIDE, MIN_SIDE, resized } from "./drawing";
+import { drawingFigure, drawingOf, figureCandidate, isDrawing, MAX_SIDE, MIN_SIDE, resized } from "./drawing";
 
 /** A block of a kind, with usual attributes. */
 const block = (kind: Block["kind"]): Block => ({
@@ -28,6 +28,15 @@ test("the drawing of a block is that of a figure that has one", () => {
   expect(drawingOf(block({ type: "Figure", value: { pictures: [picture], caption: [], width: null } }))).toBeNull();
   expect(drawingOf(block({ type: "PageBreak" }))).toBeNull();
   expect(drawingOf(null)).toBeNull();
+});
+
+test("a figure is looked for in a block selected whole, or where the caret is in a caption", () => {
+  const at = (part: "Body" | "Caption") => ({ block: 9, part: { type: part }, offset: 0 }) as const;
+  expect(figureCandidate({ type: "Block", value: 9 })).toBe(9);
+  expect(figureCandidate({ type: "Text", value: { anchor: at("Caption"), focus: at("Caption") } })).toBe(9);
+  expect(figureCandidate({ type: "Text", value: { anchor: at("Body"), focus: at("Body") } })).toBeNull();
+  expect(figureCandidate({ type: "Nothing" })).toBeNull();
+  expect(figureCandidate(undefined)).toBeNull();
 });
 
 test("the area of a drawing is resized to whole points, within bounds, the rest of its settings kept", () => {

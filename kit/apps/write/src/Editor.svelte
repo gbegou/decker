@@ -31,7 +31,7 @@
   import type { InlineKind } from "$ui/wire/InlineKind";
   import type { Input } from "$ui/wire/Input";
   import { say } from "$ui/words/words";
-  import { drawingFigure, drawingOf } from "$ui/document/drawing";
+  import { drawingFigure, drawingOf, figureCandidate } from "$ui/document/drawing";
   import { OpenPresentation } from "$ui/slides/open.svelte";
   import { commandsOf, type Window } from "./commands";
   import Drawing from "./Drawing.svelte";
@@ -228,24 +228,27 @@
   // The drawing of the figure selected, asked for when a block is selected.
   $effect(() => {
     void document.revision;
-    const selection = document.shown?.selection;
-    if (selection?.type !== "Block") {
+    const candidate = figureCandidate(document.shown?.selection);
+    if (candidate === null) {
       view.drawing = null;
       return;
     }
-    void document.block(selection.value).then((block) => {
+    void document.block(candidate).then((block) => {
       view.drawing = drawingOf(block);
-      // A double click on a drawing opens it.
-      if (view.drawing && Date.now() - doubleClicked < 1500) {
+      // A double click on a drawing (not in its caption) opens it.
+      if (view.drawing && onFigure() && Date.now() - doubleClicked < 1500) {
         doubleClicked = 0;
         void editDrawing(view.drawing);
       }
     });
   });
 
+  /** Whether the figure is selected whole: a click on its picture, not in its caption. */
+  const onFigure = (): boolean => document.shown?.selection.type === "Block";
+
   /** A double click on the pages: a drawing selected by it is opened. */
   function doubleClick(): void {
-    if (view.drawing) void editDrawing(view.drawing);
+    if (view.drawing && onFigure()) void editDrawing(view.drawing);
     else doubleClicked = Date.now();
   }
 
