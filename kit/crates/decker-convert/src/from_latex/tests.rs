@@ -200,6 +200,9 @@ fn a_work_that_no_bibliography_holds_is_said_once() {
     let (_, codes, messages) = imported_beside(body, &[("refs.bib", bib)]);
     assert_eq!(codes, ["latex.unknown-work"]);
     assert!(messages[0].contains("\"lost\""), "{messages:?}");
+    // The `*` of mcite is not part of the key.
+    let (_, codes, _) = imported_beside("See \\cite{lost,*known}.\n\\bibliography{refs}", &[("refs.bib", bib)]);
+    assert_eq!(codes, ["latex.unknown-work"]);
     let (_, codes, _) = imported_beside("See \\cite{known}.", &[]);
     assert_eq!(codes, ["latex.no-bibliography"]);
 }

@@ -157,7 +157,13 @@ impl Importer<'_> {
             _ => (String::new(), note(first.or(second))),
         };
         let keys = trimmed(command.mandatory(0).unwrap_or_default());
-        let keys: Vec<&str> = keys.split(',').map(str::trim).filter(|key| !key.is_empty()).collect();
+        // `\cite{a,*b}` (the mcite package of revtex) prints `b` in the same entry of
+        // the list as `a`: decker cites `b` as a work of its own.
+        let keys: Vec<&str> = keys
+            .split(',')
+            .map(|key| key.trim().trim_start_matches('*').trim())
+            .filter(|key| !key.is_empty())
+            .collect();
         let last = keys.len().saturating_sub(1);
         let mut items = Vec::new();
         for (rank, key) in keys.iter().enumerate() {

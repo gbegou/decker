@@ -17,12 +17,14 @@
 //! | `characters.rs` | the characters LaTeX writes as commands (`\'e`, `\ss`, `---`) |
 //! | `formula.rs` | formulas, given to `crate::math` |
 //! | `works.rs` | the works cited, when the source lists them itself (`thebibliography`) |
+//! | `biblatex.rs` | the works of a `.bbl` file biblatex made, as a `.bib` file |
 //! | `checks.rs` | the labels and the works the text names, checked at the end |
 //!
 //! Reading never fails: LaTeX is a programming language and nobody reads all of it.
 //! What is not understood is left out or kept as text, and said: each such place is
 //! a [`Diagnostic`] in what [`read`] gives, with the line of the source.
 
+mod biblatex;
 mod blocks;
 mod characters;
 mod checks;
@@ -70,6 +72,9 @@ struct Importer<'a> {
     pictures: Vec<String>,
     /// The works the source lists itself: the key of each, and its text.
     works: Vec<(String, String)>,
+    /// The works of a `.bbl` file made by biblatex: the key of each, and its entry
+    /// written for a `.bib` file.
+    entries: Vec<(String, String)>,
     /// The labels that name no block of their own (one written in a paragraph names
     /// the section it is in), with the label that stands for each.
     aliases: BTreeMap<String, String>,
@@ -135,6 +140,7 @@ fn read_with(source: &str, file: &str, beside: &Beside) -> Imported {
         appendix: false,
         pictures: Vec::new(),
         works: Vec::new(),
+        entries: Vec::new(),
         aliases: BTreeMap::new(),
         references: BTreeMap::new(),
         citations: BTreeMap::new(),
@@ -148,8 +154,10 @@ fn read_with(source: &str, file: &str, beside: &Beside) -> Imported {
     }
     importer.front(&tree);
     importer.body(&tree.body);
-    if let Some(bbl) = beside.bbl {
-        importer.listed_works(&reader().read(bbl).nodes);
+    match beside.bbl {
+        Some(bbl) if biblatex::is_biblatex(bbl) => importer.entries = biblatex::bib_entries(bbl),
+        Some(bbl) => importer.listed_works(&reader().read(bbl).nodes),
+        None => {}
     }
     let made: Vec<(String, String)> = importer.bibliography_file().into_iter().collect();
     importer.resolve_aliases();

@@ -38,11 +38,14 @@ impl Importer<'_> {
     /// text. The document then names this file as its bibliography, and prints the
     /// list at its end. `None` when the source lists no work.
     pub(super) fn bibliography_file(&mut self) -> Option<(String, String)> {
-        if self.works.is_empty() {
+        if self.works.is_empty() && self.entries.is_empty() {
             return None;
         }
-        let mut text = String::new();
-        for (key, work) in &self.works {
+        // The entries biblatex wrote have their fields; the works listed as text are
+        // notes, for the keys the entries do not have.
+        let mut text: String = self.entries.iter().map(|(_, entry)| entry.as_str()).collect();
+        let listed = |key: &String| self.entries.iter().any(|(known, _)| known == key);
+        for (key, work) in self.works.iter().filter(|(key, _)| !listed(key)) {
             text.push_str(&format!("@misc{{{key},\n  note = {{{}}},\n}}\n\n", bib_note(work)));
         }
         self.document.meta.bibliography = vec![WORKS_FILE.to_string()];
