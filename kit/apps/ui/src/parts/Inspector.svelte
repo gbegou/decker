@@ -8,6 +8,7 @@
 -->
 <script lang="ts">
   import type { OpenDocument } from "../document/open.svelte";
+  import { isDrawing } from "../document/drawing";
   import { THEOREMS } from "../document/shapes";
   import { cellOf } from "../document/tables";
   import type { Align } from "../wire/Align";
@@ -22,8 +23,10 @@
     document: OpenDocument;
     /** Called when the person is done in a field: the keyboard goes back to the pages. */
     onwent?: () => void;
+    /** Opens a drawing of a figure on the canvas; without it, drawings have no button. */
+    ondrawing?: (source: string) => void;
   }
-  let { document, onwent }: Props = $props();
+  let { document, onwent, ondrawing }: Props = $props();
 
   const atom = $derived(document.shown?.atom ?? null);
   const selection = $derived(document.shown?.selection ?? null);
@@ -344,6 +347,11 @@
     <h2>{say("inspector.figure")}</h2>
     {#each figure.pictures as picture, rank}
       <p class="keys">{picture.source}</p>
+      {#if ondrawing && isDrawing(picture.source)}
+        <button type="button" class="drawing" data-action="edit-drawing" onclick={() => ondrawing(picture.source)}>
+          {say("editDrawing")}
+        </button>
+      {/if}
       <label>
         <span>{say("figure.alt")}</span>
         <input
@@ -403,6 +411,15 @@
     padding: 10px;
     overflow: auto;
     background: var(--panel);
+  }
+  .drawing {
+    align-self: flex-start;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--paper);
+    color: var(--ink);
+    padding: 3px 10px;
+    cursor: pointer;
   }
   h2 {
     margin: 0;

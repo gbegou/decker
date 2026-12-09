@@ -390,6 +390,21 @@ export class OpenDocument {
     throw new CallFailed(reply.type === "Failed" ? reply.value : "no path");
   }
 
+  /**
+   * Makes a new, empty drawing in the document's folder and gives the path a figure
+   * names it by (`figures/drawing-1.drawing`).
+   */
+  async addDrawing(): Promise<string> {
+    const reply = await this.backend.call({ type: "AddDrawing", value: { session: this.session } });
+    if (reply.type === "Path") return reply.value;
+    throw new CallFailed(reply.type === "Failed" ? reply.value : "no path");
+  }
+
+  /** Has the pages typeset again: a drawing of the document was saved. */
+  refresh(): void {
+    this.ask({ type: "Refresh", value: { session: this.session } });
+  }
+
   /** The document as source: its Markdown, as it would be saved now. */
   async source(): Promise<string> {
     const reply = await this.backend.call({ type: "Source", value: { session: this.session } });

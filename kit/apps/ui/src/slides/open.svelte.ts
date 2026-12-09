@@ -84,6 +84,9 @@ export class OpenPresentation implements SlideSource {
   /** The name of the person: it signs what is signed. */
   author = "";
 
+  /** Called each time the session says it saved: a drawing's document then shows it again. */
+  onsaved: (() => void) | null = null;
+
   /** Sends what a field holds back, when one does: see `holdsUnsent`. */
   private unsent: (() => void) | null = null;
   /** Stops listening to the pushes. */
@@ -111,11 +114,31 @@ export class OpenPresentation implements SlideSource {
    * there is a document and not a presentation.
    */
   static async open(backend: Backend, path: string, author: string, notPresentation: string): Promise<OpenPresentation> {
+    return OpenPresentation.opening(backend, { type: "Open", value: { path, author } }, path, author, notPresentation);
+  }
+
+  /**
+   * Opens a drawing of an open document (a presentation of one slide in its folder,
+   * named as its figure names it) in a session of its own, to edit it on the canvas.
+   */
+  static async openDrawing(backend: Backend, document: SessionId, source: string, author: string): Promise<OpenPresentation> {
+    const call: Call = { type: "OpenDrawing", value: { session: document, source, author } };
+    return OpenPresentation.opening(backend, call, source, author, source);
+  }
+
+  /** Makes a call that opens a presentation, and listens to its session. */
+  private static async opening(
+    backend: Backend,
+    call: Call,
+    path: string,
+    author: string,
+    notPresentation: string,
+  ): Promise<OpenPresentation> {
     // The first pages may be pushed before the answer to "open" is handled: pushes are
     // kept from now, and those of this session are read once its number is known.
     const early: Push[] = [];
     const stopEarly = backend.listen((push) => early.push(push));
-    const reply = await backend.call({ type: "Open", value: { path, author } });
+    const reply = await backend.call(call);
     stopEarly();
     if (reply.type !== "Opened") throw new CallFailed(reply.type === "Failed" ? reply.value : "unexpected answer");
     if (reply.value.kind !== "Presentation") {
@@ -436,6 +459,7 @@ export class OpenPresentation implements SlideSource {
         break;
       case "Saved":
         this.modified = false;
+        this.onsaved?.();
         break;
       case "Outside":
         this.outside = event.value;

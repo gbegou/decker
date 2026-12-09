@@ -40,6 +40,12 @@ export interface Window {
   insertCode: () => void;
   /** Asks for a picture and adds a figure with it. */
   insertFigure: () => void;
+  /** Makes a new drawing, adds a figure with it and opens it on the canvas. */
+  insertDrawing: () => void;
+  /** Opens the drawing of the selected figure on the canvas. */
+  editDrawing: () => void;
+  /** The drawing of the selected figure, `null` when no such figure is selected. */
+  drawing: string | null;
   /** Whether the bar of find and replace shows. */
   find: boolean;
   /** Whether the command palette is open. */
@@ -154,6 +160,8 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "insertNote", shortcut: "Mod+Alt+F", run: () => document.input({ type: "PutNote" }) },
     { id: "insertCode", run: window.insertCode },
     { id: "insertFigure", run: window.insertFigure },
+    { id: "insertDrawing", run: window.insertDrawing },
+    { id: "editDrawing", enabled: () => window.drawing !== null, run: window.editDrawing },
     { id: "insertTable", run: () => document.input({ type: "PutBlock", value: emptyTable(3, 3) }) },
     inTable("rowAbove"),
     inTable("rowBelow"),

@@ -31,7 +31,10 @@
   import type { InlineKind } from "$ui/wire/InlineKind";
   import type { Input } from "$ui/wire/Input";
   import { say } from "$ui/words/words";
+  import { drawingFigure, drawingOf } from "$ui/document/drawing";
+  import { OpenPresentation } from "$ui/slides/open.svelte";
   import { commandsOf, type Window } from "./commands";
+  import Drawing from "./Drawing.svelte";
 
   interface Props {
     backend: Backend;
@@ -81,6 +84,11 @@
     insertCode: () =>
       insert({ type: "PutBlock", value: { type: "Code", value: { source: "", language: "", caption: [] } } }, false),
     insertFigure: () => void insertFigure(),
+    insertDrawing: () => void insertDrawing(),
+    editDrawing: () => {
+      if (view.drawing) void editDrawing(view.drawing);
+    },
+    drawing: null,
     open: () => onopen(),
     create: () => oncreate(),
     importFile: () => onimport(),
@@ -108,7 +116,7 @@
     { title: "menu.file", items: ["newDocument", "open", "importFile", "save", "toggleVersions", "|", "exportPdf", "exportTypst", "exportLatex", "exportWord", "exportPandoc", "|", "mergeWord", "|", "settings"] },
     { title: "menu.edit", items: ["undo", "redo", "|", "cut", "copy", "paste", "pasteSource", "|", "find", "selectAll", "|", "palette"] },
     { title: "menu.format", items: ["bold", "italic", "underline", "strike", "code", "|", "clearStyle"] },
-    { title: "menu.insert", items: ["insertFormula", "insertEquation", "insertNote", "|", "insertFigure", "insertTable", "insertCode"] },
+    { title: "menu.insert", items: ["insertFormula", "insertEquation", "insertNote", "|", "insertFigure", "insertDrawing", "editDrawing", "insertTable", "insertCode"] },
     {
       title: "menu.table",
       items: ["insertTable", "|", "rowAbove", "rowBelow", "columnLeft", "columnRight", "|", "removeRow", "removeColumn"],
@@ -146,6 +154,8 @@
 
   /** Shortcuts work in the whole window, whichever part has the keyboard. */
   function keyDown(event: KeyboardEvent): void {
+    // While a drawing is edited, the keys are its own (see Drawing.svelte).
+    if (drawing) return;
     const target = event.target as HTMLElement;
     // The hidden field of the pages is the document itself; any other field (of a
     // panel, of the source editor) keeps the keys that mean something in a field.
@@ -171,6 +181,72 @@
       refuse(error);
     }
     pages?.focus();
+  }
+
+  /** The drawing being edited on the canvas, in place of the pages; `null` when none is. */
+  let drawing: OpenPresentation | null = $state(null);
+
+  /** Makes a new drawing, adds a figure with it, and opens it on the canvas. */
+  async function insertDrawing(): Promise<void> {
+    try {
+      const source = await document.addDrawing();
+      document.input({ type: "PutBlock", value: drawingFigure(source) });
+      await editDrawing(source);
+    } catch (error) {
+      refuse(error);
+    }
+  }
+
+  /** Opens a drawing of the document on the canvas, in a session of its own. */
+  async function editDrawing(source: string): Promise<void> {
+    if (drawing) return;
+    try {
+      const opened = await OpenPresentation.openDrawing(backend, document.session, source, document.author);
+      // Each save of the drawing shows on the pages.
+      opened.onsaved = () => document.refresh();
+      drawing = opened;
+    } catch (error) {
+      refuse(error);
+    }
+  }
+
+  /** Saves the drawing, closes its session and goes back to the text. */
+  async function closeDrawing(): Promise<void> {
+    const closing = drawing;
+    if (!closing) return;
+    drawing = null;
+    closing.save();
+    // The session saves before it closes: the pages are typeset again after both.
+    await closing.close();
+    document.refresh();
+    pages?.focus();
+  }
+
+  /** Whether a double click was made on the pages, for a figure selected by it. */
+  let doubleClicked = 0;
+
+  // The drawing of the figure selected, asked for when a block is selected.
+  $effect(() => {
+    void document.revision;
+    const selection = document.shown?.selection;
+    if (selection?.type !== "Block") {
+      view.drawing = null;
+      return;
+    }
+    void document.block(selection.value).then((block) => {
+      view.drawing = drawingOf(block);
+      // A double click on a drawing opens it.
+      if (view.drawing && Date.now() - doubleClicked < 1500) {
+        doubleClicked = 0;
+        void editDrawing(view.drawing);
+      }
+    });
+  });
+
+  /** A double click on the pages: a drawing selected by it is opened. */
+  function doubleClick(): void {
+    if (view.drawing) void editDrawing(view.drawing);
+    else doubleClicked = Date.now();
   }
 
   async function exportPdf(): Promise<void> {
@@ -326,6 +402,9 @@
     </div>
   {/if}
 
+  {#if drawing}
+    <div class="middle"><Drawing {backend} {drawing} onclose={() => void closeDrawing()} /></div>
+  {:else}
   <div class="middle">
     {#if view.outline && !document.sourceOnly}
       <aside><Outline {document} onwent={() => pages?.focus()} /></aside>
@@ -333,7 +412,9 @@
     {#if view.source || document.sourceOnly}
       <section class="source"><Source {document} /></section>
     {/if}
-    <main><Pages bind:this={pages} {document} zoom={view.zoom} readonly={document.sourceOnly} /></main>
+    <!-- A double click on a figure that is a drawing opens it; the pages take the keys. -->
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <main ondblclick={doubleClick}><Pages bind:this={pages} {document} zoom={view.zoom} readonly={document.sourceOnly} /></main>
     {#if document.sourceOnly}
       <!-- A Typst project has no panels but what Typst says about it. -->
       {#if view.remarks}
@@ -342,7 +423,9 @@
     {:else if view.inspector || view.remarks || view.review || view.whole || view.versions}
       <aside class="right">
         {#if view.inspector}
-          <div class="half"><Inspector bind:this={inspector} {document} onwent={() => pages?.focus()} /></div>
+          <div class="half">
+            <Inspector bind:this={inspector} {document} onwent={() => pages?.focus()} ondrawing={(source) => void editDrawing(source)} />
+          </div>
         {/if}
         {#if view.whole}
           <div class="half"><DocumentPanel {document} /></div>
@@ -361,6 +444,7 @@
       </aside>
     {/if}
   </div>
+  {/if}
 
   <StatusBar {document} counts={documentCounts(document.pages.length, document.counts.words)} zoom={view.zoom} />
 
