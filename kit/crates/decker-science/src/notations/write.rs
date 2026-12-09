@@ -105,7 +105,11 @@ impl NotationSet {
             let _ = writeln!(out, "\n[notations.{}]", notation.name);
             line(out, "group", text(&notation.group));
             line(out, "style", text(&notation.style));
-            line(out, "arguments", (notation.arguments > 0).then(|| notation.arguments.to_string()));
+            // Written when there are some. Zero is written too when the symbol names a
+            // `#n` all the same: a reader would otherwise count the arguments itself.
+            let counted = super::read::highest_argument(&notation.symbol.typst);
+            let told = notation.arguments > 0 || counted > 0;
+            line(out, "arguments", told.then(|| notation.arguments.to_string()));
             line(out, "sort", text(&notation.sort));
             line(out, "tags", (!notation.tags.is_empty()).then(|| list(&notation.tags)));
             line(out, "symbol", Some(rendered(&notation.symbol)));

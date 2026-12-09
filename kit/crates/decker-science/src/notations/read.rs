@@ -185,16 +185,22 @@ impl Reader {
                 self.problem(&place, "must be a table".into());
                 continue;
             };
-            // At most nine arguments, `#1` to `#9`, as in LaTeX. After `clamp` the number
-            // fits in a `u8`, so the fallback of `try_from` is never used.
-            let arguments = table.get("arguments").and_then(Value::as_integer).unwrap_or(0).clamp(0, 9);
+            let symbol = self.rendered_at(&place, "symbol", table);
+            // At most nine arguments, `#1` to `#9`, as in LaTeX. When the number is not
+            // said, it is the highest one the symbol names: `lr(|| #1 ||)` takes one.
+            // After `clamp` the number fits in a `u8`, so the fallback of `try_from` is
+            // never used.
+            let arguments = match table.get("arguments").and_then(Value::as_integer) {
+                Some(said) => said.clamp(0, 9),
+                None => i64::from(highest_argument(&symbol.typst)),
+            };
             notations.push(Notation {
                 group: text_of(table, "group"),
                 style: text_of(table, "style"),
                 arguments: u8::try_from(arguments).unwrap_or(0),
                 sort: text_of(table, "sort"),
                 tags: tags_of(table),
-                symbol: self.rendered_at(&place, "symbol", table),
+                symbol,
                 description: self.translated(&place, "description", table.get("description")),
                 units: self.rendered_at(&place, "units", table),
                 name,
@@ -285,4 +291,20 @@ impl NotationSet {
             std::fs::read_to_string(&path).map_err(|error| NotationError::Io(path.display().to_string(), error))?;
         Self::from_toml(&text).map(Some)
     }
+}
+
+/// The highest argument a symbol names (`#1` to `#9`); 0 when it names none.
+pub(super) fn highest_argument(symbol: &str) -> u8 {
+    let mut highest = 0;
+    let mut after_hash = false;
+    for character in symbol.chars() {
+        if after_hash {
+            // `to_digit` gives the value of a digit, `None` for anything else.
+            if let Some(digit) = character.to_digit(10).and_then(|digit| u8::try_from(digit).ok()) {
+                highest = highest.max(digit);
+            }
+        }
+        after_hash = character == '#';
+    }
+    highest
 }

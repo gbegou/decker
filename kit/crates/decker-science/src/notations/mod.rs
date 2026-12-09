@@ -41,7 +41,7 @@
 //! |---|---|
 //! | `[styles.name]` | `template` (`#1` is the symbol), `description` |
 //! | `[groups.key]`, `[groups.key.sub]` | `title` |
-//! | `[notations.name]` | `symbol`, `group`, `style`, `arguments` (0 to 9), `sort`, `tags`, `description`, `units` |
+//! | `[notations.name]` | `symbol`, `group`, `style`, `arguments` (0 to 9; when left out, the highest `#n` of the symbol), `sort`, `tags`, `description`, `units` |
 //! | `[acronyms.name]`, `[abbreviations.name]` | `short`, `long`, `group`, `sort`, `tags`, `description` |
 //!
 //! A name may have a prefix (`[notations.blq.thickness]`): see [`valid_name`].

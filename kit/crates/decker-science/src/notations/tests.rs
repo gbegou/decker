@@ -355,3 +355,16 @@ fn glossaries_extra() {
     ));
     assert!(gls.contains("style=long4col") && gls.contains("style=long,"));
 }
+
+#[test]
+fn a_symbol_with_placeholders_takes_arguments_without_being_told() {
+    let text = "[notations.norm]\nsymbol = 'lr(|| #1 ||)'\n[notations.ratio]\nsymbol = '#1 / #2'\n\
+        [notations.speed]\nsymbol = 'u'\n[notations.fixed]\narguments = 0\nsymbol = '#1'\n";
+    let set = NotationSet::from_toml(text).expect("a valid file");
+    let arguments = |name: &str| set.notations.iter().find(|n| n.name == name).map(|n| n.arguments);
+    assert_eq!(arguments("norm"), Some(1));
+    assert_eq!(arguments("ratio"), Some(2));
+    assert_eq!(arguments("speed"), Some(0));
+    // What the file says wins.
+    assert_eq!(arguments("fixed"), Some(0));
+}
