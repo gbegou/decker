@@ -7,7 +7,7 @@
 [workspace]
 resolver = "2"
 # The crates of the Kit, then the Rust side of each app.
-members = ["crates/*", "apps/write/src-tauri", "apps/stage/src-tauri"]
+members = ["crates/*", "apps/write/src-tauri", "apps/stage/src-tauri", "apps/talk/src-tauri"]
 
 # Values every crate inherits with `version.workspace = true` and so on, so that they are
 # written once.

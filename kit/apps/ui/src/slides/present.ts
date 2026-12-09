@@ -3,12 +3,20 @@
 // A slide has as many clicks as its last build asks for: an element that appears at
 // the second click makes the slide shown three times (as it first appears, then at
 // clicks 1 and 2). Hidden slides are left out when presenting.
+//
+// Stage's present mode uses the moments and the keys; decker Talk adds what the
+// presenter's window needs: where a moment is ("slide 2 of 5, click 1 of 2"), the moment
+// that comes next, a jump to a slide by its number, the keys of a speaker (B for a
+// black screen, digits and Enter to jump), how a slide comes in, and its videos.
 
 import type { Element } from "../wire/Element";
+import type { ElementId } from "../wire/ElementId";
 import type { Presentation } from "../wire/Presentation";
+import type { Rect } from "../wire/Rect";
 import type { Slide } from "../wire/Slide";
 import type { SlideId } from "../wire/SlideId";
 import type { Step } from "../wire/Step";
+import type { Video } from "../wire/Video";
 
 /** One thing shown while presenting: a slide at a click (0 is how it first appears). */
 export interface Moment {
@@ -81,6 +89,128 @@ export function stepped(rank: number, key: "next" | "previous" | "first" | "last
   if (key === "first") return 0;
   if (key === "last") return count - 1;
   return Math.min(Math.max(rank + (key === "next" ? 1 : -1), 0), count - 1);
+}
+
+/** The moment after a rank: the next click of the slide, or the next slide; `null` after the last. */
+export function nextMoment(moments: readonly Moment[], rank: number): Moment | null {
+  return moments[rank + 1] ?? null;
+}
+
+/** The slides presented, in order: those that are not hidden. */
+export function presentedSlides(moments: readonly Moment[]): SlideId[] {
+  const slides: SlideId[] = [];
+  for (const moment of moments) if (slides.at(-1) !== moment.slide) slides.push(moment.slide);
+  return slides;
+}
+
+/** Where a moment is, as the presenter reads it. Numbers count the slides presented, from 1. */
+export interface Place {
+  /** The number of its slide. */
+  number: number;
+  /** How many slides are presented. */
+  count: number;
+  /** Its click: 0 is the slide as it first appears. */
+  click: number;
+  /** How many clicks its slide has. */
+  clicks: number;
+}
+
+/** Where the moment of a rank is; `null` when there is no such moment. */
+export function placeOf(moments: readonly Moment[], rank: number): Place | null {
+  const moment = moments[rank];
+  if (!moment) return null;
+  const slides = presentedSlides(moments);
+  const clicks = moments.filter((other) => other.slide === moment.slide).length - 1;
+  return { number: slides.indexOf(moment.slide) + 1, count: slides.length, click: moment.click, clicks };
+}
+
+/** The rank of the first moment of the slide of a number (from 1); `null` when there is none such. */
+export function rankOfNumber(moments: readonly Moment[], number: number): number | null {
+  const slide = presentedSlides(moments)[number - 1];
+  return slide === undefined ? null : startAt(moments, slide);
+}
+
+/**
+ * What a key asks of decker Talk: what it asks in present mode, and also a black
+ * screen (B, or the full stop of a clicker), a jump to the slide whose number was typed
+ * (Enter after digits), or only a digit typed (`typing`).
+ */
+export type TalkKey = PresentKey | "black" | "jump" | "typing";
+
+/** A key read by decker Talk: what it asks, and the digits typed so far. */
+export interface Typed {
+  key: TalkKey | null;
+  digits: string;
+}
+
+/**
+ * What a key asks of decker Talk, given the digits typed before it. Digits are kept
+ * until Enter jumps to that slide; Backspace takes one back and Escape drops them, so
+ * a mistyped number does not end the presentation. Any other key drops them too.
+ */
+export function talkKey(key: string, digits: string): Typed {
+  if (/^[0-9]$/.test(key)) return { key: "typing", digits: digits + key };
+  if (digits !== "") {
+    if (key === "Enter") return { key: "jump", digits };
+    if (key === "Backspace") return { key: "typing", digits: digits.slice(0, -1) };
+    if (key === "Escape") return { key: "typing", digits: "" };
+  }
+  if (key === "b" || key === "B" || key === ".") return { key: "black", digits: "" };
+  return { key: presentKey(key), digits: "" };
+}
+
+/** The number of a slide typed as digits; `null` when it is not a number of one. */
+export function jumpNumber(digits: string): number | null {
+  const number = Number.parseInt(digits, 10);
+  return Number.isInteger(number) && number > 0 ? number : null;
+}
+
+/**
+ * How the audience sees a slide come in: at once (`cut`) or fading in over some
+ * seconds. A transition the window cannot draw yet (`Push`) fades; a fade of no time
+ * is a cut.
+ */
+export interface Coming {
+  effect: "cut" | "fade";
+  /** How long it takes, in seconds. */
+  seconds: number;
+}
+
+/** How a slide comes in when presented. */
+export function comingOf(slide: Slide | null): Coming {
+  const transition = slide?.attrs.transition;
+  if (!transition || transition.effect === "Cut" || transition.duration <= 0) return { effect: "cut", seconds: 0 };
+  return { effect: "fade", seconds: transition.duration };
+}
+
+/** A video of a slide that shows at a click, with where it is on the slide. */
+export interface Showing {
+  /** The element. */
+  element: ElementId;
+  /** The video. */
+  video: Video;
+  /** Its rectangle at that click, in points from the top left corner of the slide. */
+  rect: Rect;
+}
+
+/**
+ * The videos of a slide that show at a click (an element hidden by its builds does
+ * not), with their rectangles then: `Look::at` of the Rust side, for videos. Only the
+ * videos placed on the slide itself are found, not those inside a group.
+ */
+export function videosAt(slide: Slide | null, click: number): Showing[] {
+  const showing: Showing[] = [];
+  for (const element of slide?.elements ?? []) {
+    if (element.kind.type !== "Video") continue;
+    let rect = element.attrs.rect;
+    let opacity = 1;
+    for (const step of element.attrs.steps.filter((one) => one.at <= click)) {
+      rect = step.changes.rect ?? rect;
+      opacity = step.changes.opacity ?? opacity;
+    }
+    if (opacity > 0) showing.push({ element: element.id, video: element.kind.value, rect });
+  }
+  return showing;
 }
 
 /** A step that shows or hides an element at a click, at once or fading in. */

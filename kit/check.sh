@@ -3,8 +3,9 @@
 # It stops at the first step that fails (`set -e`), so its last line is "All green" only
 # when everything passed.
 #
-# It needs Rust and Node (see docs/dev/building.md). The tests that drive decker Write and
-# decker Stage in a browser are apart, because they need one: `npm run e2e` in kit/apps.
+# It needs Rust and Node (see docs/dev/building.md). The tests that drive decker Write,
+# decker Stage and decker Talk in a browser are apart, because they need one: `npm run e2e`
+# in kit/apps.
 set -e
 cd "$(dirname "$0")"
 
@@ -13,7 +14,7 @@ echo "1/5 Front end: packages, types (svelte-check), unit tests (vitest), build"
 [ -d apps/node_modules ] || (cd apps && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci)
 (cd apps && npm run --silent check && npm run --silent test)
 # The built pages go into the apps: the Rust side of an app does not compile without its page.
-(cd apps && npm run --silent build --workspace write && npm run --silent build --workspace stage)
+(cd apps && npm run --silent build --workspace write && npm run --silent build --workspace stage && npm run --silent build --workspace talk)
 
 echo "2/5 Formatting (cargo fmt)"
 cargo fmt --all --check

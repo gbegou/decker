@@ -1,0 +1,153 @@
+// decker Talk from end to end: the presenter's window and the audience's, in a browser
+// against `decker serve`.
+//
+// Every test opens a fresh copy of the sample presentation
+// (kit/crates/decker-typeset/tests/samples/talk) changed by the harness: the first
+// slide has notes, the second two clicks, the third is hidden, and a fourth comes in
+// with a fade. So the talk is slide 1; slide 2 at clicks 0, 1, 2; then slide 4, which
+// the presenter numbers 3 of 3.
+
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { start, until } from "./harness.mjs";
+
+let rig;
+before(async () => {
+  rig = await start();
+});
+after(() => rig.stop());
+
+/** Where screenshots go, when asked for (`DECKER_SHOTS=/some/folder`). */
+const shots = process.env.DECKER_SHOTS;
+
+/** The moment a screen shows, as "slide:click" (empty while none). */
+const momentOf = (page, name) => page.locator(`[data-screen=${name}]`).getAttribute("data-moment");
+
+/** The place the presenter reads: "Slide 2 of 3 · click 1 of 2". */
+const placeOf = async (page) => (await page.locator("[data-place]").innerText()).replace(/\s+/g, " ").trim();
+
+/** Presses a key and waits until the current screen shows another moment than before. */
+async function press(page, key) {
+  const before = await momentOf(page, "current");
+  await page.keyboard.press(key);
+  await until(async () => (await momentOf(page, "current")) !== before, `the moment after ${key}`);
+  return momentOf(page, "current");
+}
+
+/** Waits until the place reads as given. */
+const placeIs = (page, wanted) => until(async () => (await placeOf(page)) === wanted, `the place "${wanted}"`);
+
+/** Opens the audience's window from the presenter's bar, and gives its page. */
+async function openAudience(page) {
+  const [audience] = await Promise.all([page.waitForEvent("popup"), page.locator("[data-command=openAudience]").click()]);
+  audience.on("pageerror", (error) => {
+    throw error;
+  });
+  await audience.waitForSelector("[data-screen=audience] img");
+  return audience;
+}
+
+test("the presenter sees the slide, what comes next, the notes and where the talk is", async () => {
+  const { page } = await rig.open(shots ? 2 : 1);
+  await placeIs(page, "Slide 1 of 3");
+  const current = await momentOf(page, "current");
+  assert.match(current, /^\d+:0$/);
+  await page.waitForSelector("[data-screen=next] img");
+  const next = await momentOf(page, "next");
+  assert.notEqual(next.split(":")[0], current.split(":")[0], "the next moment is the next slide");
+  assert.match(await page.locator("[data-speaker-notes]").innerText(), /Start with the photograph\./);
+  // The strip holds the three slides presented, the hidden one left out.
+  assert.equal(await page.locator("[data-strip-slide]").count(), 3);
+  if (shots) {
+    await mkdir(shots, { recursive: true });
+    await page.screenshot({ path: join(shots, "presenter.png") });
+  }
+});
+
+test("going on shows each click, then the next slide; the hidden slide is skipped", async () => {
+  const { page } = await rig.open();
+  const first = await momentOf(page, "current");
+  const second = await press(page, "ArrowRight");
+  assert.match(second, /:0$/);
+  await placeIs(page, "Slide 2 of 3 · click 0 of 2");
+  assert.equal(await press(page, " "), second.replace(/:0$/, ":1"));
+  assert.equal(await press(page, "PageDown"), second.replace(/:0$/, ":2"));
+  await placeIs(page, "Slide 2 of 3 · click 2 of 2");
+  const last = await press(page, "ArrowRight");
+  await placeIs(page, "Slide 3 of 3");
+  // Three slides were shown, the hidden one never: ids are given in order, so the
+  // last is not the one right after the second.
+  const ids = [first, second, last].map((moment) => Number(moment.split(":")[0]));
+  assert.equal(new Set(ids).size, 3);
+  assert.notEqual(ids[2], ids[1] + 1);
+  await page.waitForSelector("[data-end]");
+  // Back goes to the last click of the slide before; Home and End go to the ends.
+  assert.equal(await press(page, "ArrowLeft"), second.replace(/:0$/, ":2"));
+  assert.equal(await press(page, "Home"), first);
+  assert.equal(await press(page, "End"), last);
+});
+
+test("a slide is reached by its number and Enter, or by the strip", async () => {
+  const { page } = await rig.open();
+  await page.keyboard.press("3");
+  await page.waitForSelector("[data-typed]");
+  await page.keyboard.press("Enter");
+  await placeIs(page, "Slide 3 of 3");
+  await page.keyboard.press("2");
+  await page.keyboard.press("Enter");
+  await placeIs(page, "Slide 2 of 3 · click 0 of 2");
+  // A number no slide has changes nothing.
+  await page.keyboard.press("9");
+  await page.keyboard.press("Enter");
+  await placeIs(page, "Slide 2 of 3 · click 0 of 2");
+  await page.locator("[data-strip-slide='1']").click();
+  await placeIs(page, "Slide 1 of 3");
+});
+
+test("the audience's window follows the presenter, and B blacks it", async () => {
+  const { page } = await rig.open(shots ? 2 : 1);
+  const audience = await openAudience(page);
+  const same = async () => (await momentOf(audience, "audience")) === (await momentOf(page, "current"));
+  await until(same, "the audience to show what the presenter shows");
+  await press(page, "ArrowRight");
+  await press(page, "ArrowRight");
+  await until(same, "the audience to follow a click");
+  assert.match(await momentOf(audience, "audience"), /:1$/);
+  // A slide that comes in with a fade (the last) reaches the audience too.
+  await press(page, "End");
+  await until(same, "the audience to follow to the last slide");
+
+  await page.keyboard.press("b");
+  await page.waitForSelector("[data-black-shown]");
+  await until(async () => (await audience.locator("[data-screen=audience]").getAttribute("data-black")) === "true", "black");
+  assert.equal(await audience.locator("[data-screen=audience] img").count(), 0);
+  if (shots) await audience.screenshot({ path: join(shots, "audience-black.png") });
+  await page.keyboard.press("B");
+  await audience.waitForSelector("[data-screen=audience][data-black=false] img");
+  if (shots) {
+    await audience.waitForTimeout(600);
+    await audience.screenshot({ path: join(shots, "audience.png") });
+  }
+});
+
+test("the timer runs from the start, pauses, and goes back to zero", async () => {
+  const { page } = await rig.open();
+  const timer = () => page.locator("[data-timer]").innerText();
+  await until(async () => (await timer()) === "0:01", "the timer to reach a second", 4000);
+  await page.locator("[data-command=timerToggle]").click();
+  const stopped = await timer();
+  await page.waitForTimeout(1300);
+  assert.equal(await timer(), stopped, "a paused timer does not move");
+  await page.locator("[data-command=timerReset]").click();
+  await until(async () => (await timer()) === "0:00", "the timer at zero");
+  await page.locator("[data-command=timerToggle]").click();
+  await until(async () => (await timer()) === "0:01", "the timer to run again", 4000);
+});
+
+test("the start screen opens a presentation", async () => {
+  const page = await rig.startScreen();
+  await page.getByRole("heading", { name: "decker Talk" }).waitFor();
+  assert.ok(await page.getByRole("button", { name: "Open a presentation…" }).isVisible());
+});

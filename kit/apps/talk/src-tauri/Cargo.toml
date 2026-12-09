@@ -1,0 +1,40 @@
+[package]
+name = "decker-talk"
+description = "decker Talk, the app that presents: the Rust side of its windows"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+# Tauri builds the app from a library (`decker_talk_lib`), which the small program in
+# `src/main.rs` starts. The three kinds are what its build for phones asks for.
+[lib]
+name = "decker_talk_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+# A development build shows the page served by `npm run dev`. With this feature the
+# built page (`../dist`) is put inside the program instead, as in a release.
+# `npm run tauri build` turns it on by itself; to try a build made with plain cargo:
+# `cargo build -p decker-talk --features custom-protocol`.
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# The windows, their web views, the messages between the pages and Rust.
+# `protocol-asset`: the audience's window plays the videos of a slide from their files
+# (`assetProtocol` in tauri.conf.json).
+tauri = { version = "2", features = ["protocol-asset"] }
+# The "open" dialog of the system, to choose a presentation.
+tauri-plugin-dialog = "2"
+# The sessions and the messages, shared with the other apps.
+decker-host.workspace = true
+# Tauri carries the calls as JSON with serde_json. `float_roundtrip`: numbers read back
+# from JSON are the very numbers written (see decker Stage's Cargo.toml for why).
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[lints]
+workspace = true

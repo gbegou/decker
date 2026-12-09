@@ -2,7 +2,21 @@ import { expect, test } from "vitest";
 import type { Element } from "../wire/Element";
 import type { Presentation } from "../wire/Presentation";
 import type { Slide } from "../wire/Slide";
-import { appearSteps, clicksOf, momentsOf, presentKey, startAt, stepped } from "./present";
+import {
+  appearSteps,
+  clicksOf,
+  comingOf,
+  jumpNumber,
+  momentsOf,
+  nextMoment,
+  placeOf,
+  presentKey,
+  rankOfNumber,
+  startAt,
+  stepped,
+  talkKey,
+  videosAt,
+} from "./present";
 
 /** An element with builds at some clicks. */
 const element = (id: number, clicks: number[]): Element => ({
@@ -50,4 +64,64 @@ test("keys go on, back, to the ends, and stay within the presentation", () => {
 test("appearing at a click is hidden at first, then shown at that click", () => {
   const [hide, show] = appearSteps(2);
   expect([hide.at, hide.changes.opacity, show.at, show.changes.opacity]).toEqual([0, 0, 2, 1]);
+});
+
+/** Four slides: the first with two clicks, the second hidden. */
+const talk = {
+  slides: [slide(1, [element(1, [1, 2])]), slide(2, [], true), slide(3, []), slide(4, [element(2, [1])])],
+} as unknown as Presentation;
+
+test("the presenter sees where a moment is and what comes next, hidden slides left out", () => {
+  const moments = momentsOf(talk);
+  expect(moments.map((moment) => moment.slide)).toEqual([1, 1, 1, 3, 4, 4]);
+  expect(placeOf(moments, 1)).toEqual({ number: 1, count: 3, click: 1, clicks: 2 });
+  expect(placeOf(moments, 3)).toEqual({ number: 2, count: 3, click: 0, clicks: 0 });
+  expect(placeOf(moments, 9)).toBeNull();
+  expect(nextMoment(moments, 1)).toEqual({ slide: 1, click: 2 });
+  expect(nextMoment(moments, 2)).toEqual({ slide: 3, click: 0 });
+  expect(nextMoment(moments, 5)).toBeNull();
+});
+
+test("a slide is jumped to by its number among the slides presented", () => {
+  const moments = momentsOf(talk);
+  expect(rankOfNumber(moments, 1)).toBe(0);
+  expect(rankOfNumber(moments, 3)).toBe(4);
+  expect(rankOfNumber(moments, 4)).toBeNull();
+  expect(jumpNumber("12")).toBe(12);
+  expect(jumpNumber("0")).toBeNull();
+  expect(jumpNumber("")).toBeNull();
+});
+
+test("a speaker's keys: digits then Enter jump, B blacks, Escape drops the digits before it ends", () => {
+  expect(talkKey("3", "1")).toEqual({ key: "typing", digits: "13" });
+  expect(talkKey("Enter", "13")).toEqual({ key: "jump", digits: "13" });
+  expect(talkKey("Enter", "")).toEqual({ key: "next", digits: "" });
+  expect(talkKey("Backspace", "13")).toEqual({ key: "typing", digits: "1" });
+  expect(talkKey("Backspace", "")).toEqual({ key: "previous", digits: "" });
+  expect(talkKey("Escape", "4")).toEqual({ key: "typing", digits: "" });
+  expect(talkKey("Escape", "")).toEqual({ key: "leave", digits: "" });
+  expect(talkKey("b", "")).toEqual({ key: "black", digits: "" });
+  expect(talkKey("PageDown", "2")).toEqual({ key: "next", digits: "" });
+  expect(talkKey("x", "")).toEqual({ key: null, digits: "" });
+});
+
+test("a slide comes in at once, or fades; a push fades, as the window draws no push", () => {
+  const coming = (effect: "Cut" | "Fade" | "Push", duration: number) => {
+    const one = slide(1, []);
+    return comingOf({ ...one, attrs: { ...one.attrs, transition: { effect, duration } } });
+  };
+  expect(coming("Cut", 1)).toEqual({ effect: "cut", seconds: 0 });
+  expect(coming("Fade", 0.5)).toEqual({ effect: "fade", seconds: 0.5 });
+  expect(coming("Push", 0.7)).toEqual({ effect: "fade", seconds: 0.7 });
+  expect(coming("Fade", 0)).toEqual({ effect: "cut", seconds: 0 });
+  expect(comingOf(null)).toEqual({ effect: "cut", seconds: 0 });
+});
+
+test("the videos of a slide show from the click their builds make them appear", () => {
+  const video = { source: "clip.mp4", poster: null, play: "WhenShown", looping: false, duration: null, sound: true };
+  const clip: Element = { ...element(7, [2]), kind: { type: "Video", value: video } as never };
+  clip.attrs.steps.unshift(appearSteps(2)[0]);
+  const shown = slide(1, [element(1, []), clip]);
+  expect(videosAt(shown, 1)).toEqual([]);
+  expect(videosAt(shown, 2)).toEqual([{ element: 7, video, rect: { x: 0, y: 0, width: 1, height: 1 } }]);
 });

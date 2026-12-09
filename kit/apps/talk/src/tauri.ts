@@ -1,0 +1,85 @@
+// The backend inside the app: calls go through Tauri to the Rust side of decker Talk
+// (src-tauri/src/lib.rs), and the presentation is chosen with the system's dialog.
+//
+// It is decker Stage's, without what Talk never asks (making, importing, saving
+// files); those answer "nothing chosen".
+
+import type { Backend, Listener } from "$ui/backend/backend";
+import type { Call } from "$ui/wire/Call";
+import type { Push } from "$ui/wire/Push";
+import type { Reply } from "$ui/wire/Reply";
+import type { SessionId } from "$ui/wire/SessionId";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { open } from "@tauri-apps/plugin-dialog";
+import { audienceAddress, type Windows } from "./windows";
+
+/** The backend of the app's windows: Tauri's commands, events and the dialog to open. */
+export class TauriBackend implements Backend {
+  call(call: Call): Promise<Reply> {
+    // `call` is the one command that reaches the sessions; the name of what is asked
+    // is inside the message.
+    return invoke<Reply>("call", { call });
+  }
+
+  listen(listener: Listener): () => void {
+    // `listen` answers later with the function that stops it; until then, stopping
+    // waits for it.
+    const stop = listen<Push>("push", (event) => listener(event.payload));
+    return () => void stop.then((unlisten) => unlisten());
+  }
+
+  startDocument(): Promise<string | null> {
+    return invoke<string | null>("start_document");
+  }
+
+  async chooseDocument(): Promise<string | null> {
+    // A presentation is a folder with a `presentation.toml` in it: the person picks that file.
+    return open({ multiple: false, filters: [{ name: "decker presentation", extensions: ["toml"] }] });
+  }
+
+  async chooseImport(): Promise<string | null> {
+    return null;
+  }
+
+  async chooseWordFile(): Promise<string | null> {
+    return null;
+  }
+
+  async copy(): Promise<void> {}
+
+  async pasted(): Promise<string> {
+    return "";
+  }
+
+  async chooseNewDocument(): Promise<string | null> {
+    return null;
+  }
+
+  async choosePicture(): Promise<string | null> {
+    return null;
+  }
+
+  async chooseTarget(): Promise<string | null> {
+    return null;
+  }
+}
+
+/** The audience's window in the app: a second window, on the second screen when there is one. */
+export class TauriWindows implements Windows {
+  openAudience(session: SessionId, folder: string): void {
+    // The page of the app is `index.html`; the query says which session to follow.
+    const address = `index.html${audienceAddress(session, folder).slice(location.pathname.length)}`;
+    void invoke("open_audience", { address });
+  }
+
+  closeAudience(): void {
+    void invoke("close_audience");
+  }
+
+  fileAddress(folder: string, source: string): string | null {
+    // The asset protocol of Tauri serves the files of the computer to the page
+    // (`assetProtocol` in tauri.conf.json).
+    return convertFileSrc(`${folder}/${source}`);
+  }
+}
