@@ -9,6 +9,7 @@
 //! The format is told by the ending of the file: `.tex` is LaTeX, `.md` pandoc Markdown,
 //! `.typ` Typst and `.docx` Word.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use decker_convert::{ConvertError, SourceFormat};
@@ -26,6 +27,10 @@ pub struct Arguments {
     /// the file and named after it (`thesis.docx` gives `thesis`).
     #[arg(short, long)]
     output: Option<PathBuf>,
+    /// Also print how many remarks there are of each kind, one kind a line
+    /// (`latex.unknown-command<TAB>3`): what the run over the arXiv set counts.
+    #[arg(long)]
+    tally: bool,
 }
 
 /// Runs the command: reads the source, writes the folder of the document, and prints
@@ -42,6 +47,16 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     report::print(&document, &diagnostics);
     let remarks = diagnostics.len();
     println!("{} ({remarks} remark{})", output.display(), if remarks == 1 { "" } else { "s" });
+    if arguments.tally {
+        // A `BTreeMap` keeps its keys in order: the kinds are printed sorted.
+        let mut kinds: BTreeMap<&str, usize> = BTreeMap::new();
+        for diagnostic in &diagnostics {
+            *kinds.entry(diagnostic.code).or_default() += 1;
+        }
+        for (kind, count) in kinds {
+            println!("{kind}\t{count}");
+        }
+    }
     Ok(())
 }
 
