@@ -1,6 +1,6 @@
 //! A session on its thread: requests in, events out.
 
-use std::sync::mpsc::{channel, Receiver};
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -53,6 +53,19 @@ fn typing(block: decker_doc::BlockId, at: usize, words: &str) -> Request {
     Request::Run { command: Command::Insert { at: at.clone(), text: Text::plain(words) }, before: Some(at) }
 }
 
+/// Keeps the session's thread busy until the sender given back is used or dropped, so
+/// that the requests sent meanwhile wait in its queue and are all there when it looks.
+/// Sending them one after another is not enough: on a busy machine the thread can take
+/// the first and typeset before the test has sent the second.
+fn hold(session: &Session) -> Sender<()> {
+    let (release, released) = channel::<()>();
+    session.send(Request::Ask(Box::new(move |_| {
+        // Ends when the test sends or drops the sender.
+        let _ = released.recv();
+    })));
+    release
+}
+
 #[test]
 fn a_session_shows_the_document_then_what_each_edit_changed() {
     let (place, session, received) = session("Deep water.\n");
@@ -78,10 +91,12 @@ fn keys_pressed_while_the_session_is_busy_are_typeset_together() {
     let kind = Box::new(decker_doc::BlockKind::Paragraph(decker_doc::Paragraph::default()));
     session.send(Request::Run { command: Command::InsertBlock { after: None, kind, continues: false }, before: None });
     let block = session.ask(|open| open.document().blocks()[0].id).expect("the session answers");
-    // Sent faster than a page is typeset.
+    // Sent while the session is busy: they wait for it together.
+    let release = hold(&session);
     for (at, letter) in "waves".chars().enumerate() {
         session.send(typing(block, at, &letter.to_string()));
     }
+    drop(release);
     // An answer to a question comes after the requests sent before it.
     let words = session.ask(move |open| open.document().text(block, &Part::Body).map(Text::to_plain));
     assert_eq!(words.flatten().as_deref(), Some("waves"));

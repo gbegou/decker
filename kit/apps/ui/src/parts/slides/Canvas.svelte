@@ -235,8 +235,12 @@
     if (editing !== null) return;
     const point = pointOf(event);
     const hit = hitAt(source.frames, point);
-    // Inside a group, the session finds the element whose text is under the mouse.
-    if (!hit || !(typable(hit.element) || source.element(hit.element)?.kind.type === "Group")) return;
+    if (!hit) return;
+    // Inside a group, the session finds the element whose text is under the mouse. The
+    // model of the presentation comes after its frames: an element not known yet is
+    // left to the session, which puts no caret in an element without a text.
+    const element = source.element(hit.element);
+    if (element && !(typable(hit.element) || element.kind.type === "Group")) return;
     source.input({ type: "Click", value: { x: point.x, y: point.y, extend: false, count: 2 } });
   }
 

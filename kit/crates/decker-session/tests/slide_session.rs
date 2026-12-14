@@ -1,6 +1,6 @@
 //! A presentation on its thread: requests in, events out.
 
-use std::sync::mpsc::{channel, Receiver};
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -36,6 +36,19 @@ fn until_delta(received: &Receiver<Event>) -> (Vec<Event>, SlideDelta) {
     }
 }
 
+/// Keeps the session's thread busy until the sender given back is used or dropped, so
+/// that the requests sent meanwhile wait in its queue and are all there when it looks.
+/// Sending them one after another is not enough: on a busy machine the thread can take
+/// the first and typeset before the test has sent the second.
+fn hold(session: &SlideSession) -> Sender<()> {
+    let (release, released) = channel::<()>();
+    session.send(SlideRequest::Ask(Box::new(move |_| {
+        // Ends when the test sends or drops the sender.
+        let _ = released.recv();
+    })));
+    release
+}
+
 #[test]
 fn a_session_shows_the_slides_then_what_each_change_did() {
     let (place, session, received) = session();
@@ -51,10 +64,12 @@ fn a_session_shows_the_slides_then_what_each_change_did() {
         other => panic!("{other:?}"),
     }
 
-    // Three letters sent together are typeset once.
+    // Three letters waiting together are typeset once.
+    let release = hold(&session);
     for letter in ["!", "!", "!"] {
         session.send(SlideRequest::Run(Command::Insert(Text::plain(letter))));
     }
+    drop(release);
     let (_, delta) = until_delta(&received);
     assert_eq!((delta.revision, delta.pages.len(), delta.undo.as_deref()), (3, 1, Some("Typing")));
 

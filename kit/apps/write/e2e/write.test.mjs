@@ -798,10 +798,35 @@ const drawn = (page) => page.locator("[data-testid=drawing] rect.frame[data-elem
 /** The text of the SVG picture of the first page of the document. */
 const firstPage = (page) => page.locator(".sheet img").first().evaluate(async (img) => (await fetch(img.src)).text());
 
-/** The middle of an element of the drawing, in the page. */
+/**
+ * The middle of an element of the drawing, in the page, once it has stopped moving. A
+ * drawing that has just opened is first laid out at a guessed size, and the area that
+ * holds it reports its real size a moment later: a place taken before that is no longer
+ * the element's when the mouse comes there. So the box is read again at each frame until
+ * three reads in a row agree.
+ */
 async function middleOfDrawn(page, element) {
-  const box = await page.locator(`[data-testid=drawing] rect.frame[data-element="${element}"]`).boundingBox();
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const frame = page.locator(`[data-testid=drawing] rect.frame[data-element="${element}"]`);
+  return frame.evaluate(
+    (one) =>
+      new Promise((resolve) => {
+        const read = () => {
+          const { x, y, width, height } = one.getBoundingClientRect();
+          return `${x},${y},${width},${height}`;
+        };
+        let last = "";
+        let same = 0;
+        const look = () => {
+          const now = read();
+          same = now === last ? same + 1 : 0;
+          last = now;
+          if (same < 3) return requestAnimationFrame(look);
+          const [x, y, width, height] = now.split(",").map(Number);
+          resolve({ x: x + width / 2, y: y + height / 2 });
+        };
+        look();
+      }),
+  );
 }
 
 test("a drawing is inserted, drawn on the canvas, shown on the page, saved, and edited again with undo", async () => {

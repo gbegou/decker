@@ -10,7 +10,7 @@
 //   DECKER_CHROMIUM  the Chromium to use (default: the one Playwright installed)
 
 import { spawn } from "node:child_process";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -43,8 +43,13 @@ export async function start() {
     serve.once("error", () => reject(new Error(`cannot run ${decker}: build it with cargo build -p decker-cli`)));
   });
 
-  await build({ root: app, logLevel: "warn" });
-  const site = await preview({ root: app, logLevel: "warn", preview: { port: await freePort(), strictPort: true } });
+  // The page is built into a folder of its own. The test files of an app run at the
+  // same time (`node --test` runs files in parallel), each with its own build, and a
+  // build empties its folder first: in a shared `dist` a page could find its scripts
+  // gone while another file builds.
+  const outDir = await mkdtemp(join(tmpdir(), "decker-e2e-page-"));
+  await build({ root: app, logLevel: "warn", build: { outDir, emptyOutDir: true } });
+  const site = await preview({ root: app, logLevel: "warn", build: { outDir }, preview: { port: await freePort(), strictPort: true } });
   const address = site.resolvedUrls.local[0];
 
   const browser = await chromium.launch({ executablePath: process.env.DECKER_CHROMIUM || undefined });
@@ -76,12 +81,17 @@ export async function start() {
       await browser.close();
       await new Promise((resolve) => site.httpServer.close(resolve));
       serve.kill();
+      await rm(outDir, { recursive: true, force: true });
     },
   };
 }
 
-/** Waits until a function gives something true, and returns it. */
-export async function until(check, what = "the expected state", patience = 5000) {
+/**
+ * Waits until a function gives something true, and returns it. The patience is only how
+ * long to wait before saying the test failed: a test that passes waits no longer than it
+ * must, so it is generous, for a machine busy with other work.
+ */
+export async function until(check, what = "the expected state", patience = 20000) {
   const end = Date.now() + patience;
   for (;;) {
     const found = await check();

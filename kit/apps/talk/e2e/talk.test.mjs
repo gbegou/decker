@@ -137,7 +137,9 @@ test("the audience's window follows the presenter, and B blacks it", async () =>
 test("the timer runs from the start, pauses, and goes back to zero", async () => {
   const { page } = await rig.open();
   const timer = () => page.locator("[data-timer]").innerText();
-  await until(async () => (await timer()) === "0:01", "the timer to reach a second", 4000);
+  // Moved from zero, rather than exactly at one second: on a busy machine a look can
+  // come only after the timer has passed it.
+  await until(async () => (await timer()) !== "0:00", "the timer to run");
   await page.locator("[data-command=timerToggle]").click();
   const stopped = await timer();
   await page.waitForTimeout(1300);
@@ -145,7 +147,7 @@ test("the timer runs from the start, pauses, and goes back to zero", async () =>
   await page.locator("[data-command=timerReset]").click();
   await until(async () => (await timer()) === "0:00", "the timer at zero");
   await page.locator("[data-command=timerToggle]").click();
-  await until(async () => (await timer()) === "0:01", "the timer to run again", 4000);
+  await until(async () => (await timer()) !== "0:00", "the timer to run again");
 });
 
 test("the start screen opens a presentation", async () => {

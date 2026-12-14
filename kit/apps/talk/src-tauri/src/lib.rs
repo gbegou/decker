@@ -14,6 +14,8 @@
 //! moves on, its window sends [`Call::SlidesShowMoment`], the host pushes the moment, and
 //! the audience's window shows it (see `kit/apps/talk/src/Audience.svelte`).
 
+use std::path::Path;
+
 use decker_host::{Call, Host, Push, Reply};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, Position, State, WebviewUrl, WebviewWindow};
 
@@ -27,6 +29,9 @@ const PUSH: &str = "push";
 
 /// The label of the audience's window: Tauri knows windows by their labels.
 const AUDIENCE: &str = "audience";
+
+/// The file every presentation's folder holds.
+const PRESENTATION: &str = "presentation.toml";
 
 /// The one command that reaches the sessions: answers a call of a window.
 ///
@@ -51,12 +56,14 @@ fn start_document() -> Option<String> {
 /// Opens the audience's window on the page at `address` (the app's page, with the
 /// session to follow in its query), full screen on the second screen when there is
 /// one; on the only screen, as an ordinary window, for rehearsing. A window opened
-/// before is closed first.
+/// before is closed first. `folder` is the presentation's: its files (the videos)
+/// become readable by the windows.
 ///
 /// `async` because a window made from a command that is not would wait for the thread
 /// that draws the windows, which waits for the command (on Windows).
 #[tauri::command(async)]
-fn open_audience(app: AppHandle, address: String) -> Result<(), String> {
+fn open_audience(app: AppHandle, address: String, folder: String) -> Result<(), String> {
+    allow_presentation(&app, Path::new(&folder))?;
     if let Some(old) = app.get_webview_window(AUDIENCE) {
         old.destroy().map_err(|error| error.to_string())?;
     }
@@ -71,6 +78,19 @@ fn open_audience(app: AppHandle, address: String) -> Result<(), String> {
         window.set_fullscreen(true).map_err(|error| error.to_string())?;
     }
     window.show().map_err(|error| error.to_string())
+}
+
+/// Lets the windows read the files of a presentation's folder through the asset
+/// protocol (`asset://`), which is how the audience's window plays its videos.
+///
+/// The app starts with no file allowed (`"scope": []` in tauri.conf.json), and each
+/// presentation shown adds its own folder, so a page cannot read the rest of the disk.
+/// Only a folder that holds a presentation is taken.
+fn allow_presentation(app: &AppHandle, folder: &Path) -> Result<(), String> {
+    if !folder.join(PRESENTATION).is_file() {
+        return Err(format!("{} holds no presentation", folder.display()));
+    }
+    app.asset_protocol_scope().allow_directory(folder, true).map_err(|error| error.to_string())
 }
 
 /// Closes the audience's window, if it is open: the talk is over.

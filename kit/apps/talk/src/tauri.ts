@@ -70,7 +70,8 @@ export class TauriWindows implements Windows {
   openAudience(session: SessionId, folder: string): void {
     // The page of the app is `index.html`; the query says which session to follow.
     const address = `index.html${audienceAddress(session, folder).slice(location.pathname.length)}`;
-    void invoke("open_audience", { address });
+    // The Rust side lets the windows read the files of `folder`, for the videos.
+    void invoke("open_audience", { address, folder });
   }
 
   closeAudience(): void {
@@ -79,7 +80,7 @@ export class TauriWindows implements Windows {
 
   fileAddress(_session: SessionId, folder: string, source: string): string | null {
     // The asset protocol of Tauri serves the files of the computer to the page
-    // (`assetProtocol` in tauri.conf.json).
+    // (`assetProtocol` in tauri.conf.json), from the folder given to `open_audience` only.
     return convertFileSrc(`${folder}/${source}`);
   }
 }
