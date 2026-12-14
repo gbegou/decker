@@ -551,3 +551,8 @@ Left, in this order:
   moved there (their places are in the source); a slide moved to
   or from the first rank is sent again; a picture dropped or pasted travels whole in
   one message (base64), so one of more than about 48 MB is refused by `decker serve`.
+
+## After the parity audit: the gaps of the Write window
+
+- Closed in `kit/apps`: character formats (superscript, subscript, small capitals, highlight, colour, links with Mod+K, character styles by name), the whole Insert menu (page break, lists, index and its entries, raw Typst, heading keys), the inspector panels of figures (panels, crop, alt text), tables (merged cells, widths), headings and list items, the layout panel's remaining keys, the word count of the selection and the section, Save as (`Call::SaveAs`) and the page of keys (F1, read from the registry). `parity.md` says which rows are now **has**.
+- Left: paragraph spacing, LaTeX class and affiliations in the layout panel; counting words by part; Ctrl+click on a link; reorganizing sections from the outline and a PDF with the changes accepted (the session offers neither); character styles still print plain until Typst definitions exist.

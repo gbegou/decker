@@ -2,7 +2,8 @@
 
 What a person or a script can do with the old code (root `crates/`, `apps/`, `python/`,
 `docs/src/`), and whether the Kit (`kit/`) can do it too. Written on 9 December 2026, at
-commit `2871387`, after stages 7 and 8. It is meant to drive the work before the switch
+commit `2871387`, after stages 7 and 8; the rows of gaps 4, 5, 9 and most of 18 and 20 were
+closed afterwards (marked in the table of gaps). It is meant to drive the work before the switch
 (stage 9 of `docs/design/design.md`) and the decision to make it.
 
 How it was made: the old manual (`docs/src/*.md`, which documents every command and key of
@@ -27,8 +28,8 @@ Words used in the tables:
 
 ## Summary
 
-Of **247** capabilities of the old code listed below: **111 has**, **71 partly**,
-**63 missing**, **2 dropped** on purpose (12 more rows list what only the Kit has, marked
+Of **247** capabilities of the old code listed below: **132 has**, **54 partly**,
+**59 missing**, **2 dropped** on purpose (12 more rows list what only the Kit has, marked
 "new", and are not counted).
 
 The Kit is ahead of the old code in several places the old one never had: versions and
@@ -46,12 +47,12 @@ day or two, medium about a week, large more.
 | 1 | **Old files do not open, and there is no way to bring them over.** A `paper.md` is refused (header fields `math_preamble`, `[bibliography]`, `[notations]` are unknown), a `.deck` folder (`deck.json`), a `.deckz` and a `.fig.json` drawing are not read. The design accepts this (design.md, line 11), but the owner's own documents and `examples/` are in the old format. A `decker migrate` (paper.md → document.md, deck.json → presentation.toml, .fig.json → .drawing) or at least a documented route through the old program's exports is needed before the old code is deleted. | medium | `decker-convert` (`from_old/`), `decker-cli` |
 | 2 | **No spell checking.** The old Write underlined misspelt words (English and French bundled, Hunspell dictionaries of the computer, add to dictionary, ignore all). Promised by design.md, line 250. | medium | `decker-session` (per block, cached), `apps/ui` |
 | 3 | **No bibliography and notation managers.** No way in the window to add or import a `.bib`, edit an entry, paste BibTeX, make a key, cite from a list; no notation manager (notations, acronyms, styles, groups, languages), no import of a LaTeX preamble into notations, no export of the notations. The libraries edit both (`decker-science/src/bib/edit.rs`, `notations/edit.rs`). | large | `apps/ui` (two panels), `decker-host` calls; LaTeX → notations reader in `decker-science` |
-| 4 | **Character formatting in Write is short:** no superscript, subscript, small capitals, highlight, colour, link (Ctrl+K, open a link), character style of one's own. The library has them all (`decker-text` `StyleChange`). | small | `apps/write/src/commands.ts`, `apps/ui` |
-| 5 | **Insert menu of Write is short:** no page break (Ctrl+Enter), table of contents, list of figures/tables, index entry and index, list of symbols, list of acronyms, block of raw Typst; no heading shortcuts (Ctrl+Alt+1/2/3/0). The blocks exist (`BlockKind::PageBreak`, `Listing`, `Raw`, inline `IndexMark`). | small | `apps/write`, `decker-session` input |
+| 4 | (closed: see the tables) **Character formatting in Write is short:** no superscript, subscript, small capitals, highlight, colour, link (Ctrl+K, open a link), character style of one's own. The library has them all (`decker-text` `StyleChange`). | small | `apps/write/src/commands.ts`, `apps/ui` |
+| 5 | (closed: see the tables) **Insert menu of Write is short:** no page break (Ctrl+Enter), table of contents, list of figures/tables, index entry and index, list of symbols, list of acronyms, block of raw Typst; no heading shortcuts (Ctrl+Alt+1/2/3/0). The blocks exist (`BlockKind::PageBreak`, `Listing`, `Raw`, inline `IndexMark`). | small | `apps/write`, `decker-session` input |
 | 6 | **Typst definitions of one's own are gone from documents:** no `math_preamble`, so no `#let` for formulas, no paragraph or character styles defined in Typst (they print plain), and a Typst template of one's own (`typst_template`) is stored in the layout but never used by the typesetter. | medium | `decker-doc` (metadata), `decker-typeset/src/write` |
 | 7 | **No bundled Typst packages and no `fonts/` folder.** CeTZ and cetz-plot are not served (`decker-typeset/src/engine.rs`, line 289), so old figures, plots and the Python plot helpers do not typeset; fonts in a document's or presentation's `fonts/` are never loaded (`Engine::with_fonts` is never called with them). | small | `decker-typeset` (engine, files) |
 | 8 | **Builds can hardly be edited in Stage:** only "appear at the next click" and remove. No disappear, no move/size/turn/colour step by dragging at a click, no timeline, no on click / with / after previous, no delay or easing, no "view the slide at click n" on the canvas. The model has all of it (`decker-slides/src/animation.rs`, commands `MoveStep`, `ChangeStep`). | medium | `apps/ui/src/parts/slides/Builds.svelte`, canvas |
-| 9 | **Figure, table and heading panels of Write lack fields:** panels of a figure, crop, landscape page, across the columns, merged cells, column widths, unnumbered heading, appendices, number a list from. All in the model; only typed in the source. | small | `apps/ui/src/parts/Inspector.svelte` |
+| 9 | (closed: see the tables) **Figure, table and heading panels of Write lack fields:** panels of a figure, crop, landscape page, across the columns, merged cells, column widths, unnumbered heading, appendices, number a list from. All in the model; only typed in the source. | small | `apps/ui/src/parts/Inspector.svelte` |
 | 10 | **Stage lacks tools of the old editor:** insert a video, a Typst figure, a plan slide; freehand and Bézier paths and point editing; distribute; mirror of shapes; the element's right-click menu; table cell merge, fill and column widths; crop and mask of pictures; a video's playback panel; subsections; section headers in the sorter. | medium | `apps/stage`, `apps/ui/src/parts/slides` |
 | 11 | **Talk lacks the pen, the white screen, and presenting from Stage with the presenter view;** no presenting of any PDF (old `decker-viewer`, with `talk.notes.md`). | medium | `apps/talk`, `apps/stage` |
 | 12 | **Preview with LaTeX and `--compile` are gone**: no way to see the LaTeX export typeset, with LaTeX's errors listed. | medium | `decker-convert/src/latex`, `apps/write` |
@@ -60,9 +61,9 @@ day or two, medium about a week, large more.
 | 15 | **Layouts from and to files**: reading a layout from a LaTeX preamble, a Typst template or a Word template (`.dotx`) into a document, and writing one as a LaTeX preamble, a Typst template or a `.dotx` ("From a file…" in the old Layout tab). The importers read a page from a whole document only. | medium | `decker-convert`, `decker-cli`, `apps/write` |
 | 16 | **Reusing slides and layouts**: insert slides from another presentation (with their pictures, layouts, themes), save a layout to a file and load it, send a presentation as one file (`.deckz`). | medium | `decker-slides`, `decker-host`, `apps/stage` |
 | 17 | **Word import loses charts and SmartArt** (the old import drew them with cetz-plot); **LaTeX import** no longer turns `\newcommand`s of formulas into notations (they are expanded), and drops `\index`, the `changes` package's tracked changes, acronyms (`\gls`, `\ac`) and soul's `\hl`. | medium | `decker-convert/src/from_docx`, `from_latex` |
-| 18 | **Layout panel of Write is short**: margins, running heads, line and paragraph spacing, indent, heading fonts and sizes, numbering patterns, list and footnote numbering, names of figures and tables, ruled tables, roman tables, equation numbers on the left, roman front matter, PDF standard, LaTeX class, authors' affiliations. All in `decker-layout`; only typed in the header of the source. | small | `apps/ui/src/document/fields.ts` (one line each) |
+| 18 | (nearly closed: see the tables) **Layout panel of Write is short**: margins, running heads, line and paragraph spacing, indent, heading fonts and sizes, numbering patterns, list and footnote numbering, names of figures and tables, ruled tables, roman tables, equation numbers on the left, roman front matter, PDF standard, LaTeX class, authors' affiliations. All in `decker-layout`; only typed in the header of the source. | small | `apps/ui/src/document/fields.ts` (one line each) |
 | 19 | **Clipboard with other programs**: rich text out (Word, mail) and in (titles, lists, tables, styles from Word or a browser), pictures pasted into a document. | medium | `apps/ui/src/document`, `decker-convert` (HTML) |
-| 20 | **Smaller conveniences of Write**: word count by part (text, abstract, notes, captions), reorganizing sections from the outline (drag, ↑ ↓ ← →), Save as, the help page (F1), export a PDF with the changes accepted. | small each | `apps/write`, `decker-session` |
+| 20 | (partly closed: see the tables) **Smaller conveniences of Write**: word count by part (text, abstract, notes, captions), reorganizing sections from the outline (drag, ↑ ↓ ← →), Save as, the help page (F1), export a PDF with the changes accepted. | small each | `apps/write`, `decker-session` |
 
 ## Tables by area
 
@@ -77,7 +78,7 @@ Kit paths are under `kit/`.
 |---|---|---|
 | New document, open, recent documents | `docs/src/papers.md` "The editor"; `paper_new`, `paper_open` | **has**: `apps/write/src/commands.ts` (`newDocument`, `open`), start screen `start.recent` |
 | Save (Ctrl+S) | `paper_save` | **has**: `save` |
-| Save as (Ctrl+Shift+S), a new document kept in a working folder until saved | `papers.md`, line 294 | **missing**: a new document is made in its folder at once; no Save as |
+| Save as (Ctrl+Shift+S), a new document kept in a working folder until saved | `papers.md`, line 294 | **has**: `saveAs` (`Call::SaveAs`, `decker-host/src/copy.rs`: a copy of the folder without `.git`; a new document is still made in its folder at once) |
 | Close the document, back to presentations | `paper_close` | **dropped** in that form: Write and Stage are separate apps (design.md, lines 7–9) |
 | Unsaved-changes guard | `docs/src/editor.md` | **has**: `close.unsaved` |
 | Recovery of unsaved work every 20 s, offered at the next opening | `papers.md`, line 244; `apps/deck-app/src-tauri/src/recovery.rs` | **has**: `decker-session/src/folder.rs`, `recovery.question` |
@@ -88,7 +89,7 @@ Kit paths are under `kit/`.
 | Reorganize sections from the outline (drag, ↑ ↓ ← →, Alt+Shift+arrows) | `papers.md`, lines 238–242 | **missing**: `Outline.svelte` only goes to a section; `MoveBlock` moves one block |
 | Problems listed (blocks Typst refuses) | `papers.md`, line 130 | **has**: `Remarks.svelte`, `decker-session/src/check.rs` (more checks than before) |
 | Command palette | not in the old app | **has** (new): `palette` |
-| Help page, F1 | `apps/deck-app/src/lib/Help.svelte`, `docs/src/keys.md` | **missing**: the registry has the help texts, no page shows them |
+| Help page, F1 | `apps/deck-app/src/lib/Help.svelte`, `docs/src/keys.md` | **has**: `help`, `apps/ui/src/parts/Help.svelte`, read from the registry |
 | Settings: your name | `paper_set_author` | **has**: `settings`, `Call::SetAuthor` |
 | Settings: dictionaries, underline misspelt words | `papers.md`, lines 281–292 | **missing** (no spell checking) |
 | Remember panels and their sizes | `editor.md`, line 82 | **partly**: panels toggle; not checked that they are remembered |
@@ -102,28 +103,28 @@ Kit paths are under `kit/`.
 | Tab / Shift+Tab in lists and tables | `papers.md`, line 27 | **has** |
 | Bold, italic, underline (Ctrl+B, I, U) | `papers.md`, line 28 | **has**: `toggle("bold")`… |
 | Strikethrough (Ctrl+Shift+X) | `papers.md`, line 30 | **has**: `strike` |
-| Superscript, subscript (Ctrl+Shift+=, Ctrl+=) | `papers.md`, line 29 | **partly**: in the model (`Script`) and the source (`[x]{sup}`); no command |
-| Small capitals (Ctrl+Shift+K) | `papers.md`, line 30 | **partly**: model and source only |
-| Highlight (Ctrl+Shift+H) | `papers.md`, line 31 | **partly**: model and source only |
-| Colour, size, font of words | `papers.md`, line 660 | **partly**: colour in the model and source; size and font are not in the model (`decker-text/src/style.rs`) |
+| Superscript, subscript (Ctrl+Shift+=, Ctrl+=) | `papers.md`, line 29 | **has**: `superscript`, `subscript` (`apps/write/src/formatCommands.ts`) |
+| Small capitals (Ctrl+Shift+K) | `papers.md`, line 30 | **has**: `smallCaps` |
+| Highlight (Ctrl+Shift+H) | `papers.md`, line 31 | **has**: `highlight` |
+| Colour, size, font of words | `papers.md`, line 660 | **partly**: colour has (`textColor`, `apps/ui/src/parts/FormatBar.svelte`); size and font are not in the model (`decker-text/src/style.rs`) |
 | Code (monospace) | not in the old app | **has** (new): `code`, Mod+E |
 | Clear formatting | not in the old app | **has** (new): `clearStyle` |
-| Links: Ctrl+K, edit, remove, open; Ctrl+click opens | `papers.md`, lines 250–253; `paper_open_link` | **partly**: a link is a character style (`StyleChange::Link`), written and read; no command, nothing opens it |
+| Links: Ctrl+K, edit, remove, open; Ctrl+click opens | `papers.md`, lines 250–253; `paper_open_link` | **has**: `link` (Mod+K: add, change from inside it), `openLink`, `removeLink`; the Rust call `OpenAddress` (`decker-host/src/address.rs`) opens web and mail addresses only |
 | Bare addresses become links | `papers.md`, line 700 | **partly**: links are written `[text](address)` (`decker-text/src/markdown/mod.rs`); a bare address is not made a link there |
-| Character styles of one's own (Typst functions) | `papers.md`, lines 175–186 | **partly**: `Style::named` is kept and exported; printed plain (`progress.md`, line 109); no menu; no Typst definitions to define them |
+| Character styles of one's own (Typst functions) | `papers.md`, lines 175–186 | **partly**: `charStyle`, `clearCharStyle` apply and clear a name; it is printed plain until Typst definitions exist (`progress.md`, line 109) |
 | Inline formula `$…$`, shown as source while the caret is in it | `papers.md`, lines 41–46 | **has**: `insertFormula` (Mod+M), the formula panel |
 | Footnote `^[…]` | `papers.md`, line 690 | **has**: `insertNote` (Mod+Alt+F) |
 | Completion after `@` (labels, works, acronyms) | `papers.md`, line 43 | **has**: `apps/ui/src/document/completion.ts`; also notations in a formula (new) |
 | Citation with locator `@key[p. 12]`, reference forms `[]`, `[Fig.]`, `[page]` | `papers.md`, lines 675–683 | **has**: citation and reference panels (`citation.locator`, `reference.form`) |
 | Acronyms, first use long | `notations.md` | **has**: inline `Acronym` (`decker-text/src/inline.rs`) |
-| Index entry (Alt+Shift+X), `[term]{index}` | `papers.md`, lines 226–234 | **partly**: inline `IndexMark` in the model and source; no command |
+| Index entry (Alt+Shift+X), `[term]{index}` | `papers.md`, lines 226–234 | **has**: `insertIndexEntry` (Mod+Alt+X), `apps/ui/src/parts/inspect/IndexPanel.svelte` |
 | Copy, cut, paste within decker (with styles, blocks, renamed labels) | `papers.md`, lines 93–98 | **has**: copy as source, `History::join_since` (`progress.md`, lines 229–233) |
 | Paste as plain text (Ctrl+Shift+V) | `papers.md`, line 34 | **partly**: Mod+Shift+V is "Paste as Markdown"; plain paste is the default |
 | Rich copy to other programs (HTML) and rich paste from Word or a browser | `papers.md`, lines 100–107; `apps/deck-app/src/lib/pasteHtml.ts`, `copy_html` | **missing** (`progress.md`, line 258) |
 | Spreadsheet cells pasted over table cells | `papers.md`, lines 71–73 | **missing**: not found in `apps/ui/src/document` |
 | Find, replace, replace all, capitals (Ctrl+F, Ctrl+H) | `papers.md`, lines 117–123 | **has**: `FindBar.svelte`, whole words too; no Ctrl+H |
 | Word count in the status bar | `papers.md`, line 109 | **has**: `status.words` |
-| Word count by part (Ctrl+Shift+G) | `papers.md`, lines 109–115; `crates/deck-core/src/paper/count.rs` | **missing**: `decker-session/src/count.rs` counts words and characters only |
+| Word count by part (Ctrl+Shift+G) | `papers.md`, lines 109–115; `crates/deck-core/src/paper/count.rs` | **partly**: the status bar also shows the words of the selection and of the section of the caret (`Shown::selected`, `Shown::section`); no count by part (abstract, notes, captions) |
 | Spell checking | `papers.md`, lines 281–292; `crates/deck-spell` | **missing** (design.md, line 250, promises it; `progress.md`, line 257) |
 
 ### Write: blocks
@@ -131,30 +132,30 @@ Kit paths are under `kit/`.
 | Capability | Old | Kit |
 |---|---|---|
 | Paragraph, headings 1–3, lists, quotation (block menu) | `papers.md`, line 125 | **has**: paragraph shapes `shape.*` |
-| Heading shortcuts Ctrl+Alt+1/2/3/0 | `papers.md`, line 32 | **missing** |
-| Heading without number, label | `papers.md`, line 640 | **partly**: label in the panel; "numbered" only in the source |
-| Appendices start here | `papers.md`, lines 48–51 | **partly**: `Heading::appendix` in the model and source; no field |
+| Heading shortcuts Ctrl+Alt+1/2/3/0 | `papers.md`, line 32 | **has**: `heading1`… `paragraph`, `apps/write/src/insertCommands.ts` |
+| Heading without number, label | `papers.md`, line 640 | **has**: `apps/ui/src/parts/inspect/HeadingPanel.svelte` |
+| Appendices start here | `papers.md`, lines 48–51 | **has**: `HeadingPanel.svelte` |
 | Paragraph alignment (`{align=center}`) | `papers.md`, line 641 | **missing**: `Paragraph` has only text (`decker-doc/src/block.rs`) |
-| Numbered list starting at any number ("Number from") | `papers.md`, lines 684–689 | **partly**: `ListItem::start`; no field |
+| Numbered list starting at any number ("Number from") | `papers.md`, lines 684–689 | **has**: `apps/ui/src/parts/inspect/ItemPanel.svelte` |
 | Equation (Typst math), label, numbered | `papers.md`, line 126 | **has**: `insertEquation`, `equation.numbered` |
 | Figure: picture copied into the folder, width, label, alt text | `papers.md`, lines 707–787 | **has**: `insertFigure`, `figure.width`, `figure.alt` |
-| Figure of panels (a), (b) | `papers.md`, lines 738–746 | **partly**: `Figure::pictures` (several), exported; no panel to add one (`progress.md`, line 250) |
-| Crop of a picture | `papers.md`, lines 782–787 | **partly**: `Picture::crop`; no field (`progress.md`, line 250) |
-| Landscape page, across the columns | `papers.md`, lines 748–764 | **partly**: `BlockAttrs::landscape`, `wide`; source only |
+| Figure of panels (a), (b) | `papers.md`, lines 738–746 | **has**: `apps/ui/src/parts/inspect/FigurePanel.svelte` (add, remove, label a panel) |
+| Crop of a picture | `papers.md`, lines 782–787 | **has**: `FigurePanel.svelte`, in points |
+| Landscape page, across the columns | `papers.md`, lines 748–764 | **has**: `apps/ui/src/parts/inspect/Placement.svelte`, for figures and tables |
 | Long tables over pages, header repeated | `papers.md`, lines 766–773 | **partly**: the PDF repeats the header rows (`decker-typeset/template/decker.typ`, line 197); the LaTeX export writes no `longtable` |
 | Table: insert, Tab between cells, rows and columns | `papers.md`, lines 67–76 | **has**: `insertTable`, `rowAbove`… |
 | Table: column alignment, header rows | `papers.md`, lines 77–79 | **has**: `table.align`, `table.headerRows` |
-| Table: column widths | `papers.md`, lines 80–82 | **partly**: `Column::width`; no field |
-| Table: merge and split cells | `papers.md`, lines 83–89 | **partly**: `Command::MergeCells`, `UnmergeCells` in `decker-doc`; no button |
+| Table: column widths | `papers.md`, lines 80–82 | **has**: `TablePanel.svelte` (`table.width`) |
+| Table: merge and split cells | `papers.md`, lines 83–89 | **has**: `TablePanel.svelte` |
 | Caption typed on the page (figures, tables) | `papers.md`, lines 62–65 | **has**: `Part::Caption` |
 | Theorem, lemma, … proof; name; label | `papers.md`, lines 133–145 | **has**: `shape.theorem`…, `theorem.name` |
 | Paragraph styles of one's own (note, epigraph) | `papers.md`, lines 154–173 | **partly**: `BlockKind::Styled` kept and exported; its look is not defined anywhere (no Typst definitions); no menu entry |
 | Code listing with language and caption | `papers.md`, lines 188–197 | **has**: `insertCode`, `code.language` |
-| Raw Typst block, with its LaTeX twin | `papers.md`, line 651 | **partly**: `BlockKind::Raw`; source only |
-| Page break (Ctrl+Enter) | `papers.md`, lines 221–225 | **partly**: `BlockKind::PageBreak`; source only (`progress.md`, line 253) |
-| Table of contents, list of figures, list of tables | `papers.md`, lines 215–221 | **partly**: `Listing::Contents`… typeset and exported; source only |
-| Index (`#decker-index()`) | `papers.md`, lines 226–234 | **partly**: `Listing::Index`; source only |
-| List of symbols, list of acronyms | `papers.md`, lines 210–215 | **partly**: `Listing::Symbols`, `Acronyms`; source only |
+| Raw Typst block, with its LaTeX twin | `papers.md`, line 651 | **has**: `insertRaw`, `RawPanel.svelte` |
+| Page break (Ctrl+Enter) | `papers.md`, lines 221–225 | **has**: `insertPageBreak` |
+| Table of contents, list of figures, list of tables | `papers.md`, lines 215–221 | **has**: `insertContents`, `insertFigureList`, `insertTableList` |
+| Index (`#decker-index()`) | `papers.md`, lines 226–234 | **has**: `insertIndex` |
+| List of symbols, list of acronyms | `papers.md`, lines 210–215 | **has**: `insertSymbolList`, `insertAcronymList` |
 | Drawing made with the tools of the slides | `papers.md`, lines 712–721 | **has**: `insertDrawing`, `editDrawing`, `apps/write/src/Drawing.svelte` (new format: a `.drawing` folder) |
 | Typst figure (`figures/plot.typ`, CeTZ) | `papers.md`, line 709 | **partly**: `.typ` pictures not handled (`progress.md`, line 111); a drawing can hold a Typst element, but CeTZ is not bundled |
 | Comments: add, answer, edit, resolve, delete | `papers.md`, lines 255–262 | **has**: `addComment`, `apps/ui/src/parts/Review.svelte` (better anchored than before) |
@@ -173,7 +174,7 @@ Kit paths are under `kit/`.
 | Notation manager (notations, acronyms, styles, groups, languages; rename follows) | `docs/src/notations.md`; `apps/deck-app/src/lib/NotationManager.svelte` | **missing** in the window; `decker-science/src/notations/edit.rs` has the edits |
 | Layout base (built-in layouts, journals) | `papers.md`, lines 797–809 | **has**: `layout.base`, 17 bases in `decker-layout/layouts`, 14 journals in `decker-layout/journals` |
 | Paper, columns, two-sided, title page, page numbers, watermark, font, size, justify, hyphenate, line numbers, headings numbered, chapters, by-section numbering, table captions above, endnotes | `papers.md`, lines 917–947 | **has**: `apps/ui/src/document/fields.ts` |
-| Margins, gutter, leading, spacing, indent, heading font/sizes/space, numbering patterns, list numbering, footnote numbering, running heads, figure/table names, ruled tables, roman tables, equation numbers left, roman front matter, PDF standard, LaTeX class | `papers.md`, lines 917–947 | **partly**: all in `decker-layout/src/model.rs`, typeset and exported; edited only in the header of the source (`progress.md`, line 251) |
+| Margins, gutter, leading, spacing, indent, heading font/sizes/space, numbering patterns, list numbering, footnote numbering, running heads, figure/table names, ruled tables, roman tables, equation numbers left, roman front matter, PDF standard, LaTeX class | `papers.md`, lines 917–947 | **partly**: all of them have a field in the panel of the document (`apps/ui/src/document/fields.ts`) except paragraph spacing, the LaTeX class and authors' affiliations, which stay in the header of the source |
 | Typst definitions (`math_preamble`) | `papers.md`, line 627 | **missing**: no such field in a document (`decker-doc/src/meta.rs`); an old file with it is refused |
 | Typst template of one's own typesetting the document | `papers.md`, lines 865–893 | **partly**: `Output::typst_template` is read and resolved, never used by `decker-typeset` |
 | Layout "From a file…" (LaTeX, Typst, Word template) | `papers.md`, lines 834–836; `paper_layout_from` | **missing** |
