@@ -52,11 +52,12 @@ pub enum Output {
 impl Visibility {
     /// Whether a slide of this visibility is in an output.
     pub fn is_in(self, output: Output) -> bool {
-        match (self, output) {
-            (Visibility::Everywhere, _) => true,
-            (Visibility::TalkOnly, Output::Talk) | (Visibility::HandoutOnly, Output::Handout) => true,
-            _ => false,
-        }
+        matches!(
+            (self, output),
+            (Visibility::Everywhere, _)
+                | (Visibility::TalkOnly, Output::Talk)
+                | (Visibility::HandoutOnly, Output::Handout)
+        )
     }
 }
 

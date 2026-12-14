@@ -3,7 +3,7 @@
 // key; the PDF of the handout and the PDF of the talk hold the slides of each.
 //
 // The copy of the sample has three slides: the second has two clicks (three pages in
-// the talk), the others none. A fourth, empty slide is added.
+// the talk), the others none. A new, empty slide is added after the first.
 
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, stat } from "node:fs/promises";
@@ -46,12 +46,12 @@ test("each visibility is set from the menu, marked, saved, and decides what each
   await until(async () => (await slides(page)).length === 4, "a fourth slide");
   const [, second, third, fourth] = await slides(page);
 
-  await setVisibility(page, second, "visibilityTalkOnly");
-  await setVisibility(page, third, "visibilityHandoutOnly");
+  await setVisibility(page, second, "visibilityHandoutOnly");
+  await setVisibility(page, third, "visibilityTalkOnly");
   await setVisibility(page, fourth, "visibilityDraft");
   for (const [id, visibility] of [
-    [second, "TalkOnly"],
-    [third, "HandoutOnly"],
+    [second, "HandoutOnly"],
+    [third, "TalkOnly"],
     [fourth, "Draft"],
   ]) {
     await page.locator(`[data-slide-item="${id}"] [data-visibility-mark="${visibility}"]`).waitFor();
@@ -64,7 +64,7 @@ test("each visibility is set from the menu, marked, saved, and decides what each
   assert.deepEqual(numbers, ["1", "2", "2", ""]);
   // The menu shows which visibility the slide has.
   await page.locator(`[data-slide-item="${third}"]`).click({ button: "right" });
-  const checked = page.locator("[data-slide-menu] [data-command=visibilityHandoutOnly]");
+  const checked = page.locator("[data-slide-menu] [data-command=visibilityTalkOnly]");
   assert.equal(await checked.getAttribute("aria-checked"), "true");
   if (shots) {
     await mkdir(shots, { recursive: true });
@@ -90,7 +90,8 @@ test("each visibility is set from the menu, marked, saved, and decides what each
     await until(() => stat(path).then((found) => found.size > 0, () => false), `${name} to be written`, 20000);
     await page.locator(".question", { hasText: path }).getByRole("button", { name: "OK" }).click();
   }
-  // The handout: slides 1 and 3. The talk: slide 1, and slide 2 at its three clicks.
+  // The new slide goes after the first. The handout: slides 1 and the new one. The talk:
+  // slide 1, and the sample's second at its three clicks.
   assert.equal(await pagesOf(join(out, "handout.pdf")), 2);
   assert.equal(await pagesOf(join(out, "talk.pdf")), 4);
   assert.equal(await pagesOf(join(out, "everything.pdf")), 4);

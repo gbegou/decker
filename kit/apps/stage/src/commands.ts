@@ -123,9 +123,10 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     }
     command();
   };
-  /** The visibility of the slide shown. */
+  /** The visibility of the first slide chosen, else of the slide shown. */
   const visibilityShown = (): Visibility =>
-    findSlide(presentation.model, presentation.slide)?.attrs.visibility ?? "Everywhere";
+    findSlide(presentation.model, chosenSlides(presentation.selection)[0] ?? presentation.slide)?.attrs.visibility ??
+    "Everywhere";
   /** Gives the slides chosen (or the one shown) a visibility. */
   const setVisibility = (visibility: Visibility): void =>
     presentation.run({ type: "ChangeSlides", value: { type: "Visibility", value: visibility } });
