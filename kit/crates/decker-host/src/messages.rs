@@ -312,6 +312,13 @@ pub enum Call {
         /// Where to write the file.
         path: String,
     },
+    /// Open the address of a link in the browser or the mail program of the computer.
+    /// Only web and mail addresses are opened (see `address.rs`). Answered by
+    /// [`Reply::Done`].
+    OpenAddress {
+        /// The address, as the link has it.
+        address: String,
+    },
     /// Make a new presentation in a folder, which is made if it is not there: a theme
     /// of the name given, its usual layouts, and a title slide. Answered by
     /// [`Reply::Done`]; the window then opens it with [`Call::Open`]. Refused when the

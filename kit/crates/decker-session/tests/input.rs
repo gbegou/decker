@@ -246,6 +246,24 @@ fn everything_is_selected_and_made_bold_in_one_go() {
 }
 
 #[test]
+fn a_link_is_changed_and_removed_from_a_bare_caret_inside_it() {
+    let (_place, mut open) = open("See [the site](https://a.org) now.\n");
+    let link = |open: &OpenDocument, offset: usize| {
+        let text: &Text = open.document().text(block(open, 0), &Part::Body).expect("a body");
+        text.style_at(offset).link
+    };
+    caret_at(&mut open, 0, 6);
+    assert!(open.input(Input::Style(StyleChange::Link(Some("https://b.org".to_string())))).expect("changed"));
+    // The whole link changed, and only the link.
+    assert_eq!((link(&open, 5).as_deref(), link(&open, 12).as_deref()), (Some("https://b.org"), Some("https://b.org")));
+    assert_eq!(link(&open, 13), None);
+    assert!(open.input(Input::Style(StyleChange::Link(None))).expect("removed"));
+    assert_eq!(link(&open, 6), None);
+    // Out of a link, a bare caret styles nothing.
+    assert!(!open.input(Input::Style(StyleChange::Link(Some("x".to_string())))).expect("handled"));
+}
+
+#[test]
 fn the_style_at_the_selection_is_shown() {
     let (_place, mut open) = open("Plain **bold** plain.\n");
     // A bare caret takes the style of the character before it.

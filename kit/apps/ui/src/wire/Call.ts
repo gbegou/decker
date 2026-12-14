@@ -305,7 +305,11 @@ session: SessionId,
 /**
  * Where to write the file.
  */
-path: string, } } | { "type": "CreatePresentation", "value": { 
+path: string, } } | { "type": "OpenAddress", "value": { 
+/**
+ * The address, as the link has it.
+ */
+address: string, } } | { "type": "CreatePresentation", "value": { 
 /**
  * The folder of the new presentation.
  */

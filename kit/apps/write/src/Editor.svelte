@@ -12,6 +12,7 @@
   import type { OpenDocument } from "$ui/document/open.svelte";
   import DocumentPanel from "$ui/parts/DocumentPanel.svelte";
   import FindBar from "$ui/parts/FindBar.svelte";
+  import FormatBar from "$ui/parts/FormatBar.svelte";
   import Inspector from "$ui/parts/Inspector.svelte";
   import Menus, { type Menu } from "$ui/parts/Menus.svelte";
   import Outline from "$ui/parts/Outline.svelte";
@@ -32,6 +33,7 @@
   import type { Input } from "$ui/wire/Input";
   import { say } from "$ui/words/words";
   import { drawingFigure, drawingOf, figureCandidate } from "$ui/document/drawing";
+  import { RAW, selectedWords } from "$ui/document/insert";
   import { OpenPresentation } from "$ui/slides/open.svelte";
   import { commandsOf, type Window } from "./commands";
   import Drawing from "./Drawing.svelte";
@@ -99,6 +101,10 @@
     exportLatex: () => void exportFolder("Latex", "latex"),
     exportWord: () => void exportTo("Word", `${document.name}.docx`),
     exportPandoc: () => void exportFolder("Pandoc", "pandoc"),
+    format: null,
+    openAddress: (address) => void openAddress(address),
+    insertRaw: () => insert({ type: "PutBlock", value: RAW }, false),
+    insertIndexEntry: () => void insertIndexEntry(),
   });
   // The editor is made anew for another document (see App.svelte), so the document
   // of the first drawing is the document for good.
@@ -115,8 +121,27 @@
   const documentMenus: Menu[] = [
     { title: "menu.file", items: ["newDocument", "open", "importFile", "save", "toggleVersions", "|", "exportPdf", "exportTypst", "exportLatex", "exportWord", "exportPandoc", "|", "mergeWord", "|", "settings"] },
     { title: "menu.edit", items: ["undo", "redo", "|", "cut", "copy", "paste", "pasteSource", "|", "find", "selectAll", "|", "palette"] },
-    { title: "menu.format", items: ["bold", "italic", "underline", "strike", "code", "|", "clearStyle"] },
-    { title: "menu.insert", items: ["insertFormula", "insertEquation", "insertNote", "|", "insertFigure", "insertDrawing", "editDrawing", "insertTable", "insertCode"] },
+    {
+      title: "menu.format",
+      items: [
+        "bold", "italic", "underline", "strike", "code", "|",
+        "superscript", "subscript", "smallCaps", "|",
+        "highlight", "textColor", "|",
+        "link", "openLink", "removeLink", "|",
+        "charStyle", "clearCharStyle", "|",
+        "clearStyle",
+      ],
+    },
+    {
+      title: "menu.insert",
+      items: [
+        "insertFormula", "insertEquation", "insertNote", "insertIndexEntry", "|",
+        "insertFigure", "insertDrawing", "editDrawing", "insertTable", "insertCode", "insertRaw", "|",
+        "heading1", "heading2", "heading3", "paragraph", "|",
+        "insertPageBreak", "insertContents", "insertFigureList", "insertTableList", "insertIndex",
+        "insertSymbolList", "insertAcronymList",
+      ],
+    },
     {
       title: "menu.table",
       items: ["insertTable", "|", "rowAbove", "rowBelow", "columnLeft", "columnRight", "|", "removeRow", "removeColumn"],
@@ -150,6 +175,18 @@
     view.inspector = true;
     // The panel is drawn after this function returns: `tick` waits for it.
     void tick().then(() => inspector?.focusSoon());
+  }
+
+  /**
+   * Marks the place after the selection for the index, under the selected words, and
+   * opens the panel of the mark to change its entry.
+   */
+  async function insertIndexEntry(): Promise<void> {
+    const words = await selectedWords(document);
+    // The mark goes after the words, which stay: the selection becomes a caret at its end.
+    if (words) document.input({ type: "Key", value: { key: "Right", extend: false, word: false } });
+    const mark: InlineKind = { type: "IndexMark", value: { entry: [words || say("index.new")] } };
+    insert({ type: "Put", value: [{ kind: mark, revision: null, comments: [] }] }, true);
   }
 
   /** Shortcuts work in the whole window, whichever part has the keyboard. */
@@ -252,6 +289,15 @@
     else doubleClicked = Date.now();
   }
 
+  /** Opens the address of a link in the browser, where the backend can. */
+  async function openAddress(address: string): Promise<void> {
+    try {
+      await backend.openAddress?.(address);
+    } catch (error) {
+      refuse(error);
+    }
+  }
+
   async function exportPdf(): Promise<void> {
     const path = await backend.chooseTarget(`${document.name}.pdf`);
     if (!path) return;
@@ -344,10 +390,13 @@
       <Toolbar
         {commands}
         items={[
-          "|", "bold", "italic", "underline", "strike", "code", "|",
+          "|", "bold", "italic", "underline", "strike", "code", "superscript", "subscript", "highlight", "link", "|",
           "insertFormula", "insertEquation", "|", "zoomOut", "zoomIn",
         ]}
-        signs={{ bold: "B", italic: "I", underline: "U", strike: "S", code: "‹›", zoomOut: "−", zoomIn: "+" }}
+        signs={{
+          bold: "B", italic: "I", underline: "U", strike: "S", code: "‹›",
+          superscript: "x²", subscript: "x₂", highlight: "▍", link: "↗", zoomOut: "−", zoomIn: "+",
+        }}
       />
     </div>
   {/if}
@@ -357,6 +406,18 @@
       {document}
       onclose={() => {
         view.find = false;
+        pages?.focus();
+      }}
+    />
+  {/if}
+
+  {#if view.format}
+    <FormatBar
+      {document}
+      mode={view.format}
+      onopen={(address) => void openAddress(address)}
+      onclose={() => {
+        view.format = null;
         pages?.focus();
       }}
     />

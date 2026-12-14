@@ -78,6 +78,12 @@ export interface Backend {
    * their mind.
    */
   chooseTarget(proposed: string): Promise<string | null>;
+
+  /**
+   * Opens a web or mail address (the address of a link) in the browser or the mail
+   * program. A backend without it opens no links.
+   */
+  openAddress?(address: string): Promise<void>;
 }
 
 /** A reply that says the call failed, as an error to throw. */

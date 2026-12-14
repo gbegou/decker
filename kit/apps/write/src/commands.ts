@@ -10,9 +10,11 @@ import { passageOf } from "$ui/document/review";
 import { cellOf, emptyTable, tableCommand, type TableAction } from "$ui/document/tables";
 import type { CharStyle } from "$ui/wire/CharStyle";
 import type { StyleChange } from "$ui/wire/StyleChange";
+import { formatCommands, type FormatWindow } from "./formatCommands";
+import { insertCommands, type InsertWindow } from "./insertCommands";
 
 /** What the commands need from the window besides the document. */
-export interface Window {
+export interface Window extends FormatWindow, InsertWindow {
   zoom: number;
   outline: boolean;
   remarks: boolean;
@@ -155,10 +157,12 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     toggle("strike", (s) => s.strike, (on) => ({ type: "Strike", value: on }), "Mod+Shift+X"),
     toggle("code", (s) => s.code, (on) => ({ type: "Code", value: on }), "Mod+E"),
     { id: "clearStyle", shortcut: "Mod+\\", run: () => document.input({ type: "Style", value: { type: "Clear" } }) },
+    ...formatCommands(document, window),
     { id: "insertFormula", shortcut: "Mod+M", run: window.insertFormula },
     { id: "insertEquation", shortcut: "Mod+Shift+M", run: window.insertEquation },
     { id: "insertNote", shortcut: "Mod+Alt+F", run: () => document.input({ type: "PutNote" }) },
     { id: "insertCode", run: window.insertCode },
+    ...insertCommands(document, window),
     { id: "insertFigure", run: window.insertFigure },
     { id: "insertDrawing", run: window.insertDrawing },
     { id: "editDrawing", enabled: () => window.drawing !== null, run: window.editDrawing },
@@ -194,7 +198,8 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "toggleDocument", run: () => (window.whole = !window.whole), active: () => window.whole },
     { id: "toggleVersions", run: () => (window.versions = !window.versions), active: () => window.versions },
     { id: "toggleReview", run: () => (window.review = !window.review), active: () => window.review },
-    { id: "zoomIn", shortcut: "Mod+=", run: () => (window.zoom = zoomStep(window.zoom, 1)), everywhere: true },
+    // Mod+= is subscript, as in the old decker; Mod++ is the plus key without Shift.
+    { id: "zoomIn", shortcut: "Mod++", run: () => (window.zoom = zoomStep(window.zoom, 1)), everywhere: true },
     { id: "zoomOut", shortcut: "Mod+-", run: () => (window.zoom = zoomStep(window.zoom, -1)), everywhere: true },
     { id: "zoomReset", shortcut: "Mod+0", run: () => (window.zoom = 1), everywhere: true },
     {

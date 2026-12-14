@@ -19,6 +19,7 @@
 //! (`cargo run -p decker-host --example wire`), so the two sides cannot drift apart:
 //! see [`wire`].
 
+mod address;
 mod drawing;
 mod host;
 mod messages;
@@ -29,6 +30,7 @@ mod versions;
 pub mod wire;
 mod word;
 
+pub use address::address_to_open;
 pub use host::Host;
 pub use messages::{Call, ExportFormat, OpenedKind, OutlineEntry, Push, Reply, SessionId};
 pub use sharing::Received;

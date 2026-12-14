@@ -84,18 +84,7 @@ impl Host {
         match call {
             Call::Open { path, .. } if crate::project::is_project(&path) => self.open_project(&path),
             Call::Open { path, author } => self.open(&path, &author),
-            Call::Close { session } => {
-                // Taken out of the list first, so that the lock is not held while the
-                // session's thread stops.
-                let closed = self.sessions().remove(&session);
-                match closed {
-                    Some(opened) => {
-                        opened.session.close();
-                        Reply::Done
-                    }
-                    None => unknown(session),
-                }
-            }
+            Call::Close { session } => self.close(session),
             Call::Input { session, input } => self.send(session, Request::Input(input)),
             Call::Run { session, command, before } => self.send(session, Request::Run { command: *command, before }),
             Call::Create { path, title } => match Folder::create(Path::new(&path), &title) {
@@ -121,6 +110,9 @@ impl Host {
             Call::Receive { session, key, signer } => self.receive(session, &key, signer),
             Call::Join { place, path, key } => crate::sharing::join(&place, &path, &key),
             Call::Import { source, path } => import(&source, &path),
+            Call::OpenAddress { address } => {
+                crate::address::open(&address).map_or_else(Reply::Failed, |()| Reply::Done)
+            }
             Call::MergeWord { session, path } => self.merge_word(session, path),
             Call::CompareVersion { session, version } => {
                 match self.question(session, Box::new(move |open| versions::text_at(open, &version))) {
@@ -129,6 +121,20 @@ impl Host {
                 }
             }
             other => self.ask(other),
+        }
+    }
+
+    /// Closes a session and stops its thread.
+    fn close(&self, session: SessionId) -> Reply {
+        // Taken out of the list first, so that the lock is not held while the
+        // session's thread stops.
+        let closed = self.sessions().remove(&session);
+        match closed {
+            Some(opened) => {
+                opened.session.close();
+                Reply::Done
+            }
+            None => unknown(session),
         }
     }
 

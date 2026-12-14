@@ -72,4 +72,10 @@ export class TauriBackend implements Backend {
   async chooseTarget(proposed: string): Promise<string | null> {
     return save({ defaultPath: proposed });
   }
+
+  async openAddress(address: string): Promise<void> {
+    // The Rust side opens it with the system's opener, web and mail addresses only.
+    const reply = await this.call({ type: "OpenAddress", value: { address } });
+    if (reply.type === "Failed") throw new Error(reply.value);
+  }
 }

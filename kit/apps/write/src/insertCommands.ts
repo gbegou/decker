@@ -1,0 +1,45 @@
+// The commands of the Insert menu beyond formulas, figures and tables: a page break,
+// the lists the document builds from itself, raw Typst, an index entry, and the
+// shortcuts that make a paragraph a heading.
+//
+// Kept apart from commands.ts so that each file stays short; `commandsOf` adds these
+// to the registry with the others.
+
+import type { Command } from "$ui/commands/registry";
+import { LISTINGS, listingBlock } from "$ui/document/insert";
+import type { OpenDocument } from "$ui/document/open.svelte";
+import type { Shape } from "$ui/wire/Shape";
+
+/** What these commands need from the window. */
+export interface InsertWindow {
+  /** Adds a block of raw Typst and opens its panel. */
+  insertRaw: () => void;
+  /** Marks the caret's place for the index and opens the panel of the mark. */
+  insertIndexEntry: () => void;
+}
+
+export function insertCommands(document: OpenDocument, window: InsertWindow): Command[] {
+  /** A command that gives the paragraph of the caret a shape: a heading, a paragraph. */
+  const shape = (id: "heading1" | "heading2" | "heading3" | "paragraph", value: Shape, shortcut: string): Command => ({
+    id,
+    shortcut,
+    active: () => JSON.stringify(document.shown?.shape) === JSON.stringify(value),
+    run: () => document.input({ type: "Shape", value }),
+  });
+  return [
+    {
+      id: "insertPageBreak",
+      shortcut: "Mod+Enter",
+      run: () => document.input({ type: "PutBlock", value: { type: "PageBreak" } }),
+    },
+    ...LISTINGS.map(
+      ({ id, listing }): Command => ({ id, run: () => document.input({ type: "PutBlock", value: listingBlock(listing) }) }),
+    ),
+    { id: "insertRaw", run: window.insertRaw },
+    { id: "insertIndexEntry", shortcut: "Mod+Alt+X", run: window.insertIndexEntry },
+    shape("heading1", { type: "Heading", value: 1 }, "Mod+Alt+1"),
+    shape("heading2", { type: "Heading", value: 2 }, "Mod+Alt+2"),
+    shape("heading3", { type: "Heading", value: 3 }, "Mod+Alt+3"),
+    shape("paragraph", { type: "Paragraph" }, "Mod+Alt+0"),
+  ];
+}

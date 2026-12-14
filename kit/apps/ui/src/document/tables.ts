@@ -8,6 +8,8 @@
 import type { BlockId } from "../wire/BlockId";
 import type { BlockKind } from "../wire/BlockKind";
 import type { Command } from "../wire/Command";
+import type { Merge } from "../wire/Merge";
+import type { Table } from "../wire/Table";
 import type { Selection } from "../wire/Selection";
 
 /** A cell of a table. Rows and columns count from 0. */
@@ -59,4 +61,25 @@ export function tableCommand(action: TableAction, cell: Cell): Command {
     case "removeColumn":
       return { type: "RemoveColumn", value: { block, column } };
   }
+}
+
+/** The merged cell that covers a cell, if one does. */
+export function mergeAt(table: Table, cell: Cell): Merge | null {
+  const covers = (merge: Merge) =>
+    cell.row >= merge.row &&
+    cell.row < merge.row + merge.rows &&
+    cell.column >= merge.column &&
+    cell.column < merge.column + merge.columns;
+  return table.merges.find(covers) ?? null;
+}
+
+/**
+ * The cell of the caret merged with the next one to the right or below: a merged cell
+ * grows by one column or one row. `null` at the edge of the table.
+ */
+export function widerMerge(table: Table, cell: Cell, way: "right" | "down"): Merge | null {
+  const from = mergeAt(table, cell) ?? { row: cell.row, column: cell.column, rows: 1, columns: 1 };
+  const grown = way === "right" ? { ...from, columns: from.columns + 1 } : { ...from, rows: from.rows + 1 };
+  const fits = grown.row + grown.rows <= table.rows.length && grown.column + grown.columns <= table.columns.length;
+  return fits ? grown : null;
 }

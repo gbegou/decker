@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
+import type { Table } from "../wire/Table";
 import type { Part } from "../wire/Part";
 import type { Selection } from "../wire/Selection";
-import { cellOf, emptyTable, tableCommand } from "./tables";
+import { cellOf, emptyTable, mergeAt, tableCommand, widerMerge } from "./tables";
 
 const caretIn = (part: Part): Selection => {
   const at = { block: 7, part, offset: 0 };
@@ -31,4 +32,18 @@ test("the actions of the menu name the row or the column next to the caret", () 
   expect(tableCommand("rowBelow", cell)).toEqual({ type: "InsertRow", value: { block: 7, at: 3 } });
   expect(tableCommand("columnRight", cell)).toEqual({ type: "InsertColumn", value: { block: 7, at: 2 } });
   expect(tableCommand("removeColumn", cell)).toEqual({ type: "RemoveColumn", value: { block: 7, column: 1 } });
+});
+
+test("a cell merges with the next to the right or below, and a merged cell grows", () => {
+  const kind = emptyTable(3, 3);
+  if (kind.type !== "Table") throw new Error("a table");
+  const table: Table = kind.value;
+  const cell = { block: 1, row: 0, column: 1 };
+  expect(widerMerge(table, cell, "right")).toEqual({ row: 0, column: 1, rows: 1, columns: 2 });
+  // At the right edge, nothing to merge with.
+  expect(widerMerge(table, { ...cell, column: 2 }, "right")).toBeNull();
+  const merged = { ...table, merges: [{ row: 0, column: 1, rows: 1, columns: 2 }] };
+  expect(mergeAt(merged, { ...cell, column: 2 })).toEqual({ row: 0, column: 1, rows: 1, columns: 2 });
+  expect(widerMerge(merged, cell, "down")).toEqual({ row: 0, column: 1, rows: 2, columns: 2 });
+  expect(mergeAt(merged, { ...cell, row: 1 })).toBeNull();
 });

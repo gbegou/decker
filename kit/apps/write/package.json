@@ -9,7 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "e2e": "node --test e2e/*.test.mjs",
+    "e2e": "node --test --test-concurrency=1 e2e/*.test.mjs",
     "smoke": "node e2e/app.smoke.mjs",
     "tauri": "tauri"
   },

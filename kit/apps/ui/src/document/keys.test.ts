@@ -66,3 +66,10 @@ test("shortcuts are shown the way the system writes them", () => {
   expect(shownShortcut("Mod+Shift+Z", false)).toBe("Ctrl+Shift+Z");
   expect(shownShortcut("Mod+Shift+Z", true)).toBe("⌘⇧Z");
 });
+
+test("enter with control is the shortcut of a page break, not a key of the text", () => {
+  expect(inputOf(press("Enter", { ctrlKey: true }), false)).toBeNull();
+  expect(inputOf(press("Enter", { metaKey: true }), true)).toBeNull();
+  expect(shortcutOf(press("Enter", { ctrlKey: true }), false)).toBe("Mod+Enter");
+  expect(inputOf(press("Enter"), false)).toEqual({ type: "Key", value: { key: "Enter", extend: false, word: false } });
+});

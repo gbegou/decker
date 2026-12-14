@@ -216,6 +216,31 @@ impl Text {
         found.and_then(Inline::as_run).map(|run| run.style.clone()).unwrap_or_default()
     }
 
+    /// The stretch of the link a caret at an offset stands in: the characters around it
+    /// that link to the same address, even across runs of other styles (a link bold in
+    /// part). `None` when the caret is not in or at the edge of a link.
+    ///
+    /// It is what a window edits or removes when the person asks for the link of a bare
+    /// caret: they should not have to select the whole link first.
+    pub fn link_around(&self, offset: usize) -> Option<Range<usize>> {
+        let address = self.style_at(offset).link?;
+        // The places of the characters with that address, as a list of ranges.
+        let mut stretches: Vec<Range<usize>> = Vec::new();
+        let mut start = 0;
+        for inline in &self.inlines {
+            let end = start + inline.len();
+            let linked = inline.as_run().is_some_and(|run| run.style.link.as_deref() == Some(address.as_str()));
+            match stretches.last_mut() {
+                Some(last) if linked && last.end == start => last.end = end,
+                _ if linked => stretches.push(start..end),
+                _ => {}
+            }
+            start = end;
+        }
+        // The stretch that holds the caret, or ends at it.
+        stretches.into_iter().find(|stretch| stretch.start <= offset && offset <= stretch.end)
+    }
+
     /// The element that covers a place: the run a character belongs to, or an atom. `None`
     /// at or after the end.
     pub fn at(&self, place: usize) -> Option<&Inline> {
@@ -362,6 +387,25 @@ mod tests {
             Inline::math("x"),
             Inline::run(" water", CharStyle::default()),
         ])
+    }
+
+    #[test]
+    fn the_link_around_a_caret_covers_its_runs_of_other_styles() {
+        let link = CharStyle { link: Some("https://typst.app".to_string()), ..CharStyle::default() };
+        let bold_link = CharStyle { bold: true, ..link.clone() };
+        let text = Text::from_inlines(vec![
+            Inline::run("See ", CharStyle::default()),
+            Inline::run("the ", link),
+            Inline::run("site", bold_link),
+            Inline::run(" now", CharStyle::default()),
+        ]);
+        // Inside, and at either edge of the link (the character before the caret decides).
+        assert_eq!(text.link_around(6), Some(4..12));
+        assert_eq!(text.link_around(12), Some(4..12));
+        assert_eq!(text.link_around(5), Some(4..12));
+        // Before the link and in the words after it, no link.
+        assert_eq!(text.link_around(4), None);
+        assert_eq!(text.link_around(14), None);
     }
 
     #[test]

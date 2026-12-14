@@ -18,6 +18,8 @@
   import type { Words } from "../words/en";
   import { say } from "../words/words";
   import Formula from "./inspect/Formula.svelte";
+  import IndexPanel from "./inspect/IndexPanel.svelte";
+  import RawPanel from "./inspect/RawPanel.svelte";
 
   interface Props {
     document: OpenDocument;
@@ -70,6 +72,12 @@
 
   /** The field of the code of a block of code, to give it the keyboard. */
   let codeField: HTMLTextAreaElement | undefined = $state();
+  /** The panels of raw Typst and of an index mark, to give them the keyboard. */
+  let rawPanel: RawPanel | undefined = $state();
+  let indexPanel: IndexPanel | undefined = $state();
+
+  /** Whether a panel with a field to give the keyboard to shows. */
+  const hasField = (): boolean => Boolean(formula || codeField || rawPanel || indexPanel);
 
   /** Whether the keyboard is wanted in the panel as soon as its field is there. */
   let wanted = false;
@@ -80,18 +88,20 @@
    */
   export function focusSoon(): void {
     wanted = true;
-    if (formula || codeField) take();
+    if (hasField()) take();
   }
 
   function take(): void {
     wanted = false;
     formula?.focus();
     codeField?.focus();
+    rawPanel?.focus();
+    indexPanel?.focus();
   }
 
   // Runs when the field of the formula appears.
   $effect(() => {
-    if ((formula || codeField) && wanted) take();
+    if (hasField() && wanted) take();
   });
 
   const citationForms: Record<CitationForm, keyof Words> = {
@@ -193,6 +203,22 @@
         {/each}
       </select>
     </label>
+  {:else if atom?.type === "IndexMark"}
+    <IndexPanel
+      bind:this={indexPanel}
+      entry={atom.value.entry}
+      onchange={(entry) => document.input({ type: "SetAtom", value: { type: "IndexMark", value: { entry } } })}
+      ondone={() => onwent?.()}
+    />
+  {:else if block?.kind.type === "Raw"}
+    <RawPanel
+      bind:this={rawPanel}
+      raw={block.kind.value}
+      onchange={(raw) =>
+        changeBlock((copy) => {
+          if (copy.kind.type === "Raw") copy.kind.value = raw;
+        })}
+    />
   {:else if block?.kind.type === "Equation"}
     {@const equation = block.kind.value}
     <h2>{say("inspector.equation")}</h2>
@@ -421,7 +447,7 @@
     padding: 3px 10px;
     cursor: pointer;
   }
-  h2 {
+  .inspector :global(h2) {
     margin: 0;
     font-size: 11px;
     font-weight: 600;
@@ -429,19 +455,19 @@
     letter-spacing: 0.05em;
     color: var(--ink-soft);
   }
-  label {
+  .inspector :global(label) {
     display: flex;
     flex-direction: column;
     gap: 4px;
   }
-  label.check {
+  .inspector :global(label.check) {
     flex-direction: row;
     align-items: center;
   }
-  label > span {
+  .inspector :global(label > span) {
     color: var(--ink-soft);
   }
-  textarea.code {
+  .inspector :global(textarea.code) {
     padding: 6px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
@@ -452,9 +478,9 @@
     resize: vertical;
     white-space: pre;
   }
-  input:not([type]),
-  input[type="number"],
-  select {
+  .inspector :global(input:not([type])),
+  .inspector :global(input[type="number"]),
+  .inspector :global(select) {
     height: 26px;
     padding: 0 6px;
     border: 1px solid var(--line);

@@ -99,6 +99,12 @@ export class SocketBackend implements Backend {
     return window.prompt("Path of the file to write", proposed);
   }
 
+  async openAddress(address: string): Promise<void> {
+    // In a browser the page opens it in a new tab: the server may be another
+    // computer, whose browser the person does not see.
+    window.open(address, "_blank", "noopener");
+  }
+
   private receive(received: Received): void {
     if ("push" in received) {
       for (const listener of this.listeners) listener(received.push);

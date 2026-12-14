@@ -30,6 +30,9 @@ const KEYS: Record<string, Key> = {
 export function inputOf(pressed: Pressed, mac: boolean): Input | null {
   let key = KEYS[pressed.key];
   if (!key) return null;
+  // Enter with Command (Control elsewhere) is a shortcut, a page break: not a key of
+  // the text.
+  if (key === "Enter" && (mac ? pressed.metaKey : pressed.ctrlKey)) return null;
   // The key that moves by words is Option on a Mac and Control elsewhere.
   const word = mac ? pressed.altKey : pressed.ctrlKey;
   // On a Mac, Command with an arrow goes to the end of the line or of the document.

@@ -393,7 +393,7 @@ impl OpenDocument {
 
     /// Changes the style of the selected text. One command for each text it is in.
     fn restyle(&mut self, change: &StyleChange) -> Result<bool, EditError> {
-        let Some((from, to)) = self.range() else { return Ok(false) };
+        let Some((from, to)) = self.range().or_else(|| self.link_range(change)) else { return Ok(false) };
         let selection = self.selection.clone();
         for span in self.stretches(&from, &to).into_iter().filter(|span| span.start < span.end) {
             self.command(Command::Restyle { span, change: change.clone() })?;
@@ -401,6 +401,17 @@ impl OpenDocument {
         // The selection stays, so that a second style can be given.
         self.selection = selection;
         Ok(true)
+    }
+
+    /// The ends of the link a bare caret stands in, when the change is one of links:
+    /// a link is changed or removed from anywhere inside it, without selecting it all.
+    /// `None` for any other change, or a caret outside a link.
+    fn link_range(&self, change: &StyleChange) -> Option<(Position, Position)> {
+        let StyleChange::Link(_) = change else { return None };
+        let Selection::Text { focus, .. } = &self.selection else { return None };
+        let around = self.document.text(focus.block, &focus.part)?.link_around(focus.offset)?;
+        let at = |offset| Position { offset, ..focus.clone() };
+        Some((at(around.start), at(around.end)))
     }
 
     /// Turns the blocks the selection touches into another kind of text. One command
