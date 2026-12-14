@@ -556,3 +556,30 @@ Left, in this order:
 
 - Closed in `kit/apps`: character formats (superscript, subscript, small capitals, highlight, colour, links with Mod+K, character styles by name), the whole Insert menu (page break, lists, index and its entries, raw Typst, heading keys), the inspector panels of figures (panels, crop, alt text), tables (merged cells, widths), headings and list items, the layout panel's remaining keys, the word count of the selection and the section, Save as (`Call::SaveAs`) and the page of keys (F1, read from the registry). `parity.md` says which rows are now **has**.
 - Left: paragraph spacing, LaTeX class and affiliations in the layout panel; counting words by part; Ctrl+click on a link; reorganizing sections from the outline and a PDF with the changes accepted (the session offers neither); character styles still print plain until Typst definitions exist.
+
+## Before the switch
+
+The browser tests run the pages in Chromium against `decker serve`. The three desktop
+programs were also run for real (debug builds, a virtual screen, WebKitGTK, driven by
+`npm run smoke` in each app; see `building.md`).
+
+Seen working:
+
+- **Write**: the window opens and the page loads without a console error; the sample
+  document shows its page; typing goes through `invoke`, the word count follows (a push),
+  Save from the menu writes the file; the dialog to open a document opens and closes.
+- **Stage**: the three slides of the sample show on the canvas and as thumbnails; a slide
+  is chosen, a text box added and typed in, saved to `presentation.toml`; the clipboard
+  plugin writes and reads; the open dialog works; no console error.
+- **Talk**: the presenter's window shows the current and next moment and follows the
+  keys; the audience's window opens by itself, follows the presenter, and plays a video
+  from the presentation's folder; a file outside that folder is refused (asset scope is
+  empty at start and each presentation adds its folder in `open_audience`).
+- Found and fixed: WebKitGTK cannot stream video from `asset://` (the media element ends
+  "source not supported"), so `Screen.svelte` falls back to fetching the file and playing
+  it from memory (a large video costs its size in memory).
+
+Not verified: Windows (WebView2) and macOS (WKWebView) builds; a real second screen
+(full-screen audience window); installers (`tauri build`); the file dialogs past Cancel
+(choosing a file); sound; the main-branch pointer and notes windows of Talk on real
+hardware; the opening of a file by double click in a file manager.

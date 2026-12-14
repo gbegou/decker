@@ -61,11 +61,23 @@ file dialogs of the system works the same (a path is asked with a prompt instead
 `npm run e2e` needs `cargo build -p decker-cli` first, and a browser for Playwright
 (`npx playwright install chromium`, once).
 
-`npm run smoke` (in `write/`) starts the real app in its window and edits a document
-there. It needs the app built with its page inside
-(`cargo build -p decker-write --features custom-protocol`, after `npm run build`),
-`tauri-driver` (`cargo install tauri-driver`) and, on Linux, `webkit2gtk-driver`;
-without a screen, run it as `xvfb-run -a npm run smoke`.
+`npm run smoke` (in `write/`, `stage/` or `talk/`) starts the real app in its own window,
+with the web view of the system, and drives it through WebDriver
+(`apps/ui/smoke/driver.mjs`, shared). Each checks that the page loads without an error
+in the console, that a sample document or presentation shows its pages (pushed by the
+session), that edits, saves and the system dialog work through Tauri's commands and its
+capabilities; Stage also the clipboard; Talk the two windows (the audience's follows the
+presenter) and a video played from the presentation's folder only (asset scope).
+`DECKER_SHOTS=<folder>` keeps pictures. It needs:
+
+- the apps built with their pages inside: `npm run build` in `kit/apps`, then in `kit`
+  `cargo build -p decker-write -p decker-stage -p decker-talk --features
+  decker-write/custom-protocol,decker-stage/custom-protocol,decker-talk/custom-protocol`;
+- `tauri-driver` (`cargo install tauri-driver`), `WebKitWebDriver` (package
+  `webkit2gtk-driver`), `xdotool` and `xvfb-run`; without a screen the script starts
+  itself under `xvfb-run`. Talk's script also needs `ffmpeg` to make its video.
+
+The smoke runs are not part of `check.sh`: they need a screen and the system web view.
 
 ## The kinds of test
 
@@ -77,7 +89,7 @@ without a screen, run it as `xvfb-run -a npm run smoke`.
 3. **Corpus cases** are data, one case per file under `tests/corpus/`. See below.
 4. **Front-end unit tests** sit beside the file they test, as `name.test.ts`. They cover
    the logic that needs no window (which key means what, how pages are merged).
-5. **End-to-end tests**, in `kit/apps/write/e2e/`, start the real program and a browser,
+5. **End-to-end tests**, in `kit/apps/{write,stage,talk}/e2e/`, start the real program and a browser,
    and do what a person does: click, type, save. They check the window and the file.
 
 ## The corpus

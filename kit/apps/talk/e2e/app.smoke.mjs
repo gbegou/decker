@@ -59,20 +59,28 @@ if (!onAScreen()) {
     await app.press(KEYS.right);
     await app.until(`return (${moment("current")}) !== ${JSON.stringify(first)}`, "the next moment");
 
-    // A file outside the presentation cannot be read through the asset protocol, even
-    // once its folder is allowed (below); before, not even the presentation's.
+    // A file is served through the asset protocol only from the folder of the
+    // presentation shown (allowed when the audience's window opens).
     const fetchIn = (path) =>
       app.runAsync(
         `const [path, done] = arguments;
          fetch(window.__TAURI_INTERNALS__.convertFileSrc(path)).then((answer) => done(answer.status), () => done("refused"));`,
         path,
       );
-    assert.notEqual(await fetchIn(join(folder, "clips", "tide.webm")), 200, "nothing is served before a talk");
 
-    // The audience's window: a second window of the app, which follows the session.
-    await app.click("[data-command=openAudience]");
-    const [presenter] = await app.windows();
-    const audience = await until(async () => (await app.windows()).find((handle) => handle !== presenter), "the audience's window");
+    // The audience's window: a second window of the app, opened with the talk, which
+    // follows the session.
+    // The order of the handles is not the order the windows were opened in: each is
+    // told by the screen it shows.
+    await until(async () => (await app.windows()).length === 2, "the audience's window");
+    const handles = await app.windows();
+    const screens = [];
+    for (const handle of handles) {
+      await app.switchTo(handle);
+      screens.push(await app.run("return document.querySelector('[data-screen=audience]') ? 'audience' : 'presenter'"));
+    }
+    const presenter = handles[screens.indexOf("presenter")];
+    const audience = handles[screens.indexOf("audience")];
     await app.switchTo(audience);
     await app.watch();
     await app.until("return document.querySelector('[data-screen=audience] img')?.naturalWidth > 0", "the audience's moment");
@@ -86,8 +94,8 @@ if (!onAScreen()) {
     await app.press(KEYS.end);
     await app.switchTo(audience);
     await app.until("return document.querySelector('[data-screen=audience] video')?.readyState >= 2", "the video to play");
-    const address = await app.run("return document.querySelector('[data-screen=audience] video').src");
-    assert.match(address, /^(asset:\/\/localhost|http:\/\/asset\.localhost)\//);
+    // WebKitGTK cannot stream from `asset://`, so the page plays the file from memory
+    // (see Screen.svelte): the file is served all the same.
     assert.equal(await fetchIn(join(folder, "clips", "tide.webm")), 200);
     assert.notEqual(await fetchIn("/etc/hostname"), 200, "a file outside the presentation is not served");
     if (shots) {

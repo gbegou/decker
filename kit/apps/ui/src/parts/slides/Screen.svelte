@@ -42,6 +42,32 @@
   }
   let { present, moment, slide, size, black = false, transitions = false, videoAddress = () => null, pointer = null, name }: Props = $props();
 
+  /**
+   * Plays a video that the web view refuses to stream from its address. WebKitGTK (the
+   * web view of Linux) cannot play from the custom address Tauri gives the files of the
+   * computer (`asset://`): its media element ends with "source not supported", though
+   * the file is served. The file is then fetched whole and played from memory.
+   */
+  function fallbackToMemory(video: HTMLVideoElement): { destroy: () => void } {
+    let made: string | null = null;
+    const onError = async () => {
+      if (made !== null || !video.src || video.src.startsWith("blob:")) return;
+      try {
+        made = URL.createObjectURL(await (await fetch(video.src)).blob());
+        video.src = made;
+      } catch {
+        // The video stays as it is: not played.
+      }
+    };
+    video.addEventListener("error", onError);
+    return {
+      destroy: () => {
+        video.removeEventListener("error", onError);
+        if (made !== null) URL.revokeObjectURL(made);
+      },
+    };
+  }
+
   /** A picture shown: the moment it is of, its address, and how it comes in. */
   interface Layer {
     moment: Moment;
@@ -130,6 +156,7 @@
         {#if address}
           <!-- svelte-ignore a11y_media_has_caption -->
           <video
+            use:fallbackToMemory
             src={address}
             poster={showing.video.poster ? (videoAddress(showing.video.poster) ?? undefined) : undefined}
             autoplay={showing.video.play === "WhenShown"}
