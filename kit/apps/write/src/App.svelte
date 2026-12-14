@@ -139,7 +139,7 @@
 {#if document}
   <!-- The key makes a fresh editor for another document. -->
   {#key document.session}
-    <Editor {backend} {document} onopen={choose} oncreate={create} onimport={importFile} onsettings={() => (settings = true)} />
+    <Editor {backend} {document} onopen={choose} oncreate={create} onopenat={open} onimport={importFile} onsettings={() => (settings = true)} />
   {/key}
   {#if imported}
     <!-- What the import did not understand, until the person has read it. -->

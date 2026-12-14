@@ -20,6 +20,7 @@
 //! see [`wire`].
 
 mod address;
+mod copy;
 mod drawing;
 mod host;
 mod messages;

@@ -175,6 +175,16 @@ export class OpenDocument {
   }
 
   /**
+   * Keeps a copy of the document, as it is now, in the folder `path`, which must not
+   * exist yet or be empty. Throws `CallFailed` with the reason when it cannot.
+   */
+  async saveAs(path: string): Promise<void> {
+    this.flush();
+    const reply = await this.backend.call({ type: "SaveAs", value: { session: this.session, path } });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
+  }
+
+  /**
    * Says how to send what a pane holds back: the source editor waits for a pause in
    * the typing before it sends its text. `null` when the pane goes away.
    */

@@ -305,6 +305,14 @@ session: SessionId,
 /**
  * Where to write the file.
  */
+path: string, } } | { "type": "SaveAs", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The folder of the copy.
+ */
 path: string, } } | { "type": "OpenAddress", "value": { 
 /**
  * The address, as the link has it.

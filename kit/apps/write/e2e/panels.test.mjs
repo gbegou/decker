@@ -1,12 +1,12 @@
 // decker Write from end to end: the panels of the inspector for headings, figures and tables.
 
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { start, until } from "./harness.mjs";
-import { atEndOfMethod, menu, savedMatching, TEXT } from "./steps.mjs";
+import { atEndOfMethod, menu, savedMatching, selectLastWord, status, TEXT } from "./steps.mjs";
 
 let rig;
 before(async () => {
@@ -95,5 +95,27 @@ test("margins, running heads and the sizes of titles are set in the panel of the
   assert.match(text, /"20pt"/);
   assert.match(text, /table_name = "Chart"/);
   assert.match(text, /equations_left = true/);
+  await page.close();
+});
+
+test("the words of the selection and of the section are counted, F1 lists the keys, Save as keeps a copy", async () => {
+  const { page } = await rig.open(TEXT);
+  await selectLastWord(page);
+  await until(async () => (await status(page, "selected")) === "1 selected", "the words of the selection");
+  await until(async () => (await status(page, "section")) === "4 in this section", "the words of the section");
+
+  await page.keyboard.press("F1");
+  const keys = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await keys.getByText("Ctrl+Shift+S").waitFor();
+  await keys.getByText("Ctrl+K", { exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  await keys.waitFor({ state: "hidden" });
+
+  // In a browser the folder is asked with a prompt: the test answers it.
+  const copy = join(await mkdtemp(join(tmpdir(), "decker-copy-")), "copy");
+  page.once("dialog", (dialog) => dialog.accept(copy));
+  await page.keyboard.press("Control+Shift+s");
+  const file = join(copy, "document.md");
+  await until(async () => (await readFile(file, "utf8").catch(() => "")).includes("The second paragraph."), "the copy to be written");
   await page.close();
 });

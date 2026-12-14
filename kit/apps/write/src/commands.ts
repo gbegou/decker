@@ -52,6 +52,10 @@ export interface Window extends FormatWindow, InsertWindow {
   find: boolean;
   /** Whether the command palette is open. */
   palette: boolean;
+  /** Whether the page of keyboard shortcuts is open. */
+  help: boolean;
+  /** Asks where and keeps a copy of the document there, opened instead of this one. */
+  saveAs: () => void;
   /** Asks where and writes the PDF. */
   exportPdf: () => void;
   /** Asks where and writes the document as a Typst project. */
@@ -123,6 +127,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       enabled: () => document.modified,
       everywhere: true,
     },
+    { id: "saveAs", shortcut: "Mod+Shift+S", run: window.saveAs, everywhere: true },
     { id: "newDocument", shortcut: "Mod+N", run: window.create, everywhere: true },
     { id: "open", shortcut: "Mod+O", run: window.open, everywhere: true },
     { id: "importFile", run: window.importFile, everywhere: true },
@@ -215,6 +220,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       active: () => window.source,
       everywhere: true,
     },
+    { id: "help", shortcut: "F1", run: () => (window.help = true), everywhere: true },
     { id: "palette", shortcut: "Mod+Shift+P", run: () => (window.palette = true), everywhere: true },
     { id: "toggleRemarks", run: () => (window.remarks = !window.remarks), active: () => window.remarks },
   );

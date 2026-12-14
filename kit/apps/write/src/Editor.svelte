@@ -17,6 +17,7 @@
   import Menus, { type Menu } from "$ui/parts/Menus.svelte";
   import Outline from "$ui/parts/Outline.svelte";
   import Pages from "$ui/parts/Pages.svelte";
+  import Help from "$ui/parts/Help.svelte";
   import Palette from "$ui/parts/Palette.svelte";
   import Remarks from "$ui/parts/Remarks.svelte";
   import Review from "$ui/parts/Review.svelte";
@@ -45,12 +46,14 @@
     onopen: () => void;
     /** Asks where and makes a new document, opened instead of this one. */
     oncreate: () => void;
+    /** Opens the document in a folder instead of this one. */
+    onopenat: (path: string) => void;
     /** Asks for a file of another format and opens it as a new document. */
     onimport: () => void;
     /** Opens the box where the person sets their name. */
     onsettings: () => void;
   }
-  let { backend, document, onopen, oncreate, onimport, onsettings }: Props = $props();
+  let { backend, document, onopen, oncreate, onopenat, onimport, onsettings }: Props = $props();
 
   /** The pages component, to give it the keyboard back after a click elsewhere. */
   let pages: Pages | undefined = $state();
@@ -69,6 +72,8 @@
     remarks: false,
     source: false,
     palette: false,
+    help: false,
+    saveAs: () => void saveAs(),
     find: false,
     inspector: false,
     insertFormula: () => insert({ type: "Put", value: [{ kind: FORMULA, revision: null, comments: [] }] }, true),
@@ -113,13 +118,13 @@
 
   /** The menus of a Typst project: it is edited as source, so most commands are not for it. */
   const projectMenus: Menu[] = [
-    { title: "menu.file", items: ["newDocument", "open", "importFile", "save", "|", "exportPdf", "|", "settings"] },
+    { title: "menu.file", items: ["newDocument", "open", "importFile", "save", "saveAs", "|", "exportPdf", "|", "settings"] },
     { title: "menu.view", items: ["toggleRemarks", "|", "zoomIn", "zoomOut", "zoomReset"] },
   ];
 
   /** The menu bar: every command is in one of these. */
   const documentMenus: Menu[] = [
-    { title: "menu.file", items: ["newDocument", "open", "importFile", "save", "toggleVersions", "|", "exportPdf", "exportTypst", "exportLatex", "exportWord", "exportPandoc", "|", "mergeWord", "|", "settings"] },
+    { title: "menu.file", items: ["newDocument", "open", "importFile", "save", "saveAs", "toggleVersions", "|", "exportPdf", "exportTypst", "exportLatex", "exportWord", "exportPandoc", "|", "mergeWord", "|", "settings"] },
     { title: "menu.edit", items: ["undo", "redo", "|", "cut", "copy", "paste", "pasteSource", "|", "find", "selectAll", "|", "palette"] },
     {
       title: "menu.format",
@@ -155,6 +160,7 @@
         "zoomIn", "zoomOut", "zoomReset",
       ],
     },
+    { title: "menu.help", items: ["help"] },
   ];
 
   // The editor is made anew for another document: what kind it is does not change.
@@ -344,6 +350,18 @@
   /** What was just merged from a Word file, until the person has seen it. */
   let merged = $state<{ from: string; conflicts: number; remarks: string[] } | null>(null);
 
+  /** Asks where, keeps a copy of the document there, and opens the copy. */
+  async function saveAs(): Promise<void> {
+    const path = await backend.chooseNewDocument();
+    if (!path) return;
+    try {
+      await document.saveAs(path);
+      onopenat(path);
+    } catch (error) {
+      refuse(error);
+    }
+  }
+
   /** Asks for the Word file a co-author sent back and merges what they changed. */
   async function mergeWord(): Promise<void> {
     const path = await backend.chooseWordFile();
@@ -522,8 +540,23 @@
   </div>
   {/if}
 
-  <StatusBar {document} counts={documentCounts(document.pages.length, document.counts.words)} zoom={view.zoom} />
+  <StatusBar {document} counts={documentCounts(
+      document.pages.length,
+      document.counts.words,
+      document.shown?.selected?.words ?? null,
+      document.shown?.section?.words ?? null,
+    )} zoom={view.zoom} />
 
+  {#if view.help}
+    <Help
+      {commands}
+      menus={documentMenus}
+      onclose={() => {
+        view.help = false;
+        pages?.focus();
+      }}
+    />
+  {/if}
   {#if view.palette}
     <Palette
       {commands}

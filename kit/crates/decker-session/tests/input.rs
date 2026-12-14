@@ -487,3 +487,22 @@ fn blocks_pasted_in_a_cell_go_in_as_their_words() {
     assert_eq!(text, "cone two");
     assert_eq!(open.document().blocks().len(), 1);
 }
+
+#[test]
+fn the_selection_and_the_section_are_counted() {
+    let (_place, mut open) = open("# One\n\nAlpha beta gamma.\n\n## Sub\n\nDelta epsilon.\n\n# Two\n\nZeta.\n");
+    let (first, second) = (block(&open, 1), block(&open, 3));
+    // "Alpha beta gamma." is the first paragraph, "Delta epsilon." the one under "Sub".
+    // A caret in the first paragraph: no selection, the section holds its subsection.
+    open.input(Input::Select(Selection::caret(Position::body(first, 0)))).expect("selected");
+    let shown = open.shown();
+    assert_eq!(shown.selected, None);
+    assert_eq!(shown.section.map(|counts| counts.words), Some(1 + 3 + 1 + 2));
+    // Two words selected.
+    let selection = Selection::Text { anchor: Position::body(first, 0), focus: Position::body(first, 10) };
+    open.input(Input::Select(selection)).expect("selected");
+    assert_eq!(open.shown().selected.map(|counts| counts.words), Some(2));
+    // The caret in the subsection: the section is the subsection alone.
+    open.input(Input::Select(Selection::caret(Position::body(second, 0)))).expect("selected");
+    assert_eq!(open.shown().section.map(|counts| counts.words), Some(1 + 2));
+}

@@ -23,6 +23,10 @@ export function onMac(): boolean {
  */
 export function shortcutOf(pressed: Pressed, mac: boolean): string | null {
   const mod = mac ? pressed.metaKey : pressed.ctrlKey;
+  // A function key is a shortcut on its own (F1: help).
+  if (/^F\d{1,2}$/.test(pressed.key) && !mod) {
+    return [pressed.altKey ? "Alt" : "", pressed.shiftKey ? "Shift" : "", pressed.key].filter(Boolean).join("+");
+  }
   if (!mod) return null;
   if (["Control", "Meta", "Shift", "Alt"].includes(pressed.key)) return null;
   // Letters are compared in upper case: with Shift held the browser gives "Z", without

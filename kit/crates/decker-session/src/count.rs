@@ -1,6 +1,6 @@
 //! Counting words.
 
-use decker_doc::{Block, BlockKind, Document, Part};
+use decker_doc::{Block, BlockId, BlockKind, Document, Part};
 use decker_text::{InlineKind, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -62,6 +62,44 @@ pub fn count_block(block: &Block) -> Counts {
         }
     }
     counts
+}
+
+/// The counts of a piece of text, notes included.
+pub fn count_text(text: &Text) -> Counts {
+    let mut counts = Counts::default();
+    counts.add(text);
+    counts
+}
+
+/// The counts of the section a block is in: from the title above it (or the start of
+/// the document) up to the next title of the same level or a higher one, sub-sections
+/// included. Blocks marked as deleted are left out.
+pub fn count_section(document: &Document, block: BlockId) -> Counts {
+    let blocks = document.blocks();
+    let at = document.index_of(block).unwrap_or(0);
+    let level_of = |block: &Block| match &block.kind {
+        BlockKind::Heading(heading) => Some(heading.level),
+        _ => None,
+    };
+    // The title the section starts with, and its level; 0 before the first title.
+    let (start, level) =
+        (0..=at).rev().find_map(|rank| level_of(&blocks[rank]).map(|level| (rank, level))).unwrap_or((0, 0));
+    let mut total = Counts::default();
+    for (rank, block) in blocks.iter().enumerate().skip(start) {
+        // The next title that is not below this one ends the section; before the first
+        // title, any title does.
+        if rank > start && level_of(block).is_some_and(|other| level == 0 || other <= level) {
+            break;
+        }
+        let deleted =
+            block.attrs.revision.as_ref().is_some_and(|revision| revision.change == decker_text::Change::Deleted);
+        if !deleted {
+            let counts = count_block(block);
+            total.words += counts.words;
+            total.characters += counts.characters;
+        }
+    }
+    total
 }
 
 /// The counts of a document: the sum of its blocks. Blocks marked as deleted are left

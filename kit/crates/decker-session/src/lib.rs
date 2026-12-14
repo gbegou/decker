@@ -31,7 +31,7 @@ mod worker;
 pub use check::{check, Checked};
 pub use companions::{Bibliography, Companions};
 pub use complete::{after_at, describe_block, in_formula, Offer, Offered};
-pub use count::{count, count_block, Counts};
+pub use count::{count, count_block, count_section, count_text, Counts};
 pub use folder::{is_presentation, Folder, FolderError, DOCUMENT_FILE, PRESENTATION_FILE};
 pub use history::{History, Stepped};
 pub use open::{Delta, Done, Input, Key, OpenDocument, Outside, Selection, Shown, SourceError};

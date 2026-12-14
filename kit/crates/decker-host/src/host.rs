@@ -110,6 +110,7 @@ impl Host {
             Call::Receive { session, key, signer } => self.receive(session, &key, signer),
             Call::Join { place, path, key } => crate::sharing::join(&place, &path, &key),
             Call::Import { source, path } => import(&source, &path),
+            Call::SaveAs { session, path } => self.save_as(session, path),
             Call::OpenAddress { address } => {
                 crate::address::open(&address).map_or_else(Reply::Failed, |()| Reply::Done)
             }
@@ -122,6 +123,17 @@ impl Host {
             }
             other => self.ask(other),
         }
+    }
+
+    /// Saves a document and copies its folder to another place.
+    fn save_as(&self, session: SessionId, path: String) -> Reply {
+        // The files must hold the document as the person sees it. The question is
+        // answered after the save: a session does what it is sent in order.
+        self.send(session, Request::Save);
+        let copy = move |open: &decker_session::OpenDocument| {
+            crate::copy::folder(open.folder().path(), Path::new(&path)).map_or_else(Reply::Failed, |()| Reply::Done)
+        };
+        self.question(session, Box::new(copy))
     }
 
     /// Closes a session and stops its thread.

@@ -312,6 +312,15 @@ pub enum Call {
         /// Where to write the file.
         path: String,
     },
+    /// Save as: keep the document, as it is now, as a copy in another folder, which
+    /// must not exist yet or be empty. Answered by [`Reply::Done`]; the window then
+    /// opens the copy with [`Call::Open`].
+    SaveAs {
+        /// The session.
+        session: SessionId,
+        /// The folder of the copy.
+        path: String,
+    },
     /// Open the address of a link in the browser or the mail program of the computer.
     /// Only web and mail addresses are opened (see `address.rs`). Answered by
     /// [`Reply::Done`].

@@ -17,6 +17,7 @@ use ts_rs::TS;
 
 use super::OpenDocument;
 use crate::complete::{Offer, Offered};
+use crate::count::{count_section, count_text, Counts};
 
 /// What is selected in an open document.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
@@ -196,6 +197,11 @@ pub struct Shown {
     /// The atom that is selected, when the selection is exactly one (a formula, a
     /// citation, a reference, a note): a window shows its panel.
     pub atom: Option<InlineKind>,
+    /// How long the selected text is; `None` for a caret, or when no text is selected.
+    pub selected: Option<Counts>,
+    /// How long the section of the caret is, its sub-sections included; `None` without
+    /// a caret or a selected block.
+    pub section: Option<Counts>,
 }
 
 /// How close to a line of text a click must be, in points, to put the caret in it
@@ -253,6 +259,8 @@ impl OpenDocument {
                 style: self.selection_style(),
                 shape: self.selection_shape(),
                 atom: self.selected_atom().map(|(_, kind)| kind),
+                selected: self.selected_counts(),
+                section: self.section_counts(),
                 ..Shown::default()
             };
         };
@@ -271,7 +279,32 @@ impl OpenDocument {
         };
         let (style, shape) = (self.selection_style(), self.selection_shape());
         let atom = self.selected_atom().map(|(_, kind)| kind);
-        Shown { selection: self.selection.clone(), caret, boxes, style, shape, atom }
+        let (selected, section) = (self.selected_counts(), self.section_counts());
+        Shown { selection: self.selection.clone(), caret, boxes, style, shape, atom, selected, section }
+    }
+
+    /// The counts of the selected text (see [`Shown::selected`]).
+    fn selected_counts(&self) -> Option<Counts> {
+        let (from, to) = self.range()?;
+        let mut total = Counts::default();
+        for span in self.stretches(&from, &to) {
+            let text = self.document.text(span.block, &span.part)?;
+            let piece = text.slice(span.start..span.end).ok()?;
+            let counts = count_text(&piece);
+            total.words += counts.words;
+            total.characters += counts.characters;
+        }
+        Some(total)
+    }
+
+    /// The counts of the section the selection is in (see [`Shown::section`]).
+    fn section_counts(&self) -> Option<Counts> {
+        let block = match &self.selection {
+            Selection::Text { focus, .. } => focus.block,
+            Selection::Block(block) => *block,
+            Selection::Nothing => return None,
+        };
+        Some(count_section(&self.document, block))
     }
 
     /// The shape of the block the caret is in (see [`Shown::shape`]).

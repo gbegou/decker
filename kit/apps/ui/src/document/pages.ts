@@ -24,13 +24,23 @@ export function mergePages(pages: readonly (PageView | undefined)[], delta: Delt
 
 /**
  * What the status bar counts of a document: its pages and its words, with the words
- * that say how many.
+ * that say how many. The words of the selected text and of the section of the caret
+ * follow when there are some.
  */
-export function documentCounts(pages: number, words: number): { name: string; text: string }[] {
-  return [
+export function documentCounts(
+  pages: number,
+  words: number,
+  selected: number | null = null,
+  section: number | null = null,
+): { name: string; text: string }[] {
+  const counts = [
     { name: "pages", text: pages === 1 ? say("status.page") : say("status.pages", { count: pages }) },
     { name: "words", text: words === 1 ? say("status.word") : say("status.words", { count: words }) },
   ];
+  if (selected !== null) counts.push({ name: "selected", text: say("status.selected", { count: selected }) });
+  // A section as long as the document says nothing more than the document does.
+  if (section !== null && section !== words) counts.push({ name: "section", text: say("status.section", { count: section }) });
+  return counts;
 }
 
 /** How many CSS pixels a typographic point takes on screen at zoom 1 (96 / 72). */
