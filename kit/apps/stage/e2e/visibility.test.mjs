@@ -59,9 +59,12 @@ test("each visibility is set from the menu, marked, saved, and decides what each
   assert.equal(await page.locator("[data-visibility-mark]").count(), 3, "no mark on a slide shown everywhere");
   assert.ok((await page.locator("[data-visibility-mark=TalkOnly]").getAttribute("title")).startsWith("Talk only"));
   await page.locator(`[data-slide-item="${fourth}"].draft`).waitFor();
-  // The editor's numbers: the talk's, else the handout's, none for the draft.
+  // Beside a thumbnail: the number in the talk, none when the slide is not in the talk.
   const numbers = await page.locator("[data-slide-item] .rank").allInnerTexts();
-  assert.deepEqual(numbers, ["1", "2", "2", ""]);
+  assert.deepEqual(numbers, ["1", "", "2", ""]);
+  // The mark of a slide only in the handout carries its number in the handout.
+  assert.equal((await page.locator("[data-visibility-mark=HandoutOnly]").innerText()).trim(), "H 2");
+  assert.equal((await page.locator("[data-visibility-mark=TalkOnly]").innerText()).trim(), "T");
   // The menu shows which visibility the slide has.
   await page.locator(`[data-slide-item="${third}"]`).click({ button: "right" });
   const checked = page.locator("[data-slide-menu] [data-command=visibilityTalkOnly]");

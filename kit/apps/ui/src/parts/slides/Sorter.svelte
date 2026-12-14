@@ -5,8 +5,9 @@
   drag moves the slides chosen to where it ends; Delete deletes them; the arrows go to
   the slide before or after. The button at the bottom adds a slide after the one shown.
   A slide not in both the talk and the handout has a small mark (T, H or D, with a
-  tooltip); a draft is drawn pale. The number beside a thumbnail is the one the
-  editor shows: the talk's, else the handout's, none for a draft. With `commands`, a right click on a
+  tooltip); a draft is drawn pale. The number beside a thumbnail is its number in the
+  talk (none when it is not in the talk); a slide only in the handout shows its number
+  in the handout inside its mark ("H 2"). With `commands`, a right click on a
   thumbnail, or its "⋯" button, opens the slide's menu (SlideMenu.svelte): the slide
   is chosen first, unless it is among those chosen already.
 -->
@@ -19,7 +20,7 @@
   import { SlideImages } from "../../slides/pages";
   import { afterSorterClick, chosenSlides } from "../../slides/selection";
   import { gapAt, movesAnything, moveTarget } from "../../slides/sorter";
-  import { editorNumbers, markOf } from "../../slides/visibility";
+  import { markOf, slideNumbers } from "../../slides/visibility";
   import { say } from "../../words/words";
   import SlideMenu from "./SlideMenu.svelte";
 
@@ -38,7 +39,7 @@
   }
   let { presentation, onadd, commands, menuItems = [], visibilityItems = [], onaddWith = () => {} }: Props =
     $props();
-  const numbers = $derived(editorNumbers(presentation.model?.slides ?? []));
+  const numbers = $derived(slideNumbers(presentation.model?.slides ?? []));
 
   /** The menu open: of which slide, and where. */
   let menu: { slide: SlideId; x: number; y: number } | null = $state(null);
@@ -151,13 +152,13 @@
           openMenu(slide, event.clientX, event.clientY);
         }}
       >
-        <span class="rank">{numbers.get(slide) ?? ""}</span>
+        <span class="rank">{numbers.get(slide)?.talk ?? ""}</span>
         <div class="thumb" style:aspect-ratio="{presentation.size.width} / {presentation.size.height}">
           {#if page}<img src={images.of(slide, page)} alt="" draggable="false" />{/if}
         </div>
         {#if mark}
           <span class="mark {visibility}" data-visibility-mark={visibility} title={say(mark.words)} aria-label={say(mark.words)}
-            >{mark.sign}</span
+            >{mark.sign}{visibility === "HandoutOnly" ? ` ${numbers.get(slide)?.handout ?? ""}` : ""}</span
           >
         {/if}
         {#if commands}

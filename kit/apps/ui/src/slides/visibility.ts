@@ -14,7 +14,9 @@ export type Output = "Talk" | "Handout";
 /** Whether a slide of a visibility is in an output. */
 export function isIn(visibility: Visibility, output: Output): boolean {
   if (visibility === "Everywhere") return true;
-  return output === "Talk" ? visibility === "TalkOnly" : visibility === "HandoutOnly";
+  return output === "Talk"
+    ? visibility === "TalkOnly"
+    : visibility === "HandoutOnly";
 }
 
 /** The four visibilities, in the order they are offered, with their words. */
@@ -25,27 +27,42 @@ export const VISIBILITIES: { value: Visibility; words: keyof Words }[] = [
   { value: "Draft", words: "visibility.draft" },
 ];
 
+/** The numbers of one slide: in the talk and in the handout; `null` where it is not shown. */
+export interface SlideNumbers {
+  /** Its number among the slides of the talk. */
+  talk: number | null;
+  /** Its number among the slides of the handout. */
+  handout: number | null;
+}
+
 /**
- * The number the editor shows for each slide: its number in the talk when it is in the
- * talk, else in the handout; `null` for a draft. The same rule as the editor's pages.
+ * The numbers of each slide in the talk and in the handout. The sorter shows the talk's
+ * number beside a thumbnail, and the handout's inside the mark of a slide that is only
+ * in the handout, so two slides never show the same number side by side.
  */
-export function editorNumbers(slides: readonly Slide[]): Map<SlideId, number | null> {
-  const numbers = new Map<SlideId, number | null>();
+export function slideNumbers(
+  slides: readonly Slide[],
+): Map<SlideId, SlideNumbers> {
+  const numbers = new Map<SlideId, SlideNumbers>();
   let talk = 0;
   let handout = 0;
   for (const slide of slides) {
-    const visibility = slide.attrs.visibility;
-    if (isIn(visibility, "Talk")) talk += 1;
-    if (isIn(visibility, "Handout")) handout += 1;
-    if (isIn(visibility, "Talk")) numbers.set(slide.id, talk);
-    else if (isIn(visibility, "Handout")) numbers.set(slide.id, handout);
-    else numbers.set(slide.id, null);
+    const inTalk = isIn(slide.attrs.visibility, "Talk");
+    const inHandout = isIn(slide.attrs.visibility, "Handout");
+    if (inTalk) talk += 1;
+    if (inHandout) handout += 1;
+    numbers.set(slide.id, {
+      talk: inTalk ? talk : null,
+      handout: inHandout ? handout : null,
+    });
   }
   return numbers;
 }
 
 /** The mark a thumbnail shows for a visibility: a sign and the words of its tooltip; none when everywhere. */
-export function markOf(visibility: Visibility): { sign: string; words: keyof Words } | null {
+export function markOf(
+  visibility: Visibility,
+): { sign: string; words: keyof Words } | null {
   switch (visibility) {
     case "TalkOnly":
       return { sign: "T", words: "visibility.talkOnly.mark" };

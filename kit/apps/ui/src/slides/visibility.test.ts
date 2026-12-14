@@ -1,7 +1,13 @@
 import { expect, test } from "vitest";
 import type { Slide } from "../wire/Slide";
 import type { Visibility } from "../wire/Visibility";
-import { editorNumbers, isIn, markOf, toggledDraft, VISIBILITIES } from "./visibility";
+import {
+  isIn,
+  markOf,
+  slideNumbers,
+  toggledDraft,
+  VISIBILITIES,
+} from "./visibility";
 
 /** A slide of an id and a visibility, with nothing on it. */
 const slide = (id: number, visibility: Visibility): Slide => ({
@@ -20,7 +26,10 @@ const slide = (id: number, visibility: Visibility): Slide => ({
 });
 
 test("each visibility is in its outputs", () => {
-  const both = (visibility: Visibility) => [isIn(visibility, "Talk"), isIn(visibility, "Handout")];
+  const both = (visibility: Visibility) => [
+    isIn(visibility, "Talk"),
+    isIn(visibility, "Handout"),
+  ];
   expect(VISIBILITIES.map((one) => both(one.value))).toEqual([
     [true, true],
     [true, false],
@@ -29,13 +38,18 @@ test("each visibility is in its outputs", () => {
   ]);
 });
 
-test("the editor numbers a slide in the talk, else in the handout, and a draft not at all", () => {
-  const slides = [slide(1, "TalkOnly"), slide(2, "HandoutOnly"), slide(3, "Draft"), slide(4, "Everywhere")];
-  expect([...editorNumbers(slides).entries()]).toEqual([
-    [1, 1],
-    [2, 1],
-    [3, null],
-    [4, 2],
+test("a slide has a number in the talk and one in the handout, where it is shown", () => {
+  const slides = [
+    slide(1, "TalkOnly"),
+    slide(2, "HandoutOnly"),
+    slide(3, "Draft"),
+    slide(4, "Everywhere"),
+  ];
+  expect([...slideNumbers(slides).entries()]).toEqual([
+    [1, { talk: 1, handout: null }],
+    [2, { talk: null, handout: 1 }],
+    [3, { talk: null, handout: null }],
+    [4, { talk: 2, handout: 2 }],
   ]);
 });
 
