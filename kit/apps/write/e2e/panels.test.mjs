@@ -76,3 +76,24 @@ test("a table gets a column width, a landscape page, and two merged cells that a
   assert.doesNotMatch(text, /spans=/);
   await page.close();
 });
+
+test("margins, running heads and the sizes of titles are set in the panel of the document", async () => {
+  const { page, file } = await rig.open(TEXT);
+  await menu(page, "View", "toggleDocument");
+  const panel = page.getByRole("region", { name: "Document" });
+  const field = async (name, value) => {
+    await panel.getByLabel(name, { exact: true }).fill(value);
+    await panel.getByLabel(name, { exact: true }).press("Tab");
+  };
+  await field("Margin, top", "3cm");
+  await field("Head, centre", "{section}");
+  await field("Size of section titles", "20pt");
+  await field("Tables are called", "Chart");
+  await panel.getByLabel("Equation numbers on the left").check();
+  const text = await savedMatching(page, file, /top = "30mm"/);
+  assert.match(text, /center = "\{section\}"/);
+  assert.match(text, /"20pt"/);
+  assert.match(text, /table_name = "Chart"/);
+  assert.match(text, /equations_left = true/);
+  await page.close();
+});
