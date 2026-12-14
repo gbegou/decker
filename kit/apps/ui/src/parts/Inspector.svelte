@@ -8,16 +8,18 @@
 -->
 <script lang="ts">
   import type { OpenDocument } from "../document/open.svelte";
-  import { isDrawing } from "../document/drawing";
   import { THEOREMS } from "../document/shapes";
   import { cellOf } from "../document/tables";
-  import type { Align } from "../wire/Align";
   import type { Block } from "../wire/Block";
   import type { CitationForm } from "../wire/CitationForm";
   import type { ReferenceForm } from "../wire/ReferenceForm";
   import type { Words } from "../words/en";
   import { say } from "../words/words";
+  import FigurePanel from "./inspect/FigurePanel.svelte";
   import Formula from "./inspect/Formula.svelte";
+  import HeadingPanel from "./inspect/HeadingPanel.svelte";
+  import ItemPanel from "./inspect/ItemPanel.svelte";
+  import TablePanel from "./inspect/TablePanel.svelte";
   import IndexPanel from "./inspect/IndexPanel.svelte";
   import RawPanel from "./inspect/RawPanel.svelte";
 
@@ -27,8 +29,10 @@
     onwent?: () => void;
     /** Opens a drawing of a figure on the canvas; without it, drawings have no button. */
     ondrawing?: (source: string) => void;
+    /** Asks for a picture and makes it part of the document; gives its path. */
+    onaddpicture?: () => Promise<string | null>;
   }
-  let { document, onwent, ondrawing }: Props = $props();
+  let { document, onwent, ondrawing, onaddpicture }: Props = $props();
 
   const atom = $derived(document.shown?.atom ?? null);
   const selection = $derived(document.shown?.selection ?? null);
@@ -36,13 +40,15 @@
   const cell = $derived(cellOf(selection));
   /** Whether the caret is in the words of a theorem, which has a panel. */
   const inTheorem = $derived(document.shown?.shape?.type === "Theorem");
+  /** Whether the caret is in a heading or a list item, which have panels. */
+  const inTitleOrItem = $derived(document.shown?.shape?.type === "Heading" || document.shown?.shape?.type === "Item");
   /** The id of the block the panel is about: one selected as a whole, or the table or
       the figure the caret is in (in a cell, in a caption). Ordinary text has no panel:
       its block is not asked for at every letter typed. */
   const blockId = $derived(
     selection?.type === "Block"
       ? selection.value
-      : selection?.type === "Text" && (selection.value.focus.part.type !== "Body" || inTheorem)
+      : selection?.type === "Text" && (selection.value.focus.part.type !== "Body" || inTheorem || inTitleOrItem)
         ? selection.value.focus.block
         : null,
   );
@@ -108,11 +114,6 @@
     Parenthetical: "citation.parenthetical",
     Narrative: "citation.narrative",
     YearOnly: "citation.yearOnly",
-  };
-  const aligns: Record<Align, keyof Words> = {
-    Left: "table.left",
-    Center: "table.center",
-    Right: "table.right",
   };
   const referenceForms: Record<ReferenceForm, keyof Words> = {
     Full: "reference.full",
@@ -255,43 +256,11 @@
       />
     </label>
   {:else if block?.kind.type === "Table" && cell}
-    {@const table = block.kind.value}
-    {@const column = table.columns[cell.column]}
-    <h2>{say("inspector.table")}</h2>
-    {#if column}
-      <label>
-        <span>{say("table.align")}</span>
-        <select
-          value={column.align}
-          onchange={(event) => {
-            const align = event.currentTarget.value as Align;
-            document.run({
-              type: "SetColumn",
-              value: { block: cell.block, column: cell.column, to: { ...column, align } },
-            });
-            onwent?.();
-          }}
-        >
-          {#each Object.entries(aligns) as [align, words]}
-            <option value={align}>{say(words)}</option>
-          {/each}
-        </select>
-      </label>
-    {/if}
-    <label>
-      <span>{say("table.headerRows")}</span>
-      <input
-        type="number"
-        min="0"
-        max={table.rows.length}
-        value={table.header_rows}
-        onchange={(event) =>
-          document.run({
-            type: "SetHeaderRows",
-            value: { block: cell.block, rows: Number(event.currentTarget.value) },
-          })}
-      />
-    </label>
+    <TablePanel {document} {block} table={block.kind.value} {cell} onchange={changeBlock} {onwent} />
+  {:else if block?.kind.type === "Heading"}
+    <HeadingPanel {block} heading={block.kind.value} onchange={changeBlock} />
+  {:else if block?.kind.type === "ListItem"}
+    <ItemPanel item={block.kind.value} onchange={changeBlock} />
   {:else if block?.kind.type === "Code"}
     {@const code = block.kind.value}
     <h2>{say("inspector.code")}</h2>
@@ -369,58 +338,13 @@
       />
     </label>
   {:else if block?.kind.type === "Figure"}
-    {@const figure = block.kind.value}
-    <h2>{say("inspector.figure")}</h2>
-    {#each figure.pictures as picture, rank}
-      <p class="keys">{picture.source}</p>
-      {#if ondrawing && isDrawing(picture.source)}
-        <button type="button" class="drawing" data-action="edit-drawing" onclick={() => ondrawing(picture.source)}>
-          {say("editDrawing")}
-        </button>
-      {/if}
-      <label>
-        <span>{say("figure.alt")}</span>
-        <input
-          value={picture.alt}
-          onchange={(event) =>
-            changeBlock((copy) => {
-              const changed = copy.kind.type === "Figure" ? copy.kind.value.pictures[rank] : undefined;
-              if (changed) changed.alt = event.currentTarget.value;
-            })}
-        />
-      </label>
-    {/each}
-    <label>
-      <span>{say("figure.width")}</span>
-      <input
-        type="number"
-        min="5"
-        max="100"
-        step="5"
-        value={figure.width === null ? "" : Math.round(figure.width * 100)}
-        placeholder={say("figure.widthHint")}
-        onchange={(event) =>
-          changeBlock((copy) => {
-            // An empty field gives the width back to the layout.
-            const percent = event.currentTarget.valueAsNumber;
-            if (copy.kind.type === "Figure") {
-              copy.kind.value.width = Number.isFinite(percent) ? Math.min(Math.max(percent, 5), 100) / 100 : null;
-            }
-          })}
-      />
-    </label>
-    <label>
-      <span>{say("block.label")}</span>
-      <input
-        value={block.attrs.label ?? ""}
-        placeholder={say("figure.labelHint")}
-        spellcheck="false"
-        onchange={(event) =>
-          changeBlock((copy) => {
-            copy.attrs.label = event.currentTarget.value.trim() || null;
-          })}
-      />
-    </label>
+    <FigurePanel
+      {block}
+      figure={block.kind.value}
+      onchange={changeBlock}
+      {ondrawing}
+      {onaddpicture}
+    />
   {:else}
     <h2>{say("inspector.title")}</h2>
     <p class="empty">{say("inspector.empty")}</p>
@@ -437,15 +361,6 @@
     padding: 10px;
     overflow: auto;
     background: var(--panel);
-  }
-  .drawing {
-    align-self: flex-start;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--ink);
-    padding: 3px 10px;
-    cursor: pointer;
   }
   .inspector :global(h2) {
     margin: 0;

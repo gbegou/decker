@@ -1,0 +1,78 @@
+// decker Write from end to end: the panels of the inspector for headings, figures and tables.
+
+import assert from "node:assert/strict";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { start, until } from "./harness.mjs";
+import { atEndOfMethod, menu, savedMatching, TEXT } from "./steps.mjs";
+
+let rig;
+before(async () => {
+  rig = await start();
+});
+after(() => rig.stop());
+
+/** An SVG picture somewhere on the disk, and its path. */
+async function picture(name) {
+  const elsewhere = await mkdtemp(join(tmpdir(), "decker-picture-"));
+  const path = join(elsewhere, name);
+  await writeFile(path, '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40"/></svg>');
+  return path;
+}
+
+test("a heading is made unnumbered and starts the appendices", async () => {
+  const { page, file } = await rig.open(TEXT);
+  const panel = page.getByRole("region", { name: "Properties" });
+  await atEndOfMethod(page);
+  await menu(page, "View", "toggleInspector");
+  await panel.getByLabel("Numbered").uncheck();
+  await panel.getByLabel("Starts the appendices").check();
+  await savedMatching(page, file, /## Method \{\.unnumbered \.appendix\}/);
+  await page.close();
+});
+
+test("a figure gets a second panel, alt text, a crop, and a landscape page across the columns", async () => {
+  const { page, file } = await rig.open(TEXT);
+  const panel = page.getByRole("region", { name: "Properties" });
+  await atEndOfMethod(page);
+  page.once("dialog", async (dialog) => dialog.accept(await picture("tank.svg")));
+  await menu(page, "Insert", "insertFigure");
+  await panel.getByText("figures/tank.svg").waitFor();
+  await panel.getByLabel("What the picture shows, for those who cannot see it").fill("A tank");
+  await panel.getByLabel("What the picture shows, for those who cannot see it").press("Tab");
+  await panel.getByRole("spinbutton", { name: "Left" }).fill("2");
+  await panel.getByRole("spinbutton", { name: "Left" }).press("Tab");
+  await panel.getByLabel("On a landscape page").check();
+  await panel.getByLabel("Across the columns").check();
+  const second = await picture("pump.svg");
+  page.once("dialog", (dialog) => dialog.accept(second));
+  await panel.getByRole("button", { name: "Add a panel…" }).click();
+  await until(async () => (await panel.getByText("figures/pump.svg").count()) === 1, "the second panel");
+  const text = await savedMatching(page, file, /::: \{\.subfigures \.landscape \.wide\}/);
+  assert.match(text, /!\[\]\(figures\/tank\.svg\)\{alt="A tank" trim="2 0 0 0"\}/);
+  assert.match(text, /!\[\]\(figures\/pump\.svg\)/);
+  await page.close();
+});
+
+test("a table gets a column width, a landscape page, and two merged cells that are split again", async () => {
+  const { page, file } = await rig.open(TEXT);
+  const panel = page.getByRole("region", { name: "Properties" });
+  await atEndOfMethod(page);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("End");
+  await page.getByRole("menuitem", { name: "Table", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Table", exact: true }).nth(1).click();
+  await menu(page, "View", "toggleInspector");
+  await panel.getByLabel("Width of this column, in percent of the table").fill("40");
+  await panel.getByLabel("Width of this column, in percent of the table").press("Tab");
+  await panel.getByRole("button", { name: "Merge with the cell on the right" }).click();
+  await panel.getByLabel("On a landscape page").check();
+  await savedMatching(page, file, /: \{\.landscape widths="40% - -" header="1" spans="0,0,1,2"\}/);
+  // Split again, the merge is gone from the file.
+  await panel.getByRole("button", { name: "Split the merged cell" }).click();
+  const text = await savedMatching(page, file, /widths="40% - -"/);
+  assert.doesNotMatch(text, /spans=/);
+  await page.close();
+});

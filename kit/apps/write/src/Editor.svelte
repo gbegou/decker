@@ -220,6 +220,18 @@
     pages?.focus();
   }
 
+  /** Asks for a picture and makes it part of the document; gives its path, `null` when none. */
+  async function choosePanel(): Promise<string | null> {
+    const path = await backend.choosePicture();
+    if (!path) return null;
+    try {
+      return await document.addPicture(path);
+    } catch (error) {
+      refuse(error);
+      return null;
+    }
+  }
+
   /** The drawing being edited on the canvas, in place of the pages; `null` when none is. */
   let drawing: OpenPresentation | null = $state(null);
 
@@ -488,7 +500,7 @@
       <aside class="right">
         {#if view.inspector}
           <div class="half">
-            <Inspector bind:this={inspector} {document} onwent={() => pages?.focus()} ondrawing={(source) => void editDrawing(source)} />
+            <Inspector bind:this={inspector} {document} onwent={() => pages?.focus()} ondrawing={(source) => void editDrawing(source)} onaddpicture={choosePanel} />
           </div>
         {/if}
         {#if view.whole}
