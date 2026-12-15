@@ -13,11 +13,13 @@ use decker_doc::edit::{Command, EditError};
 use decker_doc::Transaction;
 use decker_science::bib::{BibSource, ImportReport};
 use decker_science::BibError;
+use decker_text::{Citation, CitationForm, CitationItem, Inline, InlineKind, Text};
 
-use super::{Done, OpenDocument};
+use crate::works::WorkEdit;
+use super::apply::{apply, Applied, Context};
+use super::{Done, Input, OpenDocument};
 use crate::folder::FolderError;
 use crate::history::{FileEdit, Stepped};
-use crate::works::WorkEdit;
 
 /// The file a first work goes to when the document names no bibliography.
 const NEW_FILE: &str = "references.bib";
@@ -56,6 +58,32 @@ pub enum BibChange {
         /// The text of the file, or what was pasted.
         text: String,
     },
+    /// Renames a keyword in every work of the file; a merge is a rename to a keyword that
+    /// exists.
+    RenameKeyword {
+        /// The keyword as written now.
+        from: String,
+        /// What it becomes.
+        to: String,
+    },
+    /// Takes a keyword out of every work of the file.
+    DeleteKeyword {
+        /// The keyword.
+        keyword: String,
+    },
+    /// Copies works of the person's library into the file, as the text they were written in.
+    /// A work already there and the same is left; one that differs is replaced when `replace`
+    /// is set, else reported as a clash and left.
+    FromLibrary {
+        /// The keys of the works to copy.
+        keys: Vec<String>,
+        /// Whether the library's work takes the place of the document's one of the same key.
+        replace: bool,
+        /// Whether to put a citation of them at the caret, in the same step of undo.
+        cite: bool,
+    },
+    /// Removes the works of the file that the document never cites.
+    RemoveUncited,
 }
 
 /// What a change of the works did.
@@ -69,6 +97,12 @@ pub struct WorkChanged {
     pub key: Option<String>,
     /// What an import did.
     pub import: Option<ImportReport>,
+    /// The keys copied from the library or sent back to it.
+    pub copied: Vec<String>,
+    /// The keys the library has differently and that were left as they were.
+    pub clashes: Vec<String>,
+    /// How many works a keyword change or a removal wrote again or took out.
+    pub count: usize,
 }
 
 /// Why the works could not be changed. Nothing is changed then.
@@ -91,63 +125,6 @@ pub enum BibliographyError {
     NotListed(String),
 }
 
-/// What changing a file's text left to do besides writing it.
-struct Applied {
-    /// The undo menu's name for the step.
-    name: &'static str,
-    /// The key of the work concerned.
-    key: Option<String>,
-    /// A key that was renamed, and what it became: the citations follow.
-    renamed: Option<(String, String)>,
-    /// The report of an import.
-    import: Option<ImportReport>,
-}
-
-/// Makes `change` in the text of a file.
-fn apply(source: &mut BibSource, change: BibChange) -> Result<Applied, BibError> {
-    let mut applied = Applied { name: "Change a work", key: None, renamed: None, import: None };
-    match change {
-        BibChange::Put { old, work } => {
-            let entry = work.entry();
-            applied.key = Some(entry.key.trim().to_string());
-            applied.name = if old.is_some() { "Change a work" } else { "Add a work" };
-            let mut old = old;
-            // A new key is a rename: citations and crossrefs follow.
-            if let Some(from) = old.as_deref().filter(|from| *from != entry.key.trim()) {
-                source.rename(from, entry.key.trim())?;
-                applied.renamed = Some((from.to_string(), entry.key.trim().to_string()));
-                old = Some(entry.key.trim().to_string());
-            }
-            source.put(old.as_deref(), entry)?;
-        }
-        BibChange::Remove { key } => {
-            applied.name = "Delete a work";
-            if !source.remove(&key) {
-                return Err(BibError::NoSuchKey(key));
-            }
-        }
-        BibChange::Duplicate { key } => {
-            applied.name = "Duplicate a work";
-            applied.key = Some(source.duplicate(&key)?);
-        }
-        BibChange::Rename { key, new_key } => {
-            applied.name = "Rename a work";
-            if key != new_key {
-                source.rename(&key, &new_key)?;
-                applied.renamed = Some((key, new_key.clone()));
-            }
-            applied.key = Some(new_key);
-        }
-        BibChange::Import { text } => {
-            applied.name = "Import works";
-            let report = source.import(&text)?;
-            applied.key = report.added.first().cloned();
-            applied.import = Some(report);
-        }
-    }
-    Ok(applied)
-}
-
 impl OpenDocument {
     /// The file a change goes to, and whether it must first be named in the title block.
     fn bibliography_target(&self, file: Option<&str>, change: &BibChange) -> Result<(String, bool), BibliographyError> {
@@ -164,7 +141,11 @@ impl OpenDocument {
             BibChange::Remove { key } | BibChange::Duplicate { key } | BibChange::Rename { key, .. } => {
                 Some(key.as_str())
             }
-            BibChange::Import { .. } => None,
+            BibChange::Import { .. }
+            | BibChange::RenameKeyword { .. }
+            | BibChange::DeleteKeyword { .. }
+            | BibChange::FromLibrary { .. }
+            | BibChange::RemoveUncited => None,
         };
         let holding = key.and_then(|key| {
             let has = |bibliography: &&crate::companions::Bibliography| bibliography.file.entry(key).is_some();
@@ -199,18 +180,26 @@ impl OpenDocument {
         change: BibChange,
     ) -> Result<WorkChanged, BibliographyError> {
         let (name, naming) = self.bibliography_target(file, &change)?;
+        if matches!(change, BibChange::FromLibrary { .. }) {
+            self.library.load(false);
+        }
         let before = self.folder.read_beside(&name)?;
         let mut source = BibSource::parse(before.as_deref().unwrap_or(""));
-        let applied = apply(&mut source, change)?;
+        let cited = self.document.citation_uses().into_iter().map(|used| used.key).collect();
+        let applied = apply(&mut source, change, &Context { library: self.library.source(), cited })?;
         let after = source.text();
-        if before.as_deref().unwrap_or("") == after && applied.renamed.is_none() && !naming {
+        let file_changed = before.as_deref().unwrap_or("") != after;
+        if !file_changed && applied.renamed.is_none() && !naming && applied.cite.is_empty() {
             let done = Done { revision: self.revision, caret: None };
-            return Ok(WorkChanged { done, file: name, key: applied.key, import: applied.import });
+            return Ok(Self::changed_works(done, name, applied));
         }
-        self.folder.write_beside(&name, Some(&after))?;
+        if file_changed || naming {
+            self.folder.write_beside(&name, Some(&after))?;
+        }
+        // A citation put now is a step of its own, never joined to the typing before it.
+        self.typing = None;
         let depth = self.history.depth();
-        let text = self.commands_for(&name, naming, &applied);
-        if let Err(error) = text {
+        if let Err(error) = self.commands_for(&name, naming, &applied) {
             // The file goes back as it was: the step did not happen.
             self.folder.write_beside(&name, before.as_deref())?;
             self.history.join_since(depth, applied.name);
@@ -222,11 +211,24 @@ impl OpenDocument {
         self.companions.read_bibliography(&self.folder, &self.document.meta.bibliography);
         self.seen = self.stamps();
         let done = self.changed(None);
-        Ok(WorkChanged { done, file: name, key: applied.key, import: applied.import })
+        Ok(Self::changed_works(done, name, applied))
+    }
+
+    /// What a change of the works did, as the window is told.
+    fn changed_works(done: Done, file: String, applied: Applied) -> WorkChanged {
+        WorkChanged {
+            done,
+            file,
+            key: applied.key,
+            import: applied.import,
+            copied: applied.copied,
+            clashes: applied.clashes,
+            count: applied.count,
+        }
     }
 
     /// The changes of the text that go with the file: the file named in the title block,
-    /// the citations of a renamed key.
+    /// the citations of a renamed key, the citation of works copied from the library.
     fn commands_for(&mut self, name: &str, naming: bool, applied: &Applied) -> Result<(), EditError> {
         if naming {
             let mut meta = self.document.meta.clone();
@@ -235,6 +237,9 @@ impl OpenDocument {
         }
         if let Some((from, to)) = &applied.renamed {
             self.run(Command::RenameCitations { from: from.clone(), to: to.clone() }, None)?;
+        }
+        if !applied.cite.is_empty() {
+            self.input(Input::Put(citation_of(&applied.cite)))?;
         }
         Ok(())
     }
@@ -251,4 +256,11 @@ impl OpenDocument {
         self.seen = self.stamps();
         Ok(())
     }
+}
+
+/// A citation of these works, as one piece of text to put at the caret.
+fn citation_of(keys: &[String]) -> Text {
+    let items = keys.iter().map(|key| CitationItem { key: key.clone(), prefix: String::new(), locator: String::new() });
+    let citation = Citation { items: items.collect(), form: CitationForm::Parenthetical };
+    Text::from_inlines(vec![Inline::new(InlineKind::Citation(citation))])
 }

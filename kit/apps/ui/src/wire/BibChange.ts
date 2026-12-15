@@ -32,4 +32,28 @@ new_key: string, } } | { "type": "Import", "value": {
 /**
  * The text of the file, or what was pasted.
  */
-text: string, } };
+text: string, } } | { "type": "RenameKeyword", "value": { 
+/**
+ * The keyword as written now.
+ */
+from: string, 
+/**
+ * What it becomes.
+ */
+to: string, } } | { "type": "DeleteKeyword", "value": { 
+/**
+ * The keyword.
+ */
+keyword: string, } } | { "type": "FromLibrary", "value": { 
+/**
+ * The keys of the works to copy.
+ */
+keys: Array<string>, 
+/**
+ * Whether the library's work takes the place of the document's one of the same key.
+ */
+replace: boolean, 
+/**
+ * Whether to put a citation of them at the caret, in the same step of undo.
+ */
+cite: boolean, } } | { "type": "RemoveUncited" };

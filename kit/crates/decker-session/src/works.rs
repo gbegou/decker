@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::companions::Companions;
+use crate::library::{KeywordCount, Library};
+use decker_science::bib::{count_keywords, keywords_of, near_duplicates, same_entry};
 
 /// One field of a work.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -62,6 +64,13 @@ pub struct Work {
     pub title: String,
     /// The journal, book or publisher it appeared in, as plain text.
     pub container: String,
+    /// Its keywords.
+    pub keywords: Vec<String>,
+    /// Whether the person's library has a work with this key; `None` when no library has
+    /// been read.
+    pub in_library: Option<bool>,
+    /// Whether the library's work with this key is not the same as this one.
+    pub differs: bool,
     /// Every field, as written, for the form.
     pub fields: Vec<WorkField>,
     /// The fields its type requires that it lacks.
@@ -82,10 +91,22 @@ pub struct Works {
     pub uncited: Vec<String>,
     /// The keys cited that no bibliography file has.
     pub unknown: Vec<String>,
+    /// The keywords of the works of the document, each with how many works have it.
+    pub keywords: Vec<KeywordCount>,
+    /// Groups of keywords that differ only by case, accents, plural or hyphen.
+    pub similar: Vec<Vec<String>>,
+    /// What the file uses between keywords, for a form that writes them.
+    pub separator: String,
 }
 
 /// The works of a document's bibliography files and where they are cited.
 pub fn works(document: &Document, companions: &Companions) -> Works {
+    works_with(document, companions, None)
+}
+
+/// The works of a document's bibliography files, with whether the person's library has each
+/// (`library` is the library as last read, if it was).
+pub fn works_with(document: &Document, companions: &Companions, library: Option<&Library>) -> Works {
     let uses = document.citation_uses();
     let mut found = Works::default();
     let mut known = BTreeSet::new();
@@ -95,7 +116,7 @@ pub fn works(document: &Document, companions: &Companions) -> Works {
         }
         for entry in bibliography.file.entries() {
             known.insert(entry.key.clone());
-            found.works.push(work(&bibliography.name, entry, &uses));
+            found.works.push(work(&bibliography.name, entry, &uses, library));
         }
     }
     let cited: BTreeSet<&str> = uses.iter().map(|used| used.key.as_str()).collect();
@@ -103,12 +124,21 @@ pub fn works(document: &Document, companions: &Companions) -> Works {
         found.works.iter().filter(|work| !cited.contains(work.key.as_str())).map(|work| work.key.clone()).collect();
     let unknown: BTreeSet<&str> = cited.into_iter().filter(|key| !known.contains(*key)).collect();
     found.unknown = unknown.into_iter().map(str::to_string).collect();
+    let entries = || companions.bibliography.iter().filter(|file| file.is_bibtex()).flat_map(|file| file.file.entries());
+    let counts = count_keywords(entries());
+    found.similar = near_duplicates(&counts);
+    found.keywords = counts.into_iter().map(|(keyword, count)| KeywordCount { keyword, count }).collect();
+    found.separator = keyword_separator(entries());
     found
 }
 
 /// One entry as a work.
-fn work(file: &str, entry: &BibEntry, uses: &[CitationUse]) -> Work {
+fn work(file: &str, entry: &BibEntry, uses: &[CitationUse], library: Option<&Library>) -> Work {
+    let twin = library.filter(|library| library.source().is_some()).map(|library| library.entry(&entry.key));
     Work {
+        keywords: keywords_of(entry).items,
+        in_library: twin.map(|twin| twin.is_some()),
+        differs: twin.flatten().is_some_and(|theirs| !same_entry(theirs, entry)),
         file: file.to_string(),
         key: entry.key.clone(),
         kind: entry.kind.clone(),
@@ -124,4 +154,15 @@ fn work(file: &str, entry: &BibEntry, uses: &[CitationUse]) -> Work {
         missing: entry.missing(),
         uses: uses.iter().filter(|used| used.key == entry.key).cloned().collect(),
     }
+}
+
+/// The separator the first work with two keywords or more uses; `, ` when none does.
+fn keyword_separator<'a>(entries: impl Iterator<Item = &'a BibEntry>) -> String {
+    for entry in entries {
+        let keywords = keywords_of(entry);
+        if keywords.items.len() > 1 {
+            return keywords.separator;
+        }
+    }
+    ", ".to_string()
 }

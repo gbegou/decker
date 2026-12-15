@@ -23,11 +23,15 @@ use crate::companions::Companions;
 use crate::count::{count, Counts};
 use crate::folder::{Folder, FolderError};
 use crate::history::{History, Stepped};
+use crate::library::Library;
+use crate::settings::Settings;
 use crate::spelling::{Misspellings, Spelling};
 use crate::view::{PageView, View};
 
+mod apply;
 mod bibliography;
 mod input;
+mod library;
 mod notations;
 mod source;
 mod spell;
@@ -131,6 +135,8 @@ pub struct OpenDocument {
     seen: Vec<Option<SystemTime>>,
     /// The spell checking: what was found, and what the window was told.
     spelling: Spelling,
+    /// The person's master library of works, as last read.
+    library: Library,
 }
 
 impl OpenDocument {
@@ -172,6 +178,7 @@ impl OpenDocument {
             column: None,
             seen: Vec::new(),
             spelling,
+            library: Library::new(Settings::standard()),
         };
         open.seen = open.stamps();
         Ok((open, recovery))

@@ -21,4 +21,16 @@ key: string | null,
 /**
  * What an import did.
  */
-import: ImportReport | null, };
+import: ImportReport | null, 
+/**
+ * The keys copied from the library or sent back to it.
+ */
+copied: Array<string>, 
+/**
+ * The keys the library has differently and that were left as they were.
+ */
+clashes: Array<string>, 
+/**
+ * How many works a keyword change or a removal wrote again or took out.
+ */
+count: number, };

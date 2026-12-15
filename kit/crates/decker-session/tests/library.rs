@@ -1,0 +1,155 @@
+//! The master library: works cited or copied from it into a document, clashes, differences,
+//! keywords kept in the library, and the setting that names the file.
+
+use std::path::Path;
+
+use decker_doc::Position;
+use decker_session::{
+    works_with, BibChange, Input, LibraryChange, OpenDocument, Selection, SETTINGS_FILE, DOCUMENT_FILE,
+};
+
+/// The library: two works, one with keywords, written by hand.
+const LIBRARY: &str = "% master\n@book{knuth1984,\n\ttitle = {The TeXbook},\n\tauthor = {Knuth, Donald},\n\tkeywords = {typesetting; Flow},\n\tyear = 1984\n}\n\n@article{lamport1986, title = {LaTeX}, author = {Lamport, Leslie}, year = 1986, keywords = {flow}}\n";
+
+/// A document with a bibliography `r.bib`, a library, and a settings folder naming it.
+struct Rig {
+    /// The document's folder.
+    place: tempfile::TempDir,
+    /// The settings folder.
+    config: tempfile::TempDir,
+    /// The library's folder.
+    shelf: tempfile::TempDir,
+    /// The open document.
+    open: OpenDocument,
+}
+
+/// Makes the rig: the document text and what `r.bib` holds.
+fn rig(text: &str, bib: &str) -> Rig {
+    let place = tempfile::tempdir().expect("a folder");
+    let config = tempfile::tempdir().expect("a folder");
+    let shelf = tempfile::tempdir().expect("a folder");
+    std::fs::write(place.path().join(DOCUMENT_FILE), text).expect("written");
+    std::fs::write(place.path().join("r.bib"), bib).expect("written");
+    std::fs::write(shelf.path().join("master.bib"), LIBRARY).expect("written");
+    let (mut open, _) = OpenDocument::open(place.path(), "Ana").expect("opens");
+    open.use_config_folder(Some(config.path().to_path_buf()));
+    let path = shelf.path().join("master.bib").to_string_lossy().into_owned();
+    open.change_library(LibraryChange::Choose { path: Some(path) }).expect("chosen");
+    open.library_view(false);
+    Rig { place, config, shelf, open }
+}
+
+/// The text of a file.
+fn text(path: &Path) -> String {
+    std::fs::read_to_string(path).unwrap_or_default()
+}
+
+/// Puts the caret in the first paragraph.
+fn caret(open: &mut OpenDocument) {
+    let at = Position::body(open.document().blocks()[0].id, 0);
+    open.input(Input::Select(Selection::caret(at))).expect("selected");
+}
+
+/// The keys the document cites.
+fn cited(open: &OpenDocument) -> Vec<String> {
+    open.document().citation_uses().into_iter().map(|used| used.key).collect()
+}
+
+const DOC: &str = "+++\nbibliography = [\"r.bib\"]\n+++\n\nHello.\n";
+
+#[test]
+fn the_setting_is_kept_in_the_settings_folder_and_the_library_is_listed() {
+    let mut rig = rig(DOC, "@book{lamport1986, title = {Other}, year = 1986}\n");
+    assert!(text(&rig.config.path().join(SETTINGS_FILE)).contains("master.bib"));
+    let view = rig.open.library_view(false);
+    assert_eq!(view.works.len(), 2);
+    let knuth = &view.works[0];
+    assert_eq!((knuth.key.as_str(), knuth.authors.clone(), knuth.in_document, knuth.differs), ("knuth1984", vec!["Knuth".to_string()], false, false));
+    assert_eq!(knuth.keywords, ["typesetting", "Flow"]);
+    assert!(view.works[1].in_document && view.works[1].differs, "same key, other content");
+    assert_eq!(view.similar, [["Flow", "flow"]]);
+    let listed = works_with(rig.open.document(), rig.open.companions(), Some(rig.open.library()));
+    assert_eq!((listed.works[0].in_library, listed.works[0].differs), (Some(true), true));
+}
+
+#[test]
+fn citing_from_the_library_copies_the_entry_as_written_and_cites_it_in_one_undo_step() {
+    let mut rig = rig(DOC, "% mine\n");
+    caret(&mut rig.open);
+    let change = BibChange::FromLibrary { keys: vec!["knuth1984".into()], replace: false, cite: true };
+    let done = rig.open.change_bibliography(None, change).expect("cited");
+    assert_eq!(done.copied, ["knuth1984"]);
+    let entry = "@book{knuth1984,\n\ttitle = {The TeXbook},\n\tauthor = {Knuth, Donald},\n\tkeywords = {typesetting; Flow},\n\tyear = 1984\n}\n";
+    assert!(text(&rig.place.path().join("r.bib")).contains(entry), "{}", text(&rig.place.path().join("r.bib")));
+    assert_eq!(cited(&rig.open), ["knuth1984"]);
+    rig.open.undo(None).expect("undone");
+    assert_eq!(text(&rig.place.path().join("r.bib")), "% mine\n");
+    assert!(cited(&rig.open).is_empty(), "the citation went with the entry");
+    rig.open.redo(None).expect("redone");
+    assert_eq!(cited(&rig.open), ["knuth1984"]);
+}
+
+#[test]
+fn a_clash_is_reported_and_left_unless_the_librarys_work_is_taken() {
+    let mine = "@book{knuth1984, title = {Mine}}\n";
+    let mut rig = rig(DOC, mine);
+    let ask = |replace| BibChange::FromLibrary { keys: vec!["knuth1984".into()], replace, cite: false };
+    let done = rig.open.change_bibliography(None, ask(false)).expect("asked");
+    assert_eq!((done.clashes, done.copied), (vec!["knuth1984".to_string()], Vec::<String>::new()));
+    assert_eq!(text(&rig.place.path().join("r.bib")), mine);
+    let done = rig.open.change_bibliography(None, ask(true)).expect("asked");
+    assert_eq!(done.copied, ["knuth1984"]);
+    assert!(text(&rig.place.path().join("r.bib")).contains("The TeXbook"));
+    // Now the two are the same: nothing to copy.
+    let done = rig.open.change_bibliography(None, ask(true)).expect("asked");
+    assert!(done.copied.is_empty() && done.clashes.is_empty());
+}
+
+#[test]
+fn works_the_document_never_cites_are_removed_in_one_step() {
+    let bib = "@book{a, title = {A}}\n@book{b, title = {B}}\n@book{c, title = {C}}\n";
+    let mut rig = rig("+++\nbibliography = [\"r.bib\"]\n+++\n\nSee [@b].\n", bib);
+    let done = rig.open.change_bibliography(None, BibChange::RemoveUncited).expect("removed");
+    assert_eq!(done.count, 2);
+    assert_eq!(text(&rig.place.path().join("r.bib")), "@book{b, title = {B}}\n");
+    rig.open.undo(None).expect("undone");
+    assert_eq!(text(&rig.place.path().join("r.bib")), bib);
+}
+
+#[test]
+fn keywords_renamed_in_the_library_and_in_the_document_each_in_their_own_file() {
+    let mut rig = rig(DOC, "@book{a, keywords = {Flow, x}}\n@book{b, title = {B}}\n");
+    let done = rig.open.change_library(LibraryChange::RenameKeyword { from: "Flow".into(), to: "flow".into() }).expect("renamed");
+    assert_eq!(done.count, 1);
+    let master = text(&rig.shelf.path().join("master.bib"));
+    assert!(master.contains("keywords = {typesetting; flow}") && master.starts_with("% master\n"), "{master}");
+    let done = rig.open.change_bibliography(None, BibChange::RenameKeyword { from: "Flow".into(), to: "flow".into() }).expect("renamed");
+    assert_eq!(done.count, 1);
+    assert_eq!(text(&rig.place.path().join("r.bib")), "@book{a, keywords = {flow, x}}\n@book{b, title = {B}}\n");
+    rig.open.undo(None).expect("undone");
+    assert!(text(&rig.place.path().join("r.bib")).contains("{Flow, x}"));
+    assert!(text(&rig.shelf.path().join("master.bib")).contains("typesetting; flow"), "the library is outside the undo history");
+}
+
+#[test]
+fn a_work_of_the_document_is_sent_to_the_library_and_the_rest_of_the_library_is_not_rewritten() {
+    let mine = "@book{knuth1984,\n  title = {Changed},\n  year = 1984\n}\n@misc{new1, title = {N}}\n";
+    let mut rig = rig(DOC, mine);
+    let done = rig.open.change_library(LibraryChange::Send { keys: vec!["knuth1984".into(), "new1".into()] }).expect("sent");
+    assert_eq!(done.count, 2);
+    let master = text(&rig.shelf.path().join("master.bib"));
+    assert!(master.starts_with("% master\n@book{knuth1984,\n  title = {Changed},"), "{master}");
+    assert!(master.contains("@article{lamport1986, title = {LaTeX}, author = {Lamport, Leslie}, year = 1986, keywords = {flow}}"));
+    assert!(master.contains("@misc{new1, title = {N}}"));
+    assert_eq!(rig.open.change_library(LibraryChange::Send { keys: vec!["new1".into()] }).expect("sent").count, 0);
+}
+
+#[test]
+fn a_library_that_is_not_there_is_said_not_listed() {
+    let mut rig = rig(DOC, "");
+    std::fs::remove_file(rig.shelf.path().join("master.bib")).expect("removed");
+    let view = rig.open.library_view(true);
+    assert!(view.error.is_some() && view.works.is_empty());
+    rig.open.change_library(LibraryChange::Choose { path: None }).expect("cleared");
+    assert_eq!(rig.open.library_view(false).path, None);
+}

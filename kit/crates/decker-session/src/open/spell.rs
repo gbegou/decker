@@ -25,6 +25,7 @@ impl OpenDocument {
     /// stops reading the computer's own dictionaries. For tests and for apps that keep
     /// their settings elsewhere.
     pub fn use_config_folder(&mut self, folder: Option<PathBuf>) {
+        self.use_settings_folder(folder.clone());
         self.spelling.use_config_folder(folder);
     }
 

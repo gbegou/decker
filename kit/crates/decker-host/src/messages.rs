@@ -5,8 +5,8 @@ use decker_doc::{Block, BlockId, Diagnostic, Metadata, Position, Review};
 use decker_history::{Access, Signer, VersionId};
 use decker_layout::Layout;
 use decker_session::{
-    BibChange, Event, Input, LanguageUse, Offer, Presenting, SlideInput, SlidePage, SlidesPdf, Suggestion, WorkChanged,
-    Works,
+    BibChange, Event, Input, LanguageUse, LibraryChange, LibraryChanged, LibraryView, Offer, Presenting, SlideInput,
+    SlidePage, SlidesPdf, Suggestion, WorkChanged, Works,
 };
 // The notation manager's types, apart from the others to keep the change small.
 use decker_session::{MacroReview, NotationChange, Notations, NotationsChanged};
@@ -464,6 +464,22 @@ pub enum Call {
         /// What to do. Boxed because it is large.
         change: Box<BibChange>,
     },
+    /// The person's master library, for the panel: summaries of its works. `reload` reads
+    /// the file again. Answered by [`Reply::Library`].
+    Library {
+        /// The session.
+        session: SessionId,
+        /// Whether to read the file again rather than use what was read.
+        reload: bool,
+    },
+    /// Changes the library file or the setting that names it. Not a step of undo.
+    /// Answered by [`Reply::LibraryChanged`], or [`Reply::Failed`].
+    ChangeLibrary {
+        /// The session.
+        session: SessionId,
+        /// What to do.
+        change: Box<LibraryChange>,
+    },
     // The notation manager (see `notations.rs`).
     /// The notations and acronyms of the document, with where each is used. Answered by
     /// [`Reply::Notations`].
@@ -684,6 +700,10 @@ pub enum Reply {
     Works(Box<Works>),
     /// What a change of the works did.
     WorksChanged(Box<WorkChanged>),
+    /// The master library, as summaries. Boxed because it is large.
+    Library(Box<LibraryView>),
+    /// What a change of the library did.
+    LibraryChanged(Box<LibraryChanged>),
     /// The notations of the document. Boxed because it is large.
     Notations(Box<Notations>),
     /// What a change of the notations did.

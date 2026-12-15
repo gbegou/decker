@@ -39,7 +39,14 @@ impl Source {
 /// The folder decker keeps its settings in: `~/.config/decker` on Linux,
 /// `~/Library/Application Support/decker` on macOS, `%APPDATA%\decker` on Windows.
 /// `None` when the system does not say where the person's home is.
+///
+/// The environment variable `DECKER_CONFIG_FOLDER`, when it is set and not empty, names the
+/// folder instead. Tests and demonstrations use it to keep the real settings of the person
+/// who runs them untouched.
 pub fn config_folder() -> Option<PathBuf> {
+    if let Some(folder) = std::env::var_os("DECKER_CONFIG_FOLDER").filter(|folder| !folder.is_empty()) {
+        return Some(PathBuf::from(folder));
+    }
     let home = std::env::var_os("HOME").map(PathBuf::from);
     let base = if cfg!(target_os = "windows") {
         std::env::var_os("APPDATA").map(PathBuf::from)

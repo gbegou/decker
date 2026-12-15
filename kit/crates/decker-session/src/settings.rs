@@ -1,0 +1,157 @@
+//! The settings of the person, kept in one small file: `settings.toml` in the settings folder
+//! of decker (see [`decker_spell::config_folder`]).
+//!
+//! Today it holds one thing, `library`: the path of the person's master `.bib` file, from
+//! which works are cited into documents. The file is a plain TOML table. A key this program
+//! does not know is kept when the file is written again (another version of decker, or the
+//! person, may have put it there); comments are not kept, since the table is read as data.
+//! The file is written beside itself and then renamed, so a crash never leaves half of it.
+//!
+//! ```toml
+//! # settings.toml
+//! library = "/home/ana/papers/master.bib"
+//! ```
+
+use std::path::{Path, PathBuf};
+
+use decker_spell::config_folder;
+
+/// The name of the settings file.
+pub const SETTINGS_FILE: &str = "settings.toml";
+
+/// The key that holds the path of the master library.
+const LIBRARY_KEY: &str = "library";
+
+/// Why the settings or the library could not be read or written.
+#[derive(Debug, thiserror::Error)]
+pub enum SettingsError {
+    /// There is no settings folder on this computer.
+    #[error("there is no place to keep settings on this computer")]
+    NoFolder,
+    /// A file cannot be read or written.
+    #[error("{path}: {reason}")]
+    Io {
+        /// The file.
+        path: String,
+        /// What the system said.
+        reason: String,
+    },
+    /// The settings file is not TOML: it is left as it is rather than overwritten.
+    #[error("{path} is not valid TOML ({reason}); fix or remove it")]
+    Invalid {
+        /// The file.
+        path: String,
+        /// What is wrong with it.
+        reason: String,
+    },
+}
+
+/// Where the settings of the person are, and what they say.
+#[derive(Debug, Clone, Default)]
+pub struct Settings {
+    /// The settings folder; `None` when the computer has none.
+    folder: Option<PathBuf>,
+}
+
+impl Settings {
+    /// The settings of this computer's person.
+    pub fn standard() -> Settings {
+        Settings { folder: config_folder() }
+    }
+
+    /// Settings kept in another folder: for tests, and for apps that keep them elsewhere.
+    pub fn at(folder: Option<PathBuf>) -> Settings {
+        Settings { folder }
+    }
+
+    /// The path of the settings file, when there is a folder.
+    fn file(&self) -> Option<PathBuf> {
+        self.folder.as_ref().map(|folder| folder.join(SETTINGS_FILE))
+    }
+
+    /// The table of the file. A file that is not there is an empty table.
+    fn table(&self) -> Result<toml::Table, SettingsError> {
+        let Some(file) = self.file() else { return Ok(toml::Table::new()) };
+        match std::fs::read_to_string(&file) {
+            Ok(text) => text.parse::<toml::Table>().map_err(|error| SettingsError::Invalid {
+                path: file.to_string_lossy().into_owned(),
+                reason: error.message().to_string(),
+            }),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(toml::Table::new()),
+            Err(error) => Err(SettingsError::Io { path: file.to_string_lossy().into_owned(), reason: error.to_string() }),
+        }
+    }
+
+    /// The path of the person's master library, when one is set. A file that cannot be
+    /// read counts as no setting here; [`Settings::set_library`] reports it.
+    pub fn library(&self) -> Option<PathBuf> {
+        let table = self.table().ok()?;
+        let path = table.get(LIBRARY_KEY)?.as_str()?.trim();
+        (!path.is_empty()).then(|| PathBuf::from(path))
+    }
+
+    /// Sets the master library (`None` clears it), keeping the other keys of the file.
+    ///
+    /// # Errors
+    ///
+    /// [`SettingsError`] when there is no settings folder, the file is not TOML (it is then
+    /// left alone) or cannot be written.
+    pub fn set_library(&self, path: Option<&Path>) -> Result<(), SettingsError> {
+        let file = self.file().ok_or(SettingsError::NoFolder)?;
+        let mut table = self.table()?;
+        match path {
+            Some(path) => table.insert(LIBRARY_KEY.to_string(), toml::Value::String(path.to_string_lossy().into_owned())),
+            None => table.remove(LIBRARY_KEY),
+        };
+        let text = toml::to_string(&table)
+            .map_err(|error| SettingsError::Io { path: file.to_string_lossy().into_owned(), reason: error.to_string() })?;
+        write_atomic(&file, &text)
+    }
+}
+
+/// Writes a file whole or not at all: the text goes to a file beside it, which then takes its
+/// place. The folder of the file is made if it is not there.
+pub(crate) fn write_atomic(path: &Path, text: &str) -> Result<(), SettingsError> {
+    let io = |error: std::io::Error| SettingsError::Io { path: path.to_string_lossy().into_owned(), reason: error.to_string() };
+    if let Some(folder) = path.parent().filter(|folder| !folder.as_os_str().is_empty()) {
+        std::fs::create_dir_all(folder).map_err(io)?;
+    }
+    let mut beside = path.as_os_str().to_os_string();
+    beside.push(".decker-new");
+    let beside = PathBuf::from(beside);
+    std::fs::write(&beside, text).map_err(io)?;
+    std::fs::rename(&beside, path).map_err(|error| {
+        // Do not leave the half step behind.
+        let _ = std::fs::remove_file(&beside);
+        io(error)
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_library_is_set_read_and_cleared_and_other_keys_stay() {
+        let folder = tempfile::tempdir().expect("a folder");
+        std::fs::write(folder.path().join(SETTINGS_FILE), "theme = \"dark\"\n").expect("a file");
+        let settings = Settings::at(Some(folder.path().to_path_buf()));
+        assert_eq!(settings.library(), None);
+        settings.set_library(Some(Path::new("/x/master.bib"))).expect("written");
+        assert_eq!(settings.library(), Some(PathBuf::from("/x/master.bib")));
+        let text = std::fs::read_to_string(folder.path().join(SETTINGS_FILE)).expect("read");
+        assert!(text.contains("theme = \"dark\""), "{text}");
+        settings.set_library(None).expect("cleared");
+        assert_eq!(settings.library(), None);
+        assert!(std::fs::read_to_string(folder.path().join(SETTINGS_FILE)).expect("read").contains("theme"));
+    }
+
+    #[test]
+    fn a_settings_file_that_is_not_toml_is_never_overwritten() {
+        let folder = tempfile::tempdir().expect("a folder");
+        std::fs::write(folder.path().join(SETTINGS_FILE), "this is = = not toml").expect("a file");
+        let settings = Settings::at(Some(folder.path().to_path_buf()));
+        assert!(settings.set_library(Some(Path::new("a.bib"))).is_err());
+        assert_eq!(std::fs::read_to_string(folder.path().join(SETTINGS_FILE)).expect("read"), "this is = = not toml");
+    }
+}

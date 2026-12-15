@@ -5,6 +5,7 @@ import type { BlockId } from "./BlockId";
 import type { Command } from "./Command";
 import type { ExportFormat } from "./ExportFormat";
 import type { Input } from "./Input";
+import type { LibraryChange } from "./LibraryChange";
 import type { NotationChange } from "./NotationChange";
 import type { Position } from "./Position";
 import type { Presenting } from "./Presenting";
@@ -436,7 +437,23 @@ file: string | null,
 /**
  * What to do. Boxed because it is large.
  */
-change: BibChange, } } | { "type": "Notations", "value": { 
+change: BibChange, } } | { "type": "Library", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * Whether to read the file again rather than use what was read.
+ */
+reload: boolean, } } | { "type": "ChangeLibrary", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * What to do.
+ */
+change: LibraryChange, } } | { "type": "Notations", "value": { 
 /**
  * The session.
  */

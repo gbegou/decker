@@ -36,6 +36,19 @@ title: string,
  */
 container: string, 
 /**
+ * Its keywords.
+ */
+keywords: Array<string>, 
+/**
+ * Whether the person's library has a work with this key; `None` when no library has
+ * been read.
+ */
+in_library: boolean | null, 
+/**
+ * Whether the library's work with this key is not the same as this one.
+ */
+differs: boolean, 
+/**
  * Every field, as written, for the form.
  */
 fields: Array<WorkField>, 
