@@ -4,6 +4,8 @@
 // command palette read the registry. Their names and help are in the words table
 // (kit/apps/ui/src/words/en.ts) under the same id.
 
+import { macroCommands } from "$ui/macros/commands";
+import type { Macros } from "$ui/macros/macros.svelte";
 import { Registry, type Command, type CommandId } from "$ui/commands/registry";
 import { designToEdit, findSlide } from "$ui/slides/model";
 import type { OpenPresentation } from "$ui/slides/open.svelte";
@@ -19,6 +21,8 @@ import { toggledDraft } from "$ui/slides/visibility";
 
 /** What the commands need from the window besides the presentation. */
 export interface Window {
+  /** The macros of this presentation: the list, the run, the panel. */
+  macros: Macros;
   zoom: number;
   /** Whether the strip of slides shows. */
   sorter: boolean;
@@ -229,6 +233,7 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
       everywhere: true,
     },
     { id: "palette", shortcut: "Mod+Shift+P", run: () => (window.palette = true), everywhere: true },
+    ...macroCommands(window.macros),
   );
   return registry;
 }

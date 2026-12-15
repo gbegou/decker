@@ -22,6 +22,9 @@
   import Remarks from "$ui/parts/Remarks.svelte";
   import Bibliography from "$ui/parts/bibliography/Bibliography.svelte";
   import Notations from "$ui/parts/notations/Notations.svelte";
+  import { Macros } from "$ui/macros/macros.svelte";
+  import MacroLayer from "$ui/parts/macros/MacroLayer.svelte";
+  import MacroPanel from "$ui/parts/macros/MacroPanel.svelte";
   import Review from "$ui/parts/Review.svelte";
   import Versions from "$ui/parts/Versions.svelte";
   import ShapePicker from "$ui/parts/ShapePicker.svelte";
@@ -78,8 +81,13 @@
   /** Where the list of languages opens when the status bar asked; `null`: near the top. */
   let languagePlace: { x: number; y: number } | null = $state(null);
 
+  /** The macros of this document: the list, the run in progress, its output. */
+  // svelte-ignore state_referenced_locally
+  const macros = new Macros(backend, document.session);
+
   /** What the person set in this window. `$state` makes the toolbar follow it. */
   const view: Window = $state({
+    macros,
     zoom: 1,
     outline: true,
     remarks: false,
@@ -184,6 +192,12 @@
         "|",
         "zoomIn", "zoomOut", "zoomReset",
       ],
+    },
+    {
+      title: "menu.macros",
+      items: ["newMacro", "openMacroFolder", "stopMacro", "toggleMacros", "macroInterpreter"],
+      more: () => macros.entries(),
+      onopen: () => void macros.refresh(),
     },
     { title: "menu.help", items: ["help"] },
   ];
@@ -434,6 +448,7 @@
 
 <div class="editor">
   <Menus {commands} {menus} onclose={() => pages?.focus()} />
+  <MacroLayer {macros} />
   {#if document.sourceOnly}
     <div class="bar">
       <Toolbar {commands} items={["zoomOut", "zoomIn"]} signs={{ zoomOut: "−", zoomIn: "+" }} />
@@ -533,13 +548,13 @@
     {/if}
     <!-- A double click on a figure that is a drawing opens it; the pages take the keys. -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <main ondblclick={doubleClick}><Pages bind:this={pages} {document} zoom={view.zoom} readonly={document.sourceOnly} oncontext={(x, y) => (pageMenu = { x, y })} /></main>
+    <main ondblclick={doubleClick}><Pages bind:this={pages} {document} zoom={view.zoom} readonly={document.sourceOnly || macros.busy} oncontext={(x, y) => (pageMenu = { x, y })} /></main>
     {#if document.sourceOnly}
       <!-- A Typst project has no panels but what Typst says about it. -->
       {#if view.remarks}
         <aside class="right"><div class="half"><Remarks {document} /></div></aside>
       {/if}
-    {:else if view.inspector || view.remarks || view.review || view.whole || view.versions || view.bibliography || view.notations}
+    {:else if view.inspector || view.remarks || view.review || view.whole || view.versions || view.bibliography || view.notations || macros.panel}
       <aside class="right">
         {#if view.inspector}
           <div class="half">
@@ -559,6 +574,9 @@
         {/if}
         {#if view.notations}
           <div class="half"><Notations {document} newRequest={newNotationRequest} onwent={() => pages?.focus()} /></div>
+        {/if}
+        {#if macros.panel}
+          <div class="half"><MacroPanel {macros} /></div>
         {/if}
         {#if view.versions}
           <div class="half"><Versions {document} oncompared={() => (view.review = true)} /></div>

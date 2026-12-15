@@ -8,6 +8,9 @@
 <script lang="ts">
   import type { Backend } from "$ui/backend/backend";
   import { onMac } from "$ui/commands/shortcut";
+  import { Macros } from "$ui/macros/macros.svelte";
+  import MacroLayer from "$ui/parts/macros/MacroLayer.svelte";
+  import MacroPanel from "$ui/parts/macros/MacroPanel.svelte";
   import Menus, { type Menu } from "$ui/parts/Menus.svelte";
   import Palette from "$ui/parts/Palette.svelte";
   import Remarks from "$ui/parts/Remarks.svelte";
@@ -43,7 +46,10 @@
   let canvas: Canvas | undefined = $state();
 
   /** What the person set in this window. `$state` makes the toolbar follow it. */
+  // svelte-ignore state_referenced_locally
+  const macros = new Macros(backend, presentation.session);
   const view: Window = $state({
+    macros,
     zoom: 1,
     sorter: true,
     notes: true,
@@ -102,6 +108,12 @@
         "bringToFront", "sendToBack", "|", "groupElements", "ungroupElements", "|",
         "alignLeft", "alignCenter", "alignRight", "alignTop", "alignMiddle", "alignBottom",
       ],
+    },
+    {
+      title: "menu.macros",
+      items: ["newMacro", "openMacroFolder", "stopMacro", "toggleMacros", "macroInterpreter"],
+      more: () => macros.entries(),
+      onopen: () => void macros.refresh(),
     },
     {
       title: "menu.view",
@@ -196,6 +208,7 @@
 
 <div class="editor">
   <Menus {commands} {menus} onclose={() => canvas?.focus()} />
+  <MacroLayer {macros} />
   <div class="bar">
     <Toolbar {commands} items={["undo", "redo", "|", "newSlide", "|"]} signs={{ undo: "↶", redo: "↷" }} />
     <Toolbar {commands} items={["bold", "italic", "underline", "strike", "|"]} signs={{ bold: "B", italic: "I", underline: "U", strike: "S" }} />
@@ -264,10 +277,13 @@
         <div class="notes"><Notes {presentation} /></div>
       {/if}
     </main>
-    {#if view.inspector || view.remarks}
+    {#if view.inspector || view.remarks || macros.panel}
       <aside class="right">
         {#if view.inspector}
           <div class="half"><SlideInspector {presentation} /></div>
+        {/if}
+        {#if macros.panel}
+          <div class="half"><MacroPanel {macros} /></div>
         {/if}
         {#if view.remarks}
           <div class="half"><Remarks document={presentation} onwent={() => canvas?.focus()} /></div>

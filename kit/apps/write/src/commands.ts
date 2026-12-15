@@ -5,6 +5,8 @@
 // (kit/apps/ui/src/words/en.ts) under the same id.
 
 import { Registry } from "$ui/commands/registry";
+import { macroCommands } from "$ui/macros/commands";
+import type { Macros } from "$ui/macros/macros.svelte";
 import type { OpenDocument } from "$ui/document/open.svelte";
 import { passageOf } from "$ui/document/review";
 import { cellOf, emptyTable, tableCommand, type TableAction } from "$ui/document/tables";
@@ -37,6 +39,8 @@ export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
   bibliography: boolean;
   /** Whether the notation manager shows. */
   notations: boolean;
+  /** The macros of this document: the list, the run, the panel. */
+  macros: Macros;
   /** Opens the notation manager on the form of a new notation. */
   newNotation: () => void;
   /** Opens the bibliography manager on the form of a new work. */
@@ -219,6 +223,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     // The notation manager.
     { id: "toggleNotations", run: () => (window.notations = !window.notations), active: () => window.notations },
     { id: "newNotation", run: window.newNotation },
+    ...macroCommands(window.macros),
     { id: "toggleReview", run: () => (window.review = !window.review), active: () => window.review },
     // Mod+= is subscript, as in the old decker; Mod++ is the plus key without Shift.
     { id: "zoomIn", shortcut: "Mod++", run: () => (window.zoom = zoomStep(window.zoom, 1)), everywhere: true },

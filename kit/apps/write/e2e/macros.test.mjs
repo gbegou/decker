@@ -1,0 +1,80 @@
+// decker Write from end to end: macros. A Python macro of the person's own folder is run from
+// the Macros menu and changes the document, and one undo takes the whole run back; a macro that
+// fails leaves the document as it was and the panel shows the Python error and says so; a
+// macro that comes with the document asks once before it runs.
+
+import assert from "node:assert/strict";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { start, until } from "./harness.mjs";
+import { menu, save, TEXT } from "./steps.mjs";
+
+let rig;
+before(async () => {
+  rig = await start();
+});
+after(() => rig.stop());
+
+/** Puts a macro in a folder of macros. */
+async function put(folder, file, text) {
+  await mkdir(folder, { recursive: true });
+  await writeFile(join(folder, file), text);
+}
+
+/** Runs the macro of this name from the Macros menu. */
+async function run(page, name) {
+  await page.getByRole("menuitem", { name: "Macros", exact: true }).click();
+  await page.locator(`[data-menu-entry="${name}"]`).click();
+}
+
+test("a macro changes the document and one undo takes it back", async () => {
+  await put(
+    join(rig.configFolder, "macros"),
+    "add_line.py",
+    '"""Add a line\n\nAppends a paragraph.\n"""\nimport decker\n\ndoc = decker.current()\ndoc.append_markdown("Added by the macro.")\nprint("done printing")\n',
+  );
+  const { page, file } = await rig.open(TEXT);
+  await run(page, "Add a line");
+  await page.locator("[data-outcome=Done]").waitFor();
+  assert.match(await page.locator(".macros").innerText(), /done printing/);
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /Added by the macro\./);
+
+  await menu(page, "Edit", "undo");
+  await save(page);
+  assert.doesNotMatch(await readFile(file, "utf8"), /Added by the macro\./);
+});
+
+test("a failing macro leaves the document as it was and shows the error", async () => {
+  await put(
+    join(rig.configFolder, "macros"),
+    "breaks.py",
+    '"""Break halfway"""\nimport decker\n\ndoc = decker.current()\ndoc.append_markdown("Never kept.")\nraise ValueError("the figure is missing")\n',
+  );
+  const { page, file } = await rig.open(TEXT);
+  await run(page, "Break halfway");
+  await page.locator("[data-outcome=Failed]").waitFor();
+  const panel = await page.locator(".macros").innerText();
+  assert.match(panel, /ValueError: the figure is missing/);
+  assert.match(panel, /back as it was/);
+  assert.match(panel, /line 6/);
+  await page.keyboard.press("Control+s");
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  assert.doesNotMatch(await readFile(file, "utf8"), /Never kept/);
+});
+
+test("a macro that came with the document asks once before it runs", async () => {
+  const { page, folder } = await rig.open(TEXT);
+  await put(join(folder, "macros"), "theirs.py", '"""Theirs"""\nprint("hello from theirs")\n');
+  await run(page, "Theirs");
+  await page.getByRole("dialog", { name: /came with this document/ }).waitFor();
+  await page.locator("[data-answer=allow]").click();
+  await page.locator("[data-outcome=Done]").waitFor();
+  assert.match(await page.locator(".macros").innerText(), /hello from theirs/);
+
+  // The second run does not ask again.
+  await run(page, "Theirs");
+  await until(async () => (await page.locator("[data-outcome=Done]").count()) > 0, "the macro to end");
+  assert.equal(await page.getByRole("dialog", { name: /came with this document/ }).count(), 0);
+});

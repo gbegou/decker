@@ -59,6 +59,11 @@ pub fn run() {
             let host = Host::new(move |push: Push| {
                 let _ = handle.emit(PUSH, &push);
             });
+            // Macros import the `decker` Python package the app ships, so the person installs
+            // nothing: it is the `python` folder of the app's resources.
+            if let Ok(resources) = app.path().resource_dir() {
+                host.set_python_package(resources.join("python"));
+            }
             // `manage` keeps the host for the life of the app; commands get it as
             // `State<Host>`.
             app.manage(host);

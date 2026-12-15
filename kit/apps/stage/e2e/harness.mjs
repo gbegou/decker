@@ -40,7 +40,12 @@ function freePort() {
 /** Starts everything. Returns what the tests need, and `stop` to end it all. */
 export async function start() {
   const servePort = await freePort();
-  const serve = spawn(decker, ["serve", "--port", String(servePort)], { stdio: ["ignore", "pipe", "inherit"] });
+  // The person's settings and macros are kept in a folder made for the run.
+  const configFolder = await mkdtemp(join(tmpdir(), "decker-e2e-config-"));
+  const serve = spawn(decker, ["serve", "--port", String(servePort)], {
+    stdio: ["ignore", "pipe", "inherit"],
+    env: { ...process.env, DECKER_CONFIG_FOLDER: configFolder },
+  });
   // `decker serve` prints one line once it listens.
   await new Promise((resolve, reject) => {
     serve.stdout.once("data", resolve);
@@ -59,6 +64,8 @@ export async function start() {
   const browser = await chromium.launch({ executablePath: process.env.DECKER_CHROMIUM || undefined });
 
   return {
+    /** The folder the host keeps the person's settings and macros in during this run. */
+    configFolder,
     /**
      * Opens a fresh copy of the sample presentation in a new page of the browser. Gives
      * the page, the path of its presentation.toml and its folder. `scale` is the
@@ -90,6 +97,7 @@ export async function start() {
       await browser.close();
       await new Promise((resolve) => site.httpServer.close(resolve));
       serve.kill();
+      await rm(configFolder, { recursive: true, force: true });
       await rm(outDir, { recursive: true, force: true });
     },
   };
