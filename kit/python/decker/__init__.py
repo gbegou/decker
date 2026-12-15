@@ -60,15 +60,18 @@ __all__ = [
 
 
 def open(path: str | os.PathLike[str], author: str | None = None, recover: bool = False) -> Document | Presentation:  # noqa: A001
-    """Opens the document (or presentation) in a folder.
+    """Opens a document (or presentation), kept as one file or as a folder.
 
-    ``path`` is the folder, or the file in it (``document.md``, ``presentation.toml``).
+    ``path`` is the ``.dkw`` file of a document (``.dks`` for a presentation), or the
+    folder, or the file in it (``document.md``, ``presentation.toml``). A file is unpacked
+    while it is open, and ``save()`` packs it again, the versions with it; a file that is
+    open in an app is refused (:class:`Refused`) rather than opened twice.
     ``author`` signs tracked changes and comments (default: the person logged in, or
     ``DECKER_AUTHOR``). A recovery copy left by an earlier run that did not save is
     dropped, unless ``recover=True`` takes it as the document.
 
     Raises :class:`ProgramNotFound` when the ``decker`` program cannot be found, and
-    :class:`Refused` when the folder holds nothing decker can open.
+    :class:`Refused` when the path holds nothing decker can open.
     """
     host = shared.acquire()
     try:
@@ -78,11 +81,14 @@ def open(path: str | os.PathLike[str], author: str | None = None, recover: bool 
         session = int(value["session"])
         if value["recovery"]:
             host.call({"type": "Recover", "value": {"session": session, "take": recover}})
-        folder = where if where.is_dir() else where.parent
+        # What the person named: a folder, a ``.dkw``/``.dks`` file (its files are in a
+        # working folder somewhere else), or the main file inside a folder.
+        inside = Path(value["folder"])
+        named = where if where.is_dir() or not _same_place(inside, where.parent) else where.parent
         if value["kind"] == "Document":
-            return Document(host, session, folder)
+            return Document(host, session, named, folder=inside)
         if value["kind"] == "Presentation":
-            return Presentation(host, session, folder)
+            return Presentation(host, session, named, folder=inside)
         host.call({"type": "Close", "value": {"session": session}})
         raise Refused("A Typst project is not a decker document: it cannot be scripted.")
     except BaseException:
@@ -90,10 +96,19 @@ def open(path: str | os.PathLike[str], author: str | None = None, recover: bool 
         raise
 
 
-def create(path: str | os.PathLike[str], title: str = "", author: str | None = None) -> Document:
-    """Makes a new document in a folder (made if it is not there) and opens it.
+def _same_place(one: Path, other: Path) -> bool:
+    """Whether two paths are the same folder (the system's way of comparing them)."""
+    try:
+        return one.resolve() == other.resolve()
+    except OSError:
+        return one == other
 
-    Raises :class:`Refused` when the folder already holds a document.
+
+def create(path: str | os.PathLike[str], title: str = "", author: str | None = None) -> Document:
+    """Makes a new document and opens it: a ``.dkw`` file when ``path`` ends so, otherwise a
+    folder (made if it is not there).
+
+    Raises :class:`Refused` when the file or the folder already holds a document.
     """
     host = shared.acquire()
     try:
@@ -106,8 +121,8 @@ def create(path: str | os.PathLike[str], title: str = "", author: str | None = N
 
 
 def create_presentation(path: str | os.PathLike[str], title: str = "", theme: str = "Plain", author: str | None = None) -> Presentation:
-    """Makes a new presentation in a folder (made if it is not there) and opens it. ``theme``
-    is the name of a theme decker comes with."""
+    """Makes a new presentation and opens it: a ``.dks`` file when ``path`` ends so, otherwise a
+    folder (made if it is not there). ``theme`` is the name of a theme decker comes with."""
     host = shared.acquire()
     try:
         host.call({"type": "CreatePresentation", "value": {"path": str(Path(path).resolve()), "title": title, "theme": theme}})
@@ -120,8 +135,9 @@ def create_presentation(path: str | os.PathLike[str], title: str = "", theme: st
 
 def import_file(source: str | os.PathLike[str], folder: str | os.PathLike[str]) -> list[Diagnostic]:
     """Reads a LaTeX, Markdown, Typst or Word file as a decker document (a PowerPoint
-    file as a presentation) in a new folder. Gives what was not understood, and what was
-    done instead; open the folder with :func:`open`."""
+    file as a presentation) in a new ``.dkw`` file (``.dks``), or a new folder when the
+    place has no such ending. Gives what was not understood, and what was done instead;
+    open the result with :func:`open`."""
     host = shared.acquire()
     try:
         reply = host.call({"type": "Import", "value": {"source": str(Path(source).resolve()), "path": str(Path(folder).resolve())}})

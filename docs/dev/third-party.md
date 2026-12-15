@@ -54,3 +54,9 @@ Nothing of these is in the installer or in the repository; they are programs the
 | `dpkg-deb` | the Linux `.deb` | GPL-2.0-or-later | on every Debian-family system |
 | NSIS 3 (`makensis`) | the Windows installer | zlib/libpng licence | `winget install NSIS.NSIS`, or nsis.sourceforge.io; the copy Tauri's bundler downloads to `%LOCALAPPDATA%\tauri\NSIS` is also found |
 | `hdiutil`, `codesign` | the macOS disk image and its ad hoc signature | part of macOS | already there |
+
+## Crates of the single-file documents
+
+`decker-container` reads and writes the `.dkw` and `.dks` files with the `zip` crate (MIT, already
+used by `decker-convert` for Word and PowerPoint files) and checksums contents with `crc32fast`
+(MIT or Apache-2.0, already pulled in by `zip`). Nothing is copied into the source.

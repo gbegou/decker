@@ -126,9 +126,12 @@ pub fn run() {
             // The sessions tell the windows what to show through an event, which every
             // window hears. A window that is gone cannot be told: nothing to do about it.
             let handle = app.handle().clone();
+            // Talk only looks at presentations: a `.dks` file is opened as a private copy, so
+            // that it can be presented while it is open in decker Stage.
             let host = Host::new(move |push: Push| {
                 let _ = handle.emit(PUSH, &push);
-            });
+            })
+            .for_viewing();
             // `manage` keeps the host for the life of the app; commands get it as
             // `State<Host>`.
             app.manage(host);

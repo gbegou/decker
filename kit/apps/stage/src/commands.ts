@@ -44,6 +44,12 @@ export interface Window {
   language: SlideLanguageTarget | null;
   /** Asks which presentation and opens it. */
   open: () => void;
+  /** Asks which folder and opens it as a presentation. */
+  openFolder: () => void;
+  /** Asks where and keeps a copy of the presentation there (a file), opened instead of this one. */
+  saveAs: () => void;
+  /** Asks where and keeps a copy as a folder, opened instead of this one. */
+  saveAsFolder: () => void;
   /** Asks where and makes a new presentation. */
   create: () => void;
   /** Asks for a PowerPoint file and reads it as a new presentation. */
@@ -147,7 +153,17 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
   });
 
   registry.add(
-    { id: "save", shortcut: "Mod+S", run: () => presentation.save(), enabled: () => presentation.modified, everywhere: true },
+    // Also when the file was changed by someone else: the person may ask again.
+    {
+      id: "save",
+      shortcut: "Mod+S",
+      run: () => presentation.save(),
+      enabled: () => presentation.modified || presentation.fileChanged,
+      everywhere: true,
+    },
+    { id: "saveAs", shortcut: "Mod+Shift+S", run: window.saveAs, everywhere: true },
+    { id: "saveAsFolder", run: window.saveAsFolder, everywhere: true },
+    { id: "openFolder", run: window.openFolder, everywhere: true },
     { id: "newPresentation", shortcut: "Mod+N", run: window.create, everywhere: true },
     { id: "openPresentation", shortcut: "Mod+O", run: window.open, everywhere: true },
     { id: "importPowerPoint", run: window.importFile, everywhere: true },

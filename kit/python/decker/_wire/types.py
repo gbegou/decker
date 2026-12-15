@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "4444db4096b314db"
+SCHEMA_FINGERPRINT = "9ed2c4be2064f529"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -618,6 +618,15 @@ class Call_SaveAs(t.TypedDict):
     value: "Call_SaveAs_Value"
 
 
+class Call_SaveOver_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_SaveOver(t.TypedDict):
+    type: t.Literal["SaveOver"]
+    value: "Call_SaveOver_Value"
+
+
 class Call_OpenAddress_Value(t.TypedDict):
     address: str
 
@@ -1169,7 +1178,7 @@ class Call_OpenMacroFolder(t.TypedDict):
     value: "Call_OpenMacroFolder_Value"
 
 
-Call = t.Union["Call_Open", "Call_Create", "Call_Bases", "Call_SetAuthor", "Call_Close", "Call_Input", "Call_Run", "Call_Save", "Call_Reload", "Call_Recover", "Call_ShowAll", "Call_Outline", "Call_Block", "Call_Whole", "Call_Complete", "Call_Source", "Call_SetSource", "Call_Find", "Call_Copy", "Call_CopyRich", "Call_PasteHtml", "Call_Review", "Call_AddPicture", "Call_AddDrawing", "Call_OpenDrawing", "Call_Refresh", "Call_AddPictureData", "Call_Versions", "Call_SaveVersion", "Call_RestoreVersion", "Call_CompareVersion", "Call_ShareWith", "Call_Send", "Call_Receive", "Call_Join", "Call_Import", "Call_MergeWord", "Call_Export", "Call_ExportPdf", "Call_SaveAs", "Call_OpenAddress", "Call_CreatePresentation", "Call_SlidesRun", "Call_SlidesSelect", "Call_SlidesInput", "Call_SlidesUndo", "Call_SlidesRedo", "Call_SlidesModel", "Call_SlidesCopy", "Call_SlidesPresent", "Call_SlidesExportPdf", "Call_SlidesShowMoment", "Call_Follow", "Call_Tell", "Call_Works", "Call_ChangeWorks", "Call_Library", "Call_ChooseLibrary", "Call_NotationLibrary", "Call_ChangeNotationLibrary", "Call_ChangeLibrary", "Call_Notations", "Call_ChangeNotations", "Call_ReadPreamble", "Call_Suggest", "Call_ReplaceWord", "Call_IgnoreWordOnce", "Call_IgnoreWordInDocument", "Call_AddWordToDictionary", "Call_SetSpelling", "Call_Languages", "Call_Squiggles", "Call_DictionaryFolder", "Call_Hello", "Call_Batch", "Call_BeginStep", "Call_EndStep", "Call_Blocks", "Call_Selection", "Call_Settle", "Call_InsertMarkdown", "Call_InsertBlocks", "Call_PagePng", "Call_SlidesPng", "Call_PutPicture", "Call_Measures", "Call_SlidesSelection", "Call_MacroList", "Call_MacroInterpreter", "Call_SetMacroInterpreter", "Call_RunMacro", "Call_StopMacro", "Call_NewMacro", "Call_OpenMacroFolder"]
+Call = t.Union["Call_Open", "Call_Create", "Call_Bases", "Call_SetAuthor", "Call_Close", "Call_Input", "Call_Run", "Call_Save", "Call_Reload", "Call_Recover", "Call_ShowAll", "Call_Outline", "Call_Block", "Call_Whole", "Call_Complete", "Call_Source", "Call_SetSource", "Call_Find", "Call_Copy", "Call_CopyRich", "Call_PasteHtml", "Call_Review", "Call_AddPicture", "Call_AddDrawing", "Call_OpenDrawing", "Call_Refresh", "Call_AddPictureData", "Call_Versions", "Call_SaveVersion", "Call_RestoreVersion", "Call_CompareVersion", "Call_ShareWith", "Call_Send", "Call_Receive", "Call_Join", "Call_Import", "Call_MergeWord", "Call_Export", "Call_ExportPdf", "Call_SaveAs", "Call_SaveOver", "Call_OpenAddress", "Call_CreatePresentation", "Call_SlidesRun", "Call_SlidesSelect", "Call_SlidesInput", "Call_SlidesUndo", "Call_SlidesRedo", "Call_SlidesModel", "Call_SlidesCopy", "Call_SlidesPresent", "Call_SlidesExportPdf", "Call_SlidesShowMoment", "Call_Follow", "Call_Tell", "Call_Works", "Call_ChangeWorks", "Call_Library", "Call_ChooseLibrary", "Call_NotationLibrary", "Call_ChangeNotationLibrary", "Call_ChangeLibrary", "Call_Notations", "Call_ChangeNotations", "Call_ReadPreamble", "Call_Suggest", "Call_ReplaceWord", "Call_IgnoreWordOnce", "Call_IgnoreWordInDocument", "Call_AddWordToDictionary", "Call_SetSpelling", "Call_Languages", "Call_Squiggles", "Call_DictionaryFolder", "Call_Hello", "Call_Batch", "Call_BeginStep", "Call_EndStep", "Call_Blocks", "Call_Selection", "Call_Settle", "Call_InsertMarkdown", "Call_InsertBlocks", "Call_PagePng", "Call_SlidesPng", "Call_PutPicture", "Call_Measures", "Call_SlidesSelection", "Call_MacroList", "Call_MacroInterpreter", "Call_SetMacroInterpreter", "Call_RunMacro", "Call_StopMacro", "Call_NewMacro", "Call_OpenMacroFolder"]
 
 
 class Candidate(t.TypedDict):
@@ -1900,7 +1909,11 @@ class Event_Closed(t.TypedDict):
     type: t.Literal["Closed"]
 
 
-Event = t.Union["Event_Done", "Event_Refused", "Event_Delta", "Event_Shown", "Event_Saved", "Event_Outside", "Event_SlideDelta", "Event_SlideShown", "Event_Presenting", "Event_Macro", "Event_Window", "Event_Closed"]
+class Event_FileChanged(t.TypedDict):
+    type: t.Literal["FileChanged"]
+
+
+Event = t.Union["Event_Done", "Event_Refused", "Event_Delta", "Event_Shown", "Event_Saved", "Event_Outside", "Event_SlideDelta", "Event_SlideShown", "Event_Presenting", "Event_Macro", "Event_Window", "Event_Closed", "Event_FileChanged"]
 
 
 ExportFormat = t.Literal["TypstProject", "Latex", "Pandoc", "Word", "PowerPoint"]
@@ -3116,6 +3129,7 @@ class Reply_Failed(t.TypedDict):
 
 
 class Reply_Opened_Value(t.TypedDict):
+    folder: str
     kind: "OpenedKind"
     recovery: bool
     session: "SessionId"

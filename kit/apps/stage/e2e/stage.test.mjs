@@ -6,11 +6,15 @@
 // the third with a picture, a table, shapes and a group.
 
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { start, until } from "./harness.mjs";
+
+/** The text of a file inside a `.dks` presentation file (a zip), read with the system `unzip`. */
+const inside = (file, name) => execFileSync("unzip", ["-p", file, name], { encoding: "utf8" });
 
 let rig;
 before(async () => {
@@ -393,7 +397,27 @@ test("the start screen makes a new presentation and opens it", async () => {
   await page.getByRole("button", { name: "New presentation…" }).click();
   await page.waitForSelector(".sheet img");
   assert.equal(await status(page, "slides"), "1 slide");
-  const toml = await readFile(join(folder, "presentation.toml"), "utf8");
-  assert.match(toml, /title = "tides"/);
+  // No ending was typed: `.dks` is added and the presentation is one file.
+  const file = `${folder}.dks`;
+  await until(async () => (await stat(file).catch(() => ({ size: 0 }))).size > 0, "the file to be made");
+  assert.match(inside(file, "presentation.toml"), /title = "tides"/);
+  await page.close();
+});
+
+test("a presentation kept as a file is saved as a folder and back", async () => {
+  const { page } = await rig.open();
+  const place = await mkdtemp(join(tmpdir(), "decker-stage-convert-"));
+  const folder = join(place, "Café folder");
+  page.once("dialog", (dialog) => dialog.accept(folder));
+  await menu(page, "File", "saveAsFolder");
+  await until(() => stat(join(folder, "presentation.toml")).then(() => true, () => false), "the folder to be written");
+  // The window reopens on the copy: let it settle before the next question.
+  await page.waitForSelector(".sheet img");
+  await page.waitForTimeout(1500);
+  const typed = join(place, "Café");
+  page.once("dialog", (dialog) => dialog.accept(typed));
+  await menu(page, "File", "saveAs");
+  await until(async () => (await stat(`${typed}.dks`).catch(() => ({ size: 0 }))).size > 0, "the file to be written");
+  assert.match(inside(`${typed}.dks`, "presentation.toml"), /title = /);
   await page.close();
 });

@@ -56,6 +56,12 @@
     if (path) await open(path);
   }
 
+  /** Asks for a folder and opens it as a presentation. */
+  async function chooseFolder(): Promise<void> {
+    const path = await backend.chooseFolder();
+    if (path) await open(path);
+  }
+
   /** The talk is over: the presentation is closed, and the start screen shows. */
   async function end(): Promise<void> {
     const closing = presentation;
@@ -89,6 +95,7 @@
     <h1>{say("talk.title")}</h1>
     <p>{say("talk.lead")}</p>
     <button type="button" class="main" onclick={choose}>{say("talk.open")}</button>
+    <button type="button" class="main" onclick={chooseFolder}>{say("talk.openFolder")}</button>
     {#if failure}
       <p class="failure" role="alert">{say("talk.failed")} {failure}</p>
     {/if}

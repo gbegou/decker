@@ -29,6 +29,13 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
                 item.add_marker(skip)
 
 
+@pytest.fixture(autouse=True)
+def _own_working_folders(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keeps the working folders of files that are open (and the person's settings) in the
+    folder of the test, so that no test touches the real ones."""
+    monkeypatch.setenv("DECKER_CONFIG_FOLDER", str(tmp_path / "config"))
+
+
 @pytest.fixture
 def program() -> str:
     """The path of the program under test."""

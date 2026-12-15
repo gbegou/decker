@@ -46,11 +46,14 @@ class Presentation:
     macro, :func:`decker.current` gives the one open in decker Stage.
     """
 
-    def __init__(self, host: Link, session: int, path: Path, attached: bool = False) -> None:
+    def __init__(self, host: Link, session: int, path: Path, attached: bool = False, folder: Path | None = None) -> None:
         self._host = host
         self._session = session
         self.path = path
-        """The folder of the presentation."""
+        """The ``.dks`` file of the presentation, or its folder."""
+        self.folder = folder or path
+        """The folder the files of the presentation are in: ``path`` itself for a folder, and the
+        working folder the file was unpacked into otherwise."""
         self._closed = False
         self._pending: list[dict[str, Any]] = []
         # A macro is inside the step the app opened for it (see ``Document``).
@@ -194,10 +197,13 @@ class Presentation:
         """What the program has to say about the presentation."""
         return [Diagnostic.of(one) for one in self.settle()["diagnostics"]]
 
-    def save(self) -> None:
-        """Saves ``presentation.toml`` and the files beside it."""
+    def save(self, overwrite: bool = False) -> None:
+        """Saves ``presentation.toml`` and the files beside it, and packs a ``.dks`` file again.
+
+        When someone else changed the file since it was opened, nothing is written and
+        :class:`Refused` says so; ``overwrite=True`` replaces their version with yours."""
         self._flush()
-        self._call("Save")
+        self._call("SaveOver" if overwrite else "Save")
         self.settle()
         if self._refused:
             why, self._refused = self._refused[0], []

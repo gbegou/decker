@@ -64,6 +64,10 @@ export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
   help: boolean;
   /** Asks where and keeps a copy of the document there, opened instead of this one. */
   saveAs: () => void;
+  /** Asks where and keeps a copy as a folder, opened instead of this one. */
+  saveAsFolder: () => void;
+  /** Asks which folder and opens it as a document instead of this one. */
+  openFolder: () => void;
   /** Asks where and writes the PDF. */
   exportPdf: () => void;
   /** Asks where and writes the document as a Typst project. */
@@ -132,10 +136,13 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       id: "save",
       shortcut: "Mod+S",
       run: () => document.save(),
-      enabled: () => document.modified,
+      // Also when the file was changed by someone else: the person may ask again.
+      enabled: () => document.modified || document.fileChanged,
       everywhere: true,
     },
     { id: "saveAs", shortcut: "Mod+Shift+S", run: window.saveAs, everywhere: true },
+    { id: "saveAsFolder", run: window.saveAsFolder, everywhere: true },
+    { id: "openFolder", run: window.openFolder, everywhere: true },
     { id: "newDocument", shortcut: "Mod+N", run: window.create, everywhere: true },
     { id: "open", shortcut: "Mod+O", run: window.open, everywhere: true },
     { id: "importFile", run: window.importFile, everywhere: true },

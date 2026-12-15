@@ -87,8 +87,12 @@ impl Macros {
 
 /// Where a session lives, as macros need it.
 struct Place {
-    /// The folder of the document or presentation.
+    /// The folder of the document or presentation: for a `.dkw` or `.dks` file, its working
+    /// folder, where its `macros/` folder is.
     folder: PathBuf,
+    /// What the consent to run the macros of the document is given to: the file for a file
+    /// (the same path at every opening), the folder otherwise.
+    key: PathBuf,
     /// Whether it is a presentation.
     presentation: bool,
 }
@@ -127,12 +131,19 @@ impl Host {
     /// The folder of a document or presentation session, and which it is.
     fn macro_place(&self, session: SessionId) -> Option<Place> {
         if let Some(folder) = self.ask_for(session, |open| open.folder().path().to_path_buf()) {
-            return Some(Place { folder, presentation: false });
+            return Some(Place {
+                key: self.file_of(session).unwrap_or_else(|| folder.clone()),
+                folder,
+                presentation: false,
+            });
         }
         let reply =
             self.ask_slides(session, Box::new(|open| Reply::Path(open.folder().path().to_string_lossy().into_owned())));
         match reply {
-            Reply::Path(folder) => Some(Place { folder: PathBuf::from(folder), presentation: true }),
+            Reply::Path(folder) => {
+                let folder = PathBuf::from(folder);
+                Some(Place { key: self.file_of(session).unwrap_or_else(|| folder.clone()), folder, presentation: true })
+            }
             _ => None,
         }
     }
@@ -142,7 +153,7 @@ impl Host {
         let Some(place) = self.macro_place(session) else { return unknown(session) };
         let settings = self.macros.settings();
         let person = person_folder(&settings);
-        let trusted = settings.macros_trusted(&place.folder);
+        let trusted = settings.macros_trusted(&place.key);
         let running = self.macros.runs().get(&session).map(|run| run.name.clone());
         Reply::MacroList(Box::new(MacroList {
             macros: find::all(person.as_deref(), &place.folder, trusted),

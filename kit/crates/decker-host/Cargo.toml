@@ -26,6 +26,8 @@ decker-session.workspace = true
 decker-spell.workspace = true
 decker-slides.workspace = true
 decker-history.workspace = true
+# A document or presentation as one file: unpacked into a working folder, packed on save.
+decker-container.workspace = true
 decker-convert.workspace = true
 
 [dev-dependencies]

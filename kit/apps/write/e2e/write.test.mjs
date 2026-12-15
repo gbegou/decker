@@ -2,11 +2,15 @@
 // in the document's file.
 
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { start, until } from "./harness.mjs";
+
+/** The text of a file inside a `.dkw` document file (a zip), read with the system `unzip`. */
+const inside = (file, name) => execFileSync("unzip", ["-p", file, name], { encoding: "utf8" });
 
 const TEXT = `# Introduction
 
@@ -442,15 +446,17 @@ test("the start screen makes a new document, signed with the name given there", 
   page.once("dialog", (dialog) => dialog.accept(fresh));
   await page.getByRole("button", { name: "New document…" }).click();
   await page.waitForSelector(".sheet img");
-  const file = join(fresh, "document.md");
-  // The new document is named after its folder.
-  assert.match(await readFile(file, "utf8"), /title = "tank"/);
+  // No ending was typed: the box adds `.dkw`, and the document is one file.
+  const file = `${fresh}.dkw`;
+  await until(async () => (await readFile(file).catch(() => Buffer.alloc(0))).length > 0, "the file to be made");
+  // The new document is named after its file.
+  assert.match(inside(file, "document.md"), /title = "tank"/);
 
   await page.locator(".sheet img").first().click();
   await menu(page, "Review", "trackChanges");
   await page.keyboard.type("Deep");
   await save(page);
-  assert.match(await readFile(file, "utf8"), /Ana/);
+  await until(async () => /Ana/.test(inside(file, "document.md")), "the change to be in the file");
 
   // Back on the start screen, the new document comes first among those opened lately.
   await page.goto(page.url());
@@ -645,11 +651,11 @@ test("two people share a document: one joins, edits and sends, the other receive
   await ben.page.getByLabel("Your name, to sign changes and comments").press("Tab");
   await ben.page.getByRole("button", { name: "Join a shared document…" }).click();
   await ben.page.getByPlaceholder("Address of a shared place").fill(shared);
-  const copy = join(await mkdtemp(join(tmpdir(), "decker-ben-")), "paper");
+  const copy = join(await mkdtemp(join(tmpdir(), "decker-ben-")), "paper.dkw");
   ben.page.once("dialog", (dialog) => dialog.accept(copy));
   await ben.page.getByRole("button", { name: "Get my copy…" }).click();
   await ben.page.waitForSelector(".sheet img");
-  assert.equal(await readFile(join(copy, "document.md"), "utf8"), TEXT);
+  assert.equal(inside(copy, "document.md"), TEXT);
 
   // He adds words and sends: what he typed is saved as a version on the way.
   await atEndOfMethod(ben.page);
@@ -757,7 +763,7 @@ test("a LaTeX file is imported as a new document, with what was not understood",
   const source = join(from, "main.tex");
   const tex = "\\documentclass{article}\n\\begin{document}\nImported words. \\nosuchcommand\n\\end{document}\n";
   await writeFile(source, tex);
-  const target = join(from, "paper");
+  const target = join(from, "paper.dkw");
   // Two questions, answered in turn: which file, then which folder.
   const answers = [source, target];
   const answer = (dialog) => dialog.accept(answers.shift());
@@ -766,7 +772,7 @@ test("a LaTeX file is imported as a new document, with what was not understood",
   const remarks = page.getByRole("list", { name: "What was not understood in the file" });
   await remarks.getByText("nosuchcommand").waitFor();
   page.off("dialog", answer);
-  assert.match(await readFile(join(target, "document.md"), "utf8"), /Imported words\./);
+  assert.match(inside(target, "document.md"), /Imported words\./);
   await page.close();
 });
 
@@ -882,5 +888,22 @@ test("a drawing is inserted, drawn on the canvas, shown on the page, saved, and 
   await drawing.locator("[data-command=closeDrawing]").click();
   await drawing.waitFor({ state: "detached" });
   await until(async () => (await readFile(drawingFile, "utf8")).includes(`rect = [${moved}`), "the drawing to be saved");
+  await page.close();
+});
+
+test("a document kept as a file is saved as a folder and back, with a name typed without an ending", async () => {
+  const { page } = await rig.open(TEXT);
+  const place = await mkdtemp(join(tmpdir(), "decker-convert-"));
+  // As a folder: the name is used as typed.
+  const folder = join(place, "Thèse folder");
+  page.once("dialog", (dialog) => dialog.accept(folder));
+  await menu(page, "File", "saveAsFolder");
+  await until(async () => (await readFile(join(folder, "document.md"), "utf8").catch(() => "")).includes("second paragraph"), "the folder to be written");
+  // As a file: the ending is added.
+  const typed = join(place, "Thèse");
+  page.once("dialog", (dialog) => dialog.accept(typed));
+  await menu(page, "File", "saveAs");
+  await until(async () => (await readFile(`${typed}.dkw`).catch(() => Buffer.alloc(0))).length > 0, "the file to be written");
+  assert.match(inside(`${typed}.dkw`, "document.md"), /second paragraph/);
   await page.close();
 });

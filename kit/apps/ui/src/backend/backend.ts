@@ -33,10 +33,17 @@ export interface Backend {
   startDocument(): Promise<string | null>;
 
   /**
-   * Asks the person which document to open. Gives its path, or `null` when they
-   * change their mind.
+   * Asks the person which document to open: a `.dkw` or `.dks` file, or the file of
+   * the text inside a folder. Gives its path, or `null` when they change their mind.
    */
   chooseDocument(): Promise<string | null>;
+
+  /**
+   * Asks the person which folder to open as a document or a presentation ("Open
+   * folder…"). A native box cannot offer files and folders together on every system, so
+   * this is a box of its own. `null` when they change their mind.
+   */
+  chooseFolder(): Promise<string | null>;
 
   /**
    * Asks the person which file of another format to import (LaTeX, pandoc Markdown,
@@ -83,10 +90,18 @@ export interface Backend {
   chooseLibrary?(kind: MasterKind): Promise<string | null>;
 
   /**
-   * Asks the person where to make a new document: the folder it will be. `null` when
+   * Asks the person where to make a new document or presentation: a file, proposed as
+   * `Untitled.dkw` (`.dks`), whose ending is added when the person typed none. `null` when
    * they change their mind.
    */
   chooseNewDocument(): Promise<string | null>;
+
+  /**
+   * Asks the person where to make a copy as a folder ("Save as a folder…"): the name
+   * the person gives is that of the folder, which decker makes; no ending is added. `null`
+   * when they change their mind.
+   */
+  chooseNewFolder(): Promise<string | null>;
 
   /**
    * Asks the person for a picture to put in a figure. Gives its path, or `null` when
@@ -95,8 +110,10 @@ export interface Backend {
   choosePicture(): Promise<string | null>;
 
   /**
-   * Asks the person where to write a file, proposing a name. `null` when they change
-   * their mind.
+   * Asks the person where to write an export, proposing a name. A name that ends as a file
+   * of a known format does (`Thèse.pdf`, `.docx`, `.pptx`) gets that format's filter, and its
+   * ending is added when the person typed none; any other name is that of a folder, which
+   * decker makes. `null` when they change their mind.
    */
   chooseTarget(proposed: string): Promise<string | null>;
 

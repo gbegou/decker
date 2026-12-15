@@ -10,6 +10,7 @@ import type { Push } from "../wire/Push";
 import type { Reply } from "../wire/Reply";
 import type { Backend, ClipboardContents, Listener } from "./backend";
 import { contentsOf, writeRich } from "./clipboard";
+import { DOCUMENT_FILE, endingOf, EXPORT_ENDINGS, withExtension, type FileKind } from "./files";
 
 /** What `decker serve` sends: an answer to a call, or a push. */
 type Received = { id: number; reply: Reply } | { push: Push };
@@ -24,7 +25,14 @@ export class SocketBackend implements Backend {
   private waiting = new Map<number, (reply: Reply) => void>();
   private listeners = new Set<Listener>();
 
-  constructor(address: string) {
+  /**
+   * `kind` is what the app keeps its documents in (a `.dkw` file for decker Write, a
+   * `.dks` file for decker Stage): the boxes that ask for a new one add its ending.
+   */
+  constructor(
+    address: string,
+    private readonly kind: FileKind = DOCUMENT_FILE,
+  ) {
     this.socket = new WebSocket(address);
     this.opened = new Promise((resolve, reject) => {
       this.socket.onopen = () => resolve();
@@ -60,7 +68,11 @@ export class SocketBackend implements Backend {
   // A browser cannot show the file dialogs of the system for a path; while
   // developing, typing the path is enough.
   async chooseDocument(): Promise<string | null> {
-    return window.prompt("Path of the document (its folder or its document.md)");
+    return window.prompt(`Path of the file (.${this.kind.extension}), or of the folder`);
+  }
+
+  async chooseFolder(): Promise<string | null> {
+    return window.prompt("Path of the folder");
   }
 
   async chooseImport(): Promise<string | null> {
@@ -102,7 +114,12 @@ export class SocketBackend implements Backend {
   }
 
   async chooseNewDocument(): Promise<string | null> {
-    return window.prompt("Path of the folder of the new document");
+    const path = window.prompt(`Path of the new file (.${this.kind.extension})`, this.kind.proposed);
+    return path ? withExtension(path, this.kind.extension) : null;
+  }
+
+  async chooseNewFolder(): Promise<string | null> {
+    return window.prompt("Path of the folder to make");
   }
 
   async choosePicture(): Promise<string | null> {
@@ -114,7 +131,9 @@ export class SocketBackend implements Backend {
   }
 
   async chooseTarget(proposed: string): Promise<string | null> {
-    return window.prompt("Path of the file to write", proposed);
+    const path = window.prompt("Path of the file to write", proposed);
+    const ending = endingOf(proposed, EXPORT_ENDINGS);
+    return path && ending ? withExtension(path, ending) : path;
   }
 
   async openAddress(address: string): Promise<void> {

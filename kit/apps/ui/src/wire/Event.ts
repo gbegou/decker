@@ -12,4 +12,4 @@ import type { WindowRequest } from "./WindowRequest";
 /**
  * What an open document, project or presentation tells the app.
  */
-export type Event = { "type": "Done", "value": Done } | { "type": "Refused", "value": string } | { "type": "Delta", "value": Delta } | { "type": "Shown", "value": Shown } | { "type": "Saved" } | { "type": "Outside", "value": Outside } | { "type": "SlideDelta", "value": SlideDelta } | { "type": "SlideShown", "value": SlideShown } | { "type": "Presenting", "value": Presenting } | { "type": "Macro", "value": MacroEvent } | { "type": "Window", "value": WindowRequest } | { "type": "Closed" };
+export type Event = { "type": "Done", "value": Done } | { "type": "Refused", "value": string } | { "type": "Delta", "value": Delta } | { "type": "Shown", "value": Shown } | { "type": "Saved" } | { "type": "Outside", "value": Outside } | { "type": "SlideDelta", "value": SlideDelta } | { "type": "SlideShown", "value": SlideShown } | { "type": "Presenting", "value": Presenting } | { "type": "Macro", "value": MacroEvent } | { "type": "Window", "value": WindowRequest } | { "type": "Closed" } | { "type": "FileChanged" };

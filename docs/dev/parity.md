@@ -78,7 +78,7 @@ Kit paths are under `kit/`.
 |---|---|---|
 | New document, open, recent documents | `docs/src/papers.md` "The editor"; `paper_new`, `paper_open` | **has**: `apps/write/src/commands.ts` (`newDocument`, `open`), start screen `start.recent` |
 | Save (Ctrl+S) | `paper_save` | **has**: `save` |
-| Save as (Ctrl+Shift+S), a new document kept in a working folder until saved | `papers.md`, line 294 | **has**: `saveAs` (`Call::SaveAs`, `decker-host/src/copy.rs`: a copy of the folder without `.git`; a new document is still made in its folder at once) |
+| Save as (Ctrl+Shift+S), a new document kept in a working folder until saved | `papers.md`, line 294 | **has**: `saveAs` and `saveAsFolder` (`Call::SaveAs`, `decker-host/src/files.rs`): a document is one `.dkw` file, a presentation a `.dks` file, or a folder; the copy keeps the versions; a new document is made as a file at once |
 | Close the document, back to presentations | `paper_close` | **dropped** in that form: Write and Stage are separate apps (design.md, lines 7–9) |
 | Unsaved-changes guard | `docs/src/editor.md` | **has**: `close.unsaved` |
 | Recovery of unsaved work every 20 s, offered at the next opening | `papers.md`, line 244; `apps/deck-app/src-tauri/src/recovery.rs` | **has**: `decker-session/src/folder.rs`, `recovery.question` |

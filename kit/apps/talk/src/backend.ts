@@ -10,6 +10,7 @@
 // that session, which the presenter's window opened (see Audience.svelte).
 
 import type { Backend } from "$ui/backend/backend";
+import { PRESENTATION_FILE } from "$ui/backend/files";
 import { SocketBackend } from "$ui/backend/socket";
 import { TauriBackend, TauriWindows } from "./tauri";
 import { BrowserWindows, type Windows } from "./windows";
@@ -20,7 +21,7 @@ const inApp = (): boolean => "__TAURI_INTERNALS__" in window;
 /** The backend of this window: Tauri's in the app, a web socket in a browser. */
 export function chooseBackend(): Backend {
   if (inApp()) return new TauriBackend();
-  return new SocketBackend(`ws://127.0.0.1:${servePort()}`);
+  return new SocketBackend(`ws://127.0.0.1:${servePort()}`, PRESENTATION_FILE);
 }
 
 /** The port of `decker serve`, from the address of the page (`?serve=4781`). */

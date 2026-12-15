@@ -16,7 +16,7 @@ version = "0.1.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/gbegou/decker"
-rust-version = "1.85"
+rust-version = "1.89"
 
 # The crates of the Kit, named once here so that a crate writes `decker-text.workspace = true`.
 [workspace.dependencies]
@@ -29,6 +29,7 @@ decker-typeset = { path = "crates/decker-typeset" }
 decker-tex = { path = "crates/decker-tex" }
 decker-convert = { path = "crates/decker-convert" }
 decker-history = { path = "crates/decker-history" }
+decker-container = { path = "crates/decker-container" }
 decker-spell = { path = "crates/decker-spell" }
 decker-session = { path = "crates/decker-session" }
 decker-host = { path = "crates/decker-host" }

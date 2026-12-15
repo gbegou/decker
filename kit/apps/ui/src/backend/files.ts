@@ -1,0 +1,61 @@
+// The kinds of files decker keeps a document or a presentation in, and the names the
+// boxes that ask for a path give them.
+//
+// A document is one `.dkw` file (decker Write), a presentation one `.dks` file (decker
+// Stage). Both can also be a folder, which a person who wants git or to read the text by
+// hand asks for apart ("Open folder…", "Save as a folder…"). The native boxes of the
+// system cannot offer both a file and a folder in one box on every platform, so the
+// boxes ask for a file, and the folder has its own.
+
+/** A kind of file a document or a presentation is kept in. */
+export interface FileKind {
+  /** The ending, without the dot. */
+  extension: string;
+  /** What the box calls them: "decker document". */
+  label: string;
+  /** The name a new one is proposed under, with its ending. */
+  proposed: string;
+}
+
+/** A document of decker Write. */
+export const DOCUMENT_FILE: FileKind = { extension: "dkw", label: "decker document", proposed: "Untitled.dkw" };
+
+/** A presentation of decker Stage. */
+export const PRESENTATION_FILE: FileKind = { extension: "dks", label: "decker presentation", proposed: "Untitled.dks" };
+
+/**
+ * The path with the ending a file of that kind has: added when the person typed none
+ * (or another one), left alone when it is there already, whatever the letters' case.
+ * Boxes of some systems add it, others do not: this makes it the same everywhere.
+ */
+export function withExtension(path: string, extension: string): string {
+  const wanted = `.${extension}`;
+  return path.toLowerCase().endsWith(wanted.toLowerCase()) ? path : `${path}${wanted}`;
+}
+
+/**
+ * The ending of a proposed file name when it is one of `known`, else `undefined`: a name
+ * such as "Thèse v1.2-latex" has no ending, though a dot is in it.
+ */
+export function endingOf(name: string, known: readonly string[]): string | undefined {
+  const last = name.split(/[\\/]/).pop() ?? "";
+  const ending = last.includes(".") ? last.slice(last.lastIndexOf(".") + 1).toLowerCase() : "";
+  return known.includes(ending) ? ending : undefined;
+}
+
+/** The endings of the files decker writes as exports, each asked for with its own box. */
+export const EXPORT_ENDINGS = ["pdf", "docx", "pptx", "png", "svg"] as const;
+
+/** What a box for exports offers: the filter and the ending to add, from the proposed name. */
+export function exportFilter(proposed: string): { filters: { name: string; extensions: string[] }[]; extension?: string } {
+  const extension = endingOf(proposed, EXPORT_ENDINGS);
+  if (!extension) return { filters: [] };
+  const names: Record<string, string> = {
+    pdf: "PDF",
+    docx: "Word",
+    pptx: "PowerPoint",
+    png: "PNG picture",
+    svg: "SVG picture",
+  };
+  return { filters: [{ name: `${names[extension]} (*.${extension})`, extensions: [extension] }], extension };
+}

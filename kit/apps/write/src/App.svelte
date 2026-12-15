@@ -54,13 +54,19 @@
     if (path) await open(path);
   }
 
+  /** Asks for a folder and opens it as a document. */
+  async function chooseFolder(): Promise<void> {
+    const path = await backend.chooseFolder();
+    if (path) await open(path);
+  }
+
   /** Asks where, makes a new document there, and opens it. */
   async function create(): Promise<void> {
     const path = await backend.chooseNewDocument();
     if (!path) return;
     failure = null;
     try {
-      // The document starts with the name of its folder as its title.
+      // The document starts with the name of its file as its title.
       await OpenDocument.create(backend, path, nameOf(path));
     } catch (error) {
       failure = error instanceof Error ? error.message : String(error);
@@ -172,6 +178,7 @@
     <div class="row">
       <button type="button" class="main" onclick={create}>{say("start.new")}</button>
       <button type="button" class="main" onclick={choose}>{say("start.open")}</button>
+      <button type="button" class="main" onclick={chooseFolder}>{say("start.openFolder")}</button>
       <button type="button" class="main" onclick={importFile}>{say("start.import")}</button>
       <button type="button" class="main" onclick={() => (joining = !joining)}>{say("start.join")}</button>
     </div>

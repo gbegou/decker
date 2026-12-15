@@ -167,6 +167,11 @@ pub enum Event {
     /// The session was closed. Sent by the host, so that a window that only follows the
     /// session (a manager in a window of its own) knows to go away.
     Closed,
+    /// The file (`.dkw`, `.dks`) was changed by someone else since it was opened here, so
+    /// saving did not write it. The window asks the person: replace their version, save
+    /// a copy elsewhere, or keep working; the first is the host's `SaveOver` call.
+    /// Sent by the host, not by the session.
+    FileChanged,
 }
 
 /// The function an app gives to receive the events. `FnMut` because it may keep

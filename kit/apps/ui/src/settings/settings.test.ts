@@ -39,3 +39,8 @@ test("a document is named after its folder, on every system", () => {
   expect(nameOf("C:\\Users\\Ana\\tank\\")).toBe("tank");
   expect(nameOf("/home/ana/talks/tides/presentation.toml")).toBe("tides");
 });
+
+test("a document kept as one file is named without its ending", () => {
+  expect(nameOf("/home/ana/papers/Thèse de maîtrise.dkw")).toBe("Thèse de maîtrise");
+  expect(nameOf("C:\\Users\\Ana\\Conférence.DKS")).toBe("Conférence");
+});

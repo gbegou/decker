@@ -59,7 +59,12 @@ source_only: boolean,
 /**
  * What was opened.
  */
-kind: OpenedKind, } } | { "type": "Outline", "value": Array<OutlineEntry> } | { "type": "Block", "value": Block | null } | { "type": "Whole", "value": { 
+kind: OpenedKind, 
+/**
+ * The folder the files are in: the folder opened, or, for a `.dkw` or `.dks`
+ * file, its working folder. Pictures and videos are read from it.
+ */
+folder: string, } } | { "type": "Outline", "value": Array<OutlineEntry> } | { "type": "Block", "value": Block | null } | { "type": "Whole", "value": { 
 /**
  * The title block.
  */

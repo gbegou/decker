@@ -1,6 +1,7 @@
 // decker Write from end to end: the panels of the inspector for headings, figures and tables.
 
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -112,10 +113,15 @@ test("the words of the selection and of the section are counted, F1 lists the ke
   await keys.waitFor({ state: "hidden" });
 
   // In a browser the folder is asked with a prompt: the test answers it.
-  const copy = join(await mkdtemp(join(tmpdir(), "decker-copy-")), "copy");
+  const copy = join(await mkdtemp(join(tmpdir(), "decker-copy-")), "copy.dkw");
   page.once("dialog", (dialog) => dialog.accept(copy));
   await page.keyboard.press("Control+Shift+s");
-  const file = join(copy, "document.md");
-  await until(async () => (await readFile(file, "utf8").catch(() => "")).includes("The second paragraph."), "the copy to be written");
+  await until(async () => {
+    try {
+      return execFileSync("unzip", ["-p", copy, "document.md"], { encoding: "utf8" }).includes("The second paragraph.");
+    } catch {
+      return false;
+    }
+  }, "the copy to be written");
   await page.close();
 });

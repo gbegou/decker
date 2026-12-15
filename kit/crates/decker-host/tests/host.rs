@@ -47,7 +47,9 @@ fn a_window_opens_a_document_types_in_it_and_saves_all_in_json() {
     let opened = call(&host, json!({"type": "Open", "value": {"path": place.path(), "author": "Ana"}}));
     assert_eq!(
         opened,
-        json!({"type": "Opened", "value": {"session": 1, "recovery": false, "source_only": false, "kind": "Document"}})
+        json!({"type": "Opened", "value": {
+            "session": 1, "recovery": false, "source_only": false, "kind": "Document", "folder": place.path()
+        }})
     );
     let delta = next(&received, "Delta");
     assert_eq!((delta["page_count"].as_u64(), delta["pages"][0]["index"].as_u64()), (Some(1), Some(0)));

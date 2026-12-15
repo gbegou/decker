@@ -88,6 +88,10 @@ export class OpenDocument {
   recovery = $state(false);
   /** What happened to the file outside decker, until the person has seen it. */
   outside = $state<Outside>("Nothing");
+  /** The folder the files of the document are in: its own for a folder, the working folder for a `.dkw` file. */
+  folder = "";
+  /** Whether the file was changed by someone else since it was opened here: saving did not write it. */
+  fileChanged = $state(false);
 
   /**
    * Whether this is a Typst project: it is edited as source only, the pages are
@@ -146,6 +150,7 @@ export class OpenDocument {
     }
     const open = new OpenDocument(backend, reply.value.session, path);
     open.recovery = reply.value.recovery;
+    open.folder = reply.value.folder;
     open.sourceOnly = reply.value.source_only;
     open.author = author;
     open.spell.start();
@@ -253,8 +258,20 @@ export class OpenDocument {
   }
 
   /**
-   * Keeps a copy of the document, as it is now, in the folder `path`, which must not
-   * exist yet or be empty. Throws `CallFailed` with the reason when it cannot.
+   * Saves over the file even though someone else changed it since it was opened here: what
+   * the person chose when asked. Throws `CallFailed` with the reason when it cannot.
+   */
+  async saveOver(): Promise<void> {
+    this.flush();
+    const reply = await this.backend.call({ type: "SaveOver", value: { session: this.session } });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
+    this.fileChanged = false;
+  }
+
+  /**
+   * Keeps a copy of the document, as it is now, at `path`: a `.dkw` file when it ends so,
+   * otherwise a folder, which must not exist yet or be empty. The versions go with it.
+   * Throws `CallFailed` with the reason when it cannot.
    */
   async saveAs(path: string): Promise<void> {
     this.flush();
@@ -710,6 +727,9 @@ export class OpenDocument {
         break;
       case "Closed":
         this.closed = true;
+        break;
+      case "FileChanged":
+        this.fileChanged = true;
         break;
       case "Done":
         // The pages and the caret that follow say all there is to say.

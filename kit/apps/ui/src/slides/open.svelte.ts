@@ -109,6 +109,10 @@ export class OpenPresentation implements SlideSource {
   readonly spell: SlideSpell;
   /** Those waiting for the next description of the selection: see `nextShown`. */
   private shownWaiting: (() => void)[] = [];
+  /** The folder the files of the presentation are in: its own for a folder, the working folder for a `.dks` file. */
+  folder = "";
+  /** Whether the file was changed by someone else since it was opened here: saving did not write it. */
+  fileChanged = $state(false);
 
   private constructor(
     private backend: Backend,
@@ -175,6 +179,7 @@ export class OpenPresentation implements SlideSource {
     }
     const open = new OpenPresentation(backend, reply.value.session, path);
     open.recovery = reply.value.recovery;
+    open.folder = reply.value.folder;
     open.author = author;
     open.spell.start();
     const hear = (push: Push) => {
@@ -315,6 +320,28 @@ export class OpenPresentation implements SlideSource {
   save(): void {
     this.flush();
     this.ask({ type: "Save", value: { session: this.session } });
+  }
+
+  /**
+   * Saves over the file even though someone else changed it since it was opened here: what
+   * the person chose when asked. Throws `CallFailed` with the reason when it cannot.
+   */
+  async saveOver(): Promise<void> {
+    this.flush();
+    const reply = await this.backend.call({ type: "SaveOver", value: { session: this.session } });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
+    this.fileChanged = false;
+  }
+
+  /**
+   * Keeps a copy of the presentation, as it is now, at `path`: a `.dks` file when it ends so,
+   * otherwise a folder, which must not exist yet or be empty. The versions go with it. Throws
+   * `CallFailed` with the reason when it cannot.
+   */
+  async saveAs(path: string): Promise<void> {
+    this.flush();
+    const reply = await this.backend.call({ type: "SaveAs", value: { session: this.session, path } });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
   }
 
   /** Says how to send what a field holds back; `null` when the field goes away. */
@@ -523,6 +550,9 @@ export class OpenPresentation implements SlideSource {
         break;
       case "Outside":
         this.outside = event.value;
+        break;
+      case "FileChanged":
+        this.fileChanged = true;
         break;
       default:
         // The events of documents (`Delta`, `Shown`, `Done`) are not sent for slides.

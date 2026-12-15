@@ -17,6 +17,7 @@ use decker_science::NotationSet;
 use decker_session::OpenDocument;
 use decker_typeset::Engine;
 
+use crate::place::Named;
 use crate::report;
 
 /// A format `decker export` writes.
@@ -52,15 +53,16 @@ impl Format {
 /// The arguments of `decker export`.
 #[derive(clap::Args)]
 pub struct Arguments {
-    /// The document: a `document.md` file, or the folder that holds one. For PowerPoint,
-    /// the presentation: a `presentation.toml` file, or the folder that holds one.
+    /// The document: a `.dkw` file, a `document.md` file, or the folder that holds one.
+    /// For PowerPoint, the presentation: a `.dks` file, a `presentation.toml` file, or
+    /// the folder that holds one.
     document: PathBuf,
     /// The format to write.
     #[arg(long, value_enum)]
     to: Format,
     /// The folder to write in (the file, for Word and PowerPoint). Without it, next to
-    /// the document's folder, named after it and the format (`report-latex`,
-    /// `report.docx`, `talk.pptx`).
+    /// the document, named after it and the format (`report-latex`, `report.docx`,
+    /// `talk.pptx`).
     #[arg(short, long)]
     output: Option<PathBuf>,
 }
@@ -71,15 +73,16 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     if matches!(arguments.to, Format::Powerpoint) {
         return presentation(arguments);
     }
-    let (open, _) = OpenDocument::open(&arguments.document, "").map_err(|error| error.to_string())?;
+    let named = Named::of(&arguments.document)?;
+    let (open, _) = OpenDocument::open(named.folder(), "").map_err(|error| error.to_string())?;
     let (document, companions) = (open.document(), open.companions());
     let folder = open.folder().path();
     let output = match &arguments.output {
         Some(output) => output.clone(),
         None => {
-            // `canonicalize` gives the full path, so that `decker export .` knows the
-            // name of the folder it is in.
-            let full = folder.canonicalize().map_err(|error| format!("{}: {error}", folder.display()))?;
+            // The full path, so that `decker export .` knows the name of the folder it is
+            // in, and a file the name it has without its ending.
+            let full = named.like_folder()?;
             let name = full.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
             full.with_file_name(format!("{name}-{}", arguments.to.suffix()))
         }
@@ -132,13 +135,14 @@ fn word_file(folder: &Path) -> PathBuf {
 /// notations beside it, writes the `.pptx` file, and prints what could not be written
 /// as the presentation has it.
 fn presentation(arguments: &Arguments) -> Result<(), String> {
-    let given = &arguments.document;
+    let named = Named::of(&arguments.document)?;
+    let given = named.folder();
     let (folder, file) = if given.is_dir() {
-        (given.clone(), given.join(decker_slides::format::FILE_NAME))
+        (given.to_path_buf(), given.join(decker_slides::format::FILE_NAME))
     } else {
         // `presentation.toml` alone has the empty path as its parent: the folder is `.`.
         let parent = given.parent().filter(|parent| !parent.as_os_str().is_empty());
-        (parent.map_or_else(|| PathBuf::from("."), Path::to_path_buf), given.clone())
+        (parent.map_or_else(|| PathBuf::from("."), Path::to_path_buf), given.to_path_buf())
     };
     let text = std::fs::read_to_string(&file).map_err(|error| format!("{}: {error}", file.display()))?;
     let notations = NotationSet::load(&folder).map_err(|error| format!("{}: {error}", folder.display()))?;
@@ -148,9 +152,7 @@ fn presentation(arguments: &Arguments) -> Result<(), String> {
     let to = match &arguments.output {
         Some(output) => output.clone(),
         None => {
-            // `canonicalize` gives the full path, so that `decker export .` knows the
-            // name of the folder it is in.
-            let full = folder.canonicalize().map_err(|error| format!("{}: {error}", folder.display()))?;
+            let full = named.like_folder()?;
             let name = full.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
             full.with_file_name(format!("{name}.pptx"))
         }

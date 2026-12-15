@@ -126,6 +126,8 @@
     palette: false,
     help: false,
     saveAs: () => void saveAs(),
+    saveAsFolder: () => void saveAs(true),
+    openFolder: () => void openFolder(),
     find: false,
     inspector: false,
     insertFormula: () => insert({ type: "Put", value: [{ kind: FORMULA, revision: null, comments: [] }] }, true),
@@ -172,13 +174,13 @@
 
   /** The menus of a Typst project: it is edited as source, so most commands are not for it. */
   const projectMenus: Menu[] = [
-    { title: "menu.file", items: ["newDocument", "open", "importFile", "save", "saveAs", "|", "exportPdf", "|", "settings"] },
+    { title: "menu.file", items: ["newDocument", "open", "openFolder", "importFile", "save", "saveAs", "saveAsFolder", "|", "exportPdf", "|", "settings"] },
     { title: "menu.view", items: ["toggleRemarks", "|", "zoomIn", "zoomOut", "zoomReset"] },
   ];
 
   /** The menu bar: every command is in one of these. */
   const documentMenus: Menu[] = [
-    { title: "menu.file", items: ["newDocument", "open", "importFile", "save", "saveAs", "toggleVersions", "|", "exportPdf", "exportTypst", "exportLatex", "exportWord", "exportPandoc", "|", "mergeWord", "|", "settings"] },
+    { title: "menu.file", items: ["newDocument", "open", "openFolder", "importFile", "save", "saveAs", "saveAsFolder", "toggleVersions", "|", "exportPdf", "exportTypst", "exportLatex", "exportWord", "exportPandoc", "|", "mergeWord", "|", "settings"] },
     { title: "menu.edit", items: ["undo", "redo", "|", "cut", "copy", "paste", "pastePlain", "pasteSource", "|", "find", "selectAll", "|", "palette"] },
     {
       title: "menu.format",
@@ -411,13 +413,28 @@
   /** What was just merged from a Word file, until the person has seen it. */
   let merged = $state<{ from: string; conflicts: number; remarks: string[] } | null>(null);
 
-  /** Asks where, keeps a copy of the document there, and opens the copy. */
-  async function saveAs(): Promise<void> {
-    const path = await backend.chooseNewDocument();
+  /** Asks where, keeps a copy of the document there (a file, or a folder), and opens the copy. */
+  async function saveAs(asFolder = false): Promise<void> {
+    const path = await (asFolder ? backend.chooseNewFolder() : backend.chooseNewDocument());
     if (!path) return;
     try {
       await document.saveAs(path);
       onopenat(path);
+    } catch (error) {
+      refuse(error);
+    }
+  }
+
+  /** Asks for a folder and opens it as a document instead of this one. */
+  async function openFolder(): Promise<void> {
+    const path = await backend.chooseFolder();
+    if (path) onopenat(path);
+  }
+
+  /** The file was changed by someone else: the person replaces their version, or saves a copy. */
+  async function replaceTheirVersion(): Promise<void> {
+    try {
+      await document.saveOver();
     } catch (error) {
       refuse(error);
     }
@@ -543,6 +560,14 @@
           {#each exported.remarks as remark}<li>{remark}</li>{/each}
         </ul>
       {/if}
+    </div>
+  {/if}
+  {#if document.fileChanged}
+    <div class="question" role="alert" data-question="file-changed">
+      {say("fileChanged.question")}
+      <button type="button" data-answer="replace" onclick={() => void replaceTheirVersion()}>{say("fileChanged.replace")}</button>
+      <button type="button" data-answer="copy" onclick={() => void saveAs()}>{say("fileChanged.copy")}</button>
+      <button type="button" data-answer="keep" onclick={() => (document.fileChanged = false)}>{say("fileChanged.keep")}</button>
     </div>
   {/if}
   {#if document.outside === "Conflict"}

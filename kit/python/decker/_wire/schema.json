@@ -1751,6 +1751,30 @@
         {
           "properties": {
             "type": {
+              "const": "SaveOver",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "OpenAddress",
               "type": "string"
             },
@@ -5577,6 +5601,18 @@
           "properties": {
             "type": {
               "const": "Closed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "FileChanged",
               "type": "string"
             }
           },
@@ -9603,6 +9639,9 @@
             },
             "value": {
               "properties": {
+                "folder": {
+                  "type": "string"
+                },
                 "kind": {
                   "$ref": "#/$defs/OpenedKind"
                 },
@@ -9620,7 +9659,8 @@
                 "session",
                 "recovery",
                 "source_only",
-                "kind"
+                "kind",
+                "folder"
               ],
               "type": "object"
             }

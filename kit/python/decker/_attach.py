@@ -47,10 +47,12 @@ def attach() -> Document | Presentation:
         link.close()
         raise
     folder = Path(os.environ.get("DECKER_FOLDER") or ".")
+    # What the person calls the document: its file, or its folder.
+    named = Path(os.environ.get("DECKER_FILE") or folder)
     if kind == "presentation":
-        _current = Presentation(link, int(session), folder, attached=True)
+        _current = Presentation(link, int(session), named, attached=True, folder=folder)
     else:
-        _current = Document(link, int(session), folder, attached=True)
+        _current = Document(link, int(session), named, attached=True, folder=folder)
     return _current
 
 

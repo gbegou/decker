@@ -38,7 +38,8 @@ first document is opened; `decker.VersionMismatch` tells you which `pip install`
 ## Open, read
 
 ```python
-doc = decker.open("report")           # the folder, or its document.md
+doc = decker.open("report.dkw")       # a .dkw file, the folder, or its document.md
+doc.path, doc.folder                  # the file you named; the folder the work happens in
 doc.title                             # "Tank runs, March"
 doc.blocks                            # every block, in order
 doc.headings(), doc.figures(), doc.tables(), doc.paragraphs()
@@ -107,7 +108,8 @@ twice leaves one file. `set_picture` also takes a path or `bytes`.
 ## Save, export, look
 
 ```python
-doc.save()                            # document.md and the files beside it
+doc.save()                            # packs the file again (or writes the folder)
+doc.save(overwrite=True)              # also when someone else changed the file meanwhile
 doc.export_pdf("report.pdf")          # settles the pages first
 doc.export("report-latex", "latex")   # "latex", "word", "pandoc", "typst"
 doc.page_png(0, dpi=144, path="p1.png")
@@ -115,7 +117,7 @@ doc.page_count
 ```
 
 Nothing is saved unless you call `save()`. Closing a document (the end of a `with` block)
-without saving keeps your changes as a recovery copy beside the document, which Write offers
+without saving keeps your changes as a recovery copy in the document's working folder, which Write offers
 the next time it opens it; `decker.open` drops it unless you ask for `recover=True`.
 
 ## Macros

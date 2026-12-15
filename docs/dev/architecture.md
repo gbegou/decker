@@ -36,6 +36,7 @@ crate's `Cargo.toml` cannot be used.
 | `decker-typeset` | Typst: pages, caret geometry, PDF | all of the above |
 | `decker-tex` | Reading LaTeX: tokens, macros, tree, math | text |
 | `decker-convert` | Imports and exports | all of the above |
+| `decker-container` | A document or presentation as one zip file, with its working folder, lock and atomic save | nothing |
 | `decker-history` | Versions with git | doc |
 | `decker-session` | An open file on its thread | all but convert and tex |
 | `decker-host` | The open sessions of an app; the messages a window exchanges with them | session |
@@ -634,9 +635,67 @@ in `Pages.svelte`, leaving out the word the caret touches. Right click and the m
 `PageMenu.svelte`; the languages are chosen in `LanguageMenu.svelte`. The environment variable
 `DECKER_CONFIG_FOLDER` replaces the person's settings folder (word list, dictionaries), for tests.
 
+## One file or a folder
+
+A document or presentation is **one file** by default, `.dkw` (decker Write) or `.dks`
+(decker Stage); a folder is still allowed everywhere a file is. Everything that takes a path
+(the host's Open, Create, Import, Join and Save as; `decker typeset|export|check|import|host`;
+Python `decker.open`) takes both. The code is `kit/crates/decker-container`, and the host,
+the command line and Python use only it ("where the document lives").
+
+**The file** is a zip of exactly the folder's contents, `.git` included, so versions and
+sharing travel with it. The first entry is `.decker`, stored, a line like
+`decker-file 1 document`: it names the kind and the format version (a higher number is
+refused as "made by a newer decker"). Entries are sorted and dated 1980, so the same folder
+always gives the same bytes. Pictures, fonts, PDFs and git objects are stored; the rest is
+deflated. Left out of the zip: recovery copies, temporary files, `.DS_Store`, git lock files,
+symlinks.
+
+**Opening** unpacks to a per-person working folder: `$DECKER_CONFIG_FOLDER/open`, else the
+local data folder (`%LOCALAPPDATA%\decker\open`, `~/Library/Application Support/decker/open`,
+`$XDG_DATA_HOME/decker/open`). Each file gets `<hash of its path>/` holding `lock`,
+`work.json` (what the file was when unpacked) and `<name>/`, the folder the session works on,
+unchanged: the session knows nothing of zips. The working folder is outside the document, so
+no pack can contain itself.
+
+**Saving** is the session's save, then a repack: write `.<name>.<pid>.decker-tmp` beside the
+file, flush it to disk, rename it over the file (retried on Windows, where a virus scanner
+may hold it). A failure leaves the old file whole and the temporary file removed. Versions,
+sharing (Send, Receive) and drawings also repack, so the file is never behind the working
+folder after an action that changes history. The whole file is rewritten each time; an
+incremental zip was left out as not needed at these sizes.
+
+**Two protections.** The lock is an operating-system file lock on `<hash>/lock`: opening the
+same file twice reports it is open already (it cannot be silently half-shared); a crash frees
+the lock by itself. The file's length and modified time are noted at unpack; at save, a
+different stamp means someone else changed it, the save stops and the window asks (replace
+their version, save a copy, keep working). A missing file is made again.
+
+**Crashes and tidying.** The session's recovery works as for a folder, in the working folder.
+Opening the file again after a crash reuses a working folder holding unsaved work (a real
+recovery copy, or contents that differ from the last pack) and otherwise unpacks afresh.
+Closing a saved file removes its working folder. Once per run the leftovers are swept: only
+folders that are clean, unlocked and not in use are removed, never unsaved ones.
+
+**Smaller choices.** Talk and the read commands of the command line open a private read-only
+copy (`Working::view`) so they never take the lock. The macro consent is asked once per
+*file path* (`DECKER_FILE`); `DECKER_FOLDER` is the working folder, and a document's own
+`macros/` lives in it and travels at the next save. "Open macros folder" opens the working
+folder's. Save as converts file to folder and back, keeping history; the ending decides, and
+the box adds `.dkw` or `.dks` when none is typed. Export boxes take the right filter and
+ending, except the exports that write several files (LaTeX, Typst, Markdown), which take a
+folder name.
+
+**Flaws found on the way.** The old Save as dropped `.git`, so a copy lost its versions: both
+kinds now keep it. A working folder inside the document would have been packed into itself.
+Comparing only file times missed an edit by hand in the working folder, so cleanliness also
+compares a checksum of the contents. Not done: no incremental save, no encryption, no
+"reveal working folder" button, and macOS passes a double-clicked file by Apple event, which
+the apps do not handle yet.
+
 ## The files of a document
 
-A document is a folder:
+A document is a folder (or, packed, a `.dkw` file of it: see above):
 
 ```text
 my-paper/

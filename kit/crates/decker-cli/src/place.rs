@@ -1,0 +1,93 @@
+//! A document or presentation named at the command line: a folder, or a `.dkw` or `.dks` file.
+//!
+//! The commands that only read a document (`typeset`, `check`, `export`) open it as the
+//! apps do, with a session, which works on a folder. A file is unpacked into a private copy
+//! for that, which leaves nothing behind and does not stop the file from being open in an
+//! app at the same time. This module is the one place that knows the difference; the
+//! commands ask it for the folder and for the names to give what they write.
+
+use std::path::{Path, PathBuf};
+
+use decker_container::{Area, Home, Working};
+
+/// A document or presentation named by the person, ready to be read.
+pub struct Named {
+    /// What the sessions open: the folder, or the private copy of a file.
+    folder: PathBuf,
+    /// The file when it is one.
+    file: Option<PathBuf>,
+    /// The private copy of a file; removed when this goes.
+    _copy: Option<Working>,
+}
+
+impl Named {
+    /// Reads what a path names: a file is unpacked to a private copy.
+    ///
+    /// # Errors
+    ///
+    /// A message for the terminal when the file cannot be unpacked (it is not a decker
+    /// file, or is damaged).
+    pub fn of(path: &Path) -> Result<Named, String> {
+        match Home::of(path) {
+            Home::Folder(folder) => Ok(Named { folder, file: None, _copy: None }),
+            Home::File { path, .. } => {
+                let copy = Working::view(&Area::standard(), &path).map_err(|error| error.to_string())?;
+                let full = path.canonicalize().map_err(|error| format!("{}: {error}", path.display()))?;
+                Ok(Named { folder: copy.folder().to_path_buf(), file: Some(full), _copy: Some(copy) })
+            }
+        }
+    }
+
+    /// The folder to open: the sessions read it as they read any folder.
+    pub fn folder(&self) -> &Path {
+        &self.folder
+    }
+
+    /// Where the PDF of a document or presentation goes when the person gave no place:
+    /// beside a file, with its name and `.pdf`; for a folder, `in_folder` (the usual place).
+    pub fn pdf(&self, in_folder: PathBuf) -> PathBuf {
+        self.file.as_ref().map_or(in_folder, |file| file.with_extension("pdf"))
+    }
+
+    /// The path the names of exports are made from: the folder itself, or, for a file, its
+    /// own path without the ending (`/papers/Thèse` for `/papers/Thèse.dkw`). A new
+    /// name is made by changing its last part (`Thèse-latex`, `Thèse.docx`).
+    ///
+    /// # Errors
+    ///
+    /// A message for the terminal when the folder cannot be named in full.
+    pub fn like_folder(&self) -> Result<PathBuf, String> {
+        match &self.file {
+            Some(file) => Ok(file.with_extension("")),
+            None => self.folder.canonicalize().map_err(|error| format!("{}: {error}", self.folder.display())),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_folder_and_a_file_are_read_the_same_way_with_names_beside_them() {
+        let place = tempfile::tempdir().unwrap();
+        let folder = place.path().join("paper");
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::write(folder.join("document.md"), "Words.\n").unwrap();
+        let file = place.path().join("Thèse n°2.dkw");
+        decker_container::pack(&folder, &file, decker_container::Kind::Document).unwrap();
+
+        let by_folder = Named::of(&folder).unwrap();
+        assert_eq!(by_folder.folder(), folder);
+        assert_eq!(by_folder.pdf(folder.join("document.pdf")), folder.join("document.pdf"));
+
+        let by_file = Named::of(&file).unwrap();
+        assert!(by_file.folder().join("document.md").is_file());
+        let full = place.path().canonicalize().unwrap();
+        assert_eq!(by_file.pdf(PathBuf::new()), full.join("Thèse n°2.pdf"));
+        assert_eq!(by_file.like_folder().unwrap(), full.join("Thèse n°2"));
+        let copy = by_file.folder().to_path_buf();
+        drop(by_file);
+        assert!(!copy.exists(), "the private copy is gone");
+    }
+}

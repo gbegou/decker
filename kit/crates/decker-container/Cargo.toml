@@ -1,0 +1,26 @@
+[package]
+name = "decker-container"
+description = "A document or presentation as one file: a zip of its folder, opened in a working folder and packed again on save"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# Reads and writes the zip archive a `.dkw` or `.dks` file is (the Word and PowerPoint
+# converters read zips with the same crate). `deflate` compresses the text; nothing else.
+zip = { version = "2", default-features = false, features = ["deflate"] }
+# Checksums of the files of the working folder, to tell whether it still holds what the
+# file holds. Already in the build through `zip`.
+crc32fast = "1"
+# The note kept beside a working folder (`work.json`).
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true
