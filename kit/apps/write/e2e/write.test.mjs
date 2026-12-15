@@ -851,6 +851,7 @@ test("a drawing is inserted, drawn on the canvas, shown on the page, saved, and 
   await drawing.locator("[data-command=closeDrawing]").click();
   await drawing.waitFor({ state: "detached" });
   await until(async () => (await firstPage(page)) !== before && (await firstPage(page)).includes("<image"), "the drawing on the page");
+  await until(async () => /text = "Pump"/.test(await readFile(drawingFile, "utf8")), "the drawing to be saved");
   const toml = await readFile(drawingFile, "utf8");
   assert.match(toml, /type = "shape"/);
   assert.match(toml, /text = "Pump"/);
