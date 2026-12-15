@@ -22,7 +22,7 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", help="run a macro on a document or presentation")
     run.add_argument("macro", help="the macro's .py file")
-    run.add_argument("folder", help="the folder of the document or presentation")
+    run.add_argument("folder", help="the .dkw or .dks file, or the folder, of the document or presentation")
     run.add_argument("--dry-run", action="store_true", help="do not save what the macro changed")
     arguments = parser.parse_args(argv)
     try:

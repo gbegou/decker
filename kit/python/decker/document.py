@@ -183,11 +183,14 @@ class Document:
     which closes it at the end (without saving: call :meth:`save`).
     """
 
-    def __init__(self, host: Link, session: int, path: Path, attached: bool = False) -> None:
+    def __init__(self, host: Link, session: int, path: Path, attached: bool = False, folder: Path | None = None) -> None:
         self._host = host
         self._session = session
         self.path = path
-        """The folder of the document."""
+        """The ``.dkw`` file of the document, or its folder."""
+        self.folder = folder or path
+        """The folder the files of the document are in: ``path`` itself for a folder, and the
+        working folder the file was unpacked into otherwise (pictures, ``macros/``)."""
         self._pending: list[dict[str, Any]] = []
         # A macro run from the app is inside the step the app opened for it: everything it
         # does is one step of undo, so ``step()`` blocks only group (no step of their own).
@@ -233,10 +236,15 @@ class Document:
             self._pending.clear()
             self.close()
 
-    def save(self) -> None:
-        """Saves the document: ``document.md`` and the files beside it are written."""
+    def save(self, overwrite: bool = False) -> None:
+        """Saves the document: ``document.md`` and the files beside it are written, and a
+        ``.dkw`` file is packed again, the versions with it.
+
+        When someone else changed the file since it was opened (a synchronised folder, a
+        co-author), nothing is written and :class:`Refused` says so; ``overwrite=True``
+        replaces their version with yours."""
         self._flush()
-        self._call("Save")
+        self._call("SaveOver" if overwrite else "Save")
         self._settle_checked()
 
     def reload(self) -> None:
