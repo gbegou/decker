@@ -67,32 +67,43 @@ impl Host {
 
     /// Answers a call.
     pub fn call(&self, call: Call) -> Reply {
-        // A call about a presentation or a Typst project is answered there; the others
-        // come back.
+        match self.call_elsewhere(call) {
+            Ok(reply) => reply,
+            Err(call) => self.call_here(call),
+        }
+    }
+
+    /// Offers a call to each part of the host that answers its own family of calls
+    /// (presentations, Typst projects, the bibliography, notations, spelling, drawings),
+    /// in turn. `Ok` is the answer of the part that took it; `Err` gives the call back
+    /// when none did, for [`Host::call_here`].
+    fn call_elsewhere(&self, call: Call) -> Result<Reply, Call> {
         let call = match self.slides_call(call) {
-            Ok(reply) => return reply,
+            Ok(reply) => return Ok(reply),
             Err(call) => call,
         };
         let call = match self.project_call(call) {
-            Ok(reply) => return reply,
+            Ok(reply) => return Ok(reply),
             Err(call) => call,
         };
         let call = match self.bibliography_call(call) {
-            Ok(reply) => return reply,
+            Ok(reply) => return Ok(reply),
             Err(call) => call,
         };
         let call = match self.notations_call(call) {
-            Ok(reply) => return reply,
+            Ok(reply) => return Ok(reply),
             Err(call) => call,
         };
         let call = match self.spelling_call(call) {
-            Ok(reply) => return reply,
+            Ok(reply) => return Ok(reply),
             Err(call) => call,
         };
-        let call = match self.drawing_call(call) {
-            Ok(reply) => return reply,
-            Err(call) => call,
-        };
+        self.drawing_call(call)
+    }
+
+    /// Answers the calls that no other part took: opening, closing, typing, saving and
+    /// the questions about a document.
+    fn call_here(&self, call: Call) -> Reply {
         match call {
             Call::Open { path, .. } if crate::project::is_project(&path) => self.open_project(&path),
             Call::Open { path, author } => self.open(&path, &author),
