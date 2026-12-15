@@ -12,7 +12,7 @@
 <script lang="ts">
   import type { OpenPresentation } from "../../slides/open.svelte";
   import { findSlide } from "../../slides/model";
-  import { notesWords, placeOfIndex, segments } from "../../slides/spelling";
+  import { notesWords, segments } from "../../slides/spelling";
   import { notesPlain, notesText } from "../../slides/text";
   import type { SlideSite } from "../../wire/SlideSite";
   import { say } from "../../words/words";
@@ -49,15 +49,22 @@
     caret = field.selectionStart === field.selectionEnd ? field.selectionStart : null;
   }
 
-  /** Right click: on a misspelt word, the menu of suggestions; elsewhere the browser's own. */
+  /**
+   * Right click: on a misspelt word, the menu of suggestions; elsewhere the browser's own.
+   * Which word is found from where the words are drawn (the field does not say what is under
+   * the mouse, and the right button does not always move its caret).
+   */
   function context(event: MouseEvent): void {
-    if (!field || !slide || !oncontext) return;
-    look();
-    const place = placeOfIndex(field.value, field.selectionStart);
-    const hit = wrong.find((word) => word.start <= place && place <= word.end);
+    if (!slide || !oncontext || !mirror) return;
+    const words = Array.from(mirror.querySelectorAll<HTMLElement>("[data-place]"));
+    const hit = words.find((word) =>
+      Array.from(word.getClientRects()).some(
+        (box) => box.left <= event.clientX && event.clientX <= box.right && box.top <= event.clientY && event.clientY <= box.bottom,
+      ),
+    );
     if (!hit) return;
     event.preventDefault();
-    oncontext(event.clientX, event.clientY, { type: "Notes", value: { slide: slide.id } }, place);
+    oncontext(event.clientX, event.clientY, { type: "Notes", value: { slide: slide.id } }, Number(hit.dataset.place));
   }
   let waiting: ReturnType<typeof setTimeout> | undefined;
   /** The slide the notes typed belong to: they are sent to it even if another is shown meanwhile. */
@@ -87,7 +94,7 @@
     <p>{say("notes.inSource")}</p>
   {:else}
     <div class="wrap">
-      <div class="mirror" bind:this={mirror} aria-hidden="true">{#each pieces as piece}{#if piece.wrong}<span class="wrong" data-squiggle>{piece.text}</span>{:else}{piece.text}{/if}{/each}</div>
+      <div class="mirror" bind:this={mirror} aria-hidden="true">{#each pieces as piece}{#if piece.wrong}<span class="wrong" data-squiggle data-place={piece.place}>{piece.text}</span>{:else}{piece.text}{/if}{/each}</div>
       <textarea
         bind:this={field}
         data-notes

@@ -115,6 +115,8 @@ export function placeOfIndex(value: string, index: number): number {
 export interface Segment {
   text: string;
   wrong: boolean;
+  /** For a misspelt word, the place it starts at (a number of characters from the start of the notes). */
+  place?: number;
 }
 
 /**
@@ -131,7 +133,7 @@ export function segments(value: string, words: { start: number; end: number }[],
     if (start < at || end > value.length) continue;
     if (caret !== null && start <= caret && caret <= end) continue;
     if (start > at) found.push({ text: value.slice(at, start), wrong: false });
-    found.push({ text: value.slice(start, end), wrong: true });
+    found.push({ text: value.slice(start, end), wrong: true, place: word.start });
     at = end;
   }
   if (at < value.length) found.push({ text: value.slice(at), wrong: false });

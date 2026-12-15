@@ -130,6 +130,8 @@ fn replacing_a_word_in_a_box_is_one_step_and_ignoring_it_writes_spelling_txt() {
     s.open.undo().expect("undone");
     assert!(s.open.presentation().slides()[0].title().ends_with("tnak"));
     assert_eq!(s.wrong_now().len(), 1);
+    let found = s.open.squiggles(0, 0);
+    assert!(found.len() == 1 && !found[0].boxes.is_empty(), "boxes after undo: {found:?}");
     s.open.ignore_word_in_presentation("tnak").expect("written");
     assert!(s.wrong_now().is_empty());
     let written = std::fs::read_to_string(s.folder.path().join("spelling.txt")).expect("the file");

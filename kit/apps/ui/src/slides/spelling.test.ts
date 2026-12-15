@@ -53,7 +53,7 @@ describe("the notes field", () => {
     const value = "Start with the tnak now";
     expect(segments(value, [{ start: 15, end: 19 }], null)).toEqual([
       { text: "Start with the ", wrong: false },
-      { text: "tnak", wrong: true },
+      { text: "tnak", wrong: true, place: 15 },
       { text: " now", wrong: false },
     ]);
     expect(segments(value, [{ start: 15, end: 19 }], 17)).toEqual([{ text: value, wrong: false }]);

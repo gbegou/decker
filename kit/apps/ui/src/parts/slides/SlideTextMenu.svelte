@@ -32,7 +32,12 @@
     /** Called when the menu closes. */
     onclose: () => void;
   }
-  let { presentation, commands, site, offset, usual, x, y, onclose }: Props = $props();
+  let { presentation, commands, site: openedAt, offset: openedOffset, usual, x, y, onclose }: Props = $props();
+
+  // Where the word is, as it was when the menu opened: the menu closes before a line is
+  // run, and its owner forgets the place then.
+  const site = untrack(() => openedAt);
+  const offset = untrack(() => openedOffset);
 
   /** The word under the menu and its suggestions; `null` when there is none or it is right. */
   let found: Suggestion | null = $state(null);
@@ -41,9 +46,8 @@
 
   // Asked once, when the menu opens. A reply that takes too long is not waited for.
   $effect(() => {
-    const [here, at] = untrack(() => [site, offset] as const);
     const late = setTimeout(() => (ready = true), 600);
-    void presentation.spell.suggest(slidePlace(here, at)).then((answer) => {
+    void presentation.spell.suggest(slidePlace(site, offset)).then((answer) => {
       clearTimeout(late);
       if (answer?.misspelt) found = answer;
       ready = true;
