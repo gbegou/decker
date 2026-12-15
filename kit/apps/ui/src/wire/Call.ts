@@ -8,7 +8,9 @@ import type { ExportFormat } from "./ExportFormat";
 import type { Input } from "./Input";
 import type { LibraryChange } from "./LibraryChange";
 import type { MacroScope } from "./MacroScope";
+import type { MasterKind } from "./MasterKind";
 import type { NotationChange } from "./NotationChange";
+import type { NotationLibraryChange } from "./NotationLibraryChange";
 import type { Position } from "./Position";
 import type { Presenting } from "./Presenting";
 import type { Query } from "./Query";
@@ -447,7 +449,35 @@ session: SessionId,
 /**
  * Whether to read the file again rather than use what was read.
  */
-reload: boolean, } } | { "type": "ChangeLibrary", "value": { 
+reload: boolean, } } | { "type": "ChooseLibrary", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * Which master file.
+ */
+kind: MasterKind, 
+/**
+ * The path of the file; `None` clears the setting.
+ */
+path: string | null, } } | { "type": "NotationLibrary", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * Whether to read the file again rather than use what was read.
+ */
+reload: boolean, } } | { "type": "ChangeNotationLibrary", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * What to do.
+ */
+change: NotationLibraryChange, } } | { "type": "ChangeLibrary", "value": { 
 /**
  * The session.
  */

@@ -23,9 +23,9 @@ mod count;
 mod folder;
 mod history;
 mod library;
+mod macros;
 mod master;
 mod notation_library;
-mod macros;
 mod notations;
 mod open;
 mod project;
@@ -44,9 +44,9 @@ pub use count::{count, count_block, count_section, count_text, Counts};
 pub use folder::{is_presentation, Folder, FolderError, DOCUMENT_FILE, PRESENTATION_FILE};
 pub use history::{FileEdit, History, Stepped};
 pub use library::{KeywordCount, Library, LibraryChange, LibraryChanged, LibraryView, LibraryWork};
+pub use macros::{MacroEnd, MacroEvent, MacroOutcome};
 pub use master::{Master, MasterText, Presence};
 pub use notation_library::{LibraryNotation, NotationLibrary, NotationLibraryChange, NotationLibraryView};
-pub use macros::{MacroEnd, MacroEvent, MacroOutcome};
 pub use notations::{
     missing_from, notations, review_acronym, review_macro, EntryEdit, EntryKind, GroupRow, ImportItem, MacroRead,
     MacroReview, NotationChange, NotationRow, Notations, ReviewStatus, Spelled, Words,
