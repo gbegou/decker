@@ -1,46 +1,77 @@
-"""A presentation opened through the program.
+"""A presentation opened through the program, or the one open in decker Stage (in a macro).
 
-This is a first step: a presentation can be opened, typeset, exported (PDF, PowerPoint),
-shown as pictures and saved. Editing slides from a script comes next (see
-``docs/dev/python.md``).
+A script reads the slides, changes them as the mouse does in decker Stage (every change is a
+command: checked, undoable, typeset), typesets, exports and saves.
+
+Changes are **queued** and sent together, in one round trip, before the next thing that
+reads, saves or exports, or at the end of a ``with pres.step(...)`` block. If the program
+refuses one, :class:`~decker.errors.Refused` is raised there, with its sentence.
 """
 
 from __future__ import annotations
 
 import base64
+import contextlib
 import os
+from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
 from typing import Any
 
-from ._transport import Host, shared
+from ._step import Step
+from ._text import plain
+from ._transport import Link, shared
 from .document import Diagnostic
-from .errors import Refused
+from .errors import DeckerError, Refused
+from .slides import Element, ElementGone, Slide
 
 _PDFS = {"talk": "Talk", "handout": "Handout", "everything": "Everything"}
+
+
+@dataclass(frozen=True)
+class Selection:
+    """What is selected in the presentation (in a macro, what the person selected)."""
+
+    slides: list[Slide]
+    """The slides selected in the sorter, or the slide whose elements are selected."""
+    elements: list[Element]
+    """The elements selected on the slide."""
 
 
 class Presentation:
     """An open presentation: slides, typeset and ready to export.
 
     Make one with :func:`decker.open` or :func:`decker.create_presentation`; use it in a
-    ``with`` block, which closes it at the end (without saving: call :meth:`save`).
+    ``with`` block, which closes it at the end (without saving: call :meth:`save`). In a
+    macro, :func:`decker.current` gives the one open in decker Stage.
     """
 
-    def __init__(self, host: Host, session: int, path: Path) -> None:
+    def __init__(self, host: Link, session: int, path: Path, attached: bool = False) -> None:
         self._host = host
         self._session = session
         self.path = path
         """The folder of the presentation."""
         self._closed = False
-        shared.listen(session, self._heard)
+        self._pending: list[dict[str, Any]] = []
+        # A macro is inside the step the app opened for it (see ``Document``).
+        self._attached = attached
+        self._step_depth = 1 if attached else 0
+        self._cache: dict[str, Any] | None = None
+        if not attached:
+            shared.listen(session, self._heard)
         self._refused: list[str] = []
 
     def close(self) -> None:
-        """Closes the presentation; unsaved changes stay as a recovery copy."""
+        """Closes the presentation; unsaved changes stay as a recovery copy. In a macro the
+        presentation belongs to the window: only what the macro queued is sent."""
         if self._closed:
             return
         self._closed = True
+        if self._attached:
+            self._flush()
+            return
+        with contextlib.suppress(DeckerError):
+            self._flush()
         shared.forget(self._session)
         try:
             self._host.call({"type": "Close", "value": {"session": self._session}})
@@ -56,21 +87,107 @@ class Presentation:
     @property
     def slide_ids(self) -> list[int]:
         """The identities of the slides, in order."""
-        return [slide["id"] for slide in self._call("SlidesModel")["value"]["slides"]]
+        return self._slide_ids()
 
     @property
     def slide_count(self) -> int:
         """How many slides there are."""
-        return len(self.slide_ids)
+        return len(self._slide_ids())
+
+    @property
+    def slides(self) -> list[Slide]:
+        """The slides, in order."""
+        return [Slide(self, slide_id) for slide_id in self._slide_ids()]
+
+    def slide(self, key: int | str) -> Slide:
+        """A slide by its identity (a number) or by its name (the one the person gave it, or
+        its title). Raises ``KeyError`` when there is none."""
+        if isinstance(key, int):
+            if key not in self._slide_ids():
+                raise KeyError(key)
+            return Slide(self, key)
+        for one in self.slides:
+            if one.name == key or one.title == key:
+                return one
+        raise KeyError(key)
+
+    @property
+    def layouts(self) -> list[str]:
+        """The names of the layouts a slide can use (themes can be used as layouts too)."""
+        model = self._model()
+        return [layout["name"] for layout in model["layouts"]] + [theme["name"] for theme in model["themes"]]
+
+    @property
+    def title(self) -> str:
+        """The title of the presentation, as plain words."""
+        return plain(self._model()["meta"]["title"])
 
     @property
     def model(self) -> dict[str, Any]:
         """The presentation as the program has it, whole (a read-only dict)."""
-        return dict(self._call("SlidesModel")["value"])
+        return dict(self._model())
+
+    @property
+    def selection(self) -> Selection:
+        """What is selected: in a macro, what the person selected in decker Stage. A
+        presentation opened by a script has nothing selected."""
+        self._flush()
+        found = self._call("SlidesSelection")["value"]
+        kind = found["type"]
+        if kind == "Slides":
+            return Selection([Slide(self, one) for one in found["value"]], [])
+        if kind == "Elements" and found["value"]["container"]["type"] == "Slide":
+            slide = found["value"]["container"]["value"]
+            return Selection([Slide(self, slide)], [Element(self, slide, one) for one in found["value"]["elements"]])
+        if kind == "Text":
+            # A caret in a text: the element it is in, and the slide of that element.
+            element = found["value"]["to"]["element"]
+            for slide_data in self._model()["slides"]:
+                if any(one["id"] == element for one in slide_data["elements"]):
+                    slide = slide_data["id"]
+                    return Selection([Slide(self, slide)], [Element(self, slide, element)])
+        return Selection([], [])
+
+    def add_slide(self, layout: str | None = None, after: Slide | int | None = None) -> Slide:
+        """Adds a slide that uses a layout (see :attr:`layouts`), with an empty box for each
+        placeholder of the layout. It goes after the slide ``after``, or at the end. Gives it."""
+        before = self._slide_ids()
+        if isinstance(after, Slide):
+            after = after.id
+        selection = {"type": "Slides", "value": [after]} if after is not None else {"type": "Nothing"}
+        self._act(selection, {"type": "AddSlide", "value": {"layout": layout}})
+        return self._new_slide(before)
+
+    def step(self, name: str = "Script") -> Step:
+        """A block of changes that is one step of undo: ``with pres.step("Add slides"):``.
+
+        If the block raises, everything it did is undone and the exception goes on. Steps
+        may be nested; the outermost one counts. In a macro the whole run is one step
+        already, and this only groups.
+        """
+        return Step(self, name)
+
+    def undo(self) -> None:
+        """Undoes the last step, as the person's Undo does."""
+        self._flush()
+        self._call("SlidesUndo")
+        self._invalidate()
+
+    def redo(self) -> None:
+        """Does again the step undone last."""
+        self._flush()
+        self._call("SlidesRedo")
+        self._invalidate()
+
+    def flush(self) -> None:
+        """Sends the queued changes now. Done by itself before anything that reads, saves
+        or exports; call it to learn at this line whether decker accepts them."""
+        self._flush()
 
     def settle(self) -> dict[str, Any]:
         """Waits until the slides are typeset; says how it came out (``revision``,
         ``page_count``, ``diagnostics``)."""
+        self._flush()
         return dict(self._call("Settle")["value"])
 
     def diagnostics(self) -> list[Diagnostic]:
@@ -79,6 +196,7 @@ class Presentation:
 
     def save(self) -> None:
         """Saves ``presentation.toml`` and the files beside it."""
+        self._flush()
         self._call("Save")
         self.settle()
         if self._refused:
@@ -90,16 +208,19 @@ class Presentation:
         click) or ``"everything"``."""
         if of not in _PDFS:
             raise ValueError(f"of is one of {', '.join(_PDFS)}")
+        self._flush()
         self._call("SlidesExportPdf", path=str(Path(path).resolve()), of=_PDFS[of])
 
     def export_pptx(self, path: str | os.PathLike[str]) -> list[Diagnostic]:
         """Writes the presentation as PowerPoint. Gives what could not be written as it
         is."""
+        self._flush()
         reply = self._call("Export", format="PowerPoint", path=str(Path(path).resolve()))
         return [Diagnostic.of(one) for one in reply["value"]]
 
     def slide_png(self, slide: int = 0, click: int = 0, dpi: float = 144.0, path: str | os.PathLike[str] | None = None) -> bytes:
         """A picture of a slide at a click, as PNG bytes. ``slide`` is a rank from 0."""
+        self._flush()
         ids = self.slide_ids
         if not 0 <= slide < len(ids):
             raise IndexError(f"The presentation has {len(ids)} slides: {slide} is not one of them.")
@@ -109,8 +230,80 @@ class Presentation:
             Path(path).write_bytes(data)
         return data
 
+    # --- inside ---------------------------------------------------------------------------
+
     def _call(self, kind: str, **fields: Any) -> dict[str, Any]:
+        """Makes a call about this presentation and gives the reply."""
         return self._host.call({"type": kind, "value": {"session": self._session, **fields}})
+
+    def _act(self, selection: dict[str, Any], command: dict[str, Any]) -> None:
+        """Queues a command, with the selection it acts on made first."""
+        value = {"session": self._session}
+        self._pending.append({"type": "SlidesSelect", "value": {**value, "selection": selection}})
+        self._pending.append({"type": "SlidesRun", "value": {**value, "command": command}})
+        self._invalidate()
+
+    def _invalidate(self) -> None:
+        """Notes that the presentation changed: what was read is no longer good."""
+        self._cache = None
+
+    def _flush(self) -> None:
+        """Sends the queued commands as one batch. A command the program refuses raises
+        :class:`~decker.errors.Refused`; if the commands were not inside a step, those
+        before it are undone."""
+        if not self._pending:
+            return
+        calls, self._pending = self._pending, []
+        implicit = self._step_depth == 0 and len(calls) > 2
+        if implicit:
+            calls = [{"type": "BeginStep", "value": {"session": self._session, "name": "Script"}}, *calls]
+            calls.append({"type": "EndStep", "value": {"session": self._session, "keep": True}})
+        replies = self._host.call({"type": "Batch", "value": {"calls": calls}})["value"]
+        if replies and replies[-1]["type"] == "Failed":
+            if implicit:
+                with contextlib.suppress(DeckerError):
+                    self._call("EndStep", keep=False)
+            self._invalidate()
+            raise Refused(replies[-1]["value"])
+
+    def _model(self) -> dict[str, Any]:
+        """The presentation as the program has it now."""
+        self._flush()
+        if self._cache is None:
+            self._cache = self._call("SlidesModel")["value"]
+        return self._cache
+
+    def _slide_ids(self) -> list[int]:
+        """The identities of the slides, in order."""
+        return [slide["id"] for slide in self._model()["slides"]]
+
+    def _slide_data(self, slide: int) -> dict[str, Any]:
+        """The program's record of a slide; raises :class:`~decker.slides.ElementGone`."""
+        for found in self._model()["slides"]:
+            if found["id"] == slide:
+                return found  # type: ignore[no-any-return]
+        raise ElementGone(f"The slide #{slide} is not in the presentation any more.")
+
+    def _new_slide(self, before: list[int]) -> Slide:
+        """The slide that was added since the slides were `before`."""
+        known = set(before)
+        added = [one for one in self._slide_ids() if one not in known]
+        if not added:
+            raise Refused("The program did not add the slide.")
+        return Slide(self, added[0])
+
+    def _take_picture(self, path: Path) -> str:
+        """Makes a picture file part of the presentation (copied into its folder unless it is
+        there); gives the path the presentation names it by."""
+        self._flush()
+        return str(self._call("AddPicture", path=str(path.resolve()))["value"])
+
+    def _put_picture(self, data: bytes, name: str) -> str:
+        """Writes picture bytes into the presentation's ``figures/`` folder, replacing one of
+        the same name; gives the path the presentation names it by."""
+        self._flush()
+        encoded = base64.b64encode(data).decode("ascii")
+        return str(self._call("PutPicture", name=name, data=encoded)["value"])
 
     def _heard(self, event: dict[str, Any]) -> None:
         if event["type"] == "Refused":
@@ -118,3 +311,4 @@ class Presentation:
 
     def __repr__(self) -> str:
         return f"<Presentation {self.path} session {self._session}>"
+

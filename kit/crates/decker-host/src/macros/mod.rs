@@ -1,0 +1,273 @@
+//! Macros: Python scripts the person runs from inside decker Write or decker Stage.
+//!
+//! The design is in `docs/dev/python.md` (sections 3 and 7, and "Decided"). In short: the
+//! window asks the host to run a macro (`Call::RunMacro`); the host starts the person's Python
+//! on the file, with the address of a listener it opened for this run and a token in the
+//! environment; the script's `decker.current()` connects and speaks the same messages as the
+//! window, for this one session. What the script does is one step of undo, which is taken back
+//! when it fails or is stopped. What the script prints reaches the window as pushes
+//! ([`decker_session::MacroEvent`]).
+//!
+//! The files:
+//!
+//! | File | What it holds |
+//! |---|---|
+//! | `types.rs` | the values of the calls: the list, the interpreter, the question of consent |
+//! | `find.rs` | listing the macros of a person and a document, their names, a new macro |
+//! | `python.rs` | choosing the Python, the package that comes with the app |
+//! | `run.rs` | starting the interpreter, the listener the script talks to, ending the run |
+//!
+//! While a macro runs, the window may read the document but not change it: its calls that
+//! edit are refused with a sentence ([`Host::macro_guard`]), since what the person typed would
+//! be taken back with the macro if it failed. The macro's own connection is not refused.
+
+mod find;
+mod python;
+mod run;
+mod types;
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+
+use decker_session::Settings;
+
+pub use types::{Interpreter, MacroConsent, MacroEntry, MacroExample, MacroList, MacroScope};
+
+use crate::host::{unknown, Host};
+use crate::messages::{Call, Reply, SessionId};
+
+/// A run that is going on, as the rest of the host sees it.
+pub(crate) struct Run {
+    /// The name of the macro, for the sentence that refuses the person's edits.
+    name: String,
+    /// Set when the person pressed Stop.
+    stop: std::sync::atomic::AtomicBool,
+    /// Whether the run has ended, with what waits for that.
+    ended: (Mutex<bool>, Condvar),
+}
+
+/// What the host keeps about macros.
+pub(crate) struct Macros {
+    /// Where the settings of the person are: the Python they chose, the documents they trust.
+    settings: Mutex<Settings>,
+    /// The folder with the `decker` package, when the app says where it put it.
+    package: Mutex<Option<PathBuf>>,
+    /// The runs going on, one at most for each session.
+    runs: Mutex<HashMap<SessionId, Arc<Run>>>,
+}
+
+impl Macros {
+    /// The state of a new host: the settings of this computer's person, no run.
+    pub(crate) fn new() -> Macros {
+        Macros { settings: Mutex::new(Settings::standard()), package: Mutex::new(None), runs: Mutex::new(HashMap::new()) }
+    }
+
+    /// The runs, locked for the caller. A lock left by a thread that panicked is taken all the
+    /// same: the list is still good.
+    fn runs(&self) -> MutexGuard<'_, HashMap<SessionId, Arc<Run>>> {
+        self.runs.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The settings of the person.
+    fn settings(&self) -> Settings {
+        self.settings.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    /// The folder with the `decker` package, if it is found.
+    fn package(&self) -> Option<PathBuf> {
+        let given = self.package.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        python::package_folder(given.as_deref())
+    }
+}
+
+/// Where a session lives, as macros need it.
+struct Place {
+    /// The folder of the document or presentation.
+    folder: PathBuf,
+    /// Whether it is a presentation.
+    presentation: bool,
+}
+
+impl Host {
+    /// Keeps the person's settings somewhere else than the usual place: for tests.
+    pub fn set_macro_settings(&self, settings: Settings) {
+        *self.macros.settings.lock().unwrap_or_else(PoisonError::into_inner) = settings;
+    }
+
+    /// Says where the app put its copy of the `decker` Python package (a folder that holds
+    /// `decker/__init__.py`): macros then import it without the person installing anything.
+    pub fn set_python_package(&self, folder: PathBuf) {
+        *self.macros.package.lock().unwrap_or_else(PoisonError::into_inner) = Some(folder);
+    }
+
+    /// Answers a call about macros. A call of another kind is given back (`Err`), for the rest
+    /// of the host to answer.
+    pub(crate) fn macros_call(&self, call: Call) -> Result<Reply, Call> {
+        let reply = match call {
+            Call::MacroList { session } => self.macro_list(session),
+            Call::MacroInterpreter { session } => self.macro_interpreter(session),
+            Call::SetMacroInterpreter { path } => self.set_interpreter(path),
+            Call::RunMacro { session, path, consent } => self.run_macro(session, &path, consent),
+            Call::StopMacro { session } => {
+                self.stop_macro(session);
+                Reply::Done
+            }
+            Call::NewMacro { session, name, scope, from } => self.new_macro(session, &name, scope, from.as_deref()),
+            Call::OpenMacroFolder { session, scope } => self.open_macro_folder(session, scope),
+            other => return Err(other),
+        };
+        Ok(reply)
+    }
+
+    /// The folder of a document or presentation session, and which it is.
+    fn macro_place(&self, session: SessionId) -> Option<Place> {
+        if let Some(folder) = self.ask_for(session, |open| open.folder().path().to_path_buf()) {
+            return Some(Place { folder, presentation: false });
+        }
+        let reply = self.ask_slides(
+            session,
+            Box::new(|open| Reply::Path(open.folder().path().to_string_lossy().into_owned())),
+        );
+        match reply {
+            Reply::Path(folder) => Some(Place { folder: PathBuf::from(folder), presentation: true }),
+            _ => None,
+        }
+    }
+
+    /// The macros of a session's document, with what the window needs to show them.
+    fn macro_list(&self, session: SessionId) -> Reply {
+        let Some(place) = self.macro_place(session) else { return unknown(session) };
+        let settings = self.macros.settings();
+        let person = person_folder(&settings);
+        let trusted = settings.macros_trusted(&place.folder);
+        let running = self.macros.runs().get(&session).map(|run| run.name.clone());
+        Reply::MacroList(Box::new(MacroList {
+            macros: find::all(person.as_deref(), &place.folder, trusted),
+            person_folder: person.map(|folder| folder.to_string_lossy().into_owned()),
+            document_folder: place.folder.join(find::FOLDER).to_string_lossy().into_owned(),
+            python: settings.python().map(|path| path.to_string_lossy().into_owned()),
+            examples: find::examples(),
+            running,
+        }))
+    }
+
+    /// Which Python would run a macro on this session's document, and whether it can.
+    fn macro_interpreter(&self, session: SessionId) -> Reply {
+        let Some(place) = self.macro_place(session) else { return unknown(session) };
+        let found = python::find(&self.macros.settings(), &place.folder, self.macros.package().as_deref());
+        Reply::MacroInterpreter(found.report)
+    }
+
+    /// Sets the Python of macros, or clears it so that decker looks for one.
+    fn set_interpreter(&self, path: Option<String>) -> Reply {
+        let path = path.map(|path| path.trim().to_string()).filter(|path| !path.is_empty());
+        if let Some(path) = &path {
+            if !Path::new(path).is_file() {
+                return Reply::Failed(format!("{path} is not a file: choose the Python program itself."));
+            }
+        }
+        match self.macros.settings().set_python(path.as_deref().map(Path::new)) {
+            Ok(()) => Reply::Done,
+            Err(error) => Reply::Failed(error.to_string()),
+        }
+    }
+
+    /// Makes a new macro and gives its path.
+    fn new_macro(&self, session: SessionId, name: &str, scope: MacroScope, from: Option<&str>) -> Reply {
+        let Some(place) = self.macro_place(session) else { return unknown(session) };
+        let Some(folder) = self.macro_folder(&place, scope) else {
+            return Reply::Failed("This computer has no place to keep your macros.".to_string());
+        };
+        match find::make_new(&folder, name, place.presentation, from) {
+            Ok(path) => Reply::Path(path.to_string_lossy().into_owned()),
+            Err(why) => Reply::Failed(why),
+        }
+    }
+
+    /// Makes the macros folder of a scope if it is not there, and opens it in the file manager.
+    fn open_macro_folder(&self, session: SessionId, scope: MacroScope) -> Reply {
+        let Some(place) = self.macro_place(session) else { return unknown(session) };
+        let Some(folder) = self.macro_folder(&place, scope) else {
+            return Reply::Failed("This computer has no place to keep your macros.".to_string());
+        };
+        if let Err(error) = std::fs::create_dir_all(&folder) {
+            return Reply::Failed(format!("{}: {error}", folder.display()));
+        }
+        // Not being able to show the folder is no failure of the call: the path is the answer.
+        let _ = crate::address::open_folder(&folder);
+        Reply::Path(folder.to_string_lossy().into_owned())
+    }
+
+    /// The macros folder of a scope for a session.
+    fn macro_folder(&self, place: &Place, scope: MacroScope) -> Option<PathBuf> {
+        match scope {
+            MacroScope::Document => Some(place.folder.join(find::FOLDER)),
+            MacroScope::Person => person_folder(&self.macros.settings()),
+        }
+    }
+
+    /// Refuses a call of a window that would change a document while a macro runs on it.
+    /// `None` when the call may go on: the session has no run, or the call only reads. Closing
+    /// the session ends the run first (and puts the document back).
+    pub(crate) fn macro_guard(&self, call: &Call) -> Option<Reply> {
+        if self.macros.runs().is_empty() {
+            return None;
+        }
+        if let Call::Close { session } = call {
+            self.stop_macro(*session);
+            self.wait_for_macro(*session);
+            return None;
+        }
+        let session = edited_session(call)?;
+        let run = self.macros.runs().get(&session).cloned()?;
+        Some(Reply::Failed(format!(
+            "The macro \"{}\" is running: wait until it ends, or stop it from the Macros menu.",
+            run.name
+        )))
+    }
+}
+
+/// The macros folder of the person, inside decker's settings folder.
+fn person_folder(settings: &Settings) -> Option<PathBuf> {
+    settings.folder().map(|folder| folder.join(find::FOLDER))
+}
+
+/// The session a call changes, when it is a call that changes a document or a presentation;
+/// `None` for the calls that only read.
+fn edited_session(call: &Call) -> Option<SessionId> {
+    match call {
+        Call::Input { session, .. }
+        | Call::Run { session, .. }
+        | Call::SetSource { session, .. }
+        | Call::Reload { session }
+        | Call::Recover { session, .. }
+        | Call::Save { session }
+        | Call::SaveAs { session, .. }
+        | Call::SaveVersion { session, .. }
+        | Call::RestoreVersion { session, .. }
+        | Call::CompareVersion { session, .. }
+        | Call::Receive { session, .. }
+        | Call::MergeWord { session, .. }
+        | Call::ReplaceWord { session, .. }
+        | Call::ChangeWorks { session, .. }
+        | Call::ChangeNotations { session, .. }
+        | Call::PasteHtml { session, .. }
+        | Call::AddPicture { session, .. }
+        | Call::AddPictureData { session, .. }
+        | Call::AddDrawing { session }
+        | Call::SetAuthor { session, .. }
+        | Call::SlidesRun { session, .. }
+        | Call::SlidesSelect { session, .. }
+        | Call::SlidesInput { session, .. }
+        | Call::SlidesUndo { session }
+        | Call::SlidesRedo { session }
+        | Call::BeginStep { session, .. }
+        | Call::EndStep { session, .. }
+        | Call::InsertMarkdown { session, .. }
+        | Call::InsertBlocks { session, .. }
+        | Call::PutPicture { session, .. } => Some(*session),
+        Call::Batch { calls } => calls.iter().find_map(edited_session),
+        _ => None,
+    }
+}

@@ -7,9 +7,8 @@ import type { Command } from "./Command";
 import type { ExportFormat } from "./ExportFormat";
 import type { Input } from "./Input";
 import type { LibraryChange } from "./LibraryChange";
-import type { MasterKind } from "./MasterKind";
+import type { MacroScope } from "./MacroScope";
 import type { NotationChange } from "./NotationChange";
-import type { NotationLibraryChange } from "./NotationLibraryChange";
 import type { Position } from "./Position";
 import type { Presenting } from "./Presenting";
 import type { Query } from "./Query";
@@ -448,35 +447,7 @@ session: SessionId,
 /**
  * Whether to read the file again rather than use what was read.
  */
-reload: boolean, } } | { "type": "ChooseLibrary", "value": { 
-/**
- * The session.
- */
-session: SessionId, 
-/**
- * Which master file.
- */
-kind: MasterKind, 
-/**
- * The path of the file; `None` clears the setting.
- */
-path: string | null, } } | { "type": "NotationLibrary", "value": { 
-/**
- * The session.
- */
-session: SessionId, 
-/**
- * Whether to read the file again rather than use what was read.
- */
-reload: boolean, } } | { "type": "ChangeNotationLibrary", "value": { 
-/**
- * The session.
- */
-session: SessionId, 
-/**
- * What to do.
- */
-change: NotationLibraryChange, } } | { "type": "ChangeLibrary", "value": { 
+reload: boolean, } } | { "type": "ChangeLibrary", "value": { 
 /**
  * The session.
  */
@@ -684,4 +655,60 @@ data: string, } } | { "type": "Measures", "value": {
 /**
  * The session of the document.
  */
-session: SessionId, } };
+session: SessionId, } } | { "type": "SlidesSelection", "value": { 
+/**
+ * The session of the presentation.
+ */
+session: SessionId, } } | { "type": "MacroList", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, } } | { "type": "MacroInterpreter", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, } } | { "type": "SetMacroInterpreter", "value": { 
+/**
+ * The program.
+ */
+path: string | null, } } | { "type": "RunMacro", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The path of the macro's file, as [`Call::MacroList`] gave it.
+ */
+path: string, 
+/**
+ * That the person agreed to run the macros that come with this document: it is kept.
+ */
+consent: boolean, } } | { "type": "StopMacro", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, } } | { "type": "NewMacro", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * Its name: it is the first line of the script and makes the name of the file.
+ */
+name: string, 
+/**
+ * Where to keep it.
+ */
+scope: MacroScope, 
+/**
+ * The example to start from (`MacroExample::id`), or `None` for the starter.
+ */
+from: string | null, } } | { "type": "OpenMacroFolder", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * Whose folder.
+ */
+scope: MacroScope, } };

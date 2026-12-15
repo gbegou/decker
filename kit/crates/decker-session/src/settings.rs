@@ -85,13 +85,18 @@ impl Settings {
         Settings { folder }
     }
 
+    /// The settings folder, when the computer has one.
+    pub fn folder(&self) -> Option<&Path> {
+        self.folder.as_deref()
+    }
+
     /// The path of the settings file, when there is a folder.
-    fn file(&self) -> Option<PathBuf> {
+    pub(crate) fn file(&self) -> Option<PathBuf> {
         self.folder.as_ref().map(|folder| folder.join(SETTINGS_FILE))
     }
 
     /// The table of the file. A file that is not there is an empty table.
-    fn table(&self) -> Result<toml::Table, SettingsError> {
+    pub(crate) fn table(&self) -> Result<toml::Table, SettingsError> {
         let Some(file) = self.file() else { return Ok(toml::Table::new()) };
         match std::fs::read_to_string(&file) {
             Ok(text) => text.parse::<toml::Table>().map_err(|error| SettingsError::Invalid {

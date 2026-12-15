@@ -57,6 +57,32 @@ impl SlideHistory {
         }
     }
 
+    /// How many steps can be undone: a mark to give to [`SlideHistory::join_since`].
+    pub fn depth(&self) -> usize {
+        self.undo.len()
+    }
+
+    /// Makes one step, called `name`, of all the steps recorded since the history had
+    /// `depth` steps: what a script did is undone in one go. The selection goes back to
+    /// what it was before the first of them.
+    pub fn join_since(&mut self, depth: usize, name: &str) {
+        if self.undo.len() <= depth {
+            return;
+        }
+        // `split_off` takes the steps from `depth` on out of the list.
+        let later = self.undo.split_off(depth);
+        let selection = later.first().map(|step| step.selection.clone()).unwrap_or_default();
+        // To undo them all, the last one is undone first.
+        let operations = later.into_iter().rev().flat_map(|step| step.transaction.operations).collect();
+        self.undo.push(Step { transaction: Transaction { name: name.to_string(), operations }, selection });
+    }
+
+    /// Forgets what could be redone: after a script took back a step that failed, the
+    /// person has no use for redoing what never was.
+    pub fn forget_redo(&mut self) {
+        self.redo.clear();
+    }
+
     /// The name of the command undoing would undo; `None` when there is nothing.
     pub fn undo_name(&self) -> Option<&str> {
         self.undo.last().map(|step| step.transaction.name.as_str())

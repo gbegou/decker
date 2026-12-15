@@ -14,6 +14,8 @@ use decker_session::{
 use decker_session::{MacroReview, NotationChange, Notations, NotationsChanged};
 // What scripts add (see `scripting.rs`).
 use decker_session::{Selection, Settled};
+// What macros add (see `macros/`).
+use crate::macros::{Interpreter, MacroConsent, MacroList, MacroScope};
 use decker_slides::edit::{Clipboard, Command as SlideCommand, Selection as SlideSelection};
 use decker_slides::{Presentation, SlideId};
 use serde::{Deserialize, Serialize};
@@ -722,6 +724,68 @@ pub enum Call {
         /// The session of the document.
         session: SessionId,
     },
+    /// What is selected in a presentation. Answered by [`Reply::SlidesSelection`].
+    SlidesSelection {
+        /// The session of the presentation.
+        session: SessionId,
+    },
+    // Macros (see `macros/` and `docs/dev/python.md`).
+    /// The macros of a document or presentation: its own and the person's. Answered by
+    /// [`Reply::MacroList`].
+    MacroList {
+        /// The session.
+        session: SessionId,
+    },
+    /// Which Python would run a macro, and whether it can. Answered by
+    /// [`Reply::MacroInterpreter`]. It starts Python, so it takes a moment: asked when the
+    /// person opens the macros panel or runs a macro, not for every redraw.
+    MacroInterpreter {
+        /// The session.
+        session: SessionId,
+    },
+    /// Sets the Python macros run on (a path), or `None` to let decker look for one. A setting
+    /// of the person, kept in decker's settings file. Answered by [`Reply::Done`].
+    SetMacroInterpreter {
+        /// The program.
+        path: Option<String>,
+    },
+    /// Runs a macro on a session. Answered at once by [`Reply::Done`] (what it does arrives as
+    /// pushes of [`decker_session::MacroEvent`]), by [`Reply::MacroNeedsConsent`] the first
+    /// time a macro that came with the document is run, or by [`Reply::Failed`] with why not.
+    RunMacro {
+        /// The session.
+        session: SessionId,
+        /// The path of the macro's file, as [`Call::MacroList`] gave it.
+        path: String,
+        /// That the person agreed to run the macros that come with this document: it is kept.
+        consent: bool,
+    },
+    /// Stops the macro that runs on a session: the document is put back as it was. Answered by
+    /// [`Reply::Done`]; the end comes as a push.
+    StopMacro {
+        /// The session.
+        session: SessionId,
+    },
+    /// Writes a new macro (a commented starter, or a copy of an example) and answers with
+    /// its path in [`Reply::Path`].
+    NewMacro {
+        /// The session.
+        session: SessionId,
+        /// Its name: it is the first line of the script and makes the name of the file.
+        name: String,
+        /// Where to keep it.
+        scope: MacroScope,
+        /// The example to start from (`MacroExample::id`), or `None` for the starter.
+        from: Option<String>,
+    },
+    /// Makes the macros folder of a scope if needed and shows it in the file manager. Answered
+    /// by [`Reply::Path`], the folder.
+    OpenMacroFolder {
+        /// The session.
+        session: SessionId,
+        /// Whose folder.
+        scope: MacroScope,
+    },
 }
 
 /// What kind of file a session holds: what [`Reply::Opened`] says, so that a window
@@ -909,6 +973,16 @@ pub enum Reply {
     Png(String),
     /// The sizes of the page and the text.
     Measures(Measures),
+    /// What is selected in a presentation.
+    SlidesSelection(SlideSelection),
+    // The replies of macros (see `macros/`).
+    /// The macros of a document, and what the window needs to show them.
+    MacroList(Box<MacroList>),
+    /// Which Python runs macros.
+    MacroInterpreter(Interpreter),
+    /// The macro came with the document and the person has not agreed yet to run those: the
+    /// window shows its text and asks, then makes the call again with `consent`.
+    MacroNeedsConsent(MacroConsent),
 }
 
 /// What a session tells its window without being asked.

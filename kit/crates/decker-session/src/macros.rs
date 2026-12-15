@@ -1,0 +1,166 @@
+//! What a window is told while a macro runs, and the two settings macros need.
+//!
+//! A macro is a Python script the person runs from the Macros menu of decker Write or Stage
+//! (see `docs/dev/python.md`). The host starts the interpreter and tells the window of the run
+//! as it goes, with pushes that carry a [`MacroEvent`]. The two settings, kept in the file of
+//! [`Settings`] beside the others, are the Python the person chose (`python`) and the folders
+//! of documents whose own macros they agreed to run (`macro_folders`).
+
+use std::path::{Path, PathBuf};
+
+use schemars::JsonSchema;
+use serde::Serialize;
+use ts_rs::TS;
+
+use crate::settings::{write_atomic, Settings, SettingsError};
+
+/// The key that holds the path of the Python interpreter.
+const PYTHON_KEY: &str = "python";
+
+/// The key that holds the folders whose macros the person agreed to run.
+const FOLDERS_KEY: &str = "macro_folders";
+
+/// How a run of a macro ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS, JsonSchema)]
+pub enum MacroOutcome {
+    /// The script ran to its end: what it did is one step of undo.
+    Done,
+    /// The script raised an error: the document is as before the run.
+    Failed,
+    /// The script stopped itself on purpose (`decker.Abort`): the document is as before.
+    Aborted,
+    /// The person stopped it: the document is as before the run.
+    Stopped,
+}
+
+/// How a run ended, as the window shows it.
+#[derive(Debug, Clone, PartialEq, Serialize, TS, JsonSchema)]
+pub struct MacroEnd {
+    /// What happened.
+    pub outcome: MacroOutcome,
+    /// A sentence for the person: the message of an abort, the last line of an error
+    /// (`ValueError: no such figure`), or why the script could not even start.
+    pub message: String,
+    /// The line of the macro's file where an error was raised, when the traceback says.
+    pub line: Option<u32>,
+    /// Whether the document was put back as it was before the run (always when the run did not
+    /// end in [`MacroOutcome::Done`]).
+    pub restored: bool,
+}
+
+/// What happens in a run, in order.
+#[derive(Debug, Clone, PartialEq, Serialize, TS, JsonSchema)]
+#[serde(tag = "type", content = "value")]
+pub enum MacroEvent {
+    /// A macro began. Edits of the person are refused until it ends.
+    Started {
+        /// The name of the macro: its first line of description, or its file's name.
+        name: String,
+    },
+    /// A line the script printed, or that Python wrote about an error.
+    Output {
+        /// Whether it came on the error output (the traceback is there).
+        error: bool,
+        /// The line, without its end.
+        text: String,
+    },
+    /// The run ended.
+    Finished(MacroEnd),
+}
+
+impl Settings {
+    /// The path of the Python the person chose for macros, when one is set.
+    pub fn python(&self) -> Option<PathBuf> {
+        let table = self.table().ok()?;
+        let path = table.get(PYTHON_KEY)?.as_str()?.trim();
+        (!path.is_empty()).then(|| PathBuf::from(path))
+    }
+
+    /// Sets the Python of macros (`None` clears it, and decker looks for one), keeping the
+    /// other keys of the file.
+    ///
+    /// # Errors
+    ///
+    /// [`SettingsError`] when there is no settings folder, the file is not TOML (it is then
+    /// left alone) or cannot be written.
+    pub fn set_python(&self, path: Option<&Path>) -> Result<(), SettingsError> {
+        let value = path.map(|path| toml::Value::String(path.to_string_lossy().into_owned()));
+        self.put(PYTHON_KEY, value)
+    }
+
+    /// Whether the person agreed to run the macros that come with the document in `folder`.
+    pub fn macros_trusted(&self, folder: &Path) -> bool {
+        self.trusted_folders().iter().any(|trusted| trusted == &key_of(folder))
+    }
+
+    /// Remembers that the person agreed to run the macros of the document in `folder`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Settings::set_python`].
+    pub fn trust_macros(&self, folder: &Path) -> Result<(), SettingsError> {
+        let mut folders = self.trusted_folders();
+        let key = key_of(folder);
+        if !folders.contains(&key) {
+            folders.push(key);
+        }
+        self.put(FOLDERS_KEY, Some(toml::Value::Array(folders.into_iter().map(toml::Value::String).collect())))
+    }
+
+    /// The folders agreed to, as they are written in the file.
+    fn trusted_folders(&self) -> Vec<String> {
+        let Ok(table) = self.table() else { return Vec::new() };
+        let Some(list) = table.get(FOLDERS_KEY).and_then(toml::Value::as_array) else { return Vec::new() };
+        list.iter().filter_map(|folder| folder.as_str().map(String::from)).collect()
+    }
+
+    /// Sets (or removes) a key of the file, keeping the others.
+    fn put(&self, key: &str, value: Option<toml::Value>) -> Result<(), SettingsError> {
+        let file = self.file().ok_or(SettingsError::NoFolder)?;
+        let mut table = self.table()?;
+        match value {
+            Some(value) => table.insert(key.to_string(), value),
+            None => table.remove(key),
+        };
+        let text = toml::to_string(&table).map_err(|error| SettingsError::Io {
+            path: file.to_string_lossy().into_owned(),
+            reason: error.to_string(),
+        })?;
+        write_atomic(&file, &text)
+    }
+}
+
+/// How a folder is written in the list of folders agreed to: its real path when it can be
+/// found (so that a link or `..` does not make it two), as it is otherwise.
+fn key_of(folder: &Path) -> String {
+    folder.canonicalize().unwrap_or_else(|_| folder.to_path_buf()).to_string_lossy().into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_python_and_the_trusted_folders_are_kept_beside_other_keys() {
+        let folder = tempfile::tempdir().expect("a folder");
+        std::fs::write(folder.path().join(crate::SETTINGS_FILE), "theme = \"dark\"\n").expect("a file");
+        let settings = Settings::at(Some(folder.path().to_path_buf()));
+        assert_eq!(settings.python(), None);
+        settings.set_python(Some(Path::new("/usr/bin/python3"))).expect("written");
+        assert_eq!(settings.python(), Some(PathBuf::from("/usr/bin/python3")));
+
+        let doc = folder.path().join("doc");
+        std::fs::create_dir(&doc).expect("a folder");
+        assert!(!settings.macros_trusted(&doc));
+        settings.trust_macros(&doc).expect("written");
+        settings.trust_macros(&doc).expect("written twice");
+        assert!(settings.macros_trusted(&doc));
+        assert!(settings.macros_trusted(&doc.join("..").join("doc")));
+
+        settings.set_python(None).expect("cleared");
+        assert_eq!(settings.python(), None);
+        let text = std::fs::read_to_string(folder.path().join(crate::SETTINGS_FILE)).expect("read");
+        assert!(text.contains("theme") && text.contains("macro_folders"), "{text}");
+        assert_eq!(text.matches("doc").count(), 1, "{text}");
+    }
+}

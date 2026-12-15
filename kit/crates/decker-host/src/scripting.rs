@@ -37,7 +37,10 @@ const SCHEMA: &str = include_str!("../../../python/decker/_wire/schema.json");
 /// What a script can ask of this host, by name: the answer to [`Call::Hello`] lists them,
 /// so that a client can say "this program is too old for this" in its own words.
 const CAPABILITIES: &[&str] =
-    &["batch", "steps", "blocks", "selection", "settle", "insert_markdown", "page_png", "slides_png", "measures"];
+    &[
+    "batch", "steps", "blocks", "selection", "settle", "insert_markdown", "page_png", "slides_png", "measures",
+    "slides_steps", "slides_selection", "macros",
+];
 
 /// The sizes a figure has to fit in the document, in points: what the matplotlib helper
 /// of the Python package reads to draw a picture that is not scaled when printed.
@@ -80,6 +83,11 @@ impl Host {
     /// Answers a call that is a script's. A call of another kind is given back (`Err`),
     /// for the rest of the host to answer.
     pub(crate) fn scripting_call(&self, call: Call) -> Result<Reply, Call> {
+        // What names a presentation is answered in `scripting_slides.rs`.
+        let call = match self.slides_script_call(call) {
+            Ok(reply) => return Ok(reply),
+            Err(call) => call,
+        };
         let reply = match call {
             Call::Hello { protocol, client } => hello(protocol, &client),
             Call::Batch { calls } => self.batch(calls),
@@ -140,7 +148,8 @@ impl Host {
                         Err(error) => (Reply::Failed(error.to_string()), None),
                     })
                 }
-                other => self.call(other),
+                Call::SlidesRun { session, command } => self.slides_run_checked(session, *command),
+                other => self.dispatch(other),
             };
             let failed = matches!(reply, Reply::Failed(_));
             replies.push(reply);

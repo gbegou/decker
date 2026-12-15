@@ -3,10 +3,13 @@ import type { Block } from "./Block";
 import type { BlockId } from "./BlockId";
 import type { Clipboard } from "./Clipboard";
 import type { Diagnostic } from "./Diagnostic";
+import type { Interpreter } from "./Interpreter";
 import type { LanguageUse } from "./LanguageUse";
 import type { Layout } from "./Layout";
 import type { LibraryChanged } from "./LibraryChanged";
 import type { LibraryView } from "./LibraryView";
+import type { MacroConsent } from "./MacroConsent";
+import type { MacroList } from "./MacroList";
 import type { MacroReview } from "./MacroReview";
 import type { Measures } from "./Measures";
 import type { Metadata } from "./Metadata";
@@ -25,6 +28,7 @@ import type { Selection } from "./Selection";
 import type { SessionId } from "./SessionId";
 import type { Settled } from "./Settled";
 import type { SlidePage } from "./SlidePage";
+import type { SlideSelection } from "./SlideSelection";
 import type { Span } from "./Span";
 import type { Squiggle } from "./Squiggle";
 import type { Suggestion } from "./Suggestion";
@@ -108,4 +112,4 @@ revision: number,
 /**
  * The blocks, in order.
  */
-blocks: Array<Block>, } } | { "type": "Selection", "value": Selection } | { "type": "Settled", "value": Settled } | { "type": "Inserted", "value": Array<BlockId> } | { "type": "Png", "value": string } | { "type": "Measures", "value": Measures };
+blocks: Array<Block>, } } | { "type": "Selection", "value": Selection } | { "type": "Settled", "value": Settled } | { "type": "Inserted", "value": Array<BlockId> } | { "type": "Png", "value": string } | { "type": "Measures", "value": Measures } | { "type": "SlidesSelection", "value": SlideSelection } | { "type": "MacroList", "value": MacroList } | { "type": "MacroInterpreter", "value": Interpreter } | { "type": "MacroNeedsConsent", "value": MacroConsent };

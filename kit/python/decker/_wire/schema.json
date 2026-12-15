@@ -3031,6 +3031,224 @@
             "value"
           ],
           "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SlidesSelection",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "MacroList",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "MacroInterpreter",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SetMacroInterpreter",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "path": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "RunMacro",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "consent": {
+                  "type": "boolean"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "path",
+                "consent"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "StopMacro",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "NewMacro",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "from": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "scope": {
+                  "$ref": "#/$defs/MacroScope"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "name",
+                "scope"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "OpenMacroFolder",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "scope": {
+                  "$ref": "#/$defs/MacroScope"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "scope"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -5284,6 +5502,22 @@
             "value"
           ],
           "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Macro",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/MacroEvent"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -6076,6 +6310,35 @@
         }
       ]
     },
+    "Interpreter": {
+      "properties": {
+        "chosen": {
+          "type": "boolean"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "problem": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "chosen"
+      ],
+      "type": "object"
+    },
     "Key": {
       "oneOf": [
         {
@@ -6663,6 +6926,241 @@
       },
       "type": "object"
     },
+    "MacroConsent": {
+      "properties": {
+        "folder": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "name",
+        "folder",
+        "text"
+      ],
+      "type": "object"
+    },
+    "MacroEnd": {
+      "properties": {
+        "line": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "outcome": {
+          "$ref": "#/$defs/MacroOutcome"
+        },
+        "restored": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "outcome",
+        "message",
+        "restored"
+      ],
+      "type": "object"
+    },
+    "MacroEntry": {
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/MacroScope"
+        },
+        "trusted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "file",
+        "name",
+        "description",
+        "scope",
+        "trusted"
+      ],
+      "type": "object"
+    },
+    "MacroEvent": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Started",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Output",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "error": {
+                  "type": "boolean"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "error",
+                "text"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Finished",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/MacroEnd"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "MacroExample": {
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description"
+      ],
+      "type": "object"
+    },
+    "MacroList": {
+      "properties": {
+        "document_folder": {
+          "type": "string"
+        },
+        "examples": {
+          "items": {
+            "$ref": "#/$defs/MacroExample"
+          },
+          "type": "array"
+        },
+        "macros": {
+          "items": {
+            "$ref": "#/$defs/MacroEntry"
+          },
+          "type": "array"
+        },
+        "person_folder": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "python": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "running": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "macros",
+        "document_folder",
+        "examples"
+      ],
+      "type": "object"
+    },
+    "MacroOutcome": {
+      "oneOf": [
+        {
+          "const": "Done",
+          "type": "string"
+        },
+        {
+          "const": "Failed",
+          "type": "string"
+        },
+        {
+          "const": "Aborted",
+          "type": "string"
+        },
+        {
+          "const": "Stopped",
+          "type": "string"
+        }
+      ]
+    },
     "MacroReview": {
       "properties": {
         "arguments": {
@@ -6706,6 +7204,18 @@
         "reason"
       ],
       "type": "object"
+    },
+    "MacroScope": {
+      "oneOf": [
+        {
+          "const": "Person",
+          "type": "string"
+        },
+        {
+          "const": "Document",
+          "type": "string"
+        }
+      ]
     },
     "Margins": {
       "additionalProperties": false,
@@ -9798,6 +10308,70 @@
             },
             "value": {
               "$ref": "#/$defs/Measures"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SlidesSelection",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/SlideSelection"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "MacroList",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/MacroList"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "MacroInterpreter",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Interpreter"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "MacroNeedsConsent",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/MacroConsent"
             }
           },
           "required": [

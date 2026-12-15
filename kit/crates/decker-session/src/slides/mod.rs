@@ -31,6 +31,7 @@ mod drawing;
 mod edit;
 mod history;
 mod presenting;
+mod script;
 mod shown;
 mod typing;
 mod view;
@@ -102,6 +103,9 @@ pub struct OpenPresentation {
     /// The style set at a bare caret (bold, then type), with the caret it was set at:
     /// the next letters typed there take it. Forgotten once the selection moves.
     caret_style: Option<(Selection, CharStyle)>,
+    /// The step a script has open: the depth of the history when it began, and its name
+    /// (see `script.rs`).
+    step: Option<(usize, String)>,
 }
 
 impl OpenPresentation {
@@ -134,6 +138,7 @@ impl OpenPresentation {
             seen: Vec::new(),
             column: None,
             caret_style: None,
+            step: None,
         };
         open.seen = open.stamps();
         Ok((open, recovery))

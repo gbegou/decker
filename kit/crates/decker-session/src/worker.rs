@@ -32,6 +32,7 @@ use decker_doc::{Diagnostic, Position};
 use decker_typeset::Engine;
 
 use crate::folder::FolderError;
+use crate::macros::MacroEvent;
 use crate::open::{Delta, Done, Input, OpenDocument, Outside, Shown};
 use crate::slides::{Presenting, SlideDelta, SlideShown};
 
@@ -152,6 +153,9 @@ pub enum Event {
     /// Not sent by a session but by the host, to every window of the presentation,
     /// when the presenter's window says so (see [`Presenting`]).
     Presenting(Presenting),
+    /// What a macro run from this window is doing (see [`MacroEvent`]). Sent by the host, not
+    /// by the session.
+    Macro(MacroEvent),
 }
 
 /// The function an app gives to receive the events. `FnMut` because it may keep

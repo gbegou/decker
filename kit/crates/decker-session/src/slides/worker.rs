@@ -29,6 +29,10 @@ use crate::worker::{Event, Settled, RECOVERY_EVERY, TICK};
 /// (`&mut`); the questions of the host change nothing a person made.
 type Question = Box<dyn FnOnce(&mut OpenPresentation) + Send>;
 
+/// A function run on the thread that may change the open presentation: see
+/// [`SlideSession::change`]. It says whether it changed anything.
+type Change = Box<dyn FnOnce(&mut OpenPresentation) -> bool + Send>;
+
 /// What an app asks of an open presentation.
 pub enum SlideRequest {
     /// Run an editing command on what is selected.
@@ -60,6 +64,8 @@ pub enum SlideRequest {
     ShowAll,
     /// Run a function on the presentation: made by [`SlideSession::ask`].
     Ask(Question),
+    /// Run a function that may change the presentation: made by [`SlideSession::change`].
+    Change(Change),
     /// Typeset now if the presentation changed, and say how it came out: made by
     /// [`SlideSession::settle`].
     Settle(Sender<Settled>),
@@ -119,6 +125,23 @@ impl SlideSession {
             let _ = answer.send(question(open));
         });
         self.requests.send(SlideRequest::Ask(question)).ok()?;
+        answered.recv().ok()
+    }
+
+    /// Runs a function that may change the open presentation, and waits for its answer. The
+    /// function gives the answer and whether it changed anything: the pages are then sent
+    /// again, as after any command. `None` when the session is closed.
+    pub fn change<T: Send + 'static>(
+        &self,
+        change: impl FnOnce(&mut OpenPresentation) -> (T, bool) + Send + 'static,
+    ) -> Option<T> {
+        let (answer, answered) = channel();
+        let change: Change = Box::new(move |open| {
+            let (reply, changed) = change(open);
+            let _ = answer.send(reply);
+            changed
+        });
+        self.requests.send(SlideRequest::Change(change)).ok()?;
         answered.recv().ok()
     }
 
@@ -233,6 +256,7 @@ impl Worker {
                 self.stale = true;
             }
             SlideRequest::Ask(question) => question(&mut self.open),
+            SlideRequest::Change(change) => self.stale |= change(&mut self.open),
             SlideRequest::Settle(answer) => {
                 if self.stale {
                     self.show();

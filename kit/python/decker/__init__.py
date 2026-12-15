@@ -46,11 +46,12 @@ from .errors import (
     StaleMatch,
     VersionMismatch,
 )
-from .presentation import Presentation
+from .presentation import Presentation, Selection as PresentationSelection
+from .slides import Element, ElementGone, Rect, Slide
 
 __all__ = [
     "open", "create", "create_presentation", "import_file", "current",
-    "Document", "Presentation", "Block", "Paragraph", "Heading", "ListItem", "Quote", "Theorem", "PageBreak",
+    "Document", "Presentation", "Slide", "Element", "Rect", "ElementGone", "PresentationSelection", "Block", "Paragraph", "Heading", "ListItem", "Quote", "Theorem", "PageBreak",
     "Equation", "Code", "Figure", "Table", "Cell", "TableColumn",
     "Match", "Reference", "Citation", "Selection", "Measures", "Diagnostic",
     "DeckerError", "Refused", "Abort", "VersionMismatch", "ProgramNotFound", "ConnectionLost", "StaleMatch",
@@ -130,15 +131,16 @@ def import_file(source: str | os.PathLike[str], folder: str | os.PathLike[str]) 
 
 
 def current() -> Document | Presentation:
-    """The document or presentation a macro was started on.
+    """The document or presentation a macro was started on: the one open in the window of
+    decker Write or decker Stage, with what is selected in it (``.selection``).
 
-    Macros run from the apps are not there yet: until they are, this raises
-    ``RuntimeError``. Open the folder with :func:`open` instead.
+    What the macro changes shows in the window as it goes, is one step of Undo, and is taken
+    back if the macro raises an error or is stopped. Outside a macro it raises
+    ``RuntimeError`` (use :func:`open`, or run the script with ``python -m decker run``).
     """
-    raise RuntimeError(
-        "decker.current() is for macros run from decker Write or Stage, which do not run them yet. "
-        "Use decker.open(folder) in a script."
-    )
+    from ._attach import attach
+
+    return attach()
 
 
 def __getattr__(name: str) -> Any:

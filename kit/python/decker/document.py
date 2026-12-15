@@ -21,8 +21,9 @@ from pathlib import Path
 from types import TracebackType
 from typing import Any, Sequence
 
+from ._step import Step
 from ._text import places, plain, runs
-from ._transport import Host, shared
+from ._transport import Link, shared
 from .blocks import Block, Figure, Table, make_block, mentions, new_picture, table_kind
 from .errors import BlockGone, DeckerError, Refused, StaleMatch
 
@@ -160,41 +161,6 @@ class Match:
         return f"<Match {self.text!r} in block #{self.block.id}>"
 
 
-class _Step:
-    """The context manager of :meth:`Document.step`."""
-
-    def __init__(self, document: Document, name: str) -> None:
-        self._document = document
-        self._name = name
-
-    def __enter__(self) -> Document:
-        document = self._document
-        document._flush()
-        if document._step_depth == 0:
-            document._call("BeginStep", name=self._name)
-        document._step_depth += 1
-        return document
-
-    def __exit__(self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None) -> None:
-        document = self._document
-        keep = kind is None
-        refused: DeckerError | None = None
-        if keep:
-            try:
-                document._flush()
-            except DeckerError as failure:
-                keep, refused = False, failure
-        else:
-            # What was queued and never sent is dropped with the step.
-            document._pending.clear()
-        document._step_depth -= 1
-        if document._step_depth == 0:
-            document._call("EndStep", keep=keep)
-            document._invalidate()
-        if refused is not None:
-            raise refused
-
-
 class Document:
     """An open document.
 
@@ -202,18 +168,22 @@ class Document:
     which closes it at the end (without saving: call :meth:`save`).
     """
 
-    def __init__(self, host: Host, session: int, path: Path) -> None:
+    def __init__(self, host: Link, session: int, path: Path, attached: bool = False) -> None:
         self._host = host
         self._session = session
         self.path = path
         """The folder of the document."""
         self._pending: list[dict[str, Any]] = []
-        self._step_depth = 0
+        # A macro run from the app is inside the step the app opened for it: everything it
+        # does is one step of undo, so ``step()`` blocks only group (no step of their own).
+        self._attached = attached
+        self._step_depth = 1 if attached else 0
         self._edits = 0
         self._cache: tuple[list[int], dict[int, dict[str, Any]]] | None = None
         self._refused: list[str] = []
         self._closed = False
-        shared.listen(session, self._heard)
+        if not attached:
+            shared.listen(session, self._heard)
 
     # --- life ---------------------------------------------------------------------
 
@@ -224,6 +194,10 @@ class Document:
         if self._closed:
             return
         self._closed = True
+        if self._attached:
+            # The document belongs to the window: a macro only sends what it queued.
+            self._flush()
+            return
         try:
             self._flush()
         finally:
@@ -418,13 +392,13 @@ class Document:
 
     # --- editing ----------------------------------------------------------------------
 
-    def step(self, name: str = "Script") -> _Step:
+    def step(self, name: str = "Script") -> Step:
         """A block of changes that are one step of undo: ``with doc.step("Update"):``.
 
         If the block raises, everything it did is undone and the exception goes on. Steps
         may be nested; the outermost one counts.
         """
-        return _Step(self, name)
+        return Step(self, name)
 
     def append_markdown(self, markdown: str) -> list[Block]:
         """Reads Markdown as blocks, as ``document.md`` is read (headings, ``$formulas$``,

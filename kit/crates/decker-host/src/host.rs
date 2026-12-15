@@ -9,6 +9,7 @@ use decker_doc::{BlockKind, Part};
 use decker_session::{after_at, in_formula, Folder, ProjectSession, Request, Session};
 use decker_typeset::Engine;
 
+use crate::macros::Macros;
 use crate::messages::{Call, ExportFormat, OpenedKind, OutlineEntry, Push, Reply, SessionId};
 use crate::slides::OpenedSlides;
 use crate::versions;
@@ -32,7 +33,9 @@ pub(crate) type Pusher = Arc<dyn Fn(Push) + Send + Sync>;
 /// A question about an open document: a function that reads it and gives the reply.
 type Question = Box<dyn FnOnce(&decker_session::OpenDocument) -> Reply + Send>;
 
-/// The sessions of an app.
+/// The sessions of an app. A `Host` is cheap to clone: the clones share the same sessions,
+/// which is how the threads of a macro run (`macros/run.rs`) reach the host they belong to.
+#[derive(Clone)]
 pub struct Host {
     /// The typesetter, shared by the sessions: the fonts are loaded once.
     pub(crate) engine: Arc<Engine>,
@@ -40,15 +43,17 @@ pub struct Host {
     pub(crate) pusher: Pusher,
     /// The open sessions. A `Mutex` lets one thread at a time use the list: calls may
     /// come from several windows at once.
-    sessions: Mutex<HashMap<SessionId, Opened>>,
+    sessions: Arc<Mutex<HashMap<SessionId, Opened>>>,
     /// The open Typst projects (see `project.rs`). They share the numbers of the
     /// sessions: a number names one or the other.
-    projects: Mutex<HashMap<SessionId, ProjectSession>>,
+    projects: Arc<Mutex<HashMap<SessionId, ProjectSession>>>,
     /// The open presentations (see `slides.rs`), under numbers of the same row.
-    pub(crate) presentations: Mutex<HashMap<SessionId, OpenedSlides>>,
+    pub(crate) presentations: Arc<Mutex<HashMap<SessionId, OpenedSlides>>>,
     /// The number the next session gets. "Atomic" means it can be raised from several
     /// threads without a lock.
-    next: AtomicU32,
+    next: Arc<AtomicU32>,
+    /// The macros that run (see `macros/`).
+    pub(crate) macros: Arc<Macros>,
 }
 
 impl Host {
@@ -58,15 +63,26 @@ impl Host {
         Host {
             engine: Arc::new(Engine::new()),
             pusher: Arc::new(pusher),
-            sessions: Mutex::new(HashMap::new()),
-            projects: Mutex::new(HashMap::new()),
-            presentations: Mutex::new(HashMap::new()),
-            next: AtomicU32::new(1),
+            sessions: Arc::default(),
+            projects: Arc::default(),
+            presentations: Arc::default(),
+            next: Arc::new(AtomicU32::new(1)),
+            macros: Arc::new(Macros::new()),
         }
     }
 
-    /// Answers a call.
+    /// Answers a call of a window. While a macro runs on a session, the calls that would change
+    /// it are refused (see `macros/mod.rs`).
     pub fn call(&self, call: Call) -> Reply {
+        match self.macro_guard(&call) {
+            Some(refusal) => refusal,
+            None => self.dispatch(call),
+        }
+    }
+
+    /// Answers a call, whoever makes it: the window's calls come through [`Host::call`], which
+    /// refuses some during a macro; the macro's own come here.
+    pub(crate) fn dispatch(&self, call: Call) -> Reply {
         match self.call_elsewhere(call) {
             Ok(reply) => reply,
             Err(call) => self.call_here(call),
@@ -74,11 +90,15 @@ impl Host {
     }
 
     /// Offers a call to each part of the host that answers its own family of calls
-    /// (scripts, presentations, Typst projects, the bibliography, the master files, notations,
-    /// spelling, the clipboard, drawings),
+    /// (macros, scripts, presentations, Typst projects, the bibliography, the master files,
+    /// notations, spelling, the clipboard, drawings),
     /// in turn. `Ok` is the answer of the part that took it; `Err` gives the call back
     /// when none did, for [`Host::call_here`].
     fn call_elsewhere(&self, call: Call) -> Result<Reply, Call> {
+        let call = match self.macros_call(call) {
+            Ok(reply) => return Ok(reply),
+            Err(call) => call,
+        };
         let call = match self.scripting_call(call) {
             Ok(reply) => return Ok(reply),
             Err(call) => call,

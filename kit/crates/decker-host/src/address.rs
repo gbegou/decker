@@ -63,6 +63,21 @@ pub(crate) fn open(address: &str) -> Result<(), String> {
     command.arg(&target).spawn().map(|_| ()).map_err(|error| format!("{target}: {error}"))
 }
 
+/// Shows a folder of the person's in the file manager of the computer.
+///
+/// # Errors
+///
+/// A sentence for the person when the opener cannot be started.
+pub(crate) fn open_folder(folder: &std::path::Path) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    let mut command = std::process::Command::new("explorer");
+    #[cfg(target_os = "macos")]
+    let mut command = std::process::Command::new("open");
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let mut command = std::process::Command::new("xdg-open");
+    command.arg(folder).spawn().map(|_| ()).map_err(|error| format!("{}: {error}", folder.display()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

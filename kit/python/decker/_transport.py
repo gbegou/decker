@@ -14,10 +14,11 @@ import atexit
 import json
 import os
 import shutil
+import socket
 import subprocess
 import threading
 from pathlib import Path
-from typing import Any, Callable
+from typing import IO, Any, Callable
 
 from ._version import __version__
 from ._wire.types import SCHEMA_FINGERPRINT
@@ -57,28 +58,27 @@ def find_program() -> str:
     )
 
 
-class Host:
-    """A running ``decker host``.
+class Link:
+    """A line to a host of decker: messages go out as lines, answers and pushes come back.
 
-    ``call`` sends one message and waits for its answer; ``on_push`` receives what the
-    program says on its own, on the reading thread.
+    ``call`` sends one message and waits for its answer; ``on_push`` receives what the host
+    says on its own, on the reading thread. How the lines travel is the business of the
+    subclasses: a child process (:class:`Host`), or a socket to the app that started a macro
+    (:class:`MacroLink`).
     """
 
-    def __init__(self, program: str | None = None, on_push: Callable[[dict[str, Any]], None] | None = None) -> None:
-        self.program = program or find_program()
+    def __init__(
+        self, reader: IO[bytes], writer: IO[bytes], on_push: Callable[[dict[str, Any]], None] | None = None
+    ) -> None:
+        self._reader = reader
+        self._writer = writer
         self._on_push = on_push
-        try:
-            self._process = subprocess.Popen(
-                [self.program, "host"], stdin=subprocess.PIPE, stdout=subprocess.PIPE
-            )
-        except OSError as error:
-            raise ProgramNotFound(f"The decker program {self.program} cannot be started: {error}") from error
         self._write_lock = threading.Lock()
         self._waiting: dict[int, list[Any]] = {}
         self._next = 1
         self._lost = False
-        self._reader = threading.Thread(target=self._read, name="decker-host-reader", daemon=True)
-        self._reader.start()
+        self._thread = threading.Thread(target=self._read, name="decker-host-reader", daemon=True)
+        self._thread.start()
 
     def call(self, call: dict[str, Any]) -> dict[str, Any]:
         """Sends a call and gives the reply, as the dict the program wrote.
@@ -103,40 +103,24 @@ class Host:
             self._waiting[number] = slot
             line = json.dumps({"id": number, "call": call}, separators=(",", ":")) + "\n"
             try:
-                assert self._process.stdin is not None
-                self._process.stdin.write(line.encode("utf-8"))
-                self._process.stdin.flush()
+                self._writer.write(line.encode("utf-8"))
+                self._writer.flush()
             except (OSError, ValueError) as error:
                 self._waiting.pop(number, None)
                 raise ConnectionLost("The decker program has ended.") from error
         slot[0].wait()
         if slot[1] is None:
             raise ConnectionLost("The decker program ended before it answered.")
-        return slot[1]
-
-    def close(self) -> None:
-        """Ends the program: closing its input is how it is told that the script is done.
-        Sessions that were not closed keep their unsaved work as a recovery copy."""
-        stdin = self._process.stdin
-        if stdin is not None and not stdin.closed:
-            try:
-                stdin.close()
-            except OSError:
-                pass
-        try:
-            self._process.wait(timeout=20)
-        except subprocess.TimeoutExpired:
-            self._process.kill()
-            self._process.wait()
-        self._reader.join(timeout=5)
+        return slot[1]  # type: ignore[no-any-return]
 
     def _read(self) -> None:
         """The reading thread: hands each answer to its waiting call, each push to
-        ``on_push``, until the program closes its output."""
-        stdout = self._process.stdout
-        assert stdout is not None
+        ``on_push``, until the host closes its output."""
         while True:
-            raw = stdout.readline()
+            try:
+                raw = self._reader.readline()
+            except (OSError, ValueError):
+                break
             if not raw:
                 break
             text = raw.decode("utf-8", "replace")
@@ -160,8 +144,75 @@ class Host:
         for slot in waiting.values():
             slot[0].set()
 
+    def close(self) -> None:
+        """Lets go of the line."""
+        for end in (self._writer, self._reader):
+            try:
+                end.close()
+            except OSError:
+                pass
 
-def greet(host: Host) -> dict[str, Any]:
+
+class Host(Link):
+    """A running ``decker host``: the program, started as a child of the script."""
+
+    def __init__(self, program: str | None = None, on_push: Callable[[dict[str, Any]], None] | None = None) -> None:
+        self.program = program or find_program()
+        try:
+            self._process = subprocess.Popen([self.program, "host"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        except OSError as error:
+            raise ProgramNotFound(f"The decker program {self.program} cannot be started: {error}") from error
+        assert self._process.stdout is not None and self._process.stdin is not None
+        super().__init__(self._process.stdout, self._process.stdin, on_push)
+
+    def close(self) -> None:
+        """Ends the program: closing its input is how it is told that the script is done.
+        Sessions that were not closed keep their unsaved work as a recovery copy."""
+        stdin = self._process.stdin
+        if stdin is not None and not stdin.closed:
+            try:
+                stdin.close()
+            except OSError:
+                pass
+        try:
+            self._process.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            self._process.kill()
+            self._process.wait()
+        self._thread.join(timeout=5)
+
+
+class MacroLink(Link):
+    """The line from a macro to the window that started it: a socket to the address the
+    app put in ``DECKER_ADDRESS``, opened with the one-time ``DECKER_TOKEN``."""
+
+    def __init__(self, address: str, token: str) -> None:
+        host, _, port = address.rpartition(":")
+        try:
+            self._socket = socket.create_connection((host, int(port)), timeout=10)
+        except (OSError, ValueError) as error:
+            raise ConnectionLost(f"The macro cannot reach decker at {address}: {error}") from error
+        self._socket.settimeout(None)
+        reader = self._socket.makefile("rb")
+        writer = self._socket.makefile("wb")
+        writer.write((json.dumps({"macro": token}) + "\n").encode("utf-8"))
+        writer.flush()
+        ready = reader.readline()
+        if b'"ready":true' not in ready.replace(b" ", b""):
+            self._socket.close()
+            raise ConnectionLost("decker did not accept this macro's connection (is it a macro run from the app?).")
+        super().__init__(reader, writer, None)
+
+    def close(self) -> None:
+        """Closes the socket; the app sees the macro leave."""
+        try:
+            self._socket.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+        self._socket.close()
+
+
+def greet(host: Link) -> dict[str, Any]:
     """Says hello to a program and checks that it speaks the same messages as the package.
 
     Raises :class:`~decker.errors.VersionMismatch` when it does not.

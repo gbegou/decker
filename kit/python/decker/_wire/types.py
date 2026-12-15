@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "429c2e6933bbba72"
+SCHEMA_FINGERPRINT = "a2182481fe9d01d4"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -774,40 +774,6 @@ class Call_Library(t.TypedDict):
     value: "Call_Library_Value"
 
 
-class _Call_ChooseLibrary_Value_Optional(t.TypedDict, total=False):
-    path: t.Optional[str]
-
-
-class Call_ChooseLibrary_Value(_Call_ChooseLibrary_Value_Optional):
-    kind: "MasterKind"
-    session: "SessionId"
-
-
-class Call_ChooseLibrary(t.TypedDict):
-    type: t.Literal["ChooseLibrary"]
-    value: "Call_ChooseLibrary_Value"
-
-
-class Call_NotationLibrary_Value(t.TypedDict):
-    reload: bool
-    session: "SessionId"
-
-
-class Call_NotationLibrary(t.TypedDict):
-    type: t.Literal["NotationLibrary"]
-    value: "Call_NotationLibrary_Value"
-
-
-class Call_ChangeNotationLibrary_Value(t.TypedDict):
-    change: "NotationLibraryChange"
-    session: "SessionId"
-
-
-class Call_ChangeNotationLibrary(t.TypedDict):
-    type: t.Literal["ChangeNotationLibrary"]
-    value: "Call_ChangeNotationLibrary_Value"
-
-
 class Call_ChangeLibrary_Value(t.TypedDict):
     change: "LibraryChange"
     session: "SessionId"
@@ -1071,7 +1037,91 @@ class Call_Measures(t.TypedDict):
     value: "Call_Measures_Value"
 
 
-Call = t.Union["Call_Open", "Call_Create", "Call_Bases", "Call_SetAuthor", "Call_Close", "Call_Input", "Call_Run", "Call_Save", "Call_Reload", "Call_Recover", "Call_ShowAll", "Call_Outline", "Call_Block", "Call_Whole", "Call_Complete", "Call_Source", "Call_SetSource", "Call_Find", "Call_Copy", "Call_CopyRich", "Call_PasteHtml", "Call_Review", "Call_AddPicture", "Call_AddDrawing", "Call_OpenDrawing", "Call_Refresh", "Call_AddPictureData", "Call_Versions", "Call_SaveVersion", "Call_RestoreVersion", "Call_CompareVersion", "Call_ShareWith", "Call_Send", "Call_Receive", "Call_Join", "Call_Import", "Call_MergeWord", "Call_Export", "Call_ExportPdf", "Call_SaveAs", "Call_OpenAddress", "Call_CreatePresentation", "Call_SlidesRun", "Call_SlidesSelect", "Call_SlidesInput", "Call_SlidesUndo", "Call_SlidesRedo", "Call_SlidesModel", "Call_SlidesCopy", "Call_SlidesPresent", "Call_SlidesExportPdf", "Call_SlidesShowMoment", "Call_SlidesFollow", "Call_Works", "Call_ChangeWorks", "Call_Library", "Call_ChooseLibrary", "Call_NotationLibrary", "Call_ChangeNotationLibrary", "Call_ChangeLibrary", "Call_Notations", "Call_ChangeNotations", "Call_ReadPreamble", "Call_Suggest", "Call_ReplaceWord", "Call_IgnoreWordOnce", "Call_IgnoreWordInDocument", "Call_AddWordToDictionary", "Call_SetSpelling", "Call_Languages", "Call_Squiggles", "Call_DictionaryFolder", "Call_Hello", "Call_Batch", "Call_BeginStep", "Call_EndStep", "Call_Blocks", "Call_Selection", "Call_Settle", "Call_InsertMarkdown", "Call_InsertBlocks", "Call_PagePng", "Call_SlidesPng", "Call_PutPicture", "Call_Measures"]
+class Call_SlidesSelection_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_SlidesSelection(t.TypedDict):
+    type: t.Literal["SlidesSelection"]
+    value: "Call_SlidesSelection_Value"
+
+
+class Call_MacroList_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_MacroList(t.TypedDict):
+    type: t.Literal["MacroList"]
+    value: "Call_MacroList_Value"
+
+
+class Call_MacroInterpreter_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_MacroInterpreter(t.TypedDict):
+    type: t.Literal["MacroInterpreter"]
+    value: "Call_MacroInterpreter_Value"
+
+
+class _Call_SetMacroInterpreter_Value_Optional(t.TypedDict, total=False):
+    path: t.Optional[str]
+
+
+class Call_SetMacroInterpreter_Value(_Call_SetMacroInterpreter_Value_Optional):
+    pass
+
+
+class Call_SetMacroInterpreter(t.TypedDict):
+    type: t.Literal["SetMacroInterpreter"]
+    value: "Call_SetMacroInterpreter_Value"
+
+
+class Call_RunMacro_Value(t.TypedDict):
+    consent: bool
+    path: str
+    session: "SessionId"
+
+
+class Call_RunMacro(t.TypedDict):
+    type: t.Literal["RunMacro"]
+    value: "Call_RunMacro_Value"
+
+
+class Call_StopMacro_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_StopMacro(t.TypedDict):
+    type: t.Literal["StopMacro"]
+    value: "Call_StopMacro_Value"
+
+
+_Call_NewMacro_Value_Optional = t.TypedDict("_Call_NewMacro_Value_Optional", {"from": t.Optional[str]}, total=False)
+
+
+class Call_NewMacro_Value(_Call_NewMacro_Value_Optional):
+    name: str
+    scope: "MacroScope"
+    session: "SessionId"
+
+
+class Call_NewMacro(t.TypedDict):
+    type: t.Literal["NewMacro"]
+    value: "Call_NewMacro_Value"
+
+
+class Call_OpenMacroFolder_Value(t.TypedDict):
+    scope: "MacroScope"
+    session: "SessionId"
+
+
+class Call_OpenMacroFolder(t.TypedDict):
+    type: t.Literal["OpenMacroFolder"]
+    value: "Call_OpenMacroFolder_Value"
+
+
+Call = t.Union["Call_Open", "Call_Create", "Call_Bases", "Call_SetAuthor", "Call_Close", "Call_Input", "Call_Run", "Call_Save", "Call_Reload", "Call_Recover", "Call_ShowAll", "Call_Outline", "Call_Block", "Call_Whole", "Call_Complete", "Call_Source", "Call_SetSource", "Call_Find", "Call_Copy", "Call_CopyRich", "Call_PasteHtml", "Call_Review", "Call_AddPicture", "Call_AddDrawing", "Call_OpenDrawing", "Call_Refresh", "Call_AddPictureData", "Call_Versions", "Call_SaveVersion", "Call_RestoreVersion", "Call_CompareVersion", "Call_ShareWith", "Call_Send", "Call_Receive", "Call_Join", "Call_Import", "Call_MergeWord", "Call_Export", "Call_ExportPdf", "Call_SaveAs", "Call_OpenAddress", "Call_CreatePresentation", "Call_SlidesRun", "Call_SlidesSelect", "Call_SlidesInput", "Call_SlidesUndo", "Call_SlidesRedo", "Call_SlidesModel", "Call_SlidesCopy", "Call_SlidesPresent", "Call_SlidesExportPdf", "Call_SlidesShowMoment", "Call_SlidesFollow", "Call_Works", "Call_ChangeWorks", "Call_Library", "Call_ChangeLibrary", "Call_Notations", "Call_ChangeNotations", "Call_ReadPreamble", "Call_Suggest", "Call_ReplaceWord", "Call_IgnoreWordOnce", "Call_IgnoreWordInDocument", "Call_AddWordToDictionary", "Call_SetSpelling", "Call_Languages", "Call_Squiggles", "Call_DictionaryFolder", "Call_Hello", "Call_Batch", "Call_BeginStep", "Call_EndStep", "Call_Blocks", "Call_Selection", "Call_Settle", "Call_InsertMarkdown", "Call_InsertBlocks", "Call_PagePng", "Call_SlidesPng", "Call_PutPicture", "Call_Measures", "Call_SlidesSelection", "Call_MacroList", "Call_MacroInterpreter", "Call_SetMacroInterpreter", "Call_RunMacro", "Call_StopMacro", "Call_NewMacro", "Call_OpenMacroFolder"]
 
 
 class Candidate(t.TypedDict):
@@ -1719,17 +1769,18 @@ ElementKind = t.Union["ElementKind_Text", "ElementKind_Picture", "ElementKind_Vi
 
 class EntryEdit(t.TypedDict):
     arguments: int
-    description: t.List["Words"]
+    description: str
     group: str
     kind: "EntryKind"
-    long: t.List["Words"]
+    latex: str
+    long: str
     name: str
-    short: t.List["Words"]
+    short: str
     sort: str
     style: str
-    symbol: t.List["Spelled"]
     tags: t.List[str]
-    units: t.List["Words"]
+    typst: str
+    units: str
 
 
 EntryKind = t.Literal["Notation", "Acronym", "Abbreviation"]
@@ -1784,7 +1835,12 @@ class Event_Presenting(t.TypedDict):
     value: "Presenting"
 
 
-Event = t.Union["Event_Done", "Event_Refused", "Event_Delta", "Event_Shown", "Event_Saved", "Event_Outside", "Event_SlideDelta", "Event_SlideShown", "Event_Presenting"]
+class Event_Macro(t.TypedDict):
+    type: t.Literal["Macro"]
+    value: "MacroEvent"
+
+
+Event = t.Union["Event_Done", "Event_Refused", "Event_Delta", "Event_Shown", "Event_Saved", "Event_Outside", "Event_SlideDelta", "Event_SlideShown", "Event_Presenting", "Event_Macro"]
 
 
 ExportFormat = t.Literal["TypstProject", "Latex", "Pandoc", "Word", "PowerPoint"]
@@ -1814,7 +1870,7 @@ class Group(t.TypedDict):
 
 class GroupRow(t.TypedDict):
     key: str
-    title: t.List["Words"]
+    title: str
 
 
 class Heading(t.TypedDict):
@@ -2033,6 +2089,16 @@ class Input_Redo(t.TypedDict):
 Input = t.Union["Input_Key", "Input_Type", "Input_Click", "Input_Drag", "Input_SelectAll", "Input_Style", "Input_Select", "Input_Put", "Input_PutNote", "Input_Paste", "Input_PasteBlocks", "Input_Complete", "Input_SetAtom", "Input_PutBlock", "Input_Shape", "Input_Undo", "Input_Redo"]
 
 
+class _Interpreter_Optional(t.TypedDict, total=False):
+    path: t.Optional[str]
+    problem: t.Optional[str]
+    version: t.Optional[str]
+
+
+class Interpreter(_Interpreter_Optional):
+    chosen: bool
+
+
 Key = t.Literal["Left", "Right", "Up", "Down", "LineStart", "LineEnd", "DocumentStart", "DocumentEnd", "Backspace", "Delete", "Enter", "Tab"]
 
 
@@ -2084,6 +2150,19 @@ class Layout(_Layout_Optional):
 Length = str
 
 
+class _LibraryChange_Choose_Value_Optional(t.TypedDict, total=False):
+    path: t.Optional[str]
+
+
+class LibraryChange_Choose_Value(_LibraryChange_Choose_Value_Optional):
+    pass
+
+
+class LibraryChange_Choose(t.TypedDict):
+    type: t.Literal["Choose"]
+    value: "LibraryChange_Choose_Value"
+
+
 LibraryChange_RenameKeyword_Value = t.TypedDict("LibraryChange_RenameKeyword_Value", {"from": str, "to": str})
 
 
@@ -2120,22 +2199,11 @@ class LibraryChange_Send(t.TypedDict):
     value: "LibraryChange_Send_Value"
 
 
-LibraryChange = t.Union["LibraryChange_RenameKeyword", "LibraryChange_DeleteKeyword", "LibraryChange_SetKeywords", "LibraryChange_Send"]
+LibraryChange = t.Union["LibraryChange_Choose", "LibraryChange_RenameKeyword", "LibraryChange_DeleteKeyword", "LibraryChange_SetKeywords", "LibraryChange_Send"]
 
 
 class LibraryChanged(t.TypedDict):
     count: int
-
-
-class LibraryNotation(t.TypedDict):
-    description: str
-    differs: bool
-    group: str
-    in_document: bool
-    kind: "EntryKind"
-    name: str
-    summary: str
-    tags: t.List[str]
 
 
 class _LibraryView_Optional(t.TypedDict, total=False):
@@ -2181,6 +2249,80 @@ class Lists(_Lists_Optional):
     pass
 
 
+class MacroConsent(t.TypedDict):
+    folder: str
+    name: str
+    path: str
+    text: str
+
+
+class _MacroEnd_Optional(t.TypedDict, total=False):
+    line: t.Optional[int]
+
+
+class MacroEnd(_MacroEnd_Optional):
+    message: str
+    outcome: "MacroOutcome"
+    restored: bool
+
+
+class MacroEntry(t.TypedDict):
+    description: str
+    file: str
+    name: str
+    path: str
+    scope: "MacroScope"
+    trusted: bool
+
+
+class MacroEvent_Started_Value(t.TypedDict):
+    name: str
+
+
+class MacroEvent_Started(t.TypedDict):
+    type: t.Literal["Started"]
+    value: "MacroEvent_Started_Value"
+
+
+class MacroEvent_Output_Value(t.TypedDict):
+    error: bool
+    text: str
+
+
+class MacroEvent_Output(t.TypedDict):
+    type: t.Literal["Output"]
+    value: "MacroEvent_Output_Value"
+
+
+class MacroEvent_Finished(t.TypedDict):
+    type: t.Literal["Finished"]
+    value: "MacroEnd"
+
+
+MacroEvent = t.Union["MacroEvent_Started", "MacroEvent_Output", "MacroEvent_Finished"]
+
+
+class MacroExample(t.TypedDict):
+    description: str
+    id: str
+    name: str
+
+
+class _MacroList_Optional(t.TypedDict, total=False):
+    person_folder: t.Optional[str]
+    python: t.Optional[str]
+    running: t.Optional[str]
+
+
+class MacroList(_MacroList_Optional):
+    document_folder: str
+    examples: t.List["MacroExample"]
+    macros: t.List["MacroEntry"]
+
+
+MacroOutcome = t.Literal["Done", "Failed", "Aborted", "Stopped"]
+
+
 class _MacroReview_Optional(t.TypedDict, total=False):
     entry: t.Optional["EntryEdit"]
 
@@ -2192,6 +2334,9 @@ class MacroReview(_MacroReview_Optional):
     reason: str
     status: "ReviewStatus"
     typst: str
+
+
+MacroScope = t.Literal["Person", "Document"]
 
 
 class _Margins_Optional(t.TypedDict, total=False):
@@ -2219,9 +2364,6 @@ class Mask_Rounded(t.TypedDict):
 
 
 Mask = t.Union["Mask_Rectangle", "Mask_Ellipse", "Mask_Rounded"]
-
-
-MasterKind = t.Literal["Bibliography", "Notations"]
 
 
 class Math(t.TypedDict):
@@ -2407,21 +2549,12 @@ class _NotationChange_PutGroup_Value_Optional(t.TypedDict, total=False):
 
 class NotationChange_PutGroup_Value(_NotationChange_PutGroup_Value_Optional):
     key: str
-    title: t.List["Words"]
+    title: str
 
 
 class NotationChange_PutGroup(t.TypedDict):
     type: t.Literal["PutGroup"]
     value: "NotationChange_PutGroup_Value"
-
-
-class NotationChange_SetLanguages_Value(t.TypedDict):
-    languages: t.List[str]
-
-
-class NotationChange_SetLanguages(t.TypedDict):
-    type: t.Literal["SetLanguages"]
-    value: "NotationChange_SetLanguages_Value"
 
 
 class NotationChange_RemoveGroup_Value(t.TypedDict):
@@ -2433,34 +2566,6 @@ class NotationChange_RemoveGroup(t.TypedDict):
     value: "NotationChange_RemoveGroup_Value"
 
 
-class NotationChange_FromLibrary_Value(t.TypedDict):
-    insert: bool
-    names: t.List[str]
-    replace: bool
-
-
-class NotationChange_FromLibrary(t.TypedDict):
-    type: t.Literal["FromLibrary"]
-    value: "NotationChange_FromLibrary_Value"
-
-
-class NotationChange_UpdateFromLibrary_Value(t.TypedDict):
-    names: t.List[str]
-
-
-class NotationChange_UpdateFromLibrary(t.TypedDict):
-    type: t.Literal["UpdateFromLibrary"]
-    value: "NotationChange_UpdateFromLibrary_Value"
-
-
-class NotationChange_AddMissing(t.TypedDict):
-    type: t.Literal["AddMissing"]
-
-
-class NotationChange_KeepUsed(t.TypedDict):
-    type: t.Literal["KeepUsed"]
-
-
 class NotationChange_Import_Value(t.TypedDict):
     items: t.List["ImportItem"]
 
@@ -2470,38 +2575,10 @@ class NotationChange_Import(t.TypedDict):
     value: "NotationChange_Import_Value"
 
 
-NotationChange = t.Union["NotationChange_Put", "NotationChange_Remove", "NotationChange_Duplicate", "NotationChange_Move", "NotationChange_SetGroup", "NotationChange_PutGroup", "NotationChange_SetLanguages", "NotationChange_RemoveGroup", "NotationChange_FromLibrary", "NotationChange_UpdateFromLibrary", "NotationChange_AddMissing", "NotationChange_KeepUsed", "NotationChange_Import"]
+NotationChange = t.Union["NotationChange_Put", "NotationChange_Remove", "NotationChange_Duplicate", "NotationChange_Move", "NotationChange_SetGroup", "NotationChange_PutGroup", "NotationChange_RemoveGroup", "NotationChange_Import"]
 
 
-class NotationLibraryChange_Send_Value(t.TypedDict):
-    names: t.List[str]
-
-
-class NotationLibraryChange_Send(t.TypedDict):
-    type: t.Literal["Send"]
-    value: "NotationLibraryChange_Send_Value"
-
-
-NotationLibraryChange = "NotationLibraryChange_Send"
-
-
-class _NotationLibraryView_Optional(t.TypedDict, total=False):
-    error: t.Optional[str]
-    path: t.Optional[str]
-
-
-class NotationLibraryView(_NotationLibraryView_Optional):
-    entries: t.List["LibraryNotation"]
-    groups: t.List["GroupRow"]
-    tags: t.List[str]
-
-
-class _NotationRow_Optional(t.TypedDict, total=False):
-    in_library: t.Optional[bool]
-
-
-class NotationRow(_NotationRow_Optional):
-    differs: bool
+class NotationRow(t.TypedDict):
     entry: "EntryEdit"
     uses: t.List["NotationUse"]
 
@@ -2516,9 +2593,6 @@ class NotationUse(t.TypedDict):
 class Notations(t.TypedDict):
     groups: t.List["GroupRow"]
     languages: t.List[str]
-    library_groups: t.List["GroupRow"]
-    library_tags: t.List[str]
-    missing: t.List[str]
     readable: bool
     rows: t.List["NotationRow"]
     styles: t.List[str]
@@ -2531,9 +2605,6 @@ class _NotationsChanged_Optional(t.TypedDict, total=False):
 
 
 class NotationsChanged(_NotationsChanged_Optional):
-    clashes: t.List[str]
-    copied: t.List[str]
-    count: int
     done: "Done"
     imported: t.List[str]
 
@@ -3047,11 +3118,6 @@ class Reply_LibraryChanged(t.TypedDict):
     value: "LibraryChanged"
 
 
-class Reply_NotationLibrary(t.TypedDict):
-    type: t.Literal["NotationLibrary"]
-    value: "NotationLibraryView"
-
-
 class Reply_Notations(t.TypedDict):
     type: t.Literal["Notations"]
     value: "Notations"
@@ -3134,7 +3200,27 @@ class Reply_Measures(t.TypedDict):
     value: "Measures"
 
 
-Reply = t.Union["Reply_Done", "Reply_Failed", "Reply_Opened", "Reply_Outline", "Reply_Block", "Reply_Whole", "Reply_Offers", "Reply_Source", "Reply_Found", "Reply_Copied", "Reply_CopiedRich", "Reply_Review", "Reply_Bases", "Reply_Path", "Reply_Versions", "Reply_NeedsKey", "Reply_Received", "Reply_Exported", "Reply_Imported", "Reply_Merged", "Reply_SlidesModel", "Reply_SlidesCopied", "Reply_SlidesPage", "Reply_Presenting", "Reply_Works", "Reply_WorksChanged", "Reply_Library", "Reply_LibraryChanged", "Reply_NotationLibrary", "Reply_Notations", "Reply_NotationsChanged", "Reply_PreambleRead", "Reply_Suggestions", "Reply_Languages", "Reply_Squiggles", "Reply_Hello", "Reply_Batch", "Reply_Blocks", "Reply_Selection", "Reply_Settled", "Reply_Inserted", "Reply_Png", "Reply_Measures"]
+class Reply_SlidesSelection(t.TypedDict):
+    type: t.Literal["SlidesSelection"]
+    value: "SlideSelection"
+
+
+class Reply_MacroList(t.TypedDict):
+    type: t.Literal["MacroList"]
+    value: "MacroList"
+
+
+class Reply_MacroInterpreter(t.TypedDict):
+    type: t.Literal["MacroInterpreter"]
+    value: "Interpreter"
+
+
+class Reply_MacroNeedsConsent(t.TypedDict):
+    type: t.Literal["MacroNeedsConsent"]
+    value: "MacroConsent"
+
+
+Reply = t.Union["Reply_Done", "Reply_Failed", "Reply_Opened", "Reply_Outline", "Reply_Block", "Reply_Whole", "Reply_Offers", "Reply_Source", "Reply_Found", "Reply_Copied", "Reply_CopiedRich", "Reply_Review", "Reply_Bases", "Reply_Path", "Reply_Versions", "Reply_NeedsKey", "Reply_Received", "Reply_Exported", "Reply_Imported", "Reply_Merged", "Reply_SlidesModel", "Reply_SlidesCopied", "Reply_SlidesPage", "Reply_Presenting", "Reply_Works", "Reply_WorksChanged", "Reply_Library", "Reply_LibraryChanged", "Reply_Notations", "Reply_NotationsChanged", "Reply_PreambleRead", "Reply_Suggestions", "Reply_Languages", "Reply_Squiggles", "Reply_Hello", "Reply_Batch", "Reply_Blocks", "Reply_Selection", "Reply_Settled", "Reply_Inserted", "Reply_Png", "Reply_Measures", "Reply_SlidesSelection", "Reply_MacroList", "Reply_MacroInterpreter", "Reply_MacroNeedsConsent"]
 
 
 class Review(t.TypedDict):
@@ -3878,12 +3964,6 @@ class Span(t.TypedDict):
     start: int
 
 
-class Spelled(t.TypedDict):
-    language: str
-    latex: str
-    typst: str
-
-
 class Spot(t.TypedDict):
     bottom: float
     left: float
@@ -4153,11 +4233,6 @@ class Video(_Video_Optional):
 
 
 Visibility = t.Literal["Everywhere", "TalkOnly", "HandoutOnly", "Draft"]
-
-
-class Words(t.TypedDict):
-    language: str
-    text: str
 
 
 class _Work_Optional(t.TypedDict, total=False):
