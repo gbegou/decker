@@ -274,3 +274,40 @@ fn a_slide_comes_as_a_png_and_a_presentation_settles() {
         .as_str()
         .is_some_and(|why| why.contains("presentation")));
 }
+
+#[test]
+fn a_picture_is_put_under_its_name_and_a_second_one_replaces_it() {
+    use base64::Engine as _;
+    let (host, _received, place) = opened("Words.\n");
+    let svg = |color: &str| {
+        let drawing = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="{color}"/></svg>"#
+        );
+        base64::engine::general_purpose::STANDARD.encode(drawing)
+    };
+    let first = on(&host, "PutPicture", json!({"name": "decay.svg", "data": svg("red")}));
+    assert_eq!(first, json!({"type": "Path", "value": "figures/decay.svg"}));
+    let second = on(&host, "PutPicture", json!({"name": "decay.svg", "data": svg("blue")}));
+    assert_eq!(second, json!({"type": "Path", "value": "figures/decay.svg"}));
+    // One file, with the second drawing in it.
+    let files: Vec<_> = std::fs::read_dir(place.path().join("figures")).expect("a folder").flatten().collect();
+    assert_eq!(files.len(), 1);
+    assert!(std::fs::read_to_string(files[0].path()).expect("a file").contains("blue"));
+    // Not a picture: refused, and nothing written.
+    assert_eq!(on(&host, "PutPicture", json!({"name": "notes.txt", "data": svg("red")}))["type"], "Failed");
+}
+
+#[test]
+fn blocks_given_whole_are_inserted_with_their_labels_in_one_undo() {
+    let (host, _received, _place) = opened("First.\n");
+    let first = on(&host, "Blocks", json!({}))["value"]["blocks"][0].clone();
+    let mut equation = first.clone();
+    equation["kind"] = json!({"type": "Equation", "value": {"source": "a^2 + b^2", "numbered": true}});
+    equation["attrs"]["label"] = json!("eq:pythagoras");
+    let reply = on(&host, "InsertBlocks", json!({"after": 1, "blocks": [equation]}));
+    assert_eq!(reply["type"], "Inserted", "{reply}");
+    let text = source(&host);
+    assert!(text.contains("a^2 + b^2") && text.contains("{#eq:pythagoras}"), "{text}");
+    call(&host, json!({"type": "Input", "value": {"session": 1, "input": {"type": "Undo"}}}));
+    assert_eq!(source(&host), "First.\n");
+}

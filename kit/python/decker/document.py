@@ -1,0 +1,719 @@
+"""A document opened through the program: read it, change it, typeset it, save it.
+
+Everything here is a client of the same messages the windows use. A change a script makes
+is a command like a person's: it is checked, it can be undone, it is tracked when tracking
+is on. Reading gives what the program says the document is *now*.
+
+Changes are **queued** and sent together, in one round trip, before the next thing that
+reads, saves or exports, or at the end of a ``with doc.step(...)`` block. If the program
+refuses one, :class:`~decker.errors.Refused` is raised there, with its sentence.
+"""
+
+from __future__ import annotations
+
+import base64
+import contextlib
+import copy
+import getpass
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from types import TracebackType
+from typing import Any, Sequence
+
+from ._text import places, plain, runs
+from ._transport import Host, shared
+from .blocks import Block, Figure, Table, make_block, mentions, new_picture, table_kind
+from .errors import BlockGone, DeckerError, Refused, StaleMatch
+
+#: The formats a document can be written in besides PDF, as the program names them.
+_FORMATS = {"typst": "TypstProject", "latex": "Latex", "word": "Word", "pandoc": "Pandoc"}
+
+#: What the program calls each style switch of ``Block.style`` and ``Match.style``.
+_SWITCHES = {
+    "bold": "Bold",
+    "italic": "Italic",
+    "underline": "Underline",
+    "strike": "Strike",
+    "small_caps": "SmallCaps",
+    "code": "Code",
+    "link": "Link",
+}
+
+
+@dataclass(frozen=True)
+class Diagnostic:
+    """One thing the program has to say about the document: a missing picture, a label
+    nothing refers to, a block Typst refused."""
+
+    severity: str
+    """``"error"``, ``"warning"`` or ``"note"``."""
+    code: str
+    """A short name for the kind of problem, such as ``"label.unused"``."""
+    message: str
+    """A sentence for a person."""
+    hint: str | None
+    """What to do about it, when the program knows."""
+    block: int | None
+    """The identity of the block it is about, when it is about one."""
+
+    def __str__(self) -> str:
+        return f"{self.severity}: {self.message}"
+
+    @staticmethod
+    def of(wire: dict[str, Any]) -> Diagnostic:
+        """The diagnostic of the wire's record."""
+        place = wire["place"]
+        block = place.get("value") if place["type"] == "Block" else None
+        if place["type"] == "Text":
+            block = place["value"]["block"]
+        return Diagnostic(wire["severity"].lower(), wire["code"], wire["message"], wire.get("hint"), block)
+
+
+@dataclass(frozen=True)
+class Measures:
+    """The sizes of the page and the text, in points (72 to the inch): what a figure has
+    to fit in. See :func:`decker.plot.figure`."""
+
+    page_width: float
+    page_height: float
+    text_width: float
+    """The width of the block of text, all columns together."""
+    column_width: float
+    columns: int
+    fonts: list[str]
+    """The fonts of the running text, in the order they are tried; empty for decker's own."""
+    size: float
+    """The size of the running text."""
+
+
+@dataclass(frozen=True)
+class Reference:
+    """A cross-reference in the text: ``@fig:tank``."""
+
+    label: str
+    block: Block
+    """The block the reference is written in."""
+
+
+@dataclass(frozen=True)
+class Citation:
+    """A citation in the text: ``[@smith2020; @lee2021]``."""
+
+    keys: list[str]
+    block: Block
+    """The block the citation is written in."""
+
+
+@dataclass(frozen=True)
+class Selection:
+    """What is selected in the document (in a macro, what the person selected)."""
+
+    kind: str
+    """``"nothing"``, ``"text"`` (a caret or some words) or ``"block"``."""
+    block: Block | None
+    """The block the selection is in, or all of."""
+    start: int | None
+    """For text: where it starts, as a count of places from the start of the block's text."""
+    end: int | None
+    """For text: where it ends; the same as ``start`` for a caret."""
+
+
+class Match:
+    """Some words found by :meth:`Document.find`.
+
+    A match is for immediate use: any change to the document makes it stale, and using it
+    then raises :class:`~decker.errors.StaleMatch`. To replace every occurrence use
+    :meth:`Document.replace_all`.
+    """
+
+    def __init__(self, document: Document, span: dict[str, Any], text: str) -> None:
+        self._document = document
+        self._span = span
+        self._edits = document._edits
+        self.text = text
+        """The words found, as the document has them."""
+        self.block = document._handle(span["block"])
+        """The block they are in."""
+
+    def replace(self, words: str) -> None:
+        """Puts other words in their place."""
+        self._check()
+        self._document._run({"type": "ReplaceFound", "value": {"span": self._span, "with": words}})
+
+    def style(self, **switches: Any) -> None:
+        """Changes the look of the words: ``bold=True``, ``italic=True``… (see
+        :meth:`decker.blocks.Block.style`)."""
+        self._check()
+        self._document._restyle(self._span["block"], self._span["start"], self._span["end"], switches, self._span["part"])
+
+    def comment(self, words: str) -> None:
+        """Adds a comment on the words."""
+        self._check()
+        self._document._run({"type": "AddComment", "value": {"span": self._span, "words": words}})
+
+    def _check(self) -> None:
+        if self._edits != self._document._edits:
+            raise StaleMatch("The document changed since these words were found: find them again.")
+
+    def __repr__(self) -> str:
+        return f"<Match {self.text!r} in block #{self.block.id}>"
+
+
+class _Step:
+    """The context manager of :meth:`Document.step`."""
+
+    def __init__(self, document: Document, name: str) -> None:
+        self._document = document
+        self._name = name
+
+    def __enter__(self) -> Document:
+        document = self._document
+        document._flush()
+        if document._step_depth == 0:
+            document._call("BeginStep", name=self._name)
+        document._step_depth += 1
+        return document
+
+    def __exit__(self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None) -> bool:
+        document = self._document
+        keep = kind is None
+        refused: DeckerError | None = None
+        if keep:
+            try:
+                document._flush()
+            except DeckerError as failure:
+                keep, refused = False, failure
+        else:
+            # What was queued and never sent is dropped with the step.
+            document._pending.clear()
+        document._step_depth -= 1
+        if document._step_depth == 0:
+            document._call("EndStep", keep=keep)
+            document._invalidate()
+        if refused is not None:
+            raise refused
+        return False
+
+
+class Document:
+    """An open document.
+
+    Make one with :func:`decker.open` or :func:`decker.create`; use it in a ``with`` block,
+    which closes it at the end (without saving: call :meth:`save`).
+    """
+
+    def __init__(self, host: Host, session: int, path: Path) -> None:
+        self._host = host
+        self._session = session
+        self.path = path
+        """The folder of the document."""
+        self._pending: list[dict[str, Any]] = []
+        self._step_depth = 0
+        self._edits = 0
+        self._cache: tuple[list[int], dict[int, dict[str, Any]]] | None = None
+        self._refused: list[str] = []
+        self._closed = False
+        shared.listen(session, self._heard)
+
+    # --- life ---------------------------------------------------------------------
+
+    def close(self) -> None:
+        """Closes the document. Changes that were not saved stay as a recovery copy beside
+        the document, which the next opening offers (and :func:`decker.open` drops, unless
+        asked to ``recover``)."""
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            self._flush()
+        finally:
+            shared.forget(self._session)
+            try:
+                self._host.call({"type": "Close", "value": {"session": self._session}})
+            finally:
+                shared.release()
+
+    def __enter__(self) -> Document:
+        return self
+
+    def __exit__(self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None) -> None:
+        if kind is None:
+            self.close()
+        else:
+            # Something went wrong: queued changes are not sent on the way out.
+            self._pending.clear()
+            self.close()
+
+    def save(self) -> None:
+        """Saves the document: ``document.md`` and the files beside it are written."""
+        self._flush()
+        self._call("Save")
+        self._settle_checked()
+
+    def reload(self) -> None:
+        """Reads the document again from its files, dropping what was not saved."""
+        self._flush()
+        self._call("Reload")
+        self._invalidate()
+        self._settle_checked()
+
+    # --- reading --------------------------------------------------------------------
+
+    @property
+    def blocks(self) -> list[Block]:
+        """All the blocks, in order."""
+        order, _ = self._model()
+        return [self._handle(block_id) for block_id in order]
+
+    def headings(self, level: int | None = None) -> list[Block]:
+        """The headings, in order; only those of a ``level`` if one is given."""
+        found = [block for block in self.blocks if block.kind == "Heading"]
+        return [block for block in found if level is None or block.data["level"] == level]  # type: ignore[attr-defined]
+
+    def figures(self) -> list[Figure]:
+        """The figures."""
+        return [block for block in self.blocks if isinstance(block, Figure)]
+
+    def tables(self) -> list[Table]:
+        """The tables."""
+        return [block for block in self.blocks if isinstance(block, Table)]
+
+    def paragraphs(self) -> list[Block]:
+        """The paragraphs of running text."""
+        return [block for block in self.blocks if block.kind == "Paragraph"]
+
+    def block(self, key: int | str) -> Block:
+        """A block by its identity (a number) or its label (``"fig:tank"``).
+
+        Raises ``KeyError`` when there is none.
+        """
+        order, model = self._model()
+        if isinstance(key, int):
+            if key not in model:
+                raise KeyError(key)
+            return self._handle(key)
+        for block_id in order:
+            if model[block_id]["attrs"]["label"] == key:
+                return self._handle(block_id)
+        raise KeyError(key)
+
+    def figure(self, label: str) -> Figure:
+        """The figure with a label. Raises ``KeyError`` if no figure has it."""
+        found = self.block(label)
+        if not isinstance(found, Figure):
+            raise KeyError(label)
+        return found
+
+    def table(self, label: str) -> Table:
+        """The table with a label. Raises ``KeyError`` if no table has it."""
+        found = self.block(label)
+        if not isinstance(found, Table):
+            raise KeyError(label)
+        return found
+
+    def references(self) -> list[Reference]:
+        """The cross-references in the text, in order of appearance."""
+        found = []
+        for block in self.blocks:
+            for mention in mentions(block):
+                if mention["type"] == "Reference":
+                    found.append(Reference(mention["value"]["label"], block))
+        return found
+
+    def citations(self) -> list[Citation]:
+        """The citations in the text, in order of appearance."""
+        found = []
+        for block in self.blocks:
+            for mention in mentions(block):
+                if mention["type"] == "Citation":
+                    found.append(Citation([item["key"] for item in mention["value"]["items"]], block))
+        return found
+
+    @property
+    def text(self) -> str:
+        """The words of the whole document, block by block, a blank line between."""
+        return "\n\n".join(block.text for block in self.blocks if block.text)
+
+    @property
+    def source(self) -> str:
+        """The document as the program writes it in ``document.md``."""
+        self._flush()
+        return str(self._call("Source")["value"])
+
+    @property
+    def metadata(self) -> dict[str, Any]:
+        """The title block as the program has it (a copy): ``title``, ``authors``, ``date``,
+        ``keywords``… the title and the summary are rich texts; see :attr:`title`."""
+        self._flush()
+        return copy.deepcopy(self._call("Whole")["value"]["meta"])
+
+    @property
+    def title(self) -> str:
+        """The title, as plain words. Settable."""
+        return plain(self.metadata["title"])
+
+    @title.setter
+    def title(self, words: str) -> None:
+        self.set_metadata(title=words)
+
+    def set_metadata(self, **fields: Any) -> None:
+        """Changes fields of the title block: ``title`` and ``summary`` are given as plain
+        words; ``date``, ``language``, ``keywords`` (a list of words) as they are."""
+        meta = self.metadata
+        for name, value in fields.items():
+            if name not in meta:
+                raise TypeError(f"The title block has no field {name!r}.")
+            meta[name] = runs(value) if name in ("title", "summary") else value
+        self._run({"type": "SetMetadata", "value": meta})
+
+    def measures(self) -> Measures:
+        """The sizes of the page and the text, in points."""
+        self._flush()
+        found = self._call("Measures")["value"]
+        return Measures(**found)
+
+    @property
+    def selection(self) -> Selection:
+        """What is selected. A document opened by a script has nothing selected."""
+        self._flush()
+        value = self._call("Selection")["value"]
+        if value["type"] == "Nothing":
+            return Selection("nothing", None, None, None)
+        if value["type"] == "Block":
+            return Selection("block", self._handle(value["value"]), None, None)
+        focus, anchor = value["value"]["focus"], value["value"]["anchor"]
+        ends = sorted((anchor["offset"], focus["offset"]))
+        return Selection("text", self._handle(focus["block"]), ends[0], ends[1])
+
+    def find(self, words: str, case: bool = False, whole_words: bool = False) -> list[Match]:
+        """Every place where some words are, in the order of the document.
+
+        ``case=True`` makes capitals count; ``whole_words=True`` leaves out places inside
+        longer words.
+        """
+        self._flush()
+        query = {"words": words, "match_case": case, "whole_words": whole_words}
+        found = self._call("Find", query=query)["value"]
+        matches = []
+        for span in found:
+            matches.append(Match(self, span, self._words_at(span) or words))
+        return matches
+
+    def diagnostics(self) -> list[Diagnostic]:
+        """What the program has to say about the document, the most serious first. Waits
+        for the pages to be typeset."""
+        return [Diagnostic.of(one) for one in self.settle()["diagnostics"]]
+
+    @property
+    def page_count(self) -> int:
+        """How many pages the document has. Waits for the pages to be typeset."""
+        return int(self.settle()["page_count"])
+
+    def settle(self) -> dict[str, Any]:
+        """Waits until the pages are typeset as the document is now, and says how it
+        came out: ``revision``, ``page_count`` and ``diagnostics`` (the wire's records;
+        :meth:`diagnostics` gives them as objects)."""
+        self._flush()
+        return dict(self._call("Settle")["value"])
+
+    # --- editing ----------------------------------------------------------------------
+
+    def step(self, name: str = "Script") -> _Step:
+        """A block of changes that are one step of undo: ``with doc.step("Update"):``.
+
+        If the block raises, everything it did is undone and the exception goes on. Steps
+        may be nested; the outermost one counts.
+        """
+        return _Step(self, name)
+
+    def append_markdown(self, markdown: str) -> list[Block]:
+        """Reads Markdown as blocks, as ``document.md`` is read (headings, ``$formulas$``,
+        ``[@citations]``, ``@references``, tables), and puts them at the end. Gives the new
+        blocks."""
+        order, _ = self._model()
+        return self.insert_markdown(markdown, after=order[-1] if order else None)
+
+    def insert_markdown(self, markdown: str, after: Block | int | None = None) -> list[Block]:
+        """Like :meth:`append_markdown`, but after a block (or its identity); ``None``
+        puts them at the start. Gives the new blocks."""
+        self._flush()
+        reply = self._call("InsertMarkdown", after=_id_of(after), markdown=markdown)
+        self._invalidate()
+        return [self._handle(block_id) for block_id in reply["value"]]
+
+    def append_paragraph(self, words: str) -> Block:
+        """Puts a paragraph of plain words at the end (no Markdown is read: ``*`` stays
+        ``*``)."""
+        return self._append([_block("Paragraph", {"text": runs(words)})])[0]
+
+    def append_heading(self, words: str, level: int = 1, label: str | None = None) -> Block:
+        """Puts a heading at the end."""
+        value = {"level": level, "text": runs(words), "numbered": True, "appendix": False}
+        return self._append([_block("Heading", value, label)])[0]
+
+    def append_equation(self, source: str, label: str | None = None, numbered: bool = True) -> Block:
+        """Puts an equation on a line of its own at the end; ``source`` is Typst math:
+        ``"a^2 + b^2 = c^2"``."""
+        return self._append([_block("Equation", {"source": source, "numbered": numbered}, label)])[0]
+
+    def append_table(
+        self,
+        rows: Any,
+        header_rows: int = 0,
+        caption: str = "",
+        label: str | None = None,
+        align: Sequence[str] | None = None,
+    ) -> Table:
+        """Puts a table at the end.
+
+        ``rows`` is a list of rows of cells (anything that prints as words), or a pandas
+        ``DataFrame`` (its column names become the header row). ``align`` is a list of
+        ``"left"``, ``"center"`` or ``"right"``, one for each column.
+        """
+        grid = _grid(rows)
+        if _is_frame(rows) and header_rows == 0:
+            header_rows = 1
+        data = table_kind(grid, header_rows, caption, list(align) if align else None)
+        made = self._append([{"id": 0, "attrs": _attrs(label), "kind": data}])[0]
+        assert isinstance(made, Table)
+        return made
+
+    def append_figure(
+        self, picture: Any, caption: str = "", label: str | None = None, width: float | None = None, name: str | None = None
+    ) -> Figure:
+        """Puts a figure at the end. ``picture`` is as for :meth:`decker.blocks.Figure.set_picture`:
+        a path, bytes with a ``name``, or a matplotlib figure; ``width`` is a share of the
+        text width."""
+        source = self._put_picture(picture, name or (label or "figure").replace(":", "-"))
+        if width is None:
+            width = getattr(picture, "_decker_width", None)
+        value = {"pictures": [new_picture(source)], "caption": runs(caption), "width": width}
+        made = self._append([_block("Figure", value, label)])[0]
+        assert isinstance(made, Figure)
+        return made
+
+    def add_comment(self, target: Block | Match, words: str) -> None:
+        """Adds a comment on a block (its whole text) or on found words."""
+        if isinstance(target, Match):
+            target.comment(words)
+            return
+        span = target._comment_span()
+        self._run({"type": "AddComment", "value": {"span": span, "words": words}})
+
+    def replace_all(self, words: str, with_: str, case: bool = False, whole_words: bool = False) -> None:
+        """Replaces every occurrence of some words by others, in one step."""
+        query = {"words": words, "match_case": case, "whole_words": whole_words}
+        self._run({"type": "ReplaceAll", "value": {"query": query, "with": with_}})
+
+    def undo(self) -> None:
+        """Undoes the last step, as the person's Undo does."""
+        self._flush()
+        self._call("Input", input={"type": "Undo"})
+        self._invalidate()
+
+    def redo(self) -> None:
+        """Does again the step undone last."""
+        self._flush()
+        self._call("Input", input={"type": "Redo"})
+        self._invalidate()
+
+    # --- output -------------------------------------------------------------------------
+
+    def export_pdf(self, path: str | os.PathLike[str]) -> None:
+        """Writes the document as a PDF, typeset as it is now."""
+        self.settle()
+        self._call("ExportPdf", path=str(Path(path).resolve()))
+
+    def export(self, path: str | os.PathLike[str], format: str) -> list[Diagnostic]:
+        """Writes the document in another format: ``"latex"`` (a folder), ``"word"`` (a
+        file), ``"pandoc"`` (a folder) or ``"typst"`` (a folder). Gives what could not be
+        written as the document has it."""
+        if format not in _FORMATS:
+            raise ValueError(f"format is one of {', '.join(sorted(_FORMATS))}")
+        self._flush()
+        reply = self._call("Export", format=_FORMATS[format], path=str(Path(path).resolve()))
+        return [Diagnostic.of(one) for one in reply["value"]]
+
+    def page_png(self, page: int = 0, dpi: float = 144.0, path: str | os.PathLike[str] | None = None) -> bytes:
+        """A picture of a page (counting from 0), as PNG bytes; written to ``path`` too
+        when one is given. ``dpi`` is dots to the inch."""
+        self.settle()
+        reply = self._call("PagePng", page=page, pixels=dpi / 72.0)
+        data = base64.b64decode(reply["value"])
+        if path is not None:
+            Path(path).write_bytes(data)
+        return data
+
+    # --- inside ---------------------------------------------------------------------------
+
+    def _call(self, kind: str, **fields: Any) -> dict[str, Any]:
+        """Makes a call about this document and gives the reply."""
+        return self._host.call({"type": kind, "value": {"session": self._session, **fields}})
+
+    def _run(self, command: dict[str, Any]) -> None:
+        """Queues an editing command."""
+        self._pending.append({"type": "Run", "value": {"session": self._session, "command": command, "before": None}})
+        self._invalidate()
+
+    def _invalidate(self) -> None:
+        """Notes that the document changed: what was read is no longer good."""
+        self._cache = None
+        self._edits += 1
+
+    def _flush(self) -> None:
+        """Sends the queued commands as one batch. A command the program refuses raises
+        :class:`~decker.errors.Refused`; if the commands were not inside a step, those
+        before it are undone."""
+        if not self._pending:
+            return
+        calls, self._pending = self._pending, []
+        implicit = self._step_depth == 0 and len(calls) > 1
+        if implicit:
+            begin = {"type": "BeginStep", "value": {"session": self._session, "name": "Script"}}
+            end = {"type": "EndStep", "value": {"session": self._session, "keep": True}}
+            calls = [begin, *calls, end]
+        reply = self._host.call({"type": "Batch", "value": {"calls": calls}})
+        replies = reply["value"]
+        if replies and replies[-1]["type"] == "Failed":
+            if implicit:
+                with contextlib.suppress(DeckerError):
+                    self._call("EndStep", keep=False)
+            self._invalidate()
+            raise Refused(replies[-1]["value"])
+
+    def _model(self) -> tuple[list[int], dict[int, dict[str, Any]]]:
+        """The blocks as the program has them now: their order, and each by its identity."""
+        self._flush()
+        if self._cache is None:
+            blocks = self._call("Blocks")["value"]["blocks"]
+            self._cache = ([block["id"] for block in blocks], {block["id"]: block for block in blocks})
+        return self._cache
+
+    def _block_data(self, block_id: int) -> dict[str, Any]:
+        """The wire's record of a block; raises :class:`~decker.errors.BlockGone`."""
+        _, model = self._model()
+        if block_id not in model:
+            raise BlockGone(f"The block #{block_id} is not in the document any more.")
+        return model[block_id]
+
+    def _index_of(self, block_id: int) -> int:
+        order, _ = self._model()
+        if block_id not in order:
+            raise BlockGone(f"The block #{block_id} is not in the document any more.")
+        return order.index(block_id)
+
+    def _handle(self, block_id: int) -> Block:
+        """The object for a block, of the class of its kind."""
+        return make_block(self, block_id, self._block_data(block_id)["kind"]["type"])
+
+    def _append(self, blocks: list[dict[str, Any]]) -> list[Block]:
+        """Inserts blocks (as the wire has them) at the end; gives them."""
+        order, _ = self._model()
+        reply = self._call("InsertBlocks", after=order[-1] if order else None, blocks=blocks)
+        self._invalidate()
+        return [self._handle(block_id) for block_id in reply["value"]]
+
+    def _restyle(self, block_id: int, start: int, end: int, switches: dict[str, Any], part: dict[str, Any] | None = None) -> None:
+        """Queues the changes of look of a stretch of text."""
+        span = {"block": block_id, "part": part or {"type": "Body"}, "start": start, "end": end}
+        if end <= start:
+            return
+        for name, value in switches.items():
+            if name == "clear":
+                if value:
+                    self._run({"type": "Restyle", "value": {"span": span, "change": {"type": "Clear"}}})
+            elif name in _SWITCHES:
+                change = {"type": _SWITCHES[name], "value": value}
+                self._run({"type": "Restyle", "value": {"span": span, "change": change}})
+            else:
+                raise TypeError(f"Unknown style {name!r}: use {', '.join(sorted(_SWITCHES))} or clear.")
+
+    def _put_picture(self, picture: Any, name: str) -> str:
+        """Writes a picture into the document's ``figures/`` folder, replacing one of the
+        same name; gives the path the document names it by."""
+        if isinstance(picture, (str, os.PathLike)):
+            source = Path(picture)
+            data, name = source.read_bytes(), source.name
+        elif isinstance(picture, (bytes, bytearray)):
+            data = bytes(picture)
+            if "." not in name:
+                raise ValueError("Give the picture a name that ends as a picture does: 'decay.svg'.")
+        elif hasattr(picture, "savefig"):
+            from .plot import svg_of
+
+            data, name = svg_of(picture), (name if name.endswith(".svg") else name + ".svg")
+        else:
+            raise TypeError("A picture is a path, bytes with a name, or a matplotlib figure.")
+        encoded = base64.b64encode(data).decode("ascii")
+        self._flush()
+        return str(self._call("PutPicture", name=name, data=encoded)["value"])
+
+    def _words_at(self, span: dict[str, Any]) -> str:
+        """The words a span covers, when its text is the body of a block."""
+        if span["part"].get("type") != "Body":
+            return ""
+        value = self._block_data(span["block"])["kind"].get("value") or {}
+        text = value.get("text")
+        return places(text)[span["start"] : span["end"]] if isinstance(text, list) else ""
+
+    def _heard(self, event: dict[str, Any]) -> None:
+        """Takes note of what the session says on its own."""
+        if event["type"] == "Refused":
+            self._refused.append(str(event["value"]))
+        elif event["type"] == "Outside":
+            self._invalidate()
+
+    def _settle_checked(self) -> None:
+        """Waits for the program to be done with what was sent before, and raises what it
+        refused meanwhile (a file that could not be written)."""
+        self._call("Settle")
+        if self._refused:
+            why, self._refused = self._refused[0], []
+            raise Refused(why)
+
+    def __repr__(self) -> str:
+        return f"<Document {self.path} session {self._session}>"
+
+
+def default_author() -> str:
+    """The name that signs tracked changes and comments made by a script: the
+    ``DECKER_AUTHOR`` environment variable, or the name of the person logged in."""
+    named = os.environ.get("DECKER_AUTHOR")
+    if named:
+        return named
+    try:
+        return getpass.getuser()
+    except Exception:  # no user name to be had (a minimal container)
+        return "Script"
+
+
+def _id_of(block: Block | int | None) -> int | None:
+    """The identity of a block given as an object, a number or nothing."""
+    return block.id if isinstance(block, Block) else block
+
+
+def _attrs(label: str | None) -> dict[str, Any]:
+    """The attributes of a new block."""
+    return {"label": label, "continues": False, "landscape": False, "wide": False, "revision": None, "language": None}
+
+
+def _block(kind: str, value: dict[str, Any], label: str | None = None) -> dict[str, Any]:
+    """A block as the wire has it, for inserting (its identity is not used)."""
+    return {"id": 0, "attrs": _attrs(label), "kind": {"type": kind, "value": value}}
+
+
+def _is_frame(rows: Any) -> bool:
+    """Whether ``rows`` is a pandas DataFrame, without importing pandas."""
+    return any(f"{cls.__module__}.{cls.__name__}" == "pandas.core.frame.DataFrame" for cls in type(rows).__mro__)
+
+
+def _grid(rows: Any) -> list[list[str]]:
+    """The rows of a table as lists of words: from lists, or from a DataFrame."""
+    if _is_frame(rows):
+        header = [str(name) for name in rows.columns]
+        return [header] + [[str(cell) for cell in row] for row in rows.values.tolist()]
+    return [[str(cell) for cell in row] for row in rows]
+
+
+__all__ = ["Document", "Match", "Measures", "Diagnostic", "Reference", "Citation", "Selection", "default_author"]

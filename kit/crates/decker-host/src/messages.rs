@@ -644,6 +644,17 @@ pub enum Call {
         /// The Markdown.
         markdown: String,
     },
+    /// Put blocks after a block, or at the start, as one step of undo. The blocks are
+    /// given whole (what a [`Call::Blocks`] gives), but their `id` is not used: the
+    /// document gives new ones. Answered by [`Reply::Inserted`].
+    InsertBlocks {
+        /// The session of the document.
+        session: SessionId,
+        /// The block they go after; `None` for the start of the document.
+        after: Option<BlockId>,
+        /// The blocks.
+        blocks: Vec<Block>,
+    },
     /// A page of the document as a PNG picture, from the pages as last typeset (settle
     /// first). Answered by [`Reply::Png`].
     PagePng {
@@ -664,6 +675,18 @@ pub enum Call {
         click: u32,
         /// Pixels to the point: 1 is 72 to the inch.
         pixels: f32,
+    },
+    /// Write a picture into the document's `figures/` under exactly this name, replacing
+    /// the one of that name, and typeset again. Where [`Call::AddPictureData`] never
+    /// replaces a picture, this does: a script that draws a figure again each time it runs
+    /// keeps one file. Answered by [`Reply::Path`], the path to name in a figure.
+    PutPicture {
+        /// The session of the document.
+        session: SessionId,
+        /// The name of the picture, such as `decay.svg`: its ending says its kind.
+        name: String,
+        /// Its bytes, in base64 (JSON has no bytes).
+        data: String,
     },
     /// The sizes of the page and the text, for a figure that fits. Answered by
     /// [`Reply::Measures`].

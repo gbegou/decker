@@ -134,6 +134,21 @@ pub fn write(document: &Document) -> Result<String, FormatError> {
 /// # Ok::<(), decker_doc::format::FormatError>(())
 /// ```
 pub fn read(source: &str, acronyms: &BTreeSet<String>) -> Result<Document, FormatError> {
+    read_among(source, acronyms, &BTreeSet::new())
+}
+
+/// Reads text that is to be put into a document that already has blocks: like [`read`], but
+/// `@name` is a cross-reference also when `labels` (those of the document it goes into)
+/// has that name.
+///
+/// # Errors
+///
+/// As [`read`].
+pub fn read_among(
+    source: &str,
+    acronyms: &BTreeSet<String>,
+    labels_among: &BTreeSet<String>,
+) -> Result<Document, FormatError> {
     // Files from Windows end their lines with two characters.
     let source = source.replace("\r\n", "\n");
     let (header, body) = split_header(&source);
@@ -141,7 +156,8 @@ pub fn read(source: &str, acronyms: &BTreeSet<String>) -> Result<Document, Forma
     // `@name` is a cross-reference when a block has that label, so the labels must be
     // known before any text is read: the blocks are read once to find them, then again.
     let no_names = Names::default();
-    let labels = labels_of(&read_blocks(&Reader { names: &no_names }, &lines, false));
+    let mut labels = labels_of(&read_blocks(&Reader { names: &no_names }, &lines, false));
+    labels.extend(labels_among.iter().cloned());
     let names = Names { labels, acronyms: acronyms.clone() };
     let mut document = Document::new();
     for (attrs, kind) in read_blocks(&Reader { names: &names }, &lines, false) {

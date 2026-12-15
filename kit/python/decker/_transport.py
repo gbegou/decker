@@ -1,0 +1,241 @@
+"""The child process ``decker host`` and the lines that go to and from it.
+
+One JSON message to a line, as ``decker serve`` speaks to a browser: ``{"id", "call"}`` to
+the program, ``{"id", "reply"}`` and ``{"push"}`` back. A thread reads what the program
+writes; the script's own thread writes a call and waits for the answer with its number.
+Standard error of the program is the script's standard error, so its logs are seen.
+
+Nothing here knows what a document is.
+"""
+
+from __future__ import annotations
+
+import atexit
+import json
+import os
+import shutil
+import subprocess
+import threading
+from pathlib import Path
+from typing import Any, Callable
+
+from ._version import __version__
+from ._wire.types import SCHEMA_FINGERPRINT
+from .errors import ConnectionLost, ProgramNotFound, Refused, VersionMismatch
+
+#: The version of the protocol this package speaks (``PROTOCOL`` in ``decker-host``).
+PROTOCOL = 1
+
+#: What a push of a page looks like at the start of its line: the pages are large and a
+#: script does not read them, so such a line is not even parsed.
+_PAGES = '"event":{"type":"Delta"'
+
+
+def find_program() -> str:
+    """The path of the ``decker`` program.
+
+    In order: the ``DECKER_BIN`` environment variable; ``decker`` on ``PATH``; the program
+    built in a checkout of the repository (``kit/target/release`` or ``kit/target/debug``,
+    the newer of the two).
+    """
+    named = os.environ.get("DECKER_BIN")
+    if named:
+        if not Path(named).is_file():
+            raise ProgramNotFound(f"DECKER_BIN names {named}, which is not a file.")
+        return named
+    on_path = shutil.which("decker")
+    if on_path:
+        return on_path
+    kit = Path(__file__).resolve().parents[2]
+    built = [kit / "target" / kind / ("decker.exe" if os.name == "nt" else "decker") for kind in ("release", "debug")]
+    built = [path for path in built if path.is_file()]
+    if built:
+        return str(max(built, key=lambda path: path.stat().st_mtime))
+    raise ProgramNotFound(
+        "The decker program was not found. Put it on PATH, or set DECKER_BIN to its path "
+        "(in a checkout of the repository: `cargo build -p decker-cli` in kit/)."
+    )
+
+
+class Host:
+    """A running ``decker host``.
+
+    ``call`` sends one message and waits for its answer; ``on_push`` receives what the
+    program says on its own, on the reading thread.
+    """
+
+    def __init__(self, program: str | None = None, on_push: Callable[[dict[str, Any]], None] | None = None) -> None:
+        self.program = program or find_program()
+        self._on_push = on_push
+        try:
+            self._process = subprocess.Popen(
+                [self.program, "host"], stdin=subprocess.PIPE, stdout=subprocess.PIPE
+            )
+        except OSError as error:
+            raise ProgramNotFound(f"The decker program {self.program} cannot be started: {error}") from error
+        self._write_lock = threading.Lock()
+        self._waiting: dict[int, list[Any]] = {}
+        self._next = 1
+        self._lost = False
+        self._reader = threading.Thread(target=self._read, name="decker-host-reader", daemon=True)
+        self._reader.start()
+
+    def call(self, call: dict[str, Any]) -> dict[str, Any]:
+        """Sends a call and gives the reply, as the dict the program wrote.
+
+        Raises :class:`~decker.errors.Refused` when the reply is ``Failed``, with the
+        program's sentence, and :class:`~decker.errors.ConnectionLost` when the program
+        is gone.
+        """
+        reply = self.call_unchecked(call)
+        if reply["type"] == "Failed":
+            raise Refused(reply["value"])
+        return reply
+
+    def call_unchecked(self, call: dict[str, Any]) -> dict[str, Any]:
+        """Like :meth:`call`, but a ``Failed`` reply is given back as it is."""
+        slot: list[Any] = [threading.Event(), None]
+        with self._write_lock:
+            if self._lost:
+                raise ConnectionLost("The decker program has ended.")
+            number = self._next
+            self._next += 1
+            self._waiting[number] = slot
+            line = json.dumps({"id": number, "call": call}, separators=(",", ":")) + "\n"
+            try:
+                assert self._process.stdin is not None
+                self._process.stdin.write(line.encode("utf-8"))
+                self._process.stdin.flush()
+            except (OSError, ValueError) as error:
+                self._waiting.pop(number, None)
+                raise ConnectionLost("The decker program has ended.") from error
+        slot[0].wait()
+        if slot[1] is None:
+            raise ConnectionLost("The decker program ended before it answered.")
+        return slot[1]
+
+    def close(self) -> None:
+        """Ends the program: closing its input is how it is told that the script is done.
+        Sessions that were not closed keep their unsaved work as a recovery copy."""
+        stdin = self._process.stdin
+        if stdin is not None and not stdin.closed:
+            try:
+                stdin.close()
+            except OSError:
+                pass
+        try:
+            self._process.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            self._process.kill()
+            self._process.wait()
+        self._reader.join(timeout=5)
+
+    def _read(self) -> None:
+        """The reading thread: hands each answer to its waiting call, each push to
+        ``on_push``, until the program closes its output."""
+        stdout = self._process.stdout
+        assert stdout is not None
+        while True:
+            raw = stdout.readline()
+            if not raw:
+                break
+            text = raw.decode("utf-8", "replace")
+            if text.startswith('{"push"') and _PAGES in text[:90]:
+                continue
+            try:
+                frame = json.loads(text)
+            except ValueError:
+                continue
+            if "push" in frame:
+                if self._on_push is not None:
+                    self._on_push(frame["push"])
+                continue
+            slot = self._waiting.pop(frame.get("id", 0), None)
+            if slot is not None:
+                slot[1] = frame["reply"]
+                slot[0].set()
+        with self._write_lock:
+            self._lost = True
+            waiting, self._waiting = self._waiting, {}
+        for slot in waiting.values():
+            slot[0].set()
+
+
+def greet(host: Host) -> dict[str, Any]:
+    """Says hello to a program and checks that it speaks the same messages as the package.
+
+    Raises :class:`~decker.errors.VersionMismatch` when it does not.
+    """
+    mine = f"decker-kit {__version__}"
+    reply = host.call_unchecked({"type": "Hello", "value": {"protocol": PROTOCOL, "client": mine}})
+    if reply["type"] == "Failed":
+        raise VersionMismatch(reply["value"])
+    theirs = reply["value"]
+    if theirs["schema"] != SCHEMA_FINGERPRINT:
+        raise VersionMismatch(
+            f"This decker package ({__version__}) does not match the decker program ({theirs['decker']}): "
+            f"they were not built from the same messages. Install the same version of both "
+            f"(`pip install decker-kit=={theirs['decker']}`)."
+        )
+    return dict(theirs)
+
+
+class _Shared:
+    """The one host of this Python process, started with the first document and ended with
+    the last (or at exit), so that several documents share one program."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._host: Host | None = None
+        self._users = 0
+        self._listeners: dict[int, Callable[[dict[str, Any]], None]] = {}
+
+    def acquire(self) -> Host:
+        """The host, started if no document uses one yet."""
+        with self._lock:
+            if self._host is None:
+                host = Host(on_push=self._heard)
+                try:
+                    greet(host)
+                except Exception:
+                    host.close()
+                    raise
+                self._host = host
+                atexit.register(self._stop)
+            self._users += 1
+            return self._host
+
+    def release(self) -> None:
+        """A document is done with the host; the last one to be done ends it."""
+        with self._lock:
+            self._users -= 1
+            if self._users <= 0:
+                self._stop_locked()
+
+    def listen(self, session: int, listener: Callable[[dict[str, Any]], None]) -> None:
+        """Gives a document the events of its session that a script may care about: a
+        refusal of something sent without waiting, a change made outside decker."""
+        self._listeners[session] = listener
+
+    def forget(self, session: int) -> None:
+        """Stops giving a document the events of its session."""
+        self._listeners.pop(session, None)
+
+    def _heard(self, push: dict[str, Any]) -> None:
+        """Hands a push to the document it is for, if it is one of those that matter."""
+        event = push["event"]
+        listener = self._listeners.get(push["session"])
+        if listener is not None and event["type"] in ("Refused", "Outside"):
+            listener(event)
+
+    def _stop(self) -> None:
+        with self._lock:
+            self._stop_locked()
+
+    def _stop_locked(self) -> None:
+        host, self._host, self._users = self._host, None, 0
+        if host is not None:
+            host.close()
+
+
+shared = _Shared()

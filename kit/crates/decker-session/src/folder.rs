@@ -388,16 +388,28 @@ impl Folder {
     /// [`FolderError::NotPicture`] when the name does not end as a picture does;
     /// [`FolderError::Io`] when the copy cannot be written.
     pub fn take_in_bytes(&self, name: &str, bytes: &[u8]) -> Result<String, FolderError> {
-        // Only the last part of the name, whatever separator the system that sent it uses.
-        let last = name.rsplit(['/', '\\']).next().unwrap_or_default();
-        let (stem, extension) = last.rsplit_once('.').unwrap_or((last, ""));
-        let extension = extension.to_lowercase();
-        if !PICTURE_EXTENSIONS.contains(&extension.as_str()) {
-            return Err(FolderError::NotPicture(last.to_string()));
-        }
-        let stem = if stem.is_empty() || stem.starts_with('.') { "picture" } else { stem };
+        let (stem, extension) = picture_name(name)?;
         let folder = self.folder.canonicalize().map_err(|source| self.io(&self.folder, source))?;
-        self.store(&folder, stem, &format!(".{extension}"), bytes)
+        self.store(&folder, &stem, &extension, bytes)
+    }
+
+    /// Writes a picture into `figures/` under exactly this name, replacing the picture of
+    /// that name if there is one: a script that draws a figure again each time it runs
+    /// wants the same file, not a new one next to the old. Otherwise as
+    /// [`Folder::take_in_bytes`]; gives the path as the document writes it.
+    ///
+    /// # Errors
+    ///
+    /// [`FolderError::NotPicture`] when the name does not end as a picture does;
+    /// [`FolderError::Io`] when the file cannot be written.
+    pub fn put_in_bytes(&self, name: &str, bytes: &[u8]) -> Result<String, FolderError> {
+        let (stem, extension) = picture_name(name)?;
+        let folder = self.folder.canonicalize().map_err(|source| self.io(&self.folder, source))?;
+        let pictures = folder.join(PICTURES_FOLDER);
+        std::fs::create_dir_all(&pictures).map_err(|source| self.io(&pictures, source))?;
+        let target = pictures.join(format!("{stem}{extension}"));
+        std::fs::write(&target, bytes).map_err(|source| self.io(&target, source))?;
+        Ok(written(target.strip_prefix(&folder).unwrap_or(&target)))
     }
 
     /// Writes a picture into `figures/` under the first name that is free (`tank.png`,
@@ -431,6 +443,20 @@ impl Folder {
     fn io(&self, path: &Path, source: std::io::Error) -> FolderError {
         FolderError::Io { path: path.display().to_string(), source }
     }
+}
+
+/// The stem and the extension (with its dot) a picture sent as bytes is written under: only
+/// the last part of its name, whatever separator the system that sent it uses, and only
+/// the endings of pictures.
+fn picture_name(name: &str) -> Result<(String, String), FolderError> {
+    let last = name.rsplit(['/', '\\']).next().unwrap_or_default();
+    let (stem, extension) = last.rsplit_once('.').unwrap_or((last, ""));
+    let extension = extension.to_lowercase();
+    if !PICTURE_EXTENSIONS.contains(&extension.as_str()) {
+        return Err(FolderError::NotPicture(last.to_string()));
+    }
+    let stem = if stem.is_empty() || stem.starts_with('.') { "picture" } else { stem };
+    Ok((stem.to_string(), format!(".{extension}")))
 }
 
 /// A path inside the folder as a document writes it: with `/` on every system, so that

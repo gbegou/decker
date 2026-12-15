@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "decker-kit"
+version = "0.1.0"
+description = "Script decker documents and presentations from Python"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT OR Apache-2.0" }
+dependencies = []
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Typing :: Typed",
+]
+
+[project.optional-dependencies]
+# Figures from matplotlib (`decker.plot`).
+plot = ["matplotlib", "numpy"]
+test = ["pytest"]
+
+[tool.setuptools]
+packages = ["decker", "decker._wire"]
+
+[tool.setuptools.package-data]
+decker = ["py.typed"]
+"decker._wire" = ["schema.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["needs_program: runs the real decker program (skipped when it is not built)"]

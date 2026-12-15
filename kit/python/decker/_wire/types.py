@@ -1,0 +1,4091 @@
+"""The messages of the wire as Python types. Generated; do not edit.
+
+Written by ``python/tools/wire.py`` from ``schema.json``, which the Rust types of
+``decker-host`` write. Every record is a ``TypedDict``; an enumeration whose variants
+carry values is a ``Union`` of one ``TypedDict`` per variant (named ``Enum_Variant``),
+each with a ``type`` field and, when it carries something, a ``value`` field.
+"""
+
+from __future__ import annotations
+
+import typing as t
+
+SCHEMA_FINGERPRINT = "f5c5ca3ca9f7b8b1"
+"""Fingerprint of ``schema.json``.
+
+The program says its own in its answer to ``Hello``; if they differ, the package and the
+program were not built from the same messages.
+"""
+
+class Access(t.TypedDict):
+    name: str
+    secret: str
+
+
+class Acronym(t.TypedDict):
+    form: "AcronymForm"
+    key: str
+
+
+AcronymForm = t.Literal["Auto", "Short", "Long", "Plural"]
+
+
+Align = t.Literal["Left", "Center", "Right"]
+
+
+Alignment = t.Literal["Left", "Center", "Right", "Top", "Middle", "Bottom"]
+
+
+class Author(t.TypedDict):
+    affiliations: t.List[int]
+    corresponding: bool
+    email: str
+    name: str
+    orcid: str
+
+
+Axis = t.Literal["Horizontal", "Vertical"]
+
+
+class _BibChange_Put_Value_Optional(t.TypedDict, total=False):
+    old: t.Optional[str]
+
+
+class BibChange_Put_Value(_BibChange_Put_Value_Optional):
+    work: "WorkEdit"
+
+
+class BibChange_Put(t.TypedDict):
+    type: t.Literal["Put"]
+    value: "BibChange_Put_Value"
+
+
+class BibChange_Remove_Value(t.TypedDict):
+    key: str
+
+
+class BibChange_Remove(t.TypedDict):
+    type: t.Literal["Remove"]
+    value: "BibChange_Remove_Value"
+
+
+class BibChange_Duplicate_Value(t.TypedDict):
+    key: str
+
+
+class BibChange_Duplicate(t.TypedDict):
+    type: t.Literal["Duplicate"]
+    value: "BibChange_Duplicate_Value"
+
+
+class BibChange_Rename_Value(t.TypedDict):
+    key: str
+    new_key: str
+
+
+class BibChange_Rename(t.TypedDict):
+    type: t.Literal["Rename"]
+    value: "BibChange_Rename_Value"
+
+
+class BibChange_Import_Value(t.TypedDict):
+    text: str
+
+
+class BibChange_Import(t.TypedDict):
+    type: t.Literal["Import"]
+    value: "BibChange_Import_Value"
+
+
+BibChange_RenameKeyword_Value = t.TypedDict("BibChange_RenameKeyword_Value", {"from": str, "to": str})
+
+
+class BibChange_RenameKeyword(t.TypedDict):
+    type: t.Literal["RenameKeyword"]
+    value: "BibChange_RenameKeyword_Value"
+
+
+class BibChange_DeleteKeyword_Value(t.TypedDict):
+    keyword: str
+
+
+class BibChange_DeleteKeyword(t.TypedDict):
+    type: t.Literal["DeleteKeyword"]
+    value: "BibChange_DeleteKeyword_Value"
+
+
+class BibChange_FromLibrary_Value(t.TypedDict):
+    cite: bool
+    keys: t.List[str]
+    replace: bool
+
+
+class BibChange_FromLibrary(t.TypedDict):
+    type: t.Literal["FromLibrary"]
+    value: "BibChange_FromLibrary_Value"
+
+
+class BibChange_RemoveUncited(t.TypedDict):
+    type: t.Literal["RemoveUncited"]
+
+
+BibChange = t.Union["BibChange_Put", "BibChange_Remove", "BibChange_Duplicate", "BibChange_Rename", "BibChange_Import", "BibChange_RenameKeyword", "BibChange_DeleteKeyword", "BibChange_FromLibrary", "BibChange_RemoveUncited"]
+
+
+class Block(t.TypedDict):
+    attrs: "BlockAttrs"
+    id: "BlockId"
+    kind: "BlockKind"
+
+
+class _BlockAttrs_Optional(t.TypedDict, total=False):
+    label: t.Optional[str]
+    language: t.Optional[str]
+    revision: t.Optional["Revision"]
+
+
+class BlockAttrs(_BlockAttrs_Optional):
+    continues: bool
+    landscape: bool
+    wide: bool
+
+
+BlockId = int
+
+
+class BlockKind_Paragraph(t.TypedDict):
+    type: t.Literal["Paragraph"]
+    value: "Paragraph"
+
+
+class BlockKind_Heading(t.TypedDict):
+    type: t.Literal["Heading"]
+    value: "Heading"
+
+
+class BlockKind_ListItem(t.TypedDict):
+    type: t.Literal["ListItem"]
+    value: "ListItem"
+
+
+class BlockKind_Equation(t.TypedDict):
+    type: t.Literal["Equation"]
+    value: "Equation"
+
+
+class BlockKind_Figure(t.TypedDict):
+    type: t.Literal["Figure"]
+    value: "Figure"
+
+
+class BlockKind_Table(t.TypedDict):
+    type: t.Literal["Table"]
+    value: "Table"
+
+
+class BlockKind_Code(t.TypedDict):
+    type: t.Literal["Code"]
+    value: "Code"
+
+
+class BlockKind_Theorem(t.TypedDict):
+    type: t.Literal["Theorem"]
+    value: "Theorem"
+
+
+class BlockKind_Quote(t.TypedDict):
+    type: t.Literal["Quote"]
+    value: "Quote"
+
+
+class BlockKind_Styled(t.TypedDict):
+    type: t.Literal["Styled"]
+    value: "Styled"
+
+
+class BlockKind_PageBreak(t.TypedDict):
+    type: t.Literal["PageBreak"]
+
+
+class BlockKind_Listing(t.TypedDict):
+    type: t.Literal["Listing"]
+    value: "Listing"
+
+
+class BlockKind_Raw(t.TypedDict):
+    type: t.Literal["Raw"]
+    value: "Raw"
+
+
+BlockKind = t.Union["BlockKind_Paragraph", "BlockKind_Heading", "BlockKind_ListItem", "BlockKind_Equation", "BlockKind_Figure", "BlockKind_Table", "BlockKind_Code", "BlockKind_Theorem", "BlockKind_Quote", "BlockKind_Styled", "BlockKind_PageBreak", "BlockKind_Listing", "BlockKind_Raw"]
+
+
+class Call_Open_Value(t.TypedDict):
+    author: str
+    path: str
+
+
+class Call_Open(t.TypedDict):
+    type: t.Literal["Open"]
+    value: "Call_Open_Value"
+
+
+class Call_Create_Value(t.TypedDict):
+    path: str
+    title: str
+
+
+class Call_Create(t.TypedDict):
+    type: t.Literal["Create"]
+    value: "Call_Create_Value"
+
+
+class Call_Bases(t.TypedDict):
+    type: t.Literal["Bases"]
+
+
+class Call_SetAuthor_Value(t.TypedDict):
+    author: str
+    session: "SessionId"
+
+
+class Call_SetAuthor(t.TypedDict):
+    type: t.Literal["SetAuthor"]
+    value: "Call_SetAuthor_Value"
+
+
+class Call_Close_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_Close(t.TypedDict):
+    type: t.Literal["Close"]
+    value: "Call_Close_Value"
+
+
+class Call_Input_Value(t.TypedDict):
+    input: "Input"
+    session: "SessionId"
+
+
+class Call_Input(t.TypedDict):
+    type: t.Literal["Input"]
+    value: "Call_Input_Value"
+
+
+class _Call_Run_Value_Optional(t.TypedDict, total=False):
+    before: t.Optional["Position"]
+
+
+class Call_Run_Value(_Call_Run_Value_Optional):
+    command: "Command"
+    session: "SessionId"
+
+
+class Call_Run(t.TypedDict):
+    type: t.Literal["Run"]
+    value: "Call_Run_Value"
+
+
+class Call_Save_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_Save(t.TypedDict):
+    type: t.Literal["Save"]
+    value: "Call_Save_Value"
+
+
+class Call_Reload_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_Reload(t.TypedDict):
+    type: t.Literal["Reload"]
+    value: "Call_Reload_Value"
+
+
+class Call_Recover_Value(t.TypedDict):
+    session: "SessionId"
+    take: bool
+
+
+class Call_Recover(t.TypedDict):
+    type: t.Literal["Recover"]
+    value: "Call_Recover_Value"
+
+
+class Call_ShowAll_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_ShowAll(t.TypedDict):
+    type: t.Literal["ShowAll"]
+    value: "Call_ShowAll_Value"
+
+
+class Call_Outline_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_Outline(t.TypedDict):
+    type: t.Literal["Outline"]
+    value: "Call_Outline_Value"
+
+
+class Call_Block_Value(t.TypedDict):
+    block: "BlockId"
+    session: "SessionId"
+
+
+class Call_Block(t.TypedDict):
+    type: t.Literal["Block"]
+    value: "Call_Block_Value"
+
+
+class Call_Whole_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_Whole(t.TypedDict):
+    type: t.Literal["Whole"]
+    value: "Call_Whole_Value"
+
+
+class Call_Complete_Value(t.TypedDict):
+    formula: bool
+    session: "SessionId"
+    typed: str
+
+
+class Call_Complete(t.TypedDict):
+    type: t.Literal["Complete"]
+    value: "Call_Complete_Value"
+
+
+class Call_Source_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_Source(t.TypedDict):
+    type: t.Literal["Source"]
+    value: "Call_Source_Value"
+
+
+class Call_SetSource_Value(t.TypedDict):
+    session: "SessionId"
+    text: str
+
+
+class Call_SetSource(t.TypedDict):
+    type: t.Literal["SetSource"]
+    value: "Call_SetSource_Value"
+
+
+class Call_Find_Value(t.TypedDict):
+    query: "Query"
+    session: "SessionId"
+
+
+class Call_Find(t.TypedDict):
+    type: t.Literal["Find"]
+    value: "Call_Find_Value"
+
+
+class Call_Copy_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_Copy(t.TypedDict):
+    type: t.Literal["Copy"]
+    value: "Call_Copy_Value"
+
+
+class Call_CopyRich_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_CopyRich(t.TypedDict):
+    type: t.Literal["CopyRich"]
+    value: "Call_CopyRich_Value"
+
+
+class Call_PasteHtml_Value(t.TypedDict):
+    html: str
+    session: "SessionId"
+
+
+class Call_PasteHtml(t.TypedDict):
+    type: t.Literal["PasteHtml"]
+    value: "Call_PasteHtml_Value"
+
+
+class Call_Review_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_Review(t.TypedDict):
+    type: t.Literal["Review"]
+    value: "Call_Review_Value"
+
+
+class Call_AddPicture_Value(t.TypedDict):
+    path: str
+    session: "SessionId"
+
+
+class Call_AddPicture(t.TypedDict):
+    type: t.Literal["AddPicture"]
+    value: "Call_AddPicture_Value"
+
+
+class Call_AddDrawing_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_AddDrawing(t.TypedDict):
+    type: t.Literal["AddDrawing"]
+    value: "Call_AddDrawing_Value"
+
+
+class Call_OpenDrawing_Value(t.TypedDict):
+    author: str
+    session: "SessionId"
+    source: str
+
+
+class Call_OpenDrawing(t.TypedDict):
+    type: t.Literal["OpenDrawing"]
+    value: "Call_OpenDrawing_Value"
+
+
+class Call_Refresh_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_Refresh(t.TypedDict):
+    type: t.Literal["Refresh"]
+    value: "Call_Refresh_Value"
+
+
+class Call_AddPictureData_Value(t.TypedDict):
+    data: str
+    name: str
+    session: "SessionId"
+
+
+class Call_AddPictureData(t.TypedDict):
+    type: t.Literal["AddPictureData"]
+    value: "Call_AddPictureData_Value"
+
+
+class Call_Versions_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_Versions(t.TypedDict):
+    type: t.Literal["Versions"]
+    value: "Call_Versions_Value"
+
+
+class Call_SaveVersion_Value(t.TypedDict):
+    note: str
+    session: "SessionId"
+    signer: "Signer"
+
+
+class Call_SaveVersion(t.TypedDict):
+    type: t.Literal["SaveVersion"]
+    value: "Call_SaveVersion_Value"
+
+
+class Call_RestoreVersion_Value(t.TypedDict):
+    session: "SessionId"
+    signer: "Signer"
+    version: "VersionId"
+
+
+class Call_RestoreVersion(t.TypedDict):
+    type: t.Literal["RestoreVersion"]
+    value: "Call_RestoreVersion_Value"
+
+
+class Call_CompareVersion_Value(t.TypedDict):
+    session: "SessionId"
+    version: "VersionId"
+
+
+class Call_CompareVersion(t.TypedDict):
+    type: t.Literal["CompareVersion"]
+    value: "Call_CompareVersion_Value"
+
+
+class Call_ShareWith_Value(t.TypedDict):
+    place: str
+    session: "SessionId"
+
+
+class Call_ShareWith(t.TypedDict):
+    type: t.Literal["ShareWith"]
+    value: "Call_ShareWith_Value"
+
+
+class Call_Send_Value(t.TypedDict):
+    key: "Access"
+    session: "SessionId"
+    signer: "Signer"
+
+
+class Call_Send(t.TypedDict):
+    type: t.Literal["Send"]
+    value: "Call_Send_Value"
+
+
+class Call_Receive_Value(t.TypedDict):
+    key: "Access"
+    session: "SessionId"
+    signer: "Signer"
+
+
+class Call_Receive(t.TypedDict):
+    type: t.Literal["Receive"]
+    value: "Call_Receive_Value"
+
+
+class Call_Join_Value(t.TypedDict):
+    key: "Access"
+    path: str
+    place: str
+
+
+class Call_Join(t.TypedDict):
+    type: t.Literal["Join"]
+    value: "Call_Join_Value"
+
+
+class Call_Import_Value(t.TypedDict):
+    path: str
+    source: str
+
+
+class Call_Import(t.TypedDict):
+    type: t.Literal["Import"]
+    value: "Call_Import_Value"
+
+
+class Call_MergeWord_Value(t.TypedDict):
+    path: str
+    session: "SessionId"
+
+
+class Call_MergeWord(t.TypedDict):
+    type: t.Literal["MergeWord"]
+    value: "Call_MergeWord_Value"
+
+
+class Call_Export_Value(t.TypedDict):
+    format: "ExportFormat"
+    path: str
+    session: "SessionId"
+
+
+class Call_Export(t.TypedDict):
+    type: t.Literal["Export"]
+    value: "Call_Export_Value"
+
+
+class Call_ExportPdf_Value(t.TypedDict):
+    path: str
+    session: "SessionId"
+
+
+class Call_ExportPdf(t.TypedDict):
+    type: t.Literal["ExportPdf"]
+    value: "Call_ExportPdf_Value"
+
+
+class Call_SaveAs_Value(t.TypedDict):
+    path: str
+    session: "SessionId"
+
+
+class Call_SaveAs(t.TypedDict):
+    type: t.Literal["SaveAs"]
+    value: "Call_SaveAs_Value"
+
+
+class Call_OpenAddress_Value(t.TypedDict):
+    address: str
+
+
+class Call_OpenAddress(t.TypedDict):
+    type: t.Literal["OpenAddress"]
+    value: "Call_OpenAddress_Value"
+
+
+class Call_CreatePresentation_Value(t.TypedDict):
+    path: str
+    theme: str
+    title: str
+
+
+class Call_CreatePresentation(t.TypedDict):
+    type: t.Literal["CreatePresentation"]
+    value: "Call_CreatePresentation_Value"
+
+
+class Call_SlidesRun_Value(t.TypedDict):
+    command: "SlideCommand"
+    session: "SessionId"
+
+
+class Call_SlidesRun(t.TypedDict):
+    type: t.Literal["SlidesRun"]
+    value: "Call_SlidesRun_Value"
+
+
+class Call_SlidesSelect_Value(t.TypedDict):
+    selection: "SlideSelection"
+    session: "SessionId"
+
+
+class Call_SlidesSelect(t.TypedDict):
+    type: t.Literal["SlidesSelect"]
+    value: "Call_SlidesSelect_Value"
+
+
+class Call_SlidesInput_Value(t.TypedDict):
+    input: "SlideInput"
+    session: "SessionId"
+
+
+class Call_SlidesInput(t.TypedDict):
+    type: t.Literal["SlidesInput"]
+    value: "Call_SlidesInput_Value"
+
+
+class Call_SlidesUndo_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_SlidesUndo(t.TypedDict):
+    type: t.Literal["SlidesUndo"]
+    value: "Call_SlidesUndo_Value"
+
+
+class Call_SlidesRedo_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_SlidesRedo(t.TypedDict):
+    type: t.Literal["SlidesRedo"]
+    value: "Call_SlidesRedo_Value"
+
+
+class Call_SlidesModel_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_SlidesModel(t.TypedDict):
+    type: t.Literal["SlidesModel"]
+    value: "Call_SlidesModel_Value"
+
+
+class Call_SlidesCopy_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_SlidesCopy(t.TypedDict):
+    type: t.Literal["SlidesCopy"]
+    value: "Call_SlidesCopy_Value"
+
+
+class Call_SlidesPresent_Value(t.TypedDict):
+    click: int
+    session: "SessionId"
+    slide: "SlideId"
+
+
+class Call_SlidesPresent(t.TypedDict):
+    type: t.Literal["SlidesPresent"]
+    value: "Call_SlidesPresent_Value"
+
+
+class Call_SlidesExportPdf_Value(t.TypedDict):
+    of: "SlidesPdf"
+    path: str
+    session: "SessionId"
+
+
+class Call_SlidesExportPdf(t.TypedDict):
+    type: t.Literal["SlidesExportPdf"]
+    value: "Call_SlidesExportPdf_Value"
+
+
+class Call_SlidesShowMoment_Value(t.TypedDict):
+    moment: "Presenting"
+    session: "SessionId"
+
+
+class Call_SlidesShowMoment(t.TypedDict):
+    type: t.Literal["SlidesShowMoment"]
+    value: "Call_SlidesShowMoment_Value"
+
+
+class Call_SlidesFollow_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_SlidesFollow(t.TypedDict):
+    type: t.Literal["SlidesFollow"]
+    value: "Call_SlidesFollow_Value"
+
+
+class Call_Works_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_Works(t.TypedDict):
+    type: t.Literal["Works"]
+    value: "Call_Works_Value"
+
+
+class _Call_ChangeWorks_Value_Optional(t.TypedDict, total=False):
+    file: t.Optional[str]
+
+
+class Call_ChangeWorks_Value(_Call_ChangeWorks_Value_Optional):
+    change: "BibChange"
+    session: "SessionId"
+
+
+class Call_ChangeWorks(t.TypedDict):
+    type: t.Literal["ChangeWorks"]
+    value: "Call_ChangeWorks_Value"
+
+
+class Call_Library_Value(t.TypedDict):
+    reload: bool
+    session: "SessionId"
+
+
+class Call_Library(t.TypedDict):
+    type: t.Literal["Library"]
+    value: "Call_Library_Value"
+
+
+class Call_ChangeLibrary_Value(t.TypedDict):
+    change: "LibraryChange"
+    session: "SessionId"
+
+
+class Call_ChangeLibrary(t.TypedDict):
+    type: t.Literal["ChangeLibrary"]
+    value: "Call_ChangeLibrary_Value"
+
+
+class Call_Notations_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_Notations(t.TypedDict):
+    type: t.Literal["Notations"]
+    value: "Call_Notations_Value"
+
+
+class Call_ChangeNotations_Value(t.TypedDict):
+    change: "NotationChange"
+    session: "SessionId"
+
+
+class Call_ChangeNotations(t.TypedDict):
+    type: t.Literal["ChangeNotations"]
+    value: "Call_ChangeNotations_Value"
+
+
+class Call_ReadPreamble_Value(t.TypedDict):
+    session: "SessionId"
+    text: str
+
+
+class Call_ReadPreamble(t.TypedDict):
+    type: t.Literal["ReadPreamble"]
+    value: "Call_ReadPreamble_Value"
+
+
+class Call_Suggest_Value(t.TypedDict):
+    at: "Position"
+    session: "SessionId"
+
+
+class Call_Suggest(t.TypedDict):
+    type: t.Literal["Suggest"]
+    value: "Call_Suggest_Value"
+
+
+Call_ReplaceWord_Value = t.TypedDict("Call_ReplaceWord_Value", {"at": "Position", "session": "SessionId", "with": str})
+
+
+class Call_ReplaceWord(t.TypedDict):
+    type: t.Literal["ReplaceWord"]
+    value: "Call_ReplaceWord_Value"
+
+
+class Call_IgnoreWordOnce_Value(t.TypedDict):
+    session: "SessionId"
+    word: str
+
+
+class Call_IgnoreWordOnce(t.TypedDict):
+    type: t.Literal["IgnoreWordOnce"]
+    value: "Call_IgnoreWordOnce_Value"
+
+
+class Call_IgnoreWordInDocument_Value(t.TypedDict):
+    session: "SessionId"
+    word: str
+
+
+class Call_IgnoreWordInDocument(t.TypedDict):
+    type: t.Literal["IgnoreWordInDocument"]
+    value: "Call_IgnoreWordInDocument_Value"
+
+
+class Call_AddWordToDictionary_Value(t.TypedDict):
+    session: "SessionId"
+    word: str
+
+
+class Call_AddWordToDictionary(t.TypedDict):
+    type: t.Literal["AddWordToDictionary"]
+    value: "Call_AddWordToDictionary_Value"
+
+
+class Call_SetSpelling_Value(t.TypedDict):
+    on: bool
+    session: "SessionId"
+
+
+class Call_SetSpelling(t.TypedDict):
+    type: t.Literal["SetSpelling"]
+    value: "Call_SetSpelling_Value"
+
+
+class Call_Languages_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_Languages(t.TypedDict):
+    type: t.Literal["Languages"]
+    value: "Call_Languages_Value"
+
+
+class Call_Squiggles_Value(t.TypedDict):
+    first: int
+    last: int
+    session: "SessionId"
+
+
+class Call_Squiggles(t.TypedDict):
+    type: t.Literal["Squiggles"]
+    value: "Call_Squiggles_Value"
+
+
+class Call_DictionaryFolder_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_DictionaryFolder(t.TypedDict):
+    type: t.Literal["DictionaryFolder"]
+    value: "Call_DictionaryFolder_Value"
+
+
+class Call_Hello_Value(t.TypedDict):
+    client: str
+    protocol: int
+
+
+class Call_Hello(t.TypedDict):
+    type: t.Literal["Hello"]
+    value: "Call_Hello_Value"
+
+
+class Call_Batch_Value(t.TypedDict):
+    calls: t.List["Call"]
+
+
+class Call_Batch(t.TypedDict):
+    type: t.Literal["Batch"]
+    value: "Call_Batch_Value"
+
+
+class Call_BeginStep_Value(t.TypedDict):
+    name: str
+    session: "SessionId"
+
+
+class Call_BeginStep(t.TypedDict):
+    type: t.Literal["BeginStep"]
+    value: "Call_BeginStep_Value"
+
+
+class Call_EndStep_Value(t.TypedDict):
+    keep: bool
+    session: "SessionId"
+
+
+class Call_EndStep(t.TypedDict):
+    type: t.Literal["EndStep"]
+    value: "Call_EndStep_Value"
+
+
+class Call_Blocks_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_Blocks(t.TypedDict):
+    type: t.Literal["Blocks"]
+    value: "Call_Blocks_Value"
+
+
+class Call_Selection_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_Selection(t.TypedDict):
+    type: t.Literal["Selection"]
+    value: "Call_Selection_Value"
+
+
+class Call_Settle_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_Settle(t.TypedDict):
+    type: t.Literal["Settle"]
+    value: "Call_Settle_Value"
+
+
+class _Call_InsertMarkdown_Value_Optional(t.TypedDict, total=False):
+    after: t.Optional["BlockId"]
+
+
+class Call_InsertMarkdown_Value(_Call_InsertMarkdown_Value_Optional):
+    markdown: str
+    session: "SessionId"
+
+
+class Call_InsertMarkdown(t.TypedDict):
+    type: t.Literal["InsertMarkdown"]
+    value: "Call_InsertMarkdown_Value"
+
+
+class _Call_InsertBlocks_Value_Optional(t.TypedDict, total=False):
+    after: t.Optional["BlockId"]
+
+
+class Call_InsertBlocks_Value(_Call_InsertBlocks_Value_Optional):
+    blocks: t.List["Block"]
+    session: "SessionId"
+
+
+class Call_InsertBlocks(t.TypedDict):
+    type: t.Literal["InsertBlocks"]
+    value: "Call_InsertBlocks_Value"
+
+
+class Call_PagePng_Value(t.TypedDict):
+    page: int
+    pixels: float
+    session: "SessionId"
+
+
+class Call_PagePng(t.TypedDict):
+    type: t.Literal["PagePng"]
+    value: "Call_PagePng_Value"
+
+
+class Call_SlidesPng_Value(t.TypedDict):
+    click: int
+    pixels: float
+    session: "SessionId"
+    slide: "SlideId"
+
+
+class Call_SlidesPng(t.TypedDict):
+    type: t.Literal["SlidesPng"]
+    value: "Call_SlidesPng_Value"
+
+
+class Call_PutPicture_Value(t.TypedDict):
+    data: str
+    name: str
+    session: "SessionId"
+
+
+class Call_PutPicture(t.TypedDict):
+    type: t.Literal["PutPicture"]
+    value: "Call_PutPicture_Value"
+
+
+class Call_Measures_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_Measures(t.TypedDict):
+    type: t.Literal["Measures"]
+    value: "Call_Measures_Value"
+
+
+Call = t.Union["Call_Open", "Call_Create", "Call_Bases", "Call_SetAuthor", "Call_Close", "Call_Input", "Call_Run", "Call_Save", "Call_Reload", "Call_Recover", "Call_ShowAll", "Call_Outline", "Call_Block", "Call_Whole", "Call_Complete", "Call_Source", "Call_SetSource", "Call_Find", "Call_Copy", "Call_CopyRich", "Call_PasteHtml", "Call_Review", "Call_AddPicture", "Call_AddDrawing", "Call_OpenDrawing", "Call_Refresh", "Call_AddPictureData", "Call_Versions", "Call_SaveVersion", "Call_RestoreVersion", "Call_CompareVersion", "Call_ShareWith", "Call_Send", "Call_Receive", "Call_Join", "Call_Import", "Call_MergeWord", "Call_Export", "Call_ExportPdf", "Call_SaveAs", "Call_OpenAddress", "Call_CreatePresentation", "Call_SlidesRun", "Call_SlidesSelect", "Call_SlidesInput", "Call_SlidesUndo", "Call_SlidesRedo", "Call_SlidesModel", "Call_SlidesCopy", "Call_SlidesPresent", "Call_SlidesExportPdf", "Call_SlidesShowMoment", "Call_SlidesFollow", "Call_Works", "Call_ChangeWorks", "Call_Library", "Call_ChangeLibrary", "Call_Notations", "Call_ChangeNotations", "Call_ReadPreamble", "Call_Suggest", "Call_ReplaceWord", "Call_IgnoreWordOnce", "Call_IgnoreWordInDocument", "Call_AddWordToDictionary", "Call_SetSpelling", "Call_Languages", "Call_Squiggles", "Call_DictionaryFolder", "Call_Hello", "Call_Batch", "Call_BeginStep", "Call_EndStep", "Call_Blocks", "Call_Selection", "Call_Settle", "Call_InsertMarkdown", "Call_InsertBlocks", "Call_PagePng", "Call_SlidesPng", "Call_PutPicture", "Call_Measures"]
+
+
+class Candidate(t.TypedDict):
+    detail: str
+    insert: str
+    label: str
+
+
+class _Captions_Optional(t.TypedDict, total=False):
+    figure_name: str
+    table_above: bool
+    table_name: str
+
+
+class Captions(_Captions_Optional):
+    pass
+
+
+class Caret(t.TypedDict):
+    bottom: float
+    page: int
+    top: float
+    x: float
+
+
+class CellFill(t.TypedDict):
+    color: "Color"
+    column: int
+    row: int
+
+
+Change = t.Literal["Inserted", "Deleted"]
+
+
+class _Changes_Optional(t.TypedDict, total=False):
+    color: t.Optional["Color"]
+    fill: t.Optional["Color"]
+    opacity: t.Optional[float]
+    rect: t.Optional["Rect"]
+    rotation: t.Optional[float]
+
+
+class Changes(_Changes_Optional):
+    pass
+
+
+class _CharStyle_Optional(t.TypedDict, total=False):
+    color: t.Optional["Color"]
+    highlight: t.Optional["Color"]
+    language: t.Optional[str]
+    link: t.Optional[str]
+    named: t.Optional[str]
+
+
+class CharStyle(_CharStyle_Optional):
+    bold: bool
+    code: bool
+    italic: bool
+    script: "Script"
+    small_caps: bool
+    strike: bool
+    underline: bool
+
+
+class Citation(t.TypedDict):
+    form: "CitationForm"
+    items: t.List["CitationItem"]
+
+
+CitationForm = t.Literal["Parenthetical", "Narrative", "YearOnly"]
+
+
+class CitationItem(t.TypedDict):
+    key: str
+    locator: str
+    prefix: str
+
+
+class CitationUse(t.TypedDict):
+    at: "Position"
+    context: str
+    key: str
+
+
+class _Citations_Optional(t.TypedDict, total=False):
+    style: str
+
+
+class Citations(_Citations_Optional):
+    pass
+
+
+class Clipboard_Slides(t.TypedDict):
+    type: t.Literal["Slides"]
+    value: t.List["Slide"]
+
+
+class Clipboard_Elements(t.TypedDict):
+    type: t.Literal["Elements"]
+    value: t.List["Element"]
+
+
+class Clipboard_Text(t.TypedDict):
+    type: t.Literal["Text"]
+    value: t.List["SlideParagraph"]
+
+
+Clipboard = t.Union["Clipboard_Slides", "Clipboard_Elements", "Clipboard_Text"]
+
+
+class Code(t.TypedDict):
+    caption: "Text"
+    language: str
+    source: str
+
+
+class Color(t.TypedDict):
+    blue: int
+    green: int
+    red: int
+
+
+class _Column_Optional(t.TypedDict, total=False):
+    width: t.Optional[float]
+
+
+class Column(_Column_Optional):
+    align: "Align"
+
+
+class Command_Insert_Value(t.TypedDict):
+    at: "Position"
+    text: "Text"
+
+
+class Command_Insert(t.TypedDict):
+    type: t.Literal["Insert"]
+    value: "Command_Insert_Value"
+
+
+class Command_Replace_Value(t.TypedDict):
+    span: "Span"
+    text: "Text"
+
+
+class Command_Replace(t.TypedDict):
+    type: t.Literal["Replace"]
+    value: "Command_Replace_Value"
+
+
+class Command_Delete_Value(t.TypedDict):
+    span: "Span"
+
+
+class Command_Delete(t.TypedDict):
+    type: t.Literal["Delete"]
+    value: "Command_Delete_Value"
+
+
+class Command_Restyle_Value(t.TypedDict):
+    change: "StyleChange"
+    span: "Span"
+
+
+class Command_Restyle(t.TypedDict):
+    type: t.Literal["Restyle"]
+    value: "Command_Restyle_Value"
+
+
+class Command_Split_Value(t.TypedDict):
+    at: "Position"
+
+
+class Command_Split(t.TypedDict):
+    type: t.Literal["Split"]
+    value: "Command_Split_Value"
+
+
+class Command_JoinBackward_Value(t.TypedDict):
+    block: "BlockId"
+
+
+class Command_JoinBackward(t.TypedDict):
+    type: t.Literal["JoinBackward"]
+    value: "Command_JoinBackward_Value"
+
+
+class Command_JoinForward_Value(t.TypedDict):
+    block: "BlockId"
+
+
+class Command_JoinForward(t.TypedDict):
+    type: t.Literal["JoinForward"]
+    value: "Command_JoinForward_Value"
+
+
+class Command_Reshape_Value(t.TypedDict):
+    block: "BlockId"
+    shape: "Shape"
+
+
+class Command_Reshape(t.TypedDict):
+    type: t.Literal["Reshape"]
+    value: "Command_Reshape_Value"
+
+
+class Command_Indent_Value(t.TypedDict):
+    block: "BlockId"
+    deeper: bool
+
+
+class Command_Indent(t.TypedDict):
+    type: t.Literal["Indent"]
+    value: "Command_Indent_Value"
+
+
+class _Command_InsertBlock_Value_Optional(t.TypedDict, total=False):
+    after: t.Optional["BlockId"]
+
+
+class Command_InsertBlock_Value(_Command_InsertBlock_Value_Optional):
+    continues: bool
+    kind: "BlockKind"
+
+
+class Command_InsertBlock(t.TypedDict):
+    type: t.Literal["InsertBlock"]
+    value: "Command_InsertBlock_Value"
+
+
+class Command_RemoveBlock_Value(t.TypedDict):
+    block: "BlockId"
+
+
+class Command_RemoveBlock(t.TypedDict):
+    type: t.Literal["RemoveBlock"]
+    value: "Command_RemoveBlock_Value"
+
+
+class Command_MoveBlock_Value(t.TypedDict):
+    block: "BlockId"
+    direction: "Direction"
+
+
+class Command_MoveBlock(t.TypedDict):
+    type: t.Literal["MoveBlock"]
+    value: "Command_MoveBlock_Value"
+
+
+Command_DeleteBetween_Value = t.TypedDict("Command_DeleteBetween_Value", {"from": "Position", "to": "Position"})
+
+
+class Command_DeleteBetween(t.TypedDict):
+    type: t.Literal["DeleteBetween"]
+    value: "Command_DeleteBetween_Value"
+
+
+class Command_ChangeBlock_Value(t.TypedDict):
+    block: "BlockId"
+    kind: "BlockKind"
+
+
+class Command_ChangeBlock(t.TypedDict):
+    type: t.Literal["ChangeBlock"]
+    value: "Command_ChangeBlock_Value"
+
+
+class Command_ChangeAttrs_Value(t.TypedDict):
+    attrs: "BlockAttrs"
+    block: "BlockId"
+
+
+class Command_ChangeAttrs(t.TypedDict):
+    type: t.Literal["ChangeAttrs"]
+    value: "Command_ChangeAttrs_Value"
+
+
+class _Command_SetBlockLanguage_Value_Optional(t.TypedDict, total=False):
+    language: t.Optional[str]
+
+
+class Command_SetBlockLanguage_Value(_Command_SetBlockLanguage_Value_Optional):
+    block: "BlockId"
+
+
+class Command_SetBlockLanguage(t.TypedDict):
+    type: t.Literal["SetBlockLanguage"]
+    value: "Command_SetBlockLanguage_Value"
+
+
+class Command_InsertRow_Value(t.TypedDict):
+    at: int
+    block: "BlockId"
+
+
+class Command_InsertRow(t.TypedDict):
+    type: t.Literal["InsertRow"]
+    value: "Command_InsertRow_Value"
+
+
+class Command_InsertColumn_Value(t.TypedDict):
+    at: int
+    block: "BlockId"
+
+
+class Command_InsertColumn(t.TypedDict):
+    type: t.Literal["InsertColumn"]
+    value: "Command_InsertColumn_Value"
+
+
+class Command_RemoveRow_Value(t.TypedDict):
+    block: "BlockId"
+    row: int
+
+
+class Command_RemoveRow(t.TypedDict):
+    type: t.Literal["RemoveRow"]
+    value: "Command_RemoveRow_Value"
+
+
+class Command_RemoveColumn_Value(t.TypedDict):
+    block: "BlockId"
+    column: int
+
+
+class Command_RemoveColumn(t.TypedDict):
+    type: t.Literal["RemoveColumn"]
+    value: "Command_RemoveColumn_Value"
+
+
+class Command_MergeCells_Value(t.TypedDict):
+    block: "BlockId"
+    merge: "Merge"
+
+
+class Command_MergeCells(t.TypedDict):
+    type: t.Literal["MergeCells"]
+    value: "Command_MergeCells_Value"
+
+
+class Command_UnmergeCells_Value(t.TypedDict):
+    block: "BlockId"
+    column: int
+    row: int
+
+
+class Command_UnmergeCells(t.TypedDict):
+    type: t.Literal["UnmergeCells"]
+    value: "Command_UnmergeCells_Value"
+
+
+class Command_SetColumn_Value(t.TypedDict):
+    block: "BlockId"
+    column: int
+    to: "Column"
+
+
+class Command_SetColumn(t.TypedDict):
+    type: t.Literal["SetColumn"]
+    value: "Command_SetColumn_Value"
+
+
+class Command_SetHeaderRows_Value(t.TypedDict):
+    block: "BlockId"
+    rows: int
+
+
+class Command_SetHeaderRows(t.TypedDict):
+    type: t.Literal["SetHeaderRows"]
+    value: "Command_SetHeaderRows_Value"
+
+
+class Command_Decide_Value(t.TypedDict):
+    decision: "Decision"
+    scope: "Scope"
+
+
+class Command_Decide(t.TypedDict):
+    type: t.Literal["Decide"]
+    value: "Command_Decide_Value"
+
+
+class Command_AddComment_Value(t.TypedDict):
+    span: "Span"
+    words: str
+
+
+class Command_AddComment(t.TypedDict):
+    type: t.Literal["AddComment"]
+    value: "Command_AddComment_Value"
+
+
+class Command_RemoveComment_Value(t.TypedDict):
+    id: "CommentId"
+
+
+class Command_RemoveComment(t.TypedDict):
+    type: t.Literal["RemoveComment"]
+    value: "Command_RemoveComment_Value"
+
+
+class Command_Reply_Value(t.TypedDict):
+    id: "CommentId"
+    words: str
+
+
+class Command_Reply(t.TypedDict):
+    type: t.Literal["Reply"]
+    value: "Command_Reply_Value"
+
+
+class Command_SetResolved_Value(t.TypedDict):
+    id: "CommentId"
+    resolved: bool
+
+
+class Command_SetResolved(t.TypedDict):
+    type: t.Literal["SetResolved"]
+    value: "Command_SetResolved_Value"
+
+
+class Command_SetMetadata(t.TypedDict):
+    type: t.Literal["SetMetadata"]
+    value: "Metadata"
+
+
+class Command_SetLayout(t.TypedDict):
+    type: t.Literal["SetLayout"]
+    value: "Layout"
+
+
+class Command_SetTracking(t.TypedDict):
+    type: t.Literal["SetTracking"]
+    value: bool
+
+
+Command_ReplaceFound_Value = t.TypedDict("Command_ReplaceFound_Value", {"span": "Span", "with": str})
+
+
+class Command_ReplaceFound(t.TypedDict):
+    type: t.Literal["ReplaceFound"]
+    value: "Command_ReplaceFound_Value"
+
+
+Command_RenameCitations_Value = t.TypedDict("Command_RenameCitations_Value", {"from": str, "to": str})
+
+
+class Command_RenameCitations(t.TypedDict):
+    type: t.Literal["RenameCitations"]
+    value: "Command_RenameCitations_Value"
+
+
+Command_RenameNotation_Value = t.TypedDict("Command_RenameNotation_Value", {"from": str, "to": str})
+
+
+class Command_RenameNotation(t.TypedDict):
+    type: t.Literal["RenameNotation"]
+    value: "Command_RenameNotation_Value"
+
+
+Command_ReplaceAll_Value = t.TypedDict("Command_ReplaceAll_Value", {"query": "Query", "with": str})
+
+
+class Command_ReplaceAll(t.TypedDict):
+    type: t.Literal["ReplaceAll"]
+    value: "Command_ReplaceAll_Value"
+
+
+Command = t.Union["Command_Insert", "Command_Replace", "Command_Delete", "Command_Restyle", "Command_Split", "Command_JoinBackward", "Command_JoinForward", "Command_Reshape", "Command_Indent", "Command_InsertBlock", "Command_RemoveBlock", "Command_MoveBlock", "Command_DeleteBetween", "Command_ChangeBlock", "Command_ChangeAttrs", "Command_SetBlockLanguage", "Command_InsertRow", "Command_InsertColumn", "Command_RemoveRow", "Command_RemoveColumn", "Command_MergeCells", "Command_UnmergeCells", "Command_SetColumn", "Command_SetHeaderRows", "Command_Decide", "Command_AddComment", "Command_RemoveComment", "Command_Reply", "Command_SetResolved", "Command_SetMetadata", "Command_SetLayout", "Command_SetTracking", "Command_ReplaceFound", "Command_RenameCitations", "Command_RenameNotation", "Command_ReplaceAll"]
+
+
+class Comment(t.TypedDict):
+    id: "CommentId"
+    note: "Message"
+    replies: t.List["Message"]
+    resolved: bool
+
+
+CommentId = int
+
+
+class Container_Slide(t.TypedDict):
+    type: t.Literal["Slide"]
+    value: "SlideId"
+
+
+class Container_Group(t.TypedDict):
+    type: t.Literal["Group"]
+    value: "ElementId"
+
+
+class Container_Layout(t.TypedDict):
+    type: t.Literal["Layout"]
+    value: str
+
+
+class Container_Theme(t.TypedDict):
+    type: t.Literal["Theme"]
+    value: str
+
+
+Container = t.Union["Container_Slide", "Container_Group", "Container_Layout", "Container_Theme"]
+
+
+class Counts(t.TypedDict):
+    characters: int
+    words: int
+
+
+class Crop(t.TypedDict):
+    bottom: float
+    left: float
+    right: float
+    top: float
+
+
+Decision = t.Literal["Accept", "Reject"]
+
+
+class _Delta_Optional(t.TypedDict, total=False):
+    misspelt: t.Optional["Misspellings"]
+    redo: t.Optional[str]
+    undo: t.Optional[str]
+
+
+class Delta(_Delta_Optional):
+    counts: "Counts"
+    diagnostics: t.List["Diagnostic"]
+    modified: bool
+    page_count: int
+    pages: t.List["PageView"]
+    revision: int
+
+
+class _Diagnostic_Optional(t.TypedDict, total=False):
+    hint: t.Optional[str]
+
+
+class Diagnostic(_Diagnostic_Optional):
+    code: str
+    message: str
+    place: "Place"
+    severity: "Severity"
+
+
+Direction = t.Literal["Up", "Down"]
+
+
+class _Done_Optional(t.TypedDict, total=False):
+    caret: t.Optional["Position"]
+
+
+class Done(_Done_Optional):
+    revision: int
+
+
+class Duplicate(t.TypedDict):
+    key: str
+    of: str
+    reason: "DuplicateReason"
+
+
+DuplicateReason = t.Literal["Key", "Doi", "Title"]
+
+
+Easing = t.Literal["EaseInOut", "Linear", "EaseIn", "EaseOut"]
+
+
+Effect = t.Literal["Cut", "Fade", "Push"]
+
+
+class Element(t.TypedDict):
+    attrs: "ElementAttrs"
+    id: "ElementId"
+    kind: "ElementKind"
+
+
+class ElementAttrs(t.TypedDict):
+    name: str
+    rect: "Rect"
+    rotation: float
+    steps: t.List["Step"]
+
+
+class _ElementFrame_Optional(t.TypedDict, total=False):
+    group: t.Optional["ElementId"]
+
+
+class ElementFrame(_ElementFrame_Optional):
+    element: "ElementId"
+    rect: "Rect"
+    rotation: float
+
+
+ElementId = int
+
+
+class ElementKind_Text(t.TypedDict):
+    type: t.Literal["Text"]
+    value: "TextBox"
+
+
+class ElementKind_Picture(t.TypedDict):
+    type: t.Literal["Picture"]
+    value: "PictureBox"
+
+
+class ElementKind_Video(t.TypedDict):
+    type: t.Literal["Video"]
+    value: "Video"
+
+
+class ElementKind_Shape(t.TypedDict):
+    type: t.Literal["Shape"]
+    value: "SlideShape"
+
+
+class ElementKind_Table(t.TypedDict):
+    type: t.Literal["Table"]
+    value: "TableBox"
+
+
+class ElementKind_Formula(t.TypedDict):
+    type: t.Literal["Formula"]
+    value: "Formula"
+
+
+class ElementKind_Typst(t.TypedDict):
+    type: t.Literal["Typst"]
+    value: "TypstBox"
+
+
+class ElementKind_Outline(t.TypedDict):
+    type: t.Literal["Outline"]
+    value: "Outline"
+
+
+class ElementKind_Group(t.TypedDict):
+    type: t.Literal["Group"]
+    value: "Group"
+
+
+ElementKind = t.Union["ElementKind_Text", "ElementKind_Picture", "ElementKind_Video", "ElementKind_Shape", "ElementKind_Table", "ElementKind_Formula", "ElementKind_Typst", "ElementKind_Outline", "ElementKind_Group"]
+
+
+class EntryEdit(t.TypedDict):
+    arguments: int
+    description: str
+    group: str
+    kind: "EntryKind"
+    latex: str
+    long: str
+    name: str
+    short: str
+    sort: str
+    style: str
+    tags: t.List[str]
+    typst: str
+    units: str
+
+
+EntryKind = t.Literal["Notation", "Acronym", "Abbreviation"]
+
+
+class Equation(t.TypedDict):
+    numbered: bool
+    source: str
+
+
+class Event_Done(t.TypedDict):
+    type: t.Literal["Done"]
+    value: "Done"
+
+
+class Event_Refused(t.TypedDict):
+    type: t.Literal["Refused"]
+    value: str
+
+
+class Event_Delta(t.TypedDict):
+    type: t.Literal["Delta"]
+    value: "Delta"
+
+
+class Event_Shown(t.TypedDict):
+    type: t.Literal["Shown"]
+    value: "Shown"
+
+
+class Event_Saved(t.TypedDict):
+    type: t.Literal["Saved"]
+
+
+class Event_Outside(t.TypedDict):
+    type: t.Literal["Outside"]
+    value: "Outside"
+
+
+class Event_SlideDelta(t.TypedDict):
+    type: t.Literal["SlideDelta"]
+    value: "SlideDelta"
+
+
+class Event_SlideShown(t.TypedDict):
+    type: t.Literal["SlideShown"]
+    value: "SlideShown"
+
+
+class Event_Presenting(t.TypedDict):
+    type: t.Literal["Presenting"]
+    value: "Presenting"
+
+
+Event = t.Union["Event_Done", "Event_Refused", "Event_Delta", "Event_Shown", "Event_Saved", "Event_Outside", "Event_SlideDelta", "Event_SlideShown", "Event_Presenting"]
+
+
+ExportFormat = t.Literal["TypstProject", "Latex", "Pandoc", "Word", "PowerPoint"]
+
+
+class _Figure_Optional(t.TypedDict, total=False):
+    width: t.Optional[float]
+
+
+class Figure(_Figure_Optional):
+    caption: "Text"
+    pictures: t.List["Picture"]
+
+
+class _Formula_Optional(t.TypedDict, total=False):
+    color: t.Optional["Color"]
+    size: t.Optional[float]
+
+
+class Formula(_Formula_Optional):
+    source: str
+
+
+class Group(t.TypedDict):
+    elements: t.List["Element"]
+
+
+class GroupRow(t.TypedDict):
+    key: str
+    title: str
+
+
+class Heading(t.TypedDict):
+    appendix: bool
+    level: int
+    numbered: bool
+    text: "Text"
+
+
+class _Headings_Optional(t.TypedDict, total=False):
+    above: "Length"
+    below: "Length"
+    bold: bool
+    chapters: bool
+    font: str
+    numbered: bool
+    numbering: str
+    sizes: t.List["Length"]
+
+
+class Headings(_Headings_Optional):
+    pass
+
+
+class _Heads_Optional(t.TypedDict, total=False):
+    center: str
+    left: str
+    right: str
+
+
+class Heads(_Heads_Optional):
+    pass
+
+
+class ImportItem(t.TypedDict):
+    entry: "EntryEdit"
+    replace: bool
+
+
+class ImportReport(t.TypedDict):
+    added: t.List[str]
+    duplicates: t.List["Duplicate"]
+    renamed: t.List[t.Tuple[str, str]]
+
+
+class IndexMark(t.TypedDict):
+    entry: t.List[str]
+
+
+class _Inline_Optional(t.TypedDict, total=False):
+    revision: t.Optional["Revision"]
+
+
+class Inline(_Inline_Optional):
+    comments: t.List[int]
+    kind: "InlineKind"
+
+
+class InlineKind_Run(t.TypedDict):
+    type: t.Literal["Run"]
+    value: "Run"
+
+
+class InlineKind_Math(t.TypedDict):
+    type: t.Literal["Math"]
+    value: "Math"
+
+
+class InlineKind_Note(t.TypedDict):
+    type: t.Literal["Note"]
+    value: "Note"
+
+
+class InlineKind_Citation(t.TypedDict):
+    type: t.Literal["Citation"]
+    value: "Citation"
+
+
+class InlineKind_Reference(t.TypedDict):
+    type: t.Literal["Reference"]
+    value: "Reference"
+
+
+class InlineKind_IndexMark(t.TypedDict):
+    type: t.Literal["IndexMark"]
+    value: "IndexMark"
+
+
+class InlineKind_Acronym(t.TypedDict):
+    type: t.Literal["Acronym"]
+    value: "Acronym"
+
+
+class InlineKind_LineBreak(t.TypedDict):
+    type: t.Literal["LineBreak"]
+
+
+InlineKind = t.Union["InlineKind_Run", "InlineKind_Math", "InlineKind_Note", "InlineKind_Citation", "InlineKind_Reference", "InlineKind_IndexMark", "InlineKind_Acronym", "InlineKind_LineBreak"]
+
+
+class Input_Key_Value(t.TypedDict):
+    extend: bool
+    key: "Key"
+    word: bool
+
+
+class Input_Key(t.TypedDict):
+    type: t.Literal["Key"]
+    value: "Input_Key_Value"
+
+
+class Input_Type(t.TypedDict):
+    type: t.Literal["Type"]
+    value: str
+
+
+class Input_Click_Value(t.TypedDict):
+    count: int
+    extend: bool
+    page: int
+    x: float
+    y: float
+
+
+class Input_Click(t.TypedDict):
+    type: t.Literal["Click"]
+    value: "Input_Click_Value"
+
+
+class Input_Drag_Value(t.TypedDict):
+    page: int
+    x: float
+    y: float
+
+
+class Input_Drag(t.TypedDict):
+    type: t.Literal["Drag"]
+    value: "Input_Drag_Value"
+
+
+class Input_SelectAll(t.TypedDict):
+    type: t.Literal["SelectAll"]
+
+
+class Input_Style(t.TypedDict):
+    type: t.Literal["Style"]
+    value: "StyleChange"
+
+
+class Input_Select(t.TypedDict):
+    type: t.Literal["Select"]
+    value: "Selection"
+
+
+class Input_Put(t.TypedDict):
+    type: t.Literal["Put"]
+    value: "Text"
+
+
+class Input_PutNote(t.TypedDict):
+    type: t.Literal["PutNote"]
+
+
+class Input_Paste_Value(t.TypedDict):
+    source: bool
+    text: str
+
+
+class Input_Paste(t.TypedDict):
+    type: t.Literal["Paste"]
+    value: "Input_Paste_Value"
+
+
+class Input_PasteBlocks_Value(t.TypedDict):
+    blocks: t.List["BlockKind"]
+
+
+class Input_PasteBlocks(t.TypedDict):
+    type: t.Literal["PasteBlocks"]
+    value: "Input_PasteBlocks_Value"
+
+
+class Input_Complete_Value(t.TypedDict):
+    back: int
+    offer: "Offer"
+
+
+class Input_Complete(t.TypedDict):
+    type: t.Literal["Complete"]
+    value: "Input_Complete_Value"
+
+
+class Input_SetAtom(t.TypedDict):
+    type: t.Literal["SetAtom"]
+    value: "InlineKind"
+
+
+class Input_PutBlock(t.TypedDict):
+    type: t.Literal["PutBlock"]
+    value: "BlockKind"
+
+
+class Input_Shape(t.TypedDict):
+    type: t.Literal["Shape"]
+    value: "Shape"
+
+
+class Input_Undo(t.TypedDict):
+    type: t.Literal["Undo"]
+
+
+class Input_Redo(t.TypedDict):
+    type: t.Literal["Redo"]
+
+
+Input = t.Union["Input_Key", "Input_Type", "Input_Click", "Input_Drag", "Input_SelectAll", "Input_Style", "Input_Select", "Input_Put", "Input_PutNote", "Input_Paste", "Input_PasteBlocks", "Input_Complete", "Input_SetAtom", "Input_PutBlock", "Input_Shape", "Input_Undo", "Input_Redo"]
+
+
+Key = t.Literal["Left", "Right", "Up", "Down", "LineStart", "LineEnd", "DocumentStart", "DocumentEnd", "Backspace", "Delete", "Enter", "Tab"]
+
+
+class KeywordCount(t.TypedDict):
+    count: int
+    keyword: str
+
+
+class _LanguageUse_Optional(t.TypedDict, total=False):
+    source: t.Optional[str]
+
+
+class LanguageUse(_LanguageUse_Optional):
+    document: bool
+    has_dictionary: bool
+    tag: str
+
+
+class _LatexClass_Optional(t.TypedDict, total=False):
+    name: str
+    options: t.List[str]
+    preamble: str
+
+
+class LatexClass(_LatexClass_Optional):
+    pass
+
+
+class _Layout_Optional(t.TypedDict, total=False):
+    base: str
+    base_version: int
+    captions: "Captions"
+    citations: "Citations"
+    headings: "Headings"
+    lists: "Lists"
+    notes: "Notes"
+    numbering: "Numbering"
+    output: "Output"
+    page: "Page"
+    running: "Running"
+    tables: "Tables"
+    text: "TextOptions"
+
+
+class Layout(_Layout_Optional):
+    pass
+
+
+Length = str
+
+
+class _LibraryChange_Choose_Value_Optional(t.TypedDict, total=False):
+    path: t.Optional[str]
+
+
+class LibraryChange_Choose_Value(_LibraryChange_Choose_Value_Optional):
+    pass
+
+
+class LibraryChange_Choose(t.TypedDict):
+    type: t.Literal["Choose"]
+    value: "LibraryChange_Choose_Value"
+
+
+LibraryChange_RenameKeyword_Value = t.TypedDict("LibraryChange_RenameKeyword_Value", {"from": str, "to": str})
+
+
+class LibraryChange_RenameKeyword(t.TypedDict):
+    type: t.Literal["RenameKeyword"]
+    value: "LibraryChange_RenameKeyword_Value"
+
+
+class LibraryChange_DeleteKeyword_Value(t.TypedDict):
+    keyword: str
+
+
+class LibraryChange_DeleteKeyword(t.TypedDict):
+    type: t.Literal["DeleteKeyword"]
+    value: "LibraryChange_DeleteKeyword_Value"
+
+
+class LibraryChange_SetKeywords_Value(t.TypedDict):
+    key: str
+    keywords: t.List[str]
+
+
+class LibraryChange_SetKeywords(t.TypedDict):
+    type: t.Literal["SetKeywords"]
+    value: "LibraryChange_SetKeywords_Value"
+
+
+class LibraryChange_Send_Value(t.TypedDict):
+    keys: t.List[str]
+
+
+class LibraryChange_Send(t.TypedDict):
+    type: t.Literal["Send"]
+    value: "LibraryChange_Send_Value"
+
+
+LibraryChange = t.Union["LibraryChange_Choose", "LibraryChange_RenameKeyword", "LibraryChange_DeleteKeyword", "LibraryChange_SetKeywords", "LibraryChange_Send"]
+
+
+class LibraryChanged(t.TypedDict):
+    count: int
+
+
+class _LibraryView_Optional(t.TypedDict, total=False):
+    error: t.Optional[str]
+    path: t.Optional[str]
+
+
+class LibraryView(_LibraryView_Optional):
+    keywords: t.List["KeywordCount"]
+    similar: t.List[t.List[str]]
+    works: t.List["LibraryWork"]
+
+
+class LibraryWork(t.TypedDict):
+    authors: t.List[str]
+    differs: bool
+    in_document: bool
+    key: str
+    keywords: t.List[str]
+    kind: str
+    title: str
+    year: str
+
+
+class _ListItem_Optional(t.TypedDict, total=False):
+    start: t.Optional[int]
+
+
+class ListItem(_ListItem_Optional):
+    level: int
+    ordered: bool
+    text: "Text"
+
+
+Listing = t.Literal["Contents", "Figures", "Tables", "Codes", "Index", "Symbols", "Acronyms", "Bibliography"]
+
+
+class _Lists_Optional(t.TypedDict, total=False):
+    numbering: str
+
+
+class Lists(_Lists_Optional):
+    pass
+
+
+class _MacroReview_Optional(t.TypedDict, total=False):
+    entry: t.Optional["EntryEdit"]
+
+
+class MacroReview(_MacroReview_Optional):
+    arguments: int
+    body: str
+    name: str
+    reason: str
+    status: "ReviewStatus"
+    typst: str
+
+
+class _Margins_Optional(t.TypedDict, total=False):
+    bottom: "Length"
+    left: "Length"
+    right: "Length"
+    top: "Length"
+
+
+class Margins(_Margins_Optional):
+    pass
+
+
+class Mask_Rectangle(t.TypedDict):
+    type: t.Literal["Rectangle"]
+
+
+class Mask_Ellipse(t.TypedDict):
+    type: t.Literal["Ellipse"]
+
+
+class Mask_Rounded(t.TypedDict):
+    type: t.Literal["Rounded"]
+    value: float
+
+
+Mask = t.Union["Mask_Rectangle", "Mask_Ellipse", "Mask_Rounded"]
+
+
+class Math(t.TypedDict):
+    source: str
+
+
+class Measures(t.TypedDict):
+    column_width: float
+    columns: int
+    fonts: t.List[str]
+    page_height: float
+    page_width: float
+    size: float
+    text_width: float
+
+
+class Merge(t.TypedDict):
+    column: int
+    columns: int
+    row: int
+    rows: int
+
+
+class Message(t.TypedDict):
+    author: str
+    date: str
+    text: str
+
+
+class Metadata(t.TypedDict):
+    affiliations: t.List[str]
+    authors: t.List["Author"]
+    bibliography: t.List[str]
+    date: str
+    keywords: t.List[str]
+    language: str
+    summary: "Text"
+    title: "Text"
+    track_changes: bool
+
+
+class Misspellings(t.TypedDict):
+    blocks: t.List["MisspeltBlock"]
+    no_dictionary: t.List[str]
+    whole: bool
+
+
+class Misspelt(t.TypedDict):
+    end: int
+    part: "Part"
+    start: int
+
+
+class MisspeltBlock(t.TypedDict):
+    block: "BlockId"
+    words: t.List["Misspelt"]
+
+
+class NewElement_Text(t.TypedDict):
+    type: t.Literal["Text"]
+
+
+class NewElement_Shape(t.TypedDict):
+    type: t.Literal["Shape"]
+    value: "ShapeKind"
+
+
+class NewElement_Table_Value(t.TypedDict):
+    columns: int
+    rows: int
+
+
+class NewElement_Table(t.TypedDict):
+    type: t.Literal["Table"]
+    value: "NewElement_Table_Value"
+
+
+class NewElement_Picture_Value(t.TypedDict):
+    source: str
+
+
+class NewElement_Picture(t.TypedDict):
+    type: t.Literal["Picture"]
+    value: "NewElement_Picture_Value"
+
+
+class NewElement_Video_Value(t.TypedDict):
+    source: str
+
+
+class NewElement_Video(t.TypedDict):
+    type: t.Literal["Video"]
+    value: "NewElement_Video_Value"
+
+
+class NewElement_Formula_Value(t.TypedDict):
+    source: str
+
+
+class NewElement_Formula(t.TypedDict):
+    type: t.Literal["Formula"]
+    value: "NewElement_Formula_Value"
+
+
+class NewElement_Typst_Value(t.TypedDict):
+    source: str
+
+
+class NewElement_Typst(t.TypedDict):
+    type: t.Literal["Typst"]
+    value: "NewElement_Typst_Value"
+
+
+class NewElement_Outline(t.TypedDict):
+    type: t.Literal["Outline"]
+
+
+class NewElement_Kind(t.TypedDict):
+    type: t.Literal["Kind"]
+    value: "ElementKind"
+
+
+NewElement = t.Union["NewElement_Text", "NewElement_Shape", "NewElement_Table", "NewElement_Picture", "NewElement_Video", "NewElement_Formula", "NewElement_Typst", "NewElement_Outline", "NewElement_Kind"]
+
+
+class _NotationChange_Put_Value_Optional(t.TypedDict, total=False):
+    old: t.Optional[str]
+
+
+class NotationChange_Put_Value(_NotationChange_Put_Value_Optional):
+    entry: "EntryEdit"
+
+
+class NotationChange_Put(t.TypedDict):
+    type: t.Literal["Put"]
+    value: "NotationChange_Put_Value"
+
+
+class NotationChange_Remove_Value(t.TypedDict):
+    name: str
+
+
+class NotationChange_Remove(t.TypedDict):
+    type: t.Literal["Remove"]
+    value: "NotationChange_Remove_Value"
+
+
+class NotationChange_Duplicate_Value(t.TypedDict):
+    name: str
+
+
+class NotationChange_Duplicate(t.TypedDict):
+    type: t.Literal["Duplicate"]
+    value: "NotationChange_Duplicate_Value"
+
+
+class _NotationChange_Move_Value_Optional(t.TypedDict, total=False):
+    before: t.Optional[str]
+
+
+class NotationChange_Move_Value(_NotationChange_Move_Value_Optional):
+    name: str
+
+
+class NotationChange_Move(t.TypedDict):
+    type: t.Literal["Move"]
+    value: "NotationChange_Move_Value"
+
+
+class NotationChange_SetGroup_Value(t.TypedDict):
+    group: str
+    name: str
+
+
+class NotationChange_SetGroup(t.TypedDict):
+    type: t.Literal["SetGroup"]
+    value: "NotationChange_SetGroup_Value"
+
+
+class _NotationChange_PutGroup_Value_Optional(t.TypedDict, total=False):
+    old: t.Optional[str]
+
+
+class NotationChange_PutGroup_Value(_NotationChange_PutGroup_Value_Optional):
+    key: str
+    title: str
+
+
+class NotationChange_PutGroup(t.TypedDict):
+    type: t.Literal["PutGroup"]
+    value: "NotationChange_PutGroup_Value"
+
+
+class NotationChange_RemoveGroup_Value(t.TypedDict):
+    key: str
+
+
+class NotationChange_RemoveGroup(t.TypedDict):
+    type: t.Literal["RemoveGroup"]
+    value: "NotationChange_RemoveGroup_Value"
+
+
+class NotationChange_Import_Value(t.TypedDict):
+    items: t.List["ImportItem"]
+
+
+class NotationChange_Import(t.TypedDict):
+    type: t.Literal["Import"]
+    value: "NotationChange_Import_Value"
+
+
+NotationChange = t.Union["NotationChange_Put", "NotationChange_Remove", "NotationChange_Duplicate", "NotationChange_Move", "NotationChange_SetGroup", "NotationChange_PutGroup", "NotationChange_RemoveGroup", "NotationChange_Import"]
+
+
+class NotationRow(t.TypedDict):
+    entry: "EntryEdit"
+    uses: t.List["NotationUse"]
+
+
+class NotationUse(t.TypedDict):
+    at: "Position"
+    context: str
+    kind: "UseKind"
+    name: str
+
+
+class Notations(t.TypedDict):
+    groups: t.List["GroupRow"]
+    languages: t.List[str]
+    readable: bool
+    rows: t.List["NotationRow"]
+    styles: t.List[str]
+    undefined: t.List[str]
+    unused: t.List[str]
+
+
+class _NotationsChanged_Optional(t.TypedDict, total=False):
+    name: t.Optional[str]
+
+
+class NotationsChanged(_NotationsChanged_Optional):
+    done: "Done"
+    imported: t.List[str]
+
+
+class Note(t.TypedDict):
+    content: "Text"
+
+
+class _Notes_Optional(t.TypedDict, total=False):
+    endnotes: bool
+    numbering: str
+
+
+class Notes(_Notes_Optional):
+    pass
+
+
+class _Numbering_Optional(t.TypedDict, total=False):
+    equations_by_section: bool
+    equations_left: bool
+    figures_by_section: bool
+    roman_front_matter: bool
+    roman_tables: bool
+
+
+class Numbering(_Numbering_Optional):
+    pass
+
+
+class Offer(t.TypedDict):
+    candidate: "Candidate"
+    kind: "Offered"
+
+
+Offered = t.Literal["Label", "Work", "Acronym", "Notation"]
+
+
+OpenedKind = t.Literal["Document", "Project", "Presentation"]
+
+
+Order = t.Literal["Front", "Back", "Forward", "Backward"]
+
+
+class _Outline_Optional(t.TypedDict, total=False):
+    color: t.Optional["Color"]
+    highlight: t.Optional["Color"]
+    size: t.Optional[float]
+
+
+class Outline(_Outline_Optional):
+    subsections: bool
+
+
+class OutlineEntry(t.TypedDict):
+    block: "BlockId"
+    level: int
+    title: str
+
+
+class _Output_Optional(t.TypedDict, total=False):
+    latex_class: "LatexClass"
+    pdf_standard: str
+    typst_template: str
+
+
+class Output(_Output_Optional):
+    pass
+
+
+Outside = t.Literal["Nothing", "Companions", "Reloaded", "Conflict"]
+
+
+class _Page_Optional(t.TypedDict, total=False):
+    columns: int
+    gutter: "Length"
+    height: "Length"
+    margins: "Margins"
+    title_page: bool
+    two_sided: bool
+    watermark: str
+    width: "Length"
+
+
+class Page(_Page_Optional):
+    pass
+
+
+class _PageView_Optional(t.TypedDict, total=False):
+    label: t.Optional[str]
+
+
+class PageView(_PageView_Optional):
+    height: float
+    index: int
+    svg: str
+    width: float
+
+
+class Paragraph(t.TypedDict):
+    text: "Text"
+
+
+class ParagraphChange_Align(t.TypedDict):
+    type: t.Literal["Align"]
+    value: "Align"
+
+
+class ParagraphChange_Bullet(t.TypedDict):
+    type: t.Literal["Bullet"]
+    value: t.Optional[int]
+
+
+class ParagraphChange_Size(t.TypedDict):
+    type: t.Literal["Size"]
+    value: t.Optional[float]
+
+
+class ParagraphChange_Font(t.TypedDict):
+    type: t.Literal["Font"]
+    value: t.Optional[str]
+
+
+ParagraphChange = t.Union["ParagraphChange_Align", "ParagraphChange_Bullet", "ParagraphChange_Size", "ParagraphChange_Font"]
+
+
+class Part_Body(t.TypedDict):
+    type: t.Literal["Body"]
+
+
+class Part_Caption(t.TypedDict):
+    type: t.Literal["Caption"]
+
+
+class Part_Cell_Value(t.TypedDict):
+    column: int
+    row: int
+
+
+class Part_Cell(t.TypedDict):
+    type: t.Literal["Cell"]
+    value: "Part_Cell_Value"
+
+
+class Part_Picture(t.TypedDict):
+    type: t.Literal["Picture"]
+    value: int
+
+
+class Part_Note_Value(t.TypedDict):
+    at: int
+    of: "Part"
+
+
+class Part_Note(t.TypedDict):
+    type: t.Literal["Note"]
+    value: "Part_Note_Value"
+
+
+Part = t.Union["Part_Body", "Part_Caption", "Part_Cell", "Part_Picture", "Part_Note"]
+
+
+class _PathNode_Optional(t.TypedDict, total=False):
+    after: t.Optional["Point"]
+    before: t.Optional["Point"]
+
+
+class PathNode(_PathNode_Optional):
+    point: "Point"
+
+
+class _Picture_Optional(t.TypedDict, total=False):
+    crop: t.Optional["Crop"]
+    label: t.Optional[str]
+
+
+class Picture(_Picture_Optional):
+    alt: str
+    caption: "Text"
+    source: str
+
+
+class PictureBox(t.TypedDict):
+    flip_horizontal: bool
+    flip_vertical: bool
+    mask: "Mask"
+    picture: "Picture"
+
+
+class Place_Document(t.TypedDict):
+    type: t.Literal["Document"]
+
+
+class Place_Block(t.TypedDict):
+    type: t.Literal["Block"]
+    value: "BlockId"
+
+
+class Place_Text_Value(t.TypedDict):
+    block: "BlockId"
+    end: int
+    part: "Part"
+    start: int
+
+
+class Place_Text(t.TypedDict):
+    type: t.Literal["Text"]
+    value: "Place_Text_Value"
+
+
+class _Place_File_Value_Optional(t.TypedDict, total=False):
+    line: t.Optional[int]
+
+
+class Place_File_Value(_Place_File_Value_Optional):
+    name: str
+
+
+class Place_File(t.TypedDict):
+    type: t.Literal["File"]
+    value: "Place_File_Value"
+
+
+class _Place_Slide_Value_Optional(t.TypedDict, total=False):
+    element: t.Optional[int]
+
+
+class Place_Slide_Value(_Place_Slide_Value_Optional):
+    slide: int
+
+
+class Place_Slide(t.TypedDict):
+    type: t.Literal["Slide"]
+    value: "Place_Slide_Value"
+
+
+Place = t.Union["Place_Document", "Place_Block", "Place_Text", "Place_File", "Place_Slide"]
+
+
+class _PlacedComment_Optional(t.TypedDict, total=False):
+    span: t.Optional["Span"]
+
+
+class PlacedComment(_PlacedComment_Optional):
+    comment: "Comment"
+    quoted: str
+
+
+class _Placeholder_Optional(t.TypedDict, total=False):
+    rect: t.Optional["Rect"]
+
+
+class Placeholder(_Placeholder_Optional):
+    name: str
+    prefix: str
+    style: "PlaceholderStyle"
+
+
+class _PlaceholderStyle_Optional(t.TypedDict, total=False):
+    align: t.Optional["Align"]
+    bold: t.Optional[bool]
+    bullets: t.Optional[bool]
+    color: t.Optional["Color"]
+    font: t.Optional[str]
+    size: t.Optional[float]
+    vertical: t.Optional["VerticalAlign"]
+
+
+class PlaceholderStyle(_PlaceholderStyle_Optional):
+    pass
+
+
+Play = t.Literal["WhenShown", "OnClick"]
+
+
+class Point(t.TypedDict):
+    x: float
+    y: float
+
+
+class Pointer(t.TypedDict):
+    x: int
+    y: int
+
+
+class Position(t.TypedDict):
+    block: "BlockId"
+    offset: int
+    part: "Part"
+
+
+class Presentation(t.TypedDict):
+    layouts: t.List["SlideLayout"]
+    meta: "Metadata"
+    next_id: int
+    settings: "Settings"
+    slides: t.List["Slide"]
+    themes: t.List["Theme"]
+
+
+class _Presenting_Optional(t.TypedDict, total=False):
+    pointer: t.Optional["Pointer"]
+
+
+class Presenting(_Presenting_Optional):
+    black: bool
+    click: int
+    slide: "SlideId"
+
+
+Preset = t.Literal["Title", "Content", "Section", "TwoContents", "Comparison", "TitleOnly", "Blank"]
+
+
+class Push(t.TypedDict):
+    event: "Event"
+    session: "SessionId"
+
+
+class Query(t.TypedDict):
+    match_case: bool
+    whole_words: bool
+    words: str
+
+
+class Quote(t.TypedDict):
+    text: "Text"
+
+
+class Raw(t.TypedDict):
+    latex: str
+    typst: str
+
+
+_Received_Optional = t.TypedDict("_Received_Optional", {"from": t.Optional[str]}, total=False)
+
+
+class Received(_Received_Optional):
+    conflicts: int
+    kept: t.List[str]
+
+
+class Rect(t.TypedDict):
+    height: float
+    width: float
+    x: float
+    y: float
+
+
+class Reference(t.TypedDict):
+    form: "ReferenceForm"
+    label: str
+
+
+ReferenceForm = t.Literal["Full", "Number", "Page"]
+
+
+class Reply_Done(t.TypedDict):
+    type: t.Literal["Done"]
+
+
+class Reply_Failed(t.TypedDict):
+    type: t.Literal["Failed"]
+    value: str
+
+
+class Reply_Opened_Value(t.TypedDict):
+    kind: "OpenedKind"
+    recovery: bool
+    session: "SessionId"
+    source_only: bool
+
+
+class Reply_Opened(t.TypedDict):
+    type: t.Literal["Opened"]
+    value: "Reply_Opened_Value"
+
+
+class Reply_Outline(t.TypedDict):
+    type: t.Literal["Outline"]
+    value: t.List["OutlineEntry"]
+
+
+class Reply_Block(t.TypedDict):
+    type: t.Literal["Block"]
+    value: t.Optional["Block"]
+
+
+class Reply_Whole_Value(t.TypedDict):
+    layout: "Layout"
+    meta: "Metadata"
+
+
+class Reply_Whole(t.TypedDict):
+    type: t.Literal["Whole"]
+    value: "Reply_Whole_Value"
+
+
+class Reply_Offers(t.TypedDict):
+    type: t.Literal["Offers"]
+    value: t.List["Offer"]
+
+
+class Reply_Source(t.TypedDict):
+    type: t.Literal["Source"]
+    value: str
+
+
+class Reply_Found(t.TypedDict):
+    type: t.Literal["Found"]
+    value: t.List["Span"]
+
+
+class Reply_Copied(t.TypedDict):
+    type: t.Literal["Copied"]
+    value: t.Optional[str]
+
+
+class Reply_CopiedRich(t.TypedDict):
+    type: t.Literal["CopiedRich"]
+    value: t.Optional["RichCopy"]
+
+
+class Reply_Review(t.TypedDict):
+    type: t.Literal["Review"]
+    value: "Review"
+
+
+class Reply_Bases(t.TypedDict):
+    type: t.Literal["Bases"]
+    value: t.List["Layout"]
+
+
+class Reply_Path(t.TypedDict):
+    type: t.Literal["Path"]
+    value: str
+
+
+class Reply_Versions(t.TypedDict):
+    type: t.Literal["Versions"]
+    value: "VersionList"
+
+
+class Reply_NeedsKey(t.TypedDict):
+    type: t.Literal["NeedsKey"]
+
+
+class Reply_Received(t.TypedDict):
+    type: t.Literal["Received"]
+    value: "Received"
+
+
+class Reply_Exported(t.TypedDict):
+    type: t.Literal["Exported"]
+    value: t.List["Diagnostic"]
+
+
+class Reply_Imported(t.TypedDict):
+    type: t.Literal["Imported"]
+    value: t.List["Diagnostic"]
+
+
+Reply_Merged_Value = t.TypedDict("Reply_Merged_Value", {"conflicts": int, "from": str, "remarks": t.List["Diagnostic"]})
+
+
+class Reply_Merged(t.TypedDict):
+    type: t.Literal["Merged"]
+    value: "Reply_Merged_Value"
+
+
+class Reply_SlidesModel(t.TypedDict):
+    type: t.Literal["SlidesModel"]
+    value: "Presentation"
+
+
+class Reply_SlidesCopied_Value(t.TypedDict):
+    clipboard: "Clipboard"
+    plain: str
+
+
+class Reply_SlidesCopied(t.TypedDict):
+    type: t.Literal["SlidesCopied"]
+    value: "Reply_SlidesCopied_Value"
+
+
+class Reply_SlidesPage(t.TypedDict):
+    type: t.Literal["SlidesPage"]
+    value: t.Optional["SlidePage"]
+
+
+class Reply_Presenting(t.TypedDict):
+    type: t.Literal["Presenting"]
+    value: t.Optional["Presenting"]
+
+
+class Reply_Works(t.TypedDict):
+    type: t.Literal["Works"]
+    value: "Works"
+
+
+class Reply_WorksChanged(t.TypedDict):
+    type: t.Literal["WorksChanged"]
+    value: "WorkChanged"
+
+
+class Reply_Library(t.TypedDict):
+    type: t.Literal["Library"]
+    value: "LibraryView"
+
+
+class Reply_LibraryChanged(t.TypedDict):
+    type: t.Literal["LibraryChanged"]
+    value: "LibraryChanged"
+
+
+class Reply_Notations(t.TypedDict):
+    type: t.Literal["Notations"]
+    value: "Notations"
+
+
+class Reply_NotationsChanged(t.TypedDict):
+    type: t.Literal["NotationsChanged"]
+    value: "NotationsChanged"
+
+
+class Reply_PreambleRead(t.TypedDict):
+    type: t.Literal["PreambleRead"]
+    value: t.List["MacroReview"]
+
+
+class Reply_Suggestions(t.TypedDict):
+    type: t.Literal["Suggestions"]
+    value: t.Optional["Suggestion"]
+
+
+class Reply_Languages(t.TypedDict):
+    type: t.Literal["Languages"]
+    value: t.List["LanguageUse"]
+
+
+class Reply_Squiggles(t.TypedDict):
+    type: t.Literal["Squiggles"]
+    value: t.List["Squiggle"]
+
+
+class Reply_Hello_Value(t.TypedDict):
+    capabilities: t.List[str]
+    decker: str
+    protocol: int
+    schema: str
+
+
+class Reply_Hello(t.TypedDict):
+    type: t.Literal["Hello"]
+    value: "Reply_Hello_Value"
+
+
+class Reply_Batch(t.TypedDict):
+    type: t.Literal["Batch"]
+    value: t.List["Reply"]
+
+
+class Reply_Blocks_Value(t.TypedDict):
+    blocks: t.List["Block"]
+    revision: int
+
+
+class Reply_Blocks(t.TypedDict):
+    type: t.Literal["Blocks"]
+    value: "Reply_Blocks_Value"
+
+
+class Reply_Selection(t.TypedDict):
+    type: t.Literal["Selection"]
+    value: "Selection"
+
+
+class Reply_Settled(t.TypedDict):
+    type: t.Literal["Settled"]
+    value: "Settled"
+
+
+class Reply_Inserted(t.TypedDict):
+    type: t.Literal["Inserted"]
+    value: t.List["BlockId"]
+
+
+class Reply_Png(t.TypedDict):
+    type: t.Literal["Png"]
+    value: str
+
+
+class Reply_Measures(t.TypedDict):
+    type: t.Literal["Measures"]
+    value: "Measures"
+
+
+Reply = t.Union["Reply_Done", "Reply_Failed", "Reply_Opened", "Reply_Outline", "Reply_Block", "Reply_Whole", "Reply_Offers", "Reply_Source", "Reply_Found", "Reply_Copied", "Reply_CopiedRich", "Reply_Review", "Reply_Bases", "Reply_Path", "Reply_Versions", "Reply_NeedsKey", "Reply_Received", "Reply_Exported", "Reply_Imported", "Reply_Merged", "Reply_SlidesModel", "Reply_SlidesCopied", "Reply_SlidesPage", "Reply_Presenting", "Reply_Works", "Reply_WorksChanged", "Reply_Library", "Reply_LibraryChanged", "Reply_Notations", "Reply_NotationsChanged", "Reply_PreambleRead", "Reply_Suggestions", "Reply_Languages", "Reply_Squiggles", "Reply_Hello", "Reply_Batch", "Reply_Blocks", "Reply_Selection", "Reply_Settled", "Reply_Inserted", "Reply_Png", "Reply_Measures"]
+
+
+class Review(t.TypedDict):
+    changes: t.List["TrackedChange"]
+    comments: t.List["PlacedComment"]
+    tracking: bool
+
+
+ReviewStatus = t.Literal["New", "Same", "Conflict", "CannotConvert"]
+
+
+class Revision(t.TypedDict):
+    author: str
+    change: "Change"
+    date: str
+
+
+class RichCopy(t.TypedDict):
+    html: str
+    source: str
+
+
+class Run(t.TypedDict):
+    style: "CharStyle"
+    text: str
+
+
+class _Running_Optional(t.TypedDict, total=False):
+    footer: "Heads"
+    header: "Heads"
+    page_numbers: bool
+
+
+class Running(_Running_Optional):
+    pass
+
+
+class Scope_All(t.TypedDict):
+    type: t.Literal["All"]
+
+
+class Scope_Block(t.TypedDict):
+    type: t.Literal["Block"]
+    value: "BlockId"
+
+
+class Scope_Span(t.TypedDict):
+    type: t.Literal["Span"]
+    value: "Span"
+
+
+Scope = t.Union["Scope_All", "Scope_Block", "Scope_Span"]
+
+
+Script = t.Literal["Normal", "Superscript", "Subscript"]
+
+
+class Selection_Nothing(t.TypedDict):
+    type: t.Literal["Nothing"]
+
+
+class Selection_Text_Value(t.TypedDict):
+    anchor: "Position"
+    focus: "Position"
+
+
+class Selection_Text(t.TypedDict):
+    type: t.Literal["Text"]
+    value: "Selection_Text_Value"
+
+
+class Selection_Block(t.TypedDict):
+    type: t.Literal["Block"]
+    value: "BlockId"
+
+
+Selection = t.Union["Selection_Nothing", "Selection_Text", "Selection_Block"]
+
+
+SessionId = int
+
+
+class Settings(t.TypedDict):
+    citation_style: str
+    preamble: str
+    size: "Size"
+
+
+class Settled(t.TypedDict):
+    diagnostics: t.List["Diagnostic"]
+    page_count: int
+    revision: int
+
+
+Severity = t.Literal["Error", "Warning", "Note"]
+
+
+class Shape_Paragraph(t.TypedDict):
+    type: t.Literal["Paragraph"]
+
+
+class Shape_Heading(t.TypedDict):
+    type: t.Literal["Heading"]
+    value: int
+
+
+class Shape_Item_Value(t.TypedDict):
+    ordered: bool
+
+
+class Shape_Item(t.TypedDict):
+    type: t.Literal["Item"]
+    value: "Shape_Item_Value"
+
+
+class Shape_Quote(t.TypedDict):
+    type: t.Literal["Quote"]
+
+
+class Shape_Theorem(t.TypedDict):
+    type: t.Literal["Theorem"]
+    value: str
+
+
+class Shape_Styled(t.TypedDict):
+    type: t.Literal["Styled"]
+    value: str
+
+
+Shape = t.Union["Shape_Paragraph", "Shape_Heading", "Shape_Item", "Shape_Quote", "Shape_Theorem", "Shape_Styled"]
+
+
+ShapeKind = t.Literal["Rectangle", "Ellipse", "Line", "Arrow", "Path"]
+
+
+class _Shown_Optional(t.TypedDict, total=False):
+    atom: t.Optional["InlineKind"]
+    caret: t.Optional["Caret"]
+    section: t.Optional["Counts"]
+    selected: t.Optional["Counts"]
+    shape: t.Optional["Shape"]
+
+
+class Shown(_Shown_Optional):
+    boxes: t.List["Spot"]
+    selection: "Selection"
+    style: "CharStyle"
+
+
+class Signer(t.TypedDict):
+    email: str
+    name: str
+
+
+class Size(t.TypedDict):
+    height: float
+    width: float
+
+
+class Slide(t.TypedDict):
+    attrs: "SlideAttrs"
+    elements: t.List["Element"]
+    id: "SlideId"
+    notes: "Text"
+
+
+class _SlideAttrs_Optional(t.TypedDict, total=False):
+    background: t.Optional["Color"]
+    layout: t.Optional[str]
+    section: t.Optional[str]
+    subsection: t.Optional[str]
+
+
+class SlideAttrs(_SlideAttrs_Optional):
+    name: str
+    transition: "Transition"
+    visibility: "Visibility"
+
+
+class SlideChange_Name(t.TypedDict):
+    type: t.Literal["Name"]
+    value: str
+
+
+class SlideChange_Section(t.TypedDict):
+    type: t.Literal["Section"]
+    value: t.Optional[str]
+
+
+class SlideChange_Subsection(t.TypedDict):
+    type: t.Literal["Subsection"]
+    value: t.Optional[str]
+
+
+class SlideChange_Background(t.TypedDict):
+    type: t.Literal["Background"]
+    value: t.Optional["Color"]
+
+
+class SlideChange_Transition(t.TypedDict):
+    type: t.Literal["Transition"]
+    value: "Transition"
+
+
+class SlideChange_Visibility(t.TypedDict):
+    type: t.Literal["Visibility"]
+    value: "Visibility"
+
+
+SlideChange = t.Union["SlideChange_Name", "SlideChange_Section", "SlideChange_Subsection", "SlideChange_Background", "SlideChange_Transition", "SlideChange_Visibility"]
+
+
+class SlideCommand_Place(t.TypedDict):
+    type: t.Literal["Place"]
+    value: t.List[t.Tuple["ElementId", "Rect"]]
+
+
+class SlideCommand_Rotate(t.TypedDict):
+    type: t.Literal["Rotate"]
+    value: float
+
+
+class SlideCommand_Nudge(t.TypedDict):
+    type: t.Literal["Nudge"]
+    value: "Point"
+
+
+class SlideCommand_Align(t.TypedDict):
+    type: t.Literal["Align"]
+    value: "Alignment"
+
+
+class SlideCommand_Distribute(t.TypedDict):
+    type: t.Literal["Distribute"]
+    value: "Axis"
+
+
+class SlideCommand_Mirror(t.TypedDict):
+    type: t.Literal["Mirror"]
+    value: "Axis"
+
+
+class SlideCommand_Reorder(t.TypedDict):
+    type: t.Literal["Reorder"]
+    value: "Order"
+
+
+class SlideCommand_Group(t.TypedDict):
+    type: t.Literal["Group"]
+
+
+class SlideCommand_Ungroup(t.TypedDict):
+    type: t.Literal["Ungroup"]
+
+
+class _SlideCommand_InsertElement_Value_Optional(t.TypedDict, total=False):
+    rect: t.Optional["Rect"]
+
+
+class SlideCommand_InsertElement_Value(_SlideCommand_InsertElement_Value_Optional):
+    what: "NewElement"
+
+
+class SlideCommand_InsertElement(t.TypedDict):
+    type: t.Literal["InsertElement"]
+    value: "SlideCommand_InsertElement_Value"
+
+
+class SlideCommand_ChangeElement(t.TypedDict):
+    type: t.Literal["ChangeElement"]
+    value: "ElementKind"
+
+
+class SlideCommand_ChangeAttrs(t.TypedDict):
+    type: t.Literal["ChangeAttrs"]
+    value: "ElementAttrs"
+
+
+class SlideCommand_Delete(t.TypedDict):
+    type: t.Literal["Delete"]
+
+
+class SlideCommand_Cut(t.TypedDict):
+    type: t.Literal["Cut"]
+
+
+class SlideCommand_Duplicate(t.TypedDict):
+    type: t.Literal["Duplicate"]
+
+
+class SlideCommand_Paste(t.TypedDict):
+    type: t.Literal["Paste"]
+    value: "Clipboard"
+
+
+class SlideCommand_Insert(t.TypedDict):
+    type: t.Literal["Insert"]
+    value: "Text"
+
+
+class SlideCommand_Split(t.TypedDict):
+    type: t.Literal["Split"]
+
+
+class SlideCommand_JoinBackward(t.TypedDict):
+    type: t.Literal["JoinBackward"]
+
+
+class SlideCommand_JoinForward(t.TypedDict):
+    type: t.Literal["JoinForward"]
+
+
+class SlideCommand_Restyle(t.TypedDict):
+    type: t.Literal["Restyle"]
+    value: "StyleChange"
+
+
+class SlideCommand_FormatParagraphs(t.TypedDict):
+    type: t.Literal["FormatParagraphs"]
+    value: "ParagraphChange"
+
+
+class SlideCommand_Indent_Value(t.TypedDict):
+    deeper: bool
+
+
+class SlideCommand_Indent(t.TypedDict):
+    type: t.Literal["Indent"]
+    value: "SlideCommand_Indent_Value"
+
+
+class SlideCommand_InsertRow_Value(t.TypedDict):
+    at: int
+
+
+class SlideCommand_InsertRow(t.TypedDict):
+    type: t.Literal["InsertRow"]
+    value: "SlideCommand_InsertRow_Value"
+
+
+class SlideCommand_InsertColumn_Value(t.TypedDict):
+    at: int
+
+
+class SlideCommand_InsertColumn(t.TypedDict):
+    type: t.Literal["InsertColumn"]
+    value: "SlideCommand_InsertColumn_Value"
+
+
+class SlideCommand_RemoveRow_Value(t.TypedDict):
+    row: int
+
+
+class SlideCommand_RemoveRow(t.TypedDict):
+    type: t.Literal["RemoveRow"]
+    value: "SlideCommand_RemoveRow_Value"
+
+
+class SlideCommand_RemoveColumn_Value(t.TypedDict):
+    column: int
+
+
+class SlideCommand_RemoveColumn(t.TypedDict):
+    type: t.Literal["RemoveColumn"]
+    value: "SlideCommand_RemoveColumn_Value"
+
+
+class SlideCommand_MergeCells(t.TypedDict):
+    type: t.Literal["MergeCells"]
+    value: "Merge"
+
+
+class SlideCommand_UnmergeCells_Value(t.TypedDict):
+    column: int
+    row: int
+
+
+class SlideCommand_UnmergeCells(t.TypedDict):
+    type: t.Literal["UnmergeCells"]
+    value: "SlideCommand_UnmergeCells_Value"
+
+
+class SlideCommand_SetColumn_Value(t.TypedDict):
+    column: int
+    to: "Column"
+
+
+class SlideCommand_SetColumn(t.TypedDict):
+    type: t.Literal["SetColumn"]
+    value: "SlideCommand_SetColumn_Value"
+
+
+class SlideCommand_SetHeaderRows(t.TypedDict):
+    type: t.Literal["SetHeaderRows"]
+    value: int
+
+
+class _SlideCommand_FillCell_Value_Optional(t.TypedDict, total=False):
+    color: t.Optional["Color"]
+
+
+class SlideCommand_FillCell_Value(_SlideCommand_FillCell_Value_Optional):
+    column: int
+    row: int
+
+
+class SlideCommand_FillCell(t.TypedDict):
+    type: t.Literal["FillCell"]
+    value: "SlideCommand_FillCell_Value"
+
+
+class SlideCommand_AddStep(t.TypedDict):
+    type: t.Literal["AddStep"]
+    value: "Step"
+
+
+class SlideCommand_RemoveStep(t.TypedDict):
+    type: t.Literal["RemoveStep"]
+    value: int
+
+
+SlideCommand_MoveStep_Value = t.TypedDict("SlideCommand_MoveStep_Value", {"from": int, "to": int})
+
+
+class SlideCommand_MoveStep(t.TypedDict):
+    type: t.Literal["MoveStep"]
+    value: "SlideCommand_MoveStep_Value"
+
+
+class SlideCommand_ChangeStep_Value(t.TypedDict):
+    index: int
+    step: "Step"
+
+
+class SlideCommand_ChangeStep(t.TypedDict):
+    type: t.Literal["ChangeStep"]
+    value: "SlideCommand_ChangeStep_Value"
+
+
+class _SlideCommand_AddSlide_Value_Optional(t.TypedDict, total=False):
+    layout: t.Optional[str]
+
+
+class SlideCommand_AddSlide_Value(_SlideCommand_AddSlide_Value_Optional):
+    pass
+
+
+class SlideCommand_AddSlide(t.TypedDict):
+    type: t.Literal["AddSlide"]
+    value: "SlideCommand_AddSlide_Value"
+
+
+class SlideCommand_MoveSlides_Value(t.TypedDict):
+    to: int
+
+
+class SlideCommand_MoveSlides(t.TypedDict):
+    type: t.Literal["MoveSlides"]
+    value: "SlideCommand_MoveSlides_Value"
+
+
+class SlideCommand_UseLayout(t.TypedDict):
+    type: t.Literal["UseLayout"]
+    value: t.Optional[str]
+
+
+class SlideCommand_ChangeSlides(t.TypedDict):
+    type: t.Literal["ChangeSlides"]
+    value: "SlideChange"
+
+
+class SlideCommand_SetNotes(t.TypedDict):
+    type: t.Literal["SetNotes"]
+    value: "Text"
+
+
+class _SlideCommand_AddLayout_Value_Optional(t.TypedDict, total=False):
+    theme: t.Optional[str]
+
+
+class SlideCommand_AddLayout_Value(_SlideCommand_AddLayout_Value_Optional):
+    name: str
+    preset: "Preset"
+
+
+class SlideCommand_AddLayout(t.TypedDict):
+    type: t.Literal["AddLayout"]
+    value: "SlideCommand_AddLayout_Value"
+
+
+class SlideCommand_RemoveLayout(t.TypedDict):
+    type: t.Literal["RemoveLayout"]
+    value: str
+
+
+class SlideCommand_RenameLayout_Value(t.TypedDict):
+    new: str
+    old: str
+
+
+class SlideCommand_RenameLayout(t.TypedDict):
+    type: t.Literal["RenameLayout"]
+    value: "SlideCommand_RenameLayout_Value"
+
+
+class SlideCommand_ChangeLayout_Value(t.TypedDict):
+    layout: "SlideLayout"
+    name: str
+
+
+class SlideCommand_ChangeLayout(t.TypedDict):
+    type: t.Literal["ChangeLayout"]
+    value: "SlideCommand_ChangeLayout_Value"
+
+
+class SlideCommand_AddTheme(t.TypedDict):
+    type: t.Literal["AddTheme"]
+    value: str
+
+
+class SlideCommand_RemoveTheme(t.TypedDict):
+    type: t.Literal["RemoveTheme"]
+    value: str
+
+
+class SlideCommand_RenameTheme_Value(t.TypedDict):
+    new: str
+    old: str
+
+
+class SlideCommand_RenameTheme(t.TypedDict):
+    type: t.Literal["RenameTheme"]
+    value: "SlideCommand_RenameTheme_Value"
+
+
+class SlideCommand_ChangeTheme_Value(t.TypedDict):
+    name: str
+    theme: "Theme"
+
+
+class SlideCommand_ChangeTheme(t.TypedDict):
+    type: t.Literal["ChangeTheme"]
+    value: "SlideCommand_ChangeTheme_Value"
+
+
+class SlideCommand_SetSettings(t.TypedDict):
+    type: t.Literal["SetSettings"]
+    value: "Settings"
+
+
+class SlideCommand_SetMetadata(t.TypedDict):
+    type: t.Literal["SetMetadata"]
+    value: "Metadata"
+
+
+SlideCommand = t.Union["SlideCommand_Place", "SlideCommand_Rotate", "SlideCommand_Nudge", "SlideCommand_Align", "SlideCommand_Distribute", "SlideCommand_Mirror", "SlideCommand_Reorder", "SlideCommand_Group", "SlideCommand_Ungroup", "SlideCommand_InsertElement", "SlideCommand_ChangeElement", "SlideCommand_ChangeAttrs", "SlideCommand_Delete", "SlideCommand_Cut", "SlideCommand_Duplicate", "SlideCommand_Paste", "SlideCommand_Insert", "SlideCommand_Split", "SlideCommand_JoinBackward", "SlideCommand_JoinForward", "SlideCommand_Restyle", "SlideCommand_FormatParagraphs", "SlideCommand_Indent", "SlideCommand_InsertRow", "SlideCommand_InsertColumn", "SlideCommand_RemoveRow", "SlideCommand_RemoveColumn", "SlideCommand_MergeCells", "SlideCommand_UnmergeCells", "SlideCommand_SetColumn", "SlideCommand_SetHeaderRows", "SlideCommand_FillCell", "SlideCommand_AddStep", "SlideCommand_RemoveStep", "SlideCommand_MoveStep", "SlideCommand_ChangeStep", "SlideCommand_AddSlide", "SlideCommand_MoveSlides", "SlideCommand_UseLayout", "SlideCommand_ChangeSlides", "SlideCommand_SetNotes", "SlideCommand_AddLayout", "SlideCommand_RemoveLayout", "SlideCommand_RenameLayout", "SlideCommand_ChangeLayout", "SlideCommand_AddTheme", "SlideCommand_RemoveTheme", "SlideCommand_RenameTheme", "SlideCommand_ChangeTheme", "SlideCommand_SetSettings", "SlideCommand_SetMetadata"]
+
+
+class _SlideDelta_Optional(t.TypedDict, total=False):
+    design: t.Optional["PageView"]
+    redo: t.Optional[str]
+    undo: t.Optional[str]
+
+
+class SlideDelta(_SlideDelta_Optional):
+    diagnostics: t.List["Diagnostic"]
+    modified: bool
+    pages: t.List["SlidePage"]
+    revision: int
+    shown: "SlideShown"
+    slides: t.List["SlideId"]
+
+
+SlideId = int
+
+
+class SlideInput_Key_Value(t.TypedDict):
+    extend: bool
+    key: "Key"
+    word: bool
+
+
+class SlideInput_Key(t.TypedDict):
+    type: t.Literal["Key"]
+    value: "SlideInput_Key_Value"
+
+
+class SlideInput_Type(t.TypedDict):
+    type: t.Literal["Type"]
+    value: str
+
+
+class SlideInput_Click_Value(t.TypedDict):
+    count: int
+    extend: bool
+    x: float
+    y: float
+
+
+class SlideInput_Click(t.TypedDict):
+    type: t.Literal["Click"]
+    value: "SlideInput_Click_Value"
+
+
+class SlideInput_Drag_Value(t.TypedDict):
+    x: float
+    y: float
+
+
+class SlideInput_Drag(t.TypedDict):
+    type: t.Literal["Drag"]
+    value: "SlideInput_Drag_Value"
+
+
+class SlideInput_SelectAll(t.TypedDict):
+    type: t.Literal["SelectAll"]
+
+
+SlideInput = t.Union["SlideInput_Key", "SlideInput_Type", "SlideInput_Click", "SlideInput_Drag", "SlideInput_SelectAll"]
+
+
+class _SlideLayout_Optional(t.TypedDict, total=False):
+    background: t.Optional["Color"]
+    theme: t.Optional[str]
+
+
+class SlideLayout(_SlideLayout_Optional):
+    elements: t.List["Element"]
+    hide_theme_elements: bool
+    name: str
+    placeholders: t.List["Placeholder"]
+    style: "Style"
+
+
+class SlidePage(t.TypedDict):
+    page: "PageView"
+    slide: "SlideId"
+
+
+class _SlideParagraph_Optional(t.TypedDict, total=False):
+    bullet: t.Optional[int]
+    font: t.Optional[str]
+    size: t.Optional[float]
+
+
+class SlideParagraph(_SlideParagraph_Optional):
+    align: "Align"
+    text: "Text"
+
+
+class SlidePart_Paragraph(t.TypedDict):
+    type: t.Literal["Paragraph"]
+    value: int
+
+
+class SlidePart_Cell_Value(t.TypedDict):
+    column: int
+    row: int
+
+
+class SlidePart_Cell(t.TypedDict):
+    type: t.Literal["Cell"]
+    value: "SlidePart_Cell_Value"
+
+
+class SlidePart_Caption(t.TypedDict):
+    type: t.Literal["Caption"]
+
+
+SlidePart = t.Union["SlidePart_Paragraph", "SlidePart_Cell", "SlidePart_Caption"]
+
+
+class SlidePosition(t.TypedDict):
+    element: "ElementId"
+    offset: int
+    part: "SlidePart"
+
+
+class SlideSelection_Nothing(t.TypedDict):
+    type: t.Literal["Nothing"]
+
+
+class SlideSelection_Slides(t.TypedDict):
+    type: t.Literal["Slides"]
+    value: t.List["SlideId"]
+
+
+class SlideSelection_Elements_Value(t.TypedDict):
+    container: "Container"
+    elements: t.List["ElementId"]
+
+
+class SlideSelection_Elements(t.TypedDict):
+    type: t.Literal["Elements"]
+    value: "SlideSelection_Elements_Value"
+
+
+SlideSelection_Text_Value = t.TypedDict("SlideSelection_Text_Value", {"from": "SlidePosition", "to": "SlidePosition"})
+
+
+class SlideSelection_Text(t.TypedDict):
+    type: t.Literal["Text"]
+    value: "SlideSelection_Text_Value"
+
+
+SlideSelection = t.Union["SlideSelection_Nothing", "SlideSelection_Slides", "SlideSelection_Elements", "SlideSelection_Text"]
+
+
+class _SlideShape_Optional(t.TypedDict, total=False):
+    fill: t.Optional["Color"]
+    stroke: t.Optional["Stroke"]
+
+
+class SlideShape(_SlideShape_Optional):
+    body: "TextBody"
+    closed: bool
+    flip: bool
+    kind: "ShapeKind"
+    path: t.List["PathNode"]
+    reverse: bool
+
+
+class _SlideShown_Optional(t.TypedDict, total=False):
+    slide: t.Optional["SlideId"]
+    text: t.Optional["TextShown"]
+
+
+class SlideShown(_SlideShown_Optional):
+    frames: t.List["ElementFrame"]
+    revision: int
+    selection: "SlideSelection"
+
+
+SlidesPdf = t.Literal["Talk", "Handout", "Everything"]
+
+
+class Span(t.TypedDict):
+    block: "BlockId"
+    end: int
+    part: "Part"
+    start: int
+
+
+class Spot(t.TypedDict):
+    bottom: float
+    left: float
+    page: int
+    right: float
+    top: float
+
+
+class Squiggle(t.TypedDict):
+    block: "BlockId"
+    boxes: t.List["Spot"]
+    end: int
+    part: "Part"
+    start: int
+
+
+class Step(t.TypedDict):
+    at: int
+    changes: "Changes"
+    delay: float
+    duration: float
+    easing: "Easing"
+    order: int
+    trigger: "Trigger"
+
+
+class Stroke(t.TypedDict):
+    color: "Color"
+    width: float
+
+
+class _Style_Optional(t.TypedDict, total=False):
+    accent: t.Optional["Color"]
+    color: t.Optional["Color"]
+    font: t.Optional[str]
+    size: t.Optional[float]
+
+
+class Style(_Style_Optional):
+    palette: t.List["Color"]
+
+
+class StyleChange_Bold(t.TypedDict):
+    type: t.Literal["Bold"]
+    value: bool
+
+
+class StyleChange_Italic(t.TypedDict):
+    type: t.Literal["Italic"]
+    value: bool
+
+
+class StyleChange_Underline(t.TypedDict):
+    type: t.Literal["Underline"]
+    value: bool
+
+
+class StyleChange_Strike(t.TypedDict):
+    type: t.Literal["Strike"]
+    value: bool
+
+
+class StyleChange_SmallCaps(t.TypedDict):
+    type: t.Literal["SmallCaps"]
+    value: bool
+
+
+class StyleChange_Code(t.TypedDict):
+    type: t.Literal["Code"]
+    value: bool
+
+
+class StyleChange_Script(t.TypedDict):
+    type: t.Literal["Script"]
+    value: "Script"
+
+
+class StyleChange_Color(t.TypedDict):
+    type: t.Literal["Color"]
+    value: t.Optional["Color"]
+
+
+class StyleChange_Highlight(t.TypedDict):
+    type: t.Literal["Highlight"]
+    value: t.Optional["Color"]
+
+
+class StyleChange_Named(t.TypedDict):
+    type: t.Literal["Named"]
+    value: t.Optional[str]
+
+
+class StyleChange_Link(t.TypedDict):
+    type: t.Literal["Link"]
+    value: t.Optional[str]
+
+
+class StyleChange_Language(t.TypedDict):
+    type: t.Literal["Language"]
+    value: t.Optional[str]
+
+
+class StyleChange_Clear(t.TypedDict):
+    type: t.Literal["Clear"]
+
+
+StyleChange = t.Union["StyleChange_Bold", "StyleChange_Italic", "StyleChange_Underline", "StyleChange_Strike", "StyleChange_SmallCaps", "StyleChange_Code", "StyleChange_Script", "StyleChange_Color", "StyleChange_Highlight", "StyleChange_Named", "StyleChange_Link", "StyleChange_Language", "StyleChange_Clear"]
+
+
+class Styled(t.TypedDict):
+    style: str
+    text: "Text"
+
+
+class Suggestion(t.TypedDict):
+    end: int
+    language: str
+    misspelt: bool
+    part: "Part"
+    start: int
+    suggestions: t.List[str]
+    word: str
+
+
+class Table(t.TypedDict):
+    caption: "Text"
+    columns: t.List["Column"]
+    header_rows: int
+    merges: t.List["Merge"]
+    rows: t.List[t.List["Text"]]
+
+
+class _TableBox_Optional(t.TypedDict, total=False):
+    size: t.Optional[float]
+    stroke: t.Optional["Stroke"]
+
+
+class TableBox(_TableBox_Optional):
+    fills: t.List["CellFill"]
+    table: "Table"
+
+
+class _Tables_Optional(t.TypedDict, total=False):
+    grid: bool
+
+
+class Tables(_Tables_Optional):
+    pass
+
+
+Text = t.List["Inline"]
+
+
+class TextBody(t.TypedDict):
+    align: "VerticalAlign"
+    paragraphs: t.List["SlideParagraph"]
+    shrink: bool
+
+
+class _TextBox_Optional(t.TypedDict, total=False):
+    fill: t.Optional["Color"]
+    placeholder: t.Optional[str]
+    stroke: t.Optional["Stroke"]
+
+
+class TextBox(_TextBox_Optional):
+    body: "TextBody"
+
+
+class _TextOptions_Optional(t.TypedDict, total=False):
+    fallback: t.List[str]
+    font: str
+    hyphenate: bool
+    indent: "Length"
+    justify: bool
+    leading: float
+    line_numbers: bool
+    paragraph_spacing: t.Union[float, t.Literal["auto"]]
+    size: "Length"
+
+
+class TextOptions(_TextOptions_Optional):
+    pass
+
+
+class _TextShown_Optional(t.TypedDict, total=False):
+    caret: t.Optional["Caret"]
+
+
+class TextShown(_TextShown_Optional):
+    boxes: t.List["Spot"]
+    element: "ElementId"
+    style: "CharStyle"
+
+
+class _Theme_Optional(t.TypedDict, total=False):
+    background: t.Optional["Color"]
+
+
+class Theme(_Theme_Optional):
+    elements: t.List["Element"]
+    name: str
+    placeholders: t.List["Placeholder"]
+    style: "Style"
+
+
+class Theorem(t.TypedDict):
+    kind: str
+    name: str
+    text: "Text"
+
+
+class TrackedChange(t.TypedDict):
+    revision: "Revision"
+    scope: "Scope"
+    words: str
+
+
+class Transition(t.TypedDict):
+    duration: float
+    effect: "Effect"
+
+
+Trigger = t.Literal["With", "After"]
+
+
+class TypstBox(t.TypedDict):
+    source: str
+
+
+UseKind = t.Literal["Formula", "Acronym"]
+
+
+class Version(t.TypedDict):
+    author: str
+    date: str
+    id: "VersionId"
+    note: str
+
+
+VersionId = str
+
+
+class _VersionList_Optional(t.TypedDict, total=False):
+    elsewhere: t.Optional[str]
+    shared: t.Optional[str]
+
+
+class VersionList(_VersionList_Optional):
+    changed: bool
+    versions: t.List["Version"]
+
+
+VerticalAlign = t.Literal["Top", "Middle", "Bottom"]
+
+
+class _Video_Optional(t.TypedDict, total=False):
+    duration: t.Optional[float]
+    poster: t.Optional[str]
+
+
+class Video(_Video_Optional):
+    looping: bool
+    play: "Play"
+    sound: bool
+    source: str
+
+
+Visibility = t.Literal["Everywhere", "TalkOnly", "HandoutOnly", "Draft"]
+
+
+class _Work_Optional(t.TypedDict, total=False):
+    in_library: t.Optional[bool]
+
+
+class Work(_Work_Optional):
+    authors: t.List[str]
+    container: str
+    differs: bool
+    fields: t.List["WorkField"]
+    file: str
+    key: str
+    keywords: t.List[str]
+    kind: str
+    missing: t.List[str]
+    title: str
+    uses: t.List["CitationUse"]
+    year: str
+
+
+_WorkChanged_Optional = t.TypedDict("_WorkChanged_Optional", {"import": t.Optional["ImportReport"], "key": t.Optional[str]}, total=False)
+
+
+class WorkChanged(_WorkChanged_Optional):
+    clashes: t.List[str]
+    copied: t.List[str]
+    count: int
+    done: "Done"
+    file: str
+
+
+class WorkEdit(t.TypedDict):
+    fields: t.List["WorkField"]
+    key: str
+    kind: str
+
+
+class WorkField(t.TypedDict):
+    name: str
+    raw: bool
+    value: str
+
+
+class Works(t.TypedDict):
+    files: t.List[str]
+    keywords: t.List["KeywordCount"]
+    separator: str
+    similar: t.List[t.List[str]]
+    uncited: t.List[str]
+    unknown: t.List[str]
+    works: t.List["Work"]

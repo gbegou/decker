@@ -105,10 +105,17 @@ impl Host {
                     Err(error) => (Reply::Failed(error.to_string()), None),
                 })
             }
+            Call::InsertBlocks { session, after, blocks } => {
+                self.step_call(session, move |open| match open.insert_blocks(after, blocks, "Insert") {
+                    Ok((done, blocks)) => (Reply::Inserted(blocks), Some(done)),
+                    Err(error) => (Reply::Failed(error.to_string()), None),
+                })
+            }
             Call::PagePng { session, page, pixels } => {
                 self.question(session, Box::new(move |open| page_png(open, page, pixels)))
             }
             Call::SlidesPng { session, slide, click, pixels } => self.slides_png(session, slide, click, pixels),
+            Call::PutPicture { session, name, data } => self.put_picture(session, name, &data),
             Call::Measures { session } => {
                 self.question(session, Box::new(|open| Reply::Measures(measures(open.document()))))
             }
@@ -165,6 +172,25 @@ impl Host {
         } else {
             unknown(session)
         }
+    }
+
+    /// Writes a picture over the one of its name and typesets again.
+    fn put_picture(&self, session: SessionId, name: String, data: &str) -> Reply {
+        use base64::Engine as _;
+        let bytes = match base64::engine::general_purpose::STANDARD.decode(data) {
+            Ok(bytes) => bytes,
+            Err(error) => return Reply::Failed(format!("The picture did not arrive whole: {error}")),
+        };
+        let write = move |open: &decker_session::OpenDocument| match open.folder().put_in_bytes(&name, &bytes) {
+            Ok(inside) => Reply::Path(inside),
+            Err(error) => Reply::Failed(error.to_string()),
+        };
+        let reply = self.question(session, Box::new(write));
+        if matches!(reply, Reply::Path(_)) {
+            // A file the document shows changed: it is typeset again.
+            self.send(session, decker_session::Request::Refresh);
+        }
+        reply
     }
 
     /// Waits until the typesetter has caught up with a document or a presentation.

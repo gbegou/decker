@@ -2774,6 +2774,47 @@
         {
           "properties": {
             "type": {
+              "const": "InsertBlocks",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "after": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/BlockId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "blocks": {
+                  "items": {
+                    "$ref": "#/$defs/Block"
+                  },
+                  "type": "array"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "blocks"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "PagePng",
               "type": "string"
             },
@@ -2835,6 +2876,38 @@
                 "slide",
                 "click",
                 "pixels"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "PutPicture",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "data": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "name",
+                "data"
               ],
               "type": "object"
             }

@@ -7,7 +7,7 @@
 //! whole script, and a script that fails undoes everything it did.
 
 use decker_doc::edit::{Command, EditError};
-use decker_doc::BlockId;
+use decker_doc::{Block, BlockAttrs, BlockId};
 
 use super::{Done, OpenDocument};
 
@@ -65,24 +65,57 @@ impl OpenDocument {
     ///
     /// # Errors
     ///
-    /// [`EditError`] when the block `after` is not in the document or a block cannot be
-    /// inserted; the blocks inserted before it are taken back.
+    /// [`EditError`] when the markdown cannot be read, the block `after` is not in the
+    /// document or a block cannot be inserted; the blocks inserted before it are taken
+    /// back.
     pub fn insert_markdown(
         &mut self,
         after: Option<BlockId>,
         markdown: &str,
     ) -> Result<(Done, Vec<BlockId>), EditError> {
-        let fragment = decker_doc::format::read(markdown, &self.companions.acronyms())
+        // `@fig:tank` is a reference when the document has that label already, not only
+        // when the Markdown does.
+        let labels: std::collections::BTreeSet<String> = self
+            .document
+            .blocks()
+            .iter()
+            .flat_map(|block| {
+                let panels = match &block.kind {
+                    decker_doc::BlockKind::Figure(figure) => {
+                        figure.pictures.iter().filter_map(|picture| picture.label.clone()).collect()
+                    }
+                    _ => Vec::new(),
+                };
+                block.attrs.label.clone().into_iter().chain(panels)
+            })
+            .collect();
+        let fragment = decker_doc::format::read_among(markdown, &self.companions.acronyms(), &labels)
             .map_err(|error| EditError::File(error.to_string()))?;
+        self.insert_blocks(after, fragment.blocks().to_vec(), "Insert Markdown")
+    }
+
+    /// Inserts blocks after a block, or at the start, each with its attributes (label,
+    /// continuation, language). Their identities are not used: the document gives new
+    /// ones. All of it is one step of undo called `name`. Gives the identities of the new
+    /// blocks, in order.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError`] when the block `after` is not in the document or a block cannot be
+    /// inserted; the blocks inserted before it are taken back.
+    pub fn insert_blocks(
+        &mut self,
+        after: Option<BlockId>,
+        blocks: Vec<Block>,
+        name: &str,
+    ) -> Result<(Done, Vec<BlockId>), EditError> {
         let mark = self.history.depth();
-        let outer = self.step.take();
-        let result = self.insert_fragment(after, &fragment);
-        self.step = outer;
+        // A step the script has open is not touched: this one is joined inside it.
+        let result = self.insert_each(after, &blocks);
         match result {
             Ok(inserted) => {
-                self.history.join_since(mark, "Insert Markdown");
-                let done = Done { revision: self.revision, caret: None };
-                Ok((done, inserted))
+                self.history.join_since(mark, name);
+                Ok((Done { revision: self.revision, caret: None }, inserted))
             }
             Err(error) => {
                 while self.history.depth() > mark {
@@ -96,16 +129,11 @@ impl OpenDocument {
         }
     }
 
-    /// Inserts the blocks of a document one after the other, each with its attributes
-    /// (label, continuation).
-    fn insert_fragment(
-        &mut self,
-        after: Option<BlockId>,
-        fragment: &decker_doc::Document,
-    ) -> Result<Vec<BlockId>, EditError> {
+    /// Inserts blocks one after the other.
+    fn insert_each(&mut self, after: Option<BlockId>, blocks: &[Block]) -> Result<Vec<BlockId>, EditError> {
         let mut inserted = Vec::new();
         let mut after = after;
-        for block in fragment.blocks() {
+        for block in blocks {
             let command =
                 Command::InsertBlock { after, kind: Box::new(block.kind.clone()), continues: block.attrs.continues };
             self.run(command, None)?;
@@ -114,10 +142,10 @@ impl OpenDocument {
                 None => 0,
             };
             let new = self.document.blocks().get(index).map(|made| made.id).ok_or(EditError::NoBlock(BlockId(0)))?;
-            // The reader's attributes (a label) are added to the ones the insertion made,
-            // which may say the block is a tracked insertion.
+            // The attributes asked for are added to the ones the insertion made, which may
+            // say the block is a tracked insertion.
             let made = self.document.blocks().get(index).map(|made| made.attrs.clone()).unwrap_or_default();
-            let wanted = decker_doc::BlockAttrs {
+            let wanted = BlockAttrs {
                 label: block.attrs.label.clone(),
                 landscape: block.attrs.landscape,
                 wide: block.attrs.wide,
