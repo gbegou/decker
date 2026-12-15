@@ -22,8 +22,8 @@
 mod address;
 mod bibliography;
 mod clipboard;
-mod copy;
 mod drawing;
+mod files;
 pub mod frame;
 mod host;
 mod library;
@@ -42,6 +42,7 @@ pub mod wire;
 mod word;
 
 pub use address::address_to_open;
+pub use decker_container::Area;
 pub use clipboard::RichCopy;
 pub use host::Host;
 pub use macros::{Interpreter, MacroConsent, MacroEntry, MacroExample, MacroList, MacroScope};

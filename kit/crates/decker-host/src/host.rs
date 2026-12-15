@@ -2,14 +2,16 @@
 
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use decker_doc::{BlockKind, Part};
+use decker_container::{Area, Working};
 use decker_session::{after_at, in_formula, Folder, ProjectSession, Request, Session};
 use decker_typeset::Engine;
 
 use crate::macros::Macros;
+use crate::files::repacked_by;
 use crate::messages::{Call, ExportFormat, OpenedKind, OutlineEntry, Push, Reply, SessionId};
 use crate::slides::OpenedSlides;
 use crate::versions;
@@ -54,6 +56,19 @@ pub struct Host {
     next: Arc<AtomicU32>,
     /// The macros that run (see `macros/`).
     pub(crate) macros: Arc<Macros>,
+    /// Where the working folders of the files that are open are kept (see `files.rs`).
+    pub(crate) area: Area,
+    /// The files that are open, by session: a `.dkw` or `.dks` file is unpacked in a working
+    /// folder, which the session opens. Documents and presentations alike.
+    pub(crate) files: Arc<Mutex<HashMap<SessionId, Arc<Mutex<Working>>>>>,
+    /// The drawings that are open, by session, with the session of the document they belong
+    /// to: saving a drawing saves the file of its document.
+    pub(crate) drawings: Arc<Mutex<HashMap<SessionId, SessionId>>>,
+    /// Whether the area was swept of old working folders by this host already.
+    pub(crate) swept: Arc<AtomicBool>,
+    /// Whether this host only looks at files (decker Talk): it opens a private copy of a
+    /// file, which can be open for work in decker Stage at the same time.
+    pub(crate) viewing: bool,
 }
 
 impl Host {
@@ -68,7 +83,30 @@ impl Host {
             presentations: Arc::default(),
             next: Arc::new(AtomicU32::new(1)),
             macros: Arc::new(Macros::new()),
+            area: Area::standard(),
+            files: Arc::default(),
+            drawings: Arc::default(),
+            swept: Arc::new(AtomicBool::new(false)),
+            viewing: false,
         }
+    }
+
+    /// The same host, keeping the working folders of open files in another place: what the
+    /// tests use, so that they touch nothing of the person's.
+    #[must_use]
+    pub fn with_area(mut self, area: Area) -> Host {
+        self.area = area;
+        self
+    }
+
+    /// The same host, for an app that only looks at files (decker Talk): a `.dkw` or `.dks`
+    /// file is opened as a private copy, with no lock, which cannot be saved and leaves
+    /// nothing behind, so that a presentation can be presented while it is open in
+    /// decker Stage.
+    #[must_use]
+    pub fn for_viewing(mut self) -> Host {
+        self.viewing = true;
+        self
     }
 
     /// Answers a call of a window. While a macro runs on a session, the calls that would change
@@ -83,6 +121,22 @@ impl Host {
     /// Answers a call, whoever makes it: the window's calls come through [`Host::call`], which
     /// refuses some during a macro; the macro's own come here.
     pub(crate) fn dispatch(&self, call: Call) -> Reply {
+        let call = match self.file_call(call) {
+            Ok(reply) => return reply,
+            Err(call) => call,
+        };
+        // A call that changes what the document keeps on the disk also packs the file.
+        let saves = repacked_by(&call);
+        let reply = self.dispatch_in_folder(call);
+        match saves {
+            Some(session) if !matches!(reply, Reply::Failed(_)) => self.repack(session, reply),
+            _ => reply,
+        }
+    }
+
+    /// Answers a call as if every document were a folder: what the session does, whatever
+    /// the file or folder it came from (see `files.rs`).
+    pub(crate) fn dispatch_in_folder(&self, call: Call) -> Reply {
         match self.call_elsewhere(call) {
             Ok(reply) => reply,
             Err(call) => self.call_here(call),
@@ -139,7 +193,7 @@ impl Host {
     fn call_here(&self, call: Call) -> Reply {
         match call {
             Call::Open { path, .. } if crate::project::is_project(&path) => self.open_project(&path),
-            Call::Open { path, author } => self.open(&path, &author),
+            Call::Open { path, author } => self.open_document(&path, &author),
             Call::Close { session } => self.close(session),
             Call::Input { session, input } => self.send(session, Request::Input(input)),
             Call::Run { session, command, before } => self.send(session, Request::Run { command: *command, before }),
@@ -168,7 +222,6 @@ impl Host {
             Call::Receive { session, key, signer } => self.receive(session, &key, signer),
             Call::Join { place, path, key } => crate::sharing::join(&place, &path, &key),
             Call::Import { source, path } => import(&source, &path),
-            Call::SaveAs { session, path } => self.save_as(session, path),
             Call::OpenAddress { address } => {
                 crate::address::open(&address).map_or_else(Reply::Failed, |()| Reply::Done)
             }
@@ -181,17 +234,6 @@ impl Host {
             }
             other => self.ask(other),
         }
-    }
-
-    /// Saves a document and copies its folder to another place.
-    fn save_as(&self, session: SessionId, path: String) -> Reply {
-        // The files must hold the document as the person sees it. The question is
-        // answered after the save: a session does what it is sent in order.
-        self.send(session, Request::Save);
-        let copy = move |open: &decker_session::OpenDocument| {
-            crate::copy::folder(open.folder().path(), Path::new(&path)).map_or_else(Reply::Failed, |()| Reply::Done)
-        };
-        self.question(session, Box::new(copy))
     }
 
     /// Closes a session and stops its thread.
@@ -225,7 +267,7 @@ impl Host {
     }
 
     /// Opens a document.
-    fn open(&self, path: &str, author: &str) -> Reply {
+    pub(crate) fn open_document(&self, path: &str, author: &str) -> Reply {
         let id = self.next_id();
         // The session gets its own copy of the pointer to the pusher, and adds its
         // number to what it says.
@@ -235,7 +277,8 @@ impl Host {
             Ok((session, recovery)) => {
                 let found = recovery.is_some();
                 self.sessions().insert(id, Opened { session, recovery });
-                Reply::Opened { session: id, recovery: found, source_only: false, kind: OpenedKind::Document }
+                let folder = Folder::at(Path::new(path)).path().display().to_string();
+                Reply::Opened { session: id, recovery: found, source_only: false, kind: OpenedKind::Document, folder }
             }
             Err(error) => Reply::Failed(error.to_string()),
         }

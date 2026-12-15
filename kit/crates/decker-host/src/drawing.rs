@@ -44,7 +44,14 @@ impl Host {
             }),
         );
         match found {
-            Reply::Path(path) => self.open_presentation(&path, author),
+            Reply::Path(path) => {
+                let opened = self.open_presentation(&path, author);
+                if let Reply::Opened { session: drawing, .. } = &opened {
+                    // Saving the drawing saves the file of its document (see `files.rs`).
+                    self.drawings.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(*drawing, session);
+                }
+                opened
+            }
             refused => refused,
         }
     }

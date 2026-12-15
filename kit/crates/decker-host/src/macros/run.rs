@@ -56,13 +56,13 @@ impl Host {
         };
         let name = super::find::heading_of(&text, &file_name(&file)).name;
         let settings = self.macros.settings();
-        if comes_with_document(&file, &place.folder) && !settings.macros_trusted(&place.folder) {
+        if comes_with_document(&file, &place.folder) && !settings.macros_trusted(&place.key) {
             if !consent {
-                let folder = place.folder.to_string_lossy().into_owned();
+                let folder = place.key.to_string_lossy().into_owned();
                 return Reply::MacroNeedsConsent(super::MacroConsent { path: path.to_string(), name, folder, text });
             }
             // Not being able to remember the answer only means being asked again.
-            let _ = settings.trust_macros(&place.folder);
+            let _ = settings.trust_macros(&place.key);
         }
         let package = self.macros.package();
         let found = super::python::find(&settings, &place.folder, package.as_deref());
@@ -118,6 +118,8 @@ impl Host {
             .env("DECKER_SESSION", session.0.to_string())
             .env("DECKER_KIND", if place.presentation { "presentation" } else { "document" })
             .env("DECKER_FOLDER", &place.folder)
+            // What the person calls the document: its file, or its folder.
+            .env("DECKER_FILE", &place.key)
             .env("PYTHONIOENCODING", "utf-8")
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::piped())

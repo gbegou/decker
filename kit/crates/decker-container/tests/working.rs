@@ -62,7 +62,7 @@ fn a_file_is_opened_changed_saved_and_leaves_no_working_folder() {
 fn the_same_file_cannot_be_opened_twice_but_can_be_looked_at() {
     let (home, area) = place();
     let file = made(home.path(), &area, "Words.\n");
-    let open = Working::open(&area, &file).expect("opened");
+    let mut open = Working::open(&area, &file).expect("opened");
     let busy = Working::open(&area, &file).expect_err("already open");
     assert!(matches!(busy, ContainerError::Busy { .. }), "{busy}");
     assert!(busy.to_string().contains("already open"), "{busy}");
@@ -120,7 +120,7 @@ fn after_a_crash_the_work_that_was_not_saved_is_found_again() {
 
     // Another run sweeps the area: a working folder with unsaved work is never touched.
     assert_eq!(area.sweep(), 0);
-    let found = Working::open(&area, &file).expect("opened");
+    let mut found = Working::open(&area, &file).expect("opened");
     assert_eq!(found.folder(), folder);
     assert_eq!(std::fs::read_to_string(found.folder().join(".document.md.recovery")).expect("kept"), "Saved. And more.\n");
     assert!(found.is_unsaved());

@@ -40,7 +40,7 @@ path: string,
  */
 author: string, } } | { "type": "Create", "value": { 
 /**
- * The folder of the new document.
+ * The file or the folder of the new document.
  */
 path: string, 
 /**
@@ -286,7 +286,8 @@ signer: Signer, } } | { "type": "Join", "value": {
  */
 place: string, 
 /**
- * The folder to make; it must be empty or not exist.
+ * The file (`.dkw`) or the folder to make; it must not exist, or be an empty
+ * folder.
  */
 path: string, 
 /**
@@ -298,8 +299,8 @@ key: Access, } } | { "type": "Import", "value": {
  */
 source: string, 
 /**
- * The folder to make the document (or the presentation) in; it must not hold
- * one already.
+ * The file or the folder to make the document (or the presentation) in; it
+ * must not hold one already.
  */
 path: string, } } | { "type": "MergeWord", "value": { 
 /**
@@ -336,15 +337,19 @@ path: string, } } | { "type": "SaveAs", "value": {
  */
 session: SessionId, 
 /**
- * The folder of the copy.
+ * The file or the folder of the copy.
  */
-path: string, } } | { "type": "OpenAddress", "value": { 
+path: string, } } | { "type": "SaveOver", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, } } | { "type": "OpenAddress", "value": { 
 /**
  * The address, as the link has it.
  */
 address: string, } } | { "type": "CreatePresentation", "value": { 
 /**
- * The folder of the new presentation.
+ * The file or the folder of the new presentation.
  */
 path: string, 
 /**

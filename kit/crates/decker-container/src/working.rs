@@ -259,13 +259,16 @@ impl Working {
 
     /// Ends the work on the file, once its session is closed: the working folder is
     /// removed when it holds nothing the file does not, and kept when it does.
-    pub fn finish(mut self) -> Finished {
+    pub fn finish(&mut self) -> Finished {
         if !self.viewing && self.is_unsaved() {
             return Finished::Kept;
         }
         // A folder cannot be removed on Windows while its lock file is open.
         self.lock = None;
         let _ = std::fs::remove_dir_all(&self.root);
+        // Whatever happens next to this value, saving it again would write a folder that
+        // is gone: the file stays as it was.
+        self.viewing = true;
         Finished::Removed
     }
 }

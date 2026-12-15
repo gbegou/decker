@@ -38,21 +38,22 @@ pub struct SessionId(pub u32);
 #[derive(Debug, Clone, PartialEq, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum Call {
-    /// Open the document at a path (its folder, or its file). Answered by
-    /// [`Reply::Opened`]; its pages follow as pushes. A path that ends in `.typ` opens
-    /// a Typst project, as source only; a folder that holds a `presentation.toml`, or
-    /// that file, opens a presentation.
+    /// Open the document at a path: a `.dkw` or `.dks` file, or a folder (or the file
+    /// inside it). Answered by [`Reply::Opened`]; its pages follow as pushes. A path that
+    /// ends in `.typ` opens a Typst project, as source only; a `.dks` file, or a folder
+    /// that holds a `presentation.toml` (or that file), opens a presentation. A file is
+    /// unpacked into a working folder and locked: opened twice, it is refused.
     Open {
         /// The path.
         path: String,
         /// The name that signs tracked changes and comments.
         author: String,
     },
-    /// Make a new document in a folder, which is made if it is not there. Answered by
-    /// [`Reply::Done`]; the window then opens it with [`Call::Open`]. Refused when the
-    /// folder already holds a document.
+    /// Make a new document: a `.dkw` file when the path ends so, otherwise a folder, which
+    /// is made if it is not there. Answered by [`Reply::Done`]; the window then opens it
+    /// with [`Call::Open`]. Refused when the file or the folder holds a document already.
     Create {
-        /// The folder of the new document.
+        /// The file or the folder of the new document.
         path: String,
         /// Its title.
         title: String,
@@ -297,25 +298,27 @@ pub enum Call {
         /// Who receives: signs the versions this makes.
         signer: Signer,
     },
-    /// Make a folder a copy of a shared document, with its history: how a co-author
-    /// starts. Answered by [`Reply::Done`]; the window then opens the folder.
+    /// Make a copy of a shared document, with its history: how a co-author starts.
+    /// Answered by [`Reply::Done`]; the window then opens it.
     Join {
         /// The shared place.
         place: String,
-        /// The folder to make; it must be empty or not exist.
+        /// The file (`.dkw`) or the folder to make; it must not exist, or be an empty
+        /// folder.
         path: String,
         /// What opens the shared place, if it asks.
         key: Access,
     },
     /// Read a file of another format (LaTeX, pandoc Markdown, Typst, Word) and write
-    /// it as a new document in a folder. Answered by [`Reply::Imported`]; the window
-    /// then opens the folder. A PowerPoint file (`.pptx`) is read as a new
-    /// presentation instead: the folder then holds a `presentation.toml`.
+    /// it as a new document: a `.dkw` file, or a folder. Answered by
+    /// [`Reply::Imported`]; the window then opens it. A PowerPoint file (`.pptx`) is
+    /// read as a new presentation instead: a `.dks` file, or a folder that holds a
+    /// `presentation.toml`.
     Import {
         /// The file to read; its ending tells its format.
         source: String,
-        /// The folder to make the document (or the presentation) in; it must not hold
-        /// one already.
+        /// The file or the folder to make the document (or the presentation) in; it
+        /// must not hold one already.
         path: String,
     },
     /// Merge a Word file a co-author sent back into the document: what they changed
@@ -345,14 +348,23 @@ pub enum Call {
         /// Where to write the file.
         path: String,
     },
-    /// Save as: keep the document, as it is now, as a copy in another folder, which
-    /// must not exist yet or be empty. Answered by [`Reply::Done`]; the window then
-    /// opens the copy with [`Call::Open`].
+    /// Save as: keep the document or presentation, as it is now, as a copy: in a file
+    /// (`.dkw`, `.dks`) when the path ends so, otherwise in a folder, which must not exist
+    /// yet or be empty. The versions go with the copy. Answered by [`Reply::Done`]; the
+    /// window then opens the copy with [`Call::Open`]. This is how a document changes from
+    /// a folder to a file and back.
     SaveAs {
         /// The session.
         session: SessionId,
-        /// The folder of the copy.
+        /// The file or the folder of the copy.
         path: String,
+    },
+    /// Save over a file that someone else changed since it was opened (the answer to
+    /// `Event::FileChanged` (of `decker-session`)): the person chose to
+    /// replace their version. Answered by [`Reply::Done`].
+    SaveOver {
+        /// The session.
+        session: SessionId,
     },
     /// Open the address of a link in the browser or the mail program of the computer.
     /// Only web and mail addresses are opened (see `address.rs`). Answered by
@@ -361,12 +373,13 @@ pub enum Call {
         /// The address, as the link has it.
         address: String,
     },
-    /// Make a new presentation in a folder, which is made if it is not there: a theme
-    /// of the name given, its usual layouts, and a title slide. Answered by
-    /// [`Reply::Done`]; the window then opens it with [`Call::Open`]. Refused when the
-    /// folder already holds a presentation or a document.
+    /// Make a new presentation: a `.dks` file when the path ends so, otherwise a folder,
+    /// which is made if it is not there. It has a theme of the name given, its usual
+    /// layouts, and a title slide. Answered by [`Reply::Done`]; the window then opens it
+    /// with [`Call::Open`]. Refused when the file or the folder holds a presentation or a
+    /// document already.
     CreatePresentation {
-        /// The folder of the new presentation.
+        /// The file or the folder of the new presentation.
         path: String,
         /// Its title, typed on the first slide.
         title: String,
@@ -857,6 +870,9 @@ pub enum Reply {
         source_only: bool,
         /// What was opened.
         kind: OpenedKind,
+        /// The folder the files are in: the folder opened, or, for a `.dkw` or `.dks`
+        /// file, its working folder. Pictures and videos are read from it.
+        folder: String,
     },
     /// The headings of the document, in order.
     Outline(Vec<OutlineEntry>),

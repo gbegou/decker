@@ -56,6 +56,12 @@ pub enum ContainerError {
         /// The file.
         path: String,
     },
+    /// A document was to be saved inside itself.
+    #[error("{path}: a document cannot be saved inside itself")]
+    Inside {
+        /// The place.
+        path: String,
+    },
     /// A file opened only to look at (to typeset it, to present it) cannot be saved.
     #[error("{path}: this file was opened to look at, not to change")]
     ReadOnly {

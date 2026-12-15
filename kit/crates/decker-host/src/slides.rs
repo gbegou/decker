@@ -166,7 +166,8 @@ impl Host {
             Ok((session, recovery)) => {
                 let found = recovery.is_some();
                 self.presentations().insert(id, OpenedSlides { session, recovery, presenting: None });
-                Reply::Opened { session: id, recovery: found, source_only: false, kind: OpenedKind::Presentation }
+                let folder = decker_session::Folder::of_presentation(Path::new(path)).path().display().to_string();
+                Reply::Opened { session: id, recovery: found, source_only: false, kind: OpenedKind::Presentation, folder }
             }
             Err(error) => Reply::Failed(error.to_string()),
         }

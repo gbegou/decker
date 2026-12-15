@@ -43,6 +43,7 @@
 //! ```
 
 mod area;
+mod copy;
 mod error;
 mod home;
 mod kind;
@@ -50,6 +51,7 @@ mod working;
 mod zipped;
 
 pub use area::Area;
+pub use copy::copy_folder;
 pub use error::ContainerError;
 pub use home::Home;
 pub use kind::{Kind, DOCUMENT_EXTENSION, FORMAT, PRESENTATION_EXTENSION};
