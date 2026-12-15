@@ -26,6 +26,8 @@ mod notations;
 mod open;
 mod project;
 mod slides;
+mod spelling;
+mod spelling_text;
 mod view;
 mod worker;
 mod works;
@@ -49,6 +51,9 @@ pub use slides::{
     create_drawing, create_presentation, drawing_folder, ElementFrame, OpenPresentation, Pointer, Presenting,
     SlideDelta, SlideHistory, SlideInput, SlidePage, SlideRequest, SlideSession, SlideShown, SlideSourceError,
     SlideStepped, SlidesPdf, TextShown,
+};
+pub use spelling::{
+    LanguageUse, Misspellings, Misspelt, MisspeltBlock, Spelling, Suggestion, SPELLING_FILE, WORDS_FILE,
 };
 pub use view::{PageView, View};
 pub use worker::{Event, Request, Session};

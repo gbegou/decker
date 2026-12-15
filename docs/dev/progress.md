@@ -588,12 +588,15 @@ Not verified: Windows (WebView2) and macOS (WKWebView) builds; a real second scr
 (choosing a file); sound; the main-branch pointer and notes windows of Talk on real
 hardware; the opening of a file by double click in a file manager.
 
-## Languages and spelling (steps 1 and 2 of `language.md`)
+## Languages and spelling (steps 1 to 3 of `language.md`)
 
 - Step 1 done: the language of a block and of words in the model, `document.md` and Typst
   (with the region); commands to set it; no window yet.
 - Step 2 done: `decker-spell` (dictionaries found in folders, the built-in English US and
-  French, skip rules, suggestions, the word lists); not wired into the session yet.
+  French, skip rules, suggestions, the word lists).
+- Step 3 done: spelling in the session (`decker-session/src/spelling.rs`): per-text cache,
+  `Delta::misspelt`, the calls `Suggest`, `ReplaceWord`, `IgnoreWord*`, `AddWordToDictionary`,
+  `SetSpelling`, `Languages`; slides not done; no window yet (step 4).
 
 - The notation manager (View > Notations, Insert > New notation): `NotationSource` edits `notations.toml` section by section and keeps comments and order, the session changes entries as one step of undo each (`Call::Notations`, `Call::ChangeNotations`), a rename follows into formulas and acronyms (`Command::RenameNotation`), and a LaTeX preamble is reviewed (`Call::ReadPreamble`, `decker-convert/src/from_latex/macros.rs`) before its macros are added. Left out: a typeset preview, editing styles and languages, decker Stage.
 - Browser tests in `write/e2e/notations.test.mjs`; the Write browser tests are now 45.

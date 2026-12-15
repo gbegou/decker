@@ -23,12 +23,14 @@ use crate::companions::Companions;
 use crate::count::{count, Counts};
 use crate::folder::{Folder, FolderError};
 use crate::history::{History, Stepped};
+use crate::spelling::{Misspellings, Spelling};
 use crate::view::{PageView, View};
 
 mod bibliography;
 mod input;
 mod notations;
 mod source;
+mod spell;
 
 pub use bibliography::{BibChange, BibliographyError, WorkChanged};
 pub use input::{Input, Key, Selection, Shown};
@@ -67,6 +69,9 @@ pub struct Delta {
     pub undo: Option<String>,
     /// The name of the command it offers to redo, if any.
     pub redo: Option<String>,
+    /// The misspelt words of the blocks whose words changed since the last delta; `None`
+    /// when nothing differs (see [`Misspellings`]).
+    pub misspelt: Option<Misspellings>,
 }
 
 /// What happened to the files of the document outside decker (another program wrote
@@ -124,6 +129,8 @@ pub struct OpenDocument {
     /// When each file was last written, as last seen: the text, the notations, then
     /// the bibliography files.
     seen: Vec<Option<SystemTime>>,
+    /// The spell checking: what was found, and what the window was told.
+    spelling: Spelling,
 }
 
 impl OpenDocument {
@@ -149,6 +156,7 @@ impl OpenDocument {
         let document = folder.read(&companions.acronyms())?;
         companions.read_bibliography(&folder, &document.meta.bibliography);
         let recovery = folder.recovery();
+        let spelling = Spelling::new(folder.path());
         let mut open = OpenDocument {
             folder,
             document,
@@ -163,6 +171,7 @@ impl OpenDocument {
             selection: Selection::Nothing,
             column: None,
             seen: Vec::new(),
+            spelling,
         };
         open.seen = open.stamps();
         Ok((open, recovery))
@@ -291,6 +300,7 @@ impl OpenDocument {
             modified: self.is_modified(),
             undo: self.history.undo_name().map(str::to_string),
             redo: self.history.redo_name().map(str::to_string),
+            misspelt: self.spelling.report(&self.document, &self.companions),
         }
     }
 
@@ -381,6 +391,7 @@ impl OpenDocument {
         let document = self.folder.read(&companions.acronyms())?;
         companions.read_bibliography(&self.folder, &document.meta.bibliography);
         self.companions = companions;
+        self.spelling.read_lists();
         self.replace(document);
         self.saved = self.revision;
         self.kept = self.revision;

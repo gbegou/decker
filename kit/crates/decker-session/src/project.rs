@@ -153,6 +153,7 @@ impl OpenProject {
             modified: self.is_modified(),
             undo: None,
             redo: None,
+            misspelt: None,
         }
     }
 

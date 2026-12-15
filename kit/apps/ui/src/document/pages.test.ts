@@ -14,6 +14,7 @@ const delta = (page_count: number, pages: PageView[]): Delta => ({
   modified: false,
   undo: null,
   redo: null,
+  misspelt: null,
 });
 
 test("the first delta fills the list", () => {

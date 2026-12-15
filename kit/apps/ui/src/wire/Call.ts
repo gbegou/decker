@@ -444,4 +444,60 @@ session: SessionId,
 /**
  * The text of the preamble.
  */
-text: string, } };
+text: string, } } | { "type": "Suggest", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * Where: a place in or next to the word.
+ */
+at: Position, } } | { "type": "ReplaceWord", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * Where: a place in or next to the word.
+ */
+at: Position, 
+/**
+ * The new word.
+ */
+with: string, } } | { "type": "IgnoreWordOnce", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The word.
+ */
+word: string, } } | { "type": "IgnoreWordInDocument", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The word.
+ */
+word: string, } } | { "type": "AddWordToDictionary", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The word.
+ */
+word: string, } } | { "type": "SetSpelling", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * Whether to check.
+ */
+on: boolean, } } | { "type": "Languages", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, } };

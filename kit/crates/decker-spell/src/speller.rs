@@ -31,6 +31,11 @@ impl Speller {
         self.known.extend(words.into_iter().map(str::trim).filter(|word| !word.is_empty()).map(str::to_string));
     }
 
+    /// Forgets every known word added so far: the caller gives the new list after.
+    pub fn clear_known_words(&mut self) {
+        self.known.clear();
+    }
+
     /// Forgets the dictionaries found, so that the folders are searched again: after the
     /// person added one.
     pub fn refresh(&mut self) {

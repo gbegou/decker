@@ -85,6 +85,10 @@ impl Host {
             Ok(reply) => return reply,
             Err(call) => call,
         };
+        let call = match self.spelling_call(call) {
+            Ok(reply) => return reply,
+            Err(call) => call,
+        };
         let call = match self.drawing_call(call) {
             Ok(reply) => return reply,
             Err(call) => call,

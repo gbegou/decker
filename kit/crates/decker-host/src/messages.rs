@@ -5,7 +5,8 @@ use decker_doc::{Block, BlockId, Diagnostic, Metadata, Position, Review};
 use decker_history::{Access, Signer, VersionId};
 use decker_layout::Layout;
 use decker_session::{
-    BibChange, Event, Input, Offer, Presenting, SlideInput, SlidePage, SlidesPdf, WorkChanged, Works,
+    BibChange, Event, Input, LanguageUse, Offer, Presenting, SlideInput, SlidePage, SlidesPdf, Suggestion, WorkChanged,
+    Works,
 };
 // The notation manager's types, apart from the others to keep the change small.
 use decker_session::{MacroReview, NotationChange, Notations, NotationsChanged};
@@ -472,6 +473,65 @@ pub enum Call {
         /// The text of the preamble.
         text: String,
     },
+    // Spell checking (see `spelling.rs`). What is misspelt comes in the delta; these are
+    // the questions and the actions.
+    /// The word at a place, with up to six suggestions. Answered by
+    /// [`Reply::Suggestions`].
+    Suggest {
+        /// The session.
+        session: SessionId,
+        /// Where: a place in or next to the word.
+        at: Position,
+    },
+    /// Replaces the word at a place by another: one edit, undone by Undo. Answered by
+    /// [`Reply::Done`]; the pages follow as pushes.
+    ReplaceWord {
+        /// The session.
+        session: SessionId,
+        /// Where: a place in or next to the word.
+        at: Position,
+        /// The new word.
+        with: String,
+    },
+    /// Accepts a word until the document is closed. Answered by [`Reply::Done`]; the
+    /// next delta no longer lists it.
+    IgnoreWordOnce {
+        /// The session.
+        session: SessionId,
+        /// The word.
+        word: String,
+    },
+    /// Accepts a word in this document for good: it is added to `spelling.txt` in the
+    /// document's folder. Answered by [`Reply::Done`].
+    IgnoreWordInDocument {
+        /// The session.
+        session: SessionId,
+        /// The word.
+        word: String,
+    },
+    /// Accepts a word in every document: it is added to `words.txt` in the person's
+    /// settings folder. Answered by [`Reply::Done`].
+    AddWordToDictionary {
+        /// The session.
+        session: SessionId,
+        /// The word.
+        word: String,
+    },
+    /// Turns spell checking on or off in this session (on when opened). Off, the next
+    /// delta tells the window to draw nothing. Answered by [`Reply::Done`].
+    SetSpelling {
+        /// The session.
+        session: SessionId,
+        /// Whether to check.
+        on: bool,
+    },
+    /// The languages the document uses and which have a dictionary. Answered by
+    /// [`Reply::Languages`]. The language of a selection or of a block is set with
+    /// [`Call::Run`]: `Restyle` with `StyleChange::Language`, `SetBlockLanguage`.
+    Languages {
+        /// The session.
+        session: SessionId,
+    },
 }
 
 /// What kind of file a session holds: what [`Reply::Opened`] says, so that a window
@@ -612,6 +672,10 @@ pub enum Reply {
     NotationsChanged(Box<NotationsChanged>),
     /// The definitions of a preamble, each with what accepting it would do.
     PreambleRead(Vec<MacroReview>),
+    /// The word at a place and its suggestions; `None` when there is no word there.
+    Suggestions(Option<Suggestion>),
+    /// The languages of the document and which have a dictionary.
+    Languages(Vec<LanguageUse>),
 }
 
 /// What a session tells its window without being asked.

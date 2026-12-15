@@ -595,8 +595,17 @@ languages like any text. The design is `docs/dev/language.md`.
 `decker-spell` knows nothing of sessions or windows: given a Hunspell dictionary (found in
 the person's folder, the system's, or the built-in ones), it answers `check(text, language)`
 with the ranges of misspelt words, `suggest`, and reads and appends the two word lists
-(`spelling.txt` of a document, `words.txt` of the person). Wiring it into the session and
-the windows is the next step of the plan.
+(`spelling.txt` of a document, `words.txt` of the person).
+
+The session (`decker-session/src/spelling.rs`) does the rest. It keeps, for each text of
+each block, the text as last checked and the misspelt ranges; when a delta is built, only the
+texts that differ are checked again. What is not language (formulas and other atoms, code,
+deleted text, other languages) is blanked first so that offsets stay true. The delta carries
+`misspelt`: only the blocks whose result differs from what the window was last told, as
+ranges of `Position` offsets, plus the languages that have no dictionary (said once). The
+window draws squiggles from the geometry it already has. Questions and actions are calls
+(`Suggest`, `ReplaceWord`, `IgnoreWordOnce`, `IgnoreWordInDocument`, `AddWordToDictionary`,
+`SetSpelling`, `Languages`; `decker-host/src/spelling.rs`). Presentations are not checked yet.
 
 ## The files of a document
 

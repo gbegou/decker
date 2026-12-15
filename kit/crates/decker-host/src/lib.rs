@@ -29,6 +29,7 @@ mod notations;
 mod project;
 mod sharing;
 mod slides;
+mod spelling;
 mod versions;
 pub mod wire;
 mod word;

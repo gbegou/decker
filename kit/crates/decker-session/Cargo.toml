@@ -20,6 +20,7 @@ decker-slides.workspace = true
 decker-layout.workspace = true
 decker-typeset.workspace = true
 decker-history.workspace = true
+decker-spell.workspace = true
 
 [dev-dependencies]
 # Folders that are removed when a test ends.

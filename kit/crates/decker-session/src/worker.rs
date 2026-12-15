@@ -351,7 +351,7 @@ impl Worker {
             // The files changed under the document (a drawing was saved): typeset again.
             Request::Refresh => self.stale = true,
             Request::ShowAll => {
-                self.open.view_mut().forget_reported();
+                self.open.forget_reported();
                 self.stale = true;
             }
             Request::Ask(question) => question(&self.open),

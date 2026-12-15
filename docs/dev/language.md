@@ -321,3 +321,33 @@ The owner accepted the five recommended answers:
   US about 9 ms, French about 37 ms (budget 200 ms); 100,000 words checked in about 25 ms
   (budget 500 ms); one paragraph of 150 words in about 0.05 ms. Memory was not measured.
 
+**Step 3, spelling in the session** (December 2026):
+
+- `decker-session/src/spelling.rs` (`Spelling`, one per open document) and
+  `spelling_text.rs`. After a delta is built (so after typesetting, never while a key is
+  applied) each text of each block (body, caption, cell, note) is compared with the copy kept
+  at its last check; only a text that differs, or whose block language differs, is checked
+  again. Per text, the places that are not language (formulas and every other atom, `code`
+  runs, deleted tracked text) become spaces, the places of other languages too, and
+  `decker-spell` is called once per language, so offsets are true. The language of a place is
+  its run's, else its block's, else the document's (`en` when empty). `zxx` is not checked.
+- Known words: names and acronyms of the notations, authors and editors of the bibliography,
+  the title block's authors, `spelling.txt`, `words.txt`, and the words ignored once.
+- `Delta::misspelt: Option<Misspellings>`: `whole` (the window forgets what it had), the
+  `blocks` that differ from what the window was last told (`MisspeltBlock { block, words }`,
+  each word `{ part, start, end }` in the offsets of `Position`; no words means the block is
+  clean now), and `no_dictionary`, the languages with none, each said once. `ShowAll` makes the
+  next one whole.
+- Calls: `Suggest`, `ReplaceWord` (an ordinary `Replace` command, undoable), `IgnoreWordOnce`,
+  `IgnoreWordInDocument` (appends to `spelling.txt`, written beside the file and renamed),
+  `AddWordToDictionary` (`words.txt`), `SetSpelling` (on by default), `Languages`. The
+  language of a selection or a block is set with the existing `Call::Run`.
+- Differs from the note: the person's settings folder is not passed by the host at open:
+  the session asks `decker_spell::config_folder()` itself (`OpenDocument::use_config_folder`
+  overrides it, as the tests do). The word that holds the caret is not left out by the
+  session: the window knows the caret and hides that one. A dictionary is loaded
+  synchronously on the first check of a language (9 to 37 ms, once), inside the delta, not in
+  the key. `spelling.txt` is read at open and on reload, and is not watched, so writing it
+  cannot loop; a co-author's change is seen at the next reload. Presentations are not
+  checked yet (their texts have another kind of place; to do with step 4).
+

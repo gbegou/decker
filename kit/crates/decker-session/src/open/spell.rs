@@ -1,0 +1,97 @@
+//! Spell checking of an open document: the questions and actions a window can make.
+//!
+//! The checking itself is in [`crate::spelling`]; what is here are the calls on
+//! [`OpenDocument`]. Those that change something the window shows (ignoring a word, turning
+//! checking off) take effect in the next delta: the caller asks for one with
+//! `Request::Refresh`.
+
+use std::path::PathBuf;
+
+use decker_doc::edit::{Command, EditError, Span};
+use decker_doc::Position;
+use decker_spell::SpellError;
+use decker_text::Text;
+
+use super::{Done, OpenDocument};
+use crate::spelling::{LanguageUse, Spelling, Suggestion};
+
+impl OpenDocument {
+    /// The spell checking of the document.
+    pub fn spelling(&self) -> &Spelling {
+        &self.spelling
+    }
+
+    /// Takes another settings folder for `words.txt` and the person's dictionaries, and
+    /// stops reading the computer's own dictionaries. For tests and for apps that keep
+    /// their settings elsewhere.
+    pub fn use_config_folder(&mut self, folder: Option<PathBuf>) {
+        self.spelling.use_config_folder(folder);
+    }
+
+    /// Turns spell checking on or off for this session. The default is on.
+    pub fn set_spelling(&mut self, on: bool) {
+        self.spelling.set_on(on);
+    }
+
+    /// Makes the next delta tell the misspelt words of the whole document: a window was
+    /// opened.
+    pub fn forget_misspelt(&mut self) {
+        self.spelling.resend();
+    }
+
+    /// Makes the next delta carry every page and every misspelt word: a window was
+    /// opened and knows nothing yet.
+    pub fn forget_reported(&mut self) {
+        self.view.forget_reported();
+        self.spelling.resend();
+    }
+
+    /// The word at a place with its suggestions; `None` when there is no word there.
+    pub fn suggestions(&mut self, at: &Position) -> Option<Suggestion> {
+        self.spelling.suggest(&self.document, at)
+    }
+
+    /// Replaces the word at a place by another, as one ordinary edit that undo takes back.
+    /// `before` is where the caret is.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError`] when there is no word at the place or the edit does not apply.
+    pub fn replace_word(&mut self, at: &Position, with: &str, before: Option<Position>) -> Result<Done, EditError> {
+        let Some((start, end)) = self.spelling.range_of_word(&self.document, at) else {
+            return Err(EditError::NoText { block: at.block, part: at.part.clone() });
+        };
+        // The new word looks like the one it replaces (bold, a link).
+        let style = self.document.text(at.block, &at.part).map(|text| text.style_at(start)).unwrap_or_default();
+        let span = Span { block: at.block, part: at.part.clone(), start, end };
+        self.run(Command::Replace { span, text: Text::styled(with, style) }, before)
+    }
+
+    /// Accepts a word until the document is closed.
+    pub fn ignore_word_once(&mut self, word: &str) {
+        self.spelling.ignore_once(word);
+    }
+
+    /// Accepts a word in this document: it goes into `spelling.txt` of the folder.
+    ///
+    /// # Errors
+    ///
+    /// [`SpellError`] when the file cannot be written.
+    pub fn ignore_word_in_document(&mut self, word: &str) -> Result<(), SpellError> {
+        self.spelling.ignore_in_document(word)
+    }
+
+    /// Accepts a word in every document: it goes into the person's `words.txt`.
+    ///
+    /// # Errors
+    ///
+    /// [`SpellError`] when the file cannot be written.
+    pub fn add_word_to_dictionary(&mut self, word: &str) -> Result<(), SpellError> {
+        self.spelling.add_to_dictionary(word)
+    }
+
+    /// The languages the document uses, and which have a dictionary.
+    pub fn languages_used(&mut self) -> Vec<LanguageUse> {
+        self.spelling.languages(&self.document)
+    }
+}

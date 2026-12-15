@@ -48,7 +48,13 @@ pub fn append_word(path: &Path, word: &str) -> Result<(), SpellError> {
     if let Some(folder) = path.parent().filter(|folder| !folder.as_os_str().is_empty()) {
         std::fs::create_dir_all(folder).map_err(write_error)?;
     }
-    std::fs::write(path, words.join("\n") + "\n").map_err(write_error)
+    // Written beside, then renamed over the list: a program that reads the file at that
+    // moment (a git command, another decker) never sees half of it.
+    let mut beside = path.as_os_str().to_os_string();
+    beside.push(".decker-new");
+    let beside = std::path::PathBuf::from(beside);
+    std::fs::write(&beside, words.join("\n") + "\n").map_err(write_error)?;
+    std::fs::rename(&beside, path).map_err(write_error)
 }
 
 #[cfg(test)]
