@@ -17,7 +17,8 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use super::{Done, OpenDocument};
-use crate::spelling::{LanguageUse, Spelling, Suggestion};
+use crate::spelling::{LanguageUse, Suggestion};
+use crate::spelling_document::Spelling;
 
 /// A misspelt word with where it is drawn: one box for each line it runs over.
 #[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]

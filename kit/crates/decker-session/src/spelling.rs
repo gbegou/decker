@@ -1,34 +1,42 @@
-//! Spell checking in the session: which blocks to check again, in which language, and what
-//! the window is told.
+//! The spell checking engine, shared by documents and presentations: which texts to check
+//! again, in which language, with which known words, and what was found.
 //!
-//! The work is split in three so that typing stays fast:
+//! A document and a presentation are made of the same texts ([`Text`]) but name them
+//! differently: a block and a part, or a slide and an element and a part. So the engine
+//! is written once, over two kinds of name that the caller chooses:
 //!
-//! - [`Spelling`] keeps, for each text of the document (a body, a caption, a cell, a note),
-//!   the text as it was last checked and the misspelt places found. A text that is equal to
-//!   the one kept is not checked again: only the blocks that changed are.
-//! - Checking happens in [`Spelling::report`], which the session calls when it builds a
+//! - an **owner** `O`, the unit the window is told about (a block; a slide), and
+//! - a **site** `K`, which text of that owner (a part of a block; a paragraph or a cell of
+//!   an element of a slide, or the slide's notes).
+//!
+//! The document's adapter is `spelling_document.rs`, the presentation's `slides/spell.rs`;
+//! each turns its model into [`Item`]s and the engine's [`Report`] into its own wire types.
+//!
+//! The work is split so that typing stays fast:
+//!
+//! - [`Checker`] keeps, for each text, the text as it was last checked and the misspelt
+//!   places found. A text equal to the one kept is not checked again: only what changed is.
+//! - Checking happens in [`Checker::check_items`], which a session calls when it builds a
 //!   delta (after typesetting), never while a key is being applied.
-//! - What is sent is only the difference with what the window already has
-//!   ([`Misspellings`]).
+//! - What is reported is only the difference with what the window already has.
 //!
 //! The text given to `decker-spell` has one character per place of the text, as
 //! [`Text::to_plain`] has, but every place that is not language is a space: formulas and
 //! other atoms, code, text marked as deleted, and the places of another language. So an
-//! offset found in it is an offset in the document.
+//! offset found in it is an offset in the text.
 
 use std::collections::{BTreeSet, HashMap};
+use std::hash::Hash;
 use std::path::{Path, PathBuf};
 
-use decker_doc::{Block, BlockId, Document, Part, Position};
 use decker_spell::{append_word, config_folder, read_words, words, Folders, SpellError, Speller};
 use decker_text::Text;
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::companions::Companions;
-use crate::spelling_text::{known_names, places_of, texts_of, Places};
+use crate::spelling_text::{places_of, Place, Places};
 
-/// The file of a document's folder that holds the words the document accepts.
+/// The file of a document's (or presentation's) folder that holds the words it accepts.
 pub const SPELLING_FILE: &str = "spelling.txt";
 
 /// The file of the person's settings folder that holds the words they accepted everywhere.
@@ -37,47 +45,11 @@ pub const WORDS_FILE: &str = "words.txt";
 /// How many suggestions are asked of the dictionary at most.
 const SUGGESTIONS: usize = 6;
 
-/// One misspelt word: a range of places in one text of a block.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
-pub struct Misspelt {
-    /// Which text of the block.
-    pub part: Part,
-    /// The place the word starts at (an offset of [`Position`]).
-    pub start: usize,
-    /// The place after its last letter.
-    pub end: usize,
-}
-
-/// The misspelt words of one block, all its texts together. No words means the block is
-/// clean now.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
-pub struct MisspeltBlock {
-    /// The block.
-    pub block: BlockId,
-    /// Its misspelt words, in the order of its texts.
-    pub words: Vec<Misspelt>,
-}
-
-/// What the window is told about misspelt words in a delta.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
-pub struct Misspellings {
-    /// Whether `blocks` lists every block that has misspelt words: the window forgets
-    /// what it had. When false, `blocks` are the blocks that changed and the window
-    /// replaces only those.
-    pub whole: bool,
-    /// The blocks to replace.
-    pub blocks: Vec<MisspeltBlock>,
-    /// Languages found in the text that have no dictionary, listed once each (the first
-    /// time they are found): their words are not checked.
-    pub no_dictionary: Vec<String>,
-}
-
-/// The word at a place, and what could replace it.
+/// The word at a place, and what could replace it. Where it is (its text) is what the
+/// caller asked at: this gives the range inside that text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
 pub struct Suggestion {
-    /// Which text of the block the word is in.
-    pub part: Part,
-    /// The place the word starts at.
+    /// The place the word starts at, in its text.
     pub start: usize,
     /// The place after the word.
     pub end: usize,
@@ -92,12 +64,12 @@ pub struct Suggestion {
     pub suggestions: Vec<String>,
 }
 
-/// A language the document uses.
+/// A language a document or a presentation uses.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
 pub struct LanguageUse {
     /// The tag: `en-GB`, `fr`, `zxx`.
     pub tag: String,
-    /// Whether it is the language of the document.
+    /// Whether it is the language of the document (or of the presentation).
     pub document: bool,
     /// Whether decker has a dictionary for it. `zxx` has none and is not checked.
     pub has_dictionary: bool,
@@ -106,20 +78,66 @@ pub struct LanguageUse {
     pub source: Option<String>,
 }
 
+/// One text to check: where it is, and what to know about it.
+pub(crate) struct Item<'a, O, K> {
+    /// The owner the result is reported under.
+    pub owner: O,
+    /// Which text of the owner.
+    pub site: K,
+    /// The text.
+    pub text: &'a Text,
+    /// The language its owner gives it (a block's, a text box's); `None` for the main
+    /// language. A run's own language wins over it.
+    pub language: Option<&'a str>,
+}
+
+/// A text and the languages around it, for asking about one word of it.
+pub(crate) struct Passage<'a> {
+    /// The text.
+    pub text: &'a Text,
+    /// The language its owner gives it.
+    pub language: Option<&'a str>,
+    /// The language of the document or presentation.
+    pub main: &'a str,
+}
+
+/// One misspelt word of a text: where the text is and the range in it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Word<K> {
+    /// Which text of the owner.
+    pub site: K,
+    /// The place the word starts at.
+    pub start: usize,
+    /// The place after its last letter.
+    pub end: usize,
+}
+
+/// What a check found that the window does not know yet.
+pub(crate) struct Report<O, K> {
+    /// Whether `owners` lists every owner that has misspelt words (the window forgets what
+    /// it had), or only those that changed.
+    pub whole: bool,
+    /// The owners to replace, each with all its misspelt words; none means it is clean.
+    pub owners: Vec<(O, Vec<Word<K>>)>,
+    /// Languages found in the text that have no dictionary, listed once each.
+    pub no_dictionary: Vec<String>,
+}
+
 /// What was found out about one text the last time it was checked.
 struct Entry {
     /// The text as it was checked.
     text: Text,
-    /// The language of its block as it was then.
-    block_language: Option<String>,
+    /// The language its owner gave it as it was then.
+    language: Option<String>,
     /// The misspelt ranges found, as `(start, end)`.
     wrong: Vec<(usize, usize)>,
-    /// The round of [`Spelling::report`] that last saw this text; older ones are dropped.
+    /// The round of [`Checker::check_items`] that last saw this text; older ones are dropped.
     seen: u64,
 }
 
-/// The spell checking of one open document.
-pub struct Spelling {
+/// The spell checking of one open document or presentation. `O` names what the window is
+/// told about, `K` which text of it (see the module).
+pub struct Checker<O, K> {
     /// Whether checking is on. Off, nothing is checked and nothing is reported.
     on: bool,
     /// The checker, with its dictionaries.
@@ -137,17 +155,17 @@ pub struct Spelling {
     /// The names found in the notations, the bibliography and the title block, as last
     /// given to the speller.
     names: Vec<String>,
-    /// The language of the document as last seen: another one asks for all new checks.
+    /// The main language as last seen: another one asks for all new checks.
     language: String,
     /// What was found about each text.
-    entries: HashMap<(BlockId, Part), Entry>,
-    /// What the window has been told, by block, only for blocks with misspelt words.
-    sent: HashMap<BlockId, Vec<Misspelt>>,
+    entries: HashMap<(O, K), Entry>,
+    /// What the window has been told, by owner, only for owners with misspelt words.
+    sent: HashMap<O, Vec<Word<K>>>,
     /// Languages already said to have no dictionary.
     said: BTreeSet<String>,
     /// Languages found without a dictionary that the next report says.
     pending: Vec<String>,
-    /// The number of the present round of [`Spelling::report`].
+    /// The number of the present round of [`Checker::check_items`].
     round: u64,
     /// Whether the next report sends everything.
     everything: bool,
@@ -155,18 +173,18 @@ pub struct Spelling {
     checks: usize,
 }
 
-impl std::fmt::Debug for Spelling {
+impl<O, K> std::fmt::Debug for Checker<O, K> {
     /// The dictionaries are large and say nothing useful: only the state is shown.
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.debug_struct("Spelling").field("on", &self.on).field("checks", &self.checks).finish_non_exhaustive()
+        formatter.debug_struct("Checker").field("on", &self.on).field("checks", &self.checks).finish_non_exhaustive()
     }
 }
 
-impl Spelling {
+impl<O: Copy + Eq + Hash, K: Clone + Eq + Hash> Checker<O, K> {
     /// The checking of the document in `folder`, with the usual dictionaries and the
     /// settings folder of this computer.
-    pub fn new(folder: &Path) -> Spelling {
-        let mut spelling = Spelling {
+    pub fn new(folder: &Path) -> Checker<O, K> {
+        let mut checker = Checker {
             on: true,
             speller: Speller::new(Folders::standard()),
             folder: folder.to_path_buf(),
@@ -184,8 +202,8 @@ impl Spelling {
             everything: true,
             checks: 0,
         };
-        spelling.read_lists();
-        spelling
+        checker.read_lists();
+        checker
     }
 
     /// Takes another settings folder (`None` for none): where `words.txt` and the person's
@@ -218,12 +236,12 @@ impl Spelling {
         self.checks
     }
 
-    /// Every misspelt word as last checked: its block, its text and its range. The window
+    /// Every misspelt word as last checked: its owner, its text and its range. The window
     /// asks for their boxes on the pages (see `OpenDocument::squiggles`).
-    pub fn wrong_words(&self) -> impl Iterator<Item = (BlockId, &Part, usize, usize)> {
+    pub fn wrong_words(&self) -> impl Iterator<Item = (O, &K, usize, usize)> {
         self.entries
             .iter()
-            .flat_map(|((block, part), entry)| entry.wrong.iter().map(move |(start, end)| (*block, part, *start, *end)))
+            .flat_map(|((owner, site), entry)| entry.wrong.iter().map(move |(start, end)| (*owner, site, *start, *end)))
     }
 
     /// The folder where the person can put a dictionary (`name.dic` and `name.aff`);
@@ -255,72 +273,78 @@ impl Spelling {
     }
 
     /// Checks the texts that changed since the last time, and says what differs from what
-    /// the window was told. `None` when nothing differs.
-    pub fn report(&mut self, document: &Document, companions: &Companions) -> Option<Misspellings> {
+    /// the window was told. `None` when nothing differs. `names` are the words that are right
+    /// whatever the language (see `known_names`), `language` the main language.
+    pub(crate) fn check_items<'a>(
+        &mut self,
+        items: impl Iterator<Item = Item<'a, O, K>>,
+        names: Vec<String>,
+        language: &str,
+    ) -> Option<Report<O, K>> {
         let everything = std::mem::take(&mut self.everything);
         if !self.on {
             let had = !self.sent.is_empty();
             self.sent.clear();
             self.entries.clear();
-            return had.then(|| Misspellings { whole: true, blocks: Vec::new(), no_dictionary: Vec::new() });
+            return had.then(|| Report { whole: true, owners: Vec::new(), no_dictionary: Vec::new() });
         }
-        let names = known_names(document, companions);
-        if names != self.names || document.meta.language != self.language {
-            self.language = document.meta.language.clone();
+        if names != self.names || language != self.language {
+            self.language = language.to_string();
             self.teach(names);
         }
         self.round += 1;
-        let now = self.check_blocks(document);
-        let mut blocks = Vec::new();
-        for (block, words) in &now {
-            if everything || self.sent.get(block) != Some(words) {
-                blocks.push(MisspeltBlock { block: *block, words: words.clone() });
+        let now = self.check_all(items, language);
+        let mut owners = Vec::new();
+        for (owner, words) in &now {
+            if everything || self.sent.get(owner) != Some(words) {
+                owners.push((*owner, words.clone()));
             }
         }
         if !everything {
-            let gone = self.sent.keys().filter(|block| !now.contains_key(block));
-            blocks.extend(gone.map(|block| MisspeltBlock { block: *block, words: Vec::new() }));
+            let gone = self.sent.keys().filter(|owner| !now.contains_key(owner));
+            owners.extend(gone.map(|owner| (*owner, Vec::new())));
         }
         self.sent = now;
-        let no_dictionary = self.missing();
-        let something = everything || !blocks.is_empty() || !no_dictionary.is_empty();
-        something.then_some(Misspellings { whole: everything, blocks, no_dictionary })
+        let no_dictionary = std::mem::take(&mut self.pending);
+        let something = everything || !owners.is_empty() || !no_dictionary.is_empty();
+        something.then_some(Report { whole: everything, owners, no_dictionary })
     }
 
-    /// Checks every text that is not as it was, and gives the misspelt words of the
-    /// blocks that have some.
-    fn check_blocks(&mut self, document: &Document) -> HashMap<BlockId, Vec<Misspelt>> {
-        let mut now: HashMap<BlockId, Vec<Misspelt>> = HashMap::new();
-        for block in document.blocks() {
-            for (part, text) in texts_of(block) {
-                let wrong = self.wrong_in(block, &part, text, &document.meta.language);
-                if !wrong.is_empty() {
-                    let found = wrong.into_iter().map(|(start, end)| Misspelt { part: part.clone(), start, end });
-                    now.entry(block.id).or_default().extend(found);
-                }
+    /// Checks every text that is not as it was, and gives the misspelt words of the owners
+    /// that have some.
+    fn check_all<'a>(
+        &mut self,
+        items: impl Iterator<Item = Item<'a, O, K>>,
+        main: &str,
+    ) -> HashMap<O, Vec<Word<K>>> {
+        let mut now: HashMap<O, Vec<Word<K>>> = HashMap::new();
+        for item in items {
+            let wrong = self.wrong_in(&item, main);
+            if !wrong.is_empty() {
+                let found = wrong.into_iter().map(|(start, end)| Word { site: item.site.clone(), start, end });
+                now.entry(item.owner).or_default().extend(found);
             }
         }
-        // What was not seen this round is gone from the document.
+        // What was not seen this round is gone.
         let round = self.round;
         self.entries.retain(|_, entry| entry.seen == round);
         now
     }
 
     /// The misspelt ranges of one text, from what was kept when the text is as it was.
-    fn wrong_in(&mut self, block: &Block, part: &Part, text: &Text, document_language: &str) -> Vec<(usize, usize)> {
-        let key = (block.id, part.clone());
+    fn wrong_in(&mut self, item: &Item<'_, O, K>, main: &str) -> Vec<(usize, usize)> {
+        let key = (item.owner, item.site.clone());
         if let Some(entry) = self.entries.get_mut(&key) {
-            if entry.text == *text && entry.block_language == block.attrs.language {
+            if entry.text == *item.text && entry.language.as_deref() == item.language {
                 entry.seen = self.round;
                 return entry.wrong.clone();
             }
         }
         self.checks += 1;
-        let language = block.attrs.language.as_deref();
-        let wrong = self.check_text(text, language, document_language);
+        let wrong = self.check_text(item.text, item.language, main);
         let entry = Entry {
-            text: text.clone(),
-            block_language: block.attrs.language.clone(),
+            text: item.text.clone(),
+            language: item.language.map(str::to_string),
             wrong: wrong.clone(),
             seen: self.round,
         };
@@ -329,13 +353,8 @@ impl Spelling {
     }
 
     /// The misspelt ranges of a text, language by language.
-    fn check_text(
-        &mut self,
-        text: &Text,
-        block_language: Option<&str>,
-        document_language: &str,
-    ) -> Vec<(usize, usize)> {
-        let places = places_of(text, block_language, document_language);
+    fn check_text(&mut self, text: &Text, language: Option<&str>, main: &str) -> Vec<(usize, usize)> {
+        let places = places_of(text, language, main);
         let mut wrong = Vec::new();
         for (language, plain) in self.by_language(&places) {
             wrong.extend(self.speller.check(&plain, &language).into_iter().map(|range| (range.start, range.end)));
@@ -361,30 +380,21 @@ impl Spelling {
                 }
                 continue;
             }
-            let blanked =
-                |place: &crate::spelling_text::Place| if place.language == Some(index) { place.character } else { ' ' };
+            let blanked = |place: &Place| if place.language == Some(index) { place.character } else { ' ' };
             texts.push((language.clone(), places.list.iter().map(blanked).collect()));
         }
         texts
     }
 
-    /// The languages with no dictionary that were not said yet.
-    fn missing(&mut self) -> Vec<String> {
-        std::mem::take(&mut self.pending)
-    }
-
-    /// The word at a place of the document, with its language; `None` when the place is
-    /// not in or next to a word that is checked.
-    fn word_at(&mut self, document: &Document, at: &Position) -> Option<(Suggestion, String)> {
-        let block = document.block(at.block)?;
-        let text = document.text(at.block, &at.part)?;
-        let places = places_of(text, block.attrs.language.as_deref(), &document.meta.language);
+    /// The word at a place of a text, with its language; `None` when the place is not in or
+    /// next to a word that is checked.
+    fn word_at(&mut self, passage: &Passage<'_>, offset: usize) -> Option<(Suggestion, String)> {
+        let places = places_of(passage.text, passage.language, passage.main);
         for (language, plain) in self.by_language(&places) {
             for range in words(&plain) {
-                if range.start <= at.offset && at.offset <= range.end {
+                if range.start <= offset && offset <= range.end {
                     let word: String = plain.chars().skip(range.start).take(range.len()).collect();
                     let found = Suggestion {
-                        part: at.part.clone(),
                         start: range.start,
                         end: range.end,
                         word,
@@ -399,10 +409,10 @@ impl Spelling {
         None
     }
 
-    /// The word at a place, whether the dictionary knows it, and what could replace it.
-    /// `None` when there is no word there.
-    pub fn suggest(&mut self, document: &Document, at: &Position) -> Option<Suggestion> {
-        let (mut found, language) = self.word_at(document, at)?;
+    /// The word at a place of a text, whether the dictionary knows it, and what could replace
+    /// it. `None` when there is no word there.
+    pub(crate) fn suggest_in(&mut self, passage: &Passage<'_>, offset: usize) -> Option<Suggestion> {
+        let (mut found, language) = self.word_at(passage, offset)?;
         found.misspelt = !self.speller.check(&found.word, &language).is_empty();
         if found.misspelt {
             found.suggestions = self.speller.suggest(&found.word, &language, SUGGESTIONS);
@@ -410,9 +420,9 @@ impl Spelling {
         Some(found)
     }
 
-    /// The range of the word at a place, for replacing it.
-    pub fn range_of_word(&mut self, document: &Document, at: &Position) -> Option<(usize, usize)> {
-        self.word_at(document, at).map(|(found, _)| (found.start, found.end))
+    /// The range of the word at a place of a text, for replacing it.
+    pub(crate) fn range_in(&mut self, passage: &Passage<'_>, offset: usize) -> Option<(usize, usize)> {
+        self.word_at(passage, offset).map(|(found, _)| (found.start, found.end))
     }
 
     /// Accepts a word until the document is closed.
@@ -458,25 +468,18 @@ impl Spelling {
         self.teach(names);
     }
 
-    /// The languages the document uses (its own, its blocks', its runs'), with whether
-    /// each has a dictionary.
-    pub fn languages(&mut self, document: &Document) -> Vec<LanguageUse> {
-        let own = if document.meta.language.is_empty() { "en" } else { document.meta.language.as_str() };
-        let mut tags = vec![own.to_string()];
-        for block in document.blocks() {
-            tags.extend(block.attrs.language.clone());
-            for (_, text) in texts_of(block) {
-                tags.extend(places_of(text, None, own).languages);
-            }
-        }
+    /// The languages in use, given by their tags (the main one is added first), with whether
+    /// each has a dictionary. Each appears once.
+    pub(crate) fn languages_of(&mut self, main: &str, tags: Vec<String>) -> Vec<LanguageUse> {
+        let main = if main.is_empty() { "en" } else { main };
         let mut seen = BTreeSet::new();
         let mut used = Vec::new();
-        for tag in tags {
+        for tag in std::iter::once(main.to_string()).chain(tags) {
             if seen.insert(tag.clone()) {
                 let source = self.speller.source(&tag);
                 let has_dictionary = !tag.eq_ignore_ascii_case("zxx") && self.speller.has_dictionary(&tag);
                 used.push(LanguageUse {
-                    document: tag == own,
+                    document: tag == main,
                     has_dictionary,
                     source: source.filter(|_| has_dictionary),
                     tag,
@@ -485,4 +488,9 @@ impl Spelling {
         }
         used
     }
+}
+
+/// The tags of the languages a text uses in its runs, for [`Checker::languages_of`].
+pub(crate) fn tags_of(text: &Text, block_language: Option<&str>, main: &str) -> Vec<String> {
+    block_language.map(str::to_string).into_iter().chain(places_of(text, None, main).languages).collect()
 }

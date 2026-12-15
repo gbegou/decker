@@ -1,7 +1,8 @@
-//! What the spell checker reads of a document: the texts of a block, the places of a text
-//! with their languages, and the names that are always right.
+//! What the spell checker reads of a text: its places with their languages, the texts of a
+//! block of a document, and the names that are always right (those of the notations, the
+//! bibliography and the title block, which documents and presentations both have).
 
-use decker_doc::{Block, Document, Part};
+use decker_doc::{Block, Metadata, Part};
 use decker_text::{Change, InlineKind, Text};
 
 use crate::companions::Companions;
@@ -85,7 +86,7 @@ fn with_notes<'a>(part: Part, text: &'a Text, found: &mut Vec<(Part, &'a Text)>)
 /// The words that are right whatever the language: the names and acronyms of the
 /// notations, the authors of the bibliography, the authors of the title block. Sorted,
 /// without repeats.
-pub(crate) fn known_names(document: &Document, companions: &Companions) -> Vec<String> {
+pub(crate) fn known_names(meta: &Metadata, companions: &Companions) -> Vec<String> {
     let mut names: Vec<String> = Vec::new();
     if let Some(notations) = &companions.notations {
         names.extend(notations.notations.iter().map(|notation| notation.name.clone()));
@@ -103,7 +104,7 @@ pub(crate) fn known_names(document: &Document, companions: &Companions) -> Vec<S
             }
         }
     }
-    for author in &document.meta.authors {
+    for author in &meta.authors {
         names.extend(split(&author.name));
     }
     names.sort();

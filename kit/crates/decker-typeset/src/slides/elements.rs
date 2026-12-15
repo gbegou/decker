@@ -12,6 +12,7 @@ use decker_slides::{Element, ElementId, ElementKind, Look, Rect, Size};
 use super::page::Scene;
 use super::Writer;
 use crate::geometry::ELEMENT_LABEL;
+use crate::write::language_call;
 use crate::source::{Call, Content, Value};
 
 /// Whether an element holds text a person can type in on the canvas: the place of its
@@ -65,7 +66,14 @@ impl Writer<'_> {
             }
             None => {
                 let size = Size { width: rect.width.max(0.0), height: rect.height.max(0.0) };
-                let body = self.kind(scene, element, &look, size);
+                let mut body = self.kind(scene, element, &look, size);
+                // The language of the box: hyphenation and quotes follow it, as for a block
+                // of a document.
+                if let Some(call) = element.attrs.language.as_deref().and_then(language_call) {
+                    let mut wrapped = Content::new();
+                    wrapped.value(call.arg(body));
+                    body = wrapped;
+                }
                 if has_text(&element.kind) {
                     labelled(body, element.id)
                 } else {

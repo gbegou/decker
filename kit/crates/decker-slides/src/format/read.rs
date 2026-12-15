@@ -217,6 +217,7 @@ impl Reader<'_> {
             rect: rect(record.rect),
             rotation: record.rotation,
             steps,
+            language: std::mem::take(&mut record.language),
         };
         let kind = match record.kind.as_str() {
             "text" => ElementKind::Text(self.text_box(record)?),

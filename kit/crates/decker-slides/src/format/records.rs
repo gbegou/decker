@@ -405,6 +405,10 @@ pub(super) struct ElementRecord {
     /// Its rotation.
     #[serde(skip_serializing_if = "is_default")]
     pub rotation: f64,
+    /// The language of the texts of the element, as a BCP 47 tag; none for the
+    /// presentation's.
+    #[serde(skip_serializing_if = "is_default")]
+    pub language: Option<String>,
     /// Text box: the placeholder it fills.
     #[serde(skip_serializing_if = "is_default")]
     pub placeholder: Option<String>,

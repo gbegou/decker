@@ -26,7 +26,7 @@ use crate::history::{History, Stepped};
 use crate::library::Library;
 use crate::notation_library::NotationLibrary;
 use crate::settings::Settings;
-use crate::spelling::{Misspellings, Spelling};
+use crate::spelling_document::{Misspellings, Spelling};
 use crate::view::{PageView, View};
 
 mod apply;

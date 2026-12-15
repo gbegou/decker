@@ -171,6 +171,7 @@ pub(super) fn element(placed: &Element) -> ElementRecord {
         rect: rect(&attrs.rect),
         rotation: attrs.rotation,
         steps: attrs.steps.iter().map(step).collect(),
+        language: attrs.language.clone(),
         ..ElementRecord::default()
     };
     match &placed.kind {

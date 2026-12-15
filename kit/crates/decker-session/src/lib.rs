@@ -32,6 +32,7 @@ mod project;
 mod settings;
 mod slides;
 mod spelling;
+mod spelling_document;
 mod spelling_text;
 mod view;
 mod worker;
@@ -62,9 +63,8 @@ pub use slides::{
     SlideDelta, SlideHistory, SlideInput, SlidePage, SlideRequest, SlideSession, SlideShown, SlideSourceError,
     SlideStepped, SlidesPdf, TextShown,
 };
-pub use spelling::{
-    LanguageUse, Misspellings, Misspelt, MisspeltBlock, Spelling, Suggestion, SPELLING_FILE, WORDS_FILE,
-};
+pub use spelling::{Checker, LanguageUse, Suggestion, SPELLING_FILE, WORDS_FILE};
+pub use spelling_document::{Misspellings, Misspelt, MisspeltBlock, Spelling};
 pub use view::{PageView, View};
 pub use worker::{Event, Request, Session, Settled};
 pub use works::{works, works_with, Work, WorkEdit, WorkField, Works};

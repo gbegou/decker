@@ -182,8 +182,9 @@ fn step() -> impl Strategy<Value = Step> {
 
 /// What any element has.
 pub fn attrs() -> impl Strategy<Value = ElementAttrs> {
-    (one_of(&["", "Logo", "a \"b\""]), rect(), number(), proptest::collection::vec(step(), 0..2))
-        .prop_map(|(name, rect, rotation, steps)| ElementAttrs { name, rect, rotation, steps })
+    let language = proptest::option::of(one_of(&["fr", "en-GB", "zxx"]));
+    (one_of(&["", "Logo", "a \"b\""]), rect(), number(), proptest::collection::vec(step(), 0..2), language)
+        .prop_map(|(name, rect, rotation, steps, language)| ElementAttrs { name, rect, rotation, steps, language })
 }
 
 /// An element, given as what it has and what it is: a group holds others, to a depth of
