@@ -6,6 +6,13 @@ use std::sync::Mutex;
 use std::time::SystemTime;
 
 use typst::foundations::Bytes;
+use typst::text::Font;
+
+/// The folder of the document in which font files are put.
+pub const FONTS_FOLDER: &str = "fonts";
+
+/// The font files read, with the dates they were changed, and the fonts in them.
+type ReadFonts = (Vec<(PathBuf, SystemTime)>, Vec<Font>);
 
 /// Where the files a document names are found.
 ///
@@ -29,6 +36,9 @@ pub struct Files {
     /// The paths of the files that were asked for and found, since these `Files` were
     /// made: what a document needs beside its text (see [`Files::used`]).
     used: Mutex<BTreeSet<String>>,
+    /// The fonts of the `fonts/` folder, with the files and dates they were read from: they
+    /// are read again only when that list changes.
+    fonts: Mutex<ReadFonts>,
 }
 
 impl Files {
@@ -86,6 +96,24 @@ impl Files {
         names.into_iter().filter_map(content).collect()
     }
 
+    /// The fonts of the `fonts/` folder of the document: its `.ttf`, `.otf` and collection
+    /// files. Empty when there is no folder.
+    pub(crate) fn fonts(&self) -> Vec<Font> {
+        let Some(folder) = &self.folder else { return Vec::new() };
+        let listed = font_files(&folder.join(FONTS_FOLDER));
+        let mut kept = self.fonts.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if kept.0 != listed {
+            let mut fonts = Vec::new();
+            for (file, _) in &listed {
+                if let Ok(content) = std::fs::read(file) {
+                    fonts.extend(Font::iter(Bytes::new(content)));
+                }
+            }
+            *kept = (listed, fonts);
+        }
+        kept.1.clone()
+    }
+
     /// The content of a file by its name with `/`, which is `path`.
     fn find(&self, name: &str, path: &Path) -> Option<Bytes> {
         if let Some(bytes) = self.given.get(name) {
@@ -117,6 +145,26 @@ impl Files {
         read.insert(file, (changed, bytes.clone()));
         Some(bytes)
     }
+}
+
+/// The font files of a folder with the dates they were changed, in alphabetical order.
+fn font_files(folder: &Path) -> Vec<(PathBuf, SystemTime)> {
+    let Ok(entries) = std::fs::read_dir(folder) else { return Vec::new() };
+    let is_font = |path: &Path| {
+        let extension = path.extension().map(|text| text.to_string_lossy().to_ascii_lowercase());
+        matches!(extension.as_deref(), Some("ttf" | "otf" | "ttc" | "otc"))
+    };
+    let mut found: Vec<(PathBuf, SystemTime)> = entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| is_font(path))
+        .filter_map(|path| {
+            let changed = std::fs::metadata(&path).and_then(|metadata| metadata.modified()).ok()?;
+            Some((path, changed))
+        })
+        .collect();
+    found.sort();
+    found
 }
 
 #[cfg(test)]

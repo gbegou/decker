@@ -3,11 +3,10 @@
 use std::collections::BTreeMap;
 
 use decker_doc::{BlockId, Document};
-use decker_science::notations::NOTATIONS_MODULE;
 
-use crate::engine::{CompileError, Compiled, Engine};
+use crate::engine::{CompileError, Compiled, Engine, FileProblem};
 use crate::files::Files;
-use crate::write::{write, Options, Written};
+use crate::write::{write, Options, Written, DEFINITIONS_FILE};
 
 /// How many times a document is written again with the blocks Typst refused set aside.
 /// Each round sets aside at least one more block, so this many blocks can be wrong.
@@ -26,6 +25,9 @@ pub struct Typeset {
     /// What Typst said of the notations, when it could not read their module: the
     /// document is then typeset without them.
     pub notations_problem: Option<String>,
+    /// What Typst said of the document's Typst definitions, or of its own template, when
+    /// it refused the file: the document is then typeset without it.
+    pub file_problems: Vec<FileProblem>,
     /// What Typst refused inside the drawings of the document, each placed at its
     /// figure (see `drawing.rs`). A drawing that cannot be shown at all is in `failed`.
     pub drawings: Vec<decker_doc::Diagnostic>,
@@ -67,20 +69,41 @@ pub fn typeset(
     // `clone` makes a copy the rounds can add to; the caller's options are not touched.
     let mut options = options.clone();
     let mut notations_problem = None;
+    let mut file_problems = Vec::new();
     // The drawings are typeset first, in the fonts of the text, and given to the files.
     let fonts = decker_layout::resolve(&document.layout, &document.meta.language).text.fonts;
     let drawings = crate::drawing::prepare(engine, document, files, &fonts, &mut options.failed);
     let mut round = 0;
     loop {
         let written = write(document, &options);
-        let module = options.notations.as_deref().map(|text| (NOTATIONS_MODULE, text));
-        let errors = match engine.compile_with(&written.source, files, module.as_slice()) {
+        let errors = match engine.compile_with(&written.source, files, &crate::write::modules(&options)) {
             Ok(compiled) => {
-                return Ok(Typeset { compiled, written, failed: options.failed, notations_problem, drawings });
+                return Ok(Typeset {
+                    compiled,
+                    written,
+                    failed: options.failed,
+                    notations_problem,
+                    file_problems,
+                    drawings,
+                });
             }
             Err(errors) => errors,
         };
         round += 1;
+        // A mistake in the definitions or the template: the document is typeset without
+        // that file, once.
+        let template = options.template.as_ref().map(|template| template.file.as_str());
+        let named = [options.definitions.as_ref().map(|_| DEFINITIONS_FILE), template];
+        let in_a_block = |at: usize| block_at(&written, at).is_some();
+        if let Some(problem) = own_file_problem(&errors, &named, in_a_block) {
+            if problem.file == DEFINITIONS_FILE {
+                options.definitions = None;
+            } else {
+                options.template = None;
+            }
+            file_problems.push(problem);
+            continue;
+        }
         // A mistake that is not in the source and comes with notations is taken to be
         // theirs: the document is typeset without them, once.
         if options.notations.is_some() && errors.0.iter().all(|error| error.source.is_none()) {
@@ -108,6 +131,23 @@ pub fn typeset(
             return Err(errors);
         }
     }
+}
+
+/// The first mistake that is in one of the files named (the definitions, the template) and
+/// not in a block of the text: the file is what is wrong. A mistake met while a block
+/// uses a function of the file belongs to the block, which is set aside.
+pub(crate) fn own_file_problem(
+    errors: &CompileError,
+    named: &[Option<&str>],
+    in_a_block: impl Fn(usize) -> bool,
+) -> Option<FileProblem> {
+    let blamed = |error: &&crate::engine::Diagnostic| {
+        let in_file = error.file.as_deref().is_some_and(|file| named.contains(&Some(file)));
+        in_file && !error.source.as_ref().is_some_and(|range| in_a_block(range.start))
+    };
+    let error = errors.0.iter().filter(|error| !error.warning).find(blamed)?;
+    let file = error.file.clone().unwrap_or_default();
+    Some(FileProblem { file, line: error.line, message: error.message.clone() })
 }
 
 /// Whether Typst says a label is not in the document: a reference to a block that

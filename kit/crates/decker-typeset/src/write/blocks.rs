@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use decker_doc::{Block, BlockId, BlockKind, Code, Document, Equation, Figure, Heading, Listing, Part, Theorem};
 
 use super::inline::with_change;
-use super::{math, Writer};
+use super::{math, Writer, DEFINITIONS_NAME};
 use crate::source::{Call, Content, Piece, Value};
 
 /// The start of the labels that say which block a box on the page belongs to:
@@ -108,7 +108,13 @@ impl Writer<'_> {
             BlockKind::Styled(styled) => {
                 let text = body(self, &styled.text);
                 let whole = self.with_inside(text, inside);
-                out.value(Call::new("decker.styled-block").arg(styled.style.as_str()).arg(whole));
+                let call = Call::new("decker.styled-block").arg(styled.style.as_str());
+                // With definitions of the document, a function of that name is the style.
+                let call = match self.options.definitions {
+                    Some(_) => call.named("defs", Value::Name(DEFINITIONS_NAME.into())),
+                    None => call,
+                };
+                out.value(call.arg(whole));
             }
             BlockKind::PageBreak => out.value(Call::new("pagebreak").named("weak", true)),
             BlockKind::Listing(listing) => {

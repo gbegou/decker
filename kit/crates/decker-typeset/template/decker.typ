@@ -40,9 +40,24 @@
 // lets a click find its characters.
 #let code(body) = text(font: mono, size: 0.9em, body)
 
-// A character style of the document's own. Until styles are defined in the layout, the
-// text is printed as it is.
-#let styled-text(name, body) = body
+// The function a document's own definitions give to a style: one of that name (spaces
+// written as `-`, as `key-point` for "Key point"), or `none`. `defs` is the module of the
+// definitions file, or `none` when the document has none.
+#let style-function(defs, name) = {
+  if defs == none { return none }
+  let known = dictionary(defs)
+  for candidate in (name, lower(name).replace(" ", "-")) {
+    if candidate in known and type(known.at(candidate)) == function { return known.at(candidate) }
+  }
+  none
+}
+
+// A character style of the document's own: the function of the definitions of that name,
+// or else the text as it is.
+#let styled-text(name, body, defs: none) = {
+  let style = style-function(defs, name)
+  if style == none { body } else { style(body) }
+}
 
 // Text someone added, and text someone removed, still to accept or reject.
 #let inserted(body) = text(fill: inserted-colour, underline(body))
@@ -279,14 +294,18 @@
 // A quotation set off from the text.
 #let quote-block(body) = quote(block: true, body)
 
-// A paragraph in a style of the document's own. Until styles are defined in the layout,
-// it is set off by a rule on its left.
-#let styled-block(name, body) = block(
-  width: 100%,
-  stroke: (left: 2pt + luma(180)),
-  inset: (left: 8pt, y: 4pt),
-  body,
-)
+// A paragraph in a style of the document's own: the function of the definitions of that
+// name, or else a paragraph set off by a rule on its left.
+#let styled-block(name, body, defs: none) = {
+  let style = style-function(defs, name)
+  if style != none { return style(body) }
+  block(
+    width: 100%,
+    stroke: (left: 2pt + luma(180)),
+    inset: (left: 8pt, y: 4pt),
+    body,
+  )
+}
 
 // A page turned sideways for a wide table or figure.
 #let landscape(body) = page(flipped: true, body)
@@ -418,7 +437,7 @@
 // ---------------------------------------------------------------------------------------
 
 // Sets up the page, the text and the numbering, prints the title block, then the body.
-#let document(layout: (:), meta: (:), acronyms: (:), body) = {
+#let document(layout: (:), meta: (:), acronyms: (:), own-template: false, body) = {
   setup.update((layout: layout, meta: meta, acronyms: acronyms))
   let (page: sheet, text: words-of-text, headings, numbering: numbers, words) = layout
 
@@ -517,6 +536,7 @@
   show raw: set text(font: mono)
   show link: set text(fill: rgb("#0b57d0"))
 
-  title-block(meta, layout)
+  // A template of the document's own sets the title block itself.
+  if not own-template { title-block(meta, layout) }
   body
 }

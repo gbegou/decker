@@ -7,7 +7,7 @@ use decker_text::{
     Revision, Script, Text,
 };
 
-use super::{math, Changes, Writer};
+use super::{math, Changes, Writer, DEFINITIONS_NAME};
 use crate::source::{Call, Content, Origin, Value};
 
 /// What a tracked change makes of an element, for the way changes are shown.
@@ -91,7 +91,7 @@ impl Writer<'_> {
             InlineKind::Run(run) => {
                 let mut characters = Content::new();
                 characters.text_from(&run.text, origin);
-                return styled(characters, &run.style);
+                return styled(characters, &run.style, self.options.definitions.is_some());
             }
             InlineKind::Math(formula) if math::is_sound(&formula.source) => atom.math(&formula.source, false),
             InlineKind::Math(formula) => atom.value(Call::new("decker.broken-math").arg(formula.source.as_str())),
@@ -196,13 +196,15 @@ fn acronym_call(acronym: &Acronym) -> Call {
 }
 
 /// Characters in their style: each trait of the style is a function around them.
-fn styled(mut content: Content, style: &CharStyle) -> Content {
+fn styled(mut content: Content, style: &CharStyle, defined: bool) -> Content {
     let colour = |colour: decker_text::Color| Call::new("rgb").arg(colour.to_hex());
     if style.code {
         content = content.inside("decker.code");
     }
     if let Some(name) = &style.named {
-        content = wrap(Call::new("decker.styled-text").arg(name.as_str()), content);
+        let call = Call::new("decker.styled-text").arg(name.as_str());
+        // With definitions of the document, a function of that name is the style.
+        content = wrap(if defined { call.named("defs", Value::Name(DEFINITIONS_NAME.into())) } else { call }, content);
     }
     for (wanted, function) in [
         (style.bold, "strong"),

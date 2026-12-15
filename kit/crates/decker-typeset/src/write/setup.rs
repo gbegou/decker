@@ -13,6 +13,32 @@ pub(super) fn document_call(writer: &mut Writer) -> Call {
         .named("layout", layout(writer))
         .named("meta", meta(writer))
         .named("acronyms", acronyms(writer.options))
+        .named("own-template", writer.options.template.is_some())
+}
+
+/// The call that applies the document's own template, when the layout names one that is
+/// there: it is given the title block as plain values.
+pub(super) fn template_call(writer: &Writer) -> Option<Call> {
+    writer.options.template.as_ref()?;
+    let meta = &writer.document.meta;
+    let authors = meta.authors.iter().map(|author| {
+        let affiliations = author.affiliations.iter().map(|rank| Value::from(rank + 1)).collect();
+        Value::dict([
+            ("name", Value::string(&author.name)),
+            ("affiliations", Value::Array(affiliations)),
+            ("email", Value::string(&author.email)),
+            ("corresponding", author.corresponding.into()),
+        ])
+    });
+    Some(
+        Call::new(super::TEMPLATE_NAME)
+            .named("title", Value::string(&meta.title.to_plain()))
+            .named("authors", Value::Array(authors.collect()))
+            .named("affiliations", strings(&meta.affiliations))
+            .named("abstract", Value::string(&meta.summary.to_plain()))
+            .named("keywords", strings(&meta.keywords))
+            .named("date", Value::string(&meta.date)),
+    )
 }
 
 /// The acronyms that can be used, each with its short and long form: what the template's

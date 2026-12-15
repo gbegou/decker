@@ -22,19 +22,25 @@
 mod drawing;
 mod engine;
 mod files;
+mod fonts;
 mod geometry;
 mod mend;
 mod output;
+mod packages;
 pub mod slides;
 pub mod source;
 mod typeset;
 mod write;
 
 pub use drawing::{typeset_drawing, DrawingTypeset};
-pub use engine::{slides_template, template, CompileError, Compiled, Diagnostic, Engine, MAIN_FILE, TEMPLATE_FILE};
-pub use files::Files;
+pub use engine::{
+    slides_template, template, CompileError, Compiled, Diagnostic, Engine, FileProblem, MAIN_FILE, TEMPLATE_FILE,
+};
+pub use files::{Files, FONTS_FOLDER};
+pub use fonts::{missing_document_fonts, missing_fonts, missing_presentation_fonts, MissingFont};
 pub use geometry::{BlockGeometry, Caret, Geometry, Spot, TextGeometry};
 pub use mend::{readable_bib, Mended};
 pub use output::{Moment, PdfError};
+pub use packages::bundled as bundled_packages;
 pub use typeset::{typeset, Typeset};
-pub use write::{write, Changes, Options, Written, WrittenText, TITLE_BLOCK};
+pub use write::{write, Changes, Options, UserTemplate, Written, WrittenText, DEFINITIONS_FILE, TITLE_BLOCK};

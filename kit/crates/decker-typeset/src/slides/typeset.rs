@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use decker_doc::{Diagnostic, Place};
-use decker_science::notations::{NOTATIONS_FILE, NOTATIONS_MODULE};
+use decker_science::notations::NOTATIONS_FILE;
 use decker_slides::{ElementId, Presentation};
 
 use super::{write, Options, Written};
@@ -30,6 +30,9 @@ pub struct Typeset {
     /// What Typst said of the presentation's preamble, when it refused it: the
     /// presentation is then typeset without it.
     pub preamble_problem: Option<String>,
+    /// What Typst said of the Typst definitions of the presentation's folder, when it
+    /// refused the file: the presentation is then typeset without it.
+    pub file_problems: Vec<crate::FileProblem>,
 }
 
 /// Typesets a presentation.
@@ -73,18 +76,26 @@ pub fn typeset(
     // A copy the rounds can add to; the caller's options are not touched.
     let mut options = options.clone();
     let (mut notations_problem, mut preamble_problem) = (None, None);
+    let mut file_problems = Vec::new();
     let mut round = 0;
     loop {
         let written = write(presentation, &options);
-        let module = options.texts.notations.as_deref().map(|text| (NOTATIONS_MODULE, text));
-        let errors = match engine.compile_with(&written.source, files, module.as_slice()) {
+        let errors = match engine.compile_with(&written.source, files, &crate::write::modules(&options.texts)) {
             Ok(compiled) => {
                 let failed = options.failed;
-                return Ok(Typeset { compiled, written, failed, notations_problem, preamble_problem });
+                return Ok(Typeset { compiled, written, failed, notations_problem, preamble_problem, file_problems });
             }
             Err(errors) => errors,
         };
         round += 1;
+        // A mistake in the definitions file: without it, once.
+        let named = [options.texts.definitions.as_ref().map(|_| crate::DEFINITIONS_FILE)];
+        let in_an_element = |at: usize| element_at(&written, at).is_some();
+        if let Some(problem) = crate::typeset::own_file_problem(&errors, &named, in_an_element) {
+            options.texts.definitions = None;
+            file_problems.push(problem);
+            continue;
+        }
         let first = || errors.0.first().map(|error| error.message.clone());
         // A mistake that is not in the source and comes with notations is taken to be
         // theirs: the presentation is typeset without them, once.
@@ -156,6 +167,11 @@ impl Typeset {
                     .with_hint("The presentation is shown without its notations."),
             );
         }
+        found.extend(self.file_problems.iter().map(|problem| {
+            let place = Place::File { name: problem.file.clone(), line: problem.line };
+            let message = format!("{} cannot be used: {}.", problem.file, problem.message);
+            Diagnostic::error("typeset.file", place, message).with_hint("The presentation is shown without this file.")
+        }));
         if let Some(message) = &self.preamble_problem {
             found.push(
                 Diagnostic::error("slides.preamble-refused", Place::Document, format!("The preamble: {message}."))

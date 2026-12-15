@@ -37,6 +37,16 @@ pub(crate) use inline::{ATOM_LABEL, TEXT_LABEL};
 pub(crate) use math::is_sound;
 pub(crate) use setup::language;
 
+/// The name of the file of Typst definitions of a document, beside its text.
+pub const DEFINITIONS_FILE: &str = "definitions.typ";
+
+/// The name the source gives the module of the definitions: a function of the module is
+/// the look of a style of the same name.
+pub(crate) const DEFINITIONS_NAME: &str = "definitions";
+
+/// The name the source gives the function of the document's own template.
+const TEMPLATE_NAME: &str = "user-template";
+
 /// How tracked changes are shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Changes {
@@ -63,9 +73,25 @@ pub struct Options {
     /// `decker_science::NotationSet::to_typst` writes): formulas can then use their
     /// names. `None` for a document without notations.
     pub notations: Option<String>,
+    /// The text of the file of Typst definitions of the document ([`DEFINITIONS_FILE`]):
+    /// its functions and `#let`s are usable in formulas and Typst blocks, and a function
+    /// named like a paragraph style or a character style is that style. `None` for a
+    /// document without. Given to Typst as a module of the source.
+    pub definitions: Option<String>,
+    /// The template of the document's own that typesets it, when its layout names one.
+    pub template: Option<UserTemplate>,
     /// The blocks Typst could not typeset, with what it said: they are written as a box
     /// that says so, so that the rest of the document is shown.
     pub failed: BTreeMap<BlockId, String>,
+}
+
+/// A Typst template of the document's folder, named by the layout and applied as it is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UserTemplate {
+    /// Its file, as the folder names it: `journal.typ`.
+    pub file: String,
+    /// Its text.
+    pub text: String,
 }
 
 impl Options {
@@ -193,7 +219,11 @@ pub fn write(document: &Document, options: &Options) -> Written {
     if options.notations.is_some() {
         content.pieces.push(Piece::Markup(format!("#import \"{NOTATIONS_MODULE}\": *\n")));
     }
+    content.pieces.push(Piece::Markup(imports(options)));
     content.rule(setup::document_call(&mut writer));
+    if let Some(call) = setup::template_call(&writer) {
+        content.rule(call);
+    }
     writer.write_blocks(document.blocks(), &mut content);
     // Works are cited and the document does not say where to list them: at the end.
     if writer.cited && !writer.listed {
@@ -206,6 +236,35 @@ pub fn write(document: &Document, options: &Options) -> Written {
         texts: writer.texts,
         placed: rendered.placed,
     }
+}
+
+/// The Typst files made for a compilation, each as its path and its text: the notations,
+/// the definitions and the template of the document, when it has them.
+pub(crate) fn modules(options: &Options) -> Vec<(&str, &str)> {
+    let mut found = Vec::new();
+    if let Some(text) = &options.notations {
+        found.push((NOTATIONS_MODULE, text.as_str()));
+    }
+    if let Some(text) = &options.definitions {
+        found.push((DEFINITIONS_FILE, text.as_str()));
+    }
+    if let Some(template) = &options.template {
+        found.push((template.file.as_str(), template.text.as_str()));
+    }
+    found
+}
+
+/// The lines that bring the definitions and the template of the document into the source.
+pub(crate) fn imports(options: &Options) -> String {
+    let mut lines = String::new();
+    if options.definitions.is_some() {
+        let file = DEFINITIONS_FILE;
+        lines.push_str(&format!("#import \"{file}\"\n#import \"{file}\": *\n"));
+    }
+    if let Some(template) = &options.template {
+        lines.push_str(&format!("#import {:?}: template as {TEMPLATE_NAME}\n", template.file));
+    }
+    lines
 }
 
 impl<'a> Writer<'a> {

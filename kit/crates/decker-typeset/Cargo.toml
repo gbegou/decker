@@ -33,5 +33,9 @@ decker-doc.workspace = true
 decker-slides.workspace = true
 decker-layout.workspace = true
 
+[dev-dependencies]
+# Folders for the tests that read fonts from disk.
+tempfile = "3"
+
 [lints]
 workspace = true

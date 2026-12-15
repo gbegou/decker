@@ -240,6 +240,7 @@ pub fn write(presentation: &Presentation, options: &Options) -> Written {
     if options.texts.notations.is_some() {
         content.pieces.push(Piece::Markup(format!("#import \"{NOTATIONS_MODULE}\": *\n")));
     }
+    content.pieces.push(Piece::Markup(crate::write::imports(&options.texts)));
     let preamble = presentation.settings.preamble.trim();
     if !preamble.is_empty() && !options.without_preamble {
         let mut written = Content::new();
