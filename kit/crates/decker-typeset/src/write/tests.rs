@@ -51,3 +51,17 @@ fn the_region_of_the_document_and_the_languages_of_passages_reach_typst() {
     assert!(written.source.contains("lang: \"de\", region: none"), "{}", written.source);
     Engine::new().compile(&written.source, &Files::none()).unwrap();
 }
+
+#[test]
+fn the_word_between_the_last_two_authors_is_the_documents_language() {
+    use decker_doc::Author;
+    let author = |name: &str| Author { name: name.into(), ..Author::default() };
+    for (language, word) in [("en", "and"), ("fr", "et"), ("de", "und")] {
+        let mut document = Document::new();
+        document.meta.language = language.into();
+        document.meta.authors = vec![author("A"), author("B"), author("C")];
+        let written = write(&document, &Options::default());
+        assert!(written.source.contains(&format!("\"and\": \"{word}\"")), "{language}: {}", written.source);
+        Engine::new().compile(&written.source, &Files::none()).unwrap();
+    }
+}

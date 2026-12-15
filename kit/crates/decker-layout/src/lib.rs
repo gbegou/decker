@@ -37,6 +37,7 @@
 mod bases;
 mod journal;
 mod length;
+mod locale;
 mod model;
 mod numbering;
 mod resolve;
@@ -49,6 +50,7 @@ pub use journal::{
     Reading, TitleBlock,
 };
 pub use length::{Length, LengthError};
+pub use locale::{starting_for, Starting};
 pub use model::{
     Captions, Citations, Headings, Heads, LatexClass, Layout, Lists, Margins, Notes, Numbering, Output, Page, Running,
     Tables, TextOptions, DEFAULT_BASE,
@@ -59,4 +61,4 @@ pub use resolve::{
     ResolvedText, HEADING_LEVELS, USUAL_CITATION_STYLE,
 };
 pub use store::LayoutError;
-pub use words::{words, Words};
+pub use words::{date, has_words, words, Words};

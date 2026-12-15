@@ -52,11 +52,43 @@ pub struct Words {
     pub summary: String,
     /// The word before the keywords.
     pub keywords: String,
+    /// The word before the last of a list of names: *Ada, Ben **and** Chen*.
+    pub and: String,
+    /// The names of the twelve months, as they are written inside a date.
+    pub months: Vec<String>,
+    /// How a date is written: `{day} {month} {year}`.
+    pub date: String,
+    /// How the first of a month is written when it is not `1` (`1er` in French); empty for
+    /// `1`.
+    #[serde(default)]
+    pub first: String,
+    /// The patterns of dates of some regions (`US`), where they differ from [`Words::date`].
+    #[serde(default)]
+    pub date_by_region: BTreeMap<String, String>,
     /// What each kind of theorem is called: `theorem`, `lemma`, `proof`…
     pub theorems: BTreeMap<String, String>,
 }
 
 impl Words {
+    /// A date written in the language: `15 December 2026`. `region` is that of the document's
+    /// tag (`US`, or empty for none). `month` counts from 1; one out of range is written as
+    /// its number.
+    ///
+    /// ```
+    /// assert_eq!(decker_layout::words("fr").date("", 2026, 12, 15), "15 décembre 2026");
+    /// assert_eq!(decker_layout::words("en").date("US", 2026, 12, 15), "December 15, 2026");
+    /// assert_eq!(decker_layout::words("fr").date("", 2026, 1, 1), "1er janvier 2026");
+    /// ```
+    pub fn date(&self, region: &str, year: i32, month: u32, day: u32) -> String {
+        let pattern = self.date_by_region.get(region).unwrap_or(&self.date);
+        let name = usize::try_from(month).ok().and_then(|month| self.months.get(month.checked_sub(1)?));
+        let day = if day == 1 && !self.first.is_empty() { self.first.clone() } else { day.to_string() };
+        pattern
+            .replace("{day}", &day)
+            .replace("{month}", &name.cloned().unwrap_or_else(|| month.to_string()))
+            .replace("{year}", &year.to_string())
+    }
+
     /// What a kind of theorem is called. A kind the language has no word for (one the
     /// author made up) is called by its own name, with a capital.
     pub fn theorem(&self, kind: &str) -> String {
@@ -95,6 +127,25 @@ fn all() -> &'static Vec<(&'static str, Words)> {
         // A file that cannot be read is left out; a test makes sure none is.
         FILES.iter().filter_map(|(code, file)| Some((*code, toml::from_str(file).ok()?))).collect()
     })
+}
+
+/// A date written in the language of a tag (`fr`, `en-US`), with the region's pattern when
+/// the language has one: what a "Today" button writes in the title block.
+///
+/// ```
+/// assert_eq!(decker_layout::date("en-GB", 2026, 12, 15), "15 December 2026");
+/// assert_eq!(decker_layout::date("en-US", 2026, 12, 15), "December 15, 2026");
+/// ```
+pub fn date(language: &str, year: i32, month: u32, day: u32) -> String {
+    let region = language.split(['-', '_']).nth(1).unwrap_or_default().to_uppercase();
+    words(language).date(&region, year, month, day)
+}
+
+/// Whether decker has the words of a language (`fr-CA` has those of `fr`): the others are
+/// printed in English.
+pub fn has_words(language: &str) -> bool {
+    let code = language.split(['-', '_']).next().unwrap_or_default().to_lowercase();
+    all().iter().any(|(own, _)| *own == code)
 }
 
 /// The words of a language, given as a code (`fr`, `pt-BR`): those of English when decker
@@ -136,6 +187,11 @@ fn empty() -> Words {
         notes: String::new(),
         summary: String::new(),
         keywords: String::new(),
+        and: String::new(),
+        months: Vec::new(),
+        date: String::new(),
+        first: String::new(),
+        date_by_region: BTreeMap::new(),
         theorems: BTreeMap::new(),
     }
 }
@@ -149,6 +205,9 @@ mod tests {
         for (code, file) in FILES {
             let words: Words = toml::from_str(file).unwrap_or_else(|error| panic!("words/{code}.toml: {error}"));
             assert_eq!(words.theorems.len(), 8, "{code}");
+            assert_eq!(words.months.len(), 12, "{code}");
+            assert!(!words.and.is_empty() && words.date.contains("{month}"), "{code}");
+            assert!(words.date_by_region.values().all(|pattern| pattern.contains("{day}")), "{code}");
         }
         assert_eq!(all().len(), FILES.len());
     }
@@ -158,6 +217,21 @@ mod tests {
         assert_eq!(words("de").chapter, "Kapitel");
         assert_eq!(words("pt_BR").chapter, "Capítulo");
         assert_eq!(words("").chapter, "Chapter");
+    }
+
+    #[test]
+    fn dates_follow_the_language_and_its_region() {
+        assert_eq!(date("en-GB", 2026, 12, 15), "15 December 2026");
+        assert_eq!(date("en_US", 2026, 12, 15), "December 15, 2026");
+        assert_eq!(date("fr", 2026, 12, 15), "15 décembre 2026");
+        assert_eq!(date("fr-CA", 2026, 3, 1), "1er mars 2026");
+        assert_eq!(date("de", 2026, 3, 4), "4. März 2026");
+        assert_eq!(date("es", 2026, 8, 9), "9 de agosto de 2026");
+        // A language decker has no words for is written in English.
+        assert_eq!(date("sv", 2026, 5, 2), "2 May 2026");
+        // A month out of range is its number, not a panic.
+        assert_eq!(date("en", 2026, 13, 2), "2 13 2026");
+        assert!(has_words("fr-CA") && !has_words("sv") && !has_words(""));
     }
 
     #[test]

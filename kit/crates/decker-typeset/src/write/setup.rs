@@ -203,6 +203,7 @@ fn words(writer: &Writer) -> Value {
         ("notes", Value::string(&words.notes)),
         ("abstract", Value::string(&words.summary)),
         ("keywords", Value::string(&words.keywords)),
+        ("and", Value::string(&words.and)),
     ])
 }
 

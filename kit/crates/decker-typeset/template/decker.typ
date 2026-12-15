@@ -358,12 +358,19 @@
 // The page: running heads, the title block
 // ---------------------------------------------------------------------------------------
 
+// Names as a sentence, with the word of the document's language before the last: "A",
+// "A and B", "A, B and C".
+#let name-list(names, and-word) = {
+  if names.len() <= 1 { return names.join() }
+  names.slice(0, -1).join(", ") + " " + and-word + " " + names.last()
+}
+
 // One piece of a running head: words, or a field (`(field: "page")`).
-#let head-piece(piece, meta) = {
+#let head-piece(piece, meta, words) = {
   if type(piece) == str { return piece }
   let field = piece.field
   if field == "title" { meta.title }
-  else if field == "authors" { meta.authors.map(author => author.name).join(", ") }
+  else if field == "authors" { name-list(meta.authors.map(author => author.name), words.and) }
   else if field == "page" { context counter(page).display() }
   else if field == "pages" { context str(counter(page).final().first()) }
   else if field == "section" {
@@ -377,8 +384,8 @@
 }
 
 // A running head or foot: what is at the left, in the centre and at the right.
-#let running(heads, meta) = {
-  let side(pieces) = pieces.map(piece => head-piece(piece, meta)).join()
+#let running(heads, meta, words) = {
+  let side(pieces) = pieces.map(piece => head-piece(piece, meta, words)).join()
   if heads.left.len() + heads.center.len() + heads.right.len() == 0 { return none }
   set text(size: 0.85em)
   grid(
@@ -457,8 +464,8 @@
     columns: sheet.columns,
     numbering: if layout.numbering.roman-front-matter { "i" } else { "1" },
     // The first page has no running head: the title is there.
-    header: context if counter(page).get().first() > 1 { running(layout.header, meta) },
-    footer: running(layout.footer, meta),
+    header: context if counter(page).get().first() > 1 { running(layout.header, meta, words) },
+    footer: running(layout.footer, meta, words),
     background: if sheet.watermark != "" {
       rotate(-45deg, text(size: 72pt, fill: luma(225), weight: "bold", sheet.watermark))
     },

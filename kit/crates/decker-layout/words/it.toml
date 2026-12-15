@@ -20,6 +20,11 @@ notes = "Note"
 abstract = "Sommario"
 keywords = "Parole chiave"
 
+and = "e"
+months = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"]
+date = "{day} {month} {year}"
+first = "1º"
+
 [theorems]
 theorem = "Teorema"
 lemma = "Lemma"

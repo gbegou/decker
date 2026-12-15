@@ -1,6 +1,15 @@
 # The words decker prints by itself in a document written in English.
 # To add a language, copy this file under the code of the language (`sv.toml`), translate
-# the values, and add the file to the list in `src/words.rs`.
+# the values, and add the file to the list in `src/words.rs` (one line). Every key must be
+# there, except `first` and `[date_by_region]`: a test refuses an incomplete file.
+#
+# `and`      the word before the last of a list of names ("Ada, Ben and Chen").
+# `months`   the twelve names of the months, as they are written inside a date.
+# `date`     how a date is written, with {day}, {month} and {year}.
+# `first`    how the first of the month is written when it differs from "1" (French: "1er").
+# `[date_by_region]` a pattern for the dates of one region of the language (US: "December 15, 2026").
+#
+# A language that has no file is printed in English.
 
 figure = "Figure"
 table = "Table"
@@ -21,6 +30,14 @@ references = "References"
 notes = "Notes"
 abstract = "Abstract"
 keywords = "Keywords"
+
+and = "and"
+months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+date = "{day} {month} {year}"
+
+[date_by_region]
+US = "{month} {day}, {year}"
+CA = "{month} {day}, {year}"
 
 [theorems]
 theorem = "Theorem"
