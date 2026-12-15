@@ -621,3 +621,5 @@ hardware; the opening of a file by double click in a file manager.
 - Browser tests in `write/e2e/notations.test.mjs`; the Write browser tests are now 45.
 
 - Python, first steps: `decker host` over stdio, the script calls (`Hello`, `Batch`, steps with rollback, `Blocks`, `Selection`, `Settle`, markdown and block insertion, PNG, `Measures`, `PutPicture`), the JSON schema of the wire and generated Python types (stale tests on both sides), the package `kit/python` (`decker-kit`, 38 tests, matplotlib helper, examples). Left: macros menus, slide editing, PyPI. See `python.md`, "Done / Left".
+- Notations per language: `symbol` and `units` by language with the file's default as fallback, the languages of the file edited in the panel, resolved by document language.
+- The notations library: a master `notations.toml` (`notations_library`) with insert, add, update, send, add missing, keep used; the library mechanism is shared with the bibliography (`decker-session/src/master.rs`). Write browser tests are now 56.

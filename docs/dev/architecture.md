@@ -711,7 +711,14 @@ merges (a rename to a keyword that exists) or deletes one over a whole `BibSourc
 the works that have the keyword go through `BibSource::put`, so the others are not rewritten,
 and a work keeps its own separator (a work with fewer than two keywords takes the file's).
 
-**The master library.** The person's `.bib` is named in `settings.toml` of the config folder
+**The master library.** The same mechanism serves the bibliography and the notations
+(`session/src/master.rs`: `Master<T>`, `MasterKind`, `Presence`). The person names each master
+file in `settings.toml` of the config folder (`bibliography_library`, `notations_library`),
+the file is read once and again on Reload, a write is atomic and rewrites only what changed,
+and an entry of the document is compared with its twin of the file (`Presence`: in the
+document, differs). In the panels `parts/library/` holds the shared parts: the source switch
+"This document / Library", the bar (choose, reload) and the clash notice. The rest of this
+paragraph is about the bibliography; the notations follow below. The person's `.bib` is named in `settings.toml` of the config folder
 (`decker_spell::config_folder`, or `DECKER_CONFIG_FOLDER`); `session/src/settings.rs` reads and
 writes it keeping unknown keys. `session/src/library.rs` (`Library`) parses the file once into a
 `BibSource`; the panel gets `LibraryView`, summaries and not entries (key, authors, year, title,
@@ -770,10 +777,30 @@ then adds the chosen ones (a conflict replaces the old entry only if chosen) as 
 undo. A symbol typed in one spelling only (Typst or LaTeX) gets the other by conversion in
 the host (`decker-host/src/notations.rs`), except with arguments, where both are asked for.
 
+**Per language.** `symbol` and `units` are written like the description: one text for every
+language (stored under the file's default, the first of `languages`) or a table by language,
+each value a text or a `{typst, latex}` table; `typst` and `latex` cannot be language codes.
+Any text falls back to the default language alone, so a symbol, units and a description
+are each free to be written for some languages only; the symbol is required in the default.
+The language is resolved by the document's language (`Options::with_notations(set,
+language)`; docx and pptx take it too), not by the place of use. `set_languages` moves a
+single text to a new default and refuses a change that leaves a needed text in none.
+
+**The notations library.** `decker-science/src/notations/transfer.rs` copies entries between
+two files (`NotationSource::adopt`) with what they depend on (`@{}` references, the style,
+the groups with their parents), keeps the text as written when nothing had to change, and
+adapts single texts to the target's languages; a clash with other content is reported or
+resolved (`Clash::Keep` / `Take`). `session/src/notation_library.rs` gives the panel
+summaries only (name, kind, symbol, tags, in the document, differs); `open/notations.rs`
+makes `FromLibrary`, `UpdateFromLibrary`, `AddMissing` and `KeepUsed` as one step of undo;
+`Send` writes the master file outside the undo. The host calls are `NotationLibrary`,
+`ChangeNotationLibrary` and the shared `ChooseLibrary` (`decker-host/src/library.rs`).
+A release-only test holds 2,000 notations to a budget (`tests/library_budget.rs`).
+
 The host has three calls, `Notations`, `ChangeNotations` and `ReadPreamble`. The panel is
 `apps/ui/src/parts/notations/` (View > Notations, Insert > New notation); its logic is in
 `notations.ts` with tests. Left out: a typeset preview of the symbol (the form shows its
-source), editing styles and the languages of the file, the command line, and decker Stage
+source), editing styles, the command line, and decker Stage
 (its presentations have no manager).
 
 ## Python and `decker host`
