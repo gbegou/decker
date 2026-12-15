@@ -95,8 +95,11 @@ pub struct SlideSquiggle {
     pub boxes: Vec<Spot>,
 }
 
+/// One element with the language of its box and each of its texts, as the checker takes them.
+type Found<'a> = (ElementId, Option<&'a str>, Vec<(Part, &'a Text)>);
+
 /// The elements of a list, groups opened, each with its texts.
-fn collect<'a>(elements: &'a [Element], out: &mut Vec<(ElementId, Option<&'a str>, Vec<(Part, &'a Text)>)>) {
+fn collect<'a>(elements: &'a [Element], out: &mut Vec<Found<'a>>) {
     for element in elements {
         let texts: Vec<(Part, &Text)> = element
             .kind
