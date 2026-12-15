@@ -5,13 +5,14 @@ use std::path::{Path, PathBuf};
 use decker_session::{is_presentation, OpenDocument, SlidesPdf};
 use decker_typeset::{write, Engine};
 
+use crate::place::Named;
 use crate::{presentation, report};
 
 /// The arguments of `decker typeset`.
 #[derive(clap::Args)]
 pub struct Arguments {
-    /// The document or presentation: a `document.md` or `presentation.toml` file, or the
-    /// folder that holds one.
+    /// The document or presentation: a `.dkw` or `.dks` file, a `document.md` or
+    /// `presentation.toml` file, or the folder that holds one.
     document: PathBuf,
     /// Where to write the PDF. Without it, next to the document, with `.pdf`.
     #[arg(short, long)]
@@ -56,11 +57,12 @@ impl Of {
 /// line and the apps read the folder, mend the bibliography and report problems the
 /// same way.
 pub fn run(arguments: &Arguments) -> Result<(), String> {
-    if is_presentation(&arguments.document) {
-        return run_presentation(arguments);
+    let named = Named::of(&arguments.document)?;
+    if is_presentation(named.folder()) {
+        return run_presentation(arguments, &named);
     }
     // The recovery copy, if any, is not used here: the command typesets what is saved.
-    let (mut open, _) = OpenDocument::open(&arguments.document, "").map_err(|error| error.to_string())?;
+    let (mut open, _) = OpenDocument::open(named.folder(), "").map_err(|error| error.to_string())?;
     if arguments.typst {
         let options = open.companions().options(&open.document().meta.language);
         println!("{}", write(open.document(), &options).source);
@@ -71,13 +73,13 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     // No pages at all: Typst refused the document, and the diagnostics just printed
     // say why.
     let pdf = open.pdf().ok_or("the document cannot be typeset")?.map_err(|error| error.to_string())?;
-    let output = arguments.output.clone().unwrap_or_else(|| open.folder().file().with_extension("pdf"));
+    let output = arguments.output.clone().unwrap_or_else(|| named.pdf(open.folder().file().with_extension("pdf")));
     save(&output, &pdf, delta.page_count)
 }
 
 /// Runs the command on a presentation.
-fn run_presentation(arguments: &Arguments) -> Result<(), String> {
-    let mut open = presentation::open(&arguments.document)?;
+fn run_presentation(arguments: &Arguments, named: &Named) -> Result<(), String> {
+    let mut open = presentation::open(named.folder())?;
     let pages = arguments.of.pdf();
     if arguments.typst {
         println!("{}", presentation::source(&open, pages));
@@ -87,7 +89,7 @@ fn run_presentation(arguments: &Arguments) -> Result<(), String> {
     let delta = open.refresh(&engine);
     report::print_presentation(open.presentation(), &delta.diagnostics);
     let pdf = open.pdf(&engine, pages)?;
-    let output = arguments.output.clone().unwrap_or_else(|| open.folder().path().join("presentation.pdf"));
+    let output = arguments.output.clone().unwrap_or_else(|| named.pdf(open.folder().path().join("presentation.pdf")));
     save(&output, &pdf, presentation::page_count(&open, pages))
 }
 

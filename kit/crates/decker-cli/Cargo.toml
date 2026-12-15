@@ -26,6 +26,8 @@ decker-session.workspace = true
 decker-convert.workspace = true
 decker-history.workspace = true
 decker-host.workspace = true
+# A document or presentation named as a `.dkw` or `.dks` file is unpacked to read it.
+decker-container.workspace = true
 # `decker serve`: the web socket a front end under development talks through, and the
 # JSON of its messages. `float_roundtrip`: a number read from JSON is the very number
 # written, so the rectangles of a presentation come back from a window to the bit.

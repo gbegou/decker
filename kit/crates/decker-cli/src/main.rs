@@ -3,12 +3,15 @@
 //!
 //! ```text
 //! decker typeset report/document.md              writes report/document.pdf
+//! decker typeset report.dkw                      writes report.pdf beside the file
 //! decker typeset report/document.md -o out.pdf
 //! decker typeset report/document.md --typst      prints the Typst source instead
 //! decker export report --to latex                writes the folder report-latex
+//! decker export report.dkw --to word             writes report.docx
 //! decker export talk --to powerpoint             writes talk.pptx
-//! decker import paper/main.tex                    writes the folder paper-decker
-//! decker import talk.pptx                        writes the presentation folder talk
+//! decker import paper/main.tex                   writes the document paper.dkw
+//! decker import talk.pptx                        writes the presentation talk.dks
+//! decker import talk.pptx -o talk                writes the presentation folder talk
 //! decker check report                            lists what is wrong with the document
 //! decker typeset talk                            writes talk/presentation.pdf: the handout, one page a slide
 //! decker typeset talk --of talk                  the talk: one page a click, to present from
@@ -16,14 +19,15 @@
 //! decker host                                    speaks the host protocol on standard input and output, for scripts
 //! ```
 //!
-//! *Five commands so far; the others (history) come with the stages of the
-//! rebuild.*
+//! A document is named by its `.dkw` file or by its folder, a presentation by its `.dks`
+//! file or by its folder: every command takes either (`place.rs`).
 
 mod check;
 mod export;
 mod host;
 mod import;
 mod media;
+mod place;
 mod presentation;
 mod report;
 mod serve;

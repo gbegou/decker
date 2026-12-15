@@ -5,23 +5,25 @@ use std::path::{Path, PathBuf};
 use decker_session::{is_presentation, OpenDocument};
 use decker_typeset::Engine;
 
+use crate::place::Named;
 use crate::{presentation, report};
 
 /// The arguments of `decker check`.
 #[derive(clap::Args)]
 pub struct Arguments {
-    /// The document or presentation: a `document.md` or `presentation.toml` file, or the
-    /// folder that holds one.
+    /// The document or presentation: a `.dkw` or `.dks` file, a `document.md` or
+    /// `presentation.toml` file, or the folder that holds one.
     document: PathBuf,
 }
 
 /// Runs the command: typesets the document, runs the checks, prints what they find.
 /// Fails when something found is an error, so that a script can stop on it.
 pub fn run(arguments: &Arguments) -> Result<(), String> {
-    if is_presentation(&arguments.document) {
-        return run_presentation(&arguments.document);
+    let named = Named::of(&arguments.document)?;
+    if is_presentation(named.folder()) {
+        return run_presentation(named.folder());
     }
-    let (mut open, _) = OpenDocument::open(&arguments.document, "").map_err(|error| error.to_string())?;
+    let (mut open, _) = OpenDocument::open(named.folder(), "").map_err(|error| error.to_string())?;
     let delta = open.refresh(&Engine::new());
     let errors = report::print(open.document(), &delta.diagnostics);
     let words = delta.counts.words;
