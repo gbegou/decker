@@ -281,3 +281,43 @@ The owner accepted the five recommended answers:
 3. "Ignore in this document" is kept in `spelling.txt` in the document's folder.
 4. A new document takes the system's language.
 5. The French interface comes later, not with spell checking.
+
+## Done
+
+**Step 1, language in the model and in Typst** (December 2026):
+
+- `CharStyle::language` and `StyleChange::Language` (kept by "Clear formatting");
+  `BlockAttrs::language`; the tag `zxx` is kept as any tag.
+- `document.md`: `[words]{lang="fr"}`, `::: {lang="fr"}`, `## Title {.unnumbered lang="fr"}`.
+  Differs from the note: the value is always quoted (`lang="fr"`, as every attribute decker
+  writes); the reader accepts it with or without quotes, as pandoc does.
+- Typst: `text(lang:, region:)` for the document (`meta.region`, also for presentations),
+  for a block (wrapped in `text(...)`) and for a run. A script part of a tag
+  (`sr-Latn`) is dropped; only language and region reach Typst.
+- Commands: `Editor::set_block_language` / `Command::SetBlockLanguage` for a block; words
+  use the existing `Restyle` with `StyleChange::Language`. Tests: round trips (property
+  and examples), undo, the property test of random commands, the Typst source.
+- The printed words still follow the document language only.
+- Presentations: the runs of text boxes carry a language like any text, and the
+  presentation's language reaches Typst with its region. No window for it.
+- Left for later steps: the language list with regions in the Document panel, "Language of
+  selection", the status bar, the Word and LaTeX conversions (the Word reader sets no run
+  language yet).
+
+**Step 2, the crate `decker-spell`** (December 2026):
+
+- `Folders` (the person's folder, the system's, built-in), `Folders::choose` (tag with
+  region, language alone, usual region, any region), `Dictionary`, `words` (skip rules that
+  depend on characters only), `Speller` (a dictionary per language loaded on first use,
+  known words, `check`, `suggest`), `read_words` / `append_word` for `spelling.txt` and
+  `words.txt` (sorted, one word per line, `#` comments).
+- Differs from the note: **English (GB) is not built in** (no file in the repository, no
+  download): `en-GB` falls back to the US dictionary, TODO in `builtin.rs` and
+  `third-party.md`. The Speller keeps no per-word cache (not needed at this speed; the
+  session may add one). `check` takes plain text: the session must replace formulas, code
+  and other non-language places by spaces before calling. spellbook reads UTF-8 files only;
+  a system dictionary in another charset is treated as absent.
+- Performance (release build, `kit/crates/decker-spell/tests/budget.rs`): loading English
+  US about 9 ms, French about 37 ms (budget 200 ms); 100,000 words checked in about 25 ms
+  (budget 500 ms); one paragraph of 150 words in about 0.05 ms. Memory was not measured.
+

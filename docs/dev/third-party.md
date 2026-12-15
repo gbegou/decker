@@ -18,3 +18,21 @@ derived from them, so the LGPL applies to the packages alone.
 | oxifmt 1.0.0 (imported by CeTZ) | MIT OR Apache-2.0 | `packages/preview/oxifmt/1.0.0/` |
 
 Size: about 1.2 MB of sources, of which the plugin is 0.1 MB, carried in the program.
+
+## Spelling dictionaries
+
+Built into the program by `kit/crates/decker-spell` with `include_str!`, unmodified, copied
+from the old `crates/deck-spell/dictionaries`, each with its licence file beside it. They
+are Hunspell files read by `spellbook` (MPL-2.0, a Rust dependency).
+
+| Dictionary | Licence | Where |
+| --- | --- | --- |
+| English (US), `en_US`, from SCOWL (2020.12.07) | SCOWL's own permissive licence (copyright notice and permission to use, copy, modify and distribute, in the file) | `dictionaries/en/` |
+| French, Grammalecte 7.5 | MPL-2.0 | `dictionaries/fr/` |
+
+Size: about 2 MB of text, compiled into the program. **English (GB)** is not there yet:
+no `en_GB` dictionary is in the repository and decker never downloads one. A British
+dictionary (SCOWL's `en_GB-ise`, same licence as the US one) goes to
+`dictionaries/en/`, with a line in `builtin.rs` and one here; until then `en-GB` is
+checked with the US dictionary.
+

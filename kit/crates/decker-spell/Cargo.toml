@@ -1,0 +1,18 @@
+[package]
+name = "decker-spell"
+description = "Spell checking with Hunspell dictionaries: finding them, splitting text into words, checking and suggesting"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+# The built-in dictionaries keep their own licences: see dictionaries/*/LICENSE.
+include = ["src/**", "dictionaries/**", "Cargo.toml"]
+
+[dependencies]
+# Reads Hunspell dictionaries in pure Rust (MPL-2.0).
+spellbook = "0.4"
+thiserror = "2"
+
+[lints]
+workspace = true

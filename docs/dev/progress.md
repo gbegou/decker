@@ -592,3 +592,6 @@ hardware; the opening of a file by double click in a file manager.
 
 - Step 1 done: the language of a block and of words in the model, `document.md` and Typst
   (with the region); commands to set it; no window yet.
+- Step 2 done: `decker-spell` (dictionaries found in folders, the built-in English US and
+  French, skip rules, suggestions, the word lists); not wired into the session yet.
+

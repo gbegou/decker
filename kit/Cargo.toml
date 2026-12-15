@@ -30,6 +30,7 @@ decker-typeset = { path = "crates/decker-typeset" }
 decker-tex = { path = "crates/decker-tex" }
 decker-convert = { path = "crates/decker-convert" }
 decker-history = { path = "crates/decker-history" }
+decker-spell = { path = "crates/decker-spell" }
 decker-session = { path = "crates/decker-session" }
 decker-host = { path = "crates/decker-host" }
 # Writes TypeScript types from Rust types. Set here once so that every crate uses it the
