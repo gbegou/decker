@@ -35,7 +35,7 @@ use crate::source::{Call, Content, Piece, Placed, Value};
 pub(crate) use blocks::BLOCK_LABEL;
 pub(crate) use inline::{ATOM_LABEL, TEXT_LABEL};
 pub(crate) use math::is_sound;
-pub(crate) use setup::language;
+pub(crate) use setup::{language, language_call, region};
 
 /// The name of the file of Typst definitions of a document, beside its text.
 pub const DEFINITIONS_FILE: &str = "definitions.typ";

@@ -22,6 +22,7 @@ const PLAIN: CharStyle = {
   highlight: null,
   named: null,
   link: null,
+  language: null,
 };
 
 /**

@@ -587,3 +587,8 @@ Not verified: Windows (WebView2) and macOS (WKWebView) builds; a real second scr
 (full-screen audience window); installers (`tauri build`); the file dialogs past Cancel
 (choosing a file); sound; the main-branch pointer and notes windows of Talk on real
 hardware; the opening of a file by double click in a file manager.
+
+## Languages and spelling (steps 1 and 2 of `language.md`)
+
+- Step 1 done: the language of a block and of words in the model, `document.md` and Typst
+  (with the region); commands to set it; no window yet.

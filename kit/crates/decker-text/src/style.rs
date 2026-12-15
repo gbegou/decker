@@ -95,6 +95,11 @@ pub struct CharStyle {
     /// A link is a property of characters, like bold, and not an element around them: the
     /// caret moves through a link as through any text, and a link can be bold in part.
     pub link: Option<String>,
+    /// The language of the characters as a tag (`fr`, `en-GB`), or `zxx` for "no language,
+    /// do not check"; `None` is the language of the block, else of the document.
+    ///
+    /// Like a link it is not a look: clearing the formatting keeps it.
+    pub language: Option<String>,
 }
 
 impl CharStyle {
@@ -119,8 +124,11 @@ impl CharStyle {
             StyleChange::Highlight(color) => style.highlight = *color,
             StyleChange::Named(name) => style.named = name.clone(),
             StyleChange::Link(target) => style.link = target.clone(),
-            // A link is not a look: clearing the formatting keeps it.
-            StyleChange::Clear => style = CharStyle { link: style.link, ..CharStyle::default() },
+            StyleChange::Language(tag) => style.language = tag.clone(),
+            // A link and a language are not looks: clearing the formatting keeps them.
+            StyleChange::Clear => {
+                style = CharStyle { link: style.link, language: style.language, ..CharStyle::default() }
+            }
         }
         style
     }
@@ -152,7 +160,9 @@ pub enum StyleChange {
     Named(Option<String>),
     /// Makes the characters a link to this address, or removes the link with `None`.
     Link(Option<String>),
-    /// Removes all formatting, keeping a link.
+    /// Sets the language of the characters (a tag such as `fr`), or removes it with `None`.
+    Language(Option<String>),
+    /// Removes all formatting, keeping a link and the language.
     Clear,
 }
 
@@ -181,5 +191,14 @@ mod tests {
         let style = CharStyle { bold: true, link: Some("https://typst.app".into()), ..CharStyle::default() };
         let cleared = style.with(&StyleChange::Clear);
         assert_eq!(cleared, CharStyle { link: Some("https://typst.app".into()), ..CharStyle::default() });
+    }
+
+    #[test]
+    fn clearing_the_formatting_keeps_the_language() {
+        let style = CharStyle { bold: true, ..CharStyle::default() }.with(&StyleChange::Language(Some("fr".into())));
+        let cleared = style.with(&StyleChange::Clear);
+        assert_eq!(cleared.language.as_deref(), Some("fr"));
+        assert!(!cleared.bold);
+        assert_eq!(cleared.with(&StyleChange::Language(None)), CharStyle::default());
     }
 }

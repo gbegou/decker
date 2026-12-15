@@ -76,6 +76,8 @@ fn the_other_character_styles() {
         r##"[a b]{.underline .smallcaps color="#c00000"}"##,
     );
     check(vec![run("a", &[StyleChange::Named(Some("Key word".into())), BOLD])], r#"[**a**]{style="Key word"}"#);
+    check(vec![plain("as "), run("la vie", &[StyleChange::Language(Some("fr".into()))])], r#"as [la vie]{lang="fr"}"#);
+    check(vec![run("x", &[StyleChange::Language(Some("zxx".into())), BOLD])], r#"[**x**]{lang="zxx"}"#);
     check(
         vec![run("a", &[StyleChange::Highlight(Some(Color { red: 255, green: 255, blue: 0 }))])],
         r##"[a]{highlight="#ffff00"}"##,
@@ -202,4 +204,11 @@ fn forms_written_by_hand_or_by_older_files_are_read() {
     let marked = read("[waves]{.index}", &names());
     assert_eq!(marked.to_plain(), format!("waves{}", crate::ATOM));
     assert_eq!(write_on_one_line(&marked), r#"waves[]{.index entry="waves"}"#);
+}
+
+#[test]
+fn a_language_written_without_quotes_is_read_as_pandoc_writes_it() {
+    let text = read("[la vie]{lang=fr-CA}", &Names::default());
+    let Some(Inline { kind: InlineKind::Run(run), .. }) = text.inlines().first() else { panic!("no run") };
+    assert_eq!(run.style.language.as_deref(), Some("fr-CA"));
 }

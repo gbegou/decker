@@ -11,6 +11,7 @@
 //! | underlined, small capitals | `[text]{.underline}`, `[text]{.smallcaps}` |
 //! | colour, highlight | `[text]{color="#c00000"}`, `[text]{highlight="#ffff00"}` |
 //! | a named character style | `[text]{style="Keyword"}` |
+//! | a language | `[text]{lang=fr}` (`zxx` for no language) |
 //! | a link | `[text](https://typst.app)` |
 //! | a formula | `$a^2 + b^2$` (Typst's math syntax) |
 //! | a note | `^[The text of the note.]` |

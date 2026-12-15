@@ -465,7 +465,7 @@
   )
   set columns(gutter: sheet.gutter)
 
-  set text(size: words-of-text.size, lang: meta.language, hyphenate: words-of-text.hyphenate)
+  set text(size: words-of-text.size, lang: meta.language, region: meta.at("region", default: none), hyphenate: words-of-text.hyphenate)
   set text(font: words-of-text.fonts) if words-of-text.fonts.len() > 0
   set par(
     justify: words-of-text.justify,

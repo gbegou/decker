@@ -122,6 +122,13 @@ pub enum Command {
         /// Its attributes now.
         attrs: BlockAttrs,
     },
+    /// [`Editor::set_block_language`]: the language of a whole block, or none.
+    SetBlockLanguage {
+        /// The block.
+        block: BlockId,
+        /// Its language tag now; `None` is the document's.
+        language: Option<String>,
+    },
     /// [`Editor::insert_row`].
     InsertRow {
         /// The table.
@@ -289,6 +296,7 @@ impl Editor<'_> {
             Command::DeleteBetween { from, to } => self.delete_between(&from, &to),
             Command::ChangeBlock { block, kind } => self.change_block(block, *kind),
             Command::ChangeAttrs { block, attrs } => self.change_attrs(block, attrs),
+            Command::SetBlockLanguage { block, language } => self.set_block_language(block, language),
             other => self.run_more(other),
         }
     }

@@ -14,6 +14,7 @@ const plain: CharStyle = {
   highlight: null,
   named: null,
   link: null,
+  language: null,
 };
 
 test("a typed address becomes a web or mail address, and an empty one none", () => {

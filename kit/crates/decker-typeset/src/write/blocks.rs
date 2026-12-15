@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use decker_doc::{Block, BlockId, BlockKind, Code, Document, Equation, Figure, Heading, Listing, Part, Theorem};
 
-use super::inline::with_change;
-use super::{math, Writer, DEFINITIONS_NAME};
+use super::inline::{with_change, wrap};
+use super::{language_call, math, Writer, DEFINITIONS_NAME};
 use crate::source::{Call, Content, Piece, Value};
 
 /// The start of the labels that say which block a box on the page belongs to:
@@ -71,6 +71,9 @@ impl Writer<'_> {
         }
         if block.attrs.landscape {
             content = content.inside("decker.landscape");
+        }
+        if let Some(call) = block.attrs.language.as_deref().and_then(language_call) {
+            content = wrap(call, content);
         }
         if let Some(content) = with_change(content, block.attrs.revision.as_ref(), self.options.changes, true) {
             out.region(content, tag);

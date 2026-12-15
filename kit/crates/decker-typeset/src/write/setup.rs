@@ -146,16 +146,45 @@ fn head_piece(piece: &HeadPiece) -> Value {
     }
 }
 
-/// A language as Typst wants it: two or three lowercase letters (`en-GB` is given as
-/// `en`); English for what is not a language code.
-pub(crate) fn language(code: &str) -> String {
-    let language = code.split(['-', '_']).next().unwrap_or_default().to_ascii_lowercase();
-    let known = (2..=3).contains(&language.len()) && language.chars().all(|c| c.is_ascii_lowercase());
-    if known {
-        language
-    } else {
-        String::from("en")
+/// Cuts a language tag (`en-GB`, `fr`, `sr-Latn-RS`) into the language, two or three
+/// lowercase letters, and the region, two capitals or three digits, if there is one. `None`
+/// when the tag does not start with a language. A script part (`Latn`) is dropped: Typst
+/// chooses it from the language.
+pub(crate) fn split_tag(code: &str) -> Option<(String, Option<String>)> {
+    let mut parts = code.split(['-', '_']);
+    let language = parts.next().unwrap_or_default().to_ascii_lowercase();
+    if !(2..=3).contains(&language.len()) || !language.chars().all(|c| c.is_ascii_lowercase()) {
+        return None;
     }
+    let region = parts
+        .find(|part| {
+            (part.len() == 2 && part.chars().all(|c| c.is_ascii_alphabetic()))
+                || part.len() == 3 && part.chars().all(|c| c.is_ascii_digit())
+        })
+        .map(str::to_ascii_uppercase);
+    Some((language, region))
+}
+
+/// A language as Typst wants it: two or three lowercase letters (`en-GB` is given as
+/// `en`, its region is [`region`]); English for what is not a language code.
+pub(crate) fn language(code: &str) -> String {
+    split_tag(code).map(|(language, _)| language).unwrap_or_else(|| String::from("en"))
+}
+
+/// The region of a language tag as Typst wants it (`GB` of `en-GB`), or `none`.
+pub(crate) fn region(code: &str) -> Value {
+    match split_tag(code) {
+        Some((_, Some(region))) => Value::string(&region),
+        _ => Value::None,
+    }
+}
+
+/// The call `text(lang:, region:)` that sets a language for what it wraps; `None` when
+/// the tag is not a language. The region is always given, so that a passage in `fr`
+/// inside a document in `en-GB` does not keep the document's region.
+pub(crate) fn language_call(code: &str) -> Option<Call> {
+    let (language, _) = split_tag(code)?;
+    Some(Call::new("text").named("lang", Value::string(&language)).named("region", region(code)))
 }
 
 /// The words of the language the template prints.
@@ -208,5 +237,6 @@ fn meta(writer: &mut Writer) -> Value {
         ("keywords", strings(&meta.keywords)),
         ("date", Value::string(&meta.date)),
         ("language", Value::string(&language(&meta.language))),
+        ("region", region(&meta.language)),
     ])
 }

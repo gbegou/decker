@@ -30,6 +30,7 @@ crate's `Cargo.toml` cannot be used.
 | `decker-text` | Rich text: inline elements, styles, revisions | nothing |
 | `decker-science` | Notations, acronyms, bibliography, citation styles | text |
 | `decker-layout` | Layouts and their resolution, journals | text |
+| `decker-spell` | Spell checking: Hunspell dictionaries, word splitting, skip rules, the word lists | nothing |
 | `decker-doc` | The document: blocks, operations, commands, comments, comparison, `document.md` | text, science, layout |
 | `decker-slides` | The presentation: slides, elements, themes | text, science, layout |
 | `decker-typeset` | Typst: pages, caret geometry, PDF | all of the above |
@@ -574,6 +575,28 @@ presentation's own (`SlidesInput` carries the keys and clicks of a text); `Close
 `Recover`, `SetAuthor` and `AddPicture` serve both. `Reply::Opened` says what was
 opened (`OpenedKind`). The slide types that have a document's name are renamed in
 TypeScript (`SlideCommand`, `SlideSelection`, `SlidePosition`…).
+
+## Languages and spelling
+
+The language of a text is a BCP 47 tag with its region (`en-GB`, `fr`), in three places, the
+nearest winning: the document (`Metadata::language`, written `language = "en-GB"` in the
+header of `document.md`), a block (`BlockAttrs::language`, written `lang="fr"` among the
+braces of the block or in a `::: {lang="fr"}` wrapper) and a run of words
+(`CharStyle::language`, written `[words]{lang="fr"}`). The tag `zxx` means "no language, do
+not check". A run's language is not a look: "Clear formatting" keeps it, as it keeps a
+link. It is set with `StyleChange::Language` (command `Restyle`) for words and
+`Editor::set_block_language` (command `SetBlockLanguage`) for a block; both undo as any
+edit. The typesetter writes `text(lang:, region:)` for the document (`setup.rs`), a block
+(`blocks.rs`) and a run (`inline.rs`); the region is no longer dropped. The words decker
+prints ("Figure", "Contents") follow the language of the document only
+(`decker-layout/words`). Presentations get the region too; their text boxes carry runs with
+languages like any text. The design is `docs/dev/language.md`.
+
+`decker-spell` knows nothing of sessions or windows: given a Hunspell dictionary (found in
+the person's folder, the system's, or the built-in ones), it answers `check(text, language)`
+with the ranges of misspelt words, `suggest`, and reads and appends the two word lists
+(`spelling.txt` of a document, `words.txt` of the person). Wiring it into the session and
+the windows is the next step of the plan.
 
 ## The files of a document
 

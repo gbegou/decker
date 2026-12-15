@@ -7,7 +7,7 @@ use decker_text::{
     Revision, Script, Text,
 };
 
-use super::{math, Changes, Writer, DEFINITIONS_NAME};
+use super::{language_call, math, Changes, Writer, DEFINITIONS_NAME};
 use crate::source::{Call, Content, Origin, Value};
 
 /// What a tracked change makes of an element, for the way changes are shown.
@@ -232,11 +232,15 @@ fn styled(mut content: Content, style: &CharStyle, defined: bool) -> Content {
     if let Some(address) = &style.link {
         content = wrap(Call::new("link").arg(address.as_str()), content);
     }
+    // A language is outermost: it does not change what is inside, only how it is cut.
+    if let Some(call) = style.language.as_deref().and_then(language_call) {
+        content = wrap(call, content);
+    }
     content
 }
 
 /// A call with content as its last argument, as content.
-fn wrap(call: Call, content: Content) -> Content {
+pub(super) fn wrap(call: Call, content: Content) -> Content {
     let mut out = Content::new();
     out.value(call.arg(content));
     out

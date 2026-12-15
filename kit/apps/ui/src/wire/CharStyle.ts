@@ -65,4 +65,11 @@ named: string | null,
  * A link is a property of characters, like bold, and not an element around them: the
  * caret moves through a link as through any text, and a link can be bold in part.
  */
-link: string | null, };
+link: string | null, 
+/**
+ * The language of the characters as a tag (`fr`, `en-GB`), or `zxx` for "no language,
+ * do not check"; `None` is the language of the block, else of the document.
+ *
+ * Like a link it is not a look: clearing the formatting keeps it.
+ */
+language: string | null, };

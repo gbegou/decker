@@ -35,14 +35,17 @@ pub(super) fn join_attrs(text: &str, attrs: &Attrs) -> String {
     }
 }
 
-/// Adds to attributes what any block may carry: its label, its placement, its tracked
-/// change.
+/// Adds to attributes what any block may carry: its label, its placement, its language,
+/// its tracked change.
 pub(super) fn write_common(block: &BlockAttrs, attrs: &mut Attrs) {
     attrs.id = block.label.clone();
     for (on, class) in [(block.landscape, "landscape"), (block.wide, "wide")] {
         if on {
             attrs.class(class);
         }
+    }
+    if let Some(tag) = &block.language {
+        attrs.pair("lang", tag);
     }
     if let Some(revision) = &block.revision {
         attrs.class(match revision.change {
@@ -67,6 +70,9 @@ pub(super) fn read_common(attrs: &Attrs, block: &mut BlockAttrs) {
     }
     block.landscape |= attrs.has("landscape");
     block.wide |= attrs.has("wide");
+    if let Some(tag) = attrs.get("lang") {
+        block.language = Some(tag.to_string());
+    }
     let change = if attrs.has("insertion") {
         Some(Change::Inserted)
     } else if attrs.has("deletion") {
@@ -87,7 +93,7 @@ pub(super) const COMMON_CLASSES: [&str; 4] = ["landscape", "wide", "insertion", 
 /// Whether a block has none of the common attributes (whether it continues the block
 /// before is not one of them: it is written by where the block stands).
 pub(super) fn is_plain(block: &BlockAttrs) -> bool {
-    block.label.is_none() && !block.landscape && !block.wide && block.revision.is_none()
+    block.label.is_none() && !block.landscape && !block.wide && block.revision.is_none() && block.language.is_none()
 }
 
 /// Puts spaces before each line that is not empty.

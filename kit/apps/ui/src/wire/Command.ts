@@ -126,7 +126,15 @@ block: BlockId,
 /**
  * Its attributes now.
  */
-attrs: BlockAttrs, } } | { "type": "InsertRow", "value": { 
+attrs: BlockAttrs, } } | { "type": "SetBlockLanguage", "value": { 
+/**
+ * The block.
+ */
+block: BlockId, 
+/**
+ * Its language tag now; `None` is the document's.
+ */
+language: string | null, } } | { "type": "InsertRow", "value": { 
 /**
  * The table.
  */

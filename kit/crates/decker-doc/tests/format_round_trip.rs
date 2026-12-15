@@ -60,8 +60,16 @@ fn attrs() -> impl Strategy<Value = BlockAttrs> {
             },
         ),
     );
-    (label, proptest::bool::weighted(0.1), proptest::bool::weighted(0.1), revision).prop_map(
-        |(label, landscape, wide, revision)| BlockAttrs { label, continues: false, landscape, wide, revision },
+    let language = proptest::option::weighted(0.2, one_of(&["fr", "en-GB", "zxx"]));
+    (label, proptest::bool::weighted(0.1), proptest::bool::weighted(0.1), revision, language).prop_map(
+        |(label, landscape, wide, revision, language)| BlockAttrs {
+            label,
+            continues: false,
+            landscape,
+            wide,
+            revision,
+            language,
+        },
     )
 }
 

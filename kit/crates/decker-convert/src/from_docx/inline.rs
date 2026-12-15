@@ -280,6 +280,8 @@ impl Importer<'_> {
             highlight: highlight(properties),
             named: own,
             link: self.link.clone(),
+            // Word's own language marks are read in a later step (docs/dev/language.md).
+            language: None,
         }
     }
 

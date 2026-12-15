@@ -42,10 +42,24 @@ fn style() -> impl Strategy<Value = CharStyle> {
     let color = proptest::option::weighted(0.2, any::<(u8, u8, u8)>());
     let named = proptest::option::weighted(0.2, "[A-Z][a-z \"]{0,5}");
     let link = proptest::option::weighted(0.2, "https://x\\.org/[a-z()_ ]{0,6}");
-    (switches, script, color, named, link).prop_map(|(switches, script, color, named, link)| {
+    let language = proptest::option::weighted(0.2, "[a-z]{2}(-[A-Z]{2})?");
+    (switches, script, color, named, link, language).prop_map(|(switches, script, color, named, link, language)| {
         let (bold, italic, underline, strike, small_caps, code) = switches;
         let color = color.map(|(red, green, blue)| Color { red, green, blue });
-        CharStyle { bold, italic, underline, strike, small_caps, code, script, color, highlight: color, named, link }
+        CharStyle {
+            bold,
+            italic,
+            underline,
+            strike,
+            small_caps,
+            code,
+            script,
+            color,
+            highlight: color,
+            named,
+            link,
+            language,
+        }
     })
 }
 

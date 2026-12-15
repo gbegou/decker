@@ -45,7 +45,7 @@
   decker.setup.update((layout: (notes: (numeral: "1")), meta: meta, acronyms: acronyms))
   set std.document(title: meta.at("title", default: none), author: meta.at("authors", default: ()))
   set page(width: width, height: height, margin: 0pt)
-  set text(size: text-size, lang: meta.at("language", default: "en"))
+  set text(size: text-size, lang: meta.at("language", default: "en"), region: meta.at("region", default: none))
   // The fonts of a drawing in a document: those of its text.
   set text(font: fonts) if fonts.len() > 0
   set par(justify: false, spacing: 0.6em)

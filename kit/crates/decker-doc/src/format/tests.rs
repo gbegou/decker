@@ -441,3 +441,27 @@ fn a_layout_that_cannot_be_read_is_an_error_that_says_why() {
 fn an_empty_document_is_an_empty_file() {
     check(&Document::new(), "");
 }
+
+#[test]
+fn languages_are_written_in_pandocs_syntax_and_read_back() {
+    let french = BlockAttrs { language: Some("fr".into()), ..BlockAttrs::default() };
+    let heading = Heading { level: 2, text: text("Résumé"), numbered: false, appendix: false };
+    let mut document = document(vec![
+        (BlockAttrs::default(), paragraph("As Poincaré wrote, [la vie]{lang=\"fr\"}.")),
+        (french.clone(), paragraph("Nous étudions les vagues.")),
+        (BlockAttrs { language: Some("zxx".into()), ..BlockAttrs::default() }, BlockKind::PageBreak),
+        (french, BlockKind::Heading(heading)),
+    ]);
+    document.meta.language = "en-GB".into();
+    let expected = "+++\nlanguage = \"en-GB\"\n+++\n\n\
+As Poincaré wrote, [la vie]{lang=\"fr\"}.\n\n\
+::: {lang=\"fr\"}\nNous étudions les vagues.\n:::\n\n\
+::: {lang=\"zxx\"}\n\\newpage\n:::\n\n\
+## Résumé {.unnumbered lang=\"fr\"}\n";
+    let written = write(&document).expect("the document is written");
+    assert!(written.contains("language = \"en-GB\""), "{written}");
+    assert!(written.contains(expected.split("+++\n\n").nth(1).unwrap_or_default()), "{written}");
+    let back = read(&written, &BTreeSet::new()).expect("the file is read");
+    assert_eq!(content(&back), content(&document));
+    assert_eq!(back.meta.language, "en-GB");
+}

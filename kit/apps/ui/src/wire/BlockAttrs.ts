@@ -31,4 +31,10 @@ wide: boolean,
  * The tracked change the whole block is part of: it was added or removed by someone,
  * and that is still to accept or reject.
  */
-revision: Revision | null, };
+revision: Revision | null, 
+/**
+ * The language of the whole block as a tag (`fr`, `en-GB`), or `zxx` for "no language,
+ * do not check". `None` is the language of the document. A language on a run of
+ * words wins over this one.
+ */
+language: string | null, };

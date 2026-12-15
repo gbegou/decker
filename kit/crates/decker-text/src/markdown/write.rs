@@ -112,6 +112,9 @@ fn marks_of(style: &CharStyle, inline: &Inline, code_as_class: bool) -> (Vec<Mar
     if let Some(name) = &style.named {
         attrs.pair("style", name);
     }
+    if let Some(tag) = &style.language {
+        attrs.pair("lang", tag);
+    }
     if let Some(color) = style.color {
         attrs.pair("color", &color.to_hex());
     }

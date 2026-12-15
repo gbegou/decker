@@ -52,7 +52,7 @@ use decker_slides::{ElementId, Output, Part, Presentation, Slide, SlideId, Strok
 use decker_text::Color;
 
 use crate::source::{Arg, Call, Content, Piece, Placed, Value};
-use crate::write::{language, TextWriter};
+use crate::write::{language, region, TextWriter};
 
 pub use frames::{design_frames, frames, hit, Frame};
 pub use geometry::{geometry, ElementGeometry, SlideGeometry};
@@ -304,6 +304,7 @@ impl Writer<'_> {
             ("title", if title.is_empty() { Value::None } else { Value::string(&title) }),
             ("authors", Value::Array(authors)),
             ("language", Value::string(&language(&meta.language))),
+            ("region", region(&meta.language)),
         ]);
         let call = Call::new("slides.presentation")
             .named("width", Value::Pt(size.width))

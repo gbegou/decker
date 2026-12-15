@@ -49,6 +49,10 @@ pub struct BlockAttrs {
     /// The tracked change the whole block is part of: it was added or removed by someone,
     /// and that is still to accept or reject.
     pub revision: Option<Revision>,
+    /// The language of the whole block as a tag (`fr`, `en-GB`), or `zxx` for "no language,
+    /// do not check". `None` is the language of the document. A language on a run of
+    /// words wins over this one.
+    pub language: Option<String>,
 }
 
 /// What a block is.

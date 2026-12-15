@@ -20,6 +20,8 @@
 //! | quotation | each line after `>` |
 //! | styled paragraph | `::: {custom-style="Key point"}` … `:::` |
 //! | page break | `\newpage` |
+//! | language of a block | `::: {lang="fr"}` … `:::`, or `lang="fr"` among the braces of a heading, figure… |
+//! | language of some words | `[la vie]{lang="fr"}`; the document's: `language = "en-GB"` in the header |
 //! | contents, index… | `::: {.contents}` and `:::`; the bibliography `::: {#refs}` |
 //!
 //! A block that continues another ([`crate::BlockAttrs::continues`]) is written inside

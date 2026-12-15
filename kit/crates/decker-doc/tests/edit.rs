@@ -370,6 +370,8 @@ enum Command {
     Comment(usize),
     Decide(bool),
     Track(bool),
+    Language(usize, bool),
+    RunLanguage(usize, usize, usize),
 }
 
 fn command() -> impl Strategy<Value = Command> {
@@ -386,6 +388,8 @@ fn command() -> impl Strategy<Value = Command> {
         n().prop_map(Command::Comment),
         any::<bool>().prop_map(Command::Decide),
         any::<bool>().prop_map(Command::Track),
+        (n(), any::<bool>()).prop_map(|(b, on)| Command::Language(b, on)),
+        (n(), n(), n()).prop_map(|(b, s, e)| Command::RunLanguage(b, s, e)),
     ]
 }
 
@@ -399,6 +403,25 @@ fn length(document: &Document, id: BlockId) -> usize {
     document.text(id, &Part::Body).map_or(0, Text::len)
 }
 
+/// Runs the commands that set a language, on block `id` whose body is `end` long.
+fn run_language(
+    document: &mut Document,
+    id: BlockId,
+    end: usize,
+    command: &Command,
+) -> Result<decker_doc::edit::Change, EditError> {
+    match command {
+        Command::RunLanguage(_, s, e) => {
+            let span = Span::body(id, *s.min(e).min(&end), *s.max(e).min(&end));
+            Editor::new(document, ana()).restyle(&span, &StyleChange::Language(Some("de".into())))
+        }
+        other => {
+            let on = matches!(other, Command::Language(_, true));
+            Editor::new(document, ana()).set_block_language(id, on.then(|| "fr".to_string()))
+        }
+    }
+}
+
 /// Runs a command; `None` when it does not apply to the document as it is.
 fn run(document: &mut Document, command: &Command) -> Option<decker_doc::Transaction> {
     // The block a command names, when it names one.
@@ -410,6 +433,8 @@ fn run(document: &mut Document, command: &Command) -> Option<decker_doc::Transac
         | Command::Indent(b, _)
         | Command::Move(b, _)
         | Command::Remove(b)
+        | Command::Language(b, _)
+        | Command::RunLanguage(b, ..)
         | Command::Comment(b) => pick(document, *b)?,
         _ => BlockId(0),
     };
@@ -451,6 +476,7 @@ fn run(document: &mut Document, command: &Command) -> Option<decker_doc::Transac
         Command::Comment(_) => {
             Editor::new(document, ana()).add_comment(&Span::body(id, 0, end), "why?").map(|(_, change)| change)
         }
+        Command::Language(..) | Command::RunLanguage(..) => run_language(document, id, end, command),
         Command::Decide(accept) => {
             let decision = if accept { Decision::Accept } else { Decision::Reject };
             Editor::new(document, ana()).decide(&Scope::All, decision)
@@ -498,4 +524,27 @@ proptest! {
             let _ = tracking;
         }
     }
+}
+
+#[test]
+fn the_language_of_a_block_and_of_some_words_is_set_cleared_and_undone() {
+    let (mut document, ids) = make(vec![(false, paragraph("Deep water."))]);
+    let before = document.clone();
+    let block = ids[0];
+    let set = Editor::new(&mut document, ana()).set_block_language(block, Some("fr".into())).unwrap();
+    assert_eq!(document.block(block).unwrap().attrs.language.as_deref(), Some("fr"));
+    document.apply_all(set.undo).unwrap();
+    assert_eq!(document, before);
+
+    let span = Span::body(block, 0, 4);
+    let change = Editor::new(&mut document, ana()).restyle(&span, &StyleChange::Language(Some("de".into()))).unwrap();
+    let text = document.text(block, &Part::Body).unwrap();
+    assert_eq!(text.style_at(1).language.as_deref(), Some("de"));
+    assert_eq!(text.style_at(8).language, None);
+    // Clearing the formatting keeps the language; clearing the language removes it.
+    Editor::new(&mut document, ana()).restyle(&span, &StyleChange::Clear).unwrap();
+    assert_eq!(document.text(block, &Part::Body).unwrap().style_at(1).language.as_deref(), Some("de"));
+    Editor::new(&mut document, ana()).restyle(&span, &StyleChange::Language(None)).unwrap();
+    assert_eq!(document.text(block, &Part::Body).unwrap().style_at(1).language, None);
+    let _ = change;
 }

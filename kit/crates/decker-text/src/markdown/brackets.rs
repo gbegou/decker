@@ -262,5 +262,8 @@ fn styled(mut style: CharStyle, attrs: &Attrs) -> CharStyle {
     if let Some(name) = attrs.get("style") {
         style.named = Some(name.to_string());
     }
+    if let Some(tag) = attrs.get("lang") {
+        style.language = Some(tag.to_string());
+    }
     style
 }

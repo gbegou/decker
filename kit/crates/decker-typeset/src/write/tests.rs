@@ -1,7 +1,7 @@
 //! Tests of the writer: documents are written, and what is written compiles.
 
-use decker_doc::{BlockKind, Document, Heading, Paragraph};
-use decker_text::Text;
+use decker_doc::{BlockAttrs, BlockKind, Document, Heading, Paragraph};
+use decker_text::{CharStyle, Inline, Text};
 
 use super::{write, Options};
 use crate::{Engine, Files};
@@ -22,5 +22,32 @@ fn headings_and_paragraphs_are_blocks_with_their_texts() {
     assert_eq!(ids, [heading, paragraph]);
     let (range, _) = &written.blocks[1];
     assert_eq!(&written.source[range.clone()], "Deep \\*water\\*.");
+    Engine::new().compile(&written.source, &Files::none()).unwrap();
+}
+
+#[test]
+fn a_tag_is_cut_into_language_and_region() {
+    use super::setup::split_tag;
+    assert_eq!(split_tag("en-GB"), Some(("en".into(), Some("GB".into()))));
+    assert_eq!(split_tag("pt_br"), Some(("pt".into(), Some("BR".into()))));
+    assert_eq!(split_tag("sr-Latn-RS"), Some(("sr".into(), Some("RS".into()))));
+    assert_eq!(split_tag("fr"), Some(("fr".into(), None)));
+    assert_eq!(split_tag("zxx"), Some(("zxx".into(), None)));
+    assert_eq!(split_tag("Klingon!"), None);
+}
+
+#[test]
+fn the_region_of_the_document_and_the_languages_of_passages_reach_typst() {
+    let mut document = Document::new();
+    document.meta.language = "en-GB".into();
+    let french = CharStyle { language: Some("fr-CA".into()), ..CharStyle::default() };
+    let text = Text::from_inlines(vec![Inline::run("As said, ", CharStyle::default()), Inline::run("la vie", french)]);
+    document.push(BlockKind::Paragraph(Paragraph { text }));
+    let attrs = BlockAttrs { language: Some("de".into()), ..BlockAttrs::default() };
+    document.insert(1, attrs, BlockKind::Paragraph(Paragraph { text: Text::plain("Wellen.") }));
+    let written = write(&document, &Options::default());
+    assert!(written.source.contains("\"region\": \"GB\""), "{}", written.source);
+    assert!(written.source.contains("lang: \"fr\", region: \"CA\""), "{}", written.source);
+    assert!(written.source.contains("lang: \"de\", region: none"), "{}", written.source);
     Engine::new().compile(&written.source, &Files::none()).unwrap();
 }

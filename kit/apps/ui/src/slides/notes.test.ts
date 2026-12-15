@@ -8,7 +8,7 @@ const inline = (kind: Text[number]["kind"]): Text[number] => ({ kind, revision: 
 
 test("notes are paragraphs of pieces: styles kept, a formula as its source, a citation as its keys", () => {
   const style = { bold: true, italic: false, underline: false, strike: false, small_caps: false, code: false };
-  const full = { ...style, script: "Normal" as const, color: null, highlight: null, named: null, link: null };
+  const full = { ...style, script: "Normal" as const, color: null, highlight: null, named: null, link: null, language: null };
   const bold = inline({ type: "Run", value: { text: "Pause.", style: full } });
   const notes: Text = [
     ...textOf("Start with "),

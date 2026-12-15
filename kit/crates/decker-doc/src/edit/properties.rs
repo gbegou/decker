@@ -47,4 +47,21 @@ impl Editor<'_> {
         self.find(block)?;
         self.commit("Change the block", vec![Operation::SetAttrs { block, attrs }], None)
     }
+
+    /// Sets the language of a whole block (a tag such as `fr`, or `zxx` for "do not
+    /// check"), or removes it with `None` so that the block takes the language of the
+    /// document. Only the language changes; the other attributes stay.
+    ///
+    /// The words of a run of the block with a language of their own keep it. To set the
+    /// language of some words, use [`Editor::restyle`] with
+    /// [`decker_text::StyleChange::Language`].
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::NoBlock`] when the document has no such block.
+    pub fn set_block_language(&mut self, block: BlockId, language: Option<String>) -> Result<Change, EditError> {
+        let mut attrs = self.find(block)?.1.attrs.clone();
+        attrs.language = language;
+        self.commit("Language of the block", vec![Operation::SetAttrs { block, attrs }], None)
+    }
 }
