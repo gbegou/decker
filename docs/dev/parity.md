@@ -2,7 +2,7 @@
 
 What a person or a script can do with the old code (root `crates/`, `apps/`, `python/`,
 `docs/src/`), and whether the Kit (`kit/`) can do it too. Written on 9 December 2026, at
-commit `2871387`, after stages 7 and 8; the rows of gaps 4, 5, 9 and most of 18 and 20 were
+commit `2871387`, after stages 7 and 8; the rows of gaps 4, 5, 6, 7, 9 and most of 18 and 20 were
 closed afterwards (marked in the table of gaps). It is meant to drive the work before the switch
 (stage 9 of `docs/design/design.md`) and the decision to make it.
 
@@ -28,8 +28,8 @@ Words used in the tables:
 
 ## Summary
 
-Of **247** capabilities of the old code listed below: **132 has**, **54 partly**,
-**59 missing**, **2 dropped** on purpose (12 more rows list what only the Kit has, marked
+Of **247** capabilities of the old code listed below: **137 has**, **52 partly**,
+**56 missing**, **2 dropped** on purpose (12 more rows list what only the Kit has, marked
 "new", and are not counted).
 
 The Kit is ahead of the old code in several places the old one never had: versions and
@@ -49,8 +49,8 @@ day or two, medium about a week, large more.
 | 3 | **No bibliography and notation managers.** No way in the window to add or import a `.bib`, edit an entry, paste BibTeX, make a key, cite from a list; no notation manager (notations, acronyms, styles, groups, languages), no import of a LaTeX preamble into notations, no export of the notations. The libraries edit both (`decker-science/src/bib/edit.rs`, `notations/edit.rs`). | large | `apps/ui` (two panels), `decker-host` calls; LaTeX → notations reader in `decker-science` |
 | 4 | (closed: see the tables) **Character formatting in Write is short:** no superscript, subscript, small capitals, highlight, colour, link (Ctrl+K, open a link), character style of one's own. The library has them all (`decker-text` `StyleChange`). | small | `apps/write/src/commands.ts`, `apps/ui` |
 | 5 | (closed: see the tables) **Insert menu of Write is short:** no page break (Ctrl+Enter), table of contents, list of figures/tables, index entry and index, list of symbols, list of acronyms, block of raw Typst; no heading shortcuts (Ctrl+Alt+1/2/3/0). The blocks exist (`BlockKind::PageBreak`, `Listing`, `Raw`, inline `IndexMark`). | small | `apps/write`, `decker-session` input |
-| 6 | **Typst definitions of one's own are gone from documents:** no `math_preamble`, so no `#let` for formulas, no paragraph or character styles defined in Typst (they print plain), and a Typst template of one's own (`typst_template`) is stored in the layout but never used by the typesetter. | medium | `decker-doc` (metadata), `decker-typeset/src/write` |
-| 7 | **No bundled Typst packages and no `fonts/` folder.** CeTZ and cetz-plot are not served (`decker-typeset/src/engine.rs`, line 289), so old figures, plots and the Python plot helpers do not typeset; fonts in a document's or presentation's `fonts/` are never loaded (`Engine::with_fonts` is never called with them). | small | `decker-typeset` (engine, files) |
+| 6 | (closed: `definitions.typ`, `typst_template`) **Typst definitions of one's own are gone from documents:** no `math_preamble`, so no `#let` for formulas, no paragraph or character styles defined in Typst (they print plain), and a Typst template of one's own (`typst_template`) is stored in the layout but never used by the typesetter. | medium | `decker-doc` (metadata), `decker-typeset/src/write` |
+| 7 | (closed: bundled packages, `fonts/`) **No bundled Typst packages and no `fonts/` folder.** CeTZ and cetz-plot are not served (`decker-typeset/src/engine.rs`, line 289), so old figures, plots and the Python plot helpers do not typeset; fonts in a document's or presentation's `fonts/` are never loaded (`Engine::with_fonts` is never called with them). | small | `decker-typeset` (engine, files) |
 | 8 | **Builds can hardly be edited in Stage:** only "appear at the next click" and remove. No disappear, no move/size/turn/colour step by dragging at a click, no timeline, no on click / with / after previous, no delay or easing, no "view the slide at click n" on the canvas. The model has all of it (`decker-slides/src/animation.rs`, commands `MoveStep`, `ChangeStep`). | medium | `apps/ui/src/parts/slides/Builds.svelte`, canvas |
 | 9 | (closed: see the tables) **Figure, table and heading panels of Write lack fields:** panels of a figure, crop, landscape page, across the columns, merged cells, column widths, unnumbered heading, appendices, number a list from. All in the model; only typed in the source. | small | `apps/ui/src/parts/Inspector.svelte` |
 | 10 | **Stage lacks tools of the old editor:** insert a video, a Typst figure, a plan slide; freehand and Bézier paths and point editing; distribute; mirror of shapes; the element's right-click menu; table cell merge, fill and column widths; crop and mask of pictures; a video's playback panel; subsections; section headers in the sorter. | medium | `apps/stage`, `apps/ui/src/parts/slides` |
@@ -111,7 +111,7 @@ Kit paths are under `kit/`.
 | Clear formatting | not in the old app | **has** (new): `clearStyle` |
 | Links: Ctrl+K, edit, remove, open; Ctrl+click opens | `papers.md`, lines 250–253; `paper_open_link` | **has**: `link` (Mod+K: add, change from inside it), `openLink`, `removeLink`; the Rust call `OpenAddress` (`decker-host/src/address.rs`) opens web and mail addresses only |
 | Bare addresses become links | `papers.md`, line 700 | **partly**: links are written `[text](address)` (`decker-text/src/markdown/mod.rs`); a bare address is not made a link there |
-| Character styles of one's own (Typst functions) | `papers.md`, lines 175–186 | **partly**: `charStyle`, `clearCharStyle` apply and clear a name; it is printed plain until Typst definitions exist (`progress.md`, line 109) |
+| Character styles of one's own (Typst functions) | `papers.md`, lines 175–186 | **has**: `charStyle`, `clearCharStyle` apply and clear a name; a function of that name in `definitions.typ` prints it (`decker-typeset/template/decker.typ`, `styled-text`) |
 | Inline formula `$…$`, shown as source while the caret is in it | `papers.md`, lines 41–46 | **has**: `insertFormula` (Mod+M), the formula panel |
 | Footnote `^[…]` | `papers.md`, line 690 | **has**: `insertNote` (Mod+Alt+F) |
 | Completion after `@` (labels, works, acronyms) | `papers.md`, line 43 | **has**: `apps/ui/src/document/completion.ts`; also notations in a formula (new) |
@@ -175,8 +175,8 @@ Kit paths are under `kit/`.
 | Layout base (built-in layouts, journals) | `papers.md`, lines 797–809 | **has**: `layout.base`, 17 bases in `decker-layout/layouts`, 14 journals in `decker-layout/journals` |
 | Paper, columns, two-sided, title page, page numbers, watermark, font, size, justify, hyphenate, line numbers, headings numbered, chapters, by-section numbering, table captions above, endnotes | `papers.md`, lines 917–947 | **has**: `apps/ui/src/document/fields.ts` |
 | Margins, gutter, leading, spacing, indent, heading font/sizes/space, numbering patterns, list numbering, footnote numbering, running heads, figure/table names, ruled tables, roman tables, equation numbers left, roman front matter, PDF standard, LaTeX class | `papers.md`, lines 917–947 | **partly**: all of them have a field in the panel of the document (`apps/ui/src/document/fields.ts`) except paragraph spacing, the LaTeX class and authors' affiliations, which stay in the header of the source |
-| Typst definitions (`math_preamble`) | `papers.md`, line 627 | **missing**: no such field in a document (`decker-doc/src/meta.rs`); an old file with it is refused |
-| Typst template of one's own typesetting the document | `papers.md`, lines 865–893 | **partly**: `Output::typst_template` is read and resolved, never used by `decker-typeset` |
+| Typst definitions (`math_preamble`) | `papers.md`, line 627 | **has**: a file `definitions.typ` beside `document.md` (or `presentation.toml`), read when present, imported by the source: its `#let`s serve formulas and Typst blocks, its functions style paragraphs and characters; a mistake is a diagnostic at its line (`decker-typeset/src/write/mod.rs`, `typeset.rs`; `decker-session/src/companions.rs`). An old header key `math_preamble` is still refused (gap 1) |
+| Typst template of one's own typesetting the document | `papers.md`, lines 865–893 | **has**: the layout's `typst_template` names a file of the folder, applied as `#show: template.with(title:, authors:, affiliations:, abstract:, keywords:, date:)` (`Options::template`); one that does not compile is left out with a diagnostic |
 | Layout "From a file…" (LaTeX, Typst, Word template) | `papers.md`, lines 834–836; `paper_layout_from` | **missing** |
 | A layout records its base's version | not in the old code | **has** (new): `Layout::base_version` |
 
@@ -345,8 +345,8 @@ Kit paths are under `kit/`.
 | LaTeX preamble imported into notations | `notations.md`, lines 150–175 | **missing** |
 | Notations of a presentation: language, tags, preamble `#let` | `notations.md`, `formulas.md` | **partly**: `Settings::preamble` of presentations; language and tags not offered |
 | A `typst/` folder of modules importable by formulas | `formulas.md`, lines 25–44 | **partly**: files of the folder are readable by Typst (`decker-typeset/src/files.rs`); no import command |
-| Bundled CeTZ, cetz-plot, oxifmt | `formulas.md`, lines 46–60; `crates/deck-typst/packages` | **missing**: `engine.rs`, line 289 |
-| `fonts/` folder of a document or presentation | `text.md`, lines 68–70 | **missing**: `Engine::with_fonts` never called with them |
+| Bundled CeTZ, cetz-plot, oxifmt | `formulas.md`, lines 46–60; `crates/deck-typst/packages` | **has**: `decker-typeset/packages/preview/` embedded by `build.rs`; `@preview/...` served from it only (`src/packages.rs`); a package not bundled is refused in words, never fetched |
+| `fonts/` folder of a document or presentation | `text.md`, lines 68–70 | **has**: `.ttf`, `.otf`, `.ttc`, `.otc` of `fonts/` are loaded per compilation (`Files::fonts`); a font a layout names that is missing is a warning naming it and the one used instead (`fonts.rs`) |
 | Bundled fonts (DejaVu Sans, Libertinus, New Computer Modern, DejaVu Sans Mono) | `text.md` | **has**: `decker-typeset/template`, `typst-assets` |
 | Bibliography: `.bib` read, mended when Typst refuses an entry | `papers.md`, lines 379–383 | **has**: `decker-typeset/src/mend.rs` |
 | Hayagriva `.yml` bibliography | `citations.md`, line 9 | **has**: its keys are read for completion and checks (`decker-science/src/bib/keys.rs`); Typst reads the file |

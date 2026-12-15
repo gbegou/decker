@@ -556,6 +556,8 @@ Left, in this order:
 
 - Closed in `kit/apps`: character formats (superscript, subscript, small capitals, highlight, colour, links with Mod+K, character styles by name), the whole Insert menu (page break, lists, index and its entries, raw Typst, heading keys), the inspector panels of figures (panels, crop, alt text), tables (merged cells, widths), headings and list items, the layout panel's remaining keys, the word count of the selection and the section, Save as (`Call::SaveAs`) and the page of keys (F1, read from the registry). `parity.md` says which rows are now **has**.
 - Left: paragraph spacing, LaTeX class and affiliations in the layout panel; counting words by part; Ctrl+click on a link; reorganizing sections from the outline and a PDF with the changes accepted (the session offers neither); character styles still print plain until Typst definitions exist.
+- Closed afterwards: Typst definitions of one's own (`definitions.typ` beside `document.md` or `presentation.toml`: formulas, styles of paragraphs and characters, the layout's own template), bundled CeTZ and cetz-plot (offline, `@preview/...` from the program only), and the `fonts/` folder with a diagnostic for a missing font. The session watches `definitions.typ` and the font files with the other companions.
+- Left of these: the Typst-project export does not copy `fonts/` nor the layout's template (the session's own run does use it); no window panel edits the definitions yet (the file is edited in any editor); a presentation has no layout template.
 
 ## Before the switch
 

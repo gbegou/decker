@@ -366,3 +366,24 @@ terminal and Write offer it.
 3. Add the words to `kit/apps/ui/src/words/en.ts`. A test fails if they are missing.
 
 Nothing else: `parts/inspect/Fields.svelte` draws the field and sends the change.
+
+## Add a bundled Typst package
+
+The program serves `@preview/<name>:<version>` imports from files it carries; nothing is
+fetched.
+
+1. Copy the package as the registry publishes it, with its licence files, to
+   `kit/crates/decker-typeset/packages/preview/<name>/<version>/` (its `typst.toml`,
+   `src/`, any `.wasm` it ships). Leave out its manual, gallery and tests: they only add
+   weight to the program.
+2. Do not edit it: the licence of CeTZ and cetz-plot (LGPL-3.0-or-later) is satisfied by
+   shipping them unmodified as separate files. Add the package, its version and its
+   licence to the table "Typst packages" of `docs/dev/third-party.md`.
+3. `build.rs` lists the folder by itself; nothing to register. Rebuild.
+4. A package that this one imports must be added too (CeTZ imports `oxifmt`); a missing
+   one is reported as "not bundled" at the import inside the package.
+5. Test it as `a_cetz_drawing_is_typeset_offline` does, in
+   `kit/crates/decker-typeset/tests/definitions.rs`, and update the list in
+   `packages::tests`.
+6. Say in `docs/dev/architecture.md` ("From a document to its pages") what grew, and the
+   size the program gained: the sources are about 1.2 MB in the binary.
