@@ -31,6 +31,8 @@
 //! | `write.rs` | [`BibFile::write`] |
 //! | `edit.rs` | [`BibFile::put`], [`BibFile::remove`], [`BibFile::merge`], [`BibFile::problems`] |
 //! | `keys.rs` | [`bib_keys`]: the keys of a bibliography file, BibTeX or Hayagriva |
+//! | `source.rs`, `render.rs`, `import.rs` | [`BibSource`]: a file edited without touching what is not edited, and importing into it |
+//! | `plain.rs` | [`plain()`]: BibTeX text without braces and accent commands |
 //!
 //! # Example
 //!
@@ -48,14 +50,21 @@
 //! ```
 
 mod edit;
+mod import;
 mod keys;
 mod parse;
+mod plain;
+mod render;
+mod source;
 #[cfg(test)]
 mod tests;
 mod write;
 
 pub use edit::BibProblem;
+pub use import::{Duplicate, DuplicateReason, ImportReport};
 pub use keys::bib_keys;
+pub use plain::plain;
+pub use source::BibSource;
 
 /// One field of an entry.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -108,16 +117,31 @@ impl BibEntry {
     /// ```
     pub fn first_author(&self) -> String {
         let people = self.get("author").or_else(|| self.get("editor")).unwrap_or("");
-        let first = people.split(" and ").next().unwrap_or("").trim();
-        let family = match first.split_once(',') {
-            // "Family, Given".
-            Some((family, _)) => family.trim(),
-            // "Given {von Family}": a braced name is one word.
-            None if first.ends_with('}') => first[first.rfind('{').unwrap_or(0)..].trim(),
-            // "Given Family".
-            None => first.rsplit(' ').next().unwrap_or(""),
-        };
-        family.chars().filter(|c| !"{}\\\"'`^~".contains(*c)).collect()
+        family_name(people.split(" and ").next().unwrap_or("").trim())
+    }
+
+    /// The family names of the authors (the editors when there is no author), without
+    /// braces or accent commands, in order.
+    ///
+    /// ```
+    /// use decker_science::bib::BibEntry;
+    ///
+    /// let mut entry = BibEntry::default();
+    /// entry.set("author", "Lamport, Leslie and Donald E. Knuth");
+    /// assert_eq!(entry.authors(), ["Lamport", "Knuth"]);
+    /// ```
+    pub fn authors(&self) -> Vec<String> {
+        let people = self.get("author").or_else(|| self.get("editor")).unwrap_or("");
+        people.split(" and ").map(str::trim).filter(|name| !name.is_empty()).map(family_name).collect()
+    }
+
+    /// Where the work appeared: the journal, the book or the series, as plain text.
+    pub fn container(&self) -> String {
+        let name = ["journal", "journaltitle", "booktitle", "series", "school", "institution", "publisher"]
+            .iter()
+            .find_map(|field| self.get(field).filter(|value| !value.trim().is_empty()))
+            .unwrap_or("");
+        plain(name)
     }
 
     /// The year of the entry: the digits of its `year`, else the first four of its
@@ -138,6 +162,20 @@ impl BibEntry {
             key
         }
     }
+}
+
+/// The family name in one name of a list of authors: "Family, Given", "Given Family" or
+/// "Given {von Family}", without braces or accent commands.
+fn family_name(first: &str) -> String {
+    let family = match first.split_once(',') {
+        // "Family, Given".
+        Some((family, _)) => family.trim(),
+        // "Given {von Family}": a braced name is one word.
+        None if first.ends_with('}') => first[first.rfind('{').unwrap_or(0)..].trim(),
+        // "Given Family".
+        None => first.rsplit(' ').next().unwrap_or(""),
+    };
+    family.chars().filter(|c| !"{}\\\"'`^~".contains(*c)).collect()
 }
 
 /// A piece of a file: an entry, or text kept as it is.
@@ -220,4 +258,10 @@ pub enum BibError {
     /// The entry has no type (`article`, `book`…).
     #[error("an entry needs a type")]
     NoType,
+    /// No entry has the key.
+    #[error("there is no work with the key {0}")]
+    NoSuchKey(String),
+    /// A CSL-JSON text that is not valid JSON, or not a list of works.
+    #[error("this is not CSL-JSON: {0}")]
+    NotCsl(String),
 }

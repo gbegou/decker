@@ -11,6 +11,18 @@
 
 use decker_doc::{Document, OperationError, Position, Transaction};
 
+/// A change to a file beside the document (a bibliography) that goes with a step: undoing
+/// the step writes `before` in the file, redoing it writes `after`. `None` is "no file".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileEdit {
+    /// The name of the file in the document's folder.
+    pub name: String,
+    /// What the file held before the change.
+    pub before: Option<String>,
+    /// What it holds after.
+    pub after: Option<String>,
+}
+
 /// One thing that can be undone or redone.
 #[derive(Debug, Clone, PartialEq)]
 struct Step {
@@ -20,6 +32,8 @@ struct Step {
     /// Where the caret goes once it is applied: back where it was before the command
     /// when undoing, where the command had left it when redoing.
     caret: Option<Position>,
+    /// The file that changed with it, if one did.
+    file: Option<FileEdit>,
 }
 
 /// What undoing or redoing did.
@@ -29,6 +43,9 @@ pub struct Stepped {
     pub name: String,
     /// Where the caret goes.
     pub caret: Option<Position>,
+    /// A file to write because of the step: its name, and its new text (`None` removes
+    /// it).
+    pub file: Option<(String, Option<String>)>,
 }
 
 /// The undo and redo stacks of an open document.
@@ -59,8 +76,16 @@ impl History {
                 last.transaction.operations = undo.operations;
                 last.transaction.operations.extend(earlier);
             }
-            _ => self.undo.push(Step { transaction: undo, caret: before }),
+            _ => self.undo.push(Step { transaction: undo, caret: before, file: None }),
         }
+    }
+
+    /// Records a change of a file beside the document that was just made, together with the
+    /// command that went with it, if any (`undo` has no operations when none did). It is
+    /// a step of its own: it is never joined to typing.
+    pub fn did_file(&mut self, undo: Transaction, before: Option<Position>, file: FileEdit) {
+        self.redo.clear();
+        self.undo.push(Step { transaction: undo, caret: before, file: Some(file) });
     }
 
     /// How many steps can be undone: a mark to give to [`History::join_since`].
@@ -79,9 +104,10 @@ impl History {
         let later = self.undo.split_off(depth);
         // The caret goes back to where it was before the first of them.
         let caret = later.first().and_then(|step| step.caret.clone());
+        let file = later.iter().find_map(|step| step.file.clone());
         // To undo them all, the last one is undone first.
         let operations = later.into_iter().rev().flat_map(|step| step.transaction.operations).collect();
-        self.undo.push(Step { transaction: Transaction { name: name.to_string(), operations }, caret });
+        self.undo.push(Step { transaction: Transaction { name: name.to_string(), operations }, caret, file });
     }
 
     /// The name of the command undoing would undo, for the Edit menu ("Undo Typing");
@@ -107,7 +133,7 @@ impl History {
         document: &mut Document,
         caret: Option<Position>,
     ) -> Result<Option<Stepped>, OperationError> {
-        step(&mut self.undo, &mut self.redo, document, caret)
+        step(&mut self.undo, &mut self.redo, document, caret, true)
     }
 
     /// Does again the last command undone. `caret` is where the caret is now.
@@ -120,7 +146,7 @@ impl History {
         document: &mut Document,
         caret: Option<Position>,
     ) -> Result<Option<Stepped>, OperationError> {
-        step(&mut self.redo, &mut self.undo, document, caret)
+        step(&mut self.redo, &mut self.undo, document, caret, false)
     }
 }
 
@@ -131,14 +157,20 @@ fn step(
     to: &mut Vec<Step>,
     document: &mut Document,
     caret: Option<Position>,
+    undoing: bool,
 ) -> Result<Option<Stepped>, OperationError> {
-    let Some(Step { transaction, caret: back }) = from.pop() else { return Ok(None) };
+    let Some(Step { transaction, caret: back, file }) = from.pop() else { return Ok(None) };
     let name = transaction.name.clone();
     let inverse = document.apply_all(transaction)?;
     // A transaction gives back its inverse under its own name: "Typing" is undone and
     // redone as "Typing".
-    to.push(Step { transaction: Transaction { name: name.clone(), ..inverse }, caret });
-    Ok(Some(Stepped { name, caret: back }))
+    // The file goes back to what it held before, or forward to what it held after.
+    let write = file.as_ref().map(|edit| {
+        let text = if undoing { edit.before.clone() } else { edit.after.clone() };
+        (edit.name.clone(), text)
+    });
+    to.push(Step { transaction: Transaction { name: name.clone(), ..inverse }, caret, file });
+    Ok(Some(Stepped { name, caret: back, file: write }))
 }
 
 #[cfg(test)]

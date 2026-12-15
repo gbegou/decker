@@ -22,6 +22,7 @@
 //! of [`Diagnostic`]s.
 
 mod block;
+mod citations;
 mod comment;
 mod diagnostic;
 mod diff;
@@ -40,6 +41,7 @@ pub use block::{
     Block, BlockAttrs, BlockId, BlockKind, Code, Equation, Heading, ListItem, Listing, Paragraph, Part, Quote, Raw,
     Styled, Theorem,
 };
+pub use citations::CitationUse;
 pub use comment::{Comment, CommentId, Message};
 pub use diagnostic::{Diagnostic, Place, Severity};
 pub use diff::{diff, merge, Merged};

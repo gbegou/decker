@@ -228,6 +228,13 @@ pub enum Command {
         /// The new words.
         with: String,
     },
+    /// [`Editor::rename_citations`]: the key of a work changed.
+    RenameCitations {
+        /// The key the citations have.
+        from: String,
+        /// The key they take.
+        to: String,
+    },
     /// [`Editor::replace_all`]: other words in the place of every find.
     ReplaceAll {
         /// What is looked for.
@@ -310,6 +317,7 @@ impl Editor<'_> {
             Command::SetTracking(on) => self.set_tracking(on),
             Command::ReplaceFound { span, with } => self.replace_found(&span, &with),
             Command::ReplaceAll { query, with } => self.replace_all(&query, &with),
+            Command::RenameCitations { from, to } => self.rename_citations(&from, &to),
             // The commands of `run`. `unreachable!` stops the program with a message if
             // this line is ever run, which would be a bug: `run` handles them all.
             _ => unreachable!("run handles this command before run_more"),

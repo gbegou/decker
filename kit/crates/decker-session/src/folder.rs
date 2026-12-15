@@ -288,6 +288,56 @@ impl Folder {
         stamps
     }
 
+    /// The text of a file beside the document (a bibliography), `None` when it is not
+    /// there.
+    ///
+    /// # Errors
+    ///
+    /// [`FolderError::Io`] when the name leads out of the folder, or the file is there and
+    /// cannot be read.
+    pub fn read_beside(&self, name: &str) -> Result<Option<String>, FolderError> {
+        let path = self.inside(name)?;
+        match std::fs::read_to_string(&path) {
+            Ok(text) => Ok(Some(text)),
+            Err(source) if source.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(source) => Err(self.io(&path, source)),
+        }
+    }
+
+    /// Writes a file beside the document, never leaving half of it: the text goes to a
+    /// file next to it, which then takes its place. `None` removes the file.
+    ///
+    /// # Errors
+    ///
+    /// [`FolderError::Io`] when the name leads out of the folder or the file cannot be
+    /// written; the file that was there is then left as it was.
+    pub fn write_beside(&self, name: &str, text: Option<&str>) -> Result<(), FolderError> {
+        let path = self.inside(name)?;
+        let Some(text) = text else {
+            return match std::fs::remove_file(&path) {
+                Err(source) if source.kind() != std::io::ErrorKind::NotFound => Err(self.io(&path, source)),
+                _ => Ok(()),
+            };
+        };
+        let mut beside = path.clone().into_os_string();
+        beside.push(".decker-new");
+        let beside = PathBuf::from(beside);
+        std::fs::write(&beside, text).map_err(|source| self.io(&beside, source))?;
+        std::fs::rename(&beside, &path).map_err(|source| self.io(&path, source))
+    }
+
+    /// The path of a file named relative to the folder; an error for a name that is
+    /// absolute or climbs out with `..`.
+    fn inside(&self, name: &str) -> Result<PathBuf, FolderError> {
+        let relative = Path::new(name);
+        let climbs = relative.components().any(|part| !matches!(part, std::path::Component::Normal(_)));
+        if name.is_empty() || climbs {
+            let source = std::io::Error::new(std::io::ErrorKind::InvalidInput, "the name leads out of the folder");
+            return Err(self.io(relative, source));
+        }
+        Ok(self.folder.join(relative))
+    }
+
     /// The text of the recovery copy, when there is one and it differs from the saved
     /// file: the work the last run did not save.
     pub fn recovery(&self) -> Option<String> {

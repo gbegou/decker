@@ -7,6 +7,31 @@
 
 use super::{BibEntry, BibField, BibFile, BibItem};
 
+/// An entry as it was written, with the pieces of its text a rewrite can reuse.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Read {
+    /// The entry.
+    pub entry: BibEntry,
+    /// The start of its text, up to the key: `@Article{`.
+    pub head: String,
+    /// The text of each field as written, in the order of `entry.fields`: `author  = {Knuth}`.
+    pub fields: Vec<String>,
+}
+
+/// A piece of a file, with its text exactly as it was.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Scanned {
+    /// Text between entries (comments, `@string`, blank lines), exactly as written.
+    Gap(String),
+    /// An entry with its text.
+    Entry {
+        /// The text of the entry, from its `@` to its closing brace.
+        source: String,
+        /// What was read of it.
+        read: Read,
+    },
+}
+
 /// A place in the text being read.
 ///
 /// The `'a` says that the parser borrows the text: what it gives back are slices of that
@@ -111,7 +136,7 @@ impl<'a> Parser<'a> {
 
     /// An entry after its `@kind`: `{key, name = value, …}`, or the same between
     /// parentheses. `None` when it cannot be read to its end.
-    fn entry(&mut self, kind: &str) -> Option<BibEntry> {
+    fn entry(&mut self, start: usize, kind: &str) -> Option<Read> {
         self.skip_space();
         let close = match self.bump()? {
             '{' => '}',
@@ -119,8 +144,10 @@ impl<'a> Parser<'a> {
             _ => return None,
         };
         self.skip_space();
+        let head = self.text[start..self.at].to_string();
         let key = self.word(",})").to_string();
         let mut entry = BibEntry { kind: kind.to_lowercase(), key, fields: vec![] };
+        let mut fields = vec![];
         loop {
             self.skip_space();
             match self.peek()? {
@@ -129,15 +156,17 @@ impl<'a> Parser<'a> {
                 }
                 c if c == close => {
                     self.bump();
-                    return Some(entry);
+                    return Some(Read { entry, head, fields });
                 }
                 _ => {
+                    let field_start = self.at;
                     let name = self.word("=,})").to_lowercase();
                     self.skip_space();
                     if self.bump()? != '=' || name.is_empty() {
                         return None;
                     }
                     let (value, raw) = self.value()?;
+                    fields.push(self.text[field_start..self.at].trim_end().to_string());
                     entry.fields.push(BibField { name, value, raw });
                 }
             }
@@ -169,6 +198,45 @@ fn keep(items: &mut Vec<BibItem>, between: &str) {
     }
 }
 
+/// Cuts a file's text into entries and the text between them, which together give the
+/// text back exactly.
+pub(super) fn scan(text: &str) -> Vec<Scanned> {
+    let mut parser = Parser { text, at: 0 };
+    let mut pieces = vec![];
+    // Where the text not yet given to a piece starts.
+    let mut gap_from = 0;
+    while let Some(found) = text[parser.at..].find('@') {
+        let start = parser.at + found;
+        parser.at = start + 1;
+        let kind = parser.word("{(").to_string();
+        if kind.is_empty() || !kind.chars().all(|c| c.is_ascii_alphabetic()) {
+            // An `@` in a text (an e-mail address): not an entry.
+            continue;
+        }
+        if matches!(kind.to_lowercase().as_str(), "comment" | "string" | "preamble") {
+            parser.skip_body();
+            continue;
+        }
+        let body = parser.at;
+        match parser.entry(start, &kind) {
+            Some(read) => {
+                if gap_from < start {
+                    pieces.push(Scanned::Gap(text[gap_from..start].to_string()));
+                }
+                pieces.push(Scanned::Entry { source: text[start..parser.at].to_string(), read });
+                gap_from = parser.at;
+            }
+            // Not an entry after all: it stays in the text kept as it is, and the
+            // search goes on right after its `@kind`.
+            None => parser.at = body,
+        }
+    }
+    if gap_from < text.len() {
+        pieces.push(Scanned::Gap(text[gap_from..].to_string()));
+    }
+    pieces
+}
+
 impl BibFile {
     /// Reads a `.bib` file's text. What cannot be read as an entry is kept as it is, so
     /// reading never fails.
@@ -183,35 +251,13 @@ impl BibFile {
     /// assert!(note.fields[1].raw, "a number without braces is kept as written");
     /// ```
     pub fn parse(text: &str) -> BibFile {
-        let mut parser = Parser { text, at: 0 };
         let mut items = vec![];
-        // Where the text not yet given to an item starts.
-        let mut verbatim_from = 0;
-        while let Some(found) = text[parser.at..].find('@') {
-            let start = parser.at + found;
-            parser.at = start + 1;
-            let kind = parser.word("{(").to_string();
-            if kind.is_empty() || !kind.chars().all(|c| c.is_ascii_alphabetic()) {
-                // An `@` in a text (an e-mail address): not an entry.
-                continue;
-            }
-            if matches!(kind.to_lowercase().as_str(), "comment" | "string" | "preamble") {
-                parser.skip_body();
-                continue;
-            }
-            let body = parser.at;
-            match parser.entry(&kind) {
-                Some(entry) => {
-                    keep(&mut items, &text[verbatim_from..start]);
-                    items.push(BibItem::Entry(entry));
-                    verbatim_from = parser.at;
-                }
-                // Not an entry after all: it stays in the text kept as it is, and the
-                // search goes on right after its `@kind`.
-                None => parser.at = body,
+        for piece in scan(text) {
+            match piece {
+                Scanned::Gap(between) => keep(&mut items, &between),
+                Scanned::Entry { read, .. } => items.push(BibItem::Entry(read.entry)),
             }
         }
-        keep(&mut items, &text[verbatim_from..]);
         BibFile { items }
     }
 }

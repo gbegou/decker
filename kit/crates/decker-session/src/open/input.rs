@@ -479,7 +479,7 @@ impl OpenDocument {
     /// Undoes (`undo`) or redoes, with the caret where the selection is.
     fn step_history(&mut self, undo: bool) -> Result<bool, EditError> {
         let caret = self.selection.focus().cloned();
-        let done = if undo { self.undo(caret) } else { self.redo(caret) }.map_err(EditError::Operation)?;
+        let done = if undo { self.undo(caret) } else { self.redo(caret) }?;
         let Some(done) = done else { return Ok(false) };
         if let Some(caret) = done.caret {
             self.selection = Selection::caret(caret);

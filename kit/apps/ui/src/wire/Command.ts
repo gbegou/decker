@@ -242,7 +242,15 @@ span: Span,
 /**
  * The new words.
  */
-with: string, } } | { "type": "ReplaceAll", "value": { 
+with: string, } } | { "type": "RenameCitations", "value": { 
+/**
+ * The key the citations have.
+ */
+from: string, 
+/**
+ * The key they take.
+ */
+to: string, } } | { "type": "ReplaceAll", "value": { 
 /**
  * What is looked for.
  */

@@ -15,19 +15,21 @@ use std::time::{Duration, Instant, SystemTime};
 use ts_rs::TS;
 
 use decker_doc::edit::{Command, EditError, Editor, Stamp};
-use decker_doc::{Diagnostic, Document, OperationError, Position};
+use decker_doc::{Diagnostic, Document, Position};
 use decker_typeset::{Engine, Moment, PdfError};
 
 use crate::check::{check, Checked};
 use crate::companions::Companions;
 use crate::count::{count, Counts};
 use crate::folder::{Folder, FolderError};
-use crate::history::History;
+use crate::history::{History, Stepped};
 use crate::view::{PageView, View};
 
+mod bibliography;
 mod input;
 mod source;
 
+pub use bibliography::{BibChange, BibliographyError, WorkChanged};
 pub use input::{Input, Key, Selection, Shown};
 pub use source::SourceError;
 
@@ -225,9 +227,9 @@ impl OpenDocument {
     /// # Errors
     ///
     /// See [`History::undo`].
-    pub fn undo(&mut self, caret: Option<Position>) -> Result<Option<Done>, OperationError> {
+    pub fn undo(&mut self, caret: Option<Position>) -> Result<Option<Done>, EditError> {
         let stepped = self.history.undo(&mut self.document, caret)?;
-        Ok(stepped.map(|stepped| self.changed(stepped.caret)))
+        self.stepped(stepped)
     }
 
     /// Does again the last command undone.
@@ -235,9 +237,17 @@ impl OpenDocument {
     /// # Errors
     ///
     /// See [`History::redo`].
-    pub fn redo(&mut self, caret: Option<Position>) -> Result<Option<Done>, OperationError> {
+    pub fn redo(&mut self, caret: Option<Position>) -> Result<Option<Done>, EditError> {
         let stepped = self.history.redo(&mut self.document, caret)?;
-        Ok(stepped.map(|stepped| self.changed(stepped.caret)))
+        self.stepped(stepped)
+    }
+
+    /// What follows an undo or a redo that went well: a file it changed is written, and
+    /// the document is noted as changed.
+    fn stepped(&mut self, stepped: Option<Stepped>) -> Result<Option<Done>, EditError> {
+        let Some(stepped) = stepped else { return Ok(None) };
+        self.after_step(&stepped)?;
+        Ok(Some(self.changed(stepped.caret)))
     }
 
     /// Notes that the document changed.

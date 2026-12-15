@@ -32,6 +32,13 @@ pub struct Bibliography {
     mended: bool,
 }
 
+impl Bibliography {
+    /// Whether the file is BibTeX, the kind the manager edits: not a Hayagriva file.
+    pub fn is_bibtex(&self) -> bool {
+        !self.name.ends_with(".yml") && !self.name.ends_with(".yaml")
+    }
+}
+
 /// The notations and the bibliography of an open document.
 #[derive(Debug, Clone, Default)]
 pub struct Companions {

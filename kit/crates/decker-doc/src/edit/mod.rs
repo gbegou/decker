@@ -15,6 +15,7 @@
 //! | `review.rs` | accepting and rejecting tracked changes, comments |
 //! | `properties.rs` | what a block holds and its attributes, as an inspector changes them |
 //! | `whole.rs` | the title block, the layout |
+//! | `citations.rs` | the key of a work changed: every citation of it follows |
 //!
 //! [`Command`] is the same list as data, for a window to send: `command.rs`.
 //!
@@ -44,6 +45,7 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+mod citations;
 mod command;
 mod find;
 mod properties;
@@ -170,6 +172,10 @@ pub enum EditError {
     /// The document has no such comment.
     #[error("the document has no comment {0:?}")]
     NoComment(CommentId),
+    /// A file beside the document (a bibliography) could not be written while an undo or
+    /// a redo put it back as it was.
+    #[error("{0}")]
+    File(String),
 }
 
 /// Edits a document: holds it for the time of a few commands, with who is editing.

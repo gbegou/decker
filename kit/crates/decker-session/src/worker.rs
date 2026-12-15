@@ -48,6 +48,10 @@ pub(crate) const RECOVERY_EVERY: Duration = Duration::from_secs(15);
 /// them all. `Send` says it may cross to another thread.
 type Question = Box<dyn FnOnce(&OpenDocument) + Send>;
 
+/// A function run on the thread that may change the document, and says what it did if it
+/// did: see [`Session::change`].
+type Change = Box<dyn FnOnce(&mut OpenDocument) -> Option<Done> + Send>;
+
 /// What an app asks of an open document.
 pub enum Request {
     /// The person pressed a key or used the mouse: see [`Input`]. This is how a window
@@ -97,6 +101,8 @@ pub enum Request {
     ShowAll,
     /// Run a function on the document: made by [`Session::ask`].
     Ask(Question),
+    /// Run a function that changes the document: made by [`Session::change`].
+    Change(Change),
     /// Stop the thread.
     Close,
 }
@@ -204,6 +210,25 @@ impl Session {
             let _ = answer.send(question(open));
         });
         self.requests.send(Request::Ask(question)).ok()?;
+        answered.recv().ok()
+    }
+
+    /// Runs a function that may change the open document, and waits for its answer. The
+    /// function gives the answer, and what it did to the document (`None` when nothing
+    /// changed): the pages are then sent again, as after any command.
+    ///
+    /// `None` when the session is closed.
+    pub fn change<T: Send + 'static>(
+        &self,
+        change: impl FnOnce(&mut OpenDocument) -> (T, Option<Done>) + Send + 'static,
+    ) -> Option<T> {
+        let (answer, answered) = channel();
+        let change: Change = Box::new(move |open| {
+            let (reply, done) = change(open);
+            let _ = answer.send(reply);
+            done
+        });
+        self.requests.send(Request::Change(change)).ok()?;
         answered.recv().ok()
     }
 
@@ -330,6 +355,12 @@ impl Worker {
                 self.stale = true;
             }
             Request::Ask(question) => question(&self.open),
+            Request::Change(change) => {
+                if let Some(done) = change(&mut self.open) {
+                    self.stale = true;
+                    self.emit(Event::Done(done));
+                }
+            }
             // Taken by `work` before it gets here.
             Request::Close => {}
         }

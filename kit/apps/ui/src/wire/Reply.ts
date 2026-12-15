@@ -15,6 +15,8 @@ import type { SessionId } from "./SessionId";
 import type { SlidePage } from "./SlidePage";
 import type { Span } from "./Span";
 import type { VersionList } from "./VersionList";
+import type { WorkChanged } from "./WorkChanged";
+import type { Works } from "./Works";
 
 /**
  * The answer to a [`Call`].
@@ -68,4 +70,4 @@ clipboard: Clipboard,
 /**
  * The same as plain text, for other programs.
  */
-plain: string, } } | { "type": "SlidesPage", "value": SlidePage | null } | { "type": "Presenting", "value": Presenting | null };
+plain: string, } } | { "type": "SlidesPage", "value": SlidePage | null } | { "type": "Presenting", "value": Presenting | null } | { "type": "Works", "value": Works } | { "type": "WorksChanged", "value": WorkChanged };

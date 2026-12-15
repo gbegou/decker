@@ -4,7 +4,9 @@ use decker_doc::edit::{Command, Query, Span};
 use decker_doc::{Block, BlockId, Diagnostic, Metadata, Position, Review};
 use decker_history::{Access, Signer, VersionId};
 use decker_layout::Layout;
-use decker_session::{Event, Input, Offer, Presenting, SlideInput, SlidePage, SlidesPdf};
+use decker_session::{
+    BibChange, Event, Input, Offer, Presenting, SlideInput, SlidePage, SlidesPdf, WorkChanged, Works,
+};
 use decker_slides::edit::{Clipboard, Command as SlideCommand, Selection as SlideSelection};
 use decker_slides::{Presentation, SlideId};
 use serde::{Deserialize, Serialize};
@@ -425,6 +427,24 @@ pub enum Call {
         /// The session, opened by the other window.
         session: SessionId,
     },
+    // The bibliography manager (see `bibliography.rs`).
+    /// The works of the document's bibliography files, with where each is cited and what
+    /// it lacks. Answered by [`Reply::Works`].
+    Works {
+        /// The session.
+        session: SessionId,
+    },
+    /// Adds, changes, deletes, duplicates, renames or imports works. One step of undo.
+    /// Answered by [`Reply::WorksChanged`]; the pages follow as pushes.
+    ChangeWorks {
+        /// The session.
+        session: SessionId,
+        /// The bibliography file; `None` for the file the work is in, or the first, or a
+        /// new `references.bib` for a document that names none.
+        file: Option<String>,
+        /// What to do. Boxed because it is large.
+        change: Box<BibChange>,
+    },
 }
 
 /// What kind of file a session holds: what [`Reply::Opened`] says, so that a window
@@ -555,6 +575,10 @@ pub enum Reply {
     /// The moment a presentation is presented at; `None` before the presenter has
     /// shown one.
     Presenting(Option<Presenting>),
+    /// The works of the bibliography. Boxed because it is large.
+    Works(Box<Works>),
+    /// What a change of the works did.
+    WorksChanged(Box<WorkChanged>),
 }
 
 /// What a session tells its window without being asked.

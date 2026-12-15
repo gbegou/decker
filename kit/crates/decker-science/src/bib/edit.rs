@@ -18,6 +18,40 @@ pub struct BibProblem {
     pub message: String,
 }
 
+/// Whether `key` can be a key: not empty, no space and none of [`NOT_IN_A_KEY`].
+pub(super) fn is_usable_key(key: &str) -> bool {
+    !key.is_empty() && !key.chars().any(|c| c.is_whitespace() || NOT_IN_A_KEY.contains(c))
+}
+
+impl BibEntry {
+    /// The fields the entry type requires that the entry lacks or leaves empty. A book
+    /// may have an editor instead of an author, a date instead of a year; biblatex calls
+    /// the journal `journaltitle`.
+    ///
+    /// ```
+    /// use decker_science::BibFile;
+    ///
+    /// let bib = BibFile::parse("@book{b, editor = {E}, title = {T}, year = 2001}");
+    /// assert_eq!(bib.entry("b").map(|entry| entry.missing()), Some(vec!["publisher".to_string()]));
+    /// ```
+    pub fn missing(&self) -> Vec<String> {
+        let has = |name: &str| self.get(name).is_some_and(|value| !value.trim().is_empty());
+        let mut out = vec![];
+        for name in required(&self.kind) {
+            let alternative = match *name {
+                "author" => has("editor"),
+                "year" => has("date"),
+                "journal" => has("journaltitle"),
+                _ => false,
+            };
+            if !has(name) && !alternative {
+                out.push((*name).to_string());
+            }
+        }
+        out
+    }
+}
+
 impl BibFile {
     /// A key no entry has: `base`, else `basea`, `baseb`…
     pub fn free_key(&self, base: &str) -> String {
@@ -48,7 +82,7 @@ impl BibFile {
     /// when the entry has no type. The file is then unchanged.
     pub fn put(&mut self, old: Option<&str>, entry: BibEntry) -> Result<(), BibError> {
         let key = entry.key.trim();
-        if key.is_empty() || key.chars().any(|c| c.is_whitespace() || NOT_IN_A_KEY.contains(c)) {
+        if !is_usable_key(key) {
             return Err(BibError::UnusableKey(key.to_string()));
         }
         if old != Some(key) && self.entry(key).is_some() {
@@ -106,19 +140,8 @@ impl BibFile {
             if !seen.insert(entry.key.as_str()) {
                 problem("the key is used twice".to_string());
             }
-            let has = |name: &str| entry.get(name).is_some_and(|value| !value.trim().is_empty());
-            for name in required(&entry.kind) {
-                // A book may have an editor instead of an author; a date instead of a
-                // year; biblatex calls the journal `journaltitle`.
-                let alternative = match *name {
-                    "author" => has("editor"),
-                    "year" => has("date"),
-                    "journal" => has("journaltitle"),
-                    _ => false,
-                };
-                if !has(name) && !alternative {
-                    problem(format!("{name} is missing"));
-                }
+            for name in entry.missing() {
+                problem(format!("{name} is missing"));
             }
         }
         out

@@ -27,14 +27,18 @@ mod project;
 mod slides;
 mod view;
 mod worker;
+mod works;
 
 pub use check::{check, Checked};
 pub use companions::{Bibliography, Companions};
 pub use complete::{after_at, describe_block, in_formula, Offer, Offered};
 pub use count::{count, count_block, count_section, count_text, Counts};
 pub use folder::{is_presentation, Folder, FolderError, DOCUMENT_FILE, PRESENTATION_FILE};
-pub use history::{History, Stepped};
-pub use open::{Delta, Done, Input, Key, OpenDocument, Outside, Selection, Shown, SourceError};
+pub use history::{FileEdit, History, Stepped};
+pub use open::{
+    BibChange, BibliographyError, Delta, Done, Input, Key, OpenDocument, Outside, Selection, Shown, SourceError,
+    WorkChanged,
+};
 pub use project::{OpenProject, ProjectRequest, ProjectSession};
 pub use slides::{
     create_drawing, create_presentation, drawing_folder, ElementFrame, OpenPresentation, Pointer, Presenting,
@@ -43,3 +47,4 @@ pub use slides::{
 };
 pub use view::{PageView, View};
 pub use worker::{Event, Request, Session};
+pub use works::{works, Work, WorkEdit, WorkField, Works};

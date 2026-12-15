@@ -77,6 +77,10 @@ impl Host {
             Ok(reply) => return reply,
             Err(call) => call,
         };
+        let call = match self.bibliography_call(call) {
+            Ok(reply) => return reply,
+            Err(call) => call,
+        };
         let call = match self.drawing_call(call) {
             Ok(reply) => return reply,
             Err(call) => call,
@@ -236,6 +240,16 @@ impl Host {
         question: impl FnOnce(&decker_session::OpenDocument) -> T + Send + 'static,
     ) -> Option<T> {
         self.sessions().get(&id).and_then(|opened| opened.session.ask(question))
+    }
+
+    /// Runs a function that changes the open document of a session, and waits for its
+    /// answer: `None` when no such session is open.
+    pub(crate) fn change_for<T: Send + 'static>(
+        &self,
+        id: SessionId,
+        change: impl FnOnce(&mut decker_session::OpenDocument) -> (T, Option<decker_session::Done>) + Send + 'static,
+    ) -> Option<T> {
+        self.sessions().get(&id).and_then(|opened| opened.session.change(change))
     }
 
     /// Answers the calls that are questions about a document.
