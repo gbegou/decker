@@ -28,8 +28,8 @@ Words used in the tables:
 
 ## Summary
 
-Of **247** capabilities of the old code listed below: **145 has**, **53 partly**,
-**47 missing**, **2 dropped** on purpose (12 more rows list what only the Kit has, marked
+Of **247** capabilities of the old code listed below: **147 has**, **54 partly**,
+**44 missing**, **2 dropped** on purpose (12 more rows list what only the Kit has, marked
 "new", and are not counted).
 
 The Kit is ahead of the old code in several places the old one never had: versions and
@@ -56,7 +56,7 @@ day or two, medium about a week, large more.
 | 10 | **Stage lacks tools of the old editor:** insert a video, a Typst figure, a plan slide; freehand and Bézier paths and point editing; distribute; mirror of shapes; the element's right-click menu; table cell merge, fill and column widths; crop and mask of pictures; a video's playback panel; subsections; section headers in the sorter. | medium | `apps/stage`, `apps/ui/src/parts/slides` |
 | 11 | **Talk lacks the pen, the white screen, and presenting from Stage with the presenter view;** no presenting of any PDF (old `decker-viewer`, with `talk.notes.md`). | medium | `apps/talk`, `apps/stage` |
 | 12 | **Preview with LaTeX and `--compile` are gone**: no way to see the LaTeX export typeset, with LaTeX's errors listed. | medium | `decker-convert/src/latex`, `apps/write` |
-| 13 | **The Python package and the macros are gone** (`decker-slides` on PyPI: build decks from data, `add_plot`, `add_bars`, `add_table`; scripts run from the editor as one undo step). Not mentioned by the design. Decide: rewrite for `presentation.toml`, or drop it on purpose. | large (or a decision) | `python/` against `decker_slides::format` |
+| 13 | (closed: rewritten as `kit/python` and the Macros menus) **The Python package and the macros are gone** (`decker-slides` on PyPI: build decks from data, `add_plot`, `add_bars`, `add_table`; scripts run from the editor as one undo step). Not mentioned by the design. Decide: rewrite for `presentation.toml`, or drop it on purpose. | large (or a decision) | `python/` against `decker_slides::format` |
 | 14 | **Presentation outputs and tools of the command line**: no Typst project of a presentation, no handout PDF with notes, no `name.notes.md` beside a PDF, no SVG per slide, no `info`, `layouts`, `copy` (slides from one presentation into another), `pack`/`unpack`, `notations`, `notations-import`, `paper-layout`. | medium | `decker-cli`, `decker-convert` |
 | 15 | **Layouts from and to files**: reading a layout from a LaTeX preamble, a Typst template or a Word template (`.dotx`) into a document, and writing one as a LaTeX preamble, a Typst template or a `.dotx` ("From a file…" in the old Layout tab). The importers read a page from a whole document only. | medium | `decker-convert`, `decker-cli`, `apps/write` |
 | 16 | **Reusing slides and layouts**: insert slides from another presentation (with their pictures, layouts, themes), save a layout to a file and load it, send a presentation as one file (`.deckz`). | medium | `decker-slides`, `decker-host`, `apps/stage` |
@@ -381,12 +381,12 @@ Kit paths are under `kit/`.
 
 | Capability | Old | Kit |
 |---|---|---|
-| `decker` package (`decker-slides` on PyPI): `new`, `load`, `save`, slides, elements, layouts | `python/decker/__init__.py`, `docs/src/python.md` | **partly**: `decker-kit` (`kit/python`) opens, edits and exports documents; presentations open, settle, export and PNG only; not published |
-| `add_text`, `add_math`, `add_shape`, `add_image`, `add_video`, `add_figure`, `add_table`, `add_outline`; `appear`, `disappear`, `move_to`, `color_at` | `python.md`, lines 104–119 | **partly**: the document side has `append_figure`, `append_table`, `append_equation`; slide elements are not scripted |
+| `decker` package (`decker-slides` on PyPI): `new`, `load`, `save`, slides, elements, layouts | `python/decker/__init__.py`, `docs/src/python.md` | **partly**: `decker-kit` (`kit/python`) opens, edits and exports documents and presentations (slides, elements, layouts, selection), and reads works and notations; not published |
+| `add_text`, `add_math`, `add_shape`, `add_image`, `add_video`, `add_figure`, `add_table`, `add_outline`; `appear`, `disappear`, `move_to`, `color_at` | `python.md`, lines 104–119 | **partly**: the document side has `append_figure`, `append_table`, `append_equation`; `Slide.add_text`, `add_picture`, `add_formula` work; shapes, tables, video and animations (`appear`, `move_to`) are not scripted |
 | `add_plot`, `add_bars`, `Series` (CeTZ figures from data) | `python.md`, lines 46–74 | **partly**: dropped for CeTZ; `decker.plot` sizes a matplotlib figure to the text width |
-| `python -m decker run macro.py talk.deck [--slide] [--dry-run]`, `info`, `decker-py` | `python.md`, lines 33–42 | **missing**: scripts are plain Python over `decker host` |
-| Macros from the editor (`scripts/`, Run script…, one undo step, `decker.current()`) | `python.md`, lines 78–100; `apps/deck-app/src-tauri/src/scripts.rs` | **missing** (steps with rollback exist in the host) |
-| `DECKER_PYTHON`, `DECKER_PYTHONPATH`; the package shipped in the app's resources | `python.md`, lines 98–100; `apps/deck-app/src-tauri/tauri.conf.json` | **missing** (`DECKER_BIN` finds the program) |
+| `python -m decker run macro.py talk.deck [--slide] [--dry-run]`, `info`, `decker-py` | `python.md`, lines 33–42 | **partly**: `python -m decker run macro.py folder [--dry-run]` runs a macro against a folder; no `--slide`, no `info`, no `decker-py` |
+| Macros from the editor (`scripts/`, Run script…, one undo step, `decker.current()`) | `python.md`, lines 78–100; `apps/deck-app/src-tauri/src/scripts.rs` | **has**: Macros menu in Write and Stage (list, run, Stop, New macro…, Open macros folder, interpreter), `decker.current()`, one undo step per run, rollback on failure, traceback panel, consent once per document folder; no "Run file…" (`kit/crates/decker-host/src/macros`, `kit/apps/ui/src/parts/macros`) |
+| `DECKER_PYTHON`, `DECKER_PYTHONPATH`; the package shipped in the app's resources | `python.md`, lines 98–100; `apps/deck-app/src-tauri/tauri.conf.json` | **has**: `DECKER_PYTHON`, `DECKER_PYTHONPATH`, the `python` setting in `settings.toml`, `.venv` of the document; Write and Stage ship the package as a resource (`tauri.conf.json`) |
 
 ### Collaboration and history
 

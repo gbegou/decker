@@ -118,19 +118,50 @@ Nothing is saved unless you call `save()`. Closing a document (the end of a `wit
 without saving keeps your changes as a recovery copy beside the document, which Write offers
 the next time it opens it; `decker.open` drops it unless you ask for `recover=True`.
 
-## Presentations (first steps)
+## Macros
+
+A macro is a Python file that works on the document you have open in decker Write or Stage. Choose
+**Macros > New macro…**, give it a name and a starting point (a commented starter, or an example:
+redraw the figures, check the numbers in the text against `results.json`, make a slide for each
+picture), and open the file in your own editor. The first lines in quotes are its name and its
+description in the menu.
+
+```python
+"""Add a conclusion
+
+Appends a heading and a paragraph.
+"""
+import decker
+
+doc = decker.current()          # the document you have open, with your selection
+doc.append_markdown("## Conclusion\n\nThe results hold.")
+print("done")                   # shows in the Macros panel
+```
+
+Choose it in the **Macros** menu. What it changes shows at once, and one **Undo** takes back
+everything it did. If it fails, the document is put back as it was and the panel shows the Python
+error with its line. **Macros > Stop macro** does the same. Editing is paused while a macro runs.
+
+Macros live in the `macros` folder of your decker settings (shown by **Open macros folder**) and in
+a `macros` folder beside the document. A macro is a program that runs with your rights and can
+change any of your files; decker asks once, for a document that comes with its own macros, before
+it runs one. The Python is found by itself (a `.venv` beside the document first); choose another in
+the panel. It needs Python 3.10 or newer; the `decker` package comes with the apps.
+
+## Presentations
 
 `decker.open("talk")` on a presentation folder gives a `decker.Presentation`:
 `slide_count`, `export_pdf(path, of="handout")`, `export_pptx(path)`, `slide_png(n)`,
-`save()`. Editing slides from Python comes next.
+`save()`. Slides are editable too: `pres.slides`, `pres.add_slide(layout=...)`, `slide.placeholder("title").text = ...`,
+`slide.add_picture(path)`, `slide.duplicate()`, `slide.move(to)`, `slide.visibility = ...`; `pres.step()` groups changes.
 
 ## What it costs, what it does not do
 
 - One `decker host` process per Python process, started with the first document, ended with
   the last. Starting it takes well under a second.
 - A document is read as a whole (one call), and kept until you change it.
-- Not yet: macros run from the apps (`decker.current()`), editing slides, the bibliography
-  files (`[@key]` in Markdown works; adding works does not), notations.
+- Not yet: adding works to the bibliography files (`[@key]` in Markdown works; `doc.works()` and
+  `doc.notations()` read them), shapes and tables on slides.
 
 ## Development
 

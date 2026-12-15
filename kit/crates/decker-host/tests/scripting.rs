@@ -269,10 +269,11 @@ fn a_slide_comes_as_a_png_and_a_presentation_settles() {
     let reply = on(&host, "SlidesPng", json!({"slide": slide, "click": 0, "pixels": 0.5}));
     assert_eq!(reply["type"], "Png", "{reply}");
     assert!(reply["value"].as_str().is_some_and(|data| data.starts_with("iVBORw0KGgo")));
-    // Steps are for documents: a presentation says so.
-    assert!(on(&host, "BeginStep", json!({"name": "x"}))["value"]
-        .as_str()
-        .is_some_and(|why| why.contains("presentation")));
+    // Steps work on a presentation too (macros need them); `Blocks` is still for documents.
+    assert_eq!(on(&host, "BeginStep", json!({"name": "x"}))["type"], "Done");
+    assert_eq!(on(&host, "EndStep", json!({"keep": false}))["type"], "Done");
+    let blocks = on(&host, "Blocks", json!({}));
+    assert_eq!(blocks["type"], "Failed", "{blocks}");
 }
 
 #[test]

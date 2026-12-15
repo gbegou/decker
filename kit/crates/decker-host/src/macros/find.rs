@@ -135,11 +135,8 @@ pub(crate) fn examples() -> Vec<MacroExample> {
 /// The file name a title makes: lower case, words joined by `_`, `.py` at the end. A title
 /// with no letter or digit is refused.
 fn file_name_of(title: &str) -> Option<String> {
-    let words: Vec<String> = title
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|word| !word.is_empty())
-        .map(str::to_lowercase)
-        .collect();
+    let words: Vec<String> =
+        title.split(|c: char| !c.is_alphanumeric()).filter(|word| !word.is_empty()).map(str::to_lowercase).collect();
     (!words.is_empty()).then(|| format!("{}.py", words.join("_")))
 }
 
@@ -214,10 +211,16 @@ mod tests {
 
     #[test]
     fn the_name_and_the_description_come_from_the_docstring_or_the_head_comment() {
-        let from_docstring = heading_of("#!/usr/bin/env python\n\"\"\"Check the numbers.\n\n  Compares them.\n\"\"\"\nimport decker\n", "a.py");
+        let from_docstring = heading_of(
+            "#!/usr/bin/env python\n\"\"\"Check the numbers.\n\n  Compares them.\n\"\"\"\nimport decker\n",
+            "a.py",
+        );
         assert_eq!(from_docstring, Heading { name: "Check the numbers".into(), description: "Compares them.".into() });
         let from_comment = heading_of("# Tidy the tables\n# Aligns every column.\nimport decker\n", "tidy.py");
-        assert_eq!(from_comment, Heading { name: "Tidy the tables".into(), description: "Aligns every column.".into() });
+        assert_eq!(
+            from_comment,
+            Heading { name: "Tidy the tables".into(), description: "Aligns every column.".into() }
+        );
         let nothing = heading_of("import decker\n", "check_numbers.py");
         assert_eq!(nothing, Heading { name: "Check numbers".into(), description: String::new() });
     }
@@ -238,7 +241,11 @@ mod tests {
             found.iter().map(|entry| (entry.name.as_str(), entry.scope, entry.trusted)).collect();
         assert_eq!(
             names,
-            [("First", MacroScope::Document, false), ("Second", MacroScope::Document, false), ("Mine", MacroScope::Person, true)]
+            [
+                ("First", MacroScope::Document, false),
+                ("Second", MacroScope::Document, false),
+                ("Mine", MacroScope::Person, true)
+            ]
         );
     }
 

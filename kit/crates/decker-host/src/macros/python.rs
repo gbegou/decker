@@ -147,7 +147,9 @@ fn probe(program: &Program, package: Option<&Path>) -> Result<String, String> {
         .command(package)
         .args(["-c", "import sys; print('%d.%d.%d' % sys.version_info[:3])"])
         .output()
-        .map_err(|error| format!("{name} cannot be started ({error}). Choose another in Macros, Python interpreter."))?;
+        .map_err(|error| {
+            format!("{name} cannot be started ({error}). Choose another in Macros, Python interpreter.")
+        })?;
     if !output.status.success() {
         return Err(format!("{name} does not run as Python should. Choose another in Macros, Python interpreter."));
     }
@@ -168,7 +170,11 @@ fn probe(program: &Program, package: Option<&Path>) -> Result<String, String> {
             let last = said.lines().last().unwrap_or("").trim();
             Err(format!(
                 "{name} (Python {version}) cannot import the decker package ({last}). decker's own copy was {}.",
-                if package.is_some() { "found but did not load" } else { "not found: set DECKER_PYTHONPATH to the folder that holds `decker`, or `pip install decker-kit`" }
+                if package.is_some() {
+                    "found but did not load"
+                } else {
+                    "not found: set DECKER_PYTHONPATH to the folder that holds `decker`, or `pip install decker-kit`"
+                }
             ))
         }
         Err(error) => Err(format!("{name} cannot be started ({error}).")),

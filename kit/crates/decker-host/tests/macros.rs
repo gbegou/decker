@@ -193,7 +193,8 @@ fn the_window_cannot_edit_while_a_macro_runs_and_stop_puts_the_document_back() {
 #[test]
 fn the_macros_of_a_document_are_listed_by_name_and_asked_about_once() {
     let window = document();
-    let path = write_macro(&window, "tidy_up.py", "\"\"\"Tidy the headings\n\nMakes them tidy.\n\"\"\"\nprint('ran')\n");
+    let path =
+        write_macro(&window, "tidy_up.py", "\"\"\"Tidy the headings\n\nMakes them tidy.\n\"\"\"\nprint('ran')\n");
     let listed = on(&window.host, "MacroList", json!({}));
     let first = &listed["value"]["macros"][0];
     assert_eq!(first["name"], "Tidy the headings", "{listed}");
@@ -239,7 +240,8 @@ fn a_macro_adds_a_slide_and_one_undo_takes_it_away() {
         "import decker\npres = decker.current()\nslide = pres.add_slide(layout='Title and content')\n\
          slide.placeholder('title').text = 'Waves'\nslide.placeholder('body1').text = 'One\\nTwo'\n",
     );
-    let count = |window: &Window| on(&window.host, "SlidesModel", json!({}))["value"]["slides"].as_array().map_or(0, Vec::len);
+    let count =
+        |window: &Window| on(&window.host, "SlidesModel", json!({}))["value"]["slides"].as_array().map_or(0, Vec::len);
     assert_eq!(count(&window), 1);
     let end = run(&window, &path);
     assert_eq!(end.outcome, MacroOutcome::Done, "{end:?}");
@@ -247,6 +249,13 @@ fn a_macro_adds_a_slide_and_one_undo_takes_it_away() {
     let model = on(&window.host, "SlidesModel", json!({}));
     assert!(model.to_string().contains("Waves"));
     on(&window.host, "SlidesUndo", json!({}));
+    // An undo is sent on to the session without waiting: give it a moment to be done.
+    for _ in 0..100 {
+        if count(&window) == 1 {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
     assert_eq!(count(&window), 1);
 }
 

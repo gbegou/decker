@@ -69,7 +69,11 @@ impl Host {
         let Some(program) = found.program else {
             return Reply::Failed(found.report.problem.unwrap_or_else(|| "No Python was found.".to_string()));
         };
-        let run = Arc::new(Run { name: name.clone(), stop: AtomicBool::new(false), ended: (Mutex::new(false), Condvar::new()) });
+        let run = Arc::new(Run {
+            name: name.clone(),
+            stop: AtomicBool::new(false),
+            ended: (Mutex::new(false), Condvar::new()),
+        });
         {
             let mut runs = self.macros.runs();
             if runs.contains_key(&session) {
@@ -127,7 +131,8 @@ impl Host {
             }
         };
         self.push_macro(session, MacroEvent::Started { name: run.name.clone() });
-        let supervised = Supervised { host: self.clone(), session, run: Arc::clone(run), file: file.to_path_buf(), selection };
+        let supervised =
+            Supervised { host: self.clone(), session, run: Arc::clone(run), file: file.to_path_buf(), selection };
         thread::spawn(move || supervised.supervise(child, listener, &token));
         Ok(())
     }
@@ -233,7 +238,12 @@ impl Supervised {
 
     /// A thread that passes the lines of an output of the interpreter to the window, and keeps
     /// the last of them when asked.
-    fn reader(&self, source: impl Read + Send + 'static, error: bool, keep: Option<Arc<Mutex<Vec<String>>>>) -> JoinHandle<()> {
+    fn reader(
+        &self,
+        source: impl Read + Send + 'static,
+        error: bool,
+        keep: Option<Arc<Mutex<Vec<String>>>>,
+    ) -> JoinHandle<()> {
         let (host, session) = (self.host.clone(), self.session);
         thread::spawn(move || {
             for line in BufReader::new(source).split(b'\n').map_while(Result::ok) {

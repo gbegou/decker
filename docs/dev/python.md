@@ -399,6 +399,30 @@ The owner accepted the five recommended answers:
   `decker.plot`, four example scripts, and pytest tests that run the real binary
   (skipped with a message when it is not built). `kit/check.sh` runs them as step 6.
 
+- Macros (stage 2, 15 December): `decker.current()` attaches the script to the document or
+  presentation open in the launching window. Macros menu, panel, consent, Stop, and the
+  interpreter setting in Write and Stage; slide editing; read-only works and notations; three
+  examples in `kit/python/examples/macros/` (offered by "New macro…").
+
+### How macros run (decisions)
+
+- The host starts Python, not the window, so the browser tests exercise it too. The script gets
+  `DECKER_ADDRESS`, a one-time `DECKER_TOKEN` (256 bit), `DECKER_SESSION`, `DECKER_KIND` and
+  `DECKER_FOLDER`, and connects to a loopback socket (never reachable from the network). Calls
+  naming another session, and opening or closing documents, are refused.
+- One undo step per run: the host holds the step. `doc.step()` inside a macro only groups, it
+  does not make a nested undo step. Failure, `decker.Abort`, Stop or a lost connection roll
+  everything back; the panel says the document was restored.
+- While a macro runs the window's edits to that session are refused with a message and the pages
+  are read-only ("Macro running" bar with Stop); closing the document stops the macro first.
+- Interpreter order: setting `python`, `DECKER_PYTHON`, `.venv/bin/python` of the document,
+  `python3`/`python`. A chosen one is never replaced silently; version 3.10+ and `import decker`
+  are probed and the problem is shown in the panel.
+- The package comes from `DECKER_PYTHONPATH`, the app's `python` resource folder (set by the
+  Tauri apps), or a checkout beside the program.
+- Consent is per document folder (`macro_folders` in `settings.toml`), not per file, as the task
+  said; the person's own macros never ask. No network use by decker itself.
+
 ### Where the code differs from the note
 
 - Replies follow the code: `Settle` answers `Settled{revision, page_count, diagnostics}`,
@@ -418,9 +442,8 @@ The owner accepted the five recommended answers:
 
 ### Left
 
-- Macros: the listener, `decker.current()` (raises now), Macros menus in Write and Stage, undo
-  as one step per macro run from the window, `DECKER_PYTHON` and the interpreter setting.
-- Editing slides from Python (checked `SlidesRun`, steps for presentations, shape and layout
-  helpers); the bibliography file and notations are not exposed.
+- Macros: "Run file…" (a macro from anywhere), nested undo steps inside a macro, macros in the
+  command palette (they are in the Macros menu and the panel), Windows stop (a hard kill only).
+- Slide shapes, tables, video and animations from Python; adding works to the bibliography.
 - PyPI publishing, and whether the name `decker` is free.
 - Quieter host: do not send `Delta` pushes to a client that does not want them.

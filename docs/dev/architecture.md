@@ -814,6 +814,14 @@ holds the schema and the Python types generated from it, and tests fail when the
 stale. The package `kit/python` is a thin client: it keeps no model of its own. See
 [python](python.md).
 
+**Macros** (`decker-host/src/macros/`) are Python files run by the host, not by the window. The window
+sends `Call::RunMacro`; the host opens a step on the session, starts the person's Python on
+`python -m decker._macro file` with a one-time token, and the script connects back over a loopback
+socket (`decker.current()` then talks to that same session). Exit 0 ends the step as one undo
+step; any other end rolls it back. The window only hears `Event::Macro` pushes (started, printed
+lines, finished) and, while a macro runs, the host refuses the window's own edits to that session.
+The window code is `kit/apps/ui/src/macros` and `parts/macros`.
+
 ## Where to look
 
 | To understand | Read |

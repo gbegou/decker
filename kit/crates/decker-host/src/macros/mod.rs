@@ -60,7 +60,11 @@ pub(crate) struct Macros {
 impl Macros {
     /// The state of a new host: the settings of this computer's person, no run.
     pub(crate) fn new() -> Macros {
-        Macros { settings: Mutex::new(Settings::standard()), package: Mutex::new(None), runs: Mutex::new(HashMap::new()) }
+        Macros {
+            settings: Mutex::new(Settings::standard()),
+            package: Mutex::new(None),
+            runs: Mutex::new(HashMap::new()),
+        }
     }
 
     /// The runs, locked for the caller. A lock left by a thread that panicked is taken all the
@@ -125,10 +129,8 @@ impl Host {
         if let Some(folder) = self.ask_for(session, |open| open.folder().path().to_path_buf()) {
             return Some(Place { folder, presentation: false });
         }
-        let reply = self.ask_slides(
-            session,
-            Box::new(|open| Reply::Path(open.folder().path().to_string_lossy().into_owned())),
-        );
+        let reply =
+            self.ask_slides(session, Box::new(|open| Reply::Path(open.folder().path().to_string_lossy().into_owned())));
         match reply {
             Reply::Path(folder) => Some(Place { folder: PathBuf::from(folder), presentation: true }),
             _ => None,

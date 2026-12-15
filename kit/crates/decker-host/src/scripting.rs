@@ -36,10 +36,19 @@ const SCHEMA: &str = include_str!("../../../python/decker/_wire/schema.json");
 
 /// What a script can ask of this host, by name: the answer to [`Call::Hello`] lists them,
 /// so that a client can say "this program is too old for this" in its own words.
-const CAPABILITIES: &[&str] =
-    &[
-    "batch", "steps", "blocks", "selection", "settle", "insert_markdown", "page_png", "slides_png", "measures",
-    "slides_steps", "slides_selection", "macros",
+const CAPABILITIES: &[&str] = &[
+    "batch",
+    "steps",
+    "blocks",
+    "selection",
+    "settle",
+    "insert_markdown",
+    "page_png",
+    "slides_png",
+    "measures",
+    "slides_steps",
+    "slides_selection",
+    "macros",
 ];
 
 /// The sizes a figure has to fit in the document, in points: what the matplotlib helper
