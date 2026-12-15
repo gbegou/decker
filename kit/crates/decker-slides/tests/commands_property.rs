@@ -59,7 +59,7 @@ fn elements(presentation: &Presentation, a: usize, b: usize) -> Selection {
     let mut chosen = vec![first];
     let others: Vec<ElementId> =
         all.iter().filter(|(own, id)| own == &container && *id != first).map(|(_, id)| *id).collect();
-    if b % 3 != 0 && !others.is_empty() {
+    if !b.is_multiple_of(3) && !others.is_empty() {
         chosen.push(others[b % others.len()]);
     }
     Selection::elements(container, chosen)
@@ -105,7 +105,7 @@ fn text(presentation: &Presentation, a: usize, b: usize, c: usize) -> Selection 
     let from = Position { element, part: part.clone(), offset: b % (length + 1) };
     let to = match part {
         // Now and then from the first paragraph into the second, when there is one.
-        Part::Paragraph(0) if c % 3 == 0 => {
+        Part::Paragraph(0) if c.is_multiple_of(3) => {
             match presentation.element(element).and_then(|e| e.kind.text(&Part::Paragraph(1))) {
                 Some(second) => Position::paragraph(element, 1, c % (second.len() + 1)),
                 None => Position { offset: c % (length + 1), ..from.clone() },
@@ -128,8 +128,8 @@ fn on_elements(presentation: &Presentation, pick: &Pick) -> (Command, Selection)
         1 => Command::Rotate(small),
         2 => Command::Nudge(Point { x: small, y: -small }),
         3 => Command::Align([Alignment::Left, Alignment::Middle, Alignment::Bottom][pick.c % 3]),
-        4 => Command::Distribute(if pick.c % 2 == 0 { Axis::Horizontal } else { Axis::Vertical }),
-        5 => Command::Mirror(if pick.c % 2 == 0 { Axis::Horizontal } else { Axis::Vertical }),
+        4 => Command::Distribute(if pick.c.is_multiple_of(2) { Axis::Horizontal } else { Axis::Vertical }),
+        5 => Command::Mirror(if pick.c.is_multiple_of(2) { Axis::Horizontal } else { Axis::Vertical }),
         6 => Command::Reorder([Order::Front, Order::Back, Order::Forward, Order::Backward][pick.c % 4]),
         7 => Command::Group,
         8 => Command::Ungroup,
@@ -183,7 +183,7 @@ fn on_text(presentation: &Presentation, pick: &Pick) -> (Command, Selection) {
         5 => Command::Restyle(StyleChange::Italic(true)),
         6 => Command::FormatParagraphs(ParagraphChange::Align(Align::Right)),
         7 => Command::FormatParagraphs(ParagraphChange::Bullet(Some(1))),
-        _ => Command::Indent { deeper: pick.c % 2 == 0 },
+        _ => Command::Indent { deeper: pick.c.is_multiple_of(2) },
     };
     (command, selection)
 }
@@ -197,7 +197,7 @@ fn on_table(presentation: &Presentation, pick: &Pick) -> (Command, Selection) {
         .collect();
     // A table when there is one, three times out of four; else any element.
     let selection = match tables.get(pick.a % tables.len().max(1)) {
-        Some((container, id)) if pick.b % 4 != 0 => Selection::elements(container.clone(), vec![*id]),
+        Some((container, id)) if !pick.b.is_multiple_of(4) => Selection::elements(container.clone(), vec![*id]),
         _ => elements(presentation, pick.a, 0),
     };
     let (row, column) = (pick.b % 3, pick.c % 3);
@@ -220,7 +220,7 @@ fn on_slides(presentation: &Presentation, pick: &Pick) -> (Command, Selection) {
     let names = ["Waves", "Ocean", "Sand"];
     let name = names[pick.c % 3].to_string();
     let command = match pick.which % 12 {
-        0 => Command::AddSlide { layout: (pick.b % 2 == 0).then_some(name) },
+        0 => Command::AddSlide { layout: (pick.b.is_multiple_of(2)).then_some(name) },
         1 => Command::MoveSlides { to: pick.c % 4 },
         2 => Command::UseLayout(Some(name)),
         3 => Command::ChangeSlides(SlideChange::Visibility(common::VISIBILITIES[pick.c % 4])),
