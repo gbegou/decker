@@ -609,7 +609,13 @@ hardware; the opening of a file by double click in a file manager.
   French, skip rules, suggestions, the word lists).
 - Step 3 done: spelling in the session (`decker-session/src/spelling.rs`): per-text cache,
   `Delta::misspelt`, the calls `Suggest`, `ReplaceWord`, `IgnoreWord*`, `AddWordToDictionary`,
-  `SetSpelling`, `Languages`; slides not done; no window yet (step 4).
+  `SetSpelling`, `Languages`; slides not done.
+- Step 4 done for Write: red wavy lines (`Call::Squiggles`, asked a moment after the pages change,
+  for the pages on screen), the menu of a word (right click, menu key, Shift+F10), "Language of
+  selection…" and "Language of paragraph…", the language and the spelling switch in the status bar,
+  the document language with regions in the Document panel, the "no dictionary" notice with the
+  folder (`Call::DictionaryFolder`). The browser tests (`write/e2e/spelling.test.mjs`) use
+  `DECKER_CONFIG_FOLDER`; the Write browser tests are now 60. Not done: Stage's text boxes, F7.
 
 - The notation manager (View > Notations, Insert > New notation): `NotationSource` edits `notations.toml` section by section and keeps comments and order, the session changes entries as one step of undo each (`Call::Notations`, `Call::ChangeNotations`), a rename follows into formulas and acronyms (`Command::RenameNotation`), and a LaTeX preamble is reviewed (`Call::ReadPreamble`, `decker-convert/src/from_latex/macros.rs`) before its macros are added. Left out: a typeset preview, editing styles and languages, decker Stage.
 - Browser tests in `write/e2e/notations.test.mjs`; the Write browser tests are now 45.

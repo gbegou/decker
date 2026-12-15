@@ -16,6 +16,15 @@ fn done_or_failed(result: Result<(), SpellError>) -> Reply {
     result.map_or_else(|error| Reply::Failed(error.to_string()), |()| Reply::Done)
 }
 
+/// The folder where the person can put a dictionary, as a reply.
+fn dictionary_folder(open: &mut decker_session::OpenDocument) -> (Reply, Option<decker_session::Done>) {
+    let reply = open.dictionary_folder().map_or_else(
+        || Reply::Failed("the settings folder is not known".to_string()),
+        |folder| Reply::Path(folder.display().to_string()),
+    );
+    (reply, None)
+}
+
 impl Host {
     /// Answers a call about spelling. Any other call is given back (`Err`), for the rest
     /// of the host to answer.
@@ -67,17 +76,7 @@ impl Host {
             Call::Squiggles { session, first, last } => {
                 (session, self.change_for(session, move |open| (Reply::Squiggles(open.squiggles(first, last)), None)))
             }
-            Call::DictionaryFolder { session } => {
-                let ask = |open: &mut decker_session::OpenDocument| {
-                    let folder = open.dictionary_folder();
-                    let reply = folder.map_or_else(
-                        || Reply::Failed("the settings folder is not known".to_string()),
-                        |folder| Reply::Path(folder.display().to_string()),
-                    );
-                    (reply, None)
-                };
-                (session, self.change_for(session, ask))
-            }
+            Call::DictionaryFolder { session } => (session, self.change_for(session, dictionary_folder)),
             other => return Err(other),
         };
         Ok(answer.unwrap_or_else(|| unknown(session)))

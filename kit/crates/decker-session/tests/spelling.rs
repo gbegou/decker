@@ -243,3 +243,21 @@ fn typing_in_a_long_document_stays_within_the_budget() {
         assert!(took < std::time::Duration::from_millis(1), "took {took:?}");
     }
 }
+
+#[test]
+fn misspelt_words_have_boxes_on_the_pages_asked_for() {
+    let mut s = setup("Deep tnak water.\n");
+    let _ = s.delta();
+    // Page 0 holds the word: one box for it, on that page.
+    let found = s.open.squiggles(0, 0);
+    assert_eq!(found.len(), 1);
+    assert_eq!((found[0].start, found[0].end), (5, 9));
+    assert!(found[0].boxes.iter().all(|spot| spot.page == 0 && spot.right > spot.left));
+    // A later page holds nothing of it.
+    assert!(s.open.squiggles(3, 4).is_empty());
+    // Turned off, nothing is drawn.
+    s.open.set_spelling(false);
+    let _ = s.delta();
+    assert!(s.open.squiggles(0, 0).is_empty());
+    assert!(s.open.dictionary_folder().is_some());
+}

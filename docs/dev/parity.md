@@ -28,8 +28,8 @@ Words used in the tables:
 
 ## Summary
 
-Of **247** capabilities of the old code listed below: **143 has**, **50 partly**,
-**52 missing**, **2 dropped** on purpose (12 more rows list what only the Kit has, marked
+Of **247** capabilities of the old code listed below: **144 has**, **51 partly**,
+**50 missing**, **2 dropped** on purpose (12 more rows list what only the Kit has, marked
 "new", and are not counted).
 
 The Kit is ahead of the old code in several places the old one never had: versions and
@@ -45,7 +45,7 @@ day or two, medium about a week, large more.
 | # | Gap | Size | Where it would go |
 |---|---|---|---|
 | 1 | **Old files do not open, and there is no way to bring them over.** A `paper.md` is refused (header fields `math_preamble`, `[bibliography]`, `[notations]` are unknown), a `.deck` folder (`deck.json`), a `.deckz` and a `.fig.json` drawing are not read. The design accepts this (design.md, line 11), but the owner's own documents and `examples/` are in the old format. A `decker migrate` (paper.md → document.md, deck.json → presentation.toml, .fig.json → .drawing) or at least a documented route through the old program's exports is needed before the old code is deleted. | medium | `decker-convert` (`from_old/`), `decker-cli` |
-| 2 | **No spell checking.** The old Write underlined misspelt words (English and French bundled, Hunspell dictionaries of the computer, add to dictionary, ignore all). Promised by design.md, line 250. | medium | `decker-session` (per block, cached), `apps/ui` |
+| 2 | (closed for documents; see the tables) **No spell checking.** The old Write underlined misspelt words (English and French bundled, Hunspell dictionaries of the computer, add to dictionary, ignore all). Promised by design.md, line 250. | medium | `decker-session` (per block, cached), `apps/ui` |
 | 3 | (bibliography closed: see the tables) **No notation manager** (notations, acronyms, styles, groups, languages), no import of a LaTeX preamble into notations, no export of the notations. The library edits them (`decker-science/src/notations/edit.rs`). The bibliography manager is done (`apps/ui/src/parts/bibliography/`; fetching a work by DOI or arXiv is left out). | large | `apps/ui` (a panel), `decker-host` calls; LaTeX → notations reader in `decker-science` |
 | 4 | (closed: see the tables) **Character formatting in Write is short:** no superscript, subscript, small capitals, highlight, colour, link (Ctrl+K, open a link), character style of one's own. The library has them all (`decker-text` `StyleChange`). | small | `apps/write/src/commands.ts`, `apps/ui` |
 | 5 | (closed: see the tables) **Insert menu of Write is short:** no page break (Ctrl+Enter), table of contents, list of figures/tables, index entry and index, list of symbols, list of acronyms, block of raw Typst; no heading shortcuts (Ctrl+Alt+1/2/3/0). The blocks exist (`BlockKind::PageBreak`, `Listing`, `Raw`, inline `IndexMark`). | small | `apps/write`, `decker-session` input |
@@ -91,7 +91,7 @@ Kit paths are under `kit/`.
 | Command palette | not in the old app | **has** (new): `palette` |
 | Help page, F1 | `apps/deck-app/src/lib/Help.svelte`, `docs/src/keys.md` | **has**: `help`, `apps/ui/src/parts/Help.svelte`, read from the registry |
 | Settings: your name | `paper_set_author` | **has**: `settings`, `Call::SetAuthor` |
-| Settings: dictionaries, underline misspelt words | `papers.md`, lines 281–292 | **missing** (no spell checking) |
+| Settings: dictionaries, underline misspelt words | `papers.md`, lines 281–292 | **partly**: underlining is switched on or off in the status bar and the Format menu (`toggleSpelling`), the choice is kept per person; the folder for dictionaries is said when one is missing; no Settings page listing the dictionaries found, no "Add dictionary…" button |
 | Remember panels and their sizes | `editor.md`, line 82 | **partly**: panels toggle; not checked that they are remembered |
 
 ### Write: typing and character formatting
@@ -125,7 +125,7 @@ Kit paths are under `kit/`.
 | Find, replace, replace all, capitals (Ctrl+F, Ctrl+H) | `papers.md`, lines 117–123 | **has**: `FindBar.svelte`, whole words too; no Ctrl+H |
 | Word count in the status bar | `papers.md`, line 109 | **has**: `status.words` |
 | Word count by part (Ctrl+Shift+G) | `papers.md`, lines 109–115; `crates/deck-core/src/paper/count.rs` | **partly**: the status bar also shows the words of the selection and of the section of the caret (`Shown::selected`, `Shown::section`); no count by part (abstract, notes, captions) |
-| Spell checking | `papers.md`, lines 281–292; `crates/deck-spell` | **missing** (design.md, line 250, promises it; `progress.md`, line 257) |
+| Spell checking | `papers.md`, lines 281–292; `crates/deck-spell` | **has**: `decker-spell`, `decker-session/src/spelling.rs`; red wavy lines under misspelt words, right click or the menu key for suggestions, ignore once, ignore in the document (`spelling.txt`), add to the dictionary; language of words and paragraphs; a text in another language is not flagged. Left out: text boxes of presentations, "next misspelt word" (F7) |
 
 ### Write: blocks
 

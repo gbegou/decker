@@ -4,11 +4,11 @@ use decker_doc::edit::{Command, Query, Span};
 use decker_doc::{Block, BlockId, Diagnostic, Metadata, Position, Review};
 use decker_history::{Access, Signer, VersionId};
 use decker_layout::Layout;
+use decker_session::Squiggle;
 use decker_session::{
     BibChange, Event, Input, LanguageUse, LibraryChange, LibraryChanged, LibraryView, Offer, Presenting, SlideInput,
     SlidePage, SlidesPdf, Suggestion, WorkChanged, Works,
 };
-use decker_session::Squiggle;
 // The notation manager's types, apart from the others to keep the change small.
 use decker_session::{MacroReview, NotationChange, Notations, NotationsChanged};
 use decker_slides::edit::{Clipboard, Command as SlideCommand, Selection as SlideSelection};

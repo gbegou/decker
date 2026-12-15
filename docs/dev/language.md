@@ -351,3 +351,34 @@ The owner accepted the five recommended answers:
   cannot loop; a co-author's change is seen at the next reload. Presentations are not
   checked yet (their texts have another kind of place; to do with step 4).
 
+**Step 4, spelling and language in the window of Write** (December 2026):
+
+- Squiggles: the window keeps the misspelt ranges of each delta (`document/spelling.ts`, whole
+  and partial reports, blocks cleaned) and draws a red wavy line under each from boxes the host
+  gives (`Call::Squiggles { first, last }`, the same `Geometry::stretch` as selections, so a
+  word that wraps has one box per line). The boxes are asked a moment (120 ms) after the last
+  change, for the pages on screen and a half window around, and not at all when nothing is
+  misspelt: nothing is asked for each key. The word the caret is in or touches is not drawn.
+- Right click on a word moves the caret there (unless it is in the selection), asks `Suggest`
+  once, and shows up to six suggestions, "Ignore once", "Ignore in this document", "Add to
+  dictionary", then Cut, Copy, Paste and "Language of selection…". The menu key and Shift+F10
+  open the same menu at the caret. There was no context menu in Write before: it is
+  `parts/ContextMenu.svelte` (a plain list at a point), filled by `PageMenu.svelte`.
+- Language: Format menu and palette have "Language of selection…", "Language of paragraph…" and
+  "Check spelling"; the list (`LanguageMenu.svelte`) has "Same as document", "No proofing"
+  (`zxx`), the languages of the document and the common ones. The status bar shows the language
+  at the caret (the words', else the paragraph's, else the document's) and opens the same list;
+  its "Spelling: on/off" switch is kept per person in the web view's storage
+  (`settings/spelling.ts`), like the name.
+- The Document panel offers English (US, UK), French (France, Canada, Switzerland), German,
+  Spanish, Italian, Portuguese (Portugal, Brazil) and "Other…" with a typed tag; the tag is kept
+  with its region.
+- A language with no dictionary is said once in the status bar ("No dictionary for German (de):
+  not checked.") with the folder to put one in (`Call::DictionaryFolder`), and can be hidden.
+- Tests: the browser tests use the environment variable `DECKER_CONFIG_FOLDER`, which
+  `decker_spell::config_folder` reads before looking at the system, so that the person's word
+  list is a temporary folder.
+- Differs from the note: no "Other…" in the language list of a passage (only in the Document
+  panel); no F7 "next misspelt word"; no Settings page for spelling (the switch is in the status
+  bar and the Format menu). Not in this step: Stage's text boxes (the session does not check
+  presentations yet), the French interface, grammar.
