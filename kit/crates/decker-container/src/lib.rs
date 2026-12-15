@@ -1,0 +1,57 @@
+//! A document or a presentation as one file.
+//!
+//! A `.dkw` file (decker Write) or a `.dks` file (decker Stage) is a **zip archive of the
+//! folder** a document is: `document.md` or `presentation.toml`, the pictures, the
+//! bibliography, the notations, the fonts, the macros, the drawings, and the versions kept
+//! with git. The first entry names the kind and the format, so a file is recognised
+//! without unpacking it (`kind.rs`, `zipped.rs`).
+//!
+//! The session never knows. It works on a folder; this crate is the thin layer around it:
+//!
+//! | what | where |
+//! |---|---|
+//! | what a path names: a folder or a file | [`Home`] |
+//! | a file that is open: unpacked in a working folder, locked, packed again on save | [`Working`] |
+//! | where the working folders are, and their cleaning | [`Area`] |
+//! | the zip itself | [`pack`], [`unpack`], [`peek`] |
+//!
+//! The host, the command line and the Python package use the same few calls, so a path that
+//! names a file works everywhere a path that names a folder does.
+//!
+//! ```
+//! use decker_container::{Area, Home, Kind, Working};
+//!
+//! let home = tempfile::tempdir()?;
+//! let area = Area::at(&home.path().join("open"));
+//! let file = home.path().join("Thèse.dkw");
+//!
+//! // A new file is made from a folder.
+//! Working::create(&area, &file, Kind::Document, |folder| -> Result<(), decker_container::ContainerError> {
+//!     std::fs::write(folder.join("document.md"), "Words.\n").map_err(|error| decker_container::ContainerError::Io {
+//!         path: folder.display().to_string(),
+//!         source: error,
+//!     })
+//! })?;
+//! assert!(Home::of(&file).is_file());
+//!
+//! // Opening unpacks it; saving packs it again; finishing removes the working folder.
+//! let mut open = Working::open(&area, &file)?;
+//! std::fs::write(open.folder().join("document.md"), "Other words.\n")?;
+//! open.save()?;
+//! assert_eq!(open.finish(), decker_container::Finished::Removed);
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+
+mod area;
+mod error;
+mod home;
+mod kind;
+mod working;
+mod zipped;
+
+pub use area::Area;
+pub use error::ContainerError;
+pub use home::Home;
+pub use kind::{Kind, DOCUMENT_EXTENSION, FORMAT, PRESENTATION_EXTENSION};
+pub use working::{Finished, Working};
+pub use zipped::{pack, peek, unpack};
