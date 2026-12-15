@@ -28,7 +28,7 @@ pub enum EntryKind {
 }
 
 /// A text in one language, as a window edits it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Words {
     /// The language code (`en`, `fr`).
     pub language: String,
@@ -44,7 +44,7 @@ impl Words {
 }
 
 /// A symbol in one language, written for both formats.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Spelled {
     /// The language code. The symbol of the default language is the one every other
     /// language falls back on.

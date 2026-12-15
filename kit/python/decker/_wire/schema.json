@@ -2187,6 +2187,96 @@
         {
           "properties": {
             "type": {
+              "const": "ChooseLibrary",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "kind": {
+                  "$ref": "#/$defs/MasterKind"
+                },
+                "path": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "kind"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "NotationLibrary",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "reload": {
+                  "type": "boolean"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "reload"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ChangeNotationLibrary",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "change": {
+                  "$ref": "#/$defs/NotationLibraryChange"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "change"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "ChangeLibrary",
               "type": "string"
             },
@@ -4955,7 +5045,10 @@
           "type": "integer"
         },
         "description": {
-          "type": "string"
+          "items": {
+            "$ref": "#/$defs/Words"
+          },
+          "type": "array"
         },
         "group": {
           "type": "string"
@@ -4963,17 +5056,20 @@
         "kind": {
           "$ref": "#/$defs/EntryKind"
         },
-        "latex": {
-          "type": "string"
-        },
         "long": {
-          "type": "string"
+          "items": {
+            "$ref": "#/$defs/Words"
+          },
+          "type": "array"
         },
         "name": {
           "type": "string"
         },
         "short": {
-          "type": "string"
+          "items": {
+            "$ref": "#/$defs/Words"
+          },
+          "type": "array"
         },
         "sort": {
           "type": "string"
@@ -4981,17 +5077,23 @@
         "style": {
           "type": "string"
         },
+        "symbol": {
+          "items": {
+            "$ref": "#/$defs/Spelled"
+          },
+          "type": "array"
+        },
         "tags": {
           "items": {
             "type": "string"
           },
           "type": "array"
         },
-        "typst": {
-          "type": "string"
-        },
         "units": {
-          "type": "string"
+          "items": {
+            "$ref": "#/$defs/Words"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -5002,8 +5104,7 @@
         "sort",
         "tags",
         "arguments",
-        "latex",
-        "typst",
+        "symbol",
         "description",
         "units",
         "short",
@@ -5283,7 +5384,10 @@
           "type": "string"
         },
         "title": {
-          "type": "string"
+          "items": {
+            "$ref": "#/$defs/Words"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -6231,30 +6335,6 @@
         {
           "properties": {
             "type": {
-              "const": "Choose",
-              "type": "string"
-            },
-            "value": {
-              "properties": {
-                "path": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                }
-              },
-              "type": "object"
-            }
-          },
-          "required": [
-            "type",
-            "value"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "type": {
               "const": "RenameKeyword",
               "type": "string"
             },
@@ -6374,6 +6454,48 @@
       },
       "required": [
         "count"
+      ],
+      "type": "object"
+    },
+    "LibraryNotation": {
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "differs": {
+          "type": "boolean"
+        },
+        "group": {
+          "type": "string"
+        },
+        "in_document": {
+          "type": "boolean"
+        },
+        "kind": {
+          "$ref": "#/$defs/EntryKind"
+        },
+        "name": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "summary",
+        "description",
+        "group",
+        "tags",
+        "in_document",
+        "differs"
       ],
       "type": "object"
     },
@@ -6649,6 +6771,18 @@
             "value"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "MasterKind": {
+      "oneOf": [
+        {
+          "const": "Bibliography",
+          "type": "string"
+        },
+        {
+          "const": "Notations",
+          "type": "string"
         }
       ]
     },
@@ -7223,12 +7357,42 @@
                   ]
                 },
                 "title": {
-                  "type": "string"
+                  "items": {
+                    "$ref": "#/$defs/Words"
+                  },
+                  "type": "array"
                 }
               },
               "required": [
                 "key",
                 "title"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SetLanguages",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "languages": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "languages"
               ],
               "type": "object"
             }
@@ -7266,6 +7430,92 @@
         {
           "properties": {
             "type": {
+              "const": "FromLibrary",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "insert": {
+                  "type": "boolean"
+                },
+                "names": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "replace": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "names",
+                "replace",
+                "insert"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "UpdateFromLibrary",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "names": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "names"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "AddMissing",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "KeepUsed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Import",
               "type": "string"
             },
@@ -7292,10 +7542,90 @@
         }
       ]
     },
+    "NotationLibraryChange": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Send",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "names": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "names"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "NotationLibraryView": {
+      "properties": {
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/LibraryNotation"
+          },
+          "type": "array"
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/GroupRow"
+          },
+          "type": "array"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "entries",
+        "groups",
+        "tags"
+      ],
+      "type": "object"
+    },
     "NotationRow": {
       "properties": {
+        "differs": {
+          "type": "boolean"
+        },
         "entry": {
           "$ref": "#/$defs/EntryEdit"
+        },
+        "in_library": {
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "uses": {
           "items": {
@@ -7306,7 +7636,8 @@
       },
       "required": [
         "entry",
-        "uses"
+        "uses",
+        "differs"
       ],
       "type": "object"
     },
@@ -7347,6 +7678,24 @@
           },
           "type": "array"
         },
+        "library_groups": {
+          "items": {
+            "$ref": "#/$defs/GroupRow"
+          },
+          "type": "array"
+        },
+        "library_tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "missing": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "readable": {
           "type": "boolean"
         },
@@ -7381,6 +7730,9 @@
         "styles",
         "languages",
         "unused",
+        "missing",
+        "library_groups",
+        "library_tags",
         "undefined",
         "readable"
       ],
@@ -7388,6 +7740,23 @@
     },
     "NotationsChanged": {
       "properties": {
+        "clashes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "copied": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
         "done": {
           "$ref": "#/$defs/Done"
         },
@@ -7406,7 +7775,10 @@
       },
       "required": [
         "done",
-        "imported"
+        "imported",
+        "copied",
+        "clashes",
+        "count"
       ],
       "type": "object"
     },
@@ -9122,6 +9494,22 @@
             },
             "value": {
               "$ref": "#/$defs/LibraryChanged"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "NotationLibrary",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/NotationLibraryView"
             }
           },
           "required": [
@@ -11819,6 +12207,25 @@
       ],
       "type": "object"
     },
+    "Spelled": {
+      "properties": {
+        "language": {
+          "type": "string"
+        },
+        "latex": {
+          "type": "string"
+        },
+        "typst": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "language",
+        "latex",
+        "typst"
+      ],
+      "type": "object"
+    },
     "Spot": {
       "properties": {
         "bottom": {
@@ -12769,6 +13176,21 @@
           "type": "string"
         }
       ]
+    },
+    "Words": {
+      "properties": {
+        "language": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "language",
+        "text"
+      ],
+      "type": "object"
     },
     "Work": {
       "properties": {

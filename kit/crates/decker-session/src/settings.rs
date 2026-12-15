@@ -25,7 +25,7 @@ pub const SETTINGS_FILE: &str = "settings.toml";
 
 /// Which master file a setting is about. Both are read, chosen and cleared the same way
 /// (see `master.rs`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum MasterKind {
     /// The master `.bib` file.
     Bibliography,

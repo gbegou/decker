@@ -63,7 +63,7 @@ impl MasterText for LibraryNotations {
 
 /// Whether the document has an entry, and whether it differs from its twin in the master
 /// file. A window marks both on a row of the master file's list.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Presence {
     /// Whether the document has an entry of this name.
     pub in_document: bool,

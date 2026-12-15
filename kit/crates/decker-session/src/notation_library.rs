@@ -18,7 +18,7 @@ use crate::notations::{words, EntryKind, GroupRow};
 use crate::settings::{MasterKind, Settings};
 
 /// One entry of the master file, as a window lists it: a summary, not the entry.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct LibraryNotation {
     /// The name it is used by.
     pub name: String,
@@ -40,7 +40,7 @@ pub struct LibraryNotation {
 }
 
 /// The master notations file as the panel shows it.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct NotationLibraryView {
     /// The path of the file, when one is set.
     pub path: Option<String>,
@@ -55,7 +55,7 @@ pub struct NotationLibraryView {
 }
 
 /// What a window asks to be done to the master notations file.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum NotationLibraryChange {
     /// Copies entries of the document into the file, replacing those of the same name,
