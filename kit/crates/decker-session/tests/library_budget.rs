@@ -41,12 +41,16 @@ fn five_thousand_works_are_listed_summarised_and_changed_within_the_budget() {
     let listing = started.elapsed();
     assert_eq!(again.works.len(), 5000);
     let started = Instant::now();
-    let changed = open.change_library(LibraryChange::RenameKeyword { from: "Flow".into(), to: "flow".into() }).expect("renamed");
+    let changed =
+        open.change_library(LibraryChange::RenameKeyword { from: "Flow".into(), to: "flow".into() }).expect("renamed");
     let renaming = started.elapsed();
     assert_eq!(changed.count, 5000);
     let started = Instant::now();
-    open.change_bibliography(None, BibChange::FromLibrary { keys: vec!["key4999".into()], replace: false, cite: false })
-        .expect("copied");
+    open.change_bibliography(
+        None,
+        BibChange::FromLibrary { keys: vec!["key4999".into()], replace: false, cite: false },
+    )
+    .expect("copied");
     let copying = started.elapsed();
 
     println!("reading and summarising 5,000 works: {reading:?}");

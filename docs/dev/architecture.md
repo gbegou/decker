@@ -696,9 +696,34 @@ document that names no bibliography makes `references.bib` and names it in the t
 block. `works()` (`works.rs`) is the question the window asks: each work with its fields,
 what it lacks for its type, and where it is cited (`Document::citation_uses`).
 
-The host has two calls, `Works` and `ChangeWorks` (`decker-host/src/bibliography.rs`).
+**Keywords.** `bib/keywords.rs` reads the `keywords` field (commas or semicolons, braces
+protect a comma), folds a keyword for matching (`fold`: case and accents) and for
+near-duplicates (`normal_form`: also hyphen/space and a plural `s`), counts them, and renames,
+merges (a rename to a keyword that exists) or deletes one over a whole `BibSource`. Only
+the works that have the keyword go through `BibSource::put`, so the others are not rewritten,
+and a work keeps its own separator (a work with fewer than two keywords takes the file's).
+
+**The master library.** The person's `.bib` is named in `settings.toml` of the config folder
+(`decker_spell::config_folder`, or `DECKER_CONFIG_FOLDER`); `session/src/settings.rs` reads and
+writes it keeping unknown keys. `session/src/library.rs` (`Library`) parses the file once into a
+`BibSource`; the panel gets `LibraryView`, summaries and not entries (key, authors, year, title,
+keywords, whether the document has the key, whether that work differs). The file is read when
+the panel opens and on Reload, never watched. A change of the library (`LibraryChange`: rename
+or delete a keyword, set the keywords of one work, send works of the document, choose the
+file) reads the file again, changes the works concerned, and writes it beside itself and
+renames it: one atomic write, outside every document's undo. Copying from the library into
+the document is a `BibChange` (`FromLibrary`, `RemoveUncited`, `RenameKeyword`,
+`DeleteKeyword`; `open/apply.rs`): the entry travels as its own text
+(`BibSource::entry_text`, `put_text`), the same key with the same content is left, with other
+content it is a clash that is reported and left unless the library's is taken, and the citation
+of what was copied is put at the caret in the same step of undo.
+
+The host has four calls for this, `Works`, `ChangeWorks`, `Library` and `ChangeLibrary`
+(`decker-host/src/bibliography.rs`).
 The panel is `apps/ui/src/parts/bibliography/`; its logic (search, sort, keys, forms by
-entry type) is in `works.ts` with tests, the components only draw it. Hayagriva `.yml`
+entry type) is in `works.ts` and the typing-time logic of keywords (suggestions, filter) in
+`keywords.ts`, with tests; the components only draw it. A long list is drawn in pages of
+100 rows. Hayagriva `.yml`
 files are listed by key for completion but not edited. Fetching a work by DOI or arXiv is
 not done (it needs the network), and decker Stage has no manager.
 

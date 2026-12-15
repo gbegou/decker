@@ -11,9 +11,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use decker_science::bib::{
-    count_keywords, keywords_of, near_duplicates, plain, same_entry, BibEntry, BibSource,
-};
+use decker_science::bib::{count_keywords, keywords_of, near_duplicates, plain, same_entry, BibEntry, BibSource};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -171,7 +169,9 @@ impl Library {
     pub fn view(&mut self, reload: bool, companions: &Companions) -> LibraryView {
         self.load(reload);
         let path = self.settings.library().map(|path| path.to_string_lossy().into_owned());
-        let Some(loaded) = &self.loaded else { return LibraryView { path, error: self.error.clone(), ..Default::default() } };
+        let Some(loaded) = &self.loaded else {
+            return LibraryView { path, error: self.error.clone(), ..Default::default() };
+        };
         let mut mine: HashMap<&str, &BibEntry> = HashMap::new();
         for bibliography in &companions.bibliography {
             for entry in bibliography.file.entries() {
@@ -240,7 +240,10 @@ fn apply(source: &mut BibSource, change: LibraryChange, texts: &[String]) -> Res
             let mut count = 0;
             for text in texts {
                 let sent = BibSource::parse(text);
-                let same = sent.entries().next().is_some_and(|entry| source.entry(&entry.key).is_some_and(|mine| same_entry(mine, entry)));
+                let same = sent
+                    .entries()
+                    .next()
+                    .is_some_and(|entry| source.entry(&entry.key).is_some_and(|mine| same_entry(mine, entry)));
                 if !same && source.put_text(text).is_ok() {
                     count += 1;
                 }

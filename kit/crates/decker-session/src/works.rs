@@ -124,7 +124,8 @@ pub fn works_with(document: &Document, companions: &Companions, library: Option<
         found.works.iter().filter(|work| !cited.contains(work.key.as_str())).map(|work| work.key.clone()).collect();
     let unknown: BTreeSet<&str> = cited.into_iter().filter(|key| !known.contains(*key)).collect();
     found.unknown = unknown.into_iter().map(str::to_string).collect();
-    let entries = || companions.bibliography.iter().filter(|file| file.is_bibtex()).flat_map(|file| file.file.entries());
+    let entries =
+        || companions.bibliography.iter().filter(|file| file.is_bibtex()).flat_map(|file| file.file.entries());
     let counts = count_keywords(entries());
     found.similar = near_duplicates(&counts);
     found.keywords = counts.into_iter().map(|(keyword, count)| KeywordCount { keyword, count }).collect();

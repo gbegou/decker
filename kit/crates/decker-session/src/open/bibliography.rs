@@ -15,11 +15,11 @@ use decker_science::bib::{BibSource, ImportReport};
 use decker_science::BibError;
 use decker_text::{Citation, CitationForm, CitationItem, Inline, InlineKind, Text};
 
-use crate::works::WorkEdit;
 use super::apply::{apply, Applied, Context};
 use super::{Done, Input, OpenDocument};
 use crate::folder::FolderError;
 use crate::history::{FileEdit, Stepped};
+use crate::works::WorkEdit;
 
 /// The file a first work goes to when the document names no bibliography.
 const NEW_FILE: &str = "references.bib";

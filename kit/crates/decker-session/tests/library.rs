@@ -5,7 +5,7 @@ use std::path::Path;
 
 use decker_doc::Position;
 use decker_session::{
-    works_with, BibChange, Input, LibraryChange, OpenDocument, Selection, SETTINGS_FILE, DOCUMENT_FILE,
+    works_with, BibChange, Input, LibraryChange, OpenDocument, Selection, DOCUMENT_FILE, SETTINGS_FILE,
 };
 
 /// The library: two works, one with keywords, written by hand.
@@ -64,7 +64,10 @@ fn the_setting_is_kept_in_the_settings_folder_and_the_library_is_listed() {
     let view = rig.open.library_view(false);
     assert_eq!(view.works.len(), 2);
     let knuth = &view.works[0];
-    assert_eq!((knuth.key.as_str(), knuth.authors.clone(), knuth.in_document, knuth.differs), ("knuth1984", vec!["Knuth".to_string()], false, false));
+    assert_eq!(
+        (knuth.key.as_str(), knuth.authors.clone(), knuth.in_document, knuth.differs),
+        ("knuth1984", vec!["Knuth".to_string()], false, false)
+    );
     assert_eq!(knuth.keywords, ["typesetting", "Flow"]);
     assert!(view.works[1].in_document && view.works[1].differs, "same key, other content");
     assert_eq!(view.similar, [["Flow", "flow"]]);
@@ -119,27 +122,39 @@ fn works_the_document_never_cites_are_removed_in_one_step() {
 #[test]
 fn keywords_renamed_in_the_library_and_in_the_document_each_in_their_own_file() {
     let mut rig = rig(DOC, "@book{a, keywords = {Flow, x}}\n@book{b, title = {B}}\n");
-    let done = rig.open.change_library(LibraryChange::RenameKeyword { from: "Flow".into(), to: "flow".into() }).expect("renamed");
+    let done = rig
+        .open
+        .change_library(LibraryChange::RenameKeyword { from: "Flow".into(), to: "flow".into() })
+        .expect("renamed");
     assert_eq!(done.count, 1);
     let master = text(&rig.shelf.path().join("master.bib"));
     assert!(master.contains("keywords = {typesetting; flow}") && master.starts_with("% master\n"), "{master}");
-    let done = rig.open.change_bibliography(None, BibChange::RenameKeyword { from: "Flow".into(), to: "flow".into() }).expect("renamed");
+    let done = rig
+        .open
+        .change_bibliography(None, BibChange::RenameKeyword { from: "Flow".into(), to: "flow".into() })
+        .expect("renamed");
     assert_eq!(done.count, 1);
     assert_eq!(text(&rig.place.path().join("r.bib")), "@book{a, keywords = {flow, x}}\n@book{b, title = {B}}\n");
     rig.open.undo(None).expect("undone");
     assert!(text(&rig.place.path().join("r.bib")).contains("{Flow, x}"));
-    assert!(text(&rig.shelf.path().join("master.bib")).contains("typesetting; flow"), "the library is outside the undo history");
+    assert!(
+        text(&rig.shelf.path().join("master.bib")).contains("typesetting; flow"),
+        "the library is outside the undo history"
+    );
 }
 
 #[test]
 fn a_work_of_the_document_is_sent_to_the_library_and_the_rest_of_the_library_is_not_rewritten() {
     let mine = "@book{knuth1984,\n  title = {Changed},\n  year = 1984\n}\n@misc{new1, title = {N}}\n";
     let mut rig = rig(DOC, mine);
-    let done = rig.open.change_library(LibraryChange::Send { keys: vec!["knuth1984".into(), "new1".into()] }).expect("sent");
+    let done =
+        rig.open.change_library(LibraryChange::Send { keys: vec!["knuth1984".into(), "new1".into()] }).expect("sent");
     assert_eq!(done.count, 2);
     let master = text(&rig.shelf.path().join("master.bib"));
     assert!(master.starts_with("% master\n@book{knuth1984,\n  title = {Changed},"), "{master}");
-    assert!(master.contains("@article{lamport1986, title = {LaTeX}, author = {Lamport, Leslie}, year = 1986, keywords = {flow}}"));
+    assert!(master.contains(
+        "@article{lamport1986, title = {LaTeX}, author = {Lamport, Leslie}, year = 1986, keywords = {flow}}"
+    ));
     assert!(master.contains("@misc{new1, title = {N}}"));
     assert_eq!(rig.open.change_library(LibraryChange::Send { keys: vec!["new1".into()] }).expect("sent").count, 0);
 }

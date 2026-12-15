@@ -78,7 +78,9 @@ impl Settings {
                 reason: error.message().to_string(),
             }),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(toml::Table::new()),
-            Err(error) => Err(SettingsError::Io { path: file.to_string_lossy().into_owned(), reason: error.to_string() }),
+            Err(error) => {
+                Err(SettingsError::Io { path: file.to_string_lossy().into_owned(), reason: error.to_string() })
+            }
         }
     }
 
@@ -100,11 +102,15 @@ impl Settings {
         let file = self.file().ok_or(SettingsError::NoFolder)?;
         let mut table = self.table()?;
         match path {
-            Some(path) => table.insert(LIBRARY_KEY.to_string(), toml::Value::String(path.to_string_lossy().into_owned())),
+            Some(path) => {
+                table.insert(LIBRARY_KEY.to_string(), toml::Value::String(path.to_string_lossy().into_owned()))
+            }
             None => table.remove(LIBRARY_KEY),
         };
-        let text = toml::to_string(&table)
-            .map_err(|error| SettingsError::Io { path: file.to_string_lossy().into_owned(), reason: error.to_string() })?;
+        let text = toml::to_string(&table).map_err(|error| SettingsError::Io {
+            path: file.to_string_lossy().into_owned(),
+            reason: error.to_string(),
+        })?;
         write_atomic(&file, &text)
     }
 }
@@ -112,7 +118,10 @@ impl Settings {
 /// Writes a file whole or not at all: the text goes to a file beside it, which then takes its
 /// place. The folder of the file is made if it is not there.
 pub(crate) fn write_atomic(path: &Path, text: &str) -> Result<(), SettingsError> {
-    let io = |error: std::io::Error| SettingsError::Io { path: path.to_string_lossy().into_owned(), reason: error.to_string() };
+    let io = |error: std::io::Error| SettingsError::Io {
+        path: path.to_string_lossy().into_owned(),
+        reason: error.to_string(),
+    };
     if let Some(folder) = path.parent().filter(|folder| !folder.as_os_str().is_empty()) {
         std::fs::create_dir_all(folder).map_err(io)?;
     }

@@ -50,7 +50,8 @@ impl Host {
 impl Host {
     /// The master library for the panel, read again when `reload` is asked.
     fn library(&self, session: crate::SessionId, reload: bool) -> Reply {
-        let answered = self.change_for(session, move |open| (Reply::Library(Box::new(open.library_view(reload))), None));
+        let answered =
+            self.change_for(session, move |open| (Reply::Library(Box::new(open.library_view(reload))), None));
         answered.unwrap_or_else(|| crate::host::unknown(session))
     }
 

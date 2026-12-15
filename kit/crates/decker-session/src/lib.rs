@@ -40,6 +40,7 @@ pub use complete::{after_at, describe_block, in_formula, Offer, Offered};
 pub use count::{count, count_block, count_section, count_text, Counts};
 pub use folder::{is_presentation, Folder, FolderError, DOCUMENT_FILE, PRESENTATION_FILE};
 pub use history::{FileEdit, History, Stepped};
+pub use library::{KeywordCount, Library, LibraryChange, LibraryChanged, LibraryView, LibraryWork};
 pub use notations::{
     notations, review_acronym, review_macro, EntryEdit, EntryKind, GroupRow, ImportItem, MacroRead, MacroReview,
     NotationChange, NotationRow, Notations, ReviewStatus,
@@ -49,6 +50,7 @@ pub use open::{
     Outside, Selection, Shown, SourceError, WorkChanged,
 };
 pub use project::{OpenProject, ProjectRequest, ProjectSession};
+pub use settings::{Settings, SettingsError, SETTINGS_FILE};
 pub use slides::{
     create_drawing, create_presentation, drawing_folder, ElementFrame, OpenPresentation, Pointer, Presenting,
     SlideDelta, SlideHistory, SlideInput, SlidePage, SlideRequest, SlideSession, SlideShown, SlideSourceError,
@@ -59,6 +61,4 @@ pub use spelling::{
 };
 pub use view::{PageView, View};
 pub use worker::{Event, Request, Session};
-pub use library::{KeywordCount, Library, LibraryChange, LibraryChanged, LibraryView, LibraryWork};
-pub use settings::{Settings, SettingsError, SETTINGS_FILE};
 pub use works::{works, works_with, Work, WorkEdit, WorkField, Works};

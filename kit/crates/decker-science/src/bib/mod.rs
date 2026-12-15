@@ -57,13 +57,13 @@ mod keys;
 mod keywords;
 #[cfg(test)]
 mod keywords_tests;
-mod verbatim;
 mod parse;
 mod plain;
 mod render;
 mod source;
 #[cfg(test)]
 mod tests;
+mod verbatim;
 mod write;
 
 pub use edit::BibProblem;
