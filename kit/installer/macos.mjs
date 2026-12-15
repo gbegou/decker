@@ -18,10 +18,14 @@ import { basename, join } from "node:path";
 import { apps, copyPythonPackage, freshFolder, kit, notices, out, program, run, version } from "./common.mjs";
 
 /** The Info.plist of an app: the facts macOS reads about it (name, program, icon, version).
- *  `NSHighResolutionCapable` is for sharp text on Retina screens. No document types are
- *  declared: the apps read the folder to open from their command line, and macOS passes a
- *  document to an app by another way (an Apple event) that they do not handle yet. */
+ *  `NSHighResolutionCapable` is for sharp text on Retina screens. Document types: Write
+ *  owns `.dkw`, Stage owns `.dks`, Talk opens `.dks` as a viewer, and all three accept
+ *  folders. WRITTEN, NEVER RUN: macOS hands a document to an app by an Apple event rather than
+ *  its command line, and the apps only read the command line, so a double-click opens the app
+ *  but not the file until that is handled (see docs/dev/building.md). */
 function infoPlist(app) {
+  const own = { write: ["dkw", "decker document", "org.decker.write-document", "Owner"], stage: ["dks", "decker presentation", "org.decker.stage-presentation", "Owner"], talk: ["dks", "decker presentation", "org.decker.stage-presentation", "Viewer"] }[app.id];
+  const [ending, name, uti, role] = own;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -40,6 +44,31 @@ function infoPlist(app) {
   <key>LSMinimumSystemVersion</key><string>10.15</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key><string>${name}</string>
+      <key>CFBundleTypeRole</key><string>${role === "Owner" ? "Editor" : "Viewer"}</string>
+      <key>LSItemContentTypes</key><array><string>${uti}</string></array>
+      <key>LSHandlerRank</key><string>${role}</string>
+    </dict>
+    <dict>
+      <key>CFBundleTypeName</key><string>Folder</string>
+      <key>CFBundleTypeRole</key><string>Editor</string>
+      <key>LSItemContentTypes</key><array><string>public.folder</string></array>
+      <key>LSHandlerRank</key><string>Alternate</string>
+    </dict>
+  </array>
+  <key>UTExportedTypeDeclarations</key>
+  <array>
+    <dict>
+      <key>UTTypeIdentifier</key><string>${uti}</string>
+      <key>UTTypeDescription</key><string>${name}</string>
+      <key>UTTypeConformsTo</key><array><string>public.data</string><string>public.zip-archive</string></array>
+      <key>UTTypeTagSpecification</key>
+      <dict><key>public.filename-extension</key><array><string>${ending}</string></array></dict>
+    </dict>
+  </array>
 </dict>
 </plist>
 `;

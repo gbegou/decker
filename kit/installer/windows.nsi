@@ -2,7 +2,7 @@
 ; Made by windows.mjs: `makensis -DVERSION=.. -DSTAGING=.. -DOUT=.. -DICON=.. windows.nsi`.
 ; NSIS documentation: https://nsis.sourceforge.io/Docs/
 ;
-; WRITTEN, NEVER RUN: see docs/dev/building.md, "First test on Windows".
+; Compiled (syntax checked) with makensis; never run: see docs/dev/building.md, "First test on Windows".
 ;
 ; What it does, in plain words:
 ;  - installs for the current person only (no administrator needed) into
@@ -11,8 +11,11 @@
 ;  - puts the files of ${STAGING} there: the four programs, `python\decker`, the notices;
 ;  - makes a Start menu entry for each app (its icon is the one inside the program);
 ;  - adds the install folder to the person's PATH, so `decker` works in a terminal;
-;  - adds three entries to the right-click menu of folders ("Open as a document in decker
-;    Write" ...): a decker document is a folder, and the apps open the folder they are given;
+;  - makes `.dkw` files (documents) open in decker Write and `.dks` files (presentations)
+;    in decker Stage when double-clicked, with the app's icon, and adds decker Talk to the
+;    "Open with" list of `.dks`; a document may still be a folder, so the right-click menu of
+;    folders gets "Open folder with decker Write" and "... Stage" (not Talk: a folder of
+;    notes is not told from a presentation, and Talk is reached through "Open with");
 ;  - lists itself in "Apps & features" with an uninstaller.
 ; It never touches the person's config (%APPDATA%\decker) or their documents.
 ; It needs WebView2 (the web view the apps draw their windows with). Windows 11 and an
@@ -56,6 +59,18 @@ UninstPage instfiles
   WriteRegStr HKCU "Software\Classes\Directory\shell\${key}\command" "" '"$INSTDIR\${program}" "%1"'
 !macroend
 
+; Makes a file ending `ext` open with `program`: the ending names a "ProgID" (a kind of file),
+; which carries its description, its icon and the command run on a double-click. "%1" is the
+; file; the apps receive it as their first argument. All under HKCU\Software\Classes, so no
+; administrator is needed. `OpenWithProgids` adds the program to the "Open with" list.
+!macro FileKind ext progid text program
+  WriteRegStr HKCU "Software\Classes\${ext}" "" "${progid}"
+  WriteRegStr HKCU "Software\Classes\${ext}\OpenWithProgids" "${progid}" ""
+  WriteRegStr HKCU "Software\Classes\${progid}" "" "${text}"
+  WriteRegStr HKCU "Software\Classes\${progid}\DefaultIcon" "" "$INSTDIR\${program},0"
+  WriteRegStr HKCU "Software\Classes\${progid}\shell\open\command" "" '"$INSTDIR\${program}" "%1"'
+!macroend
+
 ; Tells whether WebView2 is installed (for this person or the whole machine) and, if not,
 ; lets the person stop. In a silent install (/S) it only goes on.
 Function CheckWebView2
@@ -81,10 +96,19 @@ Section "decker"
   CreateShortCut "$SMPROGRAMS\decker Stage.lnk" "$INSTDIR\decker-stage.exe"
   CreateShortCut "$SMPROGRAMS\decker Talk.lnk" "$INSTDIR\decker-talk.exe"
 
-  ; Right-click a folder: open it with one of the apps.
-  !insertmacro FolderVerb "decker.write" "Open as a document in decker Write" "decker-write.exe"
-  !insertmacro FolderVerb "decker.stage" "Open as a presentation in decker Stage" "decker-stage.exe"
-  !insertmacro FolderVerb "decker.talk" "Present with decker Talk" "decker-talk.exe"
+  ; Double-click a document or a presentation file.
+  !insertmacro FileKind ".dkw" "decker.write.document" "decker document" "decker-write.exe"
+  !insertmacro FileKind ".dks" "decker.stage.presentation" "decker presentation" "decker-stage.exe"
+  ; Talk is offered under "Open with" for presentations, as a program with its own command.
+  WriteRegStr HKCU "Software\Classes\Applications\decker-talk.exe\shell\open\command" "" '"$INSTDIR\decker-talk.exe" "%1"'
+  WriteRegStr HKCU "Software\Classes\Applications\decker-talk.exe\SupportedTypes" ".dks" ""
+  WriteRegStr HKCU "Software\Classes\.dks\OpenWithList\decker-talk.exe" "" ""
+
+  ; Right-click a folder: open it with Write or Stage.
+  !insertmacro FolderVerb "decker.write" "Open folder with decker Write" "decker-write.exe"
+  !insertmacro FolderVerb "decker.stage" "Open folder with decker Stage" "decker-stage.exe"
+  ; Tell Explorer the associations changed, so icons show without signing out.
+  System::Call 'Shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 
   ; Add the install folder to the PATH of this person. The folder is handed to PowerShell
   ; in an environment variable, so a name with quotes in it cannot break the command.
@@ -116,7 +140,11 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\decker Talk.lnk"
   DeleteRegKey HKCU "Software\Classes\Directory\shell\decker.write"
   DeleteRegKey HKCU "Software\Classes\Directory\shell\decker.stage"
-  DeleteRegKey HKCU "Software\Classes\Directory\shell\decker.talk"
+  DeleteRegKey HKCU "Software\Classes\.dkw"
+  DeleteRegKey HKCU "Software\Classes\.dks"
+  DeleteRegKey HKCU "Software\Classes\decker.write.document"
+  DeleteRegKey HKCU "Software\Classes\decker.stage.presentation"
+  DeleteRegKey HKCU "Software\Classes\Applications\decker-talk.exe"
 
   ; Take the install folder out of the PATH again.
   System::Call 'Kernel32::SetEnvironmentVariable(t "DECKER_DIR", t "$INSTDIR")'

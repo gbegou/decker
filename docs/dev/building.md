@@ -178,18 +178,26 @@ The uninstallers remove everything the installer put and nothing else: the perso
 settings (`~/.config/decker`, `%APPDATA%\decker`, `~/Library/Application Support/decker`)
 and documents stay.
 
-**Opening a document from the file manager.** A decker document or presentation is a
-*folder*, and the apps already take the folder to open as their first argument. So:
+**Opening a document from the file manager.** A document is a `.dkw` file and a
+presentation a `.dks` file, and a folder still works, so:
 
-- Linux: each menu entry declares `inode/directory`, so "Open With" in the file manager
-  offers decker Write, Stage and Talk for any folder (none is made the default). A
-  document opened from its `document.md` is not offered: no file type is declared.
-- Windows: three entries in the right-click menu of every folder ("Open as a document in
-  decker Write", "Open as a presentation in decker Stage", "Present with decker Talk"),
-  written under `HKCU\Software\Classes\Directory\shell` and removed by the uninstaller. They
-  appear for every folder: Windows cannot show them only for folders holding `document.md`.
-- macOS: nothing. macOS hands an opened document to an app as an Apple event, not on the
-  command line, and the apps do not handle that yet. Use File, Open in the app.
+- Linux: the package installs `/usr/share/mime/packages/decker.xml` (types
+  `application/vnd.decker.write` for `*.dkw` and `application/vnd.decker.stage` for `*.dks`);
+  Write's menu entry opens the first, Stage's and Talk's the second, and all three list
+  `inode/directory`, so "Open With" offers them for folders (none is the default).
+  `verify-linux.sh` checks the types and the entries.
+- Windows: `.dkw` opens in Write and `.dks` in Stage on double-click, with the program's
+  icon (ProgIDs under `HKCU\Software\Classes`, no administrator); Talk is listed under "Open
+  with" for `.dks`. Two folder entries, "Open folder with decker Write" and "... Stage", are
+  kept for folders; the one for Talk was dropped (a folder cannot be told as a presentation,
+  and Talk is reached through `.dks`). `windows.nsi` was compiled with `makensis` as a syntax
+  check; not run on Windows. The GNU toolchain path is unchanged (no Unix shell,
+  `WebView2Loader.dll` beside the programs).
+- macOS: `Info.plist` declares the document types and the exported types (`org.decker.write-document`,
+  `org.decker.stage-presentation`). Written, not run; macOS hands a double-clicked file over
+  as an Apple event, which the apps do not handle yet, so File, Open in the app still applies.
+
+The apps need Rust 1.89 (the file lock is `File::try_lock` of the standard library).
 
 **How the apps find the resources.** One list, `INSTALLED_LAYOUTS` in
 `kit/crates/decker-host/src/macros/python.rs`, names where each platform keeps the Python

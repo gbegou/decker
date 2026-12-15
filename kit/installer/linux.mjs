@@ -4,6 +4,7 @@
 //   /usr/bin/decker, decker-write, decker-stage, decker-talk   the programs (on the PATH)
 //   /usr/lib/decker/python/decker/                              the Python package, once
 //   /usr/share/applications/decker-<app>.desktop                a menu entry per app
+//   /usr/share/mime/packages/decker.xml                         the .dkw and .dks file types
 //   /usr/share/icons/hicolor/<size>/apps/decker-<app>.png       its icon
 //   /usr/share/doc/decker/                                      licences and notices
 // Needs `dpkg-deb`, which every Debian-family system has. Other systems (Fedora, Arch):
@@ -33,6 +34,31 @@ function text(root, to, content, mode = 0o644) {
   chmodSync(path, mode);
 }
 
+/** The file types of decker, for the shared mime database: a document is `*.dkw`, a
+ *  presentation `*.dks` (both zip files inside, and the type says which app they are for). */
+const mimeTypes = `<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/vnd.decker.write">
+    <comment>decker document</comment>
+    <glob pattern="*.dkw"/>
+    <icon name="decker-write"/>
+  </mime-type>
+  <mime-type type="application/vnd.decker.stage">
+    <comment>decker presentation</comment>
+    <glob pattern="*.dks"/>
+    <icon name="decker-stage"/>
+  </mime-type>
+</mime-info>
+`;
+
+/** What each app opens: its own file type, and folders (a document may be a folder). Talk
+ *  presents what Stage makes. */
+const mimes = {
+  write: "application/vnd.decker.write;inode/directory;",
+  stage: "application/vnd.decker.stage;inode/directory;",
+  talk: "application/vnd.decker.stage;inode/directory;",
+};
+
 /** The menu entry of an app. `%f` is the folder or file the file manager hands over ("Open
  *  with"); `inode/directory` makes the entry appear for folders, which is what a decker
  *  document or presentation is. `StartupWMClass` ties the window to this entry (its icon). */
@@ -45,7 +71,7 @@ Exec=${app.bin} %f
 Icon=${app.bin}
 Terminal=false
 Categories=${categories[app.id]}
-MimeType=inode/directory;
+MimeType=${mimes[app.id]}
 StartupWMClass=${app.bin}
 `;
 }
@@ -56,6 +82,7 @@ function stage(root) {
     put(root, program(name), join("usr", "bin", name), 0o755);
   }
   copyPythonPackage(join(root, "usr", "lib", "decker", "python"));
+  text(root, join("usr", "share", "mime", "packages", "decker.xml"), mimeTypes);
   for (const app of apps) {
     text(root, join("usr", "share", "applications", `${app.bin}.desktop`), desktopEntry(app));
     const icons = join(kit, "apps", app.id, "src-tauri", "icons");

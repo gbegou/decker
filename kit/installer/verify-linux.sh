@@ -70,6 +70,15 @@ for entry in "$root"/usr/share/applications/*.desktop; do
 done
 command -v desktop-file-validate > /dev/null && echo "   ok: desktop-file-validate" || echo "   ok: keys checked (desktop-file-validate is not installed)"
 
+# The file types: the mime package exists, names both endings, and each app's entry opens its type.
+mime="$root/usr/share/mime/packages/decker.xml"
+[ -f "$mime" ] || fail "no mime package (the .dkw and .dks types)"
+grep -q '\*\.dkw' "$mime" && grep -q '\*\.dks' "$mime" || fail "the mime package lacks .dkw or .dks"
+command -v xmllint > /dev/null && { xmllint --noout "$mime" || fail "the mime package is not well formed"; }
+grep -q 'application/vnd.decker.write' "$root/usr/share/applications/decker-write.desktop" || fail "Write does not open .dkw"
+grep -q 'application/vnd.decker.stage' "$root/usr/share/applications/decker-stage.desktop" || fail "Stage does not open .dks"
+echo "   ok: file types .dkw and .dks"
+
 echo "3. libraries"
 for program in decker decker-write decker-stage decker-talk; do
   if ldd "$root/usr/bin/$program" | grep "not found"; then fail "$program needs a library this computer lacks"; fi
@@ -99,7 +108,7 @@ if [ "$install" = yes ]; then
   # Run a macro as root, which makes Python write caches into /usr/lib/decker: removal must still clean it.
   python3 "$(dirname "$0")/macro_from_installed.py" /usr/bin/decker "" > /dev/null || true
   dpkg -r decker
-  left=$(ls -d /usr/lib/decker /usr/bin/decker /usr/bin/decker-* /usr/share/applications/decker-* \
+  left=$(ls -d /usr/lib/decker /usr/bin/decker /usr/bin/decker-* /usr/share/applications/decker-* /usr/share/mime/packages/decker.xml \
               /usr/share/icons/hicolor/*/apps/decker-* /usr/share/doc/decker 2> /dev/null || true)
   [ -z "$left" ] || fail "left behind after removal: $left"
   echo "   ok: installed, ran, removed; nothing left"
