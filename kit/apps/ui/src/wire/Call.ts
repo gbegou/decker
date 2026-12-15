@@ -45,7 +45,12 @@ path: string,
 /**
  * Its title.
  */
-title: string, } } | { "type": "Bases" } | { "type": "SetAuthor", "value": { 
+title: string, 
+/**
+ * The locale of the person's system (`fr-CA`, `en_US.UTF-8`), which gives the new
+ * document its language and its paper; empty or missing when it is not known.
+ */
+locale: string, } } | { "type": "Bases" } | { "type": "SetAuthor", "value": { 
 /**
  * The session.
  */

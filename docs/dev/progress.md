@@ -616,6 +616,10 @@ hardware; the opening of a file by double click in a file manager.
   the document language with regions in the Document panel, the "no dictionary" notice with the
   folder (`Call::DictionaryFolder`). The browser tests (`write/e2e/spelling.test.mjs`) use
   `DECKER_CONFIG_FOLDER`; the Write browser tests are now 60. Not done: Stage's text boxes, F7.
+- Step 5 done: languages through every conversion of `decker-convert` (LaTeX babel and polyglossia,
+  Word `w:lang`, pandoc, Typst, PowerPoint) with one tested table (`languages.rs`).
+- Step 6 done: small words (and, months, dates) in six languages, `starting_for(locale)` gives a new
+  document its language and paper. Not done: a "Today" button; en-GB still uses the US dictionary.
 
 - The notation manager (View > Notations, Insert > New notation): `NotationSource` edits `notations.toml` section by section and keeps comments and order, the session changes entries as one step of undo each (`Call::Notations`, `Call::ChangeNotations`), a rename follows into formulas and acronyms (`Command::RenameNotation`), and a LaTeX preamble is reviewed (`Call::ReadPreamble`, `decker-convert/src/from_latex/macros.rs`) before its macros are added. Left out: a typeset preview, editing styles and languages, decker Stage.
 - Browser tests in `write/e2e/notations.test.mjs`; the Write browser tests are now 45.

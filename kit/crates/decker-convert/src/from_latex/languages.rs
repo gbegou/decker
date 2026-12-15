@@ -33,14 +33,13 @@ impl Importer<'_> {
             let options: Vec<&String> = classes.chain(babel.options.iter()).collect();
             let main = options.iter().find_map(|option| option.strip_prefix("main=")).map(str::trim);
             // The last option that is a language: the class's options (`a4paper`) are not.
-            let last =
-                options.iter().map(|option| option.as_str()).filter(|option| from_babel(option).is_some()).next_back();
+            let last = options.iter().map(|option| option.as_str()).rfind(|option| from_babel(option).is_some());
             // A name of babel's own options that is no known language is said, so that
             // nobody wonders why the document has none.
-            let unknown = babel.options.iter().map(String::as_str).filter(|option| {
+            let mut unknown = babel.options.iter().map(String::as_str).filter(|option| {
                 !option.contains('=') && !OTHER_OPTIONS.contains(option) && from_babel(option).is_none()
             });
-            let unknown = unknown.last().filter(|_| main.is_none() && last.is_none());
+            let unknown = unknown.next_back().filter(|_| main.is_none() && last.is_none());
             if let Some(name) = main.or(last).or(unknown) {
                 self.document.meta.language = self.name_to_tag(name, babel.span).unwrap_or_default();
             }
@@ -140,7 +139,7 @@ impl Importer<'_> {
     pub(super) fn environment_language(&mut self, environment: &Environment, node: &Node) -> Option<Option<String>> {
         let name = environment.name.trim_end_matches('*');
         let wanted = if name == "otherlanguage" {
-            environment.mandatory(0).map(|nodes| decker_tex::text_of(nodes)).unwrap_or_default()
+            environment.mandatory(0).map(decker_tex::text_of).unwrap_or_default()
         } else if is_language_name(name) {
             name.to_string()
         } else {

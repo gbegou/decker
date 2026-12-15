@@ -427,18 +427,6 @@ pub(super) fn link_target(node: Node<'_, '_>, importer: &Importer<'_>) -> Option
     importer.relationships.get(id).filter(|relationship| relationship.external).map(|link| link.target.clone())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn symbol_letters_are_greek() {
-        assert_eq!(symbol('a'), 'α');
-        assert_eq!(symbol('W'), 'Ω');
-        assert_eq!(symbol('1'), '1');
-    }
-}
-
 /// How many words a stretch in another language needs to be taken for a passage in it. Word
 /// tags a stray word, a name, with the language of the keyboard it was typed on; a person
 /// who writes in two languages writes at least a short sentence in the other.
@@ -472,5 +460,17 @@ fn settle_languages(inlines: &mut [Inline]) {
             }
         }
         start = end;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn symbol_letters_are_greek() {
+        assert_eq!(symbol('a'), 'α');
+        assert_eq!(symbol('W'), 'Ω');
+        assert_eq!(symbol('1'), '1');
     }
 }

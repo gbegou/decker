@@ -382,3 +382,58 @@ The owner accepted the five recommended answers:
   panel); no F7 "next misspelt word"; no Settings page for spelling (the switch is in the status
   bar and the Format menu). Not in this step: Stage's text boxes (the session does not check
   presentations yet), the French interface, grammar.
+
+**Step 5, languages through the conversions** (December 2026, `decker-convert`):
+
+- One table, `decker-convert/src/languages.rs` (tested): BCP 47 tag, babel name, polyglossia
+  name and variant, Word and PowerPoint tag. 31 languages and regions (English US, GB, AU, CA,
+  NZ, French and Canadian French, German, Austrian, Swiss, Spanish, Italian, Portuguese,
+  Brazilian, Dutch, Nordic, Slavic, Hungarian, Romanian, Catalan, Turkish, Latin). A tag that is
+  not in the table is not lost inside decker; each format says what it does with it (below).
+- LaTeX out: `\usepackage[others,main]{babel}` with the main language last,
+  `\foreignlanguage{x}{…}` for words, `\begin{otherlanguage}{x}` for a block (a list item:
+  `\foreignlanguage` inside the item). A language babel has no name for, and `zxx`, are
+  written as no switch and reported once each in "what could not be written" (code
+  `latex.language`); an unknown document language is written as `english` with the same
+  report. LaTeX in: babel options (also the class options), `\selectlanguage`,
+  `\foreignlanguage`, `otherlanguage` and `otherlanguage*`, and polyglossia
+  (`\setdefaultlanguage[variant=]`, `\setotherlanguage`, `\text<lang>`, `\begin{<lang>}`).
+- Word: the document language is the default of the styles (`w:lang` in `docDefaults`), a run
+  or block whose language differs gets `w:lang`; `zxx` is `w:noProof`. Read back, a
+  `w:lang` is tidied (`fr-FR` is `fr`, `en-US` is `en`, `fr-CA` and `pt-BR` are kept).
+- pandoc Markdown: `lang:`, `[x]{lang=fr}`, `::: {lang=fr}` both ways. Typst project out:
+  nothing to add (the typesetter's source already carries languages). Typst in: `#set text(lang:,
+  region:)` anywhere, `text(lang: "fr")[…]` for words, blocks and `meta: ("language", "region")`.
+  PowerPoint: `lang` and `noProof` on `a:rPr`, the presentation language is the one of most
+  of the text when the file says none.
+- Differs from the plan: LaTeX out is babel only (polyglossia is read, not written, as the
+  engine decides which is installed); a block language written to Word comes back as the
+  language of each run of the block, which is the same text; on reading Word, a stretch of
+  fewer than four words in a language other than the document's is ignored (Word marks the
+  language of a stray word by accident, and nobody wants a dozen foreign words from a typo);
+  Portuguese with no region is Portugal in Word and PowerPoint (`pt-PT`), as in Typst; the
+  pandoc importer used to drop the language of a block, and keeps it now. Not done: scripts
+  (`sr-Latn`) in babel and Word, and mixed-language table cells in Word.
+
+**Step 6, small words and paper by language** (December 2026):
+
+- `decker-layout/words/<language>.toml`: English, French, German, Spanish, Italian and
+  Portuguese, each complete (a test fails when a key is missing) with the names of the
+  captions, parts, theorems, "References", "Contents", "Abstract", "Appendix", "Proof", the
+  `and` of a list of authors (the running head and the title use it), the months and the date
+  pattern (`decker_layout::date`, with `date_by_region` for the regions that order it
+  otherwise, such as the United States). To add a language: copy `en.toml`, translate the
+  values, add the file to `FILES` in `words.rs`; the header of `en.toml` says so. A name the
+  person sets in the layout (`captions.figure_name`) still wins over the words.
+- New documents only: `decker_layout::starting_for(locale)` gives the language and the base
+  layout (US Letter in the United States, Canada, Mexico and the other places where Letter is
+  used, A4 elsewhere; a language with no words is English). The window sends
+  `navigator.language` in `Call::Create`; a document that already exists never changes.
+- Differs from the note: Letter also for Mexico, Chile, Colombia and a few others, not only
+  the United States and Canada. Number formats are not touched (the note does not ask).
+- Left out: a "Today" button in the Document panel (it would use `decker_layout::date`; the
+  panel has strings the macros work is editing, so it was not touched).
+- English (GB): still no dictionary built in (no licence-clear file in the repository, nothing
+  is downloaded). `en-GB` is checked with the US dictionary; this is said in `builtin.rs`,
+  `third-party.md` and here, and a British dictionary put in the person's folder is used.
+

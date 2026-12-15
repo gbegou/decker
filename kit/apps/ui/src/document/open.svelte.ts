@@ -60,6 +60,11 @@ import { Spell } from "./spell.svelte";
  */
 let copied: string | null = null;
 
+/** The locale of the system (`fr-CA`), which a new document takes its language and paper from. */
+function systemLocale(): string {
+  return typeof navigator === "undefined" ? "" : (navigator.language ?? "");
+}
+
 export class OpenDocument {
   /** The pages. `undefined` where a page has not arrived yet. */
   pages = $state.raw<(PageView | undefined)[]>([]);
@@ -145,7 +150,7 @@ export class OpenDocument {
    * reason when it cannot (there is a document in the folder already).
    */
   static async create(backend: Backend, path: string, title: string): Promise<void> {
-    const reply = await backend.call({ type: "Create", value: { path, title } });
+    const reply = await backend.call({ type: "Create", value: { path, title, locale: systemLocale() } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
   }
 

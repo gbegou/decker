@@ -143,10 +143,12 @@ impl Host {
             Call::Close { session } => self.close(session),
             Call::Input { session, input } => self.send(session, Request::Input(input)),
             Call::Run { session, command, before } => self.send(session, Request::Run { command: *command, before }),
-            Call::Create { path, title } => match Folder::create(Path::new(&path), &title) {
-                Ok(_) => Reply::Done,
-                Err(error) => Reply::Failed(error.to_string()),
-            },
+            Call::Create { path, title, locale } => {
+                match Folder::create_with(Path::new(&path), &title, &decker_layout::starting_for(&locale)) {
+                    Ok(_) => Reply::Done,
+                    Err(error) => Reply::Failed(error.to_string()),
+                }
+            }
             Call::Bases => Reply::Bases(decker_layout::bases().to_vec()),
             Call::SetAuthor { session, author } => self.send(session, Request::SetAuthor(author)),
             Call::Save { session } => self.send(session, Request::Save),

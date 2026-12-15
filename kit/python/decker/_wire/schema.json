@@ -682,6 +682,10 @@
             },
             "value": {
               "properties": {
+                "locale": {
+                  "default": "",
+                  "type": "string"
+                },
                 "path": {
                   "type": "string"
                 },

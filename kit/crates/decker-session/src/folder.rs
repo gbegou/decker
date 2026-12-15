@@ -159,6 +159,17 @@ impl Folder {
     /// never replaces one. [`FolderError::Io`] when the folder or the file cannot be
     /// written.
     pub fn create(path: &Path, title: &str) -> Result<Folder, FolderError> {
+        Folder::create_with(path, title, &decker_layout::Starting::default())
+    }
+
+    /// Like [`Folder::create`], for a document that starts in the language and on the paper of
+    /// `starting` (what [`decker_layout::starting_for`] says of the person's locale). Only a
+    /// new document looks at this; opening one never changes its language or paper.
+    ///
+    /// # Errors
+    ///
+    /// The same as [`Folder::create`].
+    pub fn create_with(path: &Path, title: &str, starting: &decker_layout::Starting) -> Result<Folder, FolderError> {
         let folder = Folder { folder: path.to_path_buf(), file: path.join(DOCUMENT_FILE) };
         if folder.file.exists() {
             return Err(FolderError::Taken { path: folder.file.display().to_string() });
@@ -166,6 +177,10 @@ impl Folder {
         std::fs::create_dir_all(path).map_err(|source| folder.io(path, source))?;
         let mut document = Document::new();
         document.meta.title = Text::plain(title);
+        document.meta.language = starting.language.clone();
+        if let Some(base) = decker_layout::newest_base(starting.base) {
+            document.layout = base.clone();
+        }
         document.push(BlockKind::Paragraph(Paragraph::default()));
         folder.save(&document)?;
         Ok(folder)
@@ -477,6 +492,22 @@ mod tests {
         let mut document = Document::new();
         document.push(BlockKind::Paragraph(Paragraph { text: Text::plain(words) }));
         document
+    }
+
+    #[test]
+    fn a_new_document_starts_in_the_language_and_on_the_paper_of_the_locale() {
+        let place = tempfile::tempdir().expect("a folder to write in");
+        let starting = decker_layout::starting_for("fr_CA.UTF-8");
+        let folder = Folder::create_with(&place.path().join("canadian"), "Titre", &starting).expect("made");
+        let made = folder.read(&BTreeSet::new()).expect("read");
+        assert_eq!(made.meta.language, "fr-CA");
+        let letter = decker_layout::newest_base("US Letter article").expect("a base");
+        assert_eq!(&made.layout, letter);
+        // With no locale it is American English on the default paper.
+        let folder = Folder::create(&place.path().join("plain"), "Title").expect("made");
+        let made = folder.read(&BTreeSet::new()).expect("read");
+        assert_eq!(made.meta.language, "en-US");
+        assert_ne!(&made.layout, letter);
     }
 
     #[test]

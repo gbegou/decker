@@ -55,6 +55,10 @@ pub enum Call {
         path: String,
         /// Its title.
         title: String,
+        /// The locale of the person's system (`fr-CA`, `en_US.UTF-8`), which gives the new
+        /// document its language and its paper; empty or missing when it is not known.
+        #[serde(default)]
+        locale: String,
     },
     /// The layouts a document can start from (an article, a journal's page). Answered
     /// by [`Reply::Bases`].

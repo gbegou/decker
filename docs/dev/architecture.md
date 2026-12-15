@@ -597,8 +597,13 @@ link. It is set with `StyleChange::Language` (command `Restyle`) for words and
 `Editor::set_block_language` (command `SetBlockLanguage`) for a block; both undo as any
 edit. The typesetter writes `text(lang:, region:)` for the document (`setup.rs`), a block
 (`blocks.rs`) and a run (`inline.rs`); the region is no longer dropped. The words decker
-prints ("Figure", "Contents") follow the language of the document only
-(`decker-layout/words`). Presentations get the region too; their text boxes carry runs with
+prints ("Figure", "Contents", the "and" of authors, months) follow the language of the document
+(`decker-layout/words`, six languages, how to add one in `en.toml`); a name set in the layout
+wins. A new document takes its language and paper from the system's locale
+(`decker_layout::starting_for`, sent by the window in `Call::Create`). Every conversion in
+`decker-convert` keeps the languages of the document, blocks and words through one table
+(`languages.rs`: babel, polyglossia, Word); an unknown tag is reported where a format cannot
+write it. Presentations get the region too; their text boxes carry runs with
 languages like any text. The design is `docs/dev/language.md`.
 
 `decker-spell` knows nothing of sessions or windows: given a Hunspell dictionary (found in
