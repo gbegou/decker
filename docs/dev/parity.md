@@ -28,8 +28,8 @@ Words used in the tables:
 
 ## Summary
 
-Of **247** capabilities of the old code listed below: **138 has**, **51 partly**,
-**56 missing**, **2 dropped** on purpose (12 more rows list what only the Kit has, marked
+Of **247** capabilities of the old code listed below: **140 has**, **51 partly**,
+**54 missing**, **2 dropped** on purpose (12 more rows list what only the Kit has, marked
 "new", and are not counted).
 
 The Kit is ahead of the old code in several places the old one never had: versions and
@@ -170,8 +170,8 @@ Kit paths are under `kit/`.
 | Authors' affiliations, email, corresponding | `papers.md`, line 628 | **partly**: name and email in the panel; affiliations, ORCID, corresponding in the source (`progress.md`, line 251) |
 | Bibliography: new, import a `.bib`, edit, paste BibTeX, cite | `papers.md`, lines 199–205; `docs/src/citations.md`; `apps/deck-app/src/lib/Bibliography.svelte` | **has**: the Bibliography panel (View menu, `toggleBibliography`, Insert > New work): list with search and sort, form by entry type, delete, duplicate, rename a key (citations follow), paste BibTeX, import a `.bib` or CSL-JSON file, Cite at the caret, uses that go to their place, marks for uncited works and missing fields; the file is edited without rewriting what was not touched (`decker-science/src/bib/source.rs`). Left out: fetching a work by DOI or arXiv |
 | Citation style, CSL file of the folder | `papers.md`, lines 201–203 | **has**: `layout.citations`; `decker-science/src/csl.rs`. Adding a `.csl` is by hand |
-| Notations: new, import a `.toml`, insert, language, tags | `papers.md`, lines 205–210 | **partly**: `notations.toml` is read and typeset; completion in formulas; no panel, no language or tags choice |
-| Notation manager (notations, acronyms, styles, groups, languages; rename follows) | `docs/src/notations.md`; `apps/deck-app/src/lib/NotationManager.svelte` | **missing** in the window; `decker-science/src/notations/edit.rs` has the edits |
+| Notations: new, import a `.toml`, insert, language, tags | `papers.md`, lines 205–210 | **partly**: the Notations panel adds, edits (with tags and group) and inserts entries; no choice of the languages of the file |
+| Notation manager (notations, acronyms, styles, groups, languages; rename follows) | `docs/src/notations.md`; `apps/deck-app/src/lib/NotationManager.svelte` | **has**: the Notations panel (View menu, `toggleNotations`, Insert > New notation): list with search and groups, add and edit notations, acronyms and abbreviations, delete, duplicate, move up or down, new group, rename (formulas and acronyms follow, one undo), insert at the caret, click a use to go to it, mark unused entries, acronyms used and not defined; `notations.toml` is edited section by section and keeps its comments and order (`decker-science/src/notations/source.rs`). Left out: a typeset preview of the symbol, editing styles and languages, decker Stage |
 | Layout base (built-in layouts, journals) | `papers.md`, lines 797–809 | **has**: `layout.base`, 17 bases in `decker-layout/layouts`, 14 journals in `decker-layout/journals` |
 | Paper, columns, two-sided, title page, page numbers, watermark, font, size, justify, hyphenate, line numbers, headings numbered, chapters, by-section numbering, table captions above, endnotes | `papers.md`, lines 917–947 | **has**: `apps/ui/src/document/fields.ts` |
 | Margins, gutter, leading, spacing, indent, heading font/sizes/space, numbering patterns, list numbering, footnote numbering, running heads, figure/table names, ruled tables, roman tables, equation numbers left, roman front matter, PDF standard, LaTeX class | `papers.md`, lines 917–947 | **partly**: all of them have a field in the panel of the document (`apps/ui/src/document/fields.ts`) except paragraph spacing, the LaTeX class and authors' affiliations, which stay in the header of the source |
@@ -342,7 +342,7 @@ Kit paths are under `kit/`.
 | `notations.toml` read, notations in formulas, acronyms in text | `notations.md` | **has**: `decker-science/src/notations` (same file format; outputs byte for byte the old ones, `decker-science/tests/old_outputs.rs`) |
 | Notation lists in documents (`#notation-nomenclature`) | `notations.md` | **has**: `Listing::Symbols`, `Acronyms` |
 | Notations written as a Typst module and as LaTeX (nomencl/acro, glossaries) | `notations.md`, lines 177–211 | **has** in the library (`notations/latex`); used by the LaTeX export; no command writes one alone |
-| LaTeX preamble imported into notations | `notations.md`, lines 150–175 | **missing** |
+| LaTeX preamble imported into notations | `notations.md`, lines 150–175 | **has**: "Import from LaTeX…" in the panel: paste or choose a `.tex`/`.sty`, review (new, same, conflict, cannot convert, with the reason), choose, add as one step; reads `\newcommand`, `\def`, `\DeclareMathOperator`, `\newacronym` (`decker-convert/src/from_latex/macros.rs`). The command line `notations-import` is still missing |
 | Notations of a presentation: language, tags, preamble `#let` | `notations.md`, `formulas.md` | **partly**: `Settings::preamble` of presentations; language and tags not offered |
 | A `typst/` folder of modules importable by formulas | `formulas.md`, lines 25–44 | **partly**: files of the folder are readable by Typst (`decker-typeset/src/files.rs`); no import command |
 | Bundled CeTZ, cetz-plot, oxifmt | `formulas.md`, lines 46–60; `crates/deck-typst/packages` | **has**: `decker-typeset/packages/preview/` embedded by `build.rs`; `@preview/...` served from it only (`src/packages.rs`); a package not bundled is refused in words, never fetched |

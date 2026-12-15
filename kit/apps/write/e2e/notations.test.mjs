@@ -1,0 +1,101 @@
+// decker Write from end to end: the notation manager. A notation is added in the panel,
+// inserted in a formula at the caret, and shows in `notations.toml`, in `document.md` and on
+// the page; its name is changed and the formula in `document.md` follows; one undo takes
+// the rename back; the macros of a pasted LaTeX preamble are imported through the review.
+
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { start, until } from "./harness.mjs";
+import { atEndOfSecondParagraph, menu, save, TEXT } from "./steps.mjs";
+
+let rig;
+before(async () => {
+  rig = await start();
+});
+after(() => rig.stop());
+
+/** The text of a file of the folder, or nothing when it is not there. */
+const read = (folder, name) => readFile(join(folder, name), "utf8").catch(() => "");
+
+/** How many glyphs the first page draws: a formula adds some. */
+const glyphs = (page) =>
+  page.locator(".sheet img").first().evaluate(async (img) => ((await (await fetch(img.src)).text()).match(/<use /g) ?? []).length);
+
+test("a notation is added, used in a formula, renamed everywhere, and the rename is undone", async () => {
+  const { page, file, folder } = await rig.open(TEXT);
+  const panel = page.getByRole("region", { name: "Notations" });
+  const before = await glyphs(page);
+  await menu(page, "View", "toggleNotations");
+
+  // Add the notation in the form: it is in the panel and in a file made for it.
+  await panel.getByRole("button", { name: "New notation" }).click();
+  const form = panel.getByRole("form", { name: "New notation" });
+  await form.getByLabel("Name").fill("velocity");
+  await form.getByLabel("Symbol in Typst").fill("bold(u)");
+  await form.getByLabel("Symbol in LaTeX").fill("\\mathbf{u}");
+  await form.getByLabel("What it stands for").fill("Flow velocity");
+  await form.getByRole("button", { name: "Save" }).click();
+  const entry = panel.getByRole("article", { name: "velocity" });
+  await entry.waitFor();
+  await until(async () => (await read(folder, "notations.toml")).includes("[notations.velocity]"), "the notation in the file");
+  assert.match(await entry.innerText(), /Unused/);
+
+  // Use it in a formula at the caret: the page draws it, the files say so.
+  await atEndOfSecondParagraph(page);
+  await entry.getByRole("button", { name: "Insert" }).click();
+  await until(async () => (await entry.innerText()).includes("1 uses"), "the use to be counted");
+  await until(async () => (await glyphs(page)) > before, "the formula on the page");
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /\$velocity\$/);
+
+  // Rename it: the file and the formula follow.
+  await entry.getByRole("button", { name: "Rename" }).click();
+  const renaming = panel.getByRole("form", { name: "Rename" });
+  await renaming.getByLabel("New name").fill("speed");
+  await renaming.getByRole("button", { name: "Rename" }).click();
+  await panel.getByRole("article", { name: "speed" }).waitFor();
+  await until(async () => (await read(folder, "notations.toml")).includes("[notations.speed]"), "the new name in the file");
+  await save(page);
+  const renamed = await readFile(file, "utf8");
+  assert.match(renamed, /\$speed\$/);
+  assert.doesNotMatch(renamed, /velocity/);
+
+  // One undo brings the old name back in the file and in the text.
+  await page.keyboard.press("Control+z");
+  await until(async () => (await read(folder, "notations.toml")).includes("[notations.velocity]"), "the old name in the file");
+  await panel.getByRole("article", { name: "velocity" }).waitFor();
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /\$velocity\$/);
+  await page.close();
+});
+
+test("the macros of a LaTeX preamble are reviewed and the chosen ones are added", async () => {
+  const kept = "# my notations\nversion = 1\nlanguages = [\"en\"]\n\n[notations.pressure]\nsymbol = 'p'\n";
+  const { page, folder } = await rig.open(`# Method\n\nText.\n`, { "notations.toml": kept });
+  const panel = page.getByRole("region", { name: "Notations" });
+  await menu(page, "View", "toggleNotations");
+  await panel.getByRole("article", { name: "pressure" }).waitFor();
+
+  await panel.getByRole("button", { name: "Import from LaTeX…" }).click();
+  const preamble = "\\newcommand{\\norm}[1]{\\lVert #1 \\rVert}\n\\newcommand{\\pressure}{p}\n\\newcommand{\\R}{\\mathbb{R}}\n";
+  await panel.getByLabel("Paste the preamble", { exact: false }).fill(preamble);
+  await panel.getByRole("button", { name: "Read it" }).click();
+
+  // The new macro is taken, the same one is shown as such, the one-letter name cannot be.
+  const norm = panel.getByRole("checkbox", { name: "norm", exact: true });
+  await norm.waitFor();
+  assert.ok(await norm.isChecked());
+  assert.match(await panel.getByRole("listitem").filter({ hasText: "pressure" }).innerText(), /Same as an entry/);
+  assert.ok(await panel.getByRole("checkbox", { name: "R", exact: true }).isDisabled());
+  await panel.getByRole("button", { name: "Add the 1 chosen" }).click();
+
+  await panel.getByRole("article", { name: "norm" }).waitFor();
+  await until(async () => (await read(folder, "notations.toml")).includes("[notations.norm]"), "the macro in the file");
+  const text = await read(folder, "notations.toml");
+  assert.ok(text.startsWith(kept), "what the file held is the same, byte for byte");
+  assert.match(text, /arguments = 1/);
+  assert.match(text, /\|\| #1 \|\|/);
+  await page.close();
+});

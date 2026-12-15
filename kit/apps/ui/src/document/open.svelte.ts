@@ -14,6 +14,10 @@ import type { Metadata } from "../wire/Metadata";
 import type { Query } from "../wire/Query";
 import type { BibChange } from "../wire/BibChange";
 import type { Review } from "../wire/Review";
+import type { MacroReview } from "../wire/MacroReview";
+import type { NotationChange } from "../wire/NotationChange";
+import type { Notations } from "../wire/Notations";
+import type { NotationsChanged } from "../wire/NotationsChanged";
 import type { WorkChanged } from "../wire/WorkChanged";
 import type { Works } from "../wire/Works";
 import type { Access } from "../wire/Access";
@@ -323,6 +327,31 @@ export class OpenDocument {
       value: { session: this.session, file, change },
     });
     if (reply.type === "WorksChanged") return reply.value;
+    throw new CallFailed(reply.type === "Failed" ? reply.value : "no answer");
+  }
+
+  /** The notations and acronyms, with where each is used; `null` when they cannot be read. */
+  async notations(): Promise<Notations | null> {
+    const reply = await this.backend.call({ type: "Notations", value: { session: this.session } });
+    return reply.type === "Notations" ? reply.value : null;
+  }
+
+  /**
+   * Adds, changes, renames, deletes, duplicates, moves or imports notations (one step of
+   * undo). A new name changes the formulas and the text that use the old one. Throws
+   * `CallFailed` with the reason when it cannot be done.
+   */
+  async changeNotations(change: NotationChange): Promise<NotationsChanged> {
+    this.flush();
+    const reply = await this.backend.call({ type: "ChangeNotations", value: { session: this.session, change } });
+    if (reply.type === "NotationsChanged") return reply.value;
+    throw new CallFailed(reply.type === "Failed" ? reply.value : "no answer");
+  }
+
+  /** Reads the macros and acronyms of a LaTeX preamble: what accepting each would do. */
+  async readPreamble(text: string): Promise<MacroReview[]> {
+    const reply = await this.backend.call({ type: "ReadPreamble", value: { session: this.session, text } });
+    if (reply.type === "PreambleRead") return reply.value;
     throw new CallFailed(reply.type === "Failed" ? reply.value : "no answer");
   }
 

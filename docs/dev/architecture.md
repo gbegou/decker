@@ -684,6 +684,47 @@ entry type) is in `works.ts` with tests, the components only draw it. Hayagriva 
 files are listed by key for completion but not edited. Fetching a work by DOI or arXiv is
 not done (it needs the network), and decker Stage has no manager.
 
+## The notation manager
+
+Like a `.bib` file, `notations.toml` is kept by hand and is not rewritten whole.
+`decker-science` (`notations/source.rs`, `NotationSource`) holds the text. A change is made
+on the **set** first (`NotationSet::put`, `remove`, `put_group`…), so that every rule of the
+set is checked; then only the sections of the entries that changed are written again
+(`write.rs` gives each section as text), in the place they were, and a section that went is
+cut with the comments above it. Comments, blank lines, the order and a key the program does
+not know in a section left alone stay as they were; a renamed entry keeps its place and the
+`@{name}` references of the other entries are changed in the text. If the edited text does
+not read back as the set asked for, the whole file is written (never a wrong file).
+Moving an entry moves its text with its comments.
+
+The session changes notations with `OpenDocument::change_notations`
+(`decker-session/src/open/notations.rs`), the same way as works: the file is written at
+once, the step of undo remembers the file before and after (`after_step` reads the notations
+again), and a rename also runs `Command::RenameNotation` in the same step. That command
+(`decker-doc/src/edit/notations.rs`) writes the new name in every displayed formula, every
+formula in a line (notes and table cells too) and every acronym of that key. Where a name is
+used is found by `formula_words` (`decker-science/src/notations/uses.rs`: a word that stands
+alone, not in a string, not the field of another word) and `Document::notation_uses`.
+`notations()` (`decker-session/src/notations.rs`) is the question the window asks: each
+entry as a flat row of text fields in the default language (the other languages are kept as
+they are), its uses, the entries never used, the acronyms used and not defined. Formulas
+that use a word no notation has are left to the typesetter's own "unknown variable".
+
+Importing a LaTeX preamble is two calls. `ReadPreamble` reads the macros with the
+importer's own reader (`decker-convert/src/from_latex/macros.rs`: `\newcommand`, `\def`,
+`\DeclareMathOperator`, and `\newacronym`), converts each body as a formula with its
+arguments kept as `#1`, and answers a review: new, same as an entry, conflicts with an entry,
+or cannot be converted, with the reason. Nothing is changed. `ChangeNotations` with `Import`
+then adds the chosen ones (a conflict replaces the old entry only if chosen) as one step of
+undo. A symbol typed in one spelling only (Typst or LaTeX) gets the other by conversion in
+the host (`decker-host/src/notations.rs`), except with arguments, where both are asked for.
+
+The host has three calls, `Notations`, `ChangeNotations` and `ReadPreamble`. The panel is
+`apps/ui/src/parts/notations/` (View > Notations, Insert > New notation); its logic is in
+`notations.ts` with tests. Left out: a typeset preview of the symbol (the form shows its
+source), editing styles and the languages of the file, the command line, and decker Stage
+(its presentations have no manager).
+
 ## Where to look
 
 | To understand | Read |

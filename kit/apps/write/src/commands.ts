@@ -34,6 +34,10 @@ export interface Window extends FormatWindow, InsertWindow {
   versions: boolean;
   /** Whether the bibliography manager shows. */
   bibliography: boolean;
+  /** Whether the notation manager shows. */
+  notations: boolean;
+  /** Opens the notation manager on the form of a new notation. */
+  newNotation: () => void;
   /** Opens the bibliography manager on the form of a new work. */
   newWork: () => void;
   /** Whether the document records edits as tracked changes. */
@@ -209,6 +213,9 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     // The bibliography manager.
     { id: "toggleBibliography", run: () => (window.bibliography = !window.bibliography), active: () => window.bibliography },
     { id: "newWork", run: window.newWork },
+    // The notation manager.
+    { id: "toggleNotations", run: () => (window.notations = !window.notations), active: () => window.notations },
+    { id: "newNotation", run: window.newNotation },
     { id: "toggleReview", run: () => (window.review = !window.review), active: () => window.review },
     // Mod+= is subscript, as in the old decker; Mod++ is the plus key without Shift.
     { id: "zoomIn", shortcut: "Mod++", run: () => (window.zoom = zoomStep(window.zoom, 1)), everywhere: true },

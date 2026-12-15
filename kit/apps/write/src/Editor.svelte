@@ -21,6 +21,7 @@
   import Palette from "$ui/parts/Palette.svelte";
   import Remarks from "$ui/parts/Remarks.svelte";
   import Bibliography from "$ui/parts/bibliography/Bibliography.svelte";
+  import Notations from "$ui/parts/notations/Notations.svelte";
   import Review from "$ui/parts/Review.svelte";
   import Versions from "$ui/parts/Versions.svelte";
   import ShapePicker from "$ui/parts/ShapePicker.svelte";
@@ -65,6 +66,8 @@
   let review: Reviewed | null = $state(null);
   /** Grows when the person asks for a new work: the bibliography manager opens its form. */
   let newWorkRequest = $state(0);
+  /** Grows when the person asks for a new notation: the notation manager opens its form. */
+  let newNotationRequest = $state(0);
   /** The passage a comment is being written on, while one is. */
   let commenting: Span | null = $state(null);
 
@@ -88,6 +91,11 @@
     newWork: () => {
       view.bibliography = true;
       newWorkRequest += 1;
+    },
+    notations: false,
+    newNotation: () => {
+      view.notations = true;
+      newNotationRequest += 1;
     },
     versions: false,
     tracking: false,
@@ -152,7 +160,7 @@
         "insertFigure", "insertDrawing", "editDrawing", "insertTable", "insertCode", "insertRaw", "|",
         "heading1", "heading2", "heading3", "paragraph", "|",
         "insertPageBreak", "insertContents", "insertFigureList", "insertTableList", "insertIndex",
-        "insertSymbolList", "insertAcronymList", "|", "newWork",
+        "insertSymbolList", "insertAcronymList", "|", "newWork", "newNotation",
       ],
     },
     {
@@ -163,7 +171,7 @@
     {
       title: "menu.view",
       items: [
-        "toggleOutline", "toggleSource", "toggleInspector", "toggleDocument", "toggleReview", "toggleBibliography", "toggleVersions", "toggleRemarks",
+        "toggleOutline", "toggleSource", "toggleInspector", "toggleDocument", "toggleReview", "toggleBibliography", "toggleNotations", "toggleVersions", "toggleRemarks",
         "|",
         "zoomIn", "zoomOut", "zoomReset",
       ],
@@ -522,7 +530,7 @@
       {#if view.remarks}
         <aside class="right"><div class="half"><Remarks {document} /></div></aside>
       {/if}
-    {:else if view.inspector || view.remarks || view.review || view.whole || view.versions || view.bibliography}
+    {:else if view.inspector || view.remarks || view.review || view.whole || view.versions || view.bibliography || view.notations}
       <aside class="right">
         {#if view.inspector}
           <div class="half">
@@ -539,6 +547,9 @@
         {/if}
         {#if view.bibliography}
           <div class="half"><Bibliography {document} newRequest={newWorkRequest} onwent={() => pages?.focus()} /></div>
+        {/if}
+        {#if view.notations}
+          <div class="half"><Notations {document} newRequest={newNotationRequest} onwent={() => pages?.focus()} /></div>
         {/if}
         {#if view.versions}
           <div class="half"><Versions {document} oncompared={() => (view.review = true)} /></div>
