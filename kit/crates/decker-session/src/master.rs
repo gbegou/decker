@@ -1,0 +1,245 @@
+//! A person's master file: the one file, named by a setting, that documents take what they
+//! need from. The master `.bib` and the master `notations.toml` are two of them and work
+//! the same way, so what they share is here once.
+//!
+//! * the path is a per-person setting ([`Settings`]), chosen and cleared by a window;
+//! * the file is read when a panel opens and when asked, never watched, and kept parsed
+//!   ([`Master::load`]) so that a window gets summaries of thousands of entries at once;
+//! * a change to the file reads it again first, changes only what it is about (so an edit
+//!   made by another program meanwhile is not lost) and writes it whole or not at all
+//!   ([`Master::rewrite`]); it is outside the undo history of any document;
+//! * a document's entry and its twin in the master file are compared the same way
+//!   ([`Presence`]).
+
+use std::path::PathBuf;
+
+use decker_science::bib::BibSource;
+use decker_science::notations::{NotationSet, NotationSource};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::settings::{write_atomic, MasterKind, Settings};
+
+/// What a master file holds once read: made from its text, and able to give it back.
+pub trait MasterText: Sized {
+    /// Reads the text. Reading never fails: what is wrong with the text is kept to be
+    /// told, not thrown.
+    fn parse(text: &str) -> Self;
+    /// The text, as it stands after changes.
+    fn kept(&self) -> String;
+}
+
+impl MasterText for BibSource {
+    fn parse(text: &str) -> Self {
+        BibSource::parse(text)
+    }
+
+    fn kept(&self) -> String {
+        self.text()
+    }
+}
+
+/// A master notations file read: its text, and the set that text means (or why it does not
+/// mean one).
+#[derive(Debug, Clone)]
+pub struct LibraryNotations {
+    /// The text, which changes are made on.
+    pub source: NotationSource,
+    /// What the text means; the reason it cannot be read otherwise.
+    pub set: Result<NotationSet, String>,
+}
+
+impl MasterText for LibraryNotations {
+    fn parse(text: &str) -> Self {
+        let source = NotationSource::parse(text);
+        let set = source.set().map_err(|error| error.to_string());
+        LibraryNotations { source, set }
+    }
+
+    fn kept(&self) -> String {
+        self.source.text().to_string()
+    }
+}
+
+/// Whether the document has an entry, and whether it differs from its twin in the master
+/// file. A window marks both on a row of the master file's list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+pub struct Presence {
+    /// Whether the document has an entry of this name.
+    pub in_document: bool,
+    /// Whether the document's entry is not the same as the master file's.
+    pub differs: bool,
+}
+
+impl Presence {
+    /// Compares the document's entry (`mine`, if it has one) with the master file's
+    /// (`theirs`), `same` saying when two are the same.
+    pub fn of<T>(mine: Option<&T>, theirs: &T, same: impl Fn(&T, &T) -> bool) -> Presence {
+        Presence { in_document: mine.is_some(), differs: mine.is_some_and(|mine| !same(mine, theirs)) }
+    }
+}
+
+/// A file that was read, parsed once.
+#[derive(Debug, Clone)]
+struct Loaded<T> {
+    /// Where it is.
+    path: PathBuf,
+    /// What it holds.
+    parsed: T,
+}
+
+/// A master file of one kind: its setting, and what was last read from it.
+#[derive(Debug, Clone)]
+pub struct Master<T> {
+    /// Where the person's settings are.
+    settings: Settings,
+    /// Which file this is.
+    kind: MasterKind,
+    /// The file as last read.
+    loaded: Option<Loaded<T>>,
+    /// Why the last reading failed.
+    error: Option<String>,
+}
+
+impl<T: MasterText> Master<T> {
+    /// The master file of a kind, named in `settings`; nothing is read yet.
+    pub fn new(settings: Settings, kind: MasterKind) -> Master<T> {
+        Master { settings, kind, loaded: None, error: None }
+    }
+
+    /// The path the setting names, if it names one.
+    pub fn path(&self) -> Option<PathBuf> {
+        self.settings.library(self.kind)
+    }
+
+    /// The path as text, for a window.
+    pub fn path_text(&self) -> Option<String> {
+        self.path().map(|path| path.to_string_lossy().into_owned())
+    }
+
+    /// What was last read; `None` before the first reading, without a setting, and when
+    /// the file could not be read.
+    pub fn parsed(&self) -> Option<&T> {
+        self.loaded.as_ref().map(|loaded| &loaded.parsed)
+    }
+
+    /// Why the last reading failed, if it did.
+    pub fn error(&self) -> Option<&str> {
+        self.error.as_deref()
+    }
+
+    /// Reads the file again when `reload` is asked or the setting changed, else keeps what
+    /// was read. A file that cannot be read leaves nothing read and says why.
+    pub fn load(&mut self, reload: bool) {
+        let path = self.path();
+        let same = self.loaded.as_ref().map(|loaded| &loaded.path) == path.as_ref();
+        if same && !reload && self.loaded.is_some() {
+            return;
+        }
+        self.loaded = None;
+        self.error = None;
+        let Some(path) = path else { return };
+        match std::fs::read_to_string(&path) {
+            Ok(text) => self.loaded = Some(Loaded { path, parsed: T::parse(&text) }),
+            Err(error) => self.error = Some(format!("{}: {error}", path.display())),
+        }
+    }
+
+    /// Sets the file (`None` or an empty path clears the setting) and reads it.
+    ///
+    /// # Errors
+    ///
+    /// A sentence saying why the setting could not be saved.
+    pub fn choose(&mut self, path: Option<&str>) -> Result<(), String> {
+        let path = path.map(str::trim).filter(|path| !path.is_empty()).map(PathBuf::from);
+        self.settings.set_library(self.kind, path.as_deref()).map_err(|error| error.to_string())?;
+        self.load(true);
+        Ok(())
+    }
+
+    /// Changes the file: reads it again, lets `edit` change what it is about (it answers
+    /// how many entries it touched) and writes the file, whole or not at all, only when
+    /// the text changed.
+    ///
+    /// # Errors
+    ///
+    /// A sentence saying why: no file is set, it cannot be read or written, or `edit` said
+    /// no. The file is then as it was.
+    pub fn rewrite(&mut self, edit: impl FnOnce(&mut T) -> Result<usize, String>) -> Result<usize, String> {
+        let path = self.path().ok_or("no library file is set")?;
+        let before = std::fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+        let mut parsed = T::parse(&before);
+        let count = edit(&mut parsed)?;
+        let after = parsed.kept();
+        if after != before {
+            write_atomic(&path, &after).map_err(|error| error.to_string())?;
+        }
+        self.loaded = Some(Loaded { path, parsed });
+        self.error = None;
+        Ok(count)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! The shared behaviour of the master files, tried on the notations one.
+
+    use super::*;
+
+    /// A master file in a folder, with settings in another.
+    fn master(text: &str) -> (Master<LibraryNotations>, tempfile::TempDir, PathBuf) {
+        let place = tempfile::tempdir().expect("a folder");
+        let file = place.path().join("notations.toml");
+        std::fs::write(&file, text).expect("written");
+        let mut master = Master::new(Settings::at(Some(place.path().join("settings"))), MasterKind::Notations);
+        master.choose(Some(&file.to_string_lossy())).expect("chosen");
+        (master, place, file)
+    }
+
+    #[test]
+    fn a_file_is_read_once_and_again_when_asked() {
+        let (mut master, _place, file) = master("[notations.aa]\nsymbol = 'a'\n");
+        assert_eq!(master.parsed().expect("read").set.as_ref().expect("a set").notations.len(), 1);
+        std::fs::write(&file, "[notations.aa]\nsymbol = 'a'\n[notations.bb]\nsymbol = 'b'\n").expect("written");
+        master.load(false);
+        assert_eq!(master.parsed().expect("kept").set.as_ref().expect("a set").notations.len(), 1);
+        master.load(true);
+        assert_eq!(master.parsed().expect("read").set.as_ref().expect("a set").notations.len(), 2);
+    }
+
+    #[test]
+    fn a_change_keeps_what_another_program_wrote_meanwhile_and_skips_a_no_op_write() {
+        let (mut master, _place, file) = master("[notations.aa]\nsymbol = 'a'\n");
+        std::fs::write(&file, "[notations.aa]\nsymbol = 'a'\n# added elsewhere\n").expect("written");
+        let before = std::fs::metadata(&file).expect("exists").modified().expect("a time");
+        assert_eq!(master.rewrite(|_| Ok(0)).expect("nothing to do"), 0);
+        assert_eq!(std::fs::metadata(&file).expect("exists").modified().expect("a time"), before);
+        master
+            .rewrite(|parsed| {
+                parsed
+                    .source
+                    .put(None, decker_science::notations::Entry::Notation(Default::default()))
+                    .map(|()| 1)
+                    .or(Ok(0))
+            })
+            .ok();
+        assert!(std::fs::read_to_string(&file).expect("read").contains("# added elsewhere"));
+    }
+
+    #[test]
+    fn a_missing_file_says_why_and_a_cleared_setting_reads_nothing() {
+        let (mut master, place, _file) = master("");
+        master.choose(Some(&place.path().join("nothing.toml").to_string_lossy())).expect("chosen");
+        assert!(master.parsed().is_none() && master.error().is_some());
+        master.choose(None).expect("cleared");
+        assert!(master.parsed().is_none() && master.error().is_none() && master.path().is_none());
+    }
+
+    #[test]
+    fn presence_tells_a_missing_twin_from_a_different_one() {
+        let same = |a: &i32, b: &i32| a == b;
+        assert_eq!(Presence::of(None, &1, same), Presence { in_document: false, differs: false });
+        assert_eq!(Presence::of(Some(&1), &1, same), Presence { in_document: true, differs: false });
+        assert_eq!(Presence::of(Some(&2), &1, same), Presence { in_document: true, differs: true });
+    }
+}

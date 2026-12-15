@@ -1,15 +1,18 @@
 //! The master library, on an open document: the panel's questions about it and the changes
 //! it asks for.
 //!
-//! The library is the person's, not the document's: a change to it is one atomic write of
-//! the library file and is not a step of undo. What copies works from it into the document
-//! is [`OpenDocument::change_bibliography`](super::OpenDocument::change_bibliography).
+//! The master files (the `.bib` library and the notations file) are the person's, not the
+//! document's: a change to one is one atomic write of the file and is not a step of undo.
+//! What copies works from the first into the document is
+//! [`OpenDocument::change_bibliography`](super::OpenDocument::change_bibliography), and
+//! entries from the second [`OpenDocument::change_notations`](super::OpenDocument::change_notations).
 
 use decker_science::bib::BibSource;
 
 use super::OpenDocument;
 use crate::library::{Library, LibraryChange, LibraryChanged, LibraryView};
-use crate::settings::Settings;
+use crate::notation_library::{NotationLibrary, NotationLibraryChange, NotationLibraryView};
+use crate::settings::{MasterKind, Settings};
 
 impl OpenDocument {
     /// The person's library as last read (empty until a window asked for it).
@@ -20,7 +23,45 @@ impl OpenDocument {
     /// Takes the settings folder the library path is kept in, with the one for spelling
     /// (see [`OpenDocument::use_config_folder`]).
     pub(super) fn use_settings_folder(&mut self, folder: Option<std::path::PathBuf>) {
-        self.library = Library::new(Settings::at(folder));
+        self.library = Library::new(Settings::at(folder.clone()));
+        self.notation_library = NotationLibrary::new(Settings::at(folder));
+    }
+
+    /// The person's master notations file as last read (empty until a window asked for it).
+    pub fn notation_library(&self) -> &NotationLibrary {
+        &self.notation_library
+    }
+
+    /// The master notations file for the panel: read again when `reload` is asked, and when
+    /// the setting changed; else as last read.
+    pub fn notation_library_view(&mut self, reload: bool) -> NotationLibraryView {
+        let mine = self.companions.notations.clone();
+        self.notation_library.view(reload, mine.as_ref())
+    }
+
+    /// Chooses a master file, or clears the setting (`path` is `None`), and reads it.
+    ///
+    /// # Errors
+    ///
+    /// A sentence saying why the setting could not be saved.
+    pub fn choose_library(&mut self, kind: MasterKind, path: Option<&str>) -> Result<LibraryChanged, String> {
+        match kind {
+            MasterKind::Bibliography => self.library.choose(path)?,
+            MasterKind::Notations => self.notation_library.choose(path)?,
+        }
+        Ok(LibraryChanged { count: 0 })
+    }
+
+    /// Changes the master notations file: sends entries of the document to it. Not a step
+    /// of undo.
+    ///
+    /// # Errors
+    ///
+    /// A sentence saying why it could not be done. The file is then as it was.
+    pub fn change_notation_library(&mut self, change: NotationLibraryChange) -> Result<LibraryChanged, String> {
+        let text = self.folder.read_beside(decker_science::notations::NOTATIONS_FILE).map_err(|e| e.to_string())?;
+        let mine = decker_science::notations::NotationSource::parse(text.as_deref().unwrap_or(""));
+        self.notation_library.change(change, &mine)
     }
 
     /// The library for the panel: read again when `reload` is asked, and when the setting

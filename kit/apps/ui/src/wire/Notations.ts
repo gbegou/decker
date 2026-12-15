@@ -27,6 +27,18 @@ languages: Array<string>,
  */
 unused: Array<string>, 
 /**
+ * The entries the text uses that the file lacks and the master file has.
+ */
+missing: Array<string>, 
+/**
+ * The groups of the master notations file (to file an entry in), parents first.
+ */
+library_groups: Array<GroupRow>, 
+/**
+ * The tags of the master notations file.
+ */
+library_tags: Array<string>, 
+/**
  * The acronyms the text uses that the file does not define.
  */
 undefined: Array<string>, 

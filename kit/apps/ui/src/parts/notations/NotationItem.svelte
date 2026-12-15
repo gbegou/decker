@@ -6,7 +6,7 @@
   import type { NotationRow } from "../../wire/NotationRow";
   import type { NotationUse } from "../../wire/NotationUse";
   import { say } from "../../words/words";
-  import { isUnused, symbolLine } from "./notations";
+  import { firstText, isUnused, symbolLine } from "./notations";
 
   interface Props {
     row: NotationRow;
@@ -18,8 +18,12 @@
     onmove: (direction: "up" | "down") => void;
     /** A click on one of its uses. */
     ongo: (use: NotationUse) => void;
+    /** Takes the master file's version of this entry. Offered when it differs. */
+    onupdate?: () => void;
+    /** Writes this entry into the master file. Offered when a master file is set. */
+    onsend?: () => void;
   }
-  let { row, oninsert, onedit, onrename, onduplicate, ondelete, onmove, ongo }: Props = $props();
+  let { row, oninsert, onedit, onrename, onduplicate, ondelete, onmove, ongo, onupdate, onsend }: Props = $props();
 
   let showing = $state(false);
 </script>
@@ -29,9 +33,11 @@
     <strong class="name">{row.entry.name}</strong>
     <span class="kind">{say(`notations.kind.${row.entry.kind}`)}</span>
     {#if isUnused(row)}<span class="mark" title={say("notations.unusedHelp")}>{say("notations.unused")}</span>{/if}
+    {#if row.differs}<span class="mark" title={say("library.differsFromLibrary")}>{say("library.differsFromLibrary")}</span>{/if}
+    {#if row.in_library === false}<span class="note">{say("library.notInLibrary")}</span>{/if}
   </div>
   <p class="symbol">{symbolLine(row.entry)}</p>
-  {#if row.entry.description}<p class="line">{row.entry.description}</p>{/if}
+  {#if firstText(row.entry.description)}<p class="line">{firstText(row.entry.description)}</p>{/if}
   <div class="row">
     <button type="button" onclick={oninsert}>{say("notations.insert")}</button>
     <button type="button" onclick={onedit}>{say("notations.edit")}</button>
@@ -40,6 +46,8 @@
     <button type="button" onclick={ondelete}>{say("notations.delete")}</button>
     <button type="button" aria-label={say("notations.up")} title={say("notations.up")} onclick={() => onmove("up")}>↑</button>
     <button type="button" aria-label={say("notations.down")} title={say("notations.down")} onclick={() => onmove("down")}>↓</button>
+    {#if row.differs && onupdate}<button type="button" onclick={onupdate}>{say("library.update")}</button>{/if}
+    {#if onsend}<button type="button" onclick={onsend}>{say("library.send")}</button>{/if}
     {#if row.uses.length > 0}
       <button type="button" aria-expanded={showing} onclick={() => (showing = !showing)}>
         {say("notations.uses", { count: row.uses.length })}
@@ -73,6 +81,7 @@
     gap: 6px;
   }
   .kind,
+  .note,
   .line {
     color: var(--ink-soft);
     font-size: 11px;

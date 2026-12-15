@@ -16,4 +16,16 @@ name: string | null,
 /**
  * The names an import added or replaced.
  */
-imported: Array<string>, };
+imported: Array<string>, 
+/**
+ * The names copied from the master file or sent to it, with what they needed.
+ */
+copied: Array<string>, 
+/**
+ * The names the master file has differently and that were left as they were.
+ */
+clashes: Array<string>, 
+/**
+ * How many entries a removal took out.
+ */
+count: number, };

@@ -26,6 +26,7 @@ mod copy;
 mod drawing;
 pub mod frame;
 mod host;
+mod library;
 mod messages;
 mod notations;
 mod project;

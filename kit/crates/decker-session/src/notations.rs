@@ -11,6 +11,8 @@ use std::collections::BTreeSet;
 
 use decker_doc::{Document, NotationUse, UseKind};
 use decker_science::notations::{Acronym, Entry, Notation, NotationSet, Rendered, Translated};
+
+use crate::notation_library::NotationLibrary;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -43,7 +45,7 @@ impl Words {
 
 /// A symbol in one language, written for both formats.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct Symbol {
+pub struct Spelled {
     /// The language code. The symbol of the default language is the one every other
     /// language falls back on.
     pub language: String,
@@ -72,7 +74,7 @@ pub struct EntryEdit {
     pub arguments: u8,
     /// The symbol of a notation, per language: one spelling (the default language) when it
     /// is the same everywhere.
-    pub symbol: Vec<Symbol>,
+    pub symbol: Vec<Spelled>,
     /// What it stands for, per language.
     pub description: Vec<Words>,
     /// Its units (a notation), per language.
@@ -90,6 +92,11 @@ pub struct NotationRow {
     pub entry: EntryEdit,
     /// Where it is used, in reading order.
     pub uses: Vec<NotationUse>,
+    /// Whether the master notations file has an entry of this name; `None` when no master
+    /// file has been read.
+    pub in_library: Option<bool>,
+    /// Whether the master file's entry of this name is not the same as this one.
+    pub differs: bool,
 }
 
 /// A group of the file.
@@ -114,6 +121,12 @@ pub struct Notations {
     pub languages: Vec<String>,
     /// The names of the entries that are never used.
     pub unused: Vec<String>,
+    /// The entries the text uses that the file lacks and the master file has.
+    pub missing: Vec<String>,
+    /// The groups of the master notations file (to file an entry in), parents first.
+    pub library_groups: Vec<GroupRow>,
+    /// The tags of the master notations file.
+    pub library_tags: Vec<String>,
     /// The acronyms the text uses that the file does not define.
     pub undefined: Vec<String>,
     /// Whether the folder has a notation file that can be read.
@@ -176,6 +189,28 @@ pub enum NotationChange {
         /// Its key.
         key: String,
     },
+    /// Copies entries of the person's master notations file into the document's file, as
+    /// written, with the entries and styles they refer to and their groups. What the
+    /// document has the same is left; what it has with other content is replaced when
+    /// `replace` is set, else reported as a clash and left. One step of undo.
+    FromLibrary {
+        /// The names of the entries to copy.
+        names: Vec<String>,
+        /// Whether the library's entry takes the place of the document's one of the same
+        /// name.
+        replace: bool,
+        /// Whether to put the first of them in the text at the caret, in the same step.
+        insert: bool,
+    },
+    /// Takes the master file's version of entries the document has, replacing its own.
+    UpdateFromLibrary {
+        /// The names of the entries.
+        names: Vec<String>,
+    },
+    /// Copies from the master file the entries the document uses and its file lacks.
+    AddMissing,
+    /// Removes the notations and acronyms the document never uses and no used one needs.
+    KeepUsed,
     /// Adds the entries chosen from a review of a LaTeX preamble.
     Import {
         /// The entries, each with whether it replaces an entry of the same name.
@@ -194,7 +229,7 @@ pub struct ImportItem {
 
 /// A translated text as a list of words, one per language written, the languages of the
 /// file first in its order: the typst side of each, which is what a person types.
-fn words(text: &Translated, set: &NotationSet) -> Vec<Words> {
+pub(crate) fn words(text: &Translated, set: &NotationSet) -> Vec<Words> {
     let mut found: Vec<Words> = vec![];
     for language in &set.languages {
         if let Some(rendered) = text.exact(language) {
@@ -225,11 +260,11 @@ pub(crate) fn say(text: &Translated, told: &[Words]) -> Translated {
 }
 
 /// The symbol as symbols, one per language written.
-fn symbols(text: &Translated, set: &NotationSet) -> Vec<Symbol> {
+fn symbols(text: &Translated, set: &NotationSet) -> Vec<Spelled> {
     let mut found = vec![];
     for language in &set.languages {
         if let Some(rendered) = text.exact(language) {
-            found.push(Symbol {
+            found.push(Spelled {
                 language: language.clone(),
                 latex: rendered.latex.clone(),
                 typst: rendered.typst.clone(),
@@ -240,7 +275,7 @@ fn symbols(text: &Translated, set: &NotationSet) -> Vec<Symbol> {
 }
 
 /// The symbol a window sent, as the file keeps it.
-fn spelled(told: &[Symbol]) -> Translated {
+fn spelled(told: &[Spelled]) -> Translated {
     let mut out = Translated::default();
     for one in told {
         out.put(&one.language, Rendered { latex: one.latex.trim().to_string(), typst: one.typst.trim().to_string() });
@@ -338,32 +373,60 @@ impl EntryEdit {
 }
 
 /// The notations of a document and where they are used. `set` is `None` when the folder
-/// has no readable notation file.
-pub fn notations(document: &Document, set: Option<&NotationSet>) -> Notations {
-    let Some(set) = set else { return Notations::default() };
-    let known: BTreeSet<&str> = set.notations.iter().map(|notation| notation.name.as_str()).collect();
+/// has no readable notation file. `library` is the master notations file as last read: with
+/// it, rows say whether it has their twin, and what the document uses and lacks is listed.
+pub fn notations(document: &Document, set: Option<&NotationSet>, library: Option<&NotationLibrary>) -> Notations {
+    let empty = NotationSet::default();
+    let theirs = library.and_then(NotationLibrary::set);
+    // Without a readable file the document still has no entries, and can take some.
+    let mine = set.unwrap_or(&empty);
+    let mut known: BTreeSet<&str> = mine.notations.iter().map(|notation| notation.name.as_str()).collect();
+    known.extend(theirs.iter().flat_map(|set| set.notations.iter().map(|notation| notation.name.as_str())));
     let uses = document.notation_uses(&|word| known.contains(word));
-    let mut found = Notations { readable: true, languages: set.languages.clone(), ..Notations::default() };
-    let entries = set.notations.iter().cloned().map(Entry::Notation);
-    for entry in entries.chain(set.acronyms.iter().cloned().map(Entry::Acronym)) {
-        let Some(edit) = EntryEdit::of(&entry, set) else { continue };
+    let mut found = Notations { readable: set.is_some(), languages: mine.languages.clone(), ..Notations::default() };
+    let entries = mine.notations.iter().cloned().map(Entry::Notation);
+    for entry in entries.chain(mine.acronyms.iter().cloned().map(Entry::Acronym)) {
+        let Some(edit) = EntryEdit::of(&entry, mine) else { continue };
         let own: Vec<NotationUse> = uses.iter().filter(|used| used.name == edit.name).cloned().collect();
         if own.is_empty() {
             found.unused.push(edit.name.clone());
         }
-        found.rows.push(NotationRow { entry: edit, uses: own });
+        let in_library = theirs.map(|library| library.entry(&edit.name).is_some());
+        let differs = theirs.is_some_and(|library| mine.differs_from(&edit.name, library));
+        found.rows.push(NotationRow { entry: edit, uses: own, in_library, differs });
     }
     found.groups =
-        set.groups.iter().map(|group| GroupRow { key: group.key.clone(), title: words(&group.title, set) }).collect();
-    found.styles = set.styles.iter().map(|style| style.name.clone()).collect();
-    let defined: BTreeSet<&str> = set.acronyms.iter().map(|acronym| acronym.name.as_str()).collect();
+        mine.groups.iter().map(|group| GroupRow { key: group.key.clone(), title: words(&group.title, mine) }).collect();
+    found.styles = mine.styles.iter().map(|style| style.name.clone()).collect();
+    let defined: BTreeSet<&str> = mine.acronyms.iter().map(|acronym| acronym.name.as_str()).collect();
     let missing: BTreeSet<&str> = uses
         .iter()
         .filter(|used| used.kind == UseKind::Acronym && !defined.contains(used.name.as_str()))
         .map(|used| used.name.as_str())
         .collect();
     found.undefined = missing.into_iter().map(str::to_string).collect();
+    if let Some(library) = theirs {
+        found.missing = missing_from(mine, library, &uses);
+        found.library_groups = library
+            .groups
+            .iter()
+            .map(|group| GroupRow { key: group.key.clone(), title: words(&group.title, library) })
+            .collect();
+        found.library_tags = library.tags();
+    }
     found
+}
+
+/// The names the document uses that its set lacks and `library` has, each once, in the order
+/// they are first used.
+pub fn missing_from(mine: &NotationSet, library: &NotationSet, uses: &[NotationUse]) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for used in uses {
+        if !mine.has(&used.name) && library.has(&used.name) && !names.contains(&used.name) {
+            names.push(used.name.clone());
+        }
+    }
+    names
 }
 
 /// What the review of a definition of a LaTeX preamble found.
@@ -435,7 +498,7 @@ pub fn review_macro(found: &MacroRead, set: Option<&NotationSet>) -> MacroReview
     }
     // The preamble is in one language, whichever it is: its symbol goes in the default one.
     let language = set.map_or("en", NotationSet::default_language);
-    let symbol = Symbol { language: language.to_string(), latex: found.latex.clone(), typst: found.typst.clone() };
+    let symbol = Spelled { language: language.to_string(), latex: found.latex.clone(), typst: found.typst.clone() };
     let entry = EntryEdit { arguments, symbol: vec![symbol], ..EntryEdit::empty(&found.name) };
     let existing = set.and_then(|set| set.notations.iter().find(|one| one.name == found.name));
     let old_symbol = existing.and_then(|old| old.symbol.resolve(language, language));

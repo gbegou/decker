@@ -29,10 +29,10 @@ title: string,
  */
 keywords: Array<string>, 
 /**
- * Whether a bibliography file of the document has a work with this key.
+ * Whether the document has an entry of this name.
  */
 in_document: boolean, 
 /**
- * Whether the document's work with this key is not the same as this one.
+ * Whether the document's entry is not the same as the master file's.
  */
 differs: boolean, };

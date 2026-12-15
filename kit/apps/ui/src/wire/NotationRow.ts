@@ -13,4 +13,13 @@ entry: EntryEdit,
 /**
  * Where it is used, in reading order.
  */
-uses: Array<NotationUse>, };
+uses: Array<NotationUse>, 
+/**
+ * Whether the master notations file has an entry of this name; `None` when no master
+ * file has been read.
+ */
+in_library: boolean | null, 
+/**
+ * Whether the master file's entry of this name is not the same as this one.
+ */
+differs: boolean, };

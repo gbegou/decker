@@ -16,6 +16,9 @@ import type { BibChange } from "../wire/BibChange";
 import type { LibraryChange } from "../wire/LibraryChange";
 import type { LibraryChanged } from "../wire/LibraryChanged";
 import type { LibraryView } from "../wire/LibraryView";
+import type { MasterKind } from "../wire/MasterKind";
+import type { NotationLibraryChange } from "../wire/NotationLibraryChange";
+import type { NotationLibraryView } from "../wire/NotationLibraryView";
 import type { Review } from "../wire/Review";
 import type { MacroReview } from "../wire/MacroReview";
 import type { NotationChange } from "../wire/NotationChange";
@@ -407,9 +410,35 @@ export class OpenDocument {
     throw new CallFailed(reply.type === "Failed" ? reply.value : "no answer");
   }
 
-  /** Asks the person for the library file; `null` when they change their mind or this backend cannot ask. */
-  async chooseLibrary(): Promise<string | null> {
-    return (await this.backend.chooseLibrary?.()) ?? null;
+  /** Asks the person for a master file; `null` when they change their mind or this backend cannot ask. */
+  async chooseLibrary(kind: MasterKind): Promise<string | null> {
+    return (await this.backend.chooseLibrary?.(kind)) ?? null;
+  }
+
+  /**
+   * Sets a master file (the `.bib` library or the notations file), or clears the setting
+   * with `null`; the session reads it. Throws `CallFailed` with the reason.
+   */
+  async setLibrary(kind: MasterKind, path: string | null): Promise<void> {
+    const reply = await this.backend.call({ type: "ChooseLibrary", value: { session: this.session, kind, path } });
+    if (reply.type !== "LibraryChanged") throw new CallFailed(reply.type === "Failed" ? reply.value : "no answer");
+  }
+
+  /** The person's master notations file, as summaries; `reload` reads its file again. */
+  async notationLibrary(reload = false): Promise<NotationLibraryView | null> {
+    const reply = await this.backend.call({ type: "NotationLibrary", value: { session: this.session, reload } });
+    return reply.type === "NotationLibrary" ? reply.value : null;
+  }
+
+  /**
+   * Sends entries of the document to the master notations file (not a step of undo). Throws
+   * `CallFailed` with the reason when it cannot be done.
+   */
+  async changeNotationLibrary(change: NotationLibraryChange): Promise<LibraryChanged> {
+    this.flush();
+    const reply = await this.backend.call({ type: "ChangeNotationLibrary", value: { session: this.session, change } });
+    if (reply.type === "LibraryChanged") return reply.value;
+    throw new CallFailed(reply.type === "Failed" ? reply.value : "no answer");
   }
 
   /** The notations and acronyms, with where each is used; `null` when they cannot be read. */

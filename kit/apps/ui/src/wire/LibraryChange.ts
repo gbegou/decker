@@ -3,11 +3,7 @@
 /**
  * What a window asks to be done to the library or its setting.
  */
-export type LibraryChange = { "type": "Choose", "value": { 
-/**
- * The path of the file.
- */
-path: string | null, } } | { "type": "RenameKeyword", "value": { 
+export type LibraryChange = { "type": "RenameKeyword", "value": { 
 /**
  * The keyword as written now.
  */

@@ -8,19 +8,30 @@
   without touching what it did not change, a new name changes the formulas and the text
   that use the old one, and each change is one step of undo. "Insert" puts the entry at the
   caret.
+
+  The panel has two sources, this document's entries and the person's master notations file
+  (`NotationLibraryList.svelte`). Entries the document has that differ from their twin in
+  the master file are marked, and can be updated from it or sent to it. The languages of the
+  file are edited here too (`LanguagesEditor.svelte`).
 -->
 <script lang="ts">
   import type { OpenDocument } from "../../document/open.svelte";
   import type { EntryEdit } from "../../wire/EntryEdit";
   import type { ImportItem } from "../../wire/ImportItem";
   import type { NotationRow } from "../../wire/NotationRow";
+  import type { NotationLibraryView } from "../../wire/NotationLibraryView";
   import type { NotationUse } from "../../wire/NotationUse";
   import type { Notations } from "../../wire/Notations";
+  import type { Words } from "../../wire/Words";
   import { say } from "../../words/words";
+  import SourceTabs from "../library/SourceTabs.svelte";
   import EntryForm from "./EntryForm.svelte";
   import ImportPreamble from "./ImportPreamble.svelte";
+  import LanguagesEditor from "./LanguagesEditor.svelte";
   import NotationItem from "./NotationItem.svelte";
-  import { emptyEntry, filterRows, insertionOf, moveTarget, namesOf, nameProblem, sectionsOf } from "./notations";
+  import NotationLibraryList from "./NotationLibraryList.svelte";
+  import PerLanguage from "./PerLanguage.svelte";
+  import { allTags, emptyEntry, filterLibrary, filterRows, insertionOf, moveTarget, namesOf, nameProblem, sectionsOf } from "./notations";
 
   interface Props {
     document: OpenDocument;
@@ -38,7 +49,13 @@
   let importing = $state(false);
   /** The entry being renamed, and the name being typed. */
   let renaming: { old: string; name: string } | null = $state(null);
-  let grouping: { key: string; title: string } | null = $state(null);
+  let grouping: { key: string; title: Words[] } | null = $state(null);
+  /** Whose entries are listed: this document's or the master file's. */
+  let source: "document" | "library" = $state("document");
+  let library = $state<NotationLibraryView | null>(null);
+  let showLanguages = $state(false);
+  /** Whether "Keep only used notations" waits for a yes. */
+  let sure = $state(false);
   /** What the last change said, or why it failed. */
   let said = $state("");
   let failed = $state(false);
@@ -46,6 +63,16 @@
   $effect(() => {
     void document.revision;
     void document.notations().then((now) => (found = now));
+  });
+
+  /** Asks the library and the notations again (`reload` reads the library's file again). It is not watched. */
+  async function refresh(reload = false): Promise<void> {
+    library = await document.notationLibrary(reload);
+    found = await document.notations();
+  }
+  // The library is read when the panel opens.
+  $effect(() => {
+    void refresh(false);
   });
 
   // A request for a new notation (the command) opens the form.
@@ -60,6 +87,9 @@
   const rows = $derived(found?.rows ?? []);
   const names = $derived(namesOf(rows));
   const sections = $derived(sectionsOf(filterRows(rows, query), found?.groups ?? []));
+  const shownLibrary = $derived(filterLibrary(library?.entries ?? [], query));
+  const languages = $derived(found?.languages?.length ? found.languages : ["en"]);
+  const tagChoices = $derived(allTags(found));
   const renameProblem = $derived.by(() => {
     const now = renaming;
     return now === null ? null : nameProblem(now.name, names.filter((one) => one !== now.old));
@@ -68,14 +98,14 @@
   function newEntry(): void {
     importing = false;
     renaming = null;
-    editing = { entry: emptyEntry(), old: null };
+    editing = { entry: emptyEntry("Notation", languages[0]), old: null };
   }
 
-  /** Runs a change; says that it was done, or why it could not be. */
+  /** Runs a change; says what it did (the sentence it gives back), or why it could not be done. */
   async function change(run: () => Promise<unknown>): Promise<boolean> {
     try {
-      await run();
-      said = "";
+      const result = await run();
+      said = typeof result === "string" ? result : "";
       failed = false;
       return true;
     } catch (error) {
@@ -104,6 +134,53 @@
     if (await change(() => document.changeNotations({ type: "PutGroup", value: { old: null, key: key.trim(), title } }))) grouping = null;
   }
 
+  /** Sets the languages of the file, the default first; says whether it was done. */
+  async function setLanguages(next: string[]): Promise<boolean> {
+    return change(() => document.changeNotations({ type: "SetLanguages", value: { languages: next } }));
+  }
+
+  /** Copies from the master file the entries the text uses and the file lacks. */
+  async function addMissing(): Promise<void> {
+    await change(async () => {
+      const done = await document.changeNotations({ type: "AddMissing" });
+      await refresh(false);
+      return done.copied.length > 0 ? say("notations.added", { names: done.copied.join(", ") }) : say("library.nothingToAdd");
+    });
+  }
+
+  /** Removes what the document never uses and nothing used needs: one step of undo. */
+  async function keepUsed(): Promise<void> {
+    sure = false;
+    await change(async () => {
+      const done = await document.changeNotations({ type: "KeepUsed" });
+      return say("notations.removed", { count: done.count });
+    });
+  }
+
+  /** Takes the master file's version of an entry. */
+  async function update(row: NotationRow): Promise<void> {
+    await change(async () => {
+      const done = await document.changeNotations({ type: "UpdateFromLibrary", value: { names: [row.entry.name] } });
+      await refresh(false);
+      return say("notations.updated", { names: done.copied.join(", ") });
+    });
+  }
+
+  /** Writes an entry into the master file, with what it needs there. */
+  async function send(row: NotationRow): Promise<void> {
+    await change(async () => {
+      const done = await document.changeNotationLibrary({ type: "Send", value: { names: [row.entry.name] } });
+      await refresh(false);
+      return say("library.sent", { count: done.count });
+    });
+  }
+
+  /** Puts a use of an entry the document has at the caret (the person kept the document's on a clash). */
+  function insertNamed(name: string): void {
+    const row = rows.find((one) => one.entry.name === name);
+    if (row) insert(row);
+  }
+
   async function accept(items: ImportItem[]): Promise<void> {
     if (await change(() => document.changeNotations({ type: "Import", value: { items } }))) importing = false;
   }
@@ -129,8 +206,32 @@
   <div class="tools">
     <button type="button" onclick={newEntry}>{say("notations.new")}</button>
     <button type="button" onclick={() => ((importing = !importing), (editing = null))}>{say("notations.import")}</button>
-    <button type="button" onclick={() => (grouping = { key: "", title: "" })}>{say("notations.newGroup")}</button>
+    <button type="button" onclick={() => (grouping = { key: "", title: [] })}>{say("notations.newGroup")}</button>
+    <button type="button" aria-expanded={showLanguages} onclick={() => (showLanguages = !showLanguages)}>{say("notations.languages")}</button>
   </div>
+  <div class="tools tabs">
+    <SourceTabs {source} onselect={(next) => ((source = next), next === "library" && void refresh(false))} />
+  </div>
+  {#if showLanguages}
+    <LanguagesEditor {languages} onchange={setLanguages} />
+  {/if}
+  {#if source === "document"}
+    <div class="tools">
+      {#if found && found.missing.length > 0}
+        <button type="button" onclick={() => void addMissing()}>{say("notations.addMissing", { count: found.missing.length })}</button>
+      {/if}
+      {#if found && found.unused.length > 0 && !sure}
+        <button type="button" onclick={() => (sure = true)}>{say("notations.keepUsed", { count: found.unused.length })}</button>
+      {/if}
+    </div>
+    {#if sure && found}
+      <div class="sure" role="alert">
+        <p>{say("notations.keepUsedSure", { count: found.unused.length })}</p>
+        <button type="button" onclick={() => void keepUsed()}>{say("notations.keepUsedYes")}</button>
+        <button type="button" onclick={() => (sure = false)}>{say("notations.cancel")}</button>
+      </div>
+    {/if}
+  {/if}
   {#if said}<p class="said" class:failed role={failed ? "alert" : "status"}>{said}</p>{/if}
   {#if found && found.undefined.length > 0}
     <p class="said failed">{say("notations.undefined", { names: found.undefined.join(", ") })}</p>
@@ -146,7 +247,7 @@
   {#if grouping}
     <form class="inline" aria-label={say("notations.newGroup")} onsubmit={(event) => (event.preventDefault(), void saveGroup())}>
       <input bind:value={grouping.key} aria-label={say("notations.groupKey")} placeholder={say("notations.groupKey")} spellcheck="false" />
-      <input bind:value={grouping.title} aria-label={say("notations.groupTitle")} placeholder={say("notations.groupTitle")} />
+      <PerLanguage label={say("notations.groupTitle")} words={grouping.title} {languages} onchange={(words) => grouping && (grouping.title = words)} />
       <button type="submit" disabled={grouping.key.trim() === ""}>{say("notations.save")}</button>
       <button type="button" onclick={() => (grouping = null)}>{say("notations.cancel")}</button>
     </form>
@@ -165,29 +266,38 @@
       old={editing.old}
       taken={names.filter((one) => one !== editing?.old)}
       groups={found?.groups ?? []}
+      libraryGroups={found?.library_groups ?? []}
+      {tagChoices}
+      {languages}
       styles={found?.styles ?? []}
       onsave={(entry) => void save(entry)}
       oncancel={() => (editing = null)}
     />
   {/if}
   <input type="search" bind:value={query} aria-label={say("notations.search")} placeholder={say("notations.search")} />
-  {#each sections as section (section.key)}
-    <h3 style:padding-left="{section.depth * 10}px">{section.key === "" ? say("notations.ungrouped") : section.title}</h3>
-    {#each section.rows as row (row.entry.name)}
-      <NotationItem
-        {row}
-        oninsert={() => insert(row)}
-        onedit={() => ((importing = false), (editing = { entry: row.entry, old: row.entry.name }))}
-        onrename={() => (renaming = { old: row.entry.name, name: row.entry.name })}
-        onduplicate={() => void change(() => document.changeNotations({ type: "Duplicate", value: { name: row.entry.name } }))}
-        ondelete={() => void change(() => document.changeNotations({ type: "Remove", value: { name: row.entry.name } }))}
-        onmove={(direction) => move(row, direction)}
-        ongo={go}
-      />
-    {/each}
+  {#if source === "library"}
+    <NotationLibraryList {document} {library} shown={shownLibrary} run={change} {refresh} {onwent} oninsertexisting={insertNamed} />
   {:else}
-    <p class="empty">{say(rows.length === 0 ? "notations.none" : "notations.noMatch")}</p>
-  {/each}
+    {#each sections as section (section.key)}
+      <h3 style:padding-left="{section.depth * 10}px">{section.key === "" ? say("notations.ungrouped") : section.title}</h3>
+      {#each section.rows as row (row.entry.name)}
+        <NotationItem
+          {row}
+          oninsert={() => insert(row)}
+          onedit={() => ((importing = false), (editing = { entry: row.entry, old: row.entry.name }))}
+          onrename={() => (renaming = { old: row.entry.name, name: row.entry.name })}
+          onduplicate={() => void change(() => document.changeNotations({ type: "Duplicate", value: { name: row.entry.name } }))}
+          ondelete={() => void change(() => document.changeNotations({ type: "Remove", value: { name: row.entry.name } }))}
+          onmove={(direction) => move(row, direction)}
+          ongo={go}
+          onupdate={() => void update(row)}
+          onsend={library?.path ? () => void send(row) : undefined}
+        />
+      {/each}
+    {:else}
+      <p class="empty">{say(rows.length === 0 ? "notations.none" : "notations.noMatch")}</p>
+    {/each}
+  {/if}
 </section>
 
 <style>
@@ -243,5 +353,16 @@
   }
   .empty {
     color: var(--ink-soft);
+  }
+  .sure {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px;
+    border: 1px solid var(--warning);
+    border-radius: var(--radius);
+  }
+  .sure p {
+    flex-basis: 100%;
   }
 </style>

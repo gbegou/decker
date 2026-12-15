@@ -1,22 +1,19 @@
 //! The master library: the person's own `.bib` file, from which works are cited into
 //! documents, and where the single set of keywords is kept.
 //!
-//! The path of the file is a per-person setting ([`Settings`]). The file is read when the
-//! panel opens and when asked, never watched, and kept parsed once ([`Library`]) so that a
-//! window gets summaries of thousands of works at once instead of whole entries. Changes
-//! to the library are outside the undo history of any document: each one reads the file
-//! again, changes only the works concerned (so an edit made by another program meanwhile is
-//! not lost) and writes the file whole or not at all.
+//! How the file is named, read, kept parsed and changed is shared with the master
+//! notations file (`master.rs`). What is here is what is about works: the summaries a
+//! window lists, and the changes to keywords and the works sent back.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
 
 use decker_science::bib::{count_keywords, keywords_of, near_duplicates, plain, same_entry, BibEntry, BibSource};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::companions::Companions;
-use crate::settings::{write_atomic, Settings};
+use crate::master::{Master, Presence};
+use crate::settings::{MasterKind, Settings};
 
 /// A keyword and how many works have it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
@@ -42,10 +39,10 @@ pub struct LibraryWork {
     pub title: String,
     /// Its keywords.
     pub keywords: Vec<String>,
-    /// Whether a bibliography file of the document has a work with this key.
-    pub in_document: bool,
-    /// Whether the document's work with this key is not the same as this one.
-    pub differs: bool,
+    /// Whether the document has this work, and whether its twin differs.
+    #[serde(flatten)]
+    #[ts(flatten)]
+    pub presence: Presence,
 }
 
 /// The library as the panel shows it.
@@ -67,11 +64,6 @@ pub struct LibraryView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum LibraryChange {
-    /// Sets the library file (`None` clears the setting).
-    Choose {
-        /// The path of the file.
-        path: Option<String>,
-    },
     /// Renames a keyword in every work of the library; a merge is a rename to a keyword
     /// that exists.
     RenameKeyword {
@@ -106,71 +98,51 @@ pub struct LibraryChanged {
     pub count: usize,
 }
 
-/// A file that was read, parsed once.
-#[derive(Debug, Clone)]
-struct Loaded {
-    /// Where it is.
-    path: PathBuf,
-    /// Its text, in pieces.
-    source: BibSource,
-}
-
-/// The master library of an open document's person.
+/// The master library of works of an open document's person.
 #[derive(Debug, Clone)]
 pub struct Library {
-    /// Where the person's settings are.
-    settings: Settings,
-    /// The file as last read.
-    loaded: Option<Loaded>,
-    /// Why the last reading failed.
-    error: Option<String>,
+    /// The file, shared with the master notations (see `master.rs`).
+    master: Master<BibSource>,
 }
 
 impl Library {
     /// The library of the settings given.
     pub fn new(settings: Settings) -> Library {
-        Library { settings, loaded: None, error: None }
-    }
-
-    /// The settings the library path is kept in.
-    pub fn settings(&self) -> &Settings {
-        &self.settings
+        Library { master: Master::new(settings, MasterKind::Bibliography) }
     }
 
     /// The work of key `key` in the library as last read.
     pub fn entry(&self, key: &str) -> Option<&BibEntry> {
-        self.loaded.as_ref().and_then(|loaded| loaded.source.entry(key))
+        self.master.parsed().and_then(|source| source.entry(key))
     }
 
     /// The library as last read, in pieces.
     pub fn source(&self) -> Option<&BibSource> {
-        self.loaded.as_ref().map(|loaded| &loaded.source)
+        self.master.parsed()
+    }
+
+    /// Sets the library file (`None` clears the setting) and reads it.
+    ///
+    /// # Errors
+    ///
+    /// A sentence saying why the setting could not be saved.
+    pub fn choose(&mut self, path: Option<&str>) -> Result<(), String> {
+        self.master.choose(path)
     }
 
     /// Reads the file again when `reload` is asked or the setting changed, else keeps what
     /// was read. A file that cannot be read leaves no library and says why.
     pub fn load(&mut self, reload: bool) {
-        let path = self.settings.library();
-        let same = self.loaded.as_ref().map(|loaded| &loaded.path) == path.as_ref();
-        if same && !reload && self.loaded.is_some() {
-            return;
-        }
-        self.loaded = None;
-        self.error = None;
-        let Some(path) = path else { return };
-        match std::fs::read_to_string(&path) {
-            Ok(text) => self.loaded = Some(Loaded { path, source: BibSource::parse(&text) }),
-            Err(error) => self.error = Some(format!("{}: {error}", path.display())),
-        }
+        self.master.load(reload);
     }
 
     /// The library for the panel, read again when `reload` is asked. `companions` tells which
     /// works the document already has.
     pub fn view(&mut self, reload: bool, companions: &Companions) -> LibraryView {
         self.load(reload);
-        let path = self.settings.library().map(|path| path.to_string_lossy().into_owned());
-        let Some(loaded) = &self.loaded else {
-            return LibraryView { path, error: self.error.clone(), ..Default::default() };
+        let path = self.master.path_text();
+        let Some(source) = self.master.parsed() else {
+            return LibraryView { path, error: self.master.error().map(str::to_string), ..Default::default() };
         };
         let mut mine: HashMap<&str, &BibEntry> = HashMap::new();
         for bibliography in &companions.bibliography {
@@ -178,21 +150,22 @@ impl Library {
                 mine.entry(entry.key.as_str()).or_insert(entry);
             }
         }
-        let works = loaded
-            .source
+        let works = source
             .entries()
-            .map(|entry| LibraryWork {
-                key: entry.key.clone(),
-                kind: entry.kind.clone(),
-                authors: entry.authors().iter().map(|name| plain(name)).collect(),
-                year: entry.year(),
-                title: plain(entry.get("title").unwrap_or("")),
-                keywords: keywords_of(entry).items,
-                in_document: mine.contains_key(entry.key.as_str()),
-                differs: mine.get(entry.key.as_str()).is_some_and(|theirs| !same_entry(theirs, entry)),
+            .map(|entry| {
+                let presence = Presence::of(mine.get(entry.key.as_str()).copied(), entry, same_entry);
+                LibraryWork {
+                    key: entry.key.clone(),
+                    kind: entry.kind.clone(),
+                    authors: entry.authors().iter().map(|name| plain(name)).collect(),
+                    year: entry.year(),
+                    title: plain(entry.get("title").unwrap_or("")),
+                    keywords: keywords_of(entry).items,
+                    presence,
+                }
             })
             .collect();
-        let counts = count_keywords(loaded.source.entries());
+        let counts = count_keywords(source.entries());
         let similar = near_duplicates(&counts);
         let keywords = counts.into_iter().map(|(keyword, count)| KeywordCount { keyword, count }).collect();
         LibraryView { path, error: None, works, keywords, similar }
@@ -203,25 +176,10 @@ impl Library {
     ///
     /// # Errors
     ///
-    /// A sentence saying why: no library is set, the file cannot be read or written, the
-    /// settings cannot be saved. The file is then as it was.
+    /// A sentence saying why: no library is set, the file cannot be read or written. The
+    /// file is then as it was.
     pub fn change(&mut self, change: LibraryChange, texts: &[String]) -> Result<LibraryChanged, String> {
-        if let LibraryChange::Choose { path } = &change {
-            let path = path.as_deref().map(str::trim).filter(|path| !path.is_empty()).map(PathBuf::from);
-            self.settings.set_library(path.as_deref()).map_err(|error| error.to_string())?;
-            self.load(true);
-            return Ok(LibraryChanged { count: 0 });
-        }
-        let path = self.settings.library().ok_or("no library file is set")?;
-        let before = std::fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut source = BibSource::parse(&before);
-        let count = apply(&mut source, change, texts)?;
-        let after = source.text();
-        if after != before {
-            write_atomic(&path, &after).map_err(|error| error.to_string())?;
-        }
-        self.loaded = Some(Loaded { path, source });
-        self.error = None;
+        let count = self.master.rewrite(|source| apply(source, change, texts))?;
         Ok(LibraryChanged { count })
     }
 }
@@ -250,6 +208,5 @@ fn apply(source: &mut BibSource, change: LibraryChange, texts: &[String]) -> Res
             }
             Ok(count)
         }
-        LibraryChange::Choose { .. } => Ok(0),
     }
 }

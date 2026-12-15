@@ -10,6 +10,7 @@
 // the front end only knows this interface, so it does not care which one it has.
 
 import type { Call } from "../wire/Call";
+import type { MasterKind } from "../wire/MasterKind";
 import type { Push } from "../wire/Push";
 import type { Reply } from "../wire/Reply";
 
@@ -75,10 +76,11 @@ export interface Backend {
   pastedRich?(): Promise<ClipboardContents>;
 
   /**
-   * Asks the person for their master library: a `.bib` file. Gives its path, or `null`
-   * when they change their mind. A backend without it cannot choose a library.
+   * Asks the person for one of their master files: the `.bib` library or the notations
+   * file. Gives its path, or `null` when they change their mind. A backend without it
+   * cannot choose a library.
    */
-  chooseLibrary?(): Promise<string | null>;
+  chooseLibrary?(kind: MasterKind): Promise<string | null>;
 
   /**
    * Asks the person where to make a new document: the folder it will be. `null` when

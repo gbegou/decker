@@ -23,6 +23,8 @@ mod count;
 mod folder;
 mod history;
 mod library;
+mod master;
+mod notation_library;
 mod notations;
 mod open;
 mod project;
@@ -41,16 +43,18 @@ pub use count::{count, count_block, count_section, count_text, Counts};
 pub use folder::{is_presentation, Folder, FolderError, DOCUMENT_FILE, PRESENTATION_FILE};
 pub use history::{FileEdit, History, Stepped};
 pub use library::{KeywordCount, Library, LibraryChange, LibraryChanged, LibraryView, LibraryWork};
+pub use master::{Master, MasterText, Presence};
+pub use notation_library::{LibraryNotation, NotationLibrary, NotationLibraryChange, NotationLibraryView};
 pub use notations::{
-    notations, review_acronym, review_macro, EntryEdit, EntryKind, GroupRow, ImportItem, MacroRead, MacroReview,
-    NotationChange, NotationRow, Notations, ReviewStatus, Symbol, Words,
+    missing_from, notations, review_acronym, review_macro, EntryEdit, EntryKind, GroupRow, ImportItem, MacroRead,
+    MacroReview, NotationChange, NotationRow, Notations, ReviewStatus, Spelled, Words,
 };
 pub use open::{
     BibChange, BibliographyError, Copied, Delta, Done, Input, Key, NotationsChanged, NotationsError, OpenDocument,
     Outside, Selection, Shown, SourceError, Squiggle, WorkChanged,
 };
 pub use project::{OpenProject, ProjectRequest, ProjectSession};
-pub use settings::{Settings, SettingsError, SETTINGS_FILE};
+pub use settings::{MasterKind, Settings, SettingsError, SETTINGS_FILE};
 pub use slides::{
     create_drawing, create_presentation, drawing_folder, ElementFrame, OpenPresentation, Pointer, Presenting,
     SlideDelta, SlideHistory, SlideInput, SlidePage, SlideRequest, SlideSession, SlideShown, SlideSourceError,

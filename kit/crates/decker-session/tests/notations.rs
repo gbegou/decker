@@ -6,7 +6,7 @@ use std::path::Path;
 use decker_science::NotationSet;
 use decker_session::{
     notations, review_acronym, review_macro, EntryEdit, EntryKind, ImportItem, MacroRead, NotationChange, OpenDocument,
-    ReviewStatus, Symbol, Words, DOCUMENT_FILE,
+    ReviewStatus, Spelled, Words, DOCUMENT_FILE,
 };
 
 /// A folder with a document in it, removed when the value is dropped.
@@ -39,7 +39,7 @@ fn notation(name: &str, symbol: &str) -> EntryEdit {
         sort: String::new(),
         tags: vec![],
         arguments: 0,
-        symbol: vec![Symbol { language: "en".into(), latex: symbol.into(), typst: symbol.into() }],
+        symbol: vec![Spelled { language: "en".into(), latex: symbol.into(), typst: symbol.into() }],
         description: vec![Words::new("en", "Something")],
         units: vec![],
         short: vec![],

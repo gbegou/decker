@@ -78,6 +78,11 @@ fn adapt_group(group: &Group, from: &NotationSet, to: &NotationSet) -> Group {
 }
 
 impl NotationSet {
+    /// Whether a style, notation or acronym is called `name`.
+    pub fn has(&self, name: &str) -> bool {
+        self.item(name).is_some()
+    }
+
     /// The style, notation or acronym called `name`, as an [`Entry`].
     pub fn entry(&self, name: &str) -> Option<Entry> {
         self.item(name).map(|item| match item {
@@ -229,22 +234,7 @@ impl NotationSource {
                 }
             }
         }
-        for key in &closure.groups {
-            if next.groups.iter().any(|group| &group.key == key) {
-                continue;
-            }
-            if let Some(group) = theirs.groups.iter().find(|group| &group.key == key) {
-                let adapted = adapt_group(group, &theirs, &next);
-                for (language, _) in &adapted.title.0 {
-                    if !next.languages.contains(language) {
-                        next.languages.push(language.clone());
-                    }
-                }
-                next.groups.push(adapted);
-                done.groups.push(key.clone());
-            }
-        }
-        next.groups.sort_by_key(|group| group.key.matches('.').count());
+        done.groups = bring_groups(&theirs, &mut next, &closure.groups);
         let problems = next.problems();
         if !problems.is_empty() {
             return Err(NotationError::Invalid(problems));
@@ -260,6 +250,37 @@ impl NotationSource {
             )?;
         }
         Ok(done)
+    }
+
+    /// Copies the groups `keys` of `from`, with their parents, into this file when it lacks
+    /// them. Returns the keys copied.
+    ///
+    /// # Errors
+    ///
+    /// The errors of reading either file.
+    pub fn adopt_groups(&mut self, from: &NotationSource, keys: &[String]) -> Result<Vec<String>, NotationError> {
+        let (mine, theirs) = (self.set()?, from.set()?);
+        let mut wanted: Vec<String> = Vec::new();
+        for key in keys {
+            let mut part = String::new();
+            for level in key.split('.').filter(|level| !level.is_empty()) {
+                part = if part.is_empty() { level.to_string() } else { format!("{part}.{level}") };
+                wanted.push(part.clone());
+            }
+        }
+        let mut next = mine.clone();
+        let brought = bring_groups(&theirs, &mut next, &wanted);
+        if next != mine {
+            self.change_with(
+                |set| {
+                    *set = next;
+                    Ok(())
+                },
+                None,
+                &Verbatim::new(),
+            )?;
+        }
+        Ok(brought)
     }
 
     /// Removes the notations and acronyms of the file that nothing needs: those not in
@@ -286,6 +307,29 @@ impl NotationSource {
         )?;
         Ok(gone)
     }
+}
+
+/// Copies the groups `keys` of `theirs` that `next` lacks into `next`, adding the languages
+/// of their titles; returns the keys copied.
+fn bring_groups(theirs: &NotationSet, next: &mut NotationSet, keys: &[String]) -> Vec<String> {
+    let mut brought = Vec::new();
+    for key in keys {
+        if next.groups.iter().any(|group| &group.key == key) {
+            continue;
+        }
+        if let Some(group) = theirs.groups.iter().find(|group| &group.key == key) {
+            let adapted = adapt_group(group, theirs, next);
+            for (language, _) in &adapted.title.0 {
+                if !next.languages.contains(language) {
+                    next.languages.push(language.clone());
+                }
+            }
+            next.groups.push(adapted);
+            brought.push(key.clone());
+        }
+    }
+    next.groups.sort_by_key(|group| group.key.matches('.').count());
+    brought
 }
 
 /// The languages an entry has texts in.

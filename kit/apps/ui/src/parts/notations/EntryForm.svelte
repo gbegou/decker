@@ -2,6 +2,11 @@
   The form of one entry: a notation (its symbol in Typst and LaTeX, its arguments, what it
   stands for, its units), or an acronym or abbreviation (its short and long forms).
 
+  Texts that depend on the language have one box per language of the file (`PerLanguage`);
+  the symbol is one pair of boxes unless "Different per language" is on (`SymbolFields`).
+  A group or a tag the person's master file has and the document lacks is offered too: the
+  group comes into the document's file along with the entry.
+
   Changing the name renames the entry: its uses in formulas and text follow. The preview
   shows the symbol's source: the host cannot typeset a snippet of a formula on its own yet.
 -->
@@ -10,7 +15,9 @@
   import type { EntryKind } from "../../wire/EntryKind";
   import type { GroupRow } from "../../wire/GroupRow";
   import { say } from "../../words/words";
-  import { complete, emptyEntry, isWord, nameProblem, tagsOf } from "./notations";
+  import PerLanguage from "./PerLanguage.svelte";
+  import SymbolFields from "./SymbolFields.svelte";
+  import { allGroups, complete, emptyEntry, firstText, isWord, nameProblem, tagsOf } from "./notations";
 
   interface Props {
     /** The entry being edited; the form works on a copy and gives it back on save. */
@@ -20,22 +27,29 @@
     /** The names of the other entries. */
     taken: string[];
     groups: GroupRow[];
+    /** The groups only the master file has: offered too. */
+    libraryGroups?: GroupRow[];
+    /** The tags of the document and the master file: suggested while typing. */
+    tagChoices?: string[];
+    /** The languages of the file, the default first. */
+    languages: string[];
     styles: string[];
     onsave: (entry: EntryEdit) => void;
     oncancel: () => void;
   }
-  let { entry, old, taken, groups, styles, onsave, oncancel }: Props = $props();
+  let { entry, old, taken, groups, libraryGroups = [], tagChoices = [], languages, styles, onsave, oncancel }: Props = $props();
 
   const KINDS: EntryKind[] = ["Notation", "Acronym", "Abbreviation"];
 
   // The form starts from the entry it is given and is then its own: that is the point.
   // svelte-ignore state_referenced_locally
-  let edit = $state({ ...emptyEntry(), ...structuredClone($state.snapshot(entry)) });
+  let edit = $state({ ...emptyEntry(entry.kind, languages[0]), ...structuredClone($state.snapshot(entry)) });
   // svelte-ignore state_referenced_locally
   let tags = $state(entry.tags.join(", "));
 
   const problem = $derived(nameProblem(edit.name, taken));
-  const ready = $derived(problem === null && complete(edit));
+  const ready = $derived(problem === null && complete(edit, languages[0] ?? "en"));
+  const choices = $derived(allGroups(groups, libraryGroups));
   const word = $derived(isWord(edit.kind));
 
   function submit(event: SubmitEvent): void {
@@ -61,33 +75,17 @@
   {#if problem === "taken"}<p class="note warn">{say("notations.nameTaken")}</p>{/if}
   {#if old !== null && edit.name.trim() !== old}<p class="note">{say("notations.renameNote")}</p>{/if}
   {#if word}
-    <label>
-      <span>{say("notations.short")}</span>
-      <input bind:value={edit.short} />
-    </label>
-    <label>
-      <span>{say("notations.long")}</span>
-      <input bind:value={edit.long} />
-    </label>
+    <PerLanguage label={say("notations.short")} words={edit.short} {languages} onchange={(words) => (edit.short = words)} />
+    <PerLanguage label={say("notations.long")} words={edit.long} {languages} onchange={(words) => (edit.long = words)} />
   {:else}
-    <label>
-      <span>{say("notations.typst")}</span>
-      <input bind:value={edit.typst} spellcheck="false" />
-    </label>
-    <label>
-      <span>{say("notations.latex")}</span>
-      <input bind:value={edit.latex} spellcheck="false" />
-    </label>
-    <p class="preview" aria-label={say("notations.preview")}>{edit.typst || edit.latex || "·"}</p>
+    <SymbolFields symbol={edit.symbol} {languages} onchange={(symbol) => (edit.symbol = symbol)} />
+    <p class="preview" aria-label={say("notations.preview")}>{edit.symbol[0]?.typst || edit.symbol[0]?.latex || "·"}</p>
     <p class="note">{say("notations.previewNote")}</p>
     <label>
       <span>{say("notations.arguments")}</span>
       <input type="number" min="0" max="9" bind:value={edit.arguments} />
     </label>
-    <label>
-      <span>{say("notations.units")}</span>
-      <input bind:value={edit.units} />
-    </label>
+    <PerLanguage label={say("notations.units")} words={edit.units} {languages} onchange={(words) => (edit.units = words)} />
     {#if styles.length > 0}
       <label>
         <span>{say("notations.style")}</span>
@@ -98,20 +96,22 @@
       </label>
     {/if}
   {/if}
-  <label>
-    <span>{say("notations.description")}</span>
-    <input bind:value={edit.description} />
-  </label>
+  <PerLanguage label={say("notations.description")} words={edit.description} {languages} onchange={(words) => (edit.description = words)} />
   <label>
     <span>{say("notations.group")}</span>
     <select bind:value={edit.group}>
       <option value="">{say("notations.noGroup")}</option>
-      {#each groups as group (group.key)}<option value={group.key}>{group.title || group.key}</option>{/each}
+      {#each choices as { group, fromLibrary } (group.key)}
+        <option value={group.key}>{firstText(group.title) || group.key}{fromLibrary ? ` (${say("notations.fromLibrary")})` : ""}</option>
+      {/each}
     </select>
   </label>
   <label>
     <span>{say("notations.tags")}</span>
-    <input bind:value={tags} />
+    <input bind:value={tags} list="notation-tag-choices" />
+    <datalist id="notation-tag-choices">
+      {#each tagChoices as tag (tag)}<option value={tag}></option>{/each}
+    </datalist>
   </label>
   <div class="row">
     <button type="submit" disabled={!ready}>{say("notations.save")}</button>

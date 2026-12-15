@@ -6,8 +6,9 @@ use decker_history::{Access, Signer, VersionId};
 use decker_layout::Layout;
 use decker_session::Squiggle;
 use decker_session::{
-    BibChange, Event, Input, LanguageUse, LibraryChange, LibraryChanged, LibraryView, Offer, Presenting, SlideInput,
-    SlidePage, SlidesPdf, Suggestion, WorkChanged, Works,
+    BibChange, Event, Input, LanguageUse, LibraryChange, LibraryChanged, LibraryView, MasterKind,
+    NotationLibraryChange, NotationLibraryView, Offer, Presenting, SlideInput, SlidePage, SlidesPdf, Suggestion,
+    WorkChanged, Works,
 };
 // The notation manager's types, apart from the others to keep the change small.
 use decker_session::{MacroReview, NotationChange, Notations, NotationsChanged};
@@ -476,8 +477,35 @@ pub enum Call {
         /// Whether to read the file again rather than use what was read.
         reload: bool,
     },
-    /// Changes the library file or the setting that names it. Not a step of undo.
-    /// Answered by [`Reply::LibraryChanged`], or [`Reply::Failed`].
+    /// Chooses a master file (the `.bib` library or the notations file) or clears the
+    /// setting that names it, and reads it. Answered by [`Reply::LibraryChanged`], or
+    /// [`Reply::Failed`].
+    ChooseLibrary {
+        /// The session.
+        session: SessionId,
+        /// Which master file.
+        kind: MasterKind,
+        /// The path of the file; `None` clears the setting.
+        path: Option<String>,
+    },
+    /// The person's master notations file, for the panel: summaries of its entries.
+    /// `reload` reads the file again. Answered by [`Reply::NotationLibrary`].
+    NotationLibrary {
+        /// The session.
+        session: SessionId,
+        /// Whether to read the file again rather than use what was read.
+        reload: bool,
+    },
+    /// Changes the master notations file (sends entries of the document to it). Not a step
+    /// of undo. Answered by [`Reply::LibraryChanged`], or [`Reply::Failed`].
+    ChangeNotationLibrary {
+        /// The session.
+        session: SessionId,
+        /// What to do.
+        change: Box<NotationLibraryChange>,
+    },
+    /// Changes the library of works: its keywords, and the works sent to it. Not a step
+    /// of undo. Answered by [`Reply::LibraryChanged`], or [`Reply::Failed`].
     ChangeLibrary {
         /// The session.
         session: SessionId,
@@ -832,8 +860,10 @@ pub enum Reply {
     WorksChanged(Box<WorkChanged>),
     /// The master library, as summaries. Boxed because it is large.
     Library(Box<LibraryView>),
-    /// What a change of the library did.
+    /// What a change of a master file did.
     LibraryChanged(Box<LibraryChanged>),
+    /// The master notations file, as summaries. Boxed because it is large.
+    NotationLibrary(Box<NotationLibraryView>),
     /// The notations of the document. Boxed because it is large.
     Notations(Box<Notations>),
     /// What a change of the notations did.

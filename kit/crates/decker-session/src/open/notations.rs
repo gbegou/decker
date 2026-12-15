@@ -4,15 +4,18 @@
 //! is written at once, and the step remembers what it held before and after. A rename
 //! also changes the formulas and the text that use the name, in the same step.
 
+use std::collections::HashSet;
+
 use serde::Serialize;
 use ts_rs::TS;
 
 use decker_doc::edit::{Command, EditError};
 use decker_doc::Transaction;
-use decker_science::notations::{Entry, Group, Notation, NotationSet, NotationSource};
+use decker_science::notations::{Clash, Entry, Group, Notation, NotationSet, NotationSource};
 use decker_science::notations::{NotationError, NOTATIONS_FILE};
+use decker_text::{AcronymForm, Inline, InlineKind, Text};
 
-use super::{Done, OpenDocument};
+use super::{Done, Input, OpenDocument};
 use crate::folder::FolderError;
 use crate::history::FileEdit;
 use crate::notations::{ImportItem, NotationChange};
@@ -26,6 +29,12 @@ pub struct NotationsChanged {
     pub name: Option<String>,
     /// The names an import added or replaced.
     pub imported: Vec<String>,
+    /// The names copied from the master file or sent to it, with what they needed.
+    pub copied: Vec<String>,
+    /// The names the master file has differently and that were left as they were.
+    pub clashes: Vec<String>,
+    /// How many entries a removal took out.
+    pub count: usize,
 }
 
 /// Why the notations could not be changed. Nothing is changed then.
@@ -52,6 +61,25 @@ struct Applied {
     renamed: Option<(String, String)>,
     /// What an import added or replaced.
     imported: Vec<String>,
+    /// What was copied from the master file.
+    copied: Vec<String>,
+    /// What clashed with it and was left.
+    clashes: Vec<String>,
+    /// How many entries were removed.
+    count: usize,
+    /// The name to put in the text at the caret, in the same step.
+    insert: Option<String>,
+}
+
+/// What a change may need besides the file it is made on.
+struct Context<'a> {
+    /// The master notations file as last read.
+    library: Option<&'a NotationSource>,
+    /// The names the document uses, formulas and acronyms.
+    used: HashSet<String>,
+    /// The entries of the document the text uses that the file lacks (see
+    /// [`crate::notations::missing_from`]).
+    missing: Vec<String>,
 }
 
 /// The entry named `name` of the set.
@@ -89,13 +117,28 @@ fn named(entry: Entry, name: &str) -> Entry {
 }
 
 /// Makes the change in the text of the file.
-fn apply(source: &mut NotationSource, change: NotationChange) -> Result<Applied, NotationError> {
+fn apply(source: &mut NotationSource, change: NotationChange, context: &Context) -> Result<Applied, NotationError> {
     let set = source.set()?;
-    let mut applied = Applied { name: "Change a notation", entry: None, renamed: None, imported: vec![] };
+    let mut applied = Applied {
+        name: "Change a notation",
+        entry: None,
+        renamed: None,
+        imported: vec![],
+        copied: vec![],
+        clashes: vec![],
+        count: 0,
+        insert: None,
+    };
     match change {
         NotationChange::Put { old, entry } => {
             let existing = old.as_deref().map(|name| find(&set, name)).transpose()?;
             let entry = entry.entry(existing.as_ref());
+            // A group only the master file has is filed under: it comes along.
+            if let (Some(library), Some(group)) = (context.library, Some(entry_group(&entry))) {
+                if !group.is_empty() && !set.groups.iter().any(|one| one.key == group) {
+                    adopt_group(source, library, &group)?;
+                }
+            }
             applied.name = if old.is_some() { "Change a notation" } else { "Add a notation" };
             applied.entry = Some(entry.name().to_string());
             if let Some(from) = old.as_deref().filter(|from| *from != entry.name()) {
@@ -137,12 +180,69 @@ fn apply(source: &mut NotationSource, change: NotationChange) -> Result<Applied,
             applied.name = "Delete a group";
             source.remove_group(&key)?;
         }
+        NotationChange::FromLibrary { names, replace, insert } => {
+            applied.name = match (insert, replace) {
+                (true, _) => "Insert from the library",
+                (false, true) => "Update from the library",
+                (false, false) => "Add from the library",
+            };
+            let policy = if replace { Clash::Take } else { Clash::Keep };
+            from_library(source, context, &names, (policy, policy), &mut applied)?;
+            // A clash waits for the person's choice: nothing is put in the text before it.
+            if insert && applied.clashes.is_empty() {
+                applied.insert = names.first().cloned();
+            }
+        }
+        NotationChange::UpdateFromLibrary { names } => {
+            applied.name = "Update from the library";
+            from_library(source, context, &names, (Clash::Take, Clash::Keep), &mut applied)?;
+        }
+        NotationChange::AddMissing => {
+            applied.name = "Add missing notations from the library";
+            let names = context.missing.clone();
+            from_library(source, context, &names, (Clash::Keep, Clash::Keep), &mut applied)?;
+        }
+        NotationChange::KeepUsed => {
+            applied.name = "Keep only used notations";
+            applied.count = source.keep_only(&context.used)?.len();
+        }
         NotationChange::Import { items } => {
             applied.name = "Import notations";
             applied.imported = import(source, items)?;
         }
     }
     Ok(applied)
+}
+
+/// The key of the group an entry is filed in.
+fn entry_group(entry: &Entry) -> String {
+    match entry {
+        Entry::Notation(notation) => notation.group.clone(),
+        Entry::Acronym(acronym) => acronym.group.clone(),
+        Entry::Style(_) => String::new(),
+    }
+}
+
+/// Brings the group `key` of the master file, with its parents, into the file.
+fn adopt_group(source: &mut NotationSource, library: &NotationSource, key: &str) -> Result<(), NotationError> {
+    source.adopt_groups(library, &[key.to_string()]).map(|_| ())
+}
+
+/// Copies `names` from the master file, saying what happened in `applied`. `policy` is what
+/// is done with a clash of the names asked for and with one of what they need.
+fn from_library(
+    source: &mut NotationSource,
+    context: &Context,
+    names: &[String],
+    policy: (Clash, Clash),
+    applied: &mut Applied,
+) -> Result<(), NotationError> {
+    let library = context.library.ok_or_else(|| NotationError::NoEntry("the library".to_string()))?;
+    let done = source.adopt(library, names, policy.0, policy.1)?;
+    applied.entry = names.first().cloned();
+    applied.copied = done.added.into_iter().chain(done.replaced).collect();
+    applied.clashes = done.clashes;
+    Ok(())
 }
 
 /// Adds or replaces each item, one after the other; the names done.
@@ -160,6 +260,29 @@ fn import(source: &mut NotationSource, items: Vec<ImportItem>) -> Result<Vec<Str
 }
 
 impl OpenDocument {
+    /// What a change of the notations may need besides the file: the master file, as last
+    /// read, and what the document uses.
+    fn notations_context(&mut self, change: &NotationChange) -> Context<'_> {
+        let wants_library = matches!(
+            change,
+            NotationChange::Put { .. }
+                | NotationChange::FromLibrary { .. }
+                | NotationChange::UpdateFromLibrary { .. }
+                | NotationChange::AddMissing
+        );
+        if wants_library {
+            self.notation_library.load(false);
+        }
+        let mine = self.companions.notations.clone().unwrap_or_default();
+        let theirs = self.notation_library.set();
+        let mut known: HashSet<String> = mine.notations.iter().map(|notation| notation.name.clone()).collect();
+        known.extend(theirs.iter().flat_map(|set| set.notations.iter().map(|notation| notation.name.clone())));
+        let uses = self.document.notation_uses(&|word| known.contains(word));
+        let missing = theirs.map(|library| crate::notations::missing_from(&mine, library, &uses)).unwrap_or_default();
+        let used = uses.into_iter().map(|used| used.name).collect();
+        Context { library: self.notation_library.source(), used, missing }
+    }
+
     /// Changes the notations: the file is written, the uses of a renamed entry follow, and
     /// all of it is one step of undo.
     ///
@@ -170,22 +293,23 @@ impl OpenDocument {
     pub fn change_notations(&mut self, change: NotationChange) -> Result<NotationsChanged, NotationsError> {
         let before = self.folder.read_beside(NOTATIONS_FILE)?;
         let mut source = NotationSource::parse(before.as_deref().unwrap_or(""));
-        let applied = apply(&mut source, change)?;
+        let context = self.notations_context(&change);
+        let applied = apply(&mut source, change, &context)?;
         let after = source.text().to_string();
         let kept = before.as_deref().unwrap_or("") == after;
         if kept && applied.renamed.is_none() {
             let done = Done { revision: self.revision, caret: None };
-            return Ok(NotationsChanged { done, name: applied.entry, imported: applied.imported });
+            return Ok(Self::changed_notations(done, applied));
         }
         self.folder.write_beside(NOTATIONS_FILE, Some(&after))?;
+        // What is put in the text is a step of its own, never joined to the typing before it.
+        self.typing = None;
         let depth = self.history.depth();
-        if let Some((from, to)) = &applied.renamed {
-            if let Err(error) = self.run(Command::RenameNotation { from: from.clone(), to: to.clone() }, None) {
-                // The file goes back as it was: the step did not happen.
-                self.folder.write_beside(NOTATIONS_FILE, before.as_deref())?;
-                self.history.join_since(depth, applied.name);
-                return Err(error.into());
-            }
+        if let Err(error) = self.commands_for_notations(&applied) {
+            // The file goes back as it was: the step did not happen.
+            self.folder.write_beside(NOTATIONS_FILE, before.as_deref())?;
+            self.history.join_since(depth, applied.name);
+            return Err(error.into());
         }
         let file_edit = FileEdit { name: NOTATIONS_FILE.to_string(), before, after: Some(after) };
         self.history.did_file(Transaction { name: applied.name.to_string(), operations: vec![] }, None, file_edit);
@@ -193,6 +317,54 @@ impl OpenDocument {
         self.companions.read_notations(&self.folder);
         self.seen = self.stamps();
         let done = self.changed(None);
-        Ok(NotationsChanged { done, name: applied.entry, imported: applied.imported })
+        Ok(Self::changed_notations(done, applied))
     }
+
+    /// What a change of the notations did, as the window is told.
+    fn changed_notations(done: Done, applied: Applied) -> NotationsChanged {
+        NotationsChanged {
+            done,
+            name: applied.entry,
+            imported: applied.imported,
+            copied: applied.copied,
+            clashes: applied.clashes,
+            count: applied.count,
+        }
+    }
+
+    /// The changes of the text that go with the file: the uses of a renamed entry, and the
+    /// entry put at the caret.
+    fn commands_for_notations(&mut self, applied: &Applied) -> Result<(), EditError> {
+        if let Some((from, to)) = &applied.renamed {
+            self.run(Command::RenameNotation { from: from.clone(), to: to.clone() }, None)?;
+        }
+        if let Some(name) = &applied.insert {
+            // The file just written is read again so that the name is known as an acronym or
+            // a notation: `insertion_of` asks the set.
+            self.companions.read_notations(&self.folder);
+            let text = insertion_of(name, self.companions.notations.as_ref());
+            self.input(Input::Put(text))?;
+        }
+        Ok(())
+    }
+}
+
+/// What is put in the text for an entry: a formula that uses it, or the acronym.
+fn insertion_of(name: &str, set: Option<&NotationSet>) -> Text {
+    let acronym = set.is_some_and(|set| set.acronyms.iter().any(|one| one.name == name));
+    let inline = if acronym {
+        InlineKind::Acronym(decker_text::Acronym { key: name.to_string(), form: AcronymForm::Auto })
+    } else {
+        let arguments =
+            set.and_then(|set| set.notations.iter().find(|one| one.name == name)).map_or(0, |n| n.arguments);
+        // As the panel writes it: with placeholder arguments when it takes some.
+        let letters = ["x", "y", "z", "u", "v", "w", "p", "q", "r"];
+        let source = if arguments == 0 {
+            name.to_string()
+        } else {
+            format!("{name}({})", letters.iter().take(usize::from(arguments)).copied().collect::<Vec<_>>().join(", "))
+        };
+        InlineKind::Math(decker_text::Math { source })
+    };
+    Text::from_inlines(vec![Inline::new(inline)])
 }

@@ -1,26 +1,47 @@
 //! The settings of the person, kept in one small file: `settings.toml` in the settings folder
 //! of decker (see [`decker_spell::config_folder`]).
 //!
-//! Today it holds one thing, `library`: the path of the person's master `.bib` file, from
-//! which works are cited into documents. The file is a plain TOML table. A key this program
+//! It holds the paths of the person's two master files, from which documents take what they
+//! need: the master `.bib` file (works to cite) and the master `notations.toml` (notations,
+//! styles, groups and acronyms to use). The file is a plain TOML table. A key this program
 //! does not know is kept when the file is written again (another version of decker, or the
 //! person, may have put it there); comments are not kept, since the table is read as data.
 //! The file is written beside itself and then renamed, so a crash never leaves half of it.
 //!
 //! ```toml
 //! # settings.toml
-//! library = "/home/ana/papers/master.bib"
+//! bibliography_library = "/home/ana/papers/master.bib"
+//! notations_library = "/home/ana/papers/notations.toml"
 //! ```
 
 use std::path::{Path, PathBuf};
 
 use decker_spell::config_folder;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 /// The name of the settings file.
 pub const SETTINGS_FILE: &str = "settings.toml";
 
-/// The key that holds the path of the master library.
-const LIBRARY_KEY: &str = "library";
+/// Which master file a setting is about. Both are read, chosen and cleared the same way
+/// (see `master.rs`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub enum MasterKind {
+    /// The master `.bib` file.
+    Bibliography,
+    /// The master `notations.toml`.
+    Notations,
+}
+
+impl MasterKind {
+    /// The key of the settings file that holds the path.
+    fn key(self) -> &'static str {
+        match self {
+            MasterKind::Bibliography => "bibliography_library",
+            MasterKind::Notations => "notations_library",
+        }
+    }
+}
 
 /// Why the settings or the library could not be read or written.
 #[derive(Debug, thiserror::Error)]
@@ -84,28 +105,28 @@ impl Settings {
         }
     }
 
-    /// The path of the person's master library, when one is set. A file that cannot be
-    /// read counts as no setting here; [`Settings::set_library`] reports it.
-    pub fn library(&self) -> Option<PathBuf> {
+    /// The path of the person's master file of a kind, when one is set. A file that cannot
+    /// be read counts as no setting here; [`Settings::set_library`] reports it.
+    pub fn library(&self, kind: MasterKind) -> Option<PathBuf> {
         let table = self.table().ok()?;
-        let path = table.get(LIBRARY_KEY)?.as_str()?.trim();
+        let path = table.get(kind.key())?.as_str()?.trim();
         (!path.is_empty()).then(|| PathBuf::from(path))
     }
 
-    /// Sets the master library (`None` clears it), keeping the other keys of the file.
+    /// Sets a master file (`None` clears it), keeping the other keys of the file.
     ///
     /// # Errors
     ///
     /// [`SettingsError`] when there is no settings folder, the file is not TOML (it is then
     /// left alone) or cannot be written.
-    pub fn set_library(&self, path: Option<&Path>) -> Result<(), SettingsError> {
+    pub fn set_library(&self, kind: MasterKind, path: Option<&Path>) -> Result<(), SettingsError> {
         let file = self.file().ok_or(SettingsError::NoFolder)?;
         let mut table = self.table()?;
         match path {
             Some(path) => {
-                table.insert(LIBRARY_KEY.to_string(), toml::Value::String(path.to_string_lossy().into_owned()))
+                table.insert(kind.key().to_string(), toml::Value::String(path.to_string_lossy().into_owned()))
             }
-            None => table.remove(LIBRARY_KEY),
+            None => table.remove(kind.key()),
         };
         let text = toml::to_string(&table).map_err(|error| SettingsError::Io {
             path: file.to_string_lossy().into_owned(),
@@ -145,13 +166,16 @@ mod tests {
         let folder = tempfile::tempdir().expect("a folder");
         std::fs::write(folder.path().join(SETTINGS_FILE), "theme = \"dark\"\n").expect("a file");
         let settings = Settings::at(Some(folder.path().to_path_buf()));
-        assert_eq!(settings.library(), None);
-        settings.set_library(Some(Path::new("/x/master.bib"))).expect("written");
-        assert_eq!(settings.library(), Some(PathBuf::from("/x/master.bib")));
+        assert_eq!(settings.library(MasterKind::Bibliography), None);
+        settings.set_library(MasterKind::Bibliography, Some(Path::new("/x/master.bib"))).expect("written");
+        settings.set_library(MasterKind::Notations, Some(Path::new("/x/notations.toml"))).expect("written");
+        assert_eq!(settings.library(MasterKind::Bibliography), Some(PathBuf::from("/x/master.bib")));
+        assert_eq!(settings.library(MasterKind::Notations), Some(PathBuf::from("/x/notations.toml")));
         let text = std::fs::read_to_string(folder.path().join(SETTINGS_FILE)).expect("read");
         assert!(text.contains("theme = \"dark\""), "{text}");
-        settings.set_library(None).expect("cleared");
-        assert_eq!(settings.library(), None);
+        settings.set_library(MasterKind::Bibliography, None).expect("cleared");
+        assert_eq!(settings.library(MasterKind::Bibliography), None);
+        assert!(settings.library(MasterKind::Notations).is_some(), "the other file's path stays");
         assert!(std::fs::read_to_string(folder.path().join(SETTINGS_FILE)).expect("read").contains("theme"));
     }
 
@@ -160,7 +184,7 @@ mod tests {
         let folder = tempfile::tempdir().expect("a folder");
         std::fs::write(folder.path().join(SETTINGS_FILE), "this is = = not toml").expect("a file");
         let settings = Settings::at(Some(folder.path().to_path_buf()));
-        assert!(settings.set_library(Some(Path::new("a.bib"))).is_err());
+        assert!(settings.set_library(MasterKind::Bibliography, Some(Path::new("a.bib"))).is_err());
         assert_eq!(std::fs::read_to_string(folder.path().join(SETTINGS_FILE)).expect("read"), "this is = = not toml");
     }
 }

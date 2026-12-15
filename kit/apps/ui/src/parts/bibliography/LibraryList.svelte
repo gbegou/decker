@@ -14,6 +14,8 @@
   import type { LibraryView } from "../../wire/LibraryView";
   import type { LibraryWork } from "../../wire/LibraryWork";
   import { say } from "../../words/words";
+  import ClashNotice from "../library/ClashNotice.svelte";
+  import LibraryBar from "../library/LibraryBar.svelte";
   import LibraryRow from "./LibraryRow.svelte";
   import { citationOf } from "./works";
 
@@ -38,19 +40,6 @@
   let selected = $state<string[]>([]);
   /** Works that could not be copied because the document has the key with other content. */
   let clash: { keys: string[]; cite: boolean; all: string[] } | null = $state(null);
-
-  async function choose(): Promise<void> {
-    const path = await document.chooseLibrary();
-    if (path) await setLibrary(path);
-  }
-
-  async function setLibrary(path: string | null): Promise<void> {
-    await run(async () => {
-      await document.changeLibrary({ type: "Choose", value: { path } });
-      await refresh(true);
-      return null;
-    });
-  }
 
   /** Copies works into the document, and cites them when asked: one step of undo. */
   async function copy(keys: string[], cite: boolean, replace = false): Promise<void> {
@@ -91,28 +80,13 @@
 </script>
 
 <div class="library">
-  {#if library?.path}
-    <p class="path">{say("library.path", { path: library.path })}</p>
-  {:else}
-    <p class="path">{say("library.none")}</p>
-  {/if}
-  <div class="tools">
-    <button type="button" onclick={() => void choose()}>{say("library.choose")}</button>
-    {#if library?.path}
-      <button type="button" onclick={() => void refresh(true)}>{say("library.reload")}</button>
-      <button type="button" onclick={() => void setLibrary(null)}>{say("library.clear")}</button>
-    {/if}
-  </div>
-  <p class="note">{say("library.outside")}</p>
-  {#if library?.error}
-    <p class="failed" role="alert">{say("library.error", { error: library.error })}</p>
-  {/if}
+  <LibraryBar {document} kind="Bibliography" path={library?.path} error={library?.error} none={say("library.none")} {run} {refresh} />
   {#if clash}
-    <div class="clash" role="alert">
-      <p>{say("library.clash", { keys: clash.keys.join(", ") })}</p>
-      <button type="button" onclick={keepMine}>{say("library.keepMine")}</button>
-      <button type="button" onclick={() => void copy(clash?.all ?? [], clash?.cite ?? false, true)}>{say("library.takeTheirs")}</button>
-    </div>
+    <ClashNotice
+      message={say("library.clash", { keys: clash.keys.join(", ") })}
+      onkeep={keepMine}
+      ontake={() => void copy(clash?.all ?? [], clash?.cite ?? false, true)}
+    />
   {/if}
   {#if library?.path && !library.error}
     <p class="count">{say("library.count", { count: library.works.length })}</p>
@@ -144,35 +118,13 @@
     flex-direction: column;
     gap: 8px;
   }
-  .tools {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
   p {
     margin: 0;
   }
-  .path,
-  .note,
   .count,
   .empty {
     font-size: 11px;
     color: var(--ink-soft);
     overflow-wrap: anywhere;
-  }
-  .failed {
-    color: var(--error);
-    font-size: 11px;
-  }
-  .clash {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 6px;
-    border: 1px solid var(--warning);
-    border-radius: var(--radius);
-  }
-  .clash p {
-    flex-basis: 100%;
   }
 </style>

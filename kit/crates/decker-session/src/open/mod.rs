@@ -24,6 +24,7 @@ use crate::count::{count, Counts};
 use crate::folder::{Folder, FolderError};
 use crate::history::{History, Stepped};
 use crate::library::Library;
+use crate::notation_library::NotationLibrary;
 use crate::settings::Settings;
 use crate::spelling::{Misspellings, Spelling};
 use crate::view::{PageView, View};
@@ -142,6 +143,8 @@ pub struct OpenDocument {
     /// The step a script has open: the depth of the history when it began, and its name
     /// (see `script.rs`).
     step: Option<(usize, String)>,
+    /// The person's master notations file, as last read.
+    notation_library: NotationLibrary,
 }
 
 impl OpenDocument {
@@ -185,6 +188,7 @@ impl OpenDocument {
             spelling,
             library: Library::new(Settings::standard()),
             step: None,
+            notation_library: NotationLibrary::new(Settings::standard()),
         };
         open.seen = open.stamps();
         Ok((open, recovery))

@@ -5,13 +5,19 @@
 import type { EntryEdit } from "../../wire/EntryEdit";
 import type { EntryKind } from "../../wire/EntryKind";
 import type { GroupRow } from "../../wire/GroupRow";
+import type { LibraryNotation } from "../../wire/LibraryNotation";
+import type { Spelled } from "../../wire/Spelled";
+import type { Words } from "../../wire/Words";
 import type { ImportItem } from "../../wire/ImportItem";
 import type { MacroReview } from "../../wire/MacroReview";
 import type { NotationRow } from "../../wire/NotationRow";
 import type { Text } from "../../wire/Text";
 
-/** An entry with nothing in it, of a kind. */
-export function emptyEntry(kind: EntryKind = "Notation"): EntryEdit {
+/**
+ * An entry with nothing in it, of a kind. A notation starts with the symbol of the
+ * default language, which is the one every other language falls back on.
+ */
+export function emptyEntry(kind: EntryKind = "Notation", language = "en"): EntryEdit {
   return {
     kind,
     name: "",
@@ -20,13 +26,79 @@ export function emptyEntry(kind: EntryKind = "Notation"): EntryEdit {
     sort: "",
     tags: [],
     arguments: 0,
-    latex: "",
-    typst: "",
-    description: "",
-    units: "",
-    short: "",
-    long: "",
+    symbol: kind === "Notation" ? [{ language, latex: "", typst: "" }] : [],
+    description: [],
+    units: [],
+    short: [],
+    long: [],
   };
+}
+
+/** The text written for exactly `language`; empty when there is none. */
+export function textIn(words: Words[], language: string): string {
+  return words.find((one) => one.language === language)?.text ?? "";
+}
+
+/**
+ * The words with the text of `language` set (an empty text takes the language out), the
+ * other languages kept, in the order of `languages`.
+ */
+export function withText(words: Words[], language: string, text: string, languages: string[]): Words[] {
+  const others = words.filter((one) => one.language !== language);
+  const all = text.trim() === "" ? others : [...others, { language, text }];
+  return languages.flatMap((one) => all.filter((entry) => entry.language === one));
+}
+
+/** The first text there is, in the order of the languages: what a row shows of a field. */
+export function firstText(words: Words[]): string {
+  return words.find((one) => one.text !== "")?.text ?? "";
+}
+
+/** The symbol written for exactly `language`. */
+export function spellingIn(symbol: Spelled[], language: string): Spelled | undefined {
+  return symbol.find((one) => one.language === language);
+}
+
+/** Whether the symbol is written for several languages: the form then shows one box each. */
+export function isPerLanguage(symbol: Spelled[]): boolean {
+  return symbol.length > 1;
+}
+
+/**
+ * The symbol with the spelling of `language` set. An empty spelling takes the language out,
+ * except for the default language, which stays (empty) so that the form keeps its box.
+ */
+export function withSpelling(symbol: Spelled[], language: string, spelling: { latex: string; typst: string }, languages: string[]): Spelled[] {
+  const others = symbol.filter((one) => one.language !== language);
+  const empty = spelling.latex.trim() === "" && spelling.typst.trim() === "";
+  const keep = !empty || language === languages[0];
+  const all = keep ? [...others, { language, ...spelling }] : others;
+  return languages.flatMap((one) => all.filter((entry) => entry.language === one));
+}
+
+/**
+ * The symbol made the same in every language again: only the default language's spelling
+ * stays, as the file writes `symbol = 'u'`.
+ */
+export function sameEverywhere(symbol: Spelled[], languages: string[]): Spelled[] {
+  const first = spellingIn(symbol, languages[0] ?? "en") ?? symbol[0];
+  return first ? [{ ...first, language: languages[0] ?? first.language }] : [];
+}
+
+/** Why a language code cannot be added, or `null` when it can. */
+export type LanguageProblem = "empty" | "form" | "taken";
+
+/** Whether `code` can be a new language: a code such as en, fr or pt-BR, not there yet; `latex` and `typst` name formats. */
+export function languageProblem(code: string, languages: string[]): LanguageProblem | null {
+  const trimmed = code.trim();
+  if (trimmed === "") return "empty";
+  if (!/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(trimmed) || trimmed === "latex" || trimmed === "typst") return "form";
+  return languages.includes(trimmed) ? "taken" : null;
+}
+
+/** The languages with `code` made the default (first); the others keep their order. */
+export function withDefault(languages: string[], code: string): string[] {
+  return languages.includes(code) ? [code, ...languages.filter((one) => one !== code)] : languages;
 }
 
 /** Why a name cannot be used, or `null` when it can. */
@@ -48,8 +120,9 @@ export function nameProblem(name: string, taken: string[]): NameProblem | null {
 
 /** Everything of an entry a search looks in, in lower case. */
 function haystack(entry: EntryEdit): string {
-  const parts = [entry.name, entry.typst, entry.latex, entry.description, entry.short, entry.long, entry.group, ...entry.tags];
-  return parts.join(" ").toLowerCase();
+  const symbols = entry.symbol.flatMap((one) => [one.typst, one.latex]);
+  const texts = [entry.description, entry.units, entry.short, entry.long].flatMap((words) => words.map((one) => one.text));
+  return [entry.name, ...symbols, ...texts, entry.group, ...entry.tags].join(" ").toLowerCase();
 }
 
 /** The rows whose name, symbol, words or tags have all the words of `query`. */
@@ -78,7 +151,7 @@ export function sectionsOf(rows: NotationRow[], groups: GroupRow[]): Section[] {
   const sections: Section[] = [];
   for (const group of groups) {
     const own = rows.filter((row) => row.entry.group === group.key);
-    if (own.length > 0) sections.push({ key: group.key, title: group.title || group.key, depth: group.key.split(".").length - 1, rows: own });
+    if (own.length > 0) sections.push({ key: group.key, title: firstText(group.title) || group.key, depth: group.key.split(".").length - 1, rows: own });
   }
   const known = new Set(groups.map((group) => group.key));
   const loose = rows.filter((row) => row.entry.group === "" || !known.has(row.entry.group));
@@ -88,8 +161,9 @@ export function sectionsOf(rows: NotationRow[], groups: GroupRow[]): Section[] {
 
 /** What the symbol of an entry is, as the row shows it: the Typst, else the long form. */
 export function symbolLine(entry: EntryEdit): string {
-  if (entry.kind === "Notation") return entry.typst;
-  return entry.long ? `${entry.short} — ${entry.long}` : entry.short;
+  if (entry.kind === "Notation") return entry.symbol[0]?.typst ?? "";
+  const [short, long] = [firstText(entry.short), firstText(entry.long)];
+  return long ? `${short} — ${long}` : short;
 }
 
 /** The name as it is used in a formula: with placeholder arguments when it takes some. */
@@ -122,9 +196,14 @@ export function isWord(kind: EntryKind): boolean {
   return kind !== "Notation";
 }
 
-/** Whether an entry has what it needs to be saved: a symbol, or a short form. */
-export function complete(entry: EntryEdit): boolean {
-  return isWord(entry.kind) ? entry.short.trim() !== "" : entry.typst.trim() !== "" || entry.latex.trim() !== "";
+/**
+ * Whether an entry has what it needs to be saved: a symbol, or a short form, in the default
+ * language (`language`), which every other falls back on.
+ */
+export function complete(entry: EntryEdit, language: string): boolean {
+  if (isWord(entry.kind)) return textIn(entry.short, language).trim() !== "";
+  const symbol = spellingIn(entry.symbol, language);
+  return symbol !== undefined && (symbol.typst.trim() !== "" || symbol.latex.trim() !== "");
 }
 
 /** Whether the review of a definition can be accepted: it can be added, or put in place of the old one. */
@@ -165,4 +244,50 @@ export function moveTarget(rows: NotationRow[], name: string, direction: "up" | 
 /** The tags typed as a line (`fluid, flow`) as a list. */
 export function tagsOf(line: string): string[] {
   return line.split(",").map((tag) => tag.trim()).filter((tag) => tag !== "");
+}
+
+/** The tags of the document and the library together, each once: what a tag box suggests. */
+export function allTags(found: { rows: NotationRow[]; library_tags: string[] } | null): string[] {
+  const own = (found?.rows ?? []).flatMap((row) => row.entry.tags);
+  return [...new Set([...own, ...(found?.library_tags ?? [])])].sort();
+}
+
+/** The groups of the document and, after them, those only the library has: what a group box offers. */
+export function allGroups(own: GroupRow[], library: GroupRow[]): { group: GroupRow; fromLibrary: boolean }[] {
+  const known = new Set(own.map((group) => group.key));
+  return [
+    ...own.map((group) => ({ group, fromLibrary: false })),
+    ...library.filter((group) => !known.has(group.key)).map((group) => ({ group, fromLibrary: true })),
+  ];
+}
+
+/** The entries of the library whose name, summary, words, group or tags have all the words of `query`. */
+export function filterLibrary(entries: LibraryNotation[], query: string): LibraryNotation[] {
+  const words = query.toLowerCase().split(/\s+/).filter((word) => word !== "");
+  if (words.length === 0) return entries;
+  return entries.filter((entry) => {
+    const text = [entry.name, entry.summary, entry.description, entry.group, ...entry.tags].join(" ").toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
+}
+
+/** A section of the library's list. */
+export interface LibrarySection {
+  key: string;
+  title: string;
+  depth: number;
+  entries: LibraryNotation[];
+}
+
+/** The library's entries in the order of its groups, then those in no group. */
+export function librarySections(entries: LibraryNotation[], groups: GroupRow[]): LibrarySection[] {
+  const sections: LibrarySection[] = [];
+  const known = new Set(groups.map((group) => group.key));
+  for (const group of groups) {
+    const own = entries.filter((entry) => entry.group === group.key);
+    if (own.length > 0) sections.push({ key: group.key, title: firstText(group.title) || group.key, depth: group.key.split(".").length - 1, entries: own });
+  }
+  const loose = entries.filter((entry) => entry.group === "" || !known.has(entry.group));
+  if (loose.length > 0) sections.push({ key: "", title: "", depth: 0, entries: loose });
+  return sections;
 }

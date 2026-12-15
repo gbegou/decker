@@ -3,12 +3,24 @@ import type { EntryEdit } from "../../wire/EntryEdit";
 import type { MacroReview } from "../../wire/MacroReview";
 import type { NotationRow } from "../../wire/NotationRow";
 import {
+  allGroups,
+  allTags,
   complete,
   emptyEntry,
   filterRows,
   formulaUse,
+  filterLibrary,
   insertionOf,
+  isPerLanguage,
   isUnused,
+  languageProblem,
+  librarySections,
+  sameEverywhere,
+  spellingIn,
+  textIn,
+  withDefault,
+  withSpelling,
+  withText,
   itemsOf,
   moveTarget,
   nameProblem,
@@ -19,16 +31,22 @@ import {
 } from "./notations";
 
 /** A row with what a test cares about. */
-function row(name: string, over: Partial<EntryEdit> = {}, uses = 0): NotationRow {
+function row(name: string, over: Partial<EntryEdit> = {}, uses = 0, symbol = name.slice(0, 1)): NotationRow {
   const at = { block: 1, part: { type: "Body" as const }, offset: 0 };
-  const entry = { ...emptyEntry(), name, typst: name.slice(0, 1), ...over };
-  return { entry, uses: Array.from({ length: uses }, () => ({ name, kind: "Formula" as const, at, context: name })) };
+  const entry = { ...emptyEntry(), name, symbol: [{ language: "en", latex: symbol, typst: symbol }], ...over };
+  const used = Array.from({ length: uses }, () => ({ name, kind: "Formula" as const, at, context: name }));
+  return { entry, uses: used, in_library: null, differs: false };
+}
+
+/** Texts in the languages of a test. */
+function said(...texts: [string, string][]): { language: string; text: string }[] {
+  return texts.map(([language, text]) => ({ language, text }));
 }
 
 const ROWS = [
-  row("velocity", { typst: "u", description: "Flow speed", group: "flow" }, 2),
-  row("pressure", { typst: "p", group: "" }),
-  row("density", { typst: "rho", description: "Mass per volume", group: "flow", tags: ["fluid"] }),
+  row("velocity", { description: said(["en", "Flow speed"]), group: "flow" }, 2, "u"),
+  row("pressure", { group: "" }, 0, "p"),
+  row("density", { description: said(["en", "Mass per volume"]), group: "flow", tags: ["fluid"] }, 0, "rho"),
 ];
 
 describe("names", () => {
@@ -56,8 +74,8 @@ describe("search", () => {
 describe("groups", () => {
   it("come in the order of the file, with the loose rows last", () => {
     const sections = sectionsOf(ROWS, [
-      { key: "flow", title: "Flow" },
-      { key: "empty", title: "Nothing here" },
+      { key: "flow", title: said(["en", "Flow"]) },
+      { key: "empty", title: said(["en", "Nothing here"]) },
     ]);
     expect(sections.map((one) => [one.key, one.rows.length])).toEqual([["flow", 2], ["", 1]]);
     expect(sections[0]?.title).toBe("Flow");
@@ -77,15 +95,17 @@ describe("what an entry says and puts in the text", () => {
 
   it("an acronym is inserted as an acronym, a notation as a formula", () => {
     expect(insertionOf(row("velocity").entry).kind).toEqual({ type: "Math", value: { source: "velocity" } });
-    const acronym = row("dns", { kind: "Acronym", short: "DNS", long: "direct numerical simulation" }).entry;
+    const acronym = row("dns", { kind: "Acronym", short: said(["en", "DNS"]), long: said(["en", "direct numerical simulation"]) }).entry;
     expect(insertionOf(acronym).kind).toEqual({ type: "Acronym", value: { key: "dns", form: "Auto" } });
     expect(symbolLine(acronym)).toBe("DNS — direct numerical simulation");
   });
 
   it("is complete with a symbol, or a short form for a word", () => {
-    expect(complete(emptyEntry())).toBe(false);
-    expect(complete({ ...emptyEntry(), typst: "x" })).toBe(true);
-    expect(complete({ ...emptyEntry("Acronym"), short: "CFD" })).toBe(true);
+    expect(complete(emptyEntry(), "en")).toBe(false);
+    expect(complete(row("speed", {}, 0, "x").entry, "en")).toBe(true);
+    expect(complete({ ...emptyEntry("Acronym"), short: said(["en", "CFD"]) }, "en")).toBe(true);
+    // A symbol that exists only in another language is not enough: the default needs one.
+    expect(complete({ ...emptyEntry(), symbol: [{ language: "fr", latex: "", typst: "v" }] }, "en")).toBe(false);
   });
 
   it("is unused when nothing uses it", () => {
@@ -96,7 +116,7 @@ describe("what an entry says and puts in the text", () => {
 describe("the review of a preamble", () => {
   /** A review with a status. */
   function review(name: string, status: MacroReview["status"]): MacroReview {
-    const entry = status === "CannotConvert" ? null : { ...emptyEntry(), name, typst: "x", latex: "x" };
+    const entry = status === "CannotConvert" ? null : { ...emptyEntry(), name };
     return { name, arguments: 0, body: "x", typst: "x", status, reason: "", entry };
   }
   const REVIEWS = [review("fresh", "New"), review("same", "Same"), review("clash", "Conflict"), review("odd", "CannotConvert")];
@@ -125,5 +145,68 @@ describe("order", () => {
 
   it("tags are read from a line", () => {
     expect(tagsOf(" fluid, flow ,,")).toEqual(["fluid", "flow"]);
+  });
+});
+
+describe("texts per language", () => {
+  const LANGUAGES = ["en", "fr"];
+
+  it("one text is set without touching the others, in the order of the languages", () => {
+    const both = withText(said(["fr", "Vitesse"]), "en", "Speed", LANGUAGES);
+    expect(both).toEqual(said(["en", "Speed"], ["fr", "Vitesse"]));
+    expect(withText(both, "fr", "  ", LANGUAGES)).toEqual(said(["en", "Speed"]));
+    expect(textIn(both, "fr")).toBe("Vitesse");
+    expect(textIn(both, "de")).toBe("");
+  });
+
+  it("a symbol is the same everywhere until it is made different per language", () => {
+    const one = [{ language: "en", latex: "u", typst: "u" }];
+    expect(isPerLanguage(one)).toBe(false);
+    const two = withSpelling(one, "fr", { latex: "v", typst: "v" }, LANGUAGES);
+    expect(isPerLanguage(two)).toBe(true);
+    expect(spellingIn(two, "fr")?.typst).toBe("v");
+    // Emptying the French box takes French out; emptying the default's keeps its box.
+    expect(withSpelling(two, "fr", { latex: "", typst: "" }, LANGUAGES)).toEqual(one);
+    expect(withSpelling(one, "en", { latex: "", typst: "" }, LANGUAGES)).toEqual([{ language: "en", latex: "", typst: "" }]);
+    // Back to one symbol: the default language's stays.
+    expect(sameEverywhere(two, LANGUAGES)).toEqual(one);
+  });
+
+  it("a language code is a code, once; the default can be changed", () => {
+    expect(languageProblem("fr", ["en"])).toBeNull();
+    expect(languageProblem("pt-BR", ["en"])).toBeNull();
+    expect(languageProblem("", ["en"])).toBe("empty");
+    expect(languageProblem("en GB", ["en"])).toBe("form");
+    expect(languageProblem("typst", ["en"])).toBe("form");
+    expect(languageProblem("en", ["en"])).toBe("taken");
+    expect(withDefault(["en", "fr", "de"], "fr")).toEqual(["fr", "en", "de"]);
+    expect(withDefault(["en"], "xx")).toEqual(["en"]);
+  });
+});
+
+describe("the master file in the list", () => {
+  const ENTRIES = [
+    { name: "velocity", kind: "Notation" as const, summary: "u", description: "Flow speed", group: "flow", tags: ["fluid"], in_document: true, differs: false },
+    { name: "mach", kind: "Notation" as const, summary: "Ma", description: "", group: "", tags: [], in_document: false, differs: false },
+  ];
+
+  it("is searched in names, summaries, words and tags", () => {
+    expect(filterLibrary(ENTRIES, "").length).toBe(2);
+    expect(filterLibrary(ENTRIES, "speed").map((one) => one.name)).toEqual(["velocity"]);
+    expect(filterLibrary(ENTRIES, "FLUID").length).toBe(1);
+    expect(filterLibrary(ENTRIES, "nothing")).toEqual([]);
+  });
+
+  it("is grouped as the library's groups say, the loose entries last", () => {
+    const sections = librarySections(ENTRIES, [{ key: "flow", title: said(["en", "Flow"]) }]);
+    expect(sections.map((one) => [one.key, one.title, one.entries.length])).toEqual([["flow", "Flow", 1], ["", "", 1]]);
+  });
+
+  it("offers the groups and the tags of both, the document's first", () => {
+    const own = [{ key: "flow", title: [] }];
+    const theirs = [{ key: "flow", title: [] }, { key: "wall", title: [] }];
+    expect(allGroups(own, theirs).map((one) => [one.group.key, one.fromLibrary])).toEqual([["flow", false], ["wall", true]]);
+    expect(allTags({ rows: ROWS, library_tags: ["numerics", "fluid"] })).toEqual(["fluid", "numerics"]);
+    expect(allTags(null)).toEqual([]);
   });
 });

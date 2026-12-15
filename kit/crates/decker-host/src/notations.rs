@@ -10,7 +10,7 @@ use decker_convert::from_latex::{read_acronyms, read_macros};
 use decker_convert::math::from_latex::to_typst;
 use decker_convert::math::latex::to_latex;
 use decker_session::{
-    notations, review_acronym, review_macro, EntryEdit, EntryKind, MacroRead, MacroReview, NotationChange, Symbol,
+    notations, review_acronym, review_macro, EntryEdit, EntryKind, MacroRead, MacroReview, NotationChange, Spelled,
 };
 
 use crate::host::Host;
@@ -18,7 +18,7 @@ use crate::messages::{Call, Reply};
 
 /// One spelling of a symbol with the format left empty written from the other one. An
 /// error says why it could not be: a symbol with arguments is not converted.
-fn both_formats(mut spelling: Symbol, arguments: u8) -> Result<Symbol, String> {
+fn both_formats(mut spelling: Spelled, arguments: u8) -> Result<Spelled, String> {
     let (latex, typst) = (spelling.latex.trim().to_string(), spelling.typst.trim().to_string());
     if !latex.is_empty() && !typst.is_empty() {
         return Ok(spelling);
@@ -45,7 +45,7 @@ fn both_spellings(mut entry: EntryEdit) -> Result<EntryEdit, String> {
     if entry.kind != EntryKind::Notation {
         return Ok(entry);
     }
-    let named = |one: &Symbol| !(one.latex.trim().is_empty() && one.typst.trim().is_empty());
+    let named = |one: &Spelled| !(one.latex.trim().is_empty() && one.typst.trim().is_empty());
     entry.symbol.retain(named);
     if entry.symbol.is_empty() {
         return Err(format!("{} needs a symbol.", entry.name));
@@ -79,7 +79,11 @@ impl Host {
             Call::Notations { session } => self.question(
                 session,
                 Box::new(|open| {
-                    Reply::Notations(Box::new(notations(open.document(), open.companions().notations.as_ref())))
+                    Reply::Notations(Box::new(notations(
+                        open.document(),
+                        open.companions().notations.as_ref(),
+                        Some(open.notation_library()),
+                    )))
                 }),
             ),
             Call::ChangeNotations { session, change } => self.change_notations(session, *change),

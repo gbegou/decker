@@ -21,6 +21,7 @@
   import type { WorkEdit } from "../../wire/WorkEdit";
   import type { Works } from "../../wire/Works";
   import { say } from "../../words/words";
+  import SourceTabs from "../library/SourceTabs.svelte";
   import KeywordsView from "./KeywordsView.svelte";
   import LibraryList from "./LibraryList.svelte";
   import PasteImport from "./PasteImport.svelte";
@@ -255,8 +256,7 @@
 <section class="bibliography" aria-label={say("bibliography.title")}>
   <h2>{say("bibliography.title")} <span class="count">{say("bibliography.count", { count: keys.length })}</span></h2>
   <div class="tools tabs">
-    <button type="button" aria-pressed={source === "document"} onclick={() => (source = "document")}>{say("bibliography.source.document")}</button>
-    <button type="button" aria-pressed={source === "library"} onclick={() => ((source = "library"), void refresh(false))}>{say("bibliography.source.library")}</button>
+    <SourceTabs {source} onselect={(next) => ((source = next), next === "library" && void refresh(false))} />
     <span class="gap"></span>
     <button type="button" aria-pressed={mode === "works"} onclick={() => (mode = "works")}>{say("bibliography.mode.works")}</button>
     <button type="button" aria-pressed={mode === "keywords"} onclick={() => (mode = "keywords")}>{say("bibliography.mode.keywords")}</button>
