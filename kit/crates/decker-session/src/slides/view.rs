@@ -107,7 +107,12 @@ impl SlideView {
             .iter()
             .filter_map(|(id, said)| Some((*id, (presentation.element(*id)?.clone(), said.clone()))))
             .collect();
-        let diagnostics = done.diagnostics(presentation);
+        let mut diagnostics = done.diagnostics(presentation);
+        diagnostics.extend(crate::view::missing_font_diagnostics(&decker_typeset::missing_presentation_fonts(
+            engine,
+            files,
+            presentation,
+        )));
         self.typeset = Some(done);
         self.letters = None;
         (pages, diagnostics)

@@ -51,6 +51,15 @@ pub fn export(
     if let (Some(notations), None) = (&options.notations, &done.notations_problem) {
         written.push((NOTATIONS_MODULE.to_string(), notations.clone().into_bytes()));
     }
+    // The definitions and the template are left out when Typst refused them: the source
+    // then does not import them.
+    let refused = |name: &str| done.file_problems.iter().any(|problem| problem.file == name);
+    if let Some(definitions) = options.definitions.as_ref().filter(|_| !refused(decker_typeset::DEFINITIONS_FILE)) {
+        written.push((decker_typeset::DEFINITIONS_FILE.to_string(), definitions.clone().into_bytes()));
+    }
+    if let Some(template) = options.template.as_ref().filter(|template| !refused(&template.file)) {
+        written.push((template.file.clone(), template.text.clone().into_bytes()));
+    }
     written.extend(files.used());
     for (name, content) in &written {
         crate::files::write(to, name, content)?;
@@ -93,5 +102,25 @@ mod tests {
         let here = decker_typeset::typeset(&engine, &document, &Files::folder(&from), &Options::default());
         assert_eq!(alone.page_count(), here.expect("typeset").compiled.page_count());
         assert_eq!(std::fs::read_to_string(to.join("decker.typ")).expect("read"), decker_typeset::template());
+    }
+
+    #[test]
+    fn the_definitions_travel_with_a_typst_project_and_the_other_formats_remark_on_them() {
+        let place = tempfile::tempdir().expect("a folder");
+        let (from, to) = (place.path().join("paper"), place.path().join("exported"));
+        std::fs::create_dir_all(&from).expect("made");
+        let definitions = "#let double(x) = 2 * x\n";
+        std::fs::write(from.join("definitions.typ"), definitions).expect("written");
+        let document = decker_doc::format::read("Value $double(3)$.\n", &BTreeSet::new()).expect("a document");
+        let options = Options { definitions: Some(definitions.into()), ..Options::default() };
+        let engine = Engine::new();
+        let files = export(&engine, &document, &Files::folder(&from), &options, &to).expect("exported");
+        assert_eq!(files, ["main.typ", "decker.typ", "definitions.typ"]);
+        let main = std::fs::read_to_string(to.join("main.typ")).expect("read");
+        engine.compile(&main, &Files::folder(&to)).expect("typeset from the export alone");
+
+        let (written, _) = crate::latex::export(&document, None, &from, &place.path().join("tex")).expect("exported");
+        let codes: Vec<&str> = written.diagnostics.iter().map(|one| one.code).collect();
+        assert_eq!(codes.iter().filter(|code| **code == "latex.definitions").count(), 1, "{codes:?}");
     }
 }

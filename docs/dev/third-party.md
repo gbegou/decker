@@ -1,0 +1,20 @@
+# Third-party notices of the Kit
+
+The Kit has no notices file of its own yet; the root `THIRD-PARTY.md` belongs to the old
+code. What the Kit carries that is not its own code is listed here.
+
+## Typst packages
+
+Embedded in the program by `kit/crates/decker-typeset/build.rs` from
+`kit/crates/decker-typeset/packages/preview/`, unmodified, as the Typst source files the
+registry publishes with their licence files. They are read by the embedded Typst engine at
+run time and can be replaced by other versions of the same files; nothing of decker is
+derived from them, so the LGPL applies to the packages alone.
+
+| Package | Licence | Where |
+| --- | --- | --- |
+| CeTZ 0.5.2 (with its `cetz_core.wasm` plugin) | LGPL-3.0-or-later | `packages/preview/cetz/0.5.2/` |
+| cetz-plot 0.1.4 | LGPL-3.0-or-later | `packages/preview/cetz-plot/0.1.4/` |
+| oxifmt 1.0.0 (imported by CeTZ) | MIT OR Apache-2.0 | `packages/preview/oxifmt/1.0.0/` |
+
+Size: about 1.2 MB of sources, of which the plugin is 0.1 MB, carried in the program.

@@ -269,7 +269,8 @@ impl Folder {
     }
 
     /// When each file a document or a presentation reads was last written, as the
-    /// system says: its own file, the notations, then the bibliography files named
+    /// system says: its own file, the notations, then the bibliography files named,
+    /// the Typst definitions, the font files of `fonts/`
     /// (`None` for a file that is not there). Two of these lists that differ tell that
     /// something changed outside decker.
     pub fn stamps(&self, bibliography: &[String]) -> Vec<Option<SystemTime>> {
@@ -277,6 +278,13 @@ impl Folder {
             |name: &str| std::fs::metadata(self.folder.join(name)).and_then(|metadata| metadata.modified()).ok();
         let mut stamps = vec![self.changed(), written(decker_science::notations::NOTATIONS_FILE)];
         stamps.extend(bibliography.iter().map(|name| written(name)));
+        // The Typst definitions, and the font files: a change of either typesets the
+        // document again.
+        stamps.push(written(decker_typeset::DEFINITIONS_FILE));
+        let fonts = std::fs::read_dir(self.folder.join(decker_typeset::FONTS_FOLDER));
+        let mut fonts: Vec<_> = fonts.into_iter().flatten().flatten().map(|entry| entry.path()).collect();
+        fonts.sort();
+        stamps.extend(fonts.iter().map(|path| std::fs::metadata(path).and_then(|metadata| metadata.modified()).ok()));
         stamps
     }
 

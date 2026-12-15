@@ -72,7 +72,8 @@ impl View {
             .filter(|(index, fingerprint)| self.reported.get(*index) != Some(fingerprint))
             .filter_map(|(index, _)| page(compiled, index))
             .collect();
-        let diagnostics = said(&done);
+        let mut diagnostics = said(&done);
+        diagnostics.extend(missing_font_diagnostics(&decker_typeset::missing_document_fonts(engine, files, document)));
         self.reported = fingerprints;
         self.geometry = Some(Geometry::read(compiled, &done.written));
         self.typeset = Some(done);
@@ -127,7 +128,22 @@ fn said(done: &Typeset) -> Vec<Diagnostic> {
                 .with_hint("The document is shown without them."),
         );
     }
+    diagnostics.extend(done.file_problems.iter().map(file_problem));
     diagnostics
+}
+
+/// A file of the document that Typst refused (its definitions, its template), as a
+/// diagnostic at its line.
+pub(crate) fn file_problem(problem: &decker_typeset::FileProblem) -> Diagnostic {
+    let place = Place::File { name: problem.file.clone(), line: problem.line };
+    let message = format!("{} cannot be used: {}.", problem.file, problem.message);
+    Diagnostic::error("typeset.file", place, message).with_hint("The document is shown without this file.")
+}
+
+/// The diagnostics for fonts a layout names that are not there.
+pub(crate) fn missing_font_diagnostics(missing: &[decker_typeset::MissingFont]) -> Vec<Diagnostic> {
+    let place = || Place::File { name: decker_typeset::FONTS_FOLDER.to_string(), line: None };
+    missing.iter().map(|font| Diagnostic::warning("typeset.font-missing", place(), font.message())).collect()
 }
 
 #[cfg(test)]

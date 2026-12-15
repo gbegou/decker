@@ -14,7 +14,7 @@ use std::collections::BTreeSet;
 use decker_doc::{Diagnostic, Place};
 use decker_science::notations::NOTATIONS_FILE;
 use decker_science::{BibFile, NotationSet};
-use decker_typeset::{readable_bib, Files, Options};
+use decker_typeset::{readable_bib, Files, Options, UserTemplate, DEFINITIONS_FILE};
 
 use crate::folder::Folder;
 
@@ -40,7 +40,10 @@ pub struct Companions {
     pub notations: Option<NotationSet>,
     /// The bibliography files the document names, in its order.
     pub bibliography: Vec<Bibliography>,
-    /// What went wrong reading the notations.
+    /// The Typst definitions of the folder (`definitions.typ`); `None` when there is no
+    /// such file, or it cannot be read.
+    pub definitions: Option<String>,
+    /// What went wrong reading the notations and the definitions.
     notations_said: Vec<Diagnostic>,
     /// What went wrong reading the bibliography, and what was mended.
     bibliography_said: Vec<Diagnostic>,
@@ -55,9 +58,20 @@ impl Companions {
         companions
     }
 
-    /// Reads the notations again.
+    /// Reads the files of the folder written for Typst again: the notations, and the Typst
+    /// definitions (`definitions.typ`) beside them.
     pub fn read_notations(&mut self, folder: &Folder) {
         self.notations_said.clear();
+        self.definitions = None;
+        match std::fs::read_to_string(folder.path().join(DEFINITIONS_FILE)) {
+            Ok(text) => self.definitions = Some(text),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => {
+                let place = Place::File { name: DEFINITIONS_FILE.to_string(), line: None };
+                let said = Diagnostic::error("definitions.unreadable", place, error.to_string());
+                self.notations_said.push(said.with_hint("The document is shown without its definitions."));
+            }
+        }
         self.notations = match NotationSet::load(folder.path()) {
             Ok(notations) => notations,
             Err(error) => {
@@ -112,7 +126,7 @@ impl Companions {
     /// What the typesetter needs to know of the companions, for a document in a
     /// language.
     pub fn options(&self, language: &str) -> Options {
-        let mut options = Options::default();
+        let mut options = Options { definitions: self.definitions.clone(), ..Options::default() };
         if let Some(notations) = &self.notations {
             options = options.with_notations(notations, language);
         }
@@ -120,6 +134,26 @@ impl Companions {
             options = options.with_bibliography(&bibliography.text);
         }
         options
+    }
+
+    /// The template of the folder a layout names (`typst_template`), read from its file.
+    /// `None` when the layout names none, or the file is not there: the layout's own settings
+    /// then typeset the document, and the diagnostic says so.
+    pub fn template(&mut self, folder: &Folder, name: &str) -> Option<UserTemplate> {
+        self.notations_said.retain(|one| one.code != "template.missing");
+        if name.is_empty() {
+            return None;
+        }
+        // Only a plain name of the folder: nothing outside it can be applied.
+        let plain = std::path::Path::new(name).components().count() == 1 && !name.contains("..");
+        let text = plain.then(|| std::fs::read_to_string(folder.path().join(name)).ok()).flatten();
+        if text.is_none() {
+            let place = Place::File { name: name.to_string(), line: None };
+            let said =
+                Diagnostic::error("template.missing", place, format!("The Typst template {name} cannot be read."));
+            self.notations_said.push(said.with_hint("The layout's own settings typeset the document."));
+        }
+        text.map(|text| UserTemplate { file: name.to_string(), text })
     }
 
     /// The files Typst may read: those of the folder, with the mended copies in the

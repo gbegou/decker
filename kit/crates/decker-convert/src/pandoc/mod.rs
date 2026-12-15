@@ -132,6 +132,7 @@ pub fn export(
     let document = pictured.document.as_ref();
     let mut written = write(document, notations);
     written.diagnostics.extend(pictured.diagnostics);
+    written.diagnostics.extend(crate::files::definitions_remark(from, "pandoc.definitions"));
     crate::files::write(folder, name, written.markdown.as_bytes())?;
     let mut files = vec![name.to_string()];
     for companion in crate::files::companions(document) {

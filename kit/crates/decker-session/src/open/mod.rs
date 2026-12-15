@@ -260,7 +260,9 @@ impl OpenDocument {
     /// needs to show it.
     pub fn refresh(&mut self, engine: &Engine) -> Delta {
         let files = self.companions.files(&self.folder);
-        let options = self.companions.options(&self.document.meta.language);
+        let mut options = self.companions.options(&self.document.meta.language);
+        let named = decker_layout::resolve(&self.document.layout, &self.document.meta.language).typst_template;
+        options.template = self.companions.template(&self.folder, &named);
         let (pages, typeset_said) = self.view.refresh(engine, &self.document, &files, &options);
         let checked = Checked { document: &self.document, companions: &self.companions, folder: Some(&self.folder) };
         let mut diagnostics: Vec<Diagnostic> = self.companions.diagnostics().cloned().collect();
