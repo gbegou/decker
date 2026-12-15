@@ -4,6 +4,8 @@ import type { Clipboard } from "./Clipboard";
 import type { Diagnostic } from "./Diagnostic";
 import type { LanguageUse } from "./LanguageUse";
 import type { Layout } from "./Layout";
+import type { LibraryChanged } from "./LibraryChanged";
+import type { LibraryView } from "./LibraryView";
 import type { MacroReview } from "./MacroReview";
 import type { Metadata } from "./Metadata";
 import type { Notations } from "./Notations";
@@ -77,4 +79,4 @@ clipboard: Clipboard,
 /**
  * The same as plain text, for other programs.
  */
-plain: string, } } | { "type": "SlidesPage", "value": SlidePage | null } | { "type": "Presenting", "value": Presenting | null } | { "type": "Works", "value": Works } | { "type": "WorksChanged", "value": WorkChanged } | { "type": "Notations", "value": Notations } | { "type": "NotationsChanged", "value": NotationsChanged } | { "type": "PreambleRead", "value": Array<MacroReview> } | { "type": "Suggestions", "value": Suggestion | null } | { "type": "Languages", "value": Array<LanguageUse> } | { "type": "Squiggles", "value": Array<Squiggle> };
+plain: string, } } | { "type": "SlidesPage", "value": SlidePage | null } | { "type": "Presenting", "value": Presenting | null } | { "type": "Works", "value": Works } | { "type": "WorksChanged", "value": WorkChanged } | { "type": "Library", "value": LibraryView } | { "type": "LibraryChanged", "value": LibraryChanged } | { "type": "Notations", "value": Notations } | { "type": "NotationsChanged", "value": NotationsChanged } | { "type": "PreambleRead", "value": Array<MacroReview> } | { "type": "Suggestions", "value": Suggestion | null } | { "type": "Languages", "value": Array<LanguageUse> } | { "type": "Squiggles", "value": Array<Squiggle> };
