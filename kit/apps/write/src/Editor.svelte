@@ -141,7 +141,7 @@
   /** The menu bar: every command is in one of these. */
   const documentMenus: Menu[] = [
     { title: "menu.file", items: ["newDocument", "open", "importFile", "save", "saveAs", "toggleVersions", "|", "exportPdf", "exportTypst", "exportLatex", "exportWord", "exportPandoc", "|", "mergeWord", "|", "settings"] },
-    { title: "menu.edit", items: ["undo", "redo", "|", "cut", "copy", "paste", "pasteSource", "|", "find", "selectAll", "|", "palette"] },
+    { title: "menu.edit", items: ["undo", "redo", "|", "cut", "copy", "paste", "pastePlain", "pasteSource", "|", "find", "selectAll", "|", "palette"] },
     {
       title: "menu.format",
       items: [

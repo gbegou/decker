@@ -1,0 +1,60 @@
+// What a paste does with the clipboard: decker's own text first, then HTML, text, a picture.
+
+import { describe, expect, it } from "vitest";
+import type { ClipboardContents } from "../backend/backend";
+import { hasContent, planPaste } from "./clipboard";
+
+/** A clipboard with some of its parts. */
+function clip(parts: Partial<ClipboardContents>): ClipboardContents {
+  return { text: "", html: "", picture: null, ...parts };
+}
+
+const picture = new Blob(["x"], { type: "image/png" });
+
+describe("planPaste", () => {
+  it("reads what decker copied as source, even when HTML is beside it", () => {
+    const plan = planPaste(clip({ text: "# A", html: "<h1>A</h1>" }), "# A", "auto");
+    expect(plan).toEqual({ type: "input", input: { type: "Paste", value: { text: "# A", source: true } } });
+  });
+
+  it("reads the HTML of another program as blocks", () => {
+    const plan = planPaste(clip({ text: "A\nB", html: "<p>A</p><p>B</p>" }), "# other", "auto");
+    expect(plan).toEqual({ type: "html", html: "<p>A</p><p>B</p>" });
+  });
+
+  it("pastes text of another program as plain characters", () => {
+    const plan = planPaste(clip({ text: "*a*" }), null, "auto");
+    expect(plan).toEqual({ type: "input", input: { type: "Paste", value: { text: "*a*", source: false } } });
+  });
+
+  it("pastes plain text with the styles dropped when asked, whatever HTML there is", () => {
+    const plan = planPaste(clip({ text: "a", html: "<b>a</b>" }), "a", "plain");
+    expect(plan).toEqual({ type: "input", input: { type: "Paste", value: { text: "a", source: false } } });
+  });
+
+  it("reads the text as Markdown when asked", () => {
+    const plan = planPaste(clip({ text: "*a*", html: "<p>x</p>" }), null, "source");
+    expect(plan).toEqual({ type: "input", input: { type: "Paste", value: { text: "*a*", source: true } } });
+  });
+
+  it("makes a figure of a picture, also when the HTML is only its tag", () => {
+    expect(planPaste(clip({ picture }), null, "auto")).toEqual({ type: "picture", picture });
+    expect(planPaste(clip({ picture, html: '<img src="a.png">' }), null, "auto")).toEqual({ type: "picture", picture });
+  });
+
+  it("pastes nothing from an empty clipboard", () => {
+    expect(planPaste(clip({}), null, "auto")).toEqual({ type: "nothing" });
+    expect(planPaste(clip({ picture }), null, "plain")).toEqual({ type: "nothing" });
+  });
+});
+
+describe("hasContent", () => {
+  it("is false for markup with no words", () => {
+    expect(hasContent("<meta charset='utf-8'><style>p{}</style><!--x--><img src='a'><p>&nbsp;</p>")).toBe(false);
+  });
+
+  it("is true for words and for tables", () => {
+    expect(hasContent("<p>hi</p>")).toBe(true);
+    expect(hasContent("<table><tr><td></td></tr></table>")).toBe(true);
+  });
+});

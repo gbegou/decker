@@ -62,6 +62,19 @@ export interface Backend {
   pastedPicture?(): Promise<Blob | null>;
 
   /**
+   * Puts a text and its HTML on the clipboard of the system together, so that a program
+   * that reads HTML (Word, a mail, a browser) keeps the headings, lists and tables, and
+   * one that reads text gets `text`. A backend without it puts the text only.
+   */
+  copyRich?(text: string, html: string): Promise<void>;
+
+  /**
+   * Everything the clipboard of the system holds that decker reads: its text, its HTML and
+   * a picture. A backend without it gives the text only (`pasted`).
+   */
+  pastedRich?(): Promise<ClipboardContents>;
+
+  /**
    * Asks the person where to make a new document: the folder it will be. `null` when
    * they change their mind.
    */
@@ -87,6 +100,16 @@ export interface Backend {
 }
 
 /** A reply that says the call failed, as an error to throw. */
+/** What the clipboard of the system holds, in the forms decker reads; empty where it has none. */
+export interface ClipboardContents {
+  /** Its text. */
+  text: string;
+  /** Its HTML: what Word and browsers put there beside the text. */
+  html: string;
+  /** A picture (PNG or JPEG). */
+  picture: Blob | null;
+}
+
 export class CallFailed extends Error {}
 
 /**

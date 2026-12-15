@@ -42,6 +42,8 @@ import type { Push } from "../wire/Push";
 import type { SessionId } from "../wire/SessionId";
 import type { Shown } from "../wire/Shown";
 import { nameOf } from "../settings/settings";
+import { base64Of, pictureName } from "../slides/pictures";
+import { planPaste, type PasteMode } from "./clipboard";
 import { mergePages } from "./pages";
 
 /**
@@ -259,14 +261,15 @@ export class OpenDocument {
   }
 
   /**
-   * Puts the selection on the clipboard, as source. Gives whether there was
-   * something to copy.
+   * Puts the selection on the clipboard: as source for decker, with its HTML beside it for
+   * other programs. Gives whether there was something to copy.
    */
   async copy(): Promise<boolean> {
-    const reply = await this.backend.call({ type: "Copy", value: { session: this.session } });
-    if (reply.type !== "Copied" || reply.value === null) return false;
-    copied = reply.value;
-    await this.backend.copy(reply.value);
+    const reply = await this.backend.call({ type: "CopyRich", value: { session: this.session } });
+    if (reply.type !== "CopiedRich" || reply.value === null) return false;
+    copied = reply.value.source;
+    if (this.backend.copyRich) await this.backend.copyRich(reply.value.source, reply.value.html);
+    else await this.backend.copy(reply.value.source);
     return true;
   }
 
@@ -276,13 +279,42 @@ export class OpenDocument {
   }
 
   /**
-   * Pastes the text of the clipboard. Text that decker put there is read as source
-   * (formulas, styles, blocks come back as they were); text from another program is
-   * pasted as plain characters, unless `asSource` says to read it as source too.
+   * Pastes the clipboard. What decker put there comes back as source (formulas, styles,
+   * blocks as they were); the HTML of another program (Word, a browser) is read as blocks;
+   * its text is pasted as plain characters; a picture becomes a figure. `plain` pastes the
+   * text with no styles, `source` reads the text as Markdown. See `planPaste`.
    */
-  async paste(asSource = false): Promise<void> {
-    const text = await this.backend.pasted();
-    if (text !== "") this.input({ type: "Paste", value: { text, source: asSource || text === copied } });
+  async paste(mode: PasteMode = "auto"): Promise<void> {
+    const clip = this.backend.pastedRich
+      ? await this.backend.pastedRich()
+      : { text: await this.backend.pasted(), html: "", picture: null };
+    const plan = planPaste(clip, copied, mode);
+    if (plan.type === "input") this.input(plan.input);
+    else if (plan.type === "html") this.ask({ type: "PasteHtml", value: { session: this.session, html: plan.html } });
+    else if (plan.type === "picture") await this.pastePicture(plan.picture).catch(() => {});
+  }
+
+  /**
+   * Makes a picture of the clipboard part of the document (its file goes into the
+   * document's folder, as a dropped picture's does) and puts a figure with it where the
+   * caret is. Throws `CallFailed` when the picture cannot be stored; `refused` says why.
+   */
+  async pastePicture(picture: Blob): Promise<void> {
+    const bytes = new Uint8Array(await picture.arrayBuffer());
+    const source = await this.addPictureData(pictureName("", picture.type), base64Of(bytes));
+    const pictures = [{ source, caption: [], label: null, alt: "", crop: null }];
+    this.input({ type: "PutBlock", value: { type: "Figure", value: { pictures, caption: [], width: null } } });
+  }
+
+  /**
+   * Makes a picture given as bytes (base64) part of the document: one pasted from the
+   * clipboard has no file of its own. Gives the path a figure names it by.
+   */
+  async addPictureData(name: string, data: string): Promise<string> {
+    const reply = await this.backend.call({ type: "AddPictureData", value: { session: this.session, name, data } });
+    if (reply.type === "Path") return reply.value;
+    this.refused = reply.type === "Failed" ? reply.value : "no path";
+    throw new CallFailed(this.refused);
   }
 
   /** Every place where some words are, in the order of the document. */

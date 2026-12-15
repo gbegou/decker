@@ -7,7 +7,8 @@
 import type { Call } from "../wire/Call";
 import type { Push } from "../wire/Push";
 import type { Reply } from "../wire/Reply";
-import type { Backend, Listener } from "./backend";
+import type { Backend, ClipboardContents, Listener } from "./backend";
+import { contentsOf, writeRich } from "./clipboard";
 
 /** What `decker serve` sends: an answer to a call, or a push. */
 type Received = { id: number; reply: Reply } | { push: Push };
@@ -85,6 +86,18 @@ export class SocketBackend implements Backend {
       if (type) return item.getType(type);
     }
     return null;
+  }
+
+  copyRich(text: string, html: string): Promise<void> {
+    return writeRich(text, html);
+  }
+
+  async pastedRich(): Promise<ClipboardContents> {
+    // The browser may refuse to read the clipboard as items (no permission, or a browser
+    // that cannot): the text is then all there is.
+    const items = await navigator.clipboard.read().catch(() => null);
+    if (items) return contentsOf(items);
+    return { text: await navigator.clipboard.readText().catch(() => ""), html: "", picture: null };
   }
 
   async chooseNewDocument(): Promise<string | null> {

@@ -1,13 +1,14 @@
 // The backend inside the app: calls go through Tauri to the Rust side of decker Write
 // (src-tauri/src/lib.rs), and file dialogs are those of the system.
 
-import type { Backend, Listener } from "$ui/backend/backend";
+import type { Backend, ClipboardContents, Listener } from "$ui/backend/backend";
+import { contentsOf, pngOf } from "$ui/backend/clipboard";
 import type { Call } from "$ui/wire/Call";
 import type { Push } from "$ui/wire/Push";
 import type { Reply } from "$ui/wire/Reply";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
+import { readImage, readText, writeHtml, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { open, save } from "@tauri-apps/plugin-dialog";
 
 export class TauriBackend implements Backend {
@@ -55,6 +56,23 @@ export class TauriBackend implements Backend {
   pasted(): Promise<string> {
     // The plugin refuses when the clipboard holds no text (a picture): nothing to paste.
     return readText().catch(() => "");
+  }
+
+  copyRich(text: string, html: string): Promise<void> {
+    // The plugin writes the HTML in the form each system wants, and the text beside it.
+    return writeHtml(html, text);
+  }
+
+  async pastedRich(): Promise<ClipboardContents> {
+    // The plugin reads text and pictures but not HTML: the page's own clipboard is asked
+    // for that, and may refuse (a web view without it): then there is no HTML.
+    const text = await readText().catch(() => "");
+    const items = await navigator.clipboard.read().catch(() => null);
+    const web = items ? await contentsOf(items).catch(() => null) : null;
+    const html = web?.html ?? "";
+    // With no text and no HTML, a picture is asked of the plugin.
+    const picture = web?.picture ?? (text === "" && html === "" ? await readImage().then(pngOf, () => null) : null);
+    return { text, html, picture };
   }
 
   async chooseNewDocument(): Promise<string | null> {

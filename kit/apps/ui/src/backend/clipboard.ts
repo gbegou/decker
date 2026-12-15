@@ -1,0 +1,60 @@
+// The clipboard of a web page, in the forms decker reads: text, HTML and a picture. What
+// the apps and the browser backend share, so that none of them writes it twice.
+
+import type { ClipboardContents } from "./backend";
+
+/** The kinds of pictures that are pasted: the ones the typesetter reads. */
+const PICTURE = /^image\/(png|jpeg|gif|webp)$/;
+
+/**
+ * Reads the items of the page's clipboard (`navigator.clipboard.read()`) as text, HTML
+ * and the first picture. A part that is not there is empty.
+ */
+export async function contentsOf(items: readonly ClipboardItem[]): Promise<ClipboardContents> {
+  const contents: ClipboardContents = { text: "", html: "", picture: null };
+  for (const item of items) {
+    if (item.types.includes("text/plain") && contents.text === "") {
+      contents.text = await (await item.getType("text/plain")).text();
+    }
+    if (item.types.includes("text/html") && contents.html === "") {
+      contents.html = await (await item.getType("text/html")).text();
+    }
+    const kind = item.types.find((type) => PICTURE.test(type));
+    if (kind && contents.picture === null) contents.picture = await item.getType(kind);
+  }
+  return contents;
+}
+
+/**
+ * Puts a text and its HTML on the clipboard of the page in one go: a program that reads
+ * HTML takes it, any other the text.
+ */
+export function writeRich(text: string, html: string): Promise<void> {
+  const item = new ClipboardItem({
+    "text/plain": new Blob([text], { type: "text/plain" }),
+    "text/html": new Blob([html], { type: "text/html" }),
+  });
+  return navigator.clipboard.write([item]);
+}
+
+/** What a picture of the system's clipboard gives: its pixels and its size. */
+export interface Pixels {
+  /** Red, green, blue and alpha of each pixel. */
+  rgba(): Promise<Uint8Array>;
+  /** Its width and height in pixels. */
+  size(): Promise<{ width: number; height: number }>;
+}
+
+/** A picture given as pixels (what the Tauri plugin reads) as a PNG file; `null` when it cannot be. */
+export async function pngOf(image: Pixels): Promise<Blob | null> {
+  try {
+    // The pixels go on a canvas of the page, which writes them as a PNG.
+    const [pixels, size] = await Promise.all([image.rgba(), image.size()]);
+    const canvas = new OffscreenCanvas(size.width, size.height);
+    const drawn = new ImageData(new Uint8ClampedArray(pixels), size.width, size.height);
+    canvas.getContext("2d")?.putImageData(drawn, 0, 0);
+    return await canvas.convertToBlob({ type: "image/png" });
+  } catch {
+    return null;
+  }
+}
