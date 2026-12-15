@@ -13,6 +13,9 @@ import type { Layout } from "../wire/Layout";
 import type { Metadata } from "../wire/Metadata";
 import type { Query } from "../wire/Query";
 import type { BibChange } from "../wire/BibChange";
+import type { LibraryChange } from "../wire/LibraryChange";
+import type { LibraryChanged } from "../wire/LibraryChanged";
+import type { LibraryView } from "../wire/LibraryView";
 import type { Review } from "../wire/Review";
 import type { MacroReview } from "../wire/MacroReview";
 import type { NotationChange } from "../wire/NotationChange";
@@ -360,6 +363,28 @@ export class OpenDocument {
     });
     if (reply.type === "WorksChanged") return reply.value;
     throw new CallFailed(reply.type === "Failed" ? reply.value : "no answer");
+  }
+
+  /** The person's master library, as summaries; `reload` reads its file again. */
+  async library(reload = false): Promise<LibraryView | null> {
+    const reply = await this.backend.call({ type: "Library", value: { session: this.session, reload } });
+    return reply.type === "Library" ? reply.value : null;
+  }
+
+  /**
+   * Changes the library file or the setting that names it (not a step of undo). Throws
+   * `CallFailed` with the reason when it cannot be done.
+   */
+  async changeLibrary(change: LibraryChange): Promise<LibraryChanged> {
+    this.flush();
+    const reply = await this.backend.call({ type: "ChangeLibrary", value: { session: this.session, change } });
+    if (reply.type === "LibraryChanged") return reply.value;
+    throw new CallFailed(reply.type === "Failed" ? reply.value : "no answer");
+  }
+
+  /** Asks the person for the library file; `null` when they change their mind or this backend cannot ask. */
+  async chooseLibrary(): Promise<string | null> {
+    return (await this.backend.chooseLibrary?.()) ?? null;
   }
 
   /** The notations and acronyms, with where each is used; `null` when they cannot be read. */

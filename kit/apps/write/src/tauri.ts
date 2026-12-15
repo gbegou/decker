@@ -87,6 +87,10 @@ export class TauriBackend implements Backend {
     return open({ multiple: false, filters: [{ name: "Pictures", extensions }] });
   }
 
+  async chooseLibrary(): Promise<string | null> {
+    return open({ multiple: false, filters: [{ name: "BibTeX library", extensions: ["bib"] }] });
+  }
+
   async chooseTarget(proposed: string): Promise<string | null> {
     return save({ defaultPath: proposed });
   }

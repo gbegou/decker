@@ -75,6 +75,12 @@ export interface Backend {
   pastedRich?(): Promise<ClipboardContents>;
 
   /**
+   * Asks the person for their master library: a `.bib` file. Gives its path, or `null`
+   * when they change their mind. A backend without it cannot choose a library.
+   */
+  chooseLibrary?(): Promise<string | null>;
+
+  /**
    * Asks the person where to make a new document: the folder it will be. `null` when
    * they change their mind.
    */

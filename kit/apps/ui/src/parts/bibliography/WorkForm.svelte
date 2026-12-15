@@ -6,8 +6,11 @@
   name. Changing the key renames the work: the citations of the old key follow.
 -->
 <script lang="ts">
+  import type { KeywordCount } from "../../wire/KeywordCount";
   import type { WorkEdit } from "../../wire/WorkEdit";
   import { say } from "../../words/words";
+  import KeywordChips from "./KeywordChips.svelte";
+  import { joinKeywords, separatorOf } from "./keywords";
   import {
     ENTRY_TYPES,
     fieldLabel,
@@ -28,10 +31,21 @@
     old: string | null;
     /** The keys of the other works, so that a suggested key is a free one. */
     taken: string[];
+    /** The keywords the work has now, as the Rust side read them. */
+    keywords?: string[];
+    /** Every keyword in use in the document and the library, for suggestions. */
+    known?: KeywordCount[];
+    /** What the file puts between keywords, for a work that has fewer than two. */
+    separator?: string;
     onsave: (work: WorkEdit) => void;
     oncancel: () => void;
   }
-  let { work, old, taken, onsave, oncancel }: Props = $props();
+  let { work, old, taken, keywords = [], known = [], separator = ", ", onsave, oncancel }: Props = $props();
+
+  /** The keywords being edited as chips. */
+  // The form starts from the keywords it is given and is then its own, like `edit`.
+  // svelte-ignore state_referenced_locally
+  let chips = $state([...keywords]);
 
   /** What is being typed: a copy of the work. */
   // The form starts from the work it is given and is then its own: that is the point.
@@ -41,10 +55,12 @@
   let extra = $state("");
 
   /** The fields of the kind, then the others the work has. */
-  const names = $derived([
-    ...formFields(edit.kind),
-    ...edit.fields.map((field) => field.name).filter((name) => !formFields(edit.kind).includes(name)),
-  ]);
+  const names = $derived(
+    [
+      ...formFields(edit.kind),
+      ...edit.fields.map((field) => field.name).filter((name) => !formFields(edit.kind).includes(name)),
+    ].filter((name) => name !== "keywords"),
+  );
   const usable = $derived(isUsableKey(edit.key.trim()) && !taken.includes(edit.key.trim()));
 
   function set(name: string, value: string): void {
@@ -59,7 +75,12 @@
 
   function submit(event: SubmitEvent): void {
     event.preventDefault();
-    if (usable) onsave({ ...edit, key: edit.key.trim() });
+    if (!usable) return;
+    // The keywords are written with the separator the work (or else the file) uses.
+    const joiner = separatorOf(valueOf(work, "keywords")) ?? separator;
+    const unchanged = chips.join("\u0000") === keywords.join("\u0000");
+    const done = unchanged ? edit : withField(edit, "keywords", joinKeywords(chips, joiner));
+    onsave({ ...done, key: edit.key.trim() });
   }
 </script>
 
@@ -90,6 +111,7 @@
       <input value={valueOf(edit, name)} oninput={(event) => set(name, event.currentTarget.value)} />
     </label>
   {/each}
+  <KeywordChips items={chips} {known} onchange={(items) => (chips = items)} />
   <div class="more">
     <input bind:value={extra} aria-label={say("bibliography.fieldName")} placeholder={say("bibliography.fieldName")} />
     <button type="button" onclick={addField}>{say("bibliography.addField")}</button>

@@ -52,7 +52,7 @@ test("a work pasted as BibTeX is cited, listed on the page, renamed everywhere, 
   // Rename the key: the file and the citation follow.
   await work.getByRole("button", { name: "Edit" }).click();
   const form = panel.getByRole("form", { name: "Edit" });
-  await form.getByLabel("Key").fill("knuth84");
+  await form.getByLabel(/^Key(?!words)/).fill("knuth84");
   await form.getByRole("button", { name: "Save" }).click();
   await panel.getByRole("article", { name: "knuth84" }).waitFor();
   await until(async () => (await read(folder, "references.bib")).includes("@book{knuth84,"), "the new key in the file");
@@ -78,12 +78,115 @@ test("an entry the file did not have is added without touching what the file hel
   await panel.getByRole("article", { name: "lamport1986" }).waitFor();
   await menu(page, "Insert", "newWork");
   const form = panel.getByRole("form", { name: "New work" });
-  await form.getByLabel("Key").fill("knuth1984");
+  await form.getByLabel(/^Key(?!words)/).fill("knuth1984");
   await form.getByLabel("Title *").fill("The TeXbook");
   await form.getByRole("button", { name: "Save" }).click();
   await panel.getByRole("article", { name: "knuth1984" }).waitFor();
   const text = await read(folder, "works.bib");
   assert.ok(text.startsWith(original), "what the file held is the same, byte for byte");
   assert.match(text, /@article\{knuth1984,/);
+  await page.close();
+});
+
+/** A master library of two works, one with keywords written two ways. */
+const LIBRARY = "% master\n@book{knuth1984,\n\tauthor = {Knuth, Donald E.},\n\ttitle = {The TeXbook},\n\tkeywords = {typesetting; Flow},\n\tyear = 1984\n}\n\n@article{lamport1986, title = {LaTeX}, author = {Lamport, Leslie}, year = 1986, keywords = {flow}}\n";
+
+/** Chooses the library file: the page asks for its path in a prompt. */
+async function chooseLibrary(page, panel, path) {
+  page.once("dialog", (dialog) => dialog.accept(path));
+  await panel.getByRole("button", { name: "Choose library…" }).click();
+  await panel.getByText(path).waitFor();
+}
+
+test("keywords are renamed in every work in one undo step, and merged", async () => {
+  const bib = "@book{a, title = {A}, keywords = {Flow, heat}}\n@book{b, title = {B}, keywords = {flow; x}}\n@book{c, title = {C}}\n";
+  const { page, folder } = await rig.open(`+++\nbibliography = ["works.bib"]\n+++\n\n# Method\n\nText.\n`, { "works.bib": bib });
+  const panel = page.getByRole("region", { name: "Bibliography" });
+  await menu(page, "View", "toggleBibliography");
+  await panel.getByRole("article", { name: "a" }).waitFor();
+  await panel.getByRole("button", { name: "Keywords", exact: true }).click();
+  // The hint marks the two spellings and offers the merge.
+  await panel.getByText("These look like one keyword: Flow, flow.").waitFor();
+  await panel.getByRole("group", { name: "heat", exact: true }).getByRole("button", { name: "Rename" }).click();
+  await panel.getByLabel("New name of heat").fill("thermal");
+  await panel.getByRole("button", { name: "Rename it" }).click();
+  await until(async () => (await read(folder, "works.bib")).includes("{Flow, thermal}"), "the keyword renamed");
+  // Merge flow into Flow with the hint's button: both works follow, the other entry is untouched.
+  await panel.getByRole("button", { name: /Merge into Flow/ }).click();
+  await until(async () => (await read(folder, "works.bib")).includes("keywords = {Flow; x}"), "the merge, with its own separator");
+  const merged = await read(folder, "works.bib");
+  assert.ok(merged.endsWith("@book{c, title = {C}}\n"), "a work without keywords is not rewritten");
+  // One undo takes the merge back.
+  await page.keyboard.press("Control+z");
+  await until(async () => (await read(folder, "works.bib")).includes("keywords = {flow; x}"), "the merge undone");
+  await page.close();
+});
+
+test("a work is cited from the library: the entry is copied as written, in one undo step", async () => {
+  const { page, file, folder } = await rig.open(`+++\nbibliography = ["works.bib"]\n+++\n\n# Method\n\nText here.\n`, { "works.bib": "% mine\n" });
+  const library = join(folder, "master.bib");
+  await (await import("node:fs/promises")).writeFile(library, LIBRARY);
+  const panel = page.getByRole("region", { name: "Bibliography" });
+  await menu(page, "View", "toggleBibliography");
+  await panel.getByRole("button", { name: "Library", exact: true }).click();
+  await chooseLibrary(page, panel, library);
+  assert.match(await read(rig.config, "settings.toml"), /master\.bib/);
+  const work = panel.getByRole("article", { name: "knuth1984" });
+  await work.waitFor();
+  await panel.getByLabel("Search the works").fill("typesetting");
+  await panel.getByRole("article", { name: "lamport1986" }).waitFor({ state: "detached" });
+  await atEndOfSecondParagraph(page);
+  await work.getByRole("button", { name: "Cite", exact: true }).click();
+  const entry = "@book{knuth1984,\n\tauthor = {Knuth, Donald E.},\n\ttitle = {The TeXbook},\n\tkeywords = {typesetting; Flow},\n\tyear = 1984\n}\n";
+  await until(async () => (await read(folder, "works.bib")).includes(entry), "the entry copied as written");
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /@knuth1984/);
+  await panel.getByText("In the document").waitFor();
+  // The library is outside undo: its keywords are renamed in its file at once, and undo leaves them.
+  await page.keyboard.press("Control+z");
+  await until(async () => (await read(folder, "works.bib")) === "% mine\n", "the copy undone");
+  await save(page);
+  assert.doesNotMatch(await readFile(file, "utf8"), /@knuth1984/);
+  assert.equal(await read(folder, "master.bib"), LIBRARY, "the library was not touched by citing");
+  await page.close();
+});
+
+test("a keyword is renamed in the library file, outside the undo history", async () => {
+  const { page, folder } = await rig.open(`# Method\n\nText.\n`);
+  const library = join(folder, "master.bib");
+  await (await import("node:fs/promises")).writeFile(library, LIBRARY);
+  const panel = page.getByRole("region", { name: "Bibliography" });
+  await menu(page, "View", "toggleBibliography");
+  await panel.getByRole("button", { name: "Library", exact: true }).click();
+  await chooseLibrary(page, panel, library);
+  await panel.getByRole("button", { name: "Keywords", exact: true }).click();
+  await panel.getByRole("group", { name: "Flow", exact: true }).getByRole("button", { name: "Merge into…" }).click();
+  await panel.getByLabel("Merge Flow into").selectOption("flow");
+  await panel.getByRole("button", { name: "Merge", exact: true }).click();
+  await until(async () => (await read(folder, "master.bib")).includes("keywords = {typesetting; flow}"), "the library file changed");
+  const text = await read(folder, "master.bib");
+  assert.ok(text.startsWith("% master\n@book{knuth1984,\n\tauthor"), "the rest of the file is as it was");
+  assert.ok(text.endsWith("keywords = {flow}}\n"), "the other work is not rewritten");
+  await page.close();
+});
+
+test("the form suggests the keywords in use and writes the chosen one with the file's separator", async () => {
+  const bib = "@book{a, title = {A}, keywords = {Écoulement; heat}}\n@book{b, title = {B}}\n@book{c, title = {C}}\n";
+  const { page, folder } = await rig.open(`+++\nbibliography = ["works.bib"]\n+++\n\n# Method\n\nText.\n`, { "works.bib": bib });
+  const panel = page.getByRole("region", { name: "Bibliography" });
+  await menu(page, "View", "toggleBibliography");
+  await panel.getByRole("article", { name: "b" }).getByRole("button", { name: "Edit" }).click();
+  const form = panel.getByRole("form", { name: "Edit" });
+  // Case and accents do not matter to the suggestions: "ecoul" finds "Écoulement".
+  await form.getByLabel("Add a keyword").fill("ecoul");
+  await form.getByRole("option", { name: "Écoulement" }).getByRole("button").click();
+  await form.getByLabel("Add a keyword").fill("HEAT");
+  await form.getByLabel("Add a keyword").press("Enter");
+  await form.getByRole("button", { name: "Save" }).click();
+  await until(async () => (await read(folder, "works.bib")).includes("keywords = {Écoulement; heat}}"), "the keywords in the file");
+  // Filtering by a keyword hides the works without it.
+  await panel.getByRole("article", { name: "b" }).getByRole("button", { name: "heat" }).click();
+  await panel.getByRole("article", { name: "c" }).waitFor({ state: "detached" });
+  await panel.getByRole("article", { name: "a" }).waitFor();
   await page.close();
 });

@@ -16,8 +16,14 @@
     ondelete: () => void;
     /** A click on one of its uses. */
     ongo: (use: CitationUse) => void;
+    /** Takes the library's version of the work (shown when it differs). */
+    onupdate?: () => void;
+    /** Writes this work into the library (shown when the library lacks it or differs). */
+    onsend?: () => void;
+    /** A click on one of its keywords: filters the list by it. */
+    onkeyword?: (keyword: string) => void;
   }
-  let { work, oncite, onedit, onduplicate, ondelete, ongo }: Props = $props();
+  let { work, oncite, onedit, onduplicate, ondelete, ongo, onupdate, onsend, onkeyword }: Props = $props();
 
   let showing = $state(false);
   const marks = $derived(marksOf(work));
@@ -28,11 +34,20 @@
     <strong class="key">{work.key}</strong>
     <span class="kind">{kindLabel(work.kind)}</span>
     {#if marks.uncited}<span class="mark" title={say("bibliography.uncited")}>{say("bibliography.uncited")}</span>{/if}
+    {#if work.differs}<span class="mark warn">{say("library.differsFromLibrary")}</span>{/if}
+    {#if work.in_library === false}<span class="mark">{say("library.notInLibrary")}</span>{/if}
   </div>
   <p class="line">
     {authorsLine(work, say("bibliography.and"), say("bibliography.etAl"))}{work.year ? ` (${work.year})` : ""}
   </p>
   <p class="title">{work.title}{work.container ? ` — ${work.container}` : ""}</p>
+  {#if work.keywords.length > 0}
+    <p class="words">
+      {#each work.keywords as keyword (keyword)}
+        <button type="button" class="word" onclick={() => onkeyword?.(keyword)}>{keyword}</button>
+      {/each}
+    </p>
+  {/if}
   {#if marks.missing.length > 0}
     <p class="mark warn">{say("bibliography.missing", { fields: marks.missing.join(", ") })}</p>
   {/if}
@@ -41,6 +56,8 @@
     <button type="button" onclick={onedit}>{say("bibliography.edit")}</button>
     <button type="button" onclick={onduplicate}>{say("bibliography.duplicate")}</button>
     <button type="button" onclick={ondelete}>{say("bibliography.delete")}</button>
+    {#if work.differs && onupdate}<button type="button" onclick={onupdate}>{say("library.update")}</button>{/if}
+    {#if (work.differs || work.in_library === false) && onsend}<button type="button" onclick={onsend}>{say("library.send")}</button>{/if}
     {#if work.uses.length > 0}
       <button type="button" aria-expanded={showing} onclick={() => (showing = !showing)}>
         {say("bibliography.uses", { count: work.uses.length })}
@@ -95,6 +112,21 @@
     color: var(--warning);
     border-color: var(--warning);
     align-self: flex-start;
+  }
+  .words {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .word {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: none;
+    cursor: pointer;
+    color: var(--ink);
+    font: inherit;
+    font-size: 11px;
+    padding: 0 6px;
   }
   .uses {
     margin: 0;

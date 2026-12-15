@@ -108,6 +108,10 @@ export class SocketBackend implements Backend {
     return window.prompt("Path of the picture");
   }
 
+  async chooseLibrary(): Promise<string | null> {
+    return window.prompt("Path of your library (.bib file)");
+  }
+
   async chooseTarget(proposed: string): Promise<string | null> {
     return window.prompt("Path of the file to write", proposed);
   }

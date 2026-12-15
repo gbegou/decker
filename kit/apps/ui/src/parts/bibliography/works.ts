@@ -48,20 +48,37 @@ export function isRequired(kind: string, field: string): boolean {
 export type SortBy = "author" | "year" | "title" | "key" | "uses";
 
 /** The authors as a line: "Knuth", "Knuth and Lamport", "Knuth et al.". */
-export function authorsLine(work: Pick<Work, "authors">, and = "and", etAl = "et al."): string {
+export function authorsLine(work: Pick<Listed, "authors">, and = "and", etAl = "et al."): string {
   const names = work.authors;
   if (names.length <= 2) return names.join(` ${and} `);
   return `${names[0]} ${etAl}`;
 }
 
-/** Everything of a work a search looks in, in lower case. */
-function haystack(work: Work): string {
-  const values = work.fields.map((field) => field.value);
-  return [work.key, work.kind, ...work.authors, work.year, work.title, work.container, ...values].join(" ").toLowerCase();
+/**
+ * What the list needs of a work, so that the works of the document and the summaries of the
+ * library are searched, filtered and sorted by the same code.
+ */
+export interface Listed {
+  key: string;
+  kind: string;
+  authors: string[];
+  year: string;
+  title: string;
+  keywords: string[];
+  container?: string;
+  fields?: WorkField[];
+  uses?: unknown[];
+}
+
+/** Everything of a work a search looks in, in lower case (keywords too). */
+function haystack(work: Listed): string {
+  const values = (work.fields ?? []).map((field) => field.value);
+  const own = [work.key, work.kind, ...work.authors, work.year, work.title, work.container ?? "", ...work.keywords];
+  return [...own, ...values].join(" ").toLowerCase();
 }
 
 /** The works every word of `query` is found in (capitals do not count); all when it is empty. */
-export function filterWorks(works: Work[], query: string): Work[] {
+export function filterWorks<T extends Listed>(works: T[], query: string): T[] {
   const words = query.toLowerCase().split(/\s+/).filter((word) => word !== "");
   if (words.length === 0) return works;
   return works.filter((work) => {
@@ -71,14 +88,14 @@ export function filterWorks(works: Work[], query: string): Work[] {
 }
 
 /** The works in the order asked; a new list, the file order is kept for equal ones. */
-export function sortWorks(works: Work[], by: SortBy): Work[] {
+export function sortWorks<T extends Listed>(works: T[], by: SortBy): T[] {
   const text = (a: string, b: string): number => a.localeCompare(b, undefined, { sensitivity: "base" });
-  const compare: Record<SortBy, (a: Work, b: Work) => number> = {
+  const compare: Record<SortBy, (a: T, b: T) => number> = {
     author: (a, b) => text(a.authors[0] ?? "", b.authors[0] ?? "") || text(a.year, b.year),
     year: (a, b) => text(a.year, b.year),
     title: (a, b) => text(a.title, b.title),
     key: (a, b) => text(a.key, b.key),
-    uses: (a, b) => b.uses.length - a.uses.length,
+    uses: (a, b) => (b.uses?.length ?? 0) - (a.uses?.length ?? 0),
   };
   return [...works].sort(compare[by]);
 }
@@ -140,10 +157,10 @@ export function lacking(edit: WorkEdit): string[] {
   return (type?.required ?? []).filter((name) => !has(name) && !(name === "author" && has("editor")));
 }
 
-/** The citation of a work, as the document puts it in a line. */
-export function citationOf(key: string): Text[number] {
-  const item = { key, prefix: "", locator: "" };
-  return { kind: { type: "Citation", value: { items: [item], form: "Parenthetical" } }, revision: null, comments: [] };
+/** The citation of a work (or of several, in one bracket), as the document puts it in a line. */
+export function citationOf(key: string | string[]): Text[number] {
+  const items = (Array.isArray(key) ? key : [key]).map((one) => ({ key: one, prefix: "", locator: "" }));
+  return { kind: { type: "Citation", value: { items, form: "Parenthetical" } }, revision: null, comments: [] };
 }
 
 /** What the list marks on a work: never cited, and what it lacks. */
