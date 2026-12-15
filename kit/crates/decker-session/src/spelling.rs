@@ -312,11 +312,7 @@ impl<O: Copy + Eq + Hash, K: Clone + Eq + Hash> Checker<O, K> {
 
     /// Checks every text that is not as it was, and gives the misspelt words of the owners
     /// that have some.
-    fn check_all<'a>(
-        &mut self,
-        items: impl Iterator<Item = Item<'a, O, K>>,
-        main: &str,
-    ) -> HashMap<O, Vec<Word<K>>> {
+    fn check_all<'a>(&mut self, items: impl Iterator<Item = Item<'a, O, K>>, main: &str) -> HashMap<O, Vec<Word<K>>> {
         let mut now: HashMap<O, Vec<Word<K>>> = HashMap::new();
         for item in items {
             let wrong = self.wrong_in(&item, main);

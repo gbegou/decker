@@ -276,3 +276,18 @@ fn written(path: &str, pdf: &[u8]) -> Reply {
         Err(error) => Reply::Failed(format!("{path}: {error}")),
     }
 }
+
+impl Host {
+    /// Runs a function that may change the open presentation of a session, and waits for its
+    /// answer; the function says whether it changed something, which sends the pages again.
+    pub(crate) fn change_slides(
+        &self,
+        session: SessionId,
+        change: impl FnOnce(&mut OpenPresentation) -> (Reply, bool) + Send + 'static,
+    ) -> Reply {
+        match self.presentations().get(&session) {
+            Some(opened) => opened.session.change(change).unwrap_or_else(|| unknown(session)),
+            None => unknown(session),
+        }
+    }
+}

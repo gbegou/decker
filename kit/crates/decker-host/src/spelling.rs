@@ -4,12 +4,38 @@
 //! the calls to a session and its answers back. What is misspelt is not asked: it comes
 //! with each delta. An action that changes what is misspelt ends by asking the session for
 //! a new delta.
+//!
+//! The calls are the same for a presentation: a call names a session, and when that is a
+//! presentation `spelling_slides.rs` answers. A place is a [`SpellPlace`], which names a
+//! text of either kind, so there is one set of calls and not two.
 
-use decker_session::Request;
+use decker_doc::Position;
+use decker_session::{Request, SlideSite};
 use decker_spell::SpellError;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::host::{unknown, Host};
-use crate::messages::{Call, Reply};
+use crate::messages::{Call, Reply, SessionId};
+
+/// Where a word is: in a text of a document, or in a text of a presentation. One type
+/// for both because the questions asked of a word (suggestions, replace) are the same, and
+/// the window of each kind sends what it has; the host sends the call to the session that
+/// can read it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
+#[serde(tag = "type", content = "value")]
+pub enum SpellPlace {
+    /// A place in a block of a document.
+    Document(Position),
+    /// A place in a text of a slide: a paragraph, cell or caption of an element, or the
+    /// notes.
+    Slide {
+        /// Which text.
+        site: SlideSite,
+        /// The place in it (a number of places from its start).
+        offset: usize,
+    },
+}
 
 /// `Reply::Done`, or `Reply::Failed` with what went wrong.
 fn done_or_failed(result: Result<(), SpellError>) -> Reply {
@@ -29,11 +55,14 @@ impl Host {
     /// Answers a call about spelling. Any other call is given back (`Err`), for the rest
     /// of the host to answer.
     pub(crate) fn spelling_call(&self, call: Call) -> Result<Reply, Call> {
+        if let Some(session) = spelling_session(&call).filter(|session| self.is_presentation(*session)) {
+            return self.spelling_slides_call(session, call);
+        }
         let (session, answer) = match call {
-            Call::Suggest { session, at } => {
+            Call::Suggest { session, at: SpellPlace::Document(at) } => {
                 (session, self.change_for(session, move |open| (Reply::Suggestions(open.suggestions(&at)), None)))
             }
-            Call::ReplaceWord { session, at, with } => {
+            Call::ReplaceWord { session, at: SpellPlace::Document(at), with } => {
                 let replace = move |open: &mut decker_session::OpenDocument| match open.replace_word(
                     &at,
                     &with,
@@ -77,6 +106,9 @@ impl Host {
                 (session, self.change_for(session, move |open| (Reply::Squiggles(open.squiggles(first, last)), None)))
             }
             Call::DictionaryFolder { session } => (session, self.change_for(session, dictionary_folder)),
+            Call::Suggest { session, .. } | Call::ReplaceWord { session, .. } => {
+                (session, Some(Reply::Failed("A place in a presentation names no text of a document.".to_string())))
+            }
             other => return Err(other),
         };
         Ok(answer.unwrap_or_else(|| unknown(session)))
@@ -92,5 +124,21 @@ impl Host {
         let answer = self.change_for(session, change);
         self.send(session, Request::Refresh);
         answer
+    }
+}
+
+/// The session a spelling call names; `None` for any other call.
+fn spelling_session(call: &Call) -> Option<SessionId> {
+    match call {
+        Call::Suggest { session, .. }
+        | Call::ReplaceWord { session, .. }
+        | Call::IgnoreWordOnce { session, .. }
+        | Call::IgnoreWordInDocument { session, .. }
+        | Call::AddWordToDictionary { session, .. }
+        | Call::SetSpelling { session, .. }
+        | Call::Languages { session }
+        | Call::Squiggles { session, .. }
+        | Call::DictionaryFolder { session } => Some(*session),
+        _ => None,
     }
 }

@@ -36,6 +36,7 @@ mod scripting_slides;
 mod sharing;
 mod slides;
 mod spelling;
+mod spelling_slides;
 mod versions;
 pub mod wire;
 mod word;

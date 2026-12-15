@@ -14,7 +14,7 @@ use crate::messages::{Call, Reply, SessionId};
 
 impl Host {
     /// Whether a session is a presentation.
-    fn is_presentation(&self, session: SessionId) -> bool {
+    pub(crate) fn is_presentation(&self, session: SessionId) -> bool {
         self.presentations.lock().unwrap_or_else(std::sync::PoisonError::into_inner).contains_key(&session)
     }
 

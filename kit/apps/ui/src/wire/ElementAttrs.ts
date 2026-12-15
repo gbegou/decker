@@ -23,4 +23,12 @@ rotation: number,
 /**
  * How it changes as the presenter clicks, in the order of their clicks.
  */
-steps: Array<Step>, };
+steps: Array<Step>, 
+/**
+ * The language of every text of the element (its paragraphs, cells, caption) that
+ * does not say its own, as a BCP 47 tag (`fr`, `en-GB`); `None` for the
+ * presentation's. The tag `zxx` means "no language": not checked, not hyphenated.
+ * It sits here and not on the text body because tables and pictures have texts
+ * too: one field answers "language of this box" for every kind.
+ */
+language: string | null, };

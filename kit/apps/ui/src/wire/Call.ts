@@ -21,6 +21,7 @@ import type { SlideId } from "./SlideId";
 import type { SlideInput } from "./SlideInput";
 import type { SlideSelection } from "./SlideSelection";
 import type { SlidesPdf } from "./SlidesPdf";
+import type { SpellPlace } from "./SpellPlace";
 import type { VersionId } from "./VersionId";
 
 /**
@@ -518,7 +519,7 @@ session: SessionId,
 /**
  * Where: a place in or next to the word.
  */
-at: Position, } } | { "type": "ReplaceWord", "value": { 
+at: SpellPlace, } } | { "type": "ReplaceWord", "value": { 
 /**
  * The session.
  */
@@ -526,7 +527,7 @@ session: SessionId,
 /**
  * Where: a place in or next to the word.
  */
-at: Position, 
+at: SpellPlace, 
 /**
  * The new word.
  */

@@ -14,6 +14,7 @@ use decker_text::CharStyle;
 use decker_typeset::slides::Pages;
 use decker_typeset::{Caret, Spot};
 
+use super::spell::SlideMisspellings;
 use crate::view::PageView;
 
 /// The page of one slide, as a window draws it.
@@ -108,6 +109,9 @@ pub struct SlideDelta {
     /// slide that uses it and has nothing of its own shows it. Sent with every delta
     /// then; `None` otherwise.
     pub design: Option<PageView>,
+    /// The misspelt words of the slides whose words changed since the last delta; `None`
+    /// when nothing differs (see [`SlideMisspellings`]).
+    pub misspelt: Option<SlideMisspellings>,
     /// Everything there is to say about the presentation, the most serious first. The
     /// whole list each time: it replaces the one before.
     pub diagnostics: Vec<Diagnostic>,

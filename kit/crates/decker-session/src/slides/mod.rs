@@ -33,6 +33,7 @@ mod history;
 mod presenting;
 mod script;
 mod shown;
+mod spell;
 mod typing;
 mod view;
 mod worker;
@@ -55,6 +56,7 @@ pub use edit::SlideSourceError;
 pub use history::{SlideHistory, SlideStepped};
 pub use presenting::{Pointer, Presenting};
 pub use shown::{ElementFrame, SlideDelta, SlidePage, SlideShown, SlidesPdf, TextShown};
+pub use spell::{MisspeltSlide, SlideMisspellings, SlideMisspelt, SlideSite, SlideSpelling, SlideSquiggle};
 pub use typing::SlideInput;
 pub use worker::{SlideRequest, SlideSession};
 
@@ -106,6 +108,8 @@ pub struct OpenPresentation {
     /// The step a script has open: the depth of the history when it began, and its name
     /// (see `script.rs`).
     step: Option<(usize, String)>,
+    /// The spell checking: what was found in each text, and what the window was told.
+    spelling: SlideSpelling,
 }
 
 impl OpenPresentation {
@@ -123,6 +127,7 @@ impl OpenPresentation {
         let folder = Folder::of_presentation(path);
         let (presentation, companions) = read(&folder)?;
         let recovery = folder.recovery();
+        let folder_path = folder.path().to_path_buf();
         let mut open = OpenPresentation {
             selection: first_slide(&presentation),
             folder,
@@ -139,6 +144,7 @@ impl OpenPresentation {
             column: None,
             caret_style: None,
             step: None,
+            spelling: SlideSpelling::new(folder_path.as_path()),
         };
         open.seen = open.stamps();
         Ok((open, recovery))
@@ -259,6 +265,7 @@ impl OpenPresentation {
     pub fn reload(&mut self) -> Result<(), FolderError> {
         let (presentation, companions) = read(&self.folder)?;
         self.companions = companions;
+        self.spelling.read_lists();
         self.replace(presentation);
         self.view.forget_failed();
         self.saved = self.revision;
@@ -270,6 +277,7 @@ impl OpenPresentation {
     /// Forgets which pages were reported: the next refresh sends them all.
     pub fn forget_reported(&mut self) {
         self.view.forget_reported();
+        self.spelling.resend();
     }
 
     /// Puts another presentation in the place of the open one. The undo history is

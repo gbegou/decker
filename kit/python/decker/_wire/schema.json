@@ -2395,7 +2395,7 @@
             "value": {
               "properties": {
                 "at": {
-                  "$ref": "#/$defs/Position"
+                  "$ref": "#/$defs/SpellPlace"
                 },
                 "session": {
                   "$ref": "#/$defs/SessionId"
@@ -2423,7 +2423,7 @@
             "value": {
               "properties": {
                 "at": {
-                  "$ref": "#/$defs/Position"
+                  "$ref": "#/$defs/SpellPlace"
                 },
                 "session": {
                   "$ref": "#/$defs/SessionId"
@@ -5050,6 +5050,12 @@
     },
     "ElementAttrs": {
       "properties": {
+        "language": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "name": {
           "type": "string"
         },
@@ -7523,6 +7529,24 @@
       },
       "required": [
         "block",
+        "words"
+      ],
+      "type": "object"
+    },
+    "MisspeltSlide": {
+      "properties": {
+        "slide": {
+          "$ref": "#/$defs/SlideId"
+        },
+        "words": {
+          "items": {
+            "$ref": "#/$defs/SlideMisspelt"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "slide",
         "words"
       ],
       "type": "object"
@@ -10147,6 +10171,25 @@
         {
           "properties": {
             "type": {
+              "const": "SlideSquiggles",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/$defs/SlideSquiggle"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Hello",
               "type": "string"
             },
@@ -12176,6 +12219,16 @@
           },
           "type": "array"
         },
+        "misspelt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SlideMisspellings"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "modified": {
           "type": "boolean"
         },
@@ -12408,6 +12461,54 @@
         "elements",
         "placeholders",
         "hide_theme_elements"
+      ],
+      "type": "object"
+    },
+    "SlideMisspellings": {
+      "properties": {
+        "no_dictionary": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "slides": {
+          "items": {
+            "$ref": "#/$defs/MisspeltSlide"
+          },
+          "type": "array"
+        },
+        "whole": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "whole",
+        "slides",
+        "no_dictionary"
+      ],
+      "type": "object"
+    },
+    "SlideMisspelt": {
+      "properties": {
+        "end": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "site": {
+          "$ref": "#/$defs/SlideSite"
+        },
+        "start": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "site",
+        "start",
+        "end"
       ],
       "type": "object"
     },
@@ -12742,6 +12843,96 @@
       ],
       "type": "object"
     },
+    "SlideSite": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Element",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "element": {
+                  "$ref": "#/$defs/ElementId"
+                },
+                "part": {
+                  "$ref": "#/$defs/SlidePart"
+                }
+              },
+              "required": [
+                "element",
+                "part"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Notes",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "slide": {
+                  "$ref": "#/$defs/SlideId"
+                }
+              },
+              "required": [
+                "slide"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SlideSquiggle": {
+      "properties": {
+        "boxes": {
+          "items": {
+            "$ref": "#/$defs/Spot"
+          },
+          "type": "array"
+        },
+        "end": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "site": {
+          "$ref": "#/$defs/SlideSite"
+        },
+        "slide": {
+          "$ref": "#/$defs/SlideId"
+        },
+        "start": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "slide",
+        "site",
+        "start",
+        "end",
+        "boxes"
+      ],
+      "type": "object"
+    },
     "SlidesPdf": {
       "oneOf": [
         {
@@ -12784,6 +12975,56 @@
         "end"
       ],
       "type": "object"
+    },
+    "SpellPlace": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Document",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Position"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Slide",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "offset": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "site": {
+                  "$ref": "#/$defs/SlideSite"
+                }
+              },
+              "required": [
+                "site",
+                "offset"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "Spelled": {
       "properties": {
@@ -13234,9 +13475,6 @@
         "misspelt": {
           "type": "boolean"
         },
-        "part": {
-          "$ref": "#/$defs/Part"
-        },
         "start": {
           "format": "uint",
           "minimum": 0,
@@ -13253,7 +13491,6 @@
         }
       },
       "required": [
-        "part",
         "start",
         "end",
         "word",

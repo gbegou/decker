@@ -2,6 +2,7 @@
 import type { Diagnostic } from "./Diagnostic";
 import type { PageView } from "./PageView";
 import type { SlideId } from "./SlideId";
+import type { SlideMisspellings } from "./SlideMisspellings";
 import type { SlidePage } from "./SlidePage";
 import type { SlideShown } from "./SlideShown";
 
@@ -36,6 +37,11 @@ shown: SlideShown,
  * then; `None` otherwise.
  */
 design: PageView | null, 
+/**
+ * The misspelt words of the slides whose words changed since the last delta; `None`
+ * when nothing differs (see [`SlideMisspellings`]).
+ */
+misspelt: SlideMisspellings | null, 
 /**
  * Everything there is to say about the presentation, the most serious first. The
  * whole list each time: it replaces the one before.

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "a56a6772111d426b"
+SCHEMA_FINGERPRINT = "f624aa35e6d4b9a3"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -230,11 +230,7 @@ class Call_Open(t.TypedDict):
     value: "Call_Open_Value"
 
 
-class _Call_Create_Value_Optional(t.TypedDict, total=False):
-    locale: str
-
-
-class Call_Create_Value(_Call_Create_Value_Optional):
+class Call_Create_Value(t.TypedDict):
     path: str
     title: str
 
@@ -852,7 +848,7 @@ class Call_ReadPreamble(t.TypedDict):
 
 
 class Call_Suggest_Value(t.TypedDict):
-    at: "Position"
+    at: "SpellPlace"
     session: "SessionId"
 
 
@@ -861,7 +857,7 @@ class Call_Suggest(t.TypedDict):
     value: "Call_Suggest_Value"
 
 
-Call_ReplaceWord_Value = t.TypedDict("Call_ReplaceWord_Value", {"at": "Position", "session": "SessionId", "with": str})
+Call_ReplaceWord_Value = t.TypedDict("Call_ReplaceWord_Value", {"at": "SpellPlace", "session": "SessionId", "with": str})
 
 
 class Call_ReplaceWord(t.TypedDict):
@@ -1737,7 +1733,11 @@ class Element(t.TypedDict):
     kind: "ElementKind"
 
 
-class ElementAttrs(t.TypedDict):
+class _ElementAttrs_Optional(t.TypedDict, total=False):
+    language: t.Optional[str]
+
+
+class ElementAttrs(_ElementAttrs_Optional):
     name: str
     rect: "Rect"
     rotation: float
@@ -2458,6 +2458,11 @@ class Misspelt(t.TypedDict):
 class MisspeltBlock(t.TypedDict):
     block: "BlockId"
     words: t.List["Misspelt"]
+
+
+class MisspeltSlide(t.TypedDict):
+    slide: "SlideId"
+    words: t.List["SlideMisspelt"]
 
 
 class NewElement_Text(t.TypedDict):
@@ -3262,6 +3267,11 @@ class Reply_Squiggles(t.TypedDict):
     value: t.List["Squiggle"]
 
 
+class Reply_SlideSquiggles(t.TypedDict):
+    type: t.Literal["SlideSquiggles"]
+    value: t.List["SlideSquiggle"]
+
+
 class Reply_Hello_Value(t.TypedDict):
     capabilities: t.List[str]
     decker: str
@@ -3334,7 +3344,7 @@ class Reply_MacroNeedsConsent(t.TypedDict):
     value: "MacroConsent"
 
 
-Reply = t.Union["Reply_Done", "Reply_Failed", "Reply_Opened", "Reply_Outline", "Reply_Block", "Reply_Whole", "Reply_Offers", "Reply_Source", "Reply_Found", "Reply_Copied", "Reply_CopiedRich", "Reply_Review", "Reply_Bases", "Reply_Path", "Reply_Versions", "Reply_NeedsKey", "Reply_Received", "Reply_Exported", "Reply_Imported", "Reply_Merged", "Reply_SlidesModel", "Reply_SlidesCopied", "Reply_SlidesPage", "Reply_Presenting", "Reply_Works", "Reply_WorksChanged", "Reply_Library", "Reply_LibraryChanged", "Reply_NotationLibrary", "Reply_Notations", "Reply_NotationsChanged", "Reply_PreambleRead", "Reply_Suggestions", "Reply_Languages", "Reply_Squiggles", "Reply_Hello", "Reply_Batch", "Reply_Blocks", "Reply_Selection", "Reply_Settled", "Reply_Inserted", "Reply_Png", "Reply_Measures", "Reply_SlidesSelection", "Reply_MacroList", "Reply_MacroInterpreter", "Reply_MacroNeedsConsent"]
+Reply = t.Union["Reply_Done", "Reply_Failed", "Reply_Opened", "Reply_Outline", "Reply_Block", "Reply_Whole", "Reply_Offers", "Reply_Source", "Reply_Found", "Reply_Copied", "Reply_CopiedRich", "Reply_Review", "Reply_Bases", "Reply_Path", "Reply_Versions", "Reply_NeedsKey", "Reply_Received", "Reply_Exported", "Reply_Imported", "Reply_Merged", "Reply_SlidesModel", "Reply_SlidesCopied", "Reply_SlidesPage", "Reply_Presenting", "Reply_Works", "Reply_WorksChanged", "Reply_Library", "Reply_LibraryChanged", "Reply_NotationLibrary", "Reply_Notations", "Reply_NotationsChanged", "Reply_PreambleRead", "Reply_Suggestions", "Reply_Languages", "Reply_Squiggles", "Reply_SlideSquiggles", "Reply_Hello", "Reply_Batch", "Reply_Blocks", "Reply_Selection", "Reply_Settled", "Reply_Inserted", "Reply_Png", "Reply_Measures", "Reply_SlidesSelection", "Reply_MacroList", "Reply_MacroInterpreter", "Reply_MacroNeedsConsent"]
 
 
 class Review(t.TypedDict):
@@ -3895,6 +3905,7 @@ SlideCommand = t.Union["SlideCommand_Place", "SlideCommand_Rotate", "SlideComman
 
 class _SlideDelta_Optional(t.TypedDict, total=False):
     design: t.Optional["PageView"]
+    misspelt: t.Optional["SlideMisspellings"]
     redo: t.Optional[str]
     undo: t.Optional[str]
 
@@ -3967,6 +3978,18 @@ class SlideLayout(_SlideLayout_Optional):
     name: str
     placeholders: t.List["Placeholder"]
     style: "Style"
+
+
+class SlideMisspellings(t.TypedDict):
+    no_dictionary: t.List[str]
+    slides: t.List["MisspeltSlide"]
+    whole: bool
+
+
+class SlideMisspelt(t.TypedDict):
+    end: int
+    site: "SlideSite"
+    start: int
 
 
 class SlidePage(t.TypedDict):
@@ -4068,6 +4091,36 @@ class SlideShown(_SlideShown_Optional):
     selection: "SlideSelection"
 
 
+class SlideSite_Element_Value(t.TypedDict):
+    element: "ElementId"
+    part: "SlidePart"
+
+
+class SlideSite_Element(t.TypedDict):
+    type: t.Literal["Element"]
+    value: "SlideSite_Element_Value"
+
+
+class SlideSite_Notes_Value(t.TypedDict):
+    slide: "SlideId"
+
+
+class SlideSite_Notes(t.TypedDict):
+    type: t.Literal["Notes"]
+    value: "SlideSite_Notes_Value"
+
+
+SlideSite = t.Union["SlideSite_Element", "SlideSite_Notes"]
+
+
+class SlideSquiggle(t.TypedDict):
+    boxes: t.List["Spot"]
+    end: int
+    site: "SlideSite"
+    slide: "SlideId"
+    start: int
+
+
 SlidesPdf = t.Literal["Talk", "Handout", "Everything"]
 
 
@@ -4076,6 +4129,24 @@ class Span(t.TypedDict):
     end: int
     part: "Part"
     start: int
+
+
+class SpellPlace_Document(t.TypedDict):
+    type: t.Literal["Document"]
+    value: "Position"
+
+
+class SpellPlace_Slide_Value(t.TypedDict):
+    offset: int
+    site: "SlideSite"
+
+
+class SpellPlace_Slide(t.TypedDict):
+    type: t.Literal["Slide"]
+    value: "SpellPlace_Slide_Value"
+
+
+SpellPlace = t.Union["SpellPlace_Document", "SpellPlace_Slide"]
 
 
 class Spelled(t.TypedDict):
@@ -4202,7 +4273,6 @@ class Suggestion(t.TypedDict):
     end: int
     language: str
     misspelt: bool
-    part: "Part"
     start: int
     suggestions: t.List[str]
     word: str

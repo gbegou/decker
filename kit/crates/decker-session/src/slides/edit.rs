@@ -193,6 +193,7 @@ impl OpenPresentation {
             pages,
             shown: self.shown(),
             design,
+            misspelt: self.spelling.report_slides(&self.presentation, &self.companions),
             diagnostics,
             modified: self.is_modified(),
             undo: self.history.undo_name().map(str::to_string),

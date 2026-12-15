@@ -12,8 +12,8 @@ use decker_slides::{Element, ElementId, ElementKind, Look, Rect, Size};
 use super::page::Scene;
 use super::Writer;
 use crate::geometry::ELEMENT_LABEL;
-use crate::write::language_call;
 use crate::source::{Call, Content, Value};
+use crate::write::language_call;
 
 /// Whether an element holds text a person can type in on the canvas: the place of its
 /// letters is then wanted (see `geometry.rs`).

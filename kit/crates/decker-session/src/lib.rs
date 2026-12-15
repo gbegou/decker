@@ -59,9 +59,9 @@ pub use open::{
 pub use project::{OpenProject, ProjectRequest, ProjectSession};
 pub use settings::{MasterKind, Settings, SettingsError, SETTINGS_FILE};
 pub use slides::{
-    create_drawing, create_presentation, drawing_folder, ElementFrame, OpenPresentation, Pointer, Presenting,
-    SlideDelta, SlideHistory, SlideInput, SlidePage, SlideRequest, SlideSession, SlideShown, SlideSourceError,
-    SlideStepped, SlidesPdf, TextShown,
+    create_drawing, create_presentation, drawing_folder, ElementFrame, MisspeltSlide, OpenPresentation, Pointer,
+    Presenting, SlideDelta, SlideHistory, SlideInput, SlideMisspellings, SlideMisspelt, SlidePage, SlideRequest,
+    SlideSession, SlideShown, SlideSite, SlideSourceError, SlideSquiggle, SlideStepped, SlidesPdf, TextShown,
 };
 pub use spelling::{Checker, LanguageUse, Suggestion, SPELLING_FILE, WORDS_FILE};
 pub use spelling_document::{Misspellings, Misspelt, MisspeltBlock, Spelling};

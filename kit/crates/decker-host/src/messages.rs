@@ -1,15 +1,16 @@
 //! The messages between a window and the sessions.
 
+use crate::spelling::SpellPlace;
 use decker_doc::edit::{Command, Query, Span};
 use decker_doc::{Block, BlockId, Diagnostic, Metadata, Position, Review};
 use decker_history::{Access, Signer, VersionId};
 use decker_layout::Layout;
-use decker_session::Squiggle;
 use decker_session::{
     BibChange, Event, Input, LanguageUse, LibraryChange, LibraryChanged, LibraryView, MasterKind,
     NotationLibraryChange, NotationLibraryView, Offer, Presenting, SlideInput, SlidePage, SlidesPdf, Suggestion,
     WorkChanged, Works,
 };
+use decker_session::{SlideSquiggle, Squiggle};
 // The notation manager's types, apart from the others to keep the change small.
 use decker_session::{MacroReview, NotationChange, Notations, NotationsChanged};
 // What scripts add (see `scripting.rs`).
@@ -551,7 +552,7 @@ pub enum Call {
         /// The session.
         session: SessionId,
         /// Where: a place in or next to the word.
-        at: Position,
+        at: SpellPlace,
     },
     /// Replaces the word at a place by another: one edit, undone by Undo. Answered by
     /// [`Reply::Done`]; the pages follow as pushes.
@@ -559,7 +560,7 @@ pub enum Call {
         /// The session.
         session: SessionId,
         /// Where: a place in or next to the word.
-        at: Position,
+        at: SpellPlace,
         /// The new word.
         with: String,
     },
@@ -604,7 +605,8 @@ pub enum Call {
     },
     /// The boxes of the misspelt words on the pages `first` to `last`, for the red
     /// wavy lines. Asked by the window a moment after the pages changed, never for each
-    /// key. Answered by [`Reply::Squiggles`].
+    /// key. For a presentation the pages are its slides, by rank: answered by
+    /// [`Reply::SlideSquiggles`]. For a document, by [`Reply::Squiggles`].
     Squiggles {
         /// The session.
         session: SessionId,
@@ -944,6 +946,9 @@ pub enum Reply {
     Languages(Vec<LanguageUse>),
     /// The misspelt words with their boxes on the pages asked for.
     Squiggles(Vec<Squiggle>),
+    /// The misspelt words of the slides asked for (ranks `first` to `last`), with their boxes
+    /// on the slide.
+    SlideSquiggles(Vec<SlideSquiggle>),
     // The replies of scripts (see `scripting.rs`).
     /// The host's side of the handshake.
     Hello {
