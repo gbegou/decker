@@ -134,7 +134,7 @@ impl NotationLibrary {
         let all =
             set.notations.iter().cloned().map(Entry::Notation).chain(set.acronyms.iter().cloned().map(Entry::Acronym));
         let entries = all
-            .map(|entry| {
+            .filter_map(|entry| {
                 let theirs = set.adapted(&entry, mine);
                 let presence = Presence::of(mine.entry(entry.name()).as_ref(), &theirs, PartialEq::eq);
                 let (kind, group, tags, description) = match &entry {
@@ -156,7 +156,6 @@ impl NotationLibrary {
                     presence,
                 })
             })
-            .flatten()
             .collect();
         let tags: BTreeSet<String> = set.tags().into_iter().collect();
         let groups = set

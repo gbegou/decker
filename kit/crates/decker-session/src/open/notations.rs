@@ -130,22 +130,7 @@ fn apply(source: &mut NotationSource, change: NotationChange, context: &Context)
         insert: None,
     };
     match change {
-        NotationChange::Put { old, entry } => {
-            let existing = old.as_deref().map(|name| find(&set, name)).transpose()?;
-            let entry = entry.entry(existing.as_ref());
-            // A group only the master file has is filed under: it comes along.
-            if let (Some(library), Some(group)) = (context.library, Some(entry_group(&entry))) {
-                if !group.is_empty() && !set.groups.iter().any(|one| one.key == group) {
-                    adopt_group(source, library, &group)?;
-                }
-            }
-            applied.name = if old.is_some() { "Change a notation" } else { "Add a notation" };
-            applied.entry = Some(entry.name().to_string());
-            if let Some(from) = old.as_deref().filter(|from| *from != entry.name()) {
-                applied.renamed = Some((from.to_string(), entry.name().to_string()));
-            }
-            source.put(old.as_deref(), entry)?;
-        }
+        NotationChange::Put { old, entry } => apply_put(source, (old, *entry), &set, context, &mut applied)?,
         NotationChange::Remove { name } => {
             applied.name = "Delete a notation";
             source.remove(&name)?;
@@ -180,6 +165,52 @@ fn apply(source: &mut NotationSource, change: NotationChange, context: &Context)
             applied.name = "Delete a group";
             source.remove_group(&key)?;
         }
+        library @ (NotationChange::FromLibrary { .. }
+        | NotationChange::UpdateFromLibrary { .. }
+        | NotationChange::AddMissing
+        | NotationChange::KeepUsed) => apply_library(source, library, context, &mut applied)?,
+        NotationChange::Import { items } => {
+            applied.name = "Import notations";
+            applied.imported = import(source, items)?;
+        }
+    }
+    Ok(applied)
+}
+
+/// Adds or changes one entry from the form, bringing along a group only the master file has.
+fn apply_put(
+    source: &mut NotationSource,
+    (old, entry): (Option<String>, crate::EntryEdit),
+    set: &NotationSet,
+    context: &Context,
+    applied: &mut Applied,
+) -> Result<(), NotationError> {
+    let existing = old.as_deref().map(|name| find(set, name)).transpose()?;
+    let entry = entry.entry(existing.as_ref());
+    // A group only the master file has is filed under: it comes along.
+    if let (Some(library), Some(group)) = (context.library, Some(entry_group(&entry))) {
+        if !group.is_empty() && !set.groups.iter().any(|one| one.key == group) {
+            adopt_group(source, library, &group)?;
+        }
+    }
+    applied.name = if old.is_some() { "Change a notation" } else { "Add a notation" };
+    applied.entry = Some(entry.name().to_string());
+    if let Some(from) = old.as_deref().filter(|from| *from != entry.name()) {
+        applied.renamed = Some((from.to_string(), entry.name().to_string()));
+    }
+    source.put(old.as_deref(), entry)?;
+    Ok(())
+}
+
+/// Makes a change that involves the master file, or that thins out the document's own entries.
+/// Apart from `apply` so that neither is long.
+fn apply_library(
+    source: &mut NotationSource,
+    change: NotationChange,
+    context: &Context,
+    applied: &mut Applied,
+) -> Result<(), NotationError> {
+    match change {
         NotationChange::FromLibrary { names, replace, insert } => {
             applied.name = match (insert, replace) {
                 (true, _) => "Insert from the library",
@@ -187,7 +218,7 @@ fn apply(source: &mut NotationSource, change: NotationChange, context: &Context)
                 (false, false) => "Add from the library",
             };
             let policy = if replace { Clash::Take } else { Clash::Keep };
-            from_library(source, context, &names, (policy, policy), &mut applied)?;
+            from_library(source, context, &names, (policy, policy), applied)?;
             // A clash waits for the person's choice: nothing is put in the text before it.
             if insert && applied.clashes.is_empty() {
                 applied.insert = names.first().cloned();
@@ -195,23 +226,20 @@ fn apply(source: &mut NotationSource, change: NotationChange, context: &Context)
         }
         NotationChange::UpdateFromLibrary { names } => {
             applied.name = "Update from the library";
-            from_library(source, context, &names, (Clash::Take, Clash::Keep), &mut applied)?;
+            from_library(source, context, &names, (Clash::Take, Clash::Keep), applied)?;
         }
         NotationChange::AddMissing => {
             applied.name = "Add missing notations from the library";
             let names = context.missing.clone();
-            from_library(source, context, &names, (Clash::Keep, Clash::Keep), &mut applied)?;
+            from_library(source, context, &names, (Clash::Keep, Clash::Keep), applied)?;
         }
         NotationChange::KeepUsed => {
             applied.name = "Keep only used notations";
             applied.count = source.keep_only(&context.used)?.len();
         }
-        NotationChange::Import { items } => {
-            applied.name = "Import notations";
-            applied.imported = import(source, items)?;
-        }
+        _ => {}
     }
-    Ok(applied)
+    Ok(())
 }
 
 /// The key of the group an entry is filed in.
