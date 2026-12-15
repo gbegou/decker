@@ -237,3 +237,16 @@ def test_slides_through_the_package(tmp_path: Path):
 def test_current_explains_that_macros_are_not_there_yet():
     with pytest.raises(RuntimeError, match="macros"):
         decker.current()
+
+
+def test_the_works_and_notations_can_be_listed(doc: "decker.Document", folder):
+    assert doc.works() == []
+    (folder / "references.bib").write_text(
+        "@article{smith2020,\n  author = {Smith, Ana},\n  title = {Tanks},\n  journal = {J},\n  year = {2020}\n}\n",
+        encoding="utf-8",
+    )
+    doc.set_metadata(bibliography=["references.bib"])
+    doc.append_markdown("See [@smith2020].")
+    works = doc.works()
+    assert [(work.key, work.year, work.title, work.cited) for work in works] == [("smith2020", "2020", "Tanks", True)]
+    assert doc.notations() == []

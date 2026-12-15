@@ -35,7 +35,7 @@ from .blocks import (
     TableColumn,
     Theorem,
 )
-from .document import Citation, Diagnostic, Document, Match, Measures, Reference, Selection, default_author
+from .document import Citation, Diagnostic, Document, Match, Measures, Reference, Selection, Work, default_author
 from .errors import (
     Abort,
     BlockGone,
@@ -53,7 +53,7 @@ __all__ = [
     "open", "create", "create_presentation", "import_file", "current",
     "Document", "Presentation", "Slide", "Element", "Rect", "ElementGone", "PresentationSelection", "Block", "Paragraph", "Heading", "ListItem", "Quote", "Theorem", "PageBreak",
     "Equation", "Code", "Figure", "Table", "Cell", "TableColumn",
-    "Match", "Reference", "Citation", "Selection", "Measures", "Diagnostic",
+    "Match", "Reference", "Citation", "Work", "Selection", "Measures", "Diagnostic",
     "DeckerError", "Refused", "Abort", "VersionMismatch", "ProgramNotFound", "ConnectionLost", "StaleMatch",
     "BlockGone", "errors", "plot", "__version__",
 ]

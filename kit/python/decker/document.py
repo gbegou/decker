@@ -72,6 +72,21 @@ class Diagnostic:
 
 
 @dataclass(frozen=True)
+class Work:
+    """A work of the document's bibliography (read only)."""
+
+    key: str
+    """The key it is cited by: ``smith2020``."""
+    kind: str
+    """What it is: ``"article"``, ``"book"``…"""
+    title: str
+    authors: list[str]
+    year: str
+    cited: bool
+    """Whether the text cites it."""
+
+
+@dataclass(frozen=True)
 class Measures:
     """The sizes of the page and the text, in points (72 to the inch): what a figure has
     to fit in. See :func:`decker.plot.figure`."""
@@ -372,6 +387,22 @@ class Document:
         for span in found:
             matches.append(Match(self, span, self._words_at(span) or words))
         return matches
+
+    def works(self) -> list[Work]:
+        """The works of the bibliography files of the document (read only), in the order of
+        the files."""
+        self._flush()
+        found = self._call("Works")["value"]["works"]
+        return [
+            Work(one["key"], one["kind"], one["title"], list(one["authors"]), one["year"], bool(one["uses"]))
+            for one in found
+        ]
+
+    def notations(self) -> list[dict[str, Any]]:
+        """The notations and acronyms of the document (read only): the program's record of
+        each entry, as a dict."""
+        self._flush()
+        return [dict(row["entry"]) for row in self._call("Notations")["value"]["rows"]]
 
     def diagnostics(self) -> list[Diagnostic]:
         """What the program has to say about the document, the most serious first. Waits
@@ -694,4 +725,4 @@ def _grid(rows: Any) -> list[list[str]]:
     return [[str(cell) for cell in row] for row in rows]
 
 
-__all__ = ["Document", "Match", "Measures", "Diagnostic", "Reference", "Citation", "Selection", "default_author"]
+__all__ = ["Document", "Work", "Match", "Measures", "Diagnostic", "Reference", "Citation", "Selection", "default_author"]
