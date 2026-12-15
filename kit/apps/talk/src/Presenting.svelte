@@ -32,9 +32,9 @@
   // presentation of the first drawing is the presentation for good.
   // svelte-ignore state_referenced_locally
   const talk = new Talk(backend, presentation);
-  /** The folder of the presentation: its path, without the file when the path names it. */
+  /** The folder the files of the presentation are in: the working folder for a `.dks` file. */
   // svelte-ignore state_referenced_locally
-  const folder = presentation.path.replace(/[\\/]presentation\.toml$/, "");
+  const folder = presentation.folder;
 
   const view: Window = $state({
     notesSize: 18,

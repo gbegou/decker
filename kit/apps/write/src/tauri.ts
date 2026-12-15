@@ -12,6 +12,7 @@ import { listen } from "@tauri-apps/api/event";
 import { readImage, readText, writeHtml, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { inOrder } from "$ui/backend/ordered";
+import { DOCUMENT_FILE, exportFilter, withExtension } from "$ui/backend/files";
 
 export class TauriBackend implements Backend {
   /**
@@ -37,13 +38,19 @@ export class TauriBackend implements Backend {
   }
 
   async chooseDocument(): Promise<string | null> {
-    // A document is a folder with a `document.md` in it: the person picks that file.
-    // The main file of a Typst project (`.typ`) opens as source only.
+    // A document is one `.dkw` file. The file of the text of a folder (`document.md`) opens
+    // the folder, and the main file of a Typst project (`.typ`) opens as source only.
     const filters = [
-      { name: "decker document", extensions: ["md"] },
+      { name: "decker document (*.dkw)", extensions: ["dkw"] },
+      { name: "Folder of a document (document.md)", extensions: ["md"] },
       { name: "Typst project", extensions: ["typ"] },
     ];
     return open({ multiple: false, filters });
+  }
+
+  async chooseFolder(): Promise<string | null> {
+    // A native box shows files or folders, not both: a folder has a box of its own.
+    return open({ multiple: false, directory: true, title: "Open a folder" });
   }
 
   async chooseImport(): Promise<string | null> {
@@ -83,9 +90,16 @@ export class TauriBackend implements Backend {
   }
 
   async chooseNewDocument(): Promise<string | null> {
-    // A document is a folder: the name the person gives is that of the folder, which
-    // decker makes.
-    return save({ title: "New document", defaultPath: "Untitled" });
+    // A document is one file: the ending is added when the person typed none, whatever the
+    // system's box does.
+    const filters = [{ name: `${DOCUMENT_FILE.label} (*.${DOCUMENT_FILE.extension})`, extensions: [DOCUMENT_FILE.extension] }];
+    const path = await save({ title: "New document", defaultPath: DOCUMENT_FILE.proposed, filters });
+    return path ? withExtension(path, DOCUMENT_FILE.extension) : null;
+  }
+
+  async chooseNewFolder(): Promise<string | null> {
+    // The name the person gives is that of the folder, which decker makes.
+    return save({ title: "Save as a folder", defaultPath: "Untitled" });
   }
 
   async choosePicture(): Promise<string | null> {
@@ -103,7 +117,11 @@ export class TauriBackend implements Backend {
   }
 
   async chooseTarget(proposed: string): Promise<string | null> {
-    return save({ defaultPath: proposed });
+    // A file of a known format (PDF, Word) has its filter and its ending; a name without
+    // one is that of a folder.
+    const { filters, extension } = exportFilter(proposed);
+    const path = await save({ defaultPath: proposed, filters });
+    return path && extension ? withExtension(path, extension) : path;
   }
 
   async openAddress(address: string): Promise<void> {

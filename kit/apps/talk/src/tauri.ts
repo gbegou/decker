@@ -40,8 +40,20 @@ export class TauriBackend implements Backend {
   }
 
   async chooseDocument(): Promise<string | null> {
-    // A presentation is a folder with a `presentation.toml` in it: the person picks that file.
-    return open({ multiple: false, filters: [{ name: "decker presentation", extensions: ["toml"] }] });
+    // A presentation is one `.dks` file. The `presentation.toml` of a folder opens the folder.
+    const filters = [
+      { name: "decker presentation (*.dks)", extensions: ["dks"] },
+      { name: "Folder of a presentation (presentation.toml)", extensions: ["toml"] },
+    ];
+    return open({ multiple: false, filters });
+  }
+
+  async chooseFolder(): Promise<string | null> {
+    return open({ multiple: false, directory: true, title: "Open a folder" });
+  }
+
+  async chooseNewFolder(): Promise<string | null> {
+    return null;
   }
 
   async chooseImport(): Promise<string | null> {

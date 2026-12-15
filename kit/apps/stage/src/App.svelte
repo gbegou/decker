@@ -55,13 +55,19 @@
     if (path) await open(path);
   }
 
+  /** Asks for a folder and opens it as a presentation. */
+  async function chooseFolder(): Promise<void> {
+    const path = await backend.chooseFolder();
+    if (path) await open(path);
+  }
+
   /** Asks where, makes a new presentation there, and opens it. */
   async function create(): Promise<void> {
     const path = await backend.chooseNewDocument();
     if (!path) return;
     failure = null;
     try {
-      // The presentation starts with the name of its folder as its title.
+      // The presentation starts with the name of its file as its title.
       await OpenPresentation.create(backend, path, nameOf(path), say("stage.defaultTheme"));
     } catch (error) {
       failure = reason(error);
@@ -112,7 +118,7 @@
 {#if presentation}
   <!-- The key makes a fresh editor for another presentation. -->
   {#key presentation.session}
-    <Editor {backend} {presentation} onopen={choose} oncreate={create} onimport={importFile} onsettings={() => (settings = true)} />
+    <Editor {backend} {presentation} onopen={choose} oncreate={create} onopenat={open} onimport={importFile} onsettings={() => (settings = true)} />
   {/key}
   {#if imported}
     <div class="toast notice" role="status">
@@ -139,6 +145,7 @@
     <div class="row">
       <button type="button" class="main" onclick={create}>{say("stage.new")}</button>
       <button type="button" class="main" onclick={choose}>{say("stage.open")}</button>
+      <button type="button" class="main" onclick={chooseFolder}>{say("stage.openFolder")}</button>
       <button type="button" class="main" onclick={importFile}>{say("stage.import")}</button>
     </div>
     {#if failure}

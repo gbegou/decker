@@ -6,6 +6,7 @@
 // (`?serve=4781`).
 
 import type { Backend } from "$ui/backend/backend";
+import { PRESENTATION_FILE } from "$ui/backend/files";
 import { SocketBackend } from "$ui/backend/socket";
 import { TauriBackend } from "./tauri";
 
@@ -13,5 +14,5 @@ import { TauriBackend } from "./tauri";
 export function chooseBackend(): Backend {
   if ("__TAURI_INTERNALS__" in window) return new TauriBackend();
   const port = new URLSearchParams(location.search).get("serve") ?? "4780";
-  return new SocketBackend(`ws://127.0.0.1:${port}`);
+  return new SocketBackend(`ws://127.0.0.1:${port}`, PRESENTATION_FILE);
 }

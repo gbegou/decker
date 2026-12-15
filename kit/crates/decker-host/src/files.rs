@@ -233,12 +233,18 @@ impl Host {
     /// a file when the path ends in `.dkw` or `.dks`, a folder otherwise. A file or a folder
     /// becomes the other this way.
     fn save_as(&self, session: SessionId, path: &str) -> Reply {
-        // The files must hold the document as the person sees it. The save is done when the
-        // session answers: it does what it is sent in order.
-        let saved = self.dispatch(Call::Save { session });
+        // The files must hold the document as the person sees it: the session saves, then the
+        // file of the session is packed (the session does what it is sent in order).
+        self.send(session, Request::Save);
         self.settled(session);
-        if matches!(saved, Reply::Failed(_)) {
-            return saved;
+        if let Some((_, working)) = self.owner_of(session) {
+            match locked(&working).save() {
+                Ok(()) => {}
+                // The person is saving a copy because someone else changed the file: the copy
+                // is what they asked for, and their file is left as it is.
+                Err(ContainerError::Changed { .. }) => {}
+                Err(error) => return Reply::Failed(error.to_string()),
+            }
         }
         let Some((folder, kind)) = self.folder_and_kind(session) else { return crate::host::unknown(session) };
         let copied = match Home::of(Path::new(path)) {

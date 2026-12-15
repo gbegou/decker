@@ -52,5 +52,7 @@ export function nameOf(path: string): string {
   const last = parts.pop() ?? "";
   // A path may name the file inside the folder (`document.md`, `presentation.toml`);
   // the folder is the document or the presentation.
-  return last.endsWith(".md") || last.endsWith(".toml") ? (parts.pop() ?? last) : last;
+  if (last.endsWith(".md") || last.endsWith(".toml")) return parts.pop() ?? last;
+  // A document or a presentation kept as one file is named without its ending.
+  return last.replace(/\.(dkw|dks)$/i, "");
 }

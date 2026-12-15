@@ -40,12 +40,14 @@
     onopen: () => void;
     /** Asks where and makes a new presentation, opened instead of this one. */
     oncreate: () => void;
+    /** Opens the presentation at a path instead of this one. */
+    onopenat: (path: string) => void;
     /** Asks for a PowerPoint file and opens it as a new presentation. */
     onimport: () => void;
     /** Opens the box where the person sets their name. */
     onsettings: () => void;
   }
-  let { backend, presentation, onopen, oncreate, onimport, onsettings }: Props = $props();
+  let { backend, presentation, onopen, oncreate, onopenat, onimport, onsettings }: Props = $props();
 
   /** The canvas, to give it the keyboard back after a click elsewhere. */
   let canvas: Canvas | undefined = $state();
@@ -65,6 +67,9 @@
     presenting: false,
     language: null,
     open: () => onopen(),
+    openFolder: () => void openFolder(),
+    saveAs: () => void saveAs(),
+    saveAsFolder: () => void saveAs(true),
     create: () => oncreate(),
     importFile: () => onimport(),
     settings: () => onsettings(),
@@ -84,7 +89,7 @@
     {
       title: "menu.file",
       items: [
-        "newPresentation", "openPresentation", "importPowerPoint", "save", "|",
+        "newPresentation", "openPresentation", "openFolder", "importPowerPoint", "save", "saveAs", "saveAsFolder", "|",
         "exportSlidesPdf", "exportClicksPdf", "exportEverythingPdf", "exportPowerPoint", "|", "present", "|", "settings",
       ],
     },
@@ -184,6 +189,33 @@
     presentation.refused = String(error instanceof Error ? error.message : error);
   }
 
+  /** Asks where, keeps a copy of the presentation there (a file, or a folder), and opens the copy. */
+  async function saveAs(asFolder = false): Promise<void> {
+    const path = await (asFolder ? backend.chooseNewFolder() : backend.chooseNewDocument());
+    if (!path) return;
+    try {
+      await presentation.saveAs(path);
+      onopenat(path);
+    } catch (error) {
+      refuse(error);
+    }
+  }
+
+  /** Asks for a folder and opens it as a presentation instead of this one. */
+  async function openFolder(): Promise<void> {
+    const path = await backend.chooseFolder();
+    if (path) onopenat(path);
+  }
+
+  /** The file was changed by someone else: the person replaces their version, or saves a copy. */
+  async function replaceTheirVersion(): Promise<void> {
+    try {
+      await presentation.saveOver();
+    } catch (error) {
+      refuse(error);
+    }
+  }
+
   /** What was just exported: where, and what could not be written as it is. */
   let exported = $state<{ path: string; remarks: string[] } | null>(null);
 
@@ -274,6 +306,14 @@
           {#each exported.remarks as remark}<li>{remark}</li>{/each}
         </ul>
       {/if}
+    </div>
+  {/if}
+  {#if presentation.fileChanged}
+    <div class="question" role="alert" data-question="file-changed">
+      {say("fileChanged.question")}
+      <button type="button" data-answer="replace" onclick={() => void replaceTheirVersion()}>{say("fileChanged.replace")}</button>
+      <button type="button" data-answer="copy" onclick={() => void saveAs()}>{say("fileChanged.copy")}</button>
+      <button type="button" data-answer="keep" onclick={() => (presentation.fileChanged = false)}>{say("fileChanged.keep")}</button>
     </div>
   {/if}
   {#if presentation.outside === "Conflict"}
