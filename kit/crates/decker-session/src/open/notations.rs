@@ -9,7 +9,7 @@ use ts_rs::TS;
 
 use decker_doc::edit::{Command, EditError};
 use decker_doc::Transaction;
-use decker_science::notations::{Entry, Group, Notation, NotationSet, NotationSource, Rendered, Translated};
+use decker_science::notations::{Entry, Group, Notation, NotationSet, NotationSource};
 use decker_science::notations::{NotationError, NOTATIONS_FILE};
 
 use super::{Done, OpenDocument};
@@ -95,7 +95,7 @@ fn apply(source: &mut NotationSource, change: NotationChange) -> Result<Applied,
     match change {
         NotationChange::Put { old, entry } => {
             let existing = old.as_deref().map(|name| find(&set, name)).transpose()?;
-            let entry = entry.entry(&set, existing.as_ref());
+            let entry = entry.entry(existing.as_ref());
             applied.name = if old.is_some() { "Change a notation" } else { "Add a notation" };
             applied.entry = Some(entry.name().to_string());
             if let Some(from) = old.as_deref().filter(|from| *from != entry.name()) {
@@ -125,9 +125,13 @@ fn apply(source: &mut NotationSource, change: NotationChange) -> Result<Applied,
         }
         NotationChange::PutGroup { old, key, title } => {
             applied.name = "Change a group";
-            let language = set.default_language().to_string();
-            let title = Translated(vec![(language, Rendered::both(title.trim()))]);
-            source.put_group(old.as_deref(), Group { key, title })?;
+            let existing = set.groups.iter().find(|group| Some(&group.key) == old.as_ref());
+            let kept = existing.map(|group| group.title.clone()).unwrap_or_default();
+            source.put_group(old.as_deref(), Group { key, title: crate::notations::say(&kept, &title) })?;
+        }
+        NotationChange::SetLanguages { languages } => {
+            applied.name = "Change the languages";
+            source.set_languages(languages)?;
         }
         NotationChange::RemoveGroup { key } => {
             applied.name = "Delete a group";
@@ -148,7 +152,7 @@ fn import(source: &mut NotationSource, items: Vec<ImportItem>) -> Result<Vec<Str
         let set = source.set()?;
         let old = item.replace.then(|| item.entry.name.clone());
         let existing = old.as_deref().map(|name| find(&set, name)).transpose()?;
-        let entry = item.entry.entry(&set, existing.as_ref());
+        let entry = item.entry.entry(existing.as_ref());
         names.push(entry.name().to_string());
         source.put(old.as_deref(), entry)?;
     }

@@ -2,8 +2,10 @@
 //! where it is used.
 //!
 //! The file is `notations.toml` (see `decker_science::notations`). A window sees every
-//! entry as one flat row of text fields, in the default language of the file; the
-//! translations to other languages are kept as they are when an entry is changed.
+//! entry as one row: the texts that depend on the language (symbol, units, description,
+//! short and long forms) are a list with one text per language, the default language of
+//! the file first. A text the same in every language is a list of one: what a window
+//! sends back is what the file says, so nothing is lost by editing.
 
 use std::collections::BTreeSet;
 
@@ -23,6 +25,34 @@ pub enum EntryKind {
     Abbreviation,
 }
 
+/// A text in one language, as a window edits it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Words {
+    /// The language code (`en`, `fr`).
+    pub language: String,
+    /// The text.
+    pub text: String,
+}
+
+impl Words {
+    /// A text in a language.
+    pub fn new(language: &str, text: &str) -> Words {
+        Words { language: language.to_string(), text: text.to_string() }
+    }
+}
+
+/// A symbol in one language, written for both formats.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Symbol {
+    /// The language code. The symbol of the default language is the one every other
+    /// language falls back on.
+    pub language: String,
+    /// The symbol in LaTeX.
+    pub latex: String,
+    /// The symbol in Typst.
+    pub typst: String,
+}
+
 /// An entry as a window shows it, and as it sends it back to add or change one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct EntryEdit {
@@ -40,18 +70,17 @@ pub struct EntryEdit {
     pub tags: Vec<String>,
     /// How many arguments the symbol takes (a notation).
     pub arguments: u8,
-    /// The symbol in LaTeX (a notation).
-    pub latex: String,
-    /// The symbol in Typst (a notation).
-    pub typst: String,
-    /// What it stands for, in the default language.
-    pub description: String,
-    /// Its units (a notation).
-    pub units: String,
-    /// The short form (an acronym or an abbreviation), in the default language.
-    pub short: String,
-    /// The long form (an acronym or an abbreviation), in the default language.
-    pub long: String,
+    /// The symbol of a notation, per language: one spelling (the default language) when it
+    /// is the same everywhere.
+    pub symbol: Vec<Symbol>,
+    /// What it stands for, per language.
+    pub description: Vec<Words>,
+    /// Its units (a notation), per language.
+    pub units: Vec<Words>,
+    /// The short form (an acronym or an abbreviation), per language.
+    pub short: Vec<Words>,
+    /// The long form (an acronym or an abbreviation), per language.
+    pub long: Vec<Words>,
 }
 
 /// One entry of the file, with where it is used.
@@ -68,8 +97,8 @@ pub struct NotationRow {
 pub struct GroupRow {
     /// Its key: levels set apart by dots.
     pub key: String,
-    /// Its title, in the default language.
-    pub title: String,
+    /// Its title, per language.
+    pub title: Vec<Words>,
 }
 
 /// The notations of a document, for its window.
@@ -133,8 +162,14 @@ pub enum NotationChange {
         old: Option<String>,
         /// The key it takes.
         key: String,
-        /// Its title, in the default language.
-        title: String,
+        /// Its title, per language.
+        title: Vec<Words>,
+    },
+    /// Sets the languages of the file, the default first. A removed language loses its
+    /// texts; a change that would leave a text needed in none is refused.
+    SetLanguages {
+        /// The language codes.
+        languages: Vec<String>,
     },
     /// Deletes a group; its entries go to its parent.
     RemoveGroup {
@@ -157,39 +192,66 @@ pub struct ImportItem {
     pub replace: bool,
 }
 
-/// The text of a translated field in the language, empty for none.
-fn said(text: &Translated, language: &str) -> String {
-    text.resolve(language, language).map(|rendered| rendered.typst.clone()).unwrap_or_default()
+/// A translated text as a list of words, one per language written, the languages of the
+/// file first in its order: the typst side of each, which is what a person types.
+fn words(text: &Translated, set: &NotationSet) -> Vec<Words> {
+    let mut found: Vec<Words> = vec![];
+    for language in &set.languages {
+        if let Some(rendered) = text.exact(language) {
+            found.push(Words { language: language.clone(), text: rendered.typst.clone() });
+        }
+    }
+    found
 }
 
-/// `text` with the words in `language` set to `words` and the other languages kept.
-fn say(text: &Translated, language: &str, words: &str) -> Translated {
-    let mut others: Vec<(String, Rendered)> = text.0.iter().filter(|(one, _)| one != language).cloned().collect();
-    if !words.trim().is_empty() {
-        others.insert(0, (language.to_string(), Rendered::both(words.trim())));
+/// The text of a translated field in the language, empty for none.
+fn said(text: &Translated, language: &str) -> String {
+    text.exact(language).map(|rendered| rendered.typst.clone()).unwrap_or_default()
+}
+
+/// `text` as the window's words say: the languages told are set (an empty text takes its
+/// language out), the languages not told are dropped. A text of a language that did not
+/// change is kept as it was, which keeps a LaTeX spelling that differs from the Typst one.
+pub(crate) fn say(text: &Translated, told: &[Words]) -> Translated {
+    let mut out = Translated::default();
+    for one in told {
+        let words = one.text.trim();
+        match text.exact(&one.language) {
+            Some(kept) if kept.typst == words => out.put(&one.language, kept.clone()),
+            _ => out.put(&one.language, Rendered::both(words)),
+        }
     }
-    Translated(others)
+    out
+}
+
+/// The symbol as symbols, one per language written.
+fn symbols(text: &Translated, set: &NotationSet) -> Vec<Symbol> {
+    let mut found = vec![];
+    for language in &set.languages {
+        if let Some(rendered) = text.exact(language) {
+            found.push(Symbol {
+                language: language.clone(),
+                latex: rendered.latex.clone(),
+                typst: rendered.typst.clone(),
+            });
+        }
+    }
+    found
+}
+
+/// The symbol a window sent, as the file keeps it.
+fn spelled(told: &[Symbol]) -> Translated {
+    let mut out = Translated::default();
+    for one in told {
+        out.put(&one.language, Rendered { latex: one.latex.trim().to_string(), typst: one.typst.trim().to_string() });
+    }
+    out
 }
 
 impl EntryEdit {
-    /// The entry as the window shows it, in the default language of `set`.
+    /// The entry as the window shows it.
     pub fn of(entry: &Entry, set: &NotationSet) -> Option<EntryEdit> {
-        let language = set.default_language();
-        let mut edit = EntryEdit {
-            kind: EntryKind::Notation,
-            name: entry.name().to_string(),
-            group: String::new(),
-            style: String::new(),
-            sort: String::new(),
-            tags: vec![],
-            arguments: 0,
-            latex: String::new(),
-            typst: String::new(),
-            description: String::new(),
-            units: String::new(),
-            short: String::new(),
-            long: String::new(),
-        };
+        let mut edit = EntryEdit::empty(entry.name());
         match entry {
             Entry::Notation(notation) => {
                 edit.group = notation.group.clone();
@@ -197,29 +259,27 @@ impl EntryEdit {
                 edit.sort = notation.sort.clone();
                 edit.tags = notation.tags.clone();
                 edit.arguments = notation.arguments;
-                edit.latex = notation.symbol.latex.clone();
-                edit.typst = notation.symbol.typst.clone();
-                edit.description = said(&notation.description, language);
-                edit.units = notation.units.typst.clone();
+                edit.symbol = symbols(&notation.symbol, set);
+                edit.description = words(&notation.description, set);
+                edit.units = words(&notation.units, set);
             }
             Entry::Acronym(acronym) => {
                 edit.kind = if acronym.abbreviation { EntryKind::Abbreviation } else { EntryKind::Acronym };
                 edit.group = acronym.group.clone();
                 edit.sort = acronym.sort.clone();
                 edit.tags = acronym.tags.clone();
-                edit.description = said(&acronym.description, language);
-                edit.short = said(&acronym.short, language);
-                edit.long = said(&acronym.long, language);
+                edit.description = words(&acronym.description, set);
+                edit.short = words(&acronym.short, set);
+                edit.long = words(&acronym.long, set);
             }
             Entry::Style(_) => return None,
         }
         Some(edit)
     }
 
-    /// The entry this describes, over `existing` (the entry it changes): the translations
-    /// to other languages are kept.
-    pub fn entry(&self, set: &NotationSet, existing: Option<&Entry>) -> Entry {
-        let language = set.default_language();
+    /// The entry this describes, over `existing` (the entry it changes): a text of a
+    /// language the window did not change is kept as it was.
+    pub fn entry(&self, existing: Option<&Entry>) -> Entry {
         let name = self.name.trim().to_string();
         match self.kind {
             EntryKind::Notation => {
@@ -234,9 +294,9 @@ impl EntryEdit {
                     arguments: self.arguments,
                     sort: self.sort.trim().to_string(),
                     tags: self.tags.clone(),
-                    symbol: Rendered { latex: self.latex.trim().to_string(), typst: self.typst.trim().to_string() },
-                    description: say(&old.description, language, &self.description),
-                    units: Rendered::both(self.units.trim()),
+                    symbol: spelled(&self.symbol),
+                    description: say(&old.description, &self.description),
+                    units: say(&old.units, &self.units),
                 })
             }
             EntryKind::Acronym | EntryKind::Abbreviation => {
@@ -249,12 +309,30 @@ impl EntryEdit {
                     group: self.group.trim().to_string(),
                     sort: self.sort.trim().to_string(),
                     tags: self.tags.clone(),
-                    short: say(&old.short, language, &self.short),
-                    long: say(&old.long, language, &self.long),
-                    description: say(&old.description, language, &self.description),
+                    short: say(&old.short, &self.short),
+                    long: say(&old.long, &self.long),
+                    description: say(&old.description, &self.description),
                     abbreviation: self.kind == EntryKind::Abbreviation,
                 })
             }
+        }
+    }
+
+    /// An entry with a name and nothing else.
+    pub fn empty(name: &str) -> EntryEdit {
+        EntryEdit {
+            kind: EntryKind::Notation,
+            name: name.to_string(),
+            group: String::new(),
+            style: String::new(),
+            sort: String::new(),
+            tags: vec![],
+            arguments: 0,
+            symbol: vec![],
+            description: vec![],
+            units: vec![],
+            short: vec![],
+            long: vec![],
         }
     }
 }
@@ -275,12 +353,8 @@ pub fn notations(document: &Document, set: Option<&NotationSet>) -> Notations {
         }
         found.rows.push(NotationRow { entry: edit, uses: own });
     }
-    let language = set.default_language();
-    found.groups = set
-        .groups
-        .iter()
-        .map(|group| GroupRow { key: group.key.clone(), title: said(&group.title, language) })
-        .collect();
+    found.groups =
+        set.groups.iter().map(|group| GroupRow { key: group.key.clone(), title: words(&group.title, set) }).collect();
     found.styles = set.styles.iter().map(|style| style.name.clone()).collect();
     let defined: BTreeSet<&str> = set.acronyms.iter().map(|acronym| acronym.name.as_str()).collect();
     let missing: BTreeSet<&str> = uses
@@ -359,23 +433,22 @@ pub fn review_macro(found: &MacroRead, set: Option<&NotationSet>) -> MacroReview
         let reason = "A name has two letters or more and no digit: it becomes a command in LaTeX.";
         return blank(ReviewStatus::CannotConvert, reason, None);
     }
-    let entry = EntryEdit {
-        kind: EntryKind::Notation,
-        name: found.name.clone(),
-        arguments,
-        latex: found.latex.clone(),
-        typst: found.typst.clone(),
-        ..EntryEdit::empty(&found.name)
-    };
+    // The preamble is in one language, whichever it is: its symbol goes in the default one.
+    let language = set.map_or("en", NotationSet::default_language);
+    let symbol = Symbol { language: language.to_string(), latex: found.latex.clone(), typst: found.typst.clone() };
+    let entry = EntryEdit { arguments, symbol: vec![symbol], ..EntryEdit::empty(&found.name) };
     let existing = set.and_then(|set| set.notations.iter().find(|one| one.name == found.name));
+    let old_symbol = existing.and_then(|old| old.symbol.resolve(language, language));
     match existing {
         Some(old)
-            if old.symbol.typst == found.typst && old.symbol.latex == found.latex && old.arguments == arguments =>
+            if old_symbol.is_some_and(|symbol| symbol.typst == found.typst && symbol.latex == found.latex)
+                && old.arguments == arguments =>
         {
             blank(ReviewStatus::Same, "", Some(entry))
         }
-        Some(old) => {
-            let reason = format!("{} already stands for {}.", found.name, old.symbol.typst);
+        Some(_) => {
+            let typst = old_symbol.map(|symbol| symbol.typst.as_str()).unwrap_or_default();
+            let reason = format!("{} already stands for {typst}.", found.name);
             blank(ReviewStatus::Conflict, &reason, Some(entry))
         }
         None if set.is_some_and(|set| set.acronyms.iter().any(|one| one.name == found.name)) => {
@@ -400,14 +473,11 @@ pub fn review_acronym(name: &str, short: &str, long: &str, set: Option<&Notation
         let reason = "A name has two letters or more and no digit.";
         return blank(ReviewStatus::CannotConvert, reason, None);
     }
-    let entry = EntryEdit {
-        kind: EntryKind::Acronym,
-        short: short.to_string(),
-        long: long.to_string(),
-        ..EntryEdit::empty(name)
-    };
-    let old = set.and_then(|set| set.acronyms.iter().find(|one| one.name == name));
     let language = set.map_or("en", NotationSet::default_language);
+    let words = |text: &str| vec![Words { language: language.to_string(), text: text.to_string() }];
+    let entry =
+        EntryEdit { kind: EntryKind::Acronym, short: words(short), long: words(long), ..EntryEdit::empty(name) };
+    let old = set.and_then(|set| set.acronyms.iter().find(|one| one.name == name));
     match old {
         Some(old) if said(&old.short, language) == short && said(&old.long, language) == long => {
             blank(ReviewStatus::Same, "", Some(entry))
@@ -417,26 +487,5 @@ pub fn review_acronym(name: &str, short: &str, long: &str, set: Option<&Notation
             blank(ReviewStatus::Conflict, "A notation has this name already.", Some(entry))
         }
         None => blank(ReviewStatus::New, "", Some(entry)),
-    }
-}
-
-impl EntryEdit {
-    /// An entry with a name and nothing else.
-    pub fn empty(name: &str) -> EntryEdit {
-        EntryEdit {
-            kind: EntryKind::Notation,
-            name: name.to_string(),
-            group: String::new(),
-            style: String::new(),
-            sort: String::new(),
-            tags: vec![],
-            arguments: 0,
-            latex: String::new(),
-            typst: String::new(),
-            description: String::new(),
-            units: String::new(),
-            short: String::new(),
-            long: String::new(),
-        }
     }
 }

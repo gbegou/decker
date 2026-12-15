@@ -6,7 +6,7 @@ use std::path::Path;
 use decker_science::NotationSet;
 use decker_session::{
     notations, review_acronym, review_macro, EntryEdit, EntryKind, ImportItem, MacroRead, NotationChange, OpenDocument,
-    ReviewStatus, DOCUMENT_FILE,
+    ReviewStatus, Symbol, Words, DOCUMENT_FILE,
 };
 
 /// A folder with a document in it, removed when the value is dropped.
@@ -39,12 +39,11 @@ fn notation(name: &str, symbol: &str) -> EntryEdit {
         sort: String::new(),
         tags: vec![],
         arguments: 0,
-        latex: symbol.into(),
-        typst: symbol.into(),
-        description: "Something".into(),
-        units: String::new(),
-        short: String::new(),
-        long: String::new(),
+        symbol: vec![Symbol { language: "en".into(), latex: symbol.into(), typst: symbol.into() }],
+        description: vec![Words::new("en", "Something")],
+        units: vec![],
+        short: vec![],
+        long: vec![],
     }
 }
 
@@ -100,8 +99,9 @@ fn renaming_changes_the_file_the_formulas_and_the_acronyms_in_one_step() {
         entry: Box::new(EntryEdit {
             kind: EntryKind::Acronym,
             name: "les".into(),
-            short: "LES".into(),
-            long: "large eddy".into(),
+            short: vec![Words::new("en", "LES")],
+            long: vec![Words::new("en", "large eddy")],
+            symbol: vec![],
             ..notation("les", "")
         }),
     };
@@ -121,7 +121,7 @@ fn a_notation_is_duplicated_moved_grouped_and_deleted() {
     let mut open = open(place.path());
     open.change_notations(NotationChange::Duplicate { name: "unused".into() }).expect("duplicated");
     assert!(on_disk(place.path()).contains("[notations.unusedb]"));
-    let group = NotationChange::PutGroup { old: None, key: "flow".into(), title: "Flow".into() };
+    let group = NotationChange::PutGroup { old: None, key: "flow".into(), title: vec![Words::new("en", "Flow")] };
     open.change_notations(group).expect("group added");
     open.change_notations(NotationChange::SetGroup { name: "velocity".into(), group: "flow".into() }).expect("grouped");
     let move_last = NotationChange::Move { name: "velocity".into(), before: None };

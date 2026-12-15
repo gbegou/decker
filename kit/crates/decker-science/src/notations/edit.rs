@@ -109,7 +109,7 @@ impl NotationSet {
 
     /// Puts `entry` where the entry named `old` is, or at the end of its list. An entry
     /// that changes kind (a notation made an acronym) leaves its old list.
-    fn place_entry(&mut self, old: &str, entry: Entry) {
+    pub(super) fn place_entry(&mut self, old: &str, entry: Entry) {
         // `position` gives the index of the first element that fits, if any.
         let was_style = self.styles.iter().position(|style| style.name == old);
         let was_notation = self.notations.iter().position(|notation| notation.name == old);

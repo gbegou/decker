@@ -196,7 +196,7 @@ pub fn write(
         presentation,
         folder,
         notations,
-        definitions: definitions(notations),
+        definitions: definitions(notations, &presentation.meta.language),
         media: Vec::new(),
         expanded: BTreeSet::new(),
         fields: 0,

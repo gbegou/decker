@@ -20,7 +20,7 @@ fn round_trip(presentation: &Presentation, folder: &std::path::Path) -> super::I
 
 /// The source of a formula as it comes back from Office math: Typst written anew.
 fn as_read_back(source: &str) -> String {
-    let definitions = crate::docx::formula::definitions(None);
+    let definitions = crate::docx::formula::definitions(None, "en");
     let omml = crate::docx::formula::omml(&definitions, source).expect("Office math");
     let text =
         format!("<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\">{omml}</m:oMath>");

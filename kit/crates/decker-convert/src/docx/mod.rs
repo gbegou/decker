@@ -246,7 +246,7 @@ impl<'a> Writer<'a> {
             own: styles::OwnStyles::of(document),
             layout,
             notations,
-            definitions: formula::definitions(notations),
+            definitions: formula::definitions(notations, &document.meta.language),
             numbers,
             bookmarks,
             works,

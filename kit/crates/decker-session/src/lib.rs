@@ -43,7 +43,7 @@ pub use history::{FileEdit, History, Stepped};
 pub use library::{KeywordCount, Library, LibraryChange, LibraryChanged, LibraryView, LibraryWork};
 pub use notations::{
     notations, review_acronym, review_macro, EntryEdit, EntryKind, GroupRow, ImportItem, MacroRead, MacroReview,
-    NotationChange, NotationRow, Notations, ReviewStatus,
+    NotationChange, NotationRow, Notations, ReviewStatus, Symbol, Words,
 };
 pub use open::{
     BibChange, BibliographyError, Copied, Delta, Done, Input, Key, NotationsChanged, NotationsError, OpenDocument,

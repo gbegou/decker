@@ -1,10 +1,10 @@
 //! Notations, acronyms and abbreviations, defined once and used in every document.
 //!
-//! A notation has a name, a symbol and units written once per format (Typst, LaTeX) and a
-//! description written once per language; an acronym a short and a long form per
-//! language. Styles are templates applied to symbols (vectors in bold, changed in one
-//! place); groups, a tree of sections, head the lists; tags select the entries of a
-//! document. Entries refer to each other with `@{name}`.
+//! A notation has a name, a symbol, units and a description; an acronym a short and a long
+//! form. Each of these can be written per language, and a symbol or a template also per
+//! format (Typst, LaTeX). Styles are templates applied to symbols (vectors in bold,
+//! changed in one place); groups, a tree of sections, head the lists; tags select the
+//! entries of a document. Entries refer to each other with `@{name}`.
 //!
 //! # The file
 //!
@@ -23,25 +23,55 @@
 //! [notations.velocity]
 //! group = "symbols"
 //! style = "vect"
-//! symbol = 'u'
+//! symbol = 'u'                                   # the same in every language
 //! description = { en = "Velocity", fr = "Vitesse" }
 //! units = { latex = '\si{\metre\per\second}', typst = 'm/s' }
+//!
+//! [notations.mach]
+//! symbol = { en = 'Ma', fr = 'M' }               # differs per language
+//! description = "Mach number"                    # one description, for both
 //!
 //! [acronyms.cfd]
 //! short = { en = "CFD", fr = "MFN" }
 //! long = { en = "computational fluid dynamics", fr = "mécanique des fluides numérique" }
 //! ```
 //!
-//! Fields written per format (`symbol`, `units`, `template`) are a string, the same in
-//! every format, or a table with one string per format. Fields written per language
-//! (`description`, `title`, `short`, `long`) are such a value in the default language, or
-//! a table with one per language.
+//! # Per format, per language
+//!
+//! Two small rules, which combine, say how any text of the file is written.
+//!
+//! 1. **Per format.** A text is a string, the same in Typst and LaTeX, or a table
+//!    `{ typst = '…', latex = '…' }`. The keys `typst` and `latex` are reserved: they are
+//!    formats, never languages.
+//! 2. **Per language.** Fields that are words or symbols a reader sees (`symbol`, `units`,
+//!    `description`, `title`, `short`, `long`) are such a text (rule 1) meant for every
+//!    language, or a table with one text per language: `{ en = 'u', fr = 'v' }`, each
+//!    value a string or a per-format table (`fr = { typst = 'v', latex = 'v' }`). A table
+//!    whose keys are all formats is rule 1; any other table is a list of languages.
+//!
+//! A text "for every language" is stored under the first of `languages`, the default
+//! language, which every other language falls back on. Each field falls back on its own:
+//! a notation can have three descriptions and two symbols; the symbol of a language that
+//! has none is the default one, and so is its description, independently. A notation
+//! needs a symbol in the default language, nothing else. A template (`[styles]`) is only
+//! per format: it wraps whatever symbol was chosen.
+//!
+//! ```toml
+//! symbol = 'u'                                              # every language, every format
+//! symbol = { typst = 'arrow(u)', latex = '\vec{u}' }        # per format
+//! symbol = { en = 'u', fr = 'v' }                           # per language
+//! symbol = { en = 'a', fr = { typst = 'alpha', latex = '\alpha' } }   # both
+//! ```
+//!
+//! The Typst and LaTeX files are written for one language, that of the document: a
+//! notation has the symbol of the document's language everywhere in it, also in a
+//! passage marked as another language (the symbol is not looked up at each place of use).
 //!
 //! | Table | Fields of an entry |
 //! |---|---|
 //! | `[styles.name]` | `template` (`#1` is the symbol), `description` |
 //! | `[groups.key]`, `[groups.key.sub]` | `title` |
-//! | `[notations.name]` | `symbol`, `group`, `style`, `arguments` (0 to 9; when left out, the highest `#n` of the symbol), `sort`, `tags`, `description`, `units` |
+//! | `[notations.name]` | `symbol`, `group`, `style`, `arguments` (0 to 9; when left out, the highest `#n` of the symbols), `sort`, `tags`, `description`, `units` |
 //! | `[acronyms.name]`, `[abbreviations.name]` | `short`, `long`, `group`, `sort`, `tags`, `description` |
 //!
 //! A name may have a prefix (`[notations.blq.thickness]`): see [`valid_name`].
@@ -58,6 +88,7 @@
 //! | `edit.rs` | changes that keep the set valid: [`NotationSet::put`], [`NotationSet::remove`]… |
 //! | `lists.rs` | the nomenclature and the list of acronyms as data: [`NotationSet::list`] |
 //! | `source.rs` | the text of the file changed entry by entry, keeping comments and order: [`NotationSource`] |
+//! | `transfer.rs` | entries moved between two files, with what they need: [`NotationSource::adopt`] |
 //! | `typst.rs` | the Typst module: [`NotationSet::to_typst`] |
 //! | `latex/` | the LaTeX file: [`NotationSet::to_latex`] |
 //!
@@ -85,6 +116,7 @@ mod references;
 mod source;
 #[cfg(test)]
 mod tests;
+mod transfer;
 mod typst;
 mod uses;
 mod write;
@@ -96,6 +128,7 @@ pub use names::{flat_name, namespace_of, valid_name};
 pub use problems::{Place, Problem};
 pub use references::references;
 pub use source::NotationSource;
+pub use transfer::{Adopted, Clash, Closure};
 pub use uses::{formula_words, rename_in_formula, FormulaWord};
 
 /// The name of the notation file, in the folder of a document or of a presentation.

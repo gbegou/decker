@@ -115,10 +115,10 @@ impl Writer<'_> {
                 }
                 let symbol = match self.omml(&call) {
                     Ok(omml) => format!("<m:oMath>{omml}</m:oMath>"),
-                    Err(_) => plain_run("", &notation.symbol.typst),
+                    Err(_) => plain_run("", &super::formula::symbol_in(set, &notation.symbol, &language).typst),
                 };
                 let description = plain_run("", text(&notation.description).trim());
-                let units = plain_run("", notation.units.typst.trim());
+                let units = plain_run("", text(&notation.units).trim());
                 rows.push_str(&format!(
                     "<w:tr>{}{}{}</w:tr>",
                     cell(&symbol, 1),

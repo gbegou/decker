@@ -11,9 +11,17 @@
 //! not follow) the whole file is written again: the result is always the set that was
 //! asked for.
 
+use std::collections::HashMap;
+
 use super::model::{Entry, Group, NotationSet};
 use super::write::FileSection;
 use super::NotationError;
+
+/// The text of sections as they were written elsewhere, by (table, key): the section with
+/// the comments above it, and the section alone (the header and its lines). A change that
+/// copies entries from another file uses them so that the entries arrive as they were
+/// written.
+pub(super) type Verbatim = HashMap<(String, String), (String, String)>;
 
 /// A section found in the text: where it starts and ends, in lines.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -97,6 +105,18 @@ impl NotationSource {
         &self.text
     }
 
+    /// The sections of the text as written, for another file to copy.
+    pub(super) fn verbatim(&self) -> Verbatim {
+        let lines: Vec<&str> = self.text.lines().collect();
+        let mut out = Verbatim::new();
+        for found in find_sections(&lines) {
+            let alone = lines[found.start..found.end].join("\n") + "\n";
+            let with = lines[found.first_comment..found.end].join("\n") + "\n";
+            out.insert((found.table, found.key), (with, alone));
+        }
+        out
+    }
+
     /// The set the text means.
     ///
     /// # Errors
@@ -156,6 +176,15 @@ impl NotationSource {
         self.change(|set| set.remove_group(key), None)
     }
 
+    /// Sets the languages of the file, the default first. See [`NotationSet::set_languages`].
+    ///
+    /// # Errors
+    ///
+    /// The errors of [`NotationSet::set_languages`]. The text is then unchanged.
+    pub fn set_languages(&mut self, languages: Vec<String>) -> Result<(), NotationError> {
+        self.change(|set| set.set_languages(languages), None)
+    }
+
     /// Moves the section of the notation or acronym `name` just before the one named
     /// `before`, or to the end of its table without one: the order of a list.
     ///
@@ -213,6 +242,17 @@ impl NotationSource {
         edit: impl FnOnce(&mut NotationSet) -> Result<(), NotationError>,
         renamed: Option<(String, String)>,
     ) -> Result<(), NotationError> {
+        self.change_with(edit, renamed, &Verbatim::new())
+    }
+
+    /// [`NotationSource::change`], where the sections of `verbatim` are written as they
+    /// are there instead of as the set writes them.
+    pub(super) fn change_with(
+        &mut self,
+        edit: impl FnOnce(&mut NotationSet) -> Result<(), NotationError>,
+        renamed: Option<(String, String)>,
+        verbatim: &Verbatim,
+    ) -> Result<(), NotationError> {
         let old = self.set()?;
         let mut next = old.clone();
         edit(&mut next)?;
@@ -222,12 +262,41 @@ impl NotationSource {
             // The other entries refer to the entry as `@{name}`: the text follows.
             text = text.replace(&format!("@{{{from}}}"), &format!("@{{{to}}}"));
         }
-        let edited = sync(&text, &old, &next, renamed.as_ref());
-        // The edited text must mean exactly the set asked for; if not, write it all.
-        let kept = NotationSet::from_toml(&edited).is_ok_and(|read| read == next);
+        let mut edited = sync(&text, &old, &next, renamed.as_ref(), verbatim);
+        if old.languages != next.languages {
+            edited = with_languages(&edited, &next);
+        }
+        // The edited text must mean exactly the set asked for; if not, write it without
+        // the sections copied as they were, and if that is not enough, all of it.
+        let mut kept = NotationSet::from_toml(&edited).is_ok_and(|read| read == next);
+        if !kept && !verbatim.is_empty() {
+            edited = sync(&text, &old, &next, renamed.as_ref(), &Verbatim::new());
+            if old.languages != next.languages {
+                edited = with_languages(&edited, &next);
+            }
+            kept = NotationSet::from_toml(&edited).is_ok_and(|read| read == next);
+        }
         self.text = if kept { edited } else { next.to_toml() };
         Ok(())
     }
+}
+
+/// The text with its `languages` line (before the first section) written for `set`; the
+/// line is added after `version`, or at the top, when the text has none.
+fn with_languages(text: &str, set: &NotationSet) -> String {
+    let line = set.head().lines().nth(1).unwrap_or_default().to_string();
+    let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
+    let top = lines.iter().position(|line| header(line).is_some()).unwrap_or(lines.len());
+    let found = lines[..top].iter().position(|one| one.trim_start().starts_with("languages"));
+    match found {
+        Some(at) => lines[at] = line,
+        None => {
+            let after =
+                lines[..top].iter().position(|one| one.trim_start().starts_with("version")).map_or(0, |i| i + 1);
+            lines.insert(after, line);
+        }
+    }
+    join(&lines)
 }
 
 /// Puts `text` between its lines, keeping its final line break.
@@ -243,7 +312,13 @@ fn join(lines: &[String]) -> String {
 /// `renamed` is an entry whose name changed (old name, new name): its section stays in
 /// its place under the new name, and the `@{name}` references in the text are already
 /// changed.
-fn sync(text: &str, old: &NotationSet, next: &NotationSet, renamed: Option<&(String, String)>) -> String {
+fn sync(
+    text: &str,
+    old: &NotationSet,
+    next: &NotationSet,
+    renamed: Option<&(String, String)>,
+    verbatim: &Verbatim,
+) -> String {
     let current: Vec<&str> = text.lines().collect();
     let found = find_sections(&current);
     let new_sections = next.file_sections();
@@ -270,7 +345,9 @@ fn sync(text: &str, old: &NotationSet, next: &NotationSet, renamed: Option<&(Str
                     },
                 );
                 if new.text != same {
-                    lines.splice(place.start..place.end, new.text.trim_end().lines().map(str::to_string));
+                    let text =
+                        verbatim.get(&(new.table.to_string(), new.key.clone())).map_or(new.text.as_str(), |v| &v.1);
+                    lines.splice(place.start..place.end, text.trim_end().lines().map(str::to_string));
                 } else if new_key != place.key {
                     lines[place.start] = new.text.lines().next().unwrap_or_default().to_string();
                 }
@@ -289,7 +366,9 @@ fn sync(text: &str, old: &NotationSet, next: &NotationSet, renamed: Option<&(Str
         if !out.ends_with("\n\n") {
             out.push('\n');
         }
-        out.push_str(&section.text);
+        let text =
+            verbatim.get(&(section.table.to_string(), section.key.clone())).map_or(section.text.as_str(), |v| &v.0);
+        out.push_str(text);
     }
     out.trim_end().to_string() + "\n"
 }

@@ -10,41 +10,52 @@ use decker_convert::from_latex::{read_acronyms, read_macros};
 use decker_convert::math::from_latex::to_typst;
 use decker_convert::math::latex::to_latex;
 use decker_session::{
-    notations, review_acronym, review_macro, EntryEdit, EntryKind, MacroRead, MacroReview, NotationChange,
+    notations, review_acronym, review_macro, EntryEdit, EntryKind, MacroRead, MacroReview, NotationChange, Symbol,
 };
 
 use crate::host::Host;
 use crate::messages::{Call, Reply};
 
-/// `entry` with the spelling of its symbol that is empty written from the other one. An
+/// One spelling of a symbol with the format left empty written from the other one. An
 /// error says why it could not be: a symbol with arguments is not converted.
-fn both_spellings(mut entry: EntryEdit) -> Result<EntryEdit, String> {
-    if entry.kind != EntryKind::Notation {
-        return Ok(entry);
-    }
-    let (latex, typst) = (entry.latex.trim().to_string(), entry.typst.trim().to_string());
-    if latex.is_empty() && typst.is_empty() {
-        return Err(format!("{} needs a symbol.", entry.name));
-    }
+fn both_formats(mut spelling: Symbol, arguments: u8) -> Result<Symbol, String> {
+    let (latex, typst) = (spelling.latex.trim().to_string(), spelling.typst.trim().to_string());
     if !latex.is_empty() && !typst.is_empty() {
-        return Ok(entry);
+        return Ok(spelling);
     }
-    if entry.arguments > 0 || latex.contains('#') || typst.contains('#') {
+    if arguments > 0 || latex.contains('#') || typst.contains('#') {
         return Err("A symbol with arguments needs both its Typst and its LaTeX form.".to_string());
     }
     if latex.is_empty() {
-        entry.latex = to_latex(&typst).map_err(|error| format!("The Typst form has no LaTeX twin: {error}"))?;
+        spelling.latex = to_latex(&typst).map_err(|error| format!("The Typst form has no LaTeX twin: {error}"))?;
     } else {
         let converted = to_typst(&latex);
         if let Some(problem) = converted.problems.first() {
             return Err(format!("The LaTeX form has no Typst twin: {}", problem.message));
         }
-        entry.typst = converted.typst;
+        spelling.typst = converted.typst;
     }
+    Ok(spelling)
+}
+
+/// `entry` with every spelling of its symbol written in both formats; a language left
+/// without any symbol is dropped. The first spelling is the default language's, which the
+/// others fall back on: it is needed.
+fn both_spellings(mut entry: EntryEdit) -> Result<EntryEdit, String> {
+    if entry.kind != EntryKind::Notation {
+        return Ok(entry);
+    }
+    let named = |one: &Symbol| !(one.latex.trim().is_empty() && one.typst.trim().is_empty());
+    entry.symbol.retain(named);
+    if entry.symbol.is_empty() {
+        return Err(format!("{} needs a symbol.", entry.name));
+    }
+    let arguments = entry.arguments;
+    entry.symbol = entry.symbol.into_iter().map(|one| both_formats(one, arguments)).collect::<Result<_, _>>()?;
     Ok(entry)
 }
 
-/// The change with every symbol written in both spellings.
+/// The change with every symbol written in both symbols.
 fn completed(change: NotationChange) -> Result<NotationChange, String> {
     Ok(match change {
         NotationChange::Put { old, entry } => NotationChange::Put { old, entry: Box::new(both_spellings(*entry)?) },
