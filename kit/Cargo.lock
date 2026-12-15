@@ -1227,6 +1227,7 @@ name = "decker-write"
 version = "0.1.0"
 dependencies = [
  "decker-host",
+ "serde",
  "tauri",
  "tauri-build",
  "tauri-plugin-clipboard-manager",

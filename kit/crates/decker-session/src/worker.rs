@@ -35,6 +35,7 @@ use crate::folder::FolderError;
 use crate::macros::MacroEvent;
 use crate::open::{Delta, Done, Input, OpenDocument, Outside, Shown};
 use crate::slides::{Presenting, SlideDelta, SlideShown};
+use crate::window::WindowRequest;
 
 /// How long the thread waits for a request before looking after the files.
 pub(crate) const TICK: Duration = Duration::from_millis(500);
@@ -119,6 +120,10 @@ pub enum Request {
     /// Typeset now if the document changed, and say how it came out: made by
     /// [`Session::settle`].
     Settle(Sender<Settled>),
+    /// Say something to the windows of this session once everything asked before is done
+    /// (and typeset, if the document changed): a window asks the others for something
+    /// that must come after the edits it just sent (see [`WindowRequest`]).
+    Say(Event),
     /// Stop the thread.
     Close,
 }
@@ -156,6 +161,12 @@ pub enum Event {
     /// What a macro run from this window is doing (see [`MacroEvent`]). Sent by the host, not
     /// by the session.
     Macro(MacroEvent),
+    /// A window of this session asks the others for something (see [`WindowRequest`]).
+    /// Sent by the host when a window says so, after the edits it made before.
+    Window(WindowRequest),
+    /// The session was closed. Sent by the host, so that a window that only follows the
+    /// session (a manager in a window of its own) knows to go away.
+    Closed,
 }
 
 /// The function an app gives to receive the events. `FnMut` because it may keep
@@ -385,6 +396,14 @@ impl Worker {
                 }
             }
             Request::Settle(answer) => self.settle(&answer),
+            Request::Say(event) => {
+                // What the windows were just sent is drawn first: a request to show the
+                // selection must come after the selection moved.
+                if self.stale {
+                    self.show();
+                }
+                self.emit(event);
+            }
             // Taken by `work` before it gets here.
             Request::Close => {}
         }

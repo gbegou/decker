@@ -241,3 +241,46 @@ fn a_typst_project_is_opened_as_source_typeset_and_saved() {
     assert_eq!(call(&host, json!({"type": "Outline", "value": {"session": 1}}))["type"], "Failed");
     assert_eq!(call(&host, json!({"type": "Close", "value": {"session": 1}})), json!({"type": "Done"}));
 }
+
+#[test]
+fn a_second_window_follows_a_document_and_hears_what_the_first_asks_of_it() {
+    let place = folder("# Waves\n\nDeep water.\n");
+    let (host, received) = host();
+    call(&host, json!({"type": "Open", "value": {"path": place.path(), "author": "Ana"}}));
+    next(&received, "Shown");
+
+    // The second window names the session and learns what it holds.
+    let followed = call(&host, json!({"type": "Follow", "value": {"session": 1}}));
+    assert_eq!(followed["type"], "Followed");
+    assert_eq!(followed["value"]["kind"], "Document");
+    assert_eq!(followed["value"]["path"], json!(place.path().display().to_string()));
+    let unknown = call(&host, json!({"type": "Follow", "value": {"session": 99}}));
+    assert_eq!(unknown["type"], "Failed");
+
+    // What it asks of the first window comes after the edit it sent just before: the
+    // selection has moved by the time "reveal" is heard.
+    let outline = call(&host, json!({"type": "Outline", "value": {"session": 1}}));
+    let block = outline["value"][0]["block"].clone();
+    call(
+        &host,
+        json!({"type": "Input", "value": {"session": 1, "input": {"type": "Select", "value": {"type": "Block", "value": block}}}}),
+    );
+    let told = call(&host, json!({"type": "Tell", "value": {"session": 1, "request": {"type": "Reveal"}}}));
+    assert_eq!(told, json!({"type": "Done"}));
+    let mut seen = Vec::new();
+    while seen.last() != Some(&json!("Window")) {
+        let push = received.recv_timeout(Duration::from_secs(60)).expect("the session pushes");
+        seen.push(push["event"]["type"].clone());
+    }
+    assert!(seen.contains(&json!("Shown")), "{seen:?}");
+    let panel = call(
+        &host,
+        json!({"type": "Tell", "value": {"session": 1, "request": {"type": "Dock", "value": {"panel": "notations"}}}}),
+    );
+    assert_eq!(panel, json!({"type": "Done"}));
+    assert_eq!(next(&received, "Window"), json!({"type": "Dock", "value": {"panel": "notations"}}));
+
+    // Closing the session tells every window that only follows it.
+    call(&host, json!({"type": "Close", "value": {"session": 1}}));
+    next(&received, "Closed");
+}

@@ -8,7 +8,7 @@ use decker_layout::Layout;
 use decker_session::{
     BibChange, Event, Input, LanguageUse, LibraryChange, LibraryChanged, LibraryView, MasterKind,
     NotationLibraryChange, NotationLibraryView, Offer, Presenting, SlideInput, SlidePage, SlidesPdf, Suggestion,
-    WorkChanged, Works,
+    WindowRequest, WorkChanged, Works,
 };
 use decker_session::{SlideSquiggle, Squiggle};
 // The notation manager's types, apart from the others to keep the change small.
@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::clipboard::RichCopy;
+use crate::follow::Followed;
 use crate::scripting::Measures;
 use crate::sharing::Received;
 use crate::versions::VersionList;
@@ -451,12 +452,22 @@ pub enum Call {
         /// What the audience is to see now.
         moment: Presenting,
     },
-    /// A window follows the moments of a presentation another window opened: the
-    /// audience's window of decker Talk. Answered by [`Reply::Presenting`] with the
-    /// moment shown now; the next ones come as pushes ([`Event::Presenting`]).
-    SlidesFollow {
+    /// A window attaches to a session another window of the same app opened, to show it
+    /// in a second window (a manager beside the pages, the audience's window of decker
+    /// Talk). Answered by [`Reply::Followed`]; from then on the pushes of the session
+    /// reach this window too (see `follow.rs`).
+    Follow {
         /// The session, opened by the other window.
         session: SessionId,
+    },
+    /// A window asks the other windows of a session for something: show the selection,
+    /// put a panel back (see [`WindowRequest`]). Answered by [`Reply::Done`]; the other
+    /// windows hear it as [`Event::Window`], after the edits sent before it.
+    Tell {
+        /// The session.
+        session: SessionId,
+        /// What is asked.
+        request: WindowRequest,
     },
     // The bibliography manager (see `bibliography.rs`).
     /// The works of the document's bibliography files, with where each is cited and what
@@ -921,9 +932,8 @@ pub enum Reply {
     /// The page of a slide at a click; `None` when there is no such slide. Boxed
     /// because a page is large.
     SlidesPage(Option<Box<SlidePage>>),
-    /// The moment a presentation is presented at; `None` before the presenter has
-    /// shown one.
-    Presenting(Option<Presenting>),
+    /// A window is attached to a session: what it holds.
+    Followed(Followed),
     /// The works of the bibliography. Boxed because it is large.
     Works(Box<Works>),
     /// What a change of the works did.

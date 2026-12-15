@@ -5,7 +5,7 @@
   ones decker Write shows and where.
 -->
 <script lang="ts">
-  import { tick } from "svelte";
+  import { onDestroy, tick } from "svelte";
   import type { Backend } from "$ui/backend/backend";
   import type { ExportFormat } from "$ui/wire/ExportFormat";
   import { onMac } from "$ui/commands/shortcut";
@@ -20,8 +20,6 @@
   import Help from "$ui/parts/Help.svelte";
   import Palette from "$ui/parts/Palette.svelte";
   import Remarks from "$ui/parts/Remarks.svelte";
-  import Bibliography from "$ui/parts/bibliography/Bibliography.svelte";
-  import Notations from "$ui/parts/notations/Notations.svelte";
   import { Macros } from "$ui/macros/macros.svelte";
   import MacroLayer from "$ui/parts/macros/MacroLayer.svelte";
   import MacroPanel from "$ui/parts/macros/MacroPanel.svelte";
@@ -43,6 +41,10 @@
   import { say } from "$ui/words/words";
   import { drawingFigure, drawingOf, figureCandidate } from "$ui/document/drawing";
   import { RAW, selectedWords } from "$ui/document/insert";
+  import { DETACHABLE } from "$ui/panels/panels";
+  import { Panels } from "$ui/panels/panels.svelte";
+  import { PANEL_COMPONENTS } from "$ui/panels/registry";
+  import type { PanelWindows } from "$ui/panels/windows";
   import { OpenPresentation } from "$ui/slides/open.svelte";
   import { commandsOf, type Window } from "./commands";
   import Drawing from "./Drawing.svelte";
@@ -50,6 +52,8 @@
   interface Props {
     backend: Backend;
     document: OpenDocument;
+    /** Opens, finds and closes the windows of the panels that have one of their own. */
+    windows: PanelWindows;
     /** Asks which document and opens it instead of this one. */
     onopen: () => void;
     /** Asks where and makes a new document, opened instead of this one. */
@@ -61,7 +65,7 @@
     /** Opens the box where the person sets their name. */
     onsettings: () => void;
   }
-  let { backend, document, onopen, oncreate, onopenat, onimport, onsettings }: Props = $props();
+  let { backend, document, windows, onopen, oncreate, onopenat, onimport, onsettings }: Props = $props();
 
   /** The pages component, to give it the keyboard back after a click elsewhere. */
   let pages: Pages | undefined = $state();
@@ -70,10 +74,6 @@
 
   /** The tracked changes and the comments, as the session last listed them. */
   let review: Reviewed | null = $state(null);
-  /** Grows when the person asks for a new work: the bibliography manager opens its form. */
-  let newWorkRequest = $state(0);
-  /** Grows when the person asks for a new notation: the notation manager opens its form. */
-  let newNotationRequest = $state(0);
   /** The passage a comment is being written on, while one is. */
   let commenting: Span | null = $state(null);
 
@@ -96,6 +96,26 @@
   // svelte-ignore state_referenced_locally
   const macros = new Macros(backend, document.session);
 
+  /**
+   * Where the managers are, beside the pages or in windows of their own; what those windows ask
+   * of this one (put me back, show the selection) comes through the session.
+   */
+  // svelte-ignore state_referenced_locally
+  const panels = new Panels(document, windows, localStorage);
+  // svelte-ignore state_referenced_locally
+  const hearWindows = document.onWindowRequest((request) => {
+    // A manager cited, inserted or went somewhere: this window shows the place and takes the keyboard.
+    if (request.type !== "Reveal") return;
+    pages?.reveal();
+    windows.raiseSelf();
+  });
+  onDestroy(() => {
+    hearWindows();
+    panels.dispose();
+  });
+  /** Whether any panel that can have a window shows beside the pages. */
+  const docked = $derived(DETACHABLE.some((panel) => panels.isDocked(panel.id)));
+
   /** What the person set in this window. `$state` makes the toolbar follow it. */
   const view: Window = $state({
     macros,
@@ -114,16 +134,7 @@
     language: null,
     whole: false,
     review: false,
-    bibliography: false,
-    newWork: () => {
-      view.bibliography = true;
-      newWorkRequest += 1;
-    },
-    notations: false,
-    newNotation: () => {
-      view.notations = true;
-      newNotationRequest += 1;
-    },
+    panels,
     versions: false,
     tracking: false,
     changes: 0,
@@ -565,7 +576,7 @@
       {#if view.remarks}
         <aside class="right"><div class="half"><Remarks {document} /></div></aside>
       {/if}
-    {:else if view.inspector || view.remarks || view.review || view.whole || view.versions || view.bibliography || view.notations || macros.panel}
+    {:else if view.inspector || view.remarks || view.review || view.whole || view.versions || docked || macros.panel}
       <aside class="right">
         {#if view.inspector}
           <div class="half">
@@ -580,12 +591,15 @@
             <Review {document} {review} bind:commenting onwent={() => pages?.focus()} />
           </div>
         {/if}
-        {#if view.bibliography}
-          <div class="half"><Bibliography {document} newRequest={newWorkRequest} onwent={() => pages?.focus()} /></div>
-        {/if}
-        {#if view.notations}
-          <div class="half"><Notations {document} newRequest={newNotationRequest} onwent={() => pages?.focus()} /></div>
-        {/if}
+        <!-- The panels that can have a window of their own, when the person keeps them here. -->
+        {#each DETACHABLE as panel (panel.id)}
+          {@const Panel = PANEL_COMPONENTS[panel.id]}
+          {#if panels.isDocked(panel.id) && Panel}
+            <div class="half">
+              <Panel {document} newRequest={panels.creating[panel.id] ?? 0} onwent={() => pages?.focus()} onplace={() => panels.detach(panel.id)} />
+            </div>
+          {/if}
+        {/each}
         {#if macros.panel}
           <div class="half"><MacroPanel {macros} /></div>
         {/if}

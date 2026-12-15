@@ -14,8 +14,9 @@
 //!
 //! All the tabs share one [`Host`], so that a second tab can follow a presentation
 //! the first one opened: the audience's page of decker Talk sends
-//! `Call::SlidesFollow` with the number of the presenter's session, and from then on
-//! receives that session's pushes too. A tab receives the pushes of the sessions it
+//! `Call::Follow` with the number of the presenter's session, and from then on
+//! receives that session's pushes too. The managers of decker Write (notations,
+//! bibliography) in a window of their own attach the same way. A tab receives the pushes of the sessions it
 //! opened or follows, no others; the sessions a tab opened are closed when it leaves.
 //!
 //! The same port answers a plain request for a file of an open presentation, so that
@@ -250,10 +251,11 @@ mod tests {
             ["value"]["slides"][0]
             .clone();
 
-        let follow = json!({"id": 1, "call": {"type": "SlidesFollow", "value": {"session": session}}});
+        let follow = json!({"id": 1, "call": {"type": "Follow", "value": {"session": session}}});
         audience.send(Message::text(follow.to_string())).unwrap();
         let reply = read_until(&mut audience, |value| value["id"] == 1);
-        assert_eq!(reply["reply"], json!({"type": "Presenting", "value": null}));
+        assert_eq!(reply["reply"]["type"], "Followed");
+        assert_eq!(reply["reply"]["value"]["presenting"], Value::Null);
 
         let moment = json!({"slide": slide, "click": 0, "black": true});
         let show =

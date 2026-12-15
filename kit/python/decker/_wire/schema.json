@@ -2081,7 +2081,7 @@
         {
           "properties": {
             "type": {
-              "const": "SlidesFollow",
+              "const": "Follow",
               "type": "string"
             },
             "value": {
@@ -2092,6 +2092,34 @@
               },
               "required": [
                 "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Tell",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "request": {
+                  "$ref": "#/$defs/WindowRequest"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "request"
               ],
               "type": "object"
             }
@@ -5528,6 +5556,34 @@
             "value"
           ],
           "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Window",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/WindowRequest"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Closed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -5577,6 +5633,31 @@
       "required": [
         "pictures",
         "caption"
+      ],
+      "type": "object"
+    },
+    "Followed": {
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/OpenedKind"
+        },
+        "path": {
+          "type": "string"
+        },
+        "presenting": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Presenting"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "path"
       ],
       "type": "object"
     },
@@ -9956,18 +10037,11 @@
         {
           "properties": {
             "type": {
-              "const": "Presenting",
+              "const": "Followed",
               "type": "string"
             },
             "value": {
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/Presenting"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "$ref": "#/$defs/Followed"
             }
           },
           "required": [
@@ -13989,6 +14063,70 @@
         {
           "const": "Draft",
           "type": "string"
+        }
+      ]
+    },
+    "WindowRequest": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Reveal",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Dock",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "panel": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "panel"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "New",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "panel": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "panel"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
         }
       ]
     },

@@ -55,7 +55,7 @@ pub struct Heard {
     /// The sessions the client opened: closed when it leaves.
     pub opened: HashSet<SessionId>,
     /// The sessions another client opened and this one follows (see
-    /// [`Call::SlidesFollow`]).
+    /// [`Call::Follow`]).
     pub followed: HashSet<SessionId>,
 }
 
@@ -66,7 +66,7 @@ impl Heard {
             (_, Reply::Opened { session, .. }) => {
                 self.opened.insert(*session);
             }
-            (Call::SlidesFollow { session }, Reply::Presenting(_)) => {
+            (Call::Follow { session }, Reply::Followed(_)) => {
                 self.followed.insert(*session);
             }
             (Call::Close { session }, _) => {

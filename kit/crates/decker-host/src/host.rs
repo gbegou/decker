@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use decker_doc::{BlockKind, Part};
-use decker_session::{after_at, in_formula, Folder, ProjectSession, Request, Session};
+use decker_session::{after_at, in_formula, Event, Folder, ProjectSession, Request, Session};
 use decker_typeset::Engine;
 
 use crate::macros::Macros;
@@ -74,10 +74,16 @@ impl Host {
     /// Answers a call of a window. While a macro runs on a session, the calls that would change
     /// it are refused (see `macros/mod.rs`).
     pub fn call(&self, call: Call) -> Reply {
-        match self.macro_guard(&call) {
+        let closing = if let Call::Close { session } = &call { Some(*session) } else { None };
+        let reply = match self.macro_guard(&call) {
             Some(refusal) => refusal,
             None => self.dispatch(call),
+        };
+        // The windows that only follow a session are told that it is gone.
+        if let (Some(session), Reply::Done) = (closing, &reply) {
+            (self.pusher)(Push { session, event: Event::Closed });
         }
+        reply
     }
 
     /// Answers a call, whoever makes it: the window's calls come through [`Host::call`], which
@@ -100,6 +106,10 @@ impl Host {
             Err(call) => call,
         };
         let call = match self.scripting_call(call) {
+            Ok(reply) => return Ok(reply),
+            Err(call) => call,
+        };
+        let call = match self.follow_call(call) {
             Ok(reply) => return Ok(reply),
             Err(call) => call,
         };

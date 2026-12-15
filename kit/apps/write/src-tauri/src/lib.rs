@@ -16,6 +16,9 @@
 use decker_host::{Call, Host, Push, Reply};
 use tauri::{Emitter, Manager, State};
 
+// The windows of the managers (notations, bibliography).
+mod panels;
+
 /// The name of the event that carries a [`Push`] to the windows.
 const PUSH: &str = "push";
 
@@ -69,7 +72,17 @@ pub fn run() {
             app.manage(host);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![call, start_document])
+        // The managers' windows go when the main window does.
+        .on_window_event(panels::window_event)
+        .invoke_handler(tauri::generate_handler![
+            call,
+            start_document,
+            panels::open_panel,
+            panels::close_panel,
+            panels::close_panels_of,
+            panels::close_self,
+            panels::raise_self
+        ])
         .run(tauri::generate_context!())
         .expect("decker Write could not start");
 }

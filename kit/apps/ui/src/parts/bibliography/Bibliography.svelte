@@ -21,6 +21,7 @@
   import type { WorkEdit } from "../../wire/WorkEdit";
   import type { Works } from "../../wire/Works";
   import { say } from "../../words/words";
+  import ManagerFrame from "../library/ManagerFrame.svelte";
   import SourceTabs from "../library/SourceTabs.svelte";
   import KeywordsView from "./KeywordsView.svelte";
   import LibraryList from "./LibraryList.svelte";
@@ -36,8 +37,12 @@
     newRequest?: number;
     /** Called after a click that goes to the pages, so that the app gives them the keyboard. */
     onwent?: () => void;
+    /** Whether the manager is in a window of its own: the search box has the keyboard from the start. */
+    windowed?: boolean;
+    /** Moves the manager between the side of the pages and a window of its own. */
+    onplace?: () => void;
   }
-  let { document, newRequest = 0, onwent }: Props = $props();
+  let { document, newRequest = 0, onwent, windowed = false, onplace }: Props = $props();
 
   const SORTS: SortBy[] = ["author", "year", "title", "key", "uses"];
 
@@ -62,6 +67,12 @@
   let said = $state("");
   let failed = $state(false);
   let fileField: HTMLInputElement | undefined = $state();
+  /** The search box, which has the keyboard when the manager opens in a window. */
+  let searchBox: HTMLInputElement | undefined = $state();
+
+  $effect(() => {
+    if (windowed) searchBox?.focus();
+  });
 
   $effect(() => {
     void document.revision;
@@ -253,14 +264,30 @@
   }
 </script>
 
-<section class="bibliography" aria-label={say("bibliography.title")}>
-  <h2>{say("bibliography.title")} <span class="count">{say("bibliography.count", { count: keys.length })}</span></h2>
-  <div class="tools tabs">
-    <SourceTabs {source} onselect={(next) => ((source = next), next === "library" && void refresh(false))} />
-    <span class="gap"></span>
-    <button type="button" aria-pressed={mode === "works"} onclick={() => (mode = "works")}>{say("bibliography.mode.works")}</button>
-    <button type="button" aria-pressed={mode === "keywords"} onclick={() => (mode = "keywords")}>{say("bibliography.mode.keywords")}</button>
-  </div>
+<ManagerFrame
+  title={say("bibliography.title")}
+  count={say("bibliography.count", { count: keys.length })}
+  {windowed}
+  {onplace}
+  busy={(editing !== null || pasting) && source === "document"}
+>
+  {#snippet head()}
+    <div class="tools tabs">
+      <SourceTabs {source} onselect={(next) => ((source = next), next === "library" && void refresh(false))} />
+      <span class="gap"></span>
+      <button type="button" aria-pressed={mode === "works"} onclick={() => (mode = "works")}>{say("bibliography.mode.works")}</button>
+      <button type="button" aria-pressed={mode === "keywords"} onclick={() => (mode = "keywords")}>{say("bibliography.mode.keywords")}</button>
+    </div>
+  {/snippet}
+  {#snippet detail()}
+    {#if pasting && source === "document"}
+      <PasteImport onimport={(text) => void importText(text)} oncancel={() => (pasting = false)} />
+    {/if}
+    {#if editing && source === "document"}
+      <WorkForm work={editing.work} old={editing.old} keywords={editing.keywords} {known} separator={works?.separator} taken={keys.filter((key) => key !== editing?.old)} onsave={(work) => void save(work)} oncancel={() => (editing = null)} />
+    {/if}
+  {/snippet}
+  {#snippet list()}
   {#if source === "document"}
     <div class="tools">
       <button type="button" onclick={newWork}>{say("bibliography.new")}</button>
@@ -290,15 +317,9 @@
   {#if source === "document" && works && works.unknown.length > 0}
     <p class="said failed">{say("bibliography.unknown", { keys: works.unknown.join(", ") })}</p>
   {/if}
-  {#if pasting && source === "document"}
-    <PasteImport onimport={(text) => void importText(text)} oncancel={() => (pasting = false)} />
-  {/if}
-  {#if editing && source === "document"}
-    <WorkForm work={editing.work} old={editing.old} keywords={editing.keywords} {known} separator={works?.separator} taken={keys.filter((key) => key !== editing?.old)} onsave={(work) => void save(work)} oncancel={() => (editing = null)} />
-  {/if}
   {#if mode === "works"}
     <div class="tools">
-      <input type="search" bind:value={query} aria-label={say("bibliography.search")} placeholder={say("bibliography.search")} />
+      <input type="search" bind:this={searchBox} bind:value={query} aria-label={say("bibliography.search")} placeholder={say("bibliography.search")} />
       <select bind:value={sort} aria-label={say("bibliography.sort")}>
         {#each SORTS as by (by)}
           <option value={by}>{say(`bibliography.sort.${by}`)}</option>
@@ -341,31 +362,10 @@
   {:else}
     <KeywordsView rows={works?.keywords ?? []} similar={works?.similar ?? []} onrename={(from, to) => void renameKeyword(from, to)} ondelete={(word) => void deleteKeyword(word)} onshow={showKeyword} />
   {/if}
-</section>
+  {/snippet}
+</ManagerFrame>
 
 <style>
-  .bibliography {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    height: 100%;
-    box-sizing: border-box;
-    padding: 10px;
-    overflow: auto;
-    background: var(--panel);
-  }
-  h2 {
-    margin: 0;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--ink-soft);
-  }
-  .count {
-    font-weight: 400;
-    text-transform: none;
-  }
   .tools {
     display: flex;
     flex-wrap: wrap;

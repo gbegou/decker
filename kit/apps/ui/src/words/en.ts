@@ -1064,6 +1064,10 @@ export const en = {
   "keywords.similar": "These look like one keyword: {keywords}.",
   "keywords.mergeSimilar": "Merge into {keyword}",
   "keywords.changed": "{count} works changed.",
+  "panel.dock": "Dock",
+  "panel.detach": "Open in its own window",
+  "panel.hint": "Choose an entry to edit it, or start a new one.",
+  "panel.closed": "The document was closed: this window has nothing to show.",
 } as const;
 
 /** The names of the words: a language is a table with all of them. */

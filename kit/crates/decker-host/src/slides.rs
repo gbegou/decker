@@ -31,7 +31,7 @@ pub(crate) struct OpenedSlides {
     /// said what to do with it.
     recovery: Option<String>,
     /// The moment the presenter's window shows, once it has shown one (decker Talk).
-    presenting: Option<Presenting>,
+    pub(crate) presenting: Option<Presenting>,
 }
 
 /// A question about an open presentation: a function that reads it and gives the reply.
@@ -46,7 +46,7 @@ impl OpenedSlides {
 
 impl Host {
     /// The list of open presentations, locked for the caller.
-    fn presentations(&self) -> MutexGuard<'_, HashMap<SessionId, OpenedSlides>> {
+    pub(crate) fn presentations(&self) -> MutexGuard<'_, HashMap<SessionId, OpenedSlides>> {
         self.presentations.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
@@ -67,10 +67,6 @@ impl Host {
             Call::SlidesUndo { session } => self.send_slides(session, SlideRequest::Undo),
             Call::SlidesRedo { session } => self.send_slides(session, SlideRequest::Redo),
             Call::SlidesShowMoment { session, moment } => self.show_moment(session, moment),
-            Call::SlidesFollow { session } => match self.presentations().get(&session) {
-                Some(opened) => Reply::Presenting(opened.presenting),
-                None => unknown(session),
-            },
             other => return self.slides_question(other),
         };
         Ok(reply)

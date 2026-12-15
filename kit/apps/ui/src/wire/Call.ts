@@ -23,6 +23,7 @@ import type { SlideSelection } from "./SlideSelection";
 import type { SlidesPdf } from "./SlidesPdf";
 import type { SpellPlace } from "./SpellPlace";
 import type { VersionId } from "./VersionId";
+import type { WindowRequest } from "./WindowRequest";
 
 /**
  * What a window asks.
@@ -426,11 +427,19 @@ session: SessionId,
 /**
  * What the audience is to see now.
  */
-moment: Presenting, } } | { "type": "SlidesFollow", "value": { 
+moment: Presenting, } } | { "type": "Follow", "value": { 
 /**
  * The session, opened by the other window.
  */
-session: SessionId, } } | { "type": "Works", "value": { 
+session: SessionId, } } | { "type": "Tell", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * What is asked.
+ */
+request: WindowRequest, } } | { "type": "Works", "value": { 
 /**
  * The session.
  */

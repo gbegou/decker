@@ -47,6 +47,7 @@ import type { PageView } from "../wire/PageView";
 import type { Push } from "../wire/Push";
 import type { SessionId } from "../wire/SessionId";
 import type { Shown } from "../wire/Shown";
+import type { WindowRequest } from "../wire/WindowRequest";
 import { nameOf } from "../settings/settings";
 import { base64Of, pictureName } from "../slides/pictures";
 import { planPaste, type PasteMode } from "./clipboard";
@@ -108,12 +109,23 @@ export class OpenDocument {
   /** Those waiting for the next description of the selection: see `nextShown`. */
   private shownWaiters: (() => void)[] = [];
 
+  /** Whether the session was closed (by the window that opened it): see `follow`. */
+  closed = $state(false);
+
+  /** Who wants to hear what another window asks of this one: see `onWindowRequest`. */
+  private requestListeners = new Set<(request: WindowRequest) => void>();
+
   private constructor(
     private backend: Backend,
     /** The number of the session. */
     readonly session: SessionId,
     /** Where the document is. */
     readonly path: string,
+    /**
+     * Whether this window opened the session. A window that only follows it (a manager in a
+     * window of its own) does not close it, and does not keep the pages.
+     */
+    private readonly owner = true,
   ) {
     this.spell = new DocumentSpell(backend, session);
   }
@@ -143,6 +155,27 @@ export class OpenDocument {
     early.forEach(hear);
     open.stop = backend.listen(hear);
     return open;
+  }
+
+  /**
+   * Attaches to a session another window of the app opened, to show a part of it in a window
+   * of its own (a manager). The session is the same: what this window asks, it does, and what
+   * it does shows in every window. Throws `CallFailed` when no such session is open.
+   */
+  static async follow(backend: Backend, session: SessionId): Promise<OpenDocument> {
+    // Pushes are kept from now, as in `open`: one sent while the answer is on its way is not lost.
+    const early: Push[] = [];
+    const stopEarly = backend.listen((push) => early.push(push));
+    const reply = await backend.call({ type: "Follow", value: { session } });
+    stopEarly();
+    if (reply.type !== "Followed") throw new CallFailed(reply.type === "Failed" ? reply.value : "unexpected answer");
+    const follower = new OpenDocument(backend, session, reply.value.path, false);
+    const hear = (push: Push) => {
+      if (push.session === session) follower.receive(push.event);
+    };
+    early.forEach(hear);
+    follower.stop = backend.listen(hear);
+    return follower;
   }
 
   /**
@@ -612,10 +645,27 @@ export class OpenDocument {
     return () => this.input({ type: "Select", value: { type: "Text", value } });
   }
 
-  /** Closes the session. Unsaved work is kept by the Rust side in a recovery copy. */
+  /**
+   * Asks the other windows of this document for something (show the selection, put a panel
+   * back). The session passes it on, after the edits sent before it.
+   */
+  tell(request: WindowRequest): void {
+    this.ask({ type: "Tell", value: { session: this.session, request } });
+  }
+
+  /** Calls a function with each request another window makes of this one. Gives the way to stop. */
+  onWindowRequest(listener: (request: WindowRequest) => void): () => void {
+    this.requestListeners.add(listener);
+    return () => this.requestListeners.delete(listener);
+  }
+
+  /**
+   * Closes the session (unsaved work is kept by the Rust side in a recovery copy); a window
+   * that only follows it just stops listening.
+   */
   async close(): Promise<void> {
     this.stop();
-    await this.backend.call({ type: "Close", value: { session: this.session } });
+    if (this.owner) await this.backend.call({ type: "Close", value: { session: this.session } });
   }
 
   /** Makes a call whose result comes as pushes; a refusal is kept for the window. */
@@ -631,14 +681,15 @@ export class OpenDocument {
     switch (event.type) {
       case "Delta": {
         const delta = event.value;
-        this.pages = mergePages(this.pages, delta);
+        // A manager in a window of its own has no use for the pages.
+        if (this.owner) this.pages = mergePages(this.pages, delta);
         this.diagnostics = delta.diagnostics;
         this.counts = delta.counts;
         this.modified = delta.modified;
         this.undoName = delta.undo;
         this.redoName = delta.redo;
         this.revision = delta.revision;
-        this.spell.receive(delta.misspelt);
+        if (this.owner) this.spell.receive(delta.misspelt);
         break;
       }
       case "Shown":
@@ -653,6 +704,12 @@ export class OpenDocument {
         break;
       case "Outside":
         this.outside = event.value;
+        break;
+      case "Window":
+        this.requestListeners.forEach((listen) => listen(event.value));
+        break;
+      case "Closed":
+        this.closed = true;
         break;
       case "Done":
         // The pages and the caret that follow say all there is to say.

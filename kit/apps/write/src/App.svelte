@@ -8,6 +8,7 @@
   import { onMount } from "svelte";
   import type { Backend } from "$ui/backend/backend";
   import { OpenDocument } from "$ui/document/open.svelte";
+  import type { PanelWindows } from "$ui/panels/windows";
   import KeyFields from "$ui/parts/KeyFields.svelte";
   import Settings from "$ui/parts/Settings.svelte";
   import { author, forget, nameOf, recent, remember, setAuthor } from "$ui/settings/settings";
@@ -17,8 +18,10 @@
 
   interface Props {
     backend: Backend;
+    /** How the managers get windows of their own. */
+    windows: PanelWindows;
   }
-  let { backend }: Props = $props();
+  let { backend, windows }: Props = $props();
 
   /** The open document, if any. */
   let document: OpenDocument | null = $state(null);
@@ -139,7 +142,7 @@
 {#if document}
   <!-- The key makes a fresh editor for another document. -->
   {#key document.session}
-    <Editor {backend} {document} onopen={choose} oncreate={create} onopenat={open} onimport={importFile} onsettings={() => (settings = true)} />
+    <Editor {backend} {document} {windows} onopen={choose} oncreate={create} onopenat={open} onimport={importFile} onsettings={() => (settings = true)} />
   {/key}
   {#if imported}
     <!-- What the import did not understand, until the person has read it. -->

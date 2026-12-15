@@ -9,6 +9,7 @@ import { macroCommands } from "$ui/macros/commands";
 import type { Macros } from "$ui/macros/macros.svelte";
 import type { OpenDocument } from "$ui/document/open.svelte";
 import { passageOf } from "$ui/document/review";
+import type { Panels } from "$ui/panels/panels.svelte";
 import { cellOf, emptyTable, tableCommand, type TableAction } from "$ui/document/tables";
 import type { CharStyle } from "$ui/wire/CharStyle";
 import type { StyleChange } from "$ui/wire/StyleChange";
@@ -35,16 +36,10 @@ export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
   review: boolean;
   /** Whether the list of versions shows. */
   versions: boolean;
-  /** Whether the bibliography manager shows. */
-  bibliography: boolean;
-  /** Whether the notation manager shows. */
-  notations: boolean;
+  /** The panels that can have a window of their own: the managers (bibliography, notations). */
+  panels: Panels;
   /** The macros of this document: the list, the run, the panel. */
   macros: Macros;
-  /** Opens the notation manager on the form of a new notation. */
-  newNotation: () => void;
-  /** Opens the bibliography manager on the form of a new work. */
-  newWork: () => void;
   /** Whether the document records edits as tracked changes. */
   tracking: boolean;
   /** How many tracked changes the document has. */
@@ -218,11 +213,11 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "toggleDocument", run: () => (window.whole = !window.whole), active: () => window.whole },
     { id: "toggleVersions", run: () => (window.versions = !window.versions), active: () => window.versions },
     // The bibliography manager.
-    { id: "toggleBibliography", run: () => (window.bibliography = !window.bibliography), active: () => window.bibliography },
-    { id: "newWork", run: window.newWork },
+    { id: "toggleBibliography", run: () => window.panels.show("bibliography"), active: () => window.panels.isDocked("bibliography") },
+    { id: "newWork", run: () => window.panels.create("bibliography") },
     // The notation manager.
-    { id: "toggleNotations", run: () => (window.notations = !window.notations), active: () => window.notations },
-    { id: "newNotation", run: window.newNotation },
+    { id: "toggleNotations", run: () => window.panels.show("notations"), active: () => window.panels.isDocked("notations") },
+    { id: "newNotation", run: () => window.panels.create("notations") },
     ...macroCommands(window.macros),
     { id: "toggleReview", run: () => (window.review = !window.review), active: () => window.review },
     // Mod+= is subscript, as in the old decker; Mod++ is the plus key without Shift.

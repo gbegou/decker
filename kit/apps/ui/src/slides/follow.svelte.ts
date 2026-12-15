@@ -1,7 +1,7 @@
 // A presentation followed by the audience's window of decker Talk.
 //
 // The presenter's window opens the presentation; the audience's window does not open
-// it again: it follows that window's session (`SlidesFollow`) and shows the moment the
+// it again: it follows that window's session (`Follow`) and shows the moment the
 // host pushes (`Event::Presenting`) each time the presenter moves. It asks the
 // presentation whole (`SlidesModel`), for how each slide comes in and its videos, and
 // again when a delta says the presentation changed. It never closes the session: that
@@ -38,13 +38,13 @@ export class FollowedPresentation {
     const followed = new FollowedPresentation(backend, session);
     // Pushes are heard from before the question, so that a move made meanwhile is not lost.
     followed.stop = backend.listen((push) => followed.hear(push));
-    const reply = await backend.call({ type: "SlidesFollow", value: { session } });
-    if (reply.type !== "Presenting") {
+    const reply = await backend.call({ type: "Follow", value: { session } });
+    if (reply.type !== "Followed") {
       followed.stop();
       throw new CallFailed(reply.type === "Failed" ? reply.value : "unexpected answer");
     }
     // A push heard while waiting is newer than the answer.
-    followed.moment ??= reply.value;
+    followed.moment ??= reply.value.presenting;
     await followed.pull();
     return followed;
   }

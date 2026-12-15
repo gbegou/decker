@@ -24,6 +24,7 @@
   import type { Notations } from "../../wire/Notations";
   import type { Words } from "../../wire/Words";
   import { say } from "../../words/words";
+  import ManagerFrame from "../library/ManagerFrame.svelte";
   import SourceTabs from "../library/SourceTabs.svelte";
   import EntryForm from "./EntryForm.svelte";
   import ImportPreamble from "./ImportPreamble.svelte";
@@ -39,8 +40,12 @@
     newRequest?: number;
     /** Called after a click that goes to the pages, so that the app gives them the keyboard. */
     onwent?: () => void;
+    /** Whether the manager is in a window of its own: the search box has the keyboard from the start. */
+    windowed?: boolean;
+    /** Moves the manager between the side of the pages and a window of its own. */
+    onplace?: () => void;
   }
-  let { document, newRequest = 0, onwent }: Props = $props();
+  let { document, newRequest = 0, onwent, windowed = false, onplace }: Props = $props();
 
   let found = $state<Notations | null>(null);
   let query = $state("");
@@ -59,6 +64,12 @@
   /** What the last change said, or why it failed. */
   let said = $state("");
   let failed = $state(false);
+  /** The search box, which has the keyboard when the manager opens in a window. */
+  let searchBox: HTMLInputElement | undefined = $state();
+
+  $effect(() => {
+    if (windowed) searchBox?.focus();
+  });
 
   $effect(() => {
     void document.revision;
@@ -201,42 +212,22 @@
   }
 </script>
 
-<section class="notations" aria-label={say("notations.title")}>
-  <h2>{say("notations.title")} <span class="count">{say("notations.count", { count: rows.length })}</span></h2>
-  <div class="tools">
-    <button type="button" onclick={newEntry}>{say("notations.new")}</button>
-    <button type="button" onclick={() => ((importing = !importing), (editing = null))}>{say("notations.import")}</button>
-    <button type="button" onclick={() => (grouping = { key: "", title: [] })}>{say("notations.newGroup")}</button>
-    <button type="button" aria-expanded={showLanguages} onclick={() => (showLanguages = !showLanguages)}>{say("notations.languages")}</button>
-  </div>
+<ManagerFrame
+  title={say("notations.title")}
+  count={say("notations.count", { count: rows.length })}
+  {windowed}
+  {onplace}
+  busy={showLanguages || importing || grouping !== null || renaming !== null || editing !== null}
+>
+  {#snippet head()}
   <div class="tools tabs">
     <SourceTabs {source} onselect={(next) => ((source = next), next === "library" && void refresh(false))} />
   </div>
+  {/snippet}
+  {#snippet detail()}
   {#if showLanguages}
     <LanguagesEditor {languages} onchange={setLanguages} />
   {/if}
-  {#if source === "document"}
-    <div class="tools">
-      {#if found && found.missing.length > 0}
-        <button type="button" onclick={() => void addMissing()}>{say("notations.addMissing", { count: found.missing.length })}</button>
-      {/if}
-      {#if found && found.unused.length > 0 && !sure}
-        <button type="button" onclick={() => (sure = true)}>{say("notations.keepUsed", { count: found.unused.length })}</button>
-      {/if}
-    </div>
-    {#if sure && found}
-      <div class="sure" role="alert">
-        <p>{say("notations.keepUsedSure", { count: found.unused.length })}</p>
-        <button type="button" onclick={() => void keepUsed()}>{say("notations.keepUsedYes")}</button>
-        <button type="button" onclick={() => (sure = false)}>{say("notations.cancel")}</button>
-      </div>
-    {/if}
-  {/if}
-  {#if said}<p class="said" class:failed role={failed ? "alert" : "status"}>{said}</p>{/if}
-  {#if found && found.undefined.length > 0}
-    <p class="said failed">{say("notations.undefined", { names: found.undefined.join(", ") })}</p>
-  {/if}
-  {#if found && !found.readable && rows.length === 0}<p class="said">{say("notations.noFile")}</p>{/if}
   {#if importing}
     <ImportPreamble
       onread={(text) => document.readPreamble(text)}
@@ -274,7 +265,37 @@
       oncancel={() => (editing = null)}
     />
   {/if}
-  <input type="search" bind:value={query} aria-label={say("notations.search")} placeholder={say("notations.search")} />
+  {/snippet}
+  {#snippet list()}
+  <div class="tools">
+    <button type="button" onclick={newEntry}>{say("notations.new")}</button>
+    <button type="button" onclick={() => ((importing = !importing), (editing = null))}>{say("notations.import")}</button>
+    <button type="button" onclick={() => (grouping = { key: "", title: [] })}>{say("notations.newGroup")}</button>
+    <button type="button" aria-expanded={showLanguages} onclick={() => (showLanguages = !showLanguages)}>{say("notations.languages")}</button>
+  </div>
+  {#if source === "document"}
+    <div class="tools">
+      {#if found && found.missing.length > 0}
+        <button type="button" onclick={() => void addMissing()}>{say("notations.addMissing", { count: found.missing.length })}</button>
+      {/if}
+      {#if found && found.unused.length > 0 && !sure}
+        <button type="button" onclick={() => (sure = true)}>{say("notations.keepUsed", { count: found.unused.length })}</button>
+      {/if}
+    </div>
+    {#if sure && found}
+      <div class="sure" role="alert">
+        <p>{say("notations.keepUsedSure", { count: found.unused.length })}</p>
+        <button type="button" onclick={() => void keepUsed()}>{say("notations.keepUsedYes")}</button>
+        <button type="button" onclick={() => (sure = false)}>{say("notations.cancel")}</button>
+      </div>
+    {/if}
+  {/if}
+  {#if said}<p class="said" class:failed role={failed ? "alert" : "status"}>{said}</p>{/if}
+  {#if found && found.undefined.length > 0}
+    <p class="said failed">{say("notations.undefined", { names: found.undefined.join(", ") })}</p>
+  {/if}
+  {#if found && !found.readable && rows.length === 0}<p class="said">{say("notations.noFile")}</p>{/if}
+  <input type="search" bind:this={searchBox} bind:value={query} aria-label={say("notations.search")} placeholder={say("notations.search")} />
   {#if source === "library"}
     <NotationLibraryList {document} {library} shown={shownLibrary} run={change} {refresh} {onwent} oninsertexisting={insertNamed} />
   {:else}
@@ -298,20 +319,10 @@
       <p class="empty">{say(rows.length === 0 ? "notations.none" : "notations.noMatch")}</p>
     {/each}
   {/if}
-</section>
+  {/snippet}
+</ManagerFrame>
 
 <style>
-  .notations {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    height: 100%;
-    box-sizing: border-box;
-    padding: 10px;
-    overflow: auto;
-    background: var(--panel);
-  }
-  h2,
   h3 {
     margin: 0;
     font-size: 11px;
@@ -319,10 +330,6 @@
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: var(--ink-soft);
-  }
-  .count {
-    font-weight: 400;
-    text-transform: none;
   }
   .tools,
   .inline {

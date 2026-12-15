@@ -162,21 +162,23 @@ fn the_moment_presented_is_kept_and_pushed_for_the_audience() {
     let (host, received, _place, session) = opened();
     let slide = next(&received, "SlideDelta")["slides"][0].clone();
     // Before the presenter shows anything, a window that follows learns there is nothing yet.
-    let before = call(&host, json!({"type": "SlidesFollow", "value": {"session": session}}));
-    assert_eq!(before, json!({"type": "Presenting", "value": null}));
+    let before = call(&host, json!({"type": "Follow", "value": {"session": session}}));
+    assert_eq!(before["type"], "Followed");
+    assert_eq!(before["value"]["kind"], "Presentation");
+    assert_eq!(before["value"]["presenting"], Value::Null);
 
     let moment = json!({"slide": slide, "click": 1, "black": false});
     let shown = call(&host, json!({"type": "SlidesShowMoment", "value": {"session": session, "moment": moment}}));
     assert_eq!(shown, json!({"type": "Done"}));
     assert_eq!(next(&received, "Presenting"), moment);
-    let now = call(&host, json!({"type": "SlidesFollow", "value": {"session": session}}));
-    assert_eq!(now, json!({"type": "Presenting", "value": moment}));
+    let now = call(&host, json!({"type": "Follow", "value": {"session": session}}));
+    assert_eq!(now["value"]["presenting"], moment);
     // Where the speaker points goes with the moment.
     let pointed = json!({"slide": slide, "click": 1, "black": false, "pointer": {"x": 250, "y": 900}});
     call(&host, json!({"type": "SlidesShowMoment", "value": {"session": session, "moment": pointed}}));
     assert_eq!(next(&received, "Presenting"), pointed);
 
-    let unknown = call(&host, json!({"type": "SlidesFollow", "value": {"session": 999}}));
+    let unknown = call(&host, json!({"type": "Follow", "value": {"session": 999}}));
     assert_eq!(unknown["type"], "Failed");
 }
 

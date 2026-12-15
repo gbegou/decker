@@ -35,6 +35,7 @@ mod spelling;
 mod spelling_document;
 mod spelling_text;
 mod view;
+mod window;
 mod worker;
 mod works;
 
@@ -66,5 +67,6 @@ pub use slides::{
 pub use spelling::{Checker, LanguageUse, Suggestion, SPELLING_FILE, WORDS_FILE};
 pub use spelling_document::{Misspellings, Misspelt, MisspeltBlock, Spelling};
 pub use view::{PageView, View};
+pub use window::WindowRequest;
 pub use worker::{Event, Request, Session, Settled};
 pub use works::{works, works_with, Work, WorkEdit, WorkField, Works};

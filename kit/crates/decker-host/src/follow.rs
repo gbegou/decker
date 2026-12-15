@@ -1,0 +1,79 @@
+//! A second window on a session another window opened.
+//!
+//! An app can show one open document in several windows: the pages in the main window,
+//! the notation manager in a window of its own, the audience's window of decker Talk next
+//! to the presenter's. The session is opened once, by the window that has the pages, and
+//! every other window *follows* it: it names the session's number (given to it in its
+//! address) and from then on makes the same calls the main window makes and hears the
+//! same pushes. Nothing else is shared: what one window changes, the session changes, and
+//! every window is told.
+//!
+//! Inside an app (Tauri) every window already hears every push, so following only asks
+//! what the session holds. Behind `decker serve` a page hears the pushes of the sessions
+//! it opened or follows ([`crate::frame::Heard`]), so following is also how a second page
+//! starts to hear.
+
+use decker_session::{Event, Presenting, Request, WindowRequest};
+use serde::Serialize;
+use ts_rs::TS;
+
+use crate::host::{unknown, Host};
+use crate::messages::{Call, OpenedKind, Push, Reply, SessionId};
+
+/// What a window learns when it attaches to a session.
+#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
+pub struct Followed {
+    /// What the session holds: the window shows the panels that suit it.
+    pub kind: OpenedKind,
+    /// Where it is: its folder. Gives a second window the name of the document for its title.
+    pub path: String,
+    /// The moment a presentation is presented at, `None` before the presenter has shown
+    /// one and for a document (decker Talk's audience reads it).
+    pub presenting: Option<Presenting>,
+}
+
+impl Host {
+    /// Answers the calls of a window that follows a session and the requests windows make of
+    /// one another. Any other call is given back (`Err`), for the rest of the host.
+    pub(crate) fn follow_call(&self, call: Call) -> Result<Reply, Call> {
+        let reply = match call {
+            Call::Follow { session } => self.follow(session),
+            Call::Tell { session, request } => self.tell(session, request),
+            other => return Err(other),
+        };
+        Ok(reply)
+    }
+
+    /// Says what a session holds, for a window that attaches to it.
+    fn follow(&self, session: SessionId) -> Reply {
+        if let Some(path) = self.ask_for(session, |open| open.folder().path().display().to_string()) {
+            return Reply::Followed(Followed { kind: OpenedKind::Document, path, presenting: None });
+        }
+        // Taken out of the list before the question is asked: the lock is not held while
+        // the presentation's thread answers.
+        let presenting = self.presentations().get(&session).map(|opened| opened.presenting);
+        let Some(presenting) = presenting else { return unknown(session) };
+        let folder =
+            |open: &mut decker_session::OpenPresentation| Reply::Path(open.folder().path().display().to_string());
+        match self.ask_slides(session, Box::new(folder)) {
+            Reply::Path(path) => Reply::Followed(Followed { kind: OpenedKind::Presentation, path, presenting }),
+            other => other,
+        }
+    }
+
+    /// Passes a request of one window to the others, as a push. A document's session says
+    /// it after the edits sent before, so that "show the selection" comes after the
+    /// selection moved.
+    fn tell(&self, session: SessionId, request: WindowRequest) -> Reply {
+        let event = Event::Window(request);
+        match self.send(session, Request::Say(event.clone())) {
+            Reply::Done => Reply::Done,
+            // Not a document: a presentation has nothing to wait for.
+            _ if self.presentations().contains_key(&session) => {
+                (self.pusher)(Push { session, event });
+                Reply::Done
+            }
+            other => other,
+        }
+    }
+}

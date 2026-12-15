@@ -24,6 +24,7 @@ mod bibliography;
 mod clipboard;
 mod copy;
 mod drawing;
+mod follow;
 pub mod frame;
 mod host;
 mod library;
@@ -43,6 +44,7 @@ mod word;
 
 pub use address::address_to_open;
 pub use clipboard::RichCopy;
+pub use follow::Followed;
 pub use host::Host;
 pub use macros::{Interpreter, MacroConsent, MacroEntry, MacroExample, MacroList, MacroScope};
 pub use messages::{Call, ExportFormat, OpenedKind, OutlineEntry, Push, Reply, SessionId};

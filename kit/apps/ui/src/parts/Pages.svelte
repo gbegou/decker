@@ -239,9 +239,11 @@
     field.value = "";
   }
 
-  // Keeps the caret in view: after a key, the page scrolls to where the caret went.
-  // The hidden field follows the caret.
-  $effect(() => {
+  /**
+   * Scrolls so that the caret is in view and moves the hidden field to it. `force` scrolls even
+   * while the mouse is dragging a selection.
+   */
+  function keepCaretInView(force = false): void {
     if (!caret || !area) return;
     const sheet = area.querySelector<HTMLElement>(`[data-page="${caret.page}"]`);
     if (!sheet) return;
@@ -249,7 +251,7 @@
       field.style.left = `${sheet.offsetLeft + caret.x * scale}px`;
       field.style.top = `${sheet.offsetTop + caret.top * scale}px`;
     }
-    if (dragging) return;
+    if (dragging && !force) return;
     const view = area.getBoundingClientRect();
     const box = sheet.getBoundingClientRect();
     const top = box.top + caret.top * scale;
@@ -257,7 +259,21 @@
     const margin = 40;
     if (top < view.top + margin) area.scrollTop -= view.top + margin - top;
     else if (bottom > view.bottom - margin) area.scrollTop += bottom - (view.bottom - margin);
-  });
+  }
+
+  /**
+   * Shows the place the selection is at and gives the keyboard to the document: what happens
+   * when another window (a manager) cited or went to a use. The caret follows the selection
+   * by itself; this is for a selection that did not move.
+   */
+  export function reveal(): void {
+    keepCaretInView(true);
+    focus();
+  }
+
+  // Keeps the caret in view: after a key, the page scrolls to where the caret went.
+  // The hidden field follows the caret.
+  $effect(() => keepCaretInView());
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
