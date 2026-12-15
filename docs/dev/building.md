@@ -57,6 +57,7 @@ file dialogs of the system works the same (a path is asked with a prompt instead
 | `npm test` | Runs its unit tests |
 | `npm run e2e` | Drives decker Write in a browser, from key presses to the file on disk |
 | `npm run tauri build` (in `write/`) | Builds the installer of the app |
+| `npm run installers` (in `kit/apps/`) | Builds the installers of the three apps, one after the other |
 
 `npm run e2e` needs `cargo build -p decker-cli` first, and a browser for Playwright
 (`npx playwright install chromium`, once).
