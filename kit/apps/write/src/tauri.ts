@@ -11,12 +11,18 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { readImage, readText, writeHtml, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import { inOrder } from "$ui/backend/ordered";
 
 export class TauriBackend implements Backend {
+  /**
+   * `call` is the one command the Rust side has; the name of what is asked is inside the
+   * message. Calls are sent one after the other (`inOrder`): Tauri would otherwise run
+   * them at the same time, and keys typed quickly could arrive in the wrong order.
+   */
+  private readonly send = inOrder((call: Call) => invoke<Reply>("call", { call }));
+
   call(call: Call): Promise<Reply> {
-    // `call` is the one command the Rust side has; the name of what is asked is
-    // inside the message.
-    return invoke<Reply>("call", { call });
+    return this.send(call);
   }
 
   listen(listener: Listener): () => void {
