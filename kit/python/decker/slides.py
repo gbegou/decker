@@ -77,7 +77,8 @@ class Element:
         """The placeholder of the slide's layout this box fills (``"title"``, ``"body"``…),
         ``None`` for a box of its own or another kind."""
         kind = self._data()["kind"]
-        return kind["value"].get("placeholder") if kind["type"] == "Text" else None  # type: ignore[no-any-return]
+        found = kind["value"].get("placeholder") if kind["type"] == "Text" else None
+        return None if found is None else str(found)
 
     @property
     def source(self) -> str:

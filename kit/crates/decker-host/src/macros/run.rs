@@ -70,8 +70,12 @@ impl Host {
             return Reply::Failed(found.report.problem.unwrap_or_else(|| "No Python was found.".to_string()));
         };
         let run = Arc::new(Run { name: name.clone(), stop: AtomicBool::new(false), ended: (Mutex::new(false), Condvar::new()) });
-        if self.macros.runs().insert(session, Arc::clone(&run)).is_some() {
-            return Reply::Failed("A macro is running on this document already: stop it first.".to_string());
+        {
+            let mut runs = self.macros.runs();
+            if runs.contains_key(&session) {
+                return Reply::Failed("A macro is running on this document already: stop it first.".to_string());
+            }
+            runs.insert(session, Arc::clone(&run));
         }
         match self.start(session, &place, &file, &program, package.as_deref(), &run) {
             Ok(()) => Reply::Done,

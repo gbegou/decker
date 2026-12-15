@@ -25,8 +25,14 @@ ABORTED = 3
 
 def _own_lines(trace: TracebackType | None) -> TracebackType | None:
     """The traceback without its first lines that are the runner's and the standard library's."""
-    skipped = {os.path.normcase(runpy.__file__), os.path.normcase(__file__)}
-    while trace is not None and os.path.normcase(trace.tb_frame.f_code.co_filename) in skipped:
+    skipped = {os.path.normcase(getattr(runpy, "__file__", "")), os.path.normcase(__file__)}
+
+    def ours(frame_file: str) -> bool:
+        """Whether a frame belongs to the runner: this file, or runpy (a frozen module in
+        recent Pythons)."""
+        return os.path.normcase(frame_file) in skipped or frame_file.startswith("<frozen runpy")
+
+    while trace is not None and ours(trace.tb_frame.f_code.co_filename):
         trace = trace.tb_next
     return trace
 
