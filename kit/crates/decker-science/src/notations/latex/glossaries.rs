@@ -61,8 +61,9 @@ fn notation_entry(writer: &Writer<'_>, glossary: &str, sort: &str, notation: &No
         format!("description={{{}}}", writer.text(&notation.description)),
         format!("sort={{{sort}}}"),
     ];
-    if !notation.units.latex.is_empty() {
-        fields.push(format!("symbol={{{}}}", writer.expand(&notation.units.latex)));
+    let units = writer.text(&notation.units);
+    if !units.is_empty() {
+        fields.push(format!("symbol={{{units}}}"));
     }
     format!("\\newglossaryentry{{{}}}{{{}}}", flat_name(&notation.name), fields.join(", "))
 }

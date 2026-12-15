@@ -110,10 +110,11 @@ impl NotationSource {
     /// `@{name}` references of the other entries. See [`NotationSet::put`].
     ///
     /// ```
-    /// use decker_science::notations::{Entry, Notation, NotationSource, Rendered};
+    /// use decker_science::notations::{Entry, Notation, NotationSource, Rendered, Translated};
     ///
     /// let mut source = NotationSource::parse("# my notations\n\n[notations.depth]\nsymbol = 'h'\n");
-    /// let wider = Notation { name: "width".into(), symbol: Rendered::both("b"), ..Default::default() };
+    /// let symbol = Translated::single("en", Rendered::both("b"));
+    /// let wider = Notation { name: "width".into(), symbol, ..Default::default() };
     /// source.put(None, Entry::Notation(wider))?;
     /// assert!(source.text().starts_with("# my notations\n"));
     /// assert!(source.text().contains("[notations.width]\nsymbol = \"b\"\n"));
@@ -298,7 +299,7 @@ mod tests {
     //! The text of a notation file is changed where the change is, and nowhere else.
 
     use super::*;
-    use crate::notations::{Notation, Rendered};
+    use crate::notations::{Notation, Rendered, Translated};
 
     /// A file written by hand: comments, a blank line layout, an unknown key.
     const FILE: &str = "# Notations of the tank paper.\nversion = 1\nlanguages = [\"en\"]\n\n\
@@ -307,7 +308,11 @@ mod tests {
 
     /// A notation with a symbol, for adding.
     fn notation(name: &str, symbol: &str) -> Entry {
-        Entry::Notation(Notation { name: name.into(), symbol: Rendered::both(symbol), ..Default::default() })
+        Entry::Notation(Notation {
+            name: name.into(),
+            symbol: Translated::single("en", Rendered::both(symbol)),
+            ..Default::default()
+        })
     }
 
     #[test]

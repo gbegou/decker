@@ -77,14 +77,15 @@ fn notation_text(notation: &Notation, default: &str) -> String {
     line(&mut out, "style", text(&notation.style));
     // Written when there are some. Zero is written too when the symbol names a `#n`
     // all the same: a reader would otherwise count the arguments itself.
-    let counted = super::read::highest_argument(&notation.symbol.typst);
+    let counted =
+        notation.symbol.0.iter().map(|(_, text)| super::read::highest_argument(&text.typst)).max().unwrap_or(0);
     let told = notation.arguments > 0 || counted > 0;
     line(&mut out, "arguments", told.then(|| notation.arguments.to_string()));
     line(&mut out, "sort", text(&notation.sort));
     line(&mut out, "tags", (!notation.tags.is_empty()).then(|| list(&notation.tags)));
-    line(&mut out, "symbol", Some(rendered(&notation.symbol)));
+    line(&mut out, "symbol", translated(&notation.symbol, default));
     line(&mut out, "description", translated(&notation.description, default));
-    line(&mut out, "units", (!notation.units.is_empty()).then(|| rendered(&notation.units)));
+    line(&mut out, "units", translated(&notation.units, default));
     out
 }
 

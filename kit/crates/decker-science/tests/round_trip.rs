@@ -46,6 +46,18 @@ fn translated(required: bool) -> impl Strategy<Value = Translated> {
     })
 }
 
+/// A symbol: a text in the default language, English, and sometimes another in French,
+/// so that "the same everywhere" and "differs per language" are both generated.
+fn symbol() -> impl Strategy<Value = Translated> {
+    (rendered(), prop::option::of(rendered())).prop_map(|(en, fr)| {
+        let mut symbol = Translated::single("en", en);
+        if let Some(fr) = fr {
+            symbol.put("fr", fr);
+        }
+        symbol
+    })
+}
+
 /// A text that is there or not.
 fn optional(strategy: impl Strategy<Value = String>) -> impl Strategy<Value = String> {
     prop_oneof![Just(String::new()), strategy]
@@ -63,7 +75,7 @@ fn group() -> impl Strategy<Value = String> {
 
 /// A notation without its name, which [`set`] gives.
 fn notation() -> impl Strategy<Value = Notation> {
-    (group(), 0u8..=9, optional(text()), tags(), rendered(), translated(false), prop::option::of(rendered())).prop_map(
+    (group(), 0u8..=9, optional(text()), tags(), symbol(), translated(false), translated(false)).prop_map(
         |(group, arguments, sort, tags, symbol, description, units)| Notation {
             name: String::new(),
             group,
@@ -73,7 +85,7 @@ fn notation() -> impl Strategy<Value = Notation> {
             tags,
             symbol,
             description,
-            units: units.unwrap_or_default(),
+            units,
         },
     )
 }
@@ -113,7 +125,8 @@ fn set() -> impl Strategy<Value = NotationSet> {
         // Each entry takes the next name of the shuffled list, so that no name comes twice.
         let mut names = names.into_iter().map(str::to_string);
         let mut name = move || names.next().unwrap_or_default();
-        let base = Notation { name: BASE.into(), symbol: Rendered::both("b"), ..Default::default() };
+        let base =
+            Notation { name: BASE.into(), symbol: Translated::single("en", Rendered::both("b")), ..Default::default() };
         // Collected at once: a second closure calling `name` could not exist while this
         // one is still to run.
         let named: Vec<Notation> =
@@ -157,7 +170,11 @@ fn as_the_file_keeps_it(mut set: NotationSet) -> NotationSet {
     let filled = |text: &mut Translated| text.0.retain(|(_, t)| !t.is_empty());
     set.styles.iter_mut().for_each(|style| filled(&mut style.description));
     set.groups.iter_mut().for_each(|group| filled(&mut group.title));
-    set.notations.iter_mut().for_each(|notation| filled(&mut notation.description));
+    for notation in &mut set.notations {
+        filled(&mut notation.description);
+        filled(&mut notation.symbol);
+        filled(&mut notation.units);
+    }
     for acronym in &mut set.acronyms {
         filled(&mut acronym.short);
         filled(&mut acronym.long);

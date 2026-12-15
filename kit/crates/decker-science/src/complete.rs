@@ -116,10 +116,11 @@ fn in_language<'a>(set: &NotationSet, text: &'a Translated, language: &str) -> &
 /// (`u: Velocity`); the symbol alone when it has no description.
 fn notation_detail(set: &NotationSet, notation: &Notation, language: &str) -> String {
     let description = in_language(set, &notation.description, language);
+    let symbol = in_language(set, &notation.symbol, language);
     if description.is_empty() {
-        notation.symbol.typst.clone()
+        symbol.to_string()
     } else {
-        format!("{}: {description}", notation.symbol.typst)
+        format!("{symbol}: {description}")
     }
 }
 

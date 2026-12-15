@@ -182,9 +182,12 @@ impl NotationSet {
         }
         let group = match item {
             Item::Notation(notation) => {
-                if notation.symbol.is_empty() {
+                // A symbol is needed in the default language, which every other falls back on.
+                if notation.symbol.resolve(self.default_language(), self.default_language()).is_none() {
                     problem("the symbol is missing".into());
                 }
+                self.language_problems("symbol", &notation.symbol, &mut problem);
+                self.language_problems("units", &notation.units, &mut problem);
                 if !notation.style.is_empty() && !self.styles.iter().any(|style| style.name == notation.style) {
                     problem(format!("its style {:?} does not exist", notation.style));
                 }

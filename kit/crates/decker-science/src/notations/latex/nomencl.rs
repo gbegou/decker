@@ -77,8 +77,9 @@ fn heading(writer: &Writer<'_>, sections: &[Section<'_>], leaf: &Leaf<'_>, lette
 /// description, and its units pushed to the right.
 fn entry(writer: &Writer<'_>, letter: &str, sort: &str, notation: &Notation) -> String {
     let mut description = writer.text(&notation.description);
-    if !notation.units.latex.is_empty() {
-        let _ = write!(description, "\\nomunit{{{}}}", writer.expand(&notation.units.latex));
+    let units = writer.text(&notation.units);
+    if !units.is_empty() {
+        let _ = write!(description, "\\nomunit{{{units}}}");
     }
     format!("  \\nomenclature[{letter}{sort}]{{${}$}}{{{description}}}%", call(notation))
 }

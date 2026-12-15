@@ -185,14 +185,14 @@ impl Reader {
                 self.problem(&place, "must be a table".into());
                 continue;
             };
-            let symbol = self.rendered_at(&place, "symbol", table);
+            let symbol = self.translated(&place, "symbol", table.get("symbol"));
             // At most nine arguments, `#1` to `#9`, as in LaTeX. When the number is not
             // said, it is the highest one the symbol names: `lr(|| #1 ||)` takes one.
             // After `clamp` the number fits in a `u8`, so the fallback of `try_from` is
             // never used.
             let arguments = match table.get("arguments").and_then(Value::as_integer) {
                 Some(said) => said.clamp(0, 9),
-                None => i64::from(highest_argument(&symbol.typst)),
+                None => i64::from(symbol.0.iter().map(|(_, text)| highest_argument(&text.typst)).max().unwrap_or(0)),
             };
             notations.push(Notation {
                 group: text_of(table, "group"),
@@ -202,7 +202,7 @@ impl Reader {
                 tags: tags_of(table),
                 symbol,
                 description: self.translated(&place, "description", table.get("description")),
-                units: self.rendered_at(&place, "units", table),
+                units: self.translated(&place, "units", table.get("units")),
                 name,
             });
         }
@@ -239,7 +239,7 @@ impl NotationSet {
     ///
     /// let set = NotationSet::from_toml("[notations.velocity]\nsymbol = 'u'\ndescription = 'Velocity'\n")?;
     /// assert_eq!(set.notations[0].name, "velocity");
-    /// assert_eq!(set.notations[0].symbol.typst, "u");
+    /// assert_eq!(set.notations[0].symbol.0[0].1.typst, "u");
     /// # Ok::<(), decker_science::NotationError>(())
     /// ```
     ///

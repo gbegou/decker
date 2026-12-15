@@ -1,5 +1,11 @@
 //! What a notation file holds, as plain data: the types, with nothing they can do but
 //! answer simple questions about themselves.
+//!
+//! Two kinds of "per" run through them. A [`Rendered`] is a text per format (Typst, LaTeX);
+//! a [`Translated`] is a [`Rendered`] per language. Symbols, units, descriptions, titles and
+//! the forms of acronyms are all [`Translated`], and are all read the same way: the wanted
+//! language, else the default language of the file. A symbol the same in every language is
+//! simply one entry, in the default language.
 
 /// A text written once per target format.
 ///
@@ -60,6 +66,44 @@ impl Translated {
     pub fn is_empty(&self) -> bool {
         self.0.iter().all(|(_, text)| text.is_empty())
     }
+
+    /// A text that is the same in every language: one entry, in `default`, the default
+    /// language of the file. Readers fall back on it for every other language.
+    ///
+    /// ```
+    /// use decker_science::notations::{Rendered, Translated};
+    ///
+    /// let symbol = Translated::single("en", Rendered::both("u"));
+    /// assert_eq!(symbol.resolve("fr", "en"), Some(&Rendered::both("u")));
+    /// ```
+    pub fn single(default: &str, text: Rendered) -> Self {
+        Translated(vec![(default.to_string(), text)])
+    }
+
+    /// The text written for exactly `language`, without falling back; `None` when there is
+    /// none or it is empty.
+    pub fn exact(&self, language: &str) -> Option<&Rendered> {
+        self.0.iter().find(|(one, text)| one == language && !text.is_empty()).map(|(_, text)| text)
+    }
+
+    /// Sets the text of `language`, keeping the others; an empty text takes the language
+    /// out. A new language goes last.
+    pub fn put(&mut self, language: &str, text: Rendered) {
+        match self.0.iter().position(|(one, _)| one == language) {
+            Some(at) if text.is_empty() => {
+                self.0.remove(at);
+            }
+            Some(at) => self.0[at].1 = text,
+            None if !text.is_empty() => self.0.push((language.to_string(), text)),
+            None => {}
+        }
+    }
+
+    /// Whether texts are written for more than one language: the text is then not "the
+    /// same everywhere", and the panel shows one box per language.
+    pub fn is_per_language(&self) -> bool {
+        self.0.iter().filter(|(_, text)| !text.is_empty()).count() > 1
+    }
 }
 
 /// A template applied to symbols, so that all vectors, say, change look in one place.
@@ -101,12 +145,14 @@ pub struct Notation {
     /// The tags a document selects entries by (see
     /// [`NotationSet::subset`](super::NotationSet::subset)).
     pub tags: Vec<String>,
-    /// The symbol itself.
-    pub symbol: Rendered,
+    /// The symbol itself, per language: usually one text, in the default language, which
+    /// every other language falls back on.
+    pub symbol: Translated,
     /// What the notation stands for, as printed in the nomenclature.
     pub description: Translated,
-    /// Its units, as printed in the nomenclature; empty for none.
-    pub units: Rendered,
+    /// Its units, as printed in the nomenclature; empty for none. Per language like the
+    /// symbol, since decimal and unit conventions differ between languages.
+    pub units: Translated,
 }
 
 /// An acronym (long form at its first use, short afterwards) or an abbreviation (always

@@ -120,6 +120,11 @@ impl Writer<'_> {
         out
     }
 
+    /// The symbol of a notation in the language of the writer, else in the default one.
+    fn symbol(&self, notation: &Notation) -> String {
+        notation.symbol.resolve(self.language, self.default).map(|found| self.expand(&found.latex)).unwrap_or_default()
+    }
+
     /// A translated text in the language of the writer; empty without one.
     fn text(&self, text: &Translated) -> String {
         text.resolve(self.language, self.default).map(|found| self.expand(&found.latex)).unwrap_or_default()
@@ -177,7 +182,7 @@ impl Writer<'_> {
                     self.expand(&style.template.latex)
                 )),
                 Item::Notation(notation) => {
-                    let body = self.expand(&notation.symbol.latex);
+                    let body = self.symbol(notation);
                     let body = if notation.style.is_empty() {
                         body
                     } else {

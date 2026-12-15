@@ -92,7 +92,10 @@ fn awkward_strings_are_quoted_as_the_old_code_quoted_them() {
         let mut set = NotationSet::default();
         set.notations.push(decker_science::notations::Notation {
             name: "aa".into(),
-            symbol: decker_science::notations::Rendered::both(symbol),
+            symbol: decker_science::notations::Translated::single(
+                "en",
+                decker_science::notations::Rendered::both(symbol),
+            ),
             ..Default::default()
         });
         let text = set.to_toml();

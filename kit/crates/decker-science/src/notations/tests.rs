@@ -107,7 +107,7 @@ fn a_file_reads_and_writes_back() {
     let set = NotationSet::from_toml(EXAMPLE).unwrap();
     assert_eq!(set.languages, ["en", "fr"]);
     assert_eq!(set.groups.iter().map(|g| g.key.as_str()).collect::<Vec<_>>(), ["symbols", "symbols.greek"]);
-    assert_eq!(set.notations[0].symbol, Rendered::both("u"));
+    assert_eq!(set.notations[0].symbol, Translated::single("en", Rendered::both("u")));
     assert_eq!(
         set.notations[1].description.0,
         [("en".to_string(), Rendered::both("Reynolds number based on @{blthickness}"))]
@@ -273,7 +273,7 @@ fn entries_are_added_renamed_and_removed() {
     let mut delta = s.notations[0].clone();
     delta.name = "thickness".into();
     s.put(Some("delta"), Entry::Notation(delta)).unwrap();
-    assert_eq!(s.notations[1].symbol.typst, "R_(@{thickness})", "references follow a rename");
+    assert_eq!(s.notations[1].symbol.0[0].1.typst, "R_(@{thickness})", "references follow a rename");
     assert_eq!(s.notations[1].description.0[1].1.typst, "Basé sur @{thickness}");
     let mut style = s.styles[0].clone();
     style.name = "vector".into();
@@ -283,12 +283,20 @@ fn entries_are_added_renamed_and_removed() {
     assert!(
         s.put(
             None,
-            Entry::Notation(Notation { name: "cfd".into(), symbol: Rendered::both("c"), ..Default::default() })
+            Entry::Notation(Notation {
+                name: "cfd".into(),
+                symbol: Translated::single("en", Rendered::both("c")),
+                ..Default::default()
+            })
         )
         .is_err(),
         "a taken name"
     );
-    let bad = Notation { name: "speed".into(), symbol: Rendered::both("@{nothing}"), ..Default::default() };
+    let bad = Notation {
+        name: "speed".into(),
+        symbol: Translated::single("en", Rendered::both("@{nothing}")),
+        ..Default::default()
+    };
     assert!(s.put(None, Entry::Notation(bad)).unwrap_err().to_string().contains("nothing"));
     assert_eq!(s.notations.len(), 2, "an invalid edit changes nothing");
     s.remove("re").unwrap();
@@ -367,4 +375,69 @@ fn a_symbol_with_placeholders_takes_arguments_without_being_told() {
     assert_eq!(arguments("speed"), Some(0));
     // What the file says wins.
     assert_eq!(arguments("fixed"), Some(0));
+}
+
+/// A file whose symbol and units differ per language, in each of the written forms.
+const PER_LANGUAGE: &str = r#"
+languages = ["en", "fr"]
+
+[notations.same]
+symbol = 'u'
+description = { en = "Velocity", fr = "Vitesse" }
+
+[notations.per-format]
+symbol = { latex = '\vec{u}', typst = 'arrow(u)' }
+
+[notations.per-language]
+symbol = { en = 'u', fr = 'v' }
+units = { en = '0.5 m/s', fr = '0,5 m/s' }
+description = "Speed"
+
+[notations.both]
+symbol = { en = 'a', fr = { latex = '\alpha', typst = 'alpha' } }
+"#;
+
+#[test]
+fn a_symbol_may_differ_per_language_and_falls_back_on_the_default_language() {
+    let file = PER_LANGUAGE.replace("per-format", "performat").replace("per-language", "perlanguage");
+    let set = NotationSet::from_toml(&file).unwrap();
+    let typst_en = set.to_typst("en");
+    let typst_fr = set.to_typst("fr");
+    assert!(typst_en.contains("#let same = $u$") && typst_fr.contains("#let same = $u$"), "one symbol for all");
+    assert!(typst_en.contains("#let perlanguage = $u$") && typst_fr.contains("#let perlanguage = $v$"));
+    assert!(typst_en.contains("#let both = $a$") && typst_fr.contains("#let both = $alpha$"));
+    let latex = |language| set.to_latex(language, LatexTarget::NomenclAcro, "").unwrap();
+    assert!(latex("en").contains(r"\newcommand{\both}{\ensuremath{a}}"));
+    assert!(latex("fr").contains(r"\newcommand{\both}{\ensuremath{\alpha}}"));
+    assert!(latex("fr").contains(r"\nomunit{0,5 m/s}") && latex("en").contains(r"\nomunit{0.5 m/s}"));
+    // The descriptions fall back on their own, independently of the symbols: a French
+    // reader gets the English description of `perlanguage` and its French symbol.
+    assert!(typst_fr.contains("description: [Speed]"), "{typst_fr}");
+}
+
+#[test]
+fn per_language_symbols_are_written_back_as_they_were_read() {
+    let set = NotationSet::from_toml(PER_LANGUAGE.replace("per-", "per").as_str()).unwrap();
+    let text = set.to_toml();
+    assert!(text.contains("symbol = \"u\"\n"), "{text}");
+    assert!(text.contains("symbol = { en = \"u\", fr = \"v\" }"), "{text}");
+    assert!(text.contains(r#"symbol = { en = "a", fr = { latex = '\alpha', typst = "alpha" } }"#), "{text}");
+    assert_eq!(NotationSet::from_toml(&text).unwrap(), set);
+}
+
+#[test]
+fn a_symbol_missing_in_the_default_language_is_a_problem_and_the_default_moves_the_single_one() {
+    let refused = NotationSet::from_toml("languages = ['en', 'fr']\n[notations.aa]\nsymbol = { fr = 'v' }\n");
+    assert!(refused.unwrap_err().to_string().contains("the symbol is missing"));
+    let mut set = NotationSet::from_toml("languages = ['en', 'fr']\n[notations.aa]\nsymbol = 'u'\n").unwrap();
+    set.set_languages(vec!["fr".into(), "en".into()]).unwrap();
+    assert_eq!(set.notations[0].symbol.0[0].0, "fr", "a symbol for every language stays so");
+    let mut per =
+        NotationSet::from_toml("languages = ['en', 'fr']\n[notations.aa]\nsymbol = { en = 'u', fr = 'v' }\n").unwrap();
+    per.set_languages(vec!["fr".into(), "en".into()]).unwrap();
+    assert!(per.set_languages(vec!["en".into()]).is_ok(), "the English text suffices");
+    let mut only =
+        NotationSet::from_toml("languages = ['en', 'fr']\n[notations.aa]\nsymbol = { en = 'u', fr = 'v' }\n").unwrap();
+    only.set_languages(vec!["fr".into()]).unwrap();
+    assert_eq!(only.notations[0].symbol.0, [("fr".to_string(), Rendered::both("v"))], "English is dropped");
 }

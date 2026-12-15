@@ -119,6 +119,13 @@ struct Writer<'a> {
 }
 
 impl Writer<'_> {
+    /// The symbol of a notation in the language being written, as a Typst formula: the
+    /// wanted language, else the default one.
+    fn symbol(&self, notation: &Notation) -> String {
+        let text = notation.symbol.resolve(self.language, self.default).map_or("", |found| found.typst.as_str());
+        self.set.styled_typst(notation, text)
+    }
+
     /// A translated text as Typst content (`[…]`), or `none` without one.
     fn content(&self, text: &Translated) -> String {
         match text.resolve(self.language, self.default) {
@@ -132,8 +139,8 @@ impl Writer<'_> {
         let set = self.set;
         match item {
             Item::Style(style) => function(&flat_name(&style.name), 1, &set.expand_typst(&style.template.typst, true)),
-            Item::Notation(n) if n.arguments > 0 => function(&flat_name(&n.name), n.arguments, &set.symbol_typst(n)),
-            Item::Notation(n) => format!("#let {} = ${}$", flat_name(&n.name), set.symbol_typst(n)),
+            Item::Notation(n) if n.arguments > 0 => function(&flat_name(&n.name), n.arguments, &self.symbol(n)),
+            Item::Notation(n) => format!("#let {} = ${}$", flat_name(&n.name), self.symbol(n)),
             Item::Acronym(acronym) => format!(
                 "#let {} = notation-acronym({}, {}, {}, expand: {})",
                 flat_name(&acronym.name),
@@ -155,11 +162,7 @@ impl Writer<'_> {
                     let dots = vec!["std.sym.dot.c"; usize::from(notation.arguments)].join(", ");
                     call = format!("{call}({dots})");
                 }
-                let units = if notation.units.typst.is_empty() {
-                    "none".into()
-                } else {
-                    format!("[{}]", self.set.expand_typst(&notation.units.typst, false))
-                };
+                let units = self.content(&notation.units);
                 format!(
                     "(name: {}, symbol: {call}, description: {}, units: {units})",
                     string(&notation.name),
@@ -222,9 +225,10 @@ impl NotationSet {
         out
     }
 
-    /// The symbol of a notation as a Typst formula, inside its style when it has one.
-    fn symbol_typst(&self, notation: &Notation) -> String {
-        let text = self.expand_typst(&notation.symbol.typst, true);
+    /// `symbol` (Typst, one language's text of a notation) as a formula, inside the style of
+    /// the notation when it has one.
+    fn styled_typst(&self, notation: &Notation, symbol: &str) -> String {
+        let text = self.expand_typst(symbol, true);
         if notation.style.is_empty() {
             text
         } else {

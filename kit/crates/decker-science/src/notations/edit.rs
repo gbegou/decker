@@ -75,14 +75,15 @@ impl NotationSet {
     /// changed where the others refer to it.
     ///
     /// ```
-    /// use decker_science::notations::{Entry, Notation, NotationSet, Rendered};
+    /// use decker_science::notations::{Entry, Notation, NotationSet, Rendered, Translated};
     ///
     /// let mut set = NotationSet::from_toml(
     ///     "[notations.depth]\nsymbol = 'h'\n[notations.ratio]\nsymbol = 'a / @{depth}'\n",
     /// )?;
-    /// let renamed = Notation { name: "height".into(), symbol: Rendered::both("h"), ..Default::default() };
+    /// let symbol = Translated::single("en", Rendered::both("h"));
+    /// let renamed = Notation { name: "height".into(), symbol, ..Default::default() };
     /// set.put(Some("depth"), Entry::Notation(renamed))?;
-    /// assert_eq!(set.notations[1].symbol.typst, "a / @{height}");
+    /// assert_eq!(set.notations[1].symbol.0[0].1.typst, "a / @{height}");
     /// # Ok::<(), decker_science::NotationError>(())
     /// ```
     ///
@@ -230,14 +231,15 @@ impl NotationSet {
         })
     }
 
-    /// Sets the languages, the default first. A removed language loses its translations.
+    /// Sets the languages, the default first. A removed language loses its translations. A
+    /// symbol or units written once, for every language, follows a change of the default.
     ///
     /// # Errors
     ///
     /// [`NotationError::NoLanguage`] for an empty list, [`NotationError::LanguageCode`]
     /// for something that is not a language code, and [`NotationError::Invalid`] when a
     /// removed language held the only text of a field that needs one (the short form of
-    /// an acronym, say).
+    /// an acronym, or a symbol that exists only in one language, say).
     pub fn set_languages(&mut self, languages: Vec<String>) -> Result<(), NotationError> {
         self.edited(|set| {
             let languages: Vec<String> =
@@ -248,10 +250,32 @@ impl NotationSet {
             if languages.iter().any(|l| !l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')) {
                 return Err(NotationError::LanguageCode);
             }
+            if languages.iter().any(|l| l == "latex" || l == "typst") {
+                return Err(NotationError::LanguageCode);
+            }
+            // A symbol or units written once ("the same in every language") belongs to the
+            // default language only because it is the one a file falls back on: when the
+            // default changes, it moves along, so that it stays the same everywhere.
+            let old_default = set.default_language().to_string();
+            if languages[0] != old_default {
+                for notation in &mut set.notations {
+                    for text in [&mut notation.symbol, &mut notation.units] {
+                        if let [(language, _)] = text.0.as_mut_slice() {
+                            if *language == old_default {
+                                language.clone_from(&languages[0]);
+                            }
+                        }
+                    }
+                }
+            }
             let keep = |text: &mut Translated| text.0.retain(|(language, _)| languages.contains(language));
             set.styles.iter_mut().for_each(|style| keep(&mut style.description));
             set.groups.iter_mut().for_each(|group| keep(&mut group.title));
-            set.notations.iter_mut().for_each(|notation| keep(&mut notation.description));
+            for notation in &mut set.notations {
+                keep(&mut notation.description);
+                keep(&mut notation.symbol);
+                keep(&mut notation.units);
+            }
             for acronym in &mut set.acronyms {
                 keep(&mut acronym.short);
                 keep(&mut acronym.long);
@@ -365,7 +389,11 @@ mod tests {
     fn a_free_name_takes_the_next_letter_until_none_is_left() {
         let mut s = NotationSet::default();
         for name in std::iter::once("aa".to_string()).chain(('b'..='z').map(|letter| format!("aa{letter}"))) {
-            s.notations.push(crate::notations::Notation { name, symbol: Rendered::both("x"), ..Default::default() });
+            s.notations.push(crate::notations::Notation {
+                name,
+                symbol: Translated::single("en", Rendered::both("x")),
+                ..Default::default()
+            });
         }
         assert_eq!(s.free_name("aa"), "aazz");
         assert_eq!(s.free_name("bb"), "bb");

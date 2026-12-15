@@ -267,7 +267,7 @@ mod tests {
     fn entries_that_refer_to_each_other_in_a_circle_are_still_all_ordered() {
         let mut set = NotationSet::default();
         for (name, symbol) in [("aa", "@{bb}"), ("bb", "@{aa}"), ("cc", "@{aa}")] {
-            let symbol = Rendered::both(symbol);
+            let symbol = Translated::single("en", Rendered::both(symbol));
             set.notations.push(Notation { name: name.into(), symbol, ..Default::default() });
         }
         let order: Vec<&str> = set.ordered().iter().map(Item::name).collect();
