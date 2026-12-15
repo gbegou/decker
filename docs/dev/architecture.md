@@ -776,6 +776,17 @@ The host has three calls, `Notations`, `ChangeNotations` and `ReadPreamble`. The
 source), editing styles and the languages of the file, the command line, and decker Stage
 (its presentations have no manager).
 
+## Python and `decker host`
+
+`decker host` is the host over stdin and stdout (`decker-cli/src/host.rs`): one JSON frame
+per line, the same frames as `decker serve` (both use `decker-host/src/frame.rs`), one host
+per process. Scripts get calls the windows do not need, in `decker-host/src/scripting.rs`
+(`Hello` with a schema fingerprint, `Batch`, steps, `Blocks`, `Settle`, Markdown, PNG,
+`Measures`). The wire types also derive `schemars::JsonSchema`; `kit/python/decker/_wire/`
+holds the schema and the Python types generated from it, and tests fail when they are
+stale. The package `kit/python` is a thin client: it keeps no model of its own. See
+[python](python.md).
+
 ## Where to look
 
 | To understand | Read |

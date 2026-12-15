@@ -175,7 +175,7 @@ class _Step:
         document._step_depth += 1
         return document
 
-    def __exit__(self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None) -> bool:
+    def __exit__(self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None) -> None:
         document = self._document
         keep = kind is None
         refused: DeckerError | None = None
@@ -193,7 +193,6 @@ class _Step:
             document._invalidate()
         if refused is not None:
             raise refused
-        return False
 
 
 class Document:
@@ -560,6 +559,11 @@ class Document:
         """Notes that the document changed: what was read is no longer good."""
         self._cache = None
         self._edits += 1
+
+    def flush(self) -> None:
+        """Sends the queued changes now. Done by itself before anything that reads, saves
+        or exports; call it to learn at this line whether decker accepts them."""
+        self._flush()
 
     def _flush(self) -> None:
         """Sends the queued commands as one batch. A command the program refuses raises

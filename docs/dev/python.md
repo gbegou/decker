@@ -1,6 +1,7 @@
 # Python: the package and macros
 
-Status: **proposal, for the owner to approve.** Nothing here is built yet. Once approved,
+Status: **accepted (15 December); first steps built** (see "Done / Left" at the end, which also
+lists where the code differs from this note). Once the rest is built,
 the decisions move into `docs/design/design.md` (a new section, and a line in section 17)
 and gap 13 of `docs/dev/parity.md` is closed by it.
 
@@ -373,3 +374,53 @@ The owner accepted the five recommended answers:
 3. The old CeTZ helpers (`add_plot`, `add_bars`) are dropped; a matplotlib helper replaces them.
 4. A macro that fails or is stopped undoes everything it did.
 5. Macros come to Stage at the same time as to Write.
+
+## Done / Left
+
+### Done
+
+- `decker host`: the host over stdio, one JSON frame per line, one host per process, pushes
+  interleaved with answers. The frame code is shared with `decker serve`
+  (`decker-host/src/frame.rs`); the command is `decker-cli/src/host.rs`.
+- New calls, in their own file and block (`decker-host/src/scripting.rs`, `messages.rs`), each
+  tested in `decker-host/tests/scripting.rs`: `Hello`, `Batch`, `BeginStep`/`EndStep`, `Blocks`,
+  `Selection`, `Settle`, `InsertMarkdown`, `PagePng`, `SlidesPng`, `Measures`. Two more that
+  scripts needed: `InsertBlocks` (blocks built in Python, with their labels) and `PutPicture`
+  (writes `figures/<name>`, replacing it, so a plot can be redrawn).
+- The schema of the wire: every wire type derives `schemars::JsonSchema` beside `TS`;
+  `decker-host/src/wire.rs` writes `kit/python/decker/_wire/schema.json`; the Python types
+  (`_wire/types.py`, `TypedDict`s) are generated from it by `kit/python/tools/wire.py`. Two
+  tests fail when a file is stale: `decker-host/tests/wire.rs` (schema) and
+  `python/tests/test_wire.py` (types). Regenerate with `cargo run -p decker-host --example wire`
+  then `python3 python/tools/wire.py`.
+- The package `kit/python` (`decker-kit`, import `decker`): documents (blocks, find and
+  replace, comments, Markdown, tables, figures, steps, diagnostics, export, PNG), the
+  presentations that need no editing (open, settle, export, PNG), the matplotlib helper
+  `decker.plot`, four example scripts, and pytest tests that run the real binary
+  (skipped with a message when it is not built). `kit/check.sh` runs them as step 6.
+
+### Where the code differs from the note
+
+- Replies follow the code: `Settle` answers `Settled{revision, page_count, diagnostics}`,
+  `Selection` answers the session `Selection` (nothing, text, block), `Blocks` also carries the
+  revision, `InsertMarkdown` answers the ids it made (`Inserted`), `PagePng.pixels` is pixels per
+  point.
+- The fingerprint is FNV-1a 64 bit over `schema.json` (line ends normalised), not a hash from a
+  library; the descriptions are stripped from the schema so doc edits do not change it.
+- `Run` is checked (failure stops the batch) only inside `Batch`; a bare `Run` stays
+  fire-and-forget as the windows use it, and its failure arrives as a `Refused` push.
+- Steps are held in the open document, one at a time; Python counts nesting. Edits made without
+  a step are queued and sent as one `Batch` wrapped in an implicit step, all or none.
+- A push can arrive before the answer that opens its session. The client skips `Delta`
+  lines without parsing them.
+- Presentations: only `Settle`, `SlidesPng` and the shared calls; steps, checked `Run` and
+  `Blocks` answer "This call is for documents".
+
+### Left
+
+- Macros: the listener, `decker.current()` (raises now), Macros menus in Write and Stage, undo
+  as one step per macro run from the window, `DECKER_PYTHON` and the interpreter setting.
+- Editing slides from Python (checked `SlidesRun`, steps for presentations, shape and layout
+  helpers); the bibliography file and notations are not exposed.
+- PyPI publishing, and whether the name `decker` is free.
+- Quieter host: do not send `Delta` pushes to a client that does not want them.

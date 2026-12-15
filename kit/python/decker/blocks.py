@@ -68,8 +68,7 @@ class Block:
     def text(self) -> str:
         """The words of the block as plain text: a formula between dollars, a citation as
         ``[@key]``. Empty for a block without text of its own."""
-        value = self._data()["kind"].get("value") or {}
-        return plain(value["text"]) if isinstance(value.get("text"), list) else ""
+        return self._words()
 
     @text.setter
     def text(self, words: str) -> None:
@@ -112,6 +111,12 @@ class Block:
 
     def _data(self) -> dict[str, Any]:
         return self._document._block_data(self.id)
+
+    def _words(self) -> str:
+        """What :attr:`text` says: the plain words of the block's own text; the kinds
+        whose words are elsewhere (a caption, a formula) say those."""
+        value = self._data()["kind"].get("value") or {}
+        return plain(value["text"]) if isinstance(value.get("text"), list) else ""
 
     def _change(self, kind: dict[str, Any]) -> None:
         """Queues the replacement of the block's kind by another."""
@@ -213,8 +218,7 @@ class Equation(Block):
     def source(self, source: str) -> None:
         self._change(self._with(source=source))
 
-    @property
-    def text(self) -> str:  # type: ignore[override]
+    def _words(self) -> str:
         """The formula (the same as :attr:`source`)."""
         return self.source
 
@@ -247,8 +251,7 @@ class Code(Block):
         """The language the code is written in, for colouring."""
         return str(self.data["language"])
 
-    @property
-    def text(self) -> str:  # type: ignore[override]
+    def _words(self) -> str:
         """The code (the same as :attr:`source`)."""
         return self.source
 
@@ -282,8 +285,7 @@ class Figure(Block):
         """The files of the pictures, as the document names them (``figures/tank.svg``)."""
         return [picture["source"] for picture in self.data["pictures"]]
 
-    @property
-    def text(self) -> str:  # type: ignore[override]
+    def _words(self) -> str:
         """The caption (the same as :attr:`caption`)."""
         return self.caption
 
@@ -428,8 +430,7 @@ class Table(Block):
         """Removes a column."""
         self._document._run({"type": "RemoveColumn", "value": {"block": self.id, "column": column}})
 
-    @property
-    def text(self) -> str:  # type: ignore[override]
+    def _words(self) -> str:
         """The caption (the same as :attr:`caption`)."""
         return self.caption
 

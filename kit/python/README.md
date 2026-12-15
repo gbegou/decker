@@ -1,0 +1,151 @@
+# decker-kit: decker from Python
+
+Script your decker documents the way you script anything else in Python: open a folder,
+read the blocks, change them, typeset, save, export. Every change you make goes through the
+same code as a person's edit in decker Write, so it is checked, it can be undone, it is
+tracked when tracking is on, and the PDF is typeset exactly as in the app.
+
+```python
+import decker
+
+with decker.open("report") as doc:
+    doc.append_markdown("## Results\n\nThe fit is good, see @fig:fit.")
+    for fig in doc.figures():
+        print(fig.label, fig.caption)
+    doc.save()
+    doc.export_pdf("report.pdf")
+```
+
+The package is pure Python (3.10 or later), has no dependency, and talks to the `decker`
+program, which does the work. It is *not* a second implementation of decker: if the program
+is not there, nothing works.
+
+## Install
+
+```
+pip install decker-kit              # the package
+pip install "decker-kit[plot]"      # and matplotlib, for decker.plot
+```
+
+The `decker` program must be installed too. The package looks for it in this order:
+the `DECKER_BIN` environment variable, `decker` on your `PATH`, then `kit/target/release` and
+`kit/target/debug` of a checkout of the repository (`cargo build -p decker-cli` makes it).
+If it is nowhere, you get `decker.ProgramNotFound` with these instructions.
+
+The version of the package and of the program must match (they check each other when the
+first document is opened; `decker.VersionMismatch` tells you which `pip install` to run).
+
+## Open, read
+
+```python
+doc = decker.open("report")           # the folder, or its document.md
+doc.title                             # "Tank runs, March"
+doc.blocks                            # every block, in order
+doc.headings(), doc.figures(), doc.tables(), doc.paragraphs()
+doc.block("fig:tank")                 # by label, or by number
+doc.references()                      # [Reference(label="fig:tank", block=...)]
+doc.citations()                       # [Citation(keys=["smith2020"], block=...)]
+doc.find("Reynolds", whole_words=True)
+doc.measures()                        # text width, font and size, in points
+doc.diagnostics()                     # what decker finds wrong: "warning: ..."
+```
+
+Blocks are objects of a class for their kind (`decker.Paragraph`, `decker.Heading`,
+`decker.Figure`, `decker.Table`, `decker.Equation`…). A block is a *handle*: it names the
+block in the document, and reading `block.text` reads the document as it is now. `block.data`
+gives the raw record, a copy, for what the properties do not offer. Words come back as plain
+text: a formula as `$a + b$`, a citation as `[@key]`.
+
+## Change
+
+```python
+heading, first, second = doc.blocks[:3]
+first.text = "New words."             # plain words: no Markdown is read here
+first.style(bold=True)
+second.remove()
+doc.append_markdown("A *rich* paragraph with $x^2$ and [@smith2020].")
+doc.append_table([["Run", "Speed"], [1, 0.5]], header_rows=1, caption="Runs.", label="tbl:runs")
+doc.append_equation("a^2 + b^2 = c^2", label="eq:pythagoras")
+doc.table("tbl:runs").cell(1, 1).text = "0.52"
+doc.table("tbl:runs").column(1).align = "right"
+doc.replace_all("colour", "color")
+doc.add_comment(heading, "Shorter?")
+```
+
+`append_table` also takes a pandas `DataFrame` (pandas is not imported by the package).
+Changes are **queued** and sent together before the next thing that reads, saves or exports;
+if decker refuses one, `decker.Refused` is raised there, with decker's sentence.
+
+### One step to undo
+
+```python
+with doc.step("Update the numbers"):
+    for row in doc.table("tbl:runs"):
+        row[1].text = f"{float(row[1].text):.1f}"
+```
+
+Everything in the block is one *Undo* in decker Write. If the block raises, everything it did
+is undone and the exception goes on. Without a `step`, a group of queued changes is sent as
+one step anyway: either all of it happens, or none.
+
+### Figures from matplotlib
+
+```python
+from decker import plot
+
+fig, ax = plot.figure(doc, width=0.8, aspect=0.6)   # 80 % of the text width
+ax.plot(t, y)
+ax.set_xlabel("$t$ (s)")
+doc.figure("fig:decay").set_picture(fig)            # or doc.append_figure(fig, label=...)
+```
+
+The figure is as wide as the text it will be printed in, draws in the document's font at the
+document's size, and keeps its text as text, so labels print as big as the words around
+them. A picture of the same name replaces the earlier one in `figures/`: running the script
+twice leaves one file. `set_picture` also takes a path or `bytes`.
+
+## Save, export, look
+
+```python
+doc.save()                            # document.md and the files beside it
+doc.export_pdf("report.pdf")          # settles the pages first
+doc.export("report-latex", "latex")   # "latex", "word", "pandoc", "typst"
+doc.page_png(0, dpi=144, path="p1.png")
+doc.page_count
+```
+
+Nothing is saved unless you call `save()`. Closing a document (the end of a `with` block)
+without saving keeps your changes as a recovery copy beside the document, which Write offers
+the next time it opens it; `decker.open` drops it unless you ask for `recover=True`.
+
+## Presentations (first steps)
+
+`decker.open("talk")` on a presentation folder gives a `decker.Presentation`:
+`slide_count`, `export_pdf(path, of="handout")`, `export_pptx(path)`, `slide_png(n)`,
+`save()`. Editing slides from Python comes next.
+
+## What it costs, what it does not do
+
+- One `decker host` process per Python process, started with the first document, ended with
+  the last. Starting it takes well under a second.
+- A document is read as a whole (one call), and kept until you change it.
+- Not yet: macros run from the apps (`decker.current()`), editing slides, the bibliography
+  files (`[@key]` in Markdown works; adding works does not), notations.
+
+## Development
+
+```
+cd kit && cargo build -p decker-cli        # the program the tests drive
+cd python && python3 -m pytest             # skipped, with a message, if it is not built
+```
+
+The Python types of the messages (`decker/_wire/types.py`) are generated from the Rust
+types, as the TypeScript ones are. After changing a message in `decker-host`:
+
+```
+cd kit
+cargo run -p decker-host --example wire     # writes the TypeScript and decker/_wire/schema.json
+python3 python/tools/wire.py                # writes decker/_wire/types.py
+```
+
+Tests fail when either is out of date. How it is built, and why: `docs/dev/python.md`.

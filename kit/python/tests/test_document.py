@@ -118,6 +118,17 @@ def test_a_command_the_program_refuses_raises_and_undoes_the_step(doc: decker.Do
     assert doc.source == before
 
 
+def test_changes_queued_without_a_step_are_all_done_or_none(doc: decker.Document):
+    before = doc.source
+    gone = doc.paragraphs()[0]
+    doc.paragraphs()[1].text = "Changed."
+    gone.remove()
+    gone.remove()  # does not apply: the block is gone
+    with pytest.raises(decker.Refused):
+        doc.flush()
+    assert doc.source == before
+
+
 def test_blocks_that_are_gone_say_so(doc: decker.Document):
     last = doc.blocks[-1]
     last.remove()

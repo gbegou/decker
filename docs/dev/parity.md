@@ -28,8 +28,8 @@ Words used in the tables:
 
 ## Summary
 
-Of **247** capabilities of the old code listed below: **144 has**, **51 partly**,
-**50 missing**, **2 dropped** on purpose (12 more rows list what only the Kit has, marked
+Of **247** capabilities of the old code listed below: **144 has**, **54 partly**,
+**47 missing**, **2 dropped** on purpose (12 more rows list what only the Kit has, marked
 "new", and are not counted).
 
 The Kit is ahead of the old code in several places the old one never had: versions and
@@ -381,12 +381,12 @@ Kit paths are under `kit/`.
 
 | Capability | Old | Kit |
 |---|---|---|
-| `decker` package (`decker-slides` on PyPI): `new`, `load`, `save`, slides, elements, layouts | `python/decker/__init__.py`, `docs/src/python.md` | **missing** |
-| `add_text`, `add_math`, `add_shape`, `add_image`, `add_video`, `add_figure`, `add_table`, `add_outline`; `appear`, `disappear`, `move_to`, `color_at` | `python.md`, lines 104–119 | **missing** |
-| `add_plot`, `add_bars`, `Series` (CeTZ figures from data) | `python.md`, lines 46–74 | **missing** (and CeTZ is not bundled) |
-| `python -m decker run macro.py talk.deck [--slide] [--dry-run]`, `info`, `decker-py` | `python.md`, lines 33–42 | **missing** |
-| Macros from the editor (`scripts/`, Run script…, one undo step, `decker.current()`) | `python.md`, lines 78–100; `apps/deck-app/src-tauri/src/scripts.rs` | **missing** |
-| `DECKER_PYTHON`, `DECKER_PYTHONPATH`; the package shipped in the app's resources | `python.md`, lines 98–100; `apps/deck-app/src-tauri/tauri.conf.json` | **missing** |
+| `decker` package (`decker-slides` on PyPI): `new`, `load`, `save`, slides, elements, layouts | `python/decker/__init__.py`, `docs/src/python.md` | **partly**: `decker-kit` (`kit/python`) opens, edits and exports documents; presentations open, settle, export and PNG only; not published |
+| `add_text`, `add_math`, `add_shape`, `add_image`, `add_video`, `add_figure`, `add_table`, `add_outline`; `appear`, `disappear`, `move_to`, `color_at` | `python.md`, lines 104–119 | **partly**: the document side has `append_figure`, `append_table`, `append_equation`; slide elements are not scripted |
+| `add_plot`, `add_bars`, `Series` (CeTZ figures from data) | `python.md`, lines 46–74 | **partly**: dropped for CeTZ; `decker.plot` sizes a matplotlib figure to the text width |
+| `python -m decker run macro.py talk.deck [--slide] [--dry-run]`, `info`, `decker-py` | `python.md`, lines 33–42 | **missing**: scripts are plain Python over `decker host` |
+| Macros from the editor (`scripts/`, Run script…, one undo step, `decker.current()`) | `python.md`, lines 78–100; `apps/deck-app/src-tauri/src/scripts.rs` | **missing** (steps with rollback exist in the host) |
+| `DECKER_PYTHON`, `DECKER_PYTHONPATH`; the package shipped in the app's resources | `python.md`, lines 98–100; `apps/deck-app/src-tauri/tauri.conf.json` | **missing** (`DECKER_BIN` finds the program) |
 
 ### Collaboration and history
 

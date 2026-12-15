@@ -619,3 +619,5 @@ hardware; the opening of a file by double click in a file manager.
 
 - The notation manager (View > Notations, Insert > New notation): `NotationSource` edits `notations.toml` section by section and keeps comments and order, the session changes entries as one step of undo each (`Call::Notations`, `Call::ChangeNotations`), a rename follows into formulas and acronyms (`Command::RenameNotation`), and a LaTeX preamble is reviewed (`Call::ReadPreamble`, `decker-convert/src/from_latex/macros.rs`) before its macros are added. Left out: a typeset preview, editing styles and languages, decker Stage.
 - Browser tests in `write/e2e/notations.test.mjs`; the Write browser tests are now 45.
+
+- Python, first steps: `decker host` over stdio, the script calls (`Hello`, `Batch`, steps with rollback, `Blocks`, `Selection`, `Settle`, markdown and block insertion, PNG, `Measures`, `PutPicture`), the JSON schema of the wire and generated Python types (stale tests on both sides), the package `kit/python` (`decker-kit`, 38 tests, matplotlib helper, examples). Left: macros menus, slide editing, PyPI. See `python.md`, "Done / Left".
