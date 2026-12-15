@@ -42,12 +42,21 @@ impl Importer<'_> {
                 NodeKind::ParagraphBreak => out.push(Inline::run(" ", style.clone())),
                 NodeKind::AlignmentTab => out.push(Inline::run("&", style.clone())),
                 NodeKind::Superscript(inside) | NodeKind::Subscript(inside) => self.inlines(inside, &style, out),
-                NodeKind::Environment(environment) => self.inlines(&environment.body, &style, out),
+                NodeKind::Environment(environment) => {
+                    // An environment of a language (`otherlanguage`) sets it for its words.
+                    let mut inside = style.clone();
+                    if let Some(language) = self.environment_language(environment, node) {
+                        inside.language = language;
+                    }
+                    self.inlines(&environment.body, &inside, out);
+                }
                 NodeKind::Command(command) => {
                     if let Some(mark) = accent(&command.name).filter(|_| command.arguments.is_empty()) {
                         // The accent goes on the letter that follows: the next node.
                         index += usize::from(self.accent(mark, nodes.get(index), &style, out));
                     } else if let Some(changed) = switched(&command.name, &style) {
+                        style = changed;
+                    } else if let Some(changed) = self.selected(command, node, &style) {
                         style = changed;
                     } else if SKIPS.contains(&command.name.as_str()) {
                         // `\vskip 1cm`: the length is not words of the text.
@@ -91,6 +100,8 @@ impl Importer<'_> {
             out.push(Inline::run(character, style.clone()));
         } else if let Some(styled) = styled(name, style) {
             self.inlines(argument, &styled, out);
+        } else if let Some((language, words)) = self.language_command(command, node, style) {
+            self.inlines(words, &language, out);
         } else if let Some(form) = citation_form(name) {
             let citation = self.citation(command, form);
             if let InlineKind::Citation(cited) = &citation.kind {

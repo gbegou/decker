@@ -48,8 +48,8 @@ impl Writer<'_> {
         self.indexed = self.packages.contains("makeidx");
         let mut out = if own { self.own_class() } else { class_line(&class.name, &class.options) };
         out.push_str("\\usepackage[T1]{fontenc}\n\\usepackage[utf8]{inputenc}\n");
-        if let Some(language) = babel(&self.document.meta.language) {
-            let _ = writeln!(out, "\\usepackage[{language}]{{babel}}");
+        if wanted("babel") {
+            out.push_str(&self.babel_line());
         }
         for package in ["amsmath", "amssymb"].into_iter().filter(|package| wanted(package)) {
             out.push_str(&usepackage(package, ""));
@@ -176,25 +176,4 @@ fn usepackage(package: &str, options: &str) -> String {
     } else {
         format!("\\usepackage[{options}]{{{package}}}\n")
     }
-}
-
-/// The name `babel` knows a language by; `None` for one decker has no name for, which
-/// is then set as English.
-fn babel(language: &str) -> Option<&'static str> {
-    // `fr-CA` is French: only what is before the dash counts.
-    let code = language.split(['-', '_']).next().unwrap_or(language);
-    let name = match code {
-        "en" | "" => "english",
-        "fr" => "french",
-        "de" => "ngerman",
-        "es" => "spanish",
-        "it" => "italian",
-        "pt" => "portuguese",
-        "nl" => "dutch",
-        "sv" => "swedish",
-        "da" => "danish",
-        "pl" => "polish",
-        _ => return None,
-    };
-    Some(name)
 }

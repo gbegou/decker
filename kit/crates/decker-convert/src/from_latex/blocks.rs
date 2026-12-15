@@ -42,10 +42,18 @@ impl Importer<'_> {
 
     /// Reads nodes as blocks. The nodes of a paragraph follow each other until an
     /// empty line or something that is a block by itself (a heading, a figure).
-    fn blocks(&mut self, nodes: &[Node], mut inside: Inside) {
+    pub(super) fn blocks(&mut self, nodes: &[Node], mut inside: Inside) {
         let mut paragraph: Vec<Node> = Vec::new();
+        // `\selectlanguage` between blocks: the language of the blocks since `start`.
+        let outer = self.block_language.clone();
+        let (mut start, mut selected) = (self.blocks.len(), None::<String>);
         for node in nodes {
-            if let Some(inner) = self.group_of_blocks(node) {
+            let name = Self::selected_name(node).filter(|_| is_blank(&paragraph));
+            if let Some(name) = name {
+                self.paragraph(&mut paragraph, &mut inside);
+                selected = self.select_language(&name, node.span, start, selected.as_deref());
+                start = self.blocks.len();
+            } else if let Some(inner) = self.group_of_blocks(node) {
                 // `{\small \begin{table}…\end{table}}`: the group only limits a size or
                 // a font; what it holds is read as blocks.
                 self.paragraph(&mut paragraph, &mut inside);
@@ -65,6 +73,8 @@ impl Importer<'_> {
             }
         }
         self.paragraph(&mut paragraph, &mut inside);
+        self.mark_language(start, selected.as_deref());
+        self.block_language = outer;
     }
 
     /// Ends the paragraph being gathered: a block when it holds words.
@@ -174,6 +184,10 @@ impl Importer<'_> {
     /// An environment.
     fn environment(&mut self, environment: &Environment, node: &Node, inside: &mut Inside) {
         let name = environment.name.trim_end_matches('*');
+        let theorem_name = self.theorems.iter().any(|(known, _)| known == name);
+        if let Some(language) = self.environment_language(environment, node).filter(|_| !theorem_name) {
+            return self.in_language(language, &environment.body, *inside);
+        }
         // `cloned` copies the kind out, so that `self` can be used again below.
         let theorem = self.theorems.iter().find(|(known, _)| known == name).map(|(_, kind)| kind.clone());
         if let Some(kind) = theorem {
@@ -346,6 +360,11 @@ impl Importer<'_> {
         let attrs = BlockAttrs { continues: inside.continues, label: formula.label, ..BlockAttrs::default() };
         self.blocks.push((attrs, BlockKind::Equation(Equation { source: formula.typst, numbered: formula.numbered })));
     }
+}
+
+/// Whether the nodes gathered for a paragraph hold nothing but spaces.
+fn is_blank(nodes: &[Node]) -> bool {
+    nodes.iter().all(|node| matches!(&node.kind, NodeKind::Text(text) if text.trim().is_empty()))
 }
 
 /// The level of a heading command: `\section` is 1, `\subsection` 2. A chapter is 1

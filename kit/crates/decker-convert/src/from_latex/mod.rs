@@ -36,6 +36,7 @@ mod formula;
 mod front;
 mod geometry;
 mod inline;
+mod languages;
 mod macros;
 mod page;
 mod preamble;
@@ -100,6 +101,9 @@ struct Importer<'a> {
     unknown_environments: BTreeSet<String>,
     /// The commands already reported as unknown: each is said once.
     unknown: BTreeSet<String>,
+    /// The language the blocks being read are in when it is not the document's
+    /// (`otherlanguage`, `\selectlanguage`); `None` for the document's own.
+    block_language: Option<String>,
     /// What was not understood.
     diagnostics: Vec<Diagnostic>,
 }
@@ -159,6 +163,7 @@ fn read_with(source: &str, file: &str, beside: &Beside) -> Imported {
         beside,
         unknown_environments: BTreeSet::new(),
         unknown: BTreeSet::new(),
+        block_language: None,
         diagnostics: Vec::new(),
     };
     for problem in &tree.problems {
@@ -296,7 +301,7 @@ fn name_into(nodes: &[Node], out: &mut String) {
 
 /// The commands the importer knows the arguments of, besides those `decker-tex`
 /// knows: without this, their arguments would be read as words of the text.
-const SIGNATURES: [(&str, &str); 42] = [
+const SIGNATURES: [(&str, &str); 50] = [
     ("texorpdfstring", "mm"),
     ("rotatebox", "omm"),
     ("raisebox", "moom"),
@@ -339,6 +344,15 @@ const SIGNATURES: [(&str, &str); 42] = [
     ("addtolength", "mm"),
     ("newgeometry", "m"),
     ("AtBeginDocument", "m"),
+    // The languages of `babel` and `polyglossia`.
+    ("foreignlanguage", "omm"),
+    ("selectlanguage", "m"),
+    ("textlang", "omm"),
+    ("setmainlanguage", "om"),
+    ("setdefaultlanguage", "om"),
+    ("setotherlanguage", "om"),
+    ("setotherlanguages", "om"),
+    ("babeltags", "m"),
 ];
 
 /// Macros of LaTeX's kernel that the definitions of papers and of the lists of works
@@ -365,6 +379,13 @@ fn reader() -> Reader {
     // The commands of the journals' title blocks (`\ead`), as their records give them.
     for (name, letters) in front::journal_signatures() {
         let _ = reader.signatures.add_command(name, letters);
+    }
+    for name in ["otherlanguage", "otherlanguage*"] {
+        let _ = reader.signatures.add_environment(name, "m");
+    }
+    // `\textfrench[options]{words}` of `polyglossia`: one command for each language.
+    for name in crate::languages::polyglossia_names() {
+        let _ = reader.signatures.add_command(&format!("text{name}"), "om");
     }
     for (name, parameters, body) in KERNEL {
         reader.macros.define(name, parameters, body);
@@ -424,3 +445,5 @@ fn other_capitals(folder: &Path, name: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_languages;

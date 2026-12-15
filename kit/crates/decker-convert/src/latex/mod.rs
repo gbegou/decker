@@ -26,6 +26,7 @@ mod blocks;
 mod floats;
 mod formula;
 mod inline;
+mod languages;
 mod preamble;
 mod title;
 
@@ -73,6 +74,13 @@ struct Writer<'a> {
     cited: bool,
     /// Whether the list of the works cited is written.
     listed: bool,
+    /// The `babel` names of the languages the text uses besides the document's.
+    languages: BTreeSet<&'static str>,
+    /// The language in force where the writer is: the document's, or that of the block
+    /// being written.
+    language: String,
+    /// The languages already said not to be writable, each is said once.
+    unwritten_languages: BTreeSet<String>,
     /// What could not be written as it is.
     diagnostics: Vec<Diagnostic>,
 }
@@ -100,6 +108,9 @@ pub fn write(document: &Document, notations: Option<&NotationSet>) -> Written {
         indexed: false,
         cited: false,
         listed: false,
+        languages: BTreeSet::new(),
+        language: document.meta.language.clone(),
+        unwritten_languages: BTreeSet::new(),
         diagnostics: Vec::new(),
     };
     // The body first: it tells which packages and theorems the preamble declares.
@@ -192,3 +203,5 @@ pub(crate) fn escape(text: &str) -> String {
 mod journal_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_languages;

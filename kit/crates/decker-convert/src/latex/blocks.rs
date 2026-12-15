@@ -42,7 +42,7 @@ impl Writer<'_> {
             } else if removed(&block.attrs) {
                 String::new()
             } else {
-                self.block(block, &blocks[index + 1..end])
+                self.in_block_language(block, |writer| writer.block(block, &blocks[index + 1..end]))
             };
             if !written.is_empty() {
                 out.push_str(&written);
@@ -207,7 +207,9 @@ impl Writer<'_> {
                 end += 1;
             }
             if let (BlockKind::ListItem(item), false) = (&block.kind, removed(&block.attrs)) {
-                let text = format!("{}{}", self.text(&item.text, block.id), label(&block.attrs));
+                let text = self.in_item_language(block, |writer| {
+                    format!("{}{}", writer.text(&item.text, block.id), label(&block.attrs))
+                });
                 let content = self.with_inside(text, &blocks[index + 1..end]);
                 items.push(Item { item: item.clone(), content });
             }

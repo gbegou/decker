@@ -19,7 +19,7 @@ impl Writer<'_> {
                 continue;
             }
             match &inline.kind {
-                InlineKind::Run(run) => out.push_str(&self.run(&run.text, &run.style)),
+                InlineKind::Run(run) => out.push_str(&self.run(&run.text, &run.style, block)),
                 InlineKind::Math(math) => out.push_str(&self.inline_math(&math.source, block)),
                 InlineKind::Note(note) => {
                     let content = self.text(&note.content, block);
@@ -40,8 +40,12 @@ impl Writer<'_> {
 
     /// Words with their style: the commands go around the escaped words, the innermost
     /// first.
-    fn run(&mut self, text: &str, style: &CharStyle) -> String {
+    fn run(&mut self, text: &str, style: &CharStyle, block: BlockId) -> String {
         let mut out = escape(text);
+        // The language is innermost: it names the words, the commands only dress them.
+        if let Some(tag) = style.language.as_deref().filter(|_| !style.code) {
+            out = self.foreign(tag, out, block);
+        }
         // Each line wraps what is there in one more command.
         let mut wrap = |wanted: bool, command: &str| {
             if wanted {

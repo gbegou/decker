@@ -38,6 +38,7 @@ pub mod from_pandoc;
 pub mod from_pptx;
 pub mod from_typst;
 pub mod html;
+mod languages;
 pub mod latex;
 pub mod math;
 pub mod pandoc;

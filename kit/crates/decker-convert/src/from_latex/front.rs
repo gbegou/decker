@@ -19,11 +19,7 @@ impl Importer<'_> {
     /// Reads the title block and what applies to the whole document.
     pub(super) fn front(&mut self, tree: &Document) {
         let journal = self.class(tree);
-        if let Some(babel) = tree.packages.iter().find(|package| package.name == "babel") {
-            // The last language named is the main one.
-            let language = babel.options.iter().rev().find_map(|option| language_code(option));
-            self.document.meta.language = language.unwrap_or_default().to_string();
-        }
+        self.document_language(tree);
         // The commands of both parts, in the order of the source.
         let wanted = |node: &Node| node.as_command().is_some_and(|command| is_front_command(journal, &command.name));
         let mut found = find_all(&tree.preamble, &wanted);
@@ -230,24 +226,6 @@ fn is_mark(node: &Node, journal: &Journal) -> bool {
         NodeKind::Math(_) | NodeKind::Superscript(_) => true,
         _ => false,
     }
-}
-
-/// The code of a language `babel` names; `None` for a name decker has no code for.
-fn language_code(name: &str) -> Option<&'static str> {
-    let code = match name.trim() {
-        "english" | "american" | "british" | "USenglish" | "UKenglish" => "en",
-        "french" | "francais" | "frenchb" => "fr",
-        "german" | "ngerman" => "de",
-        "spanish" => "es",
-        "italian" => "it",
-        "portuguese" | "brazilian" => "pt",
-        "dutch" => "nl",
-        "swedish" => "sv",
-        "danish" => "da",
-        "polish" => "pl",
-        _ => return None,
-    };
-    Some(code)
 }
 
 #[cfg(test)]
