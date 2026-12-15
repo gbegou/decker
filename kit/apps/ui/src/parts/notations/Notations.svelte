@@ -9,6 +9,11 @@
   that use the old one, and each change is one step of undo. "Insert" puts the entry at the
   caret.
 
+  The panel is drawn by `ManagerFrame.svelte`, in a window of its own or beside the pages: the
+  same component either way (see `panels/panels.ts`). "Cite" and "Insert" go through the
+  session, so they work from another window; `onwent` then asks the pages' window to show the
+  place and take the keyboard.
+
   The panel has two sources, this document's entries and the person's master notations file
   (`NotationLibraryList.svelte`). Entries the document has that differ from their twin in
   the master file are marked, and can be updated from it or sent to it. The languages of the

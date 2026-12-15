@@ -67,8 +67,12 @@ export async function start() {
      * Opens a document with this text in a new page of the browser. `others` are the
      * other files of its folder, by name. Gives the page, the path of the document's
      * file and its folder.
+     *
+     * The managers (notations, bibliography) open in a window of their own unless the person
+     * docked them. Most tests drive them beside the pages, so the page starts with them docked;
+     * `docked: false` leaves the choice as a new person has it (the tests of the windows).
      */
-    async open(text, others = {}) {
+    async open(text, others = {}, { docked = true } = {}) {
       const folder = await mkdtemp(join(tmpdir(), "decker-e2e-"));
       const file = join(folder, "document.md");
       await writeFile(file, text);
@@ -77,6 +81,14 @@ export async function start() {
       // The page may read and write the clipboard, as the app may: copy and paste.
       const permissions = ["clipboard-read", "clipboard-write"];
       const page = await browser.newPage({ viewport: { width: 1300, height: 900 }, permissions });
+      if (docked) {
+        await page.addInitScript(() => {
+          // Only the first page of the run sets it: a manager's window must not be docked again.
+          if (!localStorage.getItem("decker.panels")) {
+            localStorage.setItem("decker.panels", JSON.stringify({ notations: "docked", bibliography: "docked" }));
+          }
+        });
+      }
       // An error in the page fails the test that caused it.
       page.on("pageerror", (error) => {
         throw error;

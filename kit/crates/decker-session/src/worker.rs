@@ -123,7 +123,7 @@ pub enum Request {
     /// Say something to the windows of this session once everything asked before is done
     /// (and typeset, if the document changed): a window asks the others for something
     /// that must come after the edits it just sent (see [`WindowRequest`]).
-    Say(Event),
+    Say(Box<Event>),
     /// Stop the thread.
     Close,
 }
@@ -396,17 +396,19 @@ impl Worker {
                 }
             }
             Request::Settle(answer) => self.settle(&answer),
-            Request::Say(event) => {
-                // What the windows were just sent is drawn first: a request to show the
-                // selection must come after the selection moved.
-                if self.stale {
-                    self.show();
-                }
-                self.emit(event);
-            }
+            Request::Say(event) => self.say(*event),
             // Taken by `work` before it gets here.
             Request::Close => {}
         }
+    }
+
+    /// Says something to the windows once what was asked before is drawn: a request to show the
+    /// selection must come after the selection moved.
+    fn say(&mut self, event: Event) {
+        if self.stale {
+            self.show();
+        }
+        self.emit(event);
     }
 
     /// Saves the document and says so.

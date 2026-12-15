@@ -800,7 +800,7 @@ export const en = {
   "notesSmaller.help": "Show the speaker's notes in smaller letters.",
   // The notation manager.
   "toggleNotations": "Notations",
-  "toggleNotations.help": "Show or hide the list of the notations and acronyms: add, edit, rename, insert and import them.",
+  "toggleNotations.help": "Open the notation manager in its own window (or bring it forward): add, edit, rename, insert and import notations and acronyms. Its Dock button puts it beside the pages, where this command shows and hides it.",
   // Macros: Python scripts run from the window on the open document.
   "menu.macros": "Macros",
   "toggleMacros": "Macros panel",
@@ -930,7 +930,7 @@ export const en = {
   "notations.status.CannotConvert": "Cannot be converted",
   // The bibliography manager.
   "toggleBibliography": "Bibliography",
-  "toggleBibliography.help": "Show or hide the list of the works of the bibliography: add, edit, import and cite them.",
+  "toggleBibliography.help": "Open the bibliography manager in its own window (or bring it forward): add, edit, import and cite works. Its Dock button puts it beside the pages, where this command shows and hides it.",
   "newWork": "New work…",
   "newWork.help": "Add a work to the bibliography.",
   "bibliography.title": "Bibliography",

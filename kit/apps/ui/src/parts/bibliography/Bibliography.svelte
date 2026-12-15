@@ -7,6 +7,11 @@
   the `.bib` file without touching what it did not change, and the change is one step of
   undo. "Cite" puts a citation of the work at the caret.
 
+  The panel is drawn by `ManagerFrame.svelte`, in a window of its own or beside the pages: the
+  same component either way (see `panels/panels.ts`). "Cite" and "Insert" go through the
+  session, so they work from another window; `onwent` then asks the pages' window to show the
+  place and take the keyboard.
+
   The panel has two sources, this document's works and the person's master library
   (`LibraryList.svelte`), and two views of each: the works, and their keywords
   (`KeywordsView.svelte`). A keyword chosen in either filters the list; the search box

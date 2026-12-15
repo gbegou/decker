@@ -66,7 +66,7 @@ impl Host {
     /// selection moved.
     fn tell(&self, session: SessionId, request: WindowRequest) -> Reply {
         let event = Event::Window(request);
-        match self.send(session, Request::Say(event.clone())) {
+        match self.send(session, Request::Say(Box::new(event.clone()))) {
             Reply::Done => Reply::Done,
             // Not a document: a presentation has nothing to wait for.
             _ if self.presentations().contains_key(&session) => {

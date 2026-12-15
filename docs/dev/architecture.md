@@ -181,7 +181,8 @@ sends `SlidesShowMoment` (a `Presenting`: slide, click, black, and where the spe
 points, if the pointer is on). The host keeps the
 moment beside the session and pushes it as `Event::Presenting` with the session's
 number. The audience's page has `?audience=<session>` in its address; it sends
-`SlidesFollow` once (answered with the moment shown now), then shows each
+`Follow` once (answered with what the session holds, the moment shown now among it; see
+"Windows on one session" below), then shows each
 `Presenting` pushed, asking the page of the moment with `SlidesPresent` as the
 presenter's does (`slides/follow.svelte.ts`). It never closes the session.
 
@@ -190,7 +191,7 @@ presenter's does (`slides/follow.svelte.ts`). It never closes the session.
   is not the main one when there is one.
 - In a browser, the audience is a second tab opened by the "Audience window" button.
   `decker serve` keeps **one host for all tabs**: a tab hears the pushes of the
-  sessions it opened or follows (`SlidesFollow`), no others, and the sessions it
+  sessions it opened or follows (`Follow`), no others, and the sessions it
   opened are closed when it leaves.
 
 A slide comes in as its transition says (`Screen.svelte`, `comingOf`): `Cut` at once,
@@ -693,6 +694,61 @@ canvas of Stage.
   `write/src/drawingCommands.ts`; Done (or Mod+Enter) saves, closes and goes back to
   the text.
 
+## Windows on one session
+
+A document is shown in more than one window: the pages in the main window, and each manager
+(Notations, Bibliography) in a window of its own by default, or docked beside the pages as
+a side panel. All of them are windows on the **same session of the same host**; nothing but
+the session is shared.
+
+**Attaching.** The main window opens the session (`Call::Open`) and names it to the others
+in their address: `?panel=notations&session=3` (`ui/src/panels/panels.ts`: `panelAddress`,
+`panelRequestOf`). A second window sends `Call::Follow { session }` (the same call decker
+Talk's audience window uses; it replaced `SlidesFollow`) and is answered by `Reply::Followed`:
+what the session holds (`OpenedKind`), its folder (for the title) and, for a presentation, the
+moment shown. On the front end `OpenDocument.follow` does it: the follower is an
+`OpenDocument` that does not own the session (`close()` only stops listening, and it keeps no
+pages). In the app, Tauri gives every push to every window, so following only asks; behind
+`decker serve` a page hears the pushes of the sessions it opened *or follows*
+(`decker-host/src/frame.rs`, `Heard`), so `Follow` is also how a second page starts to hear.
+
+**What a window asks of another.** Calls that change the document (a citation put at the
+caret, a notation added) go to the session like any other: the session's own selection is
+the caret, so "Insert at the caret" needs no window. What is not an edit goes as
+`Call::Tell { session, request }` with a `WindowRequest` (`decker-session/src/window.rs`):
+`Reveal` (scroll to the selection, come forward, take the keyboard: after Cite, Insert,
+"go to this use"), `Dock { panel }`, `New { panel }` (open the form of a new entry in a
+window that is open). A document's session says the request *after* the edits sent before it
+and after typesetting them (`Request::Say`), so Reveal never overtakes the selection moving;
+the host pushes it as `Event::Window`. Every window hears it and the one it concerns answers
+(`Editor.svelte` answers Reveal and Dock, `PanelWindow.svelte` answers New). When a session
+is closed the host also pushes `Event::Closed`, so a window that only follows it closes
+itself: closing the document, or the main window, closes its managers.
+
+**Where a panel is.** `ui/src/panels/panels.ts` holds `DETACHABLE`, the panels that can
+have a window (name, title, first size); `registry.ts` maps each to its component, the same
+one docked and in its window (`ManagerFrame.svelte` puts the list on the left and the form on
+the right from 640 px of width, and stacks them at side-panel width: a container query, one
+component). `Panels` (`panels.svelte.ts`, one for each document window) answers the commands:
+View > Notations opens the window, or brings it forward, where the person keeps the panel in a
+window (the default), and shows or hides the docked panel where they docked it. The choice
+and each window's size and place are kept per person in the storage of the web view
+(`decker.panels`, `decker.panelFrames`), which all windows of an app share.
+**To make another panel detachable** (Outline, Review, a macros output): add its line to
+`DETACHABLE`, its component to `PANEL_COMPONENTS` (it takes `PanelProps`), and let the
+Editor's command call `panels.show(id)`; no call, message, window or permission changes.
+
+**In the app.** `write/src-tauri/src/panels.rs` makes, finds and closes the windows
+(`open_panel`, `close_panel`, `close_panels_of`, `close_self`, `raise_self`), named
+`panel-<panel>-<session>`; the capability `default.json` covers `main` and `panel-*`; when
+the main window is destroyed so are they. `write/src/panelWindows.ts` is the front end's
+side, and keeps the size and place of the window it runs in (Tauri's move and resize
+events). Nothing needs a shell at build time.
+**In a browser** the window is a second page (`window.open` with the size as features,
+`BrowserPanelWindows`); the tests drive it (`write/e2e/managers.test.mjs`, the other
+Write tests start with the managers docked, `harness.mjs`). Not detachable: Stage has no
+manager, so it is left as it is.
+
 ## The bibliography manager
 
 A person's `.bib` file is precious, so it is never rewritten whole. `decker-science`
@@ -749,7 +805,8 @@ entry type) is in `works.ts` and the typing-time logic of keywords (suggestions,
 `keywords.ts`, with tests; the components only draw it. A long list is drawn in pages of
 100 rows. Hayagriva `.yml`
 files are listed by key for completion but not edited. Fetching a work by DOI or arXiv is
-not done (it needs the network), and decker Stage has no manager.
+not done (it needs the network), and decker Stage has no manager. The panel is a manager
+window of its own by default (see "Windows on one session").
 
 ## The notation manager
 
@@ -807,7 +864,8 @@ makes `FromLibrary`, `UpdateFromLibrary`, `AddMissing` and `KeepUsed` as one ste
 A release-only test holds 2,000 notations to a budget (`tests/library_budget.rs`).
 
 The host has three calls, `Notations`, `ChangeNotations` and `ReadPreamble`. The panel is
-`apps/ui/src/parts/notations/` (View > Notations, Insert > New notation); its logic is in
+`apps/ui/src/parts/notations/` (View > Notations, Insert > New notation; a window of its own
+by default, see "Windows on one session"); its logic is in
 `notations.ts` with tests. Left out: a typeset preview of the symbol (the form shows its
 source), editing styles, the command line, and decker Stage
 (its presentations have no manager).
