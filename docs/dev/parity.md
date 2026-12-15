@@ -28,8 +28,8 @@ Words used in the tables:
 
 ## Summary
 
-Of **247** capabilities of the old code listed below: **140 has**, **51 partly**,
-**54 missing**, **2 dropped** on purpose (12 more rows list what only the Kit has, marked
+Of **247** capabilities of the old code listed below: **143 has**, **50 partly**,
+**52 missing**, **2 dropped** on purpose (12 more rows list what only the Kit has, marked
 "new", and are not counted).
 
 The Kit is ahead of the old code in several places the old one never had: versions and
@@ -119,9 +119,9 @@ Kit paths are under `kit/`.
 | Acronyms, first use long | `notations.md` | **has**: inline `Acronym` (`decker-text/src/inline.rs`) |
 | Index entry (Alt+Shift+X), `[term]{index}` | `papers.md`, lines 226–234 | **has**: `insertIndexEntry` (Mod+Alt+X), `apps/ui/src/parts/inspect/IndexPanel.svelte` |
 | Copy, cut, paste within decker (with styles, blocks, renamed labels) | `papers.md`, lines 93–98 | **has**: copy as source, `History::join_since` (`progress.md`, lines 229–233) |
-| Paste as plain text (Ctrl+Shift+V) | `papers.md`, line 34 | **partly**: Mod+Shift+V is "Paste as Markdown"; plain paste is the default |
-| Rich copy to other programs (HTML) and rich paste from Word or a browser | `papers.md`, lines 100–107; `apps/deck-app/src/lib/pasteHtml.ts`, `copy_html` | **missing** (`progress.md`, line 258) |
-| Spreadsheet cells pasted over table cells | `papers.md`, lines 71–73 | **missing**: not found in `apps/ui/src/document` |
+| Paste as plain text (Ctrl+Shift+V) | `papers.md`, line 34 | **has**: Mod+Shift+V pastes plain text; "Paste as Markdown" is in the Edit menu |
+| Rich copy to other programs (HTML) and rich paste from Word or a browser | `papers.md`, lines 100–107; `apps/deck-app/src/lib/pasteHtml.ts`, `copy_html` | **has**: `decker-convert/src/html`, `Call::CopyRich`, `Call::PasteHtml`; formulas go out as LaTeX; a picture on the clipboard becomes a figure |
+| Spreadsheet cells pasted over table cells | `papers.md`, lines 71–73 | **has**: tab-separated text or an HTML table over the cells from the caret's, the table grows (`decker-session/src/open/input/paste.rs`) |
 | Find, replace, replace all, capitals (Ctrl+F, Ctrl+H) | `papers.md`, lines 117–123 | **has**: `FindBar.svelte`, whole words too; no Ctrl+H |
 | Word count in the status bar | `papers.md`, line 109 | **has**: `status.words` |
 | Word count by part (Ctrl+Shift+G) | `papers.md`, lines 109–115; `crates/deck-core/src/paper/count.rs` | **partly**: the status bar also shows the words of the selection and of the section of the caret (`Shown::selected`, `Shown::section`); no count by part (abstract, notes, captions) |

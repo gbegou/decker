@@ -36,3 +36,10 @@ dictionary (SCOWL's `en_GB-ise`, same licence as the US one) goes to
 `dictionaries/en/`, with a line in `builtin.rs` and one here; until then `en-GB` is
 checked with the US dictionary.
 
+
+## HTML parser
+
+The HTML of the clipboard (Word, browsers) is read by `decker-convert` with `dom_query`
+0.30 (MIT), which builds the tree with `html5ever` (MIT OR Apache-2.0), the HTML5 parser of
+the Servo project. Both were already in the build through Tauri; the kit now depends on
+`dom_query` itself, without its `markdown` feature. Nothing is carried in the repository.

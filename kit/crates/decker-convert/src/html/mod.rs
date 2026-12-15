@@ -8,8 +8,8 @@
 //!
 //! | module | does |
 //! |--------|------|
-//! | [`write`] | blocks or a text as an HTML fragment |
-//! | [`read`] | an HTML page or fragment as blocks, dropping what decker has no use for |
+//! | [`write`](mod@write) | blocks or a text as an HTML fragment |
+//! | [`read`](mod@read) | an HTML page or fragment as blocks, dropping what decker has no use for |
 //!
 //! **Formulas.** A formula is written as its LaTeX between dollar signs (`$x^{2}$`, and
 //! `$$…$$` for a displayed one), which is what a person reads, and what Word, a mail or a

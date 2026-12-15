@@ -255,7 +255,7 @@ Left in this stage:
   page, changes of a whole block made by the window.
 - Settings beyond the name: language of the interface, theme.
 - Spell checking.
-- Clipboard: pictures, and rich text from other programs (HTML).
+- Clipboard: pictures, and rich text from other programs (HTML) (done later: see "The clipboard with other programs").
 
 ## Stage 6: versions and working with others (done, with the leftovers listed)
 
@@ -560,6 +560,16 @@ Left, in this order:
 - Left of these: the Typst-project export does not copy `fonts/` nor the layout's template (the session's own run does use it); no window panel edits the definitions yet (the file is edited in any editor); a presentation has no layout template.
 - The bibliography manager (View > Bibliography, Insert > New work): `BibSource` edits a `.bib` file without rewriting what it did not touch, the session changes works as one step of undo each (`Call::Works`, `Call::ChangeWorks`), and a renamed key takes every citation with it (`Command::RenameCitations`). Browser tests in `write/e2e/bibliography.test.mjs`; the Write browser tests are now 43.
 - Left out of it: fetching a work by DOI or arXiv (needs the network), and Stage (a presentation has no manager); `@string` names an imported entry uses are not brought along.
+
+## The clipboard with other programs (Write)
+
+- Copy puts the source (Markdown, as before) and an HTML fragment on the clipboard: headings, bold, italic, underline, strike, code, sub- and superscripts, links, nested lists, tables (header, alignment, merged cells), quotations, code, theorems, notes as a numbered list after the text. A formula is written as its LaTeX between dollar signs (`$x^{2}$`, `$$…$$`), with the Typst source in `data-typst` so that decker reads it back; a pasted-in picture or figure is a line naming it.
+- Paste reads, in this order: decker's own copy (source, as before), a picture alone, the HTML of another program, plain text. HTML goes to the host (`Call::PasteHtml`), is read by `decker-convert/src/html` (html5ever through `dom_query`) and reaches the session as `Input::PasteBlocks`; one undo step. Word's `mso-` markup, comments, `<style>`, `<script>`, colours and fonts are dropped; Word's list paragraphs (`mso-list`) and Google Docs' `font-weight:normal` wrapper are understood; KaTeX/MathML formulas come in as formulas.
+- Mod+Shift+V pastes plain text (`pastePlain`); "Paste as Markdown" (`pasteSource`) stays in the Edit menu, with no key.
+- A picture (PNG, JPEG…) on the clipboard is stored with `AddPictureData` and put in a figure (`OpenDocument.pastePicture`); Stage's PNG-from-pixels code moved to `ui/src/backend/clipboard.ts` and is shared.
+- With the caret in a table cell, tab-separated text, a table copied in decker or an HTML table is written over the cells from the caret's cell; rows and columns are added where it does not fit (`decker-session/src/open/input/paste.rs`).
+- New calls: `CopyRich` (answered by `CopiedRich`) and `PasteHtml`; a new input, `PasteBlocks`. Browser tests in `write/e2e/clipboard.test.mjs`; the Write browser tests are now 50.
+- Left out: pictures inside pasted HTML (`<img>`) are dropped, not fetched; Word's own math (OMML on the clipboard) is not read; the copy carries no custom decker format, so a copy from another decker window comes back through its HTML (formulas and styles survive, citations and cross-references come back as their text).
 
 ## Before the switch
 

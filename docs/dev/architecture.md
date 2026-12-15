@@ -463,6 +463,15 @@ Everything about other formats is in `decker-convert`, one module a direction:
 | Word | `docx` | `from_docx` |
 | pandoc Markdown | `pandoc` | `from_pandoc` |
 | PowerPoint (presentations) | `pptx` | `from_pptx` (PowerPoint's, LibreOffice's and decker's files) |
+| HTML (the clipboard) | `html::write` (a fragment) | `html::read` (a page or fragment: Word, browsers, Google Docs) |
+
+The clipboard is not a file format but uses the same crate: `html` writes the selection as
+an HTML fragment and reads the HTML of other programs as blocks, so that both are tested
+without a browser. The session knows nothing of HTML (it does not use `decker-convert`):
+the host (`decker-host/src/clipboard.rs`) turns the selection the session gives
+(`OpenDocument::copied_parts`) into HTML, and HTML into blocks that go to the session as
+`Input::PasteBlocks`. The window only carries strings and bytes (`pastedRich`, `copyRich`
+of the backend; the decision what a paste does is `ui/src/document/clipboard.ts`).
 
 PowerPoint is the one format for presentations: `pptx` writes a `decker_slides`
 presentation and `from_pptx` reads one, sharing with Word the zip, the XML, the

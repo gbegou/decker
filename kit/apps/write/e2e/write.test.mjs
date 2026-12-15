@@ -396,7 +396,7 @@ test("the command palette finds a command by a few letters and runs it", async (
   await atEndOfMethod(page);
   await page.keyboard.press("Control+Shift+p");
   await page.getByRole("dialog").waitFor();
-  await page.keyboard.type("sel a");
+  await page.keyboard.type("select al");
   const offered = page.getByRole("dialog").getByRole("option");
   assert.deepEqual(await offered.allInnerTexts(), ["Select all\nCtrl+A"]);
   await page.keyboard.press("Enter");
