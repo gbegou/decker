@@ -20,7 +20,6 @@ rust-version = "1.85"
 
 # The crates of the Kit, named once here so that a crate writes `decker-text.workspace = true`.
 [workspace.dependencies]
-decker-corpus = { path = "crates/decker-corpus" }
 decker-text = { path = "crates/decker-text" }
 decker-science = { path = "crates/decker-science" }
 decker-doc = { path = "crates/decker-doc" }

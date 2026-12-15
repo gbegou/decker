@@ -57,10 +57,29 @@ export function run(command, args, options = {}) {
   if (done.status !== 0) fail(`\`${command}\` failed (exit code ${done.status})`);
 }
 
+/** On Windows, stops early when Rust is not the Microsoft (MSVC) toolchain.
+ *  Rust comes in two kinds there: `msvc` (links with Visual Studio's tools) and `gnu` (links
+ *  with MinGW). decker is built with `msvc`; with `gnu` the build fails after many minutes with
+ *  "undefined reference" errors, so it is better to say so before starting. */
+function checkToolchain() {
+  if (!windows) return;
+  const asked = spawnSync("rustc", ["-vV"], { cwd: kit, encoding: "utf8" });
+  const host = /^host: (.*)$/m.exec(asked.stdout ?? "")?.[1]?.trim();
+  if (host && !host.endsWith("-msvc")) {
+    fail(
+      `Rust builds for "${host}", but decker needs the Microsoft toolchain. Run\n` +
+        "    rustup default stable-x86_64-pc-windows-msvc\n" +
+        "(with the Visual Studio Build Tools, workload \"Desktop development with C++\", installed), check that\n" +
+        "`where.exe rustc` shows the one of rustup (in .cargo\\bin) first, then run this again.",
+    );
+  }
+}
+
 /** Builds the four programs in release mode: the command line and the three apps, with their
  *  pages inside (`custom-protocol`; the pages come from `npm run build`, which
  *  `npm run installer` runs first). Cargo does nothing when they are up to date. */
 export function buildPrograms() {
+  checkToolchain();
   const features = apps.map((app) => `${app.bin}/custom-protocol`).join(",");
   const packages = ["decker-cli", ...apps.map((app) => app.bin)].flatMap((name) => ["-p", name]);
   run("cargo", ["build", "--release", ...packages, "--features", features], { cwd: kit });

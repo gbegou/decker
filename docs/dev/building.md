@@ -256,6 +256,9 @@ Prerequisites, all once:
    then add the workload in its installer. Rust needs it to link.
 2. **Rust with the MSVC toolchain**: `winget install Rustlang.Rustup`, then
    `rustup default stable-x86_64-pc-windows-msvc`. (Not the `gnu` toolchain.)
+   Check with `rustc -vV`: the line `host:` must end in `-msvc`. With `-gnu` the build fails
+   near the end with `undefined reference to __stdio_common_vswprintf_s`; the installer script
+   now stops at the start and says so.
 3. **Node 22 or newer**, from nodejs.org (`winget install OpenJS.NodeJS.LTS`) or
    `conda install -c conda-forge nodejs` (22 or newer; check `node -v`).
 4. **NSIS 3**: `winget install NSIS.NSIS` (or the installer from nsis.sourceforge.io). Without
