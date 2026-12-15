@@ -32,6 +32,8 @@
 //! | `edit.rs` | [`BibFile::put`], [`BibFile::remove`], [`BibFile::merge`], [`BibFile::problems`] |
 //! | `keys.rs` | [`bib_keys`]: the keys of a bibliography file, BibTeX or Hayagriva |
 //! | `source.rs`, `render.rs`, `import.rs` | [`BibSource`]: a file edited without touching what is not edited, and importing into it |
+//! | `keywords.rs` | [`Keywords`]: the `keywords` field, near-duplicates, [`BibSource::change_keyword`] |
+//! | `verbatim.rs` | entries copied between files as text, [`same_entry`] |
 //! | `plain.rs` | [`plain()`]: BibTeX text without braces and accent commands |
 //!
 //! # Example
@@ -52,6 +54,10 @@
 mod edit;
 mod import;
 mod keys;
+mod keywords;
+#[cfg(test)]
+mod keywords_tests;
+mod verbatim;
 mod parse;
 mod plain;
 mod render;
@@ -63,8 +69,10 @@ mod write;
 pub use edit::BibProblem;
 pub use import::{Duplicate, DuplicateReason, ImportReport};
 pub use keys::bib_keys;
+pub use keywords::{count_keywords, fold, keywords_of, near_duplicates, normal_form, Keywords};
 pub use plain::plain;
 pub use source::BibSource;
+pub use verbatim::same_entry;
 
 /// One field of an entry.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
