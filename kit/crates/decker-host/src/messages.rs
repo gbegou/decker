@@ -8,6 +8,7 @@ use decker_session::{
     BibChange, Event, Input, LanguageUse, LibraryChange, LibraryChanged, LibraryView, Offer, Presenting, SlideInput,
     SlidePage, SlidesPdf, Suggestion, WorkChanged, Works,
 };
+use decker_session::Squiggle;
 // The notation manager's types, apart from the others to keep the change small.
 use decker_session::{MacroReview, NotationChange, Notations, NotationsChanged};
 use decker_slides::edit::{Clipboard, Command as SlideCommand, Selection as SlideSelection};
@@ -564,6 +565,23 @@ pub enum Call {
         /// The session.
         session: SessionId,
     },
+    /// The boxes of the misspelt words on the pages `first` to `last`, for the red
+    /// wavy lines. Asked by the window a moment after the pages changed, never for each
+    /// key. Answered by [`Reply::Squiggles`].
+    Squiggles {
+        /// The session.
+        session: SessionId,
+        /// The first page asked for (from 0).
+        first: usize,
+        /// The last page asked for.
+        last: usize,
+    },
+    /// The folder where the person can put a dictionary. Answered by [`Reply::Path`], or
+    /// [`Reply::Failed`] when the settings folder is not known.
+    DictionaryFolder {
+        /// The session.
+        session: SessionId,
+    },
 }
 
 /// What kind of file a session holds: what [`Reply::Opened`] says, so that a window
@@ -714,6 +732,8 @@ pub enum Reply {
     Suggestions(Option<Suggestion>),
     /// The languages of the document and which have a dictionary.
     Languages(Vec<LanguageUse>),
+    /// The misspelt words with their boxes on the pages asked for.
+    Squiggles(Vec<Squiggle>),
 }
 
 /// What a session tells its window without being asked.

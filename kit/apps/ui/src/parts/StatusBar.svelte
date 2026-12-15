@@ -17,8 +17,22 @@
      */
     counts: { name: string; text: string }[];
     zoom: number;
+    /**
+     * Spelling and language, for a text document; a presentation has none. The language
+     * at the caret (its name), what a click on it does, whether spelling is on and what
+     * a click on that does, and the languages said to have no dictionary.
+     */
+    language?: {
+      name: string;
+      choose: (button: HTMLElement) => void;
+      spelling: boolean;
+      toggle: () => void;
+      missing: { tag: string; name: string }[];
+      folder: string;
+      dismiss: (tag: string) => void;
+    };
   }
-  let { document, counts, zoom }: Props = $props();
+  let { document, counts, zoom, language }: Props = $props();
 </script>
 
 <div class="status">
@@ -31,7 +45,37 @@
   {#if document.refused}
     <span class="refused" role="alert">{document.refused}</span>
   {/if}
+  {#if language}
+    {#each language.missing as missing (missing.tag)}
+      <span class="notice" data-status="no-dictionary" title={language.folder ? say("spell.putDictionary", { folder: language.folder }) : undefined}>
+        {say("spell.noDictionary", { language: missing.name, tag: missing.tag })}
+        {#if language.folder}{say("spell.putDictionary", { folder: language.folder })}{/if}
+        <button type="button" class="plain" onclick={() => language.dismiss(missing.tag)}>{say("spell.hide")}</button>
+      </span>
+    {/each}
+  {/if}
   <span class="spring"></span>
+  {#if language}
+    <button
+      type="button"
+      class="plain"
+      data-status="language"
+      title={say("status.language", { name: language.name })}
+      onclick={(event) => language.choose(event.currentTarget)}
+    >
+      {language.name}
+    </button>
+    <button
+      type="button"
+      class="plain"
+      data-status="spelling"
+      aria-pressed={language.spelling}
+      title={say("status.spelling.help")}
+      onclick={language.toggle}
+    >
+      {language.spelling ? say("status.spellingOn") : say("status.spellingOff")}
+    </button>
+  {/if}
   <span>{say("status.zoom", { percent: Math.round(zoom * 100) })}</span>
 </div>
 
@@ -50,6 +94,19 @@
   }
   .refused {
     color: var(--error);
+  }
+  .notice {
+    color: var(--ink-soft);
+  }
+  /* A part of the bar that can be clicked looks like the text around it. */
+  .plain {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    text-decoration: underline dotted;
   }
   .spring {
     flex: 1;

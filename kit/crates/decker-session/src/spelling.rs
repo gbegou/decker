@@ -218,6 +218,20 @@ impl Spelling {
         self.checks
     }
 
+    /// Every misspelt word as last checked: its block, its text and its range. The window
+    /// asks for their boxes on the pages (see `OpenDocument::squiggles`).
+    pub fn wrong_words(&self) -> impl Iterator<Item = (BlockId, &Part, usize, usize)> {
+        self.entries
+            .iter()
+            .flat_map(|((block, part), entry)| entry.wrong.iter().map(move |(start, end)| (*block, part, *start, *end)))
+    }
+
+    /// The folder where the person can put a dictionary (`name.dic` and `name.aff`);
+    /// `None` when the person's settings folder is not known.
+    pub fn dictionary_folder(&self) -> Option<PathBuf> {
+        self.person.as_ref().map(|folder| folder.join("dictionaries"))
+    }
+
     /// Makes the next report send everything: a window was opened.
     pub fn resend(&mut self) {
         self.everything = true;

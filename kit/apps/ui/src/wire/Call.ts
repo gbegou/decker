@@ -529,4 +529,20 @@ on: boolean, } } | { "type": "Languages", "value": {
 /**
  * The session.
  */
+session: SessionId, } } | { "type": "Squiggles", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The first page asked for (from 0).
+ */
+first: number, 
+/**
+ * The last page asked for.
+ */
+last: number, } } | { "type": "DictionaryFolder", "value": { 
+/**
+ * The session.
+ */
 session: SessionId, } };

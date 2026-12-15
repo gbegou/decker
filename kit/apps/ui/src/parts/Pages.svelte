@@ -16,6 +16,7 @@
   import { inputOf } from "../document/keys";
   import type { OpenDocument } from "../document/open.svelte";
   import { PageImages, PIXELS_PER_POINT } from "../document/pages";
+  import { caretOf, underlines, visiblePages } from "../document/spelling";
   import type { Offer } from "../wire/Offer";
   import type { Words } from "../words/en";
   import { say } from "../words/words";
@@ -27,8 +28,13 @@
     zoom: number;
     /** Whether the pages are only looked at: clicks and keys change nothing. */
     readonly?: boolean;
+    /**
+     * Called when the person asks for the menu of a place: with the right button, or the
+     * menu key at the caret. Gets where to open it, in pixels from the top left of the window.
+     */
+    oncontext?: (x: number, y: number) => void;
   }
-  let { document, zoom, readonly = false }: Props = $props();
+  let { document, zoom, readonly = false, oncontext }: Props = $props();
 
   const mac = onMac();
   const images = new PageImages();
@@ -95,6 +101,79 @@
     return true;
   }
 
+  /** The pages on screen, first and last; `null` until measured. Only these get red lines. */
+  let visible: [number, number] | null = $state(null);
+  /** Whether a measure of the visible pages is already waiting for the next frame. */
+  let measuring = false;
+
+  /** Finds which pages show, at most once a frame while scrolling. */
+  function measure(): void {
+    if (measuring) return;
+    measuring = true;
+    requestAnimationFrame(() => {
+      measuring = false;
+      if (!area) return;
+      const sheets = [...area.querySelectorAll<HTMLElement>(".sheet[data-page]")].map((sheet) => ({
+        top: sheet.offsetTop,
+        height: sheet.offsetHeight,
+      }));
+      // A page and a half more than the window shows, so that scrolling meets lines already drawn.
+      const next = visiblePages(sheets, area.scrollTop, area.clientHeight, area.clientHeight / 2);
+      if (next?.[0] !== visible?.[0] || next?.[1] !== visible?.[1]) visible = next;
+    });
+  }
+
+  // The visible pages are measured again when the pages or the zoom change.
+  $effect(() => {
+    void document.pages.length;
+    void scale;
+    measure();
+  });
+
+  // The red lines are asked for a moment after the last change, and only for the pages on
+  // screen: nothing is asked for each key, and nothing at all when no word is misspelt.
+  $effect(() => {
+    void document.revision;
+    // The session may report words without the document changing (a word ignored).
+    void document.spell.words;
+    const range = visible;
+    const wanted = document.spell.on && document.spell.words.size > 0;
+    if (!range || !wanted) return;
+    const timer = setTimeout(() => void document.spell.refresh(range[0], range[1]), 120);
+    return () => clearTimeout(timer);
+  });
+
+  /** The lines to draw under misspelt words: not the one under the caret, and only on screen. */
+  const lines = $derived(underlines(document.spell.squiggles, caretOf(document.shown?.selection)));
+
+  /** Opens the menu of the place right-clicked: the caret goes there first, as a click would. */
+  async function contextMenu(event: MouseEvent, page: number): Promise<void> {
+    event.preventDefault();
+    if (readonly || !oncontext) return;
+    focus();
+    const { x, y } = place(event, event.currentTarget as HTMLElement);
+    // Inside a selection the menu keeps the selection (to act on it); elsewhere the caret
+    // goes where the button was pressed.
+    const inside = document.shown?.boxes.some(
+      (box) => box.page === page && box.left <= x && x <= box.right && box.top <= y && y <= box.bottom,
+    );
+    if (!inside) {
+      const shown = document.nextShown();
+      document.input({ type: "Click", value: { page, x, y, extend: false, count: 1 } });
+      await shown;
+    }
+    oncontext(event.clientX, event.clientY);
+  }
+
+  /** Opens the menu at the caret: what the menu key and Shift+F10 do. */
+  function menuAtCaret(): void {
+    if (!caret || !area || !oncontext) return;
+    const sheet = area.querySelector<HTMLElement>(`[data-page="${caret.page}"]`);
+    if (!sheet) return;
+    const box = sheet.getBoundingClientRect();
+    oncontext(box.left + caret.x * scale, box.top + caret.bottom * scale + 2);
+  }
+
   /** Gives the keyboard to the document. */
   export function focus(): void {
     field?.focus({ preventScroll: true });
@@ -133,6 +212,11 @@
 
   function keyDown(event: KeyboardEvent): void {
     if (composing || readonly) return;
+    if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+      event.preventDefault();
+      menuAtCaret();
+      return;
+    }
     if (completionKey(event)) {
       event.preventDefault();
       return;
@@ -177,7 +261,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="area" bind:this={area} onmouseup={() => (dragging = false)}>
+<div class="area" bind:this={area} onmouseup={() => (dragging = false)} onscroll={measure}>
   <!-- The pages are centred when the area is wider than they are; when it is narrower
        this inner box is as wide as the widest page, and the area scrolls sideways. -->
   <div class="sheets">
@@ -192,8 +276,20 @@
         style:height="{page.height * scale}px"
         onmousedown={(event) => pressed(event, index)}
         onmousemove={(event) => moved(event, index)}
+        oncontextmenu={(event) => void contextMenu(event, index)}
       >
         <img src={images.of(page)} alt="" draggable="false" decoding="sync" />
+        {#each lines as line (line.key)}
+          {#if line.page === index && visible && index >= visible[0] && index <= visible[1]}
+            <div
+              class="squiggle"
+              data-squiggle
+              style:left="{line.left * scale}px"
+              style:top="{line.bottom * scale - 3}px"
+              style:width="{(line.right - line.left) * scale}px"
+            ></div>
+          {/if}
+        {/each}
         {#each boxes as box}
           {#if box.page === index}
             <div
@@ -318,6 +414,13 @@
     position: absolute;
     background: var(--accent-soft);
     pointer-events: none;
+  }
+  /* A red wavy line under a misspelt word: a small zigzag picture repeated along its width. */
+  .squiggle {
+    position: absolute;
+    height: 3px;
+    pointer-events: none;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='4' height='3'><path d='M0 2.5 L1 0.5 L2 2.5 L3 0.5 L4 2.5' fill='none' stroke='%23d93025' stroke-width='0.8'/></svg>") repeat-x left bottom;
   }
   .caret {
     position: absolute;

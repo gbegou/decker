@@ -48,6 +48,7 @@ import { nameOf } from "../settings/settings";
 import { base64Of, pictureName } from "../slides/pictures";
 import { planPaste, type PasteMode } from "./clipboard";
 import { mergePages } from "./pages";
+import { Spell } from "./spell.svelte";
 
 /**
  * What decker last put on the clipboard. The clipboard of the system only says "text":
@@ -93,13 +94,21 @@ export class OpenDocument {
   /** Stops listening to the pushes. */
   private stop: () => void = () => {};
 
+  /** Misspelt words, suggestions and the person's answers to them. */
+  readonly spell: Spell;
+
+  /** Those waiting for the next description of the selection: see `nextShown`. */
+  private shownWaiters: (() => void)[] = [];
+
   private constructor(
     private backend: Backend,
     /** The number of the session. */
     readonly session: SessionId,
     /** Where the document is. */
     readonly path: string,
-  ) {}
+  ) {
+    this.spell = new Spell(backend, session);
+  }
 
   /**
    * Opens the document at a path. `author` signs tracked changes and comments.
@@ -119,6 +128,7 @@ export class OpenDocument {
     open.recovery = reply.value.recovery;
     open.sourceOnly = reply.value.source_only;
     open.author = author;
+    open.spell.start();
     const hear = (push: Push) => {
       if (push.session === open.session) open.receive(push.event);
     };
@@ -172,6 +182,21 @@ export class OpenDocument {
   /** Passes on what the person did: a key, typed text, a click. */
   input(input: Input): void {
     this.ask({ type: "Input", value: { session: this.session, input } });
+  }
+
+  /**
+   * Waits until the session next describes the selection (after a click, for instance), or
+   * for `patience` milliseconds when it does not: a click that changes nothing is not
+   * answered.
+   */
+  nextShown(patience = 400): Promise<void> {
+    return new Promise((resolve) => {
+      const timer = setTimeout(resolve, patience);
+      this.shownWaiters.push(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
   }
 
   /** Runs an editing command: what a panel or a menu does. */
@@ -579,10 +604,12 @@ export class OpenDocument {
         this.undoName = delta.undo;
         this.redoName = delta.redo;
         this.revision = delta.revision;
+        this.spell.receive(delta.misspelt);
         break;
       }
       case "Shown":
         this.shown = event.value;
+        this.shownWaiters.splice(0).forEach((wake) => wake());
         break;
       case "Refused":
         this.refused = event.value;

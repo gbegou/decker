@@ -5,12 +5,11 @@
 // disk; only the Tauri window is replaced by a browser page.
 //
 // Run them with `npm run e2e` in kit/apps (after `cargo build -p decker-cli`).
+// The host is told to keep the person's settings (their word list, their dictionaries) in a
+// folder made for the run (DECKER_CONFIG_FOLDER), so that no test touches the real ones.
 // Two environment variables can help:
 //   DECKER           the `decker` program (default: kit/target/debug/decker)
 //   DECKER_CHROMIUM  the Chromium to use (default: the one Playwright installed)
-// The program is started with `DECKER_CONFIG_FOLDER` pointing at a temporary folder, so that
-// the settings (the master library, the spelling lists) of the person who runs the tests
-// are never read or changed. `rig.config` is that folder.
 
 import { spawn } from "node:child_process";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
@@ -39,9 +38,11 @@ function freePort() {
 /** Starts everything. Returns what the tests need, and `stop` to end it all. */
 export async function start() {
   const servePort = await freePort();
-  const config = await mkdtemp(join(tmpdir(), "decker-e2e-config-"));
-  const env = { ...process.env, DECKER_CONFIG_FOLDER: config };
-  const serve = spawn(decker, ["serve", "--port", String(servePort)], { stdio: ["ignore", "pipe", "inherit"], env });
+  const configFolder = await mkdtemp(join(tmpdir(), "decker-e2e-config-"));
+  const serve = spawn(decker, ["serve", "--port", String(servePort)], {
+    stdio: ["ignore", "pipe", "inherit"],
+    env: { ...process.env, DECKER_CONFIG_FOLDER: configFolder },
+  });
   // `decker serve` prints one line once it listens.
   await new Promise((resolve, reject) => {
     serve.stdout.once("data", resolve);
@@ -60,8 +61,8 @@ export async function start() {
   const browser = await chromium.launch({ executablePath: process.env.DECKER_CHROMIUM || undefined });
 
   return {
-    /** The settings folder the program runs with. */
-    config,
+    /** The folder the host keeps the person's settings in during this run. */
+    configFolder,
     /**
      * Opens a document with this text in a new page of the browser. `others` are the
      * other files of its folder, by name. Gives the page, the path of the document's
@@ -88,8 +89,8 @@ export async function start() {
       await browser.close();
       await new Promise((resolve) => site.httpServer.close(resolve));
       serve.kill();
+      await rm(configFolder, { recursive: true, force: true });
       await rm(outDir, { recursive: true, force: true });
-      await rm(config, { recursive: true, force: true });
     },
   };
 }

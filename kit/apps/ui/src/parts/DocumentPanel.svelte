@@ -9,6 +9,7 @@
 -->
 <script lang="ts">
   import { LAYOUT, PAPERS, paperOf } from "../document/fields";
+  import { COMMON, isTag, languageName } from "../document/languages";
   import type { OpenDocument } from "../document/open.svelte";
   import { plainOf, textOf } from "../document/plain";
   import type { Author } from "../wire/Author";
@@ -50,15 +51,17 @@
     void document.bases().then((found) => (bases = found));
   });
 
-  /** The languages decker has the printed words of ("Figure", "Contents"). */
-  const languages: [string, keyof Words][] = [
-    ["en", "language.en"],
-    ["fr", "language.fr"],
-    ["de", "language.de"],
-    ["es", "language.es"],
-    ["it", "language.it"],
-    ["pt", "language.pt"],
-  ];
+  /** The value of the choice "Other…", which shows a field for a tag typed by hand. */
+  const OTHER = "other";
+
+  /** Whether the person asked to type a language tag that is not in the list. */
+  let otherTag = $state(false);
+
+  /** Sets the language of the document; an empty tag is not taken. */
+  function setLanguage(tag: string): void {
+    if (tag.trim() === "") return;
+    changeMeta((copy) => (copy.language = tag.trim()));
+  }
 
   /** Changes the title block: `change` gets a copy to modify. */
   function changeMeta(change: (copy: Metadata) => void): void {
@@ -173,15 +176,33 @@
     </label>
     <label>
       <span>{say("whole.language")}</span>
+      <!-- The language with its region: the dictionary, the hyphenation and the quotes follow it. -->
       <select
-        value={meta.language || "en"}
-        onchange={(event) => changeMeta((copy) => (copy.language = event.currentTarget.value))}
+        value={otherTag ? OTHER : meta.language || "en"}
+        onchange={(event) => {
+          const chosen = event.currentTarget.value;
+          otherTag = chosen === OTHER;
+          if (!otherTag) setLanguage(chosen);
+        }}
       >
-        {#each languages as [code, words]}
-          <option value={code}>{say(words)}</option>
+        {#if !COMMON.some((entry) => entry.tag === (meta?.language || "en"))}
+          <!-- The tag the document has already, when it is not one of the usual ones. -->
+          <option value={meta.language || "en"}>{languageName(meta.language || "en")}</option>
+        {/if}
+        {#each COMMON as entry}
+          <option value={entry.tag}>{say(entry.words)}</option>
         {/each}
+        <option value={OTHER}>{say("language.other")}</option>
       </select>
     </label>
+    {#if otherTag}
+      <input
+        aria-label={say("language.other")}
+        placeholder={say("language.otherHint")}
+        value=""
+        onchange={(event) => isTag(event.currentTarget.value) && setLanguage(event.currentTarget.value)}
+      />
+    {/if}
 
     <h2>{say("layout.title")}</h2>
     <label>

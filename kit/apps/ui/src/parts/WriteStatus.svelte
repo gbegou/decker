@@ -1,0 +1,61 @@
+<!--
+  The status bar of a text document: the usual bar, with the language at the caret, the
+  spelling switch, and the notice of a language that has no dictionary.
+
+  What the language at the caret is takes three answers (the words', the paragraph's, the
+  document's). They are asked a moment after the caret stopped, not at each key.
+-->
+<script lang="ts">
+  import { languageAt } from "../document/languageChoice";
+  import { languageName } from "../document/languages";
+  import type { OpenDocument } from "../document/open.svelte";
+  import StatusBar from "./StatusBar.svelte";
+
+  interface Props {
+    document: OpenDocument;
+    counts: { name: string; text: string }[];
+    zoom: number;
+    /** Called when the language is clicked: where to open the list, in pixels. */
+    onchoose: (x: number, y: number) => void;
+  }
+  let { document, counts, zoom, onchoose }: Props = $props();
+
+  /** The language of the paragraph the caret is in, `null` when it has none of its own. */
+  let paragraph: string | null = $state(null);
+  /** The language of the document. */
+  let whole = $state("en");
+
+  // Asked again a moment after the caret or the text changed.
+  $effect(() => {
+    void document.revision;
+    const selection = document.shown?.selection;
+    const block = selection?.type === "Text" ? selection.value.focus.block : selection?.type === "Block" ? selection.value : null;
+    const timer = setTimeout(() => {
+      void Promise.all([block === null ? null : document.block(block), document.spell.languages()]).then(([found, used]) => {
+        paragraph = found?.attrs.language ?? null;
+        whole = used.find((language) => language.document)?.tag ?? "en";
+      });
+    }, 250);
+    return () => clearTimeout(timer);
+  });
+
+  const name = $derived(languageName(languageAt(document.shown?.style.language, paragraph, whole)));
+</script>
+
+<StatusBar
+  {document}
+  {counts}
+  {zoom}
+  language={{
+    name,
+    choose: (button) => {
+      const box = button.getBoundingClientRect();
+      onchoose(box.left, box.top);
+    },
+    spelling: document.spell.on,
+    toggle: () => document.spell.setOn(!document.spell.on),
+    missing: document.spell.noDictionary.map((tag) => ({ tag, name: languageName(tag) })),
+    folder: document.spell.folder,
+    dismiss: (tag) => document.spell.dismiss(tag),
+  }}
+/>

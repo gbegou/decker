@@ -47,7 +47,7 @@ pub use notations::{
 };
 pub use open::{
     BibChange, BibliographyError, Copied, Delta, Done, Input, Key, NotationsChanged, NotationsError, OpenDocument,
-    Outside, Selection, Shown, SourceError, WorkChanged,
+    Outside, Selection, Shown, SourceError, Squiggle, WorkChanged,
 };
 pub use project::{OpenProject, ProjectRequest, ProjectSession};
 pub use settings::{Settings, SettingsError, SETTINGS_FILE};

@@ -40,6 +40,7 @@ pub use bibliography::{BibChange, BibliographyError, WorkChanged};
 pub use input::{Copied, Input, Key, Selection, Shown};
 pub use notations::{NotationsChanged, NotationsError};
 pub use source::SourceError;
+pub use spell::Squiggle;
 
 /// Typing goes on as one step of undo until the person stops for this long.
 pub(crate) const TYPING_PAUSE: Duration = Duration::from_secs(2);

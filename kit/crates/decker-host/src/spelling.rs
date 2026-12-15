@@ -64,6 +64,20 @@ impl Host {
             Call::Languages { session } => {
                 (session, self.change_for(session, |open| (Reply::Languages(open.languages_used()), None)))
             }
+            Call::Squiggles { session, first, last } => {
+                (session, self.change_for(session, move |open| (Reply::Squiggles(open.squiggles(first, last)), None)))
+            }
+            Call::DictionaryFolder { session } => {
+                let ask = |open: &mut decker_session::OpenDocument| {
+                    let folder = open.dictionary_folder();
+                    let reply = folder.map_or_else(
+                        || Reply::Failed("the settings folder is not known".to_string()),
+                        |folder| Reply::Path(folder.display().to_string()),
+                    );
+                    (reply, None)
+                };
+                (session, self.change_for(session, ask))
+            }
             other => return Err(other),
         };
         Ok(answer.unwrap_or_else(|| unknown(session)))

@@ -9,13 +9,48 @@ use std::path::PathBuf;
 
 use decker_doc::edit::{Command, EditError, Span};
 use decker_doc::Position;
+use decker_doc::{BlockId, Part};
 use decker_spell::SpellError;
 use decker_text::Text;
+use decker_typeset::Spot;
+use serde::Serialize;
+use ts_rs::TS;
 
 use super::{Done, OpenDocument};
 use crate::spelling::{LanguageUse, Spelling, Suggestion};
 
+/// A misspelt word with where it is drawn: one box for each line it runs over.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct Squiggle {
+    /// The block the word is in.
+    pub block: BlockId,
+    /// Which text of the block.
+    pub part: Part,
+    /// The place the word starts at.
+    pub start: usize,
+    /// The place after its last letter.
+    pub end: usize,
+    /// Its boxes on the pages, in points from the top left corner of each page.
+    pub boxes: Vec<Spot>,
+}
+
 impl OpenDocument {
+    /// The boxes of the misspelt words that are drawn on the pages `first` to `last`
+    /// (both included). Asked by the window for the pages it shows, a moment after the
+    /// pages changed, so that nothing is asked for each key. Empty while the pages are
+    /// not typeset.
+    pub fn squiggles(&self, first: usize, last: usize) -> Vec<Squiggle> {
+        let Some(geometry) = self.view.geometry() else { return Vec::new() };
+        let mut found = Vec::new();
+        for (block, part, start, end) in self.spelling.wrong_words() {
+            let boxes: Vec<Spot> = geometry.stretch(block, part, start, end);
+            if boxes.iter().any(|spot| (first..=last).contains(&spot.page)) {
+                found.push(Squiggle { block, part: part.clone(), start, end, boxes });
+            }
+        }
+        found
+    }
+
     /// The spell checking of the document.
     pub fn spelling(&self) -> &Spelling {
         &self.spelling
@@ -27,6 +62,11 @@ impl OpenDocument {
     pub fn use_config_folder(&mut self, folder: Option<PathBuf>) {
         self.use_settings_folder(folder.clone());
         self.spelling.use_config_folder(folder);
+    }
+
+    /// The folder where the person can put a dictionary; `None` when it is not known.
+    pub fn dictionary_folder(&self) -> Option<PathBuf> {
+        self.spelling.dictionary_folder()
     }
 
     /// Turns spell checking on or off for this session. The default is on.

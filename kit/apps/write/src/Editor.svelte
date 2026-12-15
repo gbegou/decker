@@ -26,7 +26,9 @@
   import Versions from "$ui/parts/Versions.svelte";
   import ShapePicker from "$ui/parts/ShapePicker.svelte";
   import Source from "$ui/parts/Source.svelte";
-  import StatusBar from "$ui/parts/StatusBar.svelte";
+  import WriteStatus from "$ui/parts/WriteStatus.svelte";
+  import PageMenu from "$ui/parts/PageMenu.svelte";
+  import LanguageMenu from "$ui/parts/LanguageMenu.svelte";
   import Toolbar from "$ui/parts/Toolbar.svelte";
   import { passageOf } from "$ui/document/review";
   import { documentCounts } from "$ui/document/pages";
@@ -71,6 +73,11 @@
   /** The passage a comment is being written on, while one is. */
   let commenting: Span | null = $state(null);
 
+  /** Where the menu of a place on the pages is open, `null` when it is closed. */
+  let pageMenu: { x: number; y: number } | null = $state(null);
+  /** Where the list of languages opens when the status bar asked; `null`: near the top. */
+  let languagePlace: { x: number; y: number } | null = $state(null);
+
   /** What the person set in this window. `$state` makes the toolbar follow it. */
   const view: Window = $state({
     zoom: 1,
@@ -85,6 +92,7 @@
     insertFormula: () => insert({ type: "Put", value: [{ kind: FORMULA, revision: null, comments: [] }] }, true),
     insertEquation: () =>
       insert({ type: "PutBlock", value: { type: "Equation", value: { source: "x", numbered: true } } }, false),
+    language: null,
     whole: false,
     review: false,
     bibliography: false,
@@ -150,7 +158,8 @@
         "highlight", "textColor", "|",
         "link", "openLink", "removeLink", "|",
         "charStyle", "clearCharStyle", "|",
-        "clearStyle",
+        "clearStyle", "|",
+        "languageSelection", "languageParagraph", "toggleSpelling",
       ],
     },
     {
@@ -524,7 +533,7 @@
     {/if}
     <!-- A double click on a figure that is a drawing opens it; the pages take the keys. -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <main ondblclick={doubleClick}><Pages bind:this={pages} {document} zoom={view.zoom} readonly={document.sourceOnly} /></main>
+    <main ondblclick={doubleClick}><Pages bind:this={pages} {document} zoom={view.zoom} readonly={document.sourceOnly} oncontext={(x, y) => (pageMenu = { x, y })} /></main>
     {#if document.sourceOnly}
       <!-- A Typst project has no panels but what Typst says about it. -->
       {#if view.remarks}
@@ -562,13 +571,41 @@
   </div>
   {/if}
 
-  <StatusBar {document} counts={documentCounts(
+  <WriteStatus {document} onchoose={(x, y) => {
+      languagePlace = { x, y };
+      view.language = "selection";
+    }} counts={documentCounts(
       document.pages.length,
       document.counts.words,
       document.shown?.selected?.words ?? null,
       document.shown?.section?.words ?? null,
     )} zoom={view.zoom} />
 
+  {#if pageMenu}
+    <PageMenu
+      {document}
+      {commands}
+      x={pageMenu.x}
+      y={pageMenu.y}
+      onclose={() => {
+        pageMenu = null;
+        pages?.focus();
+      }}
+    />
+  {/if}
+  {#if view.language}
+    <LanguageMenu
+      {document}
+      target={view.language}
+      x={languagePlace?.x ?? window.innerWidth / 2 - 100}
+      y={languagePlace?.y ?? 120}
+      onclose={() => {
+        view.language = null;
+        languagePlace = null;
+        pages?.focus();
+      }}
+    />
+  {/if}
   {#if view.help}
     <Help
       {commands}

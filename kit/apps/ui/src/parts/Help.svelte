@@ -43,6 +43,7 @@
   >
     <h2>{say("help.title")}</h2>
     <p class="note">{say("help.note")}</p>
+    <p class="note">{say("help.contextMenu")}</p>
     <div class="groups">
       {#each groups as group (group.title)}
         <section>

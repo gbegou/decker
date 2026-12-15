@@ -12,9 +12,10 @@ import type { CharStyle } from "$ui/wire/CharStyle";
 import type { StyleChange } from "$ui/wire/StyleChange";
 import { formatCommands, type FormatWindow } from "./formatCommands";
 import { insertCommands, type InsertWindow } from "./insertCommands";
+import { languageCommands, type LanguageWindow } from "./languageCommands";
 
 /** What the commands need from the window besides the document. */
-export interface Window extends FormatWindow, InsertWindow {
+export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
   zoom: number;
   outline: boolean;
   remarks: boolean;
@@ -172,6 +173,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     toggle("code", (s) => s.code, (on) => ({ type: "Code", value: on }), "Mod+E"),
     { id: "clearStyle", shortcut: "Mod+\\", run: () => document.input({ type: "Style", value: { type: "Clear" } }) },
     ...formatCommands(document, window),
+    ...languageCommands(document, window),
     { id: "insertFormula", shortcut: "Mod+M", run: window.insertFormula },
     { id: "insertEquation", shortcut: "Mod+Shift+M", run: window.insertEquation },
     { id: "insertNote", shortcut: "Mod+Alt+F", run: () => document.input({ type: "PutNote" }) },
