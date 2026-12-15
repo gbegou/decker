@@ -362,3 +362,14 @@ need not open, design preamble).
    the old code.
 5. **Macros in Stage in the same release as Write?** Recommended: yes (Stage was their old
    home; the cost is the same panel twice).
+
+## Decided (15 December)
+
+The owner accepted the five recommended answers:
+
+1. The package is published as `decker-kit` and imported as `decker` (to verify: whether
+   the plain name `decker` is free).
+2. Python 3.10 at least.
+3. The old CeTZ helpers (`add_plot`, `add_bars`) are dropped; a matplotlib helper replaces them.
+4. A macro that fails or is stopped undoes everything it did.
+5. Macros come to Stage at the same time as to Write.

@@ -271,3 +271,13 @@ for two languages).
    **Recommended: system.**
 5. Translate the interface into French right after spell checking ships, or later?
    **Recommended: later** (after the parity gaps that block daily use).
+
+## Decided (15 December)
+
+The owner accepted the five recommended answers:
+
+1. English (US), English (GB) and French are built in; other dictionaries are added as files.
+2. The dictionaries already on the computer are used too (read, never changed).
+3. "Ignore in this document" is kept in `spelling.txt` in the document's folder.
+4. A new document takes the system's language.
+5. The French interface comes later, not with spell checking.
