@@ -15,3 +15,11 @@ rustflags = ["-C", "link-self-contained=yes", "-C", "dlltool=x86_64-w64-mingw32-
 [env]
 CC_x86_64-pc-windows-gnu = "x86_64-w64-mingw32-gcc.exe"
 AR_x86_64-pc-windows-gnu = "x86_64-w64-mingw32-ar.exe"
+
+# The C code of the dependencies must use the same C runtime as Rust links with. Rust's GNU
+# target links the old runtime (msvcrt.dll); conda's gcc compiles for the new one (UCRT) by
+# default, and then functions such as `swprintf_s` (used by libgit2, which the versions of a
+# document are kept with) are looked for under names msvcrt does not have: the build ends
+# with "undefined reference to `__stdio_common_vswprintf_s'". This asks the MinGW headers
+# for the msvcrt names.
+CFLAGS_x86_64-pc-windows-gnu = "-D__MSVCRT_VERSION__=0x0700"

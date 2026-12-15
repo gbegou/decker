@@ -249,16 +249,22 @@ Written for someone running it for the first time, from an **Anaconda Prompt** o
 PowerShell. Nothing needs a Unix shell. **Written, never run: the first run may well fail;
 the point of this list is to see exactly where.**
 
-Prerequisites, all once:
+There are two ways to have a compiler on Windows; either works, do not mix them:
+
+- **Without administrator rights (the owner's setup)**: the conda environment of
+  `conda/environment-windows.yml` (Node, gcc, NSIS) and Rust's **GNU** toolchain from rustup
+  (`rustup default stable-x86_64-pc-windows-gnu`). The repository's `.cargo/config.toml`
+  holds what this needs (linking, the C compiler's name, the C runtime of the C code). Build
+  with the environment active. Steps 1, 2 and 4 below are then not needed.
+- **With Visual Studio**: steps 1 to 6 below, and the MSVC toolchain.
+
+Prerequisites of the Visual Studio way, all once:
 
 1. **Visual Studio Build Tools** with the workload "Desktop development with C++" (the
    MSVC compiler, `link.exe` and the Windows SDK): `winget install Microsoft.VisualStudio.2022.BuildTools`,
    then add the workload in its installer. Rust needs it to link.
 2. **Rust with the MSVC toolchain**: `winget install Rustlang.Rustup`, then
    `rustup default stable-x86_64-pc-windows-msvc`. (Not the `gnu` toolchain.)
-   Check with `rustc -vV`: the line `host:` must end in `-msvc`. With `-gnu` the build fails
-   near the end with `undefined reference to __stdio_common_vswprintf_s`; the installer script
-   now stops at the start and says so.
 3. **Node 22 or newer**, from nodejs.org (`winget install OpenJS.NodeJS.LTS`) or
    `conda install -c conda-forge nodejs` (22 or newer; check `node -v`).
 4. **NSIS 3**: `winget install NSIS.NSIS` (or the installer from nsis.sourceforge.io). Without
