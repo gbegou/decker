@@ -620,7 +620,11 @@ ranges of `Position` offsets, plus the languages that have no dictionary (said o
 window draws squiggles from the geometry it already has. Questions and actions are calls
 (`Suggest`, `ReplaceWord`, `IgnoreWordOnce`, `IgnoreWordInDocument`, `AddWordToDictionary`,
 `SetSpelling`, `Languages`, `Squiggles`, `DictionaryFolder`; `decker-host/src/spelling.rs`).
-Presentations are not checked yet.
+Presentations use the same engine (`Checker`, generic over the owner and the site of a text):
+`slides/spell.rs` feeds it the text of boxes, cells, captions and notes, and the slides delta
+carries `misspelt` addressed by slide, element and part. The same calls serve both kinds: `Suggest`
+and `ReplaceWord` take a `SpellPlace` (a document position or a slide site), the host routes by the
+kind of the open session, and `Squiggles` for a presentation means slide ranks.
 
 The window of Write keeps the reported ranges (`apps/ui/src/document/spelling.ts`, `spell.svelte.ts`)
 but not their geometry: a moment after the pages change it asks `Squiggles` for the boxes of the

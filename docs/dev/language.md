@@ -298,8 +298,15 @@ The owner accepted the five recommended answers:
   use the existing `Restyle` with `StyleChange::Language`. Tests: round trips (property
   and examples), undo, the property test of random commands, the Typst source.
 - The printed words still follow the document language only.
-- Presentations: the runs of text boxes carry a language like any text, and the
-  presentation's language reaches Typst with its region. No window for it.
+- Presentations: the runs of text boxes carry a language like any text; a text box has a
+  `language` of its own (`ElementAttrs.language`, written as `text(lang:, region:)` around the
+  element); the presentation's language reaches Typst with its region.
+- Done for presentations: the engine is shared (`decker-session/src/spelling.rs`, generic over
+  the owner and the place of a text); `slides/spell.rs` feeds it text boxes, placeholders, table
+  cells, captions and notes, `slide_spelling.rs` tests it; Stage has squiggles on the slide and in
+  the notes, the word menu, "Language of selection…", "Language of text box…", "Language of
+  presentation…", the status bar, F7 and Shift+F7. Not checked: layouts and themes, footnote
+  contents. Write has no F7 yet (the window has no block order).
 - Left for later steps: the language list with regions in the Document panel, "Language of
   selection", the status bar, the Word and LaTeX conversions (the Word reader sets no run
   language yet).
@@ -348,8 +355,8 @@ The owner accepted the five recommended answers:
   session: the window knows the caret and hides that one. A dictionary is loaded
   synchronously on the first check of a language (9 to 37 ms, once), inside the delta, not in
   the key. `spelling.txt` is read at open and on reload, and is not watched, so writing it
-  cannot loop; a co-author's change is seen at the next reload. Presentations are not
-  checked yet (their texts have another kind of place; to do with step 4).
+  cannot loop; a co-author's change is seen at the next reload. Presentations are checked
+  like documents (their texts have another kind of place; to do with step 4).
 
 **Step 4, spelling and language in the window of Write** (December 2026):
 
@@ -437,3 +444,5 @@ The owner accepted the five recommended answers:
   is downloaded). `en-GB` is checked with the US dictionary; this is said in `builtin.rs`,
   `third-party.md` and here, and a British dictionary put in the person's folder is used.
 
+  panel); no F7 in Write (Stage has it); no Settings page for spelling (the switch is in the status
+  bar and the Format menu). Not in this step: the French interface, grammar.

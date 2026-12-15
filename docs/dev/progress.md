@@ -609,7 +609,7 @@ hardware; the opening of a file by double click in a file manager.
   French, skip rules, suggestions, the word lists).
 - Step 3 done: spelling in the session (`decker-session/src/spelling.rs`): per-text cache,
   `Delta::misspelt`, the calls `Suggest`, `ReplaceWord`, `IgnoreWord*`, `AddWordToDictionary`,
-  `SetSpelling`, `Languages`; slides not done.
+  `SetSpelling`, `Languages`; slides done later (see below).
 - Step 4 done for Write: red wavy lines (`Call::Squiggles`, asked a moment after the pages change,
   for the pages on screen), the menu of a word (right click, menu key, Shift+F10), "Language of
   selection…" and "Language of paragraph…", the language and the spelling switch in the status bar,
@@ -620,6 +620,8 @@ hardware; the opening of a file by double click in a file manager.
   Word `w:lang`, pandoc, Typst, PowerPoint) with one tested table (`languages.rs`).
 - Step 6 done: small words (and, months, dates) in six languages, `starting_for(locale)` gives a new
   document its language and paper. Not done: a "Today" button; en-GB still uses the US dictionary.
+  `DECKER_CONFIG_FOLDER`; the Write browser tests are now 60. Not done: F7 in Write.
+- Step 4 done for Stage: the engine is shared by documents and slides (`Checker<Owner, Site>`), the slides delta carries `misspelt`, squiggles on the canvas and in the notes, the word menu (`SlideTextMenu`), language of selection, text box (`ElementAttrs.language`) and presentation, the status bar, F7 and Shift+F7; Stage browser tests in `stage/e2e/spelling.test.mjs`.
 
 - The notation manager (View > Notations, Insert > New notation): `NotationSource` edits `notations.toml` section by section and keeps comments and order, the session changes entries as one step of undo each (`Call::Notations`, `Call::ChangeNotations`), a rename follows into formulas and acronyms (`Command::RenameNotation`), and a LaTeX preamble is reviewed (`Call::ReadPreamble`, `decker-convert/src/from_latex/macros.rs`) before its macros are added. Left out: a typeset preview, editing styles and languages, decker Stage.
 - Browser tests in `write/e2e/notations.test.mjs`; the Write browser tests are now 45.
