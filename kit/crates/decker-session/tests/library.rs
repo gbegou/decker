@@ -5,7 +5,7 @@ use std::path::Path;
 
 use decker_doc::Position;
 use decker_session::{
-    works_with, BibChange, Input, LibraryChange, OpenDocument, Selection, DOCUMENT_FILE, SETTINGS_FILE,
+    works_with, BibChange, Input, LibraryChange, MasterKind, OpenDocument, Selection, DOCUMENT_FILE, SETTINGS_FILE,
 };
 
 /// The library: two works, one with keywords, written by hand.
@@ -34,7 +34,7 @@ fn rig(text: &str, bib: &str) -> Rig {
     let (mut open, _) = OpenDocument::open(place.path(), "Ana").expect("opens");
     open.use_config_folder(Some(config.path().to_path_buf()));
     let path = shelf.path().join("master.bib").to_string_lossy().into_owned();
-    open.change_library(LibraryChange::Choose { path: Some(path) }).expect("chosen");
+    open.choose_library(MasterKind::Bibliography, Some(&path)).expect("chosen");
     open.library_view(false);
     Rig { place, config, shelf, open }
 }
@@ -65,11 +65,11 @@ fn the_setting_is_kept_in_the_settings_folder_and_the_library_is_listed() {
     assert_eq!(view.works.len(), 2);
     let knuth = &view.works[0];
     assert_eq!(
-        (knuth.key.as_str(), knuth.authors.clone(), knuth.in_document, knuth.differs),
+        (knuth.key.as_str(), knuth.authors.clone(), knuth.presence.in_document, knuth.presence.differs),
         ("knuth1984", vec!["Knuth".to_string()], false, false)
     );
     assert_eq!(knuth.keywords, ["typesetting", "Flow"]);
-    assert!(view.works[1].in_document && view.works[1].differs, "same key, other content");
+    assert!(view.works[1].presence.in_document && view.works[1].presence.differs, "same key, other content");
     assert_eq!(view.similar, [["Flow", "flow"]]);
     let listed = works_with(rig.open.document(), rig.open.companions(), Some(rig.open.library()));
     assert_eq!((listed.works[0].in_library, listed.works[0].differs), (Some(true), true));
@@ -165,6 +165,6 @@ fn a_library_that_is_not_there_is_said_not_listed() {
     std::fs::remove_file(rig.shelf.path().join("master.bib")).expect("removed");
     let view = rig.open.library_view(true);
     assert!(view.error.is_some() && view.works.is_empty());
-    rig.open.change_library(LibraryChange::Choose { path: None }).expect("cleared");
+    rig.open.choose_library(MasterKind::Bibliography, None).expect("cleared");
     assert_eq!(rig.open.library_view(false).path, None);
 }

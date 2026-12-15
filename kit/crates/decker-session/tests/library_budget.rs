@@ -1,10 +1,10 @@
 //! How fast a big master library is listed and searched. The numbers only count in release
-//! mode, as for the spelling budget:
+//! mode, as for the spelling budget (works, then notations):
 //! `cargo test --release -p decker-session --test library_budget -- --nocapture`.
 
 use std::time::Instant;
 
-use decker_session::{BibChange, LibraryChange, OpenDocument, DOCUMENT_FILE};
+use decker_session::{BibChange, LibraryChange, MasterKind, NotationChange, OpenDocument, DOCUMENT_FILE};
 
 /// A library of `count` works, each with authors, a title and three keywords.
 fn big_library(count: usize) -> String {
@@ -30,7 +30,7 @@ fn five_thousand_works_are_listed_summarised_and_changed_within_the_budget() {
     let (mut open, _) = OpenDocument::open(place.path(), "Ana").expect("opens");
     open.use_config_folder(Some(config.path().to_path_buf()));
     let path = master.to_string_lossy().into_owned();
-    open.change_library(LibraryChange::Choose { path: Some(path) }).expect("chosen");
+    open.choose_library(MasterKind::Bibliography, Some(&path)).expect("chosen");
 
     let started = Instant::now();
     let view = open.library_view(true);
@@ -62,5 +62,77 @@ fn five_thousand_works_are_listed_summarised_and_changed_within_the_budget() {
         assert!(listing.as_millis() < 100, "listing took {listing:?}");
         assert!(renaming.as_millis() < 1500, "renaming took {renaming:?}");
         assert!(copying.as_millis() < 100, "copying took {copying:?}");
+    }
+}
+
+/// A master notations file of `count` notations, each in a group, with a description in two
+/// languages, every tenth using the one before it.
+fn big_notations(count: usize) -> String {
+    let mut text = String::from("languages = ['en', 'fr']\n\n");
+    for group in 0..20 {
+        text.push_str(&format!(
+            "[groups.group{}]\ntitle = {{ en = 'Group {group}', fr = 'Groupe {group}' }}\n\n",
+            letters(group)
+        ));
+    }
+    for n in 0..count {
+        let uses = if n % 10 == 9 { format!(" + @{{note{}}}", letters(n - 1)) } else { String::new() };
+        text.push_str(&format!(
+            "[notations.note{}]\ngroup = 'group{}'\nsymbol = {{ en = 'x_{n}{uses}', fr = 'y_{n}{uses}' }}\ndescription = {{ en = 'Quantity number {n}', fr = 'Grandeur numéro {n}' }}\ntags = ['tag{}']\n\n",
+            letters(n),
+            letters(n % 20),
+            n % 15
+        ));
+    }
+    text
+}
+
+/// A number as letters (names hold no digit): 0 is `a`, 25 `z`, 26 `ba`.
+fn letters(mut n: usize) -> String {
+    let mut out = String::new();
+    loop {
+        out.insert(0, char::from(b'a' + u8::try_from(n % 26).unwrap_or(0)));
+        n /= 26;
+        if n == 0 {
+            return out;
+        }
+    }
+}
+
+#[test]
+fn two_thousand_notations_are_listed_summarised_and_copied_within_the_budget() {
+    let place = tempfile::tempdir().expect("a folder");
+    let config = tempfile::tempdir().expect("a folder");
+    std::fs::write(place.path().join(DOCUMENT_FILE), "Hello $notaa$.\n").expect("written");
+    std::fs::write(place.path().join("notations.toml"), "languages = ['en', 'fr']\n").expect("written");
+    let master = place.path().join("master.toml");
+    std::fs::write(&master, big_notations(2000)).expect("written");
+    let (mut open, _) = OpenDocument::open(place.path(), "Ana").expect("opens");
+    open.use_config_folder(Some(config.path().to_path_buf()));
+    let path = master.to_string_lossy().into_owned();
+    open.choose_library(MasterKind::Notations, Some(&path)).expect("chosen");
+
+    let started = Instant::now();
+    let view = open.notation_library_view(true);
+    let reading = started.elapsed();
+    assert_eq!((view.error.as_deref(), view.entries.len()), (None, 2000));
+    let started = Instant::now();
+    let again = open.notation_library_view(false);
+    let listing = started.elapsed();
+    assert_eq!(again.entries.len(), 2000);
+    let started = Instant::now();
+    let done = open
+        .change_notations(NotationChange::FromLibrary { names: vec!["notej".into()], replace: false, insert: false })
+        .expect("copied");
+    let copying = started.elapsed();
+    assert!(done.copied.contains(&"notej".to_string()), "{:?}", done.copied);
+
+    println!("reading and summarising 2,000 notations: {reading:?}");
+    println!("listing them again: {listing:?}");
+    println!("copying one with what it needs into the document: {copying:?}");
+    if !cfg!(debug_assertions) {
+        assert!(reading.as_millis() < 300, "reading took {reading:?}");
+        assert!(listing.as_millis() < 150, "listing took {listing:?}");
+        assert!(copying.as_millis() < 150, "copying took {copying:?}");
     }
 }

@@ -76,7 +76,7 @@ fn a_notation_is_added_at_the_end_and_one_undo_takes_it_back() {
 fn the_uses_are_listed_and_the_unused_are_known() {
     let place = folder(TEXT, Some(FILE));
     let open = open(place.path());
-    let found = notations(open.document(), open.companions().notations.as_ref());
+    let found = notations(open.document(), open.companions().notations.as_ref(), None);
     let velocity = found.rows.iter().find(|row| row.entry.name == "velocity").expect("listed");
     assert_eq!(velocity.uses.len(), 2);
     assert_eq!(found.unused, ["unused"]);

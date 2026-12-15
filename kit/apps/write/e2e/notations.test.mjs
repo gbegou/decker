@@ -99,3 +99,32 @@ test("the macros of a LaTeX preamble are reviewed and the chosen ones are added"
   assert.match(text, /\|\| #1 \|\|/);
   await page.close();
 });
+
+test("a symbol written for each language typesets differently in a French document", async () => {
+  const notations = "languages = ['en', 'fr']\n\n[notations.speed]\nsymbol = { en = 'u', fr = 'alpha + beta + gamma' }\n";
+  const text = "+++\nlanguage = \"fr\"\n+++\n\n# Method\n\nLe terme $speed$ ici.\n";
+  const french = await rig.open(text, { "notations.toml": notations });
+  const english = await rig.open(text.replace("fr", "en"), { "notations.toml": notations });
+  await until(async () => (await glyphs(french.page)) > (await glyphs(english.page)), "more glyphs for the French symbol");
+  await french.page.close();
+  await english.page.close();
+});
+
+test("an entry of the library is added to the document with what it needs", async () => {
+  const library =
+    "languages = ['en']\n\n[styles.vect]\ntemplate = 'bold(#1)'\n\n[notations.flux]\nsymbol = { typst = 'phi', latex = '\\phi' }\ndescription = 'Flux'\n\n" +
+    "[notations.field]\nsymbol = { typst = '@{flux} + vect(E)', latex = '\\phi' }\nstyle = 'vect'\ndescription = 'Field'\n";
+  const { page, folder } = await rig.open(`# Method\n\nText.\n`, { "master.toml": library });
+  const panel = page.getByRole("region", { name: "Notations" });
+  await menu(page, "View", "toggleNotations");
+  await panel.getByRole("button", { name: "Library", exact: true }).click();
+  page.once("dialog", (dialog) => dialog.accept(join(folder, "master.toml")));
+  await panel.getByRole("button", { name: "Choose library…" }).click();
+  await panel.getByRole("article", { name: "field" }).waitFor();
+  await panel.getByRole("article", { name: "field" }).getByRole("button", { name: "Add to document" }).click();
+  await until(async () => (await read(folder, "notations.toml")).includes("[notations.flux]"), "the dependency copied");
+  const text = await read(folder, "notations.toml");
+  assert.match(text, /\[notations\.field\]/);
+  assert.match(text, /\[styles\.vect\]/);
+  await page.close();
+});
