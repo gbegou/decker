@@ -13,7 +13,7 @@ use ts_rs::TS;
 use crate::geometry::Rect;
 
 /// How a step goes from the old look to the new one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum Easing {
     /// Slow at the start and at the end.
     #[default]
@@ -28,7 +28,7 @@ pub enum Easing {
 
 /// When a step starts among the steps of its click (PowerPoint's "with previous" and
 /// "after previous"; the first of a click starts on the click).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum Trigger {
     /// Together with the step before it.
     #[default]
@@ -38,7 +38,7 @@ pub enum Trigger {
 }
 
 /// What a step changes. What is left `None` keeps the look it had.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Changes {
     /// Where the element is and how big, in the units of its rectangle.
     pub rect: Option<Rect>,
@@ -53,7 +53,7 @@ pub struct Changes {
 }
 
 /// A change of an element at a click.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Step {
     /// The click it happens at: 0 is the slide as first shown.
     pub at: u32,
@@ -87,7 +87,7 @@ impl Step {
 }
 
 /// How an element looks at a click, once the steps up to it have played.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Look {
     /// Where it is and how big.
     pub rect: Rect,

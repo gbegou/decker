@@ -110,6 +110,12 @@ impl History {
         self.undo.push(Step { transaction: Transaction { name: name.to_string(), operations }, caret, file });
     }
 
+    /// Forgets what could be redone. After a script undid a failed step: the person has no
+    /// use for redoing what never was.
+    pub fn forget_redo(&mut self) {
+        self.redo.clear();
+    }
+
     /// The name of the command undoing would undo, for the Edit menu ("Undo Typing");
     /// `None` when there is nothing to undo.
     pub fn undo_name(&self) -> Option<&str> {

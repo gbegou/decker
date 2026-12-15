@@ -9,11 +9,13 @@ use crate::visibility::Visibility;
 
 /// The identity of a slide while the presentation is open; not saved, like
 /// [`crate::ElementId`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS, schemars::JsonSchema,
+)]
 pub struct SlideId(pub u64);
 
 /// How a slide comes in after the one before.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum Effect {
     /// At once.
     #[default]
@@ -25,7 +27,7 @@ pub enum Effect {
 }
 
 /// How a slide comes in.
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Transition {
     /// The effect.
     pub effect: Effect,
@@ -34,7 +36,7 @@ pub struct Transition {
 }
 
 /// What any slide may have, apart from its elements and notes.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct SlideAttrs {
     /// A name of the person's choosing; empty for none. It is the slide's title in lists
     /// when given (see [`Slide::title`]).
@@ -55,7 +57,7 @@ pub struct SlideAttrs {
 }
 
 /// A slide.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Slide {
     /// Its identity.
     pub id: SlideId,

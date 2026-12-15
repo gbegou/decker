@@ -11,24 +11,27 @@ use decker_session::{
 };
 // The notation manager's types, apart from the others to keep the change small.
 use decker_session::{MacroReview, NotationChange, Notations, NotationsChanged};
+// What scripts add (see `scripting.rs`).
+use decker_session::{Selection, Settled};
 use decker_slides::edit::{Clipboard, Command as SlideCommand, Selection as SlideSelection};
 use decker_slides::{Presentation, SlideId};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::clipboard::RichCopy;
+use crate::scripting::Measures;
 use crate::sharing::Received;
 use crate::versions::VersionList;
 
 /// The number a session is known by in the messages. Given by [`Reply::Opened`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct SessionId(pub u32);
 
 /// What a window asks.
 ///
 /// As JSON, a call is `{"type": "Save", "value": {"session": 1}}`: the name of the
 /// variant, then its fields. Every enumeration with fields travels this way.
-#[derive(Debug, Clone, PartialEq, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum Call {
     /// Open the document at a path (its folder, or its file). Answered by
@@ -582,11 +585,97 @@ pub enum Call {
         /// The session.
         session: SessionId,
     },
+    // The calls of scripts (see `scripting.rs` and `docs/dev/python.md`).
+    /// The first call of a script: who it is and which protocol it speaks. Answered by
+    /// [`Reply::Hello`], or [`Reply::Failed`] when the protocols differ.
+    Hello {
+        /// The version of the protocol the client speaks (`PROTOCOL` in `scripting.rs`).
+        protocol: u32,
+        /// The name and version of the client, for the sentence of a refusal.
+        client: String,
+    },
+    /// Several calls in one round trip, made in order. Answered by [`Reply::Batch`]: the
+    /// answer of each, and no more after the first [`Reply::Failed`]. A [`Call::Run`] in a
+    /// batch is done on the spot, so that a command that does not apply is a failure.
+    Batch {
+        /// The calls.
+        calls: Vec<Call>,
+    },
+    /// Begin a step of undo: the commands run until [`Call::EndStep`] are undone together.
+    /// One step is open at a time. Answered by [`Reply::Done`].
+    BeginStep {
+        /// The session of the document.
+        session: SessionId,
+        /// The name the Edit menu gives the step.
+        name: String,
+    },
+    /// End the step: keep it as one step of undo (`keep`), or undo all that was done in it
+    /// and forget it. Answered by [`Reply::Done`].
+    EndStep {
+        /// The session of the document.
+        session: SessionId,
+        /// Whether to keep what was done.
+        keep: bool,
+    },
+    /// All the blocks of the document. Answered by [`Reply::Blocks`].
+    Blocks {
+        /// The session of the document.
+        session: SessionId,
+    },
+    /// What is selected in the document, a caret or some words. Answered by
+    /// [`Reply::Selection`].
+    Selection {
+        /// The session of the document.
+        session: SessionId,
+    },
+    /// Wait until the pages are typeset as the document is now. Answered by
+    /// [`Reply::Settled`] (for a document or a presentation).
+    Settle {
+        /// The session.
+        session: SessionId,
+    },
+    /// Read Markdown as blocks, as `document.md` is read, and put them after a block, or at
+    /// the start, as one step of undo. Answered by [`Reply::Inserted`].
+    InsertMarkdown {
+        /// The session of the document.
+        session: SessionId,
+        /// The block they go after; `None` for the start of the document.
+        after: Option<BlockId>,
+        /// The Markdown.
+        markdown: String,
+    },
+    /// A page of the document as a PNG picture, from the pages as last typeset (settle
+    /// first). Answered by [`Reply::Png`].
+    PagePng {
+        /// The session of the document.
+        session: SessionId,
+        /// The page, from 0.
+        page: usize,
+        /// Pixels to the point: 1 is 72 to the inch.
+        pixels: f32,
+    },
+    /// The page of a slide at a click as a PNG picture. Answered by [`Reply::Png`].
+    SlidesPng {
+        /// The session of the presentation.
+        session: SessionId,
+        /// The slide.
+        slide: SlideId,
+        /// The click: 0 is the slide as it first appears.
+        click: u32,
+        /// Pixels to the point: 1 is 72 to the inch.
+        pixels: f32,
+    },
+    /// The sizes of the page and the text, for a figure that fits. Answered by
+    /// [`Reply::Measures`].
+    Measures {
+        /// The session of the document.
+        session: SessionId,
+    },
 }
 
 /// What kind of file a session holds: what [`Reply::Opened`] says, so that a window
 /// knows which calls to make.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum OpenedKind {
     /// A decker document: edited in its pages or as source.
     Document,
@@ -597,7 +686,7 @@ pub enum OpenedKind {
 }
 
 /// A format a document can be written in, besides PDF.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum ExportFormat {
     /// A Typst project: a folder with the source, decker's template and the files
     /// the document reads, that Typst alone can typeset.
@@ -616,7 +705,7 @@ pub enum ExportFormat {
 }
 
 /// One heading of an outline.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
 pub struct OutlineEntry {
     /// The block of the heading.
     pub block: BlockId,
@@ -627,7 +716,7 @@ pub struct OutlineEntry {
 }
 
 /// The answer to a [`Call`].
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum Reply {
     /// Done. What it changed, if anything, comes as pushes.
@@ -734,10 +823,43 @@ pub enum Reply {
     Languages(Vec<LanguageUse>),
     /// The misspelt words with their boxes on the pages asked for.
     Squiggles(Vec<Squiggle>),
+    // The replies of scripts (see `scripting.rs`).
+    /// The host's side of the handshake.
+    Hello {
+        /// The protocol the host speaks.
+        protocol: u32,
+        /// The version of the program.
+        decker: String,
+        /// The fingerprint of the schema the Python types were generated from.
+        schema: String,
+        /// What the host can do, by name.
+        capabilities: Vec<String>,
+    },
+    /// The answers of a batch, in the order of its calls; the last is a failure when the
+    /// batch stopped.
+    Batch(Vec<Reply>),
+    /// All the blocks of the document, at a revision. A script keeps them until the
+    /// revision changes.
+    Blocks {
+        /// The revision of the document they are of.
+        revision: u64,
+        /// The blocks, in order.
+        blocks: Vec<Block>,
+    },
+    /// What is selected.
+    Selection(Selection),
+    /// The pages are typeset: how it came out.
+    Settled(Settled),
+    /// The blocks that Markdown made, in order.
+    Inserted(Vec<BlockId>),
+    /// A picture, as PNG bytes in base64 (JSON has no bytes).
+    Png(String),
+    /// The sizes of the page and the text.
+    Measures(Measures),
 }
 
 /// What a session tells its window without being asked.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
 pub struct Push {
     /// The session.
     pub session: SessionId,

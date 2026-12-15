@@ -29,7 +29,7 @@ const SHARED: &str = "origin";
 /// What opens a shared place that asks who is there: a user name and an access token
 /// (git hosts give those in their settings) or a password. Both empty for a place
 /// that asks nothing; the keys git itself keeps on this computer are then tried.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Access {
     /// The user name.
     pub name: String,

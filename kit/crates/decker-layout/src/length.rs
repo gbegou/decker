@@ -27,8 +27,9 @@ const TOLERANCE: f64 = 0.01;
 /// # Ok::<(), decker_layout::LengthError>(())
 /// ```
 // A window receives a length as it is written in a file: a text such as "25mm".
-#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Default, ts_rs::TS)]
+#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Default, ts_rs::TS, schemars::JsonSchema)]
 #[ts(type = "string")]
+#[schemars(with = "String")]
 pub struct Length(pub f64);
 
 /// A text that is not a length.

@@ -17,7 +17,7 @@ use crate::text::Paragraph;
 const DEEPEST_BULLET: u8 = 8;
 
 /// One change to paragraphs: what a button of the paragraph toolbar does.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum ParagraphChange {
     /// How the lines are aligned.

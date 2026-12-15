@@ -27,7 +27,7 @@ use ts_rs::TS;
 use crate::slide::Slide;
 
 /// Where a slide is shown.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum Visibility {
     /// In the talk and in the handout.
     #[default]
@@ -41,7 +41,7 @@ pub enum Visibility {
 }
 
 /// What a presentation is made into.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum Output {
     /// What is presented: decker Talk, present mode, the PDF of clicks.
     Talk,

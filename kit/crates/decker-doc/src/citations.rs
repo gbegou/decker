@@ -8,7 +8,7 @@ use crate::block::{BlockId, Part};
 use crate::document::{Document, Position};
 
 /// One citation of a work.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct CitationUse {
     /// The key of the work cited.
     pub key: String,

@@ -33,7 +33,7 @@ use crate::open::Key;
 ///
 /// The variants are adjacently tagged for JSON, as every enumeration that travels:
 /// `{"type": "Type", "value": "a"}`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum SlideInput {
     /// Pressed a key that is not a character. `extend` is Shift (the selection grows);

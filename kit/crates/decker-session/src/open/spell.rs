@@ -20,7 +20,7 @@ use super::{Done, OpenDocument};
 use crate::spelling::{LanguageUse, Spelling, Suggestion};
 
 /// A misspelt word with where it is drawn: one box for each line it runs over.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
 pub struct Squiggle {
     /// The block the word is in.
     pub block: BlockId,

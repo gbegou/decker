@@ -16,7 +16,7 @@ use super::source::BibSource;
 use super::{BibEntry, BibError, BibField};
 
 /// Why a work was not added.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum DuplicateReason {
     /// The same key and the same work.
     Key,
@@ -27,7 +27,7 @@ pub enum DuplicateReason {
 }
 
 /// A work that was not added because it is already there.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Duplicate {
     /// The key it had in what was imported.
     pub key: String,
@@ -38,7 +38,7 @@ pub struct Duplicate {
 }
 
 /// What an import did.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct ImportReport {
     /// The keys added.
     pub added: Vec<String>,

@@ -74,10 +74,14 @@ impl Host {
     }
 
     /// Offers a call to each part of the host that answers its own family of calls
-    /// (presentations, Typst projects, the bibliography, notations, spelling, the clipboard, drawings),
+    /// (scripts, presentations, Typst projects, the bibliography, notations, spelling, the clipboard, drawings),
     /// in turn. `Ok` is the answer of the part that took it; `Err` gives the call back
     /// when none did, for [`Host::call_here`].
     fn call_elsewhere(&self, call: Call) -> Result<Reply, Call> {
+        let call = match self.scripting_call(call) {
+            Ok(reply) => return Ok(reply),
+            Err(call) => call,
+        };
         let call = match self.slides_call(call) {
             Ok(reply) => return Ok(reply),
             Err(call) => call,
@@ -263,6 +267,12 @@ impl Host {
         question: impl FnOnce(&decker_session::OpenDocument) -> T + Send + 'static,
     ) -> Option<T> {
         self.sessions().get(&id).and_then(|opened| opened.session.ask(question))
+    }
+
+    /// Waits until a document's session has typeset what it was sent: `None` when no such
+    /// document is open.
+    pub(crate) fn settle_for(&self, id: SessionId) -> Option<decker_session::Settled> {
+        self.sessions().get(&id).and_then(|opened| opened.session.settle())
     }
 
     /// Runs a function that changes the open document of a session, and waits for its

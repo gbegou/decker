@@ -18,7 +18,7 @@ use super::{Change, EditError, Editor, Span};
 use crate::document::Document;
 
 /// What is looked for.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Query {
     /// The words.
     pub words: String,

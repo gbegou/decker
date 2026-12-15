@@ -5,27 +5,22 @@
 //! command: the same calls, the same replies, the same pushes ([`decker_host`]), carried
 //! as JSON texts over a web socket.
 //!
-//! ```text
-//! the browser sends      {"id": 7, "call": {"type": "Save", "value": {"session": 1}}}
-//! the command answers    {"id": 7, "reply": {"type": "Done"}}
-//! and sends on its own   {"push": {"session": 1, "event": {"type": "Saved"}}}
-//! ```
-//!
-//! The `id` is chosen by the browser; it lets it match an answer to its question.
+//! The frames are those of `decker_host::frame`, which `decker host` (`host.rs`) speaks too, over
+//! standard input and output: a call from the browser is `{"id": 7, "call": {...}}`, the answer
+//! `{"id": 7, "reply": {...}}`, and what a session says on its own `{"push": {...}}`.
 //!
 //! This is a tool for development, not a way to share documents: it listens on this
 //! computer only, and refuses pages that do not come from this computer.
 //!
 //! All the tabs share one [`Host`], so that a second tab can follow a presentation
 //! the first one opened: the audience's page of decker Talk sends
-//! [`Call::SlidesFollow`] with the number of the presenter's session, and from then on
+//! `Call::SlidesFollow` with the number of the presenter's session, and from then on
 //! receives that session's pushes too. A tab receives the pushes of the sessions it
 //! opened or follows, no others; the sessions a tab opened are closed when it leaves.
 //!
 //! The same port answers a plain request for a file of an open presentation, so that
 //! its videos play in a browser too (`GET /media/<session>/<path>`, see `media.rs`).
 
-use std::collections::HashSet;
 use std::io::ErrorKind;
 use std::net::{TcpListener, TcpStream};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -33,8 +28,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use decker_host::{Call, Host, Push, Reply, SessionId};
-use serde::{Deserialize, Serialize};
+use decker_host::frame::{answer, line, Heard, Told};
+use decker_host::{Host, Push};
+use serde::Serialize;
 use tungstenite::handshake::server::{ErrorResponse, Request, Response};
 use tungstenite::http::StatusCode;
 use tungstenite::protocol::WebSocketConfig;
@@ -55,68 +51,9 @@ pub struct Arguments {
     port: u16,
 }
 
-/// A call as the browser sends it.
-#[derive(Deserialize)]
-struct Asked {
-    /// The number the browser gave its question.
-    id: u64,
-    /// The question.
-    call: Call,
-}
-
-/// The answer to a call, as the command sends it.
-#[derive(Serialize)]
-struct Answer {
-    /// The number of the question.
-    id: u64,
-    /// The answer.
-    reply: Reply,
-}
-
-/// What a session says on its own, as the command sends it. The browser tells it from
-/// an [`Answer`] by its field. `'a` (a *lifetime*) says that it only borrows the push
-/// for the time it is written: a push, which can hold pages, is not copied for each tab.
-#[derive(Serialize)]
-struct Told<'a> {
-    /// What the session says.
-    push: &'a Push,
-}
-
 /// The channels of the open tabs, into which every push is sent. A push is shared
 /// between them through an `Arc` (a pointer several owners hold), not copied.
 type Tabs = Arc<Mutex<Vec<Sender<Arc<Push>>>>>;
-
-/// The sessions a tab hears of.
-#[derive(Default)]
-struct Heard {
-    /// The sessions the tab opened: closed when it leaves.
-    opened: HashSet<SessionId>,
-    /// The sessions another tab opened and this one follows (see [`Call::SlidesFollow`]).
-    followed: HashSet<SessionId>,
-}
-
-impl Heard {
-    /// Notes what a call and its answer change: a session opened, followed or closed.
-    fn note(&mut self, call: &Call, reply: &Reply) {
-        match (call, reply) {
-            (_, Reply::Opened { session, .. }) => {
-                self.opened.insert(*session);
-            }
-            (Call::SlidesFollow { session }, Reply::Presenting(_)) => {
-                self.followed.insert(*session);
-            }
-            (Call::Close { session }, _) => {
-                self.opened.remove(session);
-            }
-            _ => {}
-        }
-    }
-
-    /// Whether the tab is to hear of a session.
-    fn hears(&self, session: SessionId) -> bool {
-        self.opened.contains(&session) || self.followed.contains(&session)
-    }
-}
 
 /// Runs the command: listens until the program is stopped.
 pub fn run(arguments: &Arguments) -> Result<(), String> {
@@ -152,9 +89,7 @@ fn serve(listener: &TcpListener) {
             let mut heard = Heard::default();
             let ended = connection(stream, &host, &pushes_out, &mut heard);
             // Closing a browser tab closes the sessions it opened.
-            for session in heard.opened {
-                host.call(Call::Close { session });
-            }
+            heard.close_all(&host);
             if let Err(message) = ended {
                 // A tab that was closed while something was being sent to it is the
                 // ordinary end of a connection, not something to report.
@@ -203,24 +138,10 @@ fn connection(stream: TcpStream, host: &Host, pushes: &Receiver<Arc<Push>>, hear
     }
 }
 
-/// Answers one text from the browser, and notes the sessions it opened or follows.
-fn answer(host: &Host, text: &str, heard: &mut Heard) -> Answer {
-    match serde_json::from_str::<Asked>(text) {
-        Ok(asked) => {
-            let reply = host.call(asked.call.clone());
-            heard.note(&asked.call, &reply);
-            Answer { id: asked.id, reply }
-        }
-        // A text that is not a call has no number to answer to; 0 is never given by the
-        // front end, which starts at 1.
-        Err(error) => Answer { id: 0, reply: Reply::Failed(format!("not a call: {error}")) },
-    }
-}
-
-/// Sends a message as JSON: an [`Answer`] or a [`Told`]. `impl Serialize` means any
+/// Sends a message as JSON: an answer or a [`Told`]. `impl Serialize` means any
 /// type that can be written as JSON.
 fn send(socket: &mut WebSocket<TcpStream>, message: &impl Serialize) -> Result<(), String> {
-    let text = serde_json::to_string(message).map_err(|error| error.to_string())?;
+    let text = line(message)?;
     socket.send(Message::text(text)).map_err(|error| error.to_string())
 }
 

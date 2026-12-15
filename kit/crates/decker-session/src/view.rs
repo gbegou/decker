@@ -11,7 +11,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 /// One page, as a window draws it.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
 pub struct PageView {
     /// Its rank, from 0.
     pub index: usize,

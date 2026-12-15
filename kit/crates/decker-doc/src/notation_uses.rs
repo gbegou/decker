@@ -10,7 +10,7 @@ use crate::citations::around;
 use crate::document::{Document, Position};
 
 /// What kind of use it is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum UseKind {
     /// The name of a notation, written in a formula.
     Formula,
@@ -19,7 +19,7 @@ pub enum UseKind {
 }
 
 /// One use of a notation or an acronym.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct NotationUse {
     /// The name used.
     pub name: String,

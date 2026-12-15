@@ -13,7 +13,7 @@ use ts_rs::TS;
 use decker_slides::SlideId;
 
 /// The moment presented: a slide at a click, or a black screen.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Presenting {
     /// The slide shown.
     pub slide: SlideId,
@@ -31,7 +31,7 @@ pub struct Presenting {
 /// A place on the slide the speaker points at, in thousandths of the slide's width and
 /// height from its top left corner: (500, 500) is the middle, whatever the size of the
 /// windows. Whole numbers keep the moment comparable as a whole.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Pointer {
     /// Across, from 0 (left edge) to 1000 (right edge).
     pub x: u16,

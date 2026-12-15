@@ -12,7 +12,7 @@ use super::typing::replace_text;
 use super::{Change, EditError, Editor, Span};
 
 /// What is decided of a tracked change.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum Decision {
     /// The change is made: what was inserted stays, what was deleted goes.
     Accept,
@@ -21,7 +21,7 @@ pub enum Decision {
 }
 
 /// Which tracked changes a decision is about.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum Scope {
     /// All those of the document.

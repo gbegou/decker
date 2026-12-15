@@ -12,6 +12,7 @@ rust-version.workspace = true
 serde = { version = "1", features = ["derive"] }
 # Writes the TypeScript types of the values a window receives (see `kit/apps`).
 ts-rs.workspace = true
+schemars.workspace = true
 thiserror = "2"
 # `preserve_order` makes a TOML table keep its keys in the order of the file. Without it
 # they come sorted by name, and the entries of a notation file would lose the order their

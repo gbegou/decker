@@ -13,7 +13,7 @@ use crate::library::{KeywordCount, Library};
 use decker_science::bib::{count_keywords, keywords_of, near_duplicates, same_entry};
 
 /// One field of a work.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct WorkField {
     /// The name of the field, in lower case: `title`.
     pub name: String,
@@ -24,7 +24,7 @@ pub struct WorkField {
 }
 
 /// A work as a window edits it: what a window sends to add or change one.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct WorkEdit {
     /// The entry type: `article`, `book`…
     pub kind: String,
@@ -47,7 +47,7 @@ impl WorkEdit {
 }
 
 /// One work of a bibliography file.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Work {
     /// The bibliography file it is in.
     pub file: String,
@@ -80,7 +80,7 @@ pub struct Work {
 }
 
 /// The bibliography of a document, for its window.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Works {
     /// The BibTeX files of the document that a work can be added to. When it names none, a
     /// new work goes to a file made for it.

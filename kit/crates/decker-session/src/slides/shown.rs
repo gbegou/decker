@@ -17,7 +17,7 @@ use decker_typeset::{Caret, Spot};
 use crate::view::PageView;
 
 /// The page of one slide, as a window draws it.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
 pub struct SlidePage {
     /// The slide it shows.
     pub slide: SlideId,
@@ -28,7 +28,7 @@ pub struct SlidePage {
 /// Where an element is on the page of its slide: what the canvas needs to draw the
 /// frame of what is selected and to find what a click is on. (The typesetter's
 /// [`decker_typeset::slides::Frame`], in a form that travels.)
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, TS, schemars::JsonSchema)]
 pub struct ElementFrame {
     /// The element.
     pub element: ElementId,
@@ -49,7 +49,7 @@ impl From<decker_typeset::slides::Frame> for ElementFrame {
 }
 
 /// What is selected, and what the canvas draws of it.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
 pub struct SlideShown {
     /// The revision of the presentation this is about.
     pub revision: u64,
@@ -75,7 +75,7 @@ pub struct SlideShown {
 /// The caret and the boxes are in points of the page **as if the element were not
 /// turned**: a window draws them turned with the element, by the rotation of its frame
 /// about the centre of the frame (see [`ElementFrame`]).
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
 pub struct TextShown {
     /// The element the text is in.
     pub element: ElementId,
@@ -90,7 +90,7 @@ pub struct TextShown {
 
 /// What a window needs to show the presentation as it is now, after what it showed
 /// before.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
 pub struct SlideDelta {
     /// The revision of the presentation this describes.
     pub revision: u64,
@@ -120,7 +120,7 @@ pub struct SlideDelta {
 }
 
 /// Which PDF of a presentation is made.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum SlidesPdf {
     /// The talk: one page a click, the builds played, the slides of the talk only.
     Talk,

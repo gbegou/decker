@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// Where the text sits in its box, from top to bottom (PowerPoint's "anchor").
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum VerticalAlign {
     /// At the top.
     #[default]
@@ -24,10 +24,11 @@ pub enum VerticalAlign {
 }
 
 /// One paragraph of a text box.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 // In TypeScript it is `SlideParagraph`: a window also knows the document's `Paragraph`, and the two
 // would be written to one file.
 #[ts(rename = "SlideParagraph")]
+#[schemars(rename = "SlideParagraph")]
 pub struct Paragraph {
     /// Its text.
     pub text: Text,
@@ -50,7 +51,7 @@ impl Paragraph {
 }
 
 /// The text of a text box or of a shape, with how it fits its box.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct TextBody {
     /// The paragraphs, in order. An empty box has none.
     pub paragraphs: Vec<Paragraph>,

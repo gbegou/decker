@@ -55,11 +55,11 @@ pub enum HistoryError {
 }
 
 /// The identity of a version: the id of its commit, as 40 letters and digits.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct VersionId(pub String);
 
 /// A version of a document.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
 pub struct Version {
     /// Its identity.
     pub id: VersionId,
@@ -72,7 +72,7 @@ pub struct Version {
 }
 
 /// Who saves a version.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Signer {
     /// Their name; "Unknown" is written when it is empty.
     pub name: String,

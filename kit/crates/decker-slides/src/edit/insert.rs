@@ -27,7 +27,7 @@ const BLUE: Color = Color { red: 0x3F, green: 0x74, blue: 0xE0 };
 const LARGEST_TABLE: (usize, usize) = (30, 12);
 
 /// What kind of element to add.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum NewElement {
     /// A text box with one empty paragraph; the caret is put in it.

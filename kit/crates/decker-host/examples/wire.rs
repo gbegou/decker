@@ -1,4 +1,5 @@
-//! Writes the TypeScript types of the messages between a window and the sessions.
+//! Writes the TypeScript types of the messages between a window and the sessions, and their
+//! JSON schema for the Python package.
 //!
 //! ```text
 //! cargo run -p decker-host --example wire
@@ -15,5 +16,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     decker_host::wire::write(&folder)?;
     println!("{}", folder.display());
+    // The same messages as a JSON schema, for the Python package.
+    let schema = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../python/decker/_wire/schema.json");
+    decker_host::wire::write_schema(&schema)?;
+    println!("{}", schema.display());
     Ok(())
 }

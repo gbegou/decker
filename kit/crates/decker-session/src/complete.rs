@@ -16,7 +16,7 @@ use ts_rs::TS;
 use crate::companions::Companions;
 
 /// What an offer names.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum Offered {
     /// Something of the document that has a label: choosing it inserts a
     /// cross-reference.
@@ -30,7 +30,7 @@ pub enum Offered {
 }
 
 /// One thing the editor offers.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Offer {
     /// What it names.
     pub kind: Offered,

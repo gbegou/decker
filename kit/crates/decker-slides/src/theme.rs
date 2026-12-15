@@ -25,7 +25,7 @@ use crate::text::VerticalAlign;
 
 /// The look of the text of a placeholder. What is `None` comes from the theme's
 /// placeholder of the same kind (see [`PlaceholderStyle::over`]).
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct PlaceholderStyle {
     /// The size of the text, in points.
     pub size: Option<f64>,
@@ -59,7 +59,7 @@ impl PlaceholderStyle {
 }
 
 /// A named place of a layout, `title` or `body2`, with the look its text starts with.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Placeholder {
     /// Its name. Its kind is the name without the digits at its end: `body2` is a `body`.
     pub name: String,
@@ -100,7 +100,7 @@ impl Placeholder {
 }
 
 /// A theme: what a family of layouts shares.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Theme {
     /// Its name, which layouts and slides refer to it by.
     pub name: String,
@@ -158,10 +158,11 @@ impl Theme {
 }
 
 /// A layout: what slides of one kind share.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 // In TypeScript it is `SlideLayout`: a window also knows the document's `Layout` (of `decker-layout`), and the two
 // would be written to one file.
 #[ts(rename = "SlideLayout")]
+#[schemars(rename = "SlideLayout")]
 pub struct Layout {
     /// Its name, which slides refer to it by.
     pub name: String,
@@ -180,7 +181,7 @@ pub struct Layout {
 }
 
 /// The usual layouts, as PowerPoint offers them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum Preset {
     /// A title and a subtitle, centred.
     Title,

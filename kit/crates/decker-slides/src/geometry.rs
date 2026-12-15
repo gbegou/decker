@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// The size of the slides of a presentation, in points.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Size {
     /// The width.
     pub width: f64,
@@ -23,7 +23,7 @@ impl Default for Size {
 }
 
 /// A point, or an offset from one.
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Point {
     /// Across, to the right.
     pub x: f64,
@@ -32,7 +32,7 @@ pub struct Point {
 }
 
 /// A direction along which things are aligned, spread out or mirrored.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum Axis {
     /// Left to right: mirrored this way, left and right change places.
     Horizontal,
@@ -46,7 +46,7 @@ pub enum Axis {
 /// inside a group is in fractions of the group's rectangle (0 to 1 across it), so that a
 /// group moved or resized carries its elements along with nothing else to change (see
 /// [`Rect::inside`] and [`Rect::outside`]).
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Rect {
     /// The left side.
     pub x: f64,

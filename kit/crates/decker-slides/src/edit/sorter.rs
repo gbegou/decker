@@ -14,7 +14,7 @@ use crate::slide::{SlideAttrs, SlideId, Transition};
 use crate::visibility::Visibility;
 
 /// One change to the attributes of slides: what the slide's inspector sets.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum SlideChange {
     /// The name of the slide; empty for none.

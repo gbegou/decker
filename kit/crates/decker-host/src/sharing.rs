@@ -21,7 +21,7 @@ use crate::messages::{Reply, SessionId};
 use crate::versions;
 
 /// What receiving brought.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
 pub struct Received {
     /// The name of who saved the latest version received; `None` when the others had
     /// nothing new.

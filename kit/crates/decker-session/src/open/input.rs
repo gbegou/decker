@@ -20,7 +20,7 @@ use crate::complete::{Offer, Offered};
 use crate::count::{count_section, count_text, Counts};
 
 /// What is selected in an open document.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum Selection {
     /// Nothing: no caret is shown.
@@ -65,7 +65,7 @@ impl Selection {
 }
 
 /// A key that is not a character.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum Key {
     /// The left arrow.
     Left,
@@ -94,7 +94,7 @@ pub enum Key {
 }
 
 /// What a person did.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum Input {
     /// Pressed a key. `extend` is Shift (the selection grows instead of moving);
@@ -185,7 +185,7 @@ pub enum Input {
 }
 
 /// What a window draws of the selection.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, TS, schemars::JsonSchema)]
 pub struct Shown {
     /// The selection.
     pub selection: Selection,

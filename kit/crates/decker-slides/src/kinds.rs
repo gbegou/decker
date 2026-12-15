@@ -13,7 +13,7 @@ use crate::style::Stroke;
 use crate::text::TextBody;
 
 /// A box of text.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct TextBox {
     /// The placeholder of the slide's layout this box fills (`title`, `body2`), by name;
     /// `None` for a box of its own. A box that fills a placeholder takes its look (size,
@@ -28,7 +28,7 @@ pub struct TextBox {
 }
 
 /// The shape a picture is cut to.
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum Mask {
     /// Its rectangle: nothing is cut.
@@ -42,7 +42,7 @@ pub enum Mask {
 }
 
 /// A picture placed on a slide.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct PictureBox {
     /// The picture, as in a figure of a document: its file, its description, what is cut
     /// off it. Its caption, when there is one, is printed under it; its label is not used.
@@ -56,7 +56,7 @@ pub struct PictureBox {
 }
 
 /// When a video starts playing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum Play {
     /// As soon as it is shown.
     #[default]
@@ -66,7 +66,7 @@ pub enum Play {
 }
 
 /// A video (`mp4`, `webm`), or an animated picture (`gif`), played on the slide.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Video {
     /// The file, relative to the presentation's folder.
     pub source: String,
@@ -84,7 +84,7 @@ pub struct Video {
 }
 
 /// The colour of the cells of a table that have one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct CellFill {
     /// The row, from 0.
     pub row: usize,
@@ -95,7 +95,7 @@ pub struct CellFill {
 }
 
 /// A table placed on a slide.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct TableBox {
     /// The table, as in a document: its grid of texts, its columns, its header rows, its
     /// merged cells. The table fills the element's rectangle.
@@ -117,7 +117,7 @@ impl TableBox {
 }
 
 /// A displayed formula.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Formula {
     /// The formula, in Typst's math (`E = m c^2`), with the presentation's notations.
     pub source: String,
@@ -129,7 +129,7 @@ pub struct Formula {
 
 /// Typst markup typeset into the element's rectangle: a drawing, a plot, anything Typst
 /// and its packages make.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct TypstBox {
     /// The markup.
     pub source: String,
@@ -137,7 +137,7 @@ pub struct TypstBox {
 
 /// The sections of the presentation as a list, the one the slide belongs to stressed and
 /// its subsections under it: a "plan" slide that comes back at each section.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Outline {
     /// The size of its text, in points; `None` for the theme's.
     pub size: Option<f64>,
@@ -160,7 +160,7 @@ impl Default for Outline {
 ///
 /// The rectangles of its elements are fractions of the group's rectangle, so that moving
 /// or resizing the group is one change, of the group only.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Group {
     /// Its elements, the first at the back.
     pub elements: Vec<Element>,

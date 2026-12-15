@@ -1,4 +1,5 @@
-//! The TypeScript types that are committed are those of the Rust types as they are.
+//! The TypeScript types and the JSON schema that are committed are those of the Rust types
+//! as they are.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -72,4 +73,36 @@ fn no_two_types_that_travel_have_the_same_name() {
     let clashes: Vec<_> = names.found.iter().filter(|(_, rust)| rust.len() > 1).collect();
     assert!(clashes.is_empty(), "rename one of each: {clashes:?}");
     assert!(names.found.len() > 50, "the walk went through the types");
+}
+
+#[test]
+fn the_json_schema_for_python_is_up_to_date() {
+    let committed = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../python/decker/_wire/schema.json");
+    let text = std::fs::read_to_string(&committed).unwrap_or_default().replace("\r\n", "\n");
+    let how =
+        "run `cargo run -p decker-host --example wire`, then `python3 python/tools/wire.py`, and commit the result";
+    assert!(text == decker_host::wire::schema(), "python/decker/_wire/schema.json is out of date: {how}");
+}
+
+#[test]
+fn no_two_types_of_the_schema_share_a_name() {
+    // Where two Rust types have one name, the schema numbers the second (`Command2`): the
+    // Python types would be named after that number. Rename one with
+    // `#[schemars(rename = "...")]`, as `#[ts(rename = "...")]` does for TypeScript.
+    let schema: serde_json::Value = serde_json::from_str(&decker_host::wire::schema()).expect("the schema is JSON");
+    let numbered: Vec<&String> = schema["$defs"]
+        .as_object()
+        .expect("the schema has definitions")
+        .keys()
+        .filter(|name| name.ends_with(|last: char| last.is_ascii_digit()))
+        .collect();
+    assert!(numbered.is_empty(), "rename one of each: {numbered:?}");
+}
+
+#[test]
+fn the_host_knows_the_fingerprint_of_the_schema_it_was_built_with() {
+    let text =
+        std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../python/decker/_wire/schema.json"))
+            .expect("the schema is committed");
+    assert_eq!(decker_host::schema_fingerprint(), decker_host::fingerprint(&text));
 }

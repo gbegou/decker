@@ -167,7 +167,7 @@ pub enum EditError {
 ///
 /// It travels to a window with the rest: the window follows the operations of `done`,
 /// and shows `selection`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Change {
     /// What was done, as a transaction: applying it to the presentation as it was gives
     /// the presentation as it is. A session keeps it for "Redo", and sends it to a window.

@@ -12,6 +12,7 @@ rust-version.workspace = true
 serde = { version = "1", features = ["derive"] }
 # Writes the TypeScript types of the values a window receives (see `kit/apps`).
 ts-rs.workspace = true
+schemars.workspace = true
 thiserror = "2"
 toml = { version = "0.9", features = ["preserve_order"] }
 decker-text.workspace = true

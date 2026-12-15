@@ -12,7 +12,7 @@ use ts_rs::TS;
 
 /// A figure: one picture, or several side by side as panels (a), (b)…, with a caption for
 /// the whole.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Figure {
     /// The pictures. One for an ordinary figure; several make panels.
     pub pictures: Vec<Picture>,
@@ -24,7 +24,7 @@ pub struct Figure {
 }
 
 /// One picture of a figure.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Picture {
     /// The file, relative to the document's folder: an image, a decker drawing, a Typst
     /// source.
@@ -83,7 +83,7 @@ pub fn drawing_picture(source: &str, extension: &str) -> String {
 
 /// What is cut off the edges of a picture, in points (1/72 of an inch) of its natural
 /// size.
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Crop {
     /// Cut off the left edge.
     pub left: f64,

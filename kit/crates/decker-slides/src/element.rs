@@ -22,11 +22,13 @@ use crate::shape::Shape;
 ///
 /// `ElementId(pub u64)` is a "newtype": a number wrapped in a type of its own, so that the
 /// compiler refuses an element id where a slide id or another number is expected.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS, schemars::JsonSchema,
+)]
 pub struct ElementId(pub u64);
 
 /// Something placed on a slide, a layout or a theme, or inside a group.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Element {
     /// Its identity.
     pub id: ElementId,
@@ -37,7 +39,7 @@ pub struct Element {
 }
 
 /// What any element has, whatever its kind.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct ElementAttrs {
     /// A name of the person's choosing, shown in the list of builds (PowerPoint keeps it
     /// in its selection pane); empty for none.
@@ -55,7 +57,7 @@ pub struct ElementAttrs {
 ///
 /// Each kind is a structure of its own, so that a field added to one kind touches that
 /// structure, its reading and writing in the file, and what draws it; nothing else.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum ElementKind {
     /// A box of text.
@@ -80,11 +82,12 @@ pub enum ElementKind {
 
 /// Which text of an element: a place in a presentation's text is an element, a part and
 /// an offset in that text.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 // In TypeScript it is `SlidePart`: a window also knows the document's `Part`, and the two
 // would be written to one file.
 #[ts(rename = "SlidePart")]
+#[schemars(rename = "SlidePart")]
 pub enum Part {
     /// A paragraph of a text box or of a shape, counting from 0.
     Paragraph(usize),

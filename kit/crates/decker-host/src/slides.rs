@@ -35,7 +35,14 @@ pub(crate) struct OpenedSlides {
 }
 
 /// A question about an open presentation: a function that reads it and gives the reply.
-type Question = Box<dyn FnOnce(&mut OpenPresentation) -> Reply + Send>;
+pub(crate) type Question = Box<dyn FnOnce(&mut OpenPresentation) -> Reply + Send>;
+
+impl OpenedSlides {
+    /// The session, for the calls of scripts (see `scripting.rs`).
+    pub(crate) fn session(&self) -> &SlideSession {
+        &self.session
+    }
+}
 
 impl Host {
     /// The list of open presentations, locked for the caller.
@@ -189,7 +196,7 @@ impl Host {
     }
 
     /// Asks a presentation's session a question, and waits for its answer.
-    fn ask_slides(&self, session: SessionId, question: Question) -> Reply {
+    pub(crate) fn ask_slides(&self, session: SessionId, question: Question) -> Reply {
         match self.presentations().get(&session) {
             Some(opened) => opened.session.ask(question).unwrap_or_else(|| unknown(session)),
             None => unknown(session),

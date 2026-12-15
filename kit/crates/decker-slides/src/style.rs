@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// A line drawn around a shape, a text box or the cells of a table.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Stroke {
     /// Its colour.
     pub color: Color,
@@ -19,7 +19,7 @@ pub struct Stroke {
 ///
 /// Every field may be left unset, so that a layout says only what it changes in its theme
 /// (see [`Style::over`]).
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Style {
     /// The font of the text; `None` for decker's.
     pub font: Option<String>,

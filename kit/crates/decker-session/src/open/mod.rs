@@ -33,6 +33,7 @@ mod bibliography;
 mod input;
 mod library;
 mod notations;
+mod script;
 mod source;
 mod spell;
 
@@ -46,7 +47,7 @@ pub use spell::Squiggle;
 pub(crate) const TYPING_PAUSE: Duration = Duration::from_secs(2);
 
 /// What a command, an undo or a redo did.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
 pub struct Done {
     /// The revision of the document after it.
     pub revision: u64,
@@ -55,7 +56,7 @@ pub struct Done {
 }
 
 /// What a window needs to show the document as it is now, after what it showed before.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
 pub struct Delta {
     /// The revision of the document this describes.
     pub revision: u64,
@@ -81,7 +82,7 @@ pub struct Delta {
 
 /// What happened to the files of the document outside decker (another program wrote
 /// them, a synchronised folder brought a newer copy).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum Outside {
     /// Nothing.
     Nothing,
@@ -138,6 +139,9 @@ pub struct OpenDocument {
     spelling: Spelling,
     /// The person's master library of works, as last read.
     library: Library,
+    /// The step a script has open: the depth of the history when it began, and its name
+    /// (see `script.rs`).
+    step: Option<(usize, String)>,
 }
 
 impl OpenDocument {
@@ -180,6 +184,7 @@ impl OpenDocument {
             seen: Vec::new(),
             spelling,
             library: Library::new(Settings::standard()),
+            step: None,
         };
         open.seen = open.stamps();
         Ok((open, recovery))

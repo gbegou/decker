@@ -29,7 +29,7 @@ use crate::text::{Paragraph, TextBody};
 const MOST_STEPS: usize = 10;
 
 /// What was copied.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum Clipboard {
     /// Slides, in their order, with their elements and notes. They name their layouts;

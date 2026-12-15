@@ -13,6 +13,7 @@
 //! decker typeset talk                            writes talk/presentation.pdf: the handout, one page a slide
 //! decker typeset talk --of talk                  the talk: one page a click, to present from
 //! decker serve                                   lets a front end in a browser open documents
+//! decker host                                    speaks the host protocol on standard input and output, for scripts
 //! ```
 //!
 //! *Five commands so far; the others (history) come with the stages of the
@@ -20,6 +21,7 @@
 
 mod check;
 mod export;
+mod host;
 mod import;
 mod media;
 mod presentation;
@@ -59,6 +61,9 @@ enum Command {
     Check(check::Arguments),
     /// Serves documents to a front end that runs in a browser (for development).
     Serve(serve::Arguments),
+    /// Speaks the host protocol on standard input and output, one JSON message a line: how
+    /// the Python package (`decker-kit`) edits documents.
+    Host(host::Arguments),
 }
 
 /// Where the program starts.
@@ -70,6 +75,7 @@ fn main() -> ExitCode {
         Command::Import(arguments) => import::run(&arguments),
         Command::Check(arguments) => check::run(&arguments),
         Command::Serve(arguments) => serve::run(&arguments),
+        Command::Host(arguments) => host::run(&arguments),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

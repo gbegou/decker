@@ -19,7 +19,7 @@ use crate::companions::Companions;
 use crate::settings::{write_atomic, Settings};
 
 /// A keyword and how many works have it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct KeywordCount {
     /// The keyword, spelled as written.
     pub keyword: String,
@@ -28,7 +28,7 @@ pub struct KeywordCount {
 }
 
 /// One work of the library, as a window lists it: a summary, not the entry.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct LibraryWork {
     /// The key it is cited by.
     pub key: String,
@@ -49,7 +49,7 @@ pub struct LibraryWork {
 }
 
 /// The library as the panel shows it.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct LibraryView {
     /// The path of the library file, when one is set.
     pub path: Option<String>,
@@ -64,7 +64,7 @@ pub struct LibraryView {
 }
 
 /// What a window asks to be done to the library or its setting.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum LibraryChange {
     /// Sets the library file (`None` clears the setting).
@@ -100,7 +100,7 @@ pub enum LibraryChange {
 }
 
 /// What a change of the library did.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct LibraryChanged {
     /// How many works of the file were written again.
     pub count: usize,

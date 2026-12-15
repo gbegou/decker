@@ -89,7 +89,7 @@ impl Stamp {
 }
 
 /// A stretch of one text: a selection that stays inside a paragraph, a cell, a caption.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Span {
     /// The block.
     pub block: BlockId,

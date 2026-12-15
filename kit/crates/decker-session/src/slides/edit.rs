@@ -271,4 +271,28 @@ impl OpenPresentation {
         };
         self.view.presented(asked, slide, click)
     }
+
+    /// The page that shows a slide at a click (see [`OpenPresentation::presented`]), as a
+    /// PNG picture `pixels` pixels to the point.
+    ///
+    /// # Errors
+    ///
+    /// A sentence, when Typst refused the presentation.
+    pub fn presented_png(
+        &mut self,
+        engine: &Engine,
+        slide: SlideId,
+        click: u32,
+        pixels: f32,
+    ) -> Result<Option<Vec<u8>>, String> {
+        let (files, options) = self.typesetting();
+        let asked = Asked {
+            engine,
+            presentation: &self.presentation,
+            files: &files,
+            options: &options,
+            revision: self.revision,
+        };
+        self.view.presented_png(asked, slide, click, pixels)
+    }
 }

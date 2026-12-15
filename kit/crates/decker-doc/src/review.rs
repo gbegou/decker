@@ -22,7 +22,7 @@ use crate::edit::{Scope, Span};
 const QUOTED: usize = 80;
 
 /// The tracked changes and the comments of a document.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
 pub struct Review {
     /// Whether the document records edits as tracked changes.
     pub tracking: bool,
@@ -34,7 +34,7 @@ pub struct Review {
 }
 
 /// One tracked change.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
 pub struct TrackedChange {
     /// Where it is, as [`Editor::decide`](crate::edit::Editor::decide) takes it: a
     /// stretch of text, or a whole block that was added or removed.
@@ -46,7 +46,7 @@ pub struct TrackedChange {
 }
 
 /// A comment, with the passage it is about.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
 pub struct PlacedComment {
     /// The comment and its replies.
     pub comment: Comment,

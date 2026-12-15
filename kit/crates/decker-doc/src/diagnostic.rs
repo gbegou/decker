@@ -14,7 +14,7 @@ use crate::block::{BlockId, Part};
 /// How much a diagnostic matters.
 // The order of the variants is their order when sorted (`PartialOrd`, `Ord`): errors
 // first.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum Severity {
     /// Something is not printed as written: a block Typst refuses, a citation of a work
     /// that is not in the bibliography.
@@ -28,7 +28,7 @@ pub enum Severity {
 }
 
 /// What a diagnostic is about.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum Place {
     /// The document as a whole.
@@ -75,7 +75,7 @@ impl Place {
 }
 
 /// One remark about a document.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
 pub struct Diagnostic {
     /// How much it matters.
     pub severity: Severity,

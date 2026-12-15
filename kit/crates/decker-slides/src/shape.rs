@@ -9,7 +9,7 @@ use crate::style::Stroke;
 use crate::text::TextBody;
 
 /// What a shape is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum ShapeKind {
     /// Its rectangle.
     #[default]
@@ -30,7 +30,7 @@ pub enum ShapeKind {
 /// Everything is in fractions of the shape's rectangle (0 to 1 across it), so that the
 /// path follows the rectangle when it is moved or resized. A node without handles is a
 /// corner.
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct PathNode {
     /// The point.
     pub point: Point,
@@ -42,10 +42,11 @@ pub struct PathNode {
 }
 
 /// A shape.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 // In TypeScript it is `SlideShape`: a window also knows the document's `Shape`, and the two
 // would be written to one file.
 #[ts(rename = "SlideShape")]
+#[schemars(rename = "SlideShape")]
 pub struct Shape {
     /// What it is.
     pub kind: ShapeKind,

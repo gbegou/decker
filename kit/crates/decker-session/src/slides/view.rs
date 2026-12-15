@@ -264,6 +264,25 @@ impl SlideView {
         let index = ofs.take_while(|(_, of)| of.click.is_none_or(|at| at <= click)).map(|(index, _)| index).last();
         Ok(index.and_then(|index| page(&done.compiled, index)).map(|page| SlidePage { slide, page }))
     }
+
+    /// The same page as [`SlideView::presented`], as a PNG picture `pixels` pixels to the
+    /// point; `Ok(None)` when there is no such slide.
+    ///
+    /// # Errors
+    ///
+    /// As [`SlideView::clicks`].
+    pub fn presented_png(
+        &mut self,
+        asked: Asked<'_>,
+        slide: SlideId,
+        click: u32,
+        pixels: f32,
+    ) -> Result<Option<Vec<u8>>, String> {
+        let done = self.clicks(asked.engine, asked.presentation, asked.files, asked.options, asked.revision)?;
+        let ofs = done.written.pages.iter().enumerate().filter(|(_, of)| of.slide == slide);
+        let index = ofs.take_while(|(_, of)| of.click.is_none_or(|at| at <= click)).map(|(index, _)| index).last();
+        Ok(index.and_then(|index| done.compiled.png(index, pixels)))
+    }
 }
 
 /// What was reported of the page of a slide.

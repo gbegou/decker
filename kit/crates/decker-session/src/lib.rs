@@ -60,5 +60,5 @@ pub use spelling::{
     LanguageUse, Misspellings, Misspelt, MisspeltBlock, Spelling, Suggestion, SPELLING_FILE, WORDS_FILE,
 };
 pub use view::{PageView, View};
-pub use worker::{Event, Request, Session};
+pub use worker::{Event, Request, Session, Settled};
 pub use works::{works, works_with, Work, WorkEdit, WorkField, Works};

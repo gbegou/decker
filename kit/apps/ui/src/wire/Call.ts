@@ -545,4 +545,88 @@ last: number, } } | { "type": "DictionaryFolder", "value": {
 /**
  * The session.
  */
+session: SessionId, } } | { "type": "Hello", "value": { 
+/**
+ * The version of the protocol the client speaks (`PROTOCOL` in `scripting.rs`).
+ */
+protocol: number, 
+/**
+ * The name and version of the client, for the sentence of a refusal.
+ */
+client: string, } } | { "type": "Batch", "value": { 
+/**
+ * The calls.
+ */
+calls: Array<Call>, } } | { "type": "BeginStep", "value": { 
+/**
+ * The session of the document.
+ */
+session: SessionId, 
+/**
+ * The name the Edit menu gives the step.
+ */
+name: string, } } | { "type": "EndStep", "value": { 
+/**
+ * The session of the document.
+ */
+session: SessionId, 
+/**
+ * Whether to keep what was done.
+ */
+keep: boolean, } } | { "type": "Blocks", "value": { 
+/**
+ * The session of the document.
+ */
+session: SessionId, } } | { "type": "Selection", "value": { 
+/**
+ * The session of the document.
+ */
+session: SessionId, } } | { "type": "Settle", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, } } | { "type": "InsertMarkdown", "value": { 
+/**
+ * The session of the document.
+ */
+session: SessionId, 
+/**
+ * The block they go after; `None` for the start of the document.
+ */
+after: BlockId | null, 
+/**
+ * The Markdown.
+ */
+markdown: string, } } | { "type": "PagePng", "value": { 
+/**
+ * The session of the document.
+ */
+session: SessionId, 
+/**
+ * The page, from 0.
+ */
+page: number, 
+/**
+ * Pixels to the point: 1 is 72 to the inch.
+ */
+pixels: number, } } | { "type": "SlidesPng", "value": { 
+/**
+ * The session of the presentation.
+ */
+session: SessionId, 
+/**
+ * The slide.
+ */
+slide: SlideId, 
+/**
+ * The click: 0 is the slide as it first appears.
+ */
+click: number, 
+/**
+ * Pixels to the point: 1 is 72 to the inch.
+ */
+pixels: number, } } | { "type": "Measures", "value": { 
+/**
+ * The session of the document.
+ */
 session: SessionId, } };

@@ -15,7 +15,7 @@ use super::{Change, EditError, Editor, Span};
 const DEEPEST_ITEM: u8 = 8;
 
 /// What a block with a text can be turned into, keeping its text.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum Shape {
     /// A paragraph.
@@ -61,7 +61,7 @@ impl Shape {
 }
 
 /// Which way a block moves.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum Direction {
     /// Towards the start of the document.
     Up,

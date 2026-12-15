@@ -73,7 +73,7 @@ pub enum TextError {
 ///
 /// For a window, a text is the list of its elements. Read back from one, the list goes
 /// through [`Text::from_inlines`], so that the normal form holds whatever was sent.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(from = "Vec<Inline>", into = "Vec<Inline>")]
 #[ts(as = "Vec<Inline>")]
 pub struct Text {

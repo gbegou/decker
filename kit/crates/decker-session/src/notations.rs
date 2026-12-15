@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// What an entry of the file is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum EntryKind {
     /// A symbol used in formulas.
     Notation,
@@ -24,7 +24,7 @@ pub enum EntryKind {
 }
 
 /// An entry as a window shows it, and as it sends it back to add or change one.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct EntryEdit {
     /// What it is.
     pub kind: EntryKind,
@@ -55,7 +55,7 @@ pub struct EntryEdit {
 }
 
 /// One entry of the file, with where it is used.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct NotationRow {
     /// The entry.
     pub entry: EntryEdit,
@@ -64,7 +64,7 @@ pub struct NotationRow {
 }
 
 /// A group of the file.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct GroupRow {
     /// Its key: levels set apart by dots.
     pub key: String,
@@ -73,7 +73,7 @@ pub struct GroupRow {
 }
 
 /// The notations of a document, for its window.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Notations {
     /// Every entry, in the order of the file: notations first, then acronyms.
     pub rows: Vec<NotationRow>,
@@ -92,7 +92,7 @@ pub struct Notations {
 }
 
 /// What a window asks to be done to the notations.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum NotationChange {
     /// Adds an entry (`old` is `None`), or replaces the entry named `old`. A new name
@@ -149,7 +149,7 @@ pub enum NotationChange {
 }
 
 /// One entry of an import, to add or to put in place of the one of the same name.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct ImportItem {
     /// The entry.
     pub entry: EntryEdit,
@@ -293,7 +293,7 @@ pub fn notations(document: &Document, set: Option<&NotationSet>) -> Notations {
 }
 
 /// What the review of a definition of a LaTeX preamble found.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum ReviewStatus {
     /// No entry has this name: it can be added.
     New,
@@ -306,7 +306,7 @@ pub enum ReviewStatus {
 }
 
 /// One definition of a LaTeX preamble, for the person to accept or not.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct MacroReview {
     /// The name, without the backslash.
     pub name: String,

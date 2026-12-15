@@ -13,7 +13,7 @@ use ts_rs::TS;
 use crate::messages::Reply;
 
 /// The versions of a document, for the panel that lists them.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
 pub struct VersionList {
     /// The versions, the latest first. Empty until the first one is saved.
     pub versions: Vec<Version>,

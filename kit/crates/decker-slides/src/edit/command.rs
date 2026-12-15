@@ -24,11 +24,12 @@ use crate::theme::{Layout, Preset, Theme};
 
 /// One command, with what it needs besides the selection. Each variant is documented by
 /// the method of [`Editor`] it calls.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 // In TypeScript it is `SlideCommand`: a window also knows the document's `Command`, and the two
 // would be written to one file.
 #[ts(rename = "SlideCommand")]
+#[schemars(rename = "SlideCommand")]
 pub enum Command {
     /// [`Editor::place`]: elements dragged or resized to new rectangles.
     Place(Vec<(ElementId, Rect)>),

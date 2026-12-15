@@ -19,7 +19,7 @@ use crate::theme::{Layout, Theme};
 ///
 /// Operations travel to a window (and back) as JSON, so that a window can follow what
 /// changed: `{"type": "RemoveSlide", "value": {"slide": 3}}`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum Operation {
     /// Adds a slide at a rank. The slide and its elements come with their ids, which
@@ -295,7 +295,7 @@ impl Presentation {
 }
 
 /// What a person does in one go: a few operations with a name, undone together.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Transaction {
     /// What the action is called in the Edit menu: "Align left", "Group".
     pub name: String,

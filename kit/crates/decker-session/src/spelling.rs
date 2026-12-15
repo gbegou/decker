@@ -38,7 +38,7 @@ pub const WORDS_FILE: &str = "words.txt";
 const SUGGESTIONS: usize = 6;
 
 /// One misspelt word: a range of places in one text of a block.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
 pub struct Misspelt {
     /// Which text of the block.
     pub part: Part,
@@ -50,7 +50,7 @@ pub struct Misspelt {
 
 /// The misspelt words of one block, all its texts together. No words means the block is
 /// clean now.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
 pub struct MisspeltBlock {
     /// The block.
     pub block: BlockId,
@@ -59,7 +59,7 @@ pub struct MisspeltBlock {
 }
 
 /// What the window is told about misspelt words in a delta.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
 pub struct Misspellings {
     /// Whether `blocks` lists every block that has misspelt words: the window forgets
     /// what it had. When false, `blocks` are the blocks that changed and the window
@@ -73,7 +73,7 @@ pub struct Misspellings {
 }
 
 /// The word at a place, and what could replace it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
 pub struct Suggestion {
     /// Which text of the block the word is in.
     pub part: Part,
@@ -93,7 +93,7 @@ pub struct Suggestion {
 }
 
 /// A language the document uses.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
 pub struct LanguageUse {
     /// The tag: `en-GB`, `fr`, `zxx`.
     pub tag: String,

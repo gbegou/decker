@@ -21,7 +21,7 @@ use decker_typeset::Engine;
 use super::{OpenPresentation, SlideInput};
 use crate::folder::FolderError;
 use crate::open::Outside;
-use crate::worker::{Event, RECOVERY_EVERY, TICK};
+use crate::worker::{Event, Settled, RECOVERY_EVERY, TICK};
 
 /// A function run on the thread with the open presentation: see
 /// [`SlideSession::ask`]. It may change what the presentation keeps beside it (the
@@ -60,6 +60,9 @@ pub enum SlideRequest {
     ShowAll,
     /// Run a function on the presentation: made by [`SlideSession::ask`].
     Ask(Question),
+    /// Typeset now if the presentation changed, and say how it came out: made by
+    /// [`SlideSession::settle`].
+    Settle(Sender<Settled>),
     /// Stop the thread.
     Close,
 }
@@ -93,7 +96,8 @@ impl SlideSession {
     ) -> Result<(SlideSession, Option<String>), FolderError> {
         let (open, recovery) = OpenPresentation::open(path, author)?;
         let (requests, received) = channel();
-        let worker = Worker { open, engine, listener: Box::new(listener), stale: true, kept: Instant::now() };
+        let settled = Settled { revision: 0, page_count: 0, diagnostics: Vec::new() };
+        let worker = Worker { open, engine, listener: Box::new(listener), stale: true, kept: Instant::now(), settled };
         let thread = std::thread::spawn(move || worker.work(&received));
         Ok((SlideSession { requests, thread: Some(thread) }, recovery))
     }
@@ -115,6 +119,14 @@ impl SlideSession {
             let _ = answer.send(question(open));
         });
         self.requests.send(SlideRequest::Ask(question)).ok()?;
+        answered.recv().ok()
+    }
+
+    /// Waits until the presentation is typeset as it is now, and says how it came out;
+    /// `page_count` is the number of slides. `None` when the session is closed.
+    pub fn settle(&self) -> Option<Settled> {
+        let (answer, answered) = channel();
+        self.requests.send(SlideRequest::Settle(answer)).ok()?;
         answered.recv().ok()
     }
 }
@@ -141,6 +153,8 @@ struct Worker {
     stale: bool,
     /// When a recovery copy was last looked after.
     kept: Instant,
+    /// How the last typesetting came out, for [`SlideSession::settle`].
+    settled: Settled,
 }
 
 impl Worker {
@@ -219,6 +233,13 @@ impl Worker {
                 self.stale = true;
             }
             SlideRequest::Ask(question) => question(&mut self.open),
+            SlideRequest::Settle(answer) => {
+                if self.stale {
+                    self.show();
+                }
+                // The script may have stopped waiting.
+                let _ = answer.send(self.settled.clone());
+            }
             // Taken by `work` before it gets here.
             SlideRequest::Close => {}
         }
@@ -237,6 +258,11 @@ impl Worker {
     fn show(&mut self) {
         let delta = self.open.refresh(&self.engine);
         self.stale = false;
+        self.settled = Settled {
+            revision: delta.revision,
+            page_count: delta.slides.len(),
+            diagnostics: delta.diagnostics.clone(),
+        };
         self.emit(Event::SlideDelta(delta));
     }
 

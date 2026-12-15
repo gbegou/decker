@@ -14,6 +14,7 @@ decker-text.workspace = true
 decker-doc.workspace = true
 # Writes the TypeScript types of the values a window receives (see `kit/apps`).
 ts-rs.workspace = true
+schemars.workspace = true
 # Turns the model into data and back: TOML for the file, JSON for the windows.
 serde = { version = "1", features = ["derive"] }
 # The error enumerations.

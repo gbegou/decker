@@ -14,7 +14,7 @@ use crate::host::Host;
 use crate::messages::{Call, Reply};
 
 /// A selection ready for the clipboard in the two forms decker puts there.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
 pub struct RichCopy {
     /// The selection as decker source (Markdown): the text of the clipboard. Pasted
     /// into decker it brings back the formulas, citations and styles as they were.

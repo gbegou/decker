@@ -18,7 +18,7 @@ use crate::history::FileEdit;
 use crate::notations::{ImportItem, NotationChange};
 
 /// What a change of the notations did.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
 pub struct NotationsChanged {
     /// The revision of the document after it, as for a command.
     pub done: Done,

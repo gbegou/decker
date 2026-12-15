@@ -25,7 +25,7 @@ use crate::works::WorkEdit;
 const NEW_FILE: &str = "references.bib";
 
 /// What a window asks to be done to the works.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum BibChange {
     /// Adds a work (`old` is `None`), or replaces the work of key `old`. A new key in
@@ -87,7 +87,7 @@ pub enum BibChange {
 }
 
 /// What a change of the works did.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
 pub struct WorkChanged {
     /// The revision of the document after it, as for a command.
     pub done: Done,

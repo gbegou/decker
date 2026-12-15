@@ -12,6 +12,7 @@ rust-version.workspace = true
 serde = { version = "1", features = ["derive"] }
 # Writes the TypeScript types of the values a window receives (see `kit/apps`).
 ts-rs.workspace = true
+schemars.workspace = true
 thiserror = "2"
 
 [dev-dependencies]

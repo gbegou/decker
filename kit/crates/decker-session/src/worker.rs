@@ -28,7 +28,7 @@ use std::time::{Duration, Instant};
 use ts_rs::TS;
 
 use decker_doc::edit::Command;
-use decker_doc::Position;
+use decker_doc::{Diagnostic, Position};
 use decker_typeset::Engine;
 
 use crate::folder::FolderError;
@@ -51,6 +51,18 @@ type Question = Box<dyn FnOnce(&OpenDocument) + Send>;
 /// A function run on the thread that may change the document, and says what it did if it
 /// did: see [`Session::change`].
 type Change = Box<dyn FnOnce(&mut OpenDocument) -> Option<Done> + Send>;
+
+/// What a document is like once typesetting has caught up with every change asked so far:
+/// what a script waits for before it exports or counts pages (see [`Session::settle`]).
+#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
+pub struct Settled {
+    /// The revision typeset.
+    pub revision: u64,
+    /// How many pages there are.
+    pub page_count: usize,
+    /// Everything there is to say about the document, the most serious first.
+    pub diagnostics: Vec<Diagnostic>,
+}
 
 /// What an app asks of an open document.
 pub enum Request {
@@ -103,12 +115,15 @@ pub enum Request {
     Ask(Question),
     /// Run a function that changes the document: made by [`Session::change`].
     Change(Change),
+    /// Typeset now if the document changed, and say how it came out: made by
+    /// [`Session::settle`].
+    Settle(Sender<Settled>),
     /// Stop the thread.
     Close,
 }
 
 /// What an open document, project or presentation tells the app.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum Event {
     /// A command, an undo or a redo was done: where the caret goes. The pages follow in
@@ -178,7 +193,8 @@ impl Session {
         // as a plain result.
         let (open, recovery) = OpenDocument::open(path, author)?;
         let (requests, received) = channel();
-        let worker = Worker { open, engine, listener: Box::new(listener), stale: true, kept: Instant::now() };
+        let settled = Settled { revision: 0, page_count: 0, diagnostics: Vec::new() };
+        let worker = Worker { open, engine, listener: Box::new(listener), stale: true, kept: Instant::now(), settled };
         // `move` gives the worker to the new thread: from here on, only that thread
         // touches the document.
         let thread = std::thread::spawn(move || worker.work(&received));
@@ -232,6 +248,14 @@ impl Session {
         answered.recv().ok()
     }
 
+    /// Waits until the document is typeset as it is now (the requests sent before are
+    /// done first), and says how it came out. `None` when the session is closed.
+    pub fn settle(&self) -> Option<Settled> {
+        let (answer, answered) = channel();
+        self.requests.send(Request::Settle(answer)).ok()?;
+        answered.recv().ok()
+    }
+
     /// Stops the thread and waits for it. If the document has unsaved changes, a
     /// recovery copy is written first.
     pub fn close(mut self) {
@@ -269,6 +293,8 @@ struct Worker {
     stale: bool,
     /// When a recovery copy was last looked after.
     kept: Instant,
+    /// How the last typesetting came out, for [`Session::settle`].
+    settled: Settled,
 }
 
 impl Worker {
@@ -336,14 +362,7 @@ impl Worker {
                 let done = self.open.redo(caret).map_err(|error| error.to_string());
                 self.did(done);
             }
-            Request::Save => match self.open.save() {
-                Ok(()) => {
-                    self.emit(Event::Saved);
-                    // The delta says whether the document is modified.
-                    self.stale = true;
-                }
-                Err(error) => self.emit(Event::Refused(error.to_string())),
-            },
+            Request::Save => self.save(),
             Request::Reload => self.replaced(|open| open.reload()),
             Request::UseRecovery(text) => self.replaced(|open| open.use_recovery(&text)),
             Request::ForgetRecovery => self.open.forget_recovery(),
@@ -361,9 +380,31 @@ impl Worker {
                     self.emit(Event::Done(done));
                 }
             }
+            Request::Settle(answer) => self.settle(&answer),
             // Taken by `work` before it gets here.
             Request::Close => {}
         }
+    }
+
+    /// Saves the document and says so.
+    fn save(&mut self) {
+        match self.open.save() {
+            Ok(()) => {
+                self.emit(Event::Saved);
+                // The delta says whether the document is modified.
+                self.stale = true;
+            }
+            Err(error) => self.emit(Event::Refused(error.to_string())),
+        }
+    }
+
+    /// Typesets if the document changed, and tells a script how it came out.
+    fn settle(&mut self, answer: &Sender<Settled>) {
+        if self.stale {
+            self.show();
+        }
+        // The script may have stopped waiting.
+        let _ = answer.send(self.settled.clone());
     }
 
     /// Tells what a command, an undo or a redo did.
@@ -391,6 +432,8 @@ impl Worker {
     fn show(&mut self) {
         let delta = self.open.refresh(&self.engine);
         self.stale = false;
+        self.settled =
+            Settled { revision: delta.revision, page_count: delta.page_count, diagnostics: delta.diagnostics.clone() };
         self.emit(Event::Delta(delta));
         let shown = self.open.shown();
         self.emit(Event::Shown(shown));

@@ -15,7 +15,7 @@ use crate::operation::{Operation, Transaction};
 use crate::presentation::Presentation;
 
 /// Which sides are lined up.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum Alignment {
     /// The left sides.
     Left,
@@ -32,7 +32,7 @@ pub enum Alignment {
 }
 
 /// Where elements go in the order from back to front.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum Order {
     /// In front of all the others.
     Front,

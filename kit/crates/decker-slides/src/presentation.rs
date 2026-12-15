@@ -10,7 +10,7 @@ use crate::slide::{Slide, SlideAttrs, SlideId};
 use crate::theme::{Layout, Theme};
 
 /// What applies to the whole presentation, apart from its title block.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Settings {
     /// The size of the slides.
     pub size: Size,
@@ -23,7 +23,7 @@ pub struct Settings {
 }
 
 /// Where an element is kept: the list it is in.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(tag = "type", content = "value")]
 pub enum Container {
     /// A slide.
@@ -37,7 +37,7 @@ pub enum Container {
 }
 
 /// A section or a subsection of the presentation, as the plan and the presenter list them.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Section {
     /// 1 for a section, 2 for a subsection.
     pub level: u8,
@@ -59,7 +59,7 @@ pub struct Section {
 ///
 /// A presentation travels to a window as JSON, whole, when it is opened; after that the
 /// window follows the operations.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Presentation {
     /// The title block: title, authors, date, language, bibliography. It is the document's
     /// own, so that a talk and its paper say who wrote them the same way.

@@ -11,6 +11,11 @@ rust-version.workspace = true
 # Turns the messages into JSON and back.
 serde = { version = "1", features = ["derive"] }
 ts-rs.workspace = true
+# The frames the messages travel in (`frame.rs`) and the schema of the types for Python
+# (`wire.rs`). `float_roundtrip`: a number read from JSON is the very number written.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+# Writes the JSON schema of the messages, from which the Python types are generated.
+schemars.workspace = true
 # Reads the bytes of a picture a window sends as text (`Call::AddPictureData`).
 base64 = "0.22"
 decker-text.workspace = true
@@ -24,9 +29,6 @@ decker-history.workspace = true
 decker-convert.workspace = true
 
 [dev-dependencies]
-# `float_roundtrip`: numbers read back from JSON are the very numbers written. Without
-# it, the rectangles of a presentation sent and received can come back one bit off.
-serde_json = { version = "1", features = ["float_roundtrip"] }
 tempfile = "3"
 # A test changes a Word file (a zip archive) as a co-author's Word would.
 zip = { version = "2", default-features = false, features = ["deflate"] }

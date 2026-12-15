@@ -13,7 +13,7 @@ use crate::comment::Comment;
 use crate::meta::Metadata;
 
 /// A place in the text of a document: where a caret can stand.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Position {
     /// The block.
     pub block: BlockId,
