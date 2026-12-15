@@ -12,7 +12,10 @@ import { CallFailed } from "../backend/backend";
 import type { Layout } from "../wire/Layout";
 import type { Metadata } from "../wire/Metadata";
 import type { Query } from "../wire/Query";
+import type { BibChange } from "../wire/BibChange";
 import type { Review } from "../wire/Review";
+import type { WorkChanged } from "../wire/WorkChanged";
+import type { Works } from "../wire/Works";
 import type { Access } from "../wire/Access";
 import type { ExportFormat } from "../wire/ExportFormat";
 import type { Received } from "../wire/Received";
@@ -300,6 +303,27 @@ export class OpenDocument {
   async review(): Promise<Review | null> {
     const reply = await this.backend.call({ type: "Review", value: { session: this.session } });
     return reply.type === "Review" ? reply.value : null;
+  }
+
+  /** The works of the bibliography, with where each is cited. */
+  async works(): Promise<Works | null> {
+    const reply = await this.backend.call({ type: "Works", value: { session: this.session } });
+    return reply.type === "Works" ? reply.value : null;
+  }
+
+  /**
+   * Adds, changes, deletes, duplicates, renames or imports works (one step of undo). `file`
+   * is the bibliography file; leave it out for the file the work is in, or the first.
+   * Throws `CallFailed` with the reason when it cannot be done.
+   */
+  async changeWorks(change: BibChange, file: string | null = null): Promise<WorkChanged> {
+    this.flush();
+    const reply = await this.backend.call({
+      type: "ChangeWorks",
+      value: { session: this.session, file, change },
+    });
+    if (reply.type === "WorksChanged") return reply.value;
+    throw new CallFailed(reply.type === "Failed" ? reply.value : "no answer");
   }
 
   /** The versions of the document; `null` when they cannot be read. */

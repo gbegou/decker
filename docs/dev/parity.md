@@ -28,7 +28,7 @@ Words used in the tables:
 
 ## Summary
 
-Of **247** capabilities of the old code listed below: **137 has**, **52 partly**,
+Of **247** capabilities of the old code listed below: **138 has**, **51 partly**,
 **56 missing**, **2 dropped** on purpose (12 more rows list what only the Kit has, marked
 "new", and are not counted).
 
@@ -46,7 +46,7 @@ day or two, medium about a week, large more.
 |---|---|---|---|
 | 1 | **Old files do not open, and there is no way to bring them over.** A `paper.md` is refused (header fields `math_preamble`, `[bibliography]`, `[notations]` are unknown), a `.deck` folder (`deck.json`), a `.deckz` and a `.fig.json` drawing are not read. The design accepts this (design.md, line 11), but the owner's own documents and `examples/` are in the old format. A `decker migrate` (paper.md → document.md, deck.json → presentation.toml, .fig.json → .drawing) or at least a documented route through the old program's exports is needed before the old code is deleted. | medium | `decker-convert` (`from_old/`), `decker-cli` |
 | 2 | **No spell checking.** The old Write underlined misspelt words (English and French bundled, Hunspell dictionaries of the computer, add to dictionary, ignore all). Promised by design.md, line 250. | medium | `decker-session` (per block, cached), `apps/ui` |
-| 3 | **No bibliography and notation managers.** No way in the window to add or import a `.bib`, edit an entry, paste BibTeX, make a key, cite from a list; no notation manager (notations, acronyms, styles, groups, languages), no import of a LaTeX preamble into notations, no export of the notations. The libraries edit both (`decker-science/src/bib/edit.rs`, `notations/edit.rs`). | large | `apps/ui` (two panels), `decker-host` calls; LaTeX → notations reader in `decker-science` |
+| 3 | (bibliography closed: see the tables) **No notation manager** (notations, acronyms, styles, groups, languages), no import of a LaTeX preamble into notations, no export of the notations. The library edits them (`decker-science/src/notations/edit.rs`). The bibliography manager is done (`apps/ui/src/parts/bibliography/`; fetching a work by DOI or arXiv is left out). | large | `apps/ui` (a panel), `decker-host` calls; LaTeX → notations reader in `decker-science` |
 | 4 | (closed: see the tables) **Character formatting in Write is short:** no superscript, subscript, small capitals, highlight, colour, link (Ctrl+K, open a link), character style of one's own. The library has them all (`decker-text` `StyleChange`). | small | `apps/write/src/commands.ts`, `apps/ui` |
 | 5 | (closed: see the tables) **Insert menu of Write is short:** no page break (Ctrl+Enter), table of contents, list of figures/tables, index entry and index, list of symbols, list of acronyms, block of raw Typst; no heading shortcuts (Ctrl+Alt+1/2/3/0). The blocks exist (`BlockKind::PageBreak`, `Listing`, `Raw`, inline `IndexMark`). | small | `apps/write`, `decker-session` input |
 | 6 | (closed: `definitions.typ`, `typst_template`) **Typst definitions of one's own are gone from documents:** no `math_preamble`, so no `#let` for formulas, no paragraph or character styles defined in Typst (they print plain), and a Typst template of one's own (`typst_template`) is stored in the layout but never used by the typesetter. | medium | `decker-doc` (metadata), `decker-typeset/src/write` |
@@ -168,7 +168,7 @@ Kit paths are under `kit/`.
 |---|---|---|
 | Title, authors, abstract, keywords, date, language | `papers.md`, line 199 | **has**: `apps/ui/src/parts/DocumentPanel.svelte` |
 | Authors' affiliations, email, corresponding | `papers.md`, line 628 | **partly**: name and email in the panel; affiliations, ORCID, corresponding in the source (`progress.md`, line 251) |
-| Bibliography: new, import a `.bib`, edit, paste BibTeX, cite | `papers.md`, lines 199–205; `docs/src/citations.md`; `apps/deck-app/src/lib/Bibliography.svelte` | **partly**: files named in the header (`Metadata::bibliography`) and read; editing in `decker-science/src/bib/edit.rs`; nothing in the window |
+| Bibliography: new, import a `.bib`, edit, paste BibTeX, cite | `papers.md`, lines 199–205; `docs/src/citations.md`; `apps/deck-app/src/lib/Bibliography.svelte` | **has**: the Bibliography panel (View menu, `toggleBibliography`, Insert > New work): list with search and sort, form by entry type, delete, duplicate, rename a key (citations follow), paste BibTeX, import a `.bib` or CSL-JSON file, Cite at the caret, uses that go to their place, marks for uncited works and missing fields; the file is edited without rewriting what was not touched (`decker-science/src/bib/source.rs`). Left out: fetching a work by DOI or arXiv |
 | Citation style, CSL file of the folder | `papers.md`, lines 201–203 | **has**: `layout.citations`; `decker-science/src/csl.rs`. Adding a `.csl` is by hand |
 | Notations: new, import a `.toml`, insert, language, tags | `papers.md`, lines 205–210 | **partly**: `notations.toml` is read and typeset; completion in formulas; no panel, no language or tags choice |
 | Notation manager (notations, acronyms, styles, groups, languages; rename follows) | `docs/src/notations.md`; `apps/deck-app/src/lib/NotationManager.svelte` | **missing** in the window; `decker-science/src/notations/edit.rs` has the edits |

@@ -32,6 +32,10 @@ export interface Window extends FormatWindow, InsertWindow {
   review: boolean;
   /** Whether the list of versions shows. */
   versions: boolean;
+  /** Whether the bibliography manager shows. */
+  bibliography: boolean;
+  /** Opens the bibliography manager on the form of a new work. */
+  newWork: () => void;
   /** Whether the document records edits as tracked changes. */
   tracking: boolean;
   /** How many tracked changes the document has. */
@@ -202,6 +206,9 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     },
     { id: "toggleDocument", run: () => (window.whole = !window.whole), active: () => window.whole },
     { id: "toggleVersions", run: () => (window.versions = !window.versions), active: () => window.versions },
+    // The bibliography manager.
+    { id: "toggleBibliography", run: () => (window.bibliography = !window.bibliography), active: () => window.bibliography },
+    { id: "newWork", run: window.newWork },
     { id: "toggleReview", run: () => (window.review = !window.review), active: () => window.review },
     // Mod+= is subscript, as in the old decker; Mod++ is the plus key without Shift.
     { id: "zoomIn", shortcut: "Mod++", run: () => (window.zoom = zoomStep(window.zoom, 1)), everywhere: true },

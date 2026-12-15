@@ -635,6 +635,32 @@ canvas of Stage.
   `write/src/drawingCommands.ts`; Done (or Mod+Enter) saves, closes and goes back to
   the text.
 
+## The bibliography manager
+
+A person's `.bib` file is precious, so it is never rewritten whole. `decker-science`
+(`bib/source.rs`) reads it as **pieces of text**: each entry as written, and the text
+between entries (comments, `@string`, `@preamble`, blank lines) as written. An edit
+replaces the pieces it concerns and nothing else; the text of the fields of a changed
+entry that did not change is reused, and a new entry copies the line ending, the
+indentation and the quotes or braces of the file. `bib/import.rs` adds the works of
+BibTeX or CSL-JSON text and reports those already there (same DOI, same title, same key).
+
+The session changes works with `OpenDocument::change_bibliography`
+(`decker-session/src/open/bibliography.rs`): the file is written at once (atomically, by
+`Folder::write_beside`), and the step of undo remembers what the file held before and
+after (`FileEdit` in `history.rs`), so undo and redo write it back. A change that also
+concerns the text is part of the same step: renaming a key runs
+`Command::RenameCitations` (every citation of it, notes included), and a first work in a
+document that names no bibliography makes `references.bib` and names it in the title
+block. `works()` (`works.rs`) is the question the window asks: each work with its fields,
+what it lacks for its type, and where it is cited (`Document::citation_uses`).
+
+The host has two calls, `Works` and `ChangeWorks` (`decker-host/src/bibliography.rs`).
+The panel is `apps/ui/src/parts/bibliography/`; its logic (search, sort, keys, forms by
+entry type) is in `works.ts` with tests, the components only draw it. Hayagriva `.yml`
+files are listed by key for completion but not edited. Fetching a work by DOI or arXiv is
+not done (it needs the network), and decker Stage has no manager.
+
 ## Where to look
 
 | To understand | Read |

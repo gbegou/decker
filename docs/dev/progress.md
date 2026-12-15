@@ -558,6 +558,8 @@ Left, in this order:
 - Left: paragraph spacing, LaTeX class and affiliations in the layout panel; counting words by part; Ctrl+click on a link; reorganizing sections from the outline and a PDF with the changes accepted (the session offers neither); character styles still print plain until Typst definitions exist.
 - Closed afterwards: Typst definitions of one's own (`definitions.typ` beside `document.md` or `presentation.toml`: formulas, styles of paragraphs and characters, the layout's own template), bundled CeTZ and cetz-plot (offline, `@preview/...` from the program only), and the `fonts/` folder with a diagnostic for a missing font. The session watches `definitions.typ` and the font files with the other companions.
 - Left of these: the Typst-project export does not copy `fonts/` nor the layout's template (the session's own run does use it); no window panel edits the definitions yet (the file is edited in any editor); a presentation has no layout template.
+- The bibliography manager (View > Bibliography, Insert > New work): `BibSource` edits a `.bib` file without rewriting what it did not touch, the session changes works as one step of undo each (`Call::Works`, `Call::ChangeWorks`), and a renamed key takes every citation with it (`Command::RenameCitations`). Browser tests in `write/e2e/bibliography.test.mjs`; the Write browser tests are now 43.
+- Left out of it: fetching a work by DOI or arXiv (needs the network), and Stage (a presentation has no manager); `@string` names an imported entry uses are not brought along.
 
 ## Before the switch
 

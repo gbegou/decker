@@ -20,6 +20,7 @@
   import Help from "$ui/parts/Help.svelte";
   import Palette from "$ui/parts/Palette.svelte";
   import Remarks from "$ui/parts/Remarks.svelte";
+  import Bibliography from "$ui/parts/bibliography/Bibliography.svelte";
   import Review from "$ui/parts/Review.svelte";
   import Versions from "$ui/parts/Versions.svelte";
   import ShapePicker from "$ui/parts/ShapePicker.svelte";
@@ -62,6 +63,8 @@
 
   /** The tracked changes and the comments, as the session last listed them. */
   let review: Reviewed | null = $state(null);
+  /** Grows when the person asks for a new work: the bibliography manager opens its form. */
+  let newWorkRequest = $state(0);
   /** The passage a comment is being written on, while one is. */
   let commenting: Span | null = $state(null);
 
@@ -81,6 +84,11 @@
       insert({ type: "PutBlock", value: { type: "Equation", value: { source: "x", numbered: true } } }, false),
     whole: false,
     review: false,
+    bibliography: false,
+    newWork: () => {
+      view.bibliography = true;
+      newWorkRequest += 1;
+    },
     versions: false,
     tracking: false,
     changes: 0,
@@ -144,7 +152,7 @@
         "insertFigure", "insertDrawing", "editDrawing", "insertTable", "insertCode", "insertRaw", "|",
         "heading1", "heading2", "heading3", "paragraph", "|",
         "insertPageBreak", "insertContents", "insertFigureList", "insertTableList", "insertIndex",
-        "insertSymbolList", "insertAcronymList",
+        "insertSymbolList", "insertAcronymList", "|", "newWork",
       ],
     },
     {
@@ -155,7 +163,7 @@
     {
       title: "menu.view",
       items: [
-        "toggleOutline", "toggleSource", "toggleInspector", "toggleDocument", "toggleReview", "toggleVersions", "toggleRemarks",
+        "toggleOutline", "toggleSource", "toggleInspector", "toggleDocument", "toggleReview", "toggleBibliography", "toggleVersions", "toggleRemarks",
         "|",
         "zoomIn", "zoomOut", "zoomReset",
       ],
@@ -514,7 +522,7 @@
       {#if view.remarks}
         <aside class="right"><div class="half"><Remarks {document} /></div></aside>
       {/if}
-    {:else if view.inspector || view.remarks || view.review || view.whole || view.versions}
+    {:else if view.inspector || view.remarks || view.review || view.whole || view.versions || view.bibliography}
       <aside class="right">
         {#if view.inspector}
           <div class="half">
@@ -528,6 +536,9 @@
           <div class="half">
             <Review {document} {review} bind:commenting onwent={() => pages?.focus()} />
           </div>
+        {/if}
+        {#if view.bibliography}
+          <div class="half"><Bibliography {document} newRequest={newWorkRequest} onwent={() => pages?.focus()} /></div>
         {/if}
         {#if view.versions}
           <div class="half"><Versions {document} oncompared={() => (view.review = true)} /></div>
