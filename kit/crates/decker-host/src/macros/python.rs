@@ -4,8 +4,9 @@
 //! The person's own interpreter is used, never one that decker ships (`docs/dev/python.md`,
 //! section 6), so that the libraries they installed (numpy, matplotlib, pandas) are there for
 //! their macros. It is looked for in this order: the setting of the person, the environment
-//! variable `DECKER_PYTHON`, a `.venv` folder in the document's folder, then `python3` and
-//! `python` on the `PATH` (`py -3` on Windows). The first that is Python 3.10 or newer is taken;
+//! variable `DECKER_PYTHON`, a `.venv` folder in the document's folder, the Python of conda
+//! (`CONDA_PREFIX`, `CONDA_PYTHON_EXE`), then `python3` and `python` on the `PATH` (`python.exe`,
+//! then `py -3` on Windows). The first that is Python 3.10 or newer is taken;
 //! an interpreter the person *chose* is never replaced by another when it does not work, the
 //! reason is told instead.
 //!
@@ -57,18 +58,34 @@ pub(crate) struct Found {
     pub report: Interpreter,
 }
 
+/// The folders, relative to the folder of the running program, where the installed apps keep
+/// the Python package (the folder that *holds* `decker`). This list is the one place that knows
+/// the layout of every installer (`docs/dev/building.md`, "The installer"):
+///
+/// - `python`: Windows (the installer puts `python\` beside the programs) and a plain build;
+/// - `../lib/decker/python`: Linux (`/usr/bin/decker-write` and `/usr/lib/decker/python`, shared
+///   by the three apps and the command line);
+/// - `../Resources/python`: macOS (inside each `.app`, the programs are in `Contents/MacOS`);
+/// - `resources/python`: the layout of a Tauri bundle of one app.
+const INSTALLED_LAYOUTS: [&str; 4] = ["python", "../lib/decker/python", "../Resources/python", "resources/python"];
+
+/// Where the package may be, in order of preference, for a program that sits in `program_folder`:
+/// the installed layouts, then a `python` folder in any folder above it (a checkout's `target`).
+fn candidates_beside(program_folder: &Path) -> Vec<PathBuf> {
+    let mut candidates: Vec<PathBuf> = INSTALLED_LAYOUTS.iter().map(|beside| program_folder.join(beside)).collect();
+    candidates.extend(program_folder.ancestors().take(6).map(|up| up.join("python")));
+    candidates
+}
+
 /// The folder that holds the `decker` package of the app, when it can be found: in order, what
-/// the app said (`given`), `DECKER_PYTHONPATH`, a `python` folder beside the program or in its
-/// resources, and the `python` folder of a checkout of the repository (for those who build
-/// decker from its sources).
+/// the app said (`given`, the resource folder Tauri names), `DECKER_PYTHONPATH`, the installed
+/// layouts beside the running program ([`INSTALLED_LAYOUTS`]), and the `python` folder of a
+/// checkout of the repository (for those who build decker from its sources).
 pub(crate) fn package_folder(given: Option<&Path>) -> Option<PathBuf> {
     let mut candidates: Vec<PathBuf> = given.map(Path::to_path_buf).into_iter().collect();
     candidates.extend(std::env::var_os("DECKER_PYTHONPATH").map(PathBuf::from));
     if let Some(folder) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf)) {
-        for beside in ["python", "resources/python", "../Resources/python", "../lib/decker/python"] {
-            candidates.push(folder.join(beside));
-        }
-        candidates.extend(folder.ancestors().take(6).map(|up| up.join("python")));
+        candidates.extend(candidates_beside(&folder));
     }
     candidates.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../python"));
     candidates.into_iter().find(|folder| folder.join("decker").join("__init__.py").is_file())
@@ -121,12 +138,27 @@ fn candidates(settings: &Settings, document: &Path) -> (Vec<Program>, bool) {
             found.push(plain(path));
         }
     }
+    found.extend(
+        conda_pythons(std::env::var_os("CONDA_PREFIX"), std::env::var_os("CONDA_PYTHON_EXE")).into_iter().map(plain),
+    );
     let names: &[&str] = if cfg!(windows) { &["python", "python3"] } else { &["python3", "python"] };
     found.extend(names.iter().filter_map(|name| on_path(name)).map(plain));
     if cfg!(windows) {
         found.extend(on_path("py").map(|path| Program { path, args: vec!["-3".to_string()] }));
     }
     (found, false)
+}
+
+/// The Pythons of conda (Anaconda, Miniconda) that the environment of the app points to: the
+/// active environment (`CONDA_PREFIX`; `python.exe` at its root on Windows, `bin/python`
+/// elsewhere) and the base installation (`CONDA_PYTHON_EXE`). An app started from the Start
+/// menu has neither on its `PATH`, but one started from an Anaconda Prompt has both variables.
+/// Only files that exist are given.
+fn conda_pythons(prefix: Option<std::ffi::OsString>, base: Option<std::ffi::OsString>) -> Vec<PathBuf> {
+    let inside = if cfg!(windows) { "python.exe" } else { "bin/python" };
+    let active = prefix.filter(|prefix| !prefix.is_empty()).map(|prefix| PathBuf::from(prefix).join(inside));
+    let base = base.filter(|path| !path.is_empty()).map(PathBuf::from);
+    active.into_iter().chain(base).filter(|path| path.is_file()).collect()
 }
 
 /// The file a program name stands for on the `PATH`.
@@ -195,6 +227,43 @@ mod tests {
         assert!(found.report.chosen);
         assert!(found.report.problem.as_deref().is_some_and(|problem| problem.contains("no-such-python")), "{found:?}");
         assert!(package_folder(None).is_some_and(|folder| folder.join("decker").join("__init__.py").is_file()));
+    }
+
+    #[test]
+    fn the_package_is_found_in_the_layout_of_each_installer() {
+        // (where the program sits, where the installer puts the package), under one prefix.
+        let layouts = [
+            ("usr/bin", "usr/lib/decker/python"),
+            ("decker", "decker/python"),
+            ("decker Write.app/Contents/MacOS", "decker Write.app/Contents/Resources/python"),
+        ];
+        for (program, package) in layouts {
+            let prefix = tempfile::tempdir().expect("a folder");
+            let program = prefix.path().join(program);
+            std::fs::create_dir_all(&program).expect("a folder");
+            let package = prefix.path().join(package);
+            std::fs::create_dir_all(package.join("decker")).expect("a folder");
+            std::fs::write(package.join("decker").join("__init__.py"), "").expect("a file");
+            let found =
+                candidates_beside(&program).into_iter().find(|folder| folder.join("decker/__init__.py").is_file());
+            // The candidates are written with `..`; compare the folders they name.
+            let found = found.and_then(|folder| std::fs::canonicalize(folder).ok());
+            assert_eq!(found, std::fs::canonicalize(&package).ok(), "{program:?}");
+        }
+    }
+
+    #[test]
+    fn the_python_of_a_conda_environment_is_found_from_its_variables() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let inside = if cfg!(windows) { "python.exe" } else { "bin/python" };
+        let python = folder.path().join(inside);
+        std::fs::create_dir_all(python.parent().expect("a parent")).expect("a folder");
+        std::fs::write(&python, "").expect("a file");
+        let prefix = Some(folder.path().as_os_str().to_owned());
+        assert_eq!(conda_pythons(prefix, None), vec![python.clone()]);
+        // The base installation, and variables that are empty or point nowhere.
+        assert_eq!(conda_pythons(None, Some(python.as_os_str().to_owned())), vec![python]);
+        assert!(conda_pythons(Some("".into()), Some(folder.path().join("none").into())).is_empty());
     }
 
     #[test]

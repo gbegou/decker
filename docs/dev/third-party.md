@@ -43,3 +43,14 @@ The HTML of the clipboard (Word, browsers) is read by `decker-convert` with `dom
 0.30 (MIT), which builds the tree with `html5ever` (MIT OR Apache-2.0), the HTML5 parser of
 the Servo project. Both were already in the build through Tauri; the kit now depends on
 `dom_query` itself, without its `markdown` feature. Nothing is carried in the repository.
+
+## Packaging tools (not carried, needed to build the installer)
+
+Nothing of these is in the installer or in the repository; they are programs the build runs
+(`kit/installer/`, see `building.md`, "The installer").
+
+| Tool | Used for | Licence | How to get it |
+| --- | --- | --- | --- |
+| `dpkg-deb` | the Linux `.deb` | GPL-2.0-or-later | on every Debian-family system |
+| NSIS 3 (`makensis`) | the Windows installer | zlib/libpng licence | `winget install NSIS.NSIS`, or nsis.sourceforge.io; the copy Tauri's bundler downloads to `%LOCALAPPDATA%\tauri\NSIS` is also found |
+| `hdiutil`, `codesign` | the macOS disk image and its ad hoc signature | part of macOS | already there |

@@ -68,3 +68,9 @@ todo = "deny"
 # Keeps what a backtrace needs to name the file and the line, and leaves out the rest of
 # the debugging information, which takes several times the disk space and build time.
 debug = "line-tables-only"
+
+# How release builds (`cargo build --release`, and so the installers) are compiled.
+[profile.release]
+# Leaves out the symbol names the programs carry for debuggers: the installed programs are
+# a third smaller. (To debug a release build, comment this line out.)
+strip = true

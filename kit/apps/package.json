@@ -12,6 +12,7 @@
     "check": "npm run check --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build --workspace write && npm run build --workspace stage && npm run build --workspace talk",
+    "installer": "npm run build && node ../installer/build.mjs",
     "installers": "npm run tauri --workspace write -- build && npm run tauri --workspace stage -- build && npm run tauri --workspace talk -- build",
     "e2e": "npm run e2e --workspace write && npm run e2e --workspace stage && npm run e2e --workspace talk",
     "e2e:write": "npm run e2e --workspace write",

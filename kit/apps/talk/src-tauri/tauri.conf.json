@@ -1,7 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "decker Talk",
-  "version": "0.1.0",
   "identifier": "org.decker.talk",
   "build": {
     "beforeDevCommand": "npm run dev",

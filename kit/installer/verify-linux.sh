@@ -1,0 +1,107 @@
+#!/bin/bash
+# Checks the Linux package of decker as a person would get it, without touching this
+# computer (unless you ask with --install). Run it in `kit/` after `npm run installer`:
+#
+#   installer/verify-linux.sh [package.deb] [--install]
+#
+# What it checks, in order:
+#   1. the package holds every file it should, with the right permissions;
+#   2. the menu entries are valid (`desktop-file-validate`, or a plain check without it);
+#   3. the programs are linked against libraries that exist (`ldd`);
+#   4. the command line starts and says the version of the package;
+#   5. a macro run through the installed program imports the Python package from the
+#      installed place (/usr/lib/decker/python), not from a source checkout;
+#   6. each of the three apps starts in a window on a virtual screen (xvfb-run) and passes its
+#      `npm run smoke` (that needs `npm ci` in kit/apps, tauri-driver, WebKitWebDriver, xdotool);
+#   7. with --install (needs root; it really installs): `dpkg -i`, the same checks on /usr,
+#      then `dpkg -r` and a check that nothing is left behind.
+# It stops at the first step that fails.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+install=no
+deb=
+for argument in "$@"; do
+  case "$argument" in
+    --install) install=yes ;;
+    *) deb="$argument" ;;
+  esac
+done
+deb=${deb:-$(ls -t "${CARGO_TARGET_DIR:-target}"/installer/decker_*.deb | head -1)}
+echo "package: $deb ($(du -h "$deb" | cut -f1))"
+
+fail() { echo "FAILED: $*" >&2; exit 1; }
+
+# The package is unpacked into a folder of its own, as if it were the root of a disk.
+root=$(mktemp -d)
+trap 'rm -rf "$root"' EXIT
+dpkg-deb -x "$deb" "$root"
+dpkg-deb -e "$deb" "$root/DEBIAN"
+version=$(dpkg-deb -f "$deb" Version)
+
+echo "1. files"
+for file in usr/bin/decker usr/bin/decker-write usr/bin/decker-stage usr/bin/decker-talk \
+            usr/lib/decker/python/decker/__init__.py \
+            usr/share/applications/decker-write.desktop usr/share/applications/decker-stage.desktop \
+            usr/share/applications/decker-talk.desktop \
+            usr/share/icons/hicolor/128x128/apps/decker-write.png usr/share/icons/hicolor/128x128/apps/decker-stage.png \
+            usr/share/icons/hicolor/128x128/apps/decker-talk.png \
+            usr/share/doc/decker/copyright usr/share/doc/decker/LICENSE-MIT; do
+  [ -f "$root/$file" ] || fail "missing from the package: $file"
+done
+for program in decker decker-write decker-stage decker-talk; do
+  [ -x "$root/usr/bin/$program" ] || fail "not executable: $program"
+done
+# The package holds nothing outside /usr (and its own DEBIAN control files).
+outside=$(cd "$root" && ls -A | grep -v -e '^usr$' -e '^DEBIAN$' || true)
+[ -z "$outside" ] || fail "files outside /usr: $outside"
+echo "   ok: $(find "$root/usr" -type f | wc -l) files, $(du -sh "$root/usr" | cut -f1) installed"
+
+echo "2. menu entries"
+for entry in "$root"/usr/share/applications/*.desktop; do
+  if command -v desktop-file-validate > /dev/null; then
+    desktop-file-validate "$entry" || fail "invalid: $entry"
+  else
+    # No validator here: at least the keys the menu needs, and an Exec that names a program of the package.
+    for key in Type Name Exec Icon Categories; do grep -q "^$key=" "$entry" || fail "$entry has no $key"; done
+    program=$(sed -n 's/^Exec=\([^ ]*\).*/\1/p' "$entry")
+    [ -x "$root/usr/bin/$program" ] || fail "$entry starts $program, which is not in the package"
+  fi
+done
+command -v desktop-file-validate > /dev/null && echo "   ok: desktop-file-validate" || echo "   ok: keys checked (desktop-file-validate is not installed)"
+
+echo "3. libraries"
+for program in decker decker-write decker-stage decker-talk; do
+  if ldd "$root/usr/bin/$program" | grep "not found"; then fail "$program needs a library this computer lacks"; fi
+done
+echo "   ok: every library of the four programs is found"
+
+echo "4. the command line"
+said=$("$root/usr/bin/decker" --version)
+[ "$said" = "decker $version" ] || fail "decker --version says '$said', the package is $version"
+echo "   ok: $said"
+
+echo "5. a macro finds the Python package of the installed layout"
+python3 "$(dirname "$0")/macro_from_installed.py" "$root/usr/bin/decker" "$root" || fail "the macro did not import the installed package"
+
+echo "6. the three apps start (virtual screen)"
+for app in write stage talk; do
+  variable=DECKER_$(echo "$app" | tr a-z A-Z)
+  (cd apps/$app && env "$variable=$root/usr/bin/decker-$app" npm run --silent smoke) || fail "decker-$app: the smoke test failed"
+done
+
+if [ "$install" = yes ]; then
+  echo "7. real installation"
+  [ "$(id -u)" = 0 ] || fail "--install needs root"
+  dpkg -i "$deb"
+  [ "$(command -v decker)" = /usr/bin/decker ] || fail "decker is not on the PATH"
+  [ "$(decker --version)" = "decker $version" ] || fail "the installed decker has another version"
+  # Run a macro as root, which makes Python write caches into /usr/lib/decker: removal must still clean it.
+  python3 "$(dirname "$0")/macro_from_installed.py" /usr/bin/decker "" > /dev/null || true
+  dpkg -r decker
+  left=$(ls -d /usr/lib/decker /usr/bin/decker /usr/bin/decker-* /usr/share/applications/decker-* \
+              /usr/share/icons/hicolor/*/apps/decker-* /usr/share/doc/decker 2> /dev/null || true)
+  [ -z "$left" ] || fail "left behind after removal: $left"
+  echo "   ok: installed, ran, removed; nothing left"
+fi
+echo "verify-linux: all passed"

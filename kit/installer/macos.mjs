@@ -1,0 +1,79 @@
+// macOS: one disk image, `decker-<version>.dmg`, that holds the three apps (drag them to
+// Applications). Each `.app` is made here from the programs Cargo built: a folder with the
+// program, a property list (Info.plist) and the icon. That is all a Tauri bundle is, too.
+//
+// What it installs, and where:
+//   decker Write.app, decker Stage.app, decker Talk.app   in Applications (by dragging)
+//   decker Write.app/Contents/MacOS/decker                 the command line, inside Write
+//   Contents/Resources/python/decker in Write and Stage    the Python package for macros
+//     (macOS apps are self-contained: a copy in each of the two that run macros, 0.5 MB)
+// Uninstalling is dragging the apps to the Trash, as for any Mac app.
+//
+// WRITTEN, NEVER RUN: see docs/dev/building.md, "First test on macOS". Needs macOS (it uses
+// `hdiutil` and `codesign`, which come with the system). Builds for the Mac it runs on
+// (Apple silicon or Intel), not both.
+
+import { copyFileSync, mkdirSync, symlinkSync, writeFileSync, chmodSync } from "node:fs";
+import { basename, join } from "node:path";
+import { apps, copyPythonPackage, freshFolder, kit, notices, out, program, run, version } from "./common.mjs";
+
+/** The Info.plist of an app: the facts macOS reads about it (name, program, icon, version).
+ *  `NSHighResolutionCapable` is for sharp text on Retina screens. No document types are
+ *  declared: the apps read the folder to open from their command line, and macOS passes a
+ *  document to an app by another way (an Apple event) that they do not handle yet. */
+function infoPlist(app) {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleExecutable</key><string>${app.bin}</string>
+  <key>CFBundleIconFile</key><string>icon.icns</string>
+  <key>CFBundleIdentifier</key><string>org.decker.${app.id}</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleName</key><string>${app.name}</string>
+  <key>CFBundleDisplayName</key><string>${app.name}</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>${version()}</string>
+  <key>CFBundleVersion</key><string>${version()}</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+  <key>LSMinimumSystemVersion</key><string>10.15</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSPrincipalClass</key><string>NSApplication</string>
+</dict>
+</plist>
+`;
+}
+
+/** Makes `<disk>/<name>.app` for one app. */
+function makeApp(disk, app) {
+  const contents = join(disk, `${app.name}.app`, "Contents");
+  mkdirSync(join(contents, "MacOS"), { recursive: true });
+  mkdirSync(join(contents, "Resources"), { recursive: true });
+  writeFileSync(join(contents, "Info.plist"), infoPlist(app));
+  copyFileSync(program(app.bin), join(contents, "MacOS", app.bin));
+  chmodSync(join(contents, "MacOS", app.bin), 0o755);
+  copyFileSync(join(kit, "apps", app.id, "src-tauri", "icons", "icon.icns"), join(contents, "Resources", "icon.icns"));
+  if (app.macros) copyPythonPackage(join(contents, "Resources", "python"));
+  return contents;
+}
+
+/** Builds the disk image; gives the path of the .dmg file. */
+export async function pack() {
+  // The folder that becomes the contents of the disk image.
+  const disk = freshFolder("macos", "disk");
+  for (const app of apps) makeApp(disk, app);
+  // The command line goes inside Write; it finds the package in the same Resources folder.
+  const write = join(disk, "decker Write.app", "Contents", "MacOS", "decker");
+  copyFileSync(program("decker"), write);
+  chmodSync(write, 0o755);
+  // A shortcut to Applications in the disk window, to drag the apps onto.
+  symlinkSync("/Applications", join(disk, "Applications"));
+  for (const file of notices) copyFileSync(file, join(disk, basename(file)));
+  // An "ad hoc" signature (no developer account): the system then sees each bundle as one
+  // whole. It does not make the app trusted; see the first-run steps in building.md.
+  for (const app of apps) run("codesign", ["--force", "--deep", "--sign", "-", join(disk, `${app.name}.app`)]);
+  const file = join(out, `decker-${version()}.dmg`);
+  run("hdiutil", ["create", "-volname", `decker ${version()}`, "-srcfolder", disk, "-ov", "-format", "UDZO", file]);
+  return file;
+}

@@ -1,0 +1,124 @@
+// Linux: one Debian package, `decker_<version>_<arch>.deb`, for Debian, Ubuntu, Mint...
+//
+// What it installs (all under /usr, so that `apt remove decker` takes it all away):
+//   /usr/bin/decker, decker-write, decker-stage, decker-talk   the programs (on the PATH)
+//   /usr/lib/decker/python/decker/                              the Python package, once
+//   /usr/share/applications/decker-<app>.desktop                a menu entry per app
+//   /usr/share/icons/hicolor/<size>/apps/decker-<app>.png       its icon
+//   /usr/share/doc/decker/                                      licences and notices
+// Needs `dpkg-deb`, which every Debian-family system has. Other systems (Fedora, Arch):
+// build an AppImage or rpm later; not done (docs/dev/building.md says why).
+
+import { chmodSync, copyFileSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { apps, copyPythonPackage, fail, freshFolder, kit, notices, out, program, run, version } from "./common.mjs";
+
+/** The menu category of each app (the freedesktop menu specification's names). */
+const categories = { write: "Office;WordProcessor;", stage: "Office;Presentation;", talk: "Office;Presentation;" };
+
+/** Puts a file in the package root, creating its folders; `mode` is the permissions (octal). */
+function put(root, from, to, mode) {
+  const path = join(root, to);
+  mkdirSync(join(path, ".."), { recursive: true, mode: 0o755 });
+  copyFileSync(from, path);
+  chmodSync(path, mode);
+}
+
+/** Writes a text file in the package root. */
+function text(root, to, content, mode = 0o644) {
+  const path = join(root, to);
+  mkdirSync(join(path, ".."), { recursive: true, mode: 0o755 });
+  writeFileSync(path, content);
+  chmodSync(path, mode);
+}
+
+/** The menu entry of an app. `%f` is the folder or file the file manager hands over ("Open
+ *  with"); `inode/directory` makes the entry appear for folders, which is what a decker
+ *  document or presentation is. `StartupWMClass` ties the window to this entry (its icon). */
+function desktopEntry(app) {
+  return `[Desktop Entry]
+Type=Application
+Name=${app.name}
+Comment=${app.text}
+Exec=${app.bin} %f
+Icon=${app.bin}
+Terminal=false
+Categories=${categories[app.id]}
+MimeType=inode/directory;
+StartupWMClass=${app.bin}
+`;
+}
+
+/** Lays the files out as they will be on the disk after installation. */
+function stage(root) {
+  for (const name of ["decker", ...apps.map((app) => app.bin)]) {
+    put(root, program(name), join("usr", "bin", name), 0o755);
+  }
+  copyPythonPackage(join(root, "usr", "lib", "decker", "python"));
+  for (const app of apps) {
+    text(root, join("usr", "share", "applications", `${app.bin}.desktop`), desktopEntry(app));
+    const icons = join(kit, "apps", app.id, "src-tauri", "icons");
+    // The sizes the icon files have: 32, 128, 256 (the "@2x" file) and 512.
+    for (const [size, file] of [[32, "32x32.png"], [128, "128x128.png"], [256, "128x128@2x.png"], [512, "icon.png"]]) {
+      put(root, join(icons, file), join("usr", "share", "icons", "hicolor", `${size}x${size}`, "apps", `${app.bin}.png`), 0o644);
+    }
+  }
+  for (const file of notices) put(root, file, join("usr", "share", "doc", "decker", basename(file)), 0o644);
+  text(root, join("usr", "share", "doc", "decker", "copyright"),
+    "decker is licensed under either of the MIT licence (LICENSE-MIT) or the Apache licence 2.0\n" +
+    "(LICENSE-APACHE), at your option; both texts are in this folder. What decker carries from\n" +
+    "other authors is listed in third-party.md.\n");
+}
+
+/** The size in kilobytes of everything under a folder (the package's "Installed-Size"). */
+function kilobytes(folder) {
+  let bytes = 0;
+  for (const entry of readdirSync(folder, { withFileTypes: true })) {
+    const path = join(folder, entry.name);
+    bytes += entry.isDirectory() ? kilobytes(path) * 1024 : statSync(path).size;
+  }
+  return Math.ceil(bytes / 1024);
+}
+
+/** The `DEBIAN/control` file: the package's name, version and what it needs. */
+function control(arch, size) {
+  return `Package: decker
+Version: ${version()}
+Architecture: ${arch}
+Maintainer: The decker authors <noreply@decker.invalid>
+Section: editors
+Priority: optional
+Installed-Size: ${size}
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0
+Recommends: python3 (>= 3.10)
+Homepage: https://github.com/gbegou/decker
+Description: decker Write, decker Stage and decker Talk, and the decker command
+ Write documents (Write), make slides (Stage) and present them (Talk), with the
+ \`decker\` command to typeset and convert them. Macros need Python 3.10 or newer.
+`;
+}
+
+/** The script run after the package is removed: Python writes `__pycache__` folders into
+ *  /usr/lib/decker when run as root, and the package manager does not know them, so they
+ *  are deleted here. The person's own files (their documents, their config) are never touched. */
+const postrm = `#!/bin/sh
+set -e
+if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
+  rm -rf /usr/lib/decker
+fi
+`;
+
+/** Builds the package; gives the path of the .deb file. */
+export async function pack() {
+  const arch = spawnSync("dpkg", ["--print-architecture"], { encoding: "utf8" }).stdout?.trim();
+  if (!arch) fail("`dpkg` was not found: this packaging is for Debian, Ubuntu and their relatives");
+  const root = freshFolder("linux", "root");
+  stage(root);
+  text(root, "DEBIAN/control", control(arch, kilobytes(root)));
+  text(root, "DEBIAN/postrm", postrm, 0o755);
+  const file = join(out, `decker_${version()}_${arch}.deb`);
+  // `--root-owner-group`: the files belong to root in the package, whoever builds it.
+  run("dpkg-deb", ["--root-owner-group", "-Zxz", "--build", root, file]);
+  return file;
+}

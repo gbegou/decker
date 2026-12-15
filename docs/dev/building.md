@@ -56,8 +56,8 @@ file dialogs of the system works the same (a path is asked with a prompt instead
 | `npm run check` | Checks the types of the front end (TypeScript, Svelte) |
 | `npm test` | Runs its unit tests |
 | `npm run e2e` | Drives decker Write in a browser, from key presses to the file on disk |
-| `npm run tauri build` (in `write/`) | Builds the installer of the app |
-| `npm run installers` (in `kit/apps/`) | Builds the installers of the three apps, one after the other |
+| `npm run installer` (in `kit/apps/`) | Builds **the** installer: one package with the three apps and the command line, for the platform it runs on (see [The installer](#the-installer)) |
+| `npm run installers` (in `kit/apps/`) | Builds the three Tauri installers of the apps, one each. For trying Tauri's own bundler; not what is shipped |
 
 `npm run e2e` needs `cargo build -p decker-cli` first, and a browser for Playwright
 (`npx playwright install chromium`, once).
@@ -130,3 +130,215 @@ The usual messages:
 | `missing documentation for …` | Add a `///` comment above the item |
 | `this function has too many lines` | Split it; name the parts for what they do |
 | `used unwrap() on a Result/Option` | Return the error with `?`, or handle the empty case |
+
+## The installer
+
+`npm run installer` (in `kit/apps/`) makes **one installer for decker Write, decker Stage,
+decker Talk and the `decker` command**, for the platform it runs on, and prints where the
+file is: `kit/target/installer/`.
+
+| Platform | Result | Installs to | Status |
+|---|---|---|---|
+| Linux (Debian, Ubuntu, Mint) | `decker_<version>_<arch>.deb` | `/usr` | built and checked here, see below |
+| Windows 10/11 | `decker-<version>-setup.exe` (NSIS) | `%LOCALAPPDATA%\Programs\decker`, for the person, no administrator | **written, never run** |
+| macOS 10.15 or newer | `decker-<version>.dmg` holding three `.app` | Applications, by dragging | **written, never run** |
+
+### The choice, and why
+
+Tauri's own bundler (`tauri build`) makes one installer **per app**: three installers,
+three uninstallers, the Python package three times. It cannot put several apps in one
+package, and bending it (one app with the others as side programs) would give the other two
+no launcher, no icon and no window identity of their own. So the installer is **packaged by
+a small script (`kit/installer/`) from the programs Cargo builds**. A Tauri app is an
+ordinary program (the page is inside it, `custom-protocol`); what Tauri's bundler adds
+around it is a menu entry, an icon and the resource files, which is little to write once.
+
+Nothing is downloaded at install time. What `npm run installer` does:
+
+1. `npm run build` builds the three pages (`kit/apps/*/dist`);
+2. `installer/common.mjs` runs `cargo build --release` for `decker-cli` and the three apps
+   with `custom-protocol`, in one command, so the shared libraries are compiled once;
+3. `linux.mjs`, `windows.mjs` or `macos.mjs` (picked by `installer/build.mjs`) lays out the
+   files and makes the package. The scripts are plain Node with no packages; nothing goes
+   through a shell, so they run in PowerShell as well as in a Unix terminal.
+
+### What is installed, and where
+
+| | Linux | Windows | macOS |
+|---|---|---|---|
+| The three apps | `/usr/bin/decker-write`, `-stage`, `-talk` | `decker-write.exe`... in the install folder | `decker Write.app`... |
+| Menu entry and icon of each | `/usr/share/applications/decker-<app>.desktop`, icons in `hicolor` | Start menu: one entry per app (icon inside the program) | the app's own icon |
+| `decker` command line | `/usr/bin/decker`, on the PATH | `decker.exe` in the install folder, which the installer adds to the person's PATH | inside Write: `decker Write.app/Contents/MacOS/decker`; not on the PATH (see below) |
+| Python package for macros | **once**: `/usr/lib/decker/python/decker` | **once**: `python\decker` in the install folder | in each of Write and Stage: `Contents/Resources/python/decker` (0.5 MB; a Mac app is self-contained, and Talk runs no macros) |
+| Fonts, Typst packages, dictionaries | compiled into the programs: no files | same | same |
+| Licences and notices | `/usr/share/doc/decker/` | install folder | on the disk image |
+| Uninstaller | `apt remove decker` | "Apps & features", or `uninstall.exe` | drag the apps to the Trash |
+
+The uninstallers remove everything the installer put and nothing else: the person's
+settings (`~/.config/decker`, `%APPDATA%\decker`, `~/Library/Application Support/decker`)
+and documents stay.
+
+**Opening a document from the file manager.** A decker document or presentation is a
+*folder*, and the apps already take the folder to open as their first argument. So:
+
+- Linux: each menu entry declares `inode/directory`, so "Open With" in the file manager
+  offers decker Write, Stage and Talk for any folder (none is made the default). A
+  document opened from its `document.md` is not offered: no file type is declared.
+- Windows: three entries in the right-click menu of every folder ("Open as a document in
+  decker Write", "Open as a presentation in decker Stage", "Present with decker Talk"),
+  written under `HKCU\Software\Classes\Directory\shell` and removed by the uninstaller. They
+  appear for every folder: Windows cannot show them only for folders holding `document.md`.
+- macOS: nothing. macOS hands an opened document to an app as an Apple event, not on the
+  command line, and the apps do not handle that yet. Use File, Open in the app.
+
+**How the apps find the resources.** One list, `INSTALLED_LAYOUTS` in
+`kit/crates/decker-host/src/macros/python.rs`, names where each platform keeps the Python
+package relative to the running program (`python`, `../lib/decker/python`,
+`../Resources/python`); a test there checks each layout. The apps do not start each other
+(Stage has no "present with Talk"; a presentation saved in Stage is opened in Talk), so
+nothing else depends on how they are installed side by side.
+
+**Version.** One number, `version` under `[workspace.package]` in `kit/Cargo.toml`. The
+`tauri.conf.json` files have no version (Tauri then takes the one of the Cargo package, which
+inherits it), and the scripts read it from there. (The `package.json` files say 0.1.0 and
+are not used for anything shipped.)
+
+**WebView2 (Windows).** The apps draw their windows with Microsoft's WebView2. Windows 11
+and an updated Windows 10 have it. Tauri's installers download a "bootstrapper" when it is
+missing; this one **assumes it is present** so that it needs no network: it checks, and if
+missing tells the person where to get the runtime (and lets them stop or go on).
+
+**Not signed.** Signing and notarisation are out of scope. For your own test:
+Windows SmartScreen says "Windows protected your PC" for an unsigned installer you downloaded
+or copied from another machine: click "More info", then "Run anyway" (or right-click the
+file, Properties, tick "Unblock"). A file you built on that very machine is not stopped.
+macOS Gatekeeper refuses an app that is neither signed nor notarised if it carries the
+quarantine mark that a browser or AirDrop adds. Right-click the app, Open, Open; or in a
+terminal `xattr -dr com.apple.quarantine "/Applications/decker Write.app"` (and the other
+two). Apple silicon needs a signature of some kind: the script gives each app an "ad hoc" one.
+
+### Linux (built and checked here)
+
+Needs `dpkg-deb` (any Debian-family system) and what [What you need](#what-you-need) lists.
+In `kit/apps/`: `npm ci` once, then `npm run installer`. Install with
+`sudo apt install ./target/installer/decker_0.1.0_amd64.deb` (from `kit/`; `apt` pulls
+`libwebkit2gtk-4.1-0` and `libgtk-3-0`; Python 3.10 or newer is recommended, for macros).
+Remove with `sudo apt remove decker`. No AppImage or rpm: they would need more tools and
+nobody asked; the `.deb` does the job on the owner's kind of system.
+
+`kit/installer/verify-linux.sh [file.deb] [--install]` checks the package without
+installing it (files, menu entries, `ldd`, `decker --version`, a macro importing the package
+from the installed folder, `npm run smoke` of the three apps on a virtual screen), and with
+`--install` really installs, runs and removes it and checks nothing is left.
+
+What was run (Ubuntu-family container, release build, WebKitGTK 2.52): the build of the four
+release programs (18 minutes from nothing, about 12 GB in `kit/target`); the package
+(`decker_0.1.0_amd64.deb`, **83 MB**, 291 MB installed: each program holds the fonts,
+Typst packages and dictionaries, about 70 MB); `verify-linux.sh --install` passed every step:
+41 files, `ldd` finds every library, `decker --version`, a macro imported the package from
+`<prefix>/usr/lib/decker/python`, the three `npm run smoke` runs passed on the installed
+programs, `dpkg -i`, then `dpkg -r` left nothing. `desktop-file-validate` is not installed
+here, so the menu entries were only checked for their keys (install `desktop-file-utils`
+and the script then uses it). Not run: a real desktop (the menu entry shown by a shell, the
+icon in a dock), `apt` resolving the two dependencies (they were already present), another
+Debian release.
+
+### First test on Windows
+
+Written for someone running it for the first time, from an **Anaconda Prompt** or
+PowerShell. Nothing needs a Unix shell. **Written, never run: the first run may well fail;
+the point of this list is to see exactly where.**
+
+Prerequisites, all once:
+
+1. **Visual Studio Build Tools** with the workload "Desktop development with C++" (the
+   MSVC compiler, `link.exe` and the Windows SDK): `winget install Microsoft.VisualStudio.2022.BuildTools`,
+   then add the workload in its installer. Rust needs it to link.
+2. **Rust with the MSVC toolchain**: `winget install Rustlang.Rustup`, then
+   `rustup default stable-x86_64-pc-windows-msvc`. (Not the `gnu` toolchain.)
+3. **Node 22 or newer**, from nodejs.org (`winget install OpenJS.NodeJS.LTS`) or
+   `conda install -c conda-forge nodejs` (22 or newer; check `node -v`).
+4. **NSIS 3**: `winget install NSIS.NSIS` (or the installer from nsis.sourceforge.io). Without
+   it the script says so and stops. (The copy Tauri's own bundler downloads, in
+   `%LOCALAPPDATA%\tauri\NSIS`, is used if it is there; it is not needed otherwise.
+   conda-forge has an `nsis` package too, but it is not checked.)
+5. **WebView2** runtime: present on Windows 11 and updated Windows 10. Check with
+   `reg query "HKLM\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" /v pv`.
+   If missing: https://developer.microsoft.com/microsoft-edge/webview2/ (Evergreen).
+6. **Git**, to get the code. Python is only needed to run macros, not to build.
+
+Pitfalls of conda on Windows:
+
+- **PATH shadowing.** An activated conda environment puts its own folders first on `PATH`.
+  If it contains MSYS2 tools (`m2-base`, `m2w64-*`, or the base of some Anaconda
+  distributions), `link.exe` can be GNU's `link` (it makes a hard link), not Microsoft's, and
+  Cargo fails with "link: extra operand ...". Check with `where link`: the first line must
+  be in `...\MSVC\...\bin\Hostx64\x64\`. If not, run the build from the
+  **"x64 Native Tools Command Prompt for VS"**, or in a prompt where you ran `conda deactivate`
+  (the build needs no Python), or remove the msys2 packages from the environment.
+  Conda's compilers (`vs2022_win-64` and the like) are not needed and best not installed.
+- **`npm` from conda or from nodejs.org**: either works; do not mix (`where npm` should show
+  one). Run `npm ci` in a prompt where `node -v` says 22+.
+- **Long paths.** `npm ci` and Cargo make deep folders. Clone to a short path (`C:\src\decker`),
+  and if you see "path too long", enable long paths:
+  `git config --system core.longpaths true` and, as administrator,
+  `reg add HKLM\SYSTEM\CurrentControlSet\Control\FileSystem /v LongPathsEnabled /t REG_DWORD /d 1 /f`.
+- **Macros** use your Python: the apps look for it in this order: the setting in Macros;
+  `DECKER_PYTHON`; `.venv` in the document; **the conda environment the app was started from**
+  (`CONDA_PREFIX`, `CONDA_PYTHON_EXE`, set in an Anaconda Prompt); `python.exe`/`python3` on the `PATH`;
+  `py -3`. An app started from the Start menu knows no conda environment, so either start it
+  from the Anaconda Prompt (`decker-write`, since the install folder is on the PATH) or choose
+  the interpreter once in Macros, Python interpreter (for instance `C:\Users\you\anaconda3\python.exe`).
+
+The steps (in an Anaconda Prompt or PowerShell, in the repository):
+
+```text
+cd kit\apps
+npm ci
+npm run installer
+```
+
+What you should see: `npm run build` ending with three `built in ...` lines; then
+`$ cargo build --release -p decker-cli ...` (the first time 15 to 40 minutes, several GB in
+`kit\target`); then `$ ...makensis.exe ...` and finally
+`Installer ready: ...\kit\target\installer\decker-0.1.0-setup.exe`.
+
+Then, in order:
+
+1. Double-click the file. SmartScreen: "More info", "Run anyway". The installer shows the
+   progress and ends; no question is asked (a WebView2 warning is the only possible one).
+2. The Start menu has **decker Write**, **decker Stage** and **decker Talk**, each with
+   its own icon. Start each: a window opens.
+3. In a **new** terminal: `decker --version` prints `decker 0.1.0`.
+4. Make a document: `decker --help`; in Write, File, New (or open a folder that holds
+   `document.md`), type, save. In Stage open a folder with `presentation.toml`, then in Talk.
+5. Right-click a folder in Explorer: the three decker entries; "Open as a document in decker Write" opens it.
+6. Macros: in Write, the Macros panel shows the Python it found (version) or says why not.
+7. Uninstall: Settings, Apps, decker, Uninstall (or `%LOCALAPPDATA%\Programs\decker\uninstall.exe`).
+   Check that the folder is gone, the Start entries are gone, `decker` is no longer found in
+   a new terminal, and `%APPDATA%\decker` (your settings) is still there.
+
+**If a step fails**, send back: the step number; for steps before the installer exists, the
+**last 60 lines of the output** of `npm run installer`, plus `node -v`, `rustc -V`,
+`where link`, `where makensis`, `conda info | findstr "active env"` and the output of
+`echo %PATH%`; for the installer itself, a screenshot of the page where it fails; for an app that does not start,
+start it from a terminal (`"%LOCALAPPDATA%\Programs\decker\decker-write.exe"`) and send
+what it prints, and the Windows Event Viewer entry "Application Error" if there is one.
+
+### First test on macOS
+
+**Written, never run.** Needs the Xcode command line tools (`xcode-select --install`),
+Rust (`rustup`) and Node 22+. In `kit/apps/`: `npm ci`, `npm run installer`. It makes
+`kit/target/installer/decker-0.1.0.dmg` for the Mac it runs on. Open it, drag the three apps
+to Applications, start each (first time: right-click, Open, as above). For the command
+line: `sudo ln -s "/Applications/decker Write.app/Contents/MacOS/decker" /usr/local/bin/decker`,
+then `decker --version`. If it fails, send the last 60 lines of the output of
+`npm run installer`, `uname -m`, and for an app that does not start, what
+`"/Applications/decker Write.app/Contents/MacOS/decker-write"` prints in a terminal.
+
+### Later: builds by a machine
+
+`kit/installer/installer.yml` is a GitHub Actions workflow that builds the three installers
+and checks each (Linux: `verify-linux.sh --install`; Windows: silent install, files, start
+`decker`, silent uninstall; macOS: mount, signature, start `decker`). It is not active: at
+the switch, move it to `.github/workflows/installer.yml`. Never run either.

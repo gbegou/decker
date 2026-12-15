@@ -596,6 +596,8 @@ Seen working:
   "source not supported"), so `Screen.svelte` falls back to fetching the file and playing
   it from memory (a large video costs its size in memory).
 
+Installer (one for the three apps, `npm run installer`; `building.md`, "The installer"): the Linux `.deb` is built and checked by `kit/installer/verify-linux.sh`. The Windows (NSIS) and macOS (dmg) packaging are **written, never run**; `building.md` has the first-run checklist for Windows. Still to do: signing (Windows, macOS notarisation), a real run on both, `installer.yml` moved to `.github/workflows/` at the switch, an AppImage/rpm if wanted, an Apple-event handler so macOS "Open With" works.
+
 Not verified: Windows (WebView2) and macOS (WKWebView) builds; a real second screen
 (full-screen audience window); installers (`tauri build`); the file dialogs past Cancel
 (choosing a file); sound; the main-branch pointer and notes windows of Talk on real
