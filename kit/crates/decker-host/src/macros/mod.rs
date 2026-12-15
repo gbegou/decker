@@ -131,7 +131,11 @@ impl Host {
     /// The folder of a document or presentation session, and which it is.
     fn macro_place(&self, session: SessionId) -> Option<Place> {
         if let Some(folder) = self.ask_for(session, |open| open.folder().path().to_path_buf()) {
-            return Some(Place { key: self.file_of(session).unwrap_or_else(|| folder.clone()), folder, presentation: false });
+            return Some(Place {
+                key: self.file_of(session).unwrap_or_else(|| folder.clone()),
+                folder,
+                presentation: false,
+            });
         }
         let reply =
             self.ask_slides(session, Box::new(|open| Reply::Path(open.folder().path().to_string_lossy().into_owned())));

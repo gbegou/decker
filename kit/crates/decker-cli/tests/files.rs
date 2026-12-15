@@ -60,9 +60,15 @@ fn a_file_of_another_format_is_imported_as_a_document_file_by_default() {
     assert_eq!(decker_container::peek(&made).expect("a decker file"), decker_container::Kind::Document);
 
     // A place without the ending is a folder, as before.
-    succeeds(home.path(), &["import".as_ref(), source.as_os_str(), "-o".as_ref(), home.path().join("dossier").as_os_str()]);
+    succeeds(
+        home.path(),
+        &["import".as_ref(), source.as_os_str(), "-o".as_ref(), home.path().join("dossier").as_os_str()],
+    );
     assert!(home.path().join("dossier/document.md").is_file());
     // A document is not written as a presentation file.
-    let wrong = decker(home.path(), &["import".as_ref(), source.as_os_str(), "-o".as_ref(), home.path().join("x.dks").as_os_str()]);
+    let wrong = decker(
+        home.path(),
+        &["import".as_ref(), source.as_os_str(), "-o".as_ref(), home.path().join("x.dks").as_os_str()],
+    );
     assert!(!wrong.status.success());
 }

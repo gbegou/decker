@@ -98,7 +98,8 @@ fn write(source: &Path, format: SourceFormat, output: &Path) -> Result<Vec<Diagn
         Ok(())
     };
     if into_file {
-        Working::create(&Area::standard(), output, kind, |folder| read(folder).map_err(Said::from)).map_err(|said| said.0)?;
+        Working::create(&Area::standard(), output, kind, |folder| read(folder).map_err(Said::from))
+            .map_err(|said| said.0)?;
     } else {
         read(output).map_err(|error| error.to_string())?;
     }
@@ -131,7 +132,11 @@ fn default_file(source: &Path, format: SourceFormat) -> Result<PathBuf, String> 
     // `canonicalize` gives the full path, so that the folder of `main.tex` has a name
     // even when the command is run inside it.
     let full = source.canonicalize().map_err(|error| format!("{}: {error}", source.display()))?;
-    let ending = if format.is_presentation() { decker_container::PRESENTATION_EXTENSION } else { decker_container::DOCUMENT_EXTENSION };
+    let ending = if format.is_presentation() {
+        decker_container::PRESENTATION_EXTENSION
+    } else {
+        decker_container::DOCUMENT_EXTENSION
+    };
     if format == SourceFormat::Latex {
         let folder = full.parent().ok_or("the source has no folder")?;
         let name = folder.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();

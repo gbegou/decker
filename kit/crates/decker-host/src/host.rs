@@ -5,13 +5,13 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use decker_doc::{BlockKind, Part};
 use decker_container::{Area, Working};
+use decker_doc::{BlockKind, Part};
 use decker_session::{after_at, in_formula, Folder, ProjectSession, Request, Session};
 use decker_typeset::Engine;
 
-use crate::macros::Macros;
 use crate::files::repacked_by;
+use crate::macros::Macros;
 use crate::messages::{Call, ExportFormat, OpenedKind, OutlineEntry, Push, Reply, SessionId};
 use crate::slides::OpenedSlides;
 use crate::versions;

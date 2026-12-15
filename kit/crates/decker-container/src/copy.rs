@@ -37,7 +37,11 @@ fn copy_all(from: &Path, to: &Path) -> Result<(), ContainerError> {
     std::fs::create_dir_all(to).map_err(|source| ContainerError::io(to, source))?;
     for entry in listing(from)? {
         let target = to.join(&entry.name);
-        let done = if entry.is_dir { std::fs::create_dir_all(&target) } else { std::fs::copy(&entry.path, &target).map(|_| ()) };
+        let done = if entry.is_dir {
+            std::fs::create_dir_all(&target)
+        } else {
+            std::fs::copy(&entry.path, &target).map(|_| ())
+        };
         done.map_err(|source| ContainerError::io(&target, source))?;
     }
     Ok(())

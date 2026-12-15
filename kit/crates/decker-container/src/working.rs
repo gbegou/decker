@@ -339,7 +339,8 @@ fn start(root: &Path, tree: &Path, source: &Path) -> Result<Note, ContainerError
     }
     unpack(source, tree)?;
     let note = Note::of(source, tree)?;
-    let note = Note { tree: tree.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default(), ..note };
+    let note =
+        Note { tree: tree.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default(), ..note };
     write_note(root, &note)?;
     Ok(note)
 }

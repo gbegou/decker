@@ -42,8 +42,8 @@ pub mod wire;
 mod word;
 
 pub use address::address_to_open;
-pub use decker_container::Area;
 pub use clipboard::RichCopy;
+pub use decker_container::Area;
 pub use host::Host;
 pub use macros::{Interpreter, MacroConsent, MacroEntry, MacroExample, MacroList, MacroScope};
 pub use messages::{Call, ExportFormat, OpenedKind, OutlineEntry, Push, Reply, SessionId};

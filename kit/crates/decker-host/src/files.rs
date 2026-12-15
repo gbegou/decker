@@ -81,12 +81,16 @@ impl Host {
             Call::Create { path, title, locale } if is_file(&path) => {
                 let starting = decker_layout::starting_for(&locale);
                 self.make_file(&path, Kind::Document, |folder| {
-                    Folder::create_with(folder, &title, &starting).map(|_| ()).map_err(|error| Failure::Said(error.to_string()))
+                    Folder::create_with(folder, &title, &starting)
+                        .map(|_| ())
+                        .map_err(|error| Failure::Said(error.to_string()))
                 })
             }
             Call::CreatePresentation { path, title, theme } if is_file(&path) => {
                 self.make_file(&path, Kind::Presentation, |folder| {
-                    create_presentation(folder, &title, &theme).map(|_| ()).map_err(|error| Failure::Said(error.to_string()))
+                    create_presentation(folder, &title, &theme)
+                        .map(|_| ())
+                        .map_err(|error| Failure::Said(error.to_string()))
                 })
             }
             Call::Import { source, path } if is_file(&path) => self.import_into_file(&source, &path),

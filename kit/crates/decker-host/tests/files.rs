@@ -136,7 +136,8 @@ fn the_versions_travel_with_the_file() {
     let session = open(&host, &file);
     write(&host, session, "First draft.\n");
     let signer = json!({"name": "Ana", "email": ""});
-    let saved = call(&host, json!({"type": "SaveVersion", "value": {"session": session, "note": "Sent", "signer": signer}}));
+    let saved =
+        call(&host, json!({"type": "SaveVersion", "value": {"session": session, "note": "Sent", "signer": signer}}));
     assert_eq!(saved["type"], "Versions", "{saved}");
     close(&host, session);
 
@@ -210,7 +211,10 @@ fn save_as_changes_a_file_into_a_folder_and_back_with_its_versions() {
     call(&host, json!({"type": "SaveVersion", "value": {"session": session, "note": "One", "signer": signer}}));
 
     let folder = place.path("dossier ouvert");
-    assert_eq!(call(&host, json!({"type": "SaveAs", "value": {"session": session, "path": folder}})), json!({"type": "Done"}));
+    assert_eq!(
+        call(&host, json!({"type": "SaveAs", "value": {"session": session, "path": folder}})),
+        json!({"type": "Done"})
+    );
     assert_eq!(std::fs::read_to_string(folder.join("document.md")).expect("the document"), "Words.\n");
     assert!(folder.join(".git").is_dir(), "the versions are copied");
     // A place that holds something is not written over.
@@ -220,7 +224,10 @@ fn save_as_changes_a_file_into_a_folder_and_back_with_its_versions() {
 
     let as_folder = open(&host, &folder);
     let back = place.path("deux.dkw");
-    assert_eq!(call(&host, json!({"type": "SaveAs", "value": {"session": as_folder, "path": back}})), json!({"type": "Done"}));
+    assert_eq!(
+        call(&host, json!({"type": "SaveAs", "value": {"session": as_folder, "path": back}})),
+        json!({"type": "Done"})
+    );
     close(&host, as_folder);
     let session = open(&host, &back);
     assert_eq!(source(&host, session), "Words.\n");
@@ -234,7 +241,10 @@ fn a_presentation_is_a_dks_file_and_a_document_cannot_have_that_ending() {
     let place = Place::new();
     let (host, _received) = place.host();
     let talk = place.path("Conférence.dks");
-    let made = call(&host, json!({"type": "CreatePresentation", "value": {"path": talk, "title": "La mer", "theme": "Ocean"}}));
+    let made = call(
+        &host,
+        json!({"type": "CreatePresentation", "value": {"path": talk, "title": "La mer", "theme": "Ocean"}}),
+    );
     assert_eq!(made, json!({"type": "Done"}));
     let opened = call(&host, json!({"type": "Open", "value": {"path": talk, "author": ""}}));
     assert_eq!(opened["value"]["kind"], "Presentation");
@@ -243,7 +253,10 @@ fn a_presentation_is_a_dks_file_and_a_document_cannot_have_that_ending() {
     let session = opened["value"]["session"].as_u64().expect("a number");
 
     let copy = place.path("copie.dks");
-    assert_eq!(call(&host, json!({"type": "SaveAs", "value": {"session": session, "path": copy}})), json!({"type": "Done"}));
+    assert_eq!(
+        call(&host, json!({"type": "SaveAs", "value": {"session": session, "path": copy}})),
+        json!({"type": "Done"})
+    );
     assert!(copy.is_file());
     let wrong = call(&host, json!({"type": "SaveAs", "value": {"session": session, "path": place.path("x.dkw")}}));
     assert_eq!(wrong["type"], "Failed");
@@ -261,7 +274,8 @@ fn a_file_of_another_format_is_imported_as_a_file() {
     let (host, _received) = place.host();
     let markdown = place.path("note.md");
     std::fs::write(&markdown, "# Title\n\nSome words.\n").expect("a source");
-    let imported = call(&host, json!({"type": "Import", "value": {"source": markdown, "path": place.path("importé.dkw")}}));
+    let imported =
+        call(&host, json!({"type": "Import", "value": {"source": markdown, "path": place.path("importé.dkw")}}));
     assert_eq!(imported["type"], "Imported", "{imported}");
     let session = open(&host, &place.path("importé.dkw"));
     assert!(source(&host, session).contains("Some words."));

@@ -31,8 +31,8 @@ use crate::kind::{header, read_header, Kind, FORMAT, HEADER_ENTRY};
 
 /// The endings of files that are compressed already: stored as they are.
 const STORED: [&str; 24] = [
-    "png", "jpg", "jpeg", "gif", "webp", "pdf", "zip", "gz", "bz2", "xz", "7z", "mp3", "mp4", "m4a", "mov", "webm", "mkv",
-    "ogg", "woff", "woff2", "docx", "pptx", "xlsx", "dkw",
+    "png", "jpg", "jpeg", "gif", "webp", "pdf", "zip", "gz", "bz2", "xz", "7z", "mp3", "mp4", "m4a", "mov", "webm",
+    "mkv", "ogg", "woff", "woff2", "docx", "pptx", "xlsx", "dkw",
 ];
 
 /// How many times a rename over the target is tried before giving up: on Windows a program
@@ -151,7 +151,10 @@ fn write_and_replace<W: Write + Seek>(
     })?;
     // The bytes are on the disk, not only in the memory of the system, before the old file
     // goes: otherwise a power cut could leave the new name on empty content.
-    File::options().write(true).open(temporary).and_then(|file| file.sync_all())
+    File::options()
+        .write(true)
+        .open(temporary)
+        .and_then(|file| file.sync_all())
         .map_err(|source| ContainerError::io(temporary, source))?;
     replace(temporary, target)
 }
@@ -285,7 +288,8 @@ pub(crate) fn quick_stamp(folder: &Path) -> Result<u64, ContainerError> {
     let mut hash = Fnv::new();
     for entry in listing(folder)?.iter().filter(|entry| !entry.is_dir) {
         let data = std::fs::metadata(&entry.path).map_err(|source| ContainerError::io(&entry.path, source))?;
-        let when = data.modified().ok().and_then(|time| time.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos());
+        let when =
+            data.modified().ok().and_then(|time| time.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos());
         hash.write(entry.name.as_bytes());
         hash.write(&data.len().to_le_bytes());
         hash.write(&when.to_le_bytes());
@@ -363,7 +367,10 @@ mod tests {
             ]
         );
         assert_eq!(std::fs::read(back.join("figures/réservoir 1.png")).expect("read"), [137, 80, 78, 71, 1, 2, 3]);
-        assert_eq!(std::fs::read(back.join("document.md")).expect("read"), std::fs::read(from.path().join("document.md")).expect("read"));
+        assert_eq!(
+            std::fs::read(back.join("document.md")).expect("read"),
+            std::fs::read(from.path().join("document.md")).expect("read")
+        );
         assert_eq!(content_stamp(&back).expect("stamp"), content_stamp(from.path()).expect("stamp"));
     }
 
@@ -376,7 +383,10 @@ mod tests {
         assert_eq!(std::fs::read(&one).expect("read"), std::fs::read(&two).expect("read"));
         let mut archive = ZipArchive::new(File::open(&one).expect("open")).expect("a zip");
         assert_eq!(archive.by_name(HEADER_ENTRY).expect("first").compression(), CompressionMethod::Stored);
-        assert_eq!(archive.by_name("figures/réservoir 1.png").expect("picture").compression(), CompressionMethod::Stored);
+        assert_eq!(
+            archive.by_name("figures/réservoir 1.png").expect("picture").compression(),
+            CompressionMethod::Stored
+        );
         assert_eq!(archive.by_name(".git/objects/ab/cdef").expect("object").compression(), CompressionMethod::Stored);
         let text = archive.by_name("document.md").expect("text");
         assert_eq!(text.compression(), CompressionMethod::Deflated);

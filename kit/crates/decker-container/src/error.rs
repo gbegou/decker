@@ -80,9 +80,10 @@ impl ContainerError {
     /// An error of the zip library about a file: a damaged archive.
     pub(crate) fn zip(path: &std::path::Path, source: &zip::result::ZipError) -> ContainerError {
         match source {
-            zip::result::ZipError::Io(error) => {
-                ContainerError::Io { path: path.display().to_string(), source: std::io::Error::new(error.kind(), error.to_string()) }
-            }
+            zip::result::ZipError::Io(error) => ContainerError::Io {
+                path: path.display().to_string(),
+                source: std::io::Error::new(error.kind(), error.to_string()),
+            },
             zip::result::ZipError::InvalidArchive(_) | zip::result::ZipError::UnsupportedArchive(_) => {
                 ContainerError::NotDecker { path: path.display().to_string() }
             }

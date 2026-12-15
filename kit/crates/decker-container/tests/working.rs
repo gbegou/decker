@@ -39,7 +39,11 @@ fn a_file_is_opened_changed_saved_and_leaves_no_working_folder() {
     let (home, area) = place();
     let file = made(home.path(), &area, "First.\n");
     assert!(Home::of(&file).is_file());
-    assert_eq!(std::fs::read_dir(area.root()).map(|entries| entries.count()).unwrap_or(0), 0, "nothing is left by making");
+    assert_eq!(
+        std::fs::read_dir(area.root()).map(|entries| entries.count()).unwrap_or(0),
+        0,
+        "nothing is left by making"
+    );
 
     let mut open = Working::open(&area, &file).expect("opened");
     assert_eq!(open.kind(), Kind::Document);
@@ -88,7 +92,8 @@ fn a_file_changed_by_someone_else_is_not_overwritten_unless_the_person_says_so()
     // A co-author's copy arrives through the synchronised folder.
     let theirs = home.path().join("theirs.dkw");
     Working::create(&area, &theirs, Kind::Document, |folder| -> Result<(), ContainerError> {
-        std::fs::write(folder.join("document.md"), "Theirs, and longer.\n").map_err(|source| ContainerError::io(folder, source))
+        std::fs::write(folder.join("document.md"), "Theirs, and longer.\n")
+            .map_err(|source| ContainerError::io(folder, source))
     })
     .expect("made");
     std::fs::rename(&theirs, &file).expect("arrived");
@@ -122,7 +127,10 @@ fn after_a_crash_the_work_that_was_not_saved_is_found_again() {
     assert_eq!(area.sweep(), 0);
     let mut found = Working::open(&area, &file).expect("opened");
     assert_eq!(found.folder(), folder);
-    assert_eq!(std::fs::read_to_string(found.folder().join(".document.md.recovery")).expect("kept"), "Saved. And more.\n");
+    assert_eq!(
+        std::fs::read_to_string(found.folder().join(".document.md.recovery")).expect("kept"),
+        "Saved. And more.\n"
+    );
     assert!(found.is_unsaved());
     assert_eq!(found.finish(), Finished::Kept, "closed without saving: the work stays");
     assert!(folder.exists());
