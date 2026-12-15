@@ -18,6 +18,7 @@ import type { SlideId } from "../wire/SlideId";
 import type { SlideInput } from "../wire/SlideInput";
 import type { SlideSelection } from "../wire/SlideSelection";
 import type { TextShown } from "../wire/TextShown";
+import type { SlideSpell } from "./spell.svelte";
 
 export interface SlideSource {
   /** The slide shown; `null` when none is. */
@@ -56,4 +57,10 @@ export interface SlideSource {
    * path an element names it by. A source without it takes no dropped pictures.
    */
   addPictureData?(name: string, data: string): Promise<string>;
+  /** The rank of the slide shown among the slides, for asking where its misspelt words are. */
+  readonly rank?: number | null;
+  /** Spelling: the misspelt words and the calls about them. A source without it shows none. */
+  readonly spell?: SlideSpell;
+  /** Resolves when the session next describes the selection; see `OpenPresentation.nextShown`. */
+  nextShown?(patience?: number): Promise<void>;
 }

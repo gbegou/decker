@@ -9,9 +9,12 @@
   import { untrack } from "svelte";
   import type { Registry } from "../commands/registry";
   import type { OpenDocument } from "../document/open.svelte";
+  import { documentPlace } from "../document/spell.svelte";
+  import type { Position } from "../wire/Position";
   import type { Suggestion } from "../wire/Suggestion";
   import { say } from "../words/words";
   import ContextMenu, { type Line } from "./ContextMenu.svelte";
+  import { spellLines } from "./spellLines";
 
   interface Props {
     document: OpenDocument;
@@ -29,7 +32,7 @@
   /** Whether the session has answered: the menu shows once it has, so that it does not jump. */
   let ready = $state(false);
   /** Where the word starts: what the replacement is asked at. */
-  let start = $state<{ block: number; part: Suggestion["part"]; offset: number } | null>(null);
+  let start = $state<Position | null>(null);
 
   // Asked once, when the menu opens.
   $effect(() => {
@@ -41,11 +44,11 @@
     const caret = selection.value.focus;
     // A reply that takes too long is not waited for: the menu shows without suggestions.
     const late = setTimeout(() => (ready = true), 600);
-    void document.spell.suggest(caret).then((answer) => {
+    void document.spell.suggest(documentPlace(caret)).then((answer) => {
       clearTimeout(late);
       if (answer?.misspelt) {
         found = answer;
-        start = { block: caret.block, part: answer.part, offset: answer.start };
+        start = { block: caret.block, part: caret.part, offset: answer.start };
       }
       ready = true;
     });
@@ -60,26 +63,10 @@
   /** The lines of the menu. */
   const lines = $derived.by((): Line[] => {
     const list: Line[] = [];
-    if (found && start) {
-      const word = found.word;
-      const at = start;
-      if (found.suggestions.length === 0) list.push({ label: say("spell.none"), enabled: false, name: "none" });
-      for (const suggestion of found.suggestions.slice(0, 6)) {
-        list.push({
-          label: suggestion,
-          name: "suggestion",
-          run: () => void document.spell.replace(at, suggestion).catch(refuse),
-        });
-      }
-      list.push(
-        { label: say("spell.ignoreOnce"), rule: true, name: "ignoreOnce", run: () => void document.spell.ignoreOnce(word).catch(refuse) },
-        {
-          label: say("spell.ignoreDocument"),
-          name: "ignoreDocument",
-          run: () => void document.spell.ignoreInDocument(word).catch(refuse),
-        },
-        { label: say("spell.add"), name: "add", run: () => void document.spell.addToDictionary(word).catch(refuse) },
-      );
+    const at = start;
+    if (at) {
+      const replace = (word: string) => document.spell.replace(documentPlace(at), word);
+      list.push(...spellLines({ spell: document.spell, found, replace, refuse, scope: "spell.ignoreDocument" }));
     }
     const usual = (id: "cut" | "copy" | "paste", rule: boolean): Line => {
       const command = commands.get(id);

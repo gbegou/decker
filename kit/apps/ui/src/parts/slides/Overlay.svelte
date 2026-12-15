@@ -16,6 +16,7 @@
   import type { TextShown } from "../../wire/TextShown";
   import { boundsOf, centerOf, HANDLES, handlePoint, rotateKnob, type Turned } from "../../slides/geometry";
   import type { Guides } from "../../slides/snap";
+  import { wave, type Underline } from "../../slides/spelling";
 
   interface Props {
     /** The size of the slide, in points. */
@@ -41,8 +42,10 @@
     blinking: boolean;
     /** The rubber band being drawn, if any. */
     band?: Rect | null;
+    /** The wavy lines under misspelt words of the slide, each with the frame it turns with. */
+    squiggles?: { line: Underline; frame: ElementFrame }[];
   }
-  let { size, scale, frames, chosen, ghosts, guides, handle, stem, edited, text, blinking, band = null }: Props = $props();
+  let { size, scale, frames, chosen, ghosts, guides, handle, stem, edited, text, blinking, band = null, squiggles = [] }: Props = $props();
 
   /** The frame the handles are on: that of the one element chosen, or the box around several. */
   const handled = $derived.by((): Turned | null => {
@@ -109,6 +112,15 @@
       <circle class="knob" data-handle="rotate" cx={knob.x} cy={knob.y} r={points(handle) * 0.7} />
     {/if}
   {/if}
+  {#each squiggles as { line, frame } (line.key)}
+    <g transform={turn(frame)}>
+      <polyline
+        class="squiggle"
+        data-squiggle
+        points={wave(line.box.left, line.box.right, line.box.bottom - points(1), points(4), points(1.5))}
+      />
+    </g>
+  {/each}
   {#if edited}
     <g transform={turn(edited)} data-text={edited.element}>
       <rect class="typed" x={edited.rect.x} y={edited.rect.y} width={edited.rect.width} height={edited.rect.height} />
@@ -190,6 +202,12 @@
     stroke: var(--accent);
     stroke-width: 1px;
     stroke-dasharray: 4 3;
+    vector-effect: non-scaling-stroke;
+  }
+  .squiggle {
+    fill: none;
+    stroke: var(--error);
+    stroke-width: 1px;
     vector-effect: non-scaling-stroke;
   }
   .letters {

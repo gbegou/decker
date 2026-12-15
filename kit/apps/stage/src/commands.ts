@@ -18,6 +18,8 @@ import type { NewElement } from "$ui/wire/NewElement";
 import type { StyleChange } from "$ui/wire/StyleChange";
 import type { Visibility } from "$ui/wire/Visibility";
 import { toggledDraft } from "$ui/slides/visibility";
+import type { SlideLanguageTarget } from "$ui/slides/languageChoice";
+import { languageCommands } from "./languageCommands";
 
 /** What the commands need from the window besides the presentation. */
 export interface Window {
@@ -38,6 +40,8 @@ export interface Window {
   palette: boolean;
   /** Whether the slides are being presented on the whole window. */
   presenting: boolean;
+  /** What the list of languages that shows is for; `null` when none shows. */
+  language: SlideLanguageTarget | null;
   /** Asks which presentation and opens it. */
   open: () => void;
   /** Asks where and makes a new presentation. */
@@ -233,6 +237,7 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
       everywhere: true,
     },
     { id: "palette", shortcut: "Mod+Shift+P", run: () => (window.palette = true), everywhere: true },
+    ...languageCommands(presentation, window),
     ...macroCommands(window.macros),
   );
   return registry;

@@ -15,7 +15,9 @@
   import Palette from "$ui/parts/Palette.svelte";
   import Remarks from "$ui/parts/Remarks.svelte";
   import Source from "$ui/parts/Source.svelte";
-  import StatusBar from "$ui/parts/StatusBar.svelte";
+  import LanguageMenu from "$ui/parts/LanguageMenu.svelte";
+  import SlideStatus from "$ui/parts/slides/SlideStatus.svelte";
+  import SlideTextMenu from "$ui/parts/slides/SlideTextMenu.svelte";
   import Toolbar from "$ui/parts/Toolbar.svelte";
   import Canvas from "$ui/parts/slides/Canvas.svelte";
   import DesignSorter from "$ui/parts/slides/DesignSorter.svelte";
@@ -23,7 +25,10 @@
   import Present from "$ui/parts/slides/Present.svelte";
   import SlideInspector from "$ui/parts/slides/SlideInspector.svelte";
   import Sorter from "$ui/parts/slides/Sorter.svelte";
+  import { boxOf, slideLanguageChange, type SlideLanguageTarget } from "$ui/slides/languageChoice";
   import type { OpenPresentation } from "$ui/slides/open.svelte";
+  import { caretOf } from "$ui/slides/spelling";
+  import type { SlideSite } from "$ui/wire/SlideSite";
   import type { SlidesPdf } from "$ui/wire/SlidesPdf";
   import { say } from "$ui/words/words";
   import { commandsOf, type Window } from "./commands";
@@ -58,6 +63,7 @@
     source: false,
     palette: false,
     presenting: false,
+    language: null,
     open: () => onopen(),
     create: () => oncreate(),
     importFile: () => onimport(),
@@ -93,7 +99,13 @@
         "insertPicture", "insertSlideTable", "insertFormulaBox",
       ],
     },
-    { title: "menu.format", items: ["bold", "italic", "underline", "strike", "|", "clearStyle"] },
+    {
+      title: "menu.format",
+      items: [
+        "bold", "italic", "underline", "strike", "|", "clearStyle", "|",
+        "languageSelection", "languageTextBox", "languagePresentation", "toggleSpelling", "nextMisspelt", "previousMisspelt",
+      ],
+    },
     {
       title: "menu.slide",
       items: [
@@ -138,6 +150,33 @@
     // the slide, is not a field of a panel: the shortcuts (bold, undo) work there.
     const inField = target.matches("input, textarea:not(.field), select, [contenteditable=true]");
     if (commands.press(event, onMac(), inField)) event.preventDefault();
+  }
+
+  /** The menu of a word: where it opens, and which text and place the word is in. */
+  let wordMenu = $state<{ x: number; y: number; site: SlideSite; offset: number; usual: boolean } | null>(null);
+  /** Where the list of languages opens, when it was opened from the status bar. */
+  let languagePlace = $state<{ x: number; y: number } | null>(null);
+
+  /** Opens the menu of the word at the caret of the text being typed (right click, menu key). */
+  function menuOfCaret(x: number, y: number): void {
+    const caret = caretOf(presentation.selection);
+    if (!caret) return;
+    const site: SlideSite = { type: "Element", value: { element: caret.element, part: caret.part } };
+    wordMenu = { x, y, site, offset: caret.offset, usual: true };
+  }
+
+  /** What choosing a language does for what the list was opened for. */
+  function languagePicked(target: SlideLanguageTarget): (tag: string | null) => void {
+    return (tag) => {
+      const command = slideLanguageChange(target, tag, presentation.selection, presentation.model);
+      if (command) presentation.run(command);
+    };
+  }
+
+  /** What a click on the language in the status bar sets: the words, else the box, else the presentation. */
+  function chooseFromStatus(x: number, y: number): void {
+    languagePlace = { x, y };
+    view.language = presentation.selection?.type === "Text" ? "selection" : boxOf(presentation.selection) !== null ? "box" : "presentation";
   }
 
   /** Says why something the person asked could not be done. */
@@ -272,9 +311,12 @@
       <section class="source"><Source document={presentation} markdown={false} title="slideSource.title" /></section>
     {/if}
     <main>
-      <div class="stage"><Canvas bind:this={canvas} source={presentation} zoom={view.zoom} /></div>
+      <div class="stage"><Canvas bind:this={canvas} source={presentation} zoom={view.zoom} oncontext={menuOfCaret} /></div>
       {#if view.notes}
-        <div class="notes"><Notes {presentation} /></div>
+        <div class="notes"><Notes
+            {presentation}
+            oncontext={(x, y, site, offset) => (wordMenu = { x, y, site, offset, usual: false })}
+          /></div>
       {/if}
     </main>
     {#if view.inspector || view.remarks || macros.panel}
@@ -292,7 +334,37 @@
     {/if}
   </div>
 
-  <StatusBar document={presentation} {counts} zoom={view.zoom} />
+  <SlideStatus {presentation} {counts} zoom={view.zoom} onchoose={chooseFromStatus} />
+
+  {#if wordMenu}
+    <SlideTextMenu
+      {presentation}
+      {commands}
+      site={wordMenu.site}
+      offset={wordMenu.offset}
+      usual={wordMenu.usual}
+      x={wordMenu.x}
+      y={wordMenu.y}
+      onclose={() => {
+        wordMenu = null;
+        canvas?.focus();
+      }}
+    />
+  {/if}
+  {#if view.language}
+    <LanguageMenu
+      languages={() => presentation.spell.languages()}
+      onpick={languagePicked(view.language)}
+      inherit={view.language !== "presentation"}
+      x={languagePlace?.x ?? window.innerWidth / 2 - 100}
+      y={languagePlace?.y ?? 120}
+      onclose={() => {
+        view.language = null;
+        languagePlace = null;
+        canvas?.focus();
+      }}
+    />
+  {/if}
 
   {#if view.palette}
     <Palette

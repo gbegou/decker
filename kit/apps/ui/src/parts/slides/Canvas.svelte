@@ -57,6 +57,7 @@
   import { isPicture, placePicture } from "../../slides/pictures";
   import { afterBand, afterClick, chosenElements, editedElement, nextElement, nothingIn } from "../../slides/selection";
   import { snapMove, snapResize, targetsOf, type Guides } from "../../slides/snap";
+  import { caretOf, frameOf, underlines } from "../../slides/spelling";
   import type { SlideSource } from "../../slides/source";
   import { enteredBy, leavesText, nextPress, startOfTyping, typable as typableElement, typingInputOf, type Press } from "../../slides/typing";
   import { say } from "../../words/words";
@@ -66,8 +67,10 @@
     source: SlideSource;
     /** 1 fits the slide in the space there is; 2 shows it twice as large. */
     zoom: number;
+    /** Called to open the menu of a word being typed in (right click, menu key): where, in pixels of the window. */
+    oncontext?: (x: number, y: number) => void;
   }
-  let { source, zoom }: Props = $props();
+  let { source, zoom, oncontext }: Props = $props();
 
   /** The room around the slide, in pixels. */
   const MARGIN = 32;
@@ -108,6 +111,33 @@
   const editedFrame = $derived(source.frames.find((frame) => frame.element === editing) ?? null);
   /** The caret and the selected letters, when they are of the element typed in. */
   const text = $derived(source.text !== null && source.text.element === editing ? source.text : null);
+
+  /**
+   * The wavy lines under the misspelt words of the slide shown, each with the frame of its
+   * element. None while spelling is off, or for a layout being edited.
+   */
+  const squiggles = $derived.by(() => {
+    const spell = source.spell;
+    if (!spell?.on || source.design) return [];
+    const mine = spell.squiggles.filter((squiggle) => squiggle.slide === source.slide);
+    const lines = underlines(mine, caretOf(source.selection));
+    return lines.flatMap((line) => {
+      const frame = frameOf(source.frames, line.element);
+      return frame ? [{ line, frame }] : [];
+    });
+  });
+
+  // Where the misspelt words of the slide shown are on its page is asked a moment after the
+  // page changed, never for each key; nothing is asked when the slide has no such word.
+  $effect(() => {
+    const spell = source.spell;
+    const rank = source.rank;
+    void source.revision;
+    if (!spell?.on || source.design || rank == null || source.slide === null) return;
+    if (!spell.words.has(source.slide)) return;
+    const timer = setTimeout(() => void spell.refresh(rank), 120);
+    return () => clearTimeout(timer);
+  });
 
   const mac = onMac();
   /** The hidden field that receives the keys and the letters while a text is typed. */
@@ -423,14 +453,52 @@
     area?.focus({ preventScroll: true });
   }
 
+  /**
+   * Right click: in the text being typed, the caret goes where the button was pressed (unless
+   * the click is in what is selected) and the menu of the word opens there. Elsewhere there is
+   * no menu, and the browser's own is not shown.
+   */
+  async function contextMenu(event: MouseEvent): Promise<void> {
+    event.preventDefault();
+    const point = pointOf(event);
+    if (!oncontext || editing === null || !editedFrame || !contains(editedFrame, point)) return;
+    field?.focus({ preventScroll: true });
+    const inside = text?.boxes.some(
+      (box) => box.left <= point.x && point.x <= box.right && box.top <= point.y && point.y <= box.bottom,
+    );
+    if (!inside) {
+      const shown = source.nextShown?.();
+      source.input({ type: "Click", value: { x: point.x, y: point.y, extend: false, count: 1 } });
+      await shown;
+    }
+    oncontext(event.clientX, event.clientY);
+  }
+
+  /** Opens the menu at the caret: what the menu key and Shift+F10 do. */
+  function menuAtCaret(): void {
+    const caret = text?.caret;
+    if (!oncontext || !sheet || !caret || !editedFrame) return;
+    const at = turned({ x: caret.x, y: caret.bottom }, centerOf(editedFrame.rect), editedFrame.rotation);
+    const box = sheet.getBoundingClientRect();
+    oncontext(box.left + at.x * scale, box.top + at.y * scale + 2);
+  }
+
   /** A key in the text being typed: sent to the session, or Escape, which leaves. */
   function keyInText(event: KeyboardEvent): void {
     if (composing) return;
+    if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+      event.preventDefault();
+      event.stopPropagation();
+      menuAtCaret();
+      return;
+    }
     const input = leavesText(event) ? null : typingInputOf(event, mac);
     // The key is the text's: neither the canvas (an arrow would move the box) nor the
     // app (Control with Enter would present) takes it too. Other shortcuts (Mod+B…)
     // go on to the app, which hears them on the whole window.
-    if (input || leavesText(event) || !(event.ctrlKey || event.metaKey)) event.stopPropagation();
+    // A function key (F7: the next misspelt word) is not the text's: the app takes it.
+    const functionKey = /^F\d{1,2}$/.test(event.key);
+    if (!functionKey && (input || leavesText(event) || !(event.ctrlKey || event.metaKey))) event.stopPropagation();
     if (leavesText(event)) {
       event.preventDefault();
       leaveText();
@@ -478,6 +546,7 @@
       onpointermove={movedOver}
       onpointerup={released}
       ondblclick={doubleClicked}
+      oncontextmenu={contextMenu}
       onpointercancel={released}
     >
       {#if source.page}
@@ -496,6 +565,7 @@
         edited={editedFrame}
         {text}
         blinking={focused}
+        {squiggles}
       />
       <!-- The hidden field that receives the keys while a text is typed. It follows the
            caret (see the effect above). -->

@@ -44,6 +44,7 @@ import { findElement } from "./model";
 import { mergeSlidePages } from "./pages";
 import { placePicture } from "./pictures";
 import { designOf, onSlide, sameContainer } from "./selection";
+import { SlideSpell } from "./spell.svelte";
 import type { SlideSource } from "./source";
 
 /**
@@ -104,13 +105,36 @@ export class OpenPresentation implements SlideSource {
    */
   private selecting = 0;
 
+  /** Spelling: the misspelt words and the calls about them. */
+  readonly spell: SlideSpell;
+  /** Those waiting for the next description of the selection: see `nextShown`. */
+  private shownWaiting: (() => void)[] = [];
+
   private constructor(
     private backend: Backend,
     /** The number of the session. */
     readonly session: SessionId,
     /** Where the presentation is. */
     readonly path: string,
-  ) {}
+  ) {
+    this.spell = new SlideSpell(backend, session);
+  }
+
+  /**
+   * Resolves when the session next describes the selection (after a click or a key), or
+   * after `patience` milliseconds if it does not: for a menu that opens where a click put
+   * the caret.
+   */
+  nextShown(patience = 400): Promise<void> {
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(done, patience);
+      this.shownWaiting.push(done);
+    });
+  }
 
   /**
    * Opens the presentation at a path (its folder, or its `presentation.toml`).
@@ -152,6 +176,7 @@ export class OpenPresentation implements SlideSource {
     const open = new OpenPresentation(backend, reply.value.session, path);
     open.recovery = reply.value.recovery;
     open.author = author;
+    open.spell.start();
     const hear = (push: Push) => {
       if (push.session === open.session) open.receive(push.event);
     };
@@ -185,6 +210,12 @@ export class OpenPresentation implements SlideSource {
   /** The slide shown on the canvas; `null` when none is. */
   get slide(): SlideId | null {
     return this.shown?.slide ?? null;
+  }
+
+  /** The rank of the slide shown among the slides; `null` when none is. */
+  get rank(): number | null {
+    const at = this.slides.findIndex((id) => id === this.slide);
+    return at < 0 ? null : at;
   }
 
   /** The layout or the theme being edited on the canvas; `null` while a slide is shown. */
@@ -466,6 +497,7 @@ export class OpenPresentation implements SlideSource {
     this.undoName = delta.undo;
     this.redoName = delta.redo;
     this.revision = delta.revision;
+    this.spell.receive(delta.misspelt);
     void this.pull();
   }
 
@@ -480,6 +512,7 @@ export class OpenPresentation implements SlideSource {
         // the last one is shown.
         this.selecting = Math.max(0, this.selecting - 1);
         if (this.selecting === 0 && event.value.revision >= this.revision) this.shown = event.value;
+        this.shownWaiting.splice(0).forEach((done) => done());
         break;
       case "Refused":
         this.refused = event.value;

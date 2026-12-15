@@ -51,7 +51,7 @@ import { nameOf } from "../settings/settings";
 import { base64Of, pictureName } from "../slides/pictures";
 import { planPaste, type PasteMode } from "./clipboard";
 import { mergePages } from "./pages";
-import { Spell } from "./spell.svelte";
+import { DocumentSpell } from "./spell.svelte";
 
 /**
  * What decker last put on the clipboard. The clipboard of the system only says "text":
@@ -103,7 +103,7 @@ export class OpenDocument {
   private stop: () => void = () => {};
 
   /** Misspelt words, suggestions and the person's answers to them. */
-  readonly spell: Spell;
+  readonly spell: DocumentSpell;
 
   /** Those waiting for the next description of the selection: see `nextShown`. */
   private shownWaiters: (() => void)[] = [];
@@ -115,7 +115,7 @@ export class OpenDocument {
     /** Where the document is. */
     readonly path: string,
   ) {
-    this.spell = new Spell(backend, session);
+    this.spell = new DocumentSpell(backend, session);
   }
 
   /**

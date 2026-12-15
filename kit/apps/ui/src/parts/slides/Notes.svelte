@@ -3,17 +3,26 @@
   typed is sent after a short pause, and when the keyboard leaves (`SetNotes`). Notes
   that hold more than plain words (a formula, a style) are shown, not edited: they are
   edited in the source.
+
+  Misspelt words are underlined in red: the text is drawn again, in the same place and the
+  same letters, behind the field (which is see-through), with a wavy line under the words the
+  session reported. The word the caret is in is left alone. A right click on such a word opens
+  the menu of suggestions (`oncontext`).
 -->
 <script lang="ts">
   import type { OpenPresentation } from "../../slides/open.svelte";
   import { findSlide } from "../../slides/model";
+  import { notesWords, placeOfIndex, segments } from "../../slides/spelling";
   import { notesPlain, notesText } from "../../slides/text";
+  import type { SlideSite } from "../../wire/SlideSite";
   import { say } from "../../words/words";
 
   interface Props {
     presentation: OpenPresentation;
+    /** Opens the menu of a misspelt word at a point of the window. */
+    oncontext?: (x: number, y: number, site: SlideSite, offset: number) => void;
   }
-  let { presentation }: Props = $props();
+  let { presentation, oncontext }: Props = $props();
 
   /** How long after the last key the notes are sent, in milliseconds. */
   const PAUSE = 500;
@@ -22,6 +31,34 @@
   const plain = $derived(slide ? notesPlain(slide.notes) : "");
 
   let field: HTMLTextAreaElement | undefined = $state();
+  let mirror: HTMLDivElement | undefined = $state();
+  /** What the field holds now, and where its caret is (an index in it). */
+  let value = $state("");
+  let caret = $state<number | null>(null);
+
+  /** The misspelt words of the notes, as the session last reported; none while the field holds what was not sent. */
+  const wrong = $derived(
+    presentation.spell.on && plain !== null && value === plain && slide ? notesWords(presentation.spell.words.get(slide.id)) : [],
+  );
+  const pieces = $derived(segments(value, wrong, caret));
+
+  /** Notes the field's text and caret after a key, a click or a change of slide. */
+  function look(): void {
+    if (!field) return;
+    value = field.value;
+    caret = field.selectionStart === field.selectionEnd ? field.selectionStart : null;
+  }
+
+  /** Right click: on a misspelt word, the menu of suggestions; elsewhere the browser's own. */
+  function context(event: MouseEvent): void {
+    if (!field || !slide || !oncontext) return;
+    look();
+    const place = placeOfIndex(field.value, field.selectionStart);
+    const hit = wrong.find((word) => word.start <= place && place <= word.end);
+    if (!hit) return;
+    event.preventDefault();
+    oncontext(event.clientX, event.clientY, { type: "Notes", value: { slide: slide.id } }, place);
+  }
   let waiting: ReturnType<typeof setTimeout> | undefined;
   /** The slide the notes typed belong to: they are sent to it even if another is shown meanwhile. */
   let typedFor: number | null = null;
@@ -41,6 +78,7 @@
   $effect(() => {
     const text = plain;
     if (field && document.activeElement !== field && text !== null) field.value = text;
+    look();
   });
 </script>
 
@@ -48,18 +86,31 @@
   {#if slide && plain === null}
     <p>{say("notes.inSource")}</p>
   {:else}
-    <textarea
-      bind:this={field}
-      data-notes
-      placeholder={say("notes.hint")}
-      disabled={!slide}
-      oninput={() => {
-        typedFor = presentation.slide;
-        clearTimeout(waiting);
-        waiting = setTimeout(send, PAUSE);
-      }}
-      onblur={send}
-    ></textarea>
+    <div class="wrap">
+      <div class="mirror" bind:this={mirror} aria-hidden="true">{#each pieces as piece}{#if piece.wrong}<span class="wrong" data-squiggle>{piece.text}</span>{:else}{piece.text}{/if}{/each}</div>
+      <textarea
+        bind:this={field}
+        data-notes
+        placeholder={say("notes.hint")}
+        disabled={!slide}
+        spellcheck="false"
+        oninput={() => {
+          typedFor = presentation.slide;
+          look();
+          clearTimeout(waiting);
+          waiting = setTimeout(send, PAUSE);
+        }}
+        onkeyup={look}
+        onclick={look}
+        onfocus={look}
+        oncontextmenu={context}
+        onscroll={() => mirror && field && (mirror.scrollTop = field.scrollTop)}
+        onblur={() => {
+          send();
+          look();
+        }}
+      ></textarea>
+    </div>
   {/if}
 </section>
 
@@ -69,16 +120,43 @@
     display: flex;
     background: var(--panel);
   }
-  textarea {
+  .wrap {
+    position: relative;
     flex: 1;
+    background: var(--paper);
+  }
+  /* The mirror and the field must lay out their text alike: same box, same font. */
+  textarea,
+  .mirror {
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
     margin: 0;
     padding: 8px 12px;
     border: 0;
-    resize: none;
-    background: var(--paper);
-    color: var(--paper-ink);
     font: inherit;
+    line-height: inherit;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    scrollbar-gutter: stable;
+  }
+  textarea {
+    width: 100%;
+    height: 100%;
+    resize: none;
+    background: transparent;
+    color: var(--paper-ink);
     outline: none;
+    overflow: auto;
+  }
+  .mirror {
+    color: transparent;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .wrong {
+    text-decoration: underline wavy var(--error);
+    text-decoration-thickness: 1px;
   }
   p {
     margin: 0;

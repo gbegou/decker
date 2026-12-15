@@ -29,6 +29,7 @@ const element = (id: number, clicks: number[]): Element => ({
     name: "",
     rect: { x: 0, y: 0, width: 1, height: 1 },
     rotation: 0,
+    language: null,
     steps: clicks.map((at) => appearSteps(at)[1]),
   },
   kind: { type: "Formula", value: { source: "x" } } as never,

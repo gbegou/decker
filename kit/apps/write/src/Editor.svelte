@@ -33,6 +33,7 @@
   import PageMenu from "$ui/parts/PageMenu.svelte";
   import LanguageMenu from "$ui/parts/LanguageMenu.svelte";
   import Toolbar from "$ui/parts/Toolbar.svelte";
+  import { languageChange, type LanguageTarget } from "$ui/document/languageChoice";
   import { passageOf } from "$ui/document/review";
   import { documentCounts } from "$ui/document/pages";
   import type { Review as Reviewed } from "$ui/wire/Review";
@@ -80,6 +81,16 @@
   let pageMenu: { x: number; y: number } | null = $state(null);
   /** Where the list of languages opens when the status bar asked; `null`: near the top. */
   let languagePlace: { x: number; y: number } | null = $state(null);
+
+  /** What choosing a language does for what the list was opened for: the selection or the paragraph. */
+  function languagePicked(target: LanguageTarget): (tag: string | null) => void {
+    return (tag) => {
+      const change = languageChange(target, tag, document.shown?.selection);
+      if (change === null) return;
+      if ("input" in change) document.input(change.input);
+      else document.run(change.command);
+    };
+  }
 
   /** The macros of this document: the list, the run in progress, its output. */
   // svelte-ignore state_referenced_locally
@@ -613,8 +624,8 @@
   {/if}
   {#if view.language}
     <LanguageMenu
-      {document}
-      target={view.language}
+      languages={() => document.spell.languages()}
+      onpick={languagePicked(view.language)}
       x={languagePlace?.x ?? window.innerWidth / 2 - 100}
       y={languagePlace?.y ?? 120}
       onclose={() => {
