@@ -244,6 +244,9 @@ impl OpenDocument {
     pub(super) fn after_step(&mut self, stepped: &Stepped) -> Result<(), EditError> {
         let Some((name, text)) = &stepped.file else { return Ok(()) };
         self.folder.write_beside(name, text.as_deref()).map_err(|error| EditError::File(error.to_string()))?;
+        if name == decker_science::notations::NOTATIONS_FILE {
+            self.companions.read_notations(&self.folder);
+        }
         self.companions.read_bibliography(&self.folder, &self.document.meta.bibliography);
         self.seen = self.stamps();
         Ok(())

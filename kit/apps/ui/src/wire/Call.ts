@@ -5,6 +5,7 @@ import type { BlockId } from "./BlockId";
 import type { Command } from "./Command";
 import type { ExportFormat } from "./ExportFormat";
 import type { Input } from "./Input";
+import type { NotationChange } from "./NotationChange";
 import type { Position } from "./Position";
 import type { Presenting } from "./Presenting";
 import type { Query } from "./Query";
@@ -423,4 +424,24 @@ file: string | null,
 /**
  * What to do. Boxed because it is large.
  */
-change: BibChange, } };
+change: BibChange, } } | { "type": "Notations", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, } } | { "type": "ChangeNotations", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * What to do. Boxed because it is large.
+ */
+change: NotationChange, } } | { "type": "ReadPreamble", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The text of the preamble.
+ */
+text: string, } };

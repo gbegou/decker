@@ -16,6 +16,7 @@
 //! | `properties.rs` | what a block holds and its attributes, as an inspector changes them |
 //! | `whole.rs` | the title block, the layout |
 //! | `citations.rs` | the key of a work changed: every citation of it follows |
+//! | `notations.rs` | the name of a notation changed: every formula that uses it follows |
 //!
 //! [`Command`] is the same list as data, for a window to send: `command.rs`.
 //!
@@ -48,6 +49,7 @@
 mod citations;
 mod command;
 mod find;
+mod notations;
 mod properties;
 mod review;
 mod rewrite;

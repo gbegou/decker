@@ -3,7 +3,10 @@ import type { Block } from "./Block";
 import type { Clipboard } from "./Clipboard";
 import type { Diagnostic } from "./Diagnostic";
 import type { Layout } from "./Layout";
+import type { MacroReview } from "./MacroReview";
 import type { Metadata } from "./Metadata";
+import type { Notations } from "./Notations";
+import type { NotationsChanged } from "./NotationsChanged";
 import type { Offer } from "./Offer";
 import type { OpenedKind } from "./OpenedKind";
 import type { OutlineEntry } from "./OutlineEntry";
@@ -70,4 +73,4 @@ clipboard: Clipboard,
 /**
  * The same as plain text, for other programs.
  */
-plain: string, } } | { "type": "SlidesPage", "value": SlidePage | null } | { "type": "Presenting", "value": Presenting | null } | { "type": "Works", "value": Works } | { "type": "WorksChanged", "value": WorkChanged };
+plain: string, } } | { "type": "SlidesPage", "value": SlidePage | null } | { "type": "Presenting", "value": Presenting | null } | { "type": "Works", "value": Works } | { "type": "WorksChanged", "value": WorkChanged } | { "type": "Notations", "value": Notations } | { "type": "NotationsChanged", "value": NotationsChanged } | { "type": "PreambleRead", "value": Array<MacroReview> };

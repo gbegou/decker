@@ -36,6 +36,7 @@ mod formula;
 mod front;
 mod geometry;
 mod inline;
+mod macros;
 mod page;
 mod preamble;
 mod works;
@@ -58,6 +59,7 @@ const INPUT_DEPTH: usize = 20;
 // What the importers give is shared by all of them: `pub use` makes it reachable from
 // here too, as `from_latex::Imported`.
 pub use crate::Imported;
+pub use macros::{read_acronyms, read_macros, ReadAcronym, ReadMacro};
 
 /// What the functions of this module share while a document is read.
 struct Importer<'a> {

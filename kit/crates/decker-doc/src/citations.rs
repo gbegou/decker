@@ -39,7 +39,7 @@ pub(crate) struct Found {
 const AROUND: usize = 24;
 
 /// The words around the place `offset` of a text, with `@key` standing for the atom there.
-fn around(text: &Text, offset: usize, key: &str) -> String {
+pub(crate) fn around(text: &Text, offset: usize, key: &str) -> String {
     let mut before = String::new();
     let mut after = String::new();
     let mut at = 0;

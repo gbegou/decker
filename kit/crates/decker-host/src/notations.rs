@@ -1,0 +1,124 @@
+//! The notation manager's calls: the list of notations, changes to them, and the review
+//! of a LaTeX preamble to import.
+//!
+//! What they do is in `decker-session` (`notations.rs`, `open/notations.rs`); the reading
+//! of a preamble is in `decker-convert` (`from_latex/macros.rs`). This file carries the
+//! calls to a session and its answers back, and fills in the one spelling of a symbol
+//! (LaTeX or Typst) that a person left out.
+
+use decker_convert::from_latex::{read_acronyms, read_macros};
+use decker_convert::math::from_latex::to_typst;
+use decker_convert::math::latex::to_latex;
+use decker_session::{
+    notations, review_acronym, review_macro, EntryEdit, EntryKind, MacroRead, MacroReview, NotationChange,
+};
+
+use crate::host::Host;
+use crate::messages::{Call, Reply};
+
+/// `entry` with the spelling of its symbol that is empty written from the other one. An
+/// error says why it could not be: a symbol with arguments is not converted.
+fn both_spellings(mut entry: EntryEdit) -> Result<EntryEdit, String> {
+    if entry.kind != EntryKind::Notation {
+        return Ok(entry);
+    }
+    let (latex, typst) = (entry.latex.trim().to_string(), entry.typst.trim().to_string());
+    if latex.is_empty() && typst.is_empty() {
+        return Err(format!("{} needs a symbol.", entry.name));
+    }
+    if !latex.is_empty() && !typst.is_empty() {
+        return Ok(entry);
+    }
+    if entry.arguments > 0 || latex.contains('#') || typst.contains('#') {
+        return Err("A symbol with arguments needs both its Typst and its LaTeX form.".to_string());
+    }
+    if latex.is_empty() {
+        entry.latex = to_latex(&typst).map_err(|error| format!("The Typst form has no LaTeX twin: {error}"))?;
+    } else {
+        let converted = to_typst(&latex);
+        if let Some(problem) = converted.problems.first() {
+            return Err(format!("The LaTeX form has no Typst twin: {}", problem.message));
+        }
+        entry.typst = converted.typst;
+    }
+    Ok(entry)
+}
+
+/// The change with every symbol written in both spellings.
+fn completed(change: NotationChange) -> Result<NotationChange, String> {
+    Ok(match change {
+        NotationChange::Put { old, entry } => NotationChange::Put { old, entry: Box::new(both_spellings(*entry)?) },
+        NotationChange::Import { items } => {
+            let mut done = Vec::new();
+            for mut item in items {
+                item.entry = both_spellings(item.entry)?;
+                done.push(item);
+            }
+            NotationChange::Import { items: done }
+        }
+        other => other,
+    })
+}
+
+impl Host {
+    /// Answers a call about the notations. Any other call is given back (`Err`), for the
+    /// rest of the host to answer.
+    pub(crate) fn notations_call(&self, call: Call) -> Result<Reply, Call> {
+        let reply = match call {
+            Call::Notations { session } => self.question(
+                session,
+                Box::new(|open| {
+                    Reply::Notations(Box::new(notations(open.document(), open.companions().notations.as_ref())))
+                }),
+            ),
+            Call::ChangeNotations { session, change } => self.change_notations(session, *change),
+            Call::ReadPreamble { session, text } => self.read_preamble(session, text),
+            other => return Err(other),
+        };
+        Ok(reply)
+    }
+
+    /// Changes the notations in the session, which sends its pages again if the document
+    /// changed.
+    fn change_notations(&self, session: crate::SessionId, change: NotationChange) -> Reply {
+        let change = match completed(change) {
+            Ok(change) => change,
+            Err(message) => return Reply::Failed(message),
+        };
+        let answered = self.change_for(session, move |open| match open.change_notations(change) {
+            Ok(changed) => {
+                let done = changed.done.clone();
+                (Reply::NotationsChanged(Box::new(changed)), Some(done))
+            }
+            Err(error) => (Reply::Failed(error.to_string()), None),
+        });
+        answered.unwrap_or_else(|| crate::host::unknown(session))
+    }
+
+    /// Reads the definitions of a LaTeX preamble and says, for each, what accepting it
+    /// would do to the notations of the document.
+    fn read_preamble(&self, session: crate::SessionId, text: String) -> Reply {
+        let asked = self.ask_for(session, move |open| {
+            let set = open.companions().notations.as_ref();
+            let mut reviews: Vec<MacroReview> = Vec::new();
+            for found in read_macros(&text) {
+                let read = MacroRead {
+                    name: found.name,
+                    parameters: found.parameters,
+                    latex: found.latex,
+                    typst: found.typst,
+                    problem: found.problem,
+                };
+                reviews.push(review_macro(&read, set));
+            }
+            for acronym in read_acronyms(&text) {
+                reviews.push(review_acronym(&acronym.name, &acronym.short, &acronym.long, set));
+            }
+            reviews
+        });
+        match asked {
+            Some(reviews) => Reply::PreambleRead(reviews),
+            None => crate::host::unknown(session),
+        }
+    }
+}

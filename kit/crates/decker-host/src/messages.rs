@@ -7,6 +7,8 @@ use decker_layout::Layout;
 use decker_session::{
     BibChange, Event, Input, Offer, Presenting, SlideInput, SlidePage, SlidesPdf, WorkChanged, Works,
 };
+// The notation manager's types, apart from the others to keep the change small.
+use decker_session::{MacroReview, NotationChange, Notations, NotationsChanged};
 use decker_slides::edit::{Clipboard, Command as SlideCommand, Selection as SlideSelection};
 use decker_slides::{Presentation, SlideId};
 use serde::{Deserialize, Serialize};
@@ -445,6 +447,31 @@ pub enum Call {
         /// What to do. Boxed because it is large.
         change: Box<BibChange>,
     },
+    // The notation manager (see `notations.rs`).
+    /// The notations and acronyms of the document, with where each is used. Answered by
+    /// [`Reply::Notations`].
+    Notations {
+        /// The session.
+        session: SessionId,
+    },
+    /// Adds, changes, deletes, duplicates, moves, groups or imports notations and
+    /// acronyms; a new name renames, and the formulas and text follow. One step of undo.
+    /// Answered by [`Reply::NotationsChanged`]; the pages follow as pushes.
+    ChangeNotations {
+        /// The session.
+        session: SessionId,
+        /// What to do. Boxed because it is large.
+        change: Box<NotationChange>,
+    },
+    /// Reads the definitions of a LaTeX preamble (pasted text, or the text of a `.tex` or
+    /// `.sty` file) and says what accepting each would do. Answered by
+    /// [`Reply::PreambleRead`]. Nothing is changed: accepting is `ChangeNotations`.
+    ReadPreamble {
+        /// The session.
+        session: SessionId,
+        /// The text of the preamble.
+        text: String,
+    },
 }
 
 /// What kind of file a session holds: what [`Reply::Opened`] says, so that a window
@@ -579,6 +606,12 @@ pub enum Reply {
     Works(Box<Works>),
     /// What a change of the works did.
     WorksChanged(Box<WorkChanged>),
+    /// The notations of the document. Boxed because it is large.
+    Notations(Box<Notations>),
+    /// What a change of the notations did.
+    NotationsChanged(Box<NotationsChanged>),
+    /// The definitions of a preamble, each with what accepting it would do.
+    PreambleRead(Vec<MacroReview>),
 }
 
 /// What a session tells its window without being asked.

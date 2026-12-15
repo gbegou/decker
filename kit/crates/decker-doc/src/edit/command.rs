@@ -242,6 +242,13 @@ pub enum Command {
         /// The key they take.
         to: String,
     },
+    /// [`Editor::rename_notation`]: the name of a notation or an acronym changed.
+    RenameNotation {
+        /// The name the uses have.
+        from: String,
+        /// The name they take.
+        to: String,
+    },
     /// [`Editor::replace_all`]: other words in the place of every find.
     ReplaceAll {
         /// What is looked for.
@@ -326,6 +333,7 @@ impl Editor<'_> {
             Command::ReplaceFound { span, with } => self.replace_found(&span, &with),
             Command::ReplaceAll { query, with } => self.replace_all(&query, &with),
             Command::RenameCitations { from, to } => self.rename_citations(&from, &to),
+            Command::RenameNotation { from, to } => self.rename_notation(&from, &to),
             // The commands of `run`. `unreachable!` stops the program with a message if
             // this line is ever run, which would be a bug: `run` handles them all.
             _ => unreachable!("run handles this command before run_more"),

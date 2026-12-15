@@ -27,10 +27,12 @@ use crate::view::{PageView, View};
 
 mod bibliography;
 mod input;
+mod notations;
 mod source;
 
 pub use bibliography::{BibChange, BibliographyError, WorkChanged};
 pub use input::{Input, Key, Selection, Shown};
+pub use notations::{NotationsChanged, NotationsError};
 pub use source::SourceError;
 
 /// Typing goes on as one step of undo until the person stops for this long.

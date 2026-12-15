@@ -25,6 +25,7 @@ mod copy;
 mod drawing;
 mod host;
 mod messages;
+mod notations;
 mod project;
 mod sharing;
 mod slides;

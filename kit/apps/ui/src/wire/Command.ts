@@ -258,6 +258,14 @@ from: string,
 /**
  * The key they take.
  */
+to: string, } } | { "type": "RenameNotation", "value": { 
+/**
+ * The name the uses have.
+ */
+from: string, 
+/**
+ * The name they take.
+ */
 to: string, } } | { "type": "ReplaceAll", "value": { 
 /**
  * What is looked for.

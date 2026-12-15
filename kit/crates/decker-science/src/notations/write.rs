@@ -9,7 +9,7 @@
 use std::fmt::Write as _;
 use std::path::Path;
 
-use super::model::{NotationSet, Rendered, Translated};
+use super::model::{Acronym, Notation, NotationSet, Rendered, Translated};
 use super::{NotationError, FILE_VERSION, NOTATIONS_FILE};
 
 /// A string as TOML writes it. TOML has two kinds: "basic" strings between double quotes,
@@ -70,6 +70,47 @@ fn line(out: &mut String, key: &str, value: Option<String>) {
     }
 }
 
+/// The section of a notation.
+fn notation_text(notation: &Notation, default: &str) -> String {
+    let mut out = format!("[notations.{}]\n", notation.name);
+    line(&mut out, "group", text(&notation.group));
+    line(&mut out, "style", text(&notation.style));
+    // Written when there are some. Zero is written too when the symbol names a `#n`
+    // all the same: a reader would otherwise count the arguments itself.
+    let counted = super::read::highest_argument(&notation.symbol.typst);
+    let told = notation.arguments > 0 || counted > 0;
+    line(&mut out, "arguments", told.then(|| notation.arguments.to_string()));
+    line(&mut out, "sort", text(&notation.sort));
+    line(&mut out, "tags", (!notation.tags.is_empty()).then(|| list(&notation.tags)));
+    line(&mut out, "symbol", Some(rendered(&notation.symbol)));
+    line(&mut out, "description", translated(&notation.description, default));
+    line(&mut out, "units", (!notation.units.is_empty()).then(|| rendered(&notation.units)));
+    out
+}
+
+/// The section of an acronym or an abbreviation, in `table`.
+fn acronym_text(acronym: &Acronym, table: &str, default: &str) -> String {
+    let mut out = format!("[{table}.{}]\n", acronym.name);
+    line(&mut out, "group", text(&acronym.group));
+    line(&mut out, "sort", text(&acronym.sort));
+    line(&mut out, "tags", (!acronym.tags.is_empty()).then(|| list(&acronym.tags)));
+    line(&mut out, "short", translated(&acronym.short, default));
+    line(&mut out, "long", translated(&acronym.long, default));
+    line(&mut out, "description", translated(&acronym.description, default));
+    out
+}
+
+/// One section of the file: a `[table.key]` header and its lines.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct FileSection {
+    /// The table: `styles`, `groups`, `notations`, `acronyms` or `abbreviations`.
+    pub table: &'static str,
+    /// The name of the entry, or the key of the group.
+    pub key: String,
+    /// The text of the section, header included, each line ended by a line break.
+    pub text: String,
+}
+
 impl NotationSet {
     /// The notation file's text, in the layout such files are written by hand: a section
     /// per entry, values per format or language inline.
@@ -82,57 +123,53 @@ impl NotationSet {
     /// # Ok::<(), decker_science::NotationError>(())
     /// ```
     pub fn to_toml(&self) -> String {
-        let default = self.default_language();
-        let mut out = format!("version = {FILE_VERSION}\nlanguages = {}\n", list(&self.languages));
-        for style in &self.styles {
-            let _ = writeln!(out, "\n[styles.{}]", style.name);
-            line(&mut out, "template", Some(rendered(&style.template)));
-            line(&mut out, "description", translated(&style.description, default));
+        let mut out = self.head();
+        for section in self.file_sections() {
+            out.push('\n');
+            out.push_str(&section.text);
         }
-        for group in &self.groups {
-            let _ = writeln!(out, "\n[groups.{}]", group.key);
-            line(&mut out, "title", translated(&group.title, default));
-        }
-        self.write_notations(&mut out);
-        self.write_acronyms(&mut out);
         out
     }
 
-    /// Adds a section per notation.
-    fn write_notations(&self, out: &mut String) {
-        let default = self.default_language();
-        for notation in &self.notations {
-            let _ = writeln!(out, "\n[notations.{}]", notation.name);
-            line(out, "group", text(&notation.group));
-            line(out, "style", text(&notation.style));
-            // Written when there are some. Zero is written too when the symbol names a
-            // `#n` all the same: a reader would otherwise count the arguments itself.
-            let counted = super::read::highest_argument(&notation.symbol.typst);
-            let told = notation.arguments > 0 || counted > 0;
-            line(out, "arguments", told.then(|| notation.arguments.to_string()));
-            line(out, "sort", text(&notation.sort));
-            line(out, "tags", (!notation.tags.is_empty()).then(|| list(&notation.tags)));
-            line(out, "symbol", Some(rendered(&notation.symbol)));
-            line(out, "description", translated(&notation.description, default));
-            line(out, "units", (!notation.units.is_empty()).then(|| rendered(&notation.units)));
-        }
+    /// The first lines of the file: the version and the languages.
+    pub(super) fn head(&self) -> String {
+        format!("version = {FILE_VERSION}\nlanguages = {}\n", list(&self.languages))
     }
 
-    /// Adds a section per acronym, then per abbreviation: each kind has its table.
-    fn write_acronyms(&self, out: &mut String) {
+    /// Every section of the file in the order it is written: styles, groups, notations,
+    /// acronyms, then abbreviations.
+    pub(super) fn file_sections(&self) -> Vec<FileSection> {
         let default = self.default_language();
+        let mut sections = Vec::new();
+        for style in &self.styles {
+            let mut text = format!("[styles.{}]\n", style.name);
+            line(&mut text, "template", Some(rendered(&style.template)));
+            line(&mut text, "description", translated(&style.description, default));
+            sections.push(FileSection { table: "styles", key: style.name.clone(), text });
+        }
+        for group in &self.groups {
+            let mut text = format!("[groups.{}]\n", group.key);
+            line(&mut text, "title", translated(&group.title, default));
+            sections.push(FileSection { table: "groups", key: group.key.clone(), text });
+        }
+        for notation in &self.notations {
+            sections.push(FileSection {
+                table: "notations",
+                key: notation.name.clone(),
+                text: notation_text(notation, default),
+            });
+        }
         for abbreviation in [false, true] {
-            let table = if abbreviation { "abbreviations" } else { "acronyms" };
             for acronym in self.acronyms.iter().filter(|a| a.abbreviation == abbreviation) {
-                let _ = writeln!(out, "\n[{table}.{}]", acronym.name);
-                line(out, "group", text(&acronym.group));
-                line(out, "sort", text(&acronym.sort));
-                line(out, "tags", (!acronym.tags.is_empty()).then(|| list(&acronym.tags)));
-                line(out, "short", translated(&acronym.short, default));
-                line(out, "long", translated(&acronym.long, default));
-                line(out, "description", translated(&acronym.description, default));
+                let table = if abbreviation { "abbreviations" } else { "acronyms" };
+                sections.push(FileSection {
+                    table,
+                    key: acronym.name.clone(),
+                    text: acronym_text(acronym, table, default),
+                });
             }
         }
+        sections
     }
 
     /// Writes the notation file of a folder ([`NOTATIONS_FILE`]).

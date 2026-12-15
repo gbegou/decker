@@ -57,6 +57,7 @@
 //! | `problems.rs` | what is wrong with a set: [`NotationSet::problems`] |
 //! | `edit.rs` | changes that keep the set valid: [`NotationSet::put`], [`NotationSet::remove`]… |
 //! | `lists.rs` | the nomenclature and the list of acronyms as data: [`NotationSet::list`] |
+//! | `source.rs` | the text of the file changed entry by entry, keeping comments and order: [`NotationSource`] |
 //! | `typst.rs` | the Typst module: [`NotationSet::to_typst`] |
 //! | `latex/` | the LaTeX file: [`NotationSet::to_latex`] |
 //!
@@ -81,9 +82,11 @@ mod names;
 mod problems;
 mod read;
 mod references;
+mod source;
 #[cfg(test)]
 mod tests;
 mod typst;
+mod uses;
 mod write;
 
 pub use latex::LatexTarget;
@@ -92,6 +95,8 @@ pub use model::{Acronym, Entry, Group, Notation, NotationSet, Rendered, Style, T
 pub use names::{flat_name, namespace_of, valid_name};
 pub use problems::{Place, Problem};
 pub use references::references;
+pub use source::NotationSource;
+pub use uses::{formula_words, rename_in_formula, FormulaWord};
 
 /// The name of the notation file, in the folder of a document or of a presentation.
 pub const NOTATIONS_FILE: &str = "notations.toml";

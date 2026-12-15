@@ -22,6 +22,7 @@ mod complete;
 mod count;
 mod folder;
 mod history;
+mod notations;
 mod open;
 mod project;
 mod slides;
@@ -35,9 +36,13 @@ pub use complete::{after_at, describe_block, in_formula, Offer, Offered};
 pub use count::{count, count_block, count_section, count_text, Counts};
 pub use folder::{is_presentation, Folder, FolderError, DOCUMENT_FILE, PRESENTATION_FILE};
 pub use history::{FileEdit, History, Stepped};
+pub use notations::{
+    notations, review_acronym, review_macro, EntryEdit, EntryKind, GroupRow, ImportItem, MacroRead, MacroReview,
+    NotationChange, NotationRow, Notations, ReviewStatus,
+};
 pub use open::{
-    BibChange, BibliographyError, Delta, Done, Input, Key, OpenDocument, Outside, Selection, Shown, SourceError,
-    WorkChanged,
+    BibChange, BibliographyError, Delta, Done, Input, Key, NotationsChanged, NotationsError, OpenDocument, Outside,
+    Selection, Shown, SourceError, WorkChanged,
 };
 pub use project::{OpenProject, ProjectRequest, ProjectSession};
 pub use slides::{
