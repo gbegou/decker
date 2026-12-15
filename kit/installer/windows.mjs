@@ -6,9 +6,9 @@
 //
 // WRITTEN, NEVER RUN: see docs/dev/building.md, "First test on Windows".
 
-import { copyFileSync, existsSync } from "node:fs";
+import { copyFileSync, existsSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
-import { apps, copyPythonPackage, fail, freshFolder, kit, notices, out, program, run, version } from "./common.mjs";
+import { apps, copyPythonPackage, fail, freshFolder, kit, notices, out, program, run, target, version } from "./common.mjs";
 
 /** Where `makensis.exe` may be, in order: the variable MAKENSIS, the PATH, the usual install
  *  folders of NSIS, and the copy Tauri's own bundler downloads the first time it makes a
@@ -27,6 +27,24 @@ function findMakensis() {
   return found;
 }
 
+/** The file `WebView2Loader.dll`, when the programs need it beside them; `null` when not.
+ *  The apps show their pages with Microsoft's WebView2. A program built with the Microsoft
+ *  toolchain carries the small "loader" of WebView2 inside itself; one built with the GNU
+ *  toolchain cannot, and looks for `WebView2Loader.dll` in its own folder when it starts
+ *  ("WebView2Loader.dll est introuvable" without it). The build leaves that file beside the
+ *  programs, or in the build folder of the `webview2-com-sys` crate. */
+function webviewLoader() {
+  const beside = join(target, "release", "WebView2Loader.dll");
+  if (existsSync(beside)) return beside;
+  const builds = join(target, "release", "build");
+  if (!existsSync(builds)) return null;
+  for (const folder of readdirSync(builds).filter((name) => name.startsWith("webview2-com-sys-"))) {
+    const inside = join(builds, folder, "out", "x64", "WebView2Loader.dll");
+    if (existsSync(inside)) return inside;
+  }
+  return null;
+}
+
 /** Builds the installer; gives the path of the .exe file. */
 export async function pack() {
   const makensis = findMakensis();
@@ -35,6 +53,13 @@ export async function pack() {
   // `python\` beside it, like the apps do (decker-host/src/macros/python.rs).
   for (const name of ["decker", ...apps.map((app) => app.bin)]) {
     copyFileSync(program(name), join(stage, `${name}.exe`));
+  }
+  const loader = webviewLoader();
+  if (loader) {
+    copyFileSync(loader, join(stage, "WebView2Loader.dll"));
+    console.log(`with ${loader}`);
+  } else {
+    console.log("no WebView2Loader.dll found in the build: fine with the Microsoft toolchain, not with the GNU one");
   }
   copyPythonPackage(join(stage, "python"));
   for (const file of notices) copyFileSync(file, join(stage, basename(file)));
