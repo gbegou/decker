@@ -145,7 +145,19 @@ query: Query, } } | { "type": "Copy", "value": {
 /**
  * The session.
  */
-session: SessionId, } } | { "type": "Review", "value": { 
+session: SessionId, } } | { "type": "CopyRich", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, } } | { "type": "PasteHtml", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The HTML of the clipboard, a fragment or a whole page.
+ */
+html: string, } } | { "type": "Review", "value": { 
 /**
  * The session.
  */

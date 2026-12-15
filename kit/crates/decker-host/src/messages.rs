@@ -15,6 +15,7 @@ use decker_slides::{Presentation, SlideId};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::clipboard::RichCopy;
 use crate::sharing::Received;
 use crate::versions::VersionList;
 
@@ -156,6 +157,21 @@ pub enum Call {
     Copy {
         /// The session.
         session: SessionId,
+    },
+    /// The selection as source and as HTML, to put on the clipboard of the system (see
+    /// `clipboard.rs`). Answered by [`Reply::CopiedRich`].
+    CopyRich {
+        /// The session.
+        session: SessionId,
+    },
+    /// Paste the HTML another program put on the clipboard, read as blocks (headings,
+    /// lists, tables…) in the place of the selection, as one step to undo. Answered by
+    /// [`Reply::Done`]; the pages follow as pushes.
+    PasteHtml {
+        /// The session.
+        session: SessionId,
+        /// The HTML of the clipboard, a fragment or a whole page.
+        html: String,
     },
     /// The tracked changes and the comments of the document, for the panel that lists
     /// them. Answered by [`Reply::Review`].
@@ -617,6 +633,8 @@ pub enum Reply {
     Found(Vec<Span>),
     /// The selection as source; `None` when nothing is selected.
     Copied(Option<String>),
+    /// The selection as source and as HTML; `None` when nothing is selected.
+    CopiedRich(Option<RichCopy>),
     /// The tracked changes and the comments. Boxed because it is large.
     Review(Box<Review>),
     /// The layouts a document can start from, the usual one first.

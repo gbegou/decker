@@ -64,7 +64,11 @@ text: string,
  * Whether it is source copied from a decker document (its formulas, styles
  * and blocks are read) or plain text from elsewhere (pasted as it is).
  */
-source: boolean, } } | { "type": "Complete", "value": { 
+source: boolean, } } | { "type": "PasteBlocks", "value": { 
+/**
+ * What the HTML held, as blocks.
+ */
+blocks: Array<BlockKind>, } } | { "type": "Complete", "value": { 
 /**
  * How many characters before the caret the offer replaces.
  */

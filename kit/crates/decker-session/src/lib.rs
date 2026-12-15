@@ -43,8 +43,8 @@ pub use notations::{
     NotationChange, NotationRow, Notations, ReviewStatus,
 };
 pub use open::{
-    BibChange, BibliographyError, Delta, Done, Input, Key, NotationsChanged, NotationsError, OpenDocument, Outside,
-    Selection, Shown, SourceError, WorkChanged,
+    BibChange, BibliographyError, Copied, Delta, Done, Input, Key, NotationsChanged, NotationsError, OpenDocument,
+    Outside, Selection, Shown, SourceError, WorkChanged,
 };
 pub use project::{OpenProject, ProjectRequest, ProjectSession};
 pub use slides::{

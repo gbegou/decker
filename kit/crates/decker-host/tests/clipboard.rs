@@ -1,0 +1,86 @@
+//! The clipboard through the host, in JSON: what a window does to copy with HTML and to
+//! paste what Word or a browser put on the clipboard.
+
+use std::sync::mpsc::{channel, Receiver};
+use std::time::Duration;
+
+use decker_host::{Call, Host, Push};
+use serde_json::{json, Value};
+
+/// A host whose pushes are read from a channel, as JSON.
+fn host() -> (Host, Receiver<Value>) {
+    let (pushes, received) = channel();
+    let host = Host::new(move |push: Push| {
+        // The test may have stopped listening.
+        let _ = pushes.send(serde_json::to_value(push).expect("a push is JSON"));
+    });
+    (host, received)
+}
+
+/// Makes a call given as JSON and gives the reply as JSON.
+fn call(host: &Host, call: Value) -> Value {
+    let call: Call = serde_json::from_value(call).expect("a call the host knows");
+    serde_json::to_value(host.call(call)).expect("a reply is JSON")
+}
+
+/// Waits for the next push of a kind of event from a session.
+fn next(received: &Receiver<Value>, session: u64, kind: &str) -> Value {
+    loop {
+        let push = received.recv_timeout(Duration::from_secs(60)).expect("the session pushes");
+        if push["event"]["type"] == kind && push["session"] == session {
+            return push["event"]["value"].clone();
+        }
+    }
+}
+
+/// Opens a document with this source; gives its session.
+fn open(host: &Host, received: &Receiver<Value>, folder: &std::path::Path, source: &str) -> u64 {
+    std::fs::write(folder.join("document.md"), source).expect("the document is written");
+    let opened = call(host, json!({"type": "Open", "value": {"path": folder, "author": "Ana"}}));
+    let session = opened["value"]["session"].as_u64().expect("a number");
+    next(received, session, "Delta");
+    session
+}
+
+#[test]
+fn a_selection_is_copied_as_source_and_as_html() {
+    let place = tempfile::tempdir().expect("a folder");
+    let (host, received) = host();
+    let session = open(&host, &received, place.path(), "# Waves\n\nDeep *cold* water, $x^2$.\n");
+
+    // Nothing is selected yet.
+    let nothing = call(&host, json!({"type": "CopyRich", "value": {"session": session}}));
+    assert_eq!(nothing, json!({"type": "CopiedRich", "value": null}));
+
+    call(&host, json!({"type": "Input", "value": {"session": session, "input": {"type": "SelectAll"}}}));
+    let copied = call(&host, json!({"type": "CopyRich", "value": {"session": session}}));
+    let (source, html) =
+        (copied["value"]["source"].as_str().expect("source"), copied["value"]["html"].as_str().expect("html"));
+    assert!(source.starts_with("# Waves"), "{source}");
+    assert!(html.starts_with("<h1>Waves</h1><p>Deep <em>cold</em> water, "), "{html}");
+    assert!(html.contains("$x^2$"), "the formula is its LaTeX: {html}");
+}
+
+#[test]
+fn html_from_another_program_is_pasted_as_blocks_in_one_step() {
+    let place = tempfile::tempdir().expect("a folder");
+    let (host, received) = host();
+    let session = open(&host, &received, place.path(), "First.\n");
+    let html = "<html><body><!--StartFragment--><h2 style='mso-bidi:1'>Plan</h2>\
+                <p>Do <b>this</b> <a href=\"https://example.org\">now</a></p><ul><li>one</li><li>two</li></ul>\
+                <script>evil()</script><!--EndFragment--></body></html>";
+    call(&host, json!({"type": "PasteHtml", "value": {"session": session, "html": html}}));
+    let source = || {
+        call(&host, json!({"type": "Source", "value": {"session": session}}))["value"]
+            .as_str()
+            .expect("text")
+            .to_string()
+    };
+    let pasted = source();
+    assert!(pasted.contains("## Plan") && pasted.contains("**this**"), "{pasted}");
+    assert!(pasted.contains("[now](https://example.org)") && pasted.contains("- one"), "{pasted}");
+    assert!(!pasted.contains("evil") && !pasted.contains('<'), "{pasted}");
+
+    call(&host, json!({"type": "Input", "value": {"session": session, "input": {"type": "Undo"}}}));
+    assert_eq!(source(), "First.\n");
+}

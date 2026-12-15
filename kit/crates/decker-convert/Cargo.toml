@@ -29,6 +29,9 @@ yaml-rust = "0.4"
 roxmltree = "0.21"
 # Reads JSON, for the works a reference manager stores in the citations of a Word file.
 serde_json = "1"
+# Reads the HTML other programs put on the clipboard (Word, browsers) into a tree. It is
+# html5ever, the parser of Servo and Firefox's rules, with a small API to walk the tree.
+dom_query = { version = "0.30", default-features = false }
 # Unicode normal forms: Word's mathematical letters (𝑥) as plain ones, accents off keys.
 unicode-normalization = "0.1"
 

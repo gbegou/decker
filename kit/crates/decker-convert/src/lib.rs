@@ -16,6 +16,7 @@
 //! | [`docx`] | writes a document as a Word file, with tracked changes and comments |
 //! | [`from_docx`] | reads a Word file as a decker document, with its tracked changes and comments |
 //! | [`math`] | writes a formula as LaTeX or as Word's math, and reads LaTeX math |
+//! | [`html`] | writes a selection as HTML for the clipboard, and reads the HTML of other programs as blocks |
 //! | [`pptx`] | writes a presentation as a PowerPoint file, with its builds and transitions |
 //! | [`from_pptx`] | reads a PowerPoint file (PowerPoint's, LibreOffice's, decker's) as a presentation |
 //!
@@ -36,6 +37,7 @@ pub mod from_latex;
 pub mod from_pandoc;
 pub mod from_pptx;
 pub mod from_typst;
+pub mod html;
 pub mod latex;
 pub mod math;
 pub mod pandoc;

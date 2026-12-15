@@ -13,11 +13,22 @@ use decker_doc::{Block, BlockId, BlockKind, Document, Paragraph, Part, Position}
 use decker_text::markdown::Names;
 use decker_text::Text;
 
+use super::paste::cells_of_text;
 use super::Selection;
 use crate::open::OpenDocument;
 
 /// The name of a paste in the Edit menu ("Undo Paste").
 const PASTE: &str = "Paste";
+
+/// What a selection is when it is copied.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Copied {
+    /// Words inside one text (a paragraph, a cell, a caption): they join the text where
+    /// they are pasted.
+    Words(Text),
+    /// Blocks, the first and the last cut where the selection starts and ends.
+    Blocks(Vec<Block>),
+}
 
 impl OpenDocument {
     /// The selection as source, to put on the clipboard; `None` when nothing is
@@ -27,14 +38,29 @@ impl OpenDocument {
     /// text alone; a selection over several blocks is given as those blocks, the first
     /// and the last cut where the selection starts and ends.
     pub fn copied(&self) -> Option<String> {
-        let mut blocks: Vec<Block> = match &self.selection {
+        Some(match self.copied_parts()? {
+            Copied::Words(text) => decker_text::markdown::write(&text),
+            Copied::Blocks(blocks) => {
+                let mut fragment = Document::new();
+                for block in blocks {
+                    fragment.insert(fragment.blocks().len(), block.attrs, block.kind);
+                }
+                return decker_doc::format::write(&fragment).ok();
+            }
+        })
+    }
+
+    /// What the selection is, as the model has it: words of one text, or blocks. The
+    /// source of [`OpenDocument::copied`] and the HTML the host writes both come from it.
+    pub fn copied_parts(&self) -> Option<Copied> {
+        let blocks: Vec<Block> = match &self.selection {
             Selection::Nothing => return None,
             Selection::Block(block) => self.document.blocks()[self.document.group(*block)?].to_vec(),
             Selection::Text { .. } => {
                 let (from, to) = self.range()?;
                 if from.block == to.block && from.part == to.part {
                     let text = self.document.text(from.block, &from.part)?;
-                    return Some(decker_text::markdown::write(&text.slice(from.offset..to.offset).ok()?));
+                    return Some(Copied::Words(text.slice(from.offset..to.offset).ok()?));
                 }
                 let (first, last) = (self.document.index_of(from.block)?, self.document.index_of(to.block)?);
                 let mut blocks = self.document.blocks().get(first..=last)?.to_vec();
@@ -45,11 +71,7 @@ impl OpenDocument {
                 blocks
             }
         };
-        let mut fragment = Document::new();
-        for block in blocks.drain(..) {
-            fragment.insert(fragment.blocks().len(), block.attrs, block.kind);
-        }
-        decker_doc::format::write(&fragment).ok()
+        Some(Copied::Blocks(blocks))
     }
 
     /// Pastes text in the place of the selection. `source` says the text is source
@@ -57,12 +79,36 @@ impl OpenDocument {
     ///
     /// One paragraph goes into the line where the caret is. Several blocks go between
     /// the two halves of the paragraph the caret is in. Either way it is one step to
-    /// undo.
+    /// undo. Plain text with tabs in it (cells copied from a spreadsheet) goes over the
+    /// cells of a table when the caret is in one.
     pub(super) fn paste(&mut self, text: &str, source: bool) -> Result<bool, EditError> {
-        let blocks = if source { self.read_source(text) } else { None }.unwrap_or_else(|| plain(text));
         let depth = self.history.depth();
-        let pasted = match blocks.as_slice() {
+        let pasted = match cells_of_text(text).filter(|_| !source && self.cell_focus().is_some()) {
+            Some(rows) => self.paste_cells(rows)?,
+            None => {
+                let blocks = if source { self.read_source(text) } else { None }.unwrap_or_else(|| plain(text));
+                self.paste_kinds(blocks)?
+            }
+        };
+        self.history.join_since(depth, PASTE);
+        Ok(pasted)
+    }
+
+    /// Pastes blocks the host read from another program's HTML, as one step to undo.
+    pub(super) fn paste_parsed(&mut self, blocks: Vec<BlockKind>) -> Result<bool, EditError> {
+        let depth = self.history.depth();
+        let pasted = self.paste_kinds(blocks)?;
+        self.history.join_since(depth, PASTE);
+        Ok(pasted)
+    }
+
+    /// Puts blocks where the caret is, the way their number and the caret's place ask.
+    fn paste_kinds(&mut self, blocks: Vec<BlockKind>) -> Result<bool, EditError> {
+        Ok(match blocks.as_slice() {
             [] => false,
+            // A table pasted where the caret is in a cell of a table: its cells go over
+            // the cells from there.
+            [BlockKind::Table(table)] if self.cell_focus().is_some() => self.paste_cells(table.rows.clone())?,
             [BlockKind::Paragraph(paragraph)] => self.put(paragraph.text.clone())?,
             _ if self.in_small_text() => {
                 // A cell or a caption holds one text: the pasted blocks go in as their
@@ -72,9 +118,7 @@ impl OpenDocument {
                 self.put(Text::plain(&words.join(" ")))?
             }
             _ => self.paste_blocks(blocks)?,
-        };
-        self.history.join_since(depth, PASTE);
-        Ok(pasted)
+        })
     }
 
     /// The blocks a source describes; `None` when it cannot be read as a document.

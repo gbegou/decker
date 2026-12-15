@@ -15,6 +15,7 @@ import type { Presentation } from "./Presentation";
 import type { Presenting } from "./Presenting";
 import type { Received } from "./Received";
 import type { Review } from "./Review";
+import type { RichCopy } from "./RichCopy";
 import type { SessionId } from "./SessionId";
 import type { SlidePage } from "./SlidePage";
 import type { Span } from "./Span";
@@ -53,7 +54,7 @@ meta: Metadata,
 /**
  * The layout.
  */
-layout: Layout, } } | { "type": "Offers", "value": Array<Offer> } | { "type": "Source", "value": string } | { "type": "Found", "value": Array<Span> } | { "type": "Copied", "value": string | null } | { "type": "Review", "value": Review } | { "type": "Bases", "value": Array<Layout> } | { "type": "Path", "value": string } | { "type": "Versions", "value": VersionList } | { "type": "NeedsKey" } | { "type": "Received", "value": Received } | { "type": "Exported", "value": Array<Diagnostic> } | { "type": "Imported", "value": Array<Diagnostic> } | { "type": "Merged", "value": { 
+layout: Layout, } } | { "type": "Offers", "value": Array<Offer> } | { "type": "Source", "value": string } | { "type": "Found", "value": Array<Span> } | { "type": "Copied", "value": string | null } | { "type": "CopiedRich", "value": RichCopy | null } | { "type": "Review", "value": Review } | { "type": "Bases", "value": Array<Layout> } | { "type": "Path", "value": string } | { "type": "Versions", "value": VersionList } | { "type": "NeedsKey" } | { "type": "Received", "value": Received } | { "type": "Exported", "value": Array<Diagnostic> } | { "type": "Imported", "value": Array<Diagnostic> } | { "type": "Merged", "value": { 
 /**
  * Who saved the file last: their name signs the changes.
  */

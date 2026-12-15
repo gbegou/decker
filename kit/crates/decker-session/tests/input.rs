@@ -506,3 +506,55 @@ fn the_selection_and_the_section_are_counted() {
     open.input(Input::Select(Selection::caret(Position::body(second, 0)))).expect("selected");
     assert_eq!(open.shown().section.map(|counts| counts.words), Some(1 + 2));
 }
+
+/// Puts the caret in a cell of the table that is the first block.
+fn caret_in_cell(open: &mut OpenDocument, row: usize, column: usize) {
+    let at = Position { block: block(open, 0), part: Part::Cell { row, column }, offset: 0 };
+    open.input(Input::Select(Selection::caret(at))).expect("selected");
+}
+
+/// The words of every cell of the first block, row by row.
+fn cells(open: &OpenDocument) -> Vec<Vec<String>> {
+    match &open.document().blocks()[0].kind {
+        BlockKind::Table(table) => table.rows.iter().map(|row| row.iter().map(Text::to_plain).collect()).collect(),
+        other => panic!("not a table: {other:?}"),
+    }
+}
+
+#[test]
+fn tab_separated_cells_are_written_over_the_cells_and_the_table_grows_in_one_step() {
+    let (_place, mut open) = open("| a | b |\n|---|---|\n| c | d |\n");
+    caret_in_cell(&mut open, 1, 1);
+    // A spreadsheet's rows end in a line break; one field is quoted and holds a tab.
+    paste(&mut open, "1\t2\n3\t\"x\ty\"\n", false);
+    assert_eq!(cells(&open), [["a", "b", ""], ["c", "1", "2"], ["", "3", "x\ty"]]);
+
+    // One undo takes the whole paste back, the rows and columns it added as well.
+    open.input(Input::Undo).expect("undone");
+    assert_eq!(cells(&open), [["a", "b"], ["c", "d"]]);
+    // Without a tab it is not a spreadsheet's: the words go into the cell as before.
+    paste(&mut open, "one\ntwo", false);
+    assert_eq!(cells(&open)[1], ["c", "one twod"]);
+}
+
+#[test]
+fn a_pasted_table_goes_over_the_cells_from_the_caret() {
+    let (_place, mut open) = open("| a | b |\n|---|---|\n| c | d |\n");
+    caret_in_cell(&mut open, 0, 0);
+    let mut table = decker_doc::Table::new(1, 2);
+    table.rows[0] = vec![Text::plain("x"), Text::plain("y")];
+    open.input(Input::PasteBlocks { blocks: vec![BlockKind::Table(table)] }).expect("pasted");
+    assert_eq!(cells(&open), [["x", "y"], ["c", "d"]]);
+}
+
+#[test]
+fn blocks_read_from_html_are_pasted_in_one_step() {
+    let (_place, mut open) = open("Deep water.\n");
+    caret_at(&mut open, 0, 5);
+    let heading = BlockKind::Heading(decker_doc::Heading { text: Text::plain("Shallow"), ..Default::default() });
+    let item = BlockKind::ListItem(decker_doc::ListItem { text: Text::plain("point"), ..Default::default() });
+    open.input(Input::PasteBlocks { blocks: vec![heading, item] }).expect("pasted");
+    assert_eq!(bodies(&open), ["Deep ", "Shallow", "point", "water."]);
+    open.input(Input::Undo).expect("undone");
+    assert_eq!(bodies(&open), ["Deep water."]);
+}

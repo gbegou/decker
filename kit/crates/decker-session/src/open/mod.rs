@@ -33,7 +33,7 @@ mod source;
 mod spell;
 
 pub use bibliography::{BibChange, BibliographyError, WorkChanged};
-pub use input::{Input, Key, Selection, Shown};
+pub use input::{Copied, Input, Key, Selection, Shown};
 pub use notations::{NotationsChanged, NotationsError};
 pub use source::SourceError;
 

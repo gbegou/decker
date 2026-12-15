@@ -74,7 +74,7 @@ impl Host {
     }
 
     /// Offers a call to each part of the host that answers its own family of calls
-    /// (presentations, Typst projects, the bibliography, notations, spelling, drawings),
+    /// (presentations, Typst projects, the bibliography, notations, spelling, the clipboard, drawings),
     /// in turn. `Ok` is the answer of the part that took it; `Err` gives the call back
     /// when none did, for [`Host::call_here`].
     fn call_elsewhere(&self, call: Call) -> Result<Reply, Call> {
@@ -95,6 +95,10 @@ impl Host {
             Err(call) => call,
         };
         let call = match self.spelling_call(call) {
+            Ok(reply) => return Ok(reply),
+            Err(call) => call,
+        };
+        let call = match self.clipboard_call(call) {
             Ok(reply) => return Ok(reply),
             Err(call) => call,
         };

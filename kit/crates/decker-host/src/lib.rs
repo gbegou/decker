@@ -21,6 +21,7 @@
 
 mod address;
 mod bibliography;
+mod clipboard;
 mod copy;
 mod drawing;
 mod host;
@@ -35,6 +36,7 @@ pub mod wire;
 mod word;
 
 pub use address::address_to_open;
+pub use clipboard::RichCopy;
 pub use host::Host;
 pub use messages::{Call, ExportFormat, OpenedKind, OutlineEntry, Push, Reply, SessionId};
 pub use sharing::Received;

@@ -153,6 +153,13 @@ pub enum Input {
         /// and blocks are read) or plain text from elsewhere (pasted as it is).
         source: bool,
     },
+    /// Paste blocks that were read from the HTML of another program (Word, a browser):
+    /// the same as a paste of source, with the blocks already made. A table pasted where
+    /// the caret is in a table cell goes over the cells.
+    PasteBlocks {
+        /// What the HTML held, as blocks.
+        blocks: Vec<BlockKind>,
+    },
     /// Chose an offer of the completion: the characters typed since `@` (`back` of
     /// them, the `@` included) are replaced by what the offer names, a citation, a
     /// cross-reference or an acronym.
@@ -230,6 +237,7 @@ impl OpenDocument {
             Input::Put(text) => self.put(text)?,
             Input::PutNote => self.put_note()?,
             Input::Paste { text, source } => self.paste(&text, source)?,
+            Input::PasteBlocks { blocks } => self.paste_parsed(blocks)?,
             Input::Complete { back, offer } => self.complete(back, &offer)?,
             Input::SetAtom(kind) => self.set_atom(kind)?,
             Input::PutBlock(kind) => self.put_block(*kind)?,
@@ -533,6 +541,9 @@ mod clipboard;
 mod insert;
 mod keys;
 mod mouse;
+mod paste;
+
+pub use clipboard::Copied;
 
 /// A paragraph to add after a block.
 fn paragraph_after(block: BlockId) -> Command {
