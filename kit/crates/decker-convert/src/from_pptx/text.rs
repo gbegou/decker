@@ -17,6 +17,7 @@ use roxmltree::Node;
 use super::master::{align, vertical};
 use super::xml::{child, children, number, on, relation, A};
 use super::{Reader, Sheet};
+use crate::languages::{from_office, same, NO_PROOFING};
 
 /// The fonts a run in code is written in.
 const CODE_FONTS: [&str; 3] = ["Consolas", "Courier New", "Courier"];
@@ -169,6 +170,17 @@ impl Reader<'_> {
         format!("\"{}\"", source.replace('\\', "\\\\").replace('"', "\\\""))
     }
 
+    /// The language of a run (`lang` of `a:rPr`) when it is not the presentation's, or "no
+    /// proofing" when the run switches proofing off (`noProof`). Code is checked by nobody:
+    /// its language is not kept.
+    fn run_language(&self, properties: Node<'_, '_>) -> Option<String> {
+        if properties.attribute("noProof").is_some_and(|value| value == "1" || value == "true") {
+            return Some(NO_PROOFING.to_string());
+        }
+        let tag = properties.attribute("lang").and_then(from_office)?;
+        (!same(&tag, &self.presentation.meta.language)).then_some(tag)
+    }
+
     /// The style of a run (`a:rPr`), with its size and its font: a font for code makes
     /// the run code, and names of the theme's fonts (`+mn-lt`) are no font.
     fn run_style(
@@ -193,6 +205,7 @@ impl Reader<'_> {
             },
             color: child(properties, A, "solidFill").and_then(|fill| sheet.scheme.color_in(fill)),
             highlight: child(properties, A, "highlight").and_then(|fill| sheet.scheme.color_in(fill)),
+            language: self.run_language(properties),
             ..CharStyle::default()
         };
         let link = child(properties, A, "hlinkClick").and_then(|link| relation(link, "id"));
@@ -204,6 +217,7 @@ impl Reader<'_> {
         let mut font = child(properties, A, "latin").and_then(|latin| latin.attribute("typeface")).map(String::from);
         if font.as_deref().is_some_and(|font| CODE_FONTS.contains(&font)) {
             style.code = true;
+            style.language = None;
             font = None;
         }
         let font = font.filter(|font| !font.starts_with('+') && !font.is_empty() && font != MATH_FONT);

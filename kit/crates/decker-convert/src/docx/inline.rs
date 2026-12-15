@@ -15,6 +15,7 @@ use decker_text::{Change, CharStyle, Inline, InlineKind, Revision, Script, Text}
 
 use super::markup::{color, text, xml};
 use super::Writer;
+use crate::languages::{office, same, NO_PROOFING};
 
 /// The fonts of code, in the order Word tries them.
 const CODE_FONT: &str = "<w:rFonts w:ascii=\"Consolas\" w:hAnsi=\"Consolas\" w:cs=\"Courier New\"/>";
@@ -163,6 +164,13 @@ impl Writer<'_> {
                 out.push_str(element);
             }
         }
+        // The language of the words, besides the document's: "no proofing" is a switch
+        // of its own, a language is written last.
+        let language = style.language.as_ref().or(self.block_language.as_ref()).filter(|_| !style.code);
+        let no_proofing = language.is_some_and(|tag| tag == NO_PROOFING);
+        if no_proofing {
+            out.push_str("<w:noProof/>");
+        }
         if let Some(value) = style.color {
             out.push_str(&format!("<w:color w:val=\"{}\"/>", color(value)));
         }
@@ -177,6 +185,10 @@ impl Writer<'_> {
             Script::Superscript => out.push_str("<w:vertAlign w:val=\"superscript\"/>"),
             Script::Subscript => out.push_str("<w:vertAlign w:val=\"subscript\"/>"),
             Script::Normal => {}
+        }
+        let own = language.filter(|tag| !no_proofing && !same(tag, &self.document.meta.language));
+        if let Some(tag) = own.and_then(|tag| office(tag)) {
+            out.push_str(&format!("<w:lang w:val=\"{}\"/>", xml(&tag)));
         }
         out
     }

@@ -13,6 +13,7 @@ use std::collections::HashMap;
 use roxmltree::Node;
 
 use super::package::{attr, child, is, value};
+use crate::languages::{from_office, NO_PROOFING};
 
 /// A style, as far as the import needs it.
 #[derive(Debug, Clone, Default)]
@@ -36,8 +37,8 @@ pub(super) struct Style {
 pub(super) struct Styles {
     /// The styles, by their ids.
     by_id: HashMap<String, Style>,
-    /// The language of the text (`en`), from the defaults of the runs; empty when not
-    /// said.
+    /// The language of the text (`en`, `en-GB`), from the defaults of the runs; empty when
+    /// not said. The region is kept when it is not the usual one of the language.
     pub language: String,
 }
 
@@ -116,12 +117,17 @@ impl Styles {
         styles
     }
 
-    /// Reads the language from run properties (`<w:lang w:val="fr-FR"/>`), without its
-    /// region.
+    /// Reads the language from run properties (`<w:lang w:val="fr-FR"/>`): the tag, without
+    /// the region when it is the usual one (`fr`, `en-GB`). Only `w:val` counts: the languages
+    /// of East Asian and right-to-left text (`w:eastAsia`, `w:bidi`) are left alone. A document
+    /// whose defaults switch proofing off is in "no proofing".
     fn language_of(&mut self, node: Node<'_, '_>) {
         let found = node.descendants().find(|node| is(*node, "lang")).and_then(|node| attr(node, "val"));
-        if let Some(language) = found {
-            self.language = language.split(['-', '_']).next().unwrap_or_default().to_lowercase();
+        if let Some(language) = found.and_then(from_office) {
+            self.language = language;
+        }
+        if node.descendants().any(|node| is(node, "noProof")) && self.language.is_empty() {
+            self.language = NO_PROOFING.to_string();
         }
     }
 

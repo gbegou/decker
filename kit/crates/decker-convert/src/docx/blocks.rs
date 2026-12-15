@@ -129,6 +129,7 @@ impl Writer<'_> {
     /// One block.
     fn write_block(&mut self, block: &Block, flow: &mut Flow) -> String {
         self.block_revision = block.attrs.revision.clone();
+        self.block_language = block.attrs.language.clone();
         if !block.attrs.continues {
             flow.container = self.container(&block.kind);
             if !matches!(block.kind, BlockKind::ListItem(_)) {
@@ -164,6 +165,7 @@ impl Writer<'_> {
             }
         };
         self.block_revision = None;
+        self.block_language = None;
         out
     }
 

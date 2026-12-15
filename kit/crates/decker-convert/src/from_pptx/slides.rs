@@ -15,7 +15,7 @@ use roxmltree::Node;
 
 use super::master::{background, placeholder_of};
 use super::shapes::Space;
-use super::xml::{child, P};
+use super::xml::{child, children, A, P};
 use super::{Reader, Sheet};
 use crate::pptx::DEFAULT_SECTION;
 
@@ -105,6 +105,31 @@ impl Reader<'_> {
         text_body.map(|body| self.plain_paragraphs(&notes_sheet, body)).unwrap_or_default()
     }
 
+    /// The language most of the text of the slides is in, by the number of characters of the
+    /// runs that name one: the presentation's, for a file that does not say it (PowerPoint's
+    /// own do not). Empty when no run names a language.
+    pub(super) fn common_language(&self, slides: &[(String, String)]) -> String {
+        let mut weights: Vec<(String, usize)> = Vec::new();
+        for (_, part) in slides {
+            let Some(text) = self.package.text(part) else { continue };
+            let Ok(tree) = roxmltree::Document::parse(&text) else { continue };
+            for run in tree.descendants().filter(|node| super::xml::is(*node, A, "r")) {
+                let tag =
+                    child(run, A, "rPr").and_then(|run| run.attribute("lang")).and_then(crate::languages::from_office);
+                let length: usize =
+                    children(run, A, "t").filter_map(|text| text.text()).map(|text| text.chars().count()).sum();
+                let Some(tag) = tag else { continue };
+                match weights.iter_mut().find(|(known, _)| *known == tag) {
+                    Some((_, total)) => *total += length,
+                    None => weights.push((tag, length)),
+                }
+            }
+        }
+        // The first of the most used wins a tie.
+        let best = weights.iter().map(|(_, total)| *total).max();
+        weights.into_iter().find(|(_, total)| Some(*total) == best).map(|(tag, _)| tag).unwrap_or_default()
+    }
+
     /// The title, authors, keywords and language of `docProps/core.xml`. Authors and
     /// keywords are separated by `;` (or `,` for keywords without one).
     pub(super) fn properties(&mut self) {
@@ -129,6 +154,6 @@ impl Reader<'_> {
             .collect();
         let keywords = field("keywords");
         meta.keywords = split(&keywords, if keywords.contains(';') { ';' } else { ',' });
-        meta.language = field("language");
+        meta.language = crate::languages::from_office(&field("language")).unwrap_or_default();
     }
 }

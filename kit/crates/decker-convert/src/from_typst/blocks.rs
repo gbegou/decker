@@ -8,7 +8,7 @@ use decker_text::Text;
 
 use super::calls::is_block_call;
 use super::inline::is_inline;
-use super::{arguments_of, is_space, named, source_of, string, Importer};
+use super::{arguments_of, is_space, source_of, string, Importer};
 
 impl Importer<'_> {
     /// Reads markup as blocks. The elements of a text follow each other up to an empty
@@ -22,6 +22,13 @@ impl Importer<'_> {
                 ast::Expr::Label(label) if text.iter().all(|expr| is_space(expr.to_untyped())) => {
                     text.clear();
                     self.label_last(label);
+                }
+                // `#text(lang: "fr")[…]` around blocks gives each its language.
+                ast::Expr::FuncCall(call)
+                    if self.is_language_block(call) && text.iter().all(|expr| is_space(expr.to_untyped())) =>
+                {
+                    text.clear();
+                    self.language_block(call);
                 }
                 _ if is_inline(expr) => text.push(expr),
                 // A call decker does not know, in the middle of a sentence, stays in it.
@@ -87,7 +94,7 @@ impl Importer<'_> {
                 self.template(rule);
                 self.keep(expr.to_untyped());
             }
-            ast::Expr::ContentBlock(block) => self.markup(block.body()),
+            ast::Expr::ContentBlock(block) => self.scoped(block.body()),
             _ => self.keep(expr.to_untyped()),
         }
     }
@@ -171,12 +178,10 @@ impl Importer<'_> {
             "document" => self.title_block(&args),
             // Read before the blocks, for the numbers of the formulas.
             "math.equation" if names == ["numbering"] => {}
-            "text" if names.iter().all(|name| *name == "lang" || *name == "region") => {
-                self.document.meta.language = named(&args, "lang").and_then(string).unwrap_or_default();
-            }
+            "text" if names.iter().all(|name| *name == "lang" || *name == "region") => self.set_language(&args),
             _ => {
-                if let Some(language) = named(&args, "lang").and_then(string) {
-                    self.document.meta.language = language;
+                if target == "text" {
+                    self.set_language(&args);
                 }
                 self.keep(rule.to_untyped());
             }
@@ -192,6 +197,7 @@ impl Importer<'_> {
         }
         let (_, args) = arguments_of(call.args());
         self.title_block(&args);
+        self.meta_language(&args);
     }
 
     /// The title block, from the arguments of `#set document(…)` or of a template:

@@ -24,6 +24,7 @@ use decker_text::{InlineKind, Text};
 
 use super::markup::{half_points, style_id, twips, xml, HEAD, NAMESPACES};
 use super::Writer;
+use crate::languages::{office, NO_PROOFING};
 
 /// The styles a document defines itself, by their names.
 #[derive(Debug, Clone, Default)]
@@ -126,15 +127,17 @@ impl Writer<'_> {
         let text = &self.layout.text;
         let size = text.size;
         let font = text.fonts.first().map_or("Cambria", String::as_str);
-        let language = word_language(&self.document.meta.language)
+        let language = office(&self.document.meta.language)
             .map(|language| format!("<w:lang w:val=\"{language}\"/>"))
             .unwrap_or_default();
+        // A document with no language to check has Word skip its proofing altogether.
+        let no_proofing = if self.document.meta.language == NO_PROOFING { "<w:noProof/>" } else { "" };
         // The distance between two lines, as Typst sets them: the leading is the space
         // between them, a line itself being about two thirds of the size.
         let pitch = (0.67 + text.leading) * size;
         let mut sheet = Sheet {
             out: format!(
-                "{HEAD}<w:styles {NAMESPACES}><w:docDefaults><w:rPrDefault><w:rPr>{}<w:sz w:val=\"{}\"/>\
+                "{HEAD}<w:styles {NAMESPACES}><w:docDefaults><w:rPrDefault><w:rPr>{}{no_proofing}<w:sz w:val=\"{}\"/>\
                  <w:szCs w:val=\"{}\"/>{language}</w:rPr></w:rPrDefault><w:pPrDefault><w:pPr>\
                  <w:spacing w:after=\"0\" w:line=\"{}\" w:lineRule=\"atLeast\"/></w:pPr></w:pPrDefault>\
                  </w:docDefaults>",
@@ -307,42 +310,5 @@ impl Writer<'_> {
         sheet.character("FootnoteReference", "footnote reference", "<w:vertAlign w:val=\"superscript\"/>");
         sheet.character("EndnoteReference", "endnote reference", "<w:vertAlign w:val=\"superscript\"/>");
         sheet.character("CommentReference", "annotation reference", "<w:sz w:val=\"16\"/>");
-    }
-}
-
-/// A language as Word writes it, with its region: `fr` is `fr-FR`; `None` for a tag that
-/// is not a language.
-fn word_language(language: &str) -> Option<String> {
-    let mut parts = language.trim().split(['-', '_']);
-    let main =
-        parts.next().filter(|main| (2..=3).contains(&main.len()) && main.chars().all(|c| c.is_ascii_alphabetic()))?;
-    let main = main.to_lowercase();
-    let region = match parts.next() {
-        Some(region) if region.len() == 2 && region.chars().all(|c| c.is_ascii_alphabetic()) => region.to_uppercase(),
-        _ => match main.as_str() {
-            "en" => String::from("US"),
-            "pt" => String::from("BR"),
-            "sv" => String::from("SE"),
-            "da" => String::from("DK"),
-            "ja" => String::from("JP"),
-            "zh" => String::from("CN"),
-            "el" => String::from("GR"),
-            "cs" => String::from("CZ"),
-            other => other.to_uppercase(),
-        },
-    };
-    Some(format!("{main}-{region}"))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn languages_are_written_with_their_region() {
-        assert_eq!(word_language("fr").as_deref(), Some("fr-FR"));
-        assert_eq!(word_language("en").as_deref(), Some("en-US"));
-        assert_eq!(word_language("pt-pt").as_deref(), Some("pt-PT"));
-        assert_eq!(word_language(""), None);
     }
 }

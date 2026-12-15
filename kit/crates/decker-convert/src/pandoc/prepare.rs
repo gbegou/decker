@@ -57,11 +57,15 @@ impl<'a> Preparer<'a> {
         copy
     }
 
-    /// The copy of one block. Only its label and whether it continues the block before
-    /// are kept of its attributes: the others are layout, or a tracked change.
+    /// The copy of one block. Only its label, its language and whether it continues the
+    /// block before are kept of its attributes: the others are layout, or a tracked change.
     fn block(&mut self, block: &Block) -> (BlockAttrs, BlockKind) {
-        let attrs =
-            BlockAttrs { label: block.attrs.label.clone(), continues: block.attrs.continues, ..BlockAttrs::default() };
+        let attrs = BlockAttrs {
+            label: block.attrs.label.clone(),
+            continues: block.attrs.continues,
+            language: block.attrs.language.clone(),
+            ..BlockAttrs::default()
+        };
         let place = Place::Block(block.id);
         if let BlockKind::Equation(equation) = &block.kind {
             return self.equation(attrs, equation, &place);

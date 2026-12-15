@@ -129,7 +129,7 @@ pub(crate) fn parts(bytes: &[u8]) -> HashMap<String, Vec<u8>> {
 }
 
 /// A document written in a folder with its files, and its parts.
-pub(super) fn exported(text: &str) -> (Written, HashMap<String, Vec<u8>>) {
+pub(crate) fn exported(text: &str) -> (Written, HashMap<String, Vec<u8>>) {
     let place = folder();
     let written = write(&read(text), None, place.path()).expect("written");
     let parts = parts(&written.bytes);
@@ -137,12 +137,12 @@ pub(super) fn exported(text: &str) -> (Written, HashMap<String, Vec<u8>>) {
 }
 
 /// The text of a part.
-pub(super) fn part(parts: &HashMap<String, Vec<u8>>, name: &str) -> String {
+pub(crate) fn part(parts: &HashMap<String, Vec<u8>>, name: &str) -> String {
     String::from_utf8(parts.get(name).cloned().unwrap_or_default()).expect("UTF-8")
 }
 
 /// The body of a document written alone.
-pub(super) fn body(text: &str) -> String {
+pub(crate) fn body(text: &str) -> String {
     let (_, parts) = exported(text);
     part(&parts, "word/document.xml")
 }

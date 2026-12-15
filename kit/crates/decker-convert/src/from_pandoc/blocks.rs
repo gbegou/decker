@@ -461,7 +461,7 @@ impl Pass<'_, '_> {
             }
         }
         attrs.classes = kept;
-        let names = ["custom-style", "name", "author", "date", "width"];
+        let names = ["custom-style", "name", "author", "date", "width", "lang"];
         attrs.pairs.retain(|(name, _)| names.contains(&name.as_str()));
         let figure = attrs.id.as_deref().is_some_and(|id| id.starts_with("fig:"));
         if figure && attrs.classes.is_empty() {

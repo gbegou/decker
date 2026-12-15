@@ -25,6 +25,7 @@ use decker_text::{AcronymForm, Change, CharStyle, Inline, InlineKind, Script, Te
 
 use super::markup::{emu, hundredths, solid, xml};
 use super::{Part, Writer};
+use crate::languages::{office, NO_PROOFING};
 
 /// The words that stand for the slide number in a text.
 pub(super) const NUMBER: [&str; 2] = ["{{number}}", "{{slide}}"];
@@ -70,7 +71,7 @@ impl Writer<'_> {
     pub(super) fn paragraph(&mut self, part: &mut Part, paragraph: &Paragraph) -> String {
         let look = Look { size: paragraph.size, font: paragraph.font.clone() };
         let runs = self.runs(part, &paragraph.text, &look);
-        let end = format!("<a:endParaRPr{}/>", self.size_attributes(&look));
+        let end = format!("<a:endParaRPr{}/>", self.size_attributes(&CharStyle::default(), &look));
         format!("<a:p>{}{runs}{end}</a:p>", paragraph_properties(paragraph.align, paragraph.bullet))
     }
 
@@ -158,10 +159,15 @@ impl Writer<'_> {
         )
     }
 
-    /// The size and the language of a run, as attributes.
-    fn size_attributes(&self, look: &Look) -> String {
-        let language = &self.presentation.meta.language;
-        let mut out = if language.is_empty() { String::new() } else { format!(" lang=\"{}\"", xml(language)) };
+    /// The size and the language of a run, as attributes: its own language, else the
+    /// presentation's, written as PowerPoint writes it (`en-GB`). "No proofing" is a switch.
+    fn size_attributes(&self, style: &CharStyle, look: &Look) -> String {
+        let language = style.language.as_deref().unwrap_or(&self.presentation.meta.language);
+        let mut out = match office(language) {
+            Some(tag) => format!(" lang=\"{}\"", xml(&tag)),
+            None if language == NO_PROOFING => String::from(" noProof=\"1\""),
+            None => String::new(),
+        };
         if let Some(size) = look.size {
             out.push_str(&format!(" sz=\"{}\"", hundredths(size)));
         }
@@ -171,7 +177,7 @@ impl Writer<'_> {
     /// The properties of a run (`a:rPr`): its look, then its colour, highlight, font and
     /// link in the order of the schema.
     pub(super) fn properties(&mut self, part: &mut Part, style: &CharStyle, look: &Look) -> String {
-        let mut attributes = self.size_attributes(look);
+        let mut attributes = self.size_attributes(style, look);
         let switches = [
             (style.bold, " b=\"1\""),
             (style.italic, " i=\"1\""),

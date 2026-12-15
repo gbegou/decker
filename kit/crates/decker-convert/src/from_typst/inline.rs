@@ -214,7 +214,8 @@ impl Importer<'_> {
                 Some(ast::Expr::Label(label)) => format!("@{}", label.get()),
                 _ => return self.as_text(call.to_untyped(), out),
             },
-            "text" | "box" | "lower" => {
+            "text" => self.text_call(call, &positional, &args),
+            "box" | "lower" => {
                 let message = format!("The styles of #{name} are left out of the text; its words are kept.");
                 self.mention(&format!("call {name}"), "typst.styles", self.line(call.span()), message);
                 self.content(&positional)
@@ -222,6 +223,24 @@ impl Importer<'_> {
             _ => return self.as_text(call.to_untyped(), out),
         };
         out.push_str(&markdown);
+    }
+
+    /// `#text(lang: "fr", region: "CA")[words]`: the words in their language, as a span. The
+    /// other arguments of `text` (size, colour) are looks decker's text does not take from
+    /// here: they are left out, and noted.
+    fn text_call(&mut self, call: ast::FuncCall, positional: &[ast::Expr], args: &[(String, ast::Expr)]) -> String {
+        if args.iter().any(|(name, _)| name != "lang" && name != "region") {
+            let message = "The styles of #text are left out of the text; its words are kept.".to_string();
+            self.mention("call text", "typst.styles", self.line(call.span()), message);
+        }
+        let words = self.content(positional);
+        let in_force = self.language_in_force();
+        match self.text_language(args, &in_force) {
+            Some(tag) if !crate::languages::same(&tag, &in_force) => {
+                wrapped(&words, "[", &format!("]{{lang=\"{tag}\"}}"))
+            }
+            _ => words,
+        }
     }
 
     /// Keeps a part of a text decker cannot hold as its source, and reports it.

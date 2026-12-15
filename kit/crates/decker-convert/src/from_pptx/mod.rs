@@ -43,6 +43,10 @@
 //! - a theme with an accent and no palette comes back with the accent as its palette;
 //!   a style of a placeholder equal to the theme's (the same size, colour or font) comes
 //!   back unset;
+//! - languages: every run is written with its language, and a run in another language than
+//!   the presentation's comes back with it (a file that does not name its own has the
+//!   language most of its text is in); the usual region of a language is not kept
+//!   (`fr-FR` is `fr`);
 //! - formulas come back in Typst written anew (`omega` is `ω`); notes, citations,
 //!   cross-references and acronyms come back as the words printed; a paragraph whose runs
 //!   have several sizes or fonts comes back with the first; a text of one empty
@@ -85,6 +89,8 @@ mod xml;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_languages;
 #[cfg(test)]
 mod tests_powerpoint;
 
@@ -192,8 +198,10 @@ pub fn read(bytes: &[u8]) -> Result<Imported, ConvertError> {
         diagnostics: Vec::new(),
         said: BTreeSet::new(),
     };
-    reader.presentation_part(tree.root_element());
+    // The properties come first: the language of the presentation tells which runs have a
+    // language of their own.
     reader.properties();
+    reader.presentation_part(tree.root_element());
     Ok(Imported { presentation: reader.presentation, files: reader.files, diagnostics: reader.diagnostics })
 }
 
@@ -267,6 +275,9 @@ impl Reader<'_> {
             if let Some(target) = target {
                 slides.push((id, target));
             }
+        }
+        if self.presentation.meta.language.is_empty() {
+            self.presentation.meta.language = self.common_language(&slides);
         }
         let sections = slides::sections(root);
         for (rank, (id, part)) in slides.iter().enumerate() {

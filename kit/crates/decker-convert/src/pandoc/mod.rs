@@ -191,3 +191,5 @@ fn definitions(document: &Document, notations: Option<&NotationSet>, diagnostics
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_languages;

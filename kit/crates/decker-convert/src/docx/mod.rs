@@ -155,6 +155,9 @@ struct Writer<'a> {
     revision: Option<Revision>,
     /// The tracked change the whole block being written is part of.
     block_revision: Option<Revision>,
+    /// The language of the block being written, when it has one: Word has no language
+    /// for a paragraph, so each run of the block is given it.
+    block_language: Option<String>,
     /// The text being written is the content of a note: no comment is marked there.
     in_note: bool,
     /// The acronyms already written in full.
@@ -258,6 +261,7 @@ impl<'a> Writer<'a> {
             marks,
             revision: None,
             block_revision: None,
+            block_language: None,
             in_note: false,
             expanded: BTreeSet::new(),
             update_fields: false,

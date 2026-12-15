@@ -13,6 +13,7 @@ use roxmltree::Node;
 use super::floats::Drawing;
 use super::package::{attr, child, is, on, value, R, W};
 use super::Importer;
+use crate::languages::{from_office, same, NO_PROOFING};
 use crate::math::from_omml;
 
 /// What a paragraph holds, read.
@@ -58,6 +59,7 @@ impl Importer<'_> {
         let mut line = Line { mark: mark_revision(child(node, "pPr")), ..Line::default() };
         self.content(node, &mut line);
         line.inlines = super::citations::gather(std::mem::take(&mut line.inlines));
+        settle_languages(&mut line.inlines);
         let words = decker_layout::words(&self.document.meta.language);
         super::fields::designators(&mut line.inlines, words);
         line
@@ -262,13 +264,14 @@ impl Importer<'_> {
         let own = named.filter(|(_, style)| style.custom && style.character).map(|(_, style)| style.name.clone());
         let builtin = named.map(|(_, style)| style.name.to_lowercase()).unwrap_or_default();
         let vertical = value(properties, "vertAlign").unwrap_or_default();
+        let code = code_style || monospaced(properties);
         CharStyle {
             bold: on(properties, "b") || builtin == "strong",
             italic: on(properties, "i") || builtin == "emphasis",
             underline: on(properties, "u") && builtin != "hyperlink",
             strike: on(properties, "strike") || on(properties, "dstrike"),
             small_caps: on(properties, "smallCaps"),
-            code: code_style || monospaced(properties),
+            code,
             script: match vertical {
                 "superscript" => Script::Superscript,
                 "subscript" => Script::Subscript,
@@ -280,9 +283,19 @@ impl Importer<'_> {
             highlight: highlight(properties),
             named: own,
             link: self.link.clone(),
-            // Word's own language marks are read in a later step (docs/dev/language.md).
-            language: None,
+            language: self.run_language(properties).filter(|_| !code),
         }
+    }
+
+    /// The language of a run, when it is not the document's: its `w:lang`, or "no proofing"
+    /// when the run switches proofing off (`w:noProof`). Word marks a stray word with the
+    /// language of whatever was typed last; `settle_languages` drops those short passages.
+    fn run_language(&self, properties: Option<Node<'_, '_>>) -> Option<String> {
+        if on(properties, "noProof") {
+            return Some(NO_PROOFING.to_string());
+        }
+        let tag = value(properties, "lang").and_then(from_office)?;
+        (!same(&tag, &self.document.meta.language)).then_some(tag)
     }
 
     /// Reads the notes of `word/footnotes.xml` and `word/endnotes.xml`, each as a text,
@@ -423,5 +436,41 @@ mod tests {
         assert_eq!(symbol('a'), 'α');
         assert_eq!(symbol('W'), 'Ω');
         assert_eq!(symbol('1'), '1');
+    }
+}
+
+/// How many words a stretch in another language needs to be taken for a passage in it. Word
+/// tags a stray word, a name, with the language of the keyboard it was typed on; a person
+/// who writes in two languages writes at least a short sentence in the other.
+const MIN_WORDS: usize = 4;
+
+/// Drops the language of the stretches of a paragraph that are too short to be a passage in
+/// another language: runs that follow each other in the same language (formulas and notes
+/// between them do not end a stretch) are counted together. "No proofing" is a choice, kept
+/// whatever its length.
+fn settle_languages(inlines: &mut [Inline]) {
+    // The runs, with the place, the language and the number of words of each.
+    let mut runs: Vec<(usize, Option<String>, usize)> = Vec::new();
+    for (at, inline) in inlines.iter().enumerate() {
+        if let InlineKind::Run(run) = &inline.kind {
+            runs.push((at, run.style.language.clone(), run.text.split_whitespace().count()));
+        }
+    }
+    let mut start = 0;
+    while start < runs.len() {
+        let mut end = start + 1;
+        while end < runs.len() && runs[end].1 == runs[start].1 {
+            end += 1;
+        }
+        let words: usize = runs[start..end].iter().map(|(_, _, words)| words).sum();
+        let short = matches!(&runs[start].1, Some(tag) if tag != NO_PROOFING) && words < MIN_WORDS;
+        if short {
+            for (at, _, _) in &runs[start..end] {
+                if let InlineKind::Run(run) = &mut inlines[*at].kind {
+                    run.style.language = None;
+                }
+            }
+        }
+        start = end;
     }
 }

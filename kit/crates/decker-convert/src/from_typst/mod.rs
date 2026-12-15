@@ -31,6 +31,7 @@
 mod blocks;
 mod calls;
 mod inline;
+mod languages;
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -62,6 +63,14 @@ struct Importer<'a> {
     numbered_equations: bool,
     /// Whether the last block was raw Typst kept as it is: the next one joins it.
     after_raw: bool,
+    /// The language of the blocks being read when it is not the document's: inside a
+    /// `#text(lang: …)[…]` or after a `#set text` in a content block.
+    block_language: Option<String>,
+    /// How many content blocks the reading is inside of.
+    scope: usize,
+    /// The language a `#set text` gave inside the content block being read, and the rank of
+    /// the first block it holds for.
+    scope_language: Option<(usize, String)>,
     /// What was already reported, so that each thing is said once.
     reported: BTreeSet<String>,
     /// What was not understood, and what was done instead.
@@ -91,6 +100,9 @@ pub fn read(source: &str, file: &str) -> Imported {
         names: Names { labels: labels(source.root()), ..Names::default() },
         numbered_equations: false,
         after_raw: false,
+        block_language: None,
+        scope: 0,
+        scope_language: None,
         reported: BTreeSet::new(),
         diagnostics: Vec::new(),
     };
@@ -278,3 +290,5 @@ fn is_space(node: &SyntaxNode) -> bool {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_languages;

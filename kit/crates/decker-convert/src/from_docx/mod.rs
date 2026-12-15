@@ -37,7 +37,12 @@
 //! with these differences, which the format does not carry:
 //!
 //! - the layout: page, fonts, numbering patterns, notes as endnotes, title page (whose
-//!   page break comes back as a page break), and the language's region;
+//!   page break comes back as a page break);
+//! - languages: the document's (with its region, but for the usual one of the language: `fr-FR`
+//!   comes back `fr`), "no proofing" and the languages of passages come back, but a block's
+//!   language comes back as the language of each of its runs (Word has none for a paragraph),
+//!   and a stretch in another language needs four words to count: Word tags a stray word
+//!   with the language it was typed in (`settle_languages` in `inline.rs`);
 //! - labels, citation keys and the bibliography files come back as they were, from the
 //!   part the export adds for that (`kept.rs`). When a program other than Word dropped
 //!   that part, labels are rebuilt from the names of bookmarks, which keep letters and
@@ -456,6 +461,8 @@ impl<'p> Importer<'p> {
 mod tests;
 #[cfg(test)]
 mod tests_back;
+#[cfg(test)]
+mod tests_languages;
 #[cfg(test)]
 mod tests_round_trip;
 #[cfg(test)]
