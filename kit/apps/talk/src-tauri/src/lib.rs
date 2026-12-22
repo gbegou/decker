@@ -85,17 +85,22 @@ struct ScreenInfo {
 // Tauri hands the state over by value: that is how its commands are written.
 #[allow(clippy::needless_pass_by_value)]
 #[tauri::command(async)]
-fn call(sessions: State<'_, Sessions>, call: Value) -> Value {
-    match &*sessions {
-        Sessions::Stage(remote) => remote.call(call),
-        Sessions::Own(host) => {
-            let reply = match serde_json::from_value::<Call>(call) {
-                Ok(call) => host.call(call),
-                Err(error) => decker_host::Reply::Failed(format!("not a call: {error}")),
-            };
-            serde_json::to_value(reply).unwrap_or(Value::Null)
-        }
-    }
+fn call(window: WebviewWindow, sessions: State<'_, Sessions>, call: Value) -> Value {
+    // What is asked of the log and the diagnostics is about this program, whoever holds the
+    // presentation: it never goes through the pipe.
+    let about_itself = call.get("type").is_some_and(|name| name == "Diagnosis");
+    let own = match &*sessions {
+        Sessions::Stage(remote) if !about_itself => return remote.call(call),
+        Sessions::Stage(_) => None,
+        Sessions::Own(host) => Some(host),
+    };
+    let reply = match (serde_json::from_value::<Call>(call), own) {
+        (Ok(Call::Diagnosis(call)), host) => decker_host::diagnosis::answer(call, host),
+        (Ok(call), Some(host)) => decker_host::diagnosis::for_window(window.label(), || host.call(call)),
+        (Ok(_), None) => decker_host::Reply::Failed("decker Stage has closed.".to_string()),
+        (Err(error), _) => decker_host::Reply::Failed(format!("not a call: {error}")),
+    };
+    serde_json::to_value(reply).unwrap_or(Value::Null)
 }
 
 /// The presentation or PDF the app was started for: the first argument of the command line
@@ -171,18 +176,11 @@ fn open_audience(
     if let Some(old) = app.get_webview_window(AUDIENCE) {
         old.destroy().map_err(|error| error.to_string())?;
     }
-    let mut builder = tauri::WebviewWindowBuilder::new(&app, AUDIENCE, WebviewUrl::App(address.into()))
+    let builder = tauri::WebviewWindowBuilder::new(&app, AUDIENCE, WebviewUrl::App(address.into()))
         .title("decker Talk")
         .inner_size(960.0, 540.0)
         .visible(false);
-    // A window of a driven app must be made as the first one was (see `context`).
-    if let Some(driven) = decker_host::webview::driven() {
-        builder = builder.additional_browser_args(&driven.arguments);
-        if let Some(folder) = driven.data_folder {
-            builder = builder.data_directory(folder);
-        }
-    }
-    let window = builder.build().map_err(|error| error.to_string())?;
+    let window = decker_shell::made_alike(builder).build().map_err(|error| error.to_string())?;
     if let (Some(x), Some(y)) = (x, y) {
         full_screen_at(&window, PhysicalPosition::new(x, y))?;
     }
@@ -238,6 +236,7 @@ fn close_audience(app: AppHandle) -> Result<(), String> {
 /// Ends the app: a talk given for decker Stage is over, and Stage takes it from there.
 #[tauri::command]
 fn finish(app: AppHandle) {
+    log::info!("the talk given for decker Stage is over");
     app.exit(0);
 }
 
@@ -268,48 +267,14 @@ fn sessions(app: &AppHandle) -> Sessions {
     Sessions::Own(host)
 }
 
-/// The app's settings (`tauri.conf.json`), with what a smoke test on Windows needs in its
-/// window (see [`decker_host::webview`]); unchanged when a person starts the app.
-fn context() -> tauri::Context {
-    let mut context = tauri::generate_context!();
-    if let Some(driven) = decker_host::webview::driven() {
-        for window in &mut context.config_mut().app.windows {
-            window.additional_browser_args = Some(driven.arguments.clone());
-            window.data_directory.clone_from(&driven.data_folder);
-        }
-    }
-    context
-}
-
-/// Makes the app's window as `tauri.conf.json` describes it (`create` is off there), with a
-/// title that follows the page's: the name of the document and whether it is saved show in the
-/// title bar, the taskbar and the window switcher. Tauri does not pass the page's title on.
-fn open_window(app: &tauri::App) -> tauri::Result<()> {
-    for described in &app.config().app.windows {
-        tauri::WebviewWindowBuilder::from_config(app, described)?
-            .on_document_title_changed(|window, title| {
-                // A window that is gone needs no title.
-                let _ = window.set_title(&title);
-            })
-            .build()?;
-    }
-    Ok(())
-}
-
 /// Starts the app and runs it until its last window closes.
-///
-/// # Panics
-///
-/// When the window cannot be created at all (no display, no web view installed):
-/// there is nothing to show the reason in, so the program stops with it.
 // The macros of Tauri write code that this lint would refuse.
 #[allow(clippy::missing_panics_doc, clippy::expect_used)]
 pub fn run() {
-    // What goes wrong is written to the log file of the config folder, a panic included:
-    // an app started from the Start menu has no terminal to say it in.
-    decker_host::report::set_program("decker-talk");
-    decker_host::report::log_panics();
-    tauri::Builder::default()
+    // First of all: from here on, what the app does and what goes wrong is in its log.
+    decker_shell::start("decker-talk");
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             // `manage` keeps the sessions for the life of the app; commands get them as
@@ -317,9 +282,10 @@ pub fn run() {
             let sessions = sessions(app.handle());
             app.manage(sessions);
             // Last: the page calls the app as soon as it loads.
-            open_window(app)?;
+            decker_shell::open_windows(app)?;
             Ok(())
         })
+        .on_window_event(decker_shell::window_event)
         .invoke_handler(tauri::generate_handler![
             call,
             start_document,
@@ -329,7 +295,6 @@ pub fn run() {
             place_presenter,
             close_audience,
             finish
-        ])
-        .run(context())
-        .expect("decker Talk could not start");
+        ]);
+    decker_shell::run(app, tauri::generate_context!());
 }

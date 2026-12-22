@@ -90,6 +90,7 @@ pub fn typeset(
             Err(errors) => errors,
         };
         round += 1;
+        log::debug!("typesetting again: round {round} had {} errors", errors.0.len());
         // A mistake in the definitions or the template: the document is typeset without
         // that file, once.
         let template = options.template.as_ref().map(|template| template.file.as_str());

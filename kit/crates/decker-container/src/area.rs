@@ -97,7 +97,9 @@ impl Area {
     /// Returns how many folders it removed.
     pub fn sweep(&self) -> usize {
         let Ok(entries) = std::fs::read_dir(&self.root) else { return 0 };
-        entries.flatten().filter(|entry| entry.path().is_dir() && forget_if_idle(&entry.path())).count()
+        let removed = entries.flatten().filter(|entry| entry.path().is_dir() && forget_if_idle(&entry.path())).count();
+        log::debug!("{removed} idle working folders removed from {}", self.root.display());
+        removed
     }
 }
 

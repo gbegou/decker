@@ -146,6 +146,7 @@ pub fn export(
     let mut written = write(document, notations);
     written.diagnostics.extend(pictured.diagnostics);
     written.diagnostics.extend(crate::files::definitions_remark(from, "latex.definitions"));
+    log::info!("writing a LaTeX project in {}", to.display());
     let mut files = vec![MAIN_FILE.to_string()];
     crate::files::write(to, MAIN_FILE, written.tex.as_bytes())?;
     for (name, content) in &pictured.pictures {

@@ -10,6 +10,7 @@
   import { onDestroy, onMount } from "svelte";
   import type { Backend } from "$ui/backend/backend";
   import { onMac } from "$ui/commands/shortcut";
+  import { diagnosis } from "$ui/diagnosis/diagnosis.svelte";
   import InkInput from "$ui/parts/talk/InkInput.svelte";
   import TalkScreen from "$ui/parts/talk/TalkScreen.svelte";
   import Presenter from "$ui/parts/slides/Presenter.svelte";
@@ -82,6 +83,23 @@
     { id: "talkHalves", run: () => pdf && (pdf.part = pdf.part === "Left" ? "Whole" : "Left"), enabled: () => pdf !== null, active: () => pdf?.part === "Left" },
     { id: "talkRehearse", run: () => toggleRehearsal(), active: () => rehearsal !== null },
   );
+
+  // The diagnostics say where the talk is; with one screen, the audience sees this window, and
+  // nothing of the diagnosis shows over the slides.
+  $effect(() =>
+    diagnosis()?.describing(() => [
+      `talk: a ${deck.kind}, moment ${talk.rank + 1} of ${talk.moments.length}, cover ${talk.cover}, ${talk.frozen ? "frozen" : "not frozen"}, tool ${talk.tool}`,
+      `refused last: ${talk.refused ?? "nothing"}`,
+    ]),
+  );
+  $effect(() => {
+    const shown = diagnosis();
+    if (shown) shown.hidden = !view.presenterShown;
+  });
+  onDestroy(() => {
+    const shown = diagnosis();
+    if (shown) shown.hidden = false;
+  });
 
   // The host is told of every moment, for the audience's window.
   $effect(() => talk.tell());
@@ -217,6 +235,7 @@
     ]}
   >
     {#snippet status()}
+      {#if talk.refused}<span class="refused" role="alert">{talk.refused}</span>{/if}
       {#if rehearsal}
         <span class="badge" data-rehearsing>{say("talk.rehearsing")}</span>
       {:else if pace}
@@ -266,6 +285,9 @@
     border-radius: var(--radius);
     background: var(--accent);
     color: var(--paper);
+  }
+  .refused {
+    color: var(--error);
   }
   .pace {
     color: var(--ink-soft);

@@ -132,6 +132,7 @@ impl Host {
                 return Err(format!("{} cannot be started: {error}", program.path.display()));
             }
         };
+        log::info!("macro on s{} started with {}", session.0, program.path.display());
         self.push_macro(session, MacroEvent::Started { name: run.name.clone() });
         let supervised =
             Supervised { host: self.clone(), session, run: Arc::clone(run), file: file.to_path_buf(), selection };
@@ -229,6 +230,7 @@ impl Supervised {
         for helper in helpers {
             let _ = helper.join();
         }
+        log::info!("macro on s{} ended with the code {status:?}", self.session.0);
         let lines = errors.lock().unwrap_or_else(PoisonError::into_inner).clone();
         let end = self.end(status, &lines);
         // The run is gone before the window hears of its end: an edit or an undo made at once

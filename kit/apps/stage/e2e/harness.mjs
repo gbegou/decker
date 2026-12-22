@@ -69,9 +69,9 @@ export async function start() {
     /**
      * Opens a fresh copy of the sample presentation in a new page of the browser. Gives
      * the page, the path of its presentation.toml and its folder. `scale` is the
-     * device scale factor (2 for screenshots).
+     * device scale factor (2 for screenshots); `prepare` is called with the page before it loads.
      */
-    async open(scale = 1) {
+    async open(scale = 1, prepare = async () => {}) {
       const folder = await mkdtemp(join(tmpdir(), "decker-stage-e2e-"));
       await cp(sample, folder, { recursive: true });
       const permissions = ["clipboard-read", "clipboard-write"];
@@ -80,6 +80,7 @@ export async function start() {
       page.on("pageerror", (error) => {
         throw error;
       });
+      await prepare(page);
       await page.goto(`${address}?serve=${servePort}&addresses=keep&open=${encodeURIComponent(folder)}`);
       await page.waitForSelector(".sheet img");
       return { page, file: join(folder, "presentation.toml"), folder };

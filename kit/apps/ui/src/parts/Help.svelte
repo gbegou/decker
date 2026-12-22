@@ -7,6 +7,7 @@
   import type { Registry } from "../commands/registry";
   import { onMac } from "../commands/shortcut";
   import { say } from "../words/words";
+  import DiagnosisRow from "./diagnosis/DiagnosisRow.svelte";
   import type { Menu } from "./Menus.svelte";
 
   interface Props {
@@ -57,6 +58,7 @@
         </section>
       {/each}
     </div>
+    <DiagnosisRow />
   </div>
 </div>
 

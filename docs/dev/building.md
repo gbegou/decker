@@ -67,8 +67,10 @@ with the web view of the system, and drives it through WebDriver
 (`apps/ui/smoke/driver.mjs`, shared). Each checks that the page loads without an error
 in the console, that a sample document or presentation shows its pages (pushed by the
 session), that edits, saves and the system dialog work through Tauri's commands and its
-capabilities; Write and Stage also the clipboard; Talk the two windows (the audience's follows the
-presenter) and a video played from the presentation's folder only (asset scope).
+capabilities, and the clipboard; Talk the two windows (the audience's follows the
+presenter) and a video played from the presentation's folder only (asset scope), then a
+Beamer PDF given on the command line (on one virtual screen Talk starts in its one-screen
+mode; the script shows the presenter's view with V).
 Write's also does what a person does, with the system's own mouse and keyboard rather than
 WebDriver's (`apps/ui/smoke/desktop.mjs`): "New document…", a name typed in the system's save
 box (in a folder whose name has a space and accents, without the ending), a click on the
@@ -76,11 +78,9 @@ page, words typed, Control+S; then it opens the `.dkw` file it made from the com
 and on Windows with a double-click (the installer's association). WebDriver hands keys to
 the page directly, so only this catches keys that the system does not give to the page.
 
-capabilities; Stage also the clipboard; Talk the two windows (the audience's follows the
-presenter) and a video played from the presentation's folder only (asset scope), then a
-Beamer PDF given on the command line (on one virtual screen Talk starts in its one-screen
-mode; the script shows the presenter's view with V).
-`DECKER_SHOTS=<folder>` keeps pictures. It needs:
+The apps run in debug mode, with settings and logs in a folder of their own.
+`DECKER_SHOTS=<folder>` keeps pictures, and in `diagnostics/` what each run of an app says of
+itself ([how to read it](diagnosing.md)). It needs:
 
 - the apps built with their pages inside: `npm run build` in `kit/apps`, then in `kit`
   `cargo build -p decker-write -p decker-stage -p decker-talk --features
@@ -413,26 +413,16 @@ Artifacts are kept 90 days. The installer is not signed: SmartScreen asks ("More
 the error. From a terminal: `gh run view <run id> -R gbegou/decker --log-failed`. When a
 smoke test fails, the artifact `smoke-windows` (or `smoke-linux`) holds pictures of the
 app's window at each step (`write-start.png`, `write-new.png`, `write-typed.png`, and
-`write-typing-failed.png` if typing reached nothing) and decker's log file.
+`write-typing-failed.png` if typing reached nothing). The artifacts `diagnostics-windows` and
+`diagnostics-linux`, kept for every run, hold what the apps say of themselves, one zip for each start of an
+app, with the detailed log ([how to read it](diagnosing.md)).
 
 `kit/check.mjs` is the one list of checks, in Node so that Windows runs it without a Unix
 shell (`node kit\check.mjs` in an Anaconda Prompt); `check.sh` only starts it. It looks for
 pytest with `python3`, then `python` (`PYTHON=<path>` picks another).
 
-### When something goes wrong in an app: diagnostics and the log
+### When something goes wrong in an app
 
-The apps write what goes wrong to a log file: `logs/decker.log` in decker's config folder
-(`%APPDATA%\decker\logs\decker.log` on Windows, `~/.config/decker/logs/decker.log` on
-Linux, `~/Library/Application Support/decker/logs/decker.log` on macOS). In it: the calls
-the window made that failed or were refused, errors of the page, a panic of the Rust side.
-Never the text of a document. It starts again past 1 MB (the previous one is kept as
-`decker.old.log`).
-
-In decker Write, **Help, Copy diagnostics** puts on the clipboard (and shows) what a report
-needs: the version, the system and the toolchain the programs were built with (`gnu` or
-`msvc`), the web view and its version, whether the page has the keyboard, how many keys the
-page saw and how many edits it sent (this tells where typing stops), the state of the open
-document, what the typesetter said, and the last problems of the program and of the window.
-To report a problem: do what fails, then Help, Copy diagnostics, and paste the text in the
-report, with the log file attached if it holds older lines that matter.
+See [Finding a problem from afar](diagnosing.md): what to send, where the logs are, the debug mode,
+how to read them.
 

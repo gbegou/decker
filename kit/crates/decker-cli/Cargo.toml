@@ -35,9 +35,13 @@ decker-container.workspace = true
 tungstenite = "0.30"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
+# The lines of the log (see `decker_host::diagnosis`).
+log.workspace = true
 
 [lints]
 workspace = true
 
 [dev-dependencies]
+# Reads the file `decker diagnose -o` writes.
+zip = { version = "2", default-features = false, features = ["deflate"] }
 tempfile = "3.27.0"

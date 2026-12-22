@@ -121,6 +121,7 @@ impl Host {
         };
         match &reply {
             Reply::Opened { session, .. } => {
+                log::info!("s{} is the {:?} of {}", session.0, working.kind(), working.file().display());
                 locked(&self.files).insert(*session, Arc::new(Mutex::new(working)));
             }
             // Nothing opened: nothing of the person's is in the working folder.
@@ -185,6 +186,15 @@ impl Host {
     /// next, rather than to the working folder.
     pub(crate) fn file_of(&self, session: SessionId) -> Option<std::path::PathBuf> {
         self.owner_of(session).map(|(_, working)| locked(&working).file().to_path_buf())
+    }
+
+    /// How the file of a session stands, for the diagnostics.
+    pub(crate) fn file_state(&self, session: SessionId) -> Vec<(String, String)> {
+        let Some((_, working)) = self.owner_of(session) else {
+            return vec![("file".to_string(), "none: a folder".to_string())];
+        };
+        let working = locked(&working);
+        vec![("file".to_string(), working.file().display().to_string()), ("container".to_string(), working.state())]
     }
 
     /// Waits until the session has done what it was sent before: a save asked a moment ago is

@@ -34,6 +34,9 @@ tauri-plugin-dialog = "2"
 tauri-plugin-clipboard-manager = "2"
 # The sessions and the messages, shared with the other apps.
 decker-host.workspace = true
+# What the three apps share around their windows: starting, the log, the inspector.
+decker-shell.workspace = true
+log.workspace = true
 # Tauri carries the calls as JSON with serde_json. `float_roundtrip`: numbers read back
 # from JSON are the very numbers written. Without it, the rectangles of a presentation
 # sent and received can come back one bit off, and a slide the window sends back would

@@ -35,12 +35,15 @@ decker-container = { path = "crates/decker-container" }
 decker-spell = { path = "crates/decker-spell" }
 decker-session = { path = "crates/decker-session" }
 decker-host = { path = "crates/decker-host" }
+decker-shell = { path = "crates/decker-shell" }
 # Writes TypeScript types from Rust types. Set here once so that every crate uses it the
 # same way; the feature silences its remarks about `serde` options it has no use for.
 ts-rs = { version = "12", features = ["no-serde-warnings"] }
 # Writes a JSON schema from Rust types: the Python package generates its types from it (the
 # same types that derive `TS` derive `JsonSchema`).
 schemars = "1"
+# The lines of the log (docs/dev/diagnosing.md). Tauri and the web socket use it already.
+log = "0.4"
 
 # The rules of section 2 of the design, checked by the compiler and by clippy (Rust's
 # linter). "deny" turns a finding into an error; "forbid" is a deny no code can switch off.
@@ -73,6 +76,7 @@ debug = "line-tables-only"
 
 # How release builds (`cargo build --release`, and so the installers) are compiled.
 [profile.release]
-# Leaves out the symbol names the programs carry for debuggers: the installed programs are
-# a third smaller. (To debug a release build, comment this line out.)
-strip = true
+# Leaves out what only a debugger reads, and keeps the names of the functions: the report of
+# a failure (docs/dev/diagnosing.md) then says where it happened, on the computer of someone
+# who has no debugger.
+strip = "debuginfo"

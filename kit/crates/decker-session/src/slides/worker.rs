@@ -9,6 +9,7 @@
 //! The loop is written again here rather than shared: it is short, and the two differ
 //! in what they ask of what they hold.
 
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::Arc;
@@ -21,7 +22,7 @@ use decker_typeset::Engine;
 use super::{OpenPresentation, SlideInput};
 use crate::folder::FolderError;
 use crate::open::Outside;
-use crate::worker::{Event, Settled, RECOVERY_EVERY, TICK};
+use crate::worker::{Event, Settled, PANICKED, RECOVERY_EVERY, TICK};
 
 /// A function run on the thread with the open presentation: see
 /// [`SlideSession::ask`]. It may change what the presentation keeps beside it (the
@@ -120,12 +121,21 @@ impl SlideSession {
         &self,
         question: impl FnOnce(&mut OpenPresentation) -> T + Send + 'static,
     ) -> Option<T> {
+        self.ask_later(question)?.recv().ok()
+    }
+
+    /// Asks a question as [`SlideSession::ask`] does, without waiting: the answer comes in
+    /// the channel given back. `None` when the session is closed.
+    pub fn ask_later<T: Send + 'static>(
+        &self,
+        question: impl FnOnce(&mut OpenPresentation) -> T + Send + 'static,
+    ) -> Option<Receiver<T>> {
         let (answer, answered) = channel();
         let question: Question = Box::new(move |open| {
             let _ = answer.send(question(open));
         });
         self.requests.send(SlideRequest::Ask(question)).ok()?;
-        answered.recv().ok()
+        Some(answered)
     }
 
     /// Runs a function that may change the open presentation, and waits for its answer. The
@@ -192,14 +202,24 @@ impl Worker {
             };
             match next {
                 Ok(SlideRequest::Close) => break,
-                Ok(request) => self.handle(request),
-                Err(RecvTimeoutError::Timeout) if self.stale => self.show(),
-                Err(RecvTimeoutError::Timeout) => self.look_after(),
+                Ok(request) => self.guarded(|worker| worker.handle(request)),
+                Err(RecvTimeoutError::Timeout) if self.stale => self.guarded(Worker::show),
+                Err(RecvTimeoutError::Timeout) => self.guarded(Worker::look_after),
                 Err(RecvTimeoutError::Disconnected) => break,
             }
         }
         // Work that was not saved is kept for the next opening.
         let _ = self.open.keep_recovery();
+    }
+
+    /// Does a part of the work, and goes on when it panics, as a document's thread does (see
+    /// `crate::worker`).
+    fn guarded(&mut self, work: impl FnOnce(&mut Worker)) {
+        if catch_unwind(AssertUnwindSafe(|| work(self))).is_err() {
+            self.stale = false;
+            let _ = catch_unwind(AssertUnwindSafe(|| self.open.keep_recovery()));
+            self.emit(Event::Refused(PANICKED.to_string()));
+        }
     }
 
     /// Does one request.
@@ -280,8 +300,10 @@ impl Worker {
 
     /// Typesets the presentation and sends what changed, with the selection.
     fn show(&mut self) {
+        let started = Instant::now();
         let delta = self.open.refresh(&self.engine);
         self.stale = false;
+        log::debug!("slides shown: revision {}, {:.1} ms", delta.revision, started.elapsed().as_secs_f64() * 1e3);
         self.settled = Settled {
             revision: delta.revision,
             page_count: delta.slides.len(),

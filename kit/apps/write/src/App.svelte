@@ -7,9 +7,10 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { Backend } from "$ui/backend/backend";
-  import { report } from "$ui/backend/report";
+  import { report } from "$ui/diagnosis/lines";
   import { OpenDocument } from "$ui/document/open.svelte";
   import type { PanelWindows } from "$ui/panels/windows";
+  import DiagnosisRow from "$ui/parts/diagnosis/DiagnosisRow.svelte";
   import KeyFields from "$ui/parts/KeyFields.svelte";
   import Settings from "$ui/parts/Settings.svelte";
   import { author, forget, nameOf, recent, remember, setAuthor } from "$ui/settings/settings";
@@ -44,7 +45,7 @@
       remember(localStorage, path);
     } catch (error) {
       failure = error instanceof Error ? error.message : String(error);
-      report(`Open ${path}: ${failure}`);
+      report("open", `${path}: ${failure}`);
       // A document that is gone is not offered again.
       forget(localStorage, path);
     }
@@ -72,7 +73,7 @@
       await OpenDocument.create(backend, path, nameOf(path));
     } catch (error) {
       failure = error instanceof Error ? error.message : String(error);
-      report(`Create ${path}: ${failure}`);
+      report("open", `a new document: ${failure}`);
       return;
     }
     await open(path);
@@ -219,6 +220,7 @@
       <span>{say("start.name")}</span>
       <input value={name} autocomplete="name" onchange={(event) => sign(event.currentTarget.value)} />
     </label>
+    <DiagnosisRow />
   </div>
 {/if}
 

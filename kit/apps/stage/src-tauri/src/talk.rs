@@ -60,6 +60,11 @@ pub fn present_with_talk(
     if let Some(slide) = slide {
         command.arg("--from").arg(slide.to_string());
     }
+    // The debug mode of this run is Talk's too (the one the person switched on, it finds itself).
+    if decker_host::diagnosis::debug_is_on() {
+        command.arg("--debug");
+    }
+    log::info!("starting {} on s{session}", talk.display());
     let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -70,7 +75,7 @@ pub fn present_with_talk(
     };
     serve_child(host.inner().clone(), relay.inner(), BufReader::new(output), input);
     // The program is waited for when it ends, so that it leaves nothing behind.
-    std::thread::spawn(move || child.wait());
+    std::thread::spawn(move || log::info!("decker Talk ended: {:?}", child.wait()));
     Ok(())
 }
 

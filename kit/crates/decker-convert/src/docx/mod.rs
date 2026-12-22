@@ -224,6 +224,7 @@ pub fn export(
         std::fs::create_dir_all(parent).map_err(io)?;
     }
     std::fs::write(to, &written.bytes).map_err(io)?;
+    log::info!("Word file written, {} bytes: {}", written.bytes.len(), to.display());
     let mut remarks = written.diagnostics;
     remarks.extend(crate::files::definitions_remark(from, "docx.definitions"));
     Ok(remarks)

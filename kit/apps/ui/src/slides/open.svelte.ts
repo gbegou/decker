@@ -16,6 +16,7 @@
 
 import type { Backend } from "../backend/backend";
 import { CallFailed } from "../backend/backend";
+import { messageOf } from "../diagnosis/lines";
 import { textOf } from "../document/plain";
 import { nameOf } from "../settings/settings";
 import type { Call } from "../wire/Call";
@@ -40,6 +41,7 @@ import type { SlideSelection } from "../wire/SlideSelection";
 import type { SlideInput } from "../wire/SlideInput";
 import type { SlideShown } from "../wire/SlideShown";
 import type { TextShown } from "../wire/TextShown";
+import { say } from "../words/words";
 import { findElement } from "./model";
 import { mergeSlidePages } from "./pages";
 import { placePicture } from "./pictures";
@@ -477,14 +479,22 @@ export class OpenPresentation implements SlideSource {
     await this.backend.call({ type: "Close", value: { session: this.session } });
   }
 
-  /** Makes a call whose result comes as pushes; a refusal is kept for the window. */
+  /**
+   * Makes a call whose result comes as pushes. Why it was refused, or could not be made at all,
+   * is kept for the window: the status bar says it (the log has it already, see diagnosis/calls.ts).
+   */
   private ask(call: Call, failed?: () => void): void {
     this.refused = null;
-    void this.backend.call(call).then((reply) => {
-      if (reply.type !== "Failed") return;
-      this.refused = reply.value;
+    const refuse = (reason: string) => {
+      this.refused = reason;
       failed?.();
-    });
+    };
+    this.backend.call(call).then(
+      (reply) => {
+        if (reply.type === "Failed") refuse(reply.value);
+      },
+      (error: unknown) => refuse(say("call.failed", { reason: messageOf(error) })),
+    );
   }
 
   /**

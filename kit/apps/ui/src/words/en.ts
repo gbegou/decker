@@ -4,11 +4,14 @@
 // Another language is another file with the same names (the type `Words` below makes
 // the compiler say which ones are missing).
 
+import { diagnosis } from "./diagnosis";
 import { talk } from "./talk";
 
 export const en = {
   // decker Talk's words are in their own file (talk.ts).
   ...talk,
+  // What is shown when something goes wrong (diagnosis.ts).
+  ...diagnosis,
   // Commands: the name on the button or in the menu, then what it does.
   "bold": "Bold",
   "bold.help": "Make the selected text bold, or type in bold.",
@@ -216,10 +219,6 @@ export const en = {
   "help.help": "Show the page of keyboard shortcuts.",
   "help.title": "Keyboard shortcuts",
   "call.failed": "The program did not answer: {reason}. Help, Copy diagnostics tells more.",
-  "copyDiagnostics": "Copy diagnostics",
-  "copyDiagnostics.help": "Put on the clipboard what is needed to report a problem: versions, system, the last errors. No text of the document.",
-  "diagnostics.title": "Diagnostics",
-  "diagnostics.lead": "These lines are on the clipboard: paste them in your report. They hold no text of your document. The log file named below keeps the problems of earlier runs.",
   "help.note": "The same list as the menus show. The command palette finds every command by its name.",
   "help.other": "Other",
   "menu.help": "Help",

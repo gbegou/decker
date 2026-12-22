@@ -126,12 +126,15 @@ pub(crate) fn pack_through<W: Write + Seek>(
     wrap: impl FnOnce(File) -> W,
 ) -> Result<(), ContainerError> {
     let temporary = beside(target);
+    let started = std::time::Instant::now();
     let done = write_and_replace(folder, target, &temporary, kind, wrap);
     if done.is_err() {
         // Nothing more to do if even this fails: the stray file is hidden and is replaced
         // by the next save.
         let _ = std::fs::remove_file(&temporary);
     }
+    let result = if done.is_ok() { "done" } else { "failed" };
+    log::debug!("packed {}: {result} in {:.1} ms", target.display(), started.elapsed().as_secs_f64() * 1e3);
     done
 }
 
@@ -167,8 +170,9 @@ fn replace(temporary: &Path, target: &Path) -> Result<(), ContainerError> {
         match std::fs::rename(temporary, target) {
             Ok(()) => return Ok(()),
             Err(source) if tries + 1 >= RENAME_TRIES => return Err(ContainerError::io(target, source)),
-            Err(_) => {
+            Err(error) => {
                 tries += 1;
+                log::debug!("the file could not be put in place ({error}): trying again, {tries}");
                 std::thread::sleep(std::time::Duration::from_millis(25 * u64::from(tries)));
             }
         }
@@ -242,6 +246,7 @@ pub fn peek(file: &Path) -> Result<Kind, ContainerError> {
 /// As [`peek`]; also [`ContainerError::Damaged`] for an entry that cannot be read or whose
 /// name leads out of the folder (`../`, an absolute path).
 pub fn unpack(file: &Path, folder: &Path) -> Result<Kind, ContainerError> {
+    let started = std::time::Instant::now();
     let (mut archive, kind) = open_archive(file)?;
     std::fs::create_dir_all(folder).map_err(|source| ContainerError::io(folder, source))?;
     for index in 1..archive.len() {
@@ -261,6 +266,8 @@ pub fn unpack(file: &Path, folder: &Path) -> Result<Kind, ContainerError> {
         let mut out = File::create(&target).map_err(|source| ContainerError::io(&target, source))?;
         std::io::copy(&mut entry, &mut out).map_err(|source| ContainerError::io(&target, source))?;
     }
+    let entries = archive.len();
+    log::debug!("unpacked {}: {entries} entries in {:.1} ms", file.display(), started.elapsed().as_secs_f64() * 1e3);
     Ok(kind)
 }
 

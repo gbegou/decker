@@ -30,11 +30,15 @@ decker-history.workspace = true
 # A document or presentation as one file: unpacked into a working folder, packed on save.
 decker-container.workspace = true
 decker-convert.workspace = true
+# The lines of the log: every crate says what it does through this small, common interface,
+# and `diagnosis/journal.rs` writes them.
+log.workspace = true
+# Writes the file of the diagnostics (`diagnosis/bundle.rs`). Already in the build through
+# decker-container.
+zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 tempfile = "3"
-# A test changes a Word file (a zip archive) as a co-author's Word would.
-zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [lints]
 workspace = true

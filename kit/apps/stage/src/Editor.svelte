@@ -8,6 +8,9 @@
 <script lang="ts">
   import type { Backend } from "$ui/backend/backend";
   import { onMac } from "$ui/commands/shortcut";
+  import { DIAGNOSIS_ITEMS } from "$ui/diagnosis/commands";
+  import { diagnosis } from "$ui/diagnosis/diagnosis.svelte";
+  import { documentLines } from "$ui/diagnosis/page";
   import { Macros } from "$ui/macros/macros.svelte";
   import MacroLayer from "$ui/parts/macros/MacroLayer.svelte";
   import MacroPanel from "$ui/parts/macros/MacroPanel.svelte";
@@ -160,8 +163,16 @@
         "zoomIn", "zoomOut", "zoomReset",
       ],
     },
-    { title: "menu.help", items: ["help"] },
+    { title: "menu.help", items: ["help", "|", ...DIAGNOSIS_ITEMS] },
   ];
+
+  // The diagnostics describe this presentation while it is open.
+  $effect(() => diagnosis()?.describing(() => documentLines(presentation)));
+  // Presented in this window, nothing of the diagnosis shows over the slides.
+  $effect(() => {
+    const shown = diagnosis();
+    if (shown) shown.hidden = view.presenting;
+  });
 
   /** Shortcuts work in the whole window, whichever part has the keyboard. */
   function keyDown(event: KeyboardEvent): void {

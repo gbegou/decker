@@ -4,6 +4,7 @@ import type { BibChange } from "./BibChange";
 import type { Block } from "./Block";
 import type { BlockId } from "./BlockId";
 import type { Command } from "./Command";
+import type { DiagnosisCall } from "./DiagnosisCall";
 import type { ExportFormat } from "./ExportFormat";
 import type { InkChange } from "./InkChange";
 import type { Input } from "./Input";
@@ -350,11 +351,7 @@ session: SessionId, } } | { "type": "OpenAddress", "value": {
 /**
  * The address, as the link has it.
  */
-address: string, } } | { "type": "About" } | { "type": "Log", "value": { 
-/**
- * What went wrong, as a sentence.
- */
-problem: string, } } | { "type": "CreatePresentation", "value": { 
+address: string, } } | { "type": "Diagnosis", "value": DiagnosisCall } | { "type": "CreatePresentation", "value": { 
 /**
  * The file or the folder of the new presentation.
  */

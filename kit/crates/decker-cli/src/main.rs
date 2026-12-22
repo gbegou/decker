@@ -17,12 +17,20 @@
 //! decker typeset talk --of talk                  the talk: one page a click, to present from
 //! decker serve                                   lets a front end in a browser open documents
 //! decker host                                    speaks the host protocol on standard input and output, for scripts
+//! decker diagnose                                prints what is needed to find the cause of a problem
+//! decker diagnose report.dkw -o problem.zip      the same about a document, with the logs, in a file to send
+//! decker doctor                                  checks the installation
 //! ```
+//!
+//! `--debug` with any of them writes everything the program does to a log
+//! (docs/dev/diagnosing.md).
 //!
 //! A document is named by its `.dkw` file or by its folder, a presentation by its `.dks`
 //! file or by its folder: every command takes either (`place.rs`).
 
 mod check;
+mod diagnose;
+mod doctor;
 mod export;
 mod host;
 mod import;
@@ -36,6 +44,7 @@ mod typeset;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
+use decker_host::diagnosis;
 
 /// The arguments of the command line.
 ///
@@ -44,6 +53,10 @@ use clap::{Parser, Subcommand};
 #[derive(Parser)]
 #[command(name = "decker", version, about = "Typesets and converts decker documents", long_about = None)]
 struct Arguments {
+    /// Writes everything the program does to `decker-debug.log`, in the folder `logs` of
+    /// decker's config folder. No text of a document goes there.
+    #[arg(long, global = true)]
+    debug: bool,
     /// What to do.
     #[command(subcommand)]
     command: Command,
@@ -68,11 +81,31 @@ enum Command {
     /// Speaks the host protocol on standard input and output, one JSON message a line: how
     /// the Python package (`decker-kit`) edits documents.
     Host(host::Arguments),
+    /// Tells what is needed to find the cause of a problem: versions, the computer, the
+    /// installation, a document by its shape, the last problems, the end of the log. No text of
+    /// a document.
+    Diagnose(diagnose::Arguments),
+    /// Checks the installation: the programs, the web view, the fonts, the dictionaries, the
+    /// file types, the config folder, Python for the macros.
+    Doctor,
+}
+
+impl Command {
+    /// The name this program has in the log: the commands that stay are told apart.
+    fn program(&self) -> &'static str {
+        match self {
+            Command::Serve(_) => "decker-serve",
+            Command::Host(_) => "decker-host",
+            _ => "decker-cli",
+        }
+    }
 }
 
 /// Where the program starts.
 fn main() -> ExitCode {
     let arguments = Arguments::parse();
+    let how = diagnosis::Start { debug: arguments.debug, ..diagnosis::Start::default() };
+    diagnosis::start(arguments.command.program(), how);
     let result = match arguments.command {
         Command::Typeset(arguments) => typeset::run(&arguments),
         Command::Export(arguments) => export::run(&arguments),
@@ -80,10 +113,13 @@ fn main() -> ExitCode {
         Command::Check(arguments) => check::run(&arguments),
         Command::Serve(arguments) => serve::run(&arguments),
         Command::Host(arguments) => host::run(&arguments),
+        Command::Diagnose(arguments) => diagnose::run(&arguments),
+        Command::Doctor => doctor::run(),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
+            log::error!("{}", diagnosis::sentence(&message));
             eprintln!("decker: {message}");
             ExitCode::FAILURE
         }

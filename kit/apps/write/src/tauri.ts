@@ -12,7 +12,7 @@ import { listen } from "@tauri-apps/api/event";
 import { readImage, readText, writeHtml, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { inOrder } from "$ui/backend/ordered";
-import { isReportCall, SLOW_CALL } from "$ui/backend/report";
+import { isReportCall, SLOW_CALL } from "$ui/diagnosis/calls";
 import { DOCUMENT_FILE, exportFilter, withExtension } from "$ui/backend/files";
 
 export class TauriBackend implements Backend {

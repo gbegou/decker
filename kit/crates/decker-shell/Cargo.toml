@@ -1,0 +1,25 @@
+[package]
+name = "decker-shell"
+description = "What the three apps share around their windows: starting, the log, the inspector, ending"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+
+[dependencies]
+# The windows and the web views.
+tauri = { version = "2", features = [] }
+# The log, the reports of failures, the diagnostics.
+decker-host.workspace = true
+log.workspace = true
+
+# `devtools`: the web inspector in a release build. It adds no crate and about 10 kB; a window
+# has it only in debug mode. Not on macOS, where it uses functions Apple does not document.
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+tauri = { version = "2", features = ["devtools"] }
+
+[lints]
+workspace = true

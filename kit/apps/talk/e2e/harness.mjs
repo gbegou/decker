@@ -89,7 +89,12 @@ async function copyOfSample(change = async (_folder, toml) => toml) {
 /** Starts everything. Returns what the tests need, and `stop` to end it all. */
 export async function start() {
   const servePort = await freePort();
-  const serve = spawn(decker, ["serve", "--port", String(servePort)], { stdio: ["ignore", "pipe", "inherit"] });
+  // The person's settings and the logs are kept in a folder made for the run.
+  const configFolder = await mkdtemp(join(tmpdir(), "decker-e2e-config-"));
+  const serve = spawn(decker, ["serve", "--port", String(servePort)], {
+    stdio: ["ignore", "pipe", "inherit"],
+    env: { ...process.env, DECKER_CONFIG_FOLDER: configFolder },
+  });
   // `decker serve` prints one line once it listens.
   await new Promise((resolve, reject) => {
     serve.stdout.once("data", resolve);
@@ -108,21 +113,24 @@ export async function start() {
   const browser = await chromium.launch({ executablePath: process.env.DECKER_CHROMIUM || undefined });
 
   return {
+    /** The folder the host keeps the person's settings and the logs in during this run. */
+    configFolder,
     /**
      * Opens a fresh copy of the sample in the presenter's window, a new page of the
      * browser. Gives the page, the folder and the port of `decker serve`. `scale` is
      * the device scale factor (2 for screenshots); `change` changes the copy (see
-     * `copyOfSample`).
+     * `copyOfSample`); `prepare` is called with the page before it loads.
      */
-    async open(scale = 1, change = undefined) {
+    async open(scale = 1, change = undefined, prepare = async () => {}) {
       const folder = await copyOfSample(change);
       // One context a test: the audience's tab it opens belongs to it.
-      const context = await browser.newContext({ viewport: { width: 1300, height: 820 }, deviceScaleFactor: scale });
+      const context = await browser.newContext({ viewport: { width: 1300, height: 820 }, deviceScaleFactor: scale, permissions: ["clipboard-read", "clipboard-write"] });
       const page = await context.newPage();
       // An error in the page fails the test that caused it.
       page.on("pageerror", (error) => {
         throw error;
       });
+      await prepare(page);
       await page.goto(`${address}?serve=${servePort}&open=${encodeURIComponent(folder)}`);
       await page.waitForSelector("[data-screen=current] img");
       return { page, folder, servePort };
@@ -172,6 +180,7 @@ export async function start() {
       await browser.close();
       await new Promise((resolve) => site.httpServer.close(resolve));
       serve.kill();
+      await rm(configFolder, { recursive: true, force: true });
       await rm(outDir, { recursive: true, force: true });
     },
   };

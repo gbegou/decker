@@ -2,7 +2,7 @@
 // (src-tauri/src/lib.rs), and the presentation is chosen with the system's dialog.
 //
 // It is decker Stage's, without what Talk never asks (making, importing, saving
-// files); those answer "nothing chosen".
+// presentations); those answer "nothing chosen".
 
 import type { Backend, Listener } from "$ui/backend/backend";
 import type { Call } from "$ui/wire/Call";
@@ -13,10 +13,12 @@ import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import type { ScreenInfo } from "$ui/talk/screens";
-import { open } from "@tauri-apps/plugin-dialog";
+import { writeText } from "@tauri-apps/plugin-clipboard-manager";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import { audienceAddress, type Windows } from "./windows";
+import { exportFilter, withExtension } from "$ui/backend/files";
 import { inOrder } from "$ui/backend/ordered";
-import { isReportCall, SLOW_CALL } from "$ui/backend/report";
+import { isReportCall, SLOW_CALL } from "$ui/diagnosis/calls";
 
 /** The backend of the app's windows: Tauri's commands, events and the dialog to open. */
 export class TauriBackend implements Backend {
@@ -71,9 +73,12 @@ export class TauriBackend implements Backend {
     return null;
   }
 
-  async copy(): Promise<void> {}
+  copy(text: string): Promise<void> {
+    return writeText(text);
+  }
 
   async pasted(): Promise<string> {
+    // Nothing is pasted in Talk: the clipboard is only written, with the diagnostics.
     return "";
   }
 
@@ -85,8 +90,11 @@ export class TauriBackend implements Backend {
     return null;
   }
 
-  async chooseTarget(): Promise<string | null> {
-    return null;
+  async chooseTarget(proposed: string): Promise<string | null> {
+    // The file of the diagnostics is all Talk writes where the person says.
+    const { filters, extension } = exportFilter(proposed);
+    const path = await save({ defaultPath: proposed, filters });
+    return path && extension ? withExtension(path, extension) : path;
   }
 }
 

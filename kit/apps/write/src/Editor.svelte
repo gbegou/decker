@@ -18,8 +18,9 @@
   import Outline from "$ui/parts/Outline.svelte";
   import Pages from "$ui/parts/Pages.svelte";
   import Help from "$ui/parts/Help.svelte";
-  import Diagnostics from "$ui/parts/Diagnostics.svelte";
-  import { copyDiagnostics, documentLines, pageFacts } from "$ui/backend/report";
+  import { DIAGNOSIS_ITEMS } from "$ui/diagnosis/commands";
+  import { diagnosis } from "$ui/diagnosis/diagnosis.svelte";
+  import { documentLines } from "$ui/diagnosis/page";
   import Palette from "$ui/parts/Palette.svelte";
   import Remarks from "$ui/parts/Remarks.svelte";
   import { Macros } from "$ui/macros/macros.svelte";
@@ -128,7 +129,6 @@
     source: false,
     palette: false,
     help: false,
-    diagnostics: () => void showDiagnostics(),
     saveAs: () => void saveAs(),
     saveAsFolder: () => void saveAs(true),
     openFolder: () => void openFolder(),
@@ -192,6 +192,7 @@
   const projectMenus: Menu[] = [
     { title: "menu.file", items: ["newDocument", "open", "openFolder", "importFile", "save", "saveAs", "saveAsFolder", "|", "exportPdf", "|", "settings"] },
     { title: "menu.view", items: ["toggleRemarks", "|", "zoomIn", "zoomOut", "zoomReset"] },
+    { title: "menu.help", items: DIAGNOSIS_ITEMS },
   ];
 
   /** The menu bar: every command is in one of these. */
@@ -239,7 +240,7 @@
       more: () => macros.entries(),
       onopen: () => void macros.refresh(),
     },
-    { title: "menu.help", items: ["help", "copyDiagnostics"] },
+    { title: "menu.help", items: ["help", "|", ...DIAGNOSIS_ITEMS] },
   ];
 
   // The editor is made anew for another document: what kind it is does not change.
@@ -285,13 +286,8 @@
     if (commands.press(event, onMac(), inField)) event.preventDefault();
   }
 
-  /** The diagnostics last copied, shown in their box; `null` when the box is closed. */
-  let diagnostics: string | null = $state(null);
-
-  /** "Copy diagnostics": puts them on the clipboard and shows them. */
-  async function showDiagnostics(): Promise<void> {
-    diagnostics = await copyDiagnostics(backend, pageFacts("decker Write", documentLines(document)));
-  }
+  // The diagnostics describe this document while it is open.
+  $effect(() => diagnosis()?.describing(() => documentLines(document)));
 
   /** Says why something the person asked could not be done. */
   function refuse(error: unknown): void {
@@ -704,15 +700,6 @@
       menus={documentMenus}
       onclose={() => {
         view.help = false;
-        pages?.focus();
-      }}
-    />
-  {/if}
-  {#if diagnostics !== null}
-    <Diagnostics
-      text={diagnostics}
-      onclose={() => {
-        diagnostics = null;
         pages?.focus();
       }}
     />

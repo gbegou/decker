@@ -33,6 +33,8 @@ tauri-plugin-dialog = "2"
 tauri-plugin-clipboard-manager = "2"
 # The sessions and the messages, shared with the other apps.
 decker-host.workspace = true
+# What the three apps share around their windows: starting, the log, the inspector.
+decker-shell.workspace = true
 # The size and place of a window, read from what the page sends.
 serde = { version = "1", features = ["derive"] }
 

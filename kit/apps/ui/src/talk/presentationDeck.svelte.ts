@@ -71,8 +71,12 @@ export class PresentationDeck implements Deck {
     return this.source.model?.settings.size ?? USUAL;
   }
 
+  /**
+   * The page of a moment. One the session refuses is as one there is not: the page before stays,
+   * and the refusal is in the log already (diagnosis/calls.ts).
+   */
   present(slide: SlideId, click: number): Promise<PageView | null> {
-    return this.source.present(slide, click);
+    return this.source.present(slide, click).catch(() => null);
   }
 
   slide(id: SlideId | null): Slide | null {
@@ -89,7 +93,7 @@ export class PresentationDeck implements Deck {
     }
     if (!this.asked.has(id)) {
       this.asked.add(id);
-      void this.source.present(id, 0).then((page) => {
+      void this.present(id, 0).then((page) => {
         if (page) this.thumbnails = new Map(this.thumbnails).set(id, page);
       });
     }

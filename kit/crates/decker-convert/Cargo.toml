@@ -36,6 +36,8 @@ serde_json = "1"
 dom_query = { version = "0.30", default-features = false }
 # Unicode normal forms: Word's mathematical letters (𝑥) as plain ones, accents off keys.
 unicode-normalization = "0.1"
+# The lines of the log (docs/dev/diagnosing.md).
+log.workspace = true
 
 [dev-dependencies]
 tempfile = "3"

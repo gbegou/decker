@@ -30,6 +30,7 @@ mod packages;
 pub mod pdf_pages;
 pub mod slides;
 pub mod source;
+mod timing;
 mod typeset;
 mod write;
 
@@ -43,6 +44,7 @@ pub use geometry::{BlockGeometry, Caret, Geometry, Spot, TextGeometry};
 pub use mend::{readable_bib, Mended};
 pub use output::{Moment, PdfError};
 pub use packages::bundled as bundled_packages;
+pub use timing::{timings, typst_version, Timings};
 pub use typeset::{typeset, Typeset};
 pub use write::{
     write, AcronymForms, Changes, Options, UserTemplate, Written, WrittenText, DEFINITIONS_FILE, TITLE_BLOCK,

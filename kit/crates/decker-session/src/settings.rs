@@ -110,6 +110,22 @@ impl Settings {
         }
     }
 
+    /// The settings as a report of a problem says them: the names, and the values that say
+    /// nothing of the person. A path is only said to be set, a list only counted.
+    pub fn described(&self) -> Vec<(String, String)> {
+        let table = match self.table() {
+            Ok(table) => table,
+            Err(error) => return vec![("settings".to_string(), error.to_string())],
+        };
+        let said = |value: &toml::Value| match value {
+            toml::Value::String(_) => "set".to_string(),
+            toml::Value::Array(list) => format!("{} entries", list.len()),
+            toml::Value::Table(table) => format!("{} entries", table.len()),
+            other => other.to_string(),
+        };
+        table.iter().map(|(name, value)| (name.clone(), said(value))).collect()
+    }
+
     /// The path of the person's master file of a kind, when one is set. A file that cannot
     /// be read counts as no setting here; [`Settings::set_library`] reports it.
     pub fn library(&self, kind: MasterKind) -> Option<PathBuf> {

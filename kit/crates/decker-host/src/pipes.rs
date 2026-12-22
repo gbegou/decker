@@ -81,6 +81,7 @@ pub fn serve_child(
     from: impl BufRead + Send + 'static,
     to: impl Write + Send + 'static,
 ) -> thread::JoinHandle<()> {
+    log::info!("serving another program through a pipe");
     let (sender, outgoing) = relay.listen();
     let heard = Arc::new(Mutex::new(Heard::default()));
     let writing = Arc::clone(&heard);
@@ -93,6 +94,7 @@ pub fn serve_child(
                 break;
             }
         }
+        log::info!("the program served through a pipe has gone");
         let _ = sender.send(Outgoing::End);
         let _ = writer.join();
         std::mem::take(&mut *locked(&heard)).close_all(&host);
@@ -156,6 +158,7 @@ impl Remote {
                 }
             }
             // The other program has gone: the calls waiting are answered with that.
+            log::info!("the program at the other end of the pipe has gone");
             locked(&waiting).clear();
             ended();
         });
@@ -168,6 +171,7 @@ impl Remote {
         let (sender, receiver) = channel();
         locked(&self.waiting).insert(id, sender);
         let text = json!({ "id": id, "call": call }).to_string();
+        log::trace!("call {id} through the pipe, {} bytes", text.len());
         let written = {
             let mut to = locked(&self.to);
             writeln!(to, "{text}").and_then(|()| to.flush())

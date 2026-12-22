@@ -127,6 +127,7 @@ pub fn export(
     let Some(name) = to.file_name().and_then(|name| name.to_str()) else {
         return Err(ConvertError::Outside(to.display().to_string()));
     };
+    log::info!("writing Markdown for pandoc: {}", to.display());
     // pandoc knows no drawing of decker: each is written as a PDF beside its folder.
     let pictured = crate::drawings::as_pictures(document, from, crate::drawings::Kind::Pdf, "pandoc.drawing");
     let document = pictured.document.as_ref();

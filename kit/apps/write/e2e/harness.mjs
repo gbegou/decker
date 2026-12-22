@@ -73,8 +73,9 @@ export async function start() {
      * The managers (notations, bibliography) open in a window of their own unless the person
      * docked them. Most tests drive them beside the pages, so the page starts with them docked;
      * `docked: false` leaves the choice as a new person has it (the tests of the windows).
+     * `prepare` is called with the page before it loads.
      */
-    async open(text, others = {}, { docked = true } = {}) {
+    async open(text, others = {}, { docked = true, prepare = async () => {} } = {}) {
       const folder = await mkdtemp(join(tmpdir(), "decker-e2e-"));
       const file = join(folder, "document.md");
       await writeFile(file, text);
@@ -95,6 +96,7 @@ export async function start() {
       page.on("pageerror", (error) => {
         throw error;
       });
+      await prepare(page);
       await page.goto(`${address}?serve=${servePort}&addresses=keep&open=${encodeURIComponent(folder)}`);
       await page.waitForSelector(".sheet img");
       return { page, file, folder };

@@ -16,6 +16,7 @@
   import { author, forget, nameOf, recent, remember } from "$ui/settings/settings";
   import type { Deck } from "$ui/talk/deck";
   import type { SlideId } from "$ui/wire/SlideId";
+  import DiagnosisRow from "$ui/parts/diagnosis/DiagnosisRow.svelte";
   import { say } from "$ui/words/words";
   import Audience from "./Audience.svelte";
   import { followDeck, openDeck } from "./decks";
@@ -158,6 +159,7 @@
         {/each}
       </nav>
     {/if}
+    <DiagnosisRow />
   </div>
 {/if}
 

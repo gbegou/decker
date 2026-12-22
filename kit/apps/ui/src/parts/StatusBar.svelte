@@ -1,7 +1,10 @@
 <!-- The line at the bottom of the window: how long the document (or the presentation)
      is, whether it is saved, the zoom. -->
 <script lang="ts">
+  import { untrack } from "svelte";
+  import { diagnosis } from "../diagnosis/diagnosis.svelte";
   import { say } from "../words/words";
+  import DebugMark from "./diagnosis/DebugMark.svelte";
 
   /** What is open, as far as this bar is concerned: an open document or presentation. */
   interface Open {
@@ -40,6 +43,15 @@
     };
   }
   let { document, counts, zoom, language, properties = null }: Props = $props();
+
+  /** The debug mode of this window, whose mark is in this bar while it shows. */
+  const wrong = diagnosis();
+  $effect(() => {
+    if (!wrong) return;
+    // Read without following it: the count is changed here.
+    untrack(() => (wrong.bars += 1));
+    return () => (wrong.bars -= 1);
+  });
 </script>
 
 <div class="status">
@@ -64,6 +76,7 @@
       </span>
     {/each}
   {/if}
+  {#if wrong}<DebugMark diagnosis={wrong} />{/if}
   <span class="spring"></span>
   {#if properties}
     <button type="button" class="plain chip" data-status="properties" title={properties.help} onclick={properties.open}>

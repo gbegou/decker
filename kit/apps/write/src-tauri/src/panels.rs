@@ -58,19 +58,12 @@ pub fn open_panel(
         return window.set_focus().map_err(|error| error.to_string());
     }
     let (width, height) = frame.as_ref().map_or((920.0, 680.0), |frame| (frame.width, frame.height));
-    let mut builder = tauri::WebviewWindowBuilder::new(&app, &label, WebviewUrl::App(address.into()))
+    let builder = tauri::WebviewWindowBuilder::new(&app, &label, WebviewUrl::App(address.into()))
         .title(title)
         .inner_size(width, height)
         .min_inner_size(360.0, 300.0)
         .visible(false);
-    // A window of a driven app must be made as the first one was (see `context`).
-    if let Some(driven) = decker_host::webview::driven() {
-        builder = builder.additional_browser_args(&driven.arguments);
-        if let Some(folder) = driven.data_folder {
-            builder = builder.data_directory(folder);
-        }
-    }
-    let window = builder.build().map_err(|error| error.to_string())?;
+    let window = decker_shell::made_alike(builder).build().map_err(|error| error.to_string())?;
     match frame.and_then(|frame| frame.x.zip(frame.y)) {
         Some((x, y)) if on_a_screen(&window, x, y) => {
             window

@@ -235,6 +235,7 @@ pub fn export(
         std::fs::create_dir_all(parent).map_err(io)?;
     }
     std::fs::write(to, &written.bytes).map_err(io)?;
+    log::info!("PowerPoint file written, {} bytes: {}", written.bytes.len(), to.display());
     Ok(written.diagnostics)
 }
 

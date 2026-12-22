@@ -149,6 +149,7 @@ impl Working {
         let tree = root.join(tree_name(&source));
         let note = start(&root, &tree, &source)?;
         let note = Note { tree: tree_name(&source), ..note };
+        log::info!("opened {} in {}", source.display(), root.display());
         Ok(Working { source, kind, root, tree, lock: Some(lock), note, viewing: false })
     }
 
@@ -218,6 +219,23 @@ impl Working {
         self.kind
     }
 
+    /// How the file stands, as a report of a problem says it: its size, its lock, whether
+    /// someone else changed it, whether the working folder holds unsaved work.
+    pub fn state(&self) -> String {
+        let now = Stamp::of(&self.source);
+        let file = match &now {
+            None => "the file is gone".to_string(),
+            Some(stamp) if now == self.note.opened => format!("{} bytes, as it was read or written here", stamp.len),
+            Some(stamp) => format!("{} bytes, changed by someone else", stamp.len),
+        };
+        let lock = match (self.viewing, &self.lock) {
+            (true, _) => "opened to look at",
+            (false, Some(_)) => "locked by this program",
+            (false, None) => "not locked",
+        };
+        format!("{file}; {lock}; unsaved work: {}", if self.is_unsaved() { "yes" } else { "no" })
+    }
+
     /// Packs the working folder over the file, unless someone else changed the file since
     /// it was read or written here.
     ///
@@ -231,6 +249,7 @@ impl Working {
         // or the synchroniser has not brought it back yet. Neither is someone's work.
         let now = Stamp::of(&self.source);
         if now.is_some() && now != self.note.opened {
+            log::warn!("not saved: someone else changed the file ({:?}, now {now:?})", self.note.opened);
             return Err(ContainerError::Changed { path: self.source.display().to_string() });
         }
         self.save_over()
@@ -261,11 +280,13 @@ impl Working {
     /// removed when it holds nothing the file does not, and kept when it does.
     pub fn finish(&mut self) -> Finished {
         if !self.viewing && self.is_unsaved() {
+            log::info!("closed; the working folder {} is kept: it holds unsaved work", self.root.display());
             return Finished::Kept;
         }
         // A folder cannot be removed on Windows while its lock file is open.
         self.lock = None;
-        let _ = std::fs::remove_dir_all(&self.root);
+        let removed = std::fs::remove_dir_all(&self.root);
+        log::debug!("closed; working folder removed: {removed:?}");
         // Whatever happens next to this value, saving it again would write a folder that
         // is gone: the file stays as it was.
         self.viewing = true;
@@ -316,9 +337,15 @@ fn lock(root: &Path, source: &Path) -> Result<File, ContainerError> {
     let file = file.map_err(|error| ContainerError::io(&path, error))?;
     match file.try_lock() {
         Ok(()) => Ok(file),
-        Err(std::fs::TryLockError::WouldBlock) => Err(ContainerError::Busy { path: source.display().to_string() }),
+        Err(std::fs::TryLockError::WouldBlock) => {
+            log::warn!("refused: another program holds the lock {}", path.display());
+            Err(ContainerError::Busy { path: source.display().to_string() })
+        }
         // A file system that cannot lock (some network shares): the work goes on without.
-        Err(std::fs::TryLockError::Error(error)) if error.kind() == std::io::ErrorKind::Unsupported => Ok(file),
+        Err(std::fs::TryLockError::Error(error)) if error.kind() == std::io::ErrorKind::Unsupported => {
+            log::warn!("the disk cannot lock {}: the file is opened without a lock", path.display());
+            Ok(file)
+        }
         Err(std::fs::TryLockError::Error(error)) => Err(ContainerError::io(&path, error)),
     }
 }
@@ -328,6 +355,7 @@ fn lock(root: &Path, source: &Path) -> Result<File, ContainerError> {
 fn start(root: &Path, tree: &Path, source: &Path) -> Result<Note, ContainerError> {
     if let Some(note) = read_note(root) {
         if tree.is_dir() && unsaved(tree, &note)? {
+            log::info!("the working folder {} of an earlier run holds unsaved work: kept", tree.display());
             return Ok(note);
         }
     }

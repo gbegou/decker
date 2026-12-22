@@ -1009,10 +1009,12 @@ dependencies = [
  "decker-session",
  "decker-slides",
  "decker-typeset",
+ "log",
  "serde",
  "serde_json",
  "tempfile",
  "tungstenite",
+ "zip",
 ]
 
 [[package]]
@@ -1020,6 +1022,7 @@ name = "decker-container"
 version = "0.1.0"
 dependencies = [
  "crc32fast",
+ "log",
  "serde",
  "serde_json",
  "tempfile",
@@ -1040,6 +1043,7 @@ dependencies = [
  "decker-text",
  "decker-typeset",
  "dom_query",
+ "log",
  "roxmltree 0.21.2",
  "serde_json",
  "tempfile",
@@ -1078,6 +1082,7 @@ version = "0.1.0"
 dependencies = [
  "decker-doc",
  "git2",
+ "log",
  "schemars 1.2.3",
  "serde",
  "tempfile",
@@ -1100,6 +1105,7 @@ dependencies = [
  "decker-spell",
  "decker-text",
  "decker-typeset",
+ "log",
  "schemars 1.2.3",
  "serde",
  "serde_json",
@@ -1145,12 +1151,22 @@ dependencies = [
  "decker-spell",
  "decker-text",
  "decker-typeset",
+ "log",
  "schemars 1.2.3",
  "serde",
  "tempfile",
  "thiserror 2.0.21",
  "toml 0.9.12+spec-1.1.0",
  "ts-rs",
+]
+
+[[package]]
+name = "decker-shell"
+version = "0.1.0"
+dependencies = [
+ "decker-host",
+ "log",
+ "tauri",
 ]
 
 [[package]]
@@ -1181,6 +1197,8 @@ name = "decker-stage"
 version = "0.1.0"
 dependencies = [
  "decker-host",
+ "decker-shell",
+ "log",
  "serde_json",
  "tauri",
  "tauri-build",
@@ -1193,10 +1211,13 @@ name = "decker-talk"
 version = "0.1.0"
 dependencies = [
  "decker-host",
+ "decker-shell",
+ "log",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
+ "tauri-plugin-clipboard-manager",
  "tauri-plugin-dialog",
 ]
 
@@ -1235,6 +1256,7 @@ dependencies = [
  "hayro-svg",
  "hayro-syntax",
  "kurbo 0.12.0",
+ "log",
  "schemars 1.2.3",
  "serde",
  "tempfile",
@@ -1252,6 +1274,7 @@ name = "decker-write"
 version = "0.1.0"
 dependencies = [
  "decker-host",
+ "decker-shell",
  "serde",
  "tauri",
  "tauri-build",

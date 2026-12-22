@@ -11,6 +11,7 @@
 
 use std::ops::Range;
 use std::sync::Mutex;
+use std::time::Instant;
 
 use typst::diag::{FileError, FileResult, Severity, SourceDiagnostic};
 use typst::foundations::{Bytes, Datetime};
@@ -22,6 +23,7 @@ use typst::{Library, LibraryExt, World};
 
 use crate::drawing::{Kept, KeptDrawings};
 use crate::files::Files;
+use crate::timing;
 
 /// The path of the source being compiled, in the world.
 const MAIN: &str = "/main.typ";
@@ -239,7 +241,17 @@ impl Engine {
         let extra = files.fonts();
         let book = (!extra.is_empty()).then(|| LazyHash::new(self.book_with(&extra)));
         let world = DeckerWorld { engine: self, main: main.clone(), files, modules, extra, book };
+        let started = Instant::now();
         let result = typst::compile::<PagedDocument>(&world);
+        let (took, failed) = (started.elapsed(), result.output.is_err());
+        timing::note(took, failed);
+        log::debug!(
+            "typst: {} in {:.1} ms, {} bytes of source, {} modules",
+            if failed { "errors" } else { "typeset" },
+            took.as_secs_f64() * 1e3,
+            source.len(),
+            modules.len()
+        );
         // Typst remembers what it worked out, which is why the run after a keystroke is
         // much quicker than the first. Without this line it would remember for ever:
         // what has not served for this many runs is forgotten.

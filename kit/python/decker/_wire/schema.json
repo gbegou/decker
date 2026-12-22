@@ -1,55 +1,5 @@
 {
   "$defs": {
-    "About": {
-      "properties": {
-        "arch": {
-          "type": "string"
-        },
-        "config_folder": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "log_file": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "os": {
-          "type": "string"
-        },
-        "problems": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "program": {
-          "type": "string"
-        },
-        "toolchain": {
-          "type": "string"
-        },
-        "version": {
-          "type": "string"
-        },
-        "working_folders": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "version",
-        "program",
-        "os",
-        "arch",
-        "toolchain",
-        "working_folders",
-        "problems"
-      ],
-      "type": "object"
-    },
     "Access": {
       "properties": {
         "name": {
@@ -1849,31 +1799,11 @@
         {
           "properties": {
             "type": {
-              "const": "About",
-              "type": "string"
-            }
-          },
-          "required": [
-            "type"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "type": {
-              "const": "Log",
+              "const": "Diagnosis",
               "type": "string"
             },
             "value": {
-              "properties": {
-                "problem": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "problem"
-              ],
-              "type": "object"
+              "$ref": "#/$defs/DiagnosisCall"
             }
           },
           "required": [
@@ -5196,6 +5126,270 @@
       ],
       "type": "object"
     },
+    "DiagnosisCall": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Log",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "lines": {
+                  "items": {
+                    "$ref": "#/$defs/WindowLine"
+                  },
+                  "type": "array"
+                },
+                "window": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "window",
+                "lines"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "State",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SetDebug",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "on": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "on"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Record",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "on": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "on"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Text",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "page": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "page"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Save",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "page": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "pictures": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "path",
+                "page",
+                "pictures"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Inspect",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "window": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "window"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Seen",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DiagnosisReply": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "State",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/DiagnosisState"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Text",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DiagnosisState": {
+      "properties": {
+        "debug": {
+          "type": "boolean"
+        },
+        "log_file": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pictures": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "recording": {
+          "type": "boolean"
+        },
+        "text": {
+          "type": "boolean"
+        },
+        "unfinished": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Unfinished"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "debug",
+        "text",
+        "recording",
+        "pictures"
+      ],
+      "type": "object"
+    },
     "Diagnostic": {
       "properties": {
         "code": {
@@ -7536,6 +7730,30 @@
         "differs"
       ],
       "type": "object"
+    },
+    "LineLevel": {
+      "oneOf": [
+        {
+          "const": "Error",
+          "type": "string"
+        },
+        {
+          "const": "Warn",
+          "type": "string"
+        },
+        {
+          "const": "Info",
+          "type": "string"
+        },
+        {
+          "const": "Debug",
+          "type": "string"
+        },
+        {
+          "const": "Trace",
+          "type": "string"
+        }
+      ]
     },
     "LinkTarget": {
       "oneOf": [
@@ -11407,11 +11625,11 @@
         {
           "properties": {
             "type": {
-              "const": "About",
+              "const": "Diagnosis",
               "type": "string"
             },
             "value": {
-              "$ref": "#/$defs/About"
+              "$ref": "#/$defs/DiagnosisReply"
             }
           },
           "required": [
@@ -15074,6 +15292,23 @@
       ],
       "type": "object"
     },
+    "Unfinished": {
+      "properties": {
+        "report": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "started": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "started"
+      ],
+      "type": "object"
+    },
     "UseKind": {
       "oneOf": [
         {
@@ -15213,6 +15448,31 @@
           "type": "string"
         }
       ]
+    },
+    "WindowLine": {
+      "properties": {
+        "at": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "level": {
+          "$ref": "#/$defs/LineLevel"
+        },
+        "message": {
+          "type": "string"
+        },
+        "module": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "level",
+        "module",
+        "message"
+      ],
+      "type": "object"
     },
     "WindowRequest": {
       "oneOf": [

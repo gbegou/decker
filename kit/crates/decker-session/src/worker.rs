@@ -20,6 +20,7 @@
 //! Everything the thread does is a call to [`OpenDocument`], where the logic is.
 
 use serde::Serialize;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::Arc;
@@ -42,6 +43,10 @@ pub(crate) const TICK: Duration = Duration::from_millis(500);
 
 /// How often a recovery copy is written while the document has unsaved changes.
 pub(crate) const RECOVERY_EVERY: Duration = Duration::from_secs(15);
+
+/// What is said when the thread met a mistake of decker itself. The host, which writes the
+/// report of it, says where the report is instead.
+pub(crate) const PANICKED: &str = "decker met a problem and could not do this.";
 
 /// A function run on the thread with the open document: see [`Session::ask`].
 ///
@@ -243,13 +248,22 @@ impl Session {
     ///
     /// `None` when the session is closed.
     pub fn ask<T: Send + 'static>(&self, question: impl FnOnce(&OpenDocument) -> T + Send + 'static) -> Option<T> {
+        self.ask_later(question)?.recv().ok()
+    }
+
+    /// Asks a question as [`Session::ask`] does, without waiting: the answer comes in the
+    /// channel given back. `None` when the session is closed.
+    pub fn ask_later<T: Send + 'static>(
+        &self,
+        question: impl FnOnce(&OpenDocument) -> T + Send + 'static,
+    ) -> Option<Receiver<T>> {
         // A channel made for this one answer.
         let (answer, answered) = channel();
         let question: Question = Box::new(move |open| {
             let _ = answer.send(question(open));
         });
         self.requests.send(Request::Ask(question)).ok()?;
-        answered.recv().ok()
+        Some(answered)
     }
 
     /// Runs a function that may change the open document, and waits for its answer. The
@@ -334,15 +348,30 @@ impl Worker {
             };
             match next {
                 Ok(Request::Close) => break,
-                Ok(request) => self.handle(request),
-                Err(RecvTimeoutError::Timeout) if self.stale => self.show(),
-                Err(RecvTimeoutError::Timeout) => self.look_after(),
+                Ok(request) => self.guarded(|worker| worker.handle(request)),
+                Err(RecvTimeoutError::Timeout) if self.stale => self.guarded(Worker::show),
+                Err(RecvTimeoutError::Timeout) => self.guarded(Worker::look_after),
                 // Every `Session` is gone: nobody can ask anything any more.
                 Err(RecvTimeoutError::Disconnected) => break,
             }
         }
         // Work that was not saved is kept for the next opening.
         let _ = self.open.keep_recovery();
+    }
+
+    /// Does a part of the work, and goes on when it panics (a mistake of decker): the
+    /// work is kept in the recovery copy, the person is told, and the document stays open
+    /// rather than leaving a window that nothing answers.
+    fn guarded(&mut self, work: impl FnOnce(&mut Worker)) {
+        // `AssertUnwindSafe`: a command that stopped half way may leave the document half
+        // changed, which is still a document; the recovery copy lets the person compare.
+        if catch_unwind(AssertUnwindSafe(|| work(self))).is_err() {
+            // Not typeset again until something changes: it would fail for ever.
+            self.stale = false;
+            // Writing the copy goes through the same document: it may fail the same way.
+            let _ = catch_unwind(AssertUnwindSafe(|| self.open.keep_recovery()));
+            self.emit(Event::Refused(PANICKED.to_string()));
+        }
     }
 
     /// Does one request.
@@ -421,8 +450,10 @@ impl Worker {
 
     /// Saves the document and says so.
     fn save(&mut self) {
+        let started = Instant::now();
         match self.open.save() {
             Ok(()) => {
+                log::debug!("text written in {:.1} ms", started.elapsed().as_secs_f64() * 1e3);
                 self.emit(Event::Saved);
                 // The delta says whether the document is modified.
                 self.stale = true;
@@ -463,8 +494,10 @@ impl Worker {
 
     /// Typesets the document and sends what changed.
     fn show(&mut self) {
+        let started = Instant::now();
         let delta = self.open.refresh(&self.engine);
         self.stale = false;
+        log::debug!("document shown: revision {}, {:.1} ms", delta.revision, started.elapsed().as_secs_f64() * 1e3);
         self.settled =
             Settled { revision: delta.revision, page_count: delta.page_count, diagnostics: delta.diagnostics.clone() };
         self.emit(Event::Delta(delta));
@@ -477,6 +510,7 @@ impl Worker {
     fn look_after(&mut self) {
         if self.kept.elapsed() >= RECOVERY_EVERY {
             self.kept = Instant::now();
+            log::trace!("recovery copy looked after");
             if let Err(error) = self.open.keep_recovery() {
                 self.emit(Event::Refused(format!("The recovery copy cannot be written: {error}")));
             }

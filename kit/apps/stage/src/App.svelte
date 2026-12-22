@@ -7,6 +7,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { Backend } from "$ui/backend/backend";
+  import DiagnosisRow from "$ui/parts/diagnosis/DiagnosisRow.svelte";
   import Settings from "$ui/parts/Settings.svelte";
   import { author, forget, nameOf, recent, remember, setAuthor } from "$ui/settings/settings";
   import { OpenPresentation } from "$ui/slides/open.svelte";
@@ -166,6 +167,7 @@
       <span>{say("start.name")}</span>
       <input value={name} autocomplete="name" onchange={(event) => sign(event.currentTarget.value)} />
     </label>
+    <DiagnosisRow />
   </div>
 {/if}
 

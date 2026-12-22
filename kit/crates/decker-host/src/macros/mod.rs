@@ -22,7 +22,7 @@
 //! be taken back with the macro if it failed. The macro's own connection is not refused.
 
 mod find;
-mod python;
+pub(crate) mod python;
 mod run;
 mod types;
 

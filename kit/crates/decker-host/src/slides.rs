@@ -152,7 +152,7 @@ impl Host {
     pub(crate) fn open_presentation(&self, path: &str, author: &str) -> Reply {
         let id = self.next_id();
         let pusher = Arc::clone(&self.pusher);
-        let listener = move |event| pusher(Push { session: id, event });
+        let listener = move |event| pusher(Push { session: id, event: crate::diagnosis::noted(id, event) });
         match SlideSession::open(Path::new(path), author, Arc::clone(&self.engine), listener) {
             Ok((session, recovery)) => {
                 let found = recovery.is_some();
@@ -186,6 +186,23 @@ impl Host {
         match self.presentations().get(&session) {
             Some(opened) => opened.session.ask(question).unwrap_or_else(|| unknown(session)),
             None => unknown(session),
+        }
+    }
+
+    /// Asks a presentation's session a question without waiting: the answer comes in the
+    /// channel. `None` when no such presentation is open.
+    pub(crate) fn ask_slides_later<T: Send + 'static>(
+        &self,
+        session: SessionId,
+        question: impl FnOnce(&mut OpenPresentation) -> T + Send + 'static,
+    ) -> Option<std::sync::mpsc::Receiver<T>> {
+        self.presentations().get(&session).and_then(|opened| opened.session.ask_later(question))
+    }
+
+    /// Waits until a presentation is typeset as it is now.
+    pub(crate) fn settle_slides(&self, session: SessionId) {
+        if let Some(opened) = self.presentations().get(&session) {
+            opened.session.settle();
         }
     }
 

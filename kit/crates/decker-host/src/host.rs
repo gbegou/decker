@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use decker_container::{Area, Working};
@@ -114,7 +115,18 @@ impl Host {
 
     /// Answers a call of a window. While a macro runs on a session, the calls that would change
     /// it are refused (see `macros/mod.rs`).
+    ///
+    /// Every call is counted and timed on the way, and logged in debug mode; those that are
+    /// about the diagnosis itself are not (see `diagnosis/`).
     pub fn call(&self, call: Call) -> Reply {
+        if let Call::Diagnosis(call) = call {
+            return crate::diagnosis::answer(call, Some(self));
+        }
+        crate::diagnosis::watched(call, |call| self.answered(call))
+    }
+
+    /// The work of [`Host::call`].
+    fn answered(&self, call: Call) -> Reply {
         let closing = if let Call::Close { session } = &call { Some(*session) } else { None };
         let reply = match self.macro_guard(&call) {
             Some(refusal) => refusal,
@@ -243,11 +255,6 @@ impl Host {
             Call::OpenAddress { address } => {
                 crate::address::open(&address).map_or_else(Reply::Failed, |()| Reply::Done)
             }
-            Call::About => Reply::About(Box::new(crate::report::about(self.area.root()))),
-            Call::Log { problem } => {
-                crate::report::note(&problem);
-                Reply::Done
-            }
             Call::MergeWord { session, path } => self.merge_word(session, path),
             Call::CompareVersion { session, version } => {
                 match self.question(session, Box::new(move |open| versions::text_at(open, &version))) {
@@ -295,7 +302,7 @@ impl Host {
         // The session gets its own copy of the pointer to the pusher, and adds its
         // number to what it says.
         let pusher = Arc::clone(&self.pusher);
-        let listener = move |event| pusher(Push { session: id, event });
+        let listener = move |event| pusher(Push { session: id, event: crate::diagnosis::noted(id, event) });
         match Session::open(Path::new(path), author, Arc::clone(&self.engine), listener) {
             Ok((session, recovery)) => {
                 let found = recovery.is_some();
@@ -346,10 +353,7 @@ impl Host {
 
     /// Asks a session a question, and waits for its answer.
     pub(crate) fn question(&self, id: SessionId, question: Question) -> Reply {
-        match self.sessions().get(&id) {
-            Some(opened) => opened.session.ask(question).unwrap_or_else(|| unknown(id)),
-            None => unknown(id),
-        }
+        self.ask_for(id, question).unwrap_or_else(|| unknown(id))
     }
 
     /// Asks a session a question whose answer is not a reply: `None` when no such
@@ -359,7 +363,41 @@ impl Host {
         id: SessionId,
         question: impl FnOnce(&decker_session::OpenDocument) -> T + Send + 'static,
     ) -> Option<T> {
-        self.sessions().get(&id).and_then(|opened| opened.session.ask(question))
+        self.ask_later(id, question)?.recv().ok()
+    }
+
+    /// Asks a session a question without waiting: the answer comes in the channel. The list of
+    /// the sessions is free again at once, so a session that takes long (or is stuck) keeps no
+    /// call to another one waiting.
+    pub(crate) fn ask_later<T: Send + 'static>(
+        &self,
+        id: SessionId,
+        question: impl FnOnce(&decker_session::OpenDocument) -> T + Send + 'static,
+    ) -> Option<Receiver<T>> {
+        self.sessions().get(&id).and_then(|opened| opened.session.ask_later(question))
+    }
+
+    /// The numbers of everything that is open: documents, presentations, Typst projects.
+    pub(crate) fn open_sessions(&self) -> Vec<SessionId> {
+        let mut all: Vec<SessionId> = self.sessions().keys().copied().collect();
+        all.extend(self.presentations().keys().copied());
+        all.extend(self.projects().keys().copied());
+        all.sort_by_key(|id| id.0);
+        all
+    }
+
+    /// Closes everything that is open.
+    pub(crate) fn close_everything(&self) {
+        for session in self.open_sessions() {
+            self.call(Call::Close { session });
+        }
+    }
+
+    /// Waits until a document or a presentation is typeset once.
+    pub(crate) fn wait_until_typeset(&self, id: SessionId) {
+        if self.settle_for(id).is_none() {
+            self.settle_slides(id);
+        }
     }
 
     /// Waits until a document's session has typeset what it was sent: `None` when no such

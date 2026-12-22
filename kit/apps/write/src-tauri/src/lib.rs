@@ -14,7 +14,7 @@
 //! `decker-cli`): that is how the front end is developed and tested.
 
 use decker_host::{Call, Host, Push, Reply};
-use tauri::{Emitter, Manager, State};
+use tauri::{Emitter, Manager, State, WebviewWindow};
 
 // The windows of the managers (notations, bibliography).
 mod panels;
@@ -30,8 +30,8 @@ const PUSH: &str = "push";
 // Tauri hands the state over by value: that is how its commands are written.
 #[allow(clippy::needless_pass_by_value)]
 #[tauri::command(async)]
-fn call(host: State<'_, Host>, call: Call) -> Reply {
-    host.call(call)
+fn call(window: WebviewWindow, host: State<'_, Host>, call: Call) -> Reply {
+    decker_host::diagnosis::for_window(window.label(), || host.call(call))
 }
 
 /// The document the app was started for: the first argument of the command line that
@@ -43,48 +43,13 @@ fn start_document() -> Option<String> {
     std::env::args().skip(1).find(|argument| !argument.starts_with('-'))
 }
 
-/// The app's settings (`tauri.conf.json`), with what a smoke test on Windows needs in its
-/// window (see [`decker_host::webview`]); unchanged when a person starts the app.
-fn context() -> tauri::Context {
-    let mut context = tauri::generate_context!();
-    if let Some(driven) = decker_host::webview::driven() {
-        for window in &mut context.config_mut().app.windows {
-            window.additional_browser_args = Some(driven.arguments.clone());
-            window.data_directory.clone_from(&driven.data_folder);
-        }
-    }
-    context
-}
-
-/// Makes the app's window as `tauri.conf.json` describes it (`create` is off there), with a
-/// title that follows the page's: the name of the document and whether it is saved show in the
-/// title bar, the taskbar and the window switcher. Tauri does not pass the page's title on.
-fn open_window(app: &tauri::App) -> tauri::Result<()> {
-    for described in &app.config().app.windows {
-        tauri::WebviewWindowBuilder::from_config(app, described)?
-            .on_document_title_changed(|window, title| {
-                // A window that is gone needs no title.
-                let _ = window.set_title(&title);
-            })
-            .build()?;
-    }
-    Ok(())
-}
-
 /// Starts the app and runs it until its last window closes.
-///
-/// # Panics
-///
-/// When the window cannot be created at all (no display, no web view installed):
-/// there is nothing to show the reason in, so the program stops with it.
 // The macros of Tauri write code that this lint would refuse.
 #[allow(clippy::missing_panics_doc, clippy::expect_used)]
 pub fn run() {
-    // What goes wrong is written to the log file of the config folder, a panic included:
-    // an app started from the Start menu has no terminal to say it in.
-    decker_host::report::set_program("decker-write");
-    decker_host::report::log_panics();
-    tauri::Builder::default()
+    // First of all: from here on, what the app does and what goes wrong is in its log.
+    decker_shell::start("decker-write");
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {
@@ -103,11 +68,14 @@ pub fn run() {
             // `State<Host>`.
             app.manage(host);
             // Last: the page calls the app as soon as it loads.
-            open_window(app)?;
+            decker_shell::open_windows(app)?;
             Ok(())
         })
         // The managers' windows go when the main window does.
-        .on_window_event(panels::window_event)
+        .on_window_event(|window, event| {
+            decker_shell::window_event(window, event);
+            panels::window_event(window, event);
+        })
         .invoke_handler(tauri::generate_handler![
             call,
             start_document,
@@ -116,7 +84,6 @@ pub fn run() {
             panels::close_panels_of,
             panels::close_self,
             panels::raise_self
-        ])
-        .run(context())
-        .expect("decker Write could not start");
+        ]);
+    decker_shell::run(app, tauri::generate_context!());
 }

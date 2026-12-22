@@ -157,6 +157,7 @@ pub fn import(
     if to.join("document.md").exists() {
         return Err(ConvertError::Occupied(to.display().to_string()));
     }
+    log::info!("importing {} as {format:?}", from.display());
     // The Word importer gives its files with their content, the others by name: only
     // the document and the remarks are the same for all.
     Ok(match format {
@@ -197,6 +198,7 @@ pub fn import_presentation(
     if to.join(decker_slides::format::FILE_NAME).exists() {
         return Err(ConvertError::Occupied(to.display().to_string()));
     }
+    log::info!("importing {} as {format:?}", from.display());
     let imported = from_pptx::import(from, to)?;
     Ok((imported.presentation, imported.diagnostics))
 }

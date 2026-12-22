@@ -41,6 +41,8 @@ decker-science.workspace = true
 decker-doc.workspace = true
 decker-slides.workspace = true
 decker-layout.workspace = true
+# The lines of the log (docs/dev/diagnosing.md).
+log.workspace = true
 
 [dev-dependencies]
 # Folders for the tests that read fonts from disk.

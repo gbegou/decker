@@ -4,8 +4,9 @@
 import { mount } from "svelte";
 import "$ui/theme.css";
 import PanelWindow from "$ui/parts/PanelWindow.svelte";
-import { panelRequestOf } from "$ui/panels/panels";
-import { reportTo, watchPage } from "$ui/backend/report";
+import { panelRequestOf, windowLabel } from "$ui/panels/panels";
+import { startDiagnosis } from "$ui/diagnosis/diagnosis.svelte";
+import DiagnosisLayer from "$ui/parts/diagnosis/DiagnosisLayer.svelte";
 import App from "./App.svelte";
 import { chooseBackend, choosePanelWindows } from "./backend";
 
@@ -15,8 +16,8 @@ if (!target) throw new Error("the page has no #app element");
 const panel = panelRequestOf(location.search);
 const windows = choosePanelWindows();
 const backend = chooseBackend();
-// What goes wrong in this window is kept and written to the log (see $ui/backend/report).
-reportTo(backend);
-watchPage(window);
+// What this window does and what goes wrong in it is watched before anything else is made.
+const diagnosis = startDiagnosis(backend, panel ? windowLabel(panel.panel, panel.session) : "main");
+mount(DiagnosisLayer, { target, props: { diagnosis, first: !panel } });
 if (panel) mount(PanelWindow, { target, props: { backend, request: panel, windows } });
 else mount(App, { target, props: { backend, windows } });

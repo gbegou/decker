@@ -183,6 +183,7 @@ impl Versions {
         let parent = self.repository.head().ok().and_then(|head| head.peel_to_commit().ok());
         let parents: Vec<&git2::Commit> = parent.iter().collect();
         let id = self.repository.commit(Some("HEAD"), &signature, &signature, note.trim(), &tree, &parents)?;
+        log::info!("version {id} saved, {} files", index.len());
         Ok(Some(version_of(&self.repository.find_commit(id)?)))
     }
 
@@ -231,6 +232,7 @@ impl Versions {
     /// [`HistoryError::NoVersion`] when there is no such version; [`HistoryError::Git`]
     /// when a file cannot be written.
     pub fn restore(&self, version: &VersionId) -> Result<(), HistoryError> {
+        log::info!("version {} brought back", version.0);
         let tree = self.commit(version)?.tree()?;
         let mut options = git2::build::CheckoutBuilder::new();
         // `force` writes the files of the version over those of the folder.

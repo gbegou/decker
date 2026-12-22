@@ -13,7 +13,6 @@
   import { onDestroy, untrack } from "svelte";
   import { onMac } from "../commands/shortcut";
   import { afterKey, afterTyping, nextChoice, typedLength, type Pending } from "../document/completion";
-  import { seen } from "../backend/report";
   import { inputOf } from "../document/keys";
   import type { OpenDocument } from "../document/open.svelte";
   import { PageImages, PIXELS_PER_POINT } from "../document/pages";
@@ -212,7 +211,6 @@
   }
 
   function keyDown(event: KeyboardEvent): void {
-    seen.keys += 1;
     // The browser says on every key whether a composition is going on. A composition that
     // ended without its `compositionend` (focus taken away in the middle of a dead key, as
     // on a French keyboard) must not leave the field deaf to every key after it.
@@ -239,7 +237,6 @@
 
   /** Sends what was typed into the hidden field, and empties it. */
   function typed(): void {
-    seen.typed += 1;
     if (composing || readonly || !field || field.value === "") return;
     pending = afterTyping(pending, field.value);
     document.input({ type: "Type", value: field.value });
@@ -421,7 +418,6 @@
     oncompositionstart={() => (composing = true)}
     oncompositionend={() => {
       composing = false;
-      seen.composed += 1;
       typed();
     }}
     onfocus={() => (focused = true)}

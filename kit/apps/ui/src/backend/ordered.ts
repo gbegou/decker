@@ -29,7 +29,7 @@ export function inOrder<Asked, Answer>(
  * Sends one call, and when `slow` is given and the answer takes longer than `slow.after`
  * milliseconds, tells `slow.tell` once. Every call after it waits: a call that never answers
  * would stop the window without a word (keys typed would reach nothing), so it must at least
- * be said (see report.ts).
+ * be said (see diagnosis/calls.ts).
  */
 async function watched<Asked, Answer>(
   send: (asked: Asked) => Promise<Answer>,

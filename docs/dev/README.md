@@ -7,6 +7,7 @@ and `apps/` stays as a reference until the switch and is not described here.)
 | Page | Read it when |
 |---|---|
 | [Building and testing](building.md) | You want to build, run the checks, or read a failing test |
+| [Finding a problem from afar](diagnosing.md) | Something went wrong: what to send, how to read a log, the debug mode |
 | [Architecture](architecture.md) | You want to know what lives where and why |
 | [Rules of the code](style.md) | You are about to write or review code |
 | [Recipes](recipes.md) | You want to add something of a kind that already exists |

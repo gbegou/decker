@@ -26,7 +26,8 @@ use ts_rs::TS;
 
 use crate::clipboard::RichCopy;
 use crate::follow::Followed;
-use crate::report::About;
+// Finding the cause of a problem (see `diagnosis/`).
+use crate::diagnosis::{DiagnosisCall, DiagnosisReply};
 use crate::scripting::Measures;
 use crate::sharing::Received;
 use crate::versions::VersionList;
@@ -381,16 +382,10 @@ pub enum Call {
         /// The address, as the link has it.
         address: String,
     },
-    // What goes wrong, for the person to send back (see `report.rs`).
-    /// The facts of this program and its last problems, for "Copy diagnostics".
-    /// Answered by [`Reply::About`].
-    About,
-    /// Keep a problem the window saw (a call that could not be made, an error of the page)
-    /// in the log file and among the last problems. Answered by [`Reply::Done`].
-    Log {
-        /// What went wrong, as a sentence.
-        problem: String,
-    },
+    // Finding the cause of a problem (see `diagnosis/`).
+    /// The log, the debug mode, the diagnostics: answered by [`Reply::Diagnosis`], or as the
+    /// call it carries says. Never waits for another call.
+    Diagnosis(DiagnosisCall),
     /// Make a new presentation: a `.dks` file when the path ends so, otherwise a folder,
     /// which is made if it is not there. It has a theme of the name given, its usual
     /// layouts, and a title slide. Answered by [`Reply::Done`]; the window then opens it
@@ -1083,8 +1078,8 @@ pub enum Reply {
     /// The macro came with the document and the person has not agreed yet to run those: the
     /// window shows its text and asks, then makes the call again with `consent`.
     MacroNeedsConsent(MacroConsent),
-    /// The facts of this program and its last problems.
-    About(Box<About>),
+    /// What a window asked for a diagnosis. Boxed because the state is large.
+    Diagnosis(Box<DiagnosisReply>),
 
     // The replies of decker Talk (see `talk.rs`).
     /// The pages and notes of a PDF opened to be presented. Boxed because it is large.

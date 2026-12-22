@@ -6,6 +6,7 @@
 <script lang="ts">
   import type { Registry } from "$ui/commands/registry";
   import { onMac, shownShortcut } from "$ui/commands/shortcut";
+  import DiagnosisRow from "$ui/parts/diagnosis/DiagnosisRow.svelte";
   import { SPEAKER_KEYS } from "$ui/talk/keys";
   import type { Words } from "$ui/words/en";
   import { say } from "$ui/words/words";
@@ -57,6 +58,7 @@
     </dl>
     <p class="note">{say("talk.help.ink")}</p>
     <p class="note">{say("talk.help.oneScreen")}</p>
+    <DiagnosisRow />
   </div>
 </div>
 

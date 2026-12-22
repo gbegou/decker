@@ -22,6 +22,7 @@
 mod address;
 mod bibliography;
 mod clipboard;
+pub mod diagnosis;
 mod drawing;
 mod files;
 mod follow;
@@ -34,7 +35,6 @@ mod notations;
 mod pdf_notes;
 pub mod pipes;
 mod project;
-pub mod report;
 mod scripting;
 mod scripting_slides;
 mod sharing;

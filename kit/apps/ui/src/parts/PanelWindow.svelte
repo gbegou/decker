@@ -14,7 +14,9 @@
   import { PANEL_COMPONENTS } from "../panels/registry";
   import type { PanelWindows } from "../panels/windows";
   import { nameOf } from "../settings/settings";
+  import { diagnosis } from "../diagnosis/diagnosis.svelte";
   import { say } from "../words/words";
+  import DiagnosisRow from "./diagnosis/DiagnosisRow.svelte";
 
   interface Props {
     backend: Backend;
@@ -30,6 +32,8 @@
   let failure: string | null = $state(null);
   /** Grows when a new entry is asked for, by the address or by the main window. */
   let newRequest = $state(0);
+  /** Whether what to do when something is wrong shows (F1): this window has no menus. */
+  let help = $state(false);
 
   // `request` does not change for the life of the window.
   // svelte-ignore state_referenced_locally
@@ -60,6 +64,9 @@
     if (document && declared) globalThis.document.title = windowTitle(say(declared.title), nameOf(document.path));
   });
 
+  // The diagnostics say which manager this window shows.
+  $effect(() => diagnosis()?.describing(() => [`panel: ${request.panel}, session ${request.session}, ${document ? "attached" : (failure ?? "not attached")}`]));
+
   // The session was closed (the document was closed in the main window): nothing is left to show.
   $effect(() => {
     if (document?.closed) windows.closeSelf();
@@ -73,8 +80,12 @@
     setTimeout(() => windows.closeSelf(), 50);
   }
 
-  /** Control or Command with W closes the window, as in any window. Escape does not. */
+  /** Control or Command with W closes the window, as in any window. Escape does not. F1 is the help. */
   function keyDown(event: KeyboardEvent): void {
+    if (event.key === "F1") {
+      event.preventDefault();
+      help = !help;
+    }
     if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "w") {
       event.preventDefault();
       windows.closeSelf();
@@ -99,11 +110,24 @@
   {#if document?.closed}
     <p class="failure" role="status">{say("panel.closed")}</p>
   {/if}
+  {#if document?.refused}
+    <p class="failure" role="alert">{document.refused}</p>
+  {/if}
 </main>
+{#if help}
+  <div class="help"><DiagnosisRow /></div>
+{/if}
 
 <style>
   main {
     height: 100vh;
+    background: var(--panel);
+  }
+  .help {
+    position: fixed;
+    inset: auto 0 0;
+    padding: 6px 12px;
+    border-top: 1px solid var(--line);
     background: var(--panel);
   }
   .failure {

@@ -43,6 +43,7 @@ pub fn export(
     options: &Options,
     to: &Path,
 ) -> Result<Vec<String>, ConvertError> {
+    log::info!("writing a Typst project in {}", to.display());
     let done = typeset(engine, document, files, options)?;
     let mut written = vec![(MAIN_FILE.to_string(), done.written.source.into_bytes())];
     written.push((TEMPLATE_FILE.to_string(), template().as_bytes().to_vec()));

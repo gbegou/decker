@@ -68,6 +68,8 @@ export class SocketBackend implements Backend {
 
   async call(call: Call): Promise<Reply> {
     await this.opened;
+    // A closed socket takes a message without a word and never answers.
+    if (this.socket.readyState > WebSocket.OPEN) throw new Error("decker serve has stopped");
     const id = ++this.last;
     return new Promise((resolve) => {
       this.waiting.set(id, resolve);

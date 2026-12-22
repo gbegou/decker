@@ -15,7 +15,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { pngOf } from "$ui/backend/clipboard";
 import { exportFilter, PRESENTATION_FILE, withExtension } from "$ui/backend/files";
 import { inOrder } from "$ui/backend/ordered";
-import { isReportCall, SLOW_CALL } from "$ui/backend/report";
+import { isReportCall, SLOW_CALL } from "$ui/diagnosis/calls";
 
 /** The backend of the app's window: Tauri's commands, events and dialogs. */
 export class TauriBackend implements Backend {

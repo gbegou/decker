@@ -10,8 +10,10 @@
 // What is presented is a `Deck` (talk/deck.ts): a decker presentation or a PDF.
 
 import type { Backend } from "../backend/backend";
+import { messageOf } from "../diagnosis/lines";
 import type { Deck } from "../talk/deck";
 import { applied, HIGHLIGHTER_COLORS, HIGHLIGHTER_WIDTH, PEN_COLORS, PEN_WIDTHS, placeKey, type InkBook } from "../talk/ink";
+import type { Call } from "../wire/Call";
 import type { Cover } from "../wire/Cover";
 import type { InkEdit } from "../wire/InkEdit";
 import type { InkPlace } from "../wire/InkPlace";
@@ -20,6 +22,7 @@ import type { InkStroke } from "../wire/InkStroke";
 import type { Pointer } from "../wire/Pointer";
 import type { Presenting } from "../wire/Presenting";
 import type { SlideId } from "../wire/SlideId";
+import { say } from "../words/words";
 import { jumpNumber, nextMoment, placeOf, rankOfNumber, startAt, stepped, talkKey, type Moment, type Place } from "./present";
 import { shownPointer } from "./pointer";
 import { paused, RESET, started, type Timer } from "./timer";
@@ -56,6 +59,8 @@ export class Talk {
   digits = $state("");
   /** The timer of the talk. */
   timer = $state<Timer>(RESET);
+  /** Why the last thing told to the host did not get through; `null` when it did. */
+  refused = $state<string | null>(null);
 
   /** What is presented. */
   readonly deck: Deck;
@@ -185,7 +190,7 @@ export class Talk {
     if (!moment) return;
     const change = { place: this.deck.place(moment), edit };
     this.ink = applied(this.ink, change);
-    void this.backend.call({ type: "TalkInk", value: { session: this.deck.session, change } });
+    this.ask({ type: "TalkInk", value: { session: this.deck.session, change } });
   }
 
   /** Starts a stroke of the tool in hand (the pen or the highlighter) at a point. */
@@ -223,7 +228,7 @@ export class Talk {
     if (this.pending.length === 0 || !moment) return;
     const change = { place: this.deck.place(moment), edit: { type: "Extend", value: this.pending } as InkEdit };
     this.pending = [];
-    void this.backend.call({ type: "TalkInk", value: { session: this.deck.session, change } });
+    this.ask({ type: "TalkInk", value: { session: this.deck.session, change } });
   }
 
   /** Takes back the last stroke of the moment shown. */
@@ -253,7 +258,7 @@ export class Talk {
     for (const key of places) {
       const [type, value] = key.split(":");
       const place = { type, value: Number(value) } as InkPlace;
-      void this.backend.call({ type: "TalkInk", value: { session: this.deck.session, change: { place, edit: { type: "Clear" } } } });
+      this.ask({ type: "TalkInk", value: { session: this.deck.session, change: { place, edit: { type: "Clear" } } } });
     }
   }
 
@@ -293,6 +298,17 @@ export class Talk {
     return presenting;
   }
 
+  /**
+   * Tells the host something the audience is to see. The speaker must know when it did not get
+   * through, for the audience still sees what was there before: `refused` says it.
+   */
+  private ask(call: Call): void {
+    this.backend.call(call).then(
+      (reply) => (this.refused = reply.type === "Failed" ? reply.value : null),
+      (error: unknown) => (this.refused = say("call.failed", { reason: messageOf(error) })),
+    );
+  }
+
   /** Tells the host what the audience is to see now, unless it was told already. */
   tell(): void {
     const presenting = this.presenting;
@@ -300,6 +316,6 @@ export class Talk {
     const said = JSON.stringify(presenting);
     if (said === this.told) return;
     this.told = said;
-    void this.backend.call({ type: "TalkShow", value: { session: this.deck.session, presenting } });
+    this.ask({ type: "TalkShow", value: { session: this.deck.session, presenting } });
   }
 }

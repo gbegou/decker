@@ -4,6 +4,7 @@
 // command palette read the registry. Their names and help are in the words table
 // (kit/apps/ui/src/words/en.ts) under the same id.
 
+import { diagnosisCommands } from "$ui/diagnosis/commands";
 import { macroCommands } from "$ui/macros/commands";
 import type { Macros } from "$ui/macros/macros.svelte";
 import { Registry, type Command, type CommandId } from "$ui/commands/registry";
@@ -232,6 +233,7 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     },
     { id: "palette", shortcut: "Mod+Shift+P", run: () => (window.palette = true), everywhere: true },
     { id: "help", shortcut: "F1", run: () => (window.help = true), everywhere: true },
+    ...diagnosisCommands(),
     ...insertCommands(presentation, window),
     ...arrangeCommands(presentation, window),
     ...languageCommands(presentation, window),

@@ -23,7 +23,7 @@ impl Host {
     pub(crate) fn open_project(&self, path: &str) -> Reply {
         let id = self.next_id();
         let pusher = Arc::clone(&self.pusher);
-        let listener = move |event| pusher(Push { session: id, event });
+        let listener = move |event| pusher(Push { session: id, event: crate::diagnosis::noted(id, event) });
         match ProjectSession::open(Path::new(path), Arc::clone(&self.engine), listener) {
             Ok(session) => {
                 self.projects().insert(id, session);

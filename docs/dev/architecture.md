@@ -40,6 +40,7 @@ crate's `Cargo.toml` cannot be used.
 | `decker-history` | Versions with git | doc |
 | `decker-session` | An open file on its thread | all but convert and tex |
 | `decker-host` | The open sessions of an app; the messages a window exchanges with them | session |
+| `decker-shell` | What the three apps share around their windows (Tauri): start, failure, inspector, end | host |
 | `decker-cli` | The `decker` command | the libraries it needs |
 | `decker-corpus` | Reads the test cases kept as files | nothing; used by tests only |
 
@@ -71,6 +72,7 @@ Inside `ui/src/`:
 |---|---|
 | `wire/` | The TypeScript types of the messages, written from the Rust types. Never edited by hand |
 | `backend/` | `Backend`: how a window makes calls and hears pushes, asks for files, reads and writes the clipboard. One form for a browser (`socket.ts`); the Tauri form is in each app |
+| `diagnosis/` | What the window writes in the log and shows when something is wrong: `lines.ts` (the lines), `calls.ts`, `input.ts` (the keys), `shape.ts` (a message without its text), `page.ts` (what the window says of itself), `diagnosis.svelte.ts` (the commands and their state) |
 | `document/` | `OpenDocument`: the window's end of a session (it sends inputs, keeps pages and caret). `keys.ts`: which key means what. Small helpers for tables, reviewing, plain texts; `fields.ts`: panels described as lists of fields |
 | `slides/` | `OpenPresentation`, the twin of `OpenDocument` for a presentation (slides, their pages, the slide shown with its selection and frames, the model). The canvas's logic, with no window: `geometry.ts` (hits, handles, resizing a turned box), `snap.ts`, `keys.ts`, `selection.ts`, `typing.ts` (typing on the slide: which elements, where the caret starts, the keys, double clicks), `text.ts` (the notes in a plain field), `sorter.ts`, `present.ts` (the clicks, the moments of a talk, the keys of a speaker, transitions, videos), `fields.ts` (the inspector's fields). `source.ts`: `SlideSource`, all the canvas needs. For decker Talk: `talk.svelte.ts` (the presenter's state), `follow.svelte.ts` (the audience's end of a session), `timer.ts`, `notes.ts` (notes to read) |
 | `commands/` | The registry of commands: each command once, with its shortcut. Toolbars and shortcuts read it |
@@ -504,14 +506,34 @@ In the desktop apps the calls are sent one after the other (`ui/src/backend/orde
 so that keys reach the session in the order typed. The cost: a call that never answers
 holds every call after it. Nothing may fail in silence, then:
 
-- a call refused (`Reply::Failed`) or that could not be made at all is said in the status
-  bar (`refused`) and reported (`ui/src/backend/report.ts`); a call that has not answered
-  after 10 seconds is reported too;
-- reported problems go to the Rust side (`Call::Log`), which keeps the last ones and writes
-  them to `logs/decker.log` in the config folder, with panics (`decker-host/src/report.rs`);
-- Help, Copy diagnostics (`Call::About`, answered at once, outside the order) puts the
-  versions, the system, the toolchain, the web view, whether the page has the keyboard,
-  the keys seen and edits sent, and the last problems on the clipboard.
+- a call refused (`Reply::Failed`) or that could not be made at all is said in the window
+  (`refused`, in the status bar) and is in the log; so is a call that has not answered after 10 seconds;
+- the calls about the diagnosis itself (`Call::Diagnosis`) go at once, outside the order: "Copy
+  diagnostics" answers when nothing else does, and when the program does not answer the window says
+  what it knows alone.
+
+## The log and the diagnostics
+
+There is one mechanism, for Rust and the windows, the apps and the command line
+(`decker-host/src/diagnosis/`, whose `mod.rs` lists its files; [how to use it](diagnosing.md)).
+
+- **`log`, not `tracing`.** Every crate says what it does through the macros of the `log` crate, and one
+  writer of our own (`journal.rs`) puts the lines in the files. `tracing` offers spans (which session,
+  which call) and filters by module; but a session is one thread here, so the thread says which
+  session a line is about, and a call is timed in one place (`watch.rs`). In exchange `log` is one small crate
+  that our dependencies already bring, and the subscriber `tracing` needs is several more; the files, their limits and the privacy rules would have been ours to write either way.
+- **The windows write in the same files**, through the backend: `ui/src/diagnosis/` watches the errors, the
+  calls and the keys of a window. `startDiagnosis` is the first thing each `main.ts` does.
+- **Privacy is held in one place** (`private.rs`), which every line passes, not at each log point.
+- **Off, it costs nearly nothing**: a `debug!` reads one number. In a window, keys and calls are counted,
+  and nothing is written.
+- **Panics.** Those of a call or of a session are caught (`watched`, `guarded` in the workers): the
+  person is told, with the path of the report, and goes on; the session offers what was not saved.
+  One on the thread that draws ends the app, which `decker-shell` starts again once. An app that
+  vanished left its mark in `logs/running`, a file it holds locked while it runs: the next start sees it.
+- **`decker-shell`** holds what the three Tauri programs share around their windows: starting the log,
+  the inspector in debug mode, the events of the windows, the proper end. A new app calls
+  `decker_shell::start` and `decker_shell::run`.
 
 ## The two views of a document
 
