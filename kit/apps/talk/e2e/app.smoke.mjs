@@ -120,6 +120,10 @@ if (!onAScreen()) {
     }
     assert.deepEqual(await app.errors(), [], "no error in the audience's page");
 
+    // The clipboard may be written: "Copy diagnostics".
+    const copied = await app.runAsync(INVOKE, "plugin:clipboard-manager|write_text", { text: "from Talk" });
+    assert.deepEqual(copied, { ok: true, value: null }, "the clipboard is written");
+
     // The dialog to open a presentation is allowed; Escape closes it.
     await app.switchTo(presenter);
     if (shots) await app.shot(join(shots, "talk-presenter.png"));

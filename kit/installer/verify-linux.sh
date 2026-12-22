@@ -89,6 +89,7 @@ echo "4. the command line"
 said=$("$root/usr/bin/decker" --version)
 [ "$said" = "decker $version" ] || fail "decker --version says '$said', the package is $version"
 echo "   ok: $said"
+"$root/usr/bin/decker" doctor || fail "decker doctor found something broken"
 
 echo "5. a macro finds the Python package of the installed layout"
 python3 "$(dirname "$0")/macro_from_installed.py" "$root/usr/bin/decker" "$root/usr/lib/decker/python/decker" || fail "the macro did not import the installed package"
@@ -105,6 +106,7 @@ if [ "$install" = yes ]; then
   dpkg -i "$deb"
   [ "$(command -v decker)" = /usr/bin/decker ] || fail "decker is not on the PATH"
   [ "$(decker --version)" = "decker $version" ] || fail "the installed decker has another version"
+  decker doctor || fail "decker doctor found something broken once installed"
   # Run a macro as root, which makes Python write caches into /usr/lib/decker: removal must still clean it.
   python3 "$(dirname "$0")/macro_from_installed.py" /usr/bin/decker /usr/lib/decker/python/decker > /dev/null || true
   dpkg -r decker

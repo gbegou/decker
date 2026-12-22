@@ -161,6 +161,9 @@ jobs:
           }
           & "$dir\decker.exe" --version
           if ($LASTEXITCODE -ne 0) { throw "decker --version failed" }
+          # The installation, looked at by decker itself.
+          & "$dir\decker.exe" doctor
+          if ($LASTEXITCODE -ne 0) { throw "decker doctor found something broken" }
           # The file associations the installer wrote.
           foreach ($key in "HKCU:\Software\Classes\.dkw", "HKCU:\Software\Classes\decker.write.document\shell\open\command") {
             Write-Output "$key = $((Get-ItemProperty $key).'(default)')"
@@ -251,6 +254,16 @@ jobs:
           Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
           Copy-Item "$env:APPDATA\decker\logs" "$env:RUNNER_TEMP\shots\decker-logs" -Recurse -ErrorAction SilentlyContinue
 
+      # The smoke tests run the apps in debug mode; each run leaves the file "Save a diagnostics
+      # file…" writes. Kept always: a run that passed is what a failed one is compared with.
+      - name: Keep the diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostics-windows
+          path: ${{ runner.temp }}/shots/diagnostics
+          if-no-files-found: ignore
+
       # What a person would send back: the pictures of the windows and decker's log.
       - name: Keep pictures and logs
         if: failure() || inputs.debug
@@ -319,6 +332,13 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           DECKER=$PWD/../target/release/decker npm run e2e
+      - name: Keep the diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostics-linux
+          path: ${{ runner.temp }}/shots/diagnostics
+          if-no-files-found: ignore
       - name: Keep pictures
         if: failure() || inputs.debug
         uses: actions/upload-artifact@v4

@@ -20,14 +20,19 @@
 // - a screen: on Linux without one (no DISPLAY), the test starts itself again under
 //   `xvfb-run`. Windows always has one.
 //
+// The app runs in debug mode, with its settings and its logs in a folder of their own. What a
+// person would send us is written at the end of every run, passed or not: the zip of "Save a
+// diagnostics file…", in `diagnostics/` of DECKER_SHOTS. When the test fails, the text is
+// also printed: see docs/dev/diagnosing.md for how to read it.
+//
 // It speaks the WebDriver protocol directly: a few HTTP requests. Real mouse and keyboard
 // input, as a person's, is in desktop.mjs.
 
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import * as desktop from "./desktop.mjs";
 
 /** A port nothing listens on: the system picks one, and it is given back at once. */
@@ -87,13 +92,13 @@ const WATCH = `
  * Starts `tauri-driver`, which starts the app itself when a session is asked for. Gives the
  * address to send requests to, what to ask for, and how to end what was started.
  */
-async function underTauriDriver(program, args) {
+async function underTauriDriver(program, args, environment) {
   const [port, nativePort] = [await freePort(), await freePort()];
   const driverProcess = spawn("tauri-driver", ["--port", String(port), "--native-port", String(nativePort)], {
     stdio: ["ignore", "ignore", "inherit"],
     // GTK keeps the settings of its dialogs in dconf, which needs a session bus that a
     // virtual screen does not have: kept in memory instead.
-    env: { ...process.env, GSETTINGS_BACKEND: "memory" },
+    env: { ...environment, GSETTINGS_BACKEND: "memory" },
   });
   driverProcess.once("error", () => {
     throw new Error("tauri-driver is not installed: cargo install tauri-driver");
@@ -112,12 +117,12 @@ async function underTauriDriver(program, args) {
  * front of the path of the document, which the app then takes for an option. The app opens
  * the port only because of DECKER_DRIVEN (see kit/crates/decker-host/src/webview.rs).
  */
-async function underEdgeDriver(program, args) {
+async function underEdgeDriver(program, args, environment) {
   const [port, appPort] = [await freePort(), await freePort()];
   const appProcess = spawn(program, args, {
     stdio: "ignore",
     env: {
-      ...process.env,
+      ...environment,
       DECKER_DRIVEN: "1",
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${appPort}`,
       // Fresh for each run: no window sizes or settings left by another.
@@ -151,7 +156,9 @@ async function underEdgeDriver(program, args) {
  * its web view. Gives an object to drive its windows; `stop()` ends it.
  */
 export async function startApp(program, args = []) {
-  const started = await (process.platform === "win32" ? underEdgeDriver : underTauriDriver)(program, args);
+  const configFolder = await mkdtemp(join(tmpdir(), "decker-smoke-config-"));
+  const environment = { DECKER_DEBUG: "1", ...process.env, DECKER_CONFIG_FOLDER: configFolder };
+  const started = await (process.platform === "win32" ? underEdgeDriver : underTauriDriver)(program, args, environment);
   const { address } = started;
 
   /** Sends a WebDriver request and gives the `value` of its answer. */
@@ -271,11 +278,46 @@ export async function startApp(program, args = []) {
       return within(asked, "the dialog to close");
     },
     async stop() {
+      await keepDiagnostics(app, basename(program, ".exe"), configFolder);
       await request("DELETE", session).catch(() => {});
       started.end();
     },
   };
   return app;
+}
+
+/** How many runs of an app were made, which numbers their files. */
+let runs = 0;
+
+/**
+ * Keeps what the app says of itself at the end of a run: the file a person would send, in
+ * `diagnostics/` of DECKER_SHOTS, and its text on the screen if the test fails. An app
+ * that does not answer any more leaves its logs.
+ */
+async function keepDiagnostics(app, name, configFolder) {
+  runs += 1;
+  const run = runs;
+  const shots = process.env.DECKER_SHOTS;
+  const ask = (type, value) =>
+    within(app.runAsync(INVOKE, "call", { call: { type: "Diagnosis", value: { type, value } } }), "the diagnostics");
+  // The window's own lines are sent a few times a second: the last ones get there first.
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const page = await within(app.run("return window.deckerPage()"), "the page").catch(
+    (error) => `the page does not answer: ${error.message}`,
+  );
+  const answer = await ask("Text", { page }).catch((error) => ({ ok: false, error: error.message }));
+  const text = answer.value?.value?.value ?? `no diagnostics: ${answer.error}`;
+  process.once("exit", (code) => {
+    if (code !== 0) console.log(`\n---- ${name}, run ${run}: diagnostics ----\n${text}`);
+  });
+  if (!shots) return;
+  const folder = join(shots, "diagnostics");
+  await mkdir(folder, { recursive: true });
+  const file = join(folder, `${name}-${run}.zip`);
+  const saved = await ask("Save", { path: file, page, pictures: false }).catch(() => null);
+  if (saved?.value?.type !== "Path") {
+    await cp(join(configFolder, "logs"), join(folder, `${name}-${run}-logs`), { recursive: true }).catch(() => {});
+  }
 }
 
 /**
