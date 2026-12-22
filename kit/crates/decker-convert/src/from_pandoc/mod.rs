@@ -32,7 +32,7 @@
 //! | a term then `:   definition` | the term in bold, then the definition |
 //! | `\begin{tikzpicture}…` and other LaTeX environments | raw LaTeX |
 //! | `\ref{x}`, `\cite{x}`, `\citet{x}` | `@x`, `[@x]`, `@x` |
-//! | `| line` (a line block) | lines ended by a backslash |
+//! | `\| line` (a line block) | lines ended by a backslash |
 //!
 //! Kept and reported, since decker has no such thing: grid tables and simple tables
 //! (kept as code, to be redone as pipe tables), horizontal rules and HTML comments (left
