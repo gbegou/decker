@@ -231,8 +231,10 @@ impl Supervised {
         }
         let lines = errors.lock().unwrap_or_else(PoisonError::into_inner).clone();
         let end = self.end(status, &lines);
-        self.host.push_macro(self.session, MacroEvent::Finished(end));
+        // The run is gone before the window hears of its end: an edit or an undo made at once
+        // was otherwise refused, the macro being "running" still.
         self.host.macros.runs().remove(&self.session);
+        self.host.push_macro(self.session, MacroEvent::Finished(end));
         let (lock, ended) = &self.run.ended;
         *lock.lock().unwrap_or_else(PoisonError::into_inner) = true;
         ended.notify_all();

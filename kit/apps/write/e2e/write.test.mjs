@@ -924,6 +924,8 @@ test("a document kept as a file is saved as a folder and back, with a name typed
   page.once("dialog", (dialog) => dialog.accept(folder));
   await menu(page, "File", "saveAsFolder");
   await until(async () => (await readFile(join(folder, "document.md"), "utf8").catch(() => "")).includes("second paragraph"), "the folder to be written");
+  // The window opens the copy: its menus are made anew, and are used only then.
+  await until(async () => (await page.title()).includes("Thèse folder"), "the copy to be open");
   // As a file: the ending is added.
   const typed = join(place, "Thèse");
   page.once("dialog", (dialog) => dialog.accept(typed));
