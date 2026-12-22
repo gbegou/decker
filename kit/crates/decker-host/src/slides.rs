@@ -16,9 +16,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, MutexGuard};
 
-use decker_session::{
-    create_presentation, is_presentation, Event, OpenPresentation, Presenting, SlideRequest, SlideSession,
-};
+use decker_session::{create_presentation, is_presentation, OpenPresentation, SlideRequest, SlideSession};
 
 use crate::host::Host;
 use crate::messages::{Call, ExportFormat, OpenedKind, Push, Reply, SessionId};
@@ -30,8 +28,6 @@ pub(crate) struct OpenedSlides {
     /// The text of the recovery copy found when it was opened, until the person has
     /// said what to do with it.
     recovery: Option<String>,
-    /// The moment the presenter's window shows, once it has shown one (decker Talk).
-    pub(crate) presenting: Option<Presenting>,
 }
 
 /// A question about an open presentation: a function that reads it and gives the reply.
@@ -66,7 +62,6 @@ impl Host {
             Call::SlidesInput { session, input } => self.send_slides(session, SlideRequest::Input(input)),
             Call::SlidesUndo { session } => self.send_slides(session, SlideRequest::Undo),
             Call::SlidesRedo { session } => self.send_slides(session, SlideRequest::Redo),
-            Call::SlidesShowMoment { session, moment } => self.show_moment(session, moment),
             other => return self.slides_question(other),
         };
         Ok(reply)
@@ -161,7 +156,7 @@ impl Host {
         match SlideSession::open(Path::new(path), author, Arc::clone(&self.engine), listener) {
             Ok((session, recovery)) => {
                 let found = recovery.is_some();
-                self.presentations().insert(id, OpenedSlides { session, recovery, presenting: None });
+                self.presentations().insert(id, OpenedSlides { session, recovery });
                 let folder = decker_session::Folder::of_presentation(Path::new(path)).path().display().to_string();
                 Reply::Opened {
                     session: id,
@@ -173,18 +168,6 @@ impl Host {
             }
             Err(error) => Reply::Failed(error.to_string()),
         }
-    }
-
-    /// Keeps the moment the presenter shows and tells every window of it.
-    fn show_moment(&self, session: SessionId, moment: Presenting) -> Reply {
-        match self.presentations().get_mut(&session) {
-            Some(opened) => opened.presenting = Some(moment),
-            None => return unknown(session),
-        }
-        // Pushed once the list is no longer locked (it is locked only inside the
-        // `match` above): the pusher may take its time.
-        (self.pusher)(Push { session, event: Event::Presenting(moment) });
-        Reply::Done
     }
 
     /// Passes a request to a presentation's session.

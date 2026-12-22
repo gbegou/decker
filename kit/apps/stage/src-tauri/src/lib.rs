@@ -13,8 +13,11 @@
 //! The same calls can come from a browser instead, through `decker serve` (see
 //! `decker-cli`): that is how the front end is developed and tested.
 
+use decker_host::pipes::Relay;
 use decker_host::{Call, Host, Push, Reply};
 use tauri::{Emitter, Manager, State};
+
+mod talk;
 
 // `serde_json` is not called here: it is named in Cargo.toml only to turn on its
 // feature `float_roundtrip` for Tauri (see there). `use … as _` tells the compiler the
@@ -65,9 +68,14 @@ pub fn run() {
             // The sessions tell the windows what to show through an event. A window
             // that is gone cannot be told: nothing to do about it.
             let handle = app.handle().clone();
+            // decker Talk, when it presents for Stage, hears the pushes too (see talk.rs).
+            let relay = Relay::default();
+            let relaying = relay.clone();
             let host = Host::new(move |push: Push| {
                 let _ = handle.emit(PUSH, &push);
+                relaying.send(&push);
             });
+            app.manage(relay);
             // Macros import the `decker` Python package the app ships, so the person installs
             // nothing: it is the `python` folder of the app's resources.
             if let Ok(resources) = app.path().resource_dir() {
@@ -78,7 +86,7 @@ pub fn run() {
             app.manage(host);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![call, start_document])
+        .invoke_handler(tauri::generate_handler![call, start_document, talk::present_with_talk])
         .run(tauri::generate_context!())
         .expect("decker Stage could not start");
 }

@@ -347,7 +347,8 @@ test("present mode goes from click to click and slide to slide, and Escape leave
   const { page } = await rig.open();
   const [first, second] = await slides(page);
   await showSlide(page, 1);
-  await page.keyboard.press("F5");
+  // Mod+Enter presents in the window; F5 presents with decker Talk (the next test).
+  await page.keyboard.press("Control+Enter");
   const screen = page.locator("[data-present]");
   await screen.waitFor();
   await page.waitForSelector("[data-present] img");
@@ -364,6 +365,33 @@ test("present mode goes from click to click and slide to slide, and Escape leave
   await until(async () => (await screen.getAttribute("data-moment")) === `${first}:0`, "the first slide");
   await page.keyboard.press("Escape");
   await until(async () => (await screen.count()) === 0, "present mode to end");
+  await page.close();
+});
+
+test("F5 presents with decker Talk from the first slide, Shift+F5 from the slide shown", async () => {
+  const { page } = await rig.open();
+  const [, second] = await slides(page);
+  await showSlide(page, 1);
+  // In a browser decker Talk is a page of its own, which follows this session on the same
+  // `decker serve` (talk's e2e/pdf.test.mjs tests it presenting so). The address the tab
+  // would open is caught here, as no Talk page runs beside these tests.
+  await page.evaluate(() => {
+    window.open = (address) => {
+      window.talkOpened = address;
+      return window;
+    };
+  });
+  const talkAddress = async (key) => {
+    await page.evaluate(() => (window.talkOpened = null));
+    await page.keyboard.press(key);
+    const address = await until(() => page.evaluate(() => window.talkOpened), "the page of decker Talk");
+    return new URL(address).searchParams;
+  };
+  const fromStart = await talkAddress("F5");
+  assert.ok(Number(fromStart.get("follow")) > 0);
+  assert.equal(fromStart.get("from"), null);
+  const fromHere = await talkAddress("Shift+F5");
+  assert.equal(fromHere.get("from"), String(second));
   await page.close();
 });
 

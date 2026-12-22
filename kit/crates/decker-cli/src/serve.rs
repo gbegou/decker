@@ -257,9 +257,8 @@ mod tests {
         assert_eq!(reply["reply"]["type"], "Followed");
         assert_eq!(reply["reply"]["value"]["presenting"], Value::Null);
 
-        let moment = json!({"slide": slide, "click": 0, "black": true});
-        let show =
-            json!({"id": 2, "call": {"type": "SlidesShowMoment", "value": {"session": session, "moment": moment}}});
+        let moment = json!({"showing": {"type": "Slide", "value": {"slide": slide, "click": 0}}, "cover": "Black"});
+        let show = json!({"id": 2, "call": {"type": "TalkShow", "value": {"session": session, "presenting": moment}}});
         presenter.send(Message::text(show.to_string())).unwrap();
         let heard = read_until(&mut audience, |value| value["push"]["event"]["type"] == "Presenting");
         assert_eq!(heard["push"]["event"]["value"], moment);

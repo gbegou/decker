@@ -4,7 +4,8 @@
 // the presenter's window shows the moment, a key moves on, the audience's window opens
 // as a second window and follows through the pushes of the session, and the video
 // plays there through Tauri's asset protocol, which serves the presentation's folder
-// and nothing else. No error shows in either page. How to run it, and what it needs:
+// and nothing else. Then a PDF made by Beamer is opened (e2e/pdf) and its pages shown in
+// both windows. No error shows in either page. How to run it, and what it needs:
 // kit/apps/ui/smoke/driver.mjs.
 //
 //   npm run smoke          (in kit/apps/talk)
@@ -53,6 +54,15 @@ if (!onAScreen()) {
   const app = await startApp(program, [folder]);
   try {
     await app.watch();
+    // A virtual screen is one screen: the window shows what the audience sees, and V the
+    // presenter's view; the audience's window is then opened by its button.
+    await app.until("return document.querySelector('[data-one-screen], [data-screen=current]') !== null", "the talk");
+    const alone = await app.run("return document.querySelector('[data-one-screen]') !== null");
+    if (alone) {
+      await app.press("v");
+      await app.until("return document.querySelector('[data-screen=current]') !== null", "the presenter's view");
+      await app.click("[data-command=openAudience]");
+    }
     // The presenter's window: the moment shown, and the next one.
     await app.until("return document.querySelector('[data-screen=current] img')?.naturalWidth > 0", "the moment shown");
     const first = await app.run(`return ${moment("current")}`);
@@ -110,7 +120,31 @@ if (!onAScreen()) {
     const open = () => app.runAsync(INVOKE, "plugin:dialog|open", { options: { multiple: false } });
     assert.deepEqual(await app.cancelDialog(open), { ok: true, value: null }, "the dialog answers nothing chosen");
     assert.deepEqual(await app.errors(), [], "no error in the presenter's page");
+
     console.log("ok: decker Talk presents in two windows, follows, and plays a video");
+  } finally {
+    await app.stop();
+  }
+}
+
+// A PDF made by Beamer, given on the command line: its pages, drawn by the host, in the
+// presenter's window and, once opened, in the audience's.
+if (!onAScreen()) {
+  const app = await startApp(program, [join(here, "pdf", "beamer.pdf")]);
+  try {
+    await app.watch();
+    await app.until("return document.querySelector('[data-one-screen], [data-screen=current]') !== null", "the talk");
+    if (await app.run("return document.querySelector('[data-one-screen]') !== null")) {
+      await app.until("return document.querySelector('[data-screen=alone] img')?.naturalWidth > 0", "the page shown");
+      await app.press("v");
+    }
+    await app.until("return document.querySelector('[data-screen=current] img')?.naturalWidth > 0", "the page shown");
+    await app.until("return document.querySelector('[data-place]')?.textContent.includes('Page 1 of 6')", "the place");
+    await app.press(KEYS.right);
+    await app.until("return document.querySelector('[data-place]')?.textContent.includes('Page 2 of 6')", "the next page");
+    if (shots) await app.shot(join(shots, "talk-pdf.png"));
+    assert.deepEqual(await app.errors(), [], "no error in the presenter's page");
+    console.log("ok: decker Talk presents a PDF");
   } finally {
     await app.stop();
   }

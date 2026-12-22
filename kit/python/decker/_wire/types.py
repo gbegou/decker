@@ -10,12 +10,27 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "2f158ba47480d284"
+SCHEMA_FINGERPRINT = "6f8a22a9be694b33"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
 program were not built from the same messages.
 """
+
+class _About_Optional(t.TypedDict, total=False):
+    config_folder: t.Optional[str]
+    log_file: t.Optional[str]
+
+
+class About(_About_Optional):
+    arch: str
+    os: str
+    problems: t.List[str]
+    program: str
+    toolchain: str
+    version: str
+    working_folders: str
+
 
 class Access(t.TypedDict):
     name: str
@@ -636,6 +651,19 @@ class Call_OpenAddress(t.TypedDict):
     value: "Call_OpenAddress_Value"
 
 
+class Call_About(t.TypedDict):
+    type: t.Literal["About"]
+
+
+class Call_Log_Value(t.TypedDict):
+    problem: str
+
+
+class Call_Log(t.TypedDict):
+    type: t.Literal["Log"]
+    value: "Call_Log_Value"
+
+
 class Call_CreatePresentation_Value(t.TypedDict):
     path: str
     theme: str
@@ -733,16 +761,6 @@ class Call_SlidesExportPdf_Value(t.TypedDict):
 class Call_SlidesExportPdf(t.TypedDict):
     type: t.Literal["SlidesExportPdf"]
     value: "Call_SlidesExportPdf_Value"
-
-
-class Call_SlidesShowMoment_Value(t.TypedDict):
-    moment: "Presenting"
-    session: "SessionId"
-
-
-class Call_SlidesShowMoment(t.TypedDict):
-    type: t.Literal["SlidesShowMoment"]
-    value: "Call_SlidesShowMoment_Value"
 
 
 class Call_Follow_Value(t.TypedDict):
@@ -1178,7 +1196,58 @@ class Call_OpenMacroFolder(t.TypedDict):
     value: "Call_OpenMacroFolder_Value"
 
 
-Call = t.Union["Call_Open", "Call_Create", "Call_Bases", "Call_SetAuthor", "Call_Close", "Call_Input", "Call_Run", "Call_Save", "Call_Reload", "Call_Recover", "Call_ShowAll", "Call_Outline", "Call_Block", "Call_Whole", "Call_Complete", "Call_Source", "Call_SetSource", "Call_Find", "Call_Copy", "Call_CopyRich", "Call_PasteHtml", "Call_Review", "Call_AddPicture", "Call_AddDrawing", "Call_OpenDrawing", "Call_Refresh", "Call_AddPictureData", "Call_Versions", "Call_SaveVersion", "Call_RestoreVersion", "Call_CompareVersion", "Call_ShareWith", "Call_Send", "Call_Receive", "Call_Join", "Call_Import", "Call_MergeWord", "Call_Export", "Call_ExportPdf", "Call_SaveAs", "Call_SaveOver", "Call_OpenAddress", "Call_CreatePresentation", "Call_SlidesRun", "Call_SlidesSelect", "Call_SlidesInput", "Call_SlidesUndo", "Call_SlidesRedo", "Call_SlidesModel", "Call_SlidesCopy", "Call_SlidesPresent", "Call_SlidesExportPdf", "Call_SlidesShowMoment", "Call_Follow", "Call_Tell", "Call_Works", "Call_ChangeWorks", "Call_Library", "Call_ChooseLibrary", "Call_NotationLibrary", "Call_ChangeNotationLibrary", "Call_ChangeLibrary", "Call_Notations", "Call_ChangeNotations", "Call_ReadPreamble", "Call_Suggest", "Call_ReplaceWord", "Call_IgnoreWordOnce", "Call_IgnoreWordInDocument", "Call_AddWordToDictionary", "Call_SetSpelling", "Call_Languages", "Call_Squiggles", "Call_DictionaryFolder", "Call_Hello", "Call_Batch", "Call_BeginStep", "Call_EndStep", "Call_Blocks", "Call_Selection", "Call_Settle", "Call_InsertMarkdown", "Call_InsertBlocks", "Call_PagePng", "Call_SlidesPng", "Call_PutPicture", "Call_Measures", "Call_SlidesSelection", "Call_MacroList", "Call_MacroInterpreter", "Call_SetMacroInterpreter", "Call_RunMacro", "Call_StopMacro", "Call_NewMacro", "Call_OpenMacroFolder"]
+class Call_TalkShow_Value(t.TypedDict):
+    presenting: "Presenting"
+    session: "SessionId"
+
+
+class Call_TalkShow(t.TypedDict):
+    type: t.Literal["TalkShow"]
+    value: "Call_TalkShow_Value"
+
+
+class Call_TalkInk_Value(t.TypedDict):
+    change: "InkChange"
+    session: "SessionId"
+
+
+class Call_TalkInk(t.TypedDict):
+    type: t.Literal["TalkInk"]
+    value: "Call_TalkInk_Value"
+
+
+class Call_PdfTalk_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_PdfTalk(t.TypedDict):
+    type: t.Literal["PdfTalk"]
+    value: "Call_PdfTalk_Value"
+
+
+class Call_PdfPage_Value(t.TypedDict):
+    page: int
+    part: "PagePart"
+    session: "SessionId"
+
+
+class Call_PdfPage(t.TypedDict):
+    type: t.Literal["PdfPage"]
+    value: "Call_PdfPage_Value"
+
+
+class Call_PdfSetNote_Value(t.TypedDict):
+    page: int
+    session: "SessionId"
+    text: str
+
+
+class Call_PdfSetNote(t.TypedDict):
+    type: t.Literal["PdfSetNote"]
+    value: "Call_PdfSetNote_Value"
+
+
+Call = t.Union["Call_Open", "Call_Create", "Call_Bases", "Call_SetAuthor", "Call_Close", "Call_Input", "Call_Run", "Call_Save", "Call_Reload", "Call_Recover", "Call_ShowAll", "Call_Outline", "Call_Block", "Call_Whole", "Call_Complete", "Call_Source", "Call_SetSource", "Call_Find", "Call_Copy", "Call_CopyRich", "Call_PasteHtml", "Call_Review", "Call_AddPicture", "Call_AddDrawing", "Call_OpenDrawing", "Call_Refresh", "Call_AddPictureData", "Call_Versions", "Call_SaveVersion", "Call_RestoreVersion", "Call_CompareVersion", "Call_ShareWith", "Call_Send", "Call_Receive", "Call_Join", "Call_Import", "Call_MergeWord", "Call_Export", "Call_ExportPdf", "Call_SaveAs", "Call_SaveOver", "Call_OpenAddress", "Call_About", "Call_Log", "Call_CreatePresentation", "Call_SlidesRun", "Call_SlidesSelect", "Call_SlidesInput", "Call_SlidesUndo", "Call_SlidesRedo", "Call_SlidesModel", "Call_SlidesCopy", "Call_SlidesPresent", "Call_SlidesExportPdf", "Call_Follow", "Call_Tell", "Call_Works", "Call_ChangeWorks", "Call_Library", "Call_ChooseLibrary", "Call_NotationLibrary", "Call_ChangeNotationLibrary", "Call_ChangeLibrary", "Call_Notations", "Call_ChangeNotations", "Call_ReadPreamble", "Call_Suggest", "Call_ReplaceWord", "Call_IgnoreWordOnce", "Call_IgnoreWordInDocument", "Call_AddWordToDictionary", "Call_SetSpelling", "Call_Languages", "Call_Squiggles", "Call_DictionaryFolder", "Call_Hello", "Call_Batch", "Call_BeginStep", "Call_EndStep", "Call_Blocks", "Call_Selection", "Call_Settle", "Call_InsertMarkdown", "Call_InsertBlocks", "Call_PagePng", "Call_SlidesPng", "Call_PutPicture", "Call_Measures", "Call_SlidesSelection", "Call_MacroList", "Call_MacroInterpreter", "Call_SetMacroInterpreter", "Call_RunMacro", "Call_StopMacro", "Call_NewMacro", "Call_OpenMacroFolder", "Call_TalkShow", "Call_TalkInk", "Call_PdfTalk", "Call_PdfPage", "Call_PdfSetNote"]
 
 
 class Candidate(t.TypedDict):
@@ -1688,6 +1757,9 @@ class Counts(t.TypedDict):
     words: int
 
 
+Cover = t.Literal["Nothing", "Black", "White"]
+
+
 class Crop(t.TypedDict):
     bottom: float
     left: float
@@ -1902,6 +1974,11 @@ class Event_Presenting(t.TypedDict):
     value: "Presenting"
 
 
+class Event_Ink(t.TypedDict):
+    type: t.Literal["Ink"]
+    value: "InkChange"
+
+
 class Event_Macro(t.TypedDict):
     type: t.Literal["Macro"]
     value: "MacroEvent"
@@ -1920,7 +1997,7 @@ class Event_FileChanged(t.TypedDict):
     type: t.Literal["FileChanged"]
 
 
-Event = t.Union["Event_Done", "Event_Refused", "Event_Delta", "Event_Shown", "Event_Saved", "Event_Outside", "Event_SlideDelta", "Event_SlideShown", "Event_Presenting", "Event_Macro", "Event_Window", "Event_Closed", "Event_FileChanged"]
+Event = t.Union["Event_Done", "Event_Refused", "Event_Delta", "Event_Shown", "Event_Saved", "Event_Outside", "Event_SlideDelta", "Event_SlideShown", "Event_Presenting", "Event_Ink", "Event_Macro", "Event_Window", "Event_Closed", "Event_FileChanged"]
 
 
 ExportFormat = t.Literal["TypstProject", "Latex", "Pandoc", "Word", "PowerPoint"]
@@ -1956,6 +2033,7 @@ class _Followed_Optional(t.TypedDict, total=False):
 
 
 class Followed(_Followed_Optional):
+    ink: t.List["PlaceInk"]
     kind: "OpenedKind"
     path: str
 
@@ -2023,6 +2101,63 @@ class ImportReport(t.TypedDict):
 
 class IndexMark(t.TypedDict):
     entry: t.List[str]
+
+
+class InkChange(t.TypedDict):
+    edit: "InkEdit"
+    place: "InkPlace"
+
+
+class InkEdit_Start(t.TypedDict):
+    type: t.Literal["Start"]
+    value: "InkStroke"
+
+
+class InkEdit_Extend(t.TypedDict):
+    type: t.Literal["Extend"]
+    value: t.List["InkPoint"]
+
+
+class InkEdit_Undo(t.TypedDict):
+    type: t.Literal["Undo"]
+
+
+class InkEdit_Erase(t.TypedDict):
+    type: t.Literal["Erase"]
+    value: int
+
+
+class InkEdit_Clear(t.TypedDict):
+    type: t.Literal["Clear"]
+
+
+InkEdit = t.Union["InkEdit_Start", "InkEdit_Extend", "InkEdit_Undo", "InkEdit_Erase", "InkEdit_Clear"]
+
+
+class InkPlace_Slide(t.TypedDict):
+    type: t.Literal["Slide"]
+    value: "SlideId"
+
+
+class InkPlace_Page(t.TypedDict):
+    type: t.Literal["Page"]
+    value: int
+
+
+InkPlace = t.Union["InkPlace_Slide", "InkPlace_Page"]
+
+
+InkPoint = t.Tuple[int, int, int]
+
+
+class InkStroke(t.TypedDict):
+    color: str
+    points: t.List["InkPoint"]
+    tool: "InkTool"
+    width: int
+
+
+InkTool = t.Literal["Pen", "Highlighter"]
 
 
 class _Inline_Optional(t.TypedDict, total=False):
@@ -2329,6 +2464,19 @@ class LibraryWork(t.TypedDict):
     kind: str
     title: str
     year: str
+
+
+class LinkTarget_Page(t.TypedDict):
+    type: t.Literal["Page"]
+    value: int
+
+
+class LinkTarget_Address(t.TypedDict):
+    type: t.Literal["Address"]
+    value: str
+
+
+LinkTarget = t.Union["LinkTarget_Page", "LinkTarget_Address"]
 
 
 class _ListItem_Optional(t.TypedDict, total=False):
@@ -2849,7 +2997,7 @@ class Offer(t.TypedDict):
 Offered = t.Literal["Label", "Work", "Acronym", "Notation"]
 
 
-OpenedKind = t.Literal["Document", "Project", "Presentation"]
+OpenedKind = t.Literal["Document", "Project", "Presentation", "Pdf"]
 
 
 Order = t.Literal["Front", "Back", "Forward", "Backward"]
@@ -2897,6 +3045,9 @@ class _Page_Optional(t.TypedDict, total=False):
 
 class Page(_Page_Optional):
     pass
+
+
+PagePart = t.Literal["Whole", "Left", "Right"]
 
 
 class _PageView_Optional(t.TypedDict, total=False):
@@ -2982,6 +3133,30 @@ class PathNode(_PathNode_Optional):
     point: "Point"
 
 
+class PdfLayout(t.TypedDict):
+    pages: t.List["PdfPageLayout"]
+
+
+class PdfLink(t.TypedDict):
+    height: float
+    target: "LinkTarget"
+    width: float
+    x: float
+    y: float
+
+
+class PdfPageLayout(t.TypedDict):
+    height: float
+    links: t.List["PdfLink"]
+    width: float
+
+
+class PdfTalk(t.TypedDict):
+    layout: "PdfLayout"
+    notes: t.List[t.Optional[str]]
+    notes_file: str
+
+
 class _Picture_Optional(t.TypedDict, total=False):
     crop: t.Optional["Crop"]
     label: t.Optional[str]
@@ -3048,6 +3223,11 @@ class Place_Slide(t.TypedDict):
 
 
 Place = t.Union["Place_Document", "Place_Block", "Place_Text", "Place_File", "Place_Slide"]
+
+
+class PlaceInk(t.TypedDict):
+    place: "InkPlace"
+    strokes: t.List["InkStroke"]
 
 
 class _PlacedComment_Optional(t.TypedDict, total=False):
@@ -3119,9 +3299,8 @@ class _Presenting_Optional(t.TypedDict, total=False):
 
 
 class Presenting(_Presenting_Optional):
-    black: bool
-    click: int
-    slide: "SlideId"
+    cover: "Cover"
+    showing: "Showing"
 
 
 Preset = t.Literal["Title", "Content", "Section", "TwoContents", "Comparison", "TitleOnly", "Blank"]
@@ -3449,7 +3628,22 @@ class Reply_MacroNeedsConsent(t.TypedDict):
     value: "MacroConsent"
 
 
-Reply = t.Union["Reply_Done", "Reply_Failed", "Reply_Opened", "Reply_Outline", "Reply_Block", "Reply_Whole", "Reply_Offers", "Reply_Source", "Reply_Found", "Reply_Copied", "Reply_CopiedRich", "Reply_Review", "Reply_Bases", "Reply_Path", "Reply_Versions", "Reply_NeedsKey", "Reply_Received", "Reply_Exported", "Reply_Imported", "Reply_Merged", "Reply_SlidesModel", "Reply_SlidesCopied", "Reply_SlidesPage", "Reply_Followed", "Reply_Works", "Reply_WorksChanged", "Reply_Library", "Reply_LibraryChanged", "Reply_NotationLibrary", "Reply_Notations", "Reply_NotationsChanged", "Reply_PreambleRead", "Reply_Suggestions", "Reply_Languages", "Reply_Squiggles", "Reply_SlideSquiggles", "Reply_Hello", "Reply_Batch", "Reply_Blocks", "Reply_Selection", "Reply_Settled", "Reply_Inserted", "Reply_Png", "Reply_Measures", "Reply_SlidesSelection", "Reply_MacroList", "Reply_MacroInterpreter", "Reply_MacroNeedsConsent"]
+class Reply_About(t.TypedDict):
+    type: t.Literal["About"]
+    value: "About"
+
+
+class Reply_PdfTalk(t.TypedDict):
+    type: t.Literal["PdfTalk"]
+    value: "PdfTalk"
+
+
+class Reply_PdfPage(t.TypedDict):
+    type: t.Literal["PdfPage"]
+    value: t.Optional["PageView"]
+
+
+Reply = t.Union["Reply_Done", "Reply_Failed", "Reply_Opened", "Reply_Outline", "Reply_Block", "Reply_Whole", "Reply_Offers", "Reply_Source", "Reply_Found", "Reply_Copied", "Reply_CopiedRich", "Reply_Review", "Reply_Bases", "Reply_Path", "Reply_Versions", "Reply_NeedsKey", "Reply_Received", "Reply_Exported", "Reply_Imported", "Reply_Merged", "Reply_SlidesModel", "Reply_SlidesCopied", "Reply_SlidesPage", "Reply_Followed", "Reply_Works", "Reply_WorksChanged", "Reply_Library", "Reply_LibraryChanged", "Reply_NotationLibrary", "Reply_Notations", "Reply_NotationsChanged", "Reply_PreambleRead", "Reply_Suggestions", "Reply_Languages", "Reply_Squiggles", "Reply_SlideSquiggles", "Reply_Hello", "Reply_Batch", "Reply_Blocks", "Reply_Selection", "Reply_Settled", "Reply_Inserted", "Reply_Png", "Reply_Measures", "Reply_SlidesSelection", "Reply_MacroList", "Reply_MacroInterpreter", "Reply_MacroNeedsConsent", "Reply_About", "Reply_PdfTalk", "Reply_PdfPage"]
 
 
 class Review(t.TypedDict):
@@ -3583,6 +3777,29 @@ Shape = t.Union["Shape_Paragraph", "Shape_Heading", "Shape_Item", "Shape_Quote",
 
 
 ShapeKind = t.Literal["Rectangle", "Ellipse", "Line", "Arrow", "Path"]
+
+
+class Showing_Slide_Value(t.TypedDict):
+    click: int
+    slide: "SlideId"
+
+
+class Showing_Slide(t.TypedDict):
+    type: t.Literal["Slide"]
+    value: "Showing_Slide_Value"
+
+
+class Showing_Page_Value(t.TypedDict):
+    page: int
+    part: "PagePart"
+
+
+class Showing_Page(t.TypedDict):
+    type: t.Literal["Page"]
+    value: "Showing_Page_Value"
+
+
+Showing = t.Union["Showing_Slide", "Showing_Page"]
 
 
 class _Shown_Optional(t.TypedDict, total=False):
@@ -4595,7 +4812,20 @@ class WindowRequest_New(t.TypedDict):
     value: "WindowRequest_New_Value"
 
 
-WindowRequest = t.Union["WindowRequest_Reveal", "WindowRequest_Dock", "WindowRequest_New"]
+class _WindowRequest_Presented_Value_Optional(t.TypedDict, total=False):
+    slide: t.Optional["SlideId"]
+
+
+class WindowRequest_Presented_Value(_WindowRequest_Presented_Value_Optional):
+    pass
+
+
+class WindowRequest_Presented(t.TypedDict):
+    type: t.Literal["Presented"]
+    value: "WindowRequest_Presented_Value"
+
+
+WindowRequest = t.Union["WindowRequest_Reveal", "WindowRequest_Dock", "WindowRequest_New", "WindowRequest_Presented"]
 
 
 class Words(t.TypedDict):

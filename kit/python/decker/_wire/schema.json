@@ -2163,34 +2163,6 @@
         {
           "properties": {
             "type": {
-              "const": "SlidesShowMoment",
-              "type": "string"
-            },
-            "value": {
-              "properties": {
-                "moment": {
-                  "$ref": "#/$defs/Presenting"
-                },
-                "session": {
-                  "$ref": "#/$defs/SessionId"
-                }
-              },
-              "required": [
-                "session",
-                "moment"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "type",
-            "value"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "type": {
               "const": "Follow",
               "type": "string"
             },
@@ -3382,6 +3354,154 @@
               "required": [
                 "session",
                 "scope"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "TalkShow",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "presenting": {
+                  "$ref": "#/$defs/Presenting"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "presenting"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "TalkInk",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "change": {
+                  "$ref": "#/$defs/InkChange"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "change"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "PdfTalk",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "PdfPage",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "page": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "part": {
+                  "$ref": "#/$defs/PagePart"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "page",
+                "part"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "PdfSetNote",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "page": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "session",
+                "page",
+                "text"
               ],
               "type": "object"
             }
@@ -4930,6 +5050,22 @@
       ],
       "type": "object"
     },
+    "Cover": {
+      "oneOf": [
+        {
+          "const": "Nothing",
+          "type": "string"
+        },
+        {
+          "const": "Black",
+          "type": "string"
+        },
+        {
+          "const": "White",
+          "type": "string"
+        }
+      ]
+    },
     "Crop": {
       "properties": {
         "bottom": {
@@ -5678,6 +5814,22 @@
         {
           "properties": {
             "type": {
+              "const": "Ink",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/InkChange"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Macro",
               "type": "string"
             },
@@ -5828,6 +5980,12 @@
     },
     "Followed": {
       "properties": {
+        "ink": {
+          "items": {
+            "$ref": "#/$defs/PlaceInk"
+          },
+          "type": "array"
+        },
         "kind": {
           "$ref": "#/$defs/OpenedKind"
         },
@@ -5847,7 +6005,8 @@
       },
       "required": [
         "kind",
-        "path"
+        "path",
+        "ink"
       ],
       "type": "object"
     },
@@ -6068,6 +6227,206 @@
         "entry"
       ],
       "type": "object"
+    },
+    "InkChange": {
+      "properties": {
+        "edit": {
+          "$ref": "#/$defs/InkEdit"
+        },
+        "place": {
+          "$ref": "#/$defs/InkPlace"
+        }
+      },
+      "required": [
+        "place",
+        "edit"
+      ],
+      "type": "object"
+    },
+    "InkEdit": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Start",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/InkStroke"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Extend",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/$defs/InkPoint"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Undo",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Erase",
+              "type": "string"
+            },
+            "value": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Clear",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "InkPlace": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Slide",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/SlideId"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Page",
+              "type": "string"
+            },
+            "value": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "InkPoint": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+        {
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        }
+      ],
+      "type": "array"
+    },
+    "InkStroke": {
+      "properties": {
+        "color": {
+          "type": "string"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/InkPoint"
+          },
+          "type": "array"
+        },
+        "tool": {
+          "$ref": "#/$defs/InkTool"
+        },
+        "width": {
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tool",
+        "color",
+        "width",
+        "points"
+      ],
+      "type": "object"
+    },
+    "InkTool": {
+      "oneOf": [
+        {
+          "const": "Pen",
+          "type": "string"
+        },
+        {
+          "const": "Highlighter",
+          "type": "string"
+        }
+      ]
     },
     "Inline": {
       "properties": {
@@ -7130,6 +7489,44 @@
         "differs"
       ],
       "type": "object"
+    },
+    "LinkTarget": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Page",
+              "type": "string"
+            },
+            "value": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Address",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "ListItem": {
       "properties": {
@@ -8762,6 +9159,10 @@
         {
           "const": "Presentation",
           "type": "string"
+        },
+        {
+          "const": "Pdf",
+          "type": "string"
         }
       ]
     },
@@ -8932,6 +9333,22 @@
         }
       },
       "type": "object"
+    },
+    "PagePart": {
+      "oneOf": [
+        {
+          "const": "Whole",
+          "type": "string"
+        },
+        {
+          "const": "Left",
+          "type": "string"
+        },
+        {
+          "const": "Right",
+          "type": "string"
+        }
+      ]
     },
     "PageView": {
       "properties": {
@@ -9197,6 +9614,100 @@
       ],
       "type": "object"
     },
+    "PdfLayout": {
+      "properties": {
+        "pages": {
+          "items": {
+            "$ref": "#/$defs/PdfPageLayout"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "pages"
+      ],
+      "type": "object"
+    },
+    "PdfLink": {
+      "properties": {
+        "height": {
+          "format": "double",
+          "type": "number"
+        },
+        "target": {
+          "$ref": "#/$defs/LinkTarget"
+        },
+        "width": {
+          "format": "double",
+          "type": "number"
+        },
+        "x": {
+          "format": "double",
+          "type": "number"
+        },
+        "y": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height",
+        "target"
+      ],
+      "type": "object"
+    },
+    "PdfPageLayout": {
+      "properties": {
+        "height": {
+          "format": "double",
+          "type": "number"
+        },
+        "links": {
+          "items": {
+            "$ref": "#/$defs/PdfLink"
+          },
+          "type": "array"
+        },
+        "width": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "links"
+      ],
+      "type": "object"
+    },
+    "PdfTalk": {
+      "properties": {
+        "layout": {
+          "$ref": "#/$defs/PdfLayout"
+        },
+        "notes": {
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "notes_file": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "layout",
+        "notes",
+        "notes_file"
+      ],
+      "type": "object"
+    },
     "Picture": {
       "properties": {
         "alt": {
@@ -9392,6 +9903,24 @@
           "type": "object"
         }
       ]
+    },
+    "PlaceInk": {
+      "properties": {
+        "place": {
+          "$ref": "#/$defs/InkPlace"
+        },
+        "strokes": {
+          "items": {
+            "$ref": "#/$defs/InkStroke"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "place",
+        "strokes"
+      ],
+      "type": "object"
     },
     "PlacedComment": {
       "properties": {
@@ -9654,13 +10183,8 @@
     },
     "Presenting": {
       "properties": {
-        "black": {
-          "type": "boolean"
-        },
-        "click": {
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
+        "cover": {
+          "$ref": "#/$defs/Cover"
         },
         "pointer": {
           "anyOf": [
@@ -9672,14 +10196,13 @@
             }
           ]
         },
-        "slide": {
-          "$ref": "#/$defs/SlideId"
+        "showing": {
+          "$ref": "#/$defs/Showing"
         }
       },
       "required": [
-        "slide",
-        "click",
-        "black"
+        "showing",
+        "cover"
       ],
       "type": "object"
     },
@@ -10826,6 +11349,45 @@
             "value"
           ],
           "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "PdfTalk",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/PdfTalk"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "PdfPage",
+              "type": "string"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageView"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -11263,6 +11825,70 @@
         {
           "const": "Path",
           "type": "string"
+        }
+      ]
+    },
+    "Showing": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Slide",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "click": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "slide": {
+                  "$ref": "#/$defs/SlideId"
+                }
+              },
+              "required": [
+                "slide",
+                "click"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Page",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "page": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "part": {
+                  "$ref": "#/$defs/PagePart"
+                }
+              },
+              "required": [
+                "page",
+                "part"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -14571,6 +15197,34 @@
               "required": [
                 "panel"
               ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Presented",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "slide": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/SlideId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
               "type": "object"
             }
           },

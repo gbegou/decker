@@ -153,5 +153,5 @@ test("the timer runs from the start, pauses, and goes back to zero", async () =>
 test("the start screen opens a presentation", async () => {
   const page = await rig.startScreen();
   await page.getByRole("heading", { name: "decker Talk" }).waitFor();
-  assert.ok(await page.getByRole("button", { name: "Open a presentation…" }).isVisible());
+  assert.ok(await page.getByRole("button", { name: "Open a presentation or a PDF…" }).isVisible());
 });

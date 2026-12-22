@@ -25,6 +25,13 @@ typst-render = "0.14"
 comemo = "0.5"
 # The fonts decker comes with.
 typst-assets = { version = "0.14", features = ["fonts"] }
+# Reading a PDF made elsewhere, to present it in decker Talk (`pdf_pages.rs`): the reader
+# Typst itself uses for PDF pictures (Apache-2.0), its SVG drawing, and the geometry it
+# speaks in. Already part of the program through Typst.
+hayro = "0.4"
+hayro-syntax = "0.4"
+hayro-svg = "0.2"
+kurbo = "0.12"
 # The two libraries Typst reads a bibliography with: used to find what it would refuse.
 biblatex = "0.11"
 hayagriva = "0.9"

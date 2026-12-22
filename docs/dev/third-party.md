@@ -44,6 +44,17 @@ The HTML of the clipboard (Word, browsers) is read by `decker-convert` with `dom
 the Servo project. Both were already in the build through Tauri; the kit now depends on
 `dom_query` itself, without its `markdown` feature. Nothing is carried in the repository.
 
+## PDF pages (decker Talk)
+
+decker Talk presents a PDF made elsewhere by drawing its pages as SVG in the host
+(`decker-typeset/src/pdf_pages.rs`) with `hayro` 0.4, `hayro-syntax` 0.4 and `hayro-svg` 0.2
+(Apache-2.0), with `kurbo` 0.12 (MIT OR Apache-2.0) for the geometry. All pure Rust, and
+already in the build as Typst's PDF reader; their fonts and CMaps are inside the crates, so
+nothing is fetched. Nothing is carried in the repository.
+
+The test PDFs of `kit/apps/talk/e2e/pdf/` are made here, with their sources beside them
+(Beamer with pdflatex; a PowerPoint deck written by python-pptx and exported by LibreOffice).
+
 ## Packaging tools (not carried, needed to build the installer)
 
 Nothing of these is in the installer or in the repository; they are programs the build runs

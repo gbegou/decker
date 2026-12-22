@@ -34,7 +34,7 @@ use decker_typeset::Engine;
 use crate::folder::FolderError;
 use crate::macros::MacroEvent;
 use crate::open::{Delta, Done, Input, OpenDocument, Outside, Shown};
-use crate::slides::{Presenting, SlideDelta, SlideShown};
+use crate::slides::{InkChange, Presenting, SlideDelta, SlideShown};
 use crate::window::WindowRequest;
 
 /// How long the thread waits for a request before looking after the files.
@@ -158,6 +158,9 @@ pub enum Event {
     /// Not sent by a session but by the host, to every window of the presentation,
     /// when the presenter's window says so (see [`Presenting`]).
     Presenting(Presenting),
+    /// The ink drawn over a slide or page changed (decker Talk's pen). Sent by the host, as
+    /// [`Event::Presenting`] is.
+    Ink(InkChange),
     /// What a macro run from this window is doing (see [`MacroEvent`]). Sent by the host, not
     /// by the session.
     Macro(MacroEvent),

@@ -13,6 +13,7 @@
   --screen: #000000; /* around a slide being presented, as on a projector */
   --pointer: #ff2a1a; /* the speaker's pointer on a slide presented, as a laser's dot */
   --pointer-glow: rgba(255, 42, 26, 0.45);
+  --whiteboard: #ffffff; /* the white screen of decker Talk (W): the projector lights a board */
   --line: #d5d7de; /* borders */
   --ink: #1d2230; /* text of the interface */
   --ink-soft: #5d6475; /* secondary text */

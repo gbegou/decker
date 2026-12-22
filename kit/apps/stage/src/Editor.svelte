@@ -33,7 +33,9 @@
   import type { SlideSite } from "$ui/wire/SlideSite";
   import type { SlidesPdf } from "$ui/wire/SlidesPdf";
   import { say } from "$ui/words/words";
+  import { onDestroy } from "svelte";
   import { commandsOf, type Window } from "./commands";
+  import { onPresented, presentWithTalk } from "./talk";
 
   interface Props {
     backend: Backend;
@@ -84,6 +86,8 @@
     exportPowerPoint: () => void exportPowerPoint(),
     insertPicture: () => void insertPicture(),
     insertVideo: () => void insertVideo(),
+
+    presentWithTalk: (fromHere) => void present(fromHere),
   });
   // The editor is made anew for another presentation (see App.svelte), so the
   // presentation of the first drawing is the presentation for good.
@@ -96,7 +100,7 @@
       title: "menu.file",
       items: [
         "newPresentation", "openPresentation", "openFolder", "importPowerPoint", "save", "saveAs", "saveAsFolder", "|",
-        "exportSlidesPdf", "exportClicksPdf", "exportEverythingPdf", "exportPowerPoint", "|", "present", "|", "settings",
+        "exportSlidesPdf", "exportClicksPdf", "exportEverythingPdf", "exportPowerPoint", "|", "presentTalk", "presentTalkHere", "present", "|", "settings",
       ],
     },
     {
@@ -162,11 +166,6 @@
   function keyDown(event: KeyboardEvent): void {
     // While presenting, the keys are the presentation's.
     if (view.presenting) return;
-    if (event.key === "F5" && presentation.slides.length > 0) {
-      event.preventDefault();
-      view.presenting = true;
-      return;
-    }
     const target = event.target as HTMLElement;
     // The hidden field of the canvas (`.field`), which takes the keys of a text typed on
     // the slide, is not a field of a panel: the shortcuts (bold, undo) work there.
@@ -200,6 +199,20 @@
     languagePlace = { x, y };
     view.language = presentation.selection?.type === "Text" ? "selection" : boxOf(presentation.selection) !== null ? "box" : "presentation";
   }
+
+  /**
+   * Presents with decker Talk (talk.ts), from the first slide or the one shown. When Talk
+   * cannot be started, says why and presents in this window's simple present mode instead.
+   */
+  async function present(fromHere: boolean): Promise<void> {
+    const why = await presentWithTalk(presentation, fromHere ? presentation.slide : null);
+    if (why === null) return;
+    refuse(why);
+    view.presenting = true;
+  }
+  // When a talk given by Talk ends, the slide it stopped at is shown here.
+  // svelte-ignore state_referenced_locally
+  onDestroy(onPresented(backend, presentation));
 
   /** Says why something the person asked could not be done. */
   function refuse(error: unknown): void {
@@ -317,7 +330,7 @@
       {commands}
       items={["insertTextBox", "insertRectangle", "insertEllipse", "insertArrow", "insertPicture", "insertSlideTable", "insertFormulaBox", "insertTypstFigure", "|"]}
     />
-    <Toolbar {commands} items={["present", "|", "zoomOut", "zoomIn"]} signs={{ zoomOut: "−", zoomIn: "+" }} />
+    <Toolbar {commands} items={["presentTalk", "|", "zoomOut", "zoomIn"]} signs={{ zoomOut: "−", zoomIn: "+" }} />
   </div>
 
   {#if presentation.recovery}

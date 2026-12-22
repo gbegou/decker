@@ -75,6 +75,11 @@ box (in a folder whose name has a space and accents, without the ending), a clic
 page, words typed, Control+S; then it opens the `.dkw` file it made from the command line,
 and on Windows with a double-click (the installer's association). WebDriver hands keys to
 the page directly, so only this catches keys that the system does not give to the page.
+
+capabilities; Stage also the clipboard; Talk the two windows (the audience's follows the
+presenter) and a video played from the presentation's folder only (asset scope), then a
+Beamer PDF given on the command line (on one virtual screen Talk starts in its one-screen
+mode; the script shows the presenter's view with V).
 `DECKER_SHOTS=<folder>` keeps pictures. It needs:
 
 - the apps built with their pages inside: `npm run build` in `kit/apps`, then in `kit`

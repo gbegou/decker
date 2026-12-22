@@ -4,14 +4,15 @@
   slide shown is marked, and kept in view.
 -->
 <script lang="ts">
-  import type { OpenPresentation } from "../../slides/open.svelte";
+  import type { Deck } from "../../talk/deck";
   import { SlideImages } from "../../slides/pages";
   import type { SlideId } from "../../wire/SlideId";
   import { onDestroy } from "svelte";
   import { say } from "../../words/words";
 
   interface Props {
-    presentation: OpenPresentation;
+    /** What is presented: its pictures and the size of its slides. */
+    deck: Deck;
     /** The slides presented, in order. */
     slides: SlideId[];
     /** The slide shown. */
@@ -19,7 +20,7 @@
     /** Goes to a slide. */
     onchoose: (slide: SlideId) => void;
   }
-  let { presentation, slides, current, onchoose }: Props = $props();
+  let { deck, slides, current, onchoose }: Props = $props();
 
   const images = new SlideImages();
   onDestroy(() => images.clear());
@@ -36,7 +37,7 @@
 
 <nav class="strip" aria-label={say("talk.strip")}>
   {#each slides as slide, rank (slide)}
-    {@const page = presentation.pages.get(slide)}
+    {@const page = deck.thumbnail(slide)}
     <button
       type="button"
       class:current={slide === current}
@@ -45,7 +46,7 @@
       onmousedown={(event) => event.preventDefault()}
       onclick={() => onchoose(slide)}
       use:shownInView={slide === current}
-      style:aspect-ratio="{presentation.size.width} / {presentation.size.height}"
+      style:aspect-ratio="{deck.size.width} / {deck.size.height}"
     >
       {#if page}
         <img src={images.of(slide, page)} alt="" draggable="false" />

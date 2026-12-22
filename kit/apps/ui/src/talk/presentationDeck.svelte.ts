@@ -1,0 +1,119 @@
+// A decker presentation presented by decker Talk: opened by Talk itself (`OpenPresentation`),
+// or followed while another window keeps it open (`FollowedPresentation`): the audience's
+// window, and Talk presenting what decker Stage edits, unsaved changes included.
+//
+// The moments are those of Stage's present mode (`momentsOf` in slides/present.ts): every click
+// of every slide of the talk. The pictures come from the session (`SlidesPresent`).
+
+import { nameOf } from "../settings/settings";
+import { findSlide } from "../slides/model";
+import { momentsOf, type Moment } from "../slides/present";
+import type { InkPlace } from "../wire/InkPlace";
+import type { PageView } from "../wire/PageView";
+import type { Presentation } from "../wire/Presentation";
+import type { SessionId } from "../wire/SessionId";
+import type { Showing } from "../wire/Showing";
+import type { Size } from "../wire/Size";
+import type { Slide } from "../wire/Slide";
+import type { SlideId } from "../wire/SlideId";
+import type { Deck, DeckLink, DeckNotes } from "./deck";
+
+/** What a deck needs of an open or followed presentation. */
+export interface PresentationSource {
+  readonly session: SessionId;
+  /** The presentation, whole, once it has come. */
+  readonly model: Presentation | null;
+  /** The page of a slide at a click. */
+  present(slide: SlideId, click: number): Promise<PageView | null>;
+}
+
+/** The size of a slide when the presentation has not come yet. */
+const USUAL: Size = { width: 960, height: 540 };
+
+export class PresentationDeck implements Deck {
+  readonly kind = "presentation";
+  /** The pictures of the slides as they first appear, for the strip, as they come. */
+  private thumbnails = $state.raw<Map<SlideId, PageView>>(new Map());
+  /** The slides whose picture was asked for the strip. */
+  private asked = new Set<SlideId>();
+  /** The model the pictures of the strip are of: another (an edit in Stage) asks them again. */
+  private pictured: Presentation | null = null;
+  /** Every moment of the talk, following the model. */
+  readonly moments: Moment[];
+
+  constructor(
+    /** The presentation. */
+    readonly source: PresentationSource,
+    /** Where it is: its folder, or the file it was opened from. */
+    private readonly path: string,
+    /** The folder of its files, where its videos are. */
+    readonly folder: string,
+    /** What to do at the end: close the session, or only stop following it. */
+    private readonly ending: () => Promise<void>,
+  ) {
+    // A `$derived` made in the constructor, where the source is known.
+    this.moments = $derived(source.model ? momentsOf(source.model) : []);
+  }
+
+  get session(): SessionId {
+    return this.source.session;
+  }
+
+  get name(): string {
+    return nameOf(this.path);
+  }
+
+  get ready(): boolean {
+    return this.source.model !== null;
+  }
+
+  get size(): Size {
+    return this.source.model?.settings.size ?? USUAL;
+  }
+
+  present(slide: SlideId, click: number): Promise<PageView | null> {
+    return this.source.present(slide, click);
+  }
+
+  slide(id: SlideId | null): Slide | null {
+    return findSlide(this.source.model, id);
+  }
+
+  thumbnail(id: SlideId): PageView | undefined {
+    if (this.source.model !== this.pictured) {
+      // The presentation changed: its pictures are asked again. The pictures kept are let go
+      // once this drawing is over (a state is not changed while it is read for a drawing).
+      this.pictured = this.source.model;
+      this.asked.clear();
+      queueMicrotask(() => (this.thumbnails = new Map()));
+    }
+    if (!this.asked.has(id)) {
+      this.asked.add(id);
+      void this.source.present(id, 0).then((page) => {
+        if (page) this.thumbnails = new Map(this.thumbnails).set(id, page);
+      });
+    }
+    return this.thumbnails.get(id);
+  }
+
+  notes(id: SlideId | null): DeckNotes {
+    const slide = this.slide(id);
+    return slide ? { kind: "text", text: slide.notes } : { kind: "none" };
+  }
+
+  links(): DeckLink[] {
+    return [];
+  }
+
+  showing(moment: Moment): Showing {
+    return { type: "Slide", value: { slide: moment.slide, click: moment.click } };
+  }
+
+  place(moment: Moment): InkPlace {
+    return { type: "Slide", value: moment.slide };
+  }
+
+  close(): Promise<void> {
+    return this.ending();
+  }
+}

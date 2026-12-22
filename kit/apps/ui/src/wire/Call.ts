@@ -5,12 +5,14 @@ import type { Block } from "./Block";
 import type { BlockId } from "./BlockId";
 import type { Command } from "./Command";
 import type { ExportFormat } from "./ExportFormat";
+import type { InkChange } from "./InkChange";
 import type { Input } from "./Input";
 import type { LibraryChange } from "./LibraryChange";
 import type { MacroScope } from "./MacroScope";
 import type { MasterKind } from "./MasterKind";
 import type { NotationChange } from "./NotationChange";
 import type { NotationLibraryChange } from "./NotationLibraryChange";
+import type { PagePart } from "./PagePart";
 import type { Position } from "./Position";
 import type { Presenting } from "./Presenting";
 import type { Query } from "./Query";
@@ -428,15 +430,7 @@ path: string,
 /**
  * Which PDF.
  */
-of: SlidesPdf, } } | { "type": "SlidesShowMoment", "value": { 
-/**
- * The session.
- */
-session: SessionId, 
-/**
- * What the audience is to see now.
- */
-moment: Presenting, } } | { "type": "Follow", "value": { 
+of: SlidesPdf, } } | { "type": "Follow", "value": { 
 /**
  * The session, opened by the other window.
  */
@@ -765,4 +759,48 @@ session: SessionId,
 /**
  * Whose folder.
  */
-scope: MacroScope, } };
+scope: MacroScope, } } | { "type": "TalkShow", "value": { 
+/**
+ * The session: a presentation or a PDF.
+ */
+session: SessionId, 
+/**
+ * What the audience is to see now.
+ */
+presenting: Presenting, } } | { "type": "TalkInk", "value": { 
+/**
+ * The session: a presentation or a PDF.
+ */
+session: SessionId, 
+/**
+ * The change.
+ */
+change: InkChange, } } | { "type": "PdfTalk", "value": { 
+/**
+ * The session of the PDF.
+ */
+session: SessionId, } } | { "type": "PdfPage", "value": { 
+/**
+ * The session of the PDF.
+ */
+session: SessionId, 
+/**
+ * The page's rank, from 0.
+ */
+page: number, 
+/**
+ * Which part of it.
+ */
+part: PagePart, } } | { "type": "PdfSetNote", "value": { 
+/**
+ * The session of the PDF.
+ */
+session: SessionId, 
+/**
+ * The page's rank, from 0.
+ */
+page: number, 
+/**
+ * The note, as Markdown.
+ */
+text: string, } };
