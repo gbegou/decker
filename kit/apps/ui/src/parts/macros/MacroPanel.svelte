@@ -18,9 +18,9 @@
   /** The path typed in the field of the interpreter, empty until the person types. */
   let typed = $state("");
 
-  // The panel asks the host for the list when it opens and each time it is made.
+  // The panel asks the host for the list, and for the Python that runs them, when it opens.
   $effect(() => {
-    void macros.refresh();
+    void macros.refresh().then(() => macros.findPython());
   });
 
   /** The sentence that says how the last run ended. */

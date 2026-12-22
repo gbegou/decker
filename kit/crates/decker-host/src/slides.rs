@@ -222,10 +222,10 @@ impl Host {
 
     /// Asks a presentation's session a question, and waits for its answer.
     pub(crate) fn ask_slides(&self, session: SessionId, question: Question) -> Reply {
-        match self.presentations().get(&session) {
-            Some(opened) => opened.session.ask(question).unwrap_or_else(|| unknown(session)),
-            None => unknown(session),
-        }
+        // Not under the lock of the list: a call to another presentation, or a key sent to this
+        // one, does not wait for the answer.
+        let asked = self.ask_slides_later(session, question);
+        asked.and_then(|answered| answered.recv().ok()).unwrap_or_else(|| unknown(session))
     }
 
     /// Asks a presentation's session a question without waiting: the answer comes in the

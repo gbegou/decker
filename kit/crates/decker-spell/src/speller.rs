@@ -2,18 +2,25 @@
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::{Arc, OnceLock};
 
 use crate::dictionary::Dictionary;
-use crate::folders::{Folders, Source};
+use crate::folders::Folders;
+use crate::shelf;
 use crate::words::words;
+
+/// The dictionary found for a language tag: empty while it is looked for and read, `None`
+/// inside when the language has none. Shared with the thread that fills it.
+type Chosen = Arc<OnceLock<Option<Arc<Dictionary>>>>;
 
 /// Checks texts in any language it has a dictionary for.
 pub struct Speller {
     /// Where dictionaries are looked for.
     folders: Folders,
-    /// The dictionary chosen for each language tag asked so far (`None` when there is none
-    /// or it did not load), so that the folders are searched once per tag.
-    chosen: HashMap<String, Option<Dictionary>>,
+    /// The dictionary chosen for each language tag asked so far, so that the folders are
+    /// searched once per tag.
+    chosen: HashMap<String, Chosen>,
     /// The words accepted whatever the language: names, `spelling.txt`, `words.txt`.
     known: HashSet<String>,
 }
@@ -56,13 +63,12 @@ impl Speller {
     /// The misspelt words of `text` in `language`, as ranges of characters, in order. Empty
     /// when the language has no dictionary or is `zxx`.
     pub fn check(&mut self, text: &str, language: &str) -> Vec<Range<usize>> {
-        self.load_once(language);
-        let Some(dictionary) = self.chosen.get(language).and_then(Option::as_ref) else { return Vec::new() };
+        let Some(dictionary) = self.dictionary(language) else { return Vec::new() };
         let chars: Vec<char> = text.chars().collect();
         let mut wrong = Vec::new();
         for range in words(text) {
             let word: String = chars[range.clone()].iter().collect();
-            if !is_right(&word, dictionary, &self.known) {
+            if !is_right(&word, &dictionary, &self.known) {
                 wrong.push(range);
             }
         }
@@ -75,18 +81,39 @@ impl Speller {
         self.dictionary(language).map(|dictionary| dictionary.suggest(word, most)).unwrap_or_default()
     }
 
-    /// Loads the dictionary of a language if that was not done yet.
-    fn load_once(&mut self, language: &str) {
-        if !self.chosen.contains_key(language) {
-            let loaded = self.folders.choose(language).and_then(|source| load(&source));
-            self.chosen.insert(language.to_string(), loaded);
+    /// Has the dictionary of a language looked for and read on a thread of its own, and says
+    /// whether that is done: from then on nothing here waits for it. For a caller who has
+    /// better to do meanwhile, and asks again later.
+    pub fn prepare(&mut self, language: &str) -> bool {
+        if let Some(chosen) = self.chosen.get(language) {
+            return chosen.get().is_some();
+        }
+        let chosen = self.place(language);
+        let (filled, folders, tag) = (Arc::clone(&chosen), self.folders.clone(), language.to_string());
+        let reader = std::thread::Builder::new().name("dictionary".to_string());
+        let started = reader.spawn(move || {
+            // A file that makes the reader panic is a language without a dictionary: whoever
+            // waits for it must not wait for ever.
+            let find = AssertUnwindSafe(|| find(&folders, &tag));
+            filled.get_or_init(|| catch_unwind(find).unwrap_or(None));
+        });
+        // With no thread to be had, it is done here.
+        started.is_err() && {
+            chosen.get_or_init(|| find(&self.folders, language));
+            true
         }
     }
 
-    /// The dictionary of a language, loaded the first time.
-    fn dictionary(&mut self, language: &str) -> Option<&Dictionary> {
-        self.load_once(language);
-        self.chosen.get(language).and_then(Option::as_ref)
+    /// The place of the dictionary of a language, which may be empty.
+    fn place(&mut self, language: &str) -> Chosen {
+        Arc::clone(self.chosen.entry(language.to_string()).or_default())
+    }
+
+    /// The dictionary of a language, found and read the first time. When a thread is at it
+    /// (see [`Speller::prepare`]), this waits for that thread.
+    fn dictionary(&mut self, language: &str) -> Option<Arc<Dictionary>> {
+        let chosen = self.place(language);
+        chosen.get_or_init(|| find(&self.folders, language)).clone()
     }
 }
 
@@ -96,12 +123,9 @@ fn is_right(word: &str, dictionary: &Dictionary, known: &HashSet<String>) -> boo
     known.contains(word) || known.contains(&word.to_lowercase()) || dictionary.accepts(word)
 }
 
-/// Loads the dictionary of a source; `None` when it does not load.
-fn load(source: &Source) -> Option<Dictionary> {
-    match source {
-        Source::File(path) => Dictionary::from_files(path).ok(),
-        Source::BuiltIn(built_in) => Dictionary::from_text(built_in.affix, built_in.words, &source.describe()).ok(),
-    }
+/// Finds the dictionary of a language and takes it from the shelf.
+fn find(folders: &Folders, language: &str) -> Option<Arc<Dictionary>> {
+    folders.choose(language).and_then(|source| shelf::take(&source))
 }
 
 #[cfg(test)]
@@ -121,6 +145,24 @@ mod tests {
         assert_eq!(speller.check(text, "en-US"), [11..15]);
         assert!(speller.suggest("wavse", "en", 5).contains(&"waves".to_string()));
         assert!(speller.has_dictionary("en"));
+    }
+
+    #[test]
+    fn a_dictionary_prepared_aside_comes_and_is_shared() {
+        let mut one = speller();
+        // Asked again until it has come, as a session does.
+        while !one.prepare("en-US") {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!(one.check("a tnak", "en-US"), [2..6]);
+        let mut other = speller();
+        let (mine, theirs) = (one.dictionary("en-US"), other.dictionary("en-US"));
+        assert!(mine.zip(theirs).is_some_and(|(mine, theirs)| Arc::ptr_eq(&mine, &theirs)), "read once");
+        // A language without a dictionary is ready too: there is nothing to wait for.
+        while !one.prepare("de") {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(!one.has_dictionary("de"));
     }
 
     #[test]

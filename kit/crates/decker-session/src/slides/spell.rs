@@ -248,6 +248,22 @@ impl OpenPresentation {
         found
     }
 
+    /// Has the dictionaries read on a thread of their own from now on, so that no slide waits
+    /// for them (see [`Checker::read_aside`]).
+    pub(crate) fn read_dictionaries_aside(&mut self) {
+        self.spelling.read_aside();
+    }
+
+    /// Whether a dictionary is being read.
+    pub(crate) fn awaits_dictionaries(&self) -> bool {
+        self.spelling.awaits()
+    }
+
+    /// Whether a dictionary has come: the next delta then tells the words it finds misspelt.
+    pub(crate) fn dictionaries_have_come(&mut self) -> bool {
+        self.spelling.has_come()
+    }
+
     /// The folder where the person can put a dictionary; `None` when it is not known.
     pub fn dictionary_folder(&self) -> Option<std::path::PathBuf> {
         self.spelling.dictionary_folder()

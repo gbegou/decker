@@ -110,6 +110,12 @@ fn misspelt(word: Word<Part>) -> Misspelt {
 }
 
 impl Checker<BlockId, Part> {
+    /// Waits for the dictionaries being read, and checks the document with them (see
+    /// [`Checker::complete`]).
+    pub(crate) fn complete_in(&mut self, document: &Document) {
+        self.complete(items(document), &document.meta.language);
+    }
+
     /// Checks the texts of the document that changed since the last time, and says what
     /// differs from what the window was told. `None` when nothing differs.
     pub fn report(&mut self, document: &Document, companions: &Companions) -> Option<Misspellings> {

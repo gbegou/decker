@@ -214,7 +214,8 @@ fn macros() -> Check {
     /// What is looked at.
     const WHAT: &str = "macros";
     let package: Option<PathBuf> = python::package_folder(None);
-    let found = python::find(&Settings::standard(), Path::new("."), package.as_deref()).report;
+    let found =
+        python::find(&Settings::standard(), Path::new("."), package.as_deref(), &python::Tried::default()).report;
     match (found.path, found.version, package) {
         (Some(path), version, Some(_)) => {
             Check::good(WHAT, format!("Python {} at {path}", version.unwrap_or_default()))

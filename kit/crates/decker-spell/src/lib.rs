@@ -34,6 +34,7 @@ mod builtin;
 mod dictionary;
 mod error;
 mod folders;
+mod shelf;
 mod speller;
 mod wordlist;
 mod words;

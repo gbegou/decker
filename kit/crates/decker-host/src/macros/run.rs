@@ -117,7 +117,7 @@ impl Host {
     /// run.
     fn launch(&self, session: SessionId, place: &Place, file: &Path, name: String) -> Result<Arc<Run>, String> {
         let package = self.macros.package();
-        let found = super::python::find(&self.macros.settings(), &place.folder, package.as_deref());
+        let found = self.macros.python_for(&place.folder);
         let Some(program) = found.program else {
             return Err(found.report.problem.unwrap_or_else(|| "No Python was found.".to_string()));
         };

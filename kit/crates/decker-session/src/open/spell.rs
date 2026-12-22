@@ -66,6 +66,22 @@ impl OpenDocument {
         self.spelling.use_config_folder(folder);
     }
 
+    /// Has the dictionaries read on a thread of their own from now on, so that no page waits
+    /// for them (see [`crate::spelling::Checker::read_aside`]).
+    pub(crate) fn read_dictionaries_aside(&mut self) {
+        self.spelling.read_aside();
+    }
+
+    /// Whether a dictionary is being read.
+    pub(crate) fn awaits_dictionaries(&self) -> bool {
+        self.spelling.awaits()
+    }
+
+    /// Whether a dictionary has come: the next delta then tells the words it finds misspelt.
+    pub(crate) fn dictionaries_have_come(&mut self) -> bool {
+        self.spelling.has_come()
+    }
+
     /// The folder where the person can put a dictionary; `None` when it is not known.
     pub fn dictionary_folder(&self) -> Option<PathBuf> {
         self.spelling.dictionary_folder()
@@ -136,7 +152,8 @@ impl OpenDocument {
     /// The misspelt word after the selection (`forward`) or before it, going round at the
     /// ends of the document: what F7 and Shift+F7 select. The selection is not moved here:
     /// the window selects the word, as any other selection. `None` when nothing is misspelt.
-    pub fn next_misspelt(&self, forward: bool) -> Option<FoundMisspelt> {
+    pub fn next_misspelt(&mut self, forward: bool) -> Option<FoundMisspelt> {
+        self.spelling.complete_in(&self.document);
         let places = match &self.selection {
             Selection::Nothing => Vec::new(),
             Selection::Text { anchor, focus } => vec![anchor.clone(), focus.clone()],

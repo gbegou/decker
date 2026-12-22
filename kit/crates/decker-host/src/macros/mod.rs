@@ -56,6 +56,8 @@ pub(crate) struct Macros {
     settings: Mutex<Settings>,
     /// The folder with the `decker` package, when the app says where it put it.
     package: Mutex<Option<PathBuf>>,
+    /// The Pythons known to run macros.
+    pythons: python::Tried,
     /// The runs going on, one at most for each session.
     runs: Mutex<HashMap<SessionId, Arc<Run>>>,
 }
@@ -66,6 +68,7 @@ impl Macros {
         Macros {
             settings: Mutex::new(Settings::standard()),
             package: Mutex::new(None),
+            pythons: python::Tried::default(),
             runs: Mutex::new(HashMap::new()),
         }
     }
@@ -85,6 +88,11 @@ impl Macros {
     fn package(&self) -> Option<PathBuf> {
         let given = self.package.lock().unwrap_or_else(PoisonError::into_inner).clone();
         python::package_folder(given.as_deref())
+    }
+
+    /// The Python that runs the macros of a document in this folder, or why there is none.
+    fn python_for(&self, folder: &Path) -> python::Found {
+        python::find(&self.settings(), folder, self.package().as_deref(), &self.pythons)
     }
 }
 
@@ -171,8 +179,7 @@ impl Host {
     /// Which Python would run a macro on this session's document, and whether it can.
     fn macro_interpreter(&self, session: SessionId) -> Reply {
         let Some(place) = self.macro_place(session) else { return unknown(session) };
-        let found = python::find(&self.macros.settings(), &place.folder, self.macros.package().as_deref());
-        Reply::MacroInterpreter(found.report)
+        Reply::MacroInterpreter(self.macros.python_for(&place.folder).report)
     }
 
     /// Sets the Python of macros, or clears it so that decker looks for one.

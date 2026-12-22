@@ -27,7 +27,7 @@ export interface Printed {
 export class Macros {
   /** What the host lists: person's and document's macros, the examples. */
   list = $state<MacroList | null>(null);
-  /** The Python decker would use, and why not when it would not. */
+  /** The Python decker would use, and why not when it would not; `null` until the panel asked. */
   interpreter = $state<Interpreter | null>(null);
   /** The name of the macro that runs now, `null` when none does. */
   running = $state<string | null>(null);
@@ -103,13 +103,20 @@ export class Macros {
     }
   }
 
-  /** Asks the host again for the list of macros and for the interpreter. */
+  /**
+   * Asks the host again for the list of macros: when the document opens, when the menu does.
+   * Python is not looked for here: that starts it, which is slow (see `findPython`).
+   */
   async refresh(): Promise<void> {
     const list = await this.ask(() => this.backend.call({ type: "MacroList", value: { session: this.session } }));
     if (list?.type === "MacroList") {
       this.list = list.value;
       this.running = list.value.running;
     }
+  }
+
+  /** Asks the host which Python runs the macros: for the panel, which is what shows it. */
+  async findPython(): Promise<void> {
     const python = await this.ask(() => this.backend.call({ type: "MacroInterpreter", value: { session: this.session } }));
     if (python?.type === "MacroInterpreter") this.interpreter = python.value;
   }
@@ -151,6 +158,9 @@ export class Macros {
   /** Chooses the interpreter (`null` goes back to finding one by itself). */
   async choose(path: string | null): Promise<void> {
     await this.ask(() => this.backend.call({ type: "SetMacroInterpreter", value: { path } }));
+    const refused = this.problem;
     await this.refresh();
+    await this.findPython();
+    this.problem ??= refused;
   }
 }

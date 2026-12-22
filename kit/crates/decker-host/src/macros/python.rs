@@ -13,8 +13,10 @@
 //! The `decker` package is the one that comes with the app, put first on `PYTHONPATH`: the person
 //! installs nothing, and the package always matches the program.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::{Mutex, PoisonError};
 
 use decker_session::Settings;
 
@@ -24,7 +26,7 @@ use super::types::Interpreter;
 const OLDEST: (u32, u32) = (3, 10);
 
 /// A way to start Python: a program and the arguments that come first (`py` with `-3`).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) struct Program {
     /// The program.
     pub path: PathBuf,
@@ -91,12 +93,36 @@ pub(crate) fn package_folder(given: Option<&Path>) -> Option<PathBuf> {
     candidates.into_iter().find(|folder| folder.join("decker").join("__init__.py").is_file())
 }
 
-/// Looks for the Python macros run on, and checks it can import the package.
-pub(crate) fn find(settings: &Settings, document: &Path, package: Option<&Path>) -> Found {
+/// The Pythons that were tried and can run macros, with their version, by how they are started
+/// and the package they were tried with. Trying one starts it twice, which takes a tenth of a
+/// second to a whole one: it is done once in the life of the program. One that cannot run macros
+/// is not kept, so that it is seen when the person has put it right.
+#[derive(Default)]
+pub(crate) struct Tried(Mutex<HashMap<(Program, Option<PathBuf>), String>>);
+
+impl Tried {
+    /// The version of a Python that can run macros, or the sentence that says why it cannot.
+    fn version(&self, program: &Program, package: Option<&Path>) -> Result<String, String> {
+        let key = (program.clone(), package.map(Path::to_path_buf));
+        let known = self.0.lock().unwrap_or_else(PoisonError::into_inner).get(&key).cloned();
+        // One that was removed since is tried again, to say so.
+        if let Some(version) = known.filter(|_| program.path.is_file()) {
+            return Ok(version);
+        }
+        // Tried without the lock: two askers at once try it twice, and neither waits.
+        let version = probe(program, package)?;
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).insert(key, version.clone());
+        Ok(version)
+    }
+}
+
+/// Looks for the Python macros run on, and checks it can import the package; `tried` remembers
+/// those that can.
+pub(crate) fn find(settings: &Settings, document: &Path, package: Option<&Path>, tried: &Tried) -> Found {
     let (candidates, chosen) = candidates(settings, document);
     let mut problem = None;
     for program in candidates {
-        match probe(&program, package) {
+        match tried.version(&program, package) {
             Ok(version) => {
                 let report = Interpreter {
                     path: Some(program.path.to_string_lossy().into_owned()),
@@ -222,7 +248,7 @@ mod tests {
         let folder = tempfile::tempdir().expect("a folder");
         let settings = Settings::at(Some(folder.path().to_path_buf()));
         settings.set_python(Some(&folder.path().join("no-such-python"))).expect("written");
-        let found = find(&settings, folder.path(), None);
+        let found = find(&settings, folder.path(), None, &Tried::default());
         assert_eq!(found.program, None);
         assert!(found.report.chosen);
         assert!(found.report.problem.as_deref().is_some_and(|problem| problem.contains("no-such-python")), "{found:?}");
@@ -271,9 +297,14 @@ mod tests {
         let folder = tempfile::tempdir().expect("a folder");
         let settings = Settings::at(Some(folder.path().to_path_buf()));
         let package = package_folder(None);
-        let found = find(&settings, folder.path(), package.as_deref());
+        let tried = Tried::default();
+        let found = find(&settings, folder.path(), package.as_deref(), &tried);
         // The machines that run the tests have a Python 3.10 or newer, as the Python tests need.
         assert_eq!(found.report.problem, None, "{found:?}");
-        assert!(found.report.version.is_some_and(|version| version.starts_with("3.")));
+        assert!(found.report.version.as_ref().is_some_and(|version| version.starts_with("3.")));
+        // Asked again, it is known: nothing is started, which would take tens of milliseconds.
+        let again = std::time::Instant::now();
+        assert_eq!(find(&settings, folder.path(), package.as_deref(), &tried), found);
+        assert!(again.elapsed() < std::time::Duration::from_millis(10), "{:?}", again.elapsed());
     }
 }

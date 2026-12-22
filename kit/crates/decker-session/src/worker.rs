@@ -41,6 +41,9 @@ use crate::window::WindowRequest;
 /// How long the thread waits for a request before looking after the files.
 pub(crate) const TICK: Duration = Duration::from_millis(500);
 
+/// How long it waits while a dictionary is being read, before asking whether it has come.
+pub(crate) const SOON: Duration = Duration::from_millis(20);
+
 /// How often a recovery copy is written while the document has unsaved changes.
 pub(crate) const RECOVERY_EVERY: Duration = Duration::from_secs(15);
 
@@ -222,9 +225,11 @@ impl Session {
     ) -> Result<(Session, Option<String>), FolderError> {
         // The file is read here, on the caller's thread, so that the error comes back
         // as a plain result.
-        let (open, recovery) = OpenDocument::open(path, author)?;
+        let (mut open, recovery) = OpenDocument::open(path, author)?;
         let (requests, received) = channel();
         let settled = Settled { revision: 0, page_count: 0, diagnostics: Vec::new() };
+        // The first page does not wait for the spell checking.
+        open.read_dictionaries_aside();
         let worker = Worker { open, engine, listener: Box::new(listener), stale: true, kept: Instant::now(), settled };
         // `move` gives the worker to the new thread: from here on, only that thread
         // touches the document.
@@ -347,12 +352,15 @@ impl Worker {
             let next = if self.stale {
                 received.try_recv().map_err(|_| RecvTimeoutError::Timeout)
             } else {
-                received.recv_timeout(TICK)
+                received.recv_timeout(if self.open.awaits_dictionaries() { SOON } else { TICK })
             };
             match next {
                 Ok(Request::Close) => break,
                 Ok(request) => self.guarded(|worker| worker.handle(request)),
                 Err(RecvTimeoutError::Timeout) if self.stale => self.guarded(Worker::show),
+                Err(RecvTimeoutError::Timeout) if self.open.awaits_dictionaries() => {
+                    self.guarded(Worker::meet_dictionaries);
+                }
                 Err(RecvTimeoutError::Timeout) => self.guarded(Worker::look_after),
                 // Every `Session` is gone: nobody can ask anything any more.
                 Err(RecvTimeoutError::Disconnected) => break,
@@ -506,6 +514,15 @@ impl Worker {
         self.emit(Event::Delta(delta));
         let shown = self.open.shown();
         self.emit(Event::Shown(shown));
+    }
+
+    /// Asks whether the dictionaries being read have come. When one has, the pages are sent
+    /// again with the misspelt words.
+    fn meet_dictionaries(&mut self) {
+        if self.open.dictionaries_have_come() {
+            log::debug!("a dictionary has come");
+            self.stale = true;
+        }
     }
 
     /// What is done when nothing is asked: a recovery copy now and then, and a look at

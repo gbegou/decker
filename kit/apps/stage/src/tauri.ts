@@ -14,28 +14,31 @@ import { readImage, readText, writeText } from "@tauri-apps/plugin-clipboard-man
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { pngOf } from "$ui/backend/clipboard";
 import { exportFilter, PRESENTATION_FILE, withExtension } from "$ui/backend/files";
-import { inOrder } from "$ui/backend/ordered";
-import { isReportCall, SLOW_CALL } from "$ui/diagnosis/calls";
+import { inPlace } from "$ui/backend/aside";
+import { Pushes } from "$ui/backend/pushes";
 
 /** The backend of the app's window: Tauri's commands, events and dialogs. */
 export class TauriBackend implements Backend {
+  /** What the host pushes, heard once for the whole window (`backend/pushes.ts`). */
+  private readonly pushes = new Pushes((hear) => listen<Push>("push", (event) => hear(event.payload)));
+
   /**
    * `call` is the one command the Rust side has; the name of what is asked is inside the
-   * message. Calls are sent one after the other (`inOrder`): Tauri would otherwise run
-   * them at the same time, and keys typed quickly could arrive in the wrong order.
+   * message. Tauri would run the calls at the same time, and keys typed quickly could arrive in
+   * the wrong order: they are sent one after the other, but for those that need not wait
+   * (`backend/aside.ts`).
    */
-  private readonly send = inOrder((call: Call) => invoke<Reply>("call", { call }), SLOW_CALL);
+  private readonly send = inPlace(async (call: Call) => {
+    await this.pushes.heard;
+    return invoke<Reply>("call", { call });
+  });
 
   call(call: Call): Promise<Reply> {
-    // What reports problems gets through even when a call before it does not answer.
-    return isReportCall(call) ? invoke<Reply>("call", { call }) : this.send(call);
+    return this.send(call);
   }
 
   listen(listener: Listener): () => void {
-    // `listen` answers later with the function that stops it; until then, stopping
-    // waits for it.
-    const stop = listen<Push>("push", (event) => listener(event.payload));
-    return () => void stop.then((unlisten) => unlisten());
+    return this.pushes.listen(listener);
   }
 
   startDocument(): Promise<string | null> {

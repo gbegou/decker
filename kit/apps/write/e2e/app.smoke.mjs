@@ -16,7 +16,8 @@
 // 4. On Windows, when the apps are installed (DECKER_INSTALLED, set by CI): the same file
 //    opened through the system, as a double-click does, by the association of the installer.
 // 5. Started with nothing, a document opened from the list of the recent ones and a word typed
-//    as soon as its page shows: how long the first key waits is printed.
+//    as soon as its page shows: how long the first key waits is printed, and must
+//    stay short.
 //
 // How to run it, and what it needs: kit/apps/ui/smoke/driver.mjs.
 //
@@ -43,6 +44,13 @@ const shots = process.env.DECKER_SHOTS;
 const WORDS = "return Number.parseInt(document.querySelector('[data-status=words]')?.innerText ?? 'NaN', 10)";
 /** The script that reads what the status bar says was refused (an error), `null` when nothing. */
 const REFUSED = "return document.querySelector('.status .refused')?.innerText ?? null";
+
+/**
+ * The longest the first word typed may take to show, in milliseconds. Generous, since the
+ * machines of the CI are slow and busy: it catches what makes the keys wait for something else.
+ * The steadier measure is in `kit/crates/decker-host/tests/opening.rs`.
+ */
+const FIRST_KEY = 1000;
 
 /**
  * Run in the page: opens the first of the recent documents, types a word the moment its page
@@ -248,9 +256,12 @@ async function firstKeyRun() {
   try {
     await app.until("return document.querySelector('.start button.main') !== null", "the start screen");
     await app.run("localStorage.setItem('decker.recent', JSON.stringify([arguments[0]])); location.reload()", folder);
-    await app.until("return document.querySelector('button.recent') !== null", "the recent document");
+    // The page before the reload may list a document too, and goes away: the new one is wanted.
+    const reloaded = "performance.getEntriesByType('navigation')[0]?.type === 'reload'";
+    await app.until(`return ${reloaded} && document.querySelector('button.recent') !== null`, "the recent document");
     const { page, key } = await app.runAsync(OPEN_AND_TYPE);
     console.log(`first key: page shown after ${page} ms, the word typed then after ${key} ms more`);
+    assert.ok(key < FIRST_KEY, `the first word typed took ${key} ms to show, more than ${FIRST_KEY}`);
   } finally {
     await app.stop();
   }

@@ -22,7 +22,7 @@ use decker_typeset::Engine;
 use super::{OpenPresentation, SlideInput};
 use crate::folder::FolderError;
 use crate::open::Outside;
-use crate::worker::{Event, Settled, PANICKED, RECOVERY_EVERY, TICK};
+use crate::worker::{Event, Settled, PANICKED, RECOVERY_EVERY, SOON, TICK};
 
 /// A function run on the thread with the open presentation: see
 /// [`SlideSession::ask`]. It may change what the presentation keeps beside it (the
@@ -101,9 +101,11 @@ impl SlideSession {
         engine: Arc<Engine>,
         listener: impl FnMut(Event) + Send + 'static,
     ) -> Result<(SlideSession, Option<String>), FolderError> {
-        let (open, recovery) = OpenPresentation::open(path, author)?;
+        let (mut open, recovery) = OpenPresentation::open(path, author)?;
         let (requests, received) = channel();
         let settled = Settled { revision: 0, page_count: 0, diagnostics: Vec::new() };
+        // The first page does not wait for the spell checking.
+        open.read_dictionaries_aside();
         let worker = Worker { open, engine, listener: Box::new(listener), stale: true, kept: Instant::now(), settled };
         let thread = std::thread::spawn(move || worker.work(&received));
         Ok((SlideSession { requests, thread: Some(thread) }, recovery))
@@ -198,12 +200,15 @@ impl Worker {
             let next = if self.stale {
                 received.try_recv().map_err(|_| RecvTimeoutError::Timeout)
             } else {
-                received.recv_timeout(TICK)
+                received.recv_timeout(if self.open.awaits_dictionaries() { SOON } else { TICK })
             };
             match next {
                 Ok(SlideRequest::Close) => break,
                 Ok(request) => self.guarded(|worker| worker.handle(request)),
                 Err(RecvTimeoutError::Timeout) if self.stale => self.guarded(Worker::show),
+                Err(RecvTimeoutError::Timeout) if self.open.awaits_dictionaries() => {
+                    self.guarded(Worker::meet_dictionaries);
+                }
                 Err(RecvTimeoutError::Timeout) => self.guarded(Worker::look_after),
                 Err(RecvTimeoutError::Disconnected) => break,
             }
@@ -310,6 +315,15 @@ impl Worker {
             diagnostics: delta.diagnostics.clone(),
         };
         self.emit(Event::SlideDelta(delta));
+    }
+
+    /// Asks whether the dictionaries being read have come. When one has, the pages are sent
+    /// again with the misspelt words.
+    fn meet_dictionaries(&mut self) {
+        if self.open.dictionaries_have_come() {
+            log::debug!("a dictionary has come");
+            self.stale = true;
+        }
     }
 
     /// What is done when nothing is asked: a recovery copy now and then, and a look at

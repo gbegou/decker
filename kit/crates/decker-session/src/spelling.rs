@@ -171,6 +171,11 @@ pub struct Checker<O, K> {
     everything: bool,
     /// How many texts were checked since the document was opened.
     checks: usize,
+    /// Whether dictionaries are read on a thread of their own, the texts being left unchecked
+    /// until they have come (see [`Checker::read_aside`]).
+    aside: bool,
+    /// The languages whose dictionary is being read.
+    awaited: BTreeSet<String>,
 }
 
 impl<O, K> std::fmt::Debug for Checker<O, K> {
@@ -201,6 +206,8 @@ impl<O: Copy + Eq + Hash, K: Clone + Eq + Hash> Checker<O, K> {
             round: 0,
             everything: true,
             checks: 0,
+            aside: false,
+            awaited: BTreeSet::new(),
         };
         checker.read_lists();
         checker
@@ -224,6 +231,47 @@ impl<O: Copy + Eq + Hash, K: Clone + Eq + Hash> Checker<O, K> {
         self.person_words =
             self.person.as_ref().and_then(|folder| read_words(&folder.join(WORDS_FILE)).ok()).unwrap_or_default();
         self.forget();
+    }
+
+    /// From now on, no check waits for a dictionary: a text in a language whose dictionary is
+    /// not read yet counts as right, and [`Checker::has_come`] says when to check again. A
+    /// window's session works so: reading a dictionary takes long, and the first page and the
+    /// first keys would wait for it. Without this (a script, a test), a check is complete.
+    pub fn read_aside(&mut self) {
+        self.aside = true;
+    }
+
+    /// Whether a dictionary is being read, so that the texts are not all checked.
+    pub fn awaits(&self) -> bool {
+        !self.awaited.is_empty()
+    }
+
+    /// Whether a dictionary that was awaited has come since the last time: the next report
+    /// then checks every text again.
+    pub fn has_come(&mut self) -> bool {
+        let before = self.awaited.len();
+        let speller = &mut self.speller;
+        self.awaited.retain(|language| !speller.prepare(language));
+        let come = self.awaited.len() < before;
+        if come {
+            self.entries.clear();
+        }
+        come
+    }
+
+    /// Waits for the dictionaries being read and checks the texts with them: for a question of
+    /// the person about all misspelt words. What the window is told comes with the next report,
+    /// as it would have.
+    pub(crate) fn complete<'a>(&mut self, items: impl Iterator<Item = Item<'a, O, K>>, language: &str) {
+        if !self.on || !self.awaits() {
+            return;
+        }
+        for awaited in &self.awaited {
+            self.speller.has_dictionary(awaited);
+        }
+        self.entries.clear();
+        self.round += 1;
+        self.check_all(items, language);
     }
 
     /// Turns checking on or off. Off, the window is told to draw nothing.
@@ -286,6 +334,7 @@ impl<O: Copy + Eq + Hash, K: Clone + Eq + Hash> Checker<O, K> {
             let had = !self.sent.is_empty();
             self.sent.clear();
             self.entries.clear();
+            self.awaited.clear();
             return had.then(|| Report { whole: true, owners: Vec::new(), no_dictionary: Vec::new() });
         }
         if names != self.names || language != self.language {
@@ -352,7 +401,7 @@ impl<O: Copy + Eq + Hash, K: Clone + Eq + Hash> Checker<O, K> {
     fn check_text(&mut self, text: &Text, language: Option<&str>, main: &str) -> Vec<(usize, usize)> {
         let places = places_of(text, language, main);
         let mut wrong = Vec::new();
-        for (language, plain) in self.by_language(&places) {
+        for (language, plain) in self.by_language(&places, self.aside) {
             wrong.extend(self.speller.check(&plain, &language).into_iter().map(|range| (range.start, range.end)));
         }
         wrong.sort_unstable();
@@ -361,13 +410,18 @@ impl<O: Copy + Eq + Hash, K: Clone + Eq + Hash> Checker<O, K> {
 
     /// The text to check for each language that is checked and has a dictionary: the places
     /// of other languages are blanked. Languages with no dictionary are noted, to be said
-    /// once; `zxx` is not checked and not noted.
-    fn by_language(&mut self, places: &Places) -> Vec<(String, String)> {
+    /// once; `zxx` is not checked and not noted. With `aside`, a language whose dictionary is
+    /// not read yet is left out and awaited.
+    fn by_language(&mut self, places: &Places, aside: bool) -> Vec<(String, String)> {
         let mut texts = Vec::new();
         for (index, language) in places.languages.iter().enumerate() {
             let has_letters =
                 places.list.iter().any(|place| place.language == Some(index) && place.character.is_alphabetic());
             if !has_letters || language.eq_ignore_ascii_case("zxx") {
+                continue;
+            }
+            if aside && !self.speller.prepare(language) {
+                self.awaited.insert(language.clone());
                 continue;
             }
             if !self.speller.has_dictionary(language) {
@@ -386,7 +440,8 @@ impl<O: Copy + Eq + Hash, K: Clone + Eq + Hash> Checker<O, K> {
     /// next to a word that is checked.
     fn word_at(&mut self, passage: &Passage<'_>, offset: usize) -> Option<(Suggestion, String)> {
         let places = places_of(passage.text, passage.language, passage.main);
-        for (language, plain) in self.by_language(&places) {
+        // The person asks about this word: that waits for its dictionary.
+        for (language, plain) in self.by_language(&places, false) {
             for range in words(&plain) {
                 if range.start <= offset && offset <= range.end {
                     let word: String = plain.chars().skip(range.start).take(range.len()).collect();
@@ -473,7 +528,10 @@ impl<O: Copy + Eq + Hash, K: Clone + Eq + Hash> Checker<O, K> {
         for tag in std::iter::once(main.to_string()).chain(tags) {
             if seen.insert(tag.clone()) {
                 let source = self.speller.source(&tag);
-                let has_dictionary = !tag.eq_ignore_ascii_case("zxx") && self.speller.has_dictionary(&tag);
+                // One that is being read is there: whether it loads is known when it has come.
+                let reading = self.aside && !self.speller.prepare(&tag);
+                let has_dictionary = !tag.eq_ignore_ascii_case("zxx")
+                    && if reading { source.is_some() } else { self.speller.has_dictionary(&tag) };
                 used.push(LanguageUse {
                     document: tag == main,
                     has_dictionary,
