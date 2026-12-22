@@ -249,8 +249,9 @@ fn a_macro_adds_a_slide_and_one_undo_takes_it_away() {
     let model = on(&window.host, "SlidesModel", json!({}));
     assert!(model.to_string().contains("Waves"));
     on(&window.host, "SlidesUndo", json!({}));
-    // An undo is sent on to the session without waiting: give it a moment to be done.
-    for _ in 0..100 {
+    // An undo is sent on to the session without waiting: give it a moment to be done (up to
+    // 20 s: 5 s were not always enough on a busy Windows runner).
+    for _ in 0..400 {
         if count(&window) == 1 {
             break;
         }

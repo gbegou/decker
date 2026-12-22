@@ -84,11 +84,17 @@ if (!onAScreen()) {
     // told by the screen it shows.
     await until(async () => (await app.windows()).length === 2, "the audience's window");
     const handles = await app.windows();
-    const screens = [];
-    for (const handle of handles) {
-      await app.switchTo(handle);
-      screens.push(await app.run("return document.querySelector('[data-screen=audience]') ? 'audience' : 'presenter'"));
-    }
+    // The audience's page may still be loading when its window is there: asked again until
+    // one window shows it.
+    const screensOf = async () => {
+      const found = [];
+      for (const handle of handles) {
+        await app.switchTo(handle);
+        found.push(await app.run("return document.querySelector('[data-screen=audience]') ? 'audience' : 'presenter'"));
+      }
+      return found.includes("audience") ? found : null;
+    };
+    const screens = await until(screensOf, "the audience's screen");
     const presenter = handles[screens.indexOf("presenter")];
     const audience = handles[screens.indexOf("audience")];
     await app.switchTo(audience);

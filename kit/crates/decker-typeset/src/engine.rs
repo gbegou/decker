@@ -348,7 +348,7 @@ impl World for DeckerWorld<'_> {
         let path = id.vpath().as_rootless_path();
         // Packages (`@preview/…`) are those decker comes with, and never fetched.
         if let Some(package) = id.package() {
-            return crate::packages::read(package, &id.vpath().as_rooted_path().to_string_lossy()).map(Bytes::new);
+            return crate::packages::read(package, &package_path(id.vpath())).map(Bytes::new);
         }
         self.files.read(path).ok_or_else(|| FileError::NotFound(path.into()))
     }
@@ -365,6 +365,14 @@ impl World for DeckerWorld<'_> {
     fn today(&self, _offset: Option<i64>) -> Option<Datetime> {
         None
     }
+}
+
+/// The path of a file inside a package as the table of bundled packages writes it: rooted,
+/// with `/` between the names on every system. (`as_rooted_path` gives `\typst.toml` on
+/// Windows, which no package file is named: every `@preview` import failed there.)
+fn package_path(path: &VirtualPath) -> String {
+    let names = path.as_rootless_path().components().map(|name| name.as_os_str().to_string_lossy().into_owned());
+    names.fold(String::new(), |whole, name| whole + "/" + &name)
 }
 
 impl Compiled {
@@ -410,6 +418,12 @@ impl Compiled {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_package_file_is_named_with_slashes() {
+        assert_eq!(package_path(&VirtualPath::new("src/draw.typ")), "/src/draw.typ");
+        assert_eq!(package_path(&VirtualPath::new("/typst.toml")), "/typst.toml");
+    }
 
     #[test]
     fn source_compiles_to_pages_of_the_size_asked() {

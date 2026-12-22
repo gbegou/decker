@@ -37,7 +37,7 @@ def find_program() -> str:
 
     In order: the ``DECKER_BIN`` environment variable; ``decker`` on ``PATH``; the program
     built in a checkout of the repository (``kit/target/release`` or ``kit/target/debug``,
-    the newer of the two).
+    the newer of the two; under ``CARGO_TARGET_DIR`` instead when that is set, as cargo does).
     """
     named = os.environ.get("DECKER_BIN")
     if named:
@@ -48,7 +48,8 @@ def find_program() -> str:
     if on_path:
         return on_path
     kit = Path(__file__).resolve().parents[2]
-    built = [kit / "target" / kind / ("decker.exe" if os.name == "nt" else "decker") for kind in ("release", "debug")]
+    target = Path(os.environ.get("CARGO_TARGET_DIR") or kit / "target")
+    built = [target / kind / ("decker.exe" if os.name == "nt" else "decker") for kind in ("release", "debug")]
     built = [path for path in built if path.is_file()]
     if built:
         return str(max(built, key=lambda path: path.stat().st_mtime))
