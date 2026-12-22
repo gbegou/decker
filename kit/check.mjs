@@ -69,9 +69,12 @@ function pythonWithPytest() {
   return candidates.find((python) => spawnSync(python, ["-m", "pytest", "--version"], { stdio: "ignore" }).status === 0) ?? null;
 }
 
-step(1, "Front end: packages, types (svelte-check), unit tests (vitest), build");
+step(1, "Documentation pages (links, keys of the manual); front end: types (svelte-check), unit tests (vitest), build");
+run(kit, process.execPath, ["check-docs.mjs"]);
 // `npm ci` installs exactly what package-lock.json says; skipped when already done.
 if (!existsSync(join(apps, "node_modules"))) run(apps, "npm", ["ci"], { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" });
+// The manual's page of commands and keys is made from the code: this says when it is stale.
+run(apps, "npm", ["run", "--silent", "manual:keys", "--", "--check"]);
 run(apps, "npm", ["run", "--silent", "check"]);
 run(apps, "npm", ["run", "--silent", "test"]);
 // The built pages go into the apps: the Rust side of an app does not compile without its page.

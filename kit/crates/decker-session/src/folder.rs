@@ -1,6 +1,6 @@
 //! The files of a document or a presentation: read, saved, and a recovery copy.
 //!
-//! A document is a folder (see `docs/dev/architecture.md`): `document.md`, and beside it
+//! A document is a folder (see `docs/dev/architecture/files.md`): `document.md`, and beside it
 //! what the text uses, the notations, the bibliography files, the pictures. A
 //! presentation is the same with `presentation.toml`. This module is the only place of
 //! the session that touches the disk; what it does with text (saving, the recovery

@@ -1,4 +1,12 @@
 //! The open sessions of an app, and the answers to the calls of its windows.
+//!
+//! [`Host`] is what every program that shows documents holds, whatever carries its messages: a
+//! desktop app, `decker serve`, the Python package, an assistant. It finds the session a
+//! [`Call`] is for, hands the call on, and gives the [`Reply`]. It takes no decision about a
+//! document: those are the session's.
+//!
+//! This file has the calls about documents and the general ones; the other subjects are in
+//! files of their own (`slides.rs`, `bibliography.rs`, `macros/`…), as more `impl Host` blocks.
 
 use std::collections::HashMap;
 use std::path::Path;

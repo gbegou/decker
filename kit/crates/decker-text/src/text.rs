@@ -1,4 +1,10 @@
 //! A text: a sequence of inline elements, and the few ways of changing it.
+//!
+//! **Positions are the reason for this shape.** A caret, a selection, a comment, a tracked
+//! change all need to say "here" in a text. In a [`Text`], a place is one number: each
+//! character counts for one, and so does each formula, citation or note, whatever it prints.
+//! Every change goes through a few methods here, which keep the elements in one normal form,
+//! so that two texts that read the same are equal.
 
 use serde::{Deserialize, Serialize};
 use std::ops::Range;

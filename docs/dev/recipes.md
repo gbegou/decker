@@ -3,8 +3,146 @@
 How to add one more of something that already exists. Each recipe lists **every** place to
 touch; if you find another, the design is at fault and should be fixed.
 
-Recipes are written with the stage that builds what they describe; those still to come are
-listed so that the frame is known.
+Before you commit, `node kit/check.mjs` runs every check. It names the step you forgot.
+
+**Start with [a new command](#a-new-command-from-the-menu-to-the-file)**: it goes through every layer.
+
+| I want to add… | |
+|---|---|
+| a command | [from the menu to the file](#a-new-command-from-the-menu-to-the-file); [an editing command](#add-an-editing-command), [for slides](#add-an-editing-command-for-slides); [a command of the interface](#add-a-command-of-the-interface-toolbar-shortcut) |
+| something a document holds | [a kind of block](#add-a-kind-of-block-to-the-document), [a field of a block](#add-a-field-to-a-kind-of-block), [an inline element](#add-an-inline-element), [an operation](#add-an-operation), [a field of a notation](#add-a-field-to-a-notation-or-an-acronym) |
+| something a slide holds | [a kind of element](#add-a-kind-of-slide-element) |
+| a check | [of the document](#add-a-check-of-the-document-a-diagnostic) |
+| a look | [a layout option](#add-a-layout-option), [its field in the panel](#add-an-option-of-the-layout-to-the-panel-of-the-document), [a base layout](#add-a-base-layout), [a printed word or a language](#add-a-word-a-layout-prints-or-a-language), [a journal](journals.md) |
+| a window | [a panel](#add-a-panel-for-something-that-can-be-selected), [a word](#add-or-change-a-word-of-the-interface) |
+| a message | [a request to the session](#add-a-request-to-the-session), [a changed type](#change-a-type-that-travels-to-a-window) |
+| a format | [a LaTeX command that is read](#add-a-latex-command-or-environment-the-importer-understands), [an export](#add-an-export-format) |
+| a Typst package | [a bundled package](#add-a-bundled-typst-package) |
+| a test case | [the corpus](#add-a-test-case-to-the-corpus) |
+
+## A new command, from the menu to the file
+
+An example to do once, to know the way: **Edit, Duplicate the paragraph** (Ctrl+D) in decker Write. It was done
+exactly as written here on 22 December 2026, tested, and thrown away. It takes about an hour.
+
+**1. The edit**, in `kit/crates/decker-doc/src/edit/structure.rs`, beside `remove_block`:
+
+```rust
+/// Adds a copy of a block after it, with the caret at the start of the copy. The copy has
+/// no label: two blocks with one label could not be told apart by a reference.
+///
+/// When changes are tracked, the copy is marked as inserted.
+///
+/// # Errors
+///
+/// [`EditError::NoBlock`] if the block is not in the document.
+pub fn duplicate_block(&mut self, block: BlockId) -> Result<Change, EditError> {
+    let (index, found) = self.find(block)?;
+    let (mut attrs, kind) = (found.attrs.clone(), found.kind.clone());
+    attrs.label = None;
+    attrs.revision = self.tracking().then(|| self.stamp.revision(Tracked::Inserted));
+    let copy = self.document.new_block(attrs, kind);
+    let caret = copy.kind.parts().into_iter().next().map(|part| Position { block: copy.id, part, offset: 0 });
+    self.commit("Duplicate", vec![Operation::InsertBlock { index: index + 1, block: copy }], caret)
+}
+```
+
+It changes nothing itself: it makes an operation, and `commit` applies it. That is why undo needs no code.
+
+**2. Its test**, in `kit/crates/decker-doc/tests/edit.rs`, then `cargo test -p decker-doc --test edit`:
+
+```rust
+#[test]
+fn a_block_is_duplicated_after_itself() {
+    let (mut document, ids) = make(vec![(false, paragraph("a")), (false, paragraph("b"))]);
+    let before = document.clone();
+    let change = Editor::new(&mut document, ana()).duplicate_block(ids[0]).unwrap();
+    assert_eq!(outline(&document), ["p a", "p a", "p b"]);
+    document.apply_all(change.undo).unwrap();
+    assert_eq!(document, before);
+}
+```
+
+**3. The message** that asks for it, in `kit/crates/decker-doc/src/edit/command.rs`: a variant of `Command`, and its
+arm in `Editor::run`:
+
+```rust
+/// [`Editor::duplicate_block`].
+DuplicateBlock {
+    /// The block.
+    block: BlockId,
+},
+```
+
+```rust
+Command::DuplicateBlock { block } => self.duplicate_block(block),
+```
+
+The session and the host need nothing: they pass every `Command` on.
+
+**4. Tell the windows and Python**, whose types are written from the Rust ones. In `kit/`:
+
+```text
+cargo run -p decker-host --example wire
+python3 python/tools/wire.py
+cargo build -p decker-cli
+```
+
+**5. The words**, in `kit/apps/ui/src/words/en.ts`:
+
+```ts
+"duplicateBlock": "Duplicate the paragraph",
+"duplicateBlock.help": "Add a copy of the paragraph of the caret after it.",
+```
+
+**6. The command of the window**, in `kit/apps/write/src/commands.ts`, before and inside `registry.add(`:
+
+```ts
+/** The block the caret is in; `null` without a caret. */
+const blockOfCaret = () => {
+  const selection = document.shown?.selection;
+  return selection?.type === "Text" ? selection.value.focus.block : null;
+};
+```
+
+```ts
+{
+  id: "duplicateBlock",
+  shortcut: "Mod+D",
+  enabled: () => blockOfCaret() !== null,
+  run: () => {
+    const block = blockOfCaret();
+    if (block !== null) document.run({ type: "DuplicateBlock", value: { block } });
+  },
+},
+```
+
+**7. Its place in the menu**: `"duplicateBlock"` among the `items` of `menu.edit`, in
+`kit/apps/write/src/Editor.svelte`.
+
+**8. Look at it**: [run decker Write in a browser](building.md#running-decker-write-while-working-on-it).
+
+**9. A test of the whole way**, in `kit/apps/write/e2e/write.test.mjs`:
+
+```js
+test("a paragraph is duplicated from the keyboard", async () => {
+  const { page, file } = await rig.open(TEXT);
+  await atEndOfMethod(page);
+  await page.keyboard.press("Control+d");
+  const names = () => page.locator("nav button").allInnerTexts();
+  await until(async () => (await names()).filter((name) => name === "Method").length === 2, "the copy in the outline");
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /## Method\n[\s\S]*## Method\n/);
+  await page.close();
+});
+```
+
+Build the page and run it: in `kit/apps`, `npm run build -w write`, then in `write/`,
+`node --test --test-name-pattern="duplicated" e2e/write.test.mjs`.
+
+**10. The manual's page of keys**, which is written from the commands: `npm run manual:keys` in `kit/apps`.
+
+**11.** `node kit/check.mjs`, and commit.
 
 ## Add a test case to the corpus
 
@@ -30,14 +168,18 @@ every `match` that must handle it.
    the generator `kind()` of `tests/format_round_trip.rs`, which then checks it with
    thousands of random documents.
 5. If a paragraph can be turned into it from the Style menu: a variant of `Shape` in
-   `edit/structure.rs`, handled in `reshape`.
-
+   `edit/structure.rs`, handled in `reshape`, and in `kit/apps/ui/src/document/shapes.ts`.
 6. How it is printed: a function in `kit/crates/decker-typeset/template/decker.typ`
    (say `my-block(..)`), and in `kit/crates/decker-typeset/src/write/blocks.rs` the arm
    that writes the call to it. Add the kind to `tests/samples/everything.md`: the sample
    tests then typeset it and click on every place of it.
 
-How the kind is exported is added with stage 7; this recipe will then list those places.
+7. How it is exported, in `kit/crates/decker-convert/src/`: `latex/blocks.rs`, `docx/blocks.rs`,
+   `pandoc/`, `html/write.rs` (the clipboard); and how it is read, in `from_latex/`, `from_docx/`,
+   `from_typst/`, `from_pandoc/`, when those formats have such a thing. The compiler points at the exporters.
+8. In the window: its panel ([Add a panel](#add-a-panel-for-something-that-can-be-selected)) and its command in the
+   Insert menu (`kit/apps/write/src/insertCommands.ts`).
+9. The types of the window and of Python ([a changed type](#change-a-type-that-travels-to-a-window)).
 
 ## Add a field to a kind of block
 
@@ -92,11 +234,12 @@ and applies them as one step of undo.
 4. `kit/crates/decker-doc/tests/edit.rs`: a test of what it does, and a variant of the
    test's own `Command` (with its arm in `run`) so that the property test undoes and
    redoes it among random commands.
-
 5. If a key does it: its rule in `kit/crates/decker-session/src/open/input/keys.rs`,
    with a test in `tests/input.rs`.
 
-How the command reaches a menu and a shortcut is added with stage 5.
+6. The types of the window and of Python ([a changed type](#change-a-type-that-travels-to-a-window)).
+
+How it reaches a menu and a shortcut: [a new command](#a-new-command-from-the-menu-to-the-file), from step 5.
 
 ## Add an editing command for slides
 
@@ -155,7 +298,7 @@ What an app can ask of an open document.
 To let a window use it: a variant of `Call` in
 `kit/crates/decker-host/src/messages.rs` (and of `Reply` if it answers with something
 new), its arm in `Host::call` or `Host::ask` (`src/host.rs`), then
-`cargo run -p decker-host --example wire` to write the TypeScript types again.
+[write the types again](#change-a-type-that-travels-to-a-window).
 
 For a presentation it is the same in `kit/crates/decker-session/src/slides/`: a method
 of `OpenPresentation` (`edit.rs`) with a test in `tests/slides.rs`, a variant of
@@ -165,8 +308,15 @@ answered in `decker-host/src/slides.rs`.
 ## Change a type that travels to a window
 
 Any type under `kit/apps/ui/src/wire/` (a block, a layout option, a diagnostic…): change
-the Rust type, run `cargo run -p decker-host --example wire`, commit the files it
-writes. A new type that a window must see derives `Serialize`, `Deserialize` and `TS`
+the Rust type, then in `kit/`:
+
+```text
+cargo run -p decker-host --example wire     the types of the windows, and the schema for Python
+python3 python/tools/wire.py                the types of Python
+cargo build -p decker-cli                   the program the Python tests talk to
+```
+
+Commit the files they write. Without the second, the tests of Python fail with `VersionMismatch`. A new type that a window must see derives `Serialize`, `Deserialize` and `TS`
 like its neighbours; an enumeration with fields also takes
 `#[serde(tag = "type", content = "value")]`.
 
@@ -184,6 +334,9 @@ A command is something the person asks for by a button or a shortcut: "Bold", "S
 3. Its place in a menu: its id in `menus`, in `kit/apps/write/src/Editor.svelte`. If it
    also has a button, its id in the `items` of a `Toolbar` there.
 4. A step in `kit/apps/write/e2e/write.test.mjs` that uses it.
+5. `npm run manual:keys` in `kit/apps`: the manual's page of keys is written from the commands.
+
+Write's commands are in several files by subject (`insertCommands.ts`, `formatCommands.ts`…); put yours with its like.
 
 The compiler refuses an id that has no words. What `run` does is usually one line:
 `document.input(…)` for what acts on the selection, `document.run(…)` for an editing
@@ -211,7 +364,7 @@ what is selected.
 - For an **atom of a line** (a formula, a citation): `document.shown.atom` holds it. Add
   a branch `{:else if atom?.type === "…"}` with its fields; a change is
   `document.input({ type: "SetAtom", value: … })` with the atom's new content.
-- For a **block selected as a whole** (an equation, later a figure or a table): `block`
+- For a **block selected as a whole** (an equation, a figure, a table): `block`
   holds it. Add a branch on `block.kind.type`; a change goes through `changeBlock`,
   which gets a copy of the block to modify.
 
@@ -241,8 +394,9 @@ An option is a field of one of the groups of `Layout` (page, text, headings…).
 Nothing changes in `decker-doc`: the header of `document.md` saves whatever differs from
 the base, and the round-trip test covers every field through `Layout`.
 
-The LaTeX and Word exports read the same `ResolvedLayout` (stage 7); this recipe will
-then list them.
+5. The exports read the same `ResolvedLayout`: `kit/crates/decker-convert/src/latex/mod.rs` and
+   `docx/mod.rs`, when the option means something there.
+6. Its field in the panel: [below](#add-an-option-of-the-layout-to-the-panel-of-the-document).
 
 ## Add a base layout
 
@@ -385,5 +539,5 @@ fetched.
 5. Test it as `a_cetz_drawing_is_typeset_offline` does, in
    `kit/crates/decker-typeset/tests/definitions.rs`, and update the list in
    `packages::tests`.
-6. Say in `docs/dev/architecture.md` ("From a document to its pages") what grew, and the
+6. Say in [from a document to its pages](architecture/typing.md#from-a-document-to-its-pages) what grew, and the
    size the program gained: the sources are about 1.2 MB in the binary.

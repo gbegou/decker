@@ -429,7 +429,7 @@ mod tests {
         for text in FILES {
             assert!(
                 !text.contains('\r'),
-                "a record has Windows line ends: the checkout ignored kit/.gitattributes (see docs/dev/building.md)"
+                "a record has Windows line ends: the checkout ignored kit/.gitattributes (see docs/dev/installer.md)"
             );
         }
     }

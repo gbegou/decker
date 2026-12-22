@@ -1,0 +1,21 @@
+version = 1
+languages = ["en", "fr"]
+
+[notations.period]
+symbol = "T"
+description = { en = "Period", fr = "Période" }
+units = "s"
+
+[notations.length]
+symbol = { typst = "ell", latex = "\\ell" }
+description = { en = "Length of the pendulum", fr = "Longueur du pendule" }
+units = "m"
+
+[notations.amplitude]
+symbol = { typst = "theta_0", latex = "\\theta_0" }
+description = { en = "Amplitude of the swing", fr = "Amplitude de l'oscillation" }
+units = "rad"
+
+[acronyms.agm]
+short = "AGM"
+long = "arithmetic-geometric mean"

@@ -1,4 +1,11 @@
 //! The presentation: its slides, layouts and themes, and how its elements are found.
+//!
+//! [`Presentation`] is all that `presentation.toml` says, in memory: the slides, and the layouts
+//! and themes that give them their look. As in a document, the content is private and changed by
+//! operations only (`operation.rs`), so that every change can be undone.
+//!
+//! An element is found by its number wherever it is: on a slide, on a layout, on a theme, or
+//! inside a group. [`Container`] says which.
 
 use std::collections::HashMap;
 

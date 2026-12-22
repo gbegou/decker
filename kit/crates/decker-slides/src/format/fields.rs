@@ -2,7 +2,7 @@
 //!
 //! The file of a presentation says everything a slide can be, with one name for each thing
 //! (`records.rs`). A program that edits a presentation piece by piece (an assistant, see
-//! `docs/dev/agents.md`) uses the same names: it is shown an element as the fields the file
+//! `docs/manual/src/assistant.md`) uses the same names: it is shown an element as the fields the file
 //! would hold, in JSON, and changes it by naming the fields that differ. There is thus one
 //! description of an element to learn, and one place that reads it.
 //!

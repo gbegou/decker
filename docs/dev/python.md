@@ -1,9 +1,8 @@
 # Python: the package and macros
 
-Status: **accepted (15 December); first steps built** (see "Done / Left" at the end, which also
-lists where the code differs from this note). Once the rest is built,
-the decisions move into `docs/design/design.md` (a new section, and a line in section 17)
-and gap 13 of `docs/dev/parity.md` is closed by it.
+**This is a design note** (15 December), kept for its reasons. What it proposes is built, for documents and slides; the
+end of the page says where the code differs. To use the package read [its README](../../kit/python/README.md) or
+[the manual](../manual/src/python.md); for how it is made, [Python and assistants](architecture/programs.md).
 
 Python is to decker what Visual Basic is to Office: the way a person automates their own
 documents and slides. It must be done better: one model, every scripted edit undoable,

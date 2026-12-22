@@ -1,4 +1,13 @@
 //! Blocks: the pieces a document is made of.
+//!
+//! A document is a flat list of [`Block`]s. A block has an identity ([`BlockId`]), what every
+//! block may have ([`BlockAttrs`]: a label, a language…) and a [`BlockKind`]: a paragraph, or a
+//! heading, or a figure, each with its own fields. A list inside a theorem is not a tree: its
+//! blocks say that they continue the one before ([`BlockAttrs::continues`]). A flat list keeps
+//! places, operations and comparisons simple.
+//!
+//! A block with several texts (a figure has a caption, a table its cells) names them with
+//! [`Part`]. To add a kind, follow "Add a kind of block" in `docs/dev/recipes.md`.
 
 use decker_text::{Revision, Text};
 use serde::{Deserialize, Serialize};

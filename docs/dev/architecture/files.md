@@ -1,0 +1,131 @@
+# Files
+
+What a document is on the disk: one file or a folder, what is in it, and how it is saved without ever being
+half written.
+
+## One file or a folder
+
+A document or presentation is **one file** by default, `.dkw` (decker Write) or `.dks`
+(decker Stage); a folder is still allowed everywhere a file is. Everything that takes a path
+(the host's Open, Create, Import, Join and Save as; `decker typeset|export|check|import|host`;
+Python `decker.open`) takes both. The code is `kit/crates/decker-container`, and the host,
+the command line and Python use only it ("where the document lives").
+
+**The file** is a zip of exactly the folder's contents, `.git` included, so versions and
+sharing travel with it. The first entry is `.decker`, stored, a line like
+`decker-file 1 document`: it names the kind and the format version (a higher number is
+refused as "made by a newer decker"). Entries are sorted and dated 1980, so the same folder
+always gives the same bytes. Pictures, fonts, PDFs and git objects are stored; the rest is
+deflated. Left out of the zip: recovery copies, temporary files, `.DS_Store`, git lock files,
+symlinks.
+
+**Opening** unpacks to a per-person working folder: `$DECKER_CONFIG_FOLDER/open`, else the
+local data folder (`%LOCALAPPDATA%\decker\open`, `~/Library/Application Support/decker/open`,
+`$XDG_DATA_HOME/decker/open`). Each file gets `<hash of its path>/` holding `lock`,
+`work.json` (what the file was when unpacked) and `<name>/`, the folder the session works on,
+unchanged: the session knows nothing of zips. The working folder is outside the document, so
+no pack can contain itself.
+
+**Saving** is the session's save, then a repack: write `.<name>.<pid>.decker-tmp` beside the
+file, flush it to disk, rename it over the file (retried on Windows, where a virus scanner
+may hold it). A failure leaves the old file whole and the temporary file removed. Versions,
+sharing (Send, Receive) and drawings also repack, so the file is never behind the working
+folder after an action that changes history. The whole file is rewritten each time; an
+incremental zip was left out as not needed at these sizes.
+
+**Two protections.** The lock is an operating-system file lock on `<hash>/lock`: opening the
+same file twice reports it is open already (it cannot be silently half-shared); a crash frees
+the lock by itself. The file's length and modified time are noted at unpack; at save, a
+different stamp means someone else changed it, the save stops and the window asks (replace
+their version, save a copy, keep working). A missing file is made again.
+
+**Crashes and tidying.** The session's recovery works as for a folder, in the working folder.
+Opening the file again after a crash reuses a working folder holding unsaved work (a real
+recovery copy, or contents that differ from the last pack) and otherwise unpacks afresh.
+Closing a saved file removes its working folder. Once per run the leftovers are swept: only
+folders that are clean, unlocked and not in use are removed, never unsaved ones.
+
+**Smaller choices.** Talk and the read commands of the command line open a private read-only
+copy (`Working::view`) so they never take the lock. The macro consent is asked once per
+*file path* (`DECKER_FILE`); `DECKER_FOLDER` is the working folder, and a document's own
+`macros/` lives in it and travels at the next save. "Open macros folder" opens the working
+folder's. Save as converts file to folder and back, keeping history; the ending decides, and
+the box adds `.dkw` or `.dks` when none is typed. Export boxes take the right filter and
+ending, except the exports that write several files (LaTeX, Typst, Markdown), which take a
+folder name.
+
+**Flaws found on the way.** The old Save as dropped `.git`, so a copy lost its versions: both
+kinds now keep it. A working folder inside the document would have been packed into itself.
+Comparing only file times missed an edit by hand in the working folder, so cleanliness also
+compares a checksum of the contents. Not done: no incremental save, no encryption, no
+"reveal working folder" button, and macOS passes a double-clicked file by Apple event, which
+the apps do not handle yet.
+
+## The files of a document
+
+A document is a folder (or, packed, a `.dkw` file of it: see above):
+
+```text
+my-paper/
+  document.md      the text: a TOML header, then Markdown, one sentence per line
+  references.bib   the bibliography
+  notations.toml   the notations and acronyms
+  definitions.typ  Typst definitions: `#let`s for formulas, functions that style
+                   paragraphs and characters (a function `note` is the style "note")
+  fonts/           font files (.ttf, .otf) the layout and the definitions can name
+  figures/         the pictures, and the drawings (folders ending in .drawing)
+  .git/            its versions (hidden)
+```
+
+One sentence per line makes versions readable and lets two people change different
+sentences of a paragraph without conflict.
+
+## Drawings in a document
+
+A drawing is a figure whose picture is a presentation of one slide, drawn with the
+canvas of Stage.
+
+- **Storage.** A drawing is a folder whose name ends in `.drawing`, such as
+  `figures/drawing-1.drawing/`. It holds `presentation.toml`: one slide, no theme, the
+  slide the size of the drawing (360 × 216 points at first, no side under 24). The
+  figure names the folder as it would a picture: `![A pump](../figures/pump.drawing)`.
+  The pictures put in the drawing are kept in its folder. `decker_doc::is_drawing`
+  tells a drawing from a picture; `decker_slides::new_drawing` makes the presentation.
+- **On the pages.** Before a document is compiled, `decker_typeset::drawing::prepare`
+  typesets each drawing as a presentation, in the text fonts of the document, and puts
+  its page as SVG among the files under `{source}.svg`. The writer names that file in
+  the figure, so the drawing is vector on the page. The SVGs are kept in the `Engine`
+  by a hash of the drawing's text, folder and fonts (64 at most). A drawing that cannot
+  be read or typeset sets its figure aside, as a picture that is missing does; an
+  element Typst refuses gives a `typeset.drawing` warning placed at the figure.
+- **Exports.** A Typst project copies the SVG with the other files used. LaTeX and
+  pandoc get a PDF of the drawing (`{source}.pdf`), Word a PNG
+  (`decker-convert/src/drawings.rs`). A drawing that cannot be made into a picture
+  gives `latex.drawing`, `pandoc.drawing` or `word.drawing`.
+- **Session and host.** `Call::AddDrawing` makes a new drawing folder in the document
+  and answers its path (`decker_session::create_drawing`); Write then puts the figure.
+  `Call::OpenDrawing` opens the drawing in a presentation session of its own, as Stage
+  opens a presentation (`Reply::Opened`). `Call::Refresh` asks the document to typeset
+  again, since a drawing's file changed under it.
+- **Undo and save.** While a drawing is open, undo and redo are the drawing's alone;
+  the document's undo does not reach into it. The drawing is saved to its file on Done
+  and on each Mod+S, whether the document is saved or not, and the pages are typeset
+  again after each save. Undoing the insertion of a drawing removes the figure but
+  leaves its folder, as a picture taken into the folder stays.
+- **In Write.** Insert > Drawing makes one and opens it. A double click on the figure,
+  the inspector's "Edit the drawing", or Insert > Edit the drawing (with the figure or
+  its caption selected) opens it. `Drawing.svelte` then takes the place of the pages:
+  a bar with the insert tools and Done, the `Canvas` with the drawing as its
+  `SlideSource`, and `DrawingPanel.svelte` (the `ElementPanel` of the element
+  selected, or the width and height of the drawing). Its commands are in
+  `write/src/drawingCommands.ts`; Done (or Mod+Enter) saves, closes and goes back to
+  the text.
+
+## Typst projects
+
+A path that ends in `.typ` opens a *project*: Typst source with no decker document
+behind it. It has a session of its own kind (`decker-session/src/project.rs`), much
+smaller, that sends the same events; the host keeps projects beside the documents
+(`decker-host/src/project.rs`) and answers the few calls that mean something for
+them (source, save, pages, PDF). The window shows the source editor beside pages
+that are only looked at.

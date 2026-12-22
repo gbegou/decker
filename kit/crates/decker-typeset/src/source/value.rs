@@ -1,4 +1,9 @@
 //! Values and calls: what is written where Typst expects code.
+//!
+//! Typst has two languages: markup, which prints, and code, which computes. This file is the
+//! code side: numbers, lengths, strings, lists, calls of functions. [`Value`] knows how each is
+//! written and what must be escaped in it; `content.rs` is the markup side. Each may hold the
+//! other.
 
 use super::content::{Content, Sink};
 use super::escape;

@@ -82,8 +82,13 @@ kit/
     decker-typeset   the Typst engine: documents and slides to pages, caret geometry, PDF
     decker-tex       LaTeX: tokenizer, macros, tree; LaTeX math
     decker-convert   importers and exporters (LaTeX, Word, pandoc, Typst, PowerPoint)
+    decker-spell     spelling: dictionaries, word splitting, suggestions
+    decker-container a document or presentation packed as one file
     decker-history   versions of a folder with git: save, list, compare, share, merge
     decker-session   an open file: worker thread, undo, typesetting, checks, recovery
+    decker-host      the messages between the windows and the sessions, the log, the macros
+    decker-mcp       the tools of `decker mcp`, for assistants
+    decker-shell     what the three programs share around their windows
     decker-cli       the command line (`decker`)
     decker-corpus    for tests only: reads the cases kept as files under tests/corpus
   apps/

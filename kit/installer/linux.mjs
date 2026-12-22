@@ -8,7 +8,7 @@
 //   /usr/share/icons/hicolor/<size>/apps/decker-<app>.png       its icon
 //   /usr/share/doc/decker/                                      licences and notices
 // Needs `dpkg-deb`, which every Debian-family system has. Other systems (Fedora, Arch):
-// build an AppImage or rpm later; not done (docs/dev/building.md says why).
+// build an AppImage or rpm later; not done (docs/dev/installer.md says why).
 
 import { chmodSync, copyFileSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";

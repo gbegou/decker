@@ -3,7 +3,7 @@
 //! Exporters share one walk of the document (numbering, references, captions) and print a
 //! resolved layout; importers build the model directly.
 //!
-//! What is built so far:
+//! One module for each direction of each format:
 //!
 //! | module | does |
 //! |--------|------|
@@ -26,8 +26,8 @@
 //! is exported as a picture the format takes: a PDF for LaTeX and pandoc, a PNG for
 //! Word, the SVG of the pages for a Typst project (`drawings.rs`).
 //!
-//! *See `docs/design/design.md`, section 16, and `docs/dev/progress.md` for what is
-//! left.*
+//! What a format cannot say is never lost in silence: it is a `Diagnostic`, which the window
+//! shows after the export or the import. `docs/dev/architecture/formats.md` tells more.
 
 pub mod docx;
 mod drawings;

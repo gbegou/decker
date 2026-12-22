@@ -1,5 +1,9 @@
 //! A text read from LaTeX: words and their styles, formulas, notes, citations and
 //! cross-references.
+//!
+//! A style may be given in two ways: a command with an argument (`\textbf{…}`) styles what is in
+//! the braces, an old switch (`\bf`) styles all that follows in its group. That is why the style is
+//! carried along while the nodes are read. A command nobody knows is left out, with a remark.
 
 use decker_tex::{Command, Math, MathDelimiter, Node, NodeKind};
 use decker_text::{

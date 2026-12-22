@@ -4,8 +4,8 @@
 //! The tools are offered over the Model Context Protocol, which the programs that run
 //! assistants speak: the program starts `decker mcp` and talks to it on its standard input
 //! and output. decker never knows which model is behind, needs no key, and opens no
-//! connection to the network. `docs/dev/agents.md` is the page for the person who sets it up;
-//! `docs/dev/architecture.md` says how the pieces fit and what an assistant must not be able
+//! connection to the network. `docs/manual/src/assistant.md` is the page for the person who sets it up;
+//! `docs/dev/architecture/programs.md` says how the pieces fit and what an assistant must not be able
 //! to do.
 //!
 //! From the outside in:

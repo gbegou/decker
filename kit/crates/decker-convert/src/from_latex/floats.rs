@@ -1,4 +1,9 @@
 //! Figures, tables and code read from LaTeX.
+//!
+//! Authors write the same figure in many ways: the label inside the caption or after it, panels as
+//! `subfigure` or `minipage`, the picture inside a `\centering{…}`. The functions look for the
+//! parts they know wherever they are, instead of expecting one form. A figure drawn in LaTeX
+//! itself (TikZ) has no picture to take: it is left out, with a remark.
 
 use decker_doc::{Align, BlockKind, Code, Column, Figure, Merge, Picture, Table};
 use decker_tex::{find_all, Command, Environment, Node, NodeKind};

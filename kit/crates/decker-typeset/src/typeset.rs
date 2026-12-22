@@ -1,4 +1,12 @@
 //! From a document to pages, in one call.
+//!
+//! Typst stops at the first thing it cannot read. A person who is typing a formula has, at
+//! nearly every moment, a formula that cannot be read; the page must not vanish each time. So
+//! [`typeset()`] finds the block Typst refused, writes the document again with a red box in its
+//! place, and tries again, up to `ROUNDS` times.
+//!
+//! The order of the work: `write` makes the Typst source, `engine` compiles it, `geometry`
+//! reads back where each letter is.
 
 use std::collections::BTreeMap;
 

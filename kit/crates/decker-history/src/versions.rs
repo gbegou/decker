@@ -1,4 +1,8 @@
 //! The versions of a folder: saving one, listing them, reading and restoring one.
+//!
+//! A version is a git commit of the document's folder, made and read with the library libgit2,
+//! so git need not be installed. The person never sees the word: they save a version with a
+//! note, compare with one, go back to one. Whoever knows git finds an ordinary repository.
 
 use std::path::{Path, PathBuf};
 

@@ -1,4 +1,8 @@
 //! A text as LaTeX: words with their styles, formulas, notes, citations, references.
+//!
+//! Everything that is not words becomes a command (`\cite`, `\ref`, `\footnote`), so that LaTeX
+//! numbers things itself: a co-author can go on with the file. Words that a tracked change removed
+//! are left out.
 
 use decker_doc::{BlockId, Diagnostic, Place};
 use decker_science::notations::flat_name;

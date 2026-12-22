@@ -1,0 +1,38 @@
+# Typst inside decker
+
+You never need Typst to use decker, apart from formulas. If you know it, or want something decker has no
+button for, here is how far you can go.
+
+## A piece of Typst in the text
+
+**Insert, Raw Typst** puts a block that is printed as Typst says. Write it in the panel. For example, a grey
+box:
+
+```typst
+#rect(fill: luma(230), inset: 8pt)[A box made by *Typst*.]
+```
+
+In the second field you can write what the LaTeX export puts there instead; empty, it is left out.
+
+The drawing packages CeTZ and cetz-plot come with decker and work without a network.
+
+## Your own definitions
+
+Put a file `definitions.typ` in the [folder of the document](../files.md) with `#let` definitions: formulas
+and raw blocks can use them, and a function of that file can be applied to words with **Format, Character
+style…**. With a `.dkw` file, use **File, Save as a folder…** first.
+
+## The source
+
+**View, Source** (Ctrl+Alt+S) shows the text of the document beside the pages. It is Markdown, with a header
+for the title, the authors and the layout. Both sides can be edited, and each follows the other.
+
+![The source beside the pages](../images/write-source.png)
+
+This is where to do what has no button yet.
+
+## A project in Typst
+
+decker Write also opens a `.typ` file, or a folder with a `main.typ`. You then edit the source, with the pages
+beside it. The menus are short, since the text is no decker document; to make it one,
+[import it](import.md).

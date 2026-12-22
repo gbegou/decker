@@ -9,7 +9,7 @@
 //     (macOS apps are self-contained: a copy in each of the two that run macros, 0.5 MB)
 // Uninstalling is dragging the apps to the Trash, as for any Mac app.
 //
-// WRITTEN, NEVER RUN: see docs/dev/building.md, "First test on macOS". Needs macOS (it uses
+// WRITTEN, NEVER RUN: see docs/dev/installer.md, "First test on macOS". Needs macOS (it uses
 // `hdiutil` and `codesign`, which come with the system). Builds for the Mac it runs on
 // (Apple silicon or Intel), not both.
 
@@ -22,7 +22,7 @@ import { apps, copyPythonPackage, freshFolder, kit, notices, out, program, run, 
  *  owns `.dkw`, Stage owns `.dks`, Talk opens `.dks` as a viewer, and all three accept
  *  folders. WRITTEN, NEVER RUN: macOS hands a document to an app by an Apple event rather than
  *  its command line, and the apps only read the command line, so a double-click opens the app
- *  but not the file until that is handled (see docs/dev/building.md). */
+ *  but not the file until that is handled (see docs/dev/installer.md). */
 function infoPlist(app) {
   const own = { write: ["dkw", "decker document", "org.decker.write-document", "Owner"], stage: ["dks", "decker presentation", "org.decker.stage-presentation", "Owner"], talk: ["dks", "decker presentation", "org.decker.stage-presentation", "Viewer"] }[app.id];
   const [ending, name, uti, role] = own;
@@ -100,7 +100,7 @@ export async function pack() {
   symlinkSync("/Applications", join(disk, "Applications"));
   for (const file of notices) copyFileSync(file, join(disk, basename(file)));
   // An "ad hoc" signature (no developer account): the system then sees each bundle as one
-  // whole. It does not make the app trusted; see the first-run steps in building.md.
+  // whole. It does not make the app trusted; see the first-run steps in installer.md.
   for (const app of apps) run("codesign", ["--force", "--deep", "--sign", "-", join(disk, `${app.name}.app`)]);
   const file = join(out, `decker-${version()}.dmg`);
   run("hdiutil", ["create", "-volname", `decker ${version()}`, "-srcfolder", disk, "-ov", "-format", "UDZO", file]);

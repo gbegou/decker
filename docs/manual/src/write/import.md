@@ -1,0 +1,25 @@
+# Importing
+
+On the start screen, or in the File menu, **Import…** reads:
+
+- **LaTeX** (`.tex`): give the main file. The files it includes, the bibliography and the pictures come too.
+- **Word** (`.docx`), with tracked changes, comments and equations.
+- **Markdown** (`.md`), as pandoc writes it.
+- **Typst** (`.typ`).
+
+You choose the main file, then where to keep the new document. The first file is not changed.
+
+A message then lists what was left out, for example "The command \ac is not known: it was left out". Read
+it: the list is short for most papers, and tells you where to look. The layout of a known journal class is
+recognised.
+
+What usually needs a look after a LaTeX import: commands of your own that do something unusual, figures
+drawn in LaTeX (TikZ), and tables with much hand-made spacing.
+
+PowerPoint files are imported in [decker Stage](../stage/reuse.md#from-powerpoint).
+
+To import many files, use the [command line](../command-line.md):
+
+```text
+decker import thesis.tex -o thesis.dkw
+```

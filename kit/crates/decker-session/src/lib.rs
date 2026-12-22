@@ -9,6 +9,13 @@
 //! then `open` ([`OpenDocument`]: all of it together, as plain calls, with the keyboard
 //! and the mouse in `open/input`), and last `worker` ([`Session`]: the thread).
 //!
+//! Beside that road: `spelling` (which words are wrong), `library` and `master` (the
+//! person's own bibliography and notations, shared by all their documents), `window` (what a
+//! window asks of another through the session), `assistants` (who else works on the document).
+//!
+//! **Why a thread for each file**: typesetting takes longer than a key press. The window hands
+//! over the key and goes on; the session works, and what waited meanwhile is typeset once.
+//!
 //! Two other kinds of open file reuse those parts: a Typst project (`project`,
 //! [`ProjectSession`]), and a presentation (`slides/`, [`OpenPresentation`] and
 //! [`SlideSession`]), which shares with documents the folder, the companions, the

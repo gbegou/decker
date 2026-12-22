@@ -1,4 +1,14 @@
 //! The messages between a window and the sessions.
+//!
+//! This file is the contract between Rust and the windows: [`Call`] is everything a window can
+//! ask, [`Reply`] every answer, [`Push`] what a session says by itself. The TypeScript types
+//! in `kit/apps/ui/src/wire/` and the Python ones are written from it, so a window cannot ask
+//! for what does not exist.
+//!
+//! It is long because it is a list, not because it is difficult: look for the call you need.
+//! The calls are grouped by subject, with a comment at the head of each group that names the
+//! file that answers them. To add one, follow "Add a request to the session" in
+//! `docs/dev/recipes.md`.
 
 use crate::spelling::SpellPlace;
 use decker_doc::edit::{Command, Query, Span};

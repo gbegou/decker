@@ -1,0 +1,45 @@
+# The bibliography
+
+**View, Bibliography** opens the manager, in a window of its own. **Dock** puts it in the main window
+instead.
+
+![The bibliography manager](../images/write-bibliography.png)
+
+On the left, the works of this document; on the right, the one you edit. The works you cite are
+printed at the end of the document, in the style of the [layout](layout.md).
+
+## Adding works
+
+- **Paste BibTeX**: copy the BibTeX of a paper from the site of the journal, paste, **Add the works**.
+- **Import a file…**: a whole `.bib` file. Works you already have are not added twice.
+- **New work**: fill in the form. The fields with a star are needed. **Suggest a key** makes one from
+  the author and the year.
+
+While a form is open, click **Save** or **Cancel** before you edit another work.
+
+## Citing
+
+In the text, type **@** and a few letters of the key, or click **Cite** in the manager. See
+[References in the text](references.md).
+
+The manager says how often each work is cited, and marks those that are not. **Keep only cited works**
+removes these from the document. If you change a key, the citations follow.
+
+## Keywords
+
+Add keywords to a work at the bottom of its form. The **Keywords** button, at the top right, shows them
+all: **Show the works** that have one, **Rename** it everywhere, or **Merge into…** another when you
+have both "wave" and "waves".
+
+## Your library
+
+Most people keep one `.bib` file with everything they have read. Click **Library**, then **Choose
+library…**, and pick it. decker remembers it for all your documents.
+
+From the library, **Cite** puts the work in the text and copies it into the document, so that your
+co-authors have it. **Add to document** only copies it.
+
+The library must be known to the document before you type its keys: works of the library are not in
+the list that opens after **@** until they have been cited or added once.
+
+What you change in the library is written to its file at once, and is not undone by Ctrl+Z.

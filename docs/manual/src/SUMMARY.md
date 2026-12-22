@@ -1,0 +1,51 @@
+# Summary
+
+[decker](index.md)
+
+# Getting started
+
+- [Install](install.md)
+- [Your first document](first-document.md)
+- [Your first talk](first-talk.md)
+
+# decker Write
+
+- [Writing](write/writing.md)
+- [Formulas](write/formulas.md)
+- [Figures, tables and drawings](write/figures.md)
+- [References in the text](write/references.md)
+- [The bibliography](write/bibliography.md)
+- [Notations and acronyms](write/notations.md)
+- [Languages and spelling](write/languages.md)
+- [Comments and tracked changes](write/review.md)
+- [Versions and working with others](write/versions.md)
+- [Page layout and journals](write/layout.md)
+- [Exporting](write/export.md)
+- [Importing](write/import.md)
+- [Typst inside decker](write/typst.md)
+
+# decker Stage
+
+- [Slides](stage/slides.md)
+- [What goes on a slide](stage/elements.md)
+- [Arranging](stage/arranging.md)
+- [Builds](stage/builds.md)
+- [Layouts and themes](stage/layouts.md)
+- [Reusing slides](stage/reuse.md)
+- [Handouts and other outputs](stage/outputs.md)
+
+# decker Talk
+
+- [Presenting](talk/presenting.md)
+- [Pen, pointer and covers](talk/pen.md)
+- [Presenting a PDF](talk/pdf.md)
+
+# More
+
+- [Macros](macros.md)
+- [Python](python.md)
+- [The command line](command-line.md)
+- [Working with an AI assistant](assistant.md)
+- [Files and formats](files.md)
+- [Commands and keys](keys.md)
+- [When something goes wrong](trouble.md)

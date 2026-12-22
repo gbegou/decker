@@ -4,19 +4,43 @@ For whoever maintains decker, and written for someone who knows programming but 
 Rust. It covers the **Kit**: the rebuilt code under `kit/`. (The old code under `crates/`
 and `apps/` stays as a reference until the switch and is not described here.)
 
-| Page | Read it when |
-|---|---|
-| [Building and testing](building.md) | You want to build, run the checks, or read a failing test |
-| [Finding a problem from afar](diagnosing.md) | Something went wrong: what to send, how to read a log, the debug mode |
-| [Architecture](architecture.md) | You want to know what lives where and why |
-| [Rules of the code](style.md) | You are about to write or review code |
-| [Recipes](recipes.md) | You want to add something of a kind that already exists |
-| [Working with an assistant](agents.md) | You want an AI assistant to work on your documents (this page is for users) |
-| [Add a journal](journals.md) | A journal's LaTeX class should be read and written its own way |
-| [Glossary](glossary.md) | A word of Rust or of decker is unclear |
-| [Progress](progress.md) | You want to know what is built and what comes next |
-| [Roadmap](roadmap.md) | You want the list of what is still to do, in order |
+## Start here
 
-The design, with the reasons behind it, is [`docs/design/design.md`](../design/design.md).
-Each crate also documents itself: `cargo doc --workspace --no-deps --open`, run in `kit/`,
-opens its reference in a browser.
+An afternoon, in this order:
+
+1. **Use it.** Read the [manual](../manual/src/index.md) as far as the first document and the first talk.
+2. **Build it.** [Building and testing](building.md), as far as "Running decker Write while working on it".
+3. **See the whole.** [Architecture](architecture.md): the four layers and the table of crates.
+4. **Follow one letter.** [From a key to the page](architecture/typing.md), with the files open beside it.
+5. **Change something.** The recipe [a new command, from the menu to the file](recipes.md#a-new-command-from-the-menu-to-the-file)
+   goes through every layer. Do it, look at the result, throw it away.
+
+A word you do not know is probably in the [glossary](glossary.md). A small crate to read first, as an example of the
+style: `kit/crates/decker-corpus`.
+
+## I want to…
+
+| | Read |
+|---|---|
+| build, run the checks, read a failing test | [Building and testing](building.md) |
+| find the cause of a problem | [Finding a problem from afar](diagnosing.md): the logs, the debug mode, how to read them |
+| know where something is and why | [Architecture](architecture.md) and its pages |
+| add something of a kind that exists | [Recipes](recipes.md) |
+| add a journal | [Add a journal](journals.md) |
+| write or review code | [Rules of the code](style.md) |
+| know what works, what does not, what comes next | [Progress](progress.md), [Roadmap](roadmap.md) |
+| make or test the installers | [The installer](installer.md) |
+| change the manual or its pictures | [The pictures of the manual](../../kit/apps/manual/README.md) |
+
+## For reference
+
+| Page | What |
+|---|---|
+| [The design](../design/design.md) | the big choices and their reasons |
+| [Python](python.md), [languages](language.md) | the notes behind these two parts |
+| [Parity](parity.md) | what the old decker did, and whether this one does |
+| [Third-party material](third-party.md) | licences of what is bundled |
+| [How it was built](history.md) | the notes of each stage |
+| [Audits](audits/2026-12-docs.md) | what each audit looked at and found |
+
+Each crate documents itself: `cargo doc --workspace --no-deps --open`, in `kit/`, opens the reference in a browser.

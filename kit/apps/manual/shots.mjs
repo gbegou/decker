@@ -1,0 +1,523 @@
+// Takes every picture of the user manual from the running apps, into
+// `docs/manual/src/images/`.
+//
+//   npm run manual:pictures                  all of them
+//   npm run manual:pictures -- write-review  those named (a part of the name is enough)
+//
+// A picture is an entry of `pictures`: its name, and the steps that bring the app to what is
+// shown, made with the mouse and the keyboard as a reader of the manual makes them. When a
+// step no longer works, the script stops with the name of the picture: the manual then says
+// something the app no longer does, and both are to be looked at.
+//
+// Pictures are taken at two pixels a point and written with a palette of 256 colours, which
+// makes them about three times smaller and shows no difference on screens of the apps.
+
+import { execFileSync, spawn } from "node:child_process";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
+import { start } from "./rig.mjs";
+
+const images = fileURLToPath(new URL("../../../docs/manual/src/images/", import.meta.url));
+
+// ---- What the steps are made of ----
+
+/** Chooses an entry of a menu. */
+async function menu(page, title, command) {
+  await page.getByRole("menuitem", { name: title, exact: true }).click();
+  await page.locator(`[data-menu-command=${command}]`).click();
+}
+
+/** Opens a menu and leaves it open. */
+const openMenu = (page, title) => page.getByRole("menuitem", { name: title, exact: true }).click();
+
+/** Waits until the pages have caught up with what was typed. */
+const settle = (page, time = 900) => page.waitForTimeout(time);
+
+const button = (page, name) => page.getByRole("button", { name, exact: true }).first();
+
+/** Goes to a heading by the outline. */
+const goTo = (page, heading) => page.locator("nav button", { hasText: heading }).click();
+
+/** Puts the caret at the end of the last paragraph of the paper. */
+async function endOfPaper(page) {
+  await goTo(page, "Conclusion");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Control+ArrowDown");
+  await page.keyboard.press("End");
+  await settle(page, 400);
+}
+
+/** Answers the next questions for a path, in order (a browser asks where the desktop app
+ * shows the file window of the system). */
+function answer(page, ...paths) {
+  page.removeAllListeners("dialog");
+  page.on("dialog", (dialog) => dialog.accept(paths.shift() ?? dialog.defaultValue()));
+}
+
+/** Chooses a menu entry that opens a window of its own (a manager, the talk). */
+async function popup(page, act) {
+  const [window] = await Promise.all([page.context().waitForEvent("page"), act()]);
+  await settle(window, 1500);
+  return window;
+}
+
+/** Clicks an element of the slide, by its rank from back to front. */
+async function clickElement(page, rank, clicks = 1) {
+  const box = await page.locator("rect.frame[data-element]").nth(rank).boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { clickCount: clicks });
+  await settle(page, 400);
+}
+
+async function slide(page, number) {
+  await page.locator("[data-slide-item]").nth(number - 1).click();
+  await settle(page);
+}
+
+/** The part of a window that holds what is found, with a margin round it. */
+async function around(page, locators, margin = 12) {
+  const boxes = [];
+  for (const locator of locators) boxes.push(await locator.boundingBox());
+  const { width, height } = page.viewportSize();
+  const x = Math.max(0, Math.min(...boxes.map((box) => box.x)) - margin);
+  const y = Math.max(0, Math.min(...boxes.map((box) => box.y)) - margin);
+  const right = Math.min(width, Math.max(...boxes.map((box) => box.x + box.width)) + margin);
+  const bottom = Math.min(height, Math.max(...boxes.map((box) => box.y + box.height)) + margin);
+  return { x, y, width: right - x, height: bottom - y };
+}
+
+/**
+ * Starts `decker mcp` on a folder, as the program of an assistant does. Gives how to call a
+ * tool, and how to end it.
+ */
+async function assistant(rig, folder) {
+  const program = spawn(rig.decker, ["mcp", "--root", folder], {
+    stdio: ["pipe", "pipe", "inherit"],
+    env: { ...process.env, DECKER_CONFIG_FOLDER: rig.configFolder },
+  });
+  const waiting = new Map();
+  createInterface({ input: program.stdout }).on("line", (line) => {
+    const message = JSON.parse(line);
+    waiting.get(message.id)?.(message.result ?? message.error);
+  });
+  const say = (message) => program.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
+  const ask = (method, params) =>
+    new Promise((resolve) => {
+      const id = waiting.size + 1;
+      waiting.set(id, resolve);
+      say({ id, method, params });
+    });
+  await ask("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "Your assistant", version: "1" } });
+  say({ method: "notifications/initialized" });
+  return {
+    async call(name, values) {
+      const answer = await ask("tools/call", { name, arguments: values });
+      if (answer.isError !== false) throw new Error(JSON.stringify(answer));
+    },
+    end: () => program.stdin.end(),
+  };
+}
+
+// ---- The pictures ----
+
+// Each takes the rig, and gives the page to photograph, or `{ page, clip }` for a part of it.
+const pictures = {
+  // decker Write
+  "write-start": async (rig) => {
+    const page = await rig.open("write");
+    return { page, clip: { x: 240, y: 240, width: 800, height: 320 } };
+  },
+  "write-window": async (rig) => rig.open("write", await rig.copy("pendulum")),
+  "write-first": async (rig) => {
+    const page = await rig.open("write");
+    answer(page, join(rig.work, "My first paper.dkw"));
+    await button(page, "New document…").click();
+    await page.waitForSelector(".sheet img");
+    await page.keyboard.press("Control+Alt+1");
+    await page.keyboard.type("Introduction");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("A pendulum that swings a little keeps time.");
+    await settle(page);
+    return { page, clip: { x: 0, y: 0, width: 1280, height: 330 } };
+  },
+  "write-complete": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    await goTo(page, "The exact period");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("End");
+    await page.keyboard.type(", as in @");
+    await settle(page);
+    return { page, clip: { x: 220, y: 330, width: 1060, height: 400 } };
+  },
+  "write-formula": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    // The second equation, by a click on it.
+    const sheet = await page.locator(".sheet img").first().boundingBox();
+    await page.mouse.click(sheet.x + sheet.width / 2, sheet.y + sheet.height * 0.47);
+    await settle(page);
+    if ((await page.getByText("Typst math").count()) === 0) throw new Error("no equation under the click");
+    return page;
+  },
+  "write-figure": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    await goTo(page, "Measurements");
+    await page.mouse.move(700, 500);
+    await page.mouse.wheel(0, 500);
+    await settle(page);
+    // A click on the drawing of the pendulum selects the figure whole.
+    const sheet = await page.locator(".sheet img").first().boundingBox();
+    await page.mouse.click(sheet.x + sheet.width * 0.5, sheet.y + sheet.height * 0.73);
+    await settle(page);
+    if ((await page.getByText("What the picture shows").count()) === 0) throw new Error("no figure under the click");
+    return page;
+  },
+  "write-table": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    await endOfPaper(page);
+    await menu(page, "Insert", "insertTable");
+    await settle(page);
+    for (const cell of ["Clock", "Swing", "Error", "Wall", "4°", "0.03 %", "Tower", "2°", "0.01 %"]) {
+      await page.keyboard.type(cell);
+      await page.keyboard.press("Tab");
+      await settle(page, 200);
+    }
+    await page.keyboard.type("Two clocks.");
+    await menu(page, "View", "toggleInspector");
+    await settle(page);
+    // Back into the cell "4°": the panel of tables shows while the caret is in a cell.
+    await page.mouse.click(644, 727);
+    await settle(page);
+    if ((await page.getByText("Header rows").count()) === 0) throw new Error("no cell under the click");
+    return page;
+  },
+  "write-drawing": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    await endOfPaper(page);
+    await menu(page, "Insert", "insertDrawing");
+    await settle(page, 2500);
+    await button(page, "Rectangle").click();
+    await settle(page);
+    return page;
+  },
+  "write-bibliography": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    const manager = await popup(page, () => menu(page, "View", "toggleBibliography"));
+    await button(manager, "Edit").click();
+    await settle(manager);
+    return manager;
+  },
+  "write-notations": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    const manager = await popup(page, () => menu(page, "View", "toggleNotations"));
+    await manager.getByRole("button", { name: "Edit", exact: true }).nth(1).click();
+    await settle(manager);
+    return manager;
+  },
+  "write-notations-latex": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    const manager = await popup(page, () => menu(page, "View", "toggleNotations"));
+    await button(manager, "Import from LaTeX…").click();
+    await manager
+      .locator("textarea")
+      .last()
+      .fill("\\newcommand{\\vect}[1]{\\mathbf{#1}}\n\\newcommand{\\Rey}{\\mathrm{Re}}\n\\newacronym{cfd}{CFD}{computational fluid dynamics}");
+    await button(manager, "Read it").click();
+    await settle(manager);
+    return { page: manager, clip: { x: 0, y: 0, width: 920, height: 340 } };
+  },
+  "write-spelling": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    await goTo(page, "The exact period");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Home");
+    await page.keyboard.type("The pendlum of a clock swings little. ");
+    await page.keyboard.press("End");
+    await settle(page, 6000);
+    await page.keyboard.press("Home");
+    for (let step = 0; step < 6; step++) await page.keyboard.press("ArrowRight");
+    await settle(page);
+    await page.keyboard.press("Shift+F10");
+    await settle(page);
+    return { page, clip: { x: 220, y: 330, width: 800, height: 420 } };
+  },
+  "write-language": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    await page.locator("button", { hasText: "English (United Kingdom)" }).last().click();
+    await settle(page);
+    return { page, clip: { x: 820, y: 390, width: 460, height: 410 } };
+  },
+  "write-review": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    await menu(page, "Review", "trackChanges");
+    await endOfPaper(page);
+    for (let step = 0; step < 5; step++) await page.keyboard.press("Shift+ArrowLeft");
+    await page.keyboard.type(" so widely.");
+    await settle(page);
+    await menu(page, "View", "toggleReview");
+    await page.keyboard.press("Home");
+    await settle(page);
+    for (let step = 0; step < 6; step++) await page.keyboard.press("Shift+ArrowRight");
+    await settle(page);
+    await page.keyboard.press("Control+Alt+m");
+    await settle(page, 500);
+    await page.keyboard.type("Say how this was measured?");
+    await button(page, "Add").click();
+    await settle(page);
+    return page;
+  },
+  "write-versions": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    await menu(page, "File", "toggleVersions");
+    await page.getByPlaceholder("What changed? (optional)").fill("First draft");
+    await button(page, "Save a version").click();
+    await settle(page, 1500);
+    await endOfPaper(page);
+    await page.keyboard.type(" A longer rod helps.");
+    await settle(page);
+    await page.getByPlaceholder("What changed? (optional)").fill("After the group meeting");
+    await button(page, "Save a version").click();
+    await settle(page, 1500);
+    return page;
+  },
+  "write-layout": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    await menu(page, "View", "toggleOutline");
+    await menu(page, "View", "toggleDocument");
+    await page.getByLabel("Start from").selectOption({ label: "IEEE journal" });
+    await settle(page, 1500);
+    await page.getByLabel("Start from").scrollIntoViewIfNeeded();
+    return page;
+  },
+  "write-export": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    await openMenu(page, "File");
+    await settle(page, 400);
+    return { page, clip: { x: 0, y: 0, width: 640, height: 470 } };
+  },
+  "write-source": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    await menu(page, "View", "toggleOutline");
+    await menu(page, "View", "toggleSource");
+    await settle(page);
+    return page;
+  },
+  "write-find": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    await page.keyboard.press("Control+f");
+    await page.keyboard.type("swing");
+    await page.keyboard.press("Enter");
+    await settle(page);
+    return { page, clip: { x: 0, y: 0, width: 1280, height: 420 } };
+  },
+  "write-palette": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    await page.keyboard.press("Control+Shift+p");
+    await page.keyboard.type("list of");
+    await settle(page);
+    return { page, clip: { x: 300, y: 60, width: 680, height: 330 } };
+  },
+  "write-macros": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    await menu(page, "Macros", "toggleMacros");
+    await menu(page, "Macros", "newMacro");
+    await page.locator(".veil input").first().fill("headings");
+    await page.keyboard.press("Enter");
+    await settle(page);
+    await button(page, "Run").click();
+    await settle(page, 4000);
+    return page;
+  },
+  "write-diagnostics": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    await openMenu(page, "Help");
+    await settle(page, 400);
+    return { page, clip: { x: 200, y: 0, width: 640, height: 260 } };
+  },
+  "write-recording": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    await menu(page, "Help", "recordProblem");
+    await settle(page);
+    return { page, clip: { x: 0, y: 740, width: 640, height: 60 }, after: () => button(page, "Stop and save").click() };
+  },
+
+  // decker Stage
+  "stage-start": async (rig) => {
+    const page = await rig.open("stage");
+    return { page, clip: { x: 190, y: 240, width: 900, height: 320 } };
+  },
+  "stage-window": async (rig) => {
+    const page = await rig.open("stage", await rig.copy("pendulum-talk"));
+    await slide(page, 2);
+    await settle(page);
+    return page;
+  },
+  "stage-text": async (rig) => {
+    const page = await rig.open("stage", await rig.copy("pendulum-talk"));
+    await slide(page, 2);
+    await menu(page, "Slide", "newSlide");
+    await settle(page);
+    await clickElement(page, 0, 2);
+    await page.keyboard.type("What the clock says");
+    await page.keyboard.press("Escape");
+    await clickElement(page, 1, 2);
+    await page.keyboard.type("A clock loses time");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Its swing changes");
+    await settle(page);
+    return page;
+  },
+  "stage-element": async (rig) => {
+    const page = await rig.open("stage", await rig.copy("pendulum-talk"));
+    await slide(page, 3);
+    await clickElement(page, 2);
+    await settle(page);
+    return page;
+  },
+  "stage-insert": async (rig) => {
+    const page = await rig.open("stage", await rig.copy("pendulum-talk"));
+    await openMenu(page, "Insert");
+    await settle(page, 400);
+    return { page, clip: { x: 0, y: 0, width: 640, height: 690 } };
+  },
+  "stage-arrange": async (rig) => {
+    const page = await rig.open("stage", await rig.copy("pendulum-talk"));
+    await slide(page, 3);
+    await settle(page);
+    await page.keyboard.press("Control+a");
+    await openMenu(page, "Arrange");
+    await settle(page, 400);
+    return { page, clip: { x: 0, y: 0, width: 1000, height: 600 } };
+  },
+  "stage-builds": async (rig) => {
+    const page = await rig.open("stage", await rig.copy("pendulum-talk"));
+    await slide(page, 3);
+    await clickElement(page, 1);
+    await button(page, "Appear at the next click").click();
+    await settle(page);
+    await page.getByText("Builds of the slide").scrollIntoViewIfNeeded();
+    await settle(page, 400);
+    return page;
+  },
+  "stage-layouts": async (rig) => {
+    const page = await rig.open("stage", await rig.copy("pendulum-talk"));
+    await slide(page, 2);
+    await menu(page, "Slide", "editLayouts");
+    await settle(page);
+    return page;
+  },
+  "stage-slides-from": async (rig) => {
+    const page = await rig.open("stage", await rig.copy("pendulum-talk"));
+    answer(page, await rig.copy("pendulum-talk"));
+    await menu(page, "Slide", "slidesFrom");
+    await settle(page, 2500);
+    const slides = page.getByRole("dialog").locator("img");
+    await slides.nth(1).click();
+    await slides.nth(3).click();
+    await settle(page, 500);
+    return { page, clip: await around(page, [page.getByRole("dialog").last()], 0) };
+  },
+  "stage-plot": async (rig) => {
+    const page = await rig.open("stage", await rig.copy("pendulum-talk"));
+    await slide(page, 2);
+    await menu(page, "Slide", "newSlide");
+    await settle(page);
+    // The first plot reads the drawing packages: a few seconds in a development build.
+    await menu(page, "Insert", "insertPlot");
+    await settle(page, 6000);
+    return page;
+  },
+  "stage-assistant": async (rig) => {
+    const folder = await rig.copy("pendulum-talk");
+    const page = await rig.open("stage", folder);
+    const helper = await assistant(rig, folder);
+    await helper.call("edit_presentation", {
+      document: folder,
+      label: "A shorter title and a closing slide",
+      propose: true,
+      edits: [
+        { op: "replace_text", find: "The period grows with the amplitude", with: "Wider is slower" },
+        { op: "add_slide", fill: { title: "What to remember", body: "- Small swings keep time\n- At 90°, 18 % longer" } },
+      ],
+    });
+    await settle(page, 3000);
+    return { page, after: helper.end };
+  },
+
+  // decker Talk
+  "talk-start": async (rig) => {
+    const page = await rig.open("talk");
+    return { page, clip: { x: 340, y: 270, width: 600, height: 270 } };
+  },
+  "talk-presenter": async (rig) => {
+    const page = await rig.open("talk", await rig.copy("pendulum-talk"));
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await settle(page, 1500);
+    return page;
+  },
+  "talk-pen": async (rig) => {
+    const page = await rig.open("talk", await rig.copy("pendulum-talk"));
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await settle(page);
+    await page.keyboard.press("p");
+    const box = await page.locator("[data-screen=current]").boundingBox();
+    const point = (turn) => [box.x + box.width * (0.73 + 0.13 * Math.cos(turn)), box.y + box.height * (0.54 + 0.2 * Math.sin(turn))];
+    await page.mouse.move(...point(0));
+    await page.mouse.down();
+    for (let step = 1; step <= 31; step++) await page.mouse.move(...point(step / 4.9));
+    await page.mouse.up();
+    await settle(page);
+    return { page, clip: { x: 0, y: 70, width: 770, height: 625 } };
+  },
+  "talk-keys": async (rig) => {
+    const page = await rig.open("talk", await rig.copy("pendulum-talk"));
+    await page.keyboard.press("F1");
+    await settle(page);
+    return { page, clip: await around(page, [page.locator("[data-talk-help]")], 0) };
+  },
+  "talk-pdf": async (rig) => {
+    const talk = await rig.copy("pendulum-talk");
+    const pdf = `${talk}.pdf`;
+    execFileSync(rig.decker, ["typeset", talk, "-o", pdf]);
+    const page = await rig.open("talk", pdf);
+    await settle(page, 1500);
+    return page;
+  },
+};
+
+// ---- Taking them ----
+
+const wanted = process.argv.slice(2);
+const chosen = Object.entries(pictures).filter(([name]) => wanted.length === 0 || wanted.some((part) => name.includes(part)));
+await mkdir(images, { recursive: true });
+const rig = await start();
+let failed = 0;
+for (const [name, steps] of chosen) {
+  try {
+    const result = await steps(rig);
+    const { page, clip, after } = "page" in result ? result : { page: result };
+    // The caret blinks: it is shown steady, so that a picture does not depend on the moment.
+    await page.addStyleTag({ content: ".caret { animation: none !important; opacity: 1 !important; }" });
+    const file = join(images, `${name}.png`);
+    await writeFile(file, await page.screenshot({ clip }));
+    execFileSync("python3", [
+      "-c",
+      "import sys; from PIL import Image; f = sys.argv[1]; Image.open(f).convert('RGB').quantize(256, dither=Image.Dither.NONE).save(f, optimize=True)",
+      file,
+    ]);
+    // What the server goes on doing for every window (a recording) is stopped.
+    if (after) {
+      await after();
+      await settle(page);
+    }
+    console.log(name);
+    await page.context().close();
+  } catch (error) {
+    failed++;
+    console.error(`${name}: ${String(error.message).split("\n").slice(0, 3).join(" ")}`);
+  }
+}
+await rig.stop();
+process.exit(failed === 0 ? 0 : 1);

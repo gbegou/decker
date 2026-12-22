@@ -1,0 +1,94 @@
+// Checks the links of the documentation: every relative link of the Markdown pages leads to a
+// file, every `#anchor` to a heading, every picture is there, every page of the manual is in its
+// table of contents, and no picture of the manual is unused.
+//
+//   node check-docs.mjs        (in kit/; `check.mjs` runs it)
+//
+// Plain Node, no package. Links to the web are not followed: a check must not need a network.
+
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const kit = dirname(fileURLToPath(import.meta.url));
+const root = dirname(kit);
+const manual = join(root, "docs", "manual", "src");
+
+/** The Markdown pages of a folder and of those inside it. */
+function pages(folder) {
+  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(folder, entry.name);
+    if (entry.isDirectory()) return entry.name === "book" ? [] : pages(path);
+    return entry.name.endsWith(".md") ? [path] : [];
+  });
+}
+
+/** The text of a page without its code, where brackets are not links. */
+function prose(path) {
+  return readFileSync(path, "utf8")
+    .replace(/^( *)(```+|~~~+)[^\n]*\n[\s\S]*?^\1\2 *$/gm, "")
+    .replace(/(`+)[^`][\s\S]*?\1/g, (code) => code.replace(/[[\]()]/g, " "));
+}
+
+/** The anchors of the headings of a page, made as GitHub and mdBook make them. */
+function anchors(path) {
+  const seen = new Map();
+  const found = new Set();
+  const text = readFileSync(path, "utf8").replace(/^( *)(```+|~~~+)[^\n]*\n[\s\S]*?^\1\2 *$/gm, "");
+  for (const [, heading] of text.matchAll(/^#{1,6} +(.+?) *#*$/gm)) {
+    const words = heading.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").toLowerCase();
+    const name = words.replace(/[^\p{L}\p{N}_\- ]/gu, "").replace(/ /g, "-");
+    const count = seen.get(name) ?? 0;
+    seen.set(name, count + 1);
+    found.add(count === 0 ? name : `${name}-${count}`);
+  }
+  return found;
+}
+
+const checked = [
+  ...pages(join(root, "docs", "dev")),
+  ...pages(join(root, "docs", "design")),
+  ...pages(join(root, "docs", "manual")),
+  ...["README.md", "apps/README.md", "apps/manual/README.md", "python/README.md"].map((page) => join(kit, page)),
+].filter((path) => existsSync(path));
+
+const wrong = [];
+const reached = new Set();
+let links = 0;
+for (const page of checked) {
+  const text = prose(page);
+  const targets = [
+    ...[...text.matchAll(/\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)].map((match) => match[1]),
+    ...[...text.matchAll(/<(?:img|a)\b[^>]*?\b(?:src|href)="([^"]+)"/g)].map((match) => match[1]),
+  ];
+  for (const target of targets) {
+    if (/^[a-z][a-z0-9+.-]*:/i.test(target)) continue;
+    links += 1;
+    const [file, anchor] = target.split("#");
+    const path = file ? resolve(dirname(page), decodeURIComponent(file)) : page;
+    const where = `${relative(root, page)}: ${target}`;
+    if (!existsSync(path)) wrong.push(`${where}: there is no such file`);
+    else {
+      reached.add(path);
+      if (anchor && path.endsWith(".md") && !anchors(path).has(anchor)) wrong.push(`${where}: no heading has this name`);
+    }
+  }
+}
+
+// The manual is a book: a page that its table of contents forgets cannot be reached.
+const contents = readFileSync(join(manual, "SUMMARY.md"), "utf8");
+for (const page of pages(manual)) {
+  const name = relative(manual, page).replaceAll("\\", "/");
+  if (name !== "SUMMARY.md" && !contents.includes(`(${name})`)) wrong.push(`docs/manual/src/${name}: not in SUMMARY.md`);
+}
+for (const picture of readdirSync(join(manual, "images"))) {
+  const path = join(manual, "images", picture);
+  if (statSync(path).isFile() && !reached.has(path)) wrong.push(`docs/manual/src/images/${picture}: no page shows it`);
+}
+
+if (wrong.length > 0) {
+  console.error(wrong.join("\n"));
+  console.error(`${wrong.length} thing(s) to correct in the documentation.`);
+  process.exit(1);
+}
+console.log(`${checked.length} pages, ${links} links: all lead somewhere.`);

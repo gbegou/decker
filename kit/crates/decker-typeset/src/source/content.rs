@@ -1,4 +1,8 @@
 //! Content: what is written where Typst expects markup.
+//!
+//! The other half of `value.rs`. Besides writing the markup, it notes where each character of the
+//! document went ([`Placed`]): that is what later turns a click on a page into a place in the
+//! document, and a place into a caret.
 
 use std::ops::Range;
 

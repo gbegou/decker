@@ -1,7 +1,7 @@
 # Glossary
 
-Two lists: the words of Rust that the code uses, explained for someone coming from another
-language, and decker's own vocabulary. The code's comments point here instead of explaining
+Three lists: the words of Rust that the code uses, explained for someone coming from another
+language; those of the front end; and decker's own vocabulary. The code's comments point here instead of explaining
 a concept each time.
 
 ## Rust
@@ -85,13 +85,34 @@ kept in git so that everyone builds the same thing.
 
 **clippy, rustfmt.** The linter and the formatter: `cargo clippy`, `cargo fmt`.
 
+## The front end
+
+**TypeScript.** JavaScript with types: `let count: number`. The types are checked before the program runs and then
+removed.
+
+**Svelte, component.** A `.svelte` file is one piece of a window: its logic, its HTML, its style. `$state(…)` is a value
+the page follows: when it changes, what shows it is drawn again. `$derived(…)` is worked out from others. `$props()` are
+what the component is given.
+
+**Tauri.** What turns a web page and a Rust program into a desktop app. The page calls Rust with `invoke`, Rust tells
+the page with events.
+
+**WebView.** The part of the system that draws the page: WebView2 on Windows, WebKit on Linux and macOS.
+
+**npm, workspace.** The build tool of the front end; several packages (`ui`, `write`, …) built together.
+
+**Promise, `await`.** A value that comes later; `await` waits for it without blocking the window.
+
+**vitest, Playwright.** What runs the unit tests of the front end; what drives a browser in the end-to-end tests.
+
 ## decker
 
 **Kit.** The whole: the libraries, the command line and the three apps. **decker Write**
 edits documents, **decker Stage** edits slides, **decker Talk** presents.
 
-**Document.** What Write edits: a folder with `document.md`. **Presentation.** What Stage
-edits and Talk shows.
+**Document.** What Write edits: a folder with `document.md`, or that folder packed as one `.dkw` file.
+**Presentation.** What Stage edits and Talk shows: `presentation.toml`, or a `.dks` file. A `.dkl` file holds
+layouts and themes only. **Working folder.** Where an open `.dkw` or `.dks` file is unpacked.
 
 **Block.** A piece of a document that stands by itself: a heading, a paragraph, an
 equation, a figure, a table, a list. **Inline element.** A piece of a text: a run of
@@ -106,8 +127,6 @@ it. **Transaction.** Several operations undone together.
 **Revision** (of a text). An insertion or deletion kept visible with its author: a tracked
 change. **Revision number** (of a session). A counter that goes up at each change, used to
 tell a fresh answer from a stale one.
-
-**Version.** A saved state of a document's folder, kept with git.
 
 **Layout.** How a document looks: page, fonts, headings, numbering. **Resolved layout.**
 The same after every option has been worked out into the values the outputs print.
@@ -126,6 +145,17 @@ commit. **Shared place.** Where co-authors send their versions and receive those
 others: a repository on a git host, or a folder they all reach (git's *remote*).
 **Base, ours, theirs.** In a merge: the version both copies started from, the copy open
 here, the copy received.
+
+**Theme, layout, placeholder** (of slides). The look of a talk; a kind of slide made on it; a place of a layout that a
+slide fills. **Element.** What is on a slide. **Build, click, step.** What happens on a slide: at a click, one or more
+steps (appear, move…).
+
+**Library** (master library). The person's own `.bib` or `notations.toml`, shared by all their documents.
+
+**Host.** What holds the open sessions of a program and exchanges messages with its windows. **Call, reply, push.** A
+message of a window, its answer, and what a session says by itself.
+
+**MCP.** The protocol by which an assistant's program uses decker's tools (`decker mcp`).
 
 **Project.** A document written directly in Typst (`.typ`), edited as source only.
 

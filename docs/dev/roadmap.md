@@ -1,8 +1,7 @@
 # Roadmap: what is left
 
-`progress.md` records what was built, stage by stage. This page lists what is
-still to do, in the order it is planned. A line leaves this page when its work
-is merged and described in `progress.md`.
+This page lists what is still to do, in the order it is planned. A line leaves
+it when its work is merged. [Progress](progress.md) says what works today.
 
 ## In progress
 
@@ -42,7 +41,8 @@ Run one audit after the other, fix what each finds, then start again. Each
 audit writes its findings to `docs/dev/audits/<date>-<subject>.md` (what was
 looked at, what was found, what was fixed, what was left and why).
 
-1. **Docs**: every page of `docs/dev` against the code as it is; a user
+1. **Docs** (first done in [December 2026](audits/2026-12-docs.md), whose list of
+   problems is the start of the next fixes): every page of `docs/dev` against the code as it is; a user
    manual for the three apps and the Python package, with pictures taken from
    the running apps; the README.
 2. **Tests**: what no test covers (by crate and by window), tests that pass

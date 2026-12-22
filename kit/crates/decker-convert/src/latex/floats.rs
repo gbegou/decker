@@ -1,4 +1,8 @@
 //! Figures, tables and listings of code as LaTeX: what has a caption and a number.
+//!
+//! Pictures side by side, tables with merged cells and code need packages (`subcaption`,
+//! `multirow`, `listings`…). Each function adds the ones it uses to `Writer::packages`, and the
+//! preamble loads those only. The class of a journal may clash with one: its record says so.
 
 use decker_doc::{Align, Block, Code, Diagnostic, Figure, Picture, Place, Table};
 

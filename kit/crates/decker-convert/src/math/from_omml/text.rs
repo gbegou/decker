@@ -1,4 +1,10 @@
 //! The characters of a run of a formula, and how the pieces of Typst are put together.
+//!
+//! Word keeps the characters of a formula as they are shown (`sin x`, `𝑥`), with their look beside
+//! them; Typst wants them as they are typed (`sin x` with a space, or `s i n`). This file makes
+//! the guess: letters run together are a product, unless they are upright or the name of an
+//! operator. The helpers at the end (`join`, `script`, `attach`) put pieces together with the
+//! spaces and the brackets Typst needs, and no more.
 
 use roxmltree::Node;
 use unicode_normalization::UnicodeNormalization;

@@ -1,7 +1,7 @@
 //! `decker mcp`: the tools of decker for assistants, over the Model Context Protocol.
 //!
 //! The program that runs the assistant starts this command and talks to it on its standard
-//! input and output (`docs/dev/agents.md` says how to tell each program). Only messages of
+//! input and output (`docs/manual/src/assistant.md` says how to tell each program). Only messages of
 //! the protocol go to standard output; what is meant for a person goes to standard error.
 //! The work is in the crate `decker-mcp`.
 

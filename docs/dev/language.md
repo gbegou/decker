@@ -1,6 +1,8 @@
 # Language, locale and spell checking
 
-Status: **proposal, to approve before anything is built.** It settles how decker knows
+**This is a design note**, kept for its reasons. All its steps are built except the interface in other languages and a
+"Today" button for dates; how it is made is in [languages and spelling](architecture/spelling.md). "What exists today"
+below was true before the work. It settles how decker knows
 the language of a text, what follows from it (hyphenation, quotes, the words decker
 prints, spell checking), the language of the interface, and the locale conventions.
 

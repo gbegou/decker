@@ -60,7 +60,7 @@ pub(crate) struct Found {
 
 /// The folders, relative to the folder of the running program, where the installed apps keep
 /// the Python package (the folder that *holds* `decker`). This list is the one place that knows
-/// the layout of every installer (`docs/dev/building.md`, "The installer"):
+/// the layout of every installer (`docs/dev/installer.md`):
 ///
 /// - `python`: Windows (the installer puts `python\` beside the programs) and a plain build;
 /// - `../lib/decker/python`: Linux (`/usr/bin/decker-write` and `/usr/lib/decker/python`, shared

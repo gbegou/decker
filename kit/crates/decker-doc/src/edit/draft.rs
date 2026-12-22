@@ -1,6 +1,6 @@
 //! Several changes worked out one after the other, then made as one command.
 //!
-//! A program that edits a document (an assistant, see `docs/dev/agents.md`) asks for many
+//! A program that edits a document (an assistant, see `docs/manual/src/assistant.md`) asks for many
 //! changes in one go: "replace this paragraph, add a figure after it, move that section".
 //! Each change must see the ones before it, and either all of them are made or none. So
 //! they are first made on a copy, the [`Draft`], which keeps the operations it was given.

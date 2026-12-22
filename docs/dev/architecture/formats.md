@@ -1,0 +1,72 @@
+# Other formats
+
+Importing and exporting: LaTeX, Word, PowerPoint, pandoc, Typst.
+
+## How a conversion is made
+
+Everything about other formats is in `decker-convert`, one module a direction:
+
+| Format | Out | In |
+|---|---|---|
+| Typst | `typst_project` (a folder Typst alone can typeset) | `from_typst` (Typst written by hand) |
+| LaTeX | `latex` | `from_latex`, on the reader `decker-tex` |
+| Word | `docx` | `from_docx` |
+| pandoc Markdown | `pandoc` | `from_pandoc` |
+| PowerPoint (presentations) | `pptx` | `from_pptx` (PowerPoint's, LibreOffice's and decker's files) |
+| HTML (the clipboard) | `html::write` (a fragment) | `html::read` (a page or fragment: Word, browsers, Google Docs) |
+
+The clipboard is not a file format but uses the same crate: `html` writes the selection as
+an HTML fragment and reads the HTML of other programs as blocks, so that both are tested
+without a browser. The session knows nothing of HTML (it does not use `decker-convert`):
+the host (`decker-host/src/clipboard.rs`) turns the selection the session gives
+(`OpenDocument::copied_parts`) into HTML, and HTML into blocks that go to the session as
+`Input::PasteBlocks`. The window only carries strings and bytes (`pastedRich`, `copyRich`
+of the backend; the decision what a paste does is `ui/src/document/clipboard.ts`).
+
+PowerPoint is the one format for presentations: `pptx` writes a `decker_slides`
+presentation and `from_pptx` reads one, sharing with Word the zip, the XML, the
+relationships, the sizes of pictures and the formulas (`docx/omml`). Placeholders are
+written on the masters and layouts, so a file edited in PowerPoint keeps its themes;
+builds and transitions are PowerPoint's own. On the way in, what a theme or a layout
+already says is not repeated on the slide.
+
+Formulas have their own modules under `math`: `latex` and `omml` write a formula (Typst
+math) as LaTeX and as Word's math, `from_latex` and `from_omml` read them. Typst's own
+parser reads the formula, and Typst's own table of symbols (`math/symbols.rs`) names
+them, so that nothing about Typst math is written twice.
+
+What all of them share:
+
+- **An exporter is a function from a document to text or bytes** (`write`), and a
+  second one that also puts the result and its companions (pictures, bibliography) in a
+  place (`export`). An importer is the reverse: `read` gives a document from text or
+  bytes, `import` writes it as a folder.
+- **Nothing is lost silently.** What a format cannot say, or what was not understood in
+  a file, is a `Diagnostic` with a code (`latex.unknown-command`, `docx.formula`…) and a
+  place. The terminal prints them; Write lists them after an export or an import.
+- **An imported document always typesets.** An importer that cannot convert a formula
+  or a table writes something that stands for it and says so; it never gives a document
+  the typesetter refuses.
+- **Round trips are tests.** Each importer has tests that write a document with the
+  matching exporter and read it back; the documentation of each `from_…` module lists
+  what does not come back and why.
+
+The ways in from outside are few: `decker_convert::import` (which tells the format by
+the ending of the file) is called by `decker import` and by the host (`Call::Import`);
+the exporters are called by `decker export` and by the host (`Call::Export`). A
+`.pptx` file is a presentation, not a document: `SourceFormat::is_presentation` says
+so, `import` refuses it, and `decker_convert::import_presentation` reads it into a
+folder with `presentation.toml` (`decker import talk.pptx`; `decker export talk --to
+powerpoint` goes the other way).
+
+Two things are particular to Word, because Word is where co-authors are:
+
+- Tracked changes and comments go out and come back as Word's own.
+- A Word file cannot name a bibliography file, and its bookmarks cannot be spelled as
+  labels are. The export keeps both in a small part of its own inside the file
+  (`docx/kept.rs`), which Word carries along when it saves, and the importer reads it
+  (`from_docx/kept.rs`).
+
+The LaTeX importer is checked on real papers: `kit/tests/arxiv/` holds the list of
+papers, the results of the code the Kit replaces, and `run.sh`, which makes the same
+table with the Kit.

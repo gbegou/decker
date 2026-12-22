@@ -1,4 +1,8 @@
 //! The inline elements: what a text is made of.
+//!
+//! A formula or a citation is an element with fields of its own, never characters with a special
+//! meaning inside a string. Nobody has to scan the text again to find the formulas, and no
+//! character typed by a person can be mistaken for one.
 
 use crate::style::CharStyle;
 use crate::text::Text;

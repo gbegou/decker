@@ -1,13 +1,13 @@
-# Working on a talk with an AI assistant
+# Working with an AI assistant
 
 You can write a talk or a paper together with an assistant: you say what you want, it edits,
 looks at the slides it made, and corrects them; you undo what you do not like. You choose
 the program you talk to (Claude Code, opencode, Cursor, VS Code, Zed, Codex, Goose…), and
-that program chooses the model. Decker gives it the tools, through a command called
+that program chooses the model. decker gives it the tools, through a command called
 `decker mcp`. ("MCP" is the Model Context Protocol, an open standard that these programs
 share.)
 
-Decker itself never talks to a model: it needs no key and no account, and it opens no
+decker itself never talks to a model: it needs no key and no account, and it opens no
 connection to the network. What the assistant reads of your document does go to the model
 of the program you chose, as anything you show it does.
 
@@ -57,6 +57,13 @@ These were checked on 22 December 2026 against each program's own documentation 
 GitHub or on its site, except **Cursor's**, whose pages could not be reached from here: if
 it does not work, look in Cursor's documentation for "MCP". None was tried with the program
 itself; the server was tried with the protocol's own Inspector.
+
+## What it looks like
+
+![An assistant at work in decker Stage](images/stage-assistant.png)
+
+Here an assistant proposed two changes to a talk. The line at the top says what it does, and the panel on the
+right shows each proposal, to accept or reject.
 
 ## A session
 

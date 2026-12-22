@@ -2,7 +2,7 @@
 ; Made by windows.mjs: `makensis -DVERSION=.. -DSTAGING=.. -DOUT=.. -DICON=.. windows.nsi`.
 ; NSIS documentation: https://nsis.sourceforge.io/Docs/
 ;
-; Compiled (syntax checked) with makensis; never run: see docs/dev/building.md, "First test on Windows".
+; Run by CI at each push. See docs/dev/installer.md, "First test on Windows".
 ;
 ; What it does, in plain words:
 ;  - installs for the current person only (no administrator needed) into

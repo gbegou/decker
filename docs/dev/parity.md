@@ -23,8 +23,11 @@ Words used in the tables:
   it and the window has no button for it, or it can only be done by typing in the source
   pane.
 - **missing**: nothing in the Kit does it.
-- **dropped**: `docs/design/design.md` or `docs/dev/progress.md` says it is not carried
+- **dropped**: `docs/design/design.md` or `docs/dev/history.md` says it is not carried
   over; the line is cited.
+
+> The counts and the list below were made on 9 December. Much was closed since: a line marked "closed" is done, and
+> the tables further down say how. For what is missing today, look for **missing** and **partly** in the tables.
 
 ## Summary
 
@@ -118,7 +121,7 @@ Kit paths are under `kit/`.
 | Citation with locator `@key[p. 12]`, reference forms `[]`, `[Fig.]`, `[page]` | `papers.md`, lines 675–683 | **has**: citation and reference panels (`citation.locator`, `reference.form`) |
 | Acronyms, first use long | `notations.md` | **has**: inline `Acronym` (`decker-text/src/inline.rs`) |
 | Index entry (Alt+Shift+X), `[term]{index}` | `papers.md`, lines 226–234 | **has**: `insertIndexEntry` (Mod+Alt+X), `apps/ui/src/parts/inspect/IndexPanel.svelte` |
-| Copy, cut, paste within decker (with styles, blocks, renamed labels) | `papers.md`, lines 93–98 | **has**: copy as source, `History::join_since` (`progress.md`, lines 229–233) |
+| Copy, cut, paste within decker (with styles, blocks, renamed labels) | `papers.md`, lines 93–98 | **has**: copy as source, `History::join_since` (`history.md`) |
 | Paste as plain text (Ctrl+Shift+V) | `papers.md`, line 34 | **has**: Mod+Shift+V pastes plain text; "Paste as Markdown" is in the Edit menu |
 | Rich copy to other programs (HTML) and rich paste from Word or a browser | `papers.md`, lines 100–107; `apps/deck-app/src/lib/pasteHtml.ts`, `copy_html` | **has**: `decker-convert/src/html`, `Call::CopyRich`, `Call::PasteHtml`; formulas go out as LaTeX; a picture on the clipboard becomes a figure |
 | Spreadsheet cells pasted over table cells | `papers.md`, lines 71–73 | **has**: tab-separated text or an HTML table over the cells from the caret's, the table grows (`decker-session/src/open/input/paste.rs`) |
@@ -157,7 +160,7 @@ Kit paths are under `kit/`.
 | Index (`#decker-index()`) | `papers.md`, lines 226–234 | **has**: `insertIndex` |
 | List of symbols, list of acronyms | `papers.md`, lines 210–215 | **has**: `insertSymbolList`, `insertAcronymList` |
 | Drawing made with the tools of the slides | `papers.md`, lines 712–721 | **has**: `insertDrawing`, `editDrawing`, `apps/write/src/Drawing.svelte` (new format: a `.drawing` folder) |
-| Typst figure (`figures/plot.typ`, CeTZ) | `papers.md`, line 709 | **partly**: `.typ` pictures not handled (`progress.md`, line 111); a drawing can hold a Typst element, but CeTZ is not bundled |
+| Typst figure (`figures/plot.typ`, CeTZ) | `papers.md`, line 709 | **partly**: `.typ` pictures not handled (`history.md`); a drawing can hold a Typst element, but CeTZ is not bundled |
 | Comments: add, answer, edit, resolve, delete | `papers.md`, lines 255–262 | **has**: `addComment`, `apps/ui/src/parts/Review.svelte` (better anchored than before) |
 | Tracked changes: on/off, next/previous, accept, reject, all | `papers.md`, lines 264–279 | **has**: `trackChanges`, `acceptAll`, `rejectAll`, panel; changes of whole blocks too |
 | Export a PDF with the changes accepted | `papers.md`, line 271 | **partly**: `decker-typeset` can print `Final`; no command offers it |
@@ -167,7 +170,7 @@ Kit paths are under `kit/`.
 | Capability | Old | Kit |
 |---|---|---|
 | Title, authors, abstract, keywords, date, language | `papers.md`, line 199 | **has**: `apps/ui/src/parts/DocumentPanel.svelte` |
-| Authors' affiliations, email, corresponding | `papers.md`, line 628 | **partly**: name and email in the panel; affiliations, ORCID, corresponding in the source (`progress.md`, line 251) |
+| Authors' affiliations, email, corresponding | `papers.md`, line 628 | **partly**: name and email in the panel; affiliations, ORCID, corresponding in the source (`history.md`) |
 | Bibliography: new, import a `.bib`, edit, paste BibTeX, cite | `papers.md`, lines 199–205; `docs/src/citations.md`; `apps/deck-app/src/lib/Bibliography.svelte` | **has**: the Bibliography panel (View menu, `toggleBibliography`, Insert > New work): list with search and sort, form by entry type, delete, duplicate, rename a key (citations follow), paste BibTeX, import a `.bib` or CSL-JSON file, Cite at the caret, uses that go to their place, marks for uncited works and missing fields; the file is edited without rewriting what was not touched (`decker-science/src/bib/source.rs`); keywords as chips with suggestions, a Keywords view (rename, merge, delete, near-duplicates), a master library (per-person setting) to cite and copy from, and "keep only cited works". Left out: fetching a work by DOI or arXiv |
 | Citation style, CSL file of the folder | `papers.md`, lines 201–203 | **has**: `layout.citations`; `decker-science/src/csl.rs`. Adding a `.csl` is by hand |
 | Notations: new, import a `.toml`, insert, language, tags | `papers.md`, lines 205–210 | **has**: the Notations panel adds, edits (with tags and group) and inserts entries, edits the languages of the file, writes a symbol per language, and takes entries from a master `notations.toml` |
@@ -189,7 +192,7 @@ Kit paths are under `kit/`.
 | LaTeX `--compile`; Preview with LaTeX (F5 refresh, errors listed) | `papers.md`, lines 1034–1067; `paper_latex_preview`, `crates/deck-convert/src/latex_run.rs` | **missing** (a test compiles the export when LaTeX is installed) |
 | LaTeX: the `latex/` folder copied beside `main.tex` (a journal's `.cls`, `.bst`) | `papers.md`, lines 1043–1045 | **has**: `latex::class_files` copies its files beside `main.tex` |
 | Typst project | `papers.md`, line 310 | **has**: `exportTypst`; `decker-convert/src/typst_project.rs` |
-| Word file (styles, fields, equations, comments, tracked changes, Zotero fields) | `papers.md`, lines 990–1030 | **has**: `exportWord`; `decker-convert/src/docx`. CSL styles, SVG and PDF pictures are placeholders (`progress.md`, lines 368–369) |
+| Word file (styles, fields, equations, comments, tracked changes, Zotero fields) | `papers.md`, lines 990–1030 | **has**: `exportWord`; `decker-convert/src/docx`. CSL styles, SVG and PDF pictures are placeholders (`history.md`) |
 | Word template (`.dotx`) of a layout | `papers.md`, lines 831, 849 | **missing** |
 | pandoc Markdown folder | `papers.md`, lines 953–988 | **has**: `exportPandoc`; `decker-convert/src/pandoc` |
 | A copy of the Markdown file | `papers.md`, line 314 | **has** in effect: `document.md` is the file |
@@ -204,7 +207,7 @@ Kit paths are under `kit/`.
 | LaTeX: acronyms (`\newacronym`, `\DeclareAcronym`, `\gls`, `\ac`) | `papers.md`, line 366 | **has**: definitions go to `notations.toml`, uses become acronyms (`from_latex/marked.rs`; glossaries, acro, acronym) |
 | LaTeX: `\index`, `\printindex` | `papers.md`, line 390 | **has**: `from_latex/marked.rs` |
 | LaTeX: tracked changes of the `changes` package | `papers.md`, lines 388–389 | **has**: `\added`, `\deleted`, `\replaced` become tracked changes signed with their `id` |
-| LaTeX: TikZ and unknown environments kept as raw LaTeX | `papers.md`, lines 414–419 | **partly**: algorithms kept as code; TikZ figures left out (`progress.md`, line 409) |
+| LaTeX: TikZ and unknown environments kept as raw LaTeX | `papers.md`, lines 414–419 | **partly**: algorithms kept as code; TikZ figures left out (`history.md`) |
 | LaTeX: a journal's `.cls`, `.bst`, `.sty` copied into the document | `papers.md`, lines 410–412 | **partly**: the class and the BibTeX style go to `latex/`; `.sty` files are not copied |
 | Import Word (text, lists, notes, equations, pictures, tables, comments, tracked changes, title block, layout) | `papers.md`, lines 424–488 | **has**: `decker-convert/src/from_docx` |
 | Word: citations of Zotero, Mendeley, EndNote | `papers.md`, lines 467–473 | **has**: `from_docx/fields.rs` |
@@ -232,7 +235,7 @@ Kit paths are under `kit/`.
 | Typst figure element | `docs/src/formulas.md`, lines 46–57 | **has**: Insert › Typst drawing, Plot, Code listing (`ui/src/slides/starters.ts`, CeTZ and cetz-plot bundled), the markup in a box of code |
 | Video and animated GIF, playback panel, poster | `docs/src/media.md`, lines 55–65 | **has**: Insert › Video… (copied into the folder), its panel (`VIDEO`: file, poster, plays when shown or on click, loop, sound); plays in Talk |
 | Freehand and Bézier paths, point editing | `media.md`, lines 15–37; `apps/deck-app/src/lib/PathTool.svelte` | **has**: Insert › Freehand line, Curve, point by point; Arrange › Edit points (`PathLayer.svelte`, `DrawPath`, `SetPath`); not for a path inside a group |
-| Pictures dropped or pasted | `media.md`, lines 41–46 | **has**: `AddPictureData` (`progress.md`, lines 487–492) |
+| Pictures dropped or pasted | `media.md`, lines 41–46 | **has**: `AddPictureData` (`history.md`) |
 | Picture crop and mask (ellipse, rounded) | `media.md`, lines 51–54 | **has**: "Shape and crop" in the panel of a picture (`PictureCut.svelte`), in percent; what is left stays in place (`CropPicture`); no cropping by dragging |
 | Unused pictures removed on save | `media.md`, line 49 | **partly**: not checked |
 | Select, Shift, rubber band, Tab, Escape, Ctrl+A | `docs/src/arranging.md` | **has**: `Canvas.svelte`, `apps/ui/src/slides/keys.ts` |
@@ -315,7 +318,7 @@ Kit paths are under `kit/`.
 | Build animations played (moves, size) | `docs/src/rendering.md` | **has**: played in layers (`LayeredSlide.svelte`) |
 | Videos play, loop, sound | `media.md` | **has** |
 | Present any PDF (`decker-viewer`), notes from `talk.notes.md`, edited there | `docs/src/viewer.md`; `apps/deck-viewer` | **has**: pages drawn by hayro in the host, links, Beamer's notes on the right half (`decker-typeset/src/pdf_pages.rs`, `decker-host/src/talk.rs`) |
-| Formulas in notes typeset | not in the old code (notes were plain) | **partly**: shown as written (`progress.md`, line 518) |
+| Formulas in notes typeset | not in the old code (notes were plain) | **partly**: shown as written (`history.md`) |
 
 ### Presentation outputs and inputs
 
@@ -523,6 +526,6 @@ with its pandoc and PowerPoint exports as the route.
   theorems, `\alpha` in a slide's formula read as `alpha`. They are marked **partly**
   above, which may be too low or too high.
 - **Speed on long documents** against the old app: the Kit measures 60 ms a keystroke on
-  19 pages (`progress.md`, line 162); the old app was not measured (audit, "Not covered").
+  19 pages (`history.md`); the old app was not measured (audit, "Not covered").
 - The `decker` binary used for the checks above was the one built in the main checkout on
   9 December (from a commit near `2871387`), not built from this commit.

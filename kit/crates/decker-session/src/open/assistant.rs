@@ -1,7 +1,7 @@
 //! What an assistant needs of an open document: a whole request made as one command under
 //! another name than the person's, or shown as changes to accept.
 //!
-//! An assistant (see `docs/dev/agents.md`) works out what it wants on a copy of the document
+//! An assistant (see `docs/manual/src/assistant.md`) works out what it wants on a copy of the document
 //! ([`Draft`]), on the thread of the session, so that nothing the person types can come in
 //! between. The draft then becomes one step of undo.
 

@@ -24,9 +24,9 @@ what that code had learnt is not lost:
   least twice. The `typst` part is **what the old importer gave**. It is a reference, not a
   truth: where the new reader gives something better, the case is corrected.
 - `latex-to-document`: the inputs of the old importer's tests. `old-markdown` is the
-  document the old importer wrote, in the old file format (`paper.md`). When the new reader
-  exists (stage 7 of the rebuild) each case gets a `document` part in the new format, and
-  the `old-` parts are removed.
+  document the old importer wrote, in the old file format (`paper.md`). Nothing compares them with the new
+  reader yet: each case still has to get a `document` part in the new format, in place of the
+  `old-` parts.
 
 Until the code that a folder tests is built, the only test run on it checks that each case
 is well formed (`decker-corpus`, `tests/well_formed.rs`).

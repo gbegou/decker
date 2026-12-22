@@ -1,4 +1,8 @@
 //! The document: its blocks, in order, and what goes with them.
+//!
+//! [`Document`] is all that `document.md` says, in memory. Its blocks are private on purpose:
+//! they are changed by operations only (`operation.rs`), each of which knows how to undo
+//! itself. A change made any other way could not be undone, nor shown as a tracked change.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;

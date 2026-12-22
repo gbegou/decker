@@ -1,5 +1,9 @@
 //! The body of a LaTeX document: paragraphs, headings, lists, theorems, formulas on
 //! their own line. Figures, tables and code are in `floats`.
+//!
+//! LaTeX does not mark paragraphs: one ends at an empty line, or where something that is a block
+//! by itself begins. So the reader collects nodes until then ([`Importer::blocks`]) and only then
+//! reads them as a text (`inline.rs`). A `\label` names what came before it.
 
 use decker_doc::{BlockAttrs, BlockKind, Equation, Heading, ListItem, Listing, Paragraph, Part, Quote, Theorem};
 use decker_tex::{find_all, Command, Environment, Math, Node, NodeKind};

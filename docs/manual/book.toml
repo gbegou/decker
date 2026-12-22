@@ -1,0 +1,15 @@
+# The manual of decker Write, Stage and Talk. Build it with `mdbook build docs/manual`; the
+# pages go to `docs/manual/book/`. (`docs/book.toml` is the manual of the old decker.)
+[book]
+title = "decker"
+description = "Write papers and give talks: the manual of decker Write, Stage and Talk"
+language = "en"
+src = "src"
+
+[build]
+build-dir = "book"
+create-missing = false
+
+[output.html]
+default-theme = "light"
+preferred-dark-theme = "navy"

@@ -219,4 +219,4 @@ python3 python/tools/wire.py                # writes decker/_wire/types.py
 Tests fail when either is out of date. How it is built, and why: `docs/dev/python.md`.
 
 To let an AI assistant edit your documents rather than script them, see `decker mcp` in
-`docs/dev/agents.md`: it needs no Python.
+`docs/manual/src/assistant.md`: it needs no Python.

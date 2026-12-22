@@ -4,7 +4,7 @@
 // the four programs, the Python package, the notices) and runs `makensis` on the script.
 // Run from PowerShell or an Anaconda Prompt; nothing here needs a Unix shell.
 //
-// WRITTEN, NEVER RUN: see docs/dev/building.md, "First test on Windows".
+// Run by CI at each push (.github/workflows/kit.yml). See docs/dev/installer.md, "First test on Windows".
 
 import { copyFileSync, existsSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
