@@ -227,10 +227,11 @@ export function titlesOf(program) {
  */
 export function windowTitled(text, program) {
   if (process.platform === "win32") return titlesOf(program).some((title) => title.includes(text));
-  // xdotool ends with 1 when it finds none.
-  const env = { ...process.env, LC_ALL: "C.UTF-8" };
-  const found = spawnSync("xdotool", ["search", "--onlyvisible", "--name", text], { encoding: "utf8", env });
-  return Boolean(found.stdout?.trim());
+  // Each window is asked: `search` looks at the older of a window's two names, which has no
+  // room for a dash or an accent. A window that went meanwhile gives nothing.
+  const windows = xdotool("search", "--onlyvisible", "--name", "").split("\n").filter(Boolean);
+  const name = (window) => spawnSync("xdotool", ["getwindowname", window], { encoding: "utf8" }).stdout ?? "";
+  return windows.some((window) => name(window).includes(text));
 }
 
 /** Ends the running programs of that name, Windows only. */
