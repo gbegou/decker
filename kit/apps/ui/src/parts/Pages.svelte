@@ -213,6 +213,10 @@
 
   function keyDown(event: KeyboardEvent): void {
     seen.keys += 1;
+    // The browser says on every key whether a composition is going on. A composition that
+    // ended without its `compositionend` (focus taken away in the middle of a dead key, as
+    // on a French keyboard) must not leave the field deaf to every key after it.
+    if (!event.isComposing) composing = false;
     if (composing || readonly) return;
     if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
       event.preventDefault();
@@ -388,7 +392,11 @@
       typed();
     }}
     onfocus={() => (focused = true)}
-    onblur={() => (focused = false)}
+    onblur={() => {
+      focused = false;
+      // What was being composed is dropped with the focus (see keyDown).
+      composing = false;
+    }}
   ></textarea>
 </div>
 

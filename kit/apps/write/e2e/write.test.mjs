@@ -71,6 +71,17 @@ test("typing changes the page, and saving writes the file", async () => {
   await page.close();
 });
 
+test("typing works after a composition that never ended", async () => {
+  // A dead key (^ on a French keyboard) starts a composition; when the window loses the
+  // keyboard in the middle, the browser may never say it ended.
+  const { page } = await rig.open(TEXT);
+  await atEndOfMethod(page);
+  await page.locator("textarea.field").dispatchEvent("compositionstart");
+  await page.keyboard.type("s and means");
+  await until(async () => (await status(page, "words")) === "10 words", "the typed words");
+  await page.close();
+});
+
 test("a selection is made bold from the keyboard and from the toolbar", async () => {
   const { page, file } = await rig.open(TEXT);
   const bold = page.locator("[data-command=bold]");
