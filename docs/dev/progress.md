@@ -643,3 +643,4 @@ hardware; the opening of a file by double click in a file manager.
 - F7 and Shift+F7 in Write (22 December): the session finds the next misspelt word (`Call::NextMisspelt`), the window selects it and opens its menu; going round the end is said in the status bar.
 - Properties easier to find in Write (22 December): a button in the status bar names what the caret is in that has properties ("Heading properties") while the panel is closed; F4 goes to the panel and back.
 - Stage's status bar gives the slide's talk number and, when it differs, its handout number ("Slide 7 (handout 9) of 12"); a slide of the handout only and a draft are said as such (22 December).
+- Steadier browser tests (22 December): Stage's double-click test read the caret after the first of six arrows when the session was slow (shown with a probe: 2 runs of 6 clicked "The"), now waits for each key; the find bar's closing is waited for; links are never opened by the tests (`addresses=keep`).

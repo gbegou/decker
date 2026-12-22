@@ -92,6 +92,13 @@ The smoke runs are not part of `check.sh`: they need a screen and the system web
    the logic that needs no window (which key means what, how pages are merged).
 5. **End-to-end tests**, in `kit/apps/{write,stage,talk}/e2e/`, start the real program and a browser,
    and do what a person does: click, type, save. They check the window and the file.
+   Three rules keep them steady on a busy machine. Wait for the result, never for a time:
+   `until(check)` polls until the window or the file says so (a bar that closes, a count
+   that changes). When a step reads a place on screen made by several keys (the caret after
+   six arrows), wait for each key's effect before the next, not only for the first change.
+   And nothing leaves the machine: the pages are opened with `addresses=keep`, so a link
+   "opened" is only noted in `globalThis.deckerAddresses` (`addressOpener` in
+   `ui/src/backend/socket.ts`), and no tab or network is involved.
 
 ## The corpus
 

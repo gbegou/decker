@@ -7,6 +7,8 @@
 // Run them with `npm run e2e` in kit/apps (after `cargo build -p decker-cli`).
 // The host is told to keep the person's settings (their word list, their dictionaries) in a
 // folder made for the run (DECKER_CONFIG_FOLDER), so that no test touches the real ones.
+// Links are never opened: the page is told `addresses=keep`, and notes in
+// `globalThis.deckerAddresses` what it would have opened (see `addressOpener`).
 // Two environment variables can help:
 //   DECKER           the `decker` program (default: kit/target/debug/decker)
 //   DECKER_CHROMIUM  the Chromium to use (default: the one Playwright installed)
@@ -93,7 +95,7 @@ export async function start() {
       page.on("pageerror", (error) => {
         throw error;
       });
-      await page.goto(`${address}?serve=${servePort}&open=${encodeURIComponent(folder)}`);
+      await page.goto(`${address}?serve=${servePort}&addresses=keep&open=${encodeURIComponent(folder)}`);
       await page.waitForSelector(".sheet img");
       return { page, file, folder };
     },

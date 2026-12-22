@@ -53,11 +53,11 @@ test("a link is made with Mod+K, opened, changed from inside it, and removed", a
   await page.keyboard.press("Control+k");
   const field = page.getByRole("textbox", { name: "Link to" });
   assert.equal(await field.inputValue(), "https://example.org");
-  // The address is answered here: the test does not go out to the network.
-  await page.context().route(/example\.org/, (route) => route.fulfill({ status: 200, body: "opened" }));
-  const opened = page.context().waitForEvent("page");
+  // The page notes the address instead of opening it (see the harness): no tab, no network.
   await page.getByRole("button", { name: "Open", exact: true }).click();
-  assert.match((await opened).url(), /example\.org/);
+  const opened = () => page.evaluate(() => globalThis.deckerAddresses ?? []);
+  await until(async () => (await opened()).length === 1, "the address to be opened");
+  assert.deepEqual(await opened(), ["https://example.org"]);
   // Changed from the caret: the whole link takes the new address; then it goes.
   await field.fill("typst.app");
   await page.keyboard.press("Enter");
