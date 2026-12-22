@@ -239,7 +239,14 @@ jobs:
           $app.Refresh()
           Write-Output "running: $(-not $app.HasExited); window: '$($app.MainWindowTitle)'"
           try { (Invoke-WebRequest http://127.0.0.1:9333/json/version -UseBasicParsing).Content } catch { Write-Output "no debugging port: $_" }
-          Get-ChildItem "$env:LOCALAPPDATA\org.decker.write" -Recurse -Depth 2 -ErrorAction SilentlyContinue | Select-Object -First 30 FullName
+          # Whether the web view's browser got the argument (the browser writes
+          # DevToolsActivePort in its data folder when it opens the port).
+          Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'" | Where-Object { $_.CommandLine -notmatch "--type=" } | ForEach-Object { "browser: $($_.CommandLine)" }
+          Write-Output "DevToolsActivePort: $(Test-Path "$env:LOCALAPPDATA\org.decker.write\EBWebView\DevToolsActivePort")"
+          Get-ChildItem "HKLM:\SOFTWARE\Policies\Microsoft\Edge", "HKCU:\SOFTWARE\Policies\Microsoft\Edge" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { "policy: $_"; $_ | Get-ItemProperty | Out-String }
+          # The artifacts cannot always be downloaded: the ends of the logs go here too.
+          Get-Content "$env:RUNNER_TEMP\shots\msedgedriver.log" -Tail 60 -ErrorAction SilentlyContinue
+          Get-Content "$env:APPDATA\decker\logs\decker.log" -Tail 40 -ErrorAction SilentlyContinue
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $area = [System.Windows.Forms.SystemInformation]::VirtualScreen
           $picture = New-Object System.Drawing.Bitmap $area.Width, $area.Height
