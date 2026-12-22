@@ -4,4 +4,4 @@
  * What kind of file a session holds: what [`Reply::Opened`] says, so that a window
  * knows which calls to make.
  */
-export type OpenedKind = "Document" | "Project" | "Presentation";
+export type OpenedKind = "Document" | "Project" | "Presentation" | "Pdf";

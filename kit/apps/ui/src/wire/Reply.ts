@@ -20,6 +20,8 @@ import type { NotationsChanged } from "./NotationsChanged";
 import type { Offer } from "./Offer";
 import type { OpenedKind } from "./OpenedKind";
 import type { OutlineEntry } from "./OutlineEntry";
+import type { PageView } from "./PageView";
+import type { PdfTalk } from "./PdfTalk";
 import type { Presentation } from "./Presentation";
 import type { Received } from "./Received";
 import type { Review } from "./Review";
@@ -118,4 +120,4 @@ revision: number,
 /**
  * The blocks, in order.
  */
-blocks: Array<Block>, } } | { "type": "Selection", "value": Selection } | { "type": "Settled", "value": Settled } | { "type": "Inserted", "value": Array<BlockId> } | { "type": "Png", "value": string } | { "type": "Measures", "value": Measures } | { "type": "SlidesSelection", "value": SlideSelection } | { "type": "MacroList", "value": MacroList } | { "type": "MacroInterpreter", "value": Interpreter } | { "type": "MacroNeedsConsent", "value": MacroConsent };
+blocks: Array<Block>, } } | { "type": "Selection", "value": Selection } | { "type": "Settled", "value": Settled } | { "type": "Inserted", "value": Array<BlockId> } | { "type": "Png", "value": string } | { "type": "Measures", "value": Measures } | { "type": "SlidesSelection", "value": SlideSelection } | { "type": "MacroList", "value": MacroList } | { "type": "MacroInterpreter", "value": Interpreter } | { "type": "MacroNeedsConsent", "value": MacroConsent } | { "type": "PdfTalk", "value": PdfTalk } | { "type": "PdfPage", "value": PageView | null };

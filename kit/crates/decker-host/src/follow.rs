@@ -13,7 +13,7 @@
 //! it opened or follows ([`crate::frame::Heard`]), so following is also how a second page
 //! starts to hear.
 
-use decker_session::{Event, Presenting, Request, WindowRequest};
+use decker_session::{Event, PlaceInk, Presenting, Request, WindowRequest};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -25,11 +25,14 @@ use crate::messages::{Call, OpenedKind, Push, Reply, SessionId};
 pub struct Followed {
     /// What the session holds: the window shows the panels that suit it.
     pub kind: OpenedKind,
-    /// Where it is: its folder. Gives a second window the name of the document for its title.
+    /// Where it is: its folder, or the file of a PDF. Gives a second window the name of the
+    /// document for its title.
     pub path: String,
-    /// The moment a presentation is presented at, `None` before the presenter has shown
-    /// one and for a document (decker Talk's audience reads it).
+    /// The moment a presentation or a PDF is presented at, `None` before the presenter has
+    /// shown one and for a document (decker Talk's audience reads it).
     pub presenting: Option<Presenting>,
+    /// The ink drawn over the slides or pages so far (decker Talk); empty for a document.
+    pub ink: Vec<PlaceInk>,
 }
 
 impl Host {
@@ -47,16 +50,20 @@ impl Host {
     /// Says what a session holds, for a window that attaches to it.
     fn follow(&self, session: SessionId) -> Reply {
         if let Some(path) = self.ask_for(session, |open| open.folder().path().display().to_string()) {
-            return Reply::Followed(Followed { kind: OpenedKind::Document, path, presenting: None });
+            return Reply::Followed(Followed { kind: OpenedKind::Document, path, presenting: None, ink: Vec::new() });
         }
-        // Taken out of the list before the question is asked: the lock is not held while
-        // the presentation's thread answers.
-        let presenting = self.presentations().get(&session).map(|opened| opened.presenting);
-        let Some(presenting) = presenting else { return unknown(session) };
+        let (presenting, ink) = self.talk_of(session);
+        if let Some(pdf) = self.pdf_path(session) {
+            let path = pdf.display().to_string();
+            return Reply::Followed(Followed { kind: OpenedKind::Pdf, path, presenting, ink });
+        }
+        if !self.presentations().contains_key(&session) {
+            return unknown(session);
+        }
         let folder =
             |open: &mut decker_session::OpenPresentation| Reply::Path(open.folder().path().display().to_string());
         match self.ask_slides(session, Box::new(folder)) {
-            Reply::Path(path) => Reply::Followed(Followed { kind: OpenedKind::Presentation, path, presenting }),
+            Reply::Path(path) => Reply::Followed(Followed { kind: OpenedKind::Presentation, path, presenting, ink }),
             other => other,
         }
     }

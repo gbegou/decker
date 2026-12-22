@@ -167,15 +167,16 @@ fn the_moment_presented_is_kept_and_pushed_for_the_audience() {
     assert_eq!(before["value"]["kind"], "Presentation");
     assert_eq!(before["value"]["presenting"], Value::Null);
 
-    let moment = json!({"slide": slide, "click": 1, "black": false});
-    let shown = call(&host, json!({"type": "SlidesShowMoment", "value": {"session": session, "moment": moment}}));
+    let moment = json!({"showing": {"type": "Slide", "value": {"slide": slide, "click": 1}}, "cover": "Nothing"});
+    let shown = call(&host, json!({"type": "TalkShow", "value": {"session": session, "presenting": moment}}));
     assert_eq!(shown, json!({"type": "Done"}));
     assert_eq!(next(&received, "Presenting"), moment);
     let now = call(&host, json!({"type": "Follow", "value": {"session": session}}));
     assert_eq!(now["value"]["presenting"], moment);
     // Where the speaker points goes with the moment.
-    let pointed = json!({"slide": slide, "click": 1, "black": false, "pointer": {"x": 250, "y": 900}});
-    call(&host, json!({"type": "SlidesShowMoment", "value": {"session": session, "moment": pointed}}));
+    let showing = json!({"type": "Slide", "value": {"slide": slide, "click": 1}});
+    let pointed = json!({"showing": showing, "cover": "White", "pointer": {"x": 250, "y": 900}});
+    call(&host, json!({"type": "TalkShow", "value": {"session": session, "presenting": pointed}}));
     assert_eq!(next(&received, "Presenting"), pointed);
 
     let unknown = call(&host, json!({"type": "Follow", "value": {"session": 999}}));

@@ -54,7 +54,9 @@ pub use create::create_presentation;
 pub use drawing::{create_drawing, drawing_folder};
 pub use edit::SlideSourceError;
 pub use history::{SlideHistory, SlideStepped};
-pub use presenting::{Pointer, Presenting};
+pub use presenting::{
+    Cover, Ink, InkChange, InkEdit, InkPlace, InkPoint, InkStroke, InkTool, PlaceInk, Pointer, Presenting, Showing,
+};
 pub use shown::{ElementFrame, SlideDelta, SlidePage, SlideShown, SlidesPdf, TextShown};
 pub use spell::{MisspeltSlide, SlideMisspellings, SlideMisspelt, SlideSite, SlideSpelling, SlideSquiggle};
 pub use typing::SlideInput;

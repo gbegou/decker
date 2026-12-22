@@ -7,8 +7,8 @@ use decker_history::{Access, Signer, VersionId};
 use decker_layout::Layout;
 use decker_session::{
     BibChange, Event, Input, LanguageUse, LibraryChange, LibraryChanged, LibraryView, MasterKind,
-    NotationLibraryChange, NotationLibraryView, Offer, Presenting, SlideInput, SlidePage, SlidesPdf, Suggestion,
-    WindowRequest, WorkChanged, Works,
+    NotationLibraryChange, NotationLibraryView, Offer, SlideInput, SlidePage, SlidesPdf, Suggestion, WindowRequest,
+    WorkChanged, Works,
 };
 use decker_session::{SlideSquiggle, Squiggle};
 // The notation manager's types, apart from the others to keep the change small.
@@ -27,6 +27,10 @@ use crate::follow::Followed;
 use crate::scripting::Measures;
 use crate::sharing::Received;
 use crate::versions::VersionList;
+// decker Talk's types (see `talk.rs`).
+use crate::talk::PdfTalk;
+use decker_session::{InkChange, PageView, Presenting};
+use decker_typeset::pdf_pages::PagePart;
 
 /// The number a session is known by in the messages. Given by [`Reply::Opened`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS, schemars::JsonSchema)]
@@ -456,15 +460,6 @@ pub enum Call {
         /// Which PDF.
         of: SlidesPdf,
     },
-    /// The presenter's window moved to another moment (decker Talk). The host keeps
-    /// it and pushes it to every window as [`Event::Presenting`], for the audience's
-    /// window to follow. Answered by [`Reply::Done`].
-    SlidesShowMoment {
-        /// The session.
-        session: SessionId,
-        /// What the audience is to see now.
-        moment: Presenting,
-    },
     /// A window attaches to a session another window of the same app opened, to show it
     /// in a second window (a manager beside the pages, the audience's window of decker
     /// Talk). Answered by [`Reply::Followed`]; from then on the pushes of the session
@@ -816,6 +811,49 @@ pub enum Call {
         /// Whose folder.
         scope: MacroScope,
     },
+    // decker Talk (see `talk.rs`): what the audience sees, the ink over it, and PDFs.
+    /// The presenter's window shows the audience something else: another moment, a black or
+    /// white screen, the pointer. The host keeps it and pushes it to every window as
+    /// [`Event::Presenting`]. Answered by [`Reply::Done`].
+    TalkShow {
+        /// The session: a presentation or a PDF.
+        session: SessionId,
+        /// What the audience is to see now.
+        presenting: Presenting,
+    },
+    /// The presenter drew, took back or rubbed out ink over a slide or page. The host keeps
+    /// it and pushes it to every window as [`Event::Ink`]. Answered by [`Reply::Done`].
+    TalkInk {
+        /// The session: a presentation or a PDF.
+        session: SessionId,
+        /// The change.
+        change: InkChange,
+    },
+    /// The pages (sizes, links) and the speaker's notes of a PDF opened to be presented.
+    /// Answered by [`Reply::PdfTalk`].
+    PdfTalk {
+        /// The session of the PDF.
+        session: SessionId,
+    },
+    /// A page of a PDF, drawn whole or one half. Answered by [`Reply::PdfPage`].
+    PdfPage {
+        /// The session of the PDF.
+        session: SessionId,
+        /// The page's rank, from 0.
+        page: u32,
+        /// Which part of it.
+        part: PagePart,
+    },
+    /// Writes the speaker's note of a page of a PDF into the file of notes beside it
+    /// (`talk.notes.md`); an empty text takes the note away. Answered by [`Reply::Done`].
+    PdfSetNote {
+        /// The session of the PDF.
+        session: SessionId,
+        /// The page's rank, from 0.
+        page: u32,
+        /// The note, as Markdown.
+        text: String,
+    },
 }
 
 /// What kind of file a session holds: what [`Reply::Opened`] says, so that a window
@@ -828,6 +866,9 @@ pub enum OpenedKind {
     Project,
     /// A presentation: edited with the calls that start with `Slides`.
     Presentation,
+    /// A PDF made elsewhere, opened by decker Talk to present it (the calls that start
+    /// with `Pdf`).
+    Pdf,
 }
 
 /// A format a document can be written in, besides PDF.
@@ -1018,6 +1059,11 @@ pub enum Reply {
     /// The macro came with the document and the person has not agreed yet to run those: the
     /// window shows its text and asks, then makes the call again with `consent`.
     MacroNeedsConsent(MacroConsent),
+    // The replies of decker Talk (see `talk.rs`).
+    /// The pages and notes of a PDF opened to be presented. Boxed because it is large.
+    PdfTalk(Box<PdfTalk>),
+    /// A page of a PDF; `None` when there is no such page. Boxed because a page is large.
+    PdfPage(Option<Box<PageView>>),
 }
 
 /// What a session tells its window without being asked.

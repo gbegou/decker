@@ -27,6 +27,7 @@ mod geometry;
 mod mend;
 mod output;
 mod packages;
+pub mod pdf_pages;
 pub mod slides;
 pub mod source;
 mod typeset;

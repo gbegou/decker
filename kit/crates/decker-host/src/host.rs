@@ -69,6 +69,8 @@ pub struct Host {
     /// Whether this host only looks at files (decker Talk): it opens a private copy of a
     /// file, which can be open for work in decker Stage at the same time.
     pub(crate) viewing: bool,
+    /// What decker Talk presents and draws, and the PDFs opened to be presented (see `talk.rs`).
+    pub(crate) talks: Arc<crate::talk::Talks>,
 }
 
 impl Host {
@@ -88,6 +90,7 @@ impl Host {
             drawings: Arc::default(),
             swept: Arc::new(AtomicBool::new(false)),
             viewing: false,
+            talks: Arc::default(),
         }
     }
 
@@ -119,6 +122,7 @@ impl Host {
         };
         // The windows that only follow a session are told that it is gone.
         if let (Some(session), Reply::Done) = (closing, &reply) {
+            self.forget_talk(session);
             (self.pusher)(Push { session, event: Event::Closed });
         }
         reply
@@ -164,6 +168,10 @@ impl Host {
             Err(call) => call,
         };
         let call = match self.follow_call(call) {
+            Ok(reply) => return Ok(reply),
+            Err(call) => call,
+        };
+        let call = match self.talk_call(call) {
             Ok(reply) => return Ok(reply),
             Err(call) => call,
         };
