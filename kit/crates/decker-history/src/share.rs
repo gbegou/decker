@@ -225,7 +225,14 @@ impl Versions {
         options.remote_callbacks(callbacks(None, key));
         let mut builder = git2::build::RepoBuilder::new();
         builder.fetch_options(options);
+        // The files are written only once the copy keeps their very bytes (see
+        // `exact_bytes`): the clone itself writes none.
+        let mut nothing = git2::build::CheckoutBuilder::new();
+        nothing.dry_run();
+        builder.with_checkout(nothing);
         let repository = builder.clone(place.trim(), folder).map_err(reading)?;
+        crate::versions::exact_bytes(&repository)?;
+        repository.checkout_head(Some(git2::build::CheckoutBuilder::new().force()))?;
         Ok(Versions { repository, folder: folder.to_path_buf() })
     }
 

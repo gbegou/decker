@@ -71,7 +71,9 @@ step(3, "Lints (cargo clippy): documentation, function length, no unwrap outside
 run(kit, "cargo", ["clippy", "--workspace", "--all-targets", "--quiet", "--", "-D", "warnings"]);
 
 step(4, "Tests (cargo test): unit tests, corpus, examples in the documentation");
-run(kit, "cargo", ["test", "--workspace", "--quiet"]);
+// `--no-fail-fast`: every crate's tests run even after one fails, so that one run (in CI,
+// where a run takes long) shows every failure.
+run(kit, "cargo", ["test", "--workspace", "--quiet", "--no-fail-fast"]);
 
 step(5, "Documentation (cargo doc): every link in a doc comment resolves");
 run(kit, "cargo", ["doc", "--workspace", "--no-deps", "--document-private-items", "--quiet"], { RUSTDOCFLAGS: "-D warnings" });
