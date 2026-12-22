@@ -147,6 +147,31 @@ test("W whitens the audience's screen, F freezes it while the presenter moves on
   await until(async () => (await momentOf(audience, "audience")) === "2:0", "the audience to catch up");
 });
 
+test("F1 lists the keys of a speaker; a rehearsal keeps the time of each page", async () => {
+  const { page } = await rig.openFile(join(pdfs, "deck.pdf"));
+  await page.keyboard.press("F1");
+  const help = page.locator("[data-talk-help]");
+  await help.waitFor();
+  for (const words of ["White", "Freeze", "Pen", "Highlighter", "Eraser", "Laser", "Swap screens"]) {
+    assert.match(await help.innerText(), new RegExp(words));
+  }
+  await page.keyboard.press("Escape");
+  await help.waitFor({ state: "detached" });
+  // Escape closed the help, not the talk.
+  await placeIs(page, "Page 1 of 3");
+
+  await page.locator("[data-command=talkRehearse]").click();
+  await page.waitForSelector("[data-rehearsing]");
+  await page.waitForTimeout(300);
+  await page.keyboard.press("ArrowRight");
+  await placeIs(page, "Page 2 of 3");
+  await page.locator("[data-command=talkRehearse]").click();
+  const rehearsal = page.locator("[data-rehearsal]");
+  await rehearsal.waitFor();
+  assert.match(await rehearsal.innerText(), /Slide 1: 0:00/);
+  assert.match(await rehearsal.innerText(), /Slide 2:/);
+});
+
 test("presenting from decker Stage follows its unsaved changes, and tells Stage where it stopped", async () => {
   const folder = await rig.copy();
   const saved = await readFile(join(folder, "presentation.toml"), "utf8");

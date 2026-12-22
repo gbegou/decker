@@ -14,6 +14,7 @@ import type { Deck } from "../talk/deck";
 import { applied, HIGHLIGHTER_COLORS, HIGHLIGHTER_WIDTH, PEN_COLORS, PEN_WIDTHS, placeKey, type InkBook } from "../talk/ink";
 import type { Cover } from "../wire/Cover";
 import type { InkEdit } from "../wire/InkEdit";
+import type { InkPlace } from "../wire/InkPlace";
 import type { InkPoint } from "../wire/InkPoint";
 import type { InkStroke } from "../wire/InkStroke";
 import type { Pointer } from "../wire/Pointer";
@@ -240,6 +241,20 @@ export class Talk {
   clearStrokes(): void {
     this.endStroke();
     if (this.strokes.length > 0) this.edit({ type: "Clear" });
+  }
+
+  /**
+   * The talk is over: its ink goes, here and in the host. A session that stays open after
+   * the talk (decker Stage's) so keeps none of it for the next talk.
+   */
+  forgetInk(): void {
+    const places = [...this.ink.keys()];
+    this.ink = new Map();
+    for (const key of places) {
+      const [type, value] = key.split(":");
+      const place = { type, value: Number(value) } as InkPlace;
+      void this.backend.call({ type: "TalkInk", value: { session: this.deck.session, change: { place, edit: { type: "Clear" } } } });
+    }
   }
 
   /** Starts the timer, or pauses it. */

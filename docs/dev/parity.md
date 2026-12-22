@@ -28,8 +28,8 @@ Words used in the tables:
 
 ## Summary
 
-Of **247** capabilities of the old code listed below: **147 has**, **54 partly**,
-**44 missing**, **2 dropped** on purpose (12 more rows list what only the Kit has, marked
+Of **247** capabilities of the old code listed below: **151 has**, **53 partly**,
+**41 missing**, **2 dropped** on purpose (12 more rows list what only the Kit has, marked
 "new", and are not counted).
 
 The Kit is ahead of the old code in several places the old one never had: versions and
@@ -54,7 +54,7 @@ day or two, medium about a week, large more.
 | 8 | **Builds can hardly be edited in Stage:** only "appear at the next click" and remove. No disappear, no move/size/turn/colour step by dragging at a click, no timeline, no on click / with / after previous, no delay or easing, no "view the slide at click n" on the canvas. The model has all of it (`decker-slides/src/animation.rs`, commands `MoveStep`, `ChangeStep`). | medium | `apps/ui/src/parts/slides/Builds.svelte`, canvas |
 | 9 | (closed: see the tables) **Figure, table and heading panels of Write lack fields:** panels of a figure, crop, landscape page, across the columns, merged cells, column widths, unnumbered heading, appendices, number a list from. All in the model; only typed in the source. | small | `apps/ui/src/parts/Inspector.svelte` |
 | 10 | **Stage lacks tools of the old editor:** insert a video, a Typst figure, a plan slide; freehand and Bézier paths and point editing; distribute; mirror of shapes; the element's right-click menu; table cell merge, fill and column widths; crop and mask of pictures; a video's playback panel; subsections; section headers in the sorter. | medium | `apps/stage`, `apps/ui/src/parts/slides` |
-| 11 | **Talk lacks the pen, the white screen, and presenting from Stage with the presenter view;** no presenting of any PDF (old `decker-viewer`, with `talk.notes.md`). | medium | `apps/talk`, `apps/stage` |
+| 11 | (closed: see the tables) **Talk lacks the pen, the white screen, and presenting from Stage with the presenter view;** no presenting of any PDF (old `decker-viewer`, with `talk.notes.md`). | medium | `apps/talk`, `apps/stage` |
 | 12 | **Preview with LaTeX and `--compile` are gone**: no way to see the LaTeX export typeset, with LaTeX's errors listed. | medium | `decker-convert/src/latex`, `apps/write` |
 | 13 | (closed: rewritten as `kit/python` and the Macros menus) **The Python package and the macros are gone** (`decker-slides` on PyPI: build decks from data, `add_plot`, `add_bars`, `add_table`; scripts run from the editor as one undo step). Not mentioned by the design. Decide: rewrite for `presentation.toml`, or drop it on purpose. | large (or a decision) | `python/` against `decker_slides::format` |
 | 14 | **Presentation outputs and tools of the command line**: no Typst project of a presentation, no handout PDF with notes, no `name.notes.md` beside a PDF, no SVG per slide, no `info`, `layouts`, `copy` (slides from one presentation into another), `pack`/`unpack`, `notations`, `notations-import`, `paper-layout`. | medium | `decker-cli`, `decker-convert` |
@@ -303,17 +303,17 @@ Kit paths are under `kit/`.
 | Capability | Old | Kit |
 |---|---|---|
 | Audience fullscreen on the second screen, presenter view | `docs/src/presenting.md` | **has**: `apps/talk`, `talk/src-tauri/src/lib.rs` |
-| Present from Stage (F5, Shift+F5 from this slide) with the presenter view | `presenting.md` | **partly**: Stage presents in its own window only (`progress.md`, line 517) |
+| Present from Stage (F5, Shift+F5 from this slide) with the presenter view | `presenting.md` | **has**: Stage starts Talk on its own session, unsaved changes included, and shows the slide the talk stopped at (`stage/src/talk.ts`, `decker-host/src/pipes.rs`) |
 | Next, previous, first, last, digits and Enter | `presenting.md` | **has**: `apps/ui/src/slides/present.ts` |
 | Black screen (B, `.`) | `presenting.md` | **has** |
-| White screen (W, `,`) | `presenting.md` | **missing** |
-| Pointer (P, button) | `presenting.md` | **has**: L held or the Pointer button |
-| Pen (D), erase (C) | `presenting.md` | **missing** (`progress.md`, line 517) |
+| White screen (W, `,`) | `presenting.md` | **has**; also freeze (F) and back to where I was (R) |
+| Pointer (P, button) | `presenting.md` | **has**: L tapped or held, or the Laser of the tools |
+| Pen (D), erase (C) | `presenting.md` | **has**: pen (P, D), highlighter (H), eraser (E), undo (Ctrl+Z), clear (C); mouse, stylus pressure, touch; live for the audience, kept per slide for the talk, never saved (`ui/src/parts/talk/`) |
 | Current and next, notes larger and smaller, clock, timer, strip | `presenting.md` | **has** |
 | Section shown in the presenter view | `presenting.md`, line 9 | **partly**: not checked |
 | Build animations played (moves, size) | `docs/src/rendering.md` | **partly**: shown as a fade to the end (`progress.md`, lines 515–516) |
 | Videos play, loop, sound | `media.md` | **has** |
-| Present any PDF (`decker-viewer`), notes from `talk.notes.md`, edited there | `docs/src/viewer.md`; `apps/deck-viewer` | **missing** |
+| Present any PDF (`decker-viewer`), notes from `talk.notes.md`, edited there | `docs/src/viewer.md`; `apps/deck-viewer` | **has**: pages drawn by hayro in the host, links, Beamer's notes on the right half (`decker-typeset/src/pdf_pages.rs`, `decker-host/src/talk.rs`) |
 | Formulas in notes typeset | not in the old code (notes were plain) | **partly**: shown as written (`progress.md`, line 518) |
 
 ### Presentation outputs and inputs

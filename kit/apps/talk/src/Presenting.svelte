@@ -72,6 +72,7 @@
     swapScreens: () => void screens.swap(deck.session, deck.folder),
     end: () => {
       windows.closeAudience();
+      talk.forgetInk();
       onend(talk.moment?.slide ?? null);
     },
     help: () => (help = !help),
