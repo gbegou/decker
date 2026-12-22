@@ -178,7 +178,7 @@ Nothing is downloaded at install time. What `npm run installer` does:
 | `decker` command line | `/usr/bin/decker`, on the PATH | `decker.exe` in the install folder, which the installer adds to the person's PATH | inside Write: `decker Write.app/Contents/MacOS/decker`; not on the PATH (see below) |
 | Python package for macros | **once**: `/usr/lib/decker/python/decker` | **once**: `python\decker` in the install folder | in each of Write and Stage: `Contents/Resources/python/decker` (0.5 MB; a Mac app is self-contained, and Talk runs no macros) |
 | Fonts, Typst packages, dictionaries | compiled into the programs: no files | same | same |
-| Licences and notices | `/usr/share/doc/decker/` | install folder | on the disk image |
+| Licences and notices (`LICENSE-MIT`, `LICENSE-APACHE`, `third-party.md`, `THIRD-PARTY-NOTICES.txt` written by `third-party-notices.mjs`) | `/usr/share/doc/decker/` | install folder | on the disk image |
 | Uninstaller | `apt remove decker` | "Apps & features", or `uninstall.exe` | drag the apps to the Trash |
 
 The uninstallers remove everything the installer put and nothing else: the person's

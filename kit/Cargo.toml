@@ -17,6 +17,8 @@ edition = "2021"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/gbegou/decker"
 rust-version = "1.89"
+# The crates are parts of the apps, not published on crates.io (cargo-deny reads this).
+publish = false
 
 # The crates of the Kit, named once here so that a crate writes `decker-text.workspace = true`.
 [workspace.dependencies]
