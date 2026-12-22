@@ -95,12 +95,6 @@ jobs:
     name: check (Windows, conda + Rust GNU)
     runs-on: windows-latest
     timeout-minutes: 120
-    # The debug build of every test is about 16 GB: more than the runner's D: drive, where
-    # the checkout is, has free ("the disk is full"). C: has room. The builds are then not
-    # cached (the cache action knows target folders inside the workspace only); the
-    # downloaded crates still are.
-    env:
-      CARGO_TARGET_DIR: C:\kit-target
     defaults:
       run:
         # PowerShell, where the conda environment is active (see the action below).
@@ -112,7 +106,6 @@ jobs:
         with:
           workspaces: kit
           key: check
-          cache-targets: false
           cache-on-failure: true
       # npm's download cache (the packages themselves are installed fresh by `npm ci`).
       - uses: actions/cache@v4
@@ -121,10 +114,6 @@ jobs:
           key: npm-${{ runner.os }}-${{ hashFiles('kit/apps/package-lock.json') }}
       - run: python -m pip install pytest matplotlib numpy
       - run: node kit/check.mjs
-      # What room was left, to see the next time a drive fills up.
-      - name: Free space
-        if: always()
-        run: Get-PSDrive C, D | Format-Table Name, @{n="free GB"; e={[math]::Round($_.Free / 1GB, 1)}}
 
   app-windows:
     name: app (Windows installer, smoke tests)

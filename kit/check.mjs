@@ -23,6 +23,19 @@ const apps = join(kit, "apps");
 /** Whether this is Windows, where `npm` is a script (`npm.cmd`) that needs a shell to start. */
 const windows = process.platform === "win32";
 
+/**
+ * What rustdoc needs to link the examples of the documentation on Windows with the GNU
+ * toolchain. Cargo gives the `rustflags` of .cargo/config.toml to rustc only, never to
+ * rustdoc: without them an example linked against conda's runtime instead of the one Rust
+ * ships, and failed with "undefined reference to `swprintf_s'" (from libgit2). Empty on
+ * every other system.
+ */
+function doctestFlags() {
+  const rustc = spawnSync("rustc", ["-vV"], { encoding: "utf8" });
+  const gnu = windows && /host: .*windows-gnu/.test(rustc.stdout ?? "");
+  return gnu ? { RUSTDOCFLAGS: "-C link-self-contained=yes -C dlltool=x86_64-w64-mingw32-dlltool.exe" } : {};
+}
+
 /** Says which step runs, numbered like the summary at the top of each step. */
 function step(number, text) {
   console.log(`\n${number}/6 ${text}`);
@@ -73,7 +86,7 @@ run(kit, "cargo", ["clippy", "--workspace", "--all-targets", "--quiet", "--", "-
 step(4, "Tests (cargo test): unit tests, corpus, examples in the documentation");
 // `--no-fail-fast`: every crate's tests run even after one fails, so that one run (in CI,
 // where a run takes long) shows every failure.
-run(kit, "cargo", ["test", "--workspace", "--quiet", "--no-fail-fast"]);
+run(kit, "cargo", ["test", "--workspace", "--quiet", "--no-fail-fast"], doctestFlags());
 
 step(5, "Documentation (cargo doc): every link in a doc comment resolves");
 run(kit, "cargo", ["doc", "--workspace", "--no-deps", "--document-private-items", "--quiet"], { RUSTDOCFLAGS: "-D warnings" });
