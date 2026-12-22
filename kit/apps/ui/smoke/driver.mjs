@@ -12,15 +12,20 @@
 //   `cargo build -p decker-write -p decker-stage -p decker-talk --features
 //   decker-write/custom-protocol,decker-stage/custom-protocol,decker-talk/custom-protocol`
 //   in kit (without the feature, the app shows the page of `npm run dev` instead);
-// - `tauri-driver` (`cargo install tauri-driver`) and the driver of the web view
-//   (`WebKitWebDriver`, in the package `webkit2gtk-driver`);
-// - a screen: without one (no DISPLAY), the test starts itself again under `xvfb-run`.
+// - `tauri-driver` (`cargo install tauri-driver`) and the driver of the web view: on Linux
+//   `WebKitWebDriver` (package `webkit2gtk-driver`); on Windows `msedgedriver.exe` of the
+//   same version as the WebView2 runtime, on the PATH or named by DECKER_NATIVE_DRIVER
+//   (the CI workflow `.github/workflows/kit.yml` shows how to get it);
+// - a screen: on Linux without one (no DISPLAY), the test starts itself again under
+//   `xvfb-run`. Windows always has one.
 //
-// It speaks the WebDriver protocol directly: a few HTTP requests.
+// It speaks the WebDriver protocol directly: a few HTTP requests. Real mouse and keyboard
+// input, as a person's, is in desktop.mjs.
 
 import { spawn, spawnSync } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
+import * as desktop from "./desktop.mjs";
 
 /** A port nothing listens on: the system picks one, and it is given back at once. */
 function freePort() {
@@ -38,7 +43,8 @@ function freePort() {
  * whether it did (the caller then stops: the run under `xvfb-run` does the work).
  */
 export function onAScreen() {
-  if (process.env.DISPLAY || process.env.WAYLAND_DISPLAY) return false;
+  // Only Linux may be without a screen (a server, CI).
+  if (process.platform !== "linux" || process.env.DISPLAY || process.env.WAYLAND_DISPLAY) return false;
   // The screen is large enough for the windows of the apps, in full colour.
   const run = spawnSync("xvfb-run", ["-a", "-s", "-screen 0 1600x1000x24", process.execPath, ...process.argv.slice(1)], {
     stdio: "inherit",
@@ -46,13 +52,6 @@ export function onAScreen() {
   if (run.error) throw new Error("no screen, and no xvfb-run to make one: install the package xvfb");
   process.exitCode = run.status ?? 1;
   return true;
-}
-
-/** How many windows are shown on the screen, as `xdotool` counts them. */
-function visibleWindows() {
-  const found = spawnSync("xdotool", ["search", "--onlyvisible", "--name", ""], { encoding: "utf8" });
-  if (found.error) throw new Error("xdotool is needed to close the dialogs: install the package xdotool");
-  return found.stdout.split("\n").filter(Boolean).length;
 }
 
 /** Waits until a function gives something true, and returns it. */
@@ -88,7 +87,10 @@ const WATCH = `
 export async function startApp(program, args = []) {
   const [port, nativePort] = [await freePort(), await freePort()];
   const address = `http://127.0.0.1:${port}`;
-  const driverProcess = spawn("tauri-driver", ["--port", String(port), "--native-port", String(nativePort)], {
+  const options = ["--port", String(port), "--native-port", String(nativePort)];
+  // The driver of the web view, when it is not on the PATH (msedgedriver on Windows).
+  if (process.env.DECKER_NATIVE_DRIVER) options.push("--native-driver", process.env.DECKER_NATIVE_DRIVER);
+  const driverProcess = spawn("tauri-driver", options, {
     stdio: ["ignore", "ignore", "inherit"],
     // GTK keeps the settings of its dialogs in dconf, which needs a session bus that a
     // virtual screen does not have: kept in memory instead.
@@ -150,6 +152,8 @@ export async function startApp(program, args = []) {
       const actions = [{ type: "keyDown", value: key }, { type: "keyUp", value: key }];
       await request("POST", `${session}/actions`, { actions: [{ type: "key", id: "keyboard", actions }] });
     },
+    /** Makes the window driven as large as the screen, so that all of it can be clicked. */
+    maximize: () => request("POST", `${session}/window/maximize`, {}).catch(() => {}),
     /** The windows of the app, by their WebDriver handles. */
     windows: () => request("GET", `${session}/window/handles`),
     /** Drives another window from now on. */
@@ -158,23 +162,59 @@ export async function startApp(program, args = []) {
     async shot(path) {
       await writeFile(path, await request("GET", `${session}/screenshot`), "base64");
     },
-    /** Saves a picture of the whole screen (every window), with ImageMagick's `import`. */
-    screen(path) {
-      const taken = spawnSync("import", ["-window", "root", path]);
-      if (taken.status !== 0) console.log(`no picture of the screen: ${taken.stderr ?? taken.error}`);
+    /**
+     * The point of the screen at the middle of the part of an element that shows, in pixels:
+     * where a real click (desktop.mjs) lands on it. The page's place in the window is the
+     * window's frame: the borders are the same on the left, right and bottom; the title bar
+     * is the rest of the height. A screen scaled above 100% is not taken into account.
+     */
+    async screenPoint(selector) {
+      const script = `
+        const box = document.querySelector(arguments[0]).getBoundingClientRect();
+        const left = Math.max(box.left, 0), right = Math.min(box.right, innerWidth);
+        const top = Math.max(box.top, 0), bottom = Math.min(box.bottom, innerHeight);
+        const border = (outerWidth - innerWidth) / 2;
+        return {
+          x: screenX + border + (left + right) / 2,
+          y: screenY + (outerHeight - innerHeight - border) + (top + bottom) / 2,
+        };`;
+      return app.run(script, selector);
     },
+    /** Clicks an element with the system's mouse, as a person does (desktop.mjs). */
+    async realClick(selector) {
+      const { x, y } = await app.screenPoint(selector);
+      desktop.click(x, y);
+    },
+    /** Saves a picture of the whole screen (every window): see `desktop.screenshot`. */
+    screen: (path) => desktop.screenshot(path),
     /**
      * Asks for a dialog of the system with `ask` (which gives a promise), waits until
      * its window is on the screen, takes a picture of the screen if `path` is given,
      * and closes the dialog with Escape. Gives what `ask` answered.
      */
     async cancelDialog(ask, path) {
-      const before = visibleWindows();
+      const before = desktop.windowCount();
       const asked = ask();
-      await until(async () => visibleWindows() > before, "the dialog's window");
+      await until(async () => desktop.dialogShown(before), "the dialog's window");
       if (path) app.screen(path);
-      spawnSync("xdotool", ["key", "Escape"]);
-      return asked;
+      desktop.focusDialog();
+      desktop.press("Escape");
+      return within(asked, "the dialog to close");
+    },
+    /**
+     * Fills in a file dialog asked for by `ask`: waits for it, pastes `path` into its name
+     * box and presses Enter, as a person would. Gives what `ask` answered.
+     */
+    async answerDialog(ask, path) {
+      const before = desktop.windowCount();
+      const asked = ask();
+      await until(async () => desktop.dialogShown(before), "the dialog's window");
+      // The box needs a moment to take the keyboard after it shows.
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      desktop.focusDialog();
+      desktop.paste(path);
+      desktop.press("Enter");
+      return within(asked, "the dialog to close");
     },
     async stop() {
       await request("DELETE", session).catch(() => {});
@@ -182,6 +222,18 @@ export async function startApp(program, args = []) {
     },
   };
   return app;
+}
+
+/**
+ * Waits for a promise, but not for ever: a dialog that the keys did not reach would keep the
+ * test waiting until the CI job is stopped, with nothing said.
+ */
+function within(promise, what, patience = 20000) {
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`waited in vain for ${what}`)), patience);
+  });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
 
 /** Keys that are not letters, as WebDriver names them. */

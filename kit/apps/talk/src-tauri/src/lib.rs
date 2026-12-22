@@ -120,6 +120,10 @@ fn second_screen(window: &WebviewWindow) -> Option<PhysicalPosition<i32>> {
 // The macros of Tauri write code that this lint would refuse.
 #[allow(clippy::missing_panics_doc, clippy::expect_used)]
 pub fn run() {
+    // What goes wrong is written to the log file of the config folder, a panic included:
+    // an app started from the Start menu has no terminal to say it in.
+    decker_host::report::set_program("decker-talk");
+    decker_host::report::log_panics();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {

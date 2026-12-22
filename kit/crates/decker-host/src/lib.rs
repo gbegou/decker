@@ -32,6 +32,7 @@ mod macros;
 mod messages;
 mod notations;
 mod project;
+pub mod report;
 mod scripting;
 mod scripting_slides;
 mod sharing;

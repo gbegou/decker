@@ -24,7 +24,7 @@ Everything here is run in the folder `kit/`.
 | `cargo fmt --all` | Formats the code; never format by hand |
 | `cargo clippy --workspace --all-targets` | Runs the linter |
 | `cargo doc --workspace --no-deps --open` | Builds the reference and opens it |
-| `./check.sh` | Everything CI checks; run it before each commit |
+| `./check.sh` | Everything CI checks; run it before each commit (on Windows: `node check.mjs`) |
 
 ## Running decker Write while working on it
 
@@ -67,16 +67,25 @@ with the web view of the system, and drives it through WebDriver
 (`apps/ui/smoke/driver.mjs`, shared). Each checks that the page loads without an error
 in the console, that a sample document or presentation shows its pages (pushed by the
 session), that edits, saves and the system dialog work through Tauri's commands and its
-capabilities; Stage also the clipboard; Talk the two windows (the audience's follows the
+capabilities; Write and Stage also the clipboard; Talk the two windows (the audience's follows the
 presenter) and a video played from the presentation's folder only (asset scope).
+Write's also does what a person does, with the system's own mouse and keyboard rather than
+WebDriver's (`apps/ui/smoke/desktop.mjs`): "New document…", a name typed in the system's save
+box (in a folder whose name has a space and accents, without the ending), a click on the
+page, words typed, Control+S; then it opens the `.dkw` file it made from the command line,
+and on Windows with a double-click (the installer's association). WebDriver hands keys to
+the page directly, so only this catches keys that the system does not give to the page.
 `DECKER_SHOTS=<folder>` keeps pictures. It needs:
 
 - the apps built with their pages inside: `npm run build` in `kit/apps`, then in `kit`
   `cargo build -p decker-write -p decker-stage -p decker-talk --features
   decker-write/custom-protocol,decker-stage/custom-protocol,decker-talk/custom-protocol`;
 - `tauri-driver` (`cargo install tauri-driver`), `WebKitWebDriver` (package
-  `webkit2gtk-driver`), `xdotool` and `xvfb-run`; without a screen the script starts
+  `webkit2gtk-driver`), `xdotool`, `xclip` and `xvfb-run`; without a screen the script starts
   itself under `xvfb-run`. Talk's script also needs `ffmpeg` to make its video.
+- on Windows: `tauri-driver` and Microsoft's `msedgedriver.exe` of the same version as the
+  WebView2 runtime (named by `DECKER_NATIVE_DRIVER`); the CI workflow shows how to get it.
+  The real input goes through PowerShell.
 
 The smoke runs are not part of `check.sh`: they need a screen and the system web view.
 
@@ -353,9 +362,57 @@ then `decker --version`. If it fails, send the last 60 lines of the output of
 `npm run installer`, `uname -m`, and for an app that does not start, what
 `"/Applications/decker Write.app/Contents/MacOS/decker-write"` prints in a terminal.
 
-### Later: builds by a machine
+### Builds by a machine (CI)
 
-`kit/installer/installer.yml` is a GitHub Actions workflow that builds the three installers
-and checks each (Linux: `verify-linux.sh --install`; Windows: silent install, files, start
-`decker`, silent uninstall; macOS: mount, signature, start `decker`). It is not active: at
-the switch, move it to `.github/workflows/installer.yml`. Never run either.
+GitHub Actions builds and checks the Kit on every push to `rebuild` that changes `kit/`,
+`.cargo/`, `conda/` or the workflow: `.github/workflows/kit.yml` (commented step by step).
+It can also be started by hand: on GitHub, Actions, "Kit", "Run workflow" (branch
+`rebuild`), or `gh workflow run kit.yml --ref rebuild`. Started by hand with "debug"
+ticked, it keeps the pictures of the app windows and the logs even when everything passes.
+
+| Job | Machine | What it does |
+|---|---|---|
+| check (Linux) | Ubuntu | `node kit/check.mjs`: everything `check.sh` checks |
+| check (Windows, conda + Rust GNU) | Windows | The same, built as on the owner's computer: conda environment of `conda/environment-windows.yml`, Rust's GNU toolchain (`.github/actions/windows-gnu`) |
+| app (Windows installer, smoke tests) | Windows | `npm run installer` the same way; installs it silently (`/S`); starts the installed decker Write and Stage and drives them (`npm run smoke`'s scripts), with the system's own mouse and keyboard for the steps a person does; uninstalls |
+| app (Linux package, smoke and browser tests) | Ubuntu | `npm run installer`; `installer/verify-linux.sh --install` (with the smoke tests of the three apps); `npm run e2e` |
+
+The Windows jobs take 30 to 60 minutes the first time; Cargo's and npm's caches make the
+next runs faster. macOS is not in CI yet (`kit/installer/installer.yml` is the draft of a
+macOS job).
+
+**Getting the Windows installer without building it.** Every run of the Windows app job
+keeps the installer it made: on the run's page (Actions, Kit, the run), under
+"Artifacts", `decker-installer-windows` (a zip holding `decker-<version>-setup.exe`).
+From a terminal: `gh run list -R gbegou/decker -w Kit -b rebuild` gives the runs;
+`gh run download <run id> -R gbegou/decker -n decker-installer-windows` downloads it.
+Artifacts are kept 90 days. The installer is not signed: SmartScreen asks ("More info",
+"Run anyway").
+
+**Reading a failed run.** On the run's page, the red job, the red step: its log ends with
+the error. From a terminal: `gh run view <run id> -R gbegou/decker --log-failed`. When a
+smoke test fails, the artifact `smoke-windows` (or `smoke-linux`) holds pictures of the
+app's window at each step (`write-start.png`, `write-new.png`, `write-typed.png`, and
+`write-typing-failed.png` if typing reached nothing) and decker's log file.
+
+`kit/check.mjs` is the one list of checks, in Node so that Windows runs it without a Unix
+shell (`node kit\check.mjs` in an Anaconda Prompt); `check.sh` only starts it. It looks for
+pytest with `python3`, then `python` (`PYTHON=<path>` picks another).
+
+### When something goes wrong in an app: diagnostics and the log
+
+The apps write what goes wrong to a log file: `logs/decker.log` in decker's config folder
+(`%APPDATA%\decker\logs\decker.log` on Windows, `~/.config/decker/logs/decker.log` on
+Linux, `~/Library/Application Support/decker/logs/decker.log` on macOS). In it: the calls
+the window made that failed or were refused, errors of the page, a panic of the Rust side.
+Never the text of a document. It starts again past 1 MB (the previous one is kept as
+`decker.old.log`).
+
+In decker Write, **Help, Copy diagnostics** puts on the clipboard (and shows) what a report
+needs: the version, the system and the toolchain the programs were built with (`gnu` or
+`msvc`), the web view and its version, whether the page has the keyboard, how many keys the
+page saw and how many edits it sent (this tells where typing stops), the state of the open
+document, what the typesetter said, and the last problems of the program and of the window.
+To report a problem: do what fails, then Help, Copy diagnostics, and paste the text in the
+report, with the log file attached if it holds older lines that matter.
+

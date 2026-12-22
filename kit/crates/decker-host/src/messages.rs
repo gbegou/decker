@@ -24,6 +24,7 @@ use ts_rs::TS;
 
 use crate::clipboard::RichCopy;
 use crate::follow::Followed;
+use crate::report::About;
 use crate::scripting::Measures;
 use crate::sharing::Received;
 use crate::versions::VersionList;
@@ -373,6 +374,16 @@ pub enum Call {
     OpenAddress {
         /// The address, as the link has it.
         address: String,
+    },
+    // What goes wrong, for the person to send back (see `report.rs`).
+    /// The facts of this program and its last problems, for "Copy diagnostics".
+    /// Answered by [`Reply::About`].
+    About,
+    /// Keep a problem the window saw (a call that could not be made, an error of the page)
+    /// in the log file and among the last problems. Answered by [`Reply::Done`].
+    Log {
+        /// What went wrong, as a sentence.
+        problem: String,
     },
     /// Make a new presentation: a `.dks` file when the path ends so, otherwise a folder,
     /// which is made if it is not there. It has a theme of the name given, its usual
@@ -1018,6 +1029,8 @@ pub enum Reply {
     /// The macro came with the document and the person has not agreed yet to run those: the
     /// window shows its text and asks, then makes the call again with `consent`.
     MacroNeedsConsent(MacroConsent),
+    /// The facts of this program and its last problems.
+    About(Box<About>),
 }
 
 /// What a session tells its window without being asked.

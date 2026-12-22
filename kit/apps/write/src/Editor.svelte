@@ -18,6 +18,8 @@
   import Outline from "$ui/parts/Outline.svelte";
   import Pages from "$ui/parts/Pages.svelte";
   import Help from "$ui/parts/Help.svelte";
+  import Diagnostics from "$ui/parts/Diagnostics.svelte";
+  import { copyDiagnostics, documentLines, pageFacts } from "$ui/backend/report";
   import Palette from "$ui/parts/Palette.svelte";
   import Remarks from "$ui/parts/Remarks.svelte";
   import { Macros } from "$ui/macros/macros.svelte";
@@ -125,6 +127,7 @@
     source: false,
     palette: false,
     help: false,
+    diagnostics: () => void showDiagnostics(),
     saveAs: () => void saveAs(),
     saveAsFolder: () => void saveAs(true),
     openFolder: () => void openFolder(),
@@ -223,7 +226,7 @@
       more: () => macros.entries(),
       onopen: () => void macros.refresh(),
     },
-    { title: "menu.help", items: ["help"] },
+    { title: "menu.help", items: ["help", "copyDiagnostics"] },
   ];
 
   // The editor is made anew for another document: what kind it is does not change.
@@ -267,6 +270,14 @@
     // panel, of the source editor) keeps the keys that mean something in a field.
     const inField = target.matches("input, textarea:not(.field), select, [contenteditable=true]");
     if (commands.press(event, onMac(), inField)) event.preventDefault();
+  }
+
+  /** The diagnostics last copied, shown in their box; `null` when the box is closed. */
+  let diagnostics: string | null = $state(null);
+
+  /** "Copy diagnostics": puts them on the clipboard and shows them. */
+  async function showDiagnostics(): Promise<void> {
+    diagnostics = await copyDiagnostics(backend, pageFacts("decker Write", documentLines(document)));
   }
 
   /** Says why something the person asked could not be done. */
@@ -680,6 +691,15 @@
       menus={documentMenus}
       onclose={() => {
         view.help = false;
+        pages?.focus();
+      }}
+    />
+  {/if}
+  {#if diagnostics !== null}
+    <Diagnostics
+      text={diagnostics}
+      onclose={() => {
+        diagnostics = null;
         pages?.focus();
       }}
     />

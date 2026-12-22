@@ -348,7 +348,11 @@ session: SessionId, } } | { "type": "OpenAddress", "value": {
 /**
  * The address, as the link has it.
  */
-address: string, } } | { "type": "CreatePresentation", "value": { 
+address: string, } } | { "type": "About" } | { "type": "Log", "value": { 
+/**
+ * What went wrong, as a sentence.
+ */
+problem: string, } } | { "type": "CreatePresentation", "value": { 
 /**
  * The file or the folder of the new presentation.
  */

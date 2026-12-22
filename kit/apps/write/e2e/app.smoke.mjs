@@ -1,9 +1,21 @@
 // A smoke test of the real app: the built decker Write, in its own window.
 //
-// It opens a small document, checks that its page is shown, that text typed in the
-// window reaches the session and the page, that the document is saved from the File
-// menu, that the dialog to open a document is allowed, and that no error shows in the
-// page. How to run it, and what it needs: kit/apps/ui/smoke/driver.mjs.
+// Three runs of the app, each checking a way a person uses it:
+//
+// 1. Started for a folder (as "Open folder with decker Write" does): its page shows, text
+//    typed reaches the session and the page, the File menu saves, the clipboard and the
+//    dialog to open a document are allowed, no error shows in the page.
+// 2. Started with nothing, as from the Start menu, and driven with the system's own mouse
+//    and keyboard (desktop.mjs), the way a person does: "New document…", a name typed in
+//    the system's save box (in a folder whose name has a space and accents, and without the
+//    ending, which the app adds), a click on the page, words typed, Control+S. This is the
+//    path where typing reached nothing on Windows while WebDriver's keys still went in.
+// 3. Started for the `.dkw` file made in 2 (as a double-click on it does): it opens and
+//    holds the words typed.
+// 4. On Windows, when the apps are installed (DECKER_INSTALLED, set by CI): the same file
+//    opened through the system, as a double-click does, by the association of the installer.
+//
+// How to run it, and what it needs: kit/apps/ui/smoke/driver.mjs.
 //
 //   npm run smoke          (in kit/apps/write)
 //
@@ -11,17 +23,30 @@
 // DECKER_SHOTS a folder for pictures of the window.
 
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import * as desktop from "../../ui/smoke/desktop.mjs";
 import { INVOKE, onAScreen, startApp, until } from "../../ui/smoke/driver.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const program = process.env.DECKER_WRITE ?? join(here, "../../../target/debug/decker-write");
 const shots = process.env.DECKER_SHOTS;
 
-if (!onAScreen()) {
+/** The script that reads the number of words in the status bar, as a number. */
+const WORDS = "return Number.parseInt(document.querySelector('[data-status=words]')?.innerText ?? 'NaN', 10)";
+/** The script that reads what the status bar says was refused (an error), `null` when nothing. */
+const REFUSED = "return document.querySelector('.status .refused')?.innerText ?? null";
+
+/** Takes a picture of the window driven, when DECKER_SHOTS names a folder. */
+async function shot(app, name) {
+  if (shots) await app.shot(join(shots, `write-${name}.png`)).catch(() => {});
+}
+
+/** Run 1: a folder given on the command line, driven through WebDriver. */
+async function folderRun() {
   const folder = await mkdtemp(join(tmpdir(), "decker-write-app-"));
   const file = join(folder, "document.md");
   await writeFile(file, "# Title\n\nSome words.\n");
@@ -30,30 +55,145 @@ if (!onAScreen()) {
     await app.watch();
     // The app was started for the document: its page is shown, as a push of the session.
     await app.until("return document.querySelector('.sheet img')?.naturalWidth > 0", "the page");
-    const words = "return document.querySelector('[data-status=words]').innerText";
-    assert.equal(await app.run(words), "3 words");
-    if (shots) await app.shot(join(shots, "write-opened.png"));
+    assert.equal(await app.run(WORDS), 3);
+    await shot(app, "opened");
 
     // A click in the outline puts the caret in the heading; typed text goes there.
     await app.click("nav button");
     await app.until("return document.querySelector('.caret') !== null", "the caret");
     await app.type("textarea", "New ");
-    await app.until(`${words} === '4 words'`, "the typed word");
+    await app.until(`${WORDS} === 4`, "the typed word");
 
     // Saved from the File menu, the first of the menu bar.
     await app.run("document.querySelector('[role=menubar] [role=menuitem]').click()");
     await app.until("return document.querySelector('[data-menu-command=save]') !== null", "the File menu");
     await app.run("document.querySelector('[data-menu-command=save]').click()");
     await until(() => readFile(file, "utf8").then((text) => text.includes("# New Title")), "the file to be saved");
-    if (shots) await app.shot(join(shots, "write-edited.png"));
+    await shot(app, "edited");
+
+    // The clipboard, as text, through its plugin.
+    const written = await app.runAsync(INVOKE, "plugin:clipboard-manager|write_text", { text: "from décker" });
+    assert.deepEqual(written, { ok: true, value: null }, "the clipboard is written");
+    const read = await app.runAsync(INVOKE, "plugin:clipboard-manager|read_text", {});
+    assert.deepEqual(read, { ok: true, value: "from décker" }, "the clipboard is read");
 
     // The dialog to open a document is allowed and shows; Escape closes it.
     const open = () => app.runAsync(INVOKE, "plugin:dialog|open", { options: { multiple: false } });
     assert.deepEqual(await app.cancelDialog(open), { ok: true, value: null }, "the dialog answers nothing chosen");
 
     assert.deepEqual(await app.errors(), [], "no error in the page");
-    console.log("ok: decker Write starts, shows, edits and saves in its own window");
   } finally {
     await app.stop();
+  }
+}
+
+/**
+ * Run 2: a new document made from the start screen, all with the system's mouse and
+ * keyboard. Gives the path of the file made and the number of words it holds.
+ */
+async function personRun() {
+  // A space and accents in the folder, as in "Documents de Gérard" or "Thèse 2026".
+  const folder = join(await mkdtemp(join(tmpdir(), "decker-write-person-")), "Thèse été 2026");
+  await mkdir(folder);
+  const file = join(folder, "Mon essai.dkw");
+  const app = await startApp(program, []);
+  /** The number of words once typed: what the file must hold. */
+  let words = 0;
+  try {
+    await app.watch();
+    await app.maximize();
+    await app.until("return document.querySelector('.start button.main') !== null", "the start screen");
+    await shot(app, "start");
+
+    // "New document…" (the first button), then the save box: the name without its ending.
+    await app.answerDialog(() => app.realClick(".start button.main"), join(folder, "Mon essai"));
+    await app.until("return document.querySelector('.sheet img')?.naturalWidth > 0", "the page of the new document").catch(
+      async (error) => {
+        // The whole screen: the dialog may still be there, with what was typed in it.
+        if (shots) app.screen(join(shots, "write-dialog-failed.png"));
+        await shot(app, "new-failed");
+        throw error;
+      },
+    );
+    assert.ok(existsSync(file), `the document is one file with its ending: ${file}`);
+    const before = await app.run(WORDS);
+    await shot(app, "new");
+
+    // A click on the page, then words typed on the keyboard, as a person does.
+    await app.realClick(".sheet[data-page='0'] img");
+    await app.until("return document.querySelector('.caret') !== null", "the caret");
+    const focus = await app.run("return { page: document.hasFocus(), field: document.activeElement?.className ?? null }");
+    console.log(`after the click: the page has the focus: ${focus.page}; the keyboard is in: ${focus.field}`);
+    desktop.type(" Bonjour ");
+    await until(async () => (await app.run(WORDS)) === before + 1, "the word typed with the keyboard", 15000).catch(
+      async (error) => {
+        await shot(app, "typing-failed");
+        if (shots) app.screen(join(shots, "write-typing-failed-screen.png"));
+        const refused = await app.run(REFUSED);
+        const seen = await app.run("return JSON.stringify(window.deckerSeen ?? null)");
+        const focused = await app.run("return document.hasFocus()");
+        throw new Error(
+          `${error.message} (words: ${await app.run(WORDS)}, was ${before}; refused: ${refused}; ` +
+            `the page has the keyboard: ${focused}; seen by the page: ${seen})`,
+        );
+      },
+    );
+    await shot(app, "typed");
+    words = before + 1;
+
+    // Control+S saves into the file.
+    desktop.shortcut("s");
+    await app.until("return document.querySelector('[data-status=saved]')?.innerText === 'Saved'", "the save");
+    assert.equal(await app.run(REFUSED), null, "nothing refused");
+    assert.deepEqual(await app.errors(), [], "no error in the page");
+  } finally {
+    await app.stop();
+  }
+  return { file, words };
+}
+
+/** Run 3: the `.dkw` file given on the command line, as a double-click on it does. */
+async function fileRun({ file, words }) {
+  const app = await startApp(program, [file]);
+  try {
+    await app.watch();
+    await app.until("return document.querySelector('.sheet img')?.naturalWidth > 0", "the page of the file");
+    assert.equal(await app.run(WORDS), words, "the words typed were saved in the file");
+    await shot(app, "reopened");
+    assert.deepEqual(await app.errors(), [], "no error in the page");
+  } finally {
+    await app.stop();
+  }
+}
+
+/**
+ * Run 4 (Windows): the `.dkw` file opened as a double-click does, through the association
+ * the installer wrote, with no WebDriver: the window must come with the document's name in
+ * its title. Then it is closed.
+ */
+async function associationRun({ file }) {
+  desktop.openWithSystem(file);
+  try {
+    await until(async () => desktop.titlesOf("decker-write").some((title) => title.includes("Mon essai")), "the window of the file", 60000);
+  } finally {
+    if (shots) desktop.screenshot(join(shots, "write-association.png"));
+    desktop.stopAll("decker-write");
+  }
+}
+
+if (!onAScreen()) {
+  await folderRun();
+  console.log("ok: decker Write starts, shows, edits and saves in its own window");
+  if (desktop.available) {
+    const made = await personRun();
+    console.log("ok: a new document made, typed in and saved with the system's mouse and keyboard");
+    await fileRun(made);
+    console.log("ok: the .dkw file opens from the command line");
+    if (process.platform === "win32" && process.env.DECKER_INSTALLED) {
+      await associationRun(made);
+      console.log("ok: the .dkw file opens with a double-click (the installer's association)");
+    }
+  } else {
+    console.log("skipped: the system's mouse and keyboard cannot be driven here");
   }
 }

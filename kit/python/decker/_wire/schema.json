@@ -1,5 +1,55 @@
 {
   "$defs": {
+    "About": {
+      "properties": {
+        "arch": {
+          "type": "string"
+        },
+        "config_folder": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "log_file": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "os": {
+          "type": "string"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "program": {
+          "type": "string"
+        },
+        "toolchain": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "working_folders": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "program",
+        "os",
+        "arch",
+        "toolchain",
+        "working_folders",
+        "problems"
+      ],
+      "type": "object"
+    },
     "Access": {
       "properties": {
         "name": {
@@ -1786,6 +1836,42 @@
               },
               "required": [
                 "address"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "About",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Log",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "problem": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "problem"
               ],
               "type": "object"
             }
@@ -10533,6 +10619,22 @@
             },
             "value": {
               "$ref": "#/$defs/MacroConsent"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "About",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/About"
             }
           },
           "required": [

@@ -15,6 +15,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { pngOf } from "$ui/backend/clipboard";
 import { exportFilter, PRESENTATION_FILE, withExtension } from "$ui/backend/files";
 import { inOrder } from "$ui/backend/ordered";
+import { isReportCall, SLOW_CALL } from "$ui/backend/report";
 
 /** The backend of the app's window: Tauri's commands, events and dialogs. */
 export class TauriBackend implements Backend {
@@ -23,10 +24,11 @@ export class TauriBackend implements Backend {
    * message. Calls are sent one after the other (`inOrder`): Tauri would otherwise run
    * them at the same time, and keys typed quickly could arrive in the wrong order.
    */
-  private readonly send = inOrder((call: Call) => invoke<Reply>("call", { call }));
+  private readonly send = inOrder((call: Call) => invoke<Reply>("call", { call }), SLOW_CALL);
 
   call(call: Call): Promise<Reply> {
-    return this.send(call);
+    // What reports problems gets through even when a call before it does not answer.
+    return isReportCall(call) ? invoke<Reply>("call", { call }) : this.send(call);
   }
 
   listen(listener: Listener): () => void {

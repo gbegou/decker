@@ -1,0 +1,284 @@
+# CI of the Kit (the new codebase under kit/), on Linux and on Windows.
+#
+# What runs, in four jobs that start together:
+#
+#   check (Linux)        node kit/check.mjs: svelte-check, vitest, fmt, clippy, cargo test,
+#                        cargo doc, pytest. The same checks as before a commit.
+#   check (Windows)      the same, built the way the owner builds on Windows: the conda
+#                        environment of conda/environment-windows.yml and Rust's GNU toolchain
+#                        (see .github/actions/windows-gnu). Path bugs show here.
+#   app (Windows)        the installer, built the same way (`npm run installer`), installed
+#                        silently, then the real apps started from the install folder and
+#                        driven (the smoke tests, kit/apps/*/e2e/app.smoke.mjs), with the
+#                        system's own mouse and keyboard for the steps a person does.
+#                        The installer is kept as an artifact of the run: download it from the
+#                        run's page ("Artifacts", decker-installer-windows) or with
+#                        `gh run download <run id> -n decker-installer-windows`.
+#   app (Linux)          the .deb installer, installed, its smoke tests (installer/verify-linux.sh)
+#                        and the tests of the three apps in a browser (npm run e2e).
+#
+# When: on a push to the branch `rebuild` that changes kit/, .cargo/, conda/ or this file;
+# and by hand: Actions tab, "Kit", "Run workflow" (or `gh workflow run kit.yml --ref rebuild`).
+# Started by hand, "debug" keeps the pictures of the app windows and the logs even when all
+# passes (they are kept anyway when a smoke test fails).
+#
+# How to read a failed run: docs/dev/building.md, "CI".
+name: Kit
+
+on:
+  push:
+    branches: [rebuild]
+    paths:
+      - "kit/**"
+      - ".cargo/**"
+      - "conda/**"
+      - ".github/workflows/kit.yml"
+      - ".github/actions/windows-gnu/**"
+  workflow_dispatch:
+    inputs:
+      debug:
+        description: "Keep pictures of the app windows and the logs, even when all passes"
+        type: boolean
+        default: false
+
+# A newer push to the same branch stops the run of the older one: only the last matters.
+concurrency:
+  group: kit-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Smaller and faster builds: no incremental compilation (CI starts from scratch), no debug
+  # information in test builds (it fills the runners' disks).
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_TERM_COLOR: always
+  # The browser tests get their Chromium in its own step; `npm ci` must not download one.
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+
+jobs:
+  check-linux:
+    name: check (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      # The runner's disk is small for a Rust workspace of this size: remove big tools
+      # that are not used here (Android, .NET, Haskell), about 20 GB.
+      - name: Make room on the disk
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+      # What Tauri needs to build a window on Linux.
+      - name: Linux libraries
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      # Keeps Cargo's downloads and the compiled dependencies between runs.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: kit
+          key: check
+          cache-on-failure: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: kit/apps/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pytest matplotlib numpy
+      - run: node kit/check.mjs
+
+  check-windows:
+    name: check (Windows, conda + Rust GNU)
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        # PowerShell, where the conda environment is active (see the action below).
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/windows-gnu
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: kit
+          key: check
+          cache-on-failure: true
+      # npm's download cache (the packages themselves are installed fresh by `npm ci`).
+      - uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\npm-cache
+          key: npm-${{ runner.os }}-${{ hashFiles('kit/apps/package-lock.json') }}
+      - run: python -m pip install pytest matplotlib numpy
+      - run: node kit/check.mjs
+
+  app-windows:
+    name: app (Windows installer, smoke tests)
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/windows-gnu
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: kit
+          key: app
+          cache-on-failure: true
+      - uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\npm-cache
+          key: npm-${{ runner.os }}-${{ hashFiles('kit/apps/package-lock.json') }}
+
+      # The installer, exactly as the owner makes it.
+      - name: npm ci
+        working-directory: kit/apps
+        run: npm ci
+      - name: Build the installer (npm run installer)
+        working-directory: kit/apps
+        run: npm run installer
+      - name: Keep the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: decker-installer-windows
+          path: kit/target/installer/*-setup.exe
+          if-no-files-found: error
+
+      # Installed silently (/S) for this user, as a double-click would, then looked at.
+      - name: Install
+        run: |
+          $setup = Get-ChildItem kit/target/installer/decker-*-setup.exe | Select-Object -First 1
+          Start-Process -FilePath $setup.FullName -ArgumentList "/S" -Wait
+          $dir = "$env:LOCALAPPDATA\Programs\decker"
+          foreach ($f in "decker.exe","decker-write.exe","decker-stage.exe","decker-talk.exe","WebView2Loader.dll","python\decker\__init__.py","uninstall.exe") {
+            if (-not (Test-Path "$dir\$f")) { throw "missing after install: $f" }
+          }
+          & "$dir\decker.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw "decker --version failed" }
+          # The file associations the installer wrote.
+          foreach ($key in "HKCU:\Software\Classes\.dkw", "HKCU:\Software\Classes\decker.write.document\shell\open\command") {
+            Write-Output "$key = $((Get-ItemProperty $key).'(default)')"
+          }
+          "DECKER_INSTALLED=$dir" >> $env:GITHUB_ENV
+
+      # A macro run by the installed program, with the Python of the conda environment (as
+      # the owner's), must import the `decker` package installed beside the programs.
+      - name: A macro with conda's Python
+        run: python kit/installer/macro_from_installed.py "$env:DECKER_INSTALLED\decker.exe" "$env:DECKER_INSTALLED\python\decker"
+
+      # The smoke tests drive the apps through WebDriver: `tauri-driver` in front of
+      # Microsoft's `msedgedriver`, which must be of the same version as the WebView2
+      # runtime the apps show their pages with.
+      - name: tauri-driver and msedgedriver
+        run: |
+          cargo install tauri-driver --locked
+          $key = "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+          $version = (Get-ItemProperty $key -ErrorAction SilentlyContinue).pv
+          Write-Output "WebView2 runtime: $version"
+          $zip = "$env:RUNNER_TEMP\edgedriver.zip"
+          $folder = "$env:RUNNER_TEMP\edgedriver"
+          try {
+            Invoke-WebRequest "https://msedgedriver.microsoft.com/$version/edgedriver_win64.zip" -OutFile $zip
+            Expand-Archive $zip -DestinationPath $folder -Force
+            $driver = "$folder\msedgedriver.exe"
+          } catch {
+            # The runner comes with the driver of its Edge browser, usually the same version.
+            Write-Output "download failed ($_); using the runner's own msedgedriver"
+            $driver = "$env:EDGEWEBDRIVER\msedgedriver.exe"
+          }
+          & $driver --version
+          "DECKER_NATIVE_DRIVER=$driver" >> $env:GITHUB_ENV
+
+      # The real apps, from the install folder. Pictures of the windows go to `shots`.
+      - name: Smoke test, decker Write
+        working-directory: kit/apps/write
+        run: |
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\shots" | Out-Null
+          $env:DECKER_SHOTS = "$env:RUNNER_TEMP\shots"
+          $env:DECKER_WRITE = "$env:DECKER_INSTALLED\decker-write.exe"
+          node e2e/app.smoke.mjs
+      - name: Smoke test, decker Stage
+        if: success() || failure()
+        working-directory: kit/apps/stage
+        run: |
+          $env:DECKER_SHOTS = "$env:RUNNER_TEMP\shots"
+          $env:DECKER_STAGE = "$env:DECKER_INSTALLED\decker-stage.exe"
+          node e2e/app.smoke.mjs
+
+      # What a person would send back: the pictures of the windows and decker's log.
+      - name: Keep pictures and logs
+        if: failure() || inputs.debug
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-windows
+          path: |
+            ${{ runner.temp }}/shots
+            ~\AppData\Roaming\decker\logs
+          if-no-files-found: ignore
+
+      - name: Uninstall
+        run: |
+          Start-Process -FilePath "$env:DECKER_INSTALLED\uninstall.exe" -ArgumentList "/S", "_?=$env:DECKER_INSTALLED" -Wait
+          if (Test-Path "$env:DECKER_INSTALLED\decker.exe") { throw "decker.exe is still there after uninstall" }
+
+  app-linux:
+    name: app (Linux package, smoke and browser tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room on the disk
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+      # Tauri's libraries; the screen (Xvfb), the WebDriver of the web view, the tools the
+      # smoke tests use (xdotool and xclip for real input, ImageMagick for pictures, ffmpeg for Talk's video).
+      - name: Linux libraries and tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev \
+            xvfb xdotool xclip imagemagick ffmpeg webkit2gtk-driver desktop-file-utils
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: kit
+          key: app
+          cache-on-failure: true
+      - run: cargo install tauri-driver --locked
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: kit/apps/package-lock.json
+      - name: npm ci
+        working-directory: kit/apps
+        run: npm ci
+      - name: Build the package (npm run installer)
+        working-directory: kit/apps
+        run: npm run installer
+      - name: Keep the package
+        uses: actions/upload-artifact@v4
+        with:
+          name: decker-installer-linux
+          path: kit/target/installer/*.deb
+      # Installs the package, checks it, runs the three smoke tests on the installed apps,
+      # removes it. See the top of the script.
+      - name: Check the package
+        working-directory: kit
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          sudo env "PATH=$PATH" "HOME=$HOME" "DECKER_SHOTS=$RUNNER_TEMP/shots" installer/verify-linux.sh --install
+      # The tests of the three apps in Chromium, against the `decker` program just built.
+      - name: Browser tests (npm run e2e)
+        working-directory: kit/apps
+        run: |
+          npx playwright install --with-deps chromium
+          DECKER=$PWD/../target/release/decker npm run e2e
+      - name: Keep pictures
+        if: failure() || inputs.debug
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-linux
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore

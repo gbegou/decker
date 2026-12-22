@@ -9,6 +9,8 @@
 
 import type { Backend } from "../backend/backend";
 import { CallFailed } from "../backend/backend";
+import { messageOf, report, seen } from "../backend/report";
+import { say } from "../words/words";
 import type { Layout } from "../wire/Layout";
 import type { Metadata } from "../wire/Metadata";
 import type { Query } from "../wire/Query";
@@ -685,12 +687,26 @@ export class OpenDocument {
     if (this.owner) await this.backend.call({ type: "Close", value: { session: this.session } });
   }
 
-  /** Makes a call whose result comes as pushes; a refusal is kept for the window. */
+  /**
+   * Makes a call whose result comes as pushes. A refusal is kept for the window (the status
+   * bar says it) and reported (see `report.ts`); so is a call that could not be made at all,
+   * which would otherwise be lost without a word.
+   */
   private ask(call: Call): void {
     this.refused = null;
-    void this.backend.call(call).then((reply) => {
-      if (reply.type === "Failed") this.refused = reply.value;
-    });
+    const edit = call.type === "Input";
+    if (edit) seen.edits += 1;
+    const failed = (reason: string) => {
+      this.refused = reason;
+      if (edit) seen.failedEdits += 1;
+      report(`${call.type}: ${reason}`);
+    };
+    this.backend.call(call).then(
+      (reply) => {
+        if (reply.type === "Failed") failed(reply.value);
+      },
+      (error: unknown) => failed(say("call.failed", { reason: messageOf(error) })),
+    );
   }
 
   /** Takes in what the session says. */

@@ -1,10 +1,14 @@
-"""Runs one macro through the installed `decker host`, to see which Python package it imports.
+r"""Runs one macro through the installed `decker host`, to see which Python package it imports.
 
-Usage: python3 macro_from_installed.py <decker program> <installed prefix>
+Usage: python3 macro_from_installed.py <decker program> <installed package folder>
 
-The program is `<prefix>/usr/bin/decker`. The macro prints where `decker` was imported from; it
-must be inside the prefix (the installed layout), not in the source checkout. This is the
-lookup the apps use too (decker-host/src/macros/python.rs).
+The program is the installed `decker` (`<prefix>/usr/bin/decker` on Linux,
+`%LOCALAPPDATA%\Programs\decker\decker.exe` on Windows), the package folder the installed
+`decker` Python package (`<prefix>/usr/lib/decker/python/decker`, `...\decker\python\decker`).
+The macro prints where `decker` was imported from; it must be the installed package, not the
+source checkout. This is the lookup the apps use too (decker-host/src/macros/python.rs).
+The macro runs with the Python the host finds: in CI on Windows, that of the active conda
+environment, as on the owner's computer. Plain Python, so it runs on Linux and Windows alike.
 """
 
 import json
@@ -13,13 +17,14 @@ import sys
 import tempfile
 from pathlib import Path
 
-program, prefix = sys.argv[1], sys.argv[2]
+program, package = sys.argv[1], sys.argv[2]
 folder = Path(tempfile.mkdtemp(prefix="decker-macro-"))
 (folder / "document.md").write_text("# Tank\n\nThree words here.\n", encoding="utf-8")
 macro = folder / "where.py"
 macro.write_text("import decker\nprint('IMPORTED-FROM', decker.__file__)\n", encoding="utf-8")
 
-host = subprocess.Popen([program, "host"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+# UTF-8 whatever the system says: on Windows Python would read the messages as cp1252.
+host = subprocess.Popen([program, "host"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
 
 
 def send(number, call):
@@ -40,5 +45,14 @@ host.wait(timeout=30)
 text = "".join(heard)
 found = [word for word in text.replace('\\\\', '/').split('"') if "IMPORTED-FROM" in word]
 print("macro said:", found[:1] or text[-600:])
-inside = any(prefix.rstrip("/") + "/usr/lib/decker/python/decker/" in word.replace("\\n", " ") for word in found)
+
+
+def plain(path):
+    """A path compared the same way on every system: forward slashes, and on Windows in lower
+    case and without the `//?/` prefix of a full path (Windows does not tell case apart)."""
+    path = path.replace("\\", "/").removeprefix("//?/")
+    return path.lower() if sys.platform == "win32" else path
+
+
+inside = any(plain(package).rstrip("/") + "/" in plain(word.replace("\\n", " ")) for word in found)
 sys.exit(0 if inside and '"Done"' in text else 1)

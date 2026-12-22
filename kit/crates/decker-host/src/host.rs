@@ -235,6 +235,11 @@ impl Host {
             Call::OpenAddress { address } => {
                 crate::address::open(&address).map_or_else(Reply::Failed, |()| Reply::Done)
             }
+            Call::About => Reply::About(Box::new(crate::report::about(self.area.root()))),
+            Call::Log { problem } => {
+                crate::report::note(&problem);
+                Reply::Done
+            }
             Call::MergeWord { session, path } => self.merge_word(session, path),
             Call::CompareVersion { session, version } => {
                 match self.question(session, Box::new(move |open| versions::text_at(open, &version))) {

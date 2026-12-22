@@ -1,0 +1,86 @@
+// Checks the Kit the way CI does, on Linux, macOS and Windows alike. Run it before every
+// commit, from anywhere:
+//
+//   node kit/check.mjs          (or kit/check.sh, which runs this)
+//
+// It stops at the first step that fails, so its last line is "All green" only when
+// everything passed. Plain Node (22 or newer), no package to install and no Unix shell, so
+// that the same checks run in an Anaconda Prompt on Windows and in CI there.
+//
+// It needs Rust and Node (see docs/dev/building.md). The tests that drive decker Write,
+// decker Stage and decker Talk in a browser are apart, because they need one: `npm run e2e`
+// in kit/apps.
+
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+/** The `kit/` folder: this file is in it. */
+const kit = dirname(fileURLToPath(import.meta.url));
+/** The front ends (an npm workspace). */
+const apps = join(kit, "apps");
+/** Whether this is Windows, where `npm` is a script (`npm.cmd`) that needs a shell to start. */
+const windows = process.platform === "win32";
+
+/** Says which step runs, numbered like the summary at the top of each step. */
+function step(number, text) {
+  console.log(`\n${number}/6 ${text}`);
+}
+
+/**
+ * Runs a program in a folder and stops the whole check when it fails. The arguments are
+ * a list, so nothing needs quoting. `npm` goes through the shell on Windows only: Node
+ * refuses to start a `.cmd` file directly there.
+ */
+function run(folder, command, args, env = {}) {
+  const shell = windows && command === "npm";
+  const done = spawnSync(command, args, { cwd: folder, stdio: "inherit", shell, env: { ...process.env, ...env } });
+  if (done.error) stop(`cannot start \`${command}\`: ${done.error.message}`);
+  if (done.status !== 0) stop(`\`${command} ${args.join(" ")}\` failed (exit code ${done.status})`);
+}
+
+/** Ends the check with a failing exit code. */
+function stop(message) {
+  console.error(`\ncheck: ${message}`);
+  process.exit(1);
+}
+
+/**
+ * The Python that has pytest: `PYTHON` when set, else `python3`, else `python` (on Windows
+ * `python3` may be the stub that offers the Microsoft Store and runs nothing). `null` when
+ * none has pytest.
+ */
+function pythonWithPytest() {
+  const candidates = process.env.PYTHON ? [process.env.PYTHON] : ["python3", "python"];
+  return candidates.find((python) => spawnSync(python, ["-m", "pytest", "--version"], { stdio: "ignore" }).status === 0) ?? null;
+}
+
+step(1, "Front end: packages, types (svelte-check), unit tests (vitest), build");
+// `npm ci` installs exactly what package-lock.json says; skipped when already done.
+if (!existsSync(join(apps, "node_modules"))) run(apps, "npm", ["ci"], { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" });
+run(apps, "npm", ["run", "--silent", "check"]);
+run(apps, "npm", ["run", "--silent", "test"]);
+// The built pages go into the apps: the Rust side of an app does not compile without its page.
+for (const app of ["write", "stage", "talk"]) run(apps, "npm", ["run", "--silent", "build", "--workspace", app]);
+
+step(2, "Formatting (cargo fmt)");
+run(kit, "cargo", ["fmt", "--all", "--check"]);
+
+step(3, "Lints (cargo clippy): documentation, function length, no unwrap outside tests");
+run(kit, "cargo", ["clippy", "--workspace", "--all-targets", "--quiet", "--", "-D", "warnings"]);
+
+step(4, "Tests (cargo test): unit tests, corpus, examples in the documentation");
+run(kit, "cargo", ["test", "--workspace", "--quiet"]);
+
+step(5, "Documentation (cargo doc): every link in a doc comment resolves");
+run(kit, "cargo", ["doc", "--workspace", "--no-deps", "--document-private-items", "--quiet"], { RUSTDOCFLAGS: "-D warnings" });
+
+step(6, "Python package (decker-kit): its tests drive the real program built above");
+// pytest must be there already: the check installs nothing. Without it this step is skipped,
+// and says so; the generated Python types are then not compared with the Rust messages.
+const python = pythonWithPytest();
+if (python) run(join(kit, "python"), python, ["-m", "pytest", "-q"]);
+else console.log("   skipped: no Python with pytest (pip install pytest to run it, or set PYTHON)");
+
+console.log("\nAll green");

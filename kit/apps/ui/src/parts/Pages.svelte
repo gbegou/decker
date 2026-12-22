@@ -13,6 +13,7 @@
   import { onDestroy } from "svelte";
   import { onMac } from "../commands/shortcut";
   import { afterKey, afterTyping, nextChoice, typedLength, type Pending } from "../document/completion";
+  import { seen } from "../backend/report";
   import { inputOf } from "../document/keys";
   import type { OpenDocument } from "../document/open.svelte";
   import { PageImages, PIXELS_PER_POINT } from "../document/pages";
@@ -211,6 +212,7 @@
   }
 
   function keyDown(event: KeyboardEvent): void {
+    seen.keys += 1;
     if (composing || readonly) return;
     if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
       event.preventDefault();
@@ -233,6 +235,7 @@
 
   /** Sends what was typed into the hidden field, and empties it. */
   function typed(): void {
+    seen.typed += 1;
     if (composing || readonly || !field || field.value === "") return;
     pending = afterTyping(pending, field.value);
     document.input({ type: "Type", value: field.value });
@@ -381,6 +384,7 @@
     oncompositionstart={() => (composing = true)}
     oncompositionend={() => {
       composing = false;
+      seen.composed += 1;
       typed();
     }}
     onfocus={() => (focused = true)}

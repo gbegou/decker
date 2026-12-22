@@ -28,3 +28,15 @@ test("in a field, only the commands that work everywhere take their shortcut", (
   expect(registry.press(ctrl("b"), false, true)).toBe(false);
   expect(ran).toEqual(["save"]);
 });
+
+test("a character typed with AltGr is no shortcut, though Windows reports Control and Alt", () => {
+  const ran: string[] = [];
+  const registry = new Registry();
+  registry.add({ id: "toggleSource", shortcut: "Mod+Alt+@", run: () => ran.push("source") });
+  // AltGr+0 on a French keyboard types "@".
+  const altGr = { key: "@", ctrlKey: true, metaKey: false, shiftKey: false, altKey: true };
+  expect(registry.press({ ...altGr, getModifierState: (key: string) => key === "AltGraph" }, false)).toBe(false);
+  // The same keys held as Control and Alt on their own still make the shortcut.
+  expect(registry.press({ ...altGr, getModifierState: () => false }, false)).toBe(true);
+  expect(ran).toEqual(["source"]);
+});

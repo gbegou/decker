@@ -7,6 +7,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { Backend } from "$ui/backend/backend";
+  import { report } from "$ui/backend/report";
   import { OpenDocument } from "$ui/document/open.svelte";
   import type { PanelWindows } from "$ui/panels/windows";
   import KeyFields from "$ui/parts/KeyFields.svelte";
@@ -43,6 +44,7 @@
       remember(localStorage, path);
     } catch (error) {
       failure = error instanceof Error ? error.message : String(error);
+      report(`Open ${path}: ${failure}`);
       // A document that is gone is not offered again.
       forget(localStorage, path);
     }
@@ -70,6 +72,7 @@
       await OpenDocument.create(backend, path, nameOf(path));
     } catch (error) {
       failure = error instanceof Error ? error.message : String(error);
+      report(`Create ${path}: ${failure}`);
       return;
     }
     await open(path);

@@ -322,6 +322,19 @@ TypeScript compiler then shows every place of the front end a change concerns.
 through a web socket when the front end is developed in a browser, directly in tests
 (`crates/decker-host/tests/host.rs`, where a whole editing session is played in JSON).
 
+In the desktop apps the calls are sent one after the other (`ui/src/backend/ordered.ts`),
+so that keys reach the session in the order typed. The cost: a call that never answers
+holds every call after it. Nothing may fail in silence, then:
+
+- a call refused (`Reply::Failed`) or that could not be made at all is said in the status
+  bar (`refused`) and reported (`ui/src/backend/report.ts`); a call that has not answered
+  after 10 seconds is reported too;
+- reported problems go to the Rust side (`Call::Log`), which keeps the last ones and writes
+  them to `logs/decker.log` in the config folder, with panics (`decker-host/src/report.rs`);
+- Help, Copy diagnostics (`Call::About`, answered at once, outside the order) puts the
+  versions, the system, the toolchain, the web view, whether the page has the keyboard,
+  the keys seen and edits sent, and the last problems on the clipboard.
+
 ## The two views of a document
 
 A document can be edited in its pages or as its source (Markdown with Typst formulas),

@@ -91,7 +91,7 @@ said=$("$root/usr/bin/decker" --version)
 echo "   ok: $said"
 
 echo "5. a macro finds the Python package of the installed layout"
-python3 "$(dirname "$0")/macro_from_installed.py" "$root/usr/bin/decker" "$root" || fail "the macro did not import the installed package"
+python3 "$(dirname "$0")/macro_from_installed.py" "$root/usr/bin/decker" "$root/usr/lib/decker/python/decker" || fail "the macro did not import the installed package"
 
 echo "6. the three apps start (virtual screen)"
 for app in write stage talk; do
@@ -106,7 +106,7 @@ if [ "$install" = yes ]; then
   [ "$(command -v decker)" = /usr/bin/decker ] || fail "decker is not on the PATH"
   [ "$(decker --version)" = "decker $version" ] || fail "the installed decker has another version"
   # Run a macro as root, which makes Python write caches into /usr/lib/decker: removal must still clean it.
-  python3 "$(dirname "$0")/macro_from_installed.py" /usr/bin/decker "" > /dev/null || true
+  python3 "$(dirname "$0")/macro_from_installed.py" /usr/bin/decker /usr/lib/decker/python/decker > /dev/null || true
   dpkg -r decker
   left=$(ls -d /usr/lib/decker /usr/bin/decker /usr/bin/decker-* /usr/share/applications/decker-* /usr/share/mime/packages/decker.xml \
               /usr/share/icons/hicolor/*/apps/decker-* /usr/share/doc/decker 2> /dev/null || true)

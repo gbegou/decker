@@ -10,6 +10,11 @@ export interface Pressed {
   metaKey: boolean;
   shiftKey: boolean;
   altKey: boolean;
+  /**
+   * The state of a modifier by name, as a browser's key event gives it. Only "AltGraph" is
+   * read: see `shortcutOf`. Absent in tests that build a key press by hand.
+   */
+  getModifierState?: (key: string) => boolean;
 }
 
 /** Whether the page runs on a Mac. */
@@ -22,6 +27,9 @@ export function onMac(): boolean {
  * alone, a modifier key on its own).
  */
 export function shortcutOf(pressed: Pressed, mac: boolean): string | null {
+  // On Windows the AltGr key, which types `@ { } [ ] \ | €` on French, German and many other
+  // keyboards, reports Control and Alt held: the character typed is no shortcut.
+  if (pressed.getModifierState?.("AltGraph")) return null;
   const mod = mac ? pressed.metaKey : pressed.ctrlKey;
   // A function key is a shortcut on its own (F1: help).
   if (/^F\d{1,2}$/.test(pressed.key) && !mod) {

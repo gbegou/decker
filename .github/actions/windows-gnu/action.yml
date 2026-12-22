@@ -1,0 +1,46 @@
+# The build tools of Windows the way the owner has them, for the jobs of kit.yml that build
+# on Windows: no Visual Studio, no administrator rights.
+#
+# - the conda environment of conda/environment-windows.yml (Node, Python, conda's gcc for
+#   the few C files of the dependencies, NSIS for the installer), made and activated as
+#   in an Anaconda Prompt;
+# - Rust's GNU toolchain from rustup (`x86_64-pc-windows-gnu`), made the default, as
+#   docs/dev/building.md says. The repository's .cargo/config.toml does the rest.
+#
+# A "composite action" is a list of steps kept in one place, used by several jobs with
+# `uses: ./.github/actions/windows-gnu` (after `actions/checkout`). The steps of the job
+# that come after it must run with `shell: pwsh`, where the conda environment is active.
+name: Windows build tools (conda and Rust GNU)
+description: The conda environment of conda/environment-windows.yml, and Rust's GNU toolchain.
+runs:
+  using: composite
+  steps:
+    # Miniconda, then `conda env create -f conda/environment-windows.yml`, activated in
+    # every PowerShell step that follows (through PowerShell's profile).
+    - uses: conda-incubator/setup-miniconda@v3
+      with:
+        environment-file: conda/environment-windows.yml
+        activate-environment: decker
+        auto-activate-base: false
+        conda-remove-defaults: "true"
+
+    # The runner's Rust is the Microsoft (MSVC) one: install the GNU one beside it and make
+    # it the default, as the owner did.
+    - name: Rust, GNU toolchain
+      shell: pwsh
+      run: |
+        rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal --component clippy,rustfmt
+        rustup default stable-x86_64-pc-windows-gnu
+        rustc -vV
+
+    # What the build will use, printed so that a failed run can be read: the compiler conda
+    # gives, and Node.
+    - name: Show the tools
+      shell: pwsh
+      run: |
+        foreach ($tool in "x86_64-w64-mingw32-gcc", "x86_64-w64-mingw32-dlltool", "node", "python", "makensis") {
+          $found = Get-Command $tool -ErrorAction SilentlyContinue | Select-Object -First 1
+          Write-Output ("{0,-28} {1}" -f $tool, ($found.Source ?? "NOT FOUND"))
+        }
+        node -v
+        python --version

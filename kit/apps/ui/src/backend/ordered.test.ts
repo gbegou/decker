@@ -27,3 +27,16 @@ test("a call that fails does not stop the ones after it", async () => {
   await expect(first).rejects.toThrow("no");
   await expect(second).resolves.toBe(2);
 });
+
+test("a call that takes long is told about, once; a quick one is not", async () => {
+  const told: string[] = [];
+  const send = inOrder(
+    async (letter: string) => {
+      await wait(letter === "slow" ? 40 : 1);
+      return letter;
+    },
+    { after: 15, tell: (letter) => told.push(letter) },
+  );
+  await Promise.all([send("quick"), send("slow"), send("after")]);
+  expect(told).toEqual(["slow"]);
+});
