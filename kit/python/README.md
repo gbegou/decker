@@ -157,13 +157,33 @@ the panel. It needs Python 3.10 or newer; the `decker` package comes with the ap
 `save()`. Slides are editable too: `pres.slides`, `pres.add_slide(layout=...)`, `slide.placeholder("title").text = ...`,
 `slide.add_picture(path)`, `slide.duplicate()`, `slide.move(to)`, `slide.visibility = ...`; `pres.step()` groups changes.
 
+Every kind of element can be added: `slide.add_text`, `add_math` (or `add_formula`), `add_shape("star")`
+(rectangle, ellipse, line, arrow, triangle, diamond, pentagon, hexagon, star, callout, block arrow),
+`add_image` (or `add_picture`), `add_video(path)`, `add_figure(typst_markup)`, `add_table([["Run", "Height"], ["1", "2.5 m"]])`,
+`add_outline()` (the plan) and `add_references()`. Without a place, an element goes where Stage puts one.
+
+Builds, click by click:
+
+```python
+formula.appear(1)                          # hidden as the slide comes in, fades in at click 1
+formula.move_to(2, x=300, turn=90, seconds=1, easing="linear")
+formula.color_at(3, "#d03030", back_at=4)  # the emphasis of a term, then its own colour again
+formula.disappear(5, after=True)           # after the build before it ends
+formula.steps                              # what it has, as the program holds it
+```
+
+Each call checks what it is given before anything is sent (a click from 1, a colour `#rrggbb`, a pace among
+`ease`, `linear`, `ease in`, `ease out`) and is one step of undo; inside `pres.step(...)`, a failure undoes the
+whole block. The macro `examples/macros/curves_one_per_click.py` copies a cetz-plot plot once per curve and
+shows the curves one per click.
+
 ## What it costs, what it does not do
 
 - One `decker host` process per Python process, started with the first document, ended with
   the last. Starting it takes well under a second.
 - A document is read as a whole (one call), and kept until you change it.
 - Not yet: adding works to the bibliography files (`[@key]` in Markdown works; `doc.works()` and
-  `doc.notations()` read them), shapes and tables on slides.
+  `doc.notations()` read them).
 
 ## Development
 

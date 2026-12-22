@@ -1,0 +1,119 @@
+"""Slides from Python beyond text: shapes, videos, Typst figures, tables, the plan and the
+references; and builds (appear, disappear, move, colour), checked before anything is sent,
+each one step of undo, undone whole when the program refuses a part."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+import decker
+
+PYTHON = Path(__file__).resolve().parents[1]
+PLOT = """#import "@preview/cetz:0.5.2"
+#import "@preview/cetz-plot:0.1.4": plot
+#cetz.canvas({
+  plot.plot(size: (8, 5), {
+    plot.add(domain: (0, 6), x => calc.sin(x))
+    plot.add(domain: (0, 6), x => calc.cos(x))
+    plot.add(domain: (0, 6), x => x / 6)
+  })
+})"""
+
+
+@pytest.fixture
+def pres(tmp_path: Path, program: str) -> "decker.Presentation":
+    """A new presentation with a slide of content, closed at the end of the test."""
+    made = decker.create_presentation(tmp_path / "talk", title="Tides", theme="Ocean", author="Test")
+    made.add_slide(layout="Title and content")
+    yield made  # type: ignore[misc]
+    made.close()
+
+
+def test_every_kind_of_element_is_added(pres: decker.Presentation, tmp_path: Path):
+    slide = pres.slides[1]
+    star = slide.add_shape("star")
+    box = slide.add_shape("rectangle", 10, 10, 100, 50)
+    figure = slide.add_figure(PLOT)
+    table = slide.add_table([["Run", "Height"], ["1", "2.5 m"]])
+    plan = slide.add_outline()
+    cited = slide.add_references()
+    formula = slide.add_math("E = m c^2")
+    clip = tmp_path / "wave.gif"
+    clip.write_bytes(b"GIF89a\x01\x00\x01\x00\x00\x00\x00;")
+    video = slide.add_video(clip)
+    assert [one.kind for one in (star, box, figure, table, plan, cited, formula, video)] == [
+        "shape", "shape", "typst", "table", "outline", "references", "formula", "video",
+    ]
+    assert box.rect == decker.Rect(10, 10, 100, 50)
+    assert figure.text == PLOT
+    cells = table._data()["kind"]["value"]["table"]["rows"]
+    assert len(cells) == 2 and len(cells[0]) == 2
+    assert video.source.endswith("wave.gif")
+    with pytest.raises(ValueError, match="star"):
+        slide.add_shape("blob")
+    with pytest.raises(ValueError, match="cells"):
+        slide.add_table([["a", "b"], ["c"]])
+    with pytest.raises(ValueError, match="together"):
+        slide.add_shape("ellipse", x=10)
+
+
+def test_builds_are_added_checked_and_undone_whole(pres: decker.Presentation):
+    slide = pres.slides[1]
+    formula = slide.add_formula("a^2 + b^2 = c^2")
+    formula.appear(1)
+    assert [(step["at"], step["changes"]["opacity"]) for step in formula.steps] == [(0, 0.0), (1, 1.0)]
+    formula.move_to(2, x=300, turn=90, seconds=1, easing="linear")
+    moved = formula.steps[-1]
+    assert moved["changes"]["rect"]["x"] == 300 and moved["changes"]["rotation"] == 90
+    assert moved["easing"] == "Linear" and moved["duration"] == 1
+    formula.color_at(3, "#d03030", back_at=4)
+    assert [step["changes"]["color"] for step in formula.steps[-2:]] == [
+        {"red": 208, "green": 48, "blue": 48}, {"red": 0, "green": 0, "blue": 0},
+    ]
+    formula.disappear(5, after=True)
+    assert formula.steps[-1]["trigger"] == "After"
+    count = len(formula.steps)
+    # Wrong values are refused before anything is sent.
+    for wrong in (lambda: formula.appear(0), lambda: formula.color_at(2, "red"), lambda: formula.move_to(2),
+                  lambda: formula.disappear(1, easing="bouncy"), lambda: formula.color_at(3, "#000000", back_at=2)):
+        with pytest.raises(ValueError):
+            wrong()
+    assert len(formula.steps) == count
+    # One step of undo takes back the move at once.
+    with pres.step("Two builds"):
+        formula.move_to(6, y=10)
+        formula.disappear(7)
+    pres.undo()
+    assert len(formula.steps) == count
+    # A step that fails is undone whole.
+    with pytest.raises(RuntimeError), pres.step("Fails"):
+        formula.appear(8)
+        raise RuntimeError("the script stops")
+    assert len(formula.steps) == count
+
+
+def test_the_example_macro_shows_the_curves_one_per_click(tmp_path: Path, program: str):
+    talk = decker.create_presentation(tmp_path / "talk", title="Tides", theme="Ocean")
+    talk.add_slide(layout="Title and content").add_figure(PLOT, 72, 120, 500, 300)
+    talk.save()
+    talk.close()
+    environment = {**os.environ, "PYTHONPATH": str(PYTHON)}
+    done = subprocess.run(
+        [sys.executable, "-m", "decker", "run", str(PYTHON / "examples" / "macros" / "curves_one_per_click.py"), str(tmp_path / "talk")],
+        capture_output=True, text=True, timeout=120, env=environment,
+    )
+    assert done.returncode == 0, done.stderr
+    assert "3 curves over 2 click(s)" in done.stdout
+    with decker.open(tmp_path / "talk") as again:
+        assert isinstance(again, decker.Presentation)
+        plots = [one for one in again.slides[1].elements if one.kind == "typst"]
+        assert [one.text.count("plot.add(") for one in plots] == [1, 2, 3]
+        shown = [[step["at"] for step in one.steps if step["changes"]["opacity"] == 1] for one in plots]
+        assert shown == [[], [1], [2]]
+        gone = [[step["at"] for step in one.steps if step["changes"]["opacity"] == 0 and step["at"] > 0] for one in plots]
+        assert gone == [[1], [2], []]

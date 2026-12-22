@@ -444,6 +444,8 @@ The owner accepted the five recommended answers:
 
 - Macros: "Run file…" (a macro from anywhere), nested undo steps inside a macro, macros in the
   command palette (they are in the Macros menu and the panel), Windows stop (a hard kill only).
-- Slide shapes, tables, video and animations from Python; adding works to the bibliography.
+- Adding works to the bibliography; `Element.style(...)`. (Slide shapes, tables, videos, Typst
+  figures, the plan, the references and the builds `appear`, `disappear`, `move_to`, `color_at`
+  are done: `decker/_builds.py`, `tests/test_builds.py`, the macro `curves_one_per_click.py`.)
 - PyPI publishing, and whether the name `decker` is free.
 - Quieter host: do not send `Delta` pushes to a client that does not want them.

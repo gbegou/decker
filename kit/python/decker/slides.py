@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from . import _builds
 from ._text import plain, runs
 from .errors import DeckerError
 
@@ -133,6 +134,88 @@ class Element:
     def remove(self) -> None:
         """Takes the element off its slide."""
         self._act({"type": "Delete"})
+
+    # --- builds ----------------------------------------------------------------------
+
+    @property
+    def steps(self) -> list[dict[str, Any]]:
+        """Its builds, as the program holds them: ``at`` (the click), ``changes``,
+        ``duration``, ``delay``, ``easing``, ``trigger``, ``order``. Read only; use
+        :meth:`appear`, :meth:`disappear`, :meth:`move_to`, :meth:`color_at`."""
+        return copy.deepcopy(self._data()["attrs"]["steps"])  # type: ignore[no-any-return]
+
+    def appear(self, at: int, seconds: float = 0.3, after: bool = False, easing: str = "ease") -> None:
+        """Hidden as the slide comes in, it fades in at click ``at`` (from 1)."""
+        if not isinstance(at, int) or at < 1:
+            raise ValueError(f"An element appears at click 1, 2…, not {at!r}.")
+        show = _builds.step(at, seconds, after, easing, opacity=1.0)
+        with self._presentation.step("Appear"):
+            if not _builds.hidden_at_start(self.steps):
+                self._act({"type": "AddStep", "value": _builds.step(0, 0, False, "ease", opacity=0.0)})
+            self._act({"type": "AddStep", "value": show})
+
+    def disappear(self, at: int, seconds: float = 0.3, after: bool = False, easing: str = "ease") -> None:
+        """Fades out at click ``at``."""
+        self._add_step(_builds.step(at, seconds, after, easing, opacity=0.0))
+
+    def move_to(
+        self,
+        at: int,
+        x: float | None = None,
+        y: float | None = None,
+        width: float | None = None,
+        height: float | None = None,
+        turn: float | None = None,
+        seconds: float = 0.6,
+        after: bool = False,
+        easing: str = "ease",
+    ) -> None:
+        """Goes, at click ``at``, to a place (what is not given stays as it is then) and,
+        with ``turn``, to an angle in degrees."""
+        if (x, y, width, height, turn) == (None, None, None, None, None):
+            raise ValueError("Say where it goes: x, y, width, height or turn.")
+        now = self.rect
+        for step in self.steps:
+            if step["at"] <= at and step["changes"].get("rect"):
+                found = step["changes"]["rect"]
+                now = Rect(found["x"], found["y"], found["width"], found["height"])
+        place = Rect(now.x if x is None else x, now.y if y is None else y, now.width if width is None else width, now.height if height is None else height)
+        if place.width < 0 or place.height < 0:
+            raise ValueError("A width or a height is not below 0.")
+        moved = None if place == now else {"x": place.x, "y": place.y, "width": place.width, "height": place.height}
+        self._add_step(_builds.step(at, seconds, after, easing, rect=moved, rotation=turn))
+
+    def color_at(
+        self,
+        at: int,
+        color: str | tuple[int, int, int],
+        fill: bool = False,
+        back_at: int | None = None,
+        seconds: float = 0.3,
+    ) -> None:
+        """Its text (or, with ``fill``, its fill) takes a colour at click ``at``, the emphasis
+        of a slide; with ``back_at``, it takes its own colour back at that later click."""
+        made = _builds.color(color)
+        if back_at is not None and back_at <= at:
+            raise ValueError("The colour goes back at a click after the one it comes at.")
+        key = "fill" if fill else "color"
+        with self._presentation.step("Colour"):
+            self._add_step(_builds.step(at, seconds, False, "ease", **{key: made}))
+            if back_at is not None:
+                own = self._own_color(fill)
+                self._add_step(_builds.step(back_at, seconds, False, "ease", **{key: own}))
+
+    def _own_color(self, fill: bool) -> dict[str, int]:
+        """The colour an element has of itself (black for a text without one)."""
+        value = self._data()["kind"].get("value") or {}
+        found = value.get("fill") if fill else value.get("color")
+        if isinstance(found, dict) and {"red", "green", "blue"} <= set(found):
+            return {"red": found["red"], "green": found["green"], "blue": found["blue"]}
+        return {"red": 0, "green": 0, "blue": 0}
+
+    def _add_step(self, step: dict[str, Any]) -> None:
+        """Queues one build; it is sent with the next read or at the end of the step."""
+        self._act({"type": "AddStep", "value": step})
 
     def _act(self, command: dict[str, Any]) -> None:
         """Queues a command with this element selected."""
@@ -277,6 +360,52 @@ class Slide:
         """Puts a formula (Typst math: ``"E = m c^2"``) on the slide."""
         return self._insert({"type": "Formula", "value": {"source": source}}, Rect(x, y, width, height))
 
+    def add_math(self, source: str, x: float = 72, y: float = 72, width: float = 300, height: float = 80) -> Element:
+        """The same as :meth:`add_formula`: a formula in Typst math."""
+        return self.add_formula(source, x, y, width, height)
+
+    def add_shape(self, kind: str, x: float | None = None, y: float | None = None, width: float | None = None, height: float | None = None) -> Element:
+        """Puts a shape on the slide: ``"rectangle"``, ``"ellipse"``, ``"line"``, ``"arrow"``,
+        or a ready-made outline (``"triangle"``, ``"diamond"``, ``"pentagon"``, ``"hexagon"``,
+        ``"star"``, ``"callout"``, ``"block arrow"``). Placed where Stage puts one unless
+        a place is given."""
+        return self._insert(_builds.shape_kind(kind), _place(x, y, width, height))
+
+    def add_image(self, picture: str | os.PathLike[str] | bytes, name: str | None = None, **place: float) -> Element:
+        """The same as :meth:`add_picture`."""
+        return self.add_picture(picture, name, **place)
+
+    def add_video(self, video: str | os.PathLike[str], x: float | None = None, y: float | None = None, width: float | None = None, height: float | None = None) -> Element:
+        """Puts a video (or an animated GIF) on the slide, copied into the presentation's
+        folder unless it is there. It plays when the slide is shown, in decker Talk."""
+        path = Path(video)
+        if not path.is_file():
+            raise FileNotFoundError(f"No video at {path}.")
+        source = self._presentation._take_picture(path)
+        return self._insert({"type": "Video", "value": {"source": source}}, _place(x, y, width, height))
+
+    def add_figure(self, source: str, x: float | None = None, y: float | None = None, width: float | None = None, height: float | None = None) -> Element:
+        """Puts Typst markup on the slide, as Insert › Typst drawing does: a CeTZ drawing, a
+        plot of cetz-plot, any figure. Its markup can read ``step``, the click shown."""
+        return self._insert({"type": "Typst", "value": {"source": source}}, _place(x, y, width, height))
+
+    def add_table(self, rows: list[list[str]], header: bool = True, x: float | None = None, y: float | None = None, width: float | None = None, height: float | None = None) -> Element:
+        """Puts a table of texts on the slide: a list of rows, each of as many cells; the
+        first row is a header unless ``header`` is false."""
+        count, columns = _builds.check_rows(rows)
+        with self._presentation.step("Table"):
+            made = self._insert({"type": "Table", "value": {"rows": count, "columns": columns}}, _place(x, y, width, height))
+            made._act({"type": "ChangeElement", "value": _builds.filled(copy.deepcopy(made._data()["kind"]), rows, header)})
+        return made
+
+    def add_outline(self, x: float | None = None, y: float | None = None, width: float | None = None, height: float | None = None) -> Element:
+        """Puts the plan of the presentation (its sections, the current one marked) on the slide."""
+        return self._insert({"type": "Outline"}, _place(x, y, width, height))
+
+    def add_references(self, x: float | None = None, y: float | None = None, width: float | None = None, height: float | None = None) -> Element:
+        """Puts the list of the works cited in the presentation on the slide."""
+        return self._insert({"type": "References"}, _place(x, y, width, height))
+
     def duplicate(self) -> Slide:
         """Copies the slide; the copy follows it. Gives the copy."""
         before = self._presentation._slide_ids()
@@ -310,6 +439,16 @@ class Slide:
 
     def __repr__(self) -> str:
         return f"<Slide #{self.id} {self.title!r}>"
+
+
+def _place(x: float | None, y: float | None, width: float | None, height: float | None) -> Rect | None:
+    """A place when all four numbers are given; ``None`` (where the program puts one) when none is."""
+    given = [value is not None for value in (x, y, width, height)]
+    if not any(given):
+        return None
+    if not all(given):
+        raise ValueError("Give x, y, width and height together, or none of them.")
+    return Rect(float(x or 0), float(y or 0), float(width or 0), float(height or 0))
 
 
 def picture_bytes(data: bytes) -> str:
