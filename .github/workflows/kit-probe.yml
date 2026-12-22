@@ -22,14 +22,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Typing without WebDriver, before and after the fixes
+      - name: Install
         run: |
-          foreach ($id in "51092570761", "51124559776") {
-            gh run download $id -R $env:GITHUB_REPOSITORY -n decker-installer-windows -D "$env:RUNNER_TEMP\i$id"
-            Start-Process (Get-ChildItem "$env:RUNNER_TEMP\i$id\*-setup.exe").FullName -ArgumentList "/S" -Wait
-            Write-Output "=== installer of run $id"
-            node .github/probe/ab.mjs "$env:LOCALAPPDATA\Programs\decker\decker-write.exe"
-          }
+          gh run download 51124559776 -R $env:GITHUB_REPOSITORY -n decker-installer-windows -D "$env:RUNNER_TEMP\i"
+          Start-Process (Get-ChildItem "$env:RUNNER_TEMP\i\*-setup.exe").FullName -ArgumentList "/S" -Wait
       - name: Smoke tests
         if: always()
         run: |

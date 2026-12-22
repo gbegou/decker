@@ -285,7 +285,11 @@ export async function startApp(program, args = []) {
 function within(promise, what, patience = 20000) {
   let timer;
   const late = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`waited in vain for ${what}`)), patience);
+    timer = setTimeout(() => {
+      // The whole screen, to see what is in the way.
+      if (process.env.DECKER_SHOTS) desktop.screenshot(join(process.env.DECKER_SHOTS, `late-${Date.now()}.png`));
+      reject(new Error(`waited in vain for ${what} (on the screen: ${desktop.foreground()})`));
+    }, patience);
   });
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }

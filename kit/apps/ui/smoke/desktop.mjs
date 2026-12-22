@@ -130,11 +130,18 @@ export function dialogShown(before) {
 /**
  * Gives the keyboard to the dialog on the screen (Windows), so that the keys sent next go to
  * it. Windows lets a program bring a window to the front only just after a key was pressed:
- * Alt is pressed and released first, which does nothing else. On Linux the dialog of GTK
+ * Alt is pressed and released first. Not when the dialog has the keyboard already: Alt would
+ * put it in its menu, and the next key would only leave the menu. On Linux the dialog of GTK
  * takes the keyboard by itself.
  */
 export function focusDialog() {
   if (process.platform === "win32") powershell(`${DIALOGS}\n[Dialogs]::Focus()`);
+}
+
+/** What has the keyboard and how many dialogs show, in words, to read a failure (Windows only). */
+export function foreground() {
+  if (process.platform !== "win32") return "not asked on this system";
+  return powershell(`${DIALOGS}\n"'$([Dialogs]::Front())' has the keyboard, $([Dialogs]::Count()) dialogs"`).trim();
 }
 
 /** The functions of user32 that find the visible dialogs and bring one to the front. */
@@ -146,6 +153,7 @@ public static class Dialogs {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
   static IntPtr Next(IntPtr after) {
     IntPtr found = after;
@@ -154,6 +162,12 @@ public static class Dialogs {
     }
     return IntPtr.Zero;
   }
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, System.Text.StringBuilder text, int size);
+  public static string Front() {
+    var text = new System.Text.StringBuilder(200);
+    GetWindowText(GetForegroundWindow(), text, 200);
+    return text.ToString();
+  }
   public static int Count() {
     int count = 0;
     for (IntPtr found = Next(IntPtr.Zero); found != IntPtr.Zero; found = Next(found)) count++;
@@ -161,7 +175,7 @@ public static class Dialogs {
   }
   public static void Focus() {
     IntPtr found = Next(IntPtr.Zero);
-    if (found == IntPtr.Zero) return;
+    if (found == IntPtr.Zero || GetForegroundWindow() == found) return;
     keybd_event(0x12, 0, 0, UIntPtr.Zero);
     keybd_event(0x12, 0, 2, UIntPtr.Zero);
     SetForegroundWindow(found);
