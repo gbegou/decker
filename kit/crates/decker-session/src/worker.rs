@@ -169,6 +169,9 @@ pub enum Event {
     /// What a macro run from this window is doing (see [`MacroEvent`]). Sent by the host, not
     /// by the session.
     Macro(MacroEvent),
+    /// An assistant that works on this document came, did something, asks something or went
+    /// (see [`crate::AssistantState`]). Sent by the host, not by the session.
+    Assistant(crate::AssistantState),
     /// A window of this session asks the others for something (see [`WindowRequest`]).
     /// Sent by the host when a window says so, after the edits it made before.
     Window(WindowRequest),

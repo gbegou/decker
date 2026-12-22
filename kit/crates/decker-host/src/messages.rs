@@ -19,6 +19,8 @@ use decker_session::{MacroReview, NotationChange, Notations, NotationsChanged};
 use decker_session::{Selection, Settled};
 // What macros add (see `macros/`).
 use crate::macros::{Interpreter, MacroConsent, MacroList, MacroScope};
+// What assistants add (see `assistants.rs`).
+use decker_session::PersonSaid;
 use decker_slides::edit::{Clipboard, Command as SlideCommand, Selection as SlideSelection};
 use decker_slides::{Presentation, SlideId};
 use serde::{Deserialize, Serialize};
@@ -341,9 +343,8 @@ pub enum Call {
         /// The Word file.
         path: String,
     },
-    /// Write the document in another format. Answered by [`Reply::Exported`]. A
-    /// presentation is written as PowerPoint only ([`ExportFormat::PowerPoint`]); a
-    /// document in any format but that one.
+    /// Write the document in another format. Answered by [`Reply::Exported`]. Each
+    /// format says whether it is for documents, for presentations or for both.
     Export {
         /// The session.
         session: SessionId,
@@ -894,6 +895,31 @@ pub enum Call {
         /// Whose folder.
         scope: MacroScope,
     },
+    // Assistants that work on what is open (see `assistants.rs`).
+    /// Answers what an assistant asked the person ([`decker_session::AssistantQuestion`]).
+    AnswerAssistant {
+        /// The assistant.
+        id: String,
+        /// The number of the question.
+        question: u32,
+        /// What the person said.
+        said: PersonSaid,
+    },
+    /// Stops an assistant, or lets it back in.
+    StopAssistant {
+        /// The assistant.
+        id: String,
+        /// Whether to stop it.
+        stop: bool,
+    },
+    /// A slide as it would be with the changes proposed ([`decker_slides::Review`]). Answered
+    /// by [`Reply::SlidesPage`].
+    SlidesProposed {
+        /// The session of the presentation.
+        session: SessionId,
+        /// The slide.
+        slide: SlideId,
+    },
     // decker Talk (see `talk.rs`): what the audience sees, the ink over it, and PDFs.
     /// The presenter's window shows the audience something else: another moment, a black or
     /// white screen, the pointer. The host keeps it and pushes it to every window as
@@ -971,6 +997,11 @@ pub enum ExportFormat {
     /// A PowerPoint file (`.pptx`), with the builds and the transitions as
     /// PowerPoint's own. For presentations only.
     PowerPoint,
+    /// A folder with a drawing of each slide of the handout. For presentations only.
+    Svg,
+    /// A folder with a picture in pixels of each slide of the handout. For presentations
+    /// only.
+    Png,
 }
 
 /// One heading of an outline.

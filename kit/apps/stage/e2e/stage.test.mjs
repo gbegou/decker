@@ -402,13 +402,15 @@ test("F5 presents with decker Talk from the first slide, Shift+F5 from the slide
   await page.close();
 });
 
-test("exports write a PDF of the handout, a PDF of the talk and a PowerPoint file", async () => {
+test("exports write a PDF of the handout, of the talk and of the notes, a PowerPoint file and pictures", async () => {
   const { page } = await rig.open();
   const out = await mkdtemp(join(tmpdir(), "decker-stage-export-"));
   for (const [command, name] of [
     ["exportSlidesPdf", "slides.pdf"],
     ["exportClicksPdf", "clicks.pdf"],
+    ["exportNotesPdf", "notes.pdf"],
     ["exportPowerPoint", "talk.pptx"],
+    ["exportPng", "pictures"],
   ]) {
     const path = join(out, name);
     page.once("dialog", (dialog) => dialog.accept(path));
@@ -420,6 +422,7 @@ test("exports write a PDF of the handout, a PDF of the talk and a PowerPoint fil
   const pagesOf = async (name) => ((await readFile(join(out, name), "latin1")).match(/\/Type\s*\/Page[^s]/g) ?? []).length;
   assert.equal(await pagesOf("slides.pdf"), 3);
   assert.ok((await pagesOf("clicks.pdf")) > 3);
+  assert.equal(await pagesOf("notes.pdf"), 3);
   // A PowerPoint file is a zip archive.
   assert.equal((await readFile(join(out, "talk.pptx"))).subarray(0, 2).toString(), "PK");
   await page.close();

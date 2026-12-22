@@ -25,9 +25,13 @@ impl Writer<'_> {
             };
             out.push_str(&format!("  {}\n", self.picture(block, picture, &size)));
         } else {
-            self.packages.insert("subcaption");
             // The panels share the width of the figure, with a little air between them.
             let share = number(width * 0.98 / figure.pictures.len().max(1) as f64);
+            let clashes = self.layout.latex_class.journal().latex.not_loaded.iter().any(|name| name == "subcaption");
+            if clashes {
+                return self.lettered_panels(block, figure, &share, environment, out);
+            }
+            self.packages.insert("subcaption");
             for picture in &figure.pictures {
                 out.push_str(&format!("  \\begin{{subfigure}}{{{share}\\linewidth}}\n    \\centering\n"));
                 out.push_str(&format!("    {}\n", self.picture(block, picture, "width=\\linewidth")));
@@ -43,6 +47,35 @@ impl Writer<'_> {
             }
         }
         out.push_str(&self.caption(block, &figure.caption));
+        out.push_str(&format!("\\end{{{environment}}}"));
+        self.turned(block, out)
+    }
+
+    /// Pictures side by side for a class that `subcaption` clashes with: each in a box, its
+    /// letter and its caption written under it. The labels of the panels come after the
+    /// caption, which gives the figure its number, and say it with the letter (`2b`).
+    fn lettered_panels(
+        &mut self,
+        block: &Block,
+        figure: &Figure,
+        share: &str,
+        environment: &str,
+        mut out: String,
+    ) -> String {
+        let mut labels = String::new();
+        for (picture, letter) in figure.pictures.iter().zip(('a'..='z').cycle()) {
+            out.push_str(&format!("  \\begin{{minipage}}{{{share}\\linewidth}}\n    \\centering\n"));
+            out.push_str(&format!("    {}\\\\\n", self.picture(block, picture, "width=\\linewidth")));
+            let caption = self.text(&picture.caption, block.id);
+            out.push_str(&format!("    ({letter}) {caption}\n  \\end{{minipage}}\\hfill\n"));
+            if let Some(label) = &picture.label {
+                // `\@currentlabel` is what LaTeX keeps for the next `\label`.
+                let number = format!("\\makeatletter\\edef\\@currentlabel{{\\thefigure {letter}}}\\makeatother");
+                labels.push_str(&format!("  {{{number}\\label{{{label}}}}}\n"));
+            }
+        }
+        out.push_str(&self.caption(block, &figure.caption));
+        out.push_str(&labels);
         out.push_str(&format!("\\end{{{environment}}}"));
         self.turned(block, out)
     }

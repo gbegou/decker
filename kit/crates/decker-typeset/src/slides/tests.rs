@@ -436,3 +436,20 @@ fn an_output_has_only_its_slides_and_the_editor_has_them_all() {
     let (count, slides, _) = pages(None);
     assert_eq!((count, slides), (4, ids));
 }
+
+#[test]
+fn the_notes_are_printed_under_the_slide_and_a_mistake_in_them_does_not_stop_the_rest() {
+    let mut presentation = Presentation::new();
+    let slide = presentation.push_slide(SlideAttrs::default());
+    let names = decker_text::markdown::Names::default();
+    let notes = decker_text::markdown::read("Say *slowly* that $nosuchname$ grows.", &names);
+    presentation.apply(decker_slides::Operation::ReplaceNotes { slide, start: 0, end: 0, with: notes }).expect("set");
+    let options = Options { pages: Pages::Notes, ..Options::default() };
+    let written = write(&presentation, &options);
+    assert!(written.source.contains("slides.notes-page"), "{}", written.source);
+    let done = typeset(&Engine::new(), &presentation, &Files::none(), &options).expect("typeset");
+    assert_eq!(done.compiled.page_count(), 1);
+    // The page is a sheet of paper, not a slide.
+    let (width, height) = done.compiled.page_size(0).expect("a page");
+    assert!(width < height);
+}

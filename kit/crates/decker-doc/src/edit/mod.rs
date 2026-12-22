@@ -48,6 +48,7 @@
 
 mod citations;
 mod command;
+mod draft;
 mod find;
 mod notations;
 mod properties;
@@ -68,6 +69,7 @@ use crate::document::{Document, Position};
 use crate::operation::{Operation, OperationError, Transaction};
 
 pub use command::Command;
+pub use draft::Draft;
 pub use find::Query;
 pub use review::{Decision, Scope};
 pub use structure::{Direction, Shape};

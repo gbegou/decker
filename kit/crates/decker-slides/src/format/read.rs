@@ -158,6 +158,7 @@ impl Reader<'_> {
             let slide = self.slide(slide)?;
             self.presentation.slides_mut().push(slide);
         }
+        self.presentation.review = self.review(record.comments, record.proposals)?;
         Ok(self.presentation)
     }
 
@@ -167,7 +168,7 @@ impl Reader<'_> {
     }
 
     /// A theme from what is written.
-    fn theme(&mut self, record: ThemeRecord) -> Result<Theme, FormatError> {
+    pub(super) fn theme(&mut self, record: ThemeRecord) -> Result<Theme, FormatError> {
         Ok(Theme {
             name: record.name,
             style: style(record.style)?,
@@ -178,7 +179,7 @@ impl Reader<'_> {
     }
 
     /// A layout from what is written.
-    fn layout(&mut self, record: LayoutRecord) -> Result<Layout, FormatError> {
+    pub(super) fn layout(&mut self, record: LayoutRecord) -> Result<Layout, FormatError> {
         Ok(Layout {
             name: record.name,
             theme: record.theme,
@@ -191,7 +192,7 @@ impl Reader<'_> {
     }
 
     /// A slide from what is written.
-    fn slide(&mut self, record: SlideRecord) -> Result<Slide, FormatError> {
+    pub(super) fn slide(&mut self, record: SlideRecord) -> Result<Slide, FormatError> {
         let attrs = SlideAttrs {
             name: record.name,
             layout: record.layout,
@@ -210,7 +211,7 @@ impl Reader<'_> {
     }
 
     /// An element from what is written, with a new id.
-    fn element(&mut self, mut record: ElementRecord) -> Result<Element, FormatError> {
+    pub(super) fn element(&mut self, mut record: ElementRecord) -> Result<Element, FormatError> {
         // A group takes its id before the elements it holds, as in the file.
         let id = ElementId(self.presentation.fresh_id());
         let steps = std::mem::take(&mut record.steps).into_iter().map(step).collect::<Result<_, _>>()?;

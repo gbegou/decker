@@ -39,6 +39,9 @@ use decker_science::notations::{LatexTarget, NotationSet};
 
 use crate::ConvertError;
 
+/// The folder of a document whose files go beside `main.tex`: a journal's class, its BibTeX
+/// style.
+pub(crate) const CLASS_FOLDER: &str = "latex";
 /// The name of the main file of a document written as LaTeX.
 pub const MAIN_FILE: &str = "main.tex";
 
@@ -186,7 +189,28 @@ pub fn export(
             )),
         }
     }
+    files.extend(class_files(from, to)?);
     Ok((written, files))
+}
+
+/// Copies the files of the folder `latex/` of the document beside `main.tex`: a journal's class
+/// and styles that LaTeX does not come with. Gives their names.
+fn class_files(from: &Path, to: &Path) -> Result<Vec<String>, ConvertError> {
+    // No folder: nothing to copy.
+    let Ok(entries) = std::fs::read_dir(from.join(CLASS_FOLDER)) else { return Ok(Vec::new()) };
+    let mut copied = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name == MAIN_FILE || name.starts_with('.') || !entry.path().is_file() {
+            continue;
+        }
+        if let Ok(content) = std::fs::read(entry.path()) {
+            crate::files::write(to, &name, &content)?;
+            copied.push(name);
+        }
+    }
+    copied.sort();
+    Ok(copied)
 }
 
 /// A text with the characters LaTeX reads as commands written so that they print.

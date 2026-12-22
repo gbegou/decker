@@ -63,6 +63,11 @@ impl Editor<'_> {
     /// None is expected: the operations are made from the document itself. The
     /// `Result` is that of every command.
     pub fn rewrite(&mut self, wanted: &Document) -> Result<Change, EditError> {
+        self.rewrite_as("Edit the source", wanted)
+    }
+
+    /// The same as [`Editor::rewrite`], under the name the Edit menu gives to the step.
+    pub(super) fn rewrite_as(&mut self, name: &str, wanted: &Document) -> Result<Change, EditError> {
         let mut operations = Vec::new();
         if self.document.meta != wanted.meta {
             operations.push(Operation::SetMetadata { meta: Box::new(wanted.meta.clone()) });
@@ -72,7 +77,7 @@ impl Editor<'_> {
         }
         operations.extend(self.blocks_into(wanted.blocks()));
         operations.extend(self.comments_into(wanted));
-        self.commit("Edit the source", operations, None)
+        self.commit(name, operations, None)
     }
 
     /// The operations that turn the blocks of the document into `new`.

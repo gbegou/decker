@@ -1,0 +1,22 @@
+# The journals of the American Astronomical Society, as `aastex` sets them: US letter, a
+# text 7.1 inches wide in one column (two with the option `twocolumn`). The page is
+# approximate; the LaTeX export uses the class itself.
+base = "AAS journal"
+
+[page]
+width = "8.5in"
+height = "11in"
+margins = { top = "1in", bottom = "68pt", left = "0.7in", right = "0.7in" }
+columns = 1
+gutter = "28.5pt"
+
+[text]
+size = "10pt"
+leading = 0.59
+indent = "9pt"
+
+[headings]
+sizes = ["10pt", "10pt", "10pt"]
+
+[output]
+latex_class = { name = "aastex631" }

@@ -15,16 +15,20 @@
 //!   ◀── {"push": {"session": 3, "event": …}}         the pushes of the sessions Talk follows
 //! ```
 //!
+//! `decker mcp` reaches the apps with [`Remote`] too, through a socket (`decker-mcp/src/link`),
+//! with calls of its own.
+//!
 //! The pipe belongs to the two programs: nothing else on the computer can reach it, unlike a
 //! port. Talk follows Stage's session (`Follow`) and never closes it; when it ends it tells
 //! Stage where it stopped (`Tell` with [`decker_session::WindowRequest::Presented`]).
 
 use std::collections::HashMap;
 use std::io::{BufRead, Write};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
+use std::time::Duration;
 
 use serde_json::{json, Value};
 
@@ -132,7 +136,12 @@ pub struct Remote {
     waiting: Waiting,
     /// The number of the next call.
     next: AtomicU64,
+    /// Whether the other program has gone.
+    over: Arc<AtomicBool>,
 }
+
+/// How often a caller that may give up looks whether it still wants its answer.
+const LOOK: Duration = Duration::from_millis(50);
 
 impl Remote {
     /// Starts talking to the host at the other end. `pusher` is given each push read, as
@@ -143,9 +152,13 @@ impl Remote {
         pusher: impl Fn(Value) + Send + 'static,
         ended: impl FnOnce() + Send + 'static,
     ) -> Arc<Remote> {
-        let remote =
-            Arc::new(Remote { to: Mutex::new(Box::new(to)), waiting: Arc::default(), next: AtomicU64::new(1) });
-        let waiting = Arc::clone(&remote.waiting);
+        let remote = Arc::new(Remote {
+            to: Mutex::new(Box::new(to)),
+            waiting: Arc::default(),
+            next: AtomicU64::new(1),
+            over: Arc::default(),
+        });
+        let (waiting, over) = (Arc::clone(&remote.waiting), Arc::clone(&remote.over));
         thread::spawn(move || {
             for text in from.lines().map_while(Result::ok) {
                 let Ok(mut frame) = serde_json::from_str::<Value>(&text) else { continue };
@@ -158,6 +171,8 @@ impl Remote {
                 }
             }
             // The other program has gone: the calls waiting are answered with that.
+            // Said first: a call made from now on finds it, or is answered by the clearing.
+            over.store(true, Ordering::SeqCst);
             log::info!("the program at the other end of the pipe has gone");
             locked(&waiting).clear();
             ended();
@@ -165,23 +180,49 @@ impl Remote {
         remote
     }
 
+    /// Whether the other program has gone.
+    pub fn is_over(&self) -> bool {
+        self.over.load(Ordering::SeqCst)
+    }
+
     /// Makes a call (JSON, as a window sends it) and waits for its answer (JSON).
     pub fn call(&self, call: Value) -> Value {
+        // A window always wants its answer.
+        self.call_while(call, || true).unwrap_or(Value::Null)
+    }
+
+    /// Makes a call and waits for its answer for as long as it is `wanted`. When it no longer
+    /// is, the other program is told (`{"drop": 4}`), and there is no answer.
+    pub fn call_while(&self, call: Value, wanted: impl Fn() -> bool) -> Option<Value> {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let (sender, receiver) = channel();
         locked(&self.waiting).insert(id, sender);
-        let text = json!({ "id": id, "call": call }).to_string();
-        log::trace!("call {id} through the pipe, {} bytes", text.len());
-        let written = {
-            let mut to = locked(&self.to);
-            writeln!(to, "{text}").and_then(|()| to.flush())
-        };
-        if written.is_err() {
+        let call = json!({ "id": id, "call": call });
+        log::trace!("call {id} through the pipe");
+        if self.write(&call).is_err() || self.is_over() {
             locked(&self.waiting).remove(&id);
         }
-        receiver.recv().unwrap_or_else(|_| {
-            json!({ "type": "Failed", "value": "The program that holds the presentation (decker Stage) has closed." })
-        })
+        loop {
+            match receiver.recv_timeout(LOOK) {
+                Ok(answer) => return Some(answer),
+                Err(RecvTimeoutError::Timeout) if wanted() => {}
+                Err(RecvTimeoutError::Timeout) => {
+                    locked(&self.waiting).remove(&id);
+                    let _ = self.write(&json!({ "drop": id }));
+                    return None;
+                }
+                Err(RecvTimeoutError::Disconnected) => {
+                    let said = "The program that holds the document has closed.";
+                    return Some(json!({ "type": "Failed", "value": said }));
+                }
+            }
+        }
+    }
+
+    /// Writes a frame.
+    fn write(&self, frame: &Value) -> std::io::Result<()> {
+        let mut to = locked(&self.to);
+        writeln!(to, "{frame}").and_then(|()| to.flush())
     }
 }
 
@@ -189,7 +230,6 @@ impl Remote {
 mod tests {
     use super::*;
     use std::io::BufReader;
-    use std::time::Duration;
 
     #[test]
     fn a_program_calls_a_host_through_a_pipe_and_hears_the_sessions_it_follows() {

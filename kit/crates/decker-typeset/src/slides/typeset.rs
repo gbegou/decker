@@ -6,7 +6,7 @@ use decker_doc::{Diagnostic, Place};
 use decker_science::notations::NOTATIONS_FILE;
 use decker_slides::{ElementId, Presentation};
 
-use super::{write, Options, Written};
+use super::{write, Options, Pages, Written};
 use crate::engine::{CompileError, Compiled, Engine};
 use crate::files::Files;
 
@@ -118,6 +118,12 @@ pub fn typeset(
                 // `entry(…).or_insert_with(…)` keeps the first thing said of an element.
                 options.failed.entry(element).or_insert_with(|| error.message.clone());
             }
+        }
+        // No element is to blame: it may be the notes, which are then written as plain
+        // words, once.
+        if options.failed.len() == before && options.pages == Pages::Notes && !options.plain_notes {
+            options.plain_notes = true;
+            continue;
         }
         // Nothing more to set aside: the errors are the answer.
         if options.failed.len() == before || round == ROUNDS {

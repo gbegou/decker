@@ -8,51 +8,29 @@ is merged and described in `progress.md`.
 
 - **Windows, what CI cannot do**: a real French keyboard with dead keys and
   input methods; screens scaled above 100%; dragging and docking the manager
-  windows. "Copy diagnostics" exists in Write only. No MSVC and no macOS job.
-- **`decker mcp`** (below) and the formats (below).
+  windows. No MSVC and no macOS job.
+- The formats (below).
 
 ## Next
 
-### Working with an AI agent: `decker mcp`
+### Working with an AI agent: what is left
 
-The aim: a person iterates on a talk or a paper with an assistant of their
-choice. Decker supplies a server for the Model Context Protocol (MCP), an open
-protocol; the person chooses the harness (Claude Code, opencode, Cursor,
-VS Code, Zed and others) and the harness chooses the model. Decker never sees
-the model and needs no key or account.
-
-1. **The server on a file.** A command `decker mcp` that talks over standard
-   input and output, like `decker host`; nothing listens on the network. Its
-   tools are thin wrappers over the host's calls, and their descriptions are
-   generated from the JSON schema of the wire types, as the Python package's
-   are:
-   - open a document or presentation; read its outline, one block or one
-     slide as text;
-   - edit through the same checked commands as the windows;
-   - render a page or a slide to an image, so the model sees the result;
-   - check (missing pictures, unresolved citations and labels, Typst errors);
-   - versions: save one, list them, go back.
-   The file must not be open in an app meanwhile (a single-file document is
-   locked by whoever has it open).
-2. **The server on the open window.** The server connects to the running app
-   instead of opening the file, so edits appear live and each request of the
-   agent is one undo step. Needs a local connection between the server and
-   the app (a named pipe or a Unix socket, never a network port), which today
-   exists only for the tests (`decker serve`).
-3. **Consent.** Reading and editing need none: undo and versions cover them.
-   Running a macro, exporting, and writing outside the document ask the
-   person, as macros do today.
-4. **Review marks on slides.** Comments on a slide or an element ("too
-   dense"), and the agent's proposals shown as changes to accept or refuse,
-   as documents have with comments and tracked changes.
-
-Depends on the Stage work above (the slide commands the tools wrap).
+- Try `decker mcp` with the assistants' programs themselves (Claude Code,
+  opencode, Cursor, VS Code…), and on a real Windows (its named pipe).
+- Comparing a presentation with an earlier version, as changes in the review
+  panel; proposing changes of the design; a mark on the canvas where a comment is.
 
 ### Formats
 
-- Presentation outputs and their terminal commands.
-- Leftovers of the importers.
-- Journal layouts: `epl2`, `aastex`, MNRAS.
+- `decker copy` (slides from one presentation into another), `decker pack` and
+  `unpack`, the notations' commands.
+- Leftovers of the importers: Word's charts and SmartArt; PowerPoint's table styles
+  and symbol fonts (Wingdings); LaTeX's formula macros as notations, a paper's own
+  `.sty` files, `longtable` on export.
+- Length of imported journal papers: figures stay where they are written (LaTeX floats
+  them to the top of a column), which costs a page or two in two columns.
+- `epl2` was written from the journal's template, not tried with the class, which is not
+  in TeX Live.
 
 ### Later, by decision
 

@@ -41,7 +41,7 @@ function freePort() {
 export async function start() {
   const servePort = await freePort();
   const configFolder = await mkdtemp(join(tmpdir(), "decker-e2e-config-"));
-  const serve = spawn(decker, ["serve", "--port", String(servePort)], {
+  const serve = spawn(decker, ["serve", "--assistants", "--port", String(servePort)], {
     stdio: ["ignore", "pipe", "inherit"],
     env: { ...process.env, DECKER_CONFIG_FOLDER: configFolder },
   });

@@ -74,6 +74,12 @@ pub fn run() {
             if let Ok(resources) = app.path().resource_dir() {
                 host.set_python_package(resources.join("python"));
             }
+            // Assistants (`decker mcp`) work on what the window has open through this door. An
+            // app that cannot open it works as before, without them.
+            match decker_mcp::link::door::open(&host) {
+                Ok(door) => drop(app.manage(door)),
+                Err(error) => log::warn!("assistants cannot come in: {error}"),
+            }
             // `manage` keeps the host for the life of the app; commands get it as
             // `State<Host>`.
             app.manage(host);

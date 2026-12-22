@@ -70,6 +70,8 @@ pub struct Host {
     /// Whether this host only looks at files (decker Talk): it opens a private copy of a
     /// file, which can be open for work in decker Stage at the same time.
     pub(crate) viewing: bool,
+    /// The assistants that work on what is open (see `assistants.rs`).
+    pub(crate) assistants: Arc<crate::assistants::Assistants>,
     /// What decker Talk presents and draws, and the PDFs opened to be presented (see `talk.rs`).
     pub(crate) talks: Arc<crate::talk::Talks>,
 }
@@ -92,6 +94,7 @@ impl Host {
             swept: Arc::new(AtomicBool::new(false)),
             viewing: false,
             talks: Arc::default(),
+            assistants: Arc::default(),
         }
     }
 
@@ -187,6 +190,10 @@ impl Host {
             Ok(reply) => return Ok(reply),
             Err(call) => call,
         };
+        let call = match self.assistants_call(call) {
+            Ok(reply) => return Ok(reply),
+            Err(call) => call,
+        };
         let call = match self.talk_call(call) {
             Ok(reply) => return Ok(reply),
             Err(call) => call,
@@ -248,7 +255,10 @@ impl Host {
                 // The files must hold the document as the person sees it. The question
                 // is answered after the save: a session does what it is sent in order.
                 self.send(session, Request::Save);
-                self.question(session, Box::new(move |open| versions::save(open, &note, &signer)))
+                self.question(
+                    session,
+                    Box::new(move |open| versions::save(open.folder(), open.is_modified(), &note, &signer)),
+                )
             }
             Call::RestoreVersion { session, version, signer } => self.restore(session, version, signer),
             Call::ShareWith { session, place } => self.share_with(session, place),
@@ -261,7 +271,7 @@ impl Host {
             }
             Call::MergeWord { session, path } => self.merge_word(session, path),
             Call::CompareVersion { session, version } => {
-                match self.question(session, Box::new(move |open| versions::text_at(open, &version))) {
+                match self.question(session, Box::new(move |open| versions::text_at(open.folder(), &version))) {
                     Reply::Source(earlier) => self.send(session, Request::ShowChangesSince(earlier)),
                     refused => refused,
                 }
@@ -288,6 +298,11 @@ impl Host {
     /// panicked is taken all the same: the list is still good.
     fn sessions(&self) -> MutexGuard<'_, HashMap<SessionId, Opened>> {
         self.sessions.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// The numbers of the open documents.
+    pub(crate) fn document_ids(&self) -> Vec<SessionId> {
+        self.sessions().keys().copied().collect()
     }
 
     /// The list of open Typst projects, locked for the caller.
@@ -347,7 +362,7 @@ impl Host {
         // What was not saved yet is saved, so that it is in the version kept before
         // going back.
         self.send(session, Request::Save);
-        let reply = self.question(session, Box::new(move |open| versions::restore(open, &version, &signer)));
+        let reply = self.question(session, Box::new(move |open| versions::restore(open.folder(), &version, &signer)));
         if matches!(reply, Reply::Versions(_)) {
             // The files changed under the session: it reads them again.
             self.send(session, Request::Reload);
@@ -470,7 +485,7 @@ impl Host {
                 (session, Box::new(move |open| picture_from(open.folder(), &name, &data)))
             }
             Call::ExportPdf { session, path } => (session, Box::new(move |open| export_pdf(open, &path))),
-            Call::Versions { session } => (session, Box::new(versions::listed)),
+            Call::Versions { session } => (session, Box::new(|open| versions::listed(open.folder()))),
             Call::Export { session, format, path } => {
                 let engine = Arc::clone(&self.engine);
                 (session, Box::new(move |open| export(open, &engine, format, &path)))
@@ -552,8 +567,8 @@ fn export(open: &decker_session::OpenDocument, engine: &Engine, format: ExportFo
             decker_convert::pandoc::export(document, notations, open.folder().path(), &to)
                 .map(|(written, _)| written.diagnostics)
         }
-        ExportFormat::PowerPoint => {
-            return Reply::Failed("A document cannot be written as PowerPoint: only a presentation can.".to_string())
+        ExportFormat::PowerPoint | ExportFormat::Svg | ExportFormat::Png => {
+            return Reply::Failed("A document cannot be written so: this format is for presentations.".to_string())
         }
     };
     match done {

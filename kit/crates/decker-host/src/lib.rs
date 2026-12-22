@@ -20,6 +20,7 @@
 //! see [`wire`].
 
 mod address;
+mod assistants;
 mod bibliography;
 mod clipboard;
 pub mod diagnosis;
@@ -28,11 +29,11 @@ mod files;
 mod follow;
 pub mod frame;
 mod host;
+mod inside;
 mod library;
 mod macros;
 mod messages;
 mod notations;
-mod pdf_notes;
 pub mod pipes;
 mod project;
 mod reuse;
@@ -53,7 +54,8 @@ pub use clipboard::RichCopy;
 pub use decker_container::Area;
 pub use follow::Followed;
 pub use host::Host;
-pub use macros::{Interpreter, MacroConsent, MacroEntry, MacroExample, MacroList, MacroScope};
+pub use inside::OpenedPlace;
+pub use macros::{random_word, Interpreter, MacroConsent, MacroEntry, MacroExample, MacroList, MacroScope};
 pub use messages::{Call, ExportFormat, OpenedKind, OutlineEntry, Push, Reply, SessionId};
 pub use scripting::{fingerprint, schema_fingerprint, Measures, PROTOCOL};
 pub use sharing::Received;

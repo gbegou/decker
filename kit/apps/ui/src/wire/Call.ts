@@ -15,6 +15,7 @@ import type { MasterKind } from "./MasterKind";
 import type { NotationChange } from "./NotationChange";
 import type { NotationLibraryChange } from "./NotationLibraryChange";
 import type { PagePart } from "./PagePart";
+import type { PersonSaid } from "./PersonSaid";
 import type { Position } from "./Position";
 import type { Presenting } from "./Presenting";
 import type { Query } from "./Query";
@@ -829,7 +830,35 @@ session: SessionId,
 /**
  * Whose folder.
  */
-scope: MacroScope, } } | { "type": "TalkShow", "value": { 
+scope: MacroScope, } } | { "type": "AnswerAssistant", "value": { 
+/**
+ * The assistant.
+ */
+id: string, 
+/**
+ * The number of the question.
+ */
+question: number, 
+/**
+ * What the person said.
+ */
+said: PersonSaid, } } | { "type": "StopAssistant", "value": { 
+/**
+ * The assistant.
+ */
+id: string, 
+/**
+ * Whether to stop it.
+ */
+stop: boolean, } } | { "type": "SlidesProposed", "value": { 
+/**
+ * The session of the presentation.
+ */
+session: SessionId, 
+/**
+ * The slide.
+ */
+slide: SlideId, } } | { "type": "TalkShow", "value": { 
 /**
  * The session: a presentation or a PDF.
  */

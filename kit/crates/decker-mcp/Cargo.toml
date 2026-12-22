@@ -1,0 +1,40 @@
+[package]
+name = "decker-mcp"
+description = "The tools of decker for assistants, over the Model Context Protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# The documents and presentations the tools read and change, and the host that keeps them
+# open.
+decker-text.workspace = true
+decker-doc.workspace = true
+decker-slides.workspace = true
+decker-layout.workspace = true
+decker-science.workspace = true
+decker-history.workspace = true
+decker-session.workspace = true
+decker-host.workspace = true
+# The messages of the protocol are JSON. `float_roundtrip`: a number read is the very number
+# written.
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+# Describes the arguments of each tool to the assistant, from the Rust types.
+schemars.workspace = true
+# What the link and the tools do is in the log (see `decker-host/src/diagnosis`).
+log.workspace = true
+# A Unix socket or a named pipe of Windows, by which `decker mcp` reaches the apps that are
+# running. The standard library has only the first.
+interprocess = "2.4.11"
+# The pictures of pages travel as text.
+base64 = "0.22"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

@@ -157,7 +157,7 @@ pub fn read_macros(source: &str) -> Vec<ReadMacro> {
 }
 
 /// The text of the group that starts at `from` (a `{`), and the place after its `}`.
-fn group(text: &str, from: usize) -> Option<(String, usize)> {
+pub(super) fn group(text: &str, from: usize) -> Option<(String, usize)> {
     let bytes = text.as_bytes();
     if bytes.get(from) != Some(&b'{') {
         return None;

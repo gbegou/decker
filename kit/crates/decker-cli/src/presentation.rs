@@ -1,4 +1,4 @@
-//! Presentations at the command line: `decker typeset` and `decker check` on a folder
+//! Presentations at the command line: `decker typeset`, `decker check` and `decker export` on a folder
 //! that holds a `presentation.toml` rather than a `document.md`.
 //!
 //! The presentation is opened as decker Stage opens it, by its session
@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use decker_session::{OpenPresentation, SlidesPdf};
-use decker_typeset::slides::{self, Options, Pages};
+use decker_typeset::slides;
 
 /// Opens the presentation at a path (its folder or its file). The recovery copy, if
 /// any, is not used: the command works on what is saved.
@@ -22,23 +22,7 @@ pub fn open(path: &Path) -> Result<OpenPresentation, String> {
 
 /// The Typst source of a PDF of a presentation, for `--typst`.
 pub fn source(open: &OpenPresentation, of: SlidesPdf) -> String {
-    let presentation = open.presentation();
-    let texts = open.companions().options(&presentation.meta.language);
-    let (pages, output) = of.typesetting();
-    slides::write(presentation, &Options { texts, pages, output, ..Options::default() }).source
-}
-
-/// How many pages a PDF of the presentation has: one a slide, or one a click, of the
-/// slides of its output.
-pub fn page_count(open: &OpenPresentation, of: SlidesPdf) -> usize {
-    let (pages, output) = of.typesetting();
-    let slides = open.presentation().slides().iter();
-    let made = slides.filter(|slide| output.is_none_or(|output| slide.attrs.visibility.is_in(output)));
-    match pages {
-        Pages::Slides | Pages::Layers => made.count(),
-        // `as usize` widens the number of clicks, which always fits.
-        Pages::Clicks => made.map(|slide| slide.last_step() as usize + 1).sum(),
-    }
+    slides::write(open.presentation(), &open.typesetting_of(of).1).source
 }
 
 #[cfg(test)]
@@ -58,8 +42,10 @@ mod tests {
         assert!(opened.companions().notations.is_some());
         let delta = opened.refresh(&Engine::new());
         assert!(delta.diagnostics.is_empty(), "{:?}", delta.diagnostics);
-        assert_eq!(page_count(&opened, SlidesPdf::Talk), 5);
-        assert!(opened.pdf(&Engine::new(), SlidesPdf::Talk).unwrap().starts_with(b"%PDF"));
+        let made = opened.pdf(&Engine::new(), SlidesPdf::Talk).unwrap();
+        assert_eq!(made.pages, 5);
+        assert!(made.pdf.starts_with(b"%PDF"));
+        assert_eq!(made.notes, "# 1\n\nStart with the photograph.\n");
         assert!(source(&opened, SlidesPdf::Handout).contains("slides.presentation"));
     }
 }

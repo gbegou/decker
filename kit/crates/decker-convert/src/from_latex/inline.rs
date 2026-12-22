@@ -165,6 +165,7 @@ impl Importer<'_> {
                 out.push(Inline::math(&formula.typst));
             }
             name if SILENT.contains(&name) => {}
+            _ if self.marked(command, style, out) => {}
             name => {
                 if self.math_in_text(node, out) {
                     return;
@@ -314,6 +315,11 @@ const SILENT: &[&str] = &[
     "flushbottom",
     "goodbreak",
     "keywords",
+    "correspondingauthor",
+    "definechangesauthor",
+    "newacronym",
+    "DeclareAcronym",
+    "acrodef",
     "authorrunning",
     "titlerunning",
     "lstset",

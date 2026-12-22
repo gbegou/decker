@@ -6,19 +6,21 @@
 //! decker export report --to pandoc             writes report-pandoc/main.md
 //! decker export report --to word               writes report.docx
 //! decker export talk --to powerpoint           writes talk.pptx
+//! decker export talk --to png --of talk        writes talk-png/slide-01-0.png…
+//! decker export talk --to typst                writes the folder talk-typst/
 //! ```
 //!
-//! PowerPoint is the one format for presentations: its source is a folder with
-//! `presentation.toml`, the others' a folder with `document.md`.
+//! What is written is told by what the source holds: a `document.md` or a
+//! `presentation.toml` (`export_slides.rs`).
 
 use std::path::{Path, PathBuf};
 
-use decker_science::NotationSet;
-use decker_session::OpenDocument;
+use decker_session::{is_presentation, OpenDocument};
 use decker_typeset::Engine;
 
 use crate::place::Named;
-use crate::report;
+use crate::typeset::Of;
+use crate::{export_slides, report};
 
 /// A format `decker export` writes.
 // `clap::ValueEnum` makes the names of the variants, in small letters, the words the
@@ -35,17 +37,23 @@ pub enum Format {
     Word,
     /// A PowerPoint file, from a presentation, with its builds and transitions.
     Powerpoint,
+    /// A folder with a drawing of each page of a presentation.
+    Svg,
+    /// A folder with a picture in pixels of each page of a presentation.
+    Png,
 }
 
 impl Format {
     /// What is added to the name of the document to name the folder of the export.
-    fn suffix(self) -> &'static str {
+    pub fn suffix(self) -> &'static str {
         match self {
             Format::Latex => "latex",
             Format::Typst => "typst",
             Format::Pandoc => "pandoc",
             Format::Word => "word",
             Format::Powerpoint => "powerpoint",
+            Format::Svg => "svg",
+            Format::Png => "png",
         }
     }
 }
@@ -54,38 +62,37 @@ impl Format {
 #[derive(clap::Args)]
 pub struct Arguments {
     /// The document: a `.dkw` file, a `document.md` file, or the folder that holds one.
-    /// For PowerPoint, the presentation: a `.dks` file, a `presentation.toml` file, or
-    /// the folder that holds one.
-    document: PathBuf,
-    /// The format to write.
+    /// Or the presentation: a `.dks` file, a `presentation.toml` file, or the folder that
+    /// holds one.
+    pub document: PathBuf,
+    /// The format to write. A presentation is written as `powerpoint`, `svg`, `png` or
+    /// `typst`; a document as `latex`, `word`, `pandoc` or `typst`.
     #[arg(long, value_enum)]
-    to: Format,
+    pub to: Format,
+    /// For a presentation written as `svg`, `png` or `typst`, which pages: those of the
+    /// handout (one a slide), of the talk (one a click), or of everything, drafts too.
+    #[arg(long, value_enum, default_value = "handout")]
+    pub of: Of,
     /// The folder to write in (the file, for Word and PowerPoint). Without it, next to
     /// the document, named after it and the format (`report-latex`, `report.docx`,
     /// `talk.pptx`).
     #[arg(short, long)]
-    output: Option<PathBuf>,
+    pub output: Option<PathBuf>,
 }
 
 /// Runs the command: opens the document as an app does, writes it, and prints what
 /// could not be written as the document has it.
 pub fn run(arguments: &Arguments) -> Result<(), String> {
-    if matches!(arguments.to, Format::Powerpoint) {
-        return presentation(arguments);
-    }
     let named = Named::of(&arguments.document)?;
+    if is_presentation(named.folder()) {
+        return export_slides::run(arguments, &named);
+    }
     let (open, _) = OpenDocument::open(named.folder(), "").map_err(|error| error.to_string())?;
     let (document, companions) = (open.document(), open.companions());
     let folder = open.folder().path();
     let output = match &arguments.output {
         Some(output) => output.clone(),
-        None => {
-            // The full path, so that `decker export .` knows the name of the folder it is
-            // in, and a file the name it has without its ending.
-            let full = named.like_folder()?;
-            let name = full.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-            full.with_file_name(format!("{name}-{}", arguments.to.suffix()))
-        }
+        None => named.beside(&format!("-{}", arguments.to.suffix()))?,
     };
     let files = match arguments.to {
         Format::Latex => {
@@ -117,8 +124,9 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
             decker_convert::typst_project::export(&Engine::new(), document, &files, &options, &output)
                 .map_err(|error| error.to_string())?
         }
-        // Presentations are written by `presentation`, above.
-        Format::Powerpoint => return presentation(arguments),
+        Format::Powerpoint | Format::Svg | Format::Png => {
+            return Err("a document is written as latex, word, pandoc or typst".to_string());
+        }
     };
     println!("{} ({} file{})", output.display(), files.len(), if files.len() == 1 { "" } else { "s" });
     Ok(())
@@ -129,37 +137,4 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
 fn word_file(folder: &Path) -> PathBuf {
     let name = folder.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
     folder.with_file_name(format!("{}.docx", name.trim_end_matches("-word")))
-}
-
-/// Writes a presentation as a PowerPoint file: reads `presentation.toml` and the
-/// notations beside it, writes the `.pptx` file, and prints what could not be written
-/// as the presentation has it.
-fn presentation(arguments: &Arguments) -> Result<(), String> {
-    let named = Named::of(&arguments.document)?;
-    let given = named.folder();
-    let (folder, file) = if given.is_dir() {
-        (given.to_path_buf(), given.join(decker_slides::format::FILE_NAME))
-    } else {
-        // `presentation.toml` alone has the empty path as its parent: the folder is `.`.
-        let parent = given.parent().filter(|parent| !parent.as_os_str().is_empty());
-        (parent.map_or_else(|| PathBuf::from("."), Path::to_path_buf), given.to_path_buf())
-    };
-    let text = std::fs::read_to_string(&file).map_err(|error| format!("{}: {error}", file.display()))?;
-    let notations = NotationSet::load(&folder).map_err(|error| format!("{}: {error}", folder.display()))?;
-    let acronyms = notations.iter().flat_map(NotationSet::acronym_names).collect();
-    let presentation =
-        decker_slides::format::read(&text, &acronyms).map_err(|error| format!("{}: {error}", file.display()))?;
-    let to = match &arguments.output {
-        Some(output) => output.clone(),
-        None => {
-            let full = named.like_folder()?;
-            let name = full.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-            full.with_file_name(format!("{name}.pptx"))
-        }
-    };
-    let remarks = decker_convert::pptx::export(&presentation, notations.as_ref(), &folder, &to)
-        .map_err(|error| error.to_string())?;
-    report::print_presentation(&presentation, &remarks);
-    println!("{}", to.display());
-    Ok(())
 }

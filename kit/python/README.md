@@ -153,7 +153,7 @@ the panel. It needs Python 3.10 or newer; the `decker` package comes with the ap
 ## Presentations
 
 `decker.open("talk")` on a presentation folder gives a `decker.Presentation`:
-`slide_count`, `export_pdf(path, of="handout")`, `export_pptx(path)`, `slide_png(n)`,
+`slide_count`, `export_pdf(path, of="handout")`, `export(path, "powerpoint"|"png"|"svg"|"typst")`, `slide_png(n)`,
 `save()`. Slides are editable too: `pres.slides`, `pres.add_slide(layout=...)`, `slide.placeholder("title").text = ...`,
 `slide.add_picture(path)`, `slide.duplicate()`, `slide.move(to)`, `slide.visibility = ...`; `pres.step()` groups changes.
 
@@ -217,3 +217,6 @@ python3 python/tools/wire.py                # writes decker/_wire/types.py
 ```
 
 Tests fail when either is out of date. How it is built, and why: `docs/dev/python.md`.
+
+To let an AI assistant edit your documents rather than script them, see `decker mcp` in
+`docs/dev/agents.md`: it needs no Python.

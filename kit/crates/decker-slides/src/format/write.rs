@@ -8,6 +8,7 @@ use super::records::{
     AuthorRecord, ColumnRecord, ElementRecord, FileRecord, FillRecord, LayoutRecord, NodeRecord, ParagraphRecord,
     PlaceholderRecord, RevealRecord, SlideRecord, StepRecord, StrokeRecord, StyleRecord, ThemeRecord, VisibilityRecord,
 };
+use super::review;
 use crate::animation::Step;
 use crate::element::{Element, ElementKind};
 use crate::geometry::{Point, Rect};
@@ -40,6 +41,8 @@ pub(super) fn file(presentation: &Presentation) -> FileRecord {
         themes: presentation.themes().iter().map(theme).collect(),
         layouts: presentation.layouts().iter().map(layout).collect(),
         slides: presentation.slides().iter().map(slide).collect(),
+        comments: review::comments(presentation),
+        proposals: review::proposals(presentation),
     }
 }
 
@@ -104,7 +107,7 @@ fn placeholder(placeholder: &Placeholder) -> PlaceholderRecord {
 }
 
 /// A theme as written.
-fn theme(theme: &Theme) -> ThemeRecord {
+pub(super) fn theme(theme: &Theme) -> ThemeRecord {
     ThemeRecord {
         name: theme.name.clone(),
         background: color(theme.background),
@@ -115,7 +118,7 @@ fn theme(theme: &Theme) -> ThemeRecord {
 }
 
 /// A layout as written.
-fn layout(layout: &Layout) -> LayoutRecord {
+pub(super) fn layout(layout: &Layout) -> LayoutRecord {
     LayoutRecord {
         name: layout.name.clone(),
         theme: layout.theme.clone(),
@@ -128,7 +131,7 @@ fn layout(layout: &Layout) -> LayoutRecord {
 }
 
 /// A slide as written.
-fn slide(slide: &Slide) -> SlideRecord {
+pub(super) fn slide(slide: &Slide) -> SlideRecord {
     let attrs = &slide.attrs;
     SlideRecord {
         name: attrs.name.clone(),

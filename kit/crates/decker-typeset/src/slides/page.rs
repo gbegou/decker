@@ -71,7 +71,7 @@ impl Writer<'_> {
         let layered = self.options.pages == Pages::Layers && slide.last_step() > 0;
         let clicks: Vec<Option<u32>> = match self.options.pages {
             Pages::Clicks => (0..=slide.last_step()).map(Some).collect(),
-            Pages::Slides | Pages::Layers => vec![None],
+            Pages::Slides | Pages::Layers | Pages::Notes => vec![None],
         };
         for (rank, click) in clicks.into_iter().enumerate() {
             let scene = Scene { click, draft: layered, ..scene };
@@ -85,8 +85,12 @@ impl Writer<'_> {
             }
             // The bookmarks are given once a slide, on its first page.
             let marks = if rank == 0 { marks(slide) } else { Vec::new() };
-            let call = Call::new("slides.slide").named("background", background(&scene, slide)).named("marks", marks);
-            out.value(call.arg(body));
+            let call = match self.options.pages {
+                Pages::Notes => self.notes_page(slide, &variables),
+                Pages::Slides | Pages::Clicks | Pages::Layers => Call::new("slides.slide"),
+            };
+            // What the page holds comes last: see `on_last_page`.
+            out.value(call.named("background", background(&scene, slide)).named("marks", marks).arg(body));
             self.pages.push(PageOf { slide: slide.id, click, layer: None });
         }
         if layered {

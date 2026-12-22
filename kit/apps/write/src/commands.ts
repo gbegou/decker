@@ -162,12 +162,14 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "mergeWord", run: window.mergeWord },
     {
       id: "undo",
+      about: () => document.undoName,
       shortcut: "Mod+Z",
       run: () => document.input({ type: "Undo" }),
       enabled: () => document.undoName !== null,
     },
     {
       id: "redo",
+      about: () => document.redoName,
       shortcut: "Mod+Shift+Z",
       run: () => document.input({ type: "Redo" }),
       enabled: () => document.redoName !== null,

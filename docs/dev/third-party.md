@@ -31,6 +31,9 @@ release). On 22 December all four pass:
   crafted XML, read only from the styles carried or chosen by the person, and the version
   is fixed by hayagriva.
 
+The crate `interprocess` 2.4 (0BSD or Apache-2.0; with `recvmsg` and `widestring` on Windows)
+is the local connection of `decker mcp` with the apps; it brings no network code.
+
 Linked C code that is not a crate's own: libgit2 (`libgit2-sys`, built from its sources,
 GPL-2.0 with the linking exception, which allows linking it into a program under any
 licence; its `COPYING` is in the notices) and zlib (zlib licence). On Linux git's HTTPS goes

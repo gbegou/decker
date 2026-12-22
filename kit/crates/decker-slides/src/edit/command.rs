@@ -14,8 +14,8 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::{
-    Alignment, Change, Clipboard, EditError, Editor, Field, NewElement, NewSlide, Order, ParagraphChange, Selection,
-    SlideChange,
+    Alignment, Change, Clipboard, EditError, Editor, Field, NewElement, NewSlide, Order, ParagraphChange,
+    ReviewCommand, Selection, SlideChange,
 };
 use crate::animation::Step;
 use crate::element::{ElementAttrs, ElementId, ElementKind};
@@ -278,6 +278,8 @@ pub enum Command {
     SetSettings(Settings),
     /// [`Editor::set_metadata`].
     SetMetadata(Box<Metadata>),
+    /// [`Editor::run_review`]: a comment, or a decision on what was proposed.
+    Review(ReviewCommand),
 }
 
 impl Command {
@@ -406,6 +408,7 @@ impl Editor<'_> {
             Command::SetMetadata(meta) => self.set_metadata(selection, *meta),
             // The commands of the parts before. Each part hands on only what it does not
             // handle, so this arm is never reached; it answers rather than stopping.
+            Command::Review(review) => self.run_review(review, selection),
             _ => Err(EditError::Unfit("a command the editor knows")),
         }
     }

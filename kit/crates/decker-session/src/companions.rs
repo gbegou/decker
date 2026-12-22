@@ -100,10 +100,18 @@ impl Companions {
         self.bibliography_said.clear();
         for name in names {
             let place = || Place::File { name: name.clone(), line: None };
-            let text = match std::fs::read_to_string(folder.path().join(name)) {
+            // `read_beside` refuses a name that leads out of the folder: a document that
+            // came from someone else cannot make decker read other files of the person's.
+            let read = match folder.read_beside(name) {
+                Ok(Some(text)) => Ok(text),
+                Ok(None) => Err("it is not in the folder of the document".to_string()),
+                Err(crate::folder::FolderError::Io { source, .. }) => Err(source.to_string()),
+                Err(error) => Err(error.to_string()),
+            };
+            let text = match read {
                 Ok(text) => text,
-                Err(error) => {
-                    let message = format!("The bibliography file {name} cannot be read: {error}.");
+                Err(why) => {
+                    let message = format!("The bibliography file {name} cannot be read: {why}.");
                     self.bibliography_said.push(Diagnostic::error("bibliography.unreadable", place(), message));
                     continue;
                 }

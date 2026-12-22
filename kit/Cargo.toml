@@ -35,6 +35,7 @@ decker-container = { path = "crates/decker-container" }
 decker-spell = { path = "crates/decker-spell" }
 decker-session = { path = "crates/decker-session" }
 decker-host = { path = "crates/decker-host" }
+decker-mcp = { path = "crates/decker-mcp" }
 decker-shell = { path = "crates/decker-shell" }
 # Writes TypeScript types from Rust types. Set here once so that every crate uses it the
 # same way; the feature silences its remarks about `serde` options it has no use for.

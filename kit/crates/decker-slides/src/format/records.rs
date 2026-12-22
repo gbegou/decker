@@ -14,6 +14,7 @@
 use decker_doc::Align;
 use serde::{Deserialize, Serialize};
 
+use super::review::{CommentRecord, ProposalRecord};
 use crate::animation::{Easing, Trigger};
 use crate::kinds::Play;
 use crate::reveal::{Reveal, RevealBy};
@@ -31,7 +32,7 @@ pub(super) fn is_default<T: Default + PartialEq>(value: &T) -> bool {
 }
 
 /// The whole file.
-#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct FileRecord {
     /// The title, as Markdown.
@@ -80,10 +81,16 @@ pub(super) struct FileRecord {
     /// The slides.
     #[serde(skip_serializing_if = "is_default")]
     pub slides: Vec<SlideRecord>,
+    /// The comments.
+    #[serde(skip_serializing_if = "is_default")]
+    pub comments: Vec<CommentRecord>,
+    /// The changes that wait for a decision.
+    #[serde(skip_serializing_if = "is_default")]
+    pub proposals: Vec<ProposalRecord>,
 }
 
 /// An author as written.
-#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct AuthorRecord {
     /// The name.
@@ -103,7 +110,7 @@ pub(super) struct AuthorRecord {
 }
 
 /// The fonts and colours of a theme or a layout, as written.
-#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct StyleRecord {
     /// The font.
@@ -124,7 +131,7 @@ pub(super) struct StyleRecord {
 }
 
 /// A placeholder as written.
-#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct PlaceholderRecord {
     /// Its name.
@@ -159,7 +166,7 @@ pub(super) struct PlaceholderRecord {
 }
 
 /// A theme as written.
-#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct ThemeRecord {
     /// Its name.
@@ -179,7 +186,7 @@ pub(super) struct ThemeRecord {
 }
 
 /// A layout as written.
-#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct LayoutRecord {
     /// Its name.
@@ -205,7 +212,7 @@ pub(super) struct LayoutRecord {
 }
 
 /// A slide as written.
-#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct SlideRecord {
     /// Its name.
@@ -245,7 +252,7 @@ pub(super) struct SlideRecord {
 
 /// A slide's visibility as written: `visibility = "talk"`, `"handout"` or `"draft"`.
 // `rename_all` writes the names of the variants in small letters.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub(super) enum VisibilityRecord {
     /// In the talk and the handout: not written.
@@ -284,7 +291,7 @@ impl VisibilityRecord {
 }
 
 /// A paragraph of a text box or a shape, as written.
-#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct ParagraphRecord {
     /// Its text, as Markdown on one line.
@@ -304,7 +311,7 @@ pub(super) struct ParagraphRecord {
 }
 
 /// A line around something, as written.
-#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct StrokeRecord {
     /// Its colour.
@@ -314,7 +321,7 @@ pub(super) struct StrokeRecord {
 }
 
 /// A build step, as written.
-#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct StepRecord {
     /// The click.
@@ -352,7 +359,7 @@ pub(super) struct StepRecord {
 }
 
 /// What the parts of an element revealed one by one are, as written.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub(super) enum RevealByRecord {
     /// Its paragraphs.
@@ -367,7 +374,7 @@ pub(super) enum RevealByRecord {
 }
 
 /// That an element comes part by part, as written: `reveal = { by = "rows", from = 1 }`.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct RevealRecord {
     /// What its parts are.
@@ -404,7 +411,7 @@ impl RevealRecord {
 }
 
 /// A node of a path, as written: the point and its handles, `[x, y]`.
-#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct NodeRecord {
     /// The point.
@@ -418,7 +425,7 @@ pub(super) struct NodeRecord {
 }
 
 /// A column of a table, as written.
-#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct ColumnRecord {
     /// How its cells are aligned.
@@ -430,7 +437,7 @@ pub(super) struct ColumnRecord {
 }
 
 /// The colour of a cell, as written.
-#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct FillRecord {
     /// The row.
@@ -443,7 +450,7 @@ pub(super) struct FillRecord {
 
 /// An element as written, whatever its kind: `kind` (written `type`) says which of the
 /// other fields mean something; the rest are left out.
-#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct ElementRecord {
     /// The kind: `text`, `picture`, `video`, `shape`, `table`, `formula`, `typst`,

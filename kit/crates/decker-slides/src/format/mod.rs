@@ -49,6 +49,7 @@
 //! | `[[authors]]` | the authors |
 //! | `[[themes]]`, `[[layouts]]` | the themes and layouts, with their `placeholders` and `elements` |
 //! | `[[slides]]` | the slides: `layout`, `section`, `subsection`, `background`, `transition`, `visibility`, `notes` |
+//! | `[[comments]]`, `[[proposals]]` | what there is to review (see `review.rs`) |
 //! | `[[….elements]]` | an element: its `type`, `rect`, `rotation`, `name`, `steps`, `reveal`, and the fields of its kind |
 //!
 //! The fields of each kind of element are listed in `records.rs` (`ElementRecord`); the
@@ -75,8 +76,10 @@
 //! override); reading them is an import, which belongs with the other importers in
 //! `decker-convert`, if it is wanted.
 
+mod fields;
 mod read;
 mod records;
+mod review;
 mod write;
 
 #[cfg(test)]
@@ -87,6 +90,11 @@ use std::collections::BTreeSet;
 use decker_text::markdown::Names;
 
 use crate::presentation::Presentation;
+
+pub use fields::{
+    changed_design, changed_element, changed_head, changed_slide, design_fields, element_fields, element_schema,
+    file_schema, head_fields, new_element, new_slide, slide_fields, slide_schema, Design,
+};
 
 /// The name of the file of a presentation, in its folder.
 pub const FILE_NAME: &str = "presentation.toml";
@@ -110,6 +118,10 @@ pub enum FormatError {
     /// A picture has a `mask` decker does not know.
     #[error("a picture has the mask {0:?}; it can be \"ellipse\" or \"rounded\"")]
     Mask(String),
+    /// Fields given one by one (see `fields.rs`) hold one decker does not know, or a value
+    /// of the wrong sort.
+    #[error("{0}")]
+    Fields(String),
 }
 
 /// Writes a presentation as the text of its file.
@@ -120,6 +132,11 @@ pub enum FormatError {
 /// that is not a number (`NaN`) or an infinite one.
 pub fn write(presentation: &Presentation) -> Result<String, FormatError> {
     Ok(toml::to_string(&write::file(presentation))?)
+}
+
+/// Whether the comments and proposals of two presentations would be written the same.
+pub(crate) fn same_review(one: &Presentation, other: &Presentation) -> bool {
+    review::comments(one) == review::comments(other) && review::proposals(one) == review::proposals(other)
 }
 
 /// Reads a presentation from the text of its file.

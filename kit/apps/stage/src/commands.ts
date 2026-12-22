@@ -36,6 +36,8 @@ export interface Window extends InsertWindow, ArrangeWindow, ReuseWindow, PathWi
   notes: boolean;
   /** Whether the panel of what is selected shows. */
   inspector: boolean;
+  /** Whether the comments and the proposed changes show. */
+  review: boolean;
   /** Whether the remarks show. */
   remarks: boolean;
   /** Whether the presentation shows as its file, beside the slide. */
@@ -62,12 +64,16 @@ export interface Window extends InsertWindow, ArrangeWindow, ReuseWindow, PathWi
   importFile: () => void;
   /** Opens the box where the person sets their name. */
   settings: () => void;
-  /** Asks where and writes a PDF of the handout, of the talk, or of every slide. */
+  /** Asks where and writes a PDF of the handout, of the talk, of every slide, or of the notes. */
   exportSlidesPdf: () => void;
   exportClicksPdf: () => void;
   exportEverythingPdf: () => void;
-  /** Asks where and writes a PowerPoint file. */
+  exportNotesPdf: () => void;
+  /** Asks where and writes a PowerPoint file, pictures of the slides, or a Typst project. */
   exportPowerPoint: () => void;
+  exportPng: () => void;
+  exportSvg: () => void;
+  exportTypst: () => void;
   /** Whether the page of keys (F1) shows. */
   help: boolean;
 }
@@ -172,12 +178,16 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "exportSlidesPdf", shortcut: "Mod+Shift+E", run: window.exportSlidesPdf, everywhere: true },
     { id: "exportClicksPdf", run: window.exportClicksPdf },
     { id: "exportEverythingPdf", run: window.exportEverythingPdf },
+    { id: "exportNotesPdf", run: window.exportNotesPdf },
     { id: "exportPowerPoint", run: window.exportPowerPoint },
+    { id: "exportPng", run: window.exportPng },
+    { id: "exportSvg", run: window.exportSvg },
+    { id: "exportTypst", run: window.exportTypst },
     { id: "present", shortcut: "Mod+Enter", run: () => (window.presenting = true), enabled: () => presentation.slides.length > 0, everywhere: true },
     { id: "presentTalk", shortcut: "F5", run: () => window.presentWithTalk(false), enabled: () => presentation.slides.length > 0, everywhere: true },
     { id: "presentTalkHere", shortcut: "Shift+F5", run: () => window.presentWithTalk(true), enabled: () => presentation.slides.length > 0, everywhere: true },
-    { id: "undo", shortcut: "Mod+Z", run: () => presentation.undo(), enabled: () => presentation.undoName !== null },
-    { id: "redo", shortcut: "Mod+Shift+Z", run: () => presentation.redo(), enabled: () => presentation.redoName !== null },
+    { id: "undo", about: () => presentation.undoName, shortcut: "Mod+Z", run: () => presentation.undo(), enabled: () => presentation.undoName !== null },
+    { id: "redo", about: () => presentation.redoName, shortcut: "Mod+Shift+Z", run: () => presentation.redo(), enabled: () => presentation.redoName !== null },
     { id: "cut", shortcut: "Mod+X", run: () => void presentation.cut(), enabled: anything },
     { id: "copy", shortcut: "Mod+C", run: () => void presentation.copy(), enabled: anything },
     { id: "paste", shortcut: "Mod+V", run: () => void presentation.paste(), enabled: onCanvas },
@@ -229,6 +239,7 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "toggleSorter", run: () => (window.sorter = !window.sorter), active: () => window.sorter },
     { id: "toggleNotes", run: () => (window.notes = !window.notes), active: () => window.notes },
     { id: "toggleInspector", run: () => (window.inspector = !window.inspector), active: () => window.inspector },
+    { id: "toggleReview", run: () => (window.review = !window.review), active: () => window.review },
     { id: "toggleRemarks", run: () => (window.remarks = !window.remarks), active: () => window.remarks },
     {
       id: "toggleSlideSource",

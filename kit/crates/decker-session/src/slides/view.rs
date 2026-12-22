@@ -22,12 +22,13 @@
 //! An element that is changed is tried again. [`SlideView::forget_failed`] tries them
 //! all again, for when a file they may need changed.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 
 use decker_doc::{Diagnostic, Place};
 use decker_slides::{slide_count, Container, Element, ElementId, Output, Presentation, SlideAttrs, SlideId};
 use decker_typeset::slides::{geometry, typeset, Options, PageOf, Pages, SlideGeometry, Typeset, LAYER_MARGIN};
-use decker_typeset::{Engine, Files, Moment, PdfError};
+use decker_typeset::{Engine, Files};
 
 use super::shown::{LayerPicture, SlideLayer, SlideLayers, SlidePage, SlidesPdf};
 use crate::view::{page, PageView};
@@ -214,16 +215,19 @@ impl SlideView {
         self.clicks.as_ref().map(|(_, done)| done).ok_or_else(|| String::from("The clicks were not typeset."))
     }
 
-    /// A PDF of the presentation. The talk is the pages kept for presenting (made then
-    /// if needed); every slide is the editor's pages, as last typeset; the handout is
-    /// typeset then and not kept: it is made only on export, and its numbers differ
-    /// from the editor's.
+    /// The pages of an output of the presentation. The talk's are those kept for presenting
+    /// (made then if needed); those of every slide are the editor's, as last typeset; the
+    /// handout's and the notes' are typeset then and not kept: they are made only on export,
+    /// and their numbers differ from the editor's.
+    ///
+    /// The answer is a `Cow` ("clone on write"): a loan of the pages that are kept, or pages
+    /// of its own.
     ///
     /// # Errors
     ///
-    /// A sentence: there are no pages yet, the output has no slide, Typst refused the
-    /// presentation, or the PDF could not be written.
-    pub fn pdf(&mut self, asked: Asked<'_>, of: SlidesPdf) -> Result<Vec<u8>, String> {
+    /// A sentence: there are no pages yet, the output has no slide, or Typst refused the
+    /// presentation.
+    pub fn output(&mut self, asked: Asked<'_>, of: SlidesPdf) -> Result<Cow<'_, Typeset>, String> {
         let presentation = asked.presentation;
         let (pages, output) = of.typesetting();
         // An output of no slide would still be one empty page: Typst always makes one.
@@ -236,21 +240,21 @@ impl SlideView {
             }
             _ => {}
         }
-        let handout;
-        let done = match of {
+        match of {
             SlidesPdf::Everything => {
-                self.typeset.as_ref().ok_or_else(|| String::from("The presentation has no pages yet."))?
+                let kept = self.typeset.as_ref();
+                kept.map(Cow::Borrowed).ok_or_else(|| String::from("The presentation has no pages yet."))
             }
-            SlidesPdf::Talk => self.clicks(asked.engine, presentation, asked.files, asked.options, asked.revision)?,
-            SlidesPdf::Handout => {
+            SlidesPdf::Talk => {
+                self.clicks(asked.engine, presentation, asked.files, asked.options, asked.revision).map(Cow::Borrowed)
+            }
+            SlidesPdf::Handout | SlidesPdf::Notes => {
                 let failed = self.still_failed(presentation);
                 let options = Options { pages, output, failed, ..asked.options.clone() };
-                handout =
-                    typeset(asked.engine, presentation, asked.files, &options).map_err(|error| error.to_string())?;
-                &handout
+                let made = typeset(asked.engine, presentation, asked.files, &options);
+                made.map(Cow::Owned).map_err(|error| error.to_string())
             }
-        };
-        done.compiled.pdf("", Moment::now()).map_err(|error: PdfError| error.to_string())
+        }
     }
 
     /// The page that shows a slide at a click, to present: the slide as first shown at

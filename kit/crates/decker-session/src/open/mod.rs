@@ -30,6 +30,7 @@ use crate::spelling_document::{Misspellings, Spelling};
 use crate::view::{PageView, View};
 
 mod apply;
+mod assistant;
 mod bibliography;
 mod input;
 mod library;

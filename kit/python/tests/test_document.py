@@ -227,6 +227,8 @@ def test_slides_through_the_package(tmp_path: Path):
         assert talk.slide_count == 1 and talk.diagnostics() is not None
         assert talk.slide_png(0, dpi=36)[:4] == b"\x89PNG"
         talk.export_pdf(tmp_path / "talk.pdf", of="handout")
+        assert talk.export(tmp_path / "pictures", "svg") == []
+        assert (tmp_path / "pictures" / "slide-01.svg").exists()
         talk.save()
         assert (tmp_path / "talk.pdf").read_bytes().startswith(b"%PDF")
         with pytest.raises(IndexError):

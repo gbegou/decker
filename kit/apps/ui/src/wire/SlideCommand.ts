@@ -20,6 +20,7 @@ import type { Point } from "./Point";
 import type { Preset } from "./Preset";
 import type { Rect } from "./Rect";
 import type { Reveal } from "./Reveal";
+import type { ReviewCommand } from "./ReviewCommand";
 import type { Settings } from "./Settings";
 import type { Size } from "./Size";
 import type { SlideChange } from "./SlideChange";
@@ -206,4 +207,4 @@ name: string,
 /**
  * What takes its place.
  */
-theme: Theme, } } | { "type": "SetSettings", "value": Settings } | { "type": "SetMetadata", "value": Metadata };
+theme: Theme, } } | { "type": "SetSettings", "value": Settings } | { "type": "SetMetadata", "value": Metadata } | { "type": "Review", "value": ReviewCommand };

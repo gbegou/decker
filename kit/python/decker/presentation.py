@@ -27,7 +27,10 @@ from .errors import DeckerError, Refused
 from .slides import Element, ElementGone, Slide
 
 _LOOKS = {"ours": "Ours", "theirs": "Theirs"}
-_PDFS = {"talk": "Talk", "handout": "Handout", "everything": "Everything"}
+_PDFS = {"talk": "Talk", "handout": "Handout", "everything": "Everything", "notes": "Notes"}
+
+#: What the program calls each format of ``Presentation.export``.
+_FORMATS = {"powerpoint": "PowerPoint", "png": "Png", "svg": "Svg", "typst": "TypstProject"}
 
 
 @dataclass(frozen=True)
@@ -257,7 +260,8 @@ class Presentation:
 
     def export_pdf(self, path: str | os.PathLike[str], of: str = "handout") -> None:
         """Writes a PDF: ``of="handout"`` (one page a slide), ``"talk"`` (one page a
-        click) or ``"everything"``."""
+        click), ``"everything"`` (drafts too) or ``"notes"`` (each slide with the speaker's
+        notes under it)."""
         if of not in _PDFS:
             raise ValueError(f"of is one of {', '.join(_PDFS)}")
         self._flush()
@@ -266,8 +270,16 @@ class Presentation:
     def export_pptx(self, path: str | os.PathLike[str]) -> list[Diagnostic]:
         """Writes the presentation as PowerPoint. Gives what could not be written as it
         is."""
+        return self.export(path, "powerpoint")
+
+    def export(self, path: str | os.PathLike[str], format: str) -> list[Diagnostic]:
+        """Writes the presentation in another format: ``"powerpoint"`` (a file), ``"png"`` or
+        ``"svg"`` (a folder with a picture of each slide of the handout) or ``"typst"`` (a
+        folder). Gives what could not be written as it is."""
+        if format not in _FORMATS:
+            raise ValueError(f"format is one of {', '.join(sorted(_FORMATS))}")
         self._flush()
-        reply = self._call("Export", format="PowerPoint", path=str(Path(path).resolve()))
+        reply = self._call("Export", format=_FORMATS[format], path=str(Path(path).resolve()))
         return [Diagnostic.of(one) for one in reply["value"]]
 
     def slide_png(self, slide: int = 0, click: int = 0, dpi: float = 144.0, path: str | os.PathLike[str] | None = None) -> bytes:

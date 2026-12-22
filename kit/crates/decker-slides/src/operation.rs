@@ -12,6 +12,7 @@ use ts_rs::TS;
 
 use crate::element::{Element, ElementAttrs, ElementId, ElementKind, Part};
 use crate::presentation::{Container, Presentation, Settings};
+use crate::review::Review;
 use crate::slide::{Slide, SlideAttrs, SlideId};
 use crate::theme::{Layout, Theme};
 
@@ -171,6 +172,11 @@ pub enum Operation {
         /// The new settings.
         settings: Settings,
     },
+    /// Replaces the comments and the proposed changes.
+    SetReview {
+        /// All of them, in a `Box` as the title block is.
+        review: Box<Review>,
+    },
 }
 
 /// Why an operation cannot be applied. The presentation is then unchanged.
@@ -289,6 +295,11 @@ impl Presentation {
                 // `replace` puts the new value in and hands back the old one.
                 let old = std::mem::replace(&mut self.settings, settings);
                 Ok(Operation::SetSettings { settings: old })
+            }
+            Operation::SetReview { review } => {
+                self.keep_above(review.largest_id());
+                let old = std::mem::replace(&mut self.review, *review);
+                Ok(Operation::SetReview { review: Box::new(old) })
             }
         }
     }

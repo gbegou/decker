@@ -27,6 +27,7 @@
 //! | `elements.rs` | one element: its place, its look at a click, groups |
 //! | `text.rs` | text boxes, with the look of their placeholder and theme |
 //! | `kinds.rs` | the other kinds: shapes, pictures, videos, tables, formulas, Typst, plans |
+//! | `notes_page.rs` | a slide with the speaker's notes under it |
 //! | `variables.rs` | `{{slide}}`, `{{section}}`… in the texts of themes and layouts |
 //! | `typeset.rs` | compiling, and setting aside what Typst refuses |
 //! | `frames.rs` | where the elements are, for a click |
@@ -37,6 +38,7 @@ mod frames;
 mod geometry;
 mod kinds;
 mod layers;
+mod notes_page;
 mod page;
 mod text;
 mod typeset;
@@ -75,6 +77,9 @@ pub enum Pages {
     /// the builds played up to it ([`decker_slides::Look::at`]). What a PDF to present
     /// from holds.
     Clicks,
+    /// One page of paper a slide: the slide, smaller, and the speaker's notes under it. What
+    /// a speaker prints.
+    Notes,
     /// What a window plays a slide with: for a slide with builds, its layers (see
     /// [`LayerOf`]), each a page of its own, after a page of the whole slide that is not
     /// shown. A slide without builds is one page.
@@ -96,6 +101,9 @@ pub struct Options {
     /// The elements Typst could not typeset, with what it said: each is written as a box
     /// that says so, wherever it is drawn.
     pub failed: BTreeMap<ElementId, String>,
+    /// With [`Pages::Notes`], writes the notes as plain words: they are typeset again so when
+    /// Typst refused something in them (a formula with a mistake).
+    pub plain_notes: bool,
     /// Leaves out the presentation's preamble ([`decker_slides::Settings::preamble`]):
     /// so it is typeset again when Typst refused the preamble itself.
     pub without_preamble: bool,

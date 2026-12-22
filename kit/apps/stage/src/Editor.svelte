@@ -8,6 +8,8 @@
 <script lang="ts">
   import type { Backend } from "$ui/backend/backend";
   import { onMac } from "$ui/commands/shortcut";
+  import { Assistants } from "$ui/assistants/assistants.svelte";
+  import AssistantBar from "$ui/parts/assistants/AssistantBar.svelte";
   import { DIAGNOSIS_ITEMS } from "$ui/diagnosis/commands";
   import { diagnosis } from "$ui/diagnosis/diagnosis.svelte";
   import { documentLines } from "$ui/diagnosis/page";
@@ -20,6 +22,7 @@
   import Remarks from "$ui/parts/Remarks.svelte";
   import Source from "$ui/parts/Source.svelte";
   import LanguageMenu from "$ui/parts/LanguageMenu.svelte";
+  import SlideReview from "$ui/parts/slides/SlideReview.svelte";
   import SlideStatus from "$ui/parts/slides/SlideStatus.svelte";
   import CanvasMenu from "$ui/parts/slides/CanvasMenu.svelte";
   import SlideTextMenu from "$ui/parts/slides/SlideTextMenu.svelte";
@@ -40,6 +43,7 @@
   import { caretOf } from "$ui/slides/spelling";
   import { shownNumber } from "$ui/slides/visibility";
   import type { SlideSite } from "$ui/wire/SlideSite";
+  import type { ExportFormat } from "$ui/wire/ExportFormat";
   import type { SlidesPdf } from "$ui/wire/SlidesPdf";
   import { say } from "$ui/words/words";
   import { onDestroy } from "svelte";
@@ -71,6 +75,8 @@
   // svelte-ignore state_referenced_locally
   const macros = new Macros(backend, presentation.session);
   // svelte-ignore state_referenced_locally
+  const assistants = new Assistants(backend, presentation.session);
+  // svelte-ignore state_referenced_locally
   const reuse = new Reuse(backend, presentation);
   const view: Window = $state({
     macros,
@@ -79,6 +85,7 @@
     sorter: true,
     notes: true,
     inspector: true,
+    review: false,
     remarks: false,
     source: false,
     palette: false,
@@ -98,7 +105,11 @@
     exportSlidesPdf: () => void exportPdf("Handout", `${presentation.name}.pdf`),
     exportClicksPdf: () => void exportPdf("Talk", `${presentation.name}-talk.pdf`),
     exportEverythingPdf: () => void exportPdf("Everything", `${presentation.name}-everything.pdf`),
-    exportPowerPoint: () => void exportPowerPoint(),
+    exportNotesPdf: () => void exportPdf("Notes", `${presentation.name}-notes.pdf`),
+    exportPowerPoint: () => void exportAs("PowerPoint", `${presentation.name}.pptx`),
+    exportPng: () => void exportAs("Png", `${presentation.name}-png`),
+    exportSvg: () => void exportAs("Svg", `${presentation.name}-svg`),
+    exportTypst: () => void exportAs("TypstProject", `${presentation.name}-typst`),
     insertPicture: () => void insertPicture(),
     insertVideo: () => void insertVideo(),
     createWithLayouts: () => onlayouts(),
@@ -116,7 +127,8 @@
       title: "menu.file",
       items: [
         "newPresentation", "newFromLayouts", "openPresentation", "openFolder", "importPowerPoint", "save", "saveAs", "saveAsFolder", "|",
-        "exportSlidesPdf", "exportClicksPdf", "exportEverythingPdf", "exportPowerPoint", "|", "presentTalk", "presentTalkHere", "present", "|", "settings",
+        "exportSlidesPdf", "exportClicksPdf", "exportEverythingPdf", "exportNotesPdf", "|",
+        "exportPowerPoint", "exportPng", "exportSvg", "exportTypst", "|", "presentTalk", "presentTalkHere", "present", "|", "settings",
       ],
     },
     {
@@ -172,7 +184,7 @@
     {
       title: "menu.view",
       items: [
-        "toggleSorter", "toggleNotes", "toggleInspector", "toggleSlideSource", "toggleRemarks", "|",
+        "toggleSorter", "toggleNotes", "toggleInspector", "toggleSlideSource", "toggleReview", "toggleRemarks", "|",
         "toggleSnapping", "toggleGrid", "|",
         "nextClick", "previousClick", "|",
         "zoomIn", "zoomOut", "zoomReset",
@@ -300,11 +312,12 @@
     if (path) exported = { path, remarks: [] };
   }
 
-  async function exportPowerPoint(): Promise<void> {
-    const path = await backend.chooseTarget(`${presentation.name}.pptx`);
+  /** Asks where to write, under a proposed name, and exports in another format there. */
+  async function exportAs(format: ExportFormat, name: string): Promise<void> {
+    const path = await backend.chooseTarget(name);
     if (!path) return;
     try {
-      const remarks = await presentation.exportPowerPoint(path);
+      const remarks = await presentation.exportAs(format, path);
       exported = { path, remarks: remarks.map((remark) => remark.message) };
     } catch (error) {
       refuse(error);
@@ -348,6 +361,14 @@
     return all;
   });
 
+  // The review panel opens by itself when a change comes that waits for a decision.
+  let waiting = 0;
+  $effect(() => {
+    const now = presentation.model?.review.proposals.length ?? 0;
+    if (now > waiting) view.review = true;
+    waiting = now;
+  });
+
   // The remarks panel opens by itself when the presentation has an error.
   $effect(() => {
     if (presentation.diagnostics.some((remark) => remark.severity === "Error")) view.remarks = true;
@@ -364,6 +385,7 @@
 <div class="editor">
   <Menus {commands} {menus} onclose={() => canvas?.focus()} />
   <MacroLayer {macros} />
+  <AssistantBar {assistants} />
   <ReuseLayer {reuse} onclose={() => canvas?.focus()} />
   <div class="bar">
     <Toolbar {commands} items={["undo", "redo", "|", "newSlide", "|"]} signs={{ undo: "↶", redo: "↷" }} />
@@ -444,10 +466,13 @@
           /></div>
       {/if}
     </main>
-    {#if view.inspector || view.remarks || macros.panel}
+    {#if view.inspector || view.review || view.remarks || macros.panel}
       <aside class="right">
         {#if view.inspector}
           <div class="half"><SlideInspector {presentation} /></div>
+        {/if}
+        {#if view.review}
+          <div class="half"><SlideReview {presentation} {backend} /></div>
         {/if}
         {#if macros.panel}
           <div class="half"><MacroPanel {macros} /></div>

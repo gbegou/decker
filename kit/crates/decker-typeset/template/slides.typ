@@ -65,6 +65,31 @@
   body
 })
 
+// A page of paper for the speaker: the slide (its size is `width` by `height`) made smaller to
+// the width of the text, the section and the number of the slide above it, the notes under
+// it. Long notes go on to the next page.
+#let notes-page(width: 960pt, height: 540pt, section: "", number: "", notes: none, background: none, marks: (), body) = {
+  let margin = 56pt
+  let factor = calc.min((595.28pt - 2 * margin) / width, 380pt / height)
+  page(
+    paper: "a4",
+    margin: margin,
+    header: text(size: 10pt, fill: luma(90), section + h(1fr) + number),
+    {
+      for mark in marks { heading(level: mark.level, mark.title) }
+      align(center, box(
+        width: width * factor,
+        height: height * factor,
+        stroke: 0.5pt + luma(160),
+        clip: true,
+        align(top + left, scale(factor * 100%, origin: top + left, box(width: width, height: height, fill: background, body))),
+      ))
+      v(18pt)
+      text(size: 12pt, par(leading: 0.7em, notes))
+    },
+  )
+}
+
 // A note at the foot of a slide, with its number. decker counts the notes, not Typst: a
 // slide is printed once a click, and its notes keep their numbers on each of its pages.
 // `printed: false` writes the mark alone: the note is printed by another page (a layer),

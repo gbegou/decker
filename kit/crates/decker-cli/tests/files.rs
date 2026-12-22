@@ -72,3 +72,56 @@ fn a_file_of_another_format_is_imported_as_a_document_file_by_default() {
     );
     assert!(!wrong.status.success());
 }
+
+/// The sample presentation of the typesetter's tests, copied to a folder of the test.
+fn talk(home: &Path) -> std::path::PathBuf {
+    let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../decker-typeset/tests/samples/talk");
+    let to = home.join("talk");
+    std::fs::create_dir_all(&to).expect("a folder");
+    for file in std::fs::read_dir(from).expect("the sample") {
+        let file = file.expect("a file");
+        std::fs::copy(file.path(), to.join(file.file_name())).expect("copied");
+    }
+    to
+}
+
+#[test]
+fn a_presentation_is_written_as_notes_pictures_and_a_typst_project() {
+    let home = tempfile::tempdir().expect("a folder");
+    let folder = talk(home.path());
+    let run = |arguments: &[&str]| {
+        let mut all: Vec<&std::ffi::OsStr> = vec![arguments[0].as_ref(), folder.as_os_str()];
+        all.extend(arguments[1..].iter().map(std::convert::AsRef::<std::ffi::OsStr>::as_ref));
+        succeeds(home.path(), &all)
+    };
+    let pdf = home.path().join("for me.pdf").display().to_string();
+    assert!(run(&["typeset", "--of", "notes", "-o", &pdf]).contains("(3 pages)"));
+
+    // The notes beside the PDF of the talk, by page.
+    let pdf = home.path().join("talk.pdf").display().to_string();
+    run(&["typeset", "--of", "talk", "--notes", "-o", &pdf]);
+    let notes = std::fs::read_to_string(home.path().join("talk.notes.md")).expect("the notes");
+    assert_eq!(notes, "# 1\n\nStart with the photograph.\n");
+
+    // One picture a slide, or one a click.
+    run(&["export", "--to", "svg"]);
+    let first = std::fs::read_to_string(home.path().join("talk-svg/slide-01.svg")).expect("a drawing");
+    assert!(first.starts_with("<svg"));
+    run(&["export", "--to", "png", "--of", "talk"]);
+    let mut names: Vec<String> = std::fs::read_dir(home.path().join("talk-png"))
+        .expect("the folder")
+        .map(|file| file.expect("a file").file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["slide-01-0.png", "slide-02-0.png", "slide-02-1.png", "slide-02-2.png", "slide-03-0.png"]);
+
+    run(&["export", "--to", "typst"]);
+    for file in ["main.typ", "decker.typ", "slides.typ", "notations.typ", "references.bib", "tank.png"] {
+        assert!(home.path().join("talk-typst").join(file).is_file(), "{file}");
+    }
+    let info = run(&["info"]);
+    assert!(info.contains("3 slides, 2 clicks") && info.contains("Why the sea rises"), "{info}");
+    // A format of documents is refused in words.
+    let refused = decker(home.path(), &["export".as_ref(), folder.as_os_str(), "--to".as_ref(), "word".as_ref()]);
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("powerpoint, svg, png or typst"));
+}

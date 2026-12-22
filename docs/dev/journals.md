@@ -55,6 +55,7 @@ one_column = ["onecolumn"]       # options that set one column…
 two_columns = ["twocolumn"]      # …or two, on import
 pages = { small = "My Small" }   # options that choose another base layout (a page)
 not_loaded = ["natbib"]          # packages the class loads itself, or clashes with
+                                 # (without `subcaption`, panels are lettered by hand)
 defines = ["theorem"]            # environments the class already defines
 
 [title_block]
@@ -102,8 +103,8 @@ The **form** says how authors and institutions are put together:
 | Form | Authors and institutions | Journals |
 |---|---|---|
 | `article` | LaTeX's own way, written by code: names joined by `\and`, raised numbers when there are several institutions, the institutions under the names | `article`, and every class no record names |
-| `each` | each author (`author`), then each of their institutions (`affiliation`) | REVTeX, `amsart`, `acmart`, `IEEEtran` |
-| `listed` | the authors marked with the numbers of their institutions (`mark`), then the institutions, listed once with their mark | `elsarticle`, `llncs`, `svjour3`, `aa`, `jfm`, `mnras`, JHEP |
+| `each` | each author (`author`), then each of their institutions (`affiliation`) | REVTeX, AASTeX, `amsart`, `acmart`, `IEEEtran` |
+| `listed` | the authors marked with the numbers of their institutions (`mark`), then the institutions, listed once with their mark | `elsarticle`, `llncs`, `svjour3`, `aa`, `jfm`, `mnras`, `epl2`, JHEP |
 
 The **templates** have holes `#1`, `#2`, `#3`, as LaTeX's own commands do:
 
@@ -133,6 +134,14 @@ keywords, and which commands beside a name are marks (`\inst{1}`) rather than pa
 The LaTeX reader gives a command it does not know no argument: `signatures` tells it
 those of the class's own commands, in the letters of `decker-tex` (`s` a star, `o` an
 optional argument, `m` a mandatory one; `ead = "om"`).
+
+The importer links authors and institutions by the marks: those of the command that `mark`
+names (`\inst{1,2}`), or of the optional argument (`\author[a,b]{…}`). An institution
+without a mark is that of the authors named together just before it.
+
+A class or BibTeX style that LaTeX does not come with goes in the folder `latex/` of the
+document: the export copies its files beside `main.tex`, and the importer puts there those
+shipped with a paper.
 
 ## When the forms are not enough
 

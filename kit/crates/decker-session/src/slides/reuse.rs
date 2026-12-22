@@ -14,7 +14,7 @@
 
 use std::path::Path;
 
-use decker_slides::edit::{Editor, Stamp};
+use decker_slides::edit::{Editor, Selection, Stamp};
 use decker_slides::{format, Brought, BroughtLook, Needs, Presentation, Size};
 use decker_typeset::Engine;
 use serde::Serialize;
@@ -108,6 +108,18 @@ impl OpenPresentation {
         ranks: &[usize],
         look: BroughtLook,
     ) -> Result<Carried, ReuseError> {
+        self.bring_slides_to(None, from, ranks, look)
+    }
+
+    /// The same, after the slides `place` selects (at the end when it selects none), or, for
+    /// `None`, after those the person selected.
+    pub(super) fn bring_slides_to(
+        &mut self,
+        place: Option<Selection>,
+        from: &OpenPresentation,
+        ranks: &[usize],
+        look: BroughtLook,
+    ) -> Result<Carried, ReuseError> {
         let brought = Brought::slides(&from.presentation, ranks);
         if brought.slides.is_empty() {
             return Err(ReuseError::Nothing);
@@ -121,7 +133,9 @@ impl OpenPresentation {
             needed.themes.retain(|_| self.presentation.themes().is_empty());
         }
         let needs = needed.needs();
-        self.bring(from, brought, &needs, |editor, selection, brought| editor.bring_slides(selection, brought, look))
+        self.bring(from, brought, &needs, |editor, selected, brought| {
+            editor.bring_slides(place.as_ref().unwrap_or(selected), brought, look)
+        })
     }
 
     /// Gives this presentation the layouts and themes of another, or of a file of layouts.
@@ -147,7 +161,7 @@ impl OpenPresentation {
         needs: &Needs,
         command: impl FnOnce(
             &mut Editor<'_>,
-            &decker_slides::edit::Selection,
+            &Selection,
             Brought,
         ) -> Result<decker_slides::edit::Change, decker_slides::edit::EditError>,
     ) -> Result<Carried, ReuseError> {

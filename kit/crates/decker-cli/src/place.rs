@@ -62,6 +62,19 @@ impl Named {
             None => self.folder.canonicalize().map_err(|error| format!("{}: {error}", self.folder.display())),
         }
     }
+
+    /// The place of an export when the person gave none: beside the folder or the file, its
+    /// name followed by `ending` (`-latex`, `.pptx`).
+    ///
+    /// # Errors
+    ///
+    /// As [`Named::like_folder`].
+    pub fn beside(&self, ending: &str) -> Result<PathBuf, String> {
+        // The full path, so that `decker export .` knows the name of the folder it is in.
+        let full = self.like_folder()?;
+        let name = full.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+        Ok(full.with_file_name(format!("{name}{ending}")))
+    }
 }
 
 #[cfg(test)]

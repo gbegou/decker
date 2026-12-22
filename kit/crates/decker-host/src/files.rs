@@ -185,6 +185,11 @@ impl Host {
         locked(&self.files).get(&owner).map(|working| (owner, Arc::clone(working)))
     }
 
+    /// Whether a session is a drawing of a document.
+    pub(crate) fn is_drawing(&self, session: SessionId) -> bool {
+        locked(&self.drawings).contains_key(&session)
+    }
+
     /// The file a session was opened from; `None` for a folder. The consent to the macros
     /// of a document is given to this path, which stays the same from one opening to the
     /// next, rather than to the working folder.

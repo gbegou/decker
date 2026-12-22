@@ -1,11 +1,14 @@
 //! The presentation: its slides, layouts and themes, and how its elements are found.
 
+use std::collections::HashMap;
+
 use decker_doc::Metadata;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::element::{Element, ElementAttrs, ElementId, ElementKind};
 use crate::geometry::{Rect, Size};
+use crate::review::Review;
 use crate::slide::{Slide, SlideAttrs, SlideId};
 use crate::theme::{Layout, Theme};
 
@@ -72,6 +75,9 @@ pub struct Presentation {
     layouts: Vec<Layout>,
     /// The slides, in order.
     slides: Vec<Slide>,
+    /// The comments, and the changes that wait for a decision (see `review.rs`).
+    #[serde(default)]
+    pub review: Review,
     /// The last id given to a slide or an element. It travels with the rest, so that a
     /// presentation sent and received back still gives ids nothing has.
     next_id: u64,
@@ -85,6 +91,7 @@ impl PartialEq for Presentation {
             && self.themes == other.themes
             && self.layouts == other.layouts
             && self.slides == other.slides
+            && self.review == other.review
     }
 }
 
@@ -230,6 +237,7 @@ impl Presentation {
             slide.id = SlideId(copy.next_id);
             renumber(&mut slide.elements, &mut copy.next_id);
         }
+        copy.review_as_in(&self.review, self);
         copy
     }
 
@@ -273,6 +281,24 @@ fn find_in(elements: &[Element], id: ElementId, container: Container) -> Option<
         }
     }
     None
+}
+
+/// The review of a presentation that says the same with other ids.
+impl Presentation {
+    /// Takes the review of `other`, a presentation of the same slides with other ids: what it
+    /// says of a slide or an element is said of the one at the same place here.
+    pub(crate) fn review_as_in(&mut self, review: &Review, other: &Presentation) {
+        let mut ids: HashMap<u64, u64> = HashMap::new();
+        for (own, slide) in self.slides.iter().zip(&other.slides) {
+            ids.insert(slide.id.0, own.id.0);
+            let own_ids = own.elements.iter().flat_map(Element::ids);
+            ids.extend(slide.elements.iter().flat_map(Element::ids).zip(own_ids).map(|(old, new)| (old.0, new.0)));
+        }
+        let mut review = review.clone();
+        // What is only in a proposal gets an id of its own.
+        review.change_ids(&mut |id| *ids.entry(id).or_insert_with(|| self.fresh_id()));
+        self.review = review;
+    }
 }
 
 /// Building, and what the operations need.

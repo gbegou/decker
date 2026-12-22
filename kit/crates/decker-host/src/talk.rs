@@ -10,7 +10,7 @@
 //!
 //! A PDF has no session thread: it does not change. The host reads it once
 //! ([`PdfPages`]), draws a page as SVG when a window asks, and reads the speaker's notes from
-//! the file beside it (`talk.notes.md` for `talk.pdf`, see `pdf_notes.rs`).
+//! the file beside it (`talk.notes.md` for `talk.pdf`, see `decker_session::pdf_notes`).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -23,7 +23,7 @@ use ts_rs::TS;
 
 use crate::host::Host;
 use crate::messages::{Call, OpenedKind, Push, Reply, SessionId};
-use crate::pdf_notes;
+use decker_session::pdf_notes;
 
 /// What the host keeps for decker Talk, for all sessions.
 #[derive(Default)]

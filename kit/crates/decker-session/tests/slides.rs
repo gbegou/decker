@@ -233,8 +233,8 @@ fn a_presentation_is_presented_click_by_click_and_exported_as_pdf() {
     assert_eq!((built.pictures.len(), built.margin > 0.0), (1, true));
     assert_eq!(open.layers(&engine, SlideId(999)), Ok(None));
 
-    let slides = open.pdf(&engine, SlidesPdf::Handout).expect("a PDF");
-    let clicks = open.pdf(&engine, SlidesPdf::Talk).expect("a PDF");
+    let slides = open.pdf(&engine, SlidesPdf::Handout).expect("a PDF").pdf;
+    let clicks = open.pdf(&engine, SlidesPdf::Talk).expect("a PDF").pdf;
     assert!(slides.starts_with(b"%PDF") && clicks.starts_with(b"%PDF"));
     assert_eq!((pages_of(&slides), pages_of(&clicks)), (1, 2), "two pages against one");
 }
@@ -264,7 +264,7 @@ fn each_pdf_holds_the_slides_of_its_output() {
         open.run(Command::ChangeSlides(SlideChange::Visibility(visibility))).expect("changed");
     }
     open.refresh(&engine);
-    let pages = |open: &mut OpenPresentation, of| pages_of(&open.pdf(&engine, of).expect("a PDF"));
+    let pages = |open: &mut OpenPresentation, of| pages_of(&open.pdf(&engine, of).expect("a PDF").pdf);
     assert_eq!(pages(&mut open, SlidesPdf::Talk), 2);
     assert_eq!(pages(&mut open, SlidesPdf::Handout), 2);
     assert_eq!(pages(&mut open, SlidesPdf::Everything), 4);

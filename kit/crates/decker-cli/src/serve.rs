@@ -50,6 +50,9 @@ pub struct Arguments {
     /// The port to listen on.
     #[arg(long, default_value_t = 4780)]
     port: u16,
+    /// Also lets assistants (`decker mcp`) work on what the pages have open, as the apps do.
+    #[arg(long)]
+    assistants: bool,
 }
 
 /// The channels of the open tabs, into which every push is sent. A push is shared
@@ -61,13 +64,14 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     // `127.0.0.1` is this computer: nothing on the network can connect.
     let listener = TcpListener::bind(("127.0.0.1", arguments.port)).map_err(|error| error.to_string())?;
     println!("decker serve: listening on ws://127.0.0.1:{} (Ctrl+C stops it)", arguments.port);
-    serve(&listener);
+    serve(&listener, arguments.assistants);
     Ok(())
 }
 
 /// Accepts connections for as long as the listener lives. Every connection gets its own
-/// thread; they share one host, whose pushes go to every connection.
-fn serve(listener: &TcpListener) {
+/// thread; they share one host, whose pushes go to every connection, and whose door is open
+/// to `assistants` when asked.
+fn serve(listener: &TcpListener, assistants: bool) {
     let tabs: Tabs = Arc::default();
     let pushed_to = Arc::clone(&tabs);
     let host = Arc::new(Host::new(move |push| {
@@ -76,6 +80,10 @@ fn serve(listener: &TcpListener) {
         // A tab that left has dropped its end of the channel: it is forgotten.
         all.retain(|tab| tab.send(Arc::clone(&push)).is_ok());
     }));
+    let _door = assistants.then(|| {
+        let door = decker_mcp::link::door::open(&host);
+        door.map_err(|error| eprintln!("decker serve: assistants cannot come in: {error}"))
+    });
     for stream in listener.incoming().flatten() {
         let (pushes_in, pushes_out) = mpsc::channel();
         tabs.lock().unwrap_or_else(PoisonError::into_inner).push(pushes_in);
@@ -187,7 +195,7 @@ mod tests {
         // Port 0 asks the system for any free port.
         let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let address = format!("ws://{}", listener.local_addr().unwrap());
-        thread::spawn(move || serve(&listener));
+        thread::spawn(move || serve(&listener, false));
         address
     }
 

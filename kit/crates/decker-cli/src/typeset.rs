@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use decker_session::{is_presentation, OpenDocument, SlidesPdf};
+use decker_session::{is_presentation, pdf_notes, OpenDocument, SlidesPdf};
 use decker_typeset::{write, Engine};
 
 use crate::place::Named;
@@ -21,10 +21,15 @@ pub struct Arguments {
     #[arg(long)]
     typst: bool,
     /// For a presentation, which PDF: `handout` (one page a slide, the slides of the
-    /// handout), `talk` (one page a click, the slides of the talk), or `everything`
-    /// (one page a slide, drafts too, to proofread).
+    /// handout), `talk` (one page a click, the slides of the talk), `everything` (one page
+    /// a slide, drafts too, to proofread), or `notes` (each slide of the talk with the
+    /// speaker's notes under it, to print).
     #[arg(long, value_enum, default_value = "handout")]
     of: Of,
+    /// For a presentation, also writes the speaker's notes beside the PDF, page by page
+    /// (`talk.notes.md` for `talk.pdf`): decker Talk shows them when it presents that PDF.
+    #[arg(long)]
+    notes: bool,
 }
 
 /// Which PDF of a presentation `decker typeset --of` makes.
@@ -38,15 +43,18 @@ pub enum Of {
     Talk,
     /// One page a slide, every slide, drafts too.
     Everything,
+    /// Each slide of the talk with the speaker's notes under it.
+    Notes,
 }
 
 impl Of {
     /// The session's name for it.
-    fn pdf(self) -> SlidesPdf {
+    pub fn pdf(self) -> SlidesPdf {
         match self {
             Of::Handout => SlidesPdf::Handout,
             Of::Talk => SlidesPdf::Talk,
             Of::Everything => SlidesPdf::Everything,
+            Of::Notes => SlidesPdf::Notes,
         }
     }
 }
@@ -88,9 +96,15 @@ fn run_presentation(arguments: &Arguments, named: &Named) -> Result<(), String> 
     let engine = Engine::new();
     let delta = open.refresh(&engine);
     report::print_presentation(open.presentation(), &delta.diagnostics);
-    let pdf = open.pdf(&engine, pages)?;
+    let made = open.pdf(&engine, pages)?;
     let output = arguments.output.clone().unwrap_or_else(|| named.pdf(open.folder().path().join("presentation.pdf")));
-    save(&output, &pdf, presentation::page_count(&open, pages))
+    save(&output, &made.pdf, made.pages)?;
+    if arguments.notes && !made.notes.is_empty() {
+        let file = pdf_notes::file_of(&output);
+        std::fs::write(&file, made.notes).map_err(|error| format!("{}: {error}", file.display()))?;
+        println!("{}", file.display());
+    }
+    Ok(())
 }
 
 /// Writes a PDF and says where, with its number of pages.

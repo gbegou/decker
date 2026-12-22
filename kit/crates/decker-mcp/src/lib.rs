@@ -1,0 +1,36 @@
+//! decker for assistants: an assistant reads, changes and looks at documents and
+//! presentations through a few tools, in whatever program the person runs it.
+//!
+//! The tools are offered over the Model Context Protocol, which the programs that run
+//! assistants speak: the program starts `decker mcp` and talks to it on its standard input
+//! and output. decker never knows which model is behind, needs no key, and opens no
+//! connection to the network. `docs/dev/agents.md` is the page for the person who sets it up;
+//! `docs/dev/architecture.md` says how the pieces fit and what an assistant must not be able
+//! to do.
+//!
+//! From the outside in:
+//!
+//! | Module | What it holds |
+//! |---|---|
+//! | `server` | the loop on standard input and output, and its threads |
+//! | `protocol` | the messages of the protocol, in its two forms (with and without a handshake) |
+//! | `rpc` | one message: a line of JSON |
+//! | [`consent`] | what must be asked of the person, and the answers they gave |
+//! | [`access`] | which files may be touched |
+//! | [`desk`] | the documents that are open, by the path the person gave them |
+//! | [`link`] | the connection with the apps that are running |
+//! | [`tools`] | the tools: what each is called, takes, does and answers |
+//! | [`outcome`] | what a tool answers |
+
+pub mod access;
+pub mod consent;
+pub mod desk;
+pub mod link;
+pub mod outcome;
+mod protocol;
+mod rpc;
+mod schema;
+mod server;
+pub mod tools;
+
+pub use server::{serve, Setup};

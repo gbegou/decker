@@ -1,0 +1,36 @@
+# EPL (Europhysics Letters), with `epl2`: one `\author` with the marks of the institutions,
+# one `\institute` that lists them after their marks, and the abstract in a command before
+# `\maketitle`. The class has no keywords. It is not in the usual LaTeX distributions: this
+# record follows the template the journal gives with it.
+name = "EPL"
+base = "A4 article"
+
+[latex]
+classes = ["epl2", "epl"]
+two_columns = ["doublecol"]
+
+[title_block]
+form = "listed"
+author = '#1#2#3'
+mark = '\inst{#1}'
+email = '\thanks{E-mail: \email{#1}}'
+authors = '\author{#1}'
+author_separator = ' \and '
+affiliation = '#2 #1'
+affiliations = '\institute{#1}'
+affiliation_separator = '''
+ \\
+'''
+abstract = '\abstract{#1}'
+abstract_first = true
+
+[reading]
+affiliation = ["institute"]
+email = ["email"]
+keywords = []
+marks = ["inst"]
+signatures = { inst = "m", shorttitle = "m", shortauthor = "m", pacs = "mm" }
+
+[bibliography]
+style = "american-physics-society"
+latex = "eplbib"

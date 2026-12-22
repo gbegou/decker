@@ -15,6 +15,7 @@
 //! clock, the recovery copy, the watch on the files and the shape of the thread. A
 //! drawing of a document is such a presentation, of one slide (`slides/drawing.rs`).
 
+mod assistants;
 mod check;
 mod clock;
 mod companions;
@@ -28,6 +29,7 @@ mod master;
 mod notation_library;
 mod notations;
 mod open;
+pub mod pdf_notes;
 mod project;
 mod settings;
 mod slides;
@@ -39,6 +41,7 @@ mod window;
 mod worker;
 mod works;
 
+pub use assistants::{AssistantQuestion, AssistantStanding, AssistantState, PersonSaid};
 pub use check::{check, Checked};
 pub use companions::{Bibliography, Companions};
 pub use complete::{after_at, describe_block, in_formula, Offer, Offered};
@@ -69,6 +72,7 @@ pub use slides::{
 pub use slides::{create_with_layouts, Carried, OverviewSlide, ReuseError, SlidesOverview};
 // What decker Talk presents: the moment, the covers, the ink (see `slides/presenting.rs`).
 pub use slides::{Cover, Ink, InkChange, InkEdit, InkPlace, InkPoint, InkStroke, InkTool, PlaceInk, Showing};
+pub use slides::{MadePdf, PictureFormat};
 pub use spelling::{Checker, LanguageUse, Suggestion, SPELLING_FILE, WORDS_FILE};
 pub use spelling_document::{FoundMisspelt, Misspellings, Misspelt, MisspeltBlock, Spelling};
 pub use view::{PageView, View};

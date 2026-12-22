@@ -168,6 +168,9 @@ pub enum SlidesPdf {
     /// Every slide, drafts too, one page a slide, numbered as in the editor: to
     /// proofread.
     Everything,
+    /// The speaker's notes: one page of paper a slide of the talk, the slide and its notes
+    /// under it.
+    Notes,
 }
 
 impl SlidesPdf {
@@ -177,6 +180,7 @@ impl SlidesPdf {
             SlidesPdf::Talk => (Pages::Clicks, Some(Output::Talk)),
             SlidesPdf::Handout => (Pages::Slides, Some(Output::Handout)),
             SlidesPdf::Everything => (Pages::Slides, None),
+            SlidesPdf::Notes => (Pages::Notes, Some(Output::Talk)),
         }
     }
 }

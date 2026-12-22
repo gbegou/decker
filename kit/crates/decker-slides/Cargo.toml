@@ -22,13 +22,12 @@ serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 # The file of a presentation, `presentation.toml`.
 toml = "0.9"
+# The fields of one slide or element, read and changed one by one (`format/fields.rs`).
+serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [dev-dependencies]
 # Random presentations and operations for the property tests.
 proptest = "1"
-# JSON, the form commands, selections and changes travel in to a window: the tests check
-# that they come back the same. Already used by the crates that talk to windows.
-serde_json = "1"
 
 [lints]
 workspace = true

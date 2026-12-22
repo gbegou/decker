@@ -3,4 +3,4 @@
 /**
  * Which PDF of a presentation is made.
  */
-export type SlidesPdf = "Talk" | "Handout" | "Everything";
+export type SlidesPdf = "Talk" | "Handout" | "Everything" | "Notes";

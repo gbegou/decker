@@ -30,8 +30,9 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
-use decker_session::Settings;
+use decker_session::{MacroEnd, Settings};
 
+pub use run::random_word;
 pub use types::{Interpreter, MacroConsent, MacroEntry, MacroExample, MacroList, MacroScope};
 
 use crate::host::{unknown, Host};
@@ -43,8 +44,10 @@ pub(crate) struct Run {
     name: String,
     /// Set when the person pressed Stop.
     stop: std::sync::atomic::AtomicBool,
-    /// Whether the run has ended, with what waits for that.
-    ended: (Mutex<bool>, Condvar),
+    /// The last lines it printed, errors included.
+    printed: Mutex<Vec<String>>,
+    /// How the run ended, once it has, with what waits for that.
+    ended: (Mutex<Option<MacroEnd>>, Condvar),
 }
 
 /// What the host keeps about macros.
@@ -232,12 +235,13 @@ impl Host {
             self.wait_for_macro(*session);
             return None;
         }
-        let session = edited_session(call)?;
+        self.kept_by_macro(edited_session(call)?).map(Reply::Failed)
+    }
+
+    /// Why a session cannot be edited now: a macro runs on it. `None` when none does.
+    pub fn kept_by_macro(&self, session: SessionId) -> Option<String> {
         let run = self.macros.runs().get(&session).cloned()?;
-        Some(Reply::Failed(format!(
-            "The macro \"{}\" is running: wait until it ends, or stop it from the Macros menu.",
-            run.name
-        )))
+        Some(format!("The macro \"{}\" is running: wait until it ends, or stop it from the Macros menu.", run.name))
     }
 }
 

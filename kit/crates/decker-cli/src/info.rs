@@ -1,0 +1,98 @@
+//! `decker info`: what a document or a presentation holds, without typesetting it.
+//!
+//! ```text
+//! $ decker info talk
+//! Why the sea rises
+//! Ana Lopes
+//! 960 x 540 points, 3 slides, 4 clicks
+//!   1  Why the sea rises       Title slide
+//!   2  The moon pulls          Title and text, 2 clicks, talk only
+//! Layouts: Title slide, Title and text (theme Deep)
+//! ```
+
+use std::path::PathBuf;
+
+use decker_doc::{BlockKind, Metadata};
+use decker_session::{count, is_presentation, OpenDocument};
+use decker_slides::{Presentation, Slide, Visibility};
+
+use crate::place::Named;
+use crate::presentation;
+
+/// The arguments of `decker info`.
+#[derive(clap::Args)]
+pub struct Arguments {
+    /// The document or presentation: a `.dkw` or `.dks` file, a `document.md` or
+    /// `presentation.toml` file, or the folder that holds one.
+    document: PathBuf,
+}
+
+/// Runs the command.
+pub fn run(arguments: &Arguments) -> Result<(), String> {
+    let named = Named::of(&arguments.document)?;
+    if is_presentation(named.folder()) {
+        let open = presentation::open(named.folder())?;
+        heading(&open.presentation().meta);
+        slides(open.presentation());
+        return Ok(());
+    }
+    let (open, _) = OpenDocument::open(named.folder(), "").map_err(|error| error.to_string())?;
+    let document = open.document();
+    heading(&document.meta);
+    println!("{} words, {} blocks", count(document).words, document.blocks().len());
+    for block in document.blocks() {
+        if let BlockKind::Heading(heading) = &block.kind {
+            // Two spaces for each level: the outline.
+            println!("{}{}", "  ".repeat(usize::from(heading.level)), heading.text.to_plain());
+        }
+    }
+    Ok(())
+}
+
+/// Prints the title and the authors, those there are.
+fn heading(meta: &Metadata) {
+    let title = meta.title.to_plain();
+    let authors: Vec<&str> = meta.authors.iter().map(|author| author.name.as_str()).collect();
+    for line in [title, authors.join(", ")].iter().filter(|line| !line.is_empty()) {
+        println!("{line}");
+    }
+}
+
+/// Prints the slides, one to a line, then the layouts with their themes.
+fn slides(presentation: &Presentation) {
+    let size = presentation.settings.size;
+    let clicks: u32 = presentation.slides().iter().map(Slide::last_step).sum();
+    println!("{} x {} points, {} slides, {clicks} clicks", size.width, size.height, presentation.slides().len());
+    for (index, slide) in presentation.slides().iter().enumerate() {
+        // `{:>3}` pads on the left to three characters, `{:<40}` on the right to forty.
+        println!("{:>3}  {:<40}  {}", index + 1, slide.title(), details(slide));
+    }
+    let layouts: Vec<String> = presentation
+        .layouts()
+        .iter()
+        .map(|layout| match &layout.theme {
+            Some(theme) => format!("{} (theme {theme})", layout.name),
+            None => layout.name.clone(),
+        })
+        .collect();
+    if !layouts.is_empty() {
+        println!("Layouts: {}", layouts.join(", "));
+    }
+}
+
+/// What there is to say of a slide beside its title: its layout, its clicks, where it shows.
+fn details(slide: &Slide) -> String {
+    let mut said: Vec<String> = slide.attrs.layout.iter().cloned().collect();
+    match slide.last_step() {
+        0 => {}
+        1 => said.push("1 click".to_string()),
+        clicks => said.push(format!("{clicks} clicks")),
+    }
+    match slide.attrs.visibility {
+        Visibility::Everywhere => {}
+        Visibility::TalkOnly => said.push("talk only".to_string()),
+        Visibility::HandoutOnly => said.push("handout only".to_string()),
+        Visibility::Draft => said.push("draft".to_string()),
+    }
+    said.join(", ")
+}

@@ -74,7 +74,7 @@ use std::collections::BTreeSet;
 
 use decker_text::markdown::Names;
 
-use crate::block::BlockKind;
+use crate::block::{Block, BlockKind};
 use crate::document::Document;
 use crate::operation::Operation;
 
@@ -112,6 +112,24 @@ pub fn write(document: &Document) -> Result<String, FormatError> {
         out.push('\n');
     }
     Ok(out)
+}
+
+/// Writes one block as it is in the file, without what surrounds it: what a program that
+/// reads a document piece by piece shows of it. A block that belongs to another
+/// ([`crate::BlockAttrs::continues`]) is written as if it stood alone. The text ends
+/// without a line end.
+///
+/// ```
+/// use std::collections::BTreeSet;
+///
+/// let document = decker_doc::format::read("# Tides\n\nHigh *water*.\n", &BTreeSet::new())?;
+/// assert_eq!(decker_doc::format::write_block(&document.blocks()[1]), "High *water*.");
+/// # Ok::<(), decker_doc::format::FormatError>(())
+/// ```
+pub fn write_block(block: &Block) -> String {
+    let mut alone = block.clone();
+    alone.attrs.continues = false;
+    write_blocks(&[alone], true).join("\n").trim_end().to_string()
 }
 
 /// Reads a document from the text of its file.

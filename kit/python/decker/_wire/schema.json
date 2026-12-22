@@ -94,6 +94,76 @@
         }
       ]
     },
+    "AssistantQuestion": {
+      "properties": {
+        "number": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sentence": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "number",
+        "sentence"
+      ],
+      "type": "object"
+    },
+    "AssistantStanding": {
+      "oneOf": [
+        {
+          "const": "Idle",
+          "type": "string"
+        },
+        {
+          "const": "Working",
+          "type": "string"
+        },
+        {
+          "const": "Stopped",
+          "type": "string"
+        },
+        {
+          "const": "Gone",
+          "type": "string"
+        }
+      ]
+    },
+    "AssistantState": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "last": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "question": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AssistantQuestion"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "standing": {
+          "$ref": "#/$defs/AssistantStanding"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "standing",
+        "last"
+      ],
+      "type": "object"
+    },
     "Author": {
       "properties": {
         "affiliations": {
@@ -3546,6 +3616,96 @@
         {
           "properties": {
             "type": {
+              "const": "AnswerAssistant",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "question": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "said": {
+                  "$ref": "#/$defs/PersonSaid"
+                }
+              },
+              "required": [
+                "id",
+                "question",
+                "said"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "StopAssistant",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "stop": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "stop"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SlidesProposed",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                },
+                "slide": {
+                  "$ref": "#/$defs/SlideId"
+                }
+              },
+              "required": [
+                "session",
+                "slide"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "TalkShow",
               "type": "string"
             },
@@ -5170,6 +5330,31 @@
       "minimum": 0,
       "type": "integer"
     },
+    "CommentOn": {
+      "properties": {
+        "element": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElementId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "slide": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SlideId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Container": {
       "oneOf": [
         {
@@ -6328,6 +6513,22 @@
         {
           "properties": {
             "type": {
+              "const": "Assistant",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/AssistantState"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Window",
               "type": "string"
             },
@@ -6387,6 +6588,14 @@
         },
         {
           "const": "PowerPoint",
+          "type": "string"
+        },
+        {
+          "const": "Svg",
+          "type": "string"
+        },
+        {
+          "const": "Png",
           "type": "string"
         }
       ]
@@ -10281,6 +10490,22 @@
       ],
       "type": "object"
     },
+    "PersonSaid": {
+      "oneOf": [
+        {
+          "const": "Once",
+          "type": "string"
+        },
+        {
+          "const": "WhileRunning",
+          "type": "string"
+        },
+        {
+          "const": "No",
+          "type": "string"
+        }
+      ]
+    },
     "Picture": {
       "properties": {
         "alt": {
@@ -10728,6 +10953,13 @@
           "minimum": 0,
           "type": "integer"
         },
+        "review": {
+          "$ref": "#/$defs/SlidesReview",
+          "default": {
+            "comments": [],
+            "proposals": []
+          }
+        },
         "settings": {
           "$ref": "#/$defs/Settings"
         },
@@ -10808,6 +11040,159 @@
         {
           "const": "Blank",
           "type": "string"
+        }
+      ]
+    },
+    "Proposal": {
+      "properties": {
+        "author": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "id": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "label": {
+          "type": "string"
+        },
+        "what": {
+          "$ref": "#/$defs/Proposed"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "author",
+        "date",
+        "what"
+      ],
+      "type": "object"
+    },
+    "Proposed": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Add",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "after": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/SlideId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "slide": {
+                  "$ref": "#/$defs/Slide"
+                }
+              },
+              "required": [
+                "slide"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Remove",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "slide": {
+                  "$ref": "#/$defs/SlideId"
+                }
+              },
+              "required": [
+                "slide"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Change",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "before": {
+                  "$ref": "#/$defs/Slide"
+                },
+                "slide": {
+                  "$ref": "#/$defs/Slide"
+                }
+              },
+              "required": [
+                "before",
+                "slide"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Move",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "after": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/SlideId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "slide": {
+                  "$ref": "#/$defs/SlideId"
+                }
+              },
+              "required": [
+                "slide"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -12164,6 +12549,153 @@
         "comments"
       ],
       "type": "object"
+    },
+    "ReviewCommand": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Comment",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "on": {
+                  "$ref": "#/$defs/CommentOn"
+                },
+                "words": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "on",
+                "words"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Reply",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/CommentId"
+                },
+                "words": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "words"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SetResolved",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/CommentId"
+                },
+                "resolved": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "resolved"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "RemoveComment",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/CommentId"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Decide",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "decision": {
+                  "$ref": "#/$defs/Decision"
+                },
+                "proposals": {
+                  "items": {
+                    "format": "uint64",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "decision"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "ReviewStatus": {
       "oneOf": [
@@ -14286,8 +14818,39 @@
             "value"
           ],
           "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Review",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/ReviewCommand"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
         }
       ]
+    },
+    "SlideComment": {
+      "properties": {
+        "comment": {
+          "$ref": "#/$defs/Comment"
+        },
+        "on": {
+          "$ref": "#/$defs/CommentOn"
+        }
+      },
+      "required": [
+        "on",
+        "comment"
+      ],
+      "type": "object"
     },
     "SlideDelta": {
       "properties": {
@@ -15106,8 +15669,33 @@
         {
           "const": "Everything",
           "type": "string"
+        },
+        {
+          "const": "Notes",
+          "type": "string"
         }
       ]
+    },
+    "SlidesReview": {
+      "properties": {
+        "comments": {
+          "items": {
+            "$ref": "#/$defs/SlideComment"
+          },
+          "type": "array"
+        },
+        "proposals": {
+          "items": {
+            "$ref": "#/$defs/Proposal"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "comments",
+        "proposals"
+      ],
+      "type": "object"
     },
     "Span": {
       "properties": {

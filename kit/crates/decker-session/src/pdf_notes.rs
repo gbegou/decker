@@ -16,7 +16,7 @@
 use std::path::{Path, PathBuf};
 
 /// The file of notes of a PDF: beside it, its name with `.notes.md` in place of `.pdf`.
-pub(crate) fn file_of(pdf: &Path) -> PathBuf {
+pub fn file_of(pdf: &Path) -> PathBuf {
     let stem = pdf.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
     pdf.with_file_name(format!("{stem}.notes.md"))
 }
@@ -34,7 +34,7 @@ fn heading(line: &str) -> Option<usize> {
 /// Reads the notes of a PDF of `pages` pages from the text of its file: one for each page,
 /// `None` where there is none. A section of a page the PDF does not have is left out, and
 /// what comes before the first heading too.
-pub(crate) fn read(text: &str, pages: usize) -> Vec<Option<String>> {
+pub fn read(text: &str, pages: usize) -> Vec<Option<String>> {
     let mut notes: Vec<Option<String>> = vec![None; pages];
     let mut page: Option<usize> = None;
     let mut lines: Vec<&str> = Vec::new();
@@ -61,7 +61,7 @@ pub(crate) fn read(text: &str, pages: usize) -> Vec<Option<String>> {
 }
 
 /// Writes the notes of a PDF as the text of its file: a section for each page that has one.
-pub(crate) fn write(notes: &[Option<String>]) -> String {
+pub fn write(notes: &[Option<String>]) -> String {
     let sections: Vec<String> = notes
         .iter()
         .enumerate()

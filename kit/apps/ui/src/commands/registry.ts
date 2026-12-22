@@ -16,6 +16,8 @@ export interface Command {
    * `say("bold")` and explained by `say("bold.help")`.
    */
   id: CommandId;
+  /** What it is about now, said after its name: the step that Undo would take back. */
+  about?: () => string | null;
   /** Its keyboard shortcut, if it has one: "Mod+B". */
   shortcut?: string;
   /** Does it. */
@@ -59,7 +61,8 @@ export class Registry {
 
   /** The name of a command, for a button or a menu. */
   name(id: CommandId): string {
-    return say(id);
+    const what = this.commands.get(id)?.about?.();
+    return what ? say("command.about", { name: say(id), what }) : say(id);
   }
 
   /** What a command does, as a sentence. */

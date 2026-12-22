@@ -1,0 +1,132 @@
+//! What a presentation is written as from its pages: a PDF, pictures, the file of notes a PDF
+//! is presented with.
+
+use std::borrow::Cow;
+use std::path::Path;
+
+use decker_slides::Presentation;
+use decker_typeset::slides::{Options, Typeset};
+use decker_typeset::{Engine, Files, Moment};
+
+use super::shown::SlidesPdf;
+use super::view::Asked;
+use super::OpenPresentation;
+use crate::pdf_notes;
+
+/// How many pixels to a point the pictures of slides have: a slide of the usual size
+/// (960 by 540 points) is 1920 by 1080, a full screen.
+const PIXELS: f32 = 2.0;
+
+/// The kinds of pictures slides are written as.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PictureFormat {
+    /// Drawings, sharp at any size.
+    Svg,
+    /// Pixels: what every program reads.
+    Png,
+}
+
+impl PictureFormat {
+    /// The ending of the files.
+    fn ending(self) -> &'static str {
+        match self {
+            PictureFormat::Svg => "svg",
+            PictureFormat::Png => "png",
+        }
+    }
+}
+
+/// A PDF of a presentation, made.
+#[derive(Debug, Clone)]
+pub struct MadePdf {
+    /// The file.
+    pub pdf: Vec<u8>,
+    /// How many pages it has.
+    pub pages: usize,
+    /// The notes of the slides, as the file decker Talk reads beside a PDF
+    /// ([`crate::pdf_notes`]). Empty when no slide has notes.
+    pub notes: String,
+}
+
+impl OpenPresentation {
+    /// Typesets an output of the presentation, or lends its pages when they are kept.
+    fn output(&mut self, engine: &Engine, of: SlidesPdf) -> Result<Cow<'_, Typeset>, String> {
+        let (files, options) = self.typesetting();
+        let asked = Asked {
+            engine,
+            presentation: &self.presentation,
+            files: &files,
+            options: &options,
+            revision: self.revision,
+        };
+        self.view.output(asked, of)
+    }
+
+    /// The files Typst may read and the options an output is written with, for a Typst
+    /// project of it.
+    pub fn typesetting_of(&self, of: SlidesPdf) -> (Files, Options) {
+        let (files, options) = self.typesetting();
+        let (pages, output) = of.typesetting();
+        (files, Options { pages, output, ..options })
+    }
+
+    /// The presentation as a PDF: the talk, the handout, every slide as the editor has them
+    /// (as last typeset, so call [`OpenPresentation::refresh`] first), or the notes.
+    ///
+    /// # Errors
+    ///
+    /// A sentence for the person: no pages yet, no slide in the output, Typst refused the
+    /// presentation, the PDF could not be made.
+    pub fn pdf(&mut self, engine: &Engine, of: SlidesPdf) -> Result<MadePdf, String> {
+        let done = self.output(engine, of)?;
+        let pdf = done.compiled.pdf("", Moment::now()).map_err(|error| error.to_string())?;
+        let pages = done.compiled.page_count();
+        // The pages of notes print them already.
+        let shown = if of == SlidesPdf::Notes { Vec::new() } else { done.written.pages.clone() };
+        let notes: Vec<Option<String>> = shown.iter().map(|page| note(&self.presentation, page.slide)).collect();
+        Ok(MadePdf { pdf, pages, notes: pdf_notes::write(&notes) })
+    }
+
+    /// Writes a picture of each page of an output in the folder `to`, made if it is not
+    /// there: `slide-02.svg`, or `slide-02-1.svg` for the first click of slide 2 in the
+    /// talk. Gives the names of the files.
+    ///
+    /// # Errors
+    ///
+    /// A sentence, as for [`OpenPresentation::pdf`], or when a file cannot be written.
+    pub fn pictures(
+        &mut self,
+        engine: &Engine,
+        of: SlidesPdf,
+        format: PictureFormat,
+        to: &Path,
+    ) -> Result<Vec<String>, String> {
+        let done = self.output(engine, of)?;
+        std::fs::create_dir_all(to).map_err(|error| format!("{}: {error}", to.display()))?;
+        let mut names = Vec::new();
+        let mut rank = 0;
+        for index in 0..done.compiled.page_count() {
+            let shown = done.written.pages.get(index).filter(|_| of != SlidesPdf::Notes);
+            // The first page of a slide is the one that shows no click, or click 0.
+            rank += usize::from(shown.is_none_or(|page| page.click.is_none_or(|click| click == 0)));
+            let click = shown.and_then(|page| page.click).map_or_else(String::new, |click| format!("-{click}"));
+            // Long notes go on to a second page: those are numbered as pages.
+            let what = if shown.is_some() { "slide" } else { "page" };
+            let name = format!("{what}-{rank:02}{click}.{}", format.ending());
+            let picture = match format {
+                PictureFormat::Svg => done.compiled.svg(index).map(String::into_bytes),
+                PictureFormat::Png => done.compiled.png(index, PIXELS),
+            };
+            let picture = picture.ok_or_else(|| format!("{name} could not be drawn."))?;
+            std::fs::write(to.join(&name), picture).map_err(|error| format!("{name}: {error}"))?;
+            names.push(name);
+        }
+        Ok(names)
+    }
+}
+
+/// The notes of a slide as plain words; `None` when it has none.
+fn note(presentation: &Presentation, slide: decker_slides::SlideId) -> Option<String> {
+    let words = presentation.slide(slide)?.notes.to_plain();
+    (!words.trim().is_empty()).then_some(words)
+}

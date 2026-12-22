@@ -120,7 +120,7 @@ pub enum SourceFormat {
 
 impl SourceFormat {
     /// The format of a file, told by its ending (`.tex`, `.md`, `.typ`, `.docx`,
-    /// `.pptx`). `None` for any other ending.
+    /// `.pptx`, `.pptm`). `None` for any other ending.
     pub fn of(file: &std::path::Path) -> Option<SourceFormat> {
         let ending = file.extension()?.to_string_lossy().to_lowercase();
         match ending.as_str() {
@@ -128,7 +128,8 @@ impl SourceFormat {
             "md" | "markdown" => Some(SourceFormat::Pandoc),
             "typ" => Some(SourceFormat::Typst),
             "docx" => Some(SourceFormat::Word),
-            "pptx" => Some(SourceFormat::PowerPoint),
+            // With macros (`.pptm`) or not: the macros are left out.
+            "pptx" | "pptm" => Some(SourceFormat::PowerPoint),
             _ => None,
         }
     }

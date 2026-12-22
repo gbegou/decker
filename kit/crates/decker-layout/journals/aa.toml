@@ -30,4 +30,6 @@ marks = ["inst", "fnmsep"]
 signatures = { inst = "m", fnmsep = "" }
 
 [bibliography]
+# The closest to the journal's own of those Typst knows: names and years, "&", no DOI.
+style = "annual-reviews-author-date"
 latex = "aa"

@@ -1,4 +1,4 @@
-//! The versions of an open document: what the Versions panel of a window asks.
+//! The versions of an open document or presentation: what the Versions panel of a window asks.
 //!
 //! A version is the folder of the document as it was when the person chose "Save a
 //! version" (see [`decker_history`]). The functions here run on the thread of the
@@ -6,7 +6,7 @@
 //! was saved: the files they read are the document as the person sees it.
 
 use decker_history::{HistoryError, Signer, Version, VersionId, Versions};
-use decker_session::OpenDocument;
+use decker_session::Folder;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -29,20 +29,20 @@ pub struct VersionList {
 }
 
 /// The versions of the open document.
-pub fn listed(open: &OpenDocument) -> Reply {
-    reply(list(open))
+pub fn listed(folder: &Folder) -> Reply {
+    reply(list(folder))
 }
 
 /// Saves the document as it is in its files as a version.
-pub fn save(open: &OpenDocument, note: &str, signer: &Signer) -> Reply {
-    if open.is_modified() {
+pub fn save(folder: &Folder, modified: bool, note: &str, signer: &Signer) -> Reply {
+    if modified {
         // Saving the document was asked just before; it did not work, and the window
         // was told why.
         return Reply::Failed("The document could not be saved, so no version was made.".to_string());
     }
-    let saved = Versions::start(open.folder().path()).and_then(|versions| versions.save(note, signer));
+    let saved = Versions::start(folder.path()).and_then(|versions| versions.save(note, signer));
     match saved {
-        Ok(Some(_)) => listed(open),
+        Ok(Some(_)) => listed(folder),
         Ok(None) => Reply::Failed("Nothing changed since the last version.".to_string()),
         Err(error) => Reply::Failed(error.to_string()),
     }
@@ -51,13 +51,12 @@ pub fn save(open: &OpenDocument, note: &str, signer: &Signer) -> Reply {
 /// Brings a version back as the document. Nothing is lost: the document as it is now
 /// is saved as a version first, and the version brought back becomes a new version at
 /// the top of the list.
-pub fn restore(open: &OpenDocument, version: &VersionId, signer: &Signer) -> Reply {
-    reply(restored(open, version, signer).and_then(|()| list(open)))
+pub fn restore(folder: &Folder, version: &VersionId, signer: &Signer) -> Reply {
+    reply(restored(folder, version, signer).and_then(|()| list(folder)))
 }
 
 /// The text of the document as it was in a version, as [`Reply::Source`].
-pub fn text_at(open: &OpenDocument, version: &VersionId) -> Reply {
-    let folder = open.folder();
+pub fn text_at(folder: &Folder, version: &VersionId) -> Reply {
     // The name of the document's file inside its folder: `document.md`.
     let name = folder.file().file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
     let text = Versions::start(folder.path()).and_then(|versions| versions.file_at(version, &name));
@@ -69,8 +68,8 @@ pub fn text_at(open: &OpenDocument, version: &VersionId) -> Reply {
 }
 
 /// The list of versions of the open document.
-pub(crate) fn list(open: &OpenDocument) -> Result<VersionList, HistoryError> {
-    match Versions::open(open.folder().path())? {
+pub(crate) fn list(folder: &Folder) -> Result<VersionList, HistoryError> {
+    match Versions::open(folder.path())? {
         Some(versions) => {
             let (list, changed) = (versions.list()?, versions.changed()?);
             Ok(VersionList { versions: list, changed, elsewhere: None, shared: versions.shared_with() })
@@ -78,15 +77,15 @@ pub(crate) fn list(open: &OpenDocument) -> Result<VersionList, HistoryError> {
         // No version was saved yet. Whether one can be is said now, so that the panel
         // need not offer what would be refused.
         None => {
-            let elsewhere = decker_history::kept_elsewhere(open.folder().path());
+            let elsewhere = decker_history::kept_elsewhere(folder.path());
             Ok(VersionList { versions: Vec::new(), changed: true, elsewhere, shared: None })
         }
     }
 }
 
 /// Does the work of [`restore`].
-fn restored(open: &OpenDocument, version: &VersionId, signer: &Signer) -> Result<(), HistoryError> {
-    let versions = Versions::start(open.folder().path())?;
+fn restored(folder: &Folder, version: &VersionId, signer: &Signer) -> Result<(), HistoryError> {
+    let versions = Versions::start(folder.path())?;
     let all = versions.list()?;
     let wanted = all.iter().find(|known| known.id == *version);
     let wanted = wanted.ok_or_else(|| HistoryError::NoVersion(version.0.clone()))?;

@@ -46,7 +46,7 @@ impl Host {
     pub(crate) fn share_with(&self, session: SessionId, place: String) -> Reply {
         let shared = move |open: &OpenDocument| {
             let done = Versions::start(open.folder().path()).and_then(|versions| versions.share_with(&place));
-            versions::reply(done.and_then(|()| versions::list(open)))
+            versions::reply(done.and_then(|()| versions::list(open.folder())))
         };
         self.question(session, Box::new(shared))
     }
@@ -56,7 +56,7 @@ impl Host {
         let Some(folder) = self.up_to_date(session, signer, "Before sending") else { return unknown(session) };
         let sent = folder.and_then(|folder| Versions::start(&folder)?.send(&key));
         match sent {
-            Ok(()) => self.question(session, Box::new(versions::listed)),
+            Ok(()) => self.question(session, Box::new(|open| versions::listed(open.folder()))),
             Err(error) => refusal(&error),
         }
     }

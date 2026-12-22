@@ -240,7 +240,7 @@ What the scripts imply:
 | `Block` and kinds `Paragraph`, `Heading`, `Figure`, `Table`, `Equation`, `Code`… | `id`, `label`, `text`, `kind`, `data` (the generated dict, read-only) | `text =`, `label =`, `remove()`, `move(up/down)`; `Figure.set_picture`, `.caption`, `.width`; `Table.rows`, `.column(i)`, `.header_rows`, `insert_row` |
 | `Reference`, `Citation` | `label`, `block` it sits in / `keys` | |
 | `Match` (from `find`) | `block`, `text` | `replace(text)`; stale after any other edit (raises) |
-| `Presentation` | `slides`, `layouts`, `themes`, `slide(id)`, `selection` | `add_slide(layout=)`, `save()`, `export_pdf(of=)`, `export_pptx`, `slide_png` |
+| `Presentation` | `slides`, `layouts`, `themes`, `slide(id)`, `selection` | `add_slide(layout=)`, `save()`, `export_pdf(of=)`, `export(format=)`, `slide_png` |
 | `Slide` | `id`, `elements`, `layout`, `notes`, `section` | `placeholder(name)`, `add_text/add_math/add_shape/add_image/add_video/add_table/add_figure(..., x, y, w, h)`, `duplicate()`, `remove()` |
 | `Element` | `id`, `kind`, `rect`, `text`, `name`, `steps` | `text =`, `style(...)`, `rect =`, `appear/disappear/move_to/color_at`, `remove()` |
 | `Selection` | `block`, `text`, `from_`, `to` (Write); `slides`, `elements` (Stage) | |

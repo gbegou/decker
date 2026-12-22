@@ -28,8 +28,8 @@ Words used in the tables:
 
 ## Summary
 
-Of **247** capabilities of the old code listed below: **176 has**, **35 partly**,
-**34 missing**, **2 dropped** on purpose (13 more rows list what only the Kit has, marked
+Of **247** capabilities of the old code listed below: **190 has**, **34 partly**,
+**21 missing**, **2 dropped** on purpose (13 more rows list what only the Kit has, marked
 "new", and are not counted).
 
 The Kit is ahead of the old code in several places the old one never had: versions and
@@ -57,10 +57,10 @@ day or two, medium about a week, large more.
 | 11 | (closed: see the tables) **Talk lacks the pen, the white screen, and presenting from Stage with the presenter view;** no presenting of any PDF (old `decker-viewer`, with `talk.notes.md`). | medium | `apps/talk`, `apps/stage` |
 | 12 | **Preview with LaTeX and `--compile` are gone**: no way to see the LaTeX export typeset, with LaTeX's errors listed. | medium | `decker-convert/src/latex`, `apps/write` |
 | 13 | (closed: rewritten as `kit/python` and the Macros menus) **The Python package and the macros are gone** (`decker-slides` on PyPI: build decks from data, `add_plot`, `add_bars`, `add_table`; scripts run from the editor as one undo step). Not mentioned by the design. Decide: rewrite for `presentation.toml`, or drop it on purpose. | large (or a decision) | `python/` against `decker_slides::format` |
-| 14 | **Presentation outputs and tools of the command line**: no Typst project of a presentation, no handout PDF with notes, no `name.notes.md` beside a PDF, no SVG per slide, no `info`, `layouts`, `copy` (slides from one presentation into another), `pack`/`unpack`, `notations`, `notations-import`, `paper-layout`. | medium | `decker-cli`, `decker-convert` |
+| 14 | **Presentation outputs and tools of the command line**: (mostly closed: notes, pictures, Typst project, `info`) no `copy` (slides from one presentation into another), `pack`/`unpack`, `notations`, `notations-import`, `paper-layout`. | medium | `decker-cli`, `decker-convert` |
 | 15 | **Layouts from and to files**: reading a layout from a LaTeX preamble, a Typst template or a Word template (`.dotx`) into a document, and writing one as a LaTeX preamble, a Typst template or a `.dotx` ("From a file…" in the old Layout tab). The importers read a page from a whole document only. | medium | `decker-convert`, `decker-cli`, `apps/write` |
 | 16 | (closed) **Reusing slides and layouts**: insert slides from another presentation (with their pictures, layouts, themes), save a layout to a file and load it, send a presentation as one file (`.deckz`). | medium | `decker-slides`, `decker-host`, `apps/stage` |
-| 17 | **Word import loses charts and SmartArt** (the old import drew them with cetz-plot); **LaTeX import** no longer turns `\newcommand`s of formulas into notations (they are expanded), and drops `\index`, the `changes` package's tracked changes, acronyms (`\gls`, `\ac`) and soul's `\hl`. | medium | `decker-convert/src/from_docx`, `from_latex` |
+| 17 | **Word import loses charts and SmartArt** (the old import drew them with cetz-plot); **LaTeX import** no longer turns `\newcommand`s of formulas into notations (they are expanded); (`\index`, tracked changes, acronyms and `\hl` are read now). | medium | `decker-convert/src/from_docx`, `from_latex` |
 | 18 | (nearly closed: see the tables) **Layout panel of Write is short**: margins, running heads, line and paragraph spacing, indent, heading fonts and sizes, numbering patterns, list and footnote numbering, names of figures and tables, ruled tables, roman tables, equation numbers on the left, roman front matter, PDF standard, LaTeX class, authors' affiliations. All in `decker-layout`; only typed in the header of the source. | small | `apps/ui/src/document/fields.ts` (one line each) |
 | 19 | **Clipboard with other programs**: rich text out (Word, mail) and in (titles, lists, tables, styles from Word or a browser), pictures pasted into a document. | medium | `apps/ui/src/document`, `decker-convert` (HTML) |
 | 20 | (partly closed: see the tables) **Smaller conveniences of Write**: word count by part (text, abstract, notes, captions), reorganizing sections from the outline (drag, ↑ ↓ ← →), Save as, the help page (F1), export a PDF with the changes accepted. | small each | `apps/write`, `decker-session` |
@@ -187,7 +187,7 @@ Kit paths are under `kit/`.
 | PDF; PDF/A, PDF/UA; metadata | `papers.md`, lines 302–307 | **has**: `exportPdf`; `decker-typeset/src/output.rs` (`pdf_standard`) |
 | LaTeX project, journal classes, notations as commands | `papers.md`, lines 1032–1102 | **has**: `exportLatex`; `decker-convert/src/latex`; journals as records |
 | LaTeX `--compile`; Preview with LaTeX (F5 refresh, errors listed) | `papers.md`, lines 1034–1067; `paper_latex_preview`, `crates/deck-convert/src/latex_run.rs` | **missing** (a test compiles the export when LaTeX is installed) |
-| LaTeX: the `latex/` folder copied beside `main.tex` (a journal's `.cls`, `.bst`) | `papers.md`, lines 1043–1045 | **missing**: not found in `decker-convert/src/latex` |
+| LaTeX: the `latex/` folder copied beside `main.tex` (a journal's `.cls`, `.bst`) | `papers.md`, lines 1043–1045 | **has**: `latex::class_files` copies its files beside `main.tex` |
 | Typst project | `papers.md`, line 310 | **has**: `exportTypst`; `decker-convert/src/typst_project.rs` |
 | Word file (styles, fields, equations, comments, tracked changes, Zotero fields) | `papers.md`, lines 990–1030 | **has**: `exportWord`; `decker-convert/src/docx`. CSL styles, SVG and PDF pictures are placeholders (`progress.md`, lines 368–369) |
 | Word template (`.dotx`) of a layout | `papers.md`, lines 831, 849 | **missing** |
@@ -201,11 +201,11 @@ Kit paths are under `kit/`.
 |---|---|---|
 | Import LaTeX (text, formulas, figures, tables, title block, page, bibliography, `.bbl`) | `papers.md`, lines 321–422 | **has**: `decker-convert/src/from_latex`, `importFile`; arXiv set 52 of 52 |
 | LaTeX: `\newcommand`s of formulas become notations | `papers.md`, lines 361–367 | **partly**: macros are expanded (`from_latex/mod.rs`, line 3); the formulas no longer use notations |
-| LaTeX: acronyms (`\newacronym`, `\DeclareAcronym`, `\gls`, `\ac`) | `papers.md`, line 366 | **missing**: not in `from_latex/inline.rs` |
-| LaTeX: `\index`, `\printindex` | `papers.md`, line 390 | **partly**: `\printindex` read; `\index` not |
-| LaTeX: tracked changes of the `changes` package | `papers.md`, lines 388–389 | **missing** |
+| LaTeX: acronyms (`\newacronym`, `\DeclareAcronym`, `\gls`, `\ac`) | `papers.md`, line 366 | **has**: definitions go to `notations.toml`, uses become acronyms (`from_latex/marked.rs`; glossaries, acro, acronym) |
+| LaTeX: `\index`, `\printindex` | `papers.md`, line 390 | **has**: `from_latex/marked.rs` |
+| LaTeX: tracked changes of the `changes` package | `papers.md`, lines 388–389 | **has**: `\added`, `\deleted`, `\replaced` become tracked changes signed with their `id` |
 | LaTeX: TikZ and unknown environments kept as raw LaTeX | `papers.md`, lines 414–419 | **partly**: algorithms kept as code; TikZ figures left out (`progress.md`, line 409) |
-| LaTeX: a journal's `.cls`, `.bst`, `.sty` copied into the document | `papers.md`, lines 410–412 | **missing** |
+| LaTeX: a journal's `.cls`, `.bst`, `.sty` copied into the document | `papers.md`, lines 410–412 | **partly**: the class and the BibTeX style go to `latex/`; `.sty` files are not copied |
 | Import Word (text, lists, notes, equations, pictures, tables, comments, tracked changes, title block, layout) | `papers.md`, lines 424–488 | **has**: `decker-convert/src/from_docx` |
 | Word: citations of Zotero, Mendeley, EndNote | `papers.md`, lines 467–473 | **has**: `from_docx/fields.rs` |
 | Word: charts and SmartArt as Typst figures | `papers.md`, lines 457–464; `crates/deck-convert/src/paper_from_docx/chart.rs`, `smartart.rs` | **missing**: left out with a remark (`from_docx/floats.rs`, line 61) |
@@ -220,7 +220,7 @@ Kit paths are under `kit/`.
 | Capability | Old | Kit |
 |---|---|---|
 | New, open, save; import a `.pptx` | `docs/src/keys.md` "Deck" | **has**: `apps/stage/src/commands.ts` |
-| Open a `.pptm` (macros left out) | `docs/src/import.md`, line 3 | **missing**: `SourceFormat::of` (`decker-convert/src/lib.rs`) takes `.pptx` only; a small change |
+| Open a `.pptm` (macros left out) | `docs/src/import.md`, line 3 | **has**: read as a `.pptx`, the macros left out |
 | Save as; a `.deckz` single file | `keys.md`; `docs/src/reuse.md` | **missing** |
 | Thumbnails: go, reorder by drag and Ctrl+Up/Down, several chosen | `docs/src/slides.md` | **has**: `apps/ui/src/parts/slides/Sorter.svelte` |
 | Slide menu: new after (with a layout), duplicate, hide, delete | `slides.md` | **has**: `SlideMenu.svelte` |
@@ -323,16 +323,16 @@ Kit paths are under `kit/`.
 |---|---|---|
 | PDF one page a slide, with bookmarks | `docs/src/export.md`, lines 6–21 | **has**: `exportSlidesPdf`; `decker-typeset/src/slides/page.rs` |
 | PDF one page a click | `export.md` | **has**: `exportClicksPdf`, `decker typeset --clicks` |
-| PDF handout with notes | `export.md`, lines 12–13 | **missing** |
-| `name.notes.md` written beside the PDF | `export.md`, lines 18–19 | **missing** |
+| PDF handout with notes | `export.md`, lines 12–13 | **has**: `exportNotesPdf`, `decker typeset talk --of notes`; `decker-typeset/src/slides/notes_page.rs` |
+| `name.notes.md` written beside the PDF | `export.md`, lines 18–19 | **has**: `decker typeset talk --of talk --notes`; the window does not write it (it could replace notes the person wrote in Talk) |
 | Selectable, searchable text in the PDF | `export.md`, lines 21–25 | **has**: typeset by Typst, text is text |
 | PowerPoint export: layouts, placeholders, notes, pictures with crop, shapes, tables, groups, rotation, videos, builds, sections | `export.md`, lines 34–60 | **has**: `decker-convert/src/pptx` (transitions too) |
 | PowerPoint export: formulas and figures as pictures with their source kept | `export.md`, lines 44–47 | **has**: `pptx/elements.rs` |
 | PowerPoint export: shrink scale (`normAutofit fontScale`) | `export.md`, line 41 | **partly**: `normAutofit` without the scale |
 | PowerPoint import: masters as themes, placeholders, text, pictures, shapes, tables, groups, videos, notes, sections, builds | `docs/src/import.md` | **has**: `decker-convert/src/from_pptx` (transitions too) |
 | PowerPoint import: table styles baked in; symbol fonts (Wingdings) to Unicode | `import.md`, lines 30–35, 25–28 | **missing**: not found in `from_pptx` |
-| Typst project of a presentation | `export.md`, lines 62–92 | **missing** (`ExportFormat::TypstProject` is for documents) |
-| SVG of each slide | `docs/src/converter.md` (`render`) | **missing** |
+| Typst project of a presentation | `export.md`, lines 62–92 | **has**: `exportTypst` in Stage, `decker export talk --to typst` (`decker-convert/src/typst_project.rs`) |
+| SVG of each slide | `docs/src/converter.md` (`render`) | **has**: `exportSvg`, `exportPng`, `decker export talk --to svg` (or `png`) |
 | Insert slides from another presentation | `docs/src/reuse.md` | **has**: `slidesFrom` (thumbnails, several at once, their look or ours), from a `.dks`, a folder or a `.pptx`; pictures, videos, drawings, notations, works and definitions come along (`decker-session/src/slides/{reuse,carry}.rs`); Python `insert_from` |
 
 ### Formulas, notations, bibliography (shared)
@@ -359,11 +359,11 @@ Kit paths are under `kit/`.
 |---|---|
 | `import talk.pptx [-o]` | **has**: `decker import talk.pptx [-o]` |
 | `export talk.deck [-o]` (PowerPoint) | **has**: `decker export talk --to powerpoint [-o]` |
-| `pdf [-o] [--steps \| --notes]` | **partly**: `decker typeset talk [--clicks]`; no `--notes` |
-| `typst talk.deck` (presentation as Typst project) | **missing** |
-| `render talk.deck` (SVG per slide) | **missing** |
-| `info talk.deck` | **missing** |
-| `layouts talk.deck` | **missing** |
+| `pdf [-o] [--steps \| --notes]` | **has**: `decker typeset talk [--of handout, talk, everything, notes] [--notes]` |
+| `typst talk.deck` (presentation as Typst project) | **has**: `decker export talk --to typst` |
+| `render talk.deck` (SVG per slide) | **has**: `decker export talk --to svg` |
+| `info talk.deck` | **has**: `decker info talk` (documents too) |
+| `layouts talk.deck` | **has**: the last line of `decker info talk` |
 | `copy other.deck 2,5-7 talk.deck [--at]` | **missing** |
 | `pack`, `unpack` (`.deckz`) | **missing** |
 | `notations file.toml [-o .typ\|.tex] [--glossaries] [--definition] [--language] [--tag]` | **missing** (`decker check` reports problems of the notations of a document) |

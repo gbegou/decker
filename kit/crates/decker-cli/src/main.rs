@@ -15,8 +15,12 @@
 //! decker check report                            lists what is wrong with the document
 //! decker typeset talk                            writes talk/presentation.pdf: the handout, one page a slide
 //! decker typeset talk --of talk                  the talk: one page a click, to present from
+//! decker typeset talk --of notes                 the speaker's notes: each slide with its notes under it
+//! decker export talk --to png                    writes talk-png: a picture of each slide
+//! decker info talk                               lists its slides and its layouts
 //! decker serve                                   lets a front end in a browser open documents
 //! decker host                                    speaks the host protocol on standard input and output, for scripts
+//! decker mcp                                     gives an assistant the tools to work on documents
 //! decker diagnose                                prints what is needed to find the cause of a problem
 //! decker diagnose report.dkw -o problem.zip      the same about a document, with the logs, in a file to send
 //! decker doctor                                  checks the installation
@@ -32,8 +36,11 @@ mod check;
 mod diagnose;
 mod doctor;
 mod export;
+mod export_slides;
 mod host;
 mod import;
+mod info;
+mod mcp;
 mod media;
 mod place;
 mod presentation;
@@ -68,7 +75,7 @@ enum Command {
     /// Typesets a document or a presentation to PDF.
     Typeset(typeset::Arguments),
     /// Writes a document in another format: LaTeX, Word, pandoc Markdown, a Typst
-    /// project; or a presentation as PowerPoint.
+    /// project; or a presentation as PowerPoint, pictures, a Typst project.
     Export(export::Arguments),
     /// Reads a LaTeX, Markdown, Typst or Word document as a decker document, or a
     /// PowerPoint file as a decker presentation, in a new folder.
@@ -76,6 +83,8 @@ enum Command {
     /// Lists what is wrong with a document or a presentation: works and labels that are not found,
     /// missing pictures, what Typst refuses.
     Check(check::Arguments),
+    /// Says what a document or a presentation holds: its title, its outline or its slides.
+    Info(info::Arguments),
     /// Serves documents to a front end that runs in a browser (for development).
     Serve(serve::Arguments),
     /// Speaks the host protocol on standard input and output, one JSON message a line: how
@@ -88,6 +97,9 @@ enum Command {
     /// Checks the installation: the programs, the web view, the fonts, the dictionaries, the
     /// file types, the config folder, Python for the macros.
     Doctor,
+    /// Lets an assistant read, edit and look at documents, in any program that speaks the Model
+    /// Context Protocol; that program starts this command.
+    Mcp(mcp::Arguments),
 }
 
 impl Command {
@@ -96,6 +108,7 @@ impl Command {
         match self {
             Command::Serve(_) => "decker-serve",
             Command::Host(_) => "decker-host",
+            Command::Mcp(_) => "decker-mcp",
             _ => "decker-cli",
         }
     }
@@ -111,8 +124,10 @@ fn main() -> ExitCode {
         Command::Export(arguments) => export::run(&arguments),
         Command::Import(arguments) => import::run(&arguments),
         Command::Check(arguments) => check::run(&arguments),
+        Command::Info(arguments) => info::run(&arguments),
         Command::Serve(arguments) => serve::run(&arguments),
         Command::Host(arguments) => host::run(&arguments),
+        Command::Mcp(arguments) => mcp::run(&arguments),
         Command::Diagnose(arguments) => diagnose::run(&arguments),
         Command::Doctor => doctor::run(),
     };

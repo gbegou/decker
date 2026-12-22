@@ -23,6 +23,8 @@
   import { documentLines } from "$ui/diagnosis/page";
   import Palette from "$ui/parts/Palette.svelte";
   import Remarks from "$ui/parts/Remarks.svelte";
+  import { Assistants } from "$ui/assistants/assistants.svelte";
+  import AssistantBar from "$ui/parts/assistants/AssistantBar.svelte";
   import { Macros } from "$ui/macros/macros.svelte";
   import MacroLayer from "$ui/parts/macros/MacroLayer.svelte";
   import MacroPanel from "$ui/parts/macros/MacroPanel.svelte";
@@ -99,6 +101,8 @@
   /** The macros of this document: the list, the run in progress, its output. */
   // svelte-ignore state_referenced_locally
   const macros = new Macros(backend, document.session);
+  // svelte-ignore state_referenced_locally
+  const assistants = new Assistants(backend, document.session);
 
   /**
    * Where the managers are, beside the pages or in windows of their own; what those windows ask
@@ -508,6 +512,7 @@
 <div class="editor">
   <Menus {commands} {menus} onclose={() => pages?.focus()} />
   <MacroLayer {macros} />
+  <AssistantBar {assistants} />
   {#if document.sourceOnly}
     <div class="bar">
       <Toolbar {commands} items={["zoomOut", "zoomIn"]} signs={{ zoomOut: "−", zoomIn: "+" }} />

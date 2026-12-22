@@ -1,0 +1,511 @@
+//! The tools for what the text refers to: works, labels, notations, layouts, pictures,
+//! macros.
+
+use std::path::Path;
+
+use decker_doc::BlockKind;
+use decker_host::{Call, OpenedKind, OpenedPlace, Reply};
+use decker_science::bib::{BibEntry, BibSource, ImportReport};
+use decker_session::{
+    describe_block, BibChange, EntryEdit, EntryKind, NotationChange, OpenDocument, OpenPresentation, Spelled, Words,
+};
+use decker_slides::format;
+use schemars::JsonSchema;
+use serde::Deserialize;
+use serde_json::json;
+
+use super::edited::step_name;
+use super::look::LINES;
+use super::{Effect, Tool};
+use crate::access;
+use crate::consent::Caller;
+use crate::desk::Desk;
+use crate::outcome::{refuse, Answer, Outcome, Stop};
+
+/// The file the works of a presentation without a bibliography go to.
+const NEW_BIBLIOGRAPHY: &str = "references.bib";
+
+/// The largest picture taken as text: far more than a drawing by hand needs.
+const LONGEST_SVG: usize = 500_000;
+
+/// What can be listed.
+#[derive(Deserialize, JsonSchema, Clone, Copy, PartialEq)]
+#[serde(rename_all = "snake_case")]
+enum What {
+    /// The works of the bibliography, with the key to cite each: `[@key]`.
+    Works,
+    /// The labels that can be referred to: `@label`.
+    Labels,
+    /// The notations and acronyms, with how each is written.
+    Notations,
+    /// The options of the layout of a document, with their values.
+    Layout,
+    /// The layouts a document can start from; the layouts and themes of a presentation, with
+    /// their fields.
+    Layouts,
+    /// The pictures of the document's folder.
+    Pictures,
+    /// The macros `run_macro` can run.
+    Macros,
+}
+
+/// The arguments of `list_references`.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Listing {
+    /// The path of the document or presentation.
+    document: String,
+    /// What to list.
+    what: What,
+    /// Only what has these words.
+    #[serde(default)]
+    containing: String,
+}
+
+/// The arguments of `edit_references`.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Editing {
+    /// The path of the document or presentation.
+    document: String,
+    /// The change.
+    change: Change,
+}
+
+/// A change of the works or the notations.
+#[derive(Deserialize, JsonSchema)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+enum Change {
+    /// Adds works to the bibliography. Those that are there already are skipped. Never invent
+    /// a work: use what the person gave or what you looked up.
+    AddWorks {
+        /// The works, as BibTeX.
+        bibtex: String,
+    },
+    /// Removes a work from the bibliography.
+    RemoveWork {
+        /// Its key.
+        key: String,
+    },
+    /// Adds a notation or an acronym, or changes the one of that name. Documents only.
+    SetNotation(Box<Notation>),
+    /// Removes a notation or an acronym. Documents only.
+    RemoveNotation {
+        /// Its name.
+        name: String,
+    },
+}
+
+/// A notation (a symbol with one name everywhere) or an acronym.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Notation {
+    /// Its name: letters and digits. A formula uses the notation `Re` as `#Re`; a text uses
+    /// the acronym `dns` as `@dns`.
+    name: String,
+    /// Notation: the symbol in Typst math, `bold(u)`.
+    #[serde(default)]
+    symbol: String,
+    /// Notation: the same in LaTeX, for exports.
+    #[serde(default)]
+    latex: String,
+    /// Notation: what it means, in the document's language.
+    #[serde(default)]
+    description: String,
+    /// Notation: its units, in Typst math.
+    #[serde(default)]
+    units: String,
+    /// Acronym: the short form, `DNS`. An entry with a short form is an acronym.
+    #[serde(default)]
+    short: String,
+    /// Acronym: the long form, `direct numerical simulation`.
+    #[serde(default)]
+    long: String,
+}
+
+/// The arguments of `add_picture`.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Adding {
+    /// The path of the document or presentation.
+    document: String,
+    /// The path of a picture on this computer (PNG, JPEG, GIF, WebP, SVG, PDF), copied into
+    /// the document.
+    #[serde(default)]
+    path: Option<String>,
+    /// Instead of a path: a drawing, as the text of an SVG file.
+    #[serde(default)]
+    svg: Option<String>,
+    /// For `svg`: the name of the file, `cell.svg`.
+    #[serde(default)]
+    name: Option<String>,
+}
+
+/// The tools of this file.
+pub(super) fn tools() -> Vec<Tool> {
+    vec![
+        Tool::new(
+            "list_references",
+            "List works, labels, notations, layouts",
+            Effect::Reads,
+            "Lists what the text can use: works to cite, labels to refer to, notations, layouts and their options, \
+             pictures of the folder, macros.",
+            list,
+        ),
+        Tool::new(
+            "edit_references",
+            "Edit the bibliography or the notations",
+            Effect::Changes,
+            "Adds works to the bibliography from BibTeX, removes one, or sets a notation or an acronym. Citing is done \
+             with `edit_document`: `[@key]`.",
+            edit,
+        ),
+        Tool::new(
+            "add_picture",
+            "Add a picture",
+            Effect::Changes,
+            "Copies a picture into the document, or makes one from SVG text, and answers with the path to use: \
+             `![Caption](figures/a.png)` in a document, `\"path\": \"figures/a.png\"` in a picture element of a slide.",
+            add_picture,
+        ),
+    ]
+}
+
+/// Lists what was asked, cut to a length.
+fn list(desk: &Desk, caller: &Caller, asked: Listing) -> Answer {
+    let opened = desk.find(caller, &asked.document)?;
+    let session = opened.session;
+    let slides = opened.kind == OpenedKind::Presentation;
+    let what = asked.what;
+    let mut lines = match what {
+        What::Macros => macros(desk, &opened)?,
+        What::Pictures => pictures(desk, &opened)?,
+        _ if slides => desk.read_presentation(session, move |open| of_presentation(open, what))??,
+        _ => desk.read_document(session, move |open| of_document(open, what))??,
+    };
+    let wanted = asked.containing.to_lowercase();
+    lines.retain(|line| line.to_lowercase().contains(&wanted));
+    if lines.is_empty() {
+        return Ok(Outcome::text("There is none."));
+    }
+    let all = lines.len();
+    if all > LINES {
+        lines.truncate(LINES);
+        lines.push(format!("… {all} in all: say what they contain to see fewer."));
+    }
+    Ok(Outcome::text(lines.join("\n")))
+}
+
+/// The works of the bibliography files, a line each.
+fn works(companions: &decker_session::Companions) -> Vec<String> {
+    let entries = companions.bibliography.iter().flat_map(|one| one.file.entries());
+    let line = |entry: &BibEntry| {
+        let field = |name: &str| {
+            let field = entry.fields.iter().find(|field| field.name == name);
+            field.map(|field| super::words::start_of(&field.value)).unwrap_or_default()
+        };
+        format!("@{} — {}, {} {}", entry.key, field("author"), field("title"), field("year"))
+    };
+    entries.map(line).collect()
+}
+
+/// What a document has of a kind.
+fn of_document(open: &OpenDocument, what: What) -> Result<Vec<String>, String> {
+    let document = open.document();
+    Ok(match what {
+        What::Works => works(open.companions()),
+        What::Labels => {
+            let mut lines = Vec::new();
+            for block in document.blocks() {
+                if let Some(label) = &block.attrs.label {
+                    lines.push(format!("@{label} — [{}] {}", block.id.0, describe_block(block)));
+                }
+                if let BlockKind::Figure(figure) = &block.kind {
+                    let panels = figure.pictures.iter().filter_map(|picture| picture.label.as_ref());
+                    lines.extend(panels.map(|label| format!("@{label} — a panel of [{}]", block.id.0)));
+                }
+            }
+            lines
+        }
+        What::Notations => {
+            let found = decker_session::notations(document, open.companions().notations.as_ref(), None);
+            found.rows.iter().map(|row| notation_line(&row.entry)).collect()
+        }
+        What::Layout => {
+            let layout = serde_json::to_value(&document.layout).map_err(|error| error.to_string())?;
+            let fields = layout.as_object().cloned().unwrap_or_default();
+            fields.into_iter().map(|(name, value)| format!("{name}: {value}")).collect()
+        }
+        What::Layouts => decker_layout::bases().iter().map(|base| format!("\"{}\"", base.base)).collect(),
+        What::Pictures | What::Macros => Vec::new(),
+    })
+}
+
+/// A notation or an acronym in a line.
+fn notation_line(entry: &EntryEdit) -> String {
+    let first = |words: &[Words]| words.first().map(|one| one.text.clone()).unwrap_or_default();
+    match entry.kind {
+        EntryKind::Notation => {
+            let symbol = entry.symbol.first().map(|one| one.typst.clone()).unwrap_or_default();
+            format!("#{} — {symbol} — {} {}", entry.name, first(&entry.description), first(&entry.units))
+        }
+        _ => format!("@{} — {} — {}", entry.name, first(&entry.short), first(&entry.long)),
+    }
+}
+
+/// What a presentation has of a kind.
+fn of_presentation(open: &OpenPresentation, what: What) -> Result<Vec<String>, String> {
+    let presentation = open.presentation();
+    match what {
+        What::Works => Ok(works(open.companions())),
+        What::Notations => {
+            let set = open.companions().notations.clone().unwrap_or_default();
+            let mut lines: Vec<String> = set.notations.iter().map(|one| format!("#{}", one.name)).collect();
+            lines.extend(set.acronyms.iter().map(|one| format!("@{}", one.name)));
+            Ok(lines)
+        }
+        What::Layouts | What::Layout => {
+            let layouts = presentation.layouts().iter().map(|layout| layout.name.as_str());
+            let names = layouts.chain(presentation.themes().iter().map(|theme| theme.name.as_str()));
+            Ok(names
+                .filter_map(|name| Some(format!("\"{name}\": {}", format::design_fields(presentation, name)?)))
+                .collect())
+        }
+        What::Labels => Err("The slides of a presentation have no labels.".to_string()),
+        What::Pictures | What::Macros => Ok(Vec::new()),
+    }
+}
+
+/// The folder of an open document or presentation.
+pub(super) fn folder_of(desk: &Desk, opened: &OpenedPlace) -> Result<std::path::PathBuf, Stop> {
+    if opened.kind == OpenedKind::Presentation {
+        desk.read_presentation(opened.session, |open| open.folder().path().to_path_buf())
+    } else {
+        desk.read_document(opened.session, |open| open.folder().path().to_path_buf())
+    }
+}
+
+/// The pictures in the folder of a document, by the paths the document writes.
+fn pictures(desk: &Desk, opened: &OpenedPlace) -> Result<Vec<String>, Stop> {
+    let folder = folder_of(desk, opened)?;
+    let mut lines = Vec::new();
+    pictures_in(&folder, "", 3, &mut lines);
+    lines.sort();
+    Ok(lines)
+}
+
+/// Adds the pictures of a folder and of those in it.
+fn pictures_in(folder: &Path, inside: &str, depth: usize, lines: &mut Vec<String>) {
+    let Ok(entries) = std::fs::read_dir(folder) else { return };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let Ok(kind) = entry.file_type() else { continue };
+        if name.starts_with('.') {
+            continue;
+        }
+        if kind.is_dir() && depth > 0 {
+            pictures_in(&entry.path(), &format!("{inside}{name}/"), depth - 1, lines);
+        } else if kind.is_file() && is_picture(&name) {
+            lines.push(format!("{inside}{name}"));
+        }
+    }
+}
+
+/// Whether a file is a picture, by its name.
+fn is_picture(name: &str) -> bool {
+    let end = Path::new(name).extension().map(|end| end.to_string_lossy().to_lowercase()).unwrap_or_default();
+    ["png", "jpg", "jpeg", "gif", "webp", "svg", "pdf"].contains(&end.as_str())
+}
+
+/// The macros of the person and of the document.
+fn macros(desk: &Desk, opened: &OpenedPlace) -> Result<Vec<String>, Stop> {
+    let Reply::MacroList(list) = desk.call(Call::MacroList { session: opened.session })? else { return Ok(Vec::new()) };
+    let line = |entry: &decker_host::MacroEntry| {
+        format!("{} — {}. {}", entry.file, entry.name, super::words::start_of(&entry.description))
+    };
+    Ok(list.macros.iter().map(line).collect())
+}
+
+/// Changes the works or the notations.
+fn edit(desk: &Desk, caller: &Caller, asked: Editing) -> Answer {
+    let opened = desk.find(caller, &asked.document)?;
+    if caller.propose {
+        return Err(refuse(
+            "This server only proposes changes (`--propose`), and works and notations cannot be proposed: tell the \
+             person what to add.",
+        ));
+    }
+    let step = |what: &str| step_name(caller, what);
+    match asked.change {
+        Change::AddWorks { bibtex } => {
+            let step = step("add works");
+            let report = if opened.kind == OpenedKind::Presentation {
+                let author = caller.name.clone();
+                desk.change_presentation(opened.session, move |open| import_for_slides(open, &bibtex, &step, &author))?
+            } else {
+                let change = BibChange::Import { text: bibtex };
+                desk.change_document(opened.session, move |open| {
+                    let done = open.change_bibliography(None, change).map_err(|error| error.to_string())?;
+                    open.name_last_step(&step);
+                    Ok((done.import, Some(done.done)))
+                })?
+            };
+            Ok(Outcome::text(imported(report.as_ref())?))
+        }
+        _ if opened.kind == OpenedKind::Presentation => {
+            Err(refuse("For a presentation this is done in the app; here only `add_works` works."))
+        }
+        Change::RemoveWork { key } => {
+            let step = step("remove a work");
+            desk.change_document(opened.session, move |open| {
+                let change = BibChange::Remove { key };
+                let done = open.change_bibliography(None, change).map_err(|error| error.to_string())?;
+                open.name_last_step(&step);
+                Ok(((), Some(done.done)))
+            })?;
+            Ok(Outcome::text("Removed. `check` says whether it is still cited."))
+        }
+        Change::SetNotation(notation) => {
+            let name = notation.name.clone();
+            change_notations(desk, &opened, step("change a notation"), move |open| put(open, *notation))?;
+            Ok(Outcome::text(format!("The entry `{name}` is set.")))
+        }
+        Change::RemoveNotation { name } => {
+            change_notations(desk, &opened, step("remove a notation"), move |_| NotationChange::Remove { name })?;
+            Ok(Outcome::text("Removed. `check` says whether it is still used."))
+        }
+    }
+}
+
+/// Makes a change of the notations of a document, as one step.
+fn change_notations(
+    desk: &Desk,
+    opened: &OpenedPlace,
+    step: String,
+    change: impl FnOnce(&OpenDocument) -> NotationChange + Send + 'static,
+) -> Result<(), Stop> {
+    desk.change_document(opened.session, move |open| {
+        let change = change(open);
+        let done = open.change_notations(change).map_err(|error| error.to_string())?;
+        open.name_last_step(&step);
+        Ok(((), Some(done.done)))
+    })
+}
+
+/// The change that sets a notation, over the entry of that name if there is one: what is
+/// not given stays.
+fn put(open: &OpenDocument, given: Notation) -> NotationChange {
+    let known = decker_session::notations(open.document(), open.companions().notations.as_ref(), None);
+    let old = known.rows.into_iter().map(|row| row.entry).find(|entry| entry.name == given.name);
+    let language = known.languages.first().cloned().unwrap_or_else(|| open.document().meta.language.clone());
+    let words = |new: &str, old: Vec<Words>| if new.is_empty() { old } else { vec![Words::new(&language, new)] };
+    let kind = if given.short.is_empty() { EntryKind::Notation } else { EntryKind::Acronym };
+    let base = old.clone().unwrap_or_else(|| EntryEdit {
+        kind,
+        name: given.name.clone(),
+        group: String::new(),
+        style: String::new(),
+        sort: String::new(),
+        tags: Vec::new(),
+        arguments: 0,
+        symbol: Vec::new(),
+        description: Vec::new(),
+        units: Vec::new(),
+        short: Vec::new(),
+        long: Vec::new(),
+    });
+    let symbol = if given.symbol.is_empty() {
+        base.symbol
+    } else {
+        // Without its language: the symbol is the same in all of them.
+        vec![Spelled { language: String::new(), latex: given.latex, typst: given.symbol }]
+    };
+    let entry = EntryEdit {
+        symbol,
+        description: words(&given.description, base.description),
+        units: words(&given.units, base.units),
+        short: words(&given.short, base.short),
+        long: words(&given.long, base.long),
+        ..base
+    };
+    NotationChange::Put { old: old.map(|old| old.name), entry: Box::new(entry) }
+}
+
+/// Adds works to the bibliography of a presentation: the file beside it, then its name in the
+/// title block when it is new there.
+fn import_for_slides(
+    open: &mut OpenPresentation,
+    bibtex: &str,
+    step: &str,
+    author: &str,
+) -> Result<(Option<ImportReport>, bool), String> {
+    let mut meta = open.presentation().meta.clone();
+    let named = meta.bibliography.iter().find(|name| name.ends_with(".bib")).cloned();
+    let name = named.clone().unwrap_or_else(|| NEW_BIBLIOGRAPHY.to_string());
+    let before = open.folder().read_beside(&name).map_err(|error| error.to_string())?;
+    let mut file = BibSource::parse(before.as_deref().unwrap_or_default());
+    let report = file.import(bibtex).map_err(|error| error.to_string())?;
+    if !report.added.is_empty() {
+        open.folder().write_beside(&name, Some(&file.text())).map_err(|error| error.to_string())?;
+    }
+    if named.is_none() {
+        meta.bibliography.push(name);
+        let mut draft = decker_slides::edit::Draft::of(open.presentation());
+        let operation = decker_slides::Operation::SetMetadata { meta: Box::new(meta) };
+        draft.apply(operation).map_err(|error| error.to_string())?;
+        open.take_draft(step, draft, author, false).map_err(|error| error.to_string())?;
+    }
+    open.look_outside();
+    Ok((Some(report), true))
+}
+
+/// What an import did, in words.
+fn imported(report: Option<&ImportReport>) -> Result<String, Stop> {
+    let Some(report) = report else { return Ok("Added.".to_string()) };
+    let mut lines = Vec::new();
+    if !report.added.is_empty() {
+        let keys: Vec<String> = report.added.iter().map(|key| format!("[@{key}]")).collect();
+        lines.push(format!("Added: cite with {}.", keys.join(", ")));
+    }
+    for (had, has) in &report.renamed {
+        lines.push(format!("The key {had} was taken: the work has the key {has}."));
+    }
+    if !report.duplicates.is_empty() {
+        lines.push(format!("{} work(s) were there already and are left as they were.", report.duplicates.len()));
+    }
+    if lines.is_empty() {
+        return Err(refuse("There is no work in this text: it must be BibTeX, `@article{key, title = {…}, …}`."));
+    }
+    Ok(lines.join("\n"))
+}
+
+/// Copies a picture into a document, or writes one from its text.
+fn add_picture(desk: &Desk, caller: &Caller, asked: Adding) -> Answer {
+    let opened = desk.find(caller, &asked.document)?;
+    let session = opened.session;
+    let call = match (asked.path, asked.svg) {
+        (Some(path), None) => {
+            if !is_picture(&path) {
+                return Err(refuse("This is not a picture: PNG, JPEG, GIF, WebP, SVG and PDF files are."));
+            }
+            let path = access::resolve(caller, &path)?;
+            access::permit(caller, &path, "read the picture")?;
+            Call::AddPicture { session, path: path.display().to_string() }
+        }
+        (None, Some(svg)) => {
+            if svg.len() > LONGEST_SVG || !svg.contains("<svg") {
+                return Err(refuse("`svg` must be the text of an SVG file, half a megabyte at most."));
+            }
+            use base64::Engine as _;
+            let data = base64::engine::general_purpose::STANDARD.encode(svg);
+            let name = asked.name.unwrap_or_else(|| "drawing.svg".to_string());
+            let name = if name.to_lowercase().ends_with(".svg") { name } else { format!("{name}.svg") };
+            Call::AddPictureData { session, name, data }
+        }
+        _ => return Err(refuse("Give a `path` or an `svg`, one of the two.")),
+    };
+    match desk.call(call)? {
+        Reply::Path(path) => Ok(Outcome::data(&json!({ "path": path }))),
+        _ => Err(refuse("The picture could not be added.")),
+    }
+}

@@ -80,6 +80,23 @@ fn jhep_is_found_by_its_package() {
     assert!(!tex.contains("\\usepackage{hyperref}"), "{tex}");
 }
 
+#[test]
+fn the_aas_follows_each_author_and_epl_lists_the_institutions_after_their_marks() {
+    let tex = tex_for("aastex631", &["twocolumn"]);
+    let block = "\\author{Ana Le Gall}\n\\email{ana@example.org}\n\\affiliation{University of Brest}\n";
+    assert!(tex.contains(block) && tex.contains("\\bibliographystyle{aasjournal}"), "{tex}");
+    assert!(tex.contains("\\keywords{waves, tanks}") && !tex.contains("\\maketitle"), "{tex}");
+    // `subcaption` clashes with the class: the panels are lettered by hand.
+    assert!(!tex.contains("subcaption") && tex.contains("\\edef\\@currentlabel{\\thefigure a}"), "{tex}");
+
+    let tex = tex_for("epl2", &["doublecol"]);
+    let authors =
+        "\\author{Ana Le Gall\\inst{1,2}\\thanks{E-mail: \\email{ana@example.org}} \\and Ben O'Neil\\inst{2}}";
+    assert!(tex.contains(authors), "{tex}");
+    assert!(tex.contains("\\institute{\\inst{1} University of Brest \\\\\n\\inst{2} Ifremer}"), "{tex}");
+    assert!(tex.contains("\\abstract{We measure waves.}"), "{tex}");
+}
+
 /// Whether LaTeX has a file (a class, a style), as `kpsewhich` finds it.
 fn installed(file: &str) -> bool {
     Command::new("kpsewhich").arg(file).output().is_ok_and(|output| output.status.success())
@@ -126,6 +143,7 @@ fn latex_typesets_the_journals_of_elsevier_and_springer() {
 fn latex_typesets_the_journals_of_astronomy() {
     typesets("mnras", &["usenatbib"]);
     typesets("aa", &[]);
+    typesets("aastex631", &["twocolumn"]);
 }
 
 #[test]

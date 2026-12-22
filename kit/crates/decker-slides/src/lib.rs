@@ -37,6 +37,7 @@
 //! | `animation.rs` | builds: how elements change at each click |
 //! | `reveal.rs` | builds part by part: a paragraph, a row, a column, a step of a plot a click |
 //! | `operation.rs`, `apply.rs` | the operations, and how each is applied |
+//! | `review.rs` | comments, and changes proposed to the slides |
 //! | `edit/` | the editor: the selection, the commands and what they change (see [`edit`]) |
 //! | `format/` | the file |
 //! | `drawing.rs` | a drawing of a document: a presentation of one slide of its own size |
@@ -65,6 +66,7 @@ mod operation;
 mod presentation;
 mod reuse;
 mod reveal;
+mod review;
 mod shape;
 mod slide;
 mod style;
@@ -83,6 +85,7 @@ pub use operation::{Operation, OperationError, Transaction};
 pub use presentation::{Container, Presentation, Section, Settings};
 pub use reuse::{Brought, BroughtLook, Needs};
 pub use reveal::{Reveal, RevealBy, REVEAL_SECONDS};
+pub use review::{merged, CommentOn, Proposal, Proposed, Review, SlideComment, Stale};
 pub use shape::{PathNode, Polygon, Shape, ShapeKind};
 pub use slide::{Effect, Slide, SlideAttrs, SlideId, Transition};
 pub use style::{Stroke, Style};

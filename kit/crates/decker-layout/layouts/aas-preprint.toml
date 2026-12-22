@@ -1,0 +1,20 @@
+# A preprint of the American Astronomical Society, as `aastex` sets it with its options
+# `preprint`, `modern` and `manuscript`: 12 pt in one column. The page is approximate; the
+# LaTeX export uses the class itself.
+base = "AAS preprint"
+
+[page]
+width = "8.5in"
+height = "11in"
+margins = { top = "1in", bottom = "68pt", left = "0.7in", right = "0.7in" }
+
+[text]
+size = "12pt"
+leading = 0.59
+indent = "9pt"
+
+[headings]
+sizes = ["12pt", "12pt", "12pt"]
+
+[output]
+latex_class = { name = "aastex631", options = ["preprint"] }

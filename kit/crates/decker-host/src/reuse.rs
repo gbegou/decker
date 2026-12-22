@@ -65,6 +65,23 @@ impl Host {
         Ok(reply)
     }
 
+    /// Runs `work` on an open presentation and another, read for the time of it, in the
+    /// presentation's own thread. `work` says whether it changed something.
+    ///
+    /// # Errors
+    ///
+    /// A sentence: the other cannot be read, or the presentation was closed.
+    pub fn on_presentation_and<T: Send + 'static>(
+        &self,
+        session: SessionId,
+        path: &Path,
+        work: impl FnOnce(&mut OpenPresentation, &OpenPresentation) -> (T, bool) + Send + 'static,
+    ) -> Result<T, String> {
+        let other = self.other(path)?;
+        self.on_presentation(session, move |open| work(open, &other.open))
+            .ok_or_else(|| "The presentation was closed meanwhile.".to_string())
+    }
+
     /// Reads another presentation and answers with it, or says why it cannot be read.
     fn with_other(&self, path: &str, answer: impl FnOnce(Other) -> Reply) -> Reply {
         match self.other(Path::new(path)) {

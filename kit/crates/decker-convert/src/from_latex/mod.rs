@@ -38,6 +38,7 @@ mod geometry;
 mod inline;
 mod languages;
 mod macros;
+mod marked;
 mod page;
 mod preamble;
 mod works;
@@ -95,6 +96,8 @@ struct Importer<'a> {
     references: BTreeMap<String, Span>,
     /// The keys of the works cited, each with the place of its first citation.
     citations: BTreeMap<String, Span>,
+    /// The acronyms the source defines, by name.
+    acronyms: BTreeSet<String>,
     /// The files beside the source: its pictures, its bibliography.
     beside: &'a Beside<'a>,
     /// The environments already reported as unknown.
@@ -160,6 +163,7 @@ fn read_with(source: &str, file: &str, beside: &Beside) -> Imported {
         aliases: BTreeMap::new(),
         references: BTreeMap::new(),
         citations: BTreeMap::new(),
+        acronyms: BTreeSet::new(),
         beside,
         unknown_environments: BTreeSet::new(),
         unknown: BTreeSet::new(),
@@ -169,6 +173,8 @@ fn read_with(source: &str, file: &str, beside: &Beside) -> Imported {
     for problem in &tree.problems {
         importer.remark(problem.kind.code(), problem.span, problem.message.clone());
     }
+    // Before the texts, which use the acronyms.
+    let notations = importer.acronym_file();
     importer.front(&tree);
     importer.body(&tree.body);
     match beside.bbl {
@@ -176,10 +182,11 @@ fn read_with(source: &str, file: &str, beside: &Beside) -> Imported {
         Some(bbl) => importer.listed_works(&reader().read(bbl).nodes),
         None => {}
     }
-    let made = importer.bibliography_files();
+    let mut made = importer.bibliography_files();
     importer.resolve_aliases();
     importer.unknown_references();
     importer.unknown_citations(&made);
+    made.extend(notations);
     for (attrs, kind) in std::mem::take(&mut importer.blocks) {
         let end = importer.document.blocks().len();
         importer.document.insert(end, attrs, kind);
@@ -229,6 +236,7 @@ pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
     for (made, text) in &imported.made {
         crate::files::write(to, made, text.as_bytes())?;
     }
+    keep_class(&imported.document, &inlined.text, folder, to)?;
     for problem in &inlined.problems {
         let place = Place::File { name: name.clone(), line: Some(problem.line(&inlined.text)) };
         imported.diagnostics.push(Diagnostic::warning(problem.kind.code(), place, problem.message.clone()));
@@ -249,6 +257,22 @@ pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
         }
     }
     Ok(imported)
+}
+
+/// Copies the journal's class and its BibTeX styles, when the source ships them, to the folder
+/// `latex/` of the document: the LaTeX export puts them back beside `main.tex`.
+fn keep_class(document: &Document, source: &str, folder: &Path, to: &Path) -> Result<(), ConvertError> {
+    let class = &document.layout.output.latex_class.name;
+    let styles = source.split("\\bibliographystyle{").skip(1).filter_map(|rest| rest.split('}').next());
+    let mut names: Vec<String> = styles.map(|style| format!("{}.bst", style.trim())).collect();
+    names.push(format!("{class}.cls"));
+    // A name with a folder in it could lead outside: only a plain name is taken.
+    for name in names.iter().filter(|name| !class.is_empty() && !name.contains(['/', '\\'])) {
+        if let Ok(content) = std::fs::read(folder.join(name)) {
+            crate::files::write(to, &format!("{}/{name}", crate::latex::CLASS_FOLDER), &content)?;
+        }
+    }
+    Ok(())
 }
 
 impl Importer<'_> {
@@ -371,7 +395,7 @@ const KERNEL: [(&str, usize, &str); 6] = [
 /// [`KERNEL`].
 fn reader() -> Reader {
     let mut reader = Reader::new();
-    for (name, letters) in SIGNATURES {
+    for (name, letters) in SIGNATURES.into_iter().chain(marked::SIGNATURES) {
         // The letters are written above and are valid: an error here cannot happen,
         // and would only leave the command without arguments.
         let _ = reader.signatures.add_command(name, letters);

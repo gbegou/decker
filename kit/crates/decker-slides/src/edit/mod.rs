@@ -32,6 +32,7 @@
 //! | `builds.rs` | the build steps of an element |
 //! | `sorter.rs` | adding, removing, moving and changing slides; their layout; their notes |
 //! | `design.rs` | layouts, themes, the settings, the title block |
+//! | `draft.rs` | several changes made as one command |
 //! | `rewrite.rs` | the presentation made another one, from its edited source |
 //!
 //! Under them are functions that only work out a [`Transaction`] without applying it
@@ -68,6 +69,7 @@ mod clipboard;
 mod command;
 mod crop;
 mod design;
+mod draft;
 mod elements;
 mod fields;
 mod group;
@@ -77,6 +79,7 @@ mod paragraphs;
 mod path;
 mod preset;
 mod reuse;
+mod review;
 mod rewrite;
 mod selection;
 mod slides;
@@ -85,12 +88,14 @@ mod tables;
 mod text;
 mod typing;
 
+use decker_doc::CommentId;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::element::{Element, ElementId, Part};
 use crate::operation::{Operation, OperationError, Transaction};
 use crate::presentation::{Container, Presentation};
+use crate::review::Stale;
 use crate::slide::SlideId;
 
 pub use arrange::{align, align_to_slide, distribute, distribute_on_slide, mirror, place, reorder, Alignment, Order};
@@ -98,11 +103,13 @@ pub use clipboard::Clipboard;
 pub use command::Command;
 /// Who is editing and when: the same as a document's (see [`decker_doc::edit::Stamp`]).
 pub use decker_doc::edit::Stamp;
+pub use draft::Draft;
 pub use fields::Field;
 pub use group::{group, ungroup};
 pub use insert::NewElement;
 pub use paragraphs::ParagraphChange;
 pub use preset::{add_preset_slide, NewSlide};
+pub use review::ReviewCommand;
 pub use selection::{Position, Selection};
 pub(crate) use slides::refresh;
 pub use slides::{add_slide, duplicate_slide, rename_layout, use_layout};
@@ -167,6 +174,12 @@ pub enum EditError {
     /// A layout or a theme already has the name.
     #[error("a layout or a theme is already named {0:?}")]
     NameTaken(String),
+    /// No comment has this id.
+    #[error("the presentation has no comment {0:?}")]
+    NoComment(CommentId),
+    /// A proposed change cannot be made any more.
+    #[error(transparent)]
+    Stale(#[from] Stale),
     /// The clipboard holds nothing.
     #[error("there is nothing to paste")]
     EmptyClipboard,
@@ -197,9 +210,7 @@ pub struct Change {
 pub struct Editor<'a> {
     /// The presentation being edited.
     presentation: &'a mut Presentation,
-    /// Who is editing, and when. Slides do not track changes yet, so no command signs
-    /// anything with it today; it is here so that an editor of slides is made as one of
-    /// a document is, and is ready for comments on slides.
+    /// Who is editing, and when: signs comments and proposals.
     stamp: Stamp,
 }
 

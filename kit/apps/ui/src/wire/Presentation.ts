@@ -3,6 +3,7 @@ import type { Metadata } from "./Metadata";
 import type { Settings } from "./Settings";
 import type { Slide } from "./Slide";
 import type { SlideLayout } from "./SlideLayout";
+import type { SlidesReview } from "./SlidesReview";
 import type { Theme } from "./Theme";
 
 /**
@@ -41,6 +42,10 @@ layouts: Array<SlideLayout>,
  * The slides, in order.
  */
 slides: Array<Slide>, 
+/**
+ * The comments, and the changes that wait for a decision (see `review.rs`).
+ */
+review: SlidesReview, 
 /**
  * The last id given to a slide or an element. It travels with the rest, so that a
  * presentation sent and received back still gives ids nothing has.

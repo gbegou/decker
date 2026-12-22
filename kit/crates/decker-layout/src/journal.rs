@@ -38,7 +38,7 @@ use crate::length::Length;
 use crate::model::{LatexClass, Layout};
 
 /// The files of the records, `article` first.
-const FILES: [&str; 14] = [
+const FILES: [&str; 16] = [
     include_str!("../journals/article.toml"),
     include_str!("../journals/revtex-aps.toml"),
     include_str!("../journals/revtex-prl.toml"),
@@ -53,6 +53,8 @@ const FILES: [&str; 14] = [
     include_str!("../journals/llncs.toml"),
     include_str!("../journals/jfm.toml"),
     include_str!("../journals/amsart.toml"),
+    include_str!("../journals/aastex.toml"),
+    include_str!("../journals/epl2.toml"),
 ];
 
 /// A journal, or a family of journals that share a LaTeX class.

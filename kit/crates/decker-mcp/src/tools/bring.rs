@@ -1,0 +1,130 @@
+//! The tool that takes slides, or the look, of another presentation.
+//!
+//! The other presentation is only read, and the pictures, the notations and the works its
+//! slides use come along (see `decker-session`, `slides/reuse.rs`). It takes files from another
+//! place, so the path is asked about like any other outside the folders given.
+
+use std::path::PathBuf;
+
+use decker_host::OpenedKind;
+use decker_session::{Carried, OpenPresentation};
+use decker_slides::{BroughtLook, SlideId};
+use schemars::JsonSchema;
+use serde::Deserialize;
+
+use super::edit_slides::compared;
+use super::edited::{step_name, Edited};
+use super::slides_read::no_slide;
+use super::{Effect, Tool};
+use crate::access;
+use crate::consent::Caller;
+use crate::desk::Desk;
+use crate::outcome::{refuse, Answer, Outcome, Stop};
+
+/// The arguments of `bring_slides`.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Bringing {
+    /// The path of the presentation to add to.
+    document: String,
+    /// A few words that say what this does, for the person's Edit menu.
+    label: String,
+    /// The path of the other presentation: `.dks`, a folder, `.pptx`, or `.dkl` (layouts only).
+    from: String,
+    /// The numbers of the slides to take, from 1, as `outline` counts them. Left out: no slide,
+    /// but its layouts and themes, which replace those of the same names here.
+    #[serde(default)]
+    slides: Option<Vec<usize>>,
+    /// The id of the slide they go after; left out for the end.
+    #[serde(default)]
+    after: Option<u64>,
+    /// Whether the slides keep the look they had, instead of taking the look here.
+    #[serde(default)]
+    keep_look: bool,
+}
+
+/// The tool.
+pub(super) fn tool() -> Tool {
+    Tool::new(
+        "bring_slides",
+        "Bring slides from another presentation",
+        Effect::Changes,
+        "Copies slides of another presentation into this one with their pictures, notations and works, or takes only \
+         its layouts and themes. One step the person can undo.",
+        bring,
+    )
+    .answering::<Edited>()
+}
+
+/// The full path of another presentation to take from, once it may be read.
+pub(super) fn other(caller: &Caller, written: &str) -> Result<PathBuf, Stop> {
+    let path = access::resolve(caller, written)?;
+    access::permit(caller, &path, "take slides from")?;
+    Ok(path)
+}
+
+/// Brings what was asked.
+fn bring(desk: &Desk, caller: &Caller, asked: Bringing) -> Answer {
+    let opened = desk.find(caller, &asked.document)?;
+    if opened.kind != OpenedKind::Presentation {
+        return Err(refuse("This is a document: it has no slides."));
+    }
+    let from = other(caller, &asked.from)?;
+    let (step, own) = (step_name(caller, &asked.label), caller.propose);
+    let (edited, carried) = desk.change_presentation_from(opened.session, &from, move |open, other| {
+        if own || open.presentation().meta.track_changes {
+            return Err("Changes are proposed here, and slides of another presentation cannot be: ask the person to \
+                        bring them in decker Stage."
+                .to_string());
+        }
+        let before = open.presentation().clone();
+        let carried = brought(open, other, &step, &asked)?;
+        Ok((Edited { step, ..compared(&before, open.presentation()) }, carried))
+    })?;
+    let mut edited = edited.finished(desk, &opened)?;
+    edited.next = [remarks(&carried), edited.next].concat();
+    Ok(Outcome::data(&edited))
+}
+
+/// Does the work of [`bring`] on the two presentations.
+fn brought(
+    open: &mut OpenPresentation,
+    other: &OpenPresentation,
+    step: &str,
+    asked: &Bringing,
+) -> Result<Carried, String> {
+    let Some(numbers) = &asked.slides else {
+        return open.apply_layouts_named(step, other).map_err(|error| error.to_string());
+    };
+    let there = other.presentation().slides();
+    if numbers.is_empty() || numbers.iter().any(|number| *number == 0 || *number > there.len()) {
+        let titles = there.iter().enumerate().map(|(rank, slide)| format!("{}. {}", rank + 1, slide.title()));
+        return Err(format!("The slides of the other presentation are: {}", titles.collect::<Vec<_>>().join("; ")));
+    }
+    if let Some(after) = asked.after.filter(|after| open.presentation().slide(SlideId(*after)).is_none()) {
+        return Err(no_slide(after));
+    }
+    let ranks: Vec<usize> = numbers.iter().map(|number| number - 1).collect();
+    let look = if asked.keep_look { BroughtLook::Theirs } else { BroughtLook::Ours };
+    open.bring_named(step, other, &ranks, look, asked.after.map(SlideId)).map_err(|error| error.to_string())
+}
+
+/// What did not come along as it was, in sentences; empty when everything did.
+fn remarks(carried: &Carried) -> String {
+    let say = |names: &[String], what: &str| {
+        if names.is_empty() {
+            String::new()
+        } else {
+            format!("{what}: {}. ", names.join(", "))
+        }
+    };
+    [
+        say(&carried.missing, "These files were not found beside the other presentation"),
+        say(&carried.notations, "These notations mean something else here, and what they mean here is used"),
+        say(
+            &carried.definitions,
+            "These Typst definitions did not come, and may be added to the `preamble` with `change_presentation`",
+        ),
+    ]
+    .concat()
+}

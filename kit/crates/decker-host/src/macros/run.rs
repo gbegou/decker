@@ -43,6 +43,23 @@ const ABORTED: i32 = 3;
 /// How many lines of the error output are kept to find the traceback in.
 const KEPT: usize = 400;
 
+/// How many of the last lines a run printed are kept, for whoever waits for its end.
+const PRINTED: usize = 60;
+
+impl Run {
+    /// Waits until the run has ended, and says how.
+    fn wait(&self) -> MacroEnd {
+        let (lock, ended) = &self.ended;
+        let mut end = lock.lock().unwrap_or_else(PoisonError::into_inner);
+        loop {
+            if let Some(end) = &*end {
+                return end.clone();
+            }
+            end = ended.wait(end).unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+}
+
 impl Host {
     /// Starts a macro on a session; answers at once, the run goes on in threads and tells the
     /// window of it with pushes. Refused with a sentence when no Python can run it, when
@@ -64,30 +81,64 @@ impl Host {
             // Not being able to remember the answer only means being asked again.
             let _ = settings.trust_macros(&place.key);
         }
+        match self.launch(session, &place, &file, name) {
+            Ok(_) => Reply::Done,
+            Err(why) => Reply::Failed(why),
+        }
+    }
+
+    /// Runs a macro whose text the person has just agreed to, and waits for its end. The
+    /// agreement is for this text and this time: the file must still hold it, and the
+    /// document's other macros are asked about as before. Gives how it ended and the last
+    /// lines it printed.
+    ///
+    /// # Errors
+    ///
+    /// Why the macro did not start, in words.
+    pub fn run_macro_once(
+        &self,
+        session: SessionId,
+        path: &str,
+        text: &str,
+    ) -> Result<(MacroEnd, Vec<String>), String> {
+        let place = self.macro_place(session).ok_or("The document was closed.")?;
+        let file = PathBuf::from(path);
+        if !std::fs::read_to_string(&file).is_ok_and(|now| now == text) {
+            return Err(format!("{path} is not what it was when it was asked about: ask again."));
+        }
+        let name = super::find::heading_of(text, &file_name(&file)).name;
+        let run = self.launch(session, &place, &file, name)?;
+        let end = run.wait();
+        let printed = run.printed.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        Ok((end, printed))
+    }
+
+    /// Finds the interpreter and starts a run with it, once it is agreed that the macro may
+    /// run.
+    fn launch(&self, session: SessionId, place: &Place, file: &Path, name: String) -> Result<Arc<Run>, String> {
         let package = self.macros.package();
-        let found = super::python::find(&settings, &place.folder, package.as_deref());
+        let found = super::python::find(&self.macros.settings(), &place.folder, package.as_deref());
         let Some(program) = found.program else {
-            return Reply::Failed(found.report.problem.unwrap_or_else(|| "No Python was found.".to_string()));
+            return Err(found.report.problem.unwrap_or_else(|| "No Python was found.".to_string()));
         };
         let run = Arc::new(Run {
-            name: name.clone(),
+            name,
             stop: AtomicBool::new(false),
-            ended: (Mutex::new(false), Condvar::new()),
+            printed: Mutex::default(),
+            ended: (Mutex::new(None), Condvar::new()),
         });
         {
             let mut runs = self.macros.runs();
             if runs.contains_key(&session) {
-                return Reply::Failed("A macro is running on this document already: stop it first.".to_string());
+                return Err("A macro is running on this document already: stop it first.".to_string());
             }
             runs.insert(session, Arc::clone(&run));
         }
-        match self.start(session, &place, &file, &program, package.as_deref(), &run) {
-            Ok(()) => Reply::Done,
-            Err(why) => {
-                self.macros.runs().remove(&session);
-                Reply::Failed(why)
-            }
+        if let Err(why) = self.start(session, place, file, &program, package.as_deref(), &run) {
+            self.macros.runs().remove(&session);
+            return Err(why);
         }
+        Ok(run)
     }
 
     /// Opens the step of undo, the listener and the interpreter of a run, and hands the run to
@@ -103,7 +154,7 @@ impl Host {
     ) -> Result<(), String> {
         let listener = TcpListener::bind(("127.0.0.1", 0)).map_err(|error| error.to_string())?;
         let address = listener.local_addr().map_err(|error| error.to_string())?;
-        let token = token();
+        let token = random_word();
         let selection = self.saved_selection(session);
         if let Reply::Failed(why) = self.dispatch(Call::BeginStep { session, name: format!("Macro: {}", run.name) }) {
             return Err(why);
@@ -150,11 +201,7 @@ impl Host {
     /// Waits until the run of a session, if there is one, has ended.
     pub(crate) fn wait_for_macro(&self, session: SessionId) {
         let Some(run) = self.macros.runs().get(&session).cloned() else { return };
-        let (lock, ended) = &run.ended;
-        let mut done = lock.lock().unwrap_or_else(PoisonError::into_inner);
-        while !*done {
-            done = ended.wait(done).unwrap_or_else(PoisonError::into_inner);
-        }
+        run.wait();
     }
 
     /// Tells the window of a session something about a run.
@@ -173,11 +220,20 @@ impl Host {
     }
 }
 
-/// A random token for one run: 256 bits from the operating system's source, as hexadecimal.
+/// A word nobody can guess: the token of a run, or of a question to the person. 256 bits from the operating system's source, as hexadecimal.
 /// `RandomState` is seeded by the system for every hash map, which is all that is needed here.
-fn token() -> String {
+pub fn random_word() -> String {
     use std::hash::{BuildHasher, Hasher};
     (0..4).map(|_| format!("{:016x}", std::collections::hash_map::RandomState::new().build_hasher().finish())).collect()
+}
+
+/// Adds a line to those kept, and lets the first go when there are more than `most`.
+fn keep_last(kept: &Mutex<Vec<String>>, line: &str, most: usize) {
+    let mut kept = kept.lock().unwrap_or_else(PoisonError::into_inner);
+    kept.push(line.to_string());
+    if kept.len() > most {
+        kept.remove(0);
+    }
 }
 
 /// The name of a file, as text.
@@ -236,9 +292,9 @@ impl Supervised {
         // The run is gone before the window hears of its end: an edit or an undo made at once
         // was otherwise refused, the macro being "running" still.
         self.host.macros.runs().remove(&self.session);
-        self.host.push_macro(self.session, MacroEvent::Finished(end));
+        self.host.push_macro(self.session, MacroEvent::Finished(end.clone()));
         let (lock, ended) = &self.run.ended;
-        *lock.lock().unwrap_or_else(PoisonError::into_inner) = true;
+        *lock.lock().unwrap_or_else(PoisonError::into_inner) = Some(end);
         ended.notify_all();
     }
 
@@ -250,16 +306,13 @@ impl Supervised {
         error: bool,
         keep: Option<Arc<Mutex<Vec<String>>>>,
     ) -> JoinHandle<()> {
-        let (host, session) = (self.host.clone(), self.session);
+        let (host, session, run) = (self.host.clone(), self.session, Arc::clone(&self.run));
         thread::spawn(move || {
             for line in BufReader::new(source).split(b'\n').map_while(Result::ok) {
                 let text = String::from_utf8_lossy(&line).trim_end_matches('\r').to_string();
+                keep_last(&run.printed, &text, PRINTED);
                 if let Some(keep) = &keep {
-                    let mut kept = keep.lock().unwrap_or_else(PoisonError::into_inner);
-                    kept.push(text.clone());
-                    if kept.len() > KEPT {
-                        kept.remove(0);
-                    }
+                    keep_last(keep, &text, KEPT);
                 }
                 host.push_macro(session, MacroEvent::Output { error, text });
             }

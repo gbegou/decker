@@ -1,0 +1,36 @@
+# The journals of the American Astronomical Society (ApJ, AJ, PSJ…), with `aastex`, which
+# is built on REVTeX: each author is followed by their institutions and their e-mail address;
+# the abstract and the keywords follow. The class prints the title block at the abstract:
+# with `\maketitle` it would be printed twice.
+name = "AAS journals"
+base = "AAS journal"
+
+[latex]
+classes = ["aastex631", "aastex701", "aastex7", "aastex63", "aastex62", "aastex61", "aastex6", "aastex"]
+one_column = ["onecolumn"]
+two_columns = ["twocolumn", "preprint2"]
+pages = { preprint = "AAS preprint", modern = "AAS preprint", manuscript = "AAS preprint" }
+# REVTeX loads natbib itself, with its own options. `subcaption` clashes with the class.
+not_loaded = ["natbib", "subcaption"]
+
+[title_block]
+form = "each"
+author = '''
+\author{#1}
+#3'''
+email = '\email{#1}'
+affiliation = '\affiliation{#1}'
+keywords = '\keywords{#1}'
+abstract_first = true
+maketitle = ''
+
+[reading]
+affiliation = ["affiliation", "altaffiliation", "affil"]
+email = ["email"]
+keywords = ["keywords"]
+marks = ["altaffilmark"]
+signatures = { author = "om", altaffiliation = "om", altaffilmark = "m", altaffiltext = "mm", collaboration = "om" }
+
+[bibliography]
+style = "annual-reviews-author-date"
+latex = "aasjournal"

@@ -57,7 +57,7 @@ export class TauriBackend implements Backend {
   }
 
   async chooseImport(): Promise<string | null> {
-    return open({ multiple: false, filters: [{ name: "PowerPoint", extensions: ["pptx"] }] });
+    return open({ multiple: false, filters: [{ name: "PowerPoint", extensions: ["pptx", "pptm"] }] });
   }
 
   async chooseWordFile(): Promise<string | null> {

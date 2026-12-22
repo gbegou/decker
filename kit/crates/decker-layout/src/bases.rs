@@ -13,7 +13,7 @@ use std::sync::OnceLock;
 use crate::model::Layout;
 
 /// The files of the bases, in the order they are offered.
-const FILES: [&str; 17] = [
+const FILES: [&str; 19] = [
     include_str!("../layouts/us-letter-article.toml"),
     include_str!("../layouts/two-column-article.toml"),
     include_str!("../layouts/technical-report.toml"),
@@ -31,6 +31,8 @@ const FILES: [&str; 17] = [
     include_str!("../layouts/acm.toml"),
     include_str!("../layouts/acm-small.toml"),
     include_str!("../layouts/ams-article.toml"),
+    include_str!("../layouts/aas-journal.toml"),
+    include_str!("../layouts/aas-preprint.toml"),
 ];
 
 /// The base layouts, the default one first. They are read once.
@@ -91,7 +93,9 @@ mod tests {
                 "A&A",
                 "ACM",
                 "ACM small",
-                "AMS article"
+                "AMS article",
+                "AAS journal",
+                "AAS preprint"
             ]
         );
         assert_eq!(bases()[0], Layout::default());
@@ -118,7 +122,9 @@ mod tests {
                 "aa",
                 "acmart",
                 "acmart",
-                "amsart"
+                "amsart",
+                "aastex631",
+                "aastex631"
             ]
         );
     }

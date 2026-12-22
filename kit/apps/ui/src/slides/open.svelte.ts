@@ -26,6 +26,7 @@ import type { Container } from "../wire/Container";
 import type { Diagnostic } from "../wire/Diagnostic";
 import type { Element } from "../wire/Element";
 import type { ElementFrame } from "../wire/ElementFrame";
+import type { ExportFormat } from "../wire/ExportFormat";
 import type { ElementId } from "../wire/ElementId";
 import type { Event } from "../wire/Event";
 import type { Outside } from "../wire/Outside";
@@ -469,11 +470,10 @@ export class OpenPresentation implements SlideSource {
     if (reply.type === "Failed") throw new CallFailed(reply.value);
   }
 
-  /** Writes a PowerPoint file. Gives what could not be written as the presentation has it. */
-  async exportPowerPoint(path: string): Promise<Diagnostic[]> {
+  /** Writes the presentation in another format. Gives what could not be written as the presentation has it. */
+  async exportAs(format: ExportFormat, path: string): Promise<Diagnostic[]> {
     this.flush();
-    const value = { session: this.session, format: "PowerPoint" as const, path };
-    const reply = await this.backend.call({ type: "Export", value });
+    const reply = await this.backend.call({ type: "Export", value: { session: this.session, format, path } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
     return reply.type === "Exported" ? reply.value : [];
   }

@@ -26,11 +26,13 @@
 //! A drawing of a document is a presentation of one slide in a folder of the document,
 //! edited by a session of this kind (`drawing.rs`).
 
+mod assistant;
 mod carry;
 mod create;
 mod drawing;
 mod edit;
 mod history;
+mod outputs;
 mod presenting;
 mod reuse;
 mod script;
@@ -57,6 +59,7 @@ pub use create::create_presentation;
 pub use drawing::{create_drawing, drawing_folder};
 pub use edit::SlideSourceError;
 pub use history::{SlideHistory, SlideStepped};
+pub use outputs::{MadePdf, PictureFormat};
 pub use presenting::{
     Cover, Ink, InkChange, InkEdit, InkPlace, InkPoint, InkStroke, InkTool, PlaceInk, Pointer, Presenting, Showing,
 };

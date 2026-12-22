@@ -58,6 +58,15 @@ impl Editor<'_> {
         operations.extend(self.rewrite_themes(wanted.themes()));
         operations.extend(self.rewrite_layouts(wanted.layouts()));
         operations.extend(self.rewrite_slides(wanted.slides()));
+        // What is said of the slides is said of those at the same places, once they are there.
+        let mut rewritten = self.presentation.clone();
+        rewritten.apply_all(transaction("", operations.clone()))?;
+        // Slides that were changed have new ids by now, so it is said again with them.
+        let nothing_new = operations.is_empty() && crate::format::same_review(self.presentation, wanted);
+        if !nothing_new {
+            rewritten.review_as_in(&wanted.review, wanted);
+            operations.push(Operation::SetReview { review: Box::new(rewritten.review) });
+        }
         self.commit(transaction("Edit source", operations), selection.clone())
     }
 

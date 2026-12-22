@@ -1,0 +1,169 @@
+//! The description of a tool's arguments, as JSON Schema.
+//!
+//! The schemas are written from the Rust types, whose comments become the descriptions an
+//! assistant reads. What `schemars` writes is then made shorter and plainer: some programs
+//! do not follow references inside a schema, and every word of a tool's description takes
+//! room in what the assistant can keep in mind.
+
+use schemars::generate::SchemaSettings;
+use schemars::JsonSchema;
+use serde_json::{json, Map, Value};
+
+/// The schema of a type, with everything written in place.
+pub fn of<T: JsonSchema>() -> Value {
+    let settings = SchemaSettings::draft2020_12().with(|settings| settings.inline_subschemas = true);
+    let mut schema = settings.into_generator().into_root_schema_for::<T>().to_value();
+    plain(&mut schema);
+    // Some programs refuse an object that does not say it has no properties.
+    if let Some(fields) = schema.as_object_mut().filter(|fields| fields.get("type") == Some(&json!("object"))) {
+        fields.entry("properties").or_insert_with(|| json!({}));
+        // "The arguments of `read`": the tool says more of itself.
+        fields.remove("description");
+    }
+    schema
+}
+
+/// The schema of the fields of an element of a slide, from the comments of the file format.
+/// The elements a group holds are described once: a schema that contains itself is refused
+/// by some programs.
+pub fn element() -> Value {
+    let mut schema = in_place(decker_slides::format::element_schema());
+    let properties = schema.get_mut("properties").and_then(Value::as_object_mut);
+    if let Some(properties) = properties {
+        let held = json!({"type": "array", "items": {"type": "object"},
+            "description": "Group: its elements, each with these same fields; rects are fractions of the group."});
+        properties.insert("elements".into(), held);
+        let text = json!({"type": "string", "description": "Text box, shape: its text in short, instead of \
+            `paragraphs`: Markdown, one paragraph per line; a line that starts with `- ` is a bullet, two spaces \
+            before it for each level."});
+        properties.insert("text".into(), text);
+        for (name, what) in [("appear", "appears"), ("disappear", "goes away")] {
+            let about = format!("The click at which it {what}, from 1: in short, instead of `steps`.");
+            properties.insert(name.into(), json!({"type": "integer", "description": about}));
+        }
+    }
+    schema
+}
+
+/// The schema of the fields of a slide, without its elements.
+pub fn slide() -> Value {
+    without(in_place(decker_slides::format::slide_schema()), &["elements", "hidden"])
+}
+
+/// The schema of the title block and the settings of a presentation.
+pub fn head() -> Value {
+    without(in_place(decker_slides::format::file_schema()), &["themes", "layouts", "slides", "comments", "proposals"])
+}
+
+/// A schema without some of its properties.
+fn without(mut schema: Value, names: &[&str]) -> Value {
+    if let Some(properties) = schema.get_mut("properties").and_then(Value::as_object_mut) {
+        properties.retain(|name, _| !names.contains(&name.as_str()));
+    }
+    schema
+}
+
+/// A schema with its references (`$ref`) replaced by what they name. One that names itself
+/// stops at an object without a description, which its caller replaces.
+fn in_place(mut schema: Value) -> Value {
+    let definitions = schema.as_object_mut().and_then(|schema| schema.remove("$defs"));
+    let definitions = definitions.and_then(|definitions| definitions.as_object().cloned()).unwrap_or_default();
+    replace(&mut schema, &definitions, 0);
+    plain(&mut schema);
+    schema
+}
+
+/// The deepest a reference is followed inside another: enough for every type here, and an
+/// end for one that contains itself.
+const DEEPEST: usize = 3;
+
+/// Replaces the references in a value.
+fn replace(value: &mut Value, definitions: &Map<String, Value>, depth: usize) {
+    match value {
+        Value::Object(fields) => {
+            let named = fields.get("$ref").and_then(Value::as_str).and_then(|path| path.rsplit('/').next());
+            if let Some(definition) = named.and_then(|name| definitions.get(name)).cloned() {
+                let description = fields.get("description").cloned();
+                *value = if depth < DEEPEST { definition } else { json!({"type": "object"}) };
+                replace(value, definitions, depth + 1);
+                // The words beside the reference are about this use of the type.
+                if let (Some(description), Value::Object(fields)) = (description, value) {
+                    fields.insert("description".into(), description);
+                }
+                return;
+            }
+            fields.values_mut().for_each(|inside| replace(inside, definitions, depth));
+        }
+        Value::Array(items) => items.iter_mut().for_each(|inside| replace(inside, definitions, depth)),
+        _ => {}
+    }
+}
+
+/// Leaves out what an assistant has no use for, and writes a choice between words as a list
+/// of words.
+fn plain(value: &mut Value) {
+    match value {
+        Value::Object(fields) => {
+            for noise in ["$schema", "title", "format", "default"] {
+                // A property may have one of these names: its schema is an object. A default
+                // may be an object too, but stands beside the word for a type.
+                let of_a_schema = noise == "default" && fields.get("type").is_some_and(|kind| !kind.is_object());
+                if of_a_schema || !fields.get(noise).is_some_and(Value::is_object) {
+                    fields.remove(noise);
+                }
+            }
+            if let Some(Value::String(words)) = fields.get_mut("description") {
+                // The lines of a comment end where the source wants, not the sentence.
+                *words = words.replace('\n', " ");
+            }
+            if let Some(words) = fields.get("oneOf").and_then(words_of) {
+                fields.remove("oneOf");
+                let (names, about): (Vec<Value>, Vec<String>) = words.into_iter().unzip();
+                let own = fields.get("description").and_then(Value::as_str).unwrap_or_default();
+                let description = format!("{own} {}", about.join(" ")).trim().to_string();
+                fields.insert("type".into(), "string".into());
+                fields.insert("enum".into(), names.into());
+                fields.insert("description".into(), description.into());
+            }
+            fields.values_mut().for_each(plain);
+        }
+        Value::Array(items) => items.iter_mut().for_each(plain),
+        _ => {}
+    }
+}
+
+/// The words of a choice where each is a constant, with what each means; `None` for a choice
+/// between other things.
+fn words_of(choice: &Value) -> Option<Vec<(Value, String)>> {
+    let word = |one: &Value| {
+        let name = one.get("const")?.as_str()?.to_string();
+        let about = one.get("description").and_then(Value::as_str).unwrap_or_default();
+        Some((Value::from(name.clone()), format!("`{name}`: {about}")))
+    };
+    choice.as_array()?.iter().map(word).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Whether a word is anywhere in a value, as a name or as a text.
+    fn has(value: &Value, word: &str) -> bool {
+        value.to_string().contains(word)
+    }
+
+    #[test]
+    fn the_schema_of_an_element_refers_to_nothing_and_ends() {
+        let schema = element();
+        assert!(!has(&schema, "$ref"), "{schema}");
+        assert_eq!(schema["properties"]["source"]["type"], "string");
+        assert!(has(&schema["properties"]["steps"], "opacity"));
+        assert!(schema["properties"]["shape"]["enum"].is_array(), "{}", schema["properties"]["shape"]);
+    }
+
+    #[test]
+    fn a_property_called_title_is_kept() {
+        assert!(head()["properties"]["title"].is_object());
+        assert!(slide()["properties"].get("elements").is_none());
+    }
+}
