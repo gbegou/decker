@@ -84,7 +84,7 @@ pub use macros::{EnvironmentDefinition, Macro, MacroTable};
 pub use problem::{Problem, ProblemKind, Span};
 pub use reader::{read, read_document, Parsed, Reader};
 pub use signatures::{ArgumentKind, Signature, Signatures};
-pub use token::{tokenize, Token, TokenKind, VERBATIM_ENVIRONMENTS};
+pub use token::{tokenize, untokenize, Token, TokenKind, VERBATIM_ENVIRONMENTS};
 pub use tree::{find_all, text_of, Argument, Command, Environment, Math, MathDelimiter, Node, NodeKind};
 
 /// What can go wrong when using this crate. Reading LaTeX does not fail (see

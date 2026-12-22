@@ -44,4 +44,6 @@ pub use mend::{readable_bib, Mended};
 pub use output::{Moment, PdfError};
 pub use packages::bundled as bundled_packages;
 pub use typeset::{typeset, Typeset};
-pub use write::{write, Changes, Options, UserTemplate, Written, WrittenText, DEFINITIONS_FILE, TITLE_BLOCK};
+pub use write::{
+    write, AcronymForms, Changes, Options, UserTemplate, Written, WrittenText, DEFINITIONS_FILE, TITLE_BLOCK,
+};

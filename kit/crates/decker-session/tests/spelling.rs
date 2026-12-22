@@ -5,7 +5,7 @@ use std::path::Path;
 
 use decker_doc::edit::{Command, Span};
 use decker_doc::{BlockId, Part, Position};
-use decker_session::{Delta, OpenDocument, Spelling, DOCUMENT_FILE};
+use decker_session::{Delta, Input, OpenDocument, Selection, Spelling, DOCUMENT_FILE};
 use decker_text::Text;
 use decker_typeset::Engine;
 
@@ -260,4 +260,41 @@ fn misspelt_words_have_boxes_on_the_pages_asked_for() {
     let _ = s.delta();
     assert!(s.open.squiggles(0, 0).is_empty());
     assert!(s.open.dictionary_folder().is_some());
+}
+
+#[test]
+fn f7_finds_the_next_misspelt_word_after_the_selection_and_goes_round() {
+    let mut s = setup("Deep tnak here.\n\nThe wvaes are hgih.\n");
+    s.delta();
+    let (first, second) = (s.block(0), s.block(1));
+    let word = |block, start, end| (Position::body(block, start), Position::body(block, end));
+    let found = |s: &Setup, forward| {
+        let found = s.open.next_misspelt(forward).expect("a misspelt word");
+        ((found.start, found.end), found.wrapped)
+    };
+    // No selection: the first word of the document, without going round.
+    assert_eq!(found(&s, true), (word(first, 5, 9), false));
+    // From a caret in the first paragraph, the next one starts after it.
+    let select = |s: &mut Setup, anchor: Position, focus: Position| {
+        s.open.input(Input::Select(Selection::Text { anchor, focus })).expect("selected");
+    };
+    select(&mut s, Position::body(first, 10), Position::body(first, 10));
+    assert_eq!(found(&s, true), (word(second, 4, 9), false));
+    // A selected word counts as passed: the next one is after its end.
+    select(&mut s, Position::body(second, 9), Position::body(second, 4));
+    assert_eq!(found(&s, true), (word(second, 14, 18), false));
+    assert_eq!(found(&s, false), (word(first, 5, 9), false));
+    // Past the last word, the search goes round to the first and says so.
+    select(&mut s, Position::body(second, 14), Position::body(second, 18));
+    assert_eq!(found(&s, true), (word(first, 5, 9), true));
+    select(&mut s, Position::body(first, 5), Position::body(first, 9));
+    assert_eq!(found(&s, false), (word(second, 14, 18), true));
+}
+
+#[test]
+fn f7_finds_nothing_in_a_document_without_mistakes() {
+    let mut s = setup("Deep water.\n");
+    s.delta();
+    assert_eq!(s.open.next_misspelt(true), None);
+    assert_eq!(s.open.next_misspelt(false), None);
 }

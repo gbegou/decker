@@ -11,16 +11,24 @@ use super::{escape, Writer};
 
 impl Writer<'_> {
     /// A text of the block `block` as LaTeX. What a tracked change removed is left out.
+    ///
+    /// A formula or an acronym inside a passage in another language is put in that
+    /// language too (`\foreignlanguage`), so that the notations' switches
+    /// (`\iflanguage`) print that language's symbol.
     pub(super) fn text(&mut self, text: &Text, block: BlockId) -> String {
         let mut out = String::new();
-        for inline in text.inlines() {
+        let languages = text.languages();
+        for (inline, language) in text.inlines().iter().zip(languages) {
             // `is_some_and` is true when there is a revision and it is a deletion.
             if inline.revision.as_ref().is_some_and(|revision| revision.change == Change::Deleted) {
                 continue;
             }
             match &inline.kind {
                 InlineKind::Run(run) => out.push_str(&self.run(&run.text, &run.style, block)),
-                InlineKind::Math(math) => out.push_str(&self.inline_math(&math.source, block)),
+                InlineKind::Math(math) => {
+                    let written = self.inline_math(&math.source, block);
+                    out.push_str(&self.atom_in(language, written, block));
+                }
                 InlineKind::Note(note) => {
                     let content = self.text(&note.content, block);
                     out.push_str(&format!("\\footnote{{{content}}}"));
@@ -31,11 +39,22 @@ impl Writer<'_> {
                     self.packages.insert("makeidx");
                     out.push_str(&format!("\\index{{{}}}", index_entry(&mark.entry)));
                 }
-                InlineKind::Acronym(acronym) => out.push_str(&self.acronym(acronym, block)),
+                InlineKind::Acronym(acronym) => {
+                    let written = self.acronym(acronym, block);
+                    out.push_str(&self.atom_in(language, written, block));
+                }
                 InlineKind::LineBreak => out.push_str("\\newline\n"),
             }
         }
         out
+    }
+
+    /// An atom in the language of the passage it stands in, when it has one.
+    fn atom_in(&mut self, language: Option<&str>, written: String, block: BlockId) -> String {
+        match language {
+            Some(tag) => self.foreign(tag, written, block),
+            None => written,
+        }
     }
 
     /// Words with their style: the commands go around the escaped words, the innermost

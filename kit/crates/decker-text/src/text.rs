@@ -255,6 +255,37 @@ impl Text {
         None
     }
 
+    /// The language of each element, in order (`None`: that of the block, else of the
+    /// document).
+    ///
+    /// A run has its own. An atom (a formula, an acronym…) has no style, so it takes the
+    /// language of the passage it stands in: that of the nearest runs on both sides when
+    /// they agree, or of the one run beside it at an edge of the text. So in
+    /// `[la vitesse $u$ du fluide]{lang=fr}` the formula is French, and its notations are
+    /// printed as French notations are.
+    pub fn languages(&self) -> Vec<Option<&str>> {
+        // A run's own language (`Some(None)` when it has none); `None` for an atom.
+        fn own(inline: &Inline) -> Option<Option<&str>> {
+            inline.as_run().map(|run| run.style.language.as_deref())
+        }
+        let mut out = Vec::with_capacity(self.inlines.len());
+        for (index, inline) in self.inlines.iter().enumerate() {
+            if let Some(language) = own(inline) {
+                out.push(language);
+                continue;
+            }
+            // `find_map` gives the first run's language met going outwards, if any.
+            let before = self.inlines[..index].iter().rev().find_map(own);
+            let after = self.inlines[index + 1..].iter().find_map(own);
+            out.push(match (before, after) {
+                (Some(before), Some(after)) if before == after => before,
+                (Some(one), None) | (None, Some(one)) => one,
+                _ => None,
+            });
+        }
+        out
+    }
+
     /// The same as [`Text::at`], lent for changing: how the content of a note is reached
     /// to edit it. Changing the characters of a run this way is not allowed for; use
     /// [`Text::replace`].
@@ -486,6 +517,22 @@ mod tests {
         let bold_start = Text::styled("a", CharStyle { bold: true, ..CharStyle::default() });
         assert!(bold_start.style_at(0).bold, "at the start, the style of what follows");
         assert!(Text::new().style_at(0).is_plain());
+    }
+
+    #[test]
+    fn an_atom_takes_the_language_of_the_passage_it_stands_in() {
+        let french = CharStyle { language: Some("fr".into()), ..CharStyle::default() };
+        let text = Text::from_inlines(vec![
+            Inline::run("la vitesse ", french.clone()),
+            Inline::math("u"),
+            Inline::run(" du fluide", french.clone()),
+            Inline::run(" and ", CharStyle::default()),
+            Inline::math("v"),
+        ]);
+        assert_eq!(text.languages(), [Some("fr"), Some("fr"), Some("fr"), None, None]);
+        let edge = Text::from_inlines(vec![Inline::run("vitesse ", french), Inline::math("u")]);
+        assert_eq!(edge.languages(), [Some("fr"), Some("fr")], "at the end, the run before");
+        assert_eq!(Text::from_inlines(vec![Inline::math("u")]).languages(), [None]);
     }
 
     #[test]

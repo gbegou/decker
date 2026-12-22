@@ -10,6 +10,8 @@
   import { languageName } from "../document/languages";
   import type { OpenDocument } from "../document/open.svelte";
   import StatusBar from "./StatusBar.svelte";
+  import { propertiesOf } from "../document/properties";
+  import { say } from "../words/words";
 
   interface Props {
     document: OpenDocument;
@@ -17,8 +19,20 @@
     zoom: number;
     /** Called when the language is clicked: where to open the list, in pixels. */
     onchoose: (x: number, y: number) => void;
+    /** Whether the panel of properties shows: the status bar offers it only when it does not. */
+    inspector?: boolean;
+    /** Opens the panel of properties with the keyboard in it. */
+    onproperties?: () => void;
   }
-  let { document, counts, zoom, onchoose }: Props = $props();
+  let { document, counts, zoom, onchoose, inspector = true, onproperties }: Props = $props();
+
+  /** What the caret is in that has properties, offered while the panel is closed. */
+  const properties = $derived.by(() => {
+    const name = inspector || !onproperties ? null : propertiesOf(document.shown);
+    if (!name || !onproperties) return null;
+    const text = name === "inspector.title" ? say("properties.any") : say("properties.of", { what: say(name) });
+    return { text, help: say("properties.chip"), open: onproperties };
+  });
 
   /** The language of the paragraph the caret is in, `null` when it has none of its own. */
   let paragraph: string | null = $state(null);
@@ -43,6 +57,7 @@
 </script>
 
 <StatusBar
+  {properties}
   {document}
   {counts}
   {zoom}
@@ -57,5 +72,6 @@
     missing: document.spell.noDictionary.map((tag) => ({ tag, name: languageName(tag) })),
     folder: document.spell.folder,
     dismiss: (tag) => document.spell.dismiss(tag),
+    notice: document.spell.notice,
   }}
 />

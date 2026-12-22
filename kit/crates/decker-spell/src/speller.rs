@@ -124,6 +124,18 @@ mod tests {
     }
 
     #[test]
+    fn british_spelling_is_checked_with_its_own_dictionaries() {
+        let mut speller = Speller::new(Folders { person: None, system: vec![] });
+        let text = "The colour of the sea we organise.";
+        assert!(speller.check(text, "en-GB").is_empty(), "-ise and -our are British");
+        assert_eq!(speller.check(text, "en-US"), [4..10, 25..33], "colour and organise are not American");
+        assert_eq!(speller.check("We organize.", "en-GB"), [3..11], "the -ise dictionary wants organise");
+        assert!(speller.check("The colour we organize.", "en-GB-oxendict").is_empty(), "Oxford: -our and -ize");
+        assert!(speller.check("The colour we organize.", "en-CA").is_empty());
+        assert!(speller.check("The colour we organise.", "en-AU").is_empty());
+    }
+
+    #[test]
     fn french_words_are_checked_with_both_apostrophes() {
         let mut speller = speller();
         assert!(speller.check("Les vagues dans l'eau et l\u{2019}eau du bassin.", "fr").is_empty());

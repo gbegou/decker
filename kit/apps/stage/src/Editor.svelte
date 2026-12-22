@@ -30,6 +30,7 @@
   import type { OpenPresentation } from "$ui/slides/open.svelte";
   import { SNAPPING } from "$ui/slides/snap";
   import { caretOf } from "$ui/slides/spelling";
+  import { shownNumber } from "$ui/slides/visibility";
   import type { SlideSite } from "$ui/wire/SlideSite";
   import type { SlidesPdf } from "$ui/wire/SlidesPdf";
   import { say } from "$ui/words/words";
@@ -300,10 +301,11 @@
   /** What the status bar counts: the slides, and which one is shown. */
   const counts = $derived.by(() => {
     const count = presentation.slides.length;
-    const rank = presentation.slide === null ? -1 : presentation.slides.indexOf(presentation.slide);
     const slides = count === 1 ? say("slideStatus.slide") : say("slideStatus.slides", { count });
     const all = [{ name: "slides", text: slides }];
-    if (rank >= 0) all.push({ name: "shown", text: say("slideStatus.shown", { number: rank + 1, count }) });
+    // The talk's number, and the handout's when it differs (see `shownNumber`).
+    const shown = presentation.slide === null ? null : shownNumber(presentation.model?.slides ?? [], presentation.slide);
+    if (shown) all.push({ name: "shown", text: say(shown.words, shown.values) });
     return all;
   });
 

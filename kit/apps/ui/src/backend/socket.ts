@@ -12,6 +12,24 @@ import type { Backend, ClipboardContents, Listener } from "./backend";
 import { contentsOf, writeRich } from "./clipboard";
 import { DOCUMENT_FILE, endingOf, EXPORT_ENDINGS, withExtension, type FileKind } from "./files";
 
+/**
+ * What opening an address (a link of the document) does in a browser, by the page's own
+ * address (`location.search`): a new tab; or, with `addresses=keep` (what the browser tests
+ * ask), nothing but adding it to `globalThis.deckerAddresses`, so that no test opens a tab
+ * or reaches the network, and a test can read what would have been opened.
+ */
+export function addressOpener(search: string): (address: string) => void {
+  if (new URLSearchParams(search).get("addresses") === "keep") {
+    return (address) => {
+      const kept = globalThis as { deckerAddresses?: string[] };
+      kept.deckerAddresses = [...(kept.deckerAddresses ?? []), address];
+    };
+  }
+  // In a browser the page opens it in a new tab: the server may be another computer, whose
+  // browser the person does not see.
+  return (address) => void window.open(address, "_blank", "noopener");
+}
+
 /** What `decker serve` sends: an answer to a call, or a push. */
 type Received = { id: number; reply: Reply } | { push: Push };
 
@@ -24,6 +42,8 @@ export class SocketBackend implements Backend {
   /** The calls that wait for their answer, by number. */
   private waiting = new Map<number, (reply: Reply) => void>();
   private listeners = new Set<Listener>();
+  /** Opens an address (see `addressOpener`). */
+  private readonly opener = addressOpener(typeof location === "undefined" ? "" : location.search);
 
   /**
    * `kind` is what the app keeps its documents in (a `.dkw` file for decker Write, a
@@ -141,9 +161,7 @@ export class SocketBackend implements Backend {
   }
 
   async openAddress(address: string): Promise<void> {
-    // In a browser the page opens it in a new tab: the server may be another
-    // computer, whose browser the person does not see.
-    window.open(address, "_blank", "noopener");
+    this.opener(address);
   }
 
   private receive(received: Received): void {

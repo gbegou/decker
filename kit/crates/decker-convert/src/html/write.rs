@@ -6,17 +6,46 @@
 //! as a line naming the picture, since a file in the document's folder means nothing to
 //! another program.
 
-use decker_doc::{Align, BlockKind, Figure, Heading, ListItem, Table, Theorem};
+use decker_doc::{Align, Block, BlockKind, Figure, Heading, ListItem, Table, Theorem};
+use decker_science::notations::NotationSet;
 use decker_text::Text;
 
-use super::write_inline::{escape, math_html, text_html, Notes};
+use super::write_inline::{escape, text_html, Fragment};
+
+/// What a fragment of a document is written with: the document's notations and language,
+/// so that formulas and acronyms print as in the document.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Context<'a> {
+    /// The notations of the document, if it has some.
+    pub notations: Option<&'a NotationSet>,
+    /// The language of the document (`Metadata::language`).
+    pub language: &'a str,
+}
+
+impl<'a> Context<'a> {
+    /// The fragment a writing starts with, in a block of language `block`.
+    fn fragment(&self, block: Option<&str>) -> Fragment<'a> {
+        Fragment {
+            notations: self.notations,
+            language: self.language.to_string(),
+            block: block.map(String::from),
+            ..Fragment::default()
+        }
+    }
+}
 
 /// A text, such as the words selected inside a paragraph, as inline HTML: no paragraph
 /// around it, so that it joins the text where it is pasted.
 pub fn write_text(text: &Text) -> String {
-    let mut notes = Notes::default();
-    let mut out = text_html(text, &mut notes);
-    out.push_str(&notes_html(&notes));
+    write_words(text, None, &Context::default())
+}
+
+/// Words of a block in `block` (its language, when it has one) of a document, as inline
+/// HTML: [`write_text`], formulas and acronyms printed as the document prints them.
+pub fn write_words(text: &Text, block: Option<&str>, context: &Context<'_>) -> String {
+    let mut fragment = context.fragment(block);
+    let mut out = text_html(text, &mut fragment);
+    out.push_str(&notes_html(&fragment));
     out
 }
 
@@ -31,26 +60,36 @@ pub fn write_text(text: &Text) -> String {
 /// assert_eq!(write_blocks(&blocks), "<p>a &lt; b</p>");
 /// ```
 pub fn write_blocks(blocks: &[BlockKind]) -> String {
-    let mut writer = Writer::default();
+    let mut writer = Writer { fragment: Fragment::default(), out: String::new(), lists: Vec::new() };
     for block in blocks {
         writer.block(block);
     }
     writer.finish()
 }
 
+/// Blocks of a document as an HTML fragment: [`write_blocks`], formulas and acronyms
+/// printed as the document prints them, in the language of each block.
+pub fn write_document_blocks(blocks: &[Block], context: &Context<'_>) -> String {
+    let mut writer = Writer { fragment: context.fragment(None), out: String::new(), lists: Vec::new() };
+    for block in blocks {
+        writer.fragment.block = block.attrs.language.clone();
+        writer.block(&block.kind);
+    }
+    writer.finish()
+}
+
 /// What a fragment is made of while it is written.
-#[derive(Default)]
-struct Writer {
+struct Writer<'a> {
     /// The HTML so far.
     out: String,
     /// The lists that are open, outermost first; each is `true` when numbered. A list item
     /// stays open while the item after it, or the list inside it, is written.
     lists: Vec<bool>,
-    /// The notes met, written after the last block.
-    notes: Notes,
+    /// The notes met, written after the last block, and what the texts are written with.
+    fragment: Fragment<'a>,
 }
 
-impl Writer {
+impl Writer<'_> {
     /// Writes a block. A list item goes into its list; any other block ends the lists.
     fn block(&mut self, kind: &BlockKind) {
         if let BlockKind::ListItem(item) = kind {
@@ -62,12 +101,12 @@ impl Writer {
             BlockKind::Paragraph(paragraph) => self.element("p", &paragraph.text),
             BlockKind::Styled(styled) => self.element("p", &styled.text),
             BlockKind::Quote(quote) => {
-                let inner = text_html(&quote.text, &mut self.notes);
+                let inner = text_html(&quote.text, &mut self.fragment);
                 self.out.push_str(&format!("<blockquote><p>{inner}</p></blockquote>"));
             }
             BlockKind::Heading(heading) => self.heading(heading),
             BlockKind::Equation(equation) => {
-                let math = math_html(&equation.source, true);
+                let math = self.fragment.math(&equation.source, true, None);
                 self.out
                     .push_str(&format!("<p class=\"equation\" data-typst=\"{}\">{math}</p>", escape(&equation.source)));
             }
@@ -85,14 +124,14 @@ impl Writer {
     /// The end of the fragment: the lists are closed, the notes follow as a numbered list.
     fn finish(mut self) -> String {
         self.close_lists(0);
-        let notes = notes_html(&self.notes);
+        let notes = notes_html(&self.fragment);
         self.out.push_str(&notes);
         self.out
     }
 
     /// An element holding a text.
     fn element(&mut self, tag: &str, text: &Text) {
-        let inner = text_html(text, &mut self.notes);
+        let inner = text_html(text, &mut self.fragment);
         self.out.push_str(&format!("<{tag}>{inner}</{tag}>"));
     }
 
@@ -116,7 +155,7 @@ impl Writer {
             let name = if picture.alt.is_empty() { picture.source.as_str() } else { picture.alt.as_str() };
             self.out.push_str(&format!("<p>[Picture: {}]</p>", escape(name)));
         }
-        let caption = text_html(&figure.caption, &mut self.notes);
+        let caption = text_html(&figure.caption, &mut self.fragment);
         self.out.push_str(&format!("<figcaption>{caption}</figcaption></figure>"));
     }
 
@@ -127,7 +166,7 @@ impl Writer {
             first.make_ascii_uppercase();
         }
         let name = if theorem.name.is_empty() { String::new() } else { format!(" ({})", theorem.name) };
-        let inner = text_html(&theorem.text, &mut self.notes);
+        let inner = text_html(&theorem.text, &mut self.fragment);
         self.out.push_str(&format!("<p><strong>{}.</strong> {inner}</p>", escape(&format!("{kind}{name}"))));
     }
 
@@ -150,7 +189,7 @@ impl Writer {
             }
             self.lists.push(item.ordered);
         }
-        let inner = text_html(&item.text, &mut self.notes);
+        let inner = text_html(&item.text, &mut self.fragment);
         self.out.push_str(&format!("<li>{inner}"));
     }
 
@@ -166,7 +205,7 @@ impl Writer {
     fn table(&mut self, table: &Table) {
         self.out.push_str("<table border=\"1\" cellspacing=\"0\" cellpadding=\"4\">");
         if !table.caption.is_empty() {
-            let caption = text_html(&table.caption, &mut self.notes);
+            let caption = text_html(&table.caption, &mut self.fragment);
             self.out.push_str(&format!("<caption>{caption}</caption>"));
         }
         for (row, cells) in table.rows.iter().enumerate() {
@@ -199,13 +238,13 @@ impl Writer {
             Some(Align::Right) => attributes.push_str(" style=\"text-align:right\""),
             _ => {}
         }
-        let inner = table.cell(row, column).map(|text| text_html(text, &mut self.notes)).unwrap_or_default();
+        let inner = table.cell(row, column).map(|text| text_html(text, &mut self.fragment)).unwrap_or_default();
         self.out.push_str(&format!("<{tag}{attributes}>{inner}</{tag}>"));
     }
 }
 
 /// The notes of a fragment as a numbered list, after the text; empty when there are none.
-fn notes_html(notes: &Notes) -> String {
+fn notes_html(notes: &Fragment<'_>) -> String {
     if notes.items.is_empty() {
         return String::new();
     }

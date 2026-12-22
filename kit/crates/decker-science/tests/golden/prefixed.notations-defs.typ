@@ -3,6 +3,16 @@
 //   $velocity$ in math, #cfd for an acronym, and where the lists go:
 //   #notation-nomenclature() and #notation-acronyms().
 
+/// A text that is not the same in every language: `choices` maps a language of the file
+/// (`"fr"`, `"pt-br"`, in small letters) to its text, `default` is the text of the
+/// document's language. The language is read where the text is printed (`text.lang` and
+/// `text.region`), so a passage marked as French prints the French one.
+#let notation-in-language(default, choices) = context {
+  let language = lower(text.lang)
+  let tag = if text.region == none { language } else { language + "-" + lower(text.region) }
+  choices.at(tag, default: choices.at(language, default: default))
+}
+
 /// Acronyms: the long form with the short one at the first use (unless `expand` is false),
 /// the short form afterwards.
 #let notation-acronyms-used = state("notation-acronyms-used", ())

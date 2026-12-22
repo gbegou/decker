@@ -36,4 +36,4 @@ pub mod write;
 mod write_inline;
 
 pub use read::read_blocks;
-pub use write::{write_blocks, write_text};
+pub use write::{write_blocks, write_document_blocks, write_text, write_words, Context};

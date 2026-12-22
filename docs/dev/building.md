@@ -106,6 +106,13 @@ The smoke runs are not part of `check.sh`: they need a screen and the system web
    the logic that needs no window (which key means what, how pages are merged).
 5. **End-to-end tests**, in `kit/apps/{write,stage,talk}/e2e/`, start the real program and a browser,
    and do what a person does: click, type, save. They check the window and the file.
+   Three rules keep them steady on a busy machine. Wait for the result, never for a time:
+   `until(check)` polls until the window or the file says so (a bar that closes, a count
+   that changes). When a step reads a place on screen made by several keys (the caret after
+   six arrows), wait for each key's effect before the next, not only for the first change.
+   And nothing leaves the machine: the pages are opened with `addresses=keep`, so a link
+   "opened" is only noted in `globalThis.deckerAddresses` (`addressOpener` in
+   `ui/src/backend/socket.ts`), and no tab or network is involved.
 
 ## The corpus
 
@@ -185,7 +192,7 @@ Nothing is downloaded at install time. What `npm run installer` does:
 | `decker` command line | `/usr/bin/decker`, on the PATH | `decker.exe` in the install folder, which the installer adds to the person's PATH | inside Write: `decker Write.app/Contents/MacOS/decker`; not on the PATH (see below) |
 | Python package for macros | **once**: `/usr/lib/decker/python/decker` | **once**: `python\decker` in the install folder | in each of Write and Stage: `Contents/Resources/python/decker` (0.5 MB; a Mac app is self-contained, and Talk runs no macros) |
 | Fonts, Typst packages, dictionaries | compiled into the programs: no files | same | same |
-| Licences and notices | `/usr/share/doc/decker/` | install folder | on the disk image |
+| Licences and notices (`LICENSE-MIT`, `LICENSE-APACHE`, `third-party.md`, `THIRD-PARTY-NOTICES.txt` written by `third-party-notices.mjs`) | `/usr/share/doc/decker/` | install folder | on the disk image |
 | Uninstaller | `apt remove decker` | "Apps & features", or `uninstall.exe` | drag the apps to the Trash |
 
 The uninstallers remove everything the installer put and nothing else: the person's

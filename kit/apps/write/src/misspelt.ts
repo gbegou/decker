@@ -1,0 +1,57 @@
+// F7 and Shift+F7 in decker Write: select the next (or previous) misspelt word and open its
+// menu at it, with the suggestions, as Word and LibreOffice do with their spelling pane but
+// without leaving the page.
+//
+// The session finds the word (`Call::NextMisspelt`), in the document's order and going round
+// at the ends; the window selects it like any other selection and then opens the same menu a
+// right click on the word opens. Kept out of Editor.svelte, which is long already.
+
+import type { OpenDocument } from "$ui/document/open.svelte";
+import type { Position } from "$ui/wire/Position";
+import { say } from "$ui/words/words";
+import { tick } from "svelte";
+
+/** What the search needs from the window: its pages, and its menu of a place. */
+export interface MisspeltWindow {
+  /** Closes the menu of a place if it is open: it is opened again at the new word. */
+  closeMenu: () => void;
+  /** Scrolls the caret into view and gives the keyboard to the pages. */
+  reveal: () => void;
+  /** Opens the menu of the place of the caret. */
+  menuAtCaret: () => void;
+}
+
+/**
+ * Selects the misspelt word after the selection (`forward`) or before it and opens its menu.
+ * The caret is put at the start of the word (the selection runs backwards over it) so that
+ * the menu opens under its first letter. Going round the end of the document, or finding
+ * nothing, is said in the status bar.
+ */
+export async function gotoMisspelt(document: OpenDocument, window: MisspeltWindow, forward: boolean): Promise<void> {
+  window.closeMenu();
+  const found = await document.spell.next(forward);
+  if (!found) {
+    document.spell.say(say("spell.noMistakes"));
+    return;
+  }
+  document.spell.say(found.wrapped ? say(forward ? "spell.wrappedStart" : "spell.wrappedEnd") : null);
+  const wanted = { anchor: found.end, focus: found.start };
+  document.input({ type: "Select", value: { type: "Text", value: wanted } });
+  // The next description of the selection may still be the one of an earlier move (a click
+  // just before F7): wait for the one that has the word selected.
+  if (!(await selected(document, wanted))) return;
+  // The caret moved: let the pages draw it, then scroll it into view before measuring it.
+  await tick();
+  window.reveal();
+  window.menuAtCaret();
+}
+
+/** Whether the session's selection is `wanted`, waiting for its next descriptions up to a second and a half. */
+async function selected(document: OpenDocument, wanted: { anchor: Position; focus: Position }): Promise<boolean> {
+  const same = () => {
+    const now = document.shown?.selection;
+    return now?.type === "Text" && JSON.stringify(now.value) === JSON.stringify(wanted);
+  };
+  for (let tries = 0; tries < 4 && !same(); tries++) await document.nextShown();
+  return same();
+}

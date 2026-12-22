@@ -1,7 +1,74 @@
 # Third-party notices of the Kit
 
-The Kit has no notices file of its own yet; the root `THIRD-PARTY.md` belongs to the old
-code. What the Kit carries that is not its own code is listed here.
+What the Kit carries that is not its own code is listed here. The installer carries
+`THIRD-PARTY-NOTICES.txt`, the licence texts themselves, written at each build by
+`kit/installer/third-party-notices.mjs` (see "Notices in the installer" below); the root
+`THIRD-PARTY.md` belongs to the old code.
+
+## Checking the Rust dependencies
+
+`cargo deny check licenses sources bans advisories`, from `kit/`, with `kit/deny.toml`
+(cargo-deny 0.18 or newer: `cargo install cargo-deny --locked`, or the binary of its GitHub
+release). On 22 December all four pass:
+
+- **Licences**: every crate linked into the programs (about 530 for Linux) is under MIT,
+  Apache-2.0 (with or without the LLVM exception), BSD-2/3-Clause, Zlib, BSL-1.0, CC0-1.0,
+  MIT-0, 0BSD, Unlicense, Unicode-3.0 or MPL-2.0. MPL-2.0 (spellbook, cssparser, selectors,
+  dtoa-short, option-ext) is per file: the files are unmodified, their source is on
+  crates.io. r-efi offers LGPL-2.1-or-later beside MIT and Apache-2.0; MIT/Apache-2.0 is
+  taken. No GPL licence is allowed.
+- **Sources**: crates.io only, no git dependency.
+- **Bans**: the Kit's crates are marked `publish = false` (the workspace's
+  `[workspace.package]`), so that their path dependencies are not counted as wildcards.
+  Several versions of some crates (through Typst and Tauri) are allowed.
+- **Advisories**: `yaml-rust` (unmaintained, RUSTSEC-2024-0320) was replaced by its
+  maintained fork `yaml-rust2` 0.10 (MIT OR Apache-2.0) in `decker-convert`; serde moved
+  from a yanked 1.0.229 to 1.0.230. The rest is listed in `deny.toml` with why it does not
+  apply: six findings of `zip` 2 are about extracting to the disk, the stream reader and AES
+  entries, none of which decker uses (entries are read into memory by name, the crate is
+  built without AES); three of `git2` 0.20 are about `Remote::list`, blame and binary diff
+  data, never called; two of `quick-xml` 0.38 (through hayagriva's CSL styles) are about
+  crafted XML, read only from the styles carried or chosen by the person, and the version
+  is fixed by hayagriva.
+
+Linked C code that is not a crate's own: libgit2 (`libgit2-sys`, built from its sources,
+GPL-2.0 with the linking exception, which allows linking it into a program under any
+licence; its `COPYING` is in the notices) and zlib (zlib licence). On Linux git's HTTPS goes
+through the system's OpenSSL, linked dynamically, not carried.
+
+## Fonts
+
+Built into the program by the `typst-assets` crate (`fonts` feature, the fonts of Typst
+itself), unmodified, with its `NOTICE` (in the notices file):
+
+| Font | Licence |
+| --- | --- |
+| Libertinus Serif (six styles) | SIL Open Font License 1.1 |
+| New Computer Modern 10 and New Computer Modern Math | GUST Font License 1.0 |
+| DejaVu Sans Mono (four styles) | Bitstream Vera licence, DejaVu changes in the public domain |
+
+## JavaScript in the windows
+
+The pages of the three apps are compiled by Vite; what they carry from npm, all under MIT
+(the Tauri ones MIT OR Apache-2.0): CodeMirror 6 (`codemirror`, `@codemirror/*`,
+`@lezer/*`, `@marijn/find-cluster-break`, `crelt`, `style-mod`, `w3c-keyname`) for the
+source editor, Tauri's `@tauri-apps/api`, `plugin-dialog` and `plugin-clipboard-manager`,
+and Svelte's runtime (`svelte`, with `clsx`, `esm-env`, `devalue`). The notices script lists
+them from `kit/apps/package-lock.json` (what is not marked as a tool of the build, plus
+Svelte's runtime) with the licence file of each.
+
+## Notices in the installer
+
+`kit/installer/third-party-notices.mjs` (plain Node, run by `build.mjs` after the programs
+are built, or alone: `node kit/installer/third-party-notices.mjs [file]`) writes
+`THIRD-PARTY-NOTICES.txt`, installed beside `LICENSE-MIT` and `LICENSE-APACHE` on the three
+systems. It lists, for the platform being built: the crates linked into the four programs
+(`cargo metadata --filter-platform`, normal dependencies only) with their licence
+expressions and the licence, notice and copyright files of their packages (and libgit2's
+and zlib's); the Typst packages; the dictionaries; the npm packages above. A text carried by
+several is written once with their names. About 1 MB of text for Linux. A script was chosen
+over cargo-about: no tool to install, the same on the three systems, and it also covers
+what Cargo does not know of.
 
 ## Typst packages
 
@@ -27,15 +94,25 @@ are Hunspell files read by `spellbook` (MPL-2.0, a Rust dependency).
 
 | Dictionary | Licence | Where |
 | --- | --- | --- |
-| English (US), `en_US`, from SCOWL (2020.12.07) | SCOWL's own permissive licence (copyright notice and permission to use, copy, modify and distribute, in the file) | `dictionaries/en/` |
+| English (US), `en_US`, from SCOWL (2020.12.07) | SCOWL's own permissive licence (copyright notice and permission to use, copy, modify and distribute, in the file) | `dictionaries/en/` (`LICENSE`) |
+| English (UK, "-ise"), `en_GB`, SCOWL's `en_GB-ise` 2020.12.07 | the same licence | `dictionaries/en/` (`README_en_GB-ise.txt`) |
+| English (UK, Oxford "-ize"), `en_GB-oxendict`, SCOWL's `en_GB-ize` 2020.12.07 | the same licence | `dictionaries/en/` (`README_en_GB-ize.txt`) |
+| English (Canada), `en_CA`, SCOWL 2020.12.07 | the same licence | `dictionaries/en/` (`README_en_CA.txt`) |
+| English (Australia), `en_AU`, SCOWL 2020.12.07 | the same licence | `dictionaries/en/` (`README_en_AU.txt`) |
 | French, Grammalecte 7.5 | MPL-2.0 | `dictionaries/fr/` |
 
-Size: about 2 MB of text, compiled into the program. **English (GB)** is not there yet:
-no `en_GB` dictionary is in the repository and decker never downloads one. A British
-dictionary (SCOWL's `en_GB-ise`, same licence as the US one) goes to
-`dictionaries/en/`, with a line in `builtin.rs` and one here; until then `en-GB` is
-checked with the US dictionary.
+The four English dictionaries added on 22 December come, unmodified (the `.aff` and `.dic`
+renamed to the names decker looks for), from SCOWL's official Hunspell archives of release
+2020.12.07 on SourceForge (`sourceforge.net/projects/wordlist/files/speller/2020.12.07/`:
+`hunspell-en_GB-ise-…`, `hunspell-en_GB-ize-…`, `hunspell-en_CA-…`, `hunspell-en_AU-…zip`,
+SHA-256 `2ced4b2e…`, `869b749e…`, `ff6b91e4…`, `dc20557c…`), the same release as the US one
+(whose `.dic` in that archive is byte for byte the one already carried). The licence of each
+is the README of its archive, kept beside it: the same SCOWL and Ispell/WordNet notices as the
+US one's `LICENSE`.
 
+Size: about 4.3 MB of text compiled into the program (each English dictionary about 550 KB,
+the French one about 1.5 MB); the English ones zip to about 200 KB each in an installer. A
+dictionary is read only when a text in its language is first checked.
 
 ## HTML parser
 

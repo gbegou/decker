@@ -388,6 +388,56 @@ fn arguments_end(source: &str, mut position: usize, name: &str) -> usize {
     position
 }
 
+/// LaTeX source that reads as `tokens`: the way back from [`tokenize`], used to write a
+/// formula again after macros were expanded in it. A command made of letters is followed
+/// by a space when a letter comes next, so that it does not run into it.
+///
+/// ```
+/// use decker_tex::{tokenize, untokenize};
+///
+/// let tokens = tokenize(r"\frac{a}{b}^2 + \alpha x", &mut Vec::new());
+/// assert_eq!(untokenize(&tokens), r"\frac{a}{b}^2 + \alpha x");
+/// ```
+pub fn untokenize(tokens: &[Token]) -> String {
+    let mut out = String::new();
+    // Whether what was written last is a command whose name is letters.
+    let mut after_word_command = false;
+    for token in tokens {
+        let starts_with_letter = |text: &str| text.starts_with(|c: char| c.is_ascii_alphabetic());
+        let (text, word_command) = match &token.kind {
+            TokenKind::Command(name) => {
+                let word = starts_with_letter(name);
+                if after_word_command && word {
+                    out.push(' ');
+                }
+                out.push('\\');
+                out.push_str(name);
+                after_word_command = word;
+                continue;
+            }
+            TokenKind::Text(text) | TokenKind::Verbatim(text) => (text.clone(), false),
+            TokenKind::BeginGroup => ("{".into(), false),
+            TokenKind::EndGroup => ("}".into(), false),
+            TokenKind::MathShift => ("$".into(), false),
+            TokenKind::DisplayMathShift => ("$$".into(), false),
+            TokenKind::AlignmentTab => ("&".into(), false),
+            TokenKind::Parameter(0) => ("#".into(), false),
+            TokenKind::Parameter(number) => (format!("#{number}"), false),
+            TokenKind::Superscript => ("^".into(), false),
+            TokenKind::Subscript => ("_".into(), false),
+            TokenKind::Tie => ("~".into(), false),
+            TokenKind::Space => (" ".into(), false),
+            TokenKind::ParagraphBreak => ("\n\n".into(), false),
+        };
+        if after_word_command && starts_with_letter(&text) {
+            out.push(' ');
+        }
+        out.push_str(&text);
+        after_word_command = word_command;
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

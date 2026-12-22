@@ -125,7 +125,7 @@ Kit paths are under `kit/`.
 | Find, replace, replace all, capitals (Ctrl+F, Ctrl+H) | `papers.md`, lines 117–123 | **has**: `FindBar.svelte`, whole words too; no Ctrl+H |
 | Word count in the status bar | `papers.md`, line 109 | **has**: `status.words` |
 | Word count by part (Ctrl+Shift+G) | `papers.md`, lines 109–115; `crates/deck-core/src/paper/count.rs` | **partly**: the status bar also shows the words of the selection and of the section of the caret (`Shown::selected`, `Shown::section`); no count by part (abstract, notes, captions) |
-| Spell checking | `papers.md`, lines 281–292; `crates/deck-spell` | **has**: `decker-spell`, `decker-session/src/spelling.rs`; red wavy lines under misspelt words, right click or the menu key for suggestions, ignore once, ignore in the document (`spelling.txt`), add to the dictionary; language of words and paragraphs; a text in another language is not flagged. text boxes, cells, captions and notes of presentations in Stage, F7 in Stage. Left out: F7 in Write, layouts and themes |
+| Spell checking | `papers.md`, lines 281–292; `crates/deck-spell` | **has**: `decker-spell`, `decker-session/src/spelling.rs`; red wavy lines under misspelt words, right click or the menu key for suggestions, ignore once, ignore in the document (`spelling.txt`), add to the dictionary; language of words and paragraphs; a text in another language is not flagged. text boxes, cells, captions and notes of presentations in Stage, F7 and Shift+F7 in Stage and in Write (Write opens the word's menu). Left out: layouts and themes |
 
 ### Write: blocks
 

@@ -167,7 +167,7 @@ fn definitions(document: &Document, notations: Option<&NotationSet>, diagnostics
     let Some(set) = notations else {
         return String::new();
     };
-    let latex = match set.to_latex(&document.meta.language, LatexTarget::NomenclAcro, "") {
+    let latex = match set.to_latex(&document.meta.language, LatexTarget::NomenclAcro, "", &|_| None) {
         Ok(latex) => latex,
         Err(error) => {
             let message = format!("The notations could not be written as TeX commands: {error}.");

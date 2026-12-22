@@ -1,0 +1,91 @@
+# cargo-deny configuration of the Kit: what the Rust dependencies may be, checked with
+#
+#     cargo deny check licenses sources bans advisories
+#
+# from kit/ (see docs/dev/third-party.md, "Checking the Rust dependencies"). The root
+# deny.toml is the old code's.
+#
+# Every licence below lets decker be given away as a program under its own licence (MIT OR
+# Apache-2.0) with the notices of the others (kit/installer/third-party-notices.mjs gathers
+# them). MPL-2.0 is file-based: the files of those crates (spellbook, cssparser, selectors,
+# dtoa-short, option-ext) are used unmodified, and their source is on crates.io. No GPL or
+# LGPL licence is allowed: r-efi offers LGPL-2.1-or-later as a third choice beside MIT and
+# Apache-2.0, which are the ones taken.
+
+[graph]
+# Every platform decker is built for: Linux, Windows and macOS, on Intel and Arm.
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "x86_64-pc-windows-msvc",
+    "aarch64-pc-windows-msvc",
+    "x86_64-apple-darwin",
+    "aarch64-apple-darwin",
+]
+all-features = false
+
+[licenses]
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "Zlib",
+    "BSL-1.0",
+    "CC0-1.0",
+    "Unicode-3.0",
+    "MPL-2.0",
+    "Unlicense",
+    "0BSD",
+]
+confidence-threshold = 0.9
+
+# The Kit's own crates are not published: their licence is the workspace's.
+[licenses.private]
+ignore = true
+
+[advisories]
+# The advisory database is fetched from GitHub by cargo-deny itself; a finding names a
+# crate and is either fixed (a newer version: yaml-rust was replaced by yaml-rust2, serde
+# moved off a yanked release) or listed here with why it does not apply to decker. Each
+# is to be looked at again when the crate can be updated.
+ignore = [
+    # zip 2 (decker-container, decker-convert, decker-host): every finding is about
+    # `ZipArchive::extract`, `ZipStreamReader` or WinZip AES entries. decker reads entries
+    # one by one into memory by name or rank (`by_name`, `by_index`), never extracts to the
+    # disk, and builds zip without the `aes-crypto` feature. The fixed releases are a new
+    # major version of the crate.
+    { id = "RUSTSEC-2026-0367", reason = "extract() is never called" },
+    { id = "RUSTSEC-2026-0368", reason = "extract() is never called" },
+    { id = "RUSTSEC-2026-0369", reason = "extract() and ZipStreamReader are never used" },
+    { id = "RUSTSEC-2026-0429", reason = "extract() is never called" },
+    { id = "RUSTSEC-2026-0545", reason = "built without AES support; no encrypted entry is read" },
+    { id = "RUSTSEC-2026-0548", reason = "ZipStreamReader is never used" },
+    # git2 0.20 (decker-history): undefined behaviour in `Remote::list`, blame of a buffer
+    # and `DiffBinaryFile::data`. decker fetches and pushes, diffs trees without reading
+    # binary data, and never lists a remote's references or blames.
+    { id = "RUSTSEC-2026-0183", reason = "Remote::list is never called" },
+    { id = "RUSTSEC-2026-0184", reason = "Blame is never used" },
+    { id = "RUSTSEC-2026-0706", reason = "DiffBinaryFile::data is never called" },
+    # quick-xml 0.38 through citationberg (hayagriva, Typst's bibliographies): reading a CSL
+    # style with a crafted start tag takes long or much memory. The styles are the ones
+    # hayagriva carries or a file the person chose; the version is fixed by hayagriva.
+    { id = "RUSTSEC-2026-0194", reason = "only CSL styles carried or chosen by the person are read; pinned by hayagriva" },
+    { id = "RUSTSEC-2026-0195", reason = "only CSL styles carried or chosen by the person are read; pinned by hayagriva" },
+]
+
+[bans]
+# Several versions of a crate come with Typst, Tauri and the image crates; they cost build
+# time, not correctness, and are not chosen here.
+multiple-versions = "allow"
+wildcards = "deny"
+# Path dependencies between the Kit's own crates have no version: they are not published.
+allow-wildcard-paths = true
+
+[sources]
+# Only crates.io: no crate comes from a git repository or another registry.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

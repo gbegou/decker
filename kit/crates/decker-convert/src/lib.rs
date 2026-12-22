@@ -41,6 +41,7 @@ pub mod html;
 mod languages;
 pub mod latex;
 pub mod math;
+mod notation_latex;
 pub mod pandoc;
 pub mod pptx;
 pub mod typst_project;
@@ -199,6 +200,9 @@ pub fn import_presentation(
     let imported = from_pptx::import(from, to)?;
     Ok((imported.presentation, imported.diagnostics))
 }
+
+#[cfg(test)]
+mod tests_notation_languages;
 
 #[cfg(test)]
 mod tests {

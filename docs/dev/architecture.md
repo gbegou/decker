@@ -83,6 +83,14 @@ The front end decides nothing about the document. A key press is sent as it is; 
 session answers with pages and a caret; the components draw them. Logic that needs no
 window is in plain `.ts` files with unit tests beside them (`keys.test.ts`).
 
+**The panel of properties** (the inspector) opens by itself for a formula, a citation or a
+block selected as a whole. For the other things that have properties (the table a cell is
+in, a heading, a list item, a theorem) it does not open at each move of the caret, which
+would take room from the page; the status bar shows a small button naming the thing
+("Heading properties", `document/properties.ts`) while the panel is closed. F4 opens the
+panel with the keyboard in its first field, or takes the keyboard to it, and gives the
+keyboard back to the page when pressed in it; once open the panel follows the caret.
+
 ### decker Stage and the canvas
 
 decker Stage (`kit/apps/stage/`) has a start screen (new, open, recent, import of a
@@ -1090,8 +1098,22 @@ language (stored under the file's default, the first of `languages`) or a table 
 each value a text or a `{typst, latex}` table; `typst` and `latex` cannot be language codes.
 Any text falls back to the default language alone, so a symbol, units and a description
 are each free to be written for some languages only; the symbol is required in the default.
-The language is resolved by the document's language (`Options::with_notations(set,
-language)`; docx and pptx take it too), not by the place of use. `set_languages` moves a
+**The language of the place of use decides** (`decker-science/src/notations/placed.rs`):
+a formula or an acronym takes the language of its passage (an atom has no style, so
+`Text::languages` gives it the language of the runs around it when they agree), else of its
+block or text box, else of the document; `NotationSet::language_at` matches that tag to the
+file's languages (`fr-CA` takes `fr`), else the document's, else the default. Each output
+does it its own way:
+
+| Output | How |
+|---|---|
+| Typst (documents, slides, Typst projects) | a symbol or acronym form that differs is `notation-in-language(default, ("fr": …))` in `notations.typ`, which reads `text.lang` and `text.region` where it is printed; a formula or acronym inside a passage is wrapped in that passage's `text(lang:)`. One definition per notation, not one per language; a symbol the same everywhere stays `$u$`. The template's `acronym` picks the forms the same way (`AcronymForms`) |
+| LaTeX | `\iflanguage{french}{β}{α}` in `notations.tex`, for the languages babel loads; a formula or acronym in a passage goes in `\foreignlanguage` |
+| Word, PowerPoint | a table of symbols per language met (`docx/formula.rs`, `Symbols`); a PowerPoint text box's own language counts, and is now written on its runs |
+| pandoc Markdown | the commands at the top are the document's; in another language the notations that differ are written out (`notation_latex.rs`, with the LaTeX reader's macro expansion) |
+| HTML of the clipboard | every notation and style written out in the language of its place, acronyms as words (`html::Context`) |
+
+The lists (nomenclature, acronyms) stay in the document's language. `set_languages` moves a
 single text to a new default and refuses a change that leaves a needed text in none.
 
 **The notations library.** `decker-science/src/notations/transfer.rs` copies entries between

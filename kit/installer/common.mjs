@@ -103,9 +103,15 @@ export function copyPythonPackage(folder) {
   });
 }
 
+/** The notices of everything carried that is not decker's own, written by build.mjs before
+ *  the packaging (`third-party-notices.mjs`): the licence texts of the crates, the Typst
+ *  packages, the dictionaries and the JavaScript of the pages. */
+export const noticesFile = join(out, "THIRD-PARTY-NOTICES.txt");
+
 /** The texts to install beside the programs: the two licences and the third-party notices. */
 export const notices = [
   join(root, "LICENSE-MIT"),
   join(root, "LICENSE-APACHE"),
   join(root, "docs", "dev", "third-party.md"),
+  noticesFile,
 ];

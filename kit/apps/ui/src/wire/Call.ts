@@ -531,7 +531,15 @@ session: SessionId,
 /**
  * Where: a place in or next to the word.
  */
-at: SpellPlace, } } | { "type": "ReplaceWord", "value": { 
+at: SpellPlace, } } | { "type": "NextMisspelt", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * After the selection (true) or before it.
+ */
+forward: boolean, } } | { "type": "ReplaceWord", "value": { 
 /**
  * The session.
  */

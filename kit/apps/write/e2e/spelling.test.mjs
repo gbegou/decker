@@ -74,6 +74,27 @@ test("the menu key opens the menu at the caret", async () => {
   await page.close();
 });
 
+test("F7 selects the next misspelt word and opens its menu, going round at the end", async () => {
+  const { page, file } = await rig.open("# Waves\n\nSome teh text and a wrod.\n");
+  await until(async () => (await squiggles(page)) === 2, "two red lines");
+  await page.getByRole("button", { name: "Waves", exact: true }).click();
+  await page.keyboard.press("F7");
+  await until(async () => (await page.locator("[data-line=suggestion]").count()) > 0, "the menu of the first word");
+  // The menu is the word's: choosing a suggestion replaces it.
+  await page.locator("[data-line=suggestion]", { hasText: /^\s*the\s*$/ }).click();
+  await savedMatching(page, file, /Some the text and a wrod\./);
+  await until(async () => (await squiggles(page)) === 1, "one red line left");
+  await page.keyboard.press("F7");
+  await until(async () => (await page.locator("[data-line=suggestion]", { hasText: /^\s*word\s*$/ }).count()) === 1, "the second word's menu");
+  await page.keyboard.press("Escape");
+  // From the last word, the next one is found again from the start, and the bar says so.
+  await page.keyboard.press("F7");
+  await until(async () => (await page.locator("[data-status=spelling-notice]").count()) === 1, "the notice");
+  assert.match(await page.locator("[data-status=spelling-notice]").innerText(), /start of the document/);
+  await page.keyboard.press("Escape");
+  await page.close();
+});
+
 test("ignoring a word in the document removes its line and writes spelling.txt", async () => {
   const { page, folder } = await rig.open(WRONG);
   await until(async () => (await squiggles(page)) === 1, "one red line");

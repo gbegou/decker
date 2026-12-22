@@ -97,6 +97,25 @@
     if (hasField()) take();
   }
 
+  /** The panel's element, to give the keyboard to its first field. */
+  let section: HTMLElement | undefined = $state();
+
+  /**
+   * Gives the keyboard to the first field of the panel (F4); the panel itself, which can be
+   * read by a screen reader, when it has none. Returns whether it could.
+   */
+  export function focusFirst(): boolean {
+    if (!section) return false;
+    const field = section.querySelector<HTMLElement>("input, select, textarea, button, [tabindex='0']");
+    (field ?? section).focus();
+    return true;
+  }
+
+  /** Whether the keyboard is in the panel. */
+  export function hasFocus(): boolean {
+    return Boolean(section?.contains(globalThis.document.activeElement));
+  }
+
   function take(): void {
     wanted = false;
     formula?.focus();
@@ -142,7 +161,7 @@
   }
 </script>
 
-<section class="inspector" aria-label={say("inspector.title")}>
+<section class="inspector" aria-label={say("inspector.title")} bind:this={section} tabindex="-1">
   {#if atom?.type === "Math"}
     <h2>{say("inspector.formula")}</h2>
     <Formula

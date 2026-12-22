@@ -544,7 +544,8 @@ Left, in this order:
   (not kept); a round trip through PowerPoint turns a draft into a slide of the
   handout only, and a slide of the talk only into one shown everywhere (PowerPoint has
   one switch); the numbers of a thumbnail follow the editor's rule, so a slide of the
-  handout only shows its handout number there.
+  handout only shows its handout number there. The status bar says "Slide 7 (handout 9)
+  of 12" when the two numbers differ (since 22 December).
 - Smaller: the strip of layouts and themes lists names, not pictures, and has no
   buttons to add, rename or delete one (the commands exist: `AddLayout`,
   `RenameLayout`…); the placeholders of a layout are not drawn on its page, nor
@@ -621,7 +622,7 @@ hardware; the opening of a file by double click in a file manager.
 - Step 5 done: languages through every conversion of `decker-convert` (LaTeX babel and polyglossia,
   Word `w:lang`, pandoc, Typst, PowerPoint) with one tested table (`languages.rs`).
 - Step 6 done: small words (and, months, dates) in six languages, `starting_for(locale)` gives a new
-  document its language and paper. Not done: a "Today" button; en-GB still uses the US dictionary.
+  document its language and paper. Not done: a "Today" button.
   `DECKER_CONFIG_FOLDER`; the Write browser tests are now 60. Not done: F7 in Write.
 - Step 4 done for Stage: the engine is shared by documents and slides (`Checker<Owner, Site>`), the slides delta carries `misspelt`, squiggles on the canvas and in the notes, the word menu (`SlideTextMenu`), language of selection, text box (`ElementAttrs.language`) and presentation, the status bar, F7 and Shift+F7; Stage browser tests in `stage/e2e/spelling.test.mjs`.
 
@@ -629,7 +630,7 @@ hardware; the opening of a file by double click in a file manager.
 - Browser tests in `write/e2e/notations.test.mjs`; the Write browser tests are now 45.
 
 - Python, first steps: `decker host` over stdio, the script calls (`Hello`, `Batch`, steps with rollback, `Blocks`, `Selection`, `Settle`, markdown and block insertion, PNG, `Measures`, `PutPicture`), the JSON schema of the wire and generated Python types (stale tests on both sides), the package `kit/python` (`decker-kit`, 38 tests, matplotlib helper, examples). Left: macros menus, slide editing, PyPI. See `python.md`, "Done / Left".
-- Notations per language: `symbol` and `units` by language with the file's default as fallback, the languages of the file edited in the panel, resolved by document language.
+- Notations per language: `symbol` and `units` by language with the file's default as fallback, the languages of the file edited in the panel (resolved by the place of use since 22 December).
 - The notations library: a master `notations.toml` (`notations_library`) with insert, add, update, send, add missing, keep used; the library mechanism is shared with the bibliography (`decker-session/src/master.rs`). Write browser tests are now 56.
 
 - Macros (15 December): Python scripts run from the Macros menu of Write and Stage on the open document (`decker.current()`), one undo step per run, rolled back on failure or Stop, output and traceback in a panel, consent once per document folder, editing paused while one runs. Slide editing from Python (`decker.Slide`, `Element`), `doc.works()` and `doc.notations()` read-only, three example macros. Python tests 38 to 52; browser tests Write +3, Stage +1. Left out: "Run file…", PyPI. See `python.md`.
@@ -647,3 +648,12 @@ hardware; the opening of a file by double click in a file manager.
 - decker Talk presents (22 December): any PDF (pages drawn as SVG by hayro in the host, links, notes from `talk.notes.md` edited in place, Beamer's notes on the right half); pen, highlighter, eraser, undo, clear, laser in a toolbar that hides, seen live by the audience and never saved; white (W), black (B), freeze (F), back to where I was (R), overview (Tab, O), F1 keys; screens chosen and swapped (S), remembered per set of screens, one-screen mode (V); rehearsal timings per slide.
 - Present from Stage: F5 and Shift+F5 start Talk on Stage's own session through a pipe (`decker-host/src/pipes.rs`), unsaved changes included, back to the slide where the talk stopped; Stage's own mode stays on Mod+Enter and when Talk is not found. Talk browser tests 9 to 16, Stage 32 to 33.
 - Left out in Talk: videos in a PDF, PDF double-click registration, placing windows checked on real screens (the choice is unit-tested, the Tauri calls are not run here).
+
+
+- Notations follow the language of the place of use (22 December): a symbol or acronym form in a French passage, block or text box prints the French one in Typst (`notation-in-language` reads `text.lang`: one definition per notation), LaTeX (`\iflanguage`), Word and PowerPoint (a table per language), pandoc (what differs written out) and the clipboard's HTML (notations written out, acronyms as words); the lists stay in the document's language. Tests per output (`decker-convert/src/tests_notation_languages.rs`, `decker-typeset/tests/notation_languages.rs`, pixel comparisons).
+- British, Canadian and Australian spelling (22 December): SCOWL's `en_GB-ise` as `en-GB`, `en_GB-ize` as `en-GB-oxendict`, `en_CA`, `en_AU` built in (about 550 KB each), offered in the language lists.
+- F7 and Shift+F7 in Write (22 December): the session finds the next misspelt word (`Call::NextMisspelt`), the window selects it and opens its menu; going round the end is said in the status bar.
+- Properties easier to find in Write (22 December): a button in the status bar names what the caret is in that has properties ("Heading properties") while the panel is closed; F4 goes to the panel and back.
+- Stage's status bar gives the slide's talk number and, when it differs, its handout number ("Slide 7 (handout 9) of 12"); a slide of the handout only and a draft are said as such (22 December).
+- Steadier browser tests (22 December): Stage's double-click test read the caret after the first of six arrows when the session was slow (shown with a probe: 2 runs of 6 clicked "The"), now waits for each key; the find bar's closing is waited for; links are never opened by the tests (`addresses=keep`).
+- Licences (22 December): `kit/deny.toml`, `cargo deny check licenses sources bans advisories` passes (yaml-rust replaced by yaml-rust2, serde off a yanked release, the advisories that do not apply listed with why); the installer carries `THIRD-PARTY-NOTICES.txt` written by `installer/third-party-notices.mjs` (crates, Typst packages, fonts, dictionaries, npm packages).

@@ -10,14 +10,24 @@
 use std::fmt::Write as _;
 
 use super::lists::{Listed, Section};
-use super::model::{Notation, NotationSet, Translated};
+use super::model::{Notation, NotationSet, Rendered, Translated};
 use super::names::{flat_name, namespace_of};
 use super::references::{next_reference, Item};
 use super::{NOTATIONS_FILE, NOTATIONS_MODULE};
 
 /// The Typst code every module starts with: how an acronym prints itself.
 // `r#"…"#` is a raw string: backslashes and double quotes inside it are plain characters.
-const HELPERS: &str = r#"/// Acronyms: the long form with the short one at the first use (unless `expand` is false),
+const HELPERS: &str = r#"/// A text that is not the same in every language: `choices` maps a language of the file
+/// (`"fr"`, `"pt-br"`, in small letters) to its text, `default` is the text of the
+/// document's language. The language is read where the text is printed (`text.lang` and
+/// `text.region`), so a passage marked as French prints the French one.
+#let notation-in-language(default, choices) = context {
+  let language = lower(text.lang)
+  let tag = if text.region == none { language } else { language + "-" + lower(text.region) }
+  choices.at(tag, default: choices.at(language, default: default))
+}
+
+/// Acronyms: the long form with the short one at the first use (unless `expand` is false),
 /// the short form afterwards.
 #let notation-acronyms-used = state("notation-acronyms-used", ())
 #let notation-acronym(key, short, long, expand: true) = context {
@@ -87,8 +97,9 @@ fn string(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n"))
 }
 
-/// The definition of a function `name` of `arguments` parameters whose result is the
-/// formula `body`: each `#1` of the body becomes the parameter `arg1`.
+/// The definition of a function `name` of `arguments` parameters whose result is `body`,
+/// a Typst expression (a formula `$…$`, or a choice among formulas): each `#1` of the
+/// body becomes the parameter `arg1`.
 fn function(name: &str, arguments: u8, body: &str) -> String {
     let parameters: Vec<String> = (1..=arguments).map(|i| format!("arg{i}")).collect();
     let mut text = String::new();
@@ -105,48 +116,81 @@ fn function(name: &str, arguments: u8, body: &str) -> String {
     }
     // An anonymous function does not see its own name: an entry can use the builtin it
     // shadows without calling itself for ever.
-    format!("#let {name} = ({}) => ${text}$", parameters.join(", "))
+    format!("#let {name} = ({}) => {text}", parameters.join(", "))
 }
 
-/// A set being written in one language.
+/// A set being written for a document in one language.
 struct Writer<'a> {
     /// The set.
     set: &'a NotationSet,
-    /// The language of the descriptions, titles and acronyms.
+    /// The language of the document (one of the set's): that of the descriptions and
+    /// titles of the lists, and of the symbols and acronyms where the place of use has
+    /// none of its own.
     language: &'a str,
-    /// The language used where a text is not translated.
-    default: &'a str,
 }
 
 impl Writer<'_> {
-    /// The symbol of a notation in the language being written, as a Typst formula: the
-    /// wanted language, else the default one.
+    /// The symbol of a notation as a Typst formula (`$u$`): that of the document's
+    /// language, or, when another language of the set has another symbol, a choice made
+    /// where it is printed (`notation-in-language`).
     fn symbol(&self, notation: &Notation) -> String {
-        let text = notation.symbol.resolve(self.language, self.default).map_or("", |found| found.typst.as_str());
-        self.set.styled_typst(notation, text)
+        let formula = |found: Option<&Rendered>| {
+            format!("${}$", self.set.styled_typst(notation, found.map_or("", |found| found.typst.as_str())))
+        };
+        let here = formula(self.set.text_in(&notation.symbol, self.language));
+        self.in_language(here, &notation.symbol, &formula)
     }
 
-    /// A translated text as Typst content (`[…]`), or `none` without one.
+    /// `here`, the text of the document's language, as it is when `text` reads the same
+    /// in every language; else the call that chooses among the texts where it is
+    /// printed, each written by `write`.
+    fn in_language(&self, here: String, text: &Translated, write: &dyn Fn(Option<&Rendered>) -> String) -> String {
+        let others = self.set.other_texts(text, self.language);
+        if others.is_empty() {
+            return here;
+        }
+        let choices: Vec<String> = others
+            .into_iter()
+            .map(|(language, found)| format!("{}: {}", string(&language.to_lowercase()), write(Some(found))))
+            .collect();
+        format!("notation-in-language({here}, ({},))", choices.join(", "))
+    }
+
+    /// A translated text as Typst content (`[…]`) in the document's language, or `none`
+    /// without one: what the lists print.
     fn content(&self, text: &Translated) -> String {
-        match text.resolve(self.language, self.default) {
-            Some(found) => format!("[{}]", self.set.expand_typst(&found.typst, false)),
+        Self::content_of(self.set, self.set.text_in(text, self.language))
+    }
+
+    /// One text as Typst content, or `none`.
+    fn content_of(set: &NotationSet, found: Option<&Rendered>) -> String {
+        match found {
+            Some(found) => format!("[{}]", set.expand_typst(&found.typst, false)),
             None => "none".to_string(),
         }
+    }
+
+    /// A form of an acronym as content that follows the language where it is printed.
+    fn used_content(&self, text: &Translated) -> String {
+        let write = |found: Option<&Rendered>| Self::content_of(self.set, found);
+        self.in_language(self.content(text), text, &write)
     }
 
     /// The definition of one style, notation or acronym: a line of Typst.
     fn definition(&self, item: Item<'_>) -> String {
         let set = self.set;
         match item {
-            Item::Style(style) => function(&flat_name(&style.name), 1, &set.expand_typst(&style.template.typst, true)),
+            Item::Style(style) => {
+                function(&flat_name(&style.name), 1, &format!("${}$", set.expand_typst(&style.template.typst, true)))
+            }
             Item::Notation(n) if n.arguments > 0 => function(&flat_name(&n.name), n.arguments, &self.symbol(n)),
-            Item::Notation(n) => format!("#let {} = ${}$", flat_name(&n.name), self.symbol(n)),
+            Item::Notation(n) => format!("#let {} = {}", flat_name(&n.name), self.symbol(n)),
             Item::Acronym(acronym) => format!(
                 "#let {} = notation-acronym({}, {}, {}, expand: {})",
                 flat_name(&acronym.name),
                 string(&acronym.name),
-                self.content(&acronym.short),
-                self.content(&acronym.long),
+                self.used_content(&acronym.short),
+                self.used_content(&acronym.long),
                 !acronym.abbreviation
             ),
         }
@@ -252,8 +296,8 @@ impl NotationSet {
     /// ```
     pub fn to_typst(&self, language: &str) -> String {
         let default = self.default_language();
-        let language = if self.languages.iter().any(|l| l == language) { language } else { default };
-        let writer = Writer { set: self, language, default };
+        let language = self.language_of(language).unwrap_or(default);
+        let writer = Writer { set: self, language };
         let mut out = format!(
             "// Notations in {language}, generated by decker from {NOTATIONS_FILE}: edit that file, not this one.\n// Use: #import \"{NOTATIONS_MODULE}\": *\n//   $velocity$ in math, #cfd for an acronym, and where the lists go:\n//   #notation-nomenclature() and #notation-acronyms().\n\n{HELPERS}\n// Styles, notations and acronyms\n"
         );

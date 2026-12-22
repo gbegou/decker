@@ -93,7 +93,9 @@ impl Writer<'_> {
             self.warn("docx.notations", String::from("The document has no notations: their list was left out."));
             return String::new();
         };
-        let language = self.document.meta.language.clone();
+        // The lists are in the document's language, whatever the language of their block.
+        let language = set.language_at(None, &self.document.meta.language).to_string();
+        let block_language = self.block_language.take();
         let words = self.layout.words;
         let text = |translated: &Translated| {
             translated
@@ -132,6 +134,7 @@ impl Writer<'_> {
                 rows.push_str(&format!("<w:tr>{}{}</w:tr>", cell(&short, 1), cell(&long, 2)));
             }
         }
+        self.block_language = block_language;
         let title = if notations { &words.symbols } else { &words.acronyms };
         let properties = format!("{}<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"0\"/></w:numPr>", style("Heading1"));
         let mut out = paragraph(&properties, &plain_run("", title));

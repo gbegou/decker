@@ -4,6 +4,7 @@ description = "A document or presentation as one file: a zip of its folder, open
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 

@@ -78,13 +78,15 @@ impl Writer<'_> {
     /// The runs of a text, each with `look`.
     pub(super) fn runs(&mut self, part: &mut Part, text: &Text, look: &Look) -> String {
         let mut out = String::new();
-        for inline in text.inlines() {
+        for (inline, language) in text.inlines().iter().zip(text.languages()) {
             if inline.revision.as_ref().is_some_and(|revision| revision.change == Change::Deleted) {
                 // The text as it now reads: what a tracked change took out is left out.
                 self.once("pptx.revision", "Tracked changes are not kept: the text is written as it now reads.");
                 continue;
             }
+            self.atom_language = language.map(String::from);
             out.push_str(&self.inline(part, inline, look));
+            self.atom_language = None;
         }
         out
     }
@@ -159,10 +161,12 @@ impl Writer<'_> {
         )
     }
 
-    /// The size and the language of a run, as attributes: its own language, else the
-    /// presentation's, written as PowerPoint writes it (`en-GB`). "No proofing" is a switch.
+    /// The size and the language of a run, as attributes: its own language, else its
+    /// element's, else the presentation's, written as PowerPoint writes it (`en-GB`). "No
+    /// proofing" is a switch.
     fn size_attributes(&self, style: &CharStyle, look: &Look) -> String {
-        let language = style.language.as_deref().unwrap_or(&self.presentation.meta.language);
+        let language =
+            style.language.as_deref().or(self.element_language.as_deref()).unwrap_or(&self.presentation.meta.language);
         let mut out = match office(language) {
             Some(tag) => format!(" lang=\"{}\"", xml(&tag)),
             None if language == NO_PROOFING => String::from(" noProof=\"1\""),
@@ -227,7 +231,7 @@ impl Writer<'_> {
         if self.math_as_text {
             return self.plain_run(part, source, &code, look);
         }
-        match crate::docx::formula::omml(&self.definitions, source) {
+        match crate::docx::formula::omml(&self.symbols_here(), source) {
             Ok(omml) => {
                 self.wrote_math = true;
                 let properties = self.properties(part, &CharStyle { italic: true, ..CharStyle::default() }, look);
@@ -242,13 +246,23 @@ impl Writer<'_> {
         }
     }
 
+    /// What the names of the notations stand for where the writer is: the language of the
+    /// formula's passage, else of its element, else of the presentation.
+    pub(super) fn symbols_here(&mut self) -> crate::docx::formula::Definitions {
+        let place = self.atom_language.clone().or_else(|| self.element_language.clone());
+        self.symbols.at(place.as_deref())
+    }
+
     /// An acronym, in the form asked, from the notations.
     fn acronym(&mut self, place: &str, key: &str, form: AcronymForm) -> String {
-        let language = self.presentation.meta.language.clone();
+        let here = self.atom_language.clone().or_else(|| self.element_language.clone());
+        let presentation = self.presentation.meta.language.clone();
         let found = self.notations.and_then(|set| {
             let entry = set.acronyms.iter().find(|known| known.name == key)?;
+            // The forms of the language of the place: a French passage prints French ones.
+            let language = set.language_at(here.as_deref(), &presentation);
             let form = |text: &decker_science::notations::Translated| {
-                text.resolve(&language, set.default_language()).map(|rendered| rendered.typst.clone())
+                set.text_in(text, language).map(|rendered| rendered.typst.clone())
             };
             Some((form(&entry.short).unwrap_or_default(), form(&entry.long).unwrap_or_default(), entry.abbreviation))
         });

@@ -4,6 +4,7 @@ description = "Importers and exporters: LaTeX, Word, pandoc, Typst, PowerPoint"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 
@@ -24,7 +25,8 @@ thiserror = "2"
 # Zip archives: a Word file is one. Only the deflate compression Word uses is built.
 zip = { version = "2", default-features = false, features = ["deflate"] }
 # Reads the YAML header of a pandoc Markdown file: small, written in Rust alone.
-yaml-rust = "0.4"
+# The maintained fork of yaml-rust (unmaintained, RUSTSEC-2024-0320), with the same API.
+yaml-rust2 = { version = "0.10", default-features = false }
 # Reads XML into a tree, for the parts of a Word file the importer reads.
 roxmltree = "0.21"
 # Reads JSON, for the works a reference manager stores in the citations of a Word file.

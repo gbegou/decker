@@ -82,11 +82,14 @@ impl Writer<'_> {
     /// An acronym of the notations, in the form asked for: the long form with the short
     /// one in brackets at its first use, the short form after that.
     pub(super) fn acronym(&mut self, acronym: &Acronym) -> String {
-        let language = self.document.meta.language.clone();
+        let place = self.atom_language.clone().or_else(|| self.block_language.clone());
+        let document = self.document.meta.language.clone();
         let found = self.notations.and_then(|set| {
             let entry = set.acronyms.iter().find(|known| known.name == acronym.key)?;
+            // The forms of the language of the place: a French passage prints French ones.
+            let language = set.language_at(place.as_deref(), &document);
             let form = |text: &decker_science::notations::Translated| {
-                text.resolve(&language, set.default_language()).map(|rendered| rendered.typst.clone())
+                set.text_in(text, language).map(|rendered| rendered.typst.clone())
             };
             Some((form(&entry.short).unwrap_or_default(), form(&entry.long).unwrap_or_default(), entry.abbreviation))
         });

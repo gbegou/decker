@@ -11,6 +11,8 @@ use decker_session::{
     WorkChanged, Works,
 };
 use decker_session::{SlideSquiggle, Squiggle};
+// F7 in a document (see `spelling.rs`).
+use decker_session::FoundMisspelt;
 // The notation manager's types, apart from the others to keep the change small.
 use decker_session::{MacroReview, NotationChange, Notations, NotationsChanged};
 // What scripts add (see `scripting.rs`).
@@ -584,6 +586,15 @@ pub enum Call {
         /// Where: a place in or next to the word.
         at: SpellPlace,
     },
+    /// The misspelt word after the selection of a document (`forward`, F7) or before it
+    /// (Shift+F7), going round at the ends. Answered by [`Reply::NextMisspelt`]; the window
+    /// then selects it.
+    NextMisspelt {
+        /// The session.
+        session: SessionId,
+        /// After the selection (true) or before it.
+        forward: bool,
+    },
     /// Replaces the word at a place by another: one edit, undone by Undo. Answered by
     /// [`Reply::Done`]; the pages follow as pushes.
     ReplaceWord {
@@ -1020,6 +1031,8 @@ pub enum Reply {
     PreambleRead(Vec<MacroReview>),
     /// The word at a place and its suggestions; `None` when there is no word there.
     Suggestions(Option<Suggestion>),
+    /// The next misspelt word of a document; `None` when nothing is misspelt.
+    NextMisspelt(Option<FoundMisspelt>),
     /// The languages of the document and which have a dictionary.
     Languages(Vec<LanguageUse>),
     /// The misspelt words with their boxes on the pages asked for.

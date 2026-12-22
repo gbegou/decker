@@ -1,7 +1,7 @@
 // Visibility: whether a slide is in the talk, the handout, both, or neither (a draft).
 // The model is in Rust (`decker_slides::Visibility`); these are the few things the
-// windows need of it: which slides are presented, which number the editor shows, the
-// mark of a thumbnail, and the toggle of a draft.
+// windows need of it: which slides are presented, which number the editor shows (in the
+// sorter and in the status bar), the mark of a thumbnail, and the toggle of a draft.
 
 import type { Slide } from "../wire/Slide";
 import type { SlideId } from "../wire/SlideId";
@@ -57,6 +57,32 @@ export function slideNumbers(
     });
   }
   return numbers;
+}
+
+/** The words of the status bar for the slide shown, before they are filled: a name and its holes. */
+export interface ShownWords {
+  words: keyof Words;
+  values: Record<string, number>;
+}
+
+/**
+ * What the status bar says of the slide shown, the editor's rule: its number in the talk
+ * and how many slides the talk has, with its number in the handout beside when that differs
+ * ("Slide 7 (handout 9) of 12": slides of the talk only come before it); a slide of the
+ * handout only by its handout number; a draft by no number. With every slide in both, the
+ * number is the slide's rank, as before visibilities. `null` for a slide not in the list.
+ */
+export function shownNumber(slides: readonly Slide[], id: SlideId): ShownWords | null {
+  const numbers = slideNumbers(slides).get(id);
+  if (!numbers) return null;
+  const count = (output: Output) => slides.filter((slide) => isIn(slide.attrs.visibility, output)).length;
+  const { talk, handout } = numbers;
+  if (talk !== null && handout !== null && handout !== talk) {
+    return { words: "slideStatus.shownBoth", values: { number: talk, handout, count: count("Talk") } };
+  }
+  if (talk !== null) return { words: "slideStatus.shown", values: { number: talk, count: count("Talk") } };
+  if (handout !== null) return { words: "slideStatus.shownHandout", values: { number: handout, count: count("Handout") } };
+  return { words: "slideStatus.shownDraft", values: {} };
 }
 
 /** The mark a thumbnail shows for a visibility: a sign and the words of its tooltip; none when everywhere. */

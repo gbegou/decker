@@ -18,7 +18,8 @@ use ts_rs::TS;
 
 use super::{Done, OpenDocument};
 use crate::spelling::{LanguageUse, Suggestion};
-use crate::spelling_document::Spelling;
+use crate::spelling_document::{FoundMisspelt, Spelling};
+use crate::Selection;
 
 /// A misspelt word with where it is drawn: one box for each line it runs over.
 #[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
@@ -130,6 +131,18 @@ impl OpenDocument {
     /// [`SpellError`] when the file cannot be written.
     pub fn add_word_to_dictionary(&mut self, word: &str) -> Result<(), SpellError> {
         self.spelling.add_to_dictionary(word)
+    }
+
+    /// The misspelt word after the selection (`forward`) or before it, going round at the
+    /// ends of the document: what F7 and Shift+F7 select. The selection is not moved here:
+    /// the window selects the word, as any other selection. `None` when nothing is misspelt.
+    pub fn next_misspelt(&self, forward: bool) -> Option<FoundMisspelt> {
+        let places = match &self.selection {
+            Selection::Nothing => Vec::new(),
+            Selection::Text { anchor, focus } => vec![anchor.clone(), focus.clone()],
+            Selection::Block(block) => vec![Position { block: *block, part: Part::Body, offset: 0 }],
+        };
+        self.spelling.next_after(&self.document, &places, forward)
     }
 
     /// The languages the document uses, and which have a dictionary.

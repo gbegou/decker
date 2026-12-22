@@ -26,6 +26,12 @@ export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
   source: boolean;
   /** Whether the panel of what is selected shows. */
   inspector: boolean;
+  /**
+   * The panel of what is selected, from F4 or the status bar: opens it with the keyboard in
+   * it, or takes the keyboard to it when it shows; when the keyboard is in it already, gives
+   * the keyboard back to the page (the panel stays and follows the caret).
+   */
+  toggleProperties: () => void;
   /** Puts a formula in the line and opens its panel. */
   insertFormula: () => void;
   /** Adds an equation and opens its panel. */
@@ -238,6 +244,8 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       run: () => (window.inspector = !window.inspector),
       active: () => window.inspector,
     },
+    // F4, as the properties of Visual Studio and others: see `toggleProperties`.
+    { id: "properties", shortcut: "F4", run: () => window.toggleProperties(), everywhere: true },
     { id: "toggleOutline", run: () => (window.outline = !window.outline), active: () => window.outline },
     {
       id: "toggleSource",

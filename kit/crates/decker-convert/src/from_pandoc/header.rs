@@ -26,7 +26,7 @@
 //! list `institute` gives (`^1^University of Brest`): both are read back. A key decker
 //! has no use for is left out, and said in one note.
 
-use yaml_rust::{Yaml, YamlLoader};
+use yaml_rust2::{Yaml, YamlLoader};
 
 use decker_doc::{Author, BlockAttrs, BlockKind, Document, Listing, Metadata};
 use decker_text::markdown::{self, Names};

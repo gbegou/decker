@@ -52,6 +52,9 @@ pub struct Written {
     pub tex: String,
     /// What could not be written as the document has it, and what was done instead.
     pub diagnostics: Vec<Diagnostic>,
+    /// The `babel` names of the languages the source loads (the document's among them):
+    /// the notations may switch between those only.
+    pub languages: BTreeSet<&'static str>,
 }
 
 /// What the functions of this module share while a document is written.
@@ -118,7 +121,9 @@ pub fn write(document: &Document, notations: Option<&NotationSet>) -> Written {
     let title = writer.title();
     let preamble = writer.preamble();
     let tex = format!("{preamble}\n\\begin{{document}}\n\n{title}{body}\\end{{document}}\n");
-    Written { tex, diagnostics: writer.diagnostics }
+    let mut languages = writer.languages;
+    languages.extend(crate::languages::babel_or_english(&document.meta.language));
+    Written { tex, diagnostics: writer.diagnostics, languages }
 }
 
 /// Writes `document` as LaTeX in the folder `to`, with its notations, its bibliography
@@ -147,7 +152,11 @@ pub fn export(
         crate::files::write(to, name, content)?;
     }
     if let Some(set) = notations {
-        match set.to_latex(&document.meta.language, LatexTarget::NomenclAcro, "") {
+        // A symbol that differs per language switches between the languages loaded.
+        let loaded = |language: &str| {
+            crate::languages::babel(language).filter(|name| written.languages.contains(name)).map(String::from)
+        };
+        match set.to_latex(&document.meta.language, LatexTarget::NomenclAcro, "", &loaded) {
             Ok(commands) => {
                 crate::files::write(to, NOTATIONS_FILE, commands.as_bytes())?;
                 files.push(NOTATIONS_FILE.to_string());

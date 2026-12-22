@@ -83,7 +83,7 @@ fn acronym_entry(writer: &Writer<'_>, glossary: &str, sort: &str, acronym: &Acro
         "\\{command}[{}]{{{}}}{{{}}}{{{}}}",
         options.join(", "),
         flat_name(&acronym.name),
-        writer.text(&acronym.short),
-        writer.text(&acronym.long)
+        writer.used_text(&acronym.short),
+        writer.used_text(&acronym.long)
     )
 }

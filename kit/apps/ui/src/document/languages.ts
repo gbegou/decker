@@ -15,6 +15,10 @@ export const NO_PROOFING = "zxx";
 export const COMMON: readonly { tag: string; words: keyof Words }[] = [
   { tag: "en-US", words: "language.en-US" },
   { tag: "en-GB", words: "language.en-GB" },
+  // British with the Oxford "-ize" spellings (a registered variant of BCP 47).
+  { tag: "en-GB-oxendict", words: "language.en-GB-oxendict" },
+  { tag: "en-CA", words: "language.en-CA" },
+  { tag: "en-AU", words: "language.en-AU" },
   { tag: "fr", words: "language.fr" },
   { tag: "fr-CA", words: "language.fr-CA" },
   { tag: "fr-CH", words: "language.fr-CH" },

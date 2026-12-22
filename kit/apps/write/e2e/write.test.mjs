@@ -590,7 +590,8 @@ test("words are found one after the other, and replaced one by one or all at onc
   await bar.getByRole("button", { name: "Replace all" }).click();
   await until(async () => (await count.innerText()) === "Not found", "nothing left to find");
   await page.keyboard.press("Escape");
-  assert.equal(await bar.count(), 0);
+  // The bar goes when the window has drawn again, not at the key itself.
+  await until(async () => (await bar.count()) === 0, "the bar to close");
   await save(page);
   const text = await readFile(file, "utf8");
   assert.match(text, /The first section\./);

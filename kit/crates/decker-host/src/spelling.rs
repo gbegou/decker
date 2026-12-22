@@ -42,6 +42,13 @@ fn done_or_failed(result: Result<(), SpellError>) -> Reply {
     result.map_or_else(|error| Reply::Failed(error.to_string()), |()| Reply::Done)
 }
 
+/// The misspelt word after (or before) the selection, as a reply: F7 in Write.
+fn next_misspelt(
+    forward: bool,
+) -> impl FnOnce(&mut decker_session::OpenDocument) -> (Reply, Option<decker_session::Done>) + Send + 'static {
+    move |open| (Reply::NextMisspelt(open.next_misspelt(forward)), None)
+}
+
 /// The folder where the person can put a dictionary, as a reply.
 fn dictionary_folder(open: &mut decker_session::OpenDocument) -> (Reply, Option<decker_session::Done>) {
     let reply = open.dictionary_folder().map_or_else(
@@ -102,6 +109,7 @@ impl Host {
             Call::Languages { session } => {
                 (session, self.change_for(session, |open| (Reply::Languages(open.languages_used()), None)))
             }
+            Call::NextMisspelt { session, forward } => (session, self.change_for(session, next_misspelt(forward))),
             Call::Squiggles { session, first, last } => {
                 (session, self.change_for(session, move |open| (Reply::Squiggles(open.squiggles(first, last)), None)))
             }

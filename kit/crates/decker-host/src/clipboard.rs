@@ -26,12 +26,13 @@ pub struct RichCopy {
 /// What the selection of a document is, as the two forms; `None` when nothing is selected.
 fn copied(open: &decker_session::OpenDocument) -> Option<RichCopy> {
     let source = open.copied()?;
+    // Formulas and acronyms are printed with the document's notations, in the language of
+    // their place.
+    let context =
+        html::Context { notations: open.companions().notations.as_ref(), language: &open.document().meta.language };
     let html = match open.copied_parts()? {
-        Copied::Words(text) => html::write_text(&text),
-        Copied::Blocks(blocks) => {
-            let kinds: Vec<_> = blocks.into_iter().map(|block| block.kind).collect();
-            html::write_blocks(&kinds)
-        }
+        Copied::Words { text, language } => html::write_words(&text, language.as_deref(), &context),
+        Copied::Blocks(blocks) => html::write_document_blocks(&blocks, &context),
     };
     Some(RichCopy { source, html })
 }

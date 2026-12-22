@@ -128,8 +128,11 @@ struct Writer<'a> {
     layout: ResolvedLayout,
     /// Its notations, if it has some.
     notations: Option<&'a NotationSet>,
-    /// What the names of its notations stand for in a formula.
-    definitions: formula::Definitions,
+    /// What the names of its notations stand for in a formula, by language.
+    symbols: formula::Symbols<'a>,
+    /// The language of the passage the formula or acronym being written stands in
+    /// (`Text::languages`); `None` outside one.
+    atom_language: Option<String>,
     /// The numbers of its blocks and what its labels stand for.
     numbers: Numbers,
     /// The name of the bookmark of each label.
@@ -249,7 +252,8 @@ impl<'a> Writer<'a> {
             own: styles::OwnStyles::of(document),
             layout,
             notations,
-            definitions: formula::definitions(notations, &document.meta.language),
+            symbols: formula::Symbols::new(notations, &document.meta.language),
+            atom_language: None,
             numbers,
             bookmarks,
             works,

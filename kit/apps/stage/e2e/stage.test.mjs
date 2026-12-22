@@ -249,9 +249,14 @@ test("a word chosen by a double click is made bold, and the file says so", async
   let before = await caretAt(page);
   await page.keyboard.press("Home");
   await caretMoved(page, before);
-  before = await caretAt(page);
-  for (let step = 0; step < 6; step++) await page.keyboard.press("ArrowRight");
-  await caretMoved(page, before);
+  // One key at a time, each answered before the next: waiting only for the caret to move
+  // after six keys read it after the first one when the session was slow, and the double
+  // click then chose "The".
+  for (let step = 0; step < 6; step++) {
+    before = await caretAt(page);
+    await page.keyboard.press("ArrowRight");
+    await caretMoved(page, before);
+  }
   const inMoon = await caretAt(page);
   await page.mouse.dblclick(inMoon.x, inMoon.y);
   // The word is selected: a box is drawn behind its letters.

@@ -4,6 +4,7 @@ import type { Visibility } from "../wire/Visibility";
 import {
   isIn,
   markOf,
+  shownNumber,
   slideNumbers,
   toggledDraft,
   VISIBILITIES,
@@ -58,4 +59,25 @@ test("three visibilities have a mark of their own, and the draft toggles back to
   expect(signs).toEqual([null, "T", "H", "D"]);
   expect(toggledDraft("TalkOnly")).toBe("Draft");
   expect(toggledDraft("Draft")).toBe("Everywhere");
+});
+
+test("the status bar gives the talk number, and the handout number beside when it differs", () => {
+  const slides = [
+    slide(1, "TalkOnly"),
+    slide(2, "HandoutOnly"),
+    slide(3, "Everywhere"),
+    slide(4, "Draft"),
+    slide(5, "Everywhere"),
+  ];
+  expect(shownNumber(slides, 1)).toEqual({ words: "slideStatus.shown", values: { number: 1, count: 3 } });
+  expect(shownNumber(slides, 2)).toEqual({ words: "slideStatus.shownHandout", values: { number: 1, count: 3 } });
+  // The talk-only slide before it is in the talk, the handout-only one in the handout: 2 and 2.
+  expect(shownNumber(slides, 3)).toEqual({ words: "slideStatus.shown", values: { number: 2, count: 3 } });
+  expect(shownNumber(slides, 4)).toEqual({ words: "slideStatus.shownDraft", values: {} });
+  const differ = [slide(1, "TalkOnly"), slide(2, "Everywhere")];
+  expect(shownNumber(differ, 2)).toEqual({
+    words: "slideStatus.shownBoth",
+    values: { number: 2, handout: 1, count: 2 },
+  });
+  expect(shownNumber(differ, 9)).toBeNull();
 });

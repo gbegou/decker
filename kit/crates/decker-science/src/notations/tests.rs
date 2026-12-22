@@ -136,8 +136,8 @@ fn the_example_file_is_valid() {
     assert_eq!(read, set, "{written}");
     assert_eq!(read.to_toml(), written, "written the same a second time");
     for language in ["en", "fr", ""] {
-        assert!(set.to_latex(language, LatexTarget::NomenclAcro, "").is_ok());
-        assert!(set.to_latex(language, LatexTarget::Glossaries, "").is_ok());
+        assert!(set.to_latex(language, LatexTarget::NomenclAcro, "", &|_| None).is_ok());
+        assert!(set.to_latex(language, LatexTarget::Glossaries, "", &|_| None).is_ok());
         assert!(set.to_typst(language).contains("#let velocity"));
     }
     // An unknown language is the file's first one.
@@ -199,7 +199,8 @@ fn typst_defines_each_item_after_what_it_uses() {
     assert!(delta < re, "a notation comes after the one it uses");
     assert!(typ.contains(r#"#let redelta = $italic("Re")_(#blthickness)$"#));
     assert!(
-        typ.contains(r#"#let cfd = notation-acronym("cfd", [MFN], [mécanique des fluides numérique], expand: true)"#)
+        typ.contains(r#"#let cfd = notation-acronym("cfd", notation-in-language([MFN], ("en": [CFD],)), notation-in-language([mécanique des fluides numérique], ("en": [computational fluid dynamics],)), expand: true)"#),
+        "an acronym follows the language where it is used: {typ}"
     );
     assert!(typ.contains("expand: false"), "an abbreviation never expands");
     assert!(typ.contains("title: [Symboles]") && typ.contains("description: [Vitesse]"));
@@ -232,7 +233,7 @@ fn prefixed_names_are_namespaces() {
     assert!(defs.contains("#let blqthickness = $delta$") && defs.contains("#let blqre = (arg1) => $R_(#(arg1))$"));
     assert!(defs.contains("#let ratio = $#blqthickness / #jetthickness + blqre(x)$"), "{defs}");
 
-    let tex = set.to_latex("", LatexTarget::NomenclAcro, "").unwrap();
+    let tex = set.to_latex("", LatexTarget::NomenclAcro, "", &|_| None).unwrap();
     assert!(tex.contains(r"\newcommand{\blqthickness}{\ensuremath{\delta}}"), "{tex}");
     assert!(tex.contains(r"\newcommand{\ratio}{\ensuremath{{\blqthickness} / {\jetthickness} + \blqre(x)}}"));
     assert!(tex.contains(r"\DeclareAcronym{blqbl}"));
@@ -327,7 +328,7 @@ fn groups_and_languages() {
 #[test]
 fn nomencl_and_acro() {
     let s = NotationSet::from_toml(FOR_LATEX).unwrap();
-    let tex = s.to_latex("fr", LatexTarget::NomenclAcro, "").unwrap();
+    let tex = s.to_latex("fr", LatexTarget::NomenclAcro, "", &|_| None).unwrap();
     assert!(tex.contains(r"\newcommand{\vect}[1]{\ensuremath{\boldsymbol{#1}}}"), "{tex}");
     assert!(tex.contains(r"\newcommand{\velocity}{\ensuremath{\vect{u}}}"));
     assert!(tex.contains(r"\newcommand{\norm}[1]{\ensuremath{\left\lVert #1 \right\rVert}}"));
@@ -352,7 +353,7 @@ fn nomencl_and_acro() {
 #[test]
 fn glossaries_extra() {
     let s = NotationSet::from_toml(FOR_LATEX).unwrap();
-    let gls = s.to_latex("", LatexTarget::Glossaries, "providecommand").unwrap();
+    let gls = s.to_latex("", LatexTarget::Glossaries, "providecommand", &|_| None).unwrap();
     assert!(gls.contains(r"\providecommand{\velocity}{\ensuremath{\vect{u}}}"));
     assert!(gls.contains(r"\newglossary*{notation-symbols.greek}{Greek letters}"));
     assert!(gls.contains(r"\newglossaryentry{velocity}{type=notation-symbols, name={$\velocity$}, description={Velocity}, sort={velocity}, symbol={\si{\metre\per\second}}}"));
@@ -404,12 +405,23 @@ fn a_symbol_may_differ_per_language_and_falls_back_on_the_default_language() {
     let typst_en = set.to_typst("en");
     let typst_fr = set.to_typst("fr");
     assert!(typst_en.contains("#let same = $u$") && typst_fr.contains("#let same = $u$"), "one symbol for all");
-    assert!(typst_en.contains("#let perlanguage = $u$") && typst_fr.contains("#let perlanguage = $v$"));
-    assert!(typst_en.contains("#let both = $a$") && typst_fr.contains("#let both = $alpha$"));
-    let latex = |language| set.to_latex(language, LatexTarget::NomenclAcro, "").unwrap();
+    // A symbol that differs is chosen where it is printed, the document's as the default.
+    assert!(typst_en.contains(r#"#let perlanguage = notation-in-language($u$, ("fr": $v$,))"#), "{typst_en}");
+    assert!(typst_fr.contains(r#"#let perlanguage = notation-in-language($v$, ("en": $u$,))"#));
+    assert!(typst_en.contains(r#"#let both = notation-in-language($a$, ("fr": $alpha$,))"#));
+    let latex = |language| set.to_latex(language, LatexTarget::NomenclAcro, "", &|_| None).unwrap();
     assert!(latex("en").contains(r"\newcommand{\both}{\ensuremath{a}}"));
     assert!(latex("fr").contains(r"\newcommand{\both}{\ensuremath{\alpha}}"));
     assert!(latex("fr").contains(r"\nomunit{0,5 m/s}") && latex("en").contains(r"\nomunit{0.5 m/s}"));
+    // With the babel names of the languages loaded, a symbol that differs is a switch, the
+    // document's symbol last; the lists stay in the document's language.
+    let babel = |language: &str| (language == "fr").then(|| String::from("french"));
+    let switched = set.to_latex("en", LatexTarget::NomenclAcro, "", &babel).unwrap();
+    assert!(switched.contains(r"\newcommand{\perlanguage}{\ensuremath{\iflanguage{french}{v}{u}}}"), "{switched}");
+    assert!(switched.contains(r"\newcommand{\same}{\ensuremath{u}}"));
+    assert!(switched.contains(r"\providecommand{\iflanguage}[3]{#3}"), "without babel, the document's symbol");
+    assert!(switched.contains(r"\nomunit{0.5 m/s}"));
+    assert!(!latex("en").contains("iflanguage"), "no switch without babel names");
     // The descriptions fall back on their own, independently of the symbols: a French
     // reader gets the English description of `perlanguage` and its French symbol.
     assert!(typst_fr.contains("description: [Speed]"), "{typst_fr}");

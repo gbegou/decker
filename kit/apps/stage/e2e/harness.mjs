@@ -80,7 +80,7 @@ export async function start() {
       page.on("pageerror", (error) => {
         throw error;
       });
-      await page.goto(`${address}?serve=${servePort}&open=${encodeURIComponent(folder)}`);
+      await page.goto(`${address}?serve=${servePort}&addresses=keep&open=${encodeURIComponent(folder)}`);
       await page.waitForSelector(".sheet img");
       return { page, file: join(folder, "presentation.toml"), folder };
     },
@@ -90,7 +90,7 @@ export async function start() {
       page.on("pageerror", (error) => {
         throw error;
       });
-      await page.goto(`${address}?serve=${servePort}`);
+      await page.goto(`${address}?serve=${servePort}&addresses=keep`);
       return page;
     },
     async stop() {
