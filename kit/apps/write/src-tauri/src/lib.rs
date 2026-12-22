@@ -43,6 +43,19 @@ fn start_document() -> Option<String> {
     std::env::args().skip(1).find(|argument| !argument.starts_with('-'))
 }
 
+/// The app's settings (`tauri.conf.json`), with what a smoke test on Windows needs in its
+/// window (see [`decker_host::webview`]); unchanged when a person starts the app.
+fn context() -> tauri::Context {
+    let mut context = tauri::generate_context!();
+    if let Some(driven) = decker_host::webview::driven() {
+        for window in &mut context.config_mut().app.windows {
+            window.additional_browser_args = Some(driven.arguments.clone());
+            window.data_directory.clone_from(&driven.data_folder);
+        }
+    }
+    context
+}
+
 /// Starts the app and runs it until its last window closes.
 ///
 /// # Panics
@@ -87,6 +100,6 @@ pub fn run() {
             panels::close_self,
             panels::raise_self
         ])
-        .run(tauri::generate_context!())
+        .run(context())
         .expect("decker Write could not start");
 }

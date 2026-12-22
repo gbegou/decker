@@ -94,7 +94,7 @@ export async function startApp(program, args = []) {
     stdio: ["ignore", "ignore", "inherit"],
     // GTK keeps the settings of its dialogs in dconf, which needs a session bus that a
     // virtual screen does not have: kept in memory instead.
-    env: { ...process.env, GSETTINGS_BACKEND: "memory" },
+    env: { ...process.env, GSETTINGS_BACKEND: "memory", DECKER_DRIVEN: "1" },
   });
   driverProcess.once("error", () => {
     throw new Error("tauri-driver is not installed: cargo install tauri-driver");

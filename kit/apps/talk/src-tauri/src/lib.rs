@@ -171,12 +171,18 @@ fn open_audience(
     if let Some(old) = app.get_webview_window(AUDIENCE) {
         old.destroy().map_err(|error| error.to_string())?;
     }
-    let window = tauri::WebviewWindowBuilder::new(&app, AUDIENCE, WebviewUrl::App(address.into()))
+    let mut builder = tauri::WebviewWindowBuilder::new(&app, AUDIENCE, WebviewUrl::App(address.into()))
         .title("decker Talk")
         .inner_size(960.0, 540.0)
-        .visible(false)
-        .build()
-        .map_err(|error| error.to_string())?;
+        .visible(false);
+    // A window of a driven app must be made as the first one was (see `context`).
+    if let Some(driven) = decker_host::webview::driven() {
+        builder = builder.additional_browser_args(&driven.arguments);
+        if let Some(folder) = driven.data_folder {
+            builder = builder.data_directory(folder);
+        }
+    }
+    let window = builder.build().map_err(|error| error.to_string())?;
     if let (Some(x), Some(y)) = (x, y) {
         full_screen_at(&window, PhysicalPosition::new(x, y))?;
     }
@@ -262,6 +268,19 @@ fn sessions(app: &AppHandle) -> Sessions {
     Sessions::Own(host)
 }
 
+/// The app's settings (`tauri.conf.json`), with what a smoke test on Windows needs in its
+/// window (see [`decker_host::webview`]); unchanged when a person starts the app.
+fn context() -> tauri::Context {
+    let mut context = tauri::generate_context!();
+    if let Some(driven) = decker_host::webview::driven() {
+        for window in &mut context.config_mut().app.windows {
+            window.additional_browser_args = Some(driven.arguments.clone());
+            window.data_directory.clone_from(&driven.data_folder);
+        }
+    }
+    context
+}
+
 /// Starts the app and runs it until its last window closes.
 ///
 /// # Panics
@@ -294,6 +313,6 @@ pub fn run() {
             close_audience,
             finish
         ])
-        .run(tauri::generate_context!())
+        .run(context())
         .expect("decker Talk could not start");
 }

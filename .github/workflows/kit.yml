@@ -222,6 +222,7 @@ jobs:
       - name: Look at the app without WebDriver
         if: failure() && steps.install.outcome == 'success'
         run: |
+          $env:DECKER_DRIVEN = "1"
           $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9333"
           $app = Start-Process -FilePath "$env:DECKER_INSTALLED\decker-write.exe" -PassThru
           Start-Sleep -Seconds 15

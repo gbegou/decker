@@ -43,6 +43,7 @@ mod spelling;
 mod spelling_slides;
 mod talk;
 mod versions;
+pub mod webview;
 pub mod wire;
 mod word;
 
