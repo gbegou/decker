@@ -4,7 +4,7 @@
 //
 // 1. Started for a folder (as "Open folder with decker Write" does): its page shows, text
 //    typed reaches the session and the page, the File menu saves, the clipboard and the
-//    dialog to open a document are allowed, no error shows in the page.
+//    dialog to open a document are allowed, the notation manager has its window, no error shows in the page.
 // 2. Started with nothing, as from the Start menu, and driven with the system's own mouse
 //    and keyboard (desktop.mjs), the way a person does: "New document…", a name typed in
 //    the system's save box (in a folder whose name has a space and accents, and without the
@@ -45,6 +45,21 @@ async function shot(app, name) {
   if (shots) await app.shot(join(shots, `write-${name}.png`)).catch(() => {});
 }
 
+/** Opens the notation manager from the View menu and checks that it comes in a window of its own. */
+async function managerWindow(app) {
+  const [main] = await app.windows();
+  await app.run("[...document.querySelectorAll('[role=menubar] [role=menuitem]')].find((item) => item.innerText.trim() === 'View').click()");
+  await app.until("return document.querySelector('[data-menu-command=toggleNotations]') !== null", "the View menu");
+  await app.run("document.querySelector('[data-menu-command=toggleNotations]').click()");
+  await until(async () => (await app.windows()).length === 2, "the window of the notation manager");
+  await app.switchTo((await app.windows()).find((handle) => handle !== main));
+  await app.until("return document.title.startsWith('Notations')", "the title of the manager");
+  // It works on the session of the document, and its search box has the keyboard.
+  await app.until("return document.activeElement?.getAttribute('aria-label') === 'Search the notations'", "the search box");
+  await shot(app, "notations");
+  await app.switchTo(main);
+}
+
 /** Run 1: a folder given on the command line, driven through WebDriver. */
 async function folderRun() {
   const folder = await mkdtemp(join(tmpdir(), "decker-write-app-"));
@@ -70,6 +85,8 @@ async function folderRun() {
     await app.run("document.querySelector('[data-menu-command=save]').click()");
     await until(() => readFile(file, "utf8").then((text) => text.includes("# New Title")), "the file to be saved");
     await shot(app, "edited");
+
+    await managerWindow(app);
 
     // The clipboard, as text, through its plugin.
     const written = await app.runAsync(INVOKE, "plugin:clipboard-manager|write_text", { text: "from décker" });

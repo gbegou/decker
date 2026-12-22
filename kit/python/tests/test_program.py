@@ -21,8 +21,13 @@ def test_a_missing_program_is_explained(monkeypatch: pytest.MonkeyPatch, tmp_pat
 
 def test_a_program_that_is_not_decker_is_refused(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     # A program that ends at once: the script is told, not left waiting.
-    fake = tmp_path / "decker"
-    fake.write_text(f"#!{sys.executable}\nimport sys\nsys.exit(3)\n")
+    if sys.platform == "win32":
+        # Windows starts programs by their ending, not by a first line.
+        fake = tmp_path / "decker.cmd"
+        fake.write_text("@exit /b 3\n")
+    else:
+        fake = tmp_path / "decker"
+        fake.write_text(f"#!{sys.executable}\nimport sys\nsys.exit(3)\n")
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
     monkeypatch.setenv("DECKER_BIN", str(fake))
     with pytest.raises(decker.ConnectionLost):

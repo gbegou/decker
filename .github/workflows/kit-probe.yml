@@ -35,7 +35,9 @@ jobs:
           Expand-Archive d.zip -DestinationPath "$env:RUNNER_TEMP\d" -Force
           $env:DECKER_NATIVE_DRIVER = "$env:RUNNER_TEMP\d\msedgedriver.exe"
           $env:DECKER_INSTALLED = "$env:LOCALAPPDATA\Programs\decker"
-          foreach ($app in "write", "stage") {
+          choco install ffmpeg -y --no-progress | Select-Object -Last 3
+          $env:PATH = "$env:ChocolateyInstall\bin;$env:PATH"
+          foreach ($app in "write", "stage", "talk") {
             Set-Item "env:DECKER_$($app.ToUpper())" "$env:DECKER_INSTALLED\decker-$app.exe"
             Write-Output "=== smoke $app"
             Push-Location kit/apps/$app; node e2e/app.smoke.mjs; Pop-Location

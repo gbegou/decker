@@ -2,8 +2,8 @@
 //
 // It opens a copy of the sample presentation, checks that its slides are shown, that a
 // slide is chosen, a text box added and typed in, and the presentation saved, all
-// through Tauri; that the clipboard and the dialogs may be used; and that no error
-// shows in the page. How to run it, and what it needs: kit/apps/ui/smoke/driver.mjs.
+// through Tauri; that the clipboard and the dialogs may be used; that F5 opens decker Talk;
+// and that no error shows in the page. How to run it, and what it needs: kit/apps/ui/smoke/driver.mjs.
 //
 //   npm run smoke          (in kit/apps/stage)
 //
@@ -11,11 +11,13 @@
 // DECKER_SHOTS a folder for pictures of the window.
 
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { cp, mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { INVOKE, onAScreen, startApp } from "../../ui/smoke/driver.mjs";
+import * as desktop from "../../ui/smoke/desktop.mjs";
+import { INVOKE, KEYS, onAScreen, startApp, until } from "../../ui/smoke/driver.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const program = process.env.DECKER_STAGE ?? join(here, "../../../target/debug/decker-stage");
@@ -63,6 +65,23 @@ if (!onAScreen()) {
     const open = () => app.runAsync(INVOKE, "plugin:dialog|open", { options: { multiple: false } });
     const opened = await app.cancelDialog(open, shots && join(shots, "stage-dialog.png"));
     assert.deepEqual(opened, { ok: true, value: null }, "the dialog answers nothing chosen");
+
+    // F5 presents with decker Talk, a program of its own beside Stage, joined to it by pipes.
+    const beside = join(dirname(program), `decker-talk${process.platform === "win32" ? ".exe" : ""}`);
+    if (existsSync(beside)) {
+      const before = desktop.windowCount();
+      await app.press(KEYS.f5);
+      const shown = async () =>
+        process.platform === "win32" ? desktop.titlesOf("decker-talk").length > 0 : desktop.windowCount() > before;
+      await until(shown, "the window of decker Talk").catch(async (error) => {
+        const refused = await app.run("return document.querySelector('.status .refused')?.innerText ?? null");
+        throw new Error(`${error.message} (refused: ${refused})`);
+      });
+      // Joined: Talk shows the slide of Stage's session a moment later.
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      if (shots) app.screen(join(shots, "stage-presents.png"));
+      console.log("ok: decker Stage presents with decker Talk");
+    }
 
     assert.deepEqual(await app.errors(), [], "no error in the page");
     console.log("ok: decker Stage starts, shows, edits and saves in its own window");

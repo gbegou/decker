@@ -295,7 +295,7 @@ function within(promise, what, patience = 20000) {
 }
 
 /** Keys that are not letters, as WebDriver names them. */
-export const KEYS = { escape: "", end: "", home: "", right: "" };
+export const KEYS = { escape: "", end: "", home: "", right: "", f5: "" };
 
 /**
  * The script that calls a Tauri command from the page and hands back

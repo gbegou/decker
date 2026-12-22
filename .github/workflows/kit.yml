@@ -211,6 +211,17 @@ jobs:
           $env:DECKER_STAGE = "$env:DECKER_INSTALLED\decker-stage.exe"
           node e2e/app.smoke.mjs
 
+      # Talk: two windows, a video through Tauri's asset protocol, a PDF. ffmpeg makes the video.
+      - name: Smoke test, decker Talk
+        if: (success() || failure()) && steps.install.outcome == 'success'
+        working-directory: kit/apps/talk
+        run: |
+          choco install ffmpeg -y --no-progress | Select-Object -Last 3
+          $env:PATH = "$env:ChocolateyInstall\bin;$env:PATH"
+          $env:DECKER_SHOTS = "$env:RUNNER_TEMP\shots"
+          $env:DECKER_TALK = "$env:DECKER_INSTALLED\decker-talk.exe"
+          node e2e/app.smoke.mjs
+
       # When a smoke test failed: the app started by hand, without WebDriver, with the
       # debugging port WebDriver uses, to tell "the app does not start" from "WebDriver does
       # not reach it". What it finds goes with the pictures.
