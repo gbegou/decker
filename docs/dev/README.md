@@ -13,6 +13,7 @@ and `apps/` stays as a reference until the switch and is not described here.)
 | [Add a journal](journals.md) | A journal's LaTeX class should be read and written its own way |
 | [Glossary](glossary.md) | A word of Rust or of decker is unclear |
 | [Progress](progress.md) | You want to know what is built and what comes next |
+| [Roadmap](roadmap.md) | You want the list of what is still to do, in order |
 
 The design, with the reasons behind it, is [`docs/design/design.md`](../design/design.md).
 Each crate also documents itself: `cargo doc --workspace --no-deps --open`, run in `kit/`,
