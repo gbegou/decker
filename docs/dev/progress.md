@@ -621,7 +621,7 @@ hardware; the opening of a file by double click in a file manager.
 - Step 5 done: languages through every conversion of `decker-convert` (LaTeX babel and polyglossia,
   Word `w:lang`, pandoc, Typst, PowerPoint) with one tested table (`languages.rs`).
 - Step 6 done: small words (and, months, dates) in six languages, `starting_for(locale)` gives a new
-  document its language and paper. Not done: a "Today" button; en-GB still uses the US dictionary.
+  document its language and paper. Not done: a "Today" button.
   `DECKER_CONFIG_FOLDER`; the Write browser tests are now 60. Not done: F7 in Write.
 - Step 4 done for Stage: the engine is shared by documents and slides (`Checker<Owner, Site>`), the slides delta carries `misspelt`, squiggles on the canvas and in the notes, the word menu (`SlideTextMenu`), language of selection, text box (`ElementAttrs.language`) and presentation, the status bar, F7 and Shift+F7; Stage browser tests in `stage/e2e/spelling.test.mjs`.
 
@@ -638,3 +638,4 @@ hardware; the opening of a file by double click in a file manager.
 - One file or a folder (15 December): a document is a `.dkw` file and a presentation a `.dks` file (zip of the folder, history included), a folder still works; new crate `decker-container` (pack and unpack, working folder, lock, atomic save, changed-on-disk, recovery, sweep); host, `decker` command and Python take both; Save as converts file and folder; open and save boxes propose the right ending and filter; file types in the Linux, Windows and macOS installers (`windows.nsi` compiled, not run). Left out: incremental repack, macOS double-click by Apple event, "reveal working folder". See `architecture.md`, "One file or a folder".
 
 - Notations follow the language of the place of use (22 December): a symbol or acronym form in a French passage, block or text box prints the French one in Typst (`notation-in-language` reads `text.lang`: one definition per notation), LaTeX (`\iflanguage`), Word and PowerPoint (a table per language), pandoc (what differs written out) and the clipboard's HTML (notations written out, acronyms as words); the lists stay in the document's language. Tests per output (`decker-convert/src/tests_notation_languages.rs`, `decker-typeset/tests/notation_languages.rs`, pixel comparisons).
+- British, Canadian and Australian spelling (22 December): SCOWL's `en_GB-ise` as `en-GB`, `en_GB-ize` as `en-GB-oxendict`, `en_CA`, `en_AU` built in (about 550 KB each), offered in the language lists.

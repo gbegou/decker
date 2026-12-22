@@ -27,15 +27,25 @@ are Hunspell files read by `spellbook` (MPL-2.0, a Rust dependency).
 
 | Dictionary | Licence | Where |
 | --- | --- | --- |
-| English (US), `en_US`, from SCOWL (2020.12.07) | SCOWL's own permissive licence (copyright notice and permission to use, copy, modify and distribute, in the file) | `dictionaries/en/` |
+| English (US), `en_US`, from SCOWL (2020.12.07) | SCOWL's own permissive licence (copyright notice and permission to use, copy, modify and distribute, in the file) | `dictionaries/en/` (`LICENSE`) |
+| English (UK, "-ise"), `en_GB`, SCOWL's `en_GB-ise` 2020.12.07 | the same licence | `dictionaries/en/` (`README_en_GB-ise.txt`) |
+| English (UK, Oxford "-ize"), `en_GB-oxendict`, SCOWL's `en_GB-ize` 2020.12.07 | the same licence | `dictionaries/en/` (`README_en_GB-ize.txt`) |
+| English (Canada), `en_CA`, SCOWL 2020.12.07 | the same licence | `dictionaries/en/` (`README_en_CA.txt`) |
+| English (Australia), `en_AU`, SCOWL 2020.12.07 | the same licence | `dictionaries/en/` (`README_en_AU.txt`) |
 | French, Grammalecte 7.5 | MPL-2.0 | `dictionaries/fr/` |
 
-Size: about 2 MB of text, compiled into the program. **English (GB)** is not there yet:
-no `en_GB` dictionary is in the repository and decker never downloads one. A British
-dictionary (SCOWL's `en_GB-ise`, same licence as the US one) goes to
-`dictionaries/en/`, with a line in `builtin.rs` and one here; until then `en-GB` is
-checked with the US dictionary.
+The four English dictionaries added on 22 December come, unmodified (the `.aff` and `.dic`
+renamed to the names decker looks for), from SCOWL's official Hunspell archives of release
+2020.12.07 on SourceForge (`sourceforge.net/projects/wordlist/files/speller/2020.12.07/`:
+`hunspell-en_GB-ise-…`, `hunspell-en_GB-ize-…`, `hunspell-en_CA-…`, `hunspell-en_AU-…zip`,
+SHA-256 `2ced4b2e…`, `869b749e…`, `ff6b91e4…`, `dc20557c…`), the same release as the US one
+(whose `.dic` in that archive is byte for byte the one already carried). The licence of each
+is the README of its archive, kept beside it: the same SCOWL and Ispell/WordNet notices as the
+US one's `LICENSE`.
 
+Size: about 4.3 MB of text compiled into the program (each English dictionary about 550 KB,
+the French one about 1.5 MB); the English ones zip to about 200 KB each in an installer. A
+dictionary is read only when a text in its language is first checked.
 
 ## HTML parser
 

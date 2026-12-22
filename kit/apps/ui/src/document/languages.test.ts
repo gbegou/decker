@@ -14,7 +14,7 @@ test("the list starts with the document's own, and each tag shows once", () => {
   const list = choices([
     { tag: "fr", document: false, has_dictionary: true, source: "built-in French" },
     { tag: "de", document: false, has_dictionary: false, source: null },
-    { tag: "en-GB", document: true, has_dictionary: true, source: "built-in English (US)" },
+    { tag: "en-GB", document: true, has_dictionary: true, source: "built-in en_GB" },
   ]);
   expect(list.map((choice) => choice.tag).slice(0, 5)).toEqual([null, NO_PROOFING, "fr", "de", "en-GB"]);
   const tags = list.map((choice) => choice.tag);

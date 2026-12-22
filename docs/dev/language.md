@@ -318,9 +318,8 @@ The owner accepted the five recommended answers:
   depend on characters only), `Speller` (a dictionary per language loaded on first use,
   known words, `check`, `suggest`), `read_words` / `append_word` for `spelling.txt` and
   `words.txt` (sorted, one word per line, `#` comments).
-- Differs from the note: **English (GB) is not built in** (no file in the repository, no
-  download): `en-GB` falls back to the US dictionary, TODO in `builtin.rs` and
-  `third-party.md`. The Speller keeps no per-word cache (not needed at this speed; the
+- Differs from the note: English (GB) was not built in at first (it is now, see "English
+  dictionaries" below). The Speller keeps no per-word cache (not needed at this speed; the
   session may add one). `check` takes plain text: the session must replace formulas, code
   and other non-language places by spaces before calling. spellbook reads UTF-8 files only;
   a system dictionary in another charset is treated as absent.
@@ -440,9 +439,16 @@ The owner accepted the five recommended answers:
   the United States and Canada. Number formats are not touched (the note does not ask).
 - Left out: a "Today" button in the Document panel (it would use `decker_layout::date`; the
   panel has strings the macros work is editing, so it was not touched).
-- English (GB): still no dictionary built in (no licence-clear file in the repository, nothing
-  is downloaded). `en-GB` is checked with the US dictionary; this is said in `builtin.rs`,
-  `third-party.md` and here, and a British dictionary put in the person's folder is used.
+- English (GB): built in since 22 December (see "English dictionaries" below).
 
   panel); no F7 in Write (Stage has it); no Settings page for spelling (the switch is in the status
   bar and the Format menu). Not in this step: the French interface, grammar.
+
+**English dictionaries** (22 December): SCOWL 2020.12.07, the release of the US one, from its
+official archives (`third-party.md`). `en-GB` is `en_GB-ise` ("organise", "colour"), and the
+registered BCP 47 variant `en-GB-oxendict` is `en_GB-ize` (the Oxford spelling "organize",
+"colour", asked for by many journals): British academic writing uses both, so both are offered.
+English (Canada) and (Australia) came in the same archives with the same licence and are built
+in too (about 550 KB each). `Folders::choose` tries a variant first (`en_GB_oxendict`), then
+the region; the language lists of Write and Stage offer "English (United Kingdom, Oxford -ize)",
+"English (Canada)" and "English (Australia)". New Zealand and others still take the US one.

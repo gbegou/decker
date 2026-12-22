@@ -93,6 +93,10 @@ impl Folders {
     pub fn choose(&self, tag: &str) -> Option<Source> {
         let (language, region) = split_tag(tag)?;
         let mut names = Vec::new();
+        // A variant first (`en-GB-oxendict` takes `en_GB_oxendict`), then without it.
+        if let (Some(region), Some(variant)) = (&region, variant_of(tag)) {
+            names.push(format!("{language}_{region}_{variant}"));
+        }
         names.extend(region.map(|region| format!("{language}_{region}")));
         names.push(language.clone());
         names.push(format!("{language}_{}", usual_region(&language)));
@@ -111,6 +115,18 @@ impl Folders {
         let prefix = format!("{language}_");
         available.into_iter().find(|(name, _)| name.starts_with(&prefix)).map(|(_, source)| source)
     }
+}
+
+/// The variant of a tag, in small letters: `oxendict` of `en-GB-oxendict`. A variant is a
+/// part after the language of five to eight letters or digits, or of four starting with a
+/// digit (BCP 47); `None` without one.
+fn variant_of(tag: &str) -> Option<String> {
+    let is_variant = |part: &&str| {
+        let alphanumeric = part.chars().all(|c| c.is_ascii_alphanumeric());
+        alphanumeric
+            && ((5..=8).contains(&part.len()) || (part.len() == 4 && part.starts_with(|c: char| c.is_ascii_digit())))
+    };
+    tag.split(['-', '_']).skip(1).find(is_variant).map(str::to_lowercase)
 }
 
 /// Cuts a tag into a lowercase language and, if there is one, an uppercase region.
@@ -235,6 +251,25 @@ mod tests {
         let folders = Folders { person: Some(folder.clone()), system: vec![] };
         assert_eq!(chosen(&folders, "nl"), None);
         std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn english_has_built_in_dictionaries_for_five_regions() {
+        let folders = Folders { person: None, system: vec![] };
+        for (tag, name) in [
+            ("en", "en_US"),
+            ("en-US", "en_US"),
+            ("en-GB", "en_GB"),
+            ("en-GB-oxendict", "en_GB_oxendict"),
+            ("en-CA", "en_CA"),
+            ("en-AU", "en_AU"),
+            ("en-NZ", "en_US"),
+        ] {
+            assert_eq!(chosen(&folders, tag), Some(format!("built-in {name}")), "{tag}");
+        }
+        assert_eq!(variant_of("en-GB-oxendict").as_deref(), Some("oxendict"));
+        assert_eq!(variant_of("de-CH-1901").as_deref(), Some("1901"));
+        assert_eq!(variant_of("sr-Latn-RS"), None, "a script is not a variant");
     }
 
     #[test]
