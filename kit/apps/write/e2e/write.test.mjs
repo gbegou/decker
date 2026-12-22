@@ -71,6 +71,19 @@ test("typing changes the page, and saving writes the file", async () => {
   await page.close();
 });
 
+test("a document just opened is typed in at once, without a click", async () => {
+  const { page } = await rig.open("One.\n");
+  await page.locator(".caret").waitFor();
+  await page.keyboard.type("Hello there ");
+  await until(async () => (await status(page, "words")) === "3 words", "the typed words");
+  // A click on the grey around the pages takes the keyboard from the document: the next key
+  // gives it back.
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.type("you ");
+  await until(async () => (await status(page, "words")) === "4 words", "the words typed after");
+  await page.close();
+});
+
 test("typing works after a composition that never ended", async () => {
   // A dead key (^ on a French keyboard) starts a composition; when the window loses the
   // keyboard in the middle, the browser may never say it ended.

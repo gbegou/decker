@@ -229,6 +229,12 @@ impl OpenDocument {
     /// [`EditError`] when a command does not apply; nothing is changed then.
     pub fn input(&mut self, input: Input) -> Result<bool, EditError> {
         self.mend_selection();
+        if self.selection == Selection::Nothing && matches!(input, Input::Type(_) | Input::Key { key: Key::Enter, .. })
+        {
+            // Typed with no caret (nothing clicked yet, or its block just went away): it goes
+            // to the start of the document. Dropping it would lose the words without a sign.
+            self.start_somewhere()?;
+        }
         // The column the up and down arrows follow is kept only between such moves.
         let keeps_column = matches!(input, Input::Key { key: Key::Up | Key::Down, .. });
         let changed = match input {
@@ -257,6 +263,15 @@ impl OpenDocument {
             self.column = None;
         }
         Ok(changed)
+    }
+
+    /// Puts the caret at the start of the document, in a paragraph made for it when there is
+    /// no block at all (an empty file).
+    fn start_somewhere(&mut self) -> Result<(), EditError> {
+        if self.document.blocks().is_empty() {
+            self.put_block(BlockKind::Paragraph(Paragraph::default()))?;
+        }
+        self.key(Key::DocumentStart, false, false).map(drop)
     }
 
     /// What a window draws of the selection, on the pages as last typeset.

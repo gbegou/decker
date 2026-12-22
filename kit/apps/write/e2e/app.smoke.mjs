@@ -119,13 +119,26 @@ async function personRun() {
     const before = await app.run(WORDS);
     await shot(app, "new");
 
+    // Words typed at once, before any click: the new document must have the keyboard, back
+    // from the save box. Told, not fatal yet: what follows says whether a click helps.
+    const typedAt = Date.now();
+    desktop.type("Alors ");
+    const atOnce = await until(async () => (await app.run(WORDS)) === before + 1, "the word typed without a click", 15000).then(
+      () => null,
+      (error) => error,
+    );
+    const seenBy = "return JSON.stringify({ seen: window.deckerSeen, page: document.hasFocus(), field: document.activeElement?.className })";
+    console.log(`typed without a click: ${atOnce ? "lost" : `shown after ${Date.now() - typedAt} ms`}; ${await app.run(seenBy)}`);
+    if (atOnce) await shot(app, "typing-at-once-failed");
+    const typed = await app.run(WORDS);
+
     // A click on the page, then words typed on the keyboard, as a person does.
     await app.realClick(".sheet[data-page='0'] img");
     await app.until("return document.querySelector('.caret') !== null", "the caret");
     const focus = await app.run("return { page: document.hasFocus(), field: document.activeElement?.className ?? null }");
     console.log(`after the click: the page has the focus: ${focus.page}; the keyboard is in: ${focus.field}`);
     desktop.type(" Bonjour ");
-    await until(async () => (await app.run(WORDS)) === before + 1, "the word typed with the keyboard", 15000).catch(
+    await until(async () => (await app.run(WORDS)) === typed + 1, "the word typed with the keyboard", 15000).catch(
       async (error) => {
         await shot(app, "typing-failed");
         if (shots) app.screen(join(shots, "write-typing-failed-screen.png"));
@@ -133,13 +146,14 @@ async function personRun() {
         const seen = await app.run("return JSON.stringify(window.deckerSeen ?? null)");
         const focused = await app.run("return document.hasFocus()");
         throw new Error(
-          `${error.message} (words: ${await app.run(WORDS)}, was ${before}; refused: ${refused}; ` +
+          `${error.message} (words: ${await app.run(WORDS)}, was ${typed}; refused: ${refused}; ` +
             `the page has the keyboard: ${focused}; seen by the page: ${seen})`,
         );
       },
     );
     await shot(app, "typed");
-    words = before + 1;
+    words = typed + 1;
+    if (atOnce) throw atOnce;
 
     // Control+S saves into the file.
     desktop.shortcut("s");

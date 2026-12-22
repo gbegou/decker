@@ -10,7 +10,7 @@
   On screen a point takes `scale` pixels (the zoom, times 96/72).
 -->
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { onMac } from "../commands/shortcut";
   import { afterKey, afterTyping, nextChoice, typedLength, type Pending } from "../document/completion";
   import { seen } from "../backend/report";
@@ -278,10 +278,43 @@
     focus();
   }
 
+  // A document just shown is ready to be typed in: the caret at its start, the keyboard in it.
+  // Without this nothing is selected and no field has the keyboard until the first click, and
+  // what a person types is lost without a word.
+  let ready = false;
+  $effect(() => {
+    if (ready || readonly || !field || !document.pages.some(Boolean)) return;
+    ready = true;
+    const selection = untrack(() => document.shown?.selection);
+    if (!selection || selection.type === "Nothing") {
+      document.input({ type: "Key", value: { key: "DocumentStart", extend: false, word: false } });
+    }
+    if (nobodyHasKeyboard()) focus();
+  });
+
+  /** Whether the keyboard is in no field, button or box of the window. */
+  function nobodyHasKeyboard(): boolean {
+    const page = window.document;
+    const nowhere = !page.activeElement || page.activeElement === page.body;
+    return nowhere && !page.querySelector("[role=dialog], dialog[open]");
+  }
+
+  /**
+   * A key pressed while nothing has the keyboard (after a click on the grey around the pages,
+   * a button that went away) is for the document: it takes the keyboard back, and the key.
+   */
+  function strayKey(event: KeyboardEvent): void {
+    if (readonly || event.defaultPrevented || event.target === field || !nobodyHasKeyboard()) return;
+    focus();
+    keyDown(event);
+  }
+
   // Keeps the caret in view: after a key, the page scrolls to where the caret went.
   // The hidden field follows the caret.
   $effect(() => keepCaretInView());
 </script>
+
+<svelte:window onkeydown={strayKey} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="area" bind:this={area} onmouseup={() => (dragging = false)} onscroll={measure}>

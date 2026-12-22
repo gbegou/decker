@@ -383,6 +383,31 @@ fn an_offer_of_the_completion_replaces_what_was_typed_after_the_at_sign() {
 }
 
 #[test]
+fn words_typed_before_any_click_go_to_the_start_of_the_document() {
+    let (_place, mut fresh) = open("One.\n");
+    type_in(&mut fresh, "Hello ");
+    assert_eq!(bodies(&fresh), ["Hello One."]);
+    // A new document, with nothing in it yet.
+    let (_place, mut empty) = open("");
+    type_in(&mut empty, "Hello");
+    assert_eq!(bodies(&empty), ["Hello"]);
+}
+
+#[test]
+fn a_document_just_created_is_typed_in() {
+    let place = tempfile::tempdir().expect("a folder to write in");
+    let path = place.path().join("Essay");
+    decker_session::Folder::create(&path, "Essay").expect("created");
+    let (mut new, _) = OpenDocument::open(&path, "Ana").expect("the document opens");
+    new.refresh(&Engine::new());
+    // What the window sends when it shows the document: the caret must have a place.
+    press(&mut new, Key::DocumentStart);
+    assert!(new.shown().caret.is_some(), "a caret shows: {:?}", new.selection());
+    type_in(&mut new, "Hello");
+    assert_eq!(bodies(&new), ["Hello"]);
+}
+
+#[test]
 fn a_selection_whose_block_is_gone_is_dropped() {
     let (_place, mut open) = open("One.\n");
     caret_at(&mut open, 0, 4);
