@@ -66,9 +66,8 @@ pub struct Options {
     pub changes: Changes,
     /// The keys of the works that can be cited: those of the bibliography.
     pub works: BTreeSet<String>,
-    /// The acronyms that can be used: for each key, its short and its long form. An
-    /// abbreviation, which is never spelt out, has an empty long form.
-    pub acronyms: BTreeMap<String, (String, String)>,
+    /// The acronyms that can be used, by key.
+    pub acronyms: BTreeMap<String, AcronymForms>,
     /// The Typst module of the document's notations (what
     /// `decker_science::NotationSet::to_typst` writes): formulas can then use their
     /// names. `None` for a document without notations.
@@ -83,6 +82,21 @@ pub struct Options {
     /// The blocks Typst could not typeset, with what it said: they are written as a box
     /// that says so, so that the rest of the document is shown.
     pub failed: BTreeMap<BlockId, String>,
+}
+
+/// The forms of an acronym: its short and long form in the document's language, and in
+/// each other language of the notations where they read differently. The template picks
+/// the forms of the language where the acronym is printed (a passage in French prints the
+/// French forms).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AcronymForms {
+    /// The short form.
+    pub short: String,
+    /// The long form; empty for an abbreviation, which is never spelt out.
+    pub long: String,
+    /// The other languages (as the notations name them: `fr`, `pt-BR`), each with its
+    /// short and long form.
+    pub languages: Vec<(String, String, String)>,
 }
 
 /// A Typst template of the document's folder, named by the layout and applied as it is.
@@ -102,13 +116,23 @@ impl Options {
     /// chain: `Options::default().with_notations(&set, "en").with_bibliography(&bib)`.
     #[must_use]
     pub fn with_notations(mut self, set: &NotationSet, language: &str) -> Options {
-        let fallback = set.default_language();
-        let form = |text: &decker_science::notations::Translated| {
-            text.resolve(language, fallback).map(|found| found.typst.clone()).unwrap_or_default()
-        };
+        let here = set.language_at(None, language);
         for acronym in &set.acronyms {
-            let long = if acronym.abbreviation { String::new() } else { form(&acronym.long) };
-            self.acronyms.insert(acronym.name.clone(), (form(&acronym.short), long));
+            // The two forms in one language of the set.
+            let forms = |one: &str| {
+                let form = |text| set.text_in(text, one).map(|found| found.typst.clone()).unwrap_or_default();
+                (form(&acronym.short), if acronym.abbreviation { String::new() } else { form(&acronym.long) })
+            };
+            let (short, long) = forms(here);
+            let languages = set
+                .languages
+                .iter()
+                .filter(|one| *one != here)
+                .map(|one| (one, forms(one)))
+                .filter(|(_, other)| *other != (short.clone(), long.clone()))
+                .map(|(one, (short, long))| (one.clone(), short, long))
+                .collect();
+            self.acronyms.insert(acronym.name.clone(), AcronymForms { short, long, languages });
         }
         self.notations = Some(set.to_typst(language));
         self

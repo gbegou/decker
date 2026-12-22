@@ -102,7 +102,7 @@ pub(super) fn acronyms(writer: &Writer<'_>, lines: &mut Vec<String>) {
 
 /// The declaration of one acronym for acro.
 fn declaration(writer: &Writer<'_>, acronym: &Acronym) -> String {
-    let short = writer.text(&acronym.short);
+    let short = writer.used_text(&acronym.short);
     // acro adds the period at the end of a sentence itself.
     let short = match short.strip_suffix('.') {
         Some(without) => format!("{without}\\acdot"),
@@ -110,7 +110,7 @@ fn declaration(writer: &Writer<'_>, acronym: &Acronym) -> String {
     };
     let mut properties = vec![
         format!("short = {{{short}}}"),
-        format!("long = {{{}}}", writer.text(&acronym.long)),
+        format!("long = {{{}}}", writer.used_text(&acronym.long)),
         format!("tag = {{notation-{}}}", if acronym.group.is_empty() { "none" } else { &acronym.group }),
     ];
     if !acronym.sort.is_empty() {

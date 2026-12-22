@@ -24,7 +24,8 @@ impl Writer<'_> {
     /// The runs of a text, with the passages of its comments when it is in the body.
     pub(super) fn text(&mut self, text: &Text) -> String {
         let mut out = String::new();
-        for inline in text.inlines() {
+        for (inline, language) in text.inlines().iter().zip(text.languages()) {
+            self.atom_language = language.map(String::from);
             if !self.in_note {
                 out.push_str(&self.marks.before(&inline.comments));
             }
@@ -32,6 +33,7 @@ impl Writer<'_> {
             self.revision = inline.revision.clone().or_else(|| self.block_revision.clone());
             out.push_str(&self.inline(inline));
             self.revision = None;
+            self.atom_language = None;
             if !self.in_note {
                 out.push_str(&self.marks.after(&inline.comments));
             }

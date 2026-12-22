@@ -59,9 +59,17 @@ impl Writer<'_> {
         self.texts[number].len = text.len();
         let mut out = Content::new();
         let mut offset = 0;
-        for inline in text.inlines() {
+        for (inline, language) in text.inlines().iter().zip(text.languages()) {
             let origin = Origin { text: number, offset };
-            let printed = self.inline(inline, origin);
+            let mut printed = self.inline(inline, origin);
+            // A formula or an acronym inside a passage in another language is in that
+            // language too: a notation's symbol, or an acronym's form, is chosen by the
+            // language where it is printed. A run carries its own language already.
+            if matches!(inline.kind, InlineKind::Math(_) | InlineKind::Acronym(_)) {
+                if let Some(call) = language.and_then(language_call) {
+                    printed = wrap(call, printed);
+                }
+            }
             let printed = with_change(printed, inline.revision.as_ref(), self.options.changes, false);
             if let Some(printed) = printed {
                 // A passage with a comment is highlighted, once however many comments.

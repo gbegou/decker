@@ -63,9 +63,10 @@
 //! symbol = { en = 'a', fr = { typst = 'alpha', latex = '\alpha' } }   # both
 //! ```
 //!
-//! The Typst and LaTeX files are written for one language, that of the document: a
-//! notation has the symbol of the document's language everywhere in it, also in a
-//! passage marked as another language (the symbol is not looked up at each place of use).
+//! A symbol or an acronym form follows the language of the place where it is used (its
+//! passage, else its block, else the document: `placed.rs`). The Typst module chooses
+//! where it is printed (`notation-in-language`, which reads `text.lang`); the LaTeX file
+//! switches with babel's `\iflanguage`. The lists are in the document's language.
 //!
 //! | Table | Fields of an entry |
 //! |---|---|
@@ -89,6 +90,7 @@
 //! | `lists.rs` | the nomenclature and the list of acronyms as data: [`NotationSet::list`] |
 //! | `source.rs` | the text of the file changed entry by entry, keeping comments and order: [`NotationSource`] |
 //! | `transfer.rs` | entries moved between two files, with what they need: [`NotationSource::adopt`] |
+//! | `placed.rs` | which language's text a place takes: [`NotationSet::language_at`] |
 //! | `typst.rs` | the Typst module: [`NotationSet::to_typst`] |
 //! | `latex/` | the LaTeX file: [`NotationSet::to_latex`] |
 //!
@@ -101,7 +103,7 @@
 //!     "[notations.velocity]\nsymbol = { latex = '\\vec{u}', typst = 'arrow(u)' }\ndescription = 'Velocity'\n",
 //! )?;
 //! assert!(set.to_typst("en").contains("#let velocity = $arrow(u)$"));
-//! assert!(set.to_latex("en", LatexTarget::NomenclAcro, "")?.contains(r"\newcommand{\velocity}{\ensuremath{\vec{u}}}"));
+//! assert!(set.to_latex("en", LatexTarget::NomenclAcro, "", &|_| None)?.contains(r"\newcommand{\velocity}{\ensuremath{\vec{u}}}"));
 //! # Ok::<(), decker_science::NotationError>(())
 //! ```
 
@@ -110,6 +112,7 @@ mod latex;
 mod lists;
 mod model;
 mod names;
+mod placed;
 mod problems;
 mod read;
 mod references;

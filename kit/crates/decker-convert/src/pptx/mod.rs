@@ -93,7 +93,7 @@ use decker_doc::{Diagnostic, Place};
 use decker_science::notations::NotationSet;
 use decker_slides::Presentation;
 
-use crate::docx::formula::{definitions, Definitions};
+use crate::docx::formula::Symbols;
 use crate::docx::pictures::Media;
 use crate::ConvertError;
 use markup::Relations;
@@ -116,8 +116,12 @@ struct Writer<'a> {
     folder: &'a Path,
     /// Its notations, if it has some: the long and short forms of its acronyms.
     notations: Option<&'a NotationSet>,
-    /// What the names of its notations stand for in a formula.
-    definitions: Definitions,
+    /// What the names of its notations stand for in a formula, by language.
+    symbols: Symbols<'a>,
+    /// The language of the element being written, when it has one (`ElementAttrs::language`).
+    element_language: Option<String>,
+    /// The language of the passage the formula or acronym being written stands in.
+    atom_language: Option<String>,
     /// The pictures put in the package so far.
     media: Vec<Media>,
     /// The acronyms already written in full.
@@ -196,7 +200,9 @@ pub fn write(
         presentation,
         folder,
         notations,
-        definitions: definitions(notations, &presentation.meta.language),
+        symbols: Symbols::new(notations, &presentation.meta.language),
+        element_language: None,
+        atom_language: None,
         media: Vec::new(),
         expanded: BTreeSet::new(),
         fields: 0,

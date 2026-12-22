@@ -7,6 +7,11 @@
 //! (`examples/notations.toml`), and `prefixed.toml`, which has names with a prefix. A
 //! document made with the old decker relies on these texts: a difference here is a change
 //! of behaviour, to be made on purpose or not at all.
+//!
+//! One change was made on purpose: the Typst modules (`*.typ`) now let a symbol or an
+//! acronym that differs between languages follow the language of the passage where it is
+//! printed (`notation-in-language`), so they were written again by
+//! `regenerate_the_typst_goldens`. The LaTeX and TOML files are still the old code's.
 
 use decker_science::notations::{LatexTarget, NotationSet};
 
@@ -32,6 +37,18 @@ fn a_file_the_old_code_wrote_is_read_and_written_the_same() {
         assert_eq!(read(written).to_toml(), written);
     }
     assert_eq!(read(include_str!("golden/example.written.toml")), read(EXAMPLE));
+}
+
+#[test]
+#[ignore = "writes the golden files again: run it after a deliberate change"]
+fn regenerate_the_typst_goldens() {
+    let golden = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden");
+    let set = read(EXAMPLE);
+    std::fs::write(golden.join("example.en.typ"), set.to_typst("en")).expect("written");
+    std::fs::write(golden.join("example.fr.typ"), set.to_typst("fr")).expect("written");
+    for (name, text) in read(PREFIXED).to_typst_files("") {
+        std::fs::write(golden.join(format!("prefixed.{name}")), text).expect("written");
+    }
 }
 
 #[test]
@@ -62,11 +79,12 @@ fn the_typst_files_of_prefixed_names_are_those_the_old_code_wrote() {
 #[test]
 fn the_latex_file_is_the_one_the_old_code_wrote() {
     let set = read(EXAMPLE);
-    let nomencl = set.to_latex("fr", LatexTarget::NomenclAcro, "").expect("the example has few groups");
+    let nomencl = set.to_latex("fr", LatexTarget::NomenclAcro, "", &|_| None).expect("the example has few groups");
     assert_eq!(nomencl, include_str!("golden/example.fr.nomencl.tex"));
-    let glossaries = set.to_latex("en", LatexTarget::Glossaries, "providecommand").expect("glossaries has no limit");
+    let glossaries =
+        set.to_latex("en", LatexTarget::Glossaries, "providecommand", &|_| None).expect("glossaries has no limit");
     assert_eq!(glossaries, include_str!("golden/example.en.glossaries.tex"));
-    let prefixed = read(PREFIXED).to_latex("", LatexTarget::NomenclAcro, "").expect("the file has no group");
+    let prefixed = read(PREFIXED).to_latex("", LatexTarget::NomenclAcro, "", &|_| None).expect("the file has no group");
     assert_eq!(prefixed, include_str!("golden/prefixed.nomencl.tex"));
 }
 
@@ -113,7 +131,7 @@ fn nomencl_refuses_more_groups_than_it_has_letters() {
         ));
     }
     let set = read(&text);
-    let error = set.to_latex("", LatexTarget::NomenclAcro, "").expect_err("26 groups are one too many");
+    let error = set.to_latex("", LatexTarget::NomenclAcro, "", &|_| None).expect_err("26 groups are one too many");
     assert_eq!(error.to_string(), "26 groups have notations: nomencl tells at most 25 apart (use glossaries)");
-    assert!(set.to_latex("", LatexTarget::Glossaries, "").is_ok());
+    assert!(set.to_latex("", LatexTarget::Glossaries, "", &|_| None).is_ok());
 }

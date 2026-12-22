@@ -77,11 +77,16 @@ fn call(notation: &Notation) -> String {
     format!("\\{}{}", flat_name(&notation.name), "{\\cdot}".repeat(usize::from(notation.arguments)))
 }
 
-/// A set being written in one language for one target.
+/// The babel name of a language of the set (`french` for `fr`), `None` when LaTeX is to
+/// be written for the document's language only.
+pub type BabelNames<'a> = &'a dyn Fn(&str) -> Option<String>;
+
+/// A set being written for a document in one language, for one target.
 struct Writer<'a> {
     /// The set.
     set: &'a NotationSet,
-    /// The language of the descriptions, titles and acronyms.
+    /// The language of the document (one of the set's): that of the descriptions and
+    /// titles of the lists, and of symbols and acronyms where the place has none of its own.
     language: &'a str,
     /// The language used where a text is not translated.
     default: &'a str,
@@ -89,6 +94,8 @@ struct Writer<'a> {
     acronym_command: &'static str,
     /// The command that defines the commands: `newcommand`, `renewcommand`…
     definition: &'a str,
+    /// The babel names of the languages, for the texts that differ between them.
+    babel: BabelNames<'a>,
 }
 
 impl Writer<'_> {
@@ -120,9 +127,43 @@ impl Writer<'_> {
         out
     }
 
-    /// The symbol of a notation in the language of the writer, else in the default one.
+    /// The symbol of a notation: that of the document's language, or a babel switch
+    /// (`\iflanguage{french}{v}{u}`) when another language of the set has another, so
+    /// that a passage in that language prints its own.
     fn symbol(&self, notation: &Notation) -> String {
-        notation.symbol.resolve(self.language, self.default).map(|found| self.expand(&found.latex)).unwrap_or_default()
+        let here = self
+            .expand(&self.set.text_in(&notation.symbol, self.language).map(|f| f.latex.clone()).unwrap_or_default());
+        self.switch(here, &notation.symbol)
+    }
+
+    /// `here` (the text of the document's language) when `text` reads the same in every
+    /// language babel can name; else `\iflanguage` tests, the last branch being `here`.
+    fn switch(&self, here: String, text: &Translated) -> String {
+        let mut out = here;
+        // The tests nest from the last language out, so the first one is tried first.
+        for (language, found) in self.set.other_texts(text, self.language).into_iter().rev() {
+            if let Some(name) = (self.babel)(language) {
+                out = format!("\\iflanguage{{{name}}}{{{}}}{{{out}}}", self.expand(&found.latex));
+            }
+        }
+        out
+    }
+
+    /// Whether an entry is written with a switch of language.
+    fn switches(&self, item: &Item<'_>) -> bool {
+        let texts: Vec<&Translated> = match item {
+            Item::Notation(notation) => vec![&notation.symbol],
+            Item::Acronym(acronym) => vec![&acronym.short, &acronym.long],
+            Item::Style(_) => vec![],
+        };
+        texts.into_iter().any(|text| {
+            self.set.other_texts(text, self.language).iter().any(|(language, _)| (self.babel)(language).is_some())
+        })
+    }
+
+    /// A form of an acronym as used in the text, following the language of its place.
+    fn used_text(&self, text: &Translated) -> String {
+        self.switch(self.text(text), text)
     }
 
     /// A translated text in the language of the writer; empty without one.
@@ -232,7 +273,7 @@ impl NotationSet {
     /// use decker_science::notations::{LatexTarget, NotationSet};
     ///
     /// let set = NotationSet::from_toml("[notations.depth]\nsymbol = 'h'\ndescription = 'Depth'\n")?;
-    /// let latex = set.to_latex("en", LatexTarget::NomenclAcro, "")?;
+    /// let latex = set.to_latex("en", LatexTarget::NomenclAcro, "", &|_| None)?;
     /// assert!(latex.contains(r"\newcommand{\depth}{\ensuremath{h}}"));
     /// assert!(latex.contains(r"\nomenclature[depth]{$\depth$}{Depth}%"));
     /// # Ok::<(), decker_science::NotationError>(())
@@ -242,16 +283,27 @@ impl NotationSet {
     ///
     /// [`NotationError::TooManyGroups`] for nomencl when more than 25 groups have
     /// notations: it tells groups apart by one letter.
-    pub fn to_latex(&self, language: &str, target: LatexTarget, definition: &str) -> Result<String, NotationError> {
+    pub fn to_latex(
+        &self,
+        language: &str,
+        target: LatexTarget,
+        definition: &str,
+        babel: BabelNames<'_>,
+    ) -> Result<String, NotationError> {
         let default = self.default_language();
         let writer = Writer {
             set: self,
-            language: if self.languages.iter().any(|l| l == language) { language } else { default },
+            language: self.language_of(language).unwrap_or(default),
             default,
             acronym_command: if target == LatexTarget::NomenclAcro { "ac" } else { "gls" },
             definition: if definition.is_empty() { "newcommand" } else { definition },
+            babel,
         };
         let mut lines = writer.header(target);
+        if self.items().iter().any(|item| writer.switches(item)) {
+            lines
+                .push(r"\providecommand{\iflanguage}[3]{#3}% without babel or polyglossia: the document's text".into());
+        }
         lines.push(String::new());
         lines.push("% Styles and notations".into());
         writer.definitions(&mut lines);

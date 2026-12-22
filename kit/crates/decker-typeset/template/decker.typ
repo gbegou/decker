@@ -93,7 +93,14 @@
 #let acronym(key, form: "auto") = context {
   let known = setup.get().at("acronyms", default: (:))
   if key not in known { return missing(key) }
-  let (short, long) = known.at(key)
+  // The forms of the language where the acronym is printed, when the notations have
+  // other forms for it; else those of the document's language.
+  let entry = known.at(key)
+  let others = entry.at("languages", default: (:))
+  let language = lower(text.lang)
+  let tag = if text.region == none { language } else { language + "-" + lower(text.region) }
+  let forms = others.at(tag, default: others.at(language, default: entry))
+  let (short, long) = (forms.short, forms.long)
   // An abbreviation has no long form: it is never spelt out.
   if form == "short" or long == "" { short } else if form == "long" { long } else {
     let first = key not in acronym-used.get()

@@ -25,7 +25,13 @@ const PASTE: &str = "Paste";
 pub enum Copied {
     /// Words inside one text (a paragraph, a cell, a caption): they join the text where
     /// they are pasted.
-    Words(Text),
+    Words {
+        /// The words.
+        text: Text,
+        /// The language of their block, when it has one: the HTML of the clipboard prints
+        /// their notations in it.
+        language: Option<String>,
+    },
     /// Blocks, the first and the last cut where the selection starts and ends.
     Blocks(Vec<Block>),
 }
@@ -39,7 +45,7 @@ impl OpenDocument {
     /// and the last cut where the selection starts and ends.
     pub fn copied(&self) -> Option<String> {
         Some(match self.copied_parts()? {
-            Copied::Words(text) => decker_text::markdown::write(&text),
+            Copied::Words { text, .. } => decker_text::markdown::write(&text),
             Copied::Blocks(blocks) => {
                 let mut fragment = Document::new();
                 for block in blocks {
@@ -60,7 +66,8 @@ impl OpenDocument {
                 let (from, to) = self.range()?;
                 if from.block == to.block && from.part == to.part {
                     let text = self.document.text(from.block, &from.part)?;
-                    return Some(Copied::Words(text.slice(from.offset..to.offset).ok()?));
+                    let language = self.document.block(from.block).and_then(|block| block.attrs.language.clone());
+                    return Some(Copied::Words { text: text.slice(from.offset..to.offset).ok()?, language });
                 }
                 let (first, last) = (self.document.index_of(from.block)?, self.document.index_of(to.block)?);
                 let mut blocks = self.document.blocks().get(first..=last)?.to_vec();

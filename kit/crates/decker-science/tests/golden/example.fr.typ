@@ -3,6 +3,16 @@
 //   $velocity$ in math, #cfd for an acronym, and where the lists go:
 //   #notation-nomenclature() and #notation-acronyms().
 
+/// A text that is not the same in every language: `choices` maps a language of the file
+/// (`"fr"`, `"pt-br"`, in small letters) to its text, `default` is the text of the
+/// document's language. The language is read where the text is printed (`text.lang` and
+/// `text.region`), so a passage marked as French prints the French one.
+#let notation-in-language(default, choices) = context {
+  let language = lower(text.lang)
+  let tag = if text.region == none { language } else { language + "-" + lower(text.region) }
+  choices.at(tag, default: choices.at(language, default: default))
+}
+
 /// Acronyms: the long form with the short one at the first use (unless `expand` is false),
 /// the short form afterwards.
 #let notation-acronyms-used = state("notation-acronyms-used", ())
@@ -22,9 +32,9 @@
 #let viscosity = $mu$
 #let freestream = $infinity$
 #let norm = (arg1) => $lr(|| #(arg1) ||)$
-#let cfd = notation-acronym("cfd", [MFN], [mécanique des fluides numérique], expand: true)
-#let les = notation-acronym("les", [SGE], [simulation des grandes échelles], expand: true)
-#let wrt = notation-acronym("wrt", [p.r.à], [par rapport à], expand: false)
+#let cfd = notation-acronym("cfd", notation-in-language([MFN], ("en": [CFD],)), notation-in-language([mécanique des fluides numérique], ("en": [computational fluid dynamics],)), expand: true)
+#let les = notation-acronym("les", notation-in-language([SGE], ("en": [LES],)), notation-in-language([simulation des grandes échelles], ("en": [large-eddy simulation],)), expand: true)
+#let wrt = notation-acronym("wrt", notation-in-language([p.r.à], ("en": [w.r.t.],)), notation-in-language([par rapport à], ("en": [with respect to],)), expand: false)
 
 // Lists
 #let notation-groups = (

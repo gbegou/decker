@@ -17,6 +17,8 @@ pub(super) struct Preparer<'a> {
     notations: Option<&'a NotationSet>,
     /// The language of the document, for the forms of its acronyms.
     language: &'a str,
+    /// The language of the block being prepared, when it has one of its own.
+    block_language: Option<String>,
     /// The LaTeX packages the formulas need beyond those pandoc always loads, for the
     /// header when the Markdown is turned into LaTeX.
     pub packages: BTreeSet<&'static str>,
@@ -29,7 +31,14 @@ pub(super) struct Preparer<'a> {
 impl<'a> Preparer<'a> {
     /// A preparer for a document in `language`, with its notations.
     pub fn new(notations: Option<&'a NotationSet>, language: &'a str) -> Preparer<'a> {
-        Preparer { notations, language, packages: BTreeSet::new(), contents: false, diagnostics: Vec::new() }
+        Preparer {
+            notations,
+            language,
+            block_language: None,
+            packages: BTreeSet::new(),
+            contents: false,
+            diagnostics: Vec::new(),
+        }
     }
 
     /// The copy of the blocks of `document`, in a document of its own that has no title
@@ -67,6 +76,7 @@ impl<'a> Preparer<'a> {
             ..BlockAttrs::default()
         };
         let place = Place::Block(block.id);
+        self.block_language = block.attrs.language.clone();
         if let BlockKind::Equation(equation) = &block.kind {
             return self.equation(attrs, equation, &place);
         }
@@ -108,15 +118,18 @@ impl<'a> Preparer<'a> {
     /// dropped, formulas in TeX, acronyms as words. Notes are prepared in the same way.
     pub fn text(&mut self, text: Text, place: &Place) -> Text {
         let mut inlines = Vec::new();
-        for inline in text.into_inlines() {
+        // The language of each element: a formula or an acronym takes its passage's.
+        let languages: Vec<Option<String>> = text.languages().into_iter().map(|one| one.map(String::from)).collect();
+        for (inline, language) in text.into_inlines().into_iter().zip(languages) {
             if inline.revision.as_ref().is_some_and(|revision| revision.change == Change::Deleted) {
                 continue;
             }
+            let here = language.or_else(|| self.block_language.clone());
             let kind = match inline.kind {
-                InlineKind::Math(math) => self.inline_math(&math.source, place),
+                InlineKind::Math(math) => self.inline_math(&math.source, here.as_deref(), place),
                 InlineKind::Note(note) => InlineKind::Note(Note { content: self.text(note.content, place) }),
                 InlineKind::IndexMark(_) => continue,
-                InlineKind::Acronym(acronym) => self.acronym(&acronym, place),
+                InlineKind::Acronym(acronym) => self.acronym(&acronym, here.as_deref(), place),
                 // Anything else is written by pandoc as decker writes it.
                 other => other,
             };
@@ -128,8 +141,8 @@ impl<'a> Preparer<'a> {
 
     /// A formula in a line, in TeX; its Typst source in a code span when it cannot be
     /// converted.
-    fn inline_math(&mut self, source: &str, place: &Place) -> InlineKind {
-        match self.formula(source) {
+    fn inline_math(&mut self, source: &str, language: Option<&str>, place: &Place) -> InlineKind {
+        match self.formula(source, language) {
             Ok(converted) => InlineKind::Math(Math { source: converted.latex }),
             Err(why) => {
                 self.unconverted(place, &why);
@@ -141,7 +154,8 @@ impl<'a> Preparer<'a> {
     /// A displayed formula, in TeX; its Typst source in a code span, in a paragraph,
     /// when it cannot be converted.
     fn equation(&mut self, attrs: BlockAttrs, equation: &Equation, place: &Place) -> (BlockAttrs, BlockKind) {
-        let converted = match self.formula(&equation.source) {
+        let language = self.block_language.clone();
+        let converted = match self.formula(&equation.source, language.as_deref()) {
             Ok(converted) => converted,
             Err(why) => {
                 self.unconverted(place, &why);
@@ -167,19 +181,21 @@ impl<'a> Preparer<'a> {
     }
 
     /// Converts a formula from Typst to TeX math, the names of the notations becoming
-    /// the commands the file defines at its top. Notes the packages it needs.
+    /// the commands the file defines at its top. In a passage in `language` (`None`: the
+    /// document's), the notations whose symbol differs there are written out with that
+    /// language's symbol, since the commands at the top are the document's. Notes the
+    /// packages it needs.
     ///
     /// # Errors
     ///
     /// A sentence saying what TeX cannot be told, or which name is unknown.
-    fn formula(&mut self, source: &str) -> Result<crate::math::latex::Converted, String> {
-        // How many arguments a notation takes; `None` for a name that is not a notation.
-        // This is a closure: a function written in place, which can use `self`.
-        let arguments = |name: &str| {
-            let found = self.notations?.notations.iter().find(|notation| notation.name == name)?;
-            Some(usize::from(found.arguments))
-        };
-        let converted = crate::math::latex::convert(source, &arguments).map_err(|error| error.to_string())?;
+    fn formula(&mut self, source: &str, language: Option<&str>) -> Result<crate::math::latex::Converted, String> {
+        let arguments = |name: &str| crate::notation_latex::arguments_in(self.notations, name);
+        let mut converted = crate::math::latex::convert(source, &arguments).map_err(|error| error.to_string())?;
+        if let Some(set) = self.notations {
+            let (here, document) = (set.language_at(language, self.language), set.language_at(None, self.language));
+            converted.latex = crate::notation_latex::in_language(set, &converted.latex, here, document);
+        }
         // Pandoc's LaTeX template loads these two itself.
         let extra = converted.packages.iter().filter(|package| !matches!(**package, "amsmath" | "amssymb"));
         self.packages.extend(extra);
@@ -195,13 +211,14 @@ impl<'a> Preparer<'a> {
 
     /// An acronym as words: its short form, its long form when the text asks for it, or
     /// its key when the notations do not have it.
-    fn acronym(&mut self, acronym: &Acronym, place: &Place) -> InlineKind {
+    fn acronym(&mut self, acronym: &Acronym, language: Option<&str>, place: &Place) -> InlineKind {
         let found = self.notations.and_then(|set| {
             let known = set.acronyms.iter().find(|known| known.name == acronym.key)?;
-            let default = set.default_language();
-            // The Typst spelling of a form is its plain words.
-            let short = known.short.resolve(self.language, default).map(|form| form.typst.clone());
-            let long = known.long.resolve(self.language, default).map(|form| form.typst.clone());
+            // The forms of the language of the place; the Typst spelling of a form is its
+            // plain words.
+            let here = set.language_at(language, self.language);
+            let short = set.text_in(&known.short, here).map(|form| form.typst.clone());
+            let long = set.text_in(&known.long, here).map(|form| form.typst.clone());
             short.map(|short| (short, long))
         });
         let text = match (found, acronym.form) {
@@ -214,7 +231,10 @@ impl<'a> Preparer<'a> {
             (Some((short, _)), AcronymForm::Plural) => format!("{short}s"),
             (Some((short, _)), _) => short,
         };
-        InlineKind::Run(Run { text, style: CharStyle::default() })
+        // The words keep the language of their passage, when it is not their block's.
+        let own = language.filter(|tag| Some(*tag) != self.block_language.as_deref()).map(String::from);
+        let style = CharStyle { language: own, ..CharStyle::default() };
+        InlineKind::Run(Run { text, style })
     }
 
     /// Adds a warning, with its hint when there is one.

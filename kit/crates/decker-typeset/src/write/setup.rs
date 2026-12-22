@@ -41,11 +41,21 @@ pub(super) fn template_call(writer: &Writer) -> Option<Call> {
     )
 }
 
-/// The acronyms that can be used, each with its short and long form: what the template's
-/// `acronym` function looks them up in.
+/// The acronyms that can be used, each with its short and its long form, and the forms of
+/// the other languages (by tag in small letters): what the template's `acronym` function
+/// looks them up in, choosing by the language where the acronym is printed.
 pub(super) fn acronyms(options: &Options) -> Value {
-    let acronyms = options.acronyms.iter().map(|(key, (short, long))| {
-        (key.clone(), Value::dict([("short", Value::string(short)), ("long", Value::string(long))]))
+    let forms = |short: &str, long: &str| Value::dict([("short", Value::string(short)), ("long", Value::string(long))]);
+    let acronyms = options.acronyms.iter().map(|(key, acronym)| {
+        let mut entry = vec![
+            (String::from("short"), Value::string(&acronym.short)),
+            (String::from("long"), Value::string(&acronym.long)),
+        ];
+        if !acronym.languages.is_empty() {
+            let languages = acronym.languages.iter().map(|(tag, short, long)| (tag.to_lowercase(), forms(short, long)));
+            entry.push((String::from("languages"), Value::Dict(languages.collect())));
+        }
+        (key.clone(), Value::Dict(entry))
     });
     Value::Dict(acronyms.collect())
 }

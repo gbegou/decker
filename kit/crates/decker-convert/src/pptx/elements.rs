@@ -88,6 +88,19 @@ impl Writer<'_> {
 
     /// The shape of one element.
     fn shape(&mut self, part: &mut Part, placed: &Placed<'_>, layout: Option<&Layout>) -> String {
+        // An element's own language holds for its texts and formulas; one inside a group
+        // without its own takes the group's.
+        let outer = self.element_language.clone();
+        if let Some(language) = &placed.element.attrs.language {
+            self.element_language = Some(language.clone());
+        }
+        let shape = self.shape_of(part, placed, layout);
+        self.element_language = outer;
+        shape
+    }
+
+    /// The shape of one element, in the language set by [`Writer::shape`].
+    fn shape_of(&mut self, part: &mut Part, placed: &Placed<'_>, layout: Option<&Layout>) -> String {
         match &placed.element.kind {
             ElementKind::Text(text_box) => {
                 self.twice(part, |writer, part| writer.text_box(part, placed, text_box, layout))
@@ -222,7 +235,7 @@ impl Writer<'_> {
         let look = Look { size: formula.size, font: Some(String::from(MATH_FONT)) };
         let style = CharStyle { italic: true, color: formula.color, ..CharStyle::default() };
         let properties = self.properties(part, &style, &look);
-        let omml = match crate::docx::formula::omml(&self.definitions, &formula.source) {
+        let omml = match crate::docx::formula::omml(&self.symbols_here(), &formula.source) {
             Ok(omml) => omml,
             Err(why) => {
                 let place = part.place.clone();
