@@ -73,10 +73,12 @@ pub use animation::{Changes, Easing, Look, Step, Trigger};
 pub use drawing::{new_drawing, DRAWING_MIN_SIDE, DRAWING_SIZE};
 pub use element::{Element, ElementAttrs, ElementId, ElementKind, Part};
 pub use geometry::{Axis, Point, Rect, Size};
-pub use kinds::{CellFill, Formula, Group, Mask, Outline, PictureBox, Play, TableBox, TextBox, TypstBox, Video};
+pub use kinds::{
+    CellFill, Formula, Group, Mask, Outline, PictureBox, Play, References, TableBox, TextBox, TypstBox, Video,
+};
 pub use operation::{Operation, OperationError, Transaction};
 pub use presentation::{Container, Presentation, Section, Settings};
-pub use shape::{PathNode, Shape, ShapeKind};
+pub use shape::{PathNode, Polygon, Shape, ShapeKind};
 pub use slide::{Effect, Slide, SlideAttrs, SlideId, Transition};
 pub use style::{Stroke, Style};
 pub use text::{Paragraph, TextBody, VerticalAlign};

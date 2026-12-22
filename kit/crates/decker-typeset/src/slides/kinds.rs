@@ -3,8 +3,8 @@
 
 use decker_doc::Align;
 use decker_slides::{
-    ElementId, Formula, Look, Mask, Outline, Part, PathNode, PictureBox, Point, Shape, ShapeKind, Size, TableBox,
-    TypstBox, VerticalAlign, Video,
+    ElementId, Formula, Look, Mask, Outline, Part, PathNode, PictureBox, Point, References, Shape, ShapeKind, Size,
+    TableBox, TypstBox, VerticalAlign, Video,
 };
 
 use super::page::Scene;
@@ -194,6 +194,20 @@ impl Writer<'_> {
             call = call.named("size", Value::Pt(size));
         }
         content_of(call)
+    }
+}
+
+impl Writer<'_> {
+    /// Writes the list of the works cited, at the first such element of the presentation;
+    /// the others, and a presentation without a bibliography, show a line that says why
+    /// the list is not there.
+    pub(super) fn references(&mut self, references: &References) -> Content {
+        let size = Value::Pt(references.size.unwrap_or(18.0));
+        let list = match self.texts.references() {
+            Some(call) => Value::Call(call),
+            None => Value::None,
+        };
+        content_of(Call::new("slides.references").named("size", size).arg(list))
     }
 }
 

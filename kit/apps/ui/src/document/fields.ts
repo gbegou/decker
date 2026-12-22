@@ -32,6 +32,8 @@ export type Field =
    * `null` rather than an empty text.
    */
   | (Common & { kind: "text"; hint?: keyof Words; nullable?: boolean })
+  /** Several lines of code (Typst markup, a formula), in a box of `rows` lines, kept as typed. */
+  | (Common & { kind: "code"; rows: number })
   /** One of a few values; `null` may be one of them ("none"). */
   | (Common & { kind: "choice"; choices: { value: string | number | null; words: keyof Words }[] })
   /** A colour (`Color`), or none (`null`): a box to tick, and the colour. */

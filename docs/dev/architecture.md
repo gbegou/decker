@@ -116,6 +116,42 @@ dropped files (`dragDropEnabled: false`) so that the page receives them, and its
 backend reads a pasted picture through the clipboard plugin. A `SlideSource` without
 `addPictureData` takes no dropped pictures.
 
+**Inserting and arranging.** Stage's Insert menu (`stage/src/insertCommands.ts`) has a
+command for every kind of element, each sent as `InsertElement` with a `NewElement`;
+what the element holds and where it goes is decided once, in
+`decker-slides/src/edit/insert.rs`, so a script inserts the same. The kinds are those of
+`ElementKind`: text box, picture, video (or animated GIF), shape, table, displayed
+formula, Typst element, plan, **references** (the list of the works cited, printed
+where the element is: the first one of the presentation takes Typst's one
+`bibliography`, title left out; `slides.references` in the template), and group.
+Ready-made outlines (triangle, diamond, pentagon, hexagon, star, callout, block arrow)
+are `NewElement::Polygon`: a closed `ShapeKind::Path` from `Polygon::path`, edited as any
+path. The Typst element starts from a short working example (`ui/src/slides/starters.ts`:
+a CeTZ drawing, a cetz-plot plot, a listing of code), and its panel shows the markup in a
+box of code (the field kind `code`). Slides made for a purpose (`AddPresetSlide` with a
+`NewSlide`: a plan, a section, the references; `edit/preset.rs`) are ordinary slides of
+a layout whose title says their purpose and whose body is the plan or the references.
+The slide number, the date and a footer (`AddField`, `edit/fields.rs`) are text boxes
+of the slide's **layout** holding `{{slide}} / {{slides}}`, `{{date}}`,
+`{{presentation}}`: variables are filled in the texts of layouts and themes only (a
+slide's own texts are printed as typed, so that the places of their letters stay those
+of the model), hence a field goes to the layout, as PowerPoint's header and footer go to
+the master. While a layout is edited, its panel lists the variables (`Variables.svelte`);
+a click puts one on it. Variables can be joined: `{{section, " | ", subsection}}`
+(`variables.rs`).
+
+The Arrange menu (`stage/src/arrangeCommands.ts`) orders (front, forward, backward,
+back), groups, aligns and spreads either by the selection or, with "Align to the slide",
+by the slide (`AlignToSlide`, `DistributeOnSlide`), turns by quarters, mirrors, gives the
+look of one element to others (`PasteStyle`, `edit/painter.rs`: fill, outline, text
+alignment, size and font, a formula's size and colour), locks and hides
+(`ElementAttrs::locked`, `hidden`; a locked element is skipped by every command that
+moves or turns, so neither a drag nor a nudge nor an align moves it, only its panel; a
+hidden one is left out of the pages and of the frames). "Repeat" (Mod+Y) runs the last
+insert or arrangement again. The inspector lists the slide's elements front to back
+(`Layers.svelte`) with ↑ ↓, lock and hide. The View menu turns snapping off and shows a
+grid of 20-point squares that drags snap to (`slides/snap.ts`, `Snapping`).
+
 **Layouts and themes are edited on the same canvas.** Slide › "Edit layouts and
 themes" selects a layout (or a theme) with nothing of it chosen:
 `Selection::Elements` whose container is `Container::Layout` or `Container::Theme`.
@@ -224,6 +260,57 @@ Stage's "Present" keeps its own simple mode (`parts/slides/Present.svelte`). A S
 command "Present with decker Talk" is not there: the two apps are two programs (and
 two pages on two ports in a browser), so starting one from the other is not a small
 thing; a presentation saved in Stage is opened in Talk.
+
+### Builds: a slide click by click
+
+**The model.** A slide is a sequence of clicks, 0 to N; click 0 is the slide as it comes
+in, and N is the highest click of its elements' builds (`Slide::last_step`). Every build
+is a `Step` of an element (`decker-slides/src/animation.rs`): at a click it sets some of
+the element's look (place and size, turn, opacity, fill, colour of its text) and says
+how it gets there: its duration, delay and easing, whether it starts with the step
+before or after it (`Trigger`), and its rank among the steps of its click (`order`).
+How an element looks at click n is `Look::at(n)`: its own rectangle and turn, with every
+step up to n made in order. So the usual effects are all steps:
+
+| Effect | Steps |
+|---|---|
+| Appear at click n | opacity 0 at click 0, opacity 1 at n |
+| Disappear at n | opacity 0 at n |
+| Emphasis (`color_at`) | fill or text colour (or opacity) at n, and back at a later click if wanted |
+| Move, grow, turn | rectangle or rotation at n, played from the look at n−1 |
+
+There is no separate "effect" type to keep in step with these: a PowerPoint fly-in is a
+step whose rectangle starts off the slide; the PowerPoint export and import map steps to
+and from entrance, exit, motion path, grow, spin and colour effects
+(`decker-convert/src/pptx`). A group's steps change it whole; its elements keep steps of
+their own.
+
+**Revealing part by part** (not done yet; designed so): `ElementAttrs::reveal`, a
+`Reveal { by, from }` that shows an element's parts one a click from click `from`: the
+paragraphs of a text box or a shape, the rows or the columns of a table, or the steps of
+a Typst element (`Steps(count)`). The typesetter hides the parts not reached with Typst's
+`hide` (they keep their room, so nothing jumps), and writes `#let step = k` before a Typst
+element's markup, so that a CeTZ plot adds a curve a click (`if step >= 2 { plot.add(...) }`).
+A formula revealed term by term is left out: the old program did not do it either, and a
+formula is cut in terms only by marks inside its math; a Typst element with `step` does it.
+
+**Playing a click.** The timing of a click is worked out once, in the shared front end
+(`ui/src/slides/timeline.ts`, `timelineOf`): for each element that changes, its look before
+and after, when it starts (the steps in their order; the first on the click, one "with"
+the step before starting with it, one "after" when it ends, each then waiting its delay)
+and how long it takes. decker Talk, Stage's present mode and the builds panel all read it,
+so a build plays the same everywhere. Today the windows show pictures of whole moments
+(one page a click, `SlidesPresent`): a click fades in for as long as `timelineOf` says
+(`clickComingOf`). The real motion (designed, not done yet) adds **layers**: for a slide
+whose builds move, turn or fade, the session typesets, apart, the slide without its built
+elements and each built element alone at its own size, once per *content state* (what it
+draws besides its place: its fill, its text colour, its reveal); the screen puts each
+picture at its look (`placedAt`) and plays the motions of `timelineOf` with the Web
+Animations of the browser (`cssEasing`), a change of content state being a cross-fade of
+two pictures. The interface Talk uses does not change for that: `Screen.svelte` keeps
+`present(slide, click)` and `moment`, and gains an optional `layers(slide)`; without it,
+moments show as now. A PDF has no time: the talk's PDF is one page a click, the handout
+one page a slide at its last click.
 
 ### Visibility: the talk and the handout
 

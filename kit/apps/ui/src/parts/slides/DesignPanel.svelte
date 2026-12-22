@@ -12,6 +12,7 @@
   import { DESIGN } from "../../slides/fields";
   import { say } from "../../words/words";
   import Fields from "../inspect/Fields.svelte";
+  import Variables from "./Variables.svelte";
 
   interface Props {
     /** Which one: a layout or a theme, by name. */
@@ -36,6 +37,7 @@
   </p>
   <p class="hint">{say("design.shown", { name: design.name })}</p>
   <Fields of={design} groups={DESIGN} onchange={changed} />
+  <Variables {run} />
 </div>
 
 <style>

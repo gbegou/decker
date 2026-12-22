@@ -15,7 +15,9 @@ use super::FormatError;
 use crate::animation::{Changes, Step};
 use crate::element::{Element, ElementAttrs, ElementId, ElementKind};
 use crate::geometry::{Point, Rect, Size};
-use crate::kinds::{CellFill, Formula, Group, Mask, Outline, PictureBox, TableBox, TextBox, TypstBox, Video};
+use crate::kinds::{
+    CellFill, Formula, Group, Mask, Outline, PictureBox, References, TableBox, TextBox, TypstBox, Video,
+};
 use crate::presentation::{Presentation, Settings};
 use crate::shape::{PathNode, Shape};
 use crate::slide::{Slide, SlideAttrs, Transition};
@@ -218,6 +220,8 @@ impl Reader<'_> {
             rotation: record.rotation,
             steps,
             language: std::mem::take(&mut record.language),
+            locked: record.locked,
+            hidden: record.hidden,
         };
         let kind = match record.kind.as_str() {
             "text" => ElementKind::Text(self.text_box(record)?),
@@ -235,6 +239,7 @@ impl Reader<'_> {
                 highlight: color(record.highlight)?,
                 subsections: record.subsections.unwrap_or(true),
             }),
+            "references" => ElementKind::References(References { size: record.size }),
             "group" => ElementKind::Group(Group { elements: self.elements(record.elements)? }),
             _ => return Err(FormatError::Kind(record.kind)),
         };

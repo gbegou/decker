@@ -1,0 +1,21 @@
+// Tests of the starters of Typst elements and of the list of variables.
+
+import { describe, expect, it } from "vitest";
+import { CETZ, lineBox, starter, VARIABLES, written } from "./starters";
+
+describe("starters", () => {
+  it("import the bundled packages they use", () => {
+    expect(starter("figure")).toContain(`#import "${CETZ}"`);
+    expect(starter("plot")).toContain("cetz-plot");
+    expect(starter("plot")).toContain("plot.add");
+    expect(starter("code")).toContain("```python");
+  });
+
+  it("write variables between double braces", () => {
+    expect(VARIABLES).toContain("slide");
+    expect(written("section")).toBe("{{section}}");
+    const box = lineBox(written("slide"));
+    expect(box.type).toBe("Text");
+    expect(JSON.stringify(box)).toContain("{{slide}}");
+  });
+});

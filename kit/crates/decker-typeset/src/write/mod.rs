@@ -308,6 +308,19 @@ impl<'a> TextWriter<'a> {
         (self.writer.cited && !self.writer.listed).then(|| self.writer.bibliography())
     }
 
+    /// The call that lists the works cited without a title of its own, for a list placed
+    /// where the person wants it (a "References" slide): `None` when the document names no
+    /// bibliography file, or the list was given already (Typst prints it once).
+    pub(crate) fn references(&mut self) -> Option<Call> {
+        if self.writer.listed || self.writer.document.meta.bibliography.is_empty() {
+            return None;
+        }
+        let mut call = self.writer.bibliography();
+        // The title the list would have is replaced by none: the slide has its own.
+        call.args.retain(|arg| arg.name.as_deref() != Some("title"));
+        Some(call.named("title", Value::None))
+    }
+
     /// The acronyms, as the template's `setup` wants them.
     pub(crate) fn acronyms(&self) -> Value {
         setup::acronyms(self.writer.options)

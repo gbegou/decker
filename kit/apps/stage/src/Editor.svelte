@@ -12,6 +12,7 @@
   import MacroLayer from "$ui/parts/macros/MacroLayer.svelte";
   import MacroPanel from "$ui/parts/macros/MacroPanel.svelte";
   import Menus, { type Menu } from "$ui/parts/Menus.svelte";
+  import Help from "$ui/parts/Help.svelte";
   import Palette from "$ui/parts/Palette.svelte";
   import Remarks from "$ui/parts/Remarks.svelte";
   import Source from "$ui/parts/Source.svelte";
@@ -27,6 +28,7 @@
   import Sorter from "$ui/parts/slides/Sorter.svelte";
   import { boxOf, slideLanguageChange, type SlideLanguageTarget } from "$ui/slides/languageChoice";
   import type { OpenPresentation } from "$ui/slides/open.svelte";
+  import { SNAPPING } from "$ui/slides/snap";
   import { caretOf } from "$ui/slides/spelling";
   import type { SlideSite } from "$ui/wire/SlideSite";
   import type { SlidesPdf } from "$ui/wire/SlidesPdf";
@@ -64,6 +66,9 @@
     remarks: false,
     source: false,
     palette: false,
+    help: false,
+    alignToSlide: false,
+    snapping: SNAPPING,
     presenting: false,
     language: null,
     open: () => onopen(),
@@ -78,6 +83,7 @@
     exportEverythingPdf: () => void exportPdf("Everything", `${presentation.name}-everything.pdf`),
     exportPowerPoint: () => void exportPowerPoint(),
     insertPicture: () => void insertPicture(),
+    insertVideo: () => void insertVideo(),
   });
   // The editor is made anew for another presentation (see App.svelte), so the
   // presentation of the first drawing is the presentation for good.
@@ -95,13 +101,20 @@
     },
     {
       title: "menu.edit",
-      items: ["undo", "redo", "|", "cut", "copy", "paste", "duplicate", "deleteSelection", "|", "selectAllElements", "|", "palette"],
+      items: [
+        "undo", "redo", "repeatLast", "|", "cut", "copy", "paste", "duplicate", "deleteSelection", "|",
+        "copyStyle", "pasteStyle", "|", "selectAllElements", "selectSameKind", "|", "palette",
+      ],
     },
     {
       title: "menu.insert",
       items: [
-        "insertTextBox", "|", "insertRectangle", "insertEllipse", "insertLine", "insertArrow", "|",
-        "insertPicture", "insertSlideTable", "insertFormulaBox",
+        "insertTextBox", "insertPicture", "insertVideo", "insertSlideTable", "insertFormulaBox", "|",
+        "insertRectangle", "insertEllipse", "insertLine", "insertArrow", "|",
+        "insertTriangle", "insertDiamond", "insertPentagon", "insertHexagon", "insertStar", "insertCallout", "insertBlockArrow", "|",
+        "insertTypstFigure", "insertPlot", "insertCodeListing", "|",
+        "insertPlan", "insertReferences", "|",
+        "insertSlideNumber", "insertDateField", "insertFooterField",
       ],
     },
     {
@@ -114,7 +127,7 @@
     {
       title: "menu.slide",
       items: [
-        "newSlide", "duplicateSlide", "deleteSlide", "|",
+        "newSlide", "newPlanSlide", "newSectionSlide", "newReferencesSlide", "duplicateSlide", "deleteSlide", "|",
         "visibilityEverywhere", "visibilityTalkOnly", "visibilityHandoutOnly", "visibilityDraft", "|",
         "editLayouts",
       ],
@@ -122,8 +135,10 @@
     {
       title: "menu.arrange",
       items: [
-        "bringToFront", "sendToBack", "|", "groupElements", "ungroupElements", "|",
-        "alignLeft", "alignCenter", "alignRight", "alignTop", "alignMiddle", "alignBottom",
+        "bringToFront", "bringForward", "sendBackward", "sendToBack", "|", "groupElements", "ungroupElements", "|",
+        "alignLeft", "alignCenter", "alignRight", "alignTop", "alignMiddle", "alignBottom", "|",
+        "distributeHorizontally", "distributeVertically", "alignToSlide", "|",
+        "rotateRight", "rotateLeft", "flipHorizontal", "flipVertical", "|", "lockElements", "hideElements",
       ],
     },
     {
@@ -136,9 +151,11 @@
       title: "menu.view",
       items: [
         "toggleSorter", "toggleNotes", "toggleInspector", "toggleSlideSource", "toggleRemarks", "|",
+        "toggleSnapping", "toggleGrid", "|",
         "zoomIn", "zoomOut", "zoomReset",
       ],
     },
+    { title: "menu.help", items: ["help"] },
   ];
 
   /** Shortcuts work in the whole window, whichever part has the keyboard. */
@@ -254,6 +271,19 @@
     canvas?.focus();
   }
 
+  /** Asks for a video or an animated picture, makes it part of the presentation, and puts it on the slide. */
+  async function insertVideo(): Promise<void> {
+    const path = await (backend.chooseVideo?.() ?? backend.choosePicture());
+    if (!path) return;
+    try {
+      const source = await presentation.addPicture(path);
+      presentation.run({ type: "InsertElement", value: { what: { type: "Video", value: { source } }, rect: null } });
+    } catch (error) {
+      refuse(error);
+    }
+    canvas?.focus();
+  }
+
   /** What the status bar counts: the slides, and which one is shown. */
   const counts = $derived.by(() => {
     const count = presentation.slides.length;
@@ -285,7 +315,7 @@
     <Toolbar {commands} items={["bold", "italic", "underline", "strike", "|"]} signs={{ bold: "B", italic: "I", underline: "U", strike: "S" }} />
     <Toolbar
       {commands}
-      items={["insertTextBox", "insertRectangle", "insertEllipse", "insertArrow", "insertPicture", "insertSlideTable", "insertFormulaBox", "|"]}
+      items={["insertTextBox", "insertRectangle", "insertEllipse", "insertArrow", "insertPicture", "insertSlideTable", "insertFormulaBox", "insertTypstFigure", "|"]}
     />
     <Toolbar {commands} items={["present", "|", "zoomOut", "zoomIn"]} signs={{ zoomOut: "−", zoomIn: "+" }} />
   </div>
@@ -351,7 +381,7 @@
       <section class="source"><Source document={presentation} markdown={false} title="slideSource.title" /></section>
     {/if}
     <main>
-      <div class="stage"><Canvas bind:this={canvas} source={presentation} zoom={view.zoom} oncontext={menuOfCaret} /></div>
+      <div class="stage"><Canvas bind:this={canvas} source={presentation} zoom={view.zoom} oncontext={menuOfCaret} snapping={view.snapping} /></div>
       {#if view.notes}
         <div class="notes"><Notes
             {presentation}
@@ -411,6 +441,16 @@
       {commands}
       onclose={() => {
         view.palette = false;
+        canvas?.focus();
+      }}
+    />
+  {/if}
+  {#if view.help}
+    <Help
+      {commands}
+      {menus}
+      onclose={() => {
+        view.help = false;
         canvas?.focus();
       }}
     />

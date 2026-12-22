@@ -7,9 +7,11 @@ import type { Column } from "./Column";
 import type { ElementAttrs } from "./ElementAttrs";
 import type { ElementId } from "./ElementId";
 import type { ElementKind } from "./ElementKind";
+import type { Field } from "./Field";
 import type { Merge } from "./Merge";
 import type { Metadata } from "./Metadata";
 import type { NewElement } from "./NewElement";
+import type { NewSlide } from "./NewSlide";
 import type { Order } from "./Order";
 import type { ParagraphChange } from "./ParagraphChange";
 import type { Point } from "./Point";
@@ -27,7 +29,7 @@ import type { Theme } from "./Theme";
  * One command, with what it needs besides the selection. Each variant is documented by
  * the method of [`Editor`] it calls.
  */
-export type SlideCommand = { "type": "Place", "value": Array<[ElementId, Rect]> } | { "type": "Rotate", "value": number } | { "type": "Nudge", "value": Point } | { "type": "Align", "value": Alignment } | { "type": "Distribute", "value": Axis } | { "type": "Mirror", "value": Axis } | { "type": "Reorder", "value": Order } | { "type": "Group" } | { "type": "Ungroup" } | { "type": "InsertElement", "value": { 
+export type SlideCommand = { "type": "Place", "value": Array<[ElementId, Rect]> } | { "type": "Rotate", "value": number } | { "type": "Nudge", "value": Point } | { "type": "Align", "value": Alignment } | { "type": "Distribute", "value": Axis } | { "type": "Mirror", "value": Axis } | { "type": "AlignToSlide", "value": Alignment } | { "type": "DistributeOnSlide", "value": Axis } | { "type": "PasteStyle", "value": ElementId } | { "type": "SetLocked", "value": boolean } | { "type": "SetHidden", "value": boolean } | { "type": "Reorder", "value": Order } | { "type": "Group" } | { "type": "Ungroup" } | { "type": "InsertElement", "value": { 
 /**
  * What kind of element.
  */
@@ -35,7 +37,7 @@ what: NewElement,
 /**
  * Where; `None` for where its kind suits.
  */
-rect: Rect | null, } } | { "type": "ChangeElement", "value": ElementKind } | { "type": "ChangeAttrs", "value": ElementAttrs } | { "type": "Delete" } | { "type": "Cut" } | { "type": "Duplicate" } | { "type": "Paste", "value": Clipboard } | { "type": "Insert", "value": Text } | { "type": "Split" } | { "type": "JoinBackward" } | { "type": "JoinForward" } | { "type": "Restyle", "value": StyleChange } | { "type": "FormatParagraphs", "value": ParagraphChange } | { "type": "Indent", "value": { 
+rect: Rect | null, } } | { "type": "AddField", "value": Field } | { "type": "ChangeElement", "value": ElementKind } | { "type": "ChangeAttrs", "value": ElementAttrs } | { "type": "Delete" } | { "type": "Cut" } | { "type": "Duplicate" } | { "type": "Paste", "value": Clipboard } | { "type": "Insert", "value": Text } | { "type": "Split" } | { "type": "JoinBackward" } | { "type": "JoinForward" } | { "type": "Restyle", "value": StyleChange } | { "type": "FormatParagraphs", "value": ParagraphChange } | { "type": "Indent", "value": { 
 /**
  * Deeper, or back.
  */
@@ -103,7 +105,15 @@ step: Step, } } | { "type": "AddSlide", "value": {
 /**
  * The layout or theme it uses, by name; `None` for none.
  */
-layout: string | null, } } | { "type": "MoveSlides", "value": { 
+layout: string | null, } } | { "type": "AddPresetSlide", "value": { 
+/**
+ * The layout or theme it uses, by name; `None` for none.
+ */
+layout: string | null, 
+/**
+ * What it is made for.
+ */
+what: NewSlide, } } | { "type": "MoveSlides", "value": { 
 /**
  * The rank the first of them takes.
  */

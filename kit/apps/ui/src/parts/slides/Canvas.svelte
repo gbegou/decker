@@ -56,7 +56,7 @@
   import { SlideImages } from "../../slides/pages";
   import { isPicture, placePicture } from "../../slides/pictures";
   import { afterBand, afterClick, chosenElements, editedElement, nextElement, nothingIn } from "../../slides/selection";
-  import { snapMove, snapResize, targetsOf, type Guides } from "../../slides/snap";
+  import { SNAPPING, snapMove, snapResize, targetsOf, type Guides, type Snapping } from "../../slides/snap";
   import { caretOf, frameOf, underlines } from "../../slides/spelling";
   import type { SlideSource } from "../../slides/source";
   import { enteredBy, leavesText, nextPress, startOfTyping, typable as typableElement, typingInputOf, type Press } from "../../slides/typing";
@@ -69,8 +69,10 @@
     zoom: number;
     /** Called to open the menu of a word being typed in (right click, menu key): where, in pixels of the window. */
     oncontext?: (x: number, y: number) => void;
+    /** What a drag snaps to, and the grid drawn (the View menu). */
+    snapping?: Snapping;
   }
-  let { source, zoom, oncontext }: Props = $props();
+  let { source, zoom, oncontext, snapping = SNAPPING }: Props = $props();
 
   /** The room around the slide, in pixels. */
   const MARGIN = 32;
@@ -244,6 +246,8 @@
 
   /** Starts a drag of some frames. */
   function begin(kind: Drag["kind"], event: PointerEvent, frames: ElementFrame[], handle: Handle | null): void {
+    // A locked element stays where it is (the session would refuse to move it).
+    if (frames.some((frame) => source.element(frame.element)?.attrs.locked === true)) return;
     const box = boundsOf(frames.map((frame) => frame.rect));
     drag = { kind, start: { x: event.clientX, y: event.clientY }, handle, frames, box, begun: false, angle: frames[0]?.rotation ?? 0 };
     sheet?.setPointerCapture(event.pointerId);
@@ -337,8 +341,8 @@
       return;
     }
     const ids = drag.frames.map((frame) => frame.element);
-    const targets = targetsOf(source.frames, ids, size);
-    const reach = event.altKey ? 0 : SNAP / scale;
+    const targets = targetsOf(source.frames, ids, size, snapping.grid);
+    const reach = event.altKey || !snapping.on ? 0 : SNAP / scale;
     if (drag.kind === "rotate") {
       drag.angle = angleAt(centerOf(drag.box), pointOf(event), event.shiftKey);
       ghosts = [{ rect: drag.box, rotation: drag.angle }];
@@ -566,6 +570,7 @@
         {text}
         blinking={focused}
         {squiggles}
+        grid={snapping.grid}
       />
       <!-- The hidden field that receives the keys while a text is typed. It follows the
            caret (see the effect above). -->

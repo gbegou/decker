@@ -246,6 +246,8 @@ fn every_kind_of_element_comes_back_with_its_attributes() {
             rotation: offset * 10.0,
             steps: vec![Step::appear(1), step.clone()],
             language: (rank % 2 == 1).then(|| "fr-CA".to_string()),
+            locked: rank % 3 == 0,
+            hidden: rank % 4 == 1,
         };
         presentation.push_element(&Container::Slide(slide), attrs, kind);
     }

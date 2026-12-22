@@ -12,17 +12,17 @@ import type { OpenPresentation } from "$ui/slides/open.svelte";
 import { chosenElements, chosenSlides, nothingIn } from "$ui/slides/selection";
 import type { Container } from "$ui/wire/Container";
 import type { SlideId } from "$ui/wire/SlideId";
-import type { Alignment } from "$ui/wire/Alignment";
 import type { CharStyle } from "$ui/wire/CharStyle";
-import type { NewElement } from "$ui/wire/NewElement";
 import type { StyleChange } from "$ui/wire/StyleChange";
 import type { Visibility } from "$ui/wire/Visibility";
 import { toggledDraft } from "$ui/slides/visibility";
 import type { SlideLanguageTarget } from "$ui/slides/languageChoice";
+import { arrangeCommands, REPEATABLE, type ArrangeWindow } from "./arrangeCommands";
+import { insertCommands, type InsertWindow } from "./insertCommands";
 import { languageCommands } from "./languageCommands";
 
 /** What the commands need from the window besides the presentation. */
-export interface Window {
+export interface Window extends InsertWindow, ArrangeWindow {
   /** The macros of this presentation: the list, the run, the panel. */
   macros: Macros;
   zoom: number;
@@ -62,8 +62,8 @@ export interface Window {
   exportEverythingPdf: () => void;
   /** Asks where and writes a PowerPoint file. */
   exportPowerPoint: () => void;
-  /** Asks for a picture and puts it on the slide. */
-  insertPicture: () => void;
+  /** Whether the page of keys (F1) shows. */
+  help: boolean;
 }
 
 /** The zoom steps of the canvas: each "zoom in" goes to the next one. */
@@ -98,14 +98,6 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
   /** Whether elements (or slides) are chosen. */
   const elements = (): boolean => chosenElements(presentation.selection).length > 0;
   const anything = (): boolean => elements() || chosenSlides(presentation.selection).length > 0;
-  /** Puts something new on the slide shown, where its kind suits. */
-  const insert = (what: NewElement) => () => presentation.run({ type: "InsertElement", value: { what, rect: null } });
-  /** A command that lines up the elements selected. */
-  const align = (id: "alignLeft" | "alignCenter" | "alignRight" | "alignTop" | "alignMiddle" | "alignBottom", alignment: Alignment) => ({
-    id,
-    enabled: elements,
-    run: () => presentation.run({ type: "Align", value: alignment }),
-  });
   /** Whether a text is being typed on the canvas. */
   const inText = (): boolean => presentation.selection?.type === "Text";
   /**
@@ -219,24 +211,6 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     visibilityCommand("visibilityTalkOnly", "TalkOnly"),
     visibilityCommand("visibilityHandoutOnly", "HandoutOnly"),
     visibilityCommand("visibilityDraft", "Draft"),
-    { id: "insertTextBox", shortcut: "Mod+Shift+T", enabled: onCanvas, run: insert({ type: "Text" }) },
-    { id: "insertRectangle", enabled: onCanvas, run: insert({ type: "Shape", value: "Rectangle" }) },
-    { id: "insertEllipse", enabled: onCanvas, run: insert({ type: "Shape", value: "Ellipse" }) },
-    { id: "insertLine", enabled: onCanvas, run: insert({ type: "Shape", value: "Line" }) },
-    { id: "insertArrow", enabled: onCanvas, run: insert({ type: "Shape", value: "Arrow" }) },
-    { id: "insertPicture", enabled: onCanvas, run: window.insertPicture },
-    { id: "insertSlideTable", enabled: onCanvas, run: insert({ type: "Table", value: { rows: 3, columns: 3 } }) },
-    { id: "insertFormulaBox", enabled: onCanvas, run: insert({ type: "Formula", value: { source: "E = m c^2" } }) },
-    { id: "bringToFront", enabled: elements, run: () => presentation.run({ type: "Reorder", value: "Front" }) },
-    { id: "sendToBack", enabled: elements, run: () => presentation.run({ type: "Reorder", value: "Back" }) },
-    { id: "groupElements", shortcut: "Mod+G", enabled: elements, run: () => presentation.run({ type: "Group" }) },
-    { id: "ungroupElements", shortcut: "Mod+Shift+G", enabled: elements, run: () => presentation.run({ type: "Ungroup" }) },
-    align("alignLeft", "Left"),
-    align("alignCenter", "Center"),
-    align("alignRight", "Right"),
-    align("alignTop", "Top"),
-    align("alignMiddle", "Middle"),
-    align("alignBottom", "Bottom"),
     { id: "zoomIn", shortcut: "Mod+=", run: () => (window.zoom = zoomStep(window.zoom, 1)), everywhere: true },
     { id: "zoomOut", shortcut: "Mod+-", run: () => (window.zoom = zoomStep(window.zoom, -1)), everywhere: true },
     { id: "zoomReset", shortcut: "Mod+0", run: () => (window.zoom = 1), everywhere: true },
@@ -253,8 +227,27 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
       everywhere: true,
     },
     { id: "palette", shortcut: "Mod+Shift+P", run: () => (window.palette = true), everywhere: true },
+    { id: "help", shortcut: "F1", run: () => (window.help = true), everywhere: true },
+    ...insertCommands(presentation, window),
+    ...arrangeCommands(presentation, window),
     ...languageCommands(presentation, window),
     ...macroCommands(window.macros),
   );
+  repeatable(registry);
   return registry;
+}
+
+/**
+ * Makes the commands that act on what is selected (and the inserts) remembered when
+ * they run, and adds "Repeat" (Mod+Y), which runs the last of them again: duplicate,
+ * then repeat, makes a row of copies.
+ */
+function repeatable(registry: Registry): void {
+  let last: (() => void) | null = null;
+  const ids = registry.all().map((command) => command.id).filter((id) => REPEATABLE.includes(id) || id.startsWith("insert"));
+  for (const id of ids) {
+    const command = registry.get(id);
+    registry.add({ ...command, run: () => ((last = command.run), command.run()) });
+  }
+  registry.add({ id: "repeatLast", shortcut: "Mod+Y", enabled: () => last !== null, run: () => last?.() });
 }

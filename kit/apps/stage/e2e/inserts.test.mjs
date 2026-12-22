@@ -1,0 +1,117 @@
+// decker Stage from end to end: the Insert menu (ready-made shapes, Typst elements,
+// slides made for a purpose, the fields of the footer) and the Arrange menu (mirror,
+// lock, hide, the list of the slide's elements, the grid), and the page of keys.
+//
+// Every test opens a fresh copy of the sample presentation (crates/decker-typeset/
+// tests/samples/talk); its slides use the layouts "Title slide" and "Title and content".
+
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { after, before, test } from "node:test";
+import { start, until } from "./harness.mjs";
+
+let rig;
+before(async () => {
+  rig = await start();
+});
+after(() => rig.stop());
+
+/** The ids of the slides, in the order of the sorter. */
+const slides = (page) => page.locator("[data-slide-item]").evaluateAll((items) => items.map((item) => item.dataset.slideItem));
+
+/** The top-level elements of the slide shown, back to front. */
+const elements = (page) => page.locator("rect.frame[data-element]").evaluateAll((all) => all.map((one) => one.dataset.element));
+
+/** Picks a command in a menu of the menu bar, named by its id. */
+async function menu(page, title, command) {
+  await page.getByRole("menuitem", { name: title, exact: true }).click();
+  await page.locator(`[data-menu-command=${command}]`).click();
+}
+
+/** Saves with the keyboard and gives the text of presentation.toml once written. */
+async function saved(page, file) {
+  const status = page.locator("[data-status=saved]");
+  await until(async () => (await status.innerText()) === "Not saved", "the change to be shown");
+  await page.keyboard.press("Control+s");
+  await until(async () => (await status.innerText()) === "Saved", "the presentation to be saved");
+  return readFile(file, "utf8");
+}
+
+/** Shows the second slide through the sorter, and waits for its elements. */
+async function showSecond(page) {
+  const id = (await slides(page))[1];
+  await page.locator(`[data-slide-item="${id}"]`).click();
+  await page.waitForSelector(`.sheet[data-slide="${id}"] img`);
+  await until(async () => (await elements(page)).length > 0, "the elements of the slide");
+}
+
+test("the Insert menu puts a star, a plot and the references on the slide, each typeset", async () => {
+  const { page, file } = await rig.open();
+  await showSecond(page);
+  const before = (await elements(page)).length;
+  await menu(page, "Insert", "insertStar");
+  await until(async () => (await elements(page)).length === before + 1, "the star on the slide");
+  await page.locator("[data-element-panel]").waitFor();
+  await menu(page, "Insert", "insertPlot");
+  await until(async () => (await elements(page)).length === before + 2, "the plot on the slide");
+  // The plot's panel shows its Typst code in a box of code.
+  const code = page.locator('textarea[data-field="source"]');
+  await until(async () => (await code.inputValue()).includes("cetz-plot"), "the code of the plot");
+  await menu(page, "Insert", "insertReferences");
+  await until(async () => (await elements(page)).length === before + 3, "the references on the slide");
+  const toml = await saved(page, file);
+  assert.match(toml, /shape = "Path"/);
+  assert.match(toml, /cetz-plot:0\.1\.4/);
+  assert.match(toml, /type = "references"/);
+  // Nothing was refused by Typst: no remark of an error (the panel of remarks opens by itself on one).
+  await page.waitForTimeout(1500);
+  assert.equal(await page.locator("aside.right button.error").count(), 0);
+});
+
+test("a plan slide, a section and the slide number on the layout", async () => {
+  const { page, file } = await rig.open();
+  await showSecond(page);
+  const count = (await slides(page)).length;
+  await menu(page, "Slide", "newPlanSlide");
+  await until(async () => (await slides(page)).length === count + 1, "the plan slide");
+  await menu(page, "Slide", "newSectionSlide");
+  await until(async () => (await slides(page)).length === count + 2, "the section slide");
+  await menu(page, "Insert", "insertSlideNumber");
+  const toml = await saved(page, file);
+  assert.match(toml, /type = "plan"/);
+  assert.match(toml, /section = "New section"/);
+  assert.match(toml, /\{\{slide\}\} \/ \{\{slides\}\}/);
+});
+
+test("arranging: mirror, lock against a drag, hide, the grid and the page of keys", async () => {
+  const { page, file } = await rig.open();
+  await showSecond(page);
+  await menu(page, "Insert", "insertBlockArrow");
+  const panel = page.locator("[data-element-panel]");
+  await panel.waitFor();
+  const arrow = await panel.getAttribute("data-element-panel");
+  await menu(page, "Arrange", "flipHorizontal");
+  // Lock it from the list of the slide's elements, then try to drag it: it stays.
+  await page.locator(`[data-layer="${arrow}"] input[data-lock]`).check();
+  const x = page.locator('input[data-field="rect.x"]');
+  const at = await x.inputValue();
+  const frame = await page.locator(`rect.frame[data-element="${arrow}"]`).boundingBox();
+  await page.mouse.move(frame.x + frame.width / 2, frame.y + frame.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(frame.x + frame.width / 2 + 80, frame.y + frame.height / 2 + 40, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  assert.equal(await x.inputValue(), at);
+  // Hidden, it has no frame on the canvas any more; the list still shows it.
+  await page.locator(`[data-layer="${arrow}"] input[data-hide]`).check();
+  await until(async () => !(await elements(page)).includes(arrow), "the arrow hidden");
+  await page.locator(`[data-layer="${arrow}"]`).waitFor();
+  const toml = await saved(page, file);
+  assert.match(toml, /locked = true/);
+  assert.match(toml, /hidden = true/);
+  // The grid shows on the canvas; F1 lists the keys.
+  await menu(page, "View", "toggleGrid");
+  await page.locator("g.grid[data-grid]").waitFor({ state: "attached" });
+  await page.keyboard.press("F1");
+  await page.getByRole("dialog", { name: "Keyboard shortcuts" }).waitFor();
+});

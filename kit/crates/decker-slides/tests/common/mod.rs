@@ -9,9 +9,9 @@
 use decker_doc::{Align, Crop, Merge, Picture, Table};
 use decker_slides::{
     CellFill, Changes, Container, Easing, Effect, ElementAttrs, ElementKind, Formula, Group, Layout, Mask, Outline,
-    Paragraph, PathNode, PictureBox, Placeholder, PlaceholderStyle, Play, Point, Presentation, Rect, Settings, Shape,
-    ShapeKind, Size, SlideAttrs, Step, Stroke, Style, TableBox, TextBody, TextBox, Theme, Transition, Trigger,
-    TypstBox, VerticalAlign, Video, Visibility,
+    Paragraph, PathNode, PictureBox, Placeholder, PlaceholderStyle, Play, Point, Presentation, Rect, References,
+    Settings, Shape, ShapeKind, Size, SlideAttrs, Step, Stroke, Style, TableBox, TextBody, TextBox, Theme, Transition,
+    Trigger, TypstBox, VerticalAlign, Video, Visibility,
 };
 use decker_text::markdown::{self, Names};
 use decker_text::{Color, Text};
@@ -162,6 +162,7 @@ pub fn leaf() -> impl Strategy<Value = ElementKind> {
             highlight,
             subsections,
         })),
+        proptest::option::of(number()).prop_map(|size| ElementKind::References(References { size })),
     ]
 }
 
@@ -183,8 +184,17 @@ fn step() -> impl Strategy<Value = Step> {
 /// What any element has.
 pub fn attrs() -> impl Strategy<Value = ElementAttrs> {
     let language = proptest::option::of(one_of(&["fr", "en-GB", "zxx"]));
-    (one_of(&["", "Logo", "a \"b\""]), rect(), number(), proptest::collection::vec(step(), 0..2), language)
-        .prop_map(|(name, rect, rotation, steps, language)| ElementAttrs { name, rect, rotation, steps, language })
+    let flags = (any::<bool>(), any::<bool>());
+    (one_of(&["", "Logo", "a \"b\""]), rect(), number(), proptest::collection::vec(step(), 0..2), language, flags)
+        .prop_map(|(name, rect, rotation, steps, language, (locked, hidden))| ElementAttrs {
+            name,
+            rect,
+            rotation,
+            steps,
+            language,
+            locked,
+            hidden,
+        })
 }
 
 /// An element, given as what it has and what it is: a group holds others, to a depth of

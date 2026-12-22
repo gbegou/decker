@@ -66,6 +66,7 @@ export const SHAPE: Group[] = [
           { value: "Ellipse", words: "slideShape.ellipse" },
           { value: "Line", words: "slideShape.line" },
           { value: "Arrow", words: "slideShape.arrow" },
+          { value: "Path", words: "slideShape.path" },
         ],
       },
       { kind: "color", path: "fill", words: "inspect.fill" },
@@ -112,9 +113,52 @@ export const FORMULA: Group[] = [
   },
 ];
 
-/** Typst markup: fields of `TypstBox`. */
+/** Typst markup: fields of `TypstBox`, the markup in a box of code. */
 export const TYPST: Group[] = [
-  { title: "inspect.typst", fields: [{ kind: "text", path: "source", words: "inspect.typstSource" }] },
+  { title: "inspect.typst", fields: [{ kind: "code", path: "source", words: "inspect.typstSource", rows: 12 }] },
+];
+
+/** A video or an animated picture: fields of `Video`. */
+export const VIDEO: Group[] = [
+  {
+    title: "inspect.video",
+    fields: [
+      { kind: "text", path: "source", words: "inspect.source" },
+      { kind: "text", path: "poster", words: "inspect.poster", hint: "inspect.noPoster", nullable: true },
+      {
+        kind: "choice",
+        path: "play",
+        words: "inspect.play",
+        choices: [
+          { value: "WhenShown", words: "inspect.playWhenShown" },
+          { value: "OnClick", words: "inspect.playOnClick" },
+        ],
+      },
+      { kind: "check", path: "looping", words: "inspect.looping" },
+      { kind: "check", path: "sound", words: "inspect.sound" },
+    ],
+  },
+];
+
+/** A plan of the sections: fields of `Outline`. */
+export const OUTLINE: Group[] = [
+  {
+    title: "inspect.plan",
+    fields: [
+      { kind: "decimal", path: "size", words: "inspect.textSize", min: 1, max: 400, nullable: true },
+      { kind: "color", path: "color", words: "inspect.planColor" },
+      { kind: "color", path: "highlight", words: "inspect.planHighlight" },
+      { kind: "check", path: "subsections", words: "inspect.planSubsections" },
+    ],
+  },
+];
+
+/** The list of references: fields of `References`. */
+export const REFERENCES: Group[] = [
+  {
+    title: "inspect.references",
+    fields: [{ kind: "decimal", path: "size", words: "inspect.textSize", min: 1, max: 400, nullable: true }],
+  },
 ];
 
 /** The paragraphs of a text: fields of `SlideParagraph` (all paragraphs are set at once). */
@@ -173,6 +217,7 @@ export const SLIDE: Group[] = [
     fields: [
       { kind: "text", path: "name", words: "inspect.slideName" },
       { kind: "text", path: "section", words: "inspect.section", nullable: true },
+      { kind: "text", path: "subsection", words: "inspect.subsection", nullable: true },
       { kind: "color", path: "background", words: "inspect.background" },
       { kind: "choice", path: "visibility", words: "inspect.visibility", choices: VISIBILITIES },
     ],
@@ -218,4 +263,61 @@ export function paragraphChanges(before: SlideParagraph, after: SlideParagraph):
   if (before.size !== after.size) changes.push({ type: "Size", value: after.size });
   if (before.font !== after.font) changes.push({ type: "Font", value: after.font });
   return changes;
+}
+
+/** A build: fields of `Step` (what it changes has fields of its own, see `stepChanges`). */
+export const STEP: Group[] = [
+  {
+    title: "builds.step",
+    fields: [
+      { kind: "number", path: "at", words: "builds.at", min: 0, max: 99 },
+      {
+        kind: "choice",
+        path: "trigger",
+        words: "builds.trigger",
+        choices: [
+          { value: "With", words: "builds.with" },
+          { value: "After", words: "builds.after" },
+        ],
+      },
+      { kind: "decimal", path: "duration", words: "builds.duration", min: 0, max: 60 },
+      { kind: "decimal", path: "delay", words: "builds.delay", min: 0, max: 60 },
+      {
+        kind: "choice",
+        path: "easing",
+        words: "builds.easing",
+        choices: [
+          { value: "EaseInOut", words: "builds.easeInOut" },
+          { value: "Linear", words: "builds.linear" },
+          { value: "EaseIn", words: "builds.easeIn" },
+          { value: "EaseOut", words: "builds.easeOut" },
+        ],
+      },
+      { kind: "number", path: "order", words: "builds.order", min: 0, max: 99 },
+    ],
+  },
+];
+
+/** What a build changes, as fields; the place only when the build moves the element. */
+export function stepChanges(moves: boolean): Group[] {
+  const place = moves
+    ? [
+        { kind: "decimal" as const, path: "changes.rect.x", words: "inspect.x" as const },
+        { kind: "decimal" as const, path: "changes.rect.y", words: "inspect.y" as const },
+        { kind: "decimal" as const, path: "changes.rect.width", words: "inspect.width" as const, min: 0 },
+        { kind: "decimal" as const, path: "changes.rect.height", words: "inspect.height" as const, min: 0 },
+      ]
+    : [];
+  return [
+    {
+      title: "builds.what",
+      fields: [
+        { kind: "decimal", path: "changes.opacity", words: "builds.opacity", min: 0, max: 1, nullable: true },
+        { kind: "decimal", path: "changes.rotation", words: "inspect.rotation", min: -360, max: 360, nullable: true },
+        ...place,
+        { kind: "color", path: "changes.fill", words: "builds.fill" },
+        { kind: "color", path: "changes.color", words: "builds.color" },
+      ],
+    },
+  ];
 }

@@ -10,27 +10,12 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "56bebe94dc7e6cf7"
+SCHEMA_FINGERPRINT = "2f158ba47480d284"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
 program were not built from the same messages.
 """
-
-class _About_Optional(t.TypedDict, total=False):
-    config_folder: t.Optional[str]
-    log_file: t.Optional[str]
-
-
-class About(_About_Optional):
-    arch: str
-    os: str
-    problems: t.List[str]
-    program: str
-    toolchain: str
-    version: str
-    working_folders: str
-
 
 class Access(t.TypedDict):
     name: str
@@ -651,19 +636,6 @@ class Call_OpenAddress(t.TypedDict):
     value: "Call_OpenAddress_Value"
 
 
-class Call_About(t.TypedDict):
-    type: t.Literal["About"]
-
-
-class Call_Log_Value(t.TypedDict):
-    problem: str
-
-
-class Call_Log(t.TypedDict):
-    type: t.Literal["Log"]
-    value: "Call_Log_Value"
-
-
 class Call_CreatePresentation_Value(t.TypedDict):
     path: str
     theme: str
@@ -1206,7 +1178,7 @@ class Call_OpenMacroFolder(t.TypedDict):
     value: "Call_OpenMacroFolder_Value"
 
 
-Call = t.Union["Call_Open", "Call_Create", "Call_Bases", "Call_SetAuthor", "Call_Close", "Call_Input", "Call_Run", "Call_Save", "Call_Reload", "Call_Recover", "Call_ShowAll", "Call_Outline", "Call_Block", "Call_Whole", "Call_Complete", "Call_Source", "Call_SetSource", "Call_Find", "Call_Copy", "Call_CopyRich", "Call_PasteHtml", "Call_Review", "Call_AddPicture", "Call_AddDrawing", "Call_OpenDrawing", "Call_Refresh", "Call_AddPictureData", "Call_Versions", "Call_SaveVersion", "Call_RestoreVersion", "Call_CompareVersion", "Call_ShareWith", "Call_Send", "Call_Receive", "Call_Join", "Call_Import", "Call_MergeWord", "Call_Export", "Call_ExportPdf", "Call_SaveAs", "Call_SaveOver", "Call_OpenAddress", "Call_About", "Call_Log", "Call_CreatePresentation", "Call_SlidesRun", "Call_SlidesSelect", "Call_SlidesInput", "Call_SlidesUndo", "Call_SlidesRedo", "Call_SlidesModel", "Call_SlidesCopy", "Call_SlidesPresent", "Call_SlidesExportPdf", "Call_SlidesShowMoment", "Call_Follow", "Call_Tell", "Call_Works", "Call_ChangeWorks", "Call_Library", "Call_ChooseLibrary", "Call_NotationLibrary", "Call_ChangeNotationLibrary", "Call_ChangeLibrary", "Call_Notations", "Call_ChangeNotations", "Call_ReadPreamble", "Call_Suggest", "Call_ReplaceWord", "Call_IgnoreWordOnce", "Call_IgnoreWordInDocument", "Call_AddWordToDictionary", "Call_SetSpelling", "Call_Languages", "Call_Squiggles", "Call_DictionaryFolder", "Call_Hello", "Call_Batch", "Call_BeginStep", "Call_EndStep", "Call_Blocks", "Call_Selection", "Call_Settle", "Call_InsertMarkdown", "Call_InsertBlocks", "Call_PagePng", "Call_SlidesPng", "Call_PutPicture", "Call_Measures", "Call_SlidesSelection", "Call_MacroList", "Call_MacroInterpreter", "Call_SetMacroInterpreter", "Call_RunMacro", "Call_StopMacro", "Call_NewMacro", "Call_OpenMacroFolder"]
+Call = t.Union["Call_Open", "Call_Create", "Call_Bases", "Call_SetAuthor", "Call_Close", "Call_Input", "Call_Run", "Call_Save", "Call_Reload", "Call_Recover", "Call_ShowAll", "Call_Outline", "Call_Block", "Call_Whole", "Call_Complete", "Call_Source", "Call_SetSource", "Call_Find", "Call_Copy", "Call_CopyRich", "Call_PasteHtml", "Call_Review", "Call_AddPicture", "Call_AddDrawing", "Call_OpenDrawing", "Call_Refresh", "Call_AddPictureData", "Call_Versions", "Call_SaveVersion", "Call_RestoreVersion", "Call_CompareVersion", "Call_ShareWith", "Call_Send", "Call_Receive", "Call_Join", "Call_Import", "Call_MergeWord", "Call_Export", "Call_ExportPdf", "Call_SaveAs", "Call_SaveOver", "Call_OpenAddress", "Call_CreatePresentation", "Call_SlidesRun", "Call_SlidesSelect", "Call_SlidesInput", "Call_SlidesUndo", "Call_SlidesRedo", "Call_SlidesModel", "Call_SlidesCopy", "Call_SlidesPresent", "Call_SlidesExportPdf", "Call_SlidesShowMoment", "Call_Follow", "Call_Tell", "Call_Works", "Call_ChangeWorks", "Call_Library", "Call_ChooseLibrary", "Call_NotationLibrary", "Call_ChangeNotationLibrary", "Call_ChangeLibrary", "Call_Notations", "Call_ChangeNotations", "Call_ReadPreamble", "Call_Suggest", "Call_ReplaceWord", "Call_IgnoreWordOnce", "Call_IgnoreWordInDocument", "Call_AddWordToDictionary", "Call_SetSpelling", "Call_Languages", "Call_Squiggles", "Call_DictionaryFolder", "Call_Hello", "Call_Batch", "Call_BeginStep", "Call_EndStep", "Call_Blocks", "Call_Selection", "Call_Settle", "Call_InsertMarkdown", "Call_InsertBlocks", "Call_PagePng", "Call_SlidesPng", "Call_PutPicture", "Call_Measures", "Call_SlidesSelection", "Call_MacroList", "Call_MacroInterpreter", "Call_SetMacroInterpreter", "Call_RunMacro", "Call_StopMacro", "Call_NewMacro", "Call_OpenMacroFolder"]
 
 
 class Candidate(t.TypedDict):
@@ -1785,7 +1757,9 @@ class Element(t.TypedDict):
 
 
 class _ElementAttrs_Optional(t.TypedDict, total=False):
+    hidden: bool
     language: t.Optional[str]
+    locked: bool
 
 
 class ElementAttrs(_ElementAttrs_Optional):
@@ -1848,12 +1822,17 @@ class ElementKind_Outline(t.TypedDict):
     value: "Outline"
 
 
+class ElementKind_References(t.TypedDict):
+    type: t.Literal["References"]
+    value: "References"
+
+
 class ElementKind_Group(t.TypedDict):
     type: t.Literal["Group"]
     value: "Group"
 
 
-ElementKind = t.Union["ElementKind_Text", "ElementKind_Picture", "ElementKind_Video", "ElementKind_Shape", "ElementKind_Table", "ElementKind_Formula", "ElementKind_Typst", "ElementKind_Outline", "ElementKind_Group"]
+ElementKind = t.Union["ElementKind_Text", "ElementKind_Picture", "ElementKind_Video", "ElementKind_Shape", "ElementKind_Table", "ElementKind_Formula", "ElementKind_Typst", "ElementKind_Outline", "ElementKind_References", "ElementKind_Group"]
 
 
 class EntryEdit(t.TypedDict):
@@ -1945,6 +1924,22 @@ Event = t.Union["Event_Done", "Event_Refused", "Event_Delta", "Event_Shown", "Ev
 
 
 ExportFormat = t.Literal["TypstProject", "Latex", "Pandoc", "Word", "PowerPoint"]
+
+
+class Field_SlideNumber(t.TypedDict):
+    type: t.Literal["SlideNumber"]
+
+
+class Field_Date(t.TypedDict):
+    type: t.Literal["Date"]
+
+
+class Field_Footer(t.TypedDict):
+    type: t.Literal["Footer"]
+    value: str
+
+
+Field = t.Union["Field_SlideNumber", "Field_Date", "Field_Footer"]
 
 
 class _Figure_Optional(t.TypedDict, total=False):
@@ -2547,6 +2542,11 @@ class NewElement_Shape(t.TypedDict):
     value: "ShapeKind"
 
 
+class NewElement_Polygon(t.TypedDict):
+    type: t.Literal["Polygon"]
+    value: "Polygon"
+
+
 class NewElement_Table_Value(t.TypedDict):
     columns: int
     rows: int
@@ -2597,12 +2597,32 @@ class NewElement_Outline(t.TypedDict):
     type: t.Literal["Outline"]
 
 
+class NewElement_References(t.TypedDict):
+    type: t.Literal["References"]
+
+
 class NewElement_Kind(t.TypedDict):
     type: t.Literal["Kind"]
     value: "ElementKind"
 
 
-NewElement = t.Union["NewElement_Text", "NewElement_Shape", "NewElement_Table", "NewElement_Picture", "NewElement_Video", "NewElement_Formula", "NewElement_Typst", "NewElement_Outline", "NewElement_Kind"]
+NewElement = t.Union["NewElement_Text", "NewElement_Shape", "NewElement_Polygon", "NewElement_Table", "NewElement_Picture", "NewElement_Video", "NewElement_Formula", "NewElement_Typst", "NewElement_Outline", "NewElement_References", "NewElement_Kind"]
+
+
+class NewSlide_Plan(t.TypedDict):
+    type: t.Literal["Plan"]
+
+
+class NewSlide_Section(t.TypedDict):
+    type: t.Literal["Section"]
+    value: str
+
+
+class NewSlide_References(t.TypedDict):
+    type: t.Literal["References"]
+
+
+NewSlide = t.Union["NewSlide_Plan", "NewSlide_Section", "NewSlide_References"]
 
 
 class _NotationChange_Put_Value_Optional(t.TypedDict, total=False):
@@ -3076,6 +3096,9 @@ class Pointer(t.TypedDict):
     y: int
 
 
+Polygon = t.Literal["Triangle", "Diamond", "Pentagon", "Hexagon", "Star", "Callout", "BlockArrow"]
+
+
 class Position(t.TypedDict):
     block: "BlockId"
     offset: int
@@ -3145,6 +3168,14 @@ class Reference(t.TypedDict):
 
 
 ReferenceForm = t.Literal["Full", "Number", "Page"]
+
+
+class _References_Optional(t.TypedDict, total=False):
+    size: t.Optional[float]
+
+
+class References(_References_Optional):
+    pass
 
 
 class Reply_Done(t.TypedDict):
@@ -3418,12 +3449,7 @@ class Reply_MacroNeedsConsent(t.TypedDict):
     value: "MacroConsent"
 
 
-class Reply_About(t.TypedDict):
-    type: t.Literal["About"]
-    value: "About"
-
-
-Reply = t.Union["Reply_Done", "Reply_Failed", "Reply_Opened", "Reply_Outline", "Reply_Block", "Reply_Whole", "Reply_Offers", "Reply_Source", "Reply_Found", "Reply_Copied", "Reply_CopiedRich", "Reply_Review", "Reply_Bases", "Reply_Path", "Reply_Versions", "Reply_NeedsKey", "Reply_Received", "Reply_Exported", "Reply_Imported", "Reply_Merged", "Reply_SlidesModel", "Reply_SlidesCopied", "Reply_SlidesPage", "Reply_Followed", "Reply_Works", "Reply_WorksChanged", "Reply_Library", "Reply_LibraryChanged", "Reply_NotationLibrary", "Reply_Notations", "Reply_NotationsChanged", "Reply_PreambleRead", "Reply_Suggestions", "Reply_Languages", "Reply_Squiggles", "Reply_SlideSquiggles", "Reply_Hello", "Reply_Batch", "Reply_Blocks", "Reply_Selection", "Reply_Settled", "Reply_Inserted", "Reply_Png", "Reply_Measures", "Reply_SlidesSelection", "Reply_MacroList", "Reply_MacroInterpreter", "Reply_MacroNeedsConsent", "Reply_About"]
+Reply = t.Union["Reply_Done", "Reply_Failed", "Reply_Opened", "Reply_Outline", "Reply_Block", "Reply_Whole", "Reply_Offers", "Reply_Source", "Reply_Found", "Reply_Copied", "Reply_CopiedRich", "Reply_Review", "Reply_Bases", "Reply_Path", "Reply_Versions", "Reply_NeedsKey", "Reply_Received", "Reply_Exported", "Reply_Imported", "Reply_Merged", "Reply_SlidesModel", "Reply_SlidesCopied", "Reply_SlidesPage", "Reply_Followed", "Reply_Works", "Reply_WorksChanged", "Reply_Library", "Reply_LibraryChanged", "Reply_NotationLibrary", "Reply_Notations", "Reply_NotationsChanged", "Reply_PreambleRead", "Reply_Suggestions", "Reply_Languages", "Reply_Squiggles", "Reply_SlideSquiggles", "Reply_Hello", "Reply_Batch", "Reply_Blocks", "Reply_Selection", "Reply_Settled", "Reply_Inserted", "Reply_Png", "Reply_Measures", "Reply_SlidesSelection", "Reply_MacroList", "Reply_MacroInterpreter", "Reply_MacroNeedsConsent"]
 
 
 class Review(t.TypedDict):
@@ -3666,6 +3692,31 @@ class SlideCommand_Mirror(t.TypedDict):
     value: "Axis"
 
 
+class SlideCommand_AlignToSlide(t.TypedDict):
+    type: t.Literal["AlignToSlide"]
+    value: "Alignment"
+
+
+class SlideCommand_DistributeOnSlide(t.TypedDict):
+    type: t.Literal["DistributeOnSlide"]
+    value: "Axis"
+
+
+class SlideCommand_PasteStyle(t.TypedDict):
+    type: t.Literal["PasteStyle"]
+    value: "ElementId"
+
+
+class SlideCommand_SetLocked(t.TypedDict):
+    type: t.Literal["SetLocked"]
+    value: bool
+
+
+class SlideCommand_SetHidden(t.TypedDict):
+    type: t.Literal["SetHidden"]
+    value: bool
+
+
 class SlideCommand_Reorder(t.TypedDict):
     type: t.Literal["Reorder"]
     value: "Order"
@@ -3690,6 +3741,11 @@ class SlideCommand_InsertElement_Value(_SlideCommand_InsertElement_Value_Optiona
 class SlideCommand_InsertElement(t.TypedDict):
     type: t.Literal["InsertElement"]
     value: "SlideCommand_InsertElement_Value"
+
+
+class SlideCommand_AddField(t.TypedDict):
+    type: t.Literal["AddField"]
+    value: "Field"
 
 
 class SlideCommand_ChangeElement(t.TypedDict):
@@ -3876,6 +3932,19 @@ class SlideCommand_AddSlide(t.TypedDict):
     value: "SlideCommand_AddSlide_Value"
 
 
+class _SlideCommand_AddPresetSlide_Value_Optional(t.TypedDict, total=False):
+    layout: t.Optional[str]
+
+
+class SlideCommand_AddPresetSlide_Value(_SlideCommand_AddPresetSlide_Value_Optional):
+    what: "NewSlide"
+
+
+class SlideCommand_AddPresetSlide(t.TypedDict):
+    type: t.Literal["AddPresetSlide"]
+    value: "SlideCommand_AddPresetSlide_Value"
+
+
 class SlideCommand_MoveSlides_Value(t.TypedDict):
     to: int
 
@@ -3979,7 +4048,7 @@ class SlideCommand_SetMetadata(t.TypedDict):
     value: "Metadata"
 
 
-SlideCommand = t.Union["SlideCommand_Place", "SlideCommand_Rotate", "SlideCommand_Nudge", "SlideCommand_Align", "SlideCommand_Distribute", "SlideCommand_Mirror", "SlideCommand_Reorder", "SlideCommand_Group", "SlideCommand_Ungroup", "SlideCommand_InsertElement", "SlideCommand_ChangeElement", "SlideCommand_ChangeAttrs", "SlideCommand_Delete", "SlideCommand_Cut", "SlideCommand_Duplicate", "SlideCommand_Paste", "SlideCommand_Insert", "SlideCommand_Split", "SlideCommand_JoinBackward", "SlideCommand_JoinForward", "SlideCommand_Restyle", "SlideCommand_FormatParagraphs", "SlideCommand_Indent", "SlideCommand_InsertRow", "SlideCommand_InsertColumn", "SlideCommand_RemoveRow", "SlideCommand_RemoveColumn", "SlideCommand_MergeCells", "SlideCommand_UnmergeCells", "SlideCommand_SetColumn", "SlideCommand_SetHeaderRows", "SlideCommand_FillCell", "SlideCommand_AddStep", "SlideCommand_RemoveStep", "SlideCommand_MoveStep", "SlideCommand_ChangeStep", "SlideCommand_AddSlide", "SlideCommand_MoveSlides", "SlideCommand_UseLayout", "SlideCommand_ChangeSlides", "SlideCommand_SetNotes", "SlideCommand_AddLayout", "SlideCommand_RemoveLayout", "SlideCommand_RenameLayout", "SlideCommand_ChangeLayout", "SlideCommand_AddTheme", "SlideCommand_RemoveTheme", "SlideCommand_RenameTheme", "SlideCommand_ChangeTheme", "SlideCommand_SetSettings", "SlideCommand_SetMetadata"]
+SlideCommand = t.Union["SlideCommand_Place", "SlideCommand_Rotate", "SlideCommand_Nudge", "SlideCommand_Align", "SlideCommand_Distribute", "SlideCommand_Mirror", "SlideCommand_AlignToSlide", "SlideCommand_DistributeOnSlide", "SlideCommand_PasteStyle", "SlideCommand_SetLocked", "SlideCommand_SetHidden", "SlideCommand_Reorder", "SlideCommand_Group", "SlideCommand_Ungroup", "SlideCommand_InsertElement", "SlideCommand_AddField", "SlideCommand_ChangeElement", "SlideCommand_ChangeAttrs", "SlideCommand_Delete", "SlideCommand_Cut", "SlideCommand_Duplicate", "SlideCommand_Paste", "SlideCommand_Insert", "SlideCommand_Split", "SlideCommand_JoinBackward", "SlideCommand_JoinForward", "SlideCommand_Restyle", "SlideCommand_FormatParagraphs", "SlideCommand_Indent", "SlideCommand_InsertRow", "SlideCommand_InsertColumn", "SlideCommand_RemoveRow", "SlideCommand_RemoveColumn", "SlideCommand_MergeCells", "SlideCommand_UnmergeCells", "SlideCommand_SetColumn", "SlideCommand_SetHeaderRows", "SlideCommand_FillCell", "SlideCommand_AddStep", "SlideCommand_RemoveStep", "SlideCommand_MoveStep", "SlideCommand_ChangeStep", "SlideCommand_AddSlide", "SlideCommand_AddPresetSlide", "SlideCommand_MoveSlides", "SlideCommand_UseLayout", "SlideCommand_ChangeSlides", "SlideCommand_SetNotes", "SlideCommand_AddLayout", "SlideCommand_RemoveLayout", "SlideCommand_RenameLayout", "SlideCommand_ChangeLayout", "SlideCommand_AddTheme", "SlideCommand_RemoveTheme", "SlideCommand_RenameTheme", "SlideCommand_ChangeTheme", "SlideCommand_SetSettings", "SlideCommand_SetMetadata"]
 
 
 class _SlideDelta_Optional(t.TypedDict, total=False):

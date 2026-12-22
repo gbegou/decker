@@ -15,7 +15,7 @@
   import type { Size } from "../../wire/Size";
   import type { TextShown } from "../../wire/TextShown";
   import { boundsOf, centerOf, HANDLES, handlePoint, rotateKnob, type Turned } from "../../slides/geometry";
-  import type { Guides } from "../../slides/snap";
+  import { gridLines, type Guides } from "../../slides/snap";
   import { wave, type Underline } from "../../slides/spelling";
 
   interface Props {
@@ -44,8 +44,10 @@
     band?: Rect | null;
     /** The wavy lines under misspelt words of the slide, each with the frame it turns with. */
     squiggles?: { line: Underline; frame: ElementFrame }[];
+    /** The side of the squares of the grid drawn under the rest, in points; `null` for none. */
+    grid?: number | null;
   }
-  let { size, scale, frames, chosen, ghosts, guides, handle, stem, edited, text, blinking, band = null, squiggles = [] }: Props = $props();
+  let { size, scale, frames, chosen, ghosts, guides, handle, stem, edited, text, blinking, band = null, squiggles = [], grid = null }: Props = $props();
 
   /** The frame the handles are on: that of the one element chosen, or the box around several. */
   const handled = $derived.by((): Turned | null => {
@@ -145,6 +147,12 @@
   {#if band}
     <rect class="band" data-band x={band.x} y={band.y} width={band.width} height={band.height} />
   {/if}
+  {#if grid !== null}
+    <g class="grid" data-grid={grid}>
+      {#each gridLines(size.width, grid) as x}<line x1={x} y1="0" x2={x} y2={size.height} />{/each}
+      {#each gridLines(size.height, grid) as y}<line x1="0" y1={y} x2={size.width} y2={y} />{/each}
+    </g>
+  {/if}
   {#each guides.xs as x}
     <line class="guide" x1={x} y1="0" x2={x} y2={size.height} />
   {/each}
@@ -225,6 +233,12 @@
     50% {
       opacity: 0;
     }
+  }
+  .grid line {
+    stroke: var(--accent);
+    stroke-opacity: 0.25;
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
   }
   .guide {
     stroke: var(--error);

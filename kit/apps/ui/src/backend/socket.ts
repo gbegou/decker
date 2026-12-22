@@ -126,6 +126,10 @@ export class SocketBackend implements Backend {
     return window.prompt("Path of the picture");
   }
 
+  async chooseVideo(): Promise<string | null> {
+    return window.prompt("Path of the video (mp4, webm) or animated picture (gif)");
+  }
+
   async chooseLibrary(kind: MasterKind): Promise<string | null> {
     return window.prompt(kind === "Notations" ? "Path of your notations library (notations.toml)" : "Path of your library (.bib file)");
   }

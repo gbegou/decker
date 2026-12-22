@@ -93,6 +93,64 @@ impl Shape {
     }
 }
 
+/// The ready-made outlines the Insert menu offers besides rectangles and ellipses. Each
+/// becomes a closed [`ShapeKind::Path`] (see [`Polygon::path`]): once on the slide it is
+/// an ordinary path, filled, outlined, holding text, mirrored and animated as any shape.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub enum Polygon {
+    /// A triangle pointing up.
+    Triangle,
+    /// A square standing on a corner.
+    Diamond,
+    /// Five equal sides.
+    Pentagon,
+    /// Six equal sides.
+    Hexagon,
+    /// A star of five points.
+    Star,
+    /// A speech bubble: a box with a tail at its bottom left, to comment on something.
+    Callout,
+    /// A broad arrow pointing right, as a shape that can hold text.
+    BlockArrow,
+}
+
+impl Polygon {
+    /// The corners of the outline, in fractions of the shape's rectangle, in order.
+    pub fn corners(self) -> Vec<(f64, f64)> {
+        match self {
+            Polygon::Triangle => vec![(0.5, 0.0), (1.0, 1.0), (0.0, 1.0)],
+            Polygon::Diamond => vec![(0.5, 0.0), (1.0, 0.5), (0.5, 1.0), (0.0, 0.5)],
+            Polygon::Pentagon => regular(5, 1.0),
+            Polygon::Hexagon => vec![(0.25, 0.0), (0.75, 0.0), (1.0, 0.5), (0.75, 1.0), (0.25, 1.0), (0.0, 0.5)],
+            Polygon::Star => regular(10, 0.4),
+            Polygon::Callout => {
+                vec![(0.0, 0.0), (1.0, 0.0), (1.0, 0.75), (0.4, 0.75), (0.15, 1.0), (0.2, 0.75), (0.0, 0.75)]
+            }
+            Polygon::BlockArrow => {
+                vec![(0.0, 0.25), (0.65, 0.25), (0.65, 0.0), (1.0, 0.5), (0.65, 1.0), (0.65, 0.75), (0.0, 0.75)]
+            }
+        }
+    }
+
+    /// The outline as the nodes of a path: corners, without curves.
+    pub fn path(self) -> Vec<PathNode> {
+        let corner = |(x, y): (f64, f64)| PathNode { point: Point { x, y }, ..PathNode::default() };
+        self.corners().into_iter().map(corner).collect()
+    }
+}
+
+/// The corners of a regular polygon of `count` corners, the first at the top, in the unit
+/// square. With `inner` below 1, every other corner is that much nearer the centre: a star.
+fn regular(count: usize, inner: f64) -> Vec<(f64, f64)> {
+    (0..count)
+        .map(|index| {
+            let angle = std::f64::consts::TAU * index as f64 / count as f64;
+            let radius = if index % 2 == 1 { inner * 0.5 } else { 0.5 };
+            (0.5 + radius * angle.sin(), 0.5 - radius * angle.cos())
+        })
+        .collect()
+}
+
 /// A point of a path mirrored: a position across the unit square, or an offset.
 fn mirror_point(point: Point, axis: Axis, position: bool) -> Point {
     // A position `x` goes to `1 - x`; an offset only changes sign.
@@ -106,6 +164,16 @@ fn mirror_point(point: Point, axis: Axis, position: bool) -> Point {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ready_made_outlines_stay_inside_their_rectangle() {
+        for polygon in [Polygon::Pentagon, Polygon::Star, Polygon::Callout, Polygon::BlockArrow] {
+            let corners = polygon.corners();
+            assert!(corners.len() >= 5);
+            assert!(corners.iter().all(|&(x, y)| (0.0..=1.0).contains(&x) && (0.0..=1.0).contains(&y)));
+        }
+        assert_eq!(Polygon::Triangle.path()[0].point, Point { x: 0.5, y: 0.0 });
+    }
 
     #[test]
     fn a_path_mirrored_twice_is_the_same() {

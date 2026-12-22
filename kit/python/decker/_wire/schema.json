@@ -5188,11 +5188,19 @@
     },
     "ElementAttrs": {
       "properties": {
+        "hidden": {
+          "default": false,
+          "type": "boolean"
+        },
         "language": {
           "type": [
             "string",
             "null"
           ]
+        },
+        "locked": {
+          "default": false,
+          "type": "boolean"
         },
         "name": {
           "type": "string"
@@ -5376,6 +5384,22 @@
             },
             "value": {
               "$ref": "#/$defs/Outline"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "References",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/References"
             }
           },
           "required": [
@@ -5730,6 +5754,50 @@
         {
           "const": "PowerPoint",
           "type": "string"
+        }
+      ]
+    },
+    "Field": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "SlideNumber",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Date",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Footer",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -7787,6 +7855,22 @@
         {
           "properties": {
             "type": {
+              "const": "Polygon",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Polygon"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Table",
               "type": "string"
             },
@@ -7927,6 +8011,18 @@
         {
           "properties": {
             "type": {
+              "const": "References",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Kind",
               "type": "string"
             },
@@ -7937,6 +8033,50 @@
           "required": [
             "type",
             "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "NewSlide": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Plan",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Section",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "References",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
           ],
           "type": "object"
         }
@@ -9417,6 +9557,38 @@
       ],
       "type": "object"
     },
+    "Polygon": {
+      "oneOf": [
+        {
+          "const": "Triangle",
+          "type": "string"
+        },
+        {
+          "const": "Diamond",
+          "type": "string"
+        },
+        {
+          "const": "Pentagon",
+          "type": "string"
+        },
+        {
+          "const": "Hexagon",
+          "type": "string"
+        },
+        {
+          "const": "Star",
+          "type": "string"
+        },
+        {
+          "const": "Callout",
+          "type": "string"
+        },
+        {
+          "const": "BlockArrow",
+          "type": "string"
+        }
+      ]
+    },
     "Position": {
       "properties": {
         "block": {
@@ -9686,6 +9858,18 @@
           "type": "string"
         }
       ]
+    },
+    "References": {
+      "properties": {
+        "size": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
     },
     "Reply": {
       "oneOf": [
@@ -11487,6 +11671,86 @@
         {
           "properties": {
             "type": {
+              "const": "AlignToSlide",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Alignment"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "DistributeOnSlide",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Axis"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "PasteStyle",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/ElementId"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SetLocked",
+              "type": "string"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SetHidden",
+              "type": "string"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Reorder",
               "type": "string"
             },
@@ -11550,6 +11814,22 @@
                 "what"
               ],
               "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "AddField",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Field"
             }
           },
           "required": [
@@ -12103,6 +12383,36 @@
                   ]
                 }
               },
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "AddPresetSlide",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "layout": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "what": {
+                  "$ref": "#/$defs/NewSlide"
+                }
+              },
+              "required": [
+                "what"
+              ],
               "type": "object"
             }
           },

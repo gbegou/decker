@@ -13,10 +13,10 @@ use ts_rs::TS;
 use super::{transaction, Change, EditError, Editor, Position, Selection};
 use crate::element::{ElementAttrs, ElementKind};
 use crate::geometry::{Point, Rect, Size};
-use crate::kinds::{Formula, Outline, PictureBox, TableBox, TextBox, TypstBox, Video};
+use crate::kinds::{Formula, Outline, PictureBox, References, TableBox, TextBox, TypstBox, Video};
 use crate::operation::Operation;
 use crate::presentation::{Container, Presentation};
-use crate::shape::{PathNode, Shape, ShapeKind};
+use crate::shape::{PathNode, Polygon, Shape, ShapeKind};
 use crate::style::Stroke;
 use crate::text::{Paragraph, TextBody};
 
@@ -34,6 +34,9 @@ pub enum NewElement {
     Text,
     /// A shape of a kind, in the accent colour of the slide's theme.
     Shape(ShapeKind),
+    /// A ready-made outline (a triangle, a star, a callout), as a closed path in the
+    /// accent colour.
+    Polygon(Polygon),
     /// A table, its first row a header row naming the columns.
     Table {
         /// How many rows, from 1 to 30.
@@ -63,6 +66,8 @@ pub enum NewElement {
     },
     /// A plan of the sections.
     Outline,
+    /// The list of the works cited.
+    References,
     /// Any content, as given: a path just drawn, an element from a picker. Boxed (kept
     /// behind a pointer) because a content is large and would make every value as large.
     Kind(Box<ElementKind>),
@@ -125,6 +130,19 @@ fn made(what: NewElement, size: Size, color: Color) -> (Rect, ElementKind) {
             (part_of(size, 0.1, 0.4, 0.8, 0.15), ElementKind::Text(TextBox { body, ..TextBox::default() }))
         }
         NewElement::Shape(kind) => shape(kind, size, color),
+        NewElement::Polygon(polygon) => {
+            let outline = Shape {
+                kind: ShapeKind::Path,
+                path: polygon.path(),
+                closed: true,
+                fill: Some(color),
+                ..Shape::default()
+            };
+            // A callout and an arrow are wider than tall; the others fit a square.
+            let wide = matches!(polygon, Polygon::Callout | Polygon::BlockArrow);
+            let (width, height) = if wide { (0.3, 0.25) } else { (0.2 * size.height / size.width, 0.2) };
+            (part_of(size, 0.5 - width / 2.0, 0.4, width, height), ElementKind::Shape(outline))
+        }
         NewElement::Table { rows, columns } => table(rows, columns, size),
         NewElement::Picture { source } => {
             let picture = Picture { source, ..Picture::default() };
@@ -143,6 +161,9 @@ fn made(what: NewElement, size: Size, color: Color) -> (Rect, ElementKind) {
         NewElement::Outline => {
             let outline = Outline { size: Some(28.0), ..Outline::default() };
             (part_of(size, 0.15, 0.2, 0.7, 0.65), ElementKind::Outline(outline))
+        }
+        NewElement::References => {
+            (part_of(size, 0.08, 0.22, 0.84, 0.7), ElementKind::References(References::default()))
         }
         NewElement::Kind(kind) => (part_of(size, 0.25, 0.25, 0.5, 0.5), *kind),
     }

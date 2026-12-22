@@ -136,6 +136,18 @@
             />
           {/if}
         </div>
+      {:else if field.kind === "code"}
+        <label>
+          <span>{say(field.words)}</span>
+          <textarea
+            class="code"
+            rows={field.rows}
+            spellcheck="false"
+            data-field={field.path}
+            value={String(value ?? "")}
+            onchange={(event) => onchange(withValue(of, field.path, event.currentTarget.value))}
+          ></textarea>
+        </label>
       {:else}
         <label>
           <span>{say(field.words)}</span>
@@ -212,5 +224,16 @@
     background: var(--paper);
     color: #1d2230;
     font: inherit;
+  }
+  /* Code is read in a font of even widths, and the box grows down only. */
+  textarea.code {
+    padding: 4px 6px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--paper);
+    color: #1d2230;
+    font: 12px/1.4 ui-monospace, "Cascadia Mono", Menlo, monospace;
+    resize: vertical;
+    tab-size: 2;
   }
 </style>

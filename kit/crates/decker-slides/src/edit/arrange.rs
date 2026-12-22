@@ -55,9 +55,9 @@ fn bounds(presentation: &Presentation, selection: &Chosen) -> Rect {
 }
 
 /// The operation that gives an element a new rectangle, or nothing when it has it
-/// already.
+/// already or is locked (a locked element is moved by its panel only).
 fn to_rect(element: &Element, rect: Rect) -> Option<Operation> {
-    if element.attrs.rect == rect {
+    if element.attrs.rect == rect || element.attrs.locked {
         return None;
     }
     let mut attrs = element.attrs.clone();
@@ -89,6 +89,27 @@ pub fn place(presentation: &Presentation, rects: &[(ElementId, Rect)]) -> Result
 pub fn align(presentation: &Presentation, ids: &[ElementId], alignment: Alignment) -> Result<Transaction, EditError> {
     let selection = Chosen::of(presentation, ids, 1)?;
     let bounds = bounds(presentation, &selection);
+    Ok(align_in(&selection, alignment, bounds))
+}
+
+/// Lines up the sides or the centres of elements with those of their slide (or of the
+/// group they are in), however many they are: "Align to slide".
+///
+/// # Errors
+///
+/// As [`align`].
+pub fn align_to_slide(
+    presentation: &Presentation,
+    ids: &[ElementId],
+    alignment: Alignment,
+) -> Result<Transaction, EditError> {
+    let selection = Chosen::of(presentation, ids, 1)?;
+    let bounds = presentation.frame_of(&selection.container);
+    Ok(align_in(&selection, alignment, bounds))
+}
+
+/// Lines up elements with a rectangle.
+fn align_in(selection: &Chosen, alignment: Alignment, bounds: Rect) -> Transaction {
     let mut operations = Vec::new();
     for (_, element) in &selection.elements {
         let mut rect = element.attrs.rect;
@@ -102,7 +123,7 @@ pub fn align(presentation: &Presentation, ids: &[ElementId], alignment: Alignmen
         }
         operations.extend(to_rect(element, rect));
     }
-    Ok(transaction("Align", operations))
+    transaction("Align", operations)
 }
 
 /// Spreads elements out with equal gaps between them, the first and the last staying
@@ -114,6 +135,28 @@ pub fn align(presentation: &Presentation, ids: &[ElementId], alignment: Alignmen
 pub fn distribute(presentation: &Presentation, ids: &[ElementId], axis: Axis) -> Result<Transaction, EditError> {
     let selection = Chosen::of(presentation, ids, 3)?;
     let bounds = bounds(presentation, &selection);
+    Ok(spread(&selection, axis, bounds, false))
+}
+
+/// Spreads elements out across their slide (or the group they are in), with equal gaps
+/// between them and at both edges: one element alone is centred.
+///
+/// # Errors
+///
+/// As [`align`].
+pub fn distribute_on_slide(
+    presentation: &Presentation,
+    ids: &[ElementId],
+    axis: Axis,
+) -> Result<Transaction, EditError> {
+    let selection = Chosen::of(presentation, ids, 1)?;
+    let bounds = presentation.frame_of(&selection.container);
+    Ok(spread(&selection, axis, bounds, true))
+}
+
+/// Spreads elements out in a rectangle along an axis: from its start to its end, or with
+/// gaps at both edges too (`edges`).
+fn spread(selection: &Chosen, axis: Axis, bounds: Rect, edges: bool) -> Transaction {
     // Along the axis: where each element starts, and its length.
     let along = |rect: &Rect| match axis {
         Axis::Horizontal => (rect.x, rect.width),
@@ -124,8 +167,9 @@ pub fn distribute(presentation: &Presentation, ids: &[ElementId], axis: Axis) ->
     elements.sort_by(|a, b| along(&a.attrs.rect).0.total_cmp(&along(&b.attrs.rect).0));
     let lengths: f64 = elements.iter().map(|element| along(&element.attrs.rect).1).sum();
     let (start, span) = along(&bounds);
-    let gap = (span - lengths) / (elements.len() - 1) as f64;
-    let mut at = start;
+    let gaps = if edges { elements.len() + 1 } else { elements.len().saturating_sub(1).max(1) };
+    let gap = (span - lengths) / gaps as f64;
+    let mut at = if edges { start + gap } else { start };
     let mut operations = Vec::new();
     for element in elements {
         let mut rect = element.attrs.rect;
@@ -136,7 +180,7 @@ pub fn distribute(presentation: &Presentation, ids: &[ElementId], axis: Axis) ->
         at += along(&rect).1 + gap;
         operations.extend(to_rect(element, rect));
     }
-    Ok(transaction("Distribute", operations))
+    transaction("Distribute", operations)
 }
 
 /// A rectangle mirrored inside another: it keeps its size and goes to the other side.

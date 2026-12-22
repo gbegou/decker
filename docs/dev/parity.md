@@ -28,8 +28,8 @@ Words used in the tables:
 
 ## Summary
 
-Of **247** capabilities of the old code listed below: **147 has**, **54 partly**,
-**44 missing**, **2 dropped** on purpose (12 more rows list what only the Kit has, marked
+Of **247** capabilities of the old code listed below: **160 has**, **44 partly**,
+**41 missing**, **2 dropped** on purpose (12 more rows list what only the Kit has, marked
 "new", and are not counted).
 
 The Kit is ahead of the old code in several places the old one never had: versions and
@@ -51,9 +51,9 @@ day or two, medium about a week, large more.
 | 5 | (closed: see the tables) **Insert menu of Write is short:** no page break (Ctrl+Enter), table of contents, list of figures/tables, index entry and index, list of symbols, list of acronyms, block of raw Typst; no heading shortcuts (Ctrl+Alt+1/2/3/0). The blocks exist (`BlockKind::PageBreak`, `Listing`, `Raw`, inline `IndexMark`). | small | `apps/write`, `decker-session` input |
 | 6 | (closed: `definitions.typ`, `typst_template`) **Typst definitions of one's own are gone from documents:** no `math_preamble`, so no `#let` for formulas, no paragraph or character styles defined in Typst (they print plain), and a Typst template of one's own (`typst_template`) is stored in the layout but never used by the typesetter. | medium | `decker-doc` (metadata), `decker-typeset/src/write` |
 | 7 | (closed: bundled packages, `fonts/`) **No bundled Typst packages and no `fonts/` folder.** CeTZ and cetz-plot are not served (`decker-typeset/src/engine.rs`, line 289), so old figures, plots and the Python plot helpers do not typeset; fonts in a document's or presentation's `fonts/` are never loaded (`Engine::with_fonts` is never called with them). | small | `decker-typeset` (engine, files) |
-| 8 | **Builds can hardly be edited in Stage:** only "appear at the next click" and remove. No disappear, no move/size/turn/colour step by dragging at a click, no timeline, no on click / with / after previous, no delay or easing, no "view the slide at click n" on the canvas. The model has all of it (`decker-slides/src/animation.rs`, commands `MoveStep`, `ChangeStep`). | medium | `apps/ui/src/parts/slides/Builds.svelte`, canvas |
+| 8 | (mostly closed: disappear, move, turn, colour, the fields of a step, the timeline and its preview; left: dragging at a click) **Builds can hardly be edited in Stage:** only "appear at the next click" and remove. No disappear, no move/size/turn/colour step by dragging at a click, no timeline, no on click / with / after previous, no delay or easing, no "view the slide at click n" on the canvas. The model has all of it (`decker-slides/src/animation.rs`, commands `MoveStep`, `ChangeStep`). | medium | `apps/ui/src/parts/slides/Builds.svelte`, canvas |
 | 9 | (closed: see the tables) **Figure, table and heading panels of Write lack fields:** panels of a figure, crop, landscape page, across the columns, merged cells, column widths, unnumbered heading, appendices, number a list from. All in the model; only typed in the source. | small | `apps/ui/src/parts/Inspector.svelte` |
-| 10 | **Stage lacks tools of the old editor:** insert a video, a Typst figure, a plan slide; freehand and Bézier paths and point editing; distribute; mirror of shapes; the element's right-click menu; table cell merge, fill and column widths; crop and mask of pictures; a video's playback panel; subsections; section headers in the sorter. | medium | `apps/stage`, `apps/ui/src/parts/slides` |
+| 10 | (partly closed: video, Typst figure, plan slide, distribute, mirror; see the tables) **Stage lacks tools of the old editor:** insert a video, a Typst figure, a plan slide; freehand and Bézier paths and point editing; distribute; mirror of shapes; the element's right-click menu; table cell merge, fill and column widths; crop and mask of pictures; a video's playback panel; subsections; section headers in the sorter. | medium | `apps/stage`, `apps/ui/src/parts/slides` |
 | 11 | **Talk lacks the pen, the white screen, and presenting from Stage with the presenter view;** no presenting of any PDF (old `decker-viewer`, with `talk.notes.md`). | medium | `apps/talk`, `apps/stage` |
 | 12 | **Preview with LaTeX and `--compile` are gone**: no way to see the LaTeX export typeset, with LaTeX's errors listed. | medium | `decker-convert/src/latex`, `apps/write` |
 | 13 | (closed: rewritten as `kit/python` and the Macros menus) **The Python package and the macros are gone** (`decker-slides` on PyPI: build decks from data, `add_plot`, `add_bars`, `add_table`; scripts run from the editor as one undo step). Not mentioned by the design. Decide: rewrite for `presentation.toml`, or drop it on purpose. | large (or a decision) | `python/` against `decker_slides::format` |
@@ -224,13 +224,13 @@ Kit paths are under `kit/`.
 | Save as; a `.deckz` single file | `keys.md`; `docs/src/reuse.md` | **missing** |
 | Thumbnails: go, reorder by drag and Ctrl+Up/Down, several chosen | `docs/src/slides.md` | **has**: `apps/ui/src/parts/slides/Sorter.svelte` |
 | Slide menu: new after (with a layout), duplicate, hide, delete | `slides.md` | **has**: `SlideMenu.svelte` |
-| New plan slide; plan colours, subsections | `slides.md`, lines 41–54 | **partly**: `ElementKind::Outline` typeset; no command to insert one, no panel |
-| Sections | `slides.md`, lines 25–40 | **partly**: `section` field in the slide panel; no headers in the sorter, no rename there |
-| Subsections | `slides.md` | **partly**: in the model and source; no field |
+| New plan slide; plan colours, subsections | `slides.md`, lines 41–54 | **has**: Slide › New plan slide, Insert › Plan (`AddPresetSlide`, `edit/preset.rs`), its panel (`OUTLINE` in `slides/fields.ts`) |
+| Sections | `slides.md`, lines 25–40 | **partly**: `section` field in the slide panel, Slide › New section; no headers in the sorter, no rename there |
+| Subsections | `slides.md` | **has**: `inspect.subsection` in the slide panel |
 | Speaker notes | `slides.md`, lines 56–62 | **has**: `Notes.svelte` |
 | Text box, rectangle, ellipse, line, arrow, picture, table, formula | `keys.md` "Elements" | **has**: `insertTextBox`…`insertFormulaBox` |
-| Typst figure element | `docs/src/formulas.md`, lines 46–57 | **partly**: `ElementKind::Typst` and its panel; no command inserts one; CeTZ not bundled |
-| Video and animated GIF, playback panel, poster | `docs/src/media.md`, lines 55–65 | **partly**: `Video` in the model, plays in Talk; no insert, no panel |
+| Typst figure element | `docs/src/formulas.md`, lines 46–57 | **has**: Insert › Typst drawing, Plot, Code listing (`ui/src/slides/starters.ts`, CeTZ and cetz-plot bundled), the markup in a box of code |
+| Video and animated GIF, playback panel, poster | `docs/src/media.md`, lines 55–65 | **has**: Insert › Video… (copied into the folder), its panel (`VIDEO`: file, poster, plays when shown or on click, loop, sound); plays in Talk |
 | Freehand and Bézier paths, point editing | `media.md`, lines 15–37; `apps/deck-app/src/lib/PathTool.svelte` | **partly**: `ShapeKind::Path` drawn and imported; no tool to draw or edit |
 | Pictures dropped or pasted | `media.md`, lines 41–46 | **has**: `AddPictureData` (`progress.md`, lines 487–492) |
 | Picture crop and mask (ellipse, rounded) | `media.md`, lines 51–54 | **partly**: `Mask`, crop in the model and PowerPoint; no field |
@@ -240,9 +240,9 @@ Kit paths are under `kit/`.
 | Resize by handles, Shift keeps proportions, several together | `arranging.md` | **has**: `Canvas.svelte` |
 | Rotate by the knob (Shift 15°) | `arranging.md` | **has** |
 | Align (six ways) | `arranging.md` | **has**: `alignLeft`… |
-| Distribute | `arranging.md` | **partly**: `Command::Distribute`; no button |
-| Mirror | `arranging.md` | **partly**: pictures by fields; `Command::Mirror` unused in the window |
-| Order: front, forward, backward, back | `arranging.md` | **partly**: front and back only in the window; `Order::Forward`, `Backward` in the library |
+| Distribute | `arranging.md` | **has**: Arrange › Spread across, Spread down; by the slide with "Align to the slide" (`DistributeOnSlide`) |
+| Mirror | `arranging.md` | **has**: Arrange › Mirror left to right, top to bottom |
+| Order: front, forward, backward, back | `arranging.md` | **has**: Arrange menu (Mod+], Mod+[, with Shift to the end), and the list of the slide's elements (`Layers.svelte`) with lock and hide |
 | Group, ungroup (Ctrl+G, Ctrl+Shift+G) | `arranging.md` | **has** |
 | Element names | `arranging.md`, lines 13–18 | **has**: `inspect.name` |
 | Right-click menu of an element | `keys.md` | **missing** |
@@ -257,7 +257,7 @@ Kit paths are under `kit/`.
 | Fill and outline of boxes and shapes | `text.md`, line 50 | **has**: `inspect.fill`, `inspect.stroke` |
 | Theme palette swatches in the style bar | `text.md`, line 50 | **missing**: `Style::palette` in the model, not shown |
 | Inline formula `$…$` in a text box (Alt+=) | `text.md`, lines 56–66 | **partly**: inline math in the model and source; no way to type one on the canvas |
-| Citations `@key` in texts; References box | `docs/src/citations.md` | **partly**: inline citations in the model and source; no References command |
+| Citations `@key` in texts; References box | `docs/src/citations.md` | **partly**: Insert › References and Slide › New references slide (`ElementKind::References`); citations are typed in the source only (`@key` typed on the canvas stays text) |
 | Tables: cells typed on the canvas, rows and columns, header row | `docs/src/tables.md` | **has**: `inspect.addRow`…, `inspect.headerRows` |
 | Tables: merge cells, cell fill, column widths | `tables.md` | **partly**: `MergeCells`, `FillCell`, `SetColumn` commands; no button |
 | Zoom (Fit, 100 %, − +) | `editor.md` | **has**: `zoomIn`, `zoomOut`, `zoomReset` |
@@ -271,12 +271,12 @@ Kit paths are under `kit/`.
 | Capability | Old | Kit |
 |---|---|---|
 | Appear on click | `docs/src/steps.md` | **has**: `Builds.svelte` "Appear at the next click" |
-| Disappear on click | `steps.md` | **partly**: `Step::disappear` in the library; no button |
-| Move, grow, spin, fill colour, text colour steps (drag at a click) | `steps.md`, lines 69–79 | **partly**: `Changes` holds them; typeset and exported; no way to make one in the window |
-| Timeline: drag between clicks, order within a click | `steps.md`, lines 21–37 | **partly**: `Command::MoveStep`; no timeline |
-| On click / with previous / after previous, with the slide | `steps.md`, lines 38–48 | **partly**: `Trigger`; no field |
-| Duration, delay, easing | `steps.md`, line 70 | **partly**: in `Step`; no field |
-| Canvas shows All or the slide at click n | `steps.md`, lines 52–57 | **missing** in Stage (Talk shows clicks) |
+| Disappear on click | `steps.md` | **has**: `Builds.svelte` "Disappear" |
+| Move, grow, spin, fill colour, text colour steps (drag at a click) | `steps.md`, lines 69–79 | **partly**: buttons Move, Turn, Colour the text and the fields of a step (place, turn, opacity, fill, colour); not by dragging at a click |
+| Timeline: drag between clicks, order within a click | `steps.md`, lines 21–37 | **partly**: `Timeline.svelte` lists the builds click by click; a step's click and rank are fields; no dragging |
+| On click / with previous / after previous, with the slide | `steps.md`, lines 38–48 | **has**: the step's click and "Starts with / after the step before" (`STEP` in `slides/fields.ts`); "with the slide" is click 0 |
+| Duration, delay, easing | `steps.md`, line 70 | **has**: fields of the step |
+| Canvas shows All or the slide at click n | `steps.md`, lines 52–57 | **partly**: ▶ of a click in the timeline plays it in a preview, ← → go through the clicks; the canvas itself shows All |
 | ★ on thumbnails of animated slides | `steps.md`, line 57 | **missing** |
 | A group's steps animate its children | `steps.md`, lines 25–26 | **has**: `decker-slides` `Look` |
 
@@ -294,8 +294,8 @@ Kit paths are under `kit/`.
 | Palette of swatches | `layouts.md`, line 132 | **partly**: in the model, no field |
 | Variables `{{section}}`, `{{slide}}`, `{{slides}}`, `{{title}}`, `{{date}}` | `docs/src/variables.md` | **has**: `decker-typeset/src/slides/variables.rs` |
 | `{{deck}}` | `variables.md` | **partly**: renamed `{{presentation}}`; `{{date}}` is now the title block's date, not today's |
-| Joined variables `{{section, " \| ", subsection}}` | `variables.md`, lines 20–32 | **missing**: not in `variables.rs` |
-| Variables listed in the panel, inserted by a click | `variables.md`, line 18 | **missing** |
+| Joined variables `{{section, " \| ", subsection}}` | `variables.md`, lines 20–32 | **has**: `variables.rs` (`items`, `joined`) |
+| Variables listed in the panel, inserted by a click | `variables.md`, line 18 | **has**: the panel of a layout or theme being edited (`Variables.svelte`); Insert › Slide number, Date, Footer put them on the layout (`AddField`) |
 | Save a layout to a `.deck_layout` folder, load one | `layouts.md`, lines 158–180 | **missing** |
 
 ### Talk and presenting
@@ -382,7 +382,7 @@ Kit paths are under `kit/`.
 | Capability | Old | Kit |
 |---|---|---|
 | `decker` package (`decker-slides` on PyPI): `new`, `load`, `save`, slides, elements, layouts | `python/decker/__init__.py`, `docs/src/python.md` | **partly**: `decker-kit` (`kit/python`) opens, edits and exports documents and presentations (slides, elements, layouts, selection), and reads works and notations; not published |
-| `add_text`, `add_math`, `add_shape`, `add_image`, `add_video`, `add_figure`, `add_table`, `add_outline`; `appear`, `disappear`, `move_to`, `color_at` | `python.md`, lines 104–119 | **partly**: the document side has `append_figure`, `append_table`, `append_equation`; `Slide.add_text`, `add_picture`, `add_formula` work; shapes, tables, video and animations (`appear`, `move_to`) are not scripted |
+| `add_text`, `add_math`, `add_shape`, `add_image`, `add_video`, `add_figure`, `add_table`, `add_outline`; `appear`, `disappear`, `move_to`, `color_at` | `python.md`, lines 104–119 | **has**: `Slide.add_text`, `add_math`, `add_shape`, `add_image`, `add_video`, `add_figure`, `add_table`, `add_outline`, `add_references`; `Element.appear`, `disappear`, `move_to`, `color_at`, checked, each one step of undo (`kit/python/decker/_builds.py`) |
 | `add_plot`, `add_bars`, `Series` (CeTZ figures from data) | `python.md`, lines 46–74 | **partly**: dropped for CeTZ; `decker.plot` sizes a matplotlib figure to the text width |
 | `python -m decker run macro.py talk.deck [--slide] [--dry-run]`, `info`, `decker-py` | `python.md`, lines 33–42 | **partly**: `python -m decker run macro.py folder [--dry-run]` runs a macro against a folder; no `--slide`, no `info`, no `decker-py` |
 | Macros from the editor (`scripts/`, Run script…, one undo step, `decker.current()`) | `python.md`, lines 78–100; `apps/deck-app/src-tauri/src/scripts.rs` | **has**: Macros menu in Write and Stage (list, run, Stop, New macro…, Open macros folder, interpreter), `decker.current()`, one undo step per run, rollback on failure, traceback panel, consent once per document folder; no "Run file…" (`kit/crates/decker-host/src/macros`, `kit/apps/ui/src/parts/macros`) |

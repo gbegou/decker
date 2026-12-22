@@ -172,6 +172,8 @@ pub(super) fn element(placed: &Element) -> ElementRecord {
         rotation: attrs.rotation,
         steps: attrs.steps.iter().map(step).collect(),
         language: attrs.language.clone(),
+        locked: attrs.locked,
+        hidden: attrs.hidden,
         ..ElementRecord::default()
     };
     match &placed.kind {
@@ -189,6 +191,9 @@ pub(super) fn element(placed: &Element) -> ElementRecord {
         },
         ElementKind::Typst(typst) => ElementRecord { kind: "typst".into(), source: typst.source.clone(), ..common },
         ElementKind::Outline(outline) => outline_record(outline, common),
+        ElementKind::References(references) => {
+            ElementRecord { kind: "references".into(), size: references.size, ..common }
+        }
         ElementKind::Group(group) => {
             ElementRecord { kind: "group".into(), elements: group.elements.iter().map(element).collect(), ..common }
         }

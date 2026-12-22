@@ -14,7 +14,9 @@
   import { say } from "../../words/words";
   import DesignPanel from "./DesignPanel.svelte";
   import ElementPanel from "./ElementPanel.svelte";
+  import Layers from "./Layers.svelte";
   import SlidePanel from "./SlidePanel.svelte";
+  import Timeline from "./Timeline.svelte";
 
   interface Props {
     presentation: OpenPresentation;
@@ -49,6 +51,12 @@
     {:else}
       <p>{say("inspect.noSlide")}</p>
     {/if}
+    {#if slide && !presentation.design && slide.elements.length > 0}
+      <div class="layers"><Layers {presentation} slide={slide.id} elements={slide.elements} /></div>
+    {/if}
+    {#if slide && !presentation.design && clicksOf(slide) > 0}
+      <div class="layers"><Timeline {presentation} {slide} /></div>
+    {/if}
   </div>
 </section>
 
@@ -76,5 +84,10 @@
   p {
     margin: 0;
     color: var(--ink-soft);
+  }
+  .layers {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
   }
 </style>

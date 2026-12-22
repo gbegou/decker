@@ -16,6 +16,29 @@ export interface Targets {
   ys: number[];
 }
 
+/**
+ * What a drag snaps to, as the View menu sets it: to the slide and the other elements
+ * (`on`), and to a grid of squares of `grid` points when one is shown.
+ */
+export interface Snapping {
+  on: boolean;
+  grid: number | null;
+}
+
+/** The snapping of a new window: on, without a grid. */
+export const SNAPPING: Snapping = { on: true, grid: null };
+
+/** The side of the squares of the grid the View menu shows, in points. */
+export const GRID = 20;
+
+/** The lines of a grid of squares of `step` points over a slide, along one side of `length`. */
+export function gridLines(length: number, step: number): number[] {
+  const lines: number[] = [];
+  if (step <= 0) return lines;
+  for (let at = step; at < length; at += step) lines.push(at);
+  return lines;
+}
+
 /** Where guides are drawn after a snap: the lines that were snapped to. */
 export interface Guides {
   xs: number[];
@@ -23,13 +46,18 @@ export interface Guides {
 }
 
 /**
- * The lines a drag snaps to: the sides and the middle of the slide, and those of the
- * elements that are not being moved (straight ones only: a turned element's sides are
+ * The lines a drag snaps to: the sides and the middle of the slide, the lines of the grid
+ * when there is one, and those of the elements that are not being moved (straight ones only: a turned element's sides are
  * not along the axes).
  */
-export function targetsOf(frames: readonly ElementFrame[], moving: readonly ElementId[], size: Size): Targets {
+export function targetsOf(frames: readonly ElementFrame[], moving: readonly ElementId[], size: Size, grid: number | null = null): Targets {
   const xs = [0, size.width / 2, size.width];
   const ys = [0, size.height / 2, size.height];
+  // The lines of the grid, when one is shown.
+  if (grid !== null) {
+    xs.push(...gridLines(size.width, grid));
+    ys.push(...gridLines(size.height, grid));
+  }
   for (const frame of frames) {
     if (frame.group !== null || frame.rotation !== 0 || moving.includes(frame.element)) continue;
     const { x, y, width, height } = frame.rect;

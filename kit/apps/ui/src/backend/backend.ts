@@ -110,6 +110,12 @@ export interface Backend {
   choosePicture(): Promise<string | null>;
 
   /**
+   * Asks the person for a video or an animated picture to put on a slide. Gives its path,
+   * or `null` when they change their mind. Only the windows of slides offer it.
+   */
+  chooseVideo?(): Promise<string | null>;
+
+  /**
    * Asks the person where to write an export, proposing a name. A name that ends as a file
    * of a known format does (`Thèse.pdf`, `.docx`, `.pptx`) gets that format's filter, and its
    * ending is added when the person typed none; any other name is that of a folder, which

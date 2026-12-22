@@ -99,6 +99,12 @@ export class TauriBackend implements Backend {
     return open({ multiple: false, filters: [{ name: "Pictures", extensions }] });
   }
 
+  async chooseVideo(): Promise<string | null> {
+    // The kinds of videos a window plays, and animated pictures.
+    const extensions = ["mp4", "webm", "ogv", "mov", "gif"];
+    return open({ multiple: false, filters: [{ name: "Videos", extensions }] });
+  }
+
   async chooseTarget(proposed: string): Promise<string | null> {
     // A file of a known format (PDF, PowerPoint) has its filter and its ending.
     const { filters, extension } = exportFilter(proposed);

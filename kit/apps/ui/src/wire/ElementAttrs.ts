@@ -31,4 +31,15 @@ steps: Array<Step>,
  * It sits here and not on the text body because tables and pictures have texts
  * too: one field answers "language of this box" for every kind.
  */
-language: string | null, };
+language: string | null, 
+/**
+ * Kept where it is: the canvas does not move, resize or turn it; it is still
+ * selected and changed in its panel. (`serde(default)`: a window or a script that
+ * does not know the field sends none, which is "not locked".)
+ */
+locked: boolean, 
+/**
+ * Left out of every page and of the canvas, as if it were not there; the list of the
+ * slide's elements shows it, to bring it back.
+ */
+hidden: boolean, };

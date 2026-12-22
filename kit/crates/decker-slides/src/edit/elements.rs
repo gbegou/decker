@@ -6,8 +6,8 @@
 //! methods here take their elements from the selection and apply what they give.
 
 use super::{
-    align, distribute, mirror, outermost, place, reorder, slides::refresh, transaction, ungroup, Alignment, Change,
-    EditError, Editor, Order, Selection,
+    align, align_to_slide, distribute, distribute_on_slide, mirror, outermost, place, reorder, slides::refresh,
+    transaction, ungroup, Alignment, Change, EditError, Editor, Order, Selection,
 };
 use crate::element::{ElementAttrs, ElementId, ElementKind};
 use crate::geometry::{Axis, Point, Rect};
@@ -57,7 +57,7 @@ impl Editor<'_> {
         self.commit(moving, selection.clone())
     }
 
-    /// Turns the elements selected to an angle, in degrees clockwise.
+    /// Turns the elements selected to an angle, in degrees clockwise; a locked one stays.
     ///
     /// # Errors
     ///
@@ -66,7 +66,7 @@ impl Editor<'_> {
         let mut operations = Vec::new();
         for id in chosen(selection)? {
             let element = self.element(id)?;
-            if element.attrs.rotation != degrees {
+            if element.attrs.rotation != degrees && !element.attrs.locked {
                 let attrs = ElementAttrs { rotation: degrees, ..element.attrs.clone() };
                 operations.push(Operation::SetElementAttrs { element: id, attrs });
             }
@@ -108,6 +108,26 @@ impl Editor<'_> {
     /// As [`distribute`].
     pub fn distribute(&mut self, selection: &Selection, axis: Axis) -> Result<Change, EditError> {
         let spreading = distribute(self.presentation, &chosen(selection)?, axis)?;
+        self.commit(spreading, selection.clone())
+    }
+
+    /// Lines up the elements selected with their slide (see [`align_to_slide`]).
+    ///
+    /// # Errors
+    ///
+    /// As [`align_to_slide`].
+    pub fn align_to_slide(&mut self, selection: &Selection, alignment: Alignment) -> Result<Change, EditError> {
+        let aligning = align_to_slide(self.presentation, &chosen(selection)?, alignment)?;
+        self.commit(aligning, selection.clone())
+    }
+
+    /// Spreads out the elements selected across their slide (see [`distribute_on_slide`]).
+    ///
+    /// # Errors
+    ///
+    /// As [`distribute_on_slide`].
+    pub fn distribute_on_slide(&mut self, selection: &Selection, axis: Axis) -> Result<Change, EditError> {
+        let spreading = distribute_on_slide(self.presentation, &chosen(selection)?, axis)?;
         self.commit(spreading, selection.clone())
     }
 

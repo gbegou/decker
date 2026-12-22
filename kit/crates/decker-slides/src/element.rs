@@ -11,7 +11,7 @@ use ts_rs::TS;
 
 use crate::animation::{Look, Step};
 use crate::geometry::Rect;
-use crate::kinds::{Formula, Group, Outline, PictureBox, TableBox, TextBox, TypstBox, Video};
+use crate::kinds::{Formula, Group, Outline, PictureBox, References, TableBox, TextBox, TypstBox, Video};
 use crate::shape::Shape;
 
 /// The identity of an element while the presentation is open.
@@ -57,6 +57,15 @@ pub struct ElementAttrs {
     /// It sits here and not on the text body because tables and pictures have texts
     /// too: one field answers "language of this box" for every kind.
     pub language: Option<String>,
+    /// Kept where it is: the canvas does not move, resize or turn it; it is still
+    /// selected and changed in its panel. (`serde(default)`: a window or a script that
+    /// does not know the field sends none, which is "not locked".)
+    #[serde(default)]
+    pub locked: bool,
+    /// Left out of every page and of the canvas, as if it were not there; the list of the
+    /// slide's elements shows it, to bring it back.
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 /// What an element is.
@@ -82,6 +91,8 @@ pub enum ElementKind {
     Typst(TypstBox),
     /// The sections of the presentation, the current one stressed: a "plan".
     Outline(Outline),
+    /// The list of the works cited.
+    References(References),
     /// Elements moved, resized and built together.
     Group(Group),
 }
@@ -173,6 +184,7 @@ impl ElementKind {
             ElementKind::Formula(_) => "Formula",
             ElementKind::Typst(_) => "Typst",
             ElementKind::Outline(_) => "Plan",
+            ElementKind::References(_) => "References",
             ElementKind::Group(_) => "Group",
         }
     }

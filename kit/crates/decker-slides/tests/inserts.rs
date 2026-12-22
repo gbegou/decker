@@ -1,0 +1,141 @@
+//! Tests of the Insert menu's commands: ready-made shapes, slides made for a purpose (plan,
+//! section, references) and the fields of a footer. Each is one step that undoes exactly.
+#![allow(missing_docs, clippy::missing_docs_in_private_items)]
+
+use decker_slides::edit::{Change, Command, EditError, Editor, Field, NewElement, NewSlide, Selection, Stamp};
+use decker_slides::{
+    Container, ElementKind, Layout, Polygon, Presentation, Preset, ShapeKind, Size, SlideAttrs, SlideId, Theme,
+};
+
+/// A presentation with a theme, a layout with a title and a body, and one slide of it.
+fn sample() -> (Presentation, SlideId) {
+    let mut presentation = Presentation::new();
+    presentation.push_theme(Theme::standard("Ocean", Size::default()));
+    let content = Layout { theme: Some("Ocean".into()), ..Layout::preset("Content", Preset::Content, Size::default()) };
+    presentation.push_layout(content);
+    let slide = presentation.push_slide(SlideAttrs { layout: Some("Content".into()), ..SlideAttrs::default() });
+    (presentation, slide)
+}
+
+/// Runs a command on a copy, checks that its undo gives the presentation back, and gives
+/// the presentation after and the change.
+fn run(presentation: &Presentation, command: Command, selection: &Selection) -> (Presentation, Change) {
+    let mut after = presentation.clone();
+    let change = Editor::new(&mut after, Stamp::default()).run(command, selection).expect("the command applies");
+    let mut undone = after.clone();
+    undone.apply_all(change.undo.clone()).expect("its undo applies");
+    assert_eq!(&undone, presentation, "undoing gives the presentation back");
+    (after, change)
+}
+
+#[test]
+fn a_ready_made_shape_is_a_closed_path_in_one_step() {
+    let (presentation, slide) = sample();
+    let on = Selection::Slides(vec![slide]);
+    let what = NewElement::Polygon(Polygon::Star);
+    let (after, change) = run(&presentation, Command::InsertElement { what, rect: None }, &on);
+    let [id] = change.selection.element_ids()[..] else { panic!("the new shape is selected") };
+    let Some(ElementKind::Shape(shape)) = after.element(id).map(|element| &element.kind) else { panic!("a shape") };
+    assert_eq!((shape.kind, shape.closed, shape.path.len()), (ShapeKind::Path, true, 10));
+    assert!(shape.fill.is_some());
+}
+
+#[test]
+fn a_plan_slide_has_its_title_and_the_plan_where_the_body_was() {
+    let (presentation, slide) = sample();
+    let on = Selection::Slides(vec![slide]);
+    let command = Command::AddPresetSlide { layout: Some("Content".into()), what: NewSlide::Plan };
+    let (after, change) = run(&presentation, command, &on);
+    let Selection::Slides(new) = &change.selection else { panic!("the new slide is selected") };
+    let made = after.slide(new[0]).expect("the slide");
+    assert_eq!(after.slide_index(new[0]), Some(1));
+    assert_eq!(made.title(), "Outline");
+    let kinds: Vec<&str> = made.elements.iter().map(|element| element.kind.word()).collect();
+    assert_eq!(kinds, ["Text", "Plan"]);
+}
+
+#[test]
+fn a_section_slide_starts_its_section_and_a_references_slide_lists_the_works() {
+    let (presentation, slide) = sample();
+    let on = Selection::Slides(vec![slide]);
+    let what = NewSlide::Section("Results".into());
+    let (after, change) = run(&presentation, Command::AddPresetSlide { layout: Some("Content".into()), what }, &on);
+    let Selection::Slides(new) = &change.selection else { panic!("the new slide is selected") };
+    let made = after.slide(new[0]).expect("the slide");
+    assert_eq!((made.attrs.section.as_deref(), made.title()), (Some("Results"), "Results".to_string()));
+    let what = NewSlide::References;
+    let (after, change) = run(&presentation, Command::AddPresetSlide { layout: None, what }, &on);
+    let Selection::Slides(new) = &change.selection else { panic!("the new slide is selected") };
+    let made = after.slide(new[0]).expect("the slide");
+    assert!(made.elements.iter().any(|element| matches!(element.kind, ElementKind::References(_))));
+    // A slide without a layout gets a title box all the same.
+    assert_eq!(made.title(), "References");
+}
+
+#[test]
+fn a_field_goes_to_the_layout_once() {
+    let (presentation, slide) = sample();
+    let on = Selection::Slides(vec![slide]);
+    let (after, change) = run(&presentation, Command::AddField(Field::SlideNumber), &on);
+    assert_eq!(change.selection, on);
+    let layout = Container::Layout("Content".into());
+    let before = presentation.elements(&layout).map_or(0, <[_]>::len);
+    let elements = after.elements(&layout).expect("the layout");
+    assert_eq!(elements.len(), before + 1);
+    let Some(ElementKind::Text(text_box)) = elements.last().map(|element| &element.kind) else { panic!("a box") };
+    assert_eq!(text_box.body.to_plain(), "{{slide}} / {{slides}}");
+    let mut again = after.clone();
+    let error = Editor::new(&mut again, Stamp::default()).run(Command::AddField(Field::SlideNumber), &on);
+    assert!(matches!(error, Err(EditError::Unfit(_))));
+}
+
+#[test]
+fn style_lock_hide_and_slide_alignment_act_on_every_element_selected_in_one_step() {
+    use decker_slides::edit::Alignment;
+    use decker_slides::{Axis, ElementAttrs, Rect, Shape};
+    let (mut presentation, slide) = sample();
+    let on = Container::Slide(slide);
+    let shape = |fill: u8| {
+        ElementKind::Shape(Shape {
+            fill: Some(decker_text::Color { red: fill, green: 0, blue: 0 }),
+            ..Shape::default()
+        })
+    };
+    let attrs = |x: f64| ElementAttrs { rect: Rect::new(x, 10.0, 50.0, 50.0), ..ElementAttrs::default() };
+    let a = presentation.push_element(&on, attrs(10.0), shape(1)).expect("a");
+    let b = presentation.push_element(&on, attrs(100.0), shape(2)).expect("b");
+    let c = presentation.push_element(&on, attrs(200.0), shape(3)).expect("c");
+    let both = Selection::elements(on.clone(), vec![b, c]);
+    let (after, _) = run(&presentation, Command::PasteStyle(a), &both);
+    let fill = |p: &Presentation, id| match &p.element(id).expect("there").kind {
+        ElementKind::Shape(shape) => shape.fill,
+        _ => None,
+    };
+    assert_eq!((fill(&after, b), fill(&after, c)), (fill(&presentation, a), fill(&presentation, a)));
+    let (after, _) = run(&presentation, Command::SetLocked(true), &both);
+    assert!(after.element(b).expect("b").attrs.locked && after.element(c).expect("c").attrs.locked);
+    let (after, _) = run(&presentation, Command::SetHidden(true), &both);
+    assert!(after.element(c).expect("c").attrs.hidden);
+    let one = Selection::elements(on.clone(), vec![b]);
+    let (after, _) = run(&presentation, Command::AlignToSlide(Alignment::Center), &one);
+    let width = presentation.settings.size.width;
+    assert!((after.element(b).expect("b").attrs.rect.x - (width - 50.0) / 2.0).abs() < 1e-9);
+    let all = Selection::elements(on, vec![a, b, c]);
+    let (after, _) = run(&presentation, Command::DistributeOnSlide(Axis::Horizontal), &all);
+    let gap = (width - 150.0) / 4.0;
+    assert!((after.element(a).expect("a").attrs.rect.x - gap).abs() < 1e-9);
+}
+
+#[test]
+fn a_locked_element_is_not_dragged_nudged_or_turned() {
+    use decker_slides::{ElementAttrs, Point, Rect};
+    let (mut presentation, slide) = sample();
+    let on = Container::Slide(slide);
+    let attrs = ElementAttrs { rect: Rect::new(10.0, 10.0, 50.0, 50.0), locked: true, ..ElementAttrs::default() };
+    let id = presentation.push_element(&on, attrs, ElementKind::Shape(Default::default())).expect("the shape");
+    let chosen = Selection::elements(on, vec![id]);
+    for command in [Command::Nudge(Point { x: 5.0, y: 0.0 }), Command::Rotate(30.0)] {
+        let (after, _) = run(&presentation, command, &chosen);
+        assert_eq!(after, presentation);
+    }
+}

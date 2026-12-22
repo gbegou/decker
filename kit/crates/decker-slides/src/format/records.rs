@@ -409,6 +409,12 @@ pub(super) struct ElementRecord {
     /// presentation's.
     #[serde(skip_serializing_if = "is_default")]
     pub language: Option<String>,
+    /// Whether the canvas keeps it where it is.
+    #[serde(skip_serializing_if = "is_default")]
+    pub locked: bool,
+    /// Whether it is left out of the pages.
+    #[serde(skip_serializing_if = "is_default")]
+    pub hidden: bool,
     /// Text box: the placeholder it fills.
     #[serde(skip_serializing_if = "is_default")]
     pub placeholder: Option<String>,

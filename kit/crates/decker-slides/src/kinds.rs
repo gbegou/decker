@@ -156,6 +156,15 @@ impl Default for Outline {
     }
 }
 
+/// The list of the works the presentation cites, in its citation style: the
+/// "References" slide. Typst prints the list once, so only the first such element of the
+/// presentation shows it; the list holds only the works cited somewhere.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub struct References {
+    /// The size of its text, in points; `None` for a size that suits a slide (18).
+    pub size: Option<f64>,
+}
+
 /// Elements moved, resized and built together.
 ///
 /// The rectangles of its elements are fractions of the group's rectangle, so that moving

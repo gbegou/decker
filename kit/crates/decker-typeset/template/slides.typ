@@ -310,6 +310,18 @@
 // does not fit.
 #let typst-box(body) = fitted(body)
 
+// The list of the works cited, in its box, smaller if it does not fit. `list` is the
+// call of Typst's `bibliography`, or none when another element shows it already or the
+// presentation has no bibliography.
+#let references(size: 18pt, list) = {
+  set text(size: size)
+  if list == none {
+    text(fill: default-other, style: "italic", [The list of references is shown once, where the presentation's bibliography is.])
+  } else {
+    fitted(list)
+  }
+}
+
 // The sections of the presentation, the current one stressed. `entries` are `(level:,
 // title:, current:)`; subsections are indented under their section.
 #let plan(entries, size: none, colour: none, highlight: none, accent: none) = {

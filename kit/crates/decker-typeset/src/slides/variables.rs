@@ -14,6 +14,12 @@
 //! | `presentation` | the title of the presentation |
 //! | `date` | the date of the presentation's title block |
 //!
+//! Several can be joined, with quoted texts between them: `{{section, " | ",
+//! subsection}}` gives "Intro | Motivation", or "Intro" alone outside a subsection. A
+//! text between two variables shows only when both have a value, a text before the first
+//! or after the last only when that one has, so a missing value leaves no dangling
+//! separator. Inside quotes, `\"` is a quote and commas are kept.
+//!
 //! A name decker does not know is left as it is written, braces included, so that a
 //! mistake shows on the slide. The date is the one the presentation gives, never the
 //! day it is typeset on: a PDF made twice is the same.
@@ -67,8 +73,26 @@ impl Variables {
         }
     }
 
+    /// The value of what is between the braces: one variable, or several joined (see the
+    /// top of this module); `None` when a name is not known.
+    fn value(&self, inside: &str) -> Option<String> {
+        let items = items(inside)?;
+        if let [Item::Name(name)] = &items[..] {
+            return self.named(name);
+        }
+        // Each name with its value; texts kept as they are.
+        let mut values = Vec::new();
+        for item in items {
+            values.push(match item {
+                Item::Name(name) => Item::Name(self.named(&name)?),
+                text => text,
+            });
+        }
+        Some(joined(&values))
+    }
+
     /// The value of a variable; `None` for a name decker does not know.
-    fn value(&self, name: &str) -> Option<String> {
+    fn named(&self, name: &str) -> Option<String> {
         match name.trim() {
             // 0 is no number: the slide is a draft, or not in the output.
             "slide" if self.slide == 0 => Some(String::new()),
@@ -127,5 +151,90 @@ impl Variables {
             _ => inline.clone(),
         });
         Text::from_inlines(inlines.collect())
+    }
+}
+
+/// One part of what is between the braces: a variable's name (or, once looked up, its
+/// value), or a quoted text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Item {
+    /// A variable.
+    Name(String),
+    /// A text written between quotes.
+    Quoted(String),
+}
+
+/// The parts of what is between the braces, split at the commas outside quotes; `None`
+/// when a quote is not closed.
+fn items(inside: &str) -> Option<Vec<Item>> {
+    let mut items = Vec::new();
+    let mut chars = inside.chars().peekable();
+    loop {
+        while chars.next_if(|c| c.is_whitespace()).is_some() {}
+        if chars.next_if_eq(&'"').is_some() {
+            let mut text = String::new();
+            loop {
+                match chars.next()? {
+                    '\\' if chars.peek() == Some(&'"') => text.push(chars.next()?),
+                    '"' => break,
+                    c => text.push(c),
+                }
+            }
+            items.push(Item::Quoted(text));
+            while chars.next_if(|c| c.is_whitespace()).is_some() {}
+        } else {
+            let name: String = std::iter::from_fn(|| chars.next_if(|c| *c != ',')).collect();
+            items.push(Item::Name(name.trim().to_string()));
+        }
+        if chars.next().is_none() {
+            return Some(items);
+        }
+    }
+}
+
+/// Joins values and texts: a text between two values shows only when both are not empty,
+/// a text before the first value or after the last only when that value is not empty.
+fn joined(items: &[Item]) -> String {
+    let mut out = String::new();
+    for (index, item) in items.iter().enumerate() {
+        match item {
+            Item::Name(value) => out.push_str(value),
+            Item::Quoted(text) => {
+                // The nearest values on either side; a side without a value does not count.
+                let before = items[..index].iter().rev().find_map(value_of);
+                let after = items[index + 1..].iter().find_map(value_of);
+                let shown = before.is_none_or(|value| !value.is_empty()) && after.is_none_or(|value| !value.is_empty());
+                if shown {
+                    out.push_str(text);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The value of an item that is a variable.
+fn value_of(item: &Item) -> Option<&str> {
+    match item {
+        Item::Name(value) => Some(value),
+        Item::Quoted(_) => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn joined_variables_leave_no_dangling_separator() {
+        let mut variables = Variables { slide: 3, slides: 12, section: "Intro".into(), ..Variables::default() };
+        assert_eq!(variables.fill("{{section, \" | \", subsection}}"), "Intro");
+        variables.subsection = "Motivation".into();
+        assert_eq!(variables.fill("{{section, \" | \", subsection}}"), "Intro | Motivation");
+        assert_eq!(variables.fill("{{slide, \" / \", slides}}"), "3 / 12");
+        variables.section.clear();
+        assert_eq!(variables.fill("{{\"Part \", section}}"), "");
+        assert_eq!(variables.fill("{{\"a \\\"b\\\", c\", slide}}"), "a \"b\", c3");
+        assert_eq!(variables.fill("{{slide, nothing}}"), "{{slide, nothing}}");
     }
 }

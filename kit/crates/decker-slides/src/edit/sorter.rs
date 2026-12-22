@@ -8,7 +8,10 @@ use decker_text::{Color, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::{add_slide, duplicate_slide, transaction, use_layout, Change, EditError, Editor, Selection};
+use super::{
+    add_preset_slide, add_slide, duplicate_slide, transaction, use_layout, Change, EditError, Editor, NewSlide,
+    Selection,
+};
 use crate::operation::Operation;
 use crate::slide::{SlideAttrs, SlideId, Transition};
 use crate::visibility::Visibility;
@@ -75,6 +78,26 @@ impl Editor<'_> {
             Err(_) => self.presentation.slides().len(),
         };
         let (adding, slide) = add_slide(self.presentation, index, layout)?;
+        self.commit(adding, Selection::Slides(vec![slide]))
+    }
+
+    /// Adds a slide made for a purpose (a plan, the start of a section, the references)
+    /// after those selected, as [`Editor::add_slide`] adds a plain one.
+    ///
+    /// # Errors
+    ///
+    /// As [`Editor::add_slide`].
+    pub fn add_preset_slide(
+        &mut self,
+        selection: &Selection,
+        layout: Option<&str>,
+        what: &NewSlide,
+    ) -> Result<Change, EditError> {
+        let index = match self.chosen_slides(selection) {
+            Ok(chosen) => chosen.last().map_or(0, |(rank, _)| rank + 1),
+            Err(_) => self.presentation.slides().len(),
+        };
+        let (adding, slide) = add_preset_slide(self.presentation, index, layout, what)?;
         self.commit(adding, Selection::Slides(vec![slide]))
     }
 

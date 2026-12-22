@@ -104,7 +104,7 @@ fn frames_of(elements: &[Element], click: Option<u32>) -> Vec<Frame> {
 /// frame of the group it is in (`group` its id), or one of no size for the page.
 fn add(element: &Element, group: Option<ElementId>, parent: &Frame, click: Option<u32>, found: &mut Vec<Frame>) {
     let look = look_of(element, click);
-    if look.opacity <= 0.0 {
+    if look.opacity <= 0.0 || element.attrs.hidden {
         return;
     }
     let frame = match group {

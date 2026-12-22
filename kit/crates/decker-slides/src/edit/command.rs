@@ -14,7 +14,8 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::{
-    Alignment, Change, Clipboard, EditError, Editor, NewElement, Order, ParagraphChange, Selection, SlideChange,
+    Alignment, Change, Clipboard, EditError, Editor, Field, NewElement, NewSlide, Order, ParagraphChange, Selection,
+    SlideChange,
 };
 use crate::animation::Step;
 use crate::element::{ElementAttrs, ElementId, ElementKind};
@@ -43,6 +44,16 @@ pub enum Command {
     Distribute(Axis),
     /// [`Editor::mirror`].
     Mirror(Axis),
+    /// [`Editor::align_to_slide`].
+    AlignToSlide(Alignment),
+    /// [`Editor::distribute_on_slide`].
+    DistributeOnSlide(Axis),
+    /// [`Editor::paste_style`]: the look of this element given to those selected.
+    PasteStyle(ElementId),
+    /// [`Editor::set_locked`].
+    SetLocked(bool),
+    /// [`Editor::set_hidden`].
+    SetHidden(bool),
     /// [`Editor::reorder`].
     Reorder(Order),
     /// [`Editor::group`].
@@ -56,6 +67,8 @@ pub enum Command {
         /// Where; `None` for where its kind suits.
         rect: Option<Rect>,
     },
+    /// [`Editor::add_field`]: the slide number, the date or a footer, on the layout.
+    AddField(Field),
     /// [`Editor::change_element`]: an inspector changed the content of an element.
     /// Boxed (kept behind a pointer) because a content is large and would make every
     /// command as large.
@@ -160,6 +173,13 @@ pub enum Command {
         /// The layout or theme it uses, by name; `None` for none.
         layout: Option<String>,
     },
+    /// [`Editor::add_preset_slide`]: a plan, the start of a section, the references.
+    AddPresetSlide {
+        /// The layout or theme it uses, by name; `None` for none.
+        layout: Option<String>,
+        /// What it is made for.
+        what: NewSlide,
+    },
     /// [`Editor::move_slides`].
     MoveSlides {
         /// The rank the first of them takes.
@@ -260,10 +280,16 @@ impl Editor<'_> {
             Command::Align(alignment) => self.align(selection, alignment),
             Command::Distribute(axis) => self.distribute(selection, axis),
             Command::Mirror(axis) => self.mirror(selection, axis),
+            Command::AlignToSlide(alignment) => self.align_to_slide(selection, alignment),
+            Command::DistributeOnSlide(axis) => self.distribute_on_slide(selection, axis),
+            Command::PasteStyle(from) => self.paste_style(selection, from),
+            Command::SetLocked(locked) => self.set_locked(selection, locked),
+            Command::SetHidden(hidden) => self.set_hidden(selection, hidden),
             Command::Reorder(order) => self.reorder(selection, order),
             Command::Group => self.group(selection),
             Command::Ungroup => self.ungroup(selection),
             Command::InsertElement { what, rect } => self.insert_element(selection, what, rect),
+            Command::AddField(field) => self.add_field(selection, &field),
             // `*kind` takes the content out of its box.
             Command::ChangeElement(kind) => self.change_element(selection, *kind),
             Command::ChangeAttrs(attrs) => self.change_attrs(selection, attrs),
@@ -310,6 +336,7 @@ impl Editor<'_> {
             Command::MoveStep { from, to } => self.move_step(selection, from, to),
             Command::ChangeStep { index, step } => self.change_step(selection, index, step),
             Command::AddSlide { layout } => self.add_slide(selection, layout.as_deref()),
+            Command::AddPresetSlide { layout, what } => self.add_preset_slide(selection, layout.as_deref(), &what),
             Command::MoveSlides { to } => self.move_slides(selection, to),
             Command::UseLayout(name) => self.use_layout(selection, name.as_deref()),
             Command::ChangeSlides(change) => self.change_slides(selection, &change),

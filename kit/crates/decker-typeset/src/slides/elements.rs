@@ -50,7 +50,7 @@ impl Writer<'_> {
     /// part is drawn fully: Typst cannot make any content see-through.
     pub(super) fn element(&mut self, scene: &Scene, element: &Element, group: Option<Size>, out: &mut Content) {
         let look = look_of(element, scene.click);
-        if look.opacity <= 0.0 {
+        if look.opacity <= 0.0 || element.attrs.hidden {
             return;
         }
         let rect = match group {
@@ -104,6 +104,7 @@ impl Writer<'_> {
             ElementKind::Formula(formula) => super::kinds::formula(scene, formula, look),
             ElementKind::Typst(typst) => super::kinds::typst(typst),
             ElementKind::Outline(outline) => self.plan(scene, outline),
+            ElementKind::References(references) => self.references(references),
             ElementKind::Group(group) => {
                 // The elements of a group are placed in the group's box, which is turned
                 // with them.

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { snapLines, snapMove, snapResize, targetsOf } from "./snap";
+import { gridLines, snapLines, snapMove, snapResize, targetsOf } from "./snap";
 
 const size = { width: 960, height: 540 };
 
@@ -35,4 +35,12 @@ test("a resize snaps the side it moves", () => {
   const snapped = snapResize({ x: 10, y: 10, width: 465, height: 50 }, "e", targets, 6);
   expect(snapped.rect).toEqual({ x: 10, y: 10, width: 470, height: 50 });
   expect(snapped.guides).toEqual({ xs: [480], ys: [] });
+});
+
+test("a grid adds its lines to what a drag snaps to", () => {
+  expect(gridLines(100, 30)).toEqual([30, 60, 90]);
+  expect(gridLines(100, 0)).toEqual([]);
+  const targets = targetsOf([], [], { width: 100, height: 50 }, 20);
+  expect(targets.xs).toEqual([0, 50, 100, 20, 40, 60, 80]);
+  expect(targets.ys).toEqual([0, 25, 50, 20, 40]);
 });

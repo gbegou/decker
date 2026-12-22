@@ -9,11 +9,15 @@
 -->
 <script lang="ts">
   import type { Group } from "../../document/fields";
+  import { keptRatio } from "../../slides/arrange";
+  import type { ElementAttrs } from "../../wire/ElementAttrs";
   import type { Element } from "../../wire/Element";
   import type { ElementKind } from "../../wire/ElementKind";
   import type { SlideCommand } from "../../wire/SlideCommand";
   import type { SlideParagraph } from "../../wire/SlideParagraph";
-  import { FORMULA, PARAGRAPHS, paragraphChanges, PICTURE, PLACE, SHAPE, TABLE, TEXT_BOX, TYPST } from "../../slides/fields";
+  import {
+    FORMULA, OUTLINE, PARAGRAPHS, paragraphChanges, PICTURE, PLACE, REFERENCES, SHAPE, TABLE, TEXT_BOX, TYPST, VIDEO,
+  } from "../../slides/fields";
   import { say } from "../../words/words";
   import Fields from "../inspect/Fields.svelte";
   import Builds from "./Builds.svelte";
@@ -35,6 +39,9 @@
     Table: TABLE,
     Formula: FORMULA,
     Typst: TYPST,
+    Video: VIDEO,
+    Outline: OUTLINE,
+    References: REFERENCES,
   };
 
   /** A paragraph with no options of its own: what an empty box shows. */
@@ -47,6 +54,16 @@
     if (kind.type !== "Text" && kind.type !== "Shape") return null;
     return kind.value.body.paragraphs[0] ?? PLAIN;
   });
+
+  /** Whether a width or a height typed changes the other too; on at first for pictures and videos. */
+  // svelte-ignore state_referenced_locally
+  let keepRatio = $state(element.kind.type === "Picture" || element.kind.type === "Video");
+
+  /** Sends changed attributes, the proportions kept when asked. */
+  function changeAttrs(attrs: ElementAttrs): void {
+    const rect = keepRatio ? keptRatio(element.attrs.rect, attrs.rect) : attrs.rect;
+    run({ type: "ChangeAttrs", value: { ...attrs, rect } });
+  }
 
   /** Sends a changed copy of the content of the element. */
   function changeKind(value: unknown): void {
@@ -61,7 +78,8 @@
 </script>
 
 <div class="panel" data-element-panel={element.id}>
-  <Fields of={element.attrs} groups={PLACE} onchange={(attrs) => run({ type: "ChangeAttrs", value: attrs })} />
+  <Fields of={element.attrs} groups={PLACE} onchange={changeAttrs} />
+  <label class="keep"><input type="checkbox" data-keep-ratio bind:checked={keepRatio} /> {say("inspect.keepRatio")}</label>
   {#if kindFields.length > 0}
     <Fields of={element.kind.value} groups={kindFields} onchange={changeKind} />
   {/if}
@@ -95,6 +113,12 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
+  }
+  .keep {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: -10px;
   }
   .table {
     display: grid;

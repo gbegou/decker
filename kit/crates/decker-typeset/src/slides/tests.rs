@@ -4,8 +4,8 @@
 use decker_doc::{Crop, Picture, Table};
 use decker_slides::{
     Changes, Container, ElementAttrs, ElementId, ElementKind, Formula, Group, Layout, Mask, Outline, Paragraph,
-    PathNode, PictureBox, Placeholder, PlaceholderStyle, Point, Presentation, Rect, Shape, ShapeKind, SlideAttrs,
-    SlideId, Step, Stroke, TableBox, TextBody, TextBox, Theme, TypstBox, Video,
+    PathNode, PictureBox, Placeholder, PlaceholderStyle, Point, Presentation, Rect, References, Shape, ShapeKind,
+    SlideAttrs, SlideId, Step, Stroke, TableBox, TextBody, TextBox, Theme, TypstBox, Video,
 };
 use decker_slides::{Output, Visibility};
 use decker_text::{Color, Inline, Text};
@@ -206,6 +206,18 @@ fn a_formula_is_displayed_and_one_typst_cannot_read_is_shown_as_its_source() {
 fn typst_markup_is_put_in_as_it_is() {
     let source = source_of(ElementKind::Typst(TypstBox { source: "#circle(radius: 20pt)".into() }));
     assert!(source.contains("slides.typst-box([#circle(radius: 20pt)])"), "{source}");
+}
+
+#[test]
+fn references_print_the_bibliography_once_without_a_title() {
+    let (mut presentation, _, _) = one(ElementKind::References(References::default()));
+    let without = write(&presentation, &Options::default()).source;
+    assert!(without.contains("slides.references(size: 18pt, none)"), "{without}");
+    sound(&presentation, &Options::default());
+    presentation.meta.bibliography = vec!["works.bib".into()];
+    let with = write(&presentation, &Options::default()).source;
+    assert_eq!(with.matches("bibliography(").count(), 1, "{with}");
+    assert!(with.contains("title: none"), "{with}");
 }
 
 #[test]

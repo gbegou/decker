@@ -1,0 +1,169 @@
+//! The format painter: the look of one element given to others ("Copy style", then
+//! "Paste style"). The look is what can be shared between kinds: the fill, the outline,
+//! where the text sits, and the alignment, size and font of the paragraphs; for a
+//! formula its size and colour, for a table the size of its text and its rules. What an
+//! element is (its text, its file, its source) never changes.
+//!
+//! Also here, as they are also given to several elements at once: locking and hiding.
+
+use super::{transaction, Change, EditError, Editor, Selection};
+use crate::element::{ElementId, ElementKind};
+use crate::operation::Operation;
+use crate::text::TextBody;
+
+/// The look a source element gives, whatever its kind; `None` where it has none of it.
+#[derive(Default)]
+struct LookOf {
+    /// Its fill: `Some(None)` is "no fill".
+    fill: Option<Option<decker_text::Color>>,
+    /// Its outline: `Some(None)` is "no outline".
+    stroke: Option<Option<crate::style::Stroke>>,
+    /// Its text: where it sits, and its first paragraph for the alignment, size and font.
+    body: Option<TextBody>,
+    /// The size of its text, for formulas, tables and plans.
+    size: Option<Option<f64>>,
+    /// The colour of a formula or a plan.
+    color: Option<Option<decker_text::Color>>,
+}
+
+/// What an element of any kind gives to the format painter.
+fn look_of(kind: &ElementKind) -> LookOf {
+    match kind {
+        ElementKind::Text(text_box) => LookOf {
+            fill: Some(text_box.fill),
+            stroke: Some(text_box.stroke),
+            body: Some(text_box.body.clone()),
+            ..LookOf::default()
+        },
+        ElementKind::Shape(shape) => LookOf {
+            fill: Some(shape.fill),
+            stroke: Some(shape.stroke),
+            body: Some(shape.body.clone()),
+            ..LookOf::default()
+        },
+        ElementKind::Table(table) => LookOf { stroke: Some(table.stroke), size: Some(table.size), ..LookOf::default() },
+        ElementKind::Formula(formula) => {
+            LookOf { size: Some(formula.size), color: Some(formula.color), ..LookOf::default() }
+        }
+        ElementKind::Outline(outline) => {
+            LookOf { size: Some(outline.size), color: Some(outline.color), ..LookOf::default() }
+        }
+        _ => LookOf::default(),
+    }
+}
+
+/// A body given the look of another: where the text sits, and the alignment, size and
+/// font of its first paragraph on every paragraph.
+fn painted_body(body: &mut TextBody, from: &TextBody) {
+    body.align = from.align;
+    if let Some(first) = from.paragraphs.first() {
+        for paragraph in &mut body.paragraphs {
+            paragraph.align = first.align;
+            paragraph.size = first.size;
+            paragraph.font.clone_from(&first.font);
+        }
+    }
+}
+
+/// An element's content given a look; what the look does not have stays.
+fn painted(kind: &ElementKind, look: &LookOf) -> ElementKind {
+    let mut kind = kind.clone();
+    match &mut kind {
+        ElementKind::Text(text_box) => {
+            text_box.fill = look.fill.unwrap_or(text_box.fill);
+            text_box.stroke = look.stroke.unwrap_or(text_box.stroke);
+            if let Some(body) = &look.body {
+                painted_body(&mut text_box.body, body);
+            }
+        }
+        ElementKind::Shape(shape) => {
+            shape.fill = look.fill.unwrap_or(shape.fill);
+            shape.stroke = look.stroke.unwrap_or(shape.stroke);
+            if let Some(body) = &look.body {
+                painted_body(&mut shape.body, body);
+            }
+        }
+        ElementKind::Table(table) => {
+            table.stroke = look.stroke.unwrap_or(table.stroke);
+            table.size = look.size.unwrap_or(table.size);
+        }
+        ElementKind::Formula(formula) => {
+            formula.size = look.size.unwrap_or(formula.size);
+            formula.color = look.color.unwrap_or(formula.color);
+        }
+        ElementKind::Outline(outline) => {
+            outline.size = look.size.unwrap_or(outline.size);
+            outline.color = look.color.unwrap_or(outline.color);
+        }
+        _ => {}
+    }
+    kind
+}
+
+impl Editor<'_> {
+    /// Gives the elements selected the look of another element (see the top of this
+    /// module): one step, whatever their number.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::NoElement`] for an unknown element, [`EditError::Unfit`] when no
+    /// element is selected.
+    pub fn paste_style(&mut self, selection: &Selection, from: ElementId) -> Result<Change, EditError> {
+        let look = look_of(&self.element(from)?.kind);
+        let ids = selection.element_ids();
+        if ids.is_empty() {
+            return Err(EditError::Unfit("elements to be selected"));
+        }
+        let mut operations = Vec::new();
+        for id in ids {
+            let element = self.element(id)?;
+            let kind = painted(&element.kind, &look);
+            if kind != element.kind {
+                operations.push(Operation::SetKind { element: id, kind });
+            }
+        }
+        self.commit(transaction("Paste style", operations), selection.clone())
+    }
+}
+
+impl Editor<'_> {
+    /// Locks or unlocks the elements selected: a locked element stays where it is on the
+    /// canvas (see [`crate::ElementAttrs::locked`]). One step.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::Unfit`] when no element is selected.
+    pub fn set_locked(&mut self, selection: &Selection, locked: bool) -> Result<Change, EditError> {
+        self.set_flag(selection, if locked { "Lock" } else { "Unlock" }, |attrs| attrs.locked = locked)
+    }
+
+    /// Hides or shows the elements selected: a hidden element is left out of the pages
+    /// (see [`crate::ElementAttrs::hidden`]). One step.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::Unfit`] when no element is selected.
+    pub fn set_hidden(&mut self, selection: &Selection, hidden: bool) -> Result<Change, EditError> {
+        self.set_flag(selection, if hidden { "Hide" } else { "Show" }, |attrs| attrs.hidden = hidden)
+    }
+
+    /// Changes an attribute of each element selected, as one step named `name`.
+    fn set_flag(
+        &mut self,
+        selection: &Selection,
+        name: &str,
+        change: impl Fn(&mut crate::element::ElementAttrs),
+    ) -> Result<Change, EditError> {
+        let ids = selection.element_ids();
+        if ids.is_empty() {
+            return Err(EditError::Unfit("elements to be selected"));
+        }
+        let mut operations = Vec::new();
+        for id in ids {
+            let mut attrs = self.element(id)?.attrs.clone();
+            change(&mut attrs);
+            operations.push(Operation::SetElementAttrs { element: id, attrs });
+        }
+        self.commit(transaction(name, operations), selection.clone())
+    }
+}

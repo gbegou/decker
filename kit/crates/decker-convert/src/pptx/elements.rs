@@ -99,6 +99,7 @@ impl Writer<'_> {
             ElementKind::Formula(formula) => self.formula(part, placed, formula),
             ElementKind::Typst(typst) => self.typst(part, placed, typst),
             ElementKind::Outline(plan) => self.outline(part, placed, plan),
+            ElementKind::References(_) => self.references(part, placed),
             ElementKind::Group(group) => self.group(part, placed, group),
         }
     }
@@ -268,19 +269,30 @@ impl Writer<'_> {
     /// A Typst element, which is not typeset here: a framed placeholder that says so,
     /// its source in its description.
     fn typst(&mut self, part: &mut Part, placed: &Placed<'_>, typst: &TypstBox) -> String {
-        let place = part.place.clone();
         let message = "A Typst element cannot be drawn in PowerPoint: a placeholder stands in its place.";
-        self.warn(&place, "pptx.typst", message);
+        self.warn(&part.place.clone(), "pptx.typst", message);
+        self.framed_stand_in(part, placed, "Typst drawing", &typst.source)
+    }
+
+    /// A list of references, which only Typst prints: a framed placeholder that says so.
+    fn references(&mut self, part: &mut Part, placed: &Placed<'_>) -> String {
+        let message = "A list of references cannot be made in PowerPoint: a placeholder stands in its place.";
+        self.warn(&part.place.clone(), "pptx.references", message);
+        self.framed_stand_in(part, placed, "References", "References")
+    }
+
+    /// A framed box of grey words standing in for what PowerPoint cannot draw, with a
+    /// description.
+    fn framed_stand_in(&mut self, part: &mut Part, placed: &Placed<'_>, words: &str, description: &str) -> String {
         let grey = Color { red: 0x80, green: 0x80, blue: 0x80 };
-        let words =
-            Text::styled("Typst drawing", CharStyle { italic: true, color: Some(grey), ..CharStyle::default() });
+        let words = Text::styled(words, CharStyle { italic: true, color: Some(grey), ..CharStyle::default() });
         let paragraph = Paragraph { text: words, align: decker_doc::Align::Center, ..Paragraph::default() };
         let body = TextBody { paragraphs: vec![paragraph], align: VerticalAlign::Middle, shrink: false };
         let text = self.body(part, "p:txBody", &body);
         format!(
             "<p:sp><p:nvSpPr>{}<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{}{}<a:noFill/>\
              <a:ln w=\"12700\">{}<a:prstDash val=\"dash\"/></a:ln></p:spPr>{text}</p:sp>",
-            placed.identity(&typst.source),
+            placed.identity(description),
             placed.frame("a:xfrm", Turn::default()),
             geometry("rect"),
             super::markup::solid(grey)
