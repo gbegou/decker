@@ -71,6 +71,10 @@ capabilities, and the clipboard; Talk the two windows (the audience's follows th
 presenter) and a video played from the presentation's folder only (asset scope), then a
 Beamer PDF given on the command line (on one virtual screen Talk starts in its one-screen
 mode; the script shows the presenter's view with V).
+Stage's plays a build, and takes a slide and a file of layouts from another presentation, through
+the system's dialogs. Write's and Stage's start `decker mcp` as an assistant would and check that it
+lists what the window has open. All three copy the diagnostics (`apps/ui/smoke/steps.mjs`).
+A script finds things by what marks them (`[data-slide-item]`), never by their place in a list.
 Write's also does what a person does, with the system's own mouse and keyboard rather than
 WebDriver's (`apps/ui/smoke/desktop.mjs`): "New document…", a name typed in the system's save
 box (in a folder whose name has a space and accents, without the ending), a click on the

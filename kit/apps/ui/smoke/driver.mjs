@@ -182,6 +182,8 @@ export async function startApp(program, args = []) {
 
   const app = {
     request,
+    /** The folder of the settings, the logs and the door for assistants of this run. */
+    configFolder,
     /** Runs JavaScript in the window driven and gives what it returns. */
     run: (script, ...args) => request("POST", `${session}/execute/sync`, { script, args }),
     /**
@@ -274,6 +276,8 @@ export async function startApp(program, args = []) {
       await new Promise((resolve) => setTimeout(resolve, 800));
       desktop.focusDialog();
       desktop.paste(path);
+      // The clipboard is given over between programs: the text is there a moment after the keys.
+      await new Promise((resolve) => setTimeout(resolve, 500));
       desktop.press("Enter");
       return within(asked, "the dialog to close");
     },
@@ -340,7 +344,7 @@ function within(promise, what, patience = 20000) {
 }
 
 /** Keys that are not letters, as WebDriver names them. */
-export const KEYS = { escape: "", end: "", home: "", right: "", f5: "" };
+export const KEYS = { escape: "", end: "", home: "", right: "", f1: "", f5: "" };
 
 /**
  * The script that calls a Tauri command from the page and hands back

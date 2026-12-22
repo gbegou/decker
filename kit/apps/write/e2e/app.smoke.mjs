@@ -1,10 +1,11 @@
 // A smoke test of the real app: the built decker Write, in its own window.
 //
-// Three runs of the app, each checking a way a person uses it:
+// Several runs of the app, each checking a way a person uses it:
 //
 // 1. Started for a folder (as "Open folder with decker Write" does): its page shows, text
 //    typed reaches the session and the page, the File menu saves, the clipboard and the
-//    dialog to open a document are allowed, the notation manager has its window, no error shows in the page.
+//    dialog to open a document are allowed, the notation manager has its window, an assistant's
+//    program finds the window, the diagnostics are copied, no error shows in the page.
 // 2. Started with nothing, as from the Start menu, and driven with the system's own mouse
 //    and keyboard (desktop.mjs), the way a person does: "New document…", a name typed in
 //    the system's save box (in a folder whose name has a space and accents, and without the
@@ -14,6 +15,8 @@
 //    holds the words typed.
 // 4. On Windows, when the apps are installed (DECKER_INSTALLED, set by CI): the same file
 //    opened through the system, as a double-click does, by the association of the installer.
+// 5. Started with nothing, a document opened from the list of the recent ones and a word typed
+//    as soon as its page shows: how long the first key waits is printed.
 //
 // How to run it, and what it needs: kit/apps/ui/smoke/driver.mjs.
 //
@@ -30,6 +33,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as desktop from "../../ui/smoke/desktop.mjs";
 import { INVOKE, onAScreen, startApp, until } from "../../ui/smoke/driver.mjs";
+import { assistantSees, copiesDiagnostics, menu } from "../../ui/smoke/steps.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const program = process.env.DECKER_WRITE ?? join(here, "../../../target/debug/decker-write");
@@ -40,6 +44,28 @@ const WORDS = "return Number.parseInt(document.querySelector('[data-status=words
 /** The script that reads what the status bar says was refused (an error), `null` when nothing. */
 const REFUSED = "return document.querySelector('.status .refused')?.innerText ?? null";
 
+/**
+ * Run in the page: opens the first of the recent documents, types a word the moment its page
+ * shows, and gives when the page and the word showed, in milliseconds. WebDriver is too slow to
+ * catch that moment: the page does it by itself, looking each time it is drawn.
+ */
+const OPEN_AND_TYPE = `
+  const done = arguments[arguments.length - 1];
+  const words = () => Number.parseInt(document.querySelector("[data-status=words]")?.innerText ?? "NaN", 10);
+  const once = (ready, then) => ready() ? then() : requestAnimationFrame(() => once(ready, then));
+  const started = performance.now();
+  document.querySelector("button.recent").click();
+  once(() => document.querySelector(".sheet img")?.naturalWidth > 0, () => {
+    const shown = performance.now();
+    const before = words();
+    document.querySelector("textarea.field").focus();
+    document.execCommand("insertText", false, "Ici ");
+    once(() => words() === before + 1, () => {
+      done({ page: Math.round(shown - started), key: Math.round(performance.now() - shown) });
+    });
+  });
+`;
+
 /** Takes a picture of the window driven, when DECKER_SHOTS names a folder. */
 async function shot(app, name) {
   if (shots) await app.shot(join(shots, `write-${name}.png`)).catch(() => {});
@@ -48,9 +74,7 @@ async function shot(app, name) {
 /** Opens the notation manager from the View menu and checks that it comes in a window of its own. */
 async function managerWindow(app) {
   const [main] = await app.windows();
-  await app.run("[...document.querySelectorAll('[role=menubar] [role=menuitem]')].find((item) => item.innerText.trim() === 'View').click()");
-  await app.until("return document.querySelector('[data-menu-command=toggleNotations]') !== null", "the View menu");
-  await app.run("document.querySelector('[data-menu-command=toggleNotations]').click()");
+  await menu(app, "View", "toggleNotations");
   await until(async () => (await app.windows()).length === 2, "the window of the notation manager");
   await app.switchTo((await app.windows()).find((handle) => handle !== main));
   await app.until("return document.title.startsWith('Notations')", "the title of the manager");
@@ -87,6 +111,8 @@ async function folderRun() {
     await shot(app, "edited");
 
     await managerWindow(app);
+    await assistantSees(app, program, folder);
+    await copiesDiagnostics(app, () => menu(app, "Help", "copyDiagnostics"));
 
     // The clipboard, as text, through its plugin.
     const written = await app.runAsync(INVOKE, "plugin:clipboard-manager|write_text", { text: "from décker" });
@@ -214,9 +240,26 @@ async function associationRun({ file }) {
   }
 }
 
+/** Run 5: how long the first word typed in a document waits, in an app that has opened none. */
+async function firstKeyRun() {
+  const folder = await mkdtemp(join(tmpdir(), "decker-write-first-"));
+  await writeFile(join(folder, "document.md"), "# Title\n\nSome words.\n");
+  const app = await startApp(program, []);
+  try {
+    await app.until("return document.querySelector('.start button.main') !== null", "the start screen");
+    await app.run("localStorage.setItem('decker.recent', JSON.stringify([arguments[0]])); location.reload()", folder);
+    await app.until("return document.querySelector('button.recent') !== null", "the recent document");
+    const { page, key } = await app.runAsync(OPEN_AND_TYPE);
+    console.log(`first key: page shown after ${page} ms, the word typed then after ${key} ms more`);
+  } finally {
+    await app.stop();
+  }
+}
+
 if (!onAScreen()) {
   await folderRun();
   console.log("ok: decker Write starts, shows, edits and saves in its own window");
+  await firstKeyRun();
   if (desktop.available) {
     const made = await personRun();
     console.log("ok: a new document made, typed in and saved with the system's mouse and keyboard");

@@ -112,6 +112,14 @@ export function paste(text) {
   }
 }
 
+/** The text on the clipboard, read as any other program does; empty when there is none. */
+export function clipboard() {
+  if (process.platform === "win32") {
+    return powershell("[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-Clipboard -Raw");
+  }
+  return spawnSync("xclip", ["-selection", "clipboard", "-o"], { encoding: "utf8", maxBuffer: 1 << 26 }).stdout ?? "";
+}
+
 /**
  * How many windows that may be a dialog are on the screen: on Windows the visible windows
  * of the dialog class (`#32770`, the class of the open and save boxes); on Linux every

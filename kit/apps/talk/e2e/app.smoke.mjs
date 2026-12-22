@@ -20,6 +20,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { INVOKE, KEYS, onAScreen, startApp, until } from "../../ui/smoke/driver.mjs";
+import { copiesDiagnostics } from "../../ui/smoke/steps.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const program = process.env.DECKER_TALK ?? join(here, "../../../target/debug/decker-talk");
@@ -126,13 +127,16 @@ if (screen) {
     }
     assert.deepEqual(await app.errors(), [], "no error in the audience's page");
 
-    // The clipboard may be written: "Copy diagnostics".
-    const copied = await app.runAsync(INVOKE, "plugin:clipboard-manager|write_text", { text: "from Talk" });
-    assert.deepEqual(copied, { ok: true, value: null }, "the clipboard is written");
-
-    // The dialog to open a presentation is allowed; Escape closes it.
+    // "Copy diagnostics", on the page of keys: the clipboard may be written.
     await app.switchTo(presenter);
     if (shots) await app.shot(join(shots, "talk-presenter.png"));
+    await copiesDiagnostics(app, async () => {
+      await app.press(KEYS.f1);
+      await app.until("return document.querySelector('[data-diagnosis=row] button') !== null", "the page of keys");
+      await app.click("[data-diagnosis=row] button");
+    });
+
+    // The dialog to open a presentation is allowed; Escape closes it.
     const open = () => app.runAsync(INVOKE, "plugin:dialog|open", { options: { multiple: false } });
     assert.deepEqual(await app.cancelDialog(open), { ok: true, value: null }, "the dialog answers nothing chosen");
     assert.deepEqual(await app.errors(), [], "no error in the presenter's page");
