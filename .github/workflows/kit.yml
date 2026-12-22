@@ -193,13 +193,17 @@ jobs:
             $driver = "$env:EDGEWEBDRIVER\msedgedriver.exe"
           }
           & $driver --version
-          "DECKER_NATIVE_DRIVER=$driver" >> $env:GITHUB_ENV
+          # tauri-driver starts the driver with its port only: a small script in between adds
+          # msedgedriver's own log, kept with the pictures when a smoke test fails.
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\shots" | Out-Null
+          $logged = "$env:RUNNER_TEMP\msedgedriver-logged.cmd"
+          Set-Content $logged "@`"$driver`" --verbose `"--log-path=$env:RUNNER_TEMP\shots\msedgedriver.log`" %*"
+          "DECKER_NATIVE_DRIVER=$logged" >> $env:GITHUB_ENV
 
       # The real apps, from the install folder. Pictures of the windows go to `shots`.
       - name: Smoke test, decker Write
         working-directory: kit/apps/write
         run: |
-          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\shots" | Out-Null
           $env:DECKER_SHOTS = "$env:RUNNER_TEMP\shots"
           $env:DECKER_WRITE = "$env:DECKER_INSTALLED\decker-write.exe"
           node e2e/app.smoke.mjs
@@ -212,15 +216,34 @@ jobs:
           $env:DECKER_STAGE = "$env:DECKER_INSTALLED\decker-stage.exe"
           node e2e/app.smoke.mjs
 
+      # When a smoke test failed: the app started by hand, without WebDriver, with the
+      # debugging port WebDriver uses, to tell "the app does not start" from "WebDriver does
+      # not reach it". What it finds goes with the pictures.
+      - name: Look at the app without WebDriver
+        if: failure() && steps.install.outcome == 'success'
+        run: |
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9333"
+          $app = Start-Process -FilePath "$env:DECKER_INSTALLED\decker-write.exe" -PassThru
+          Start-Sleep -Seconds 15
+          $app.Refresh()
+          Write-Output "running: $(-not $app.HasExited); window: '$($app.MainWindowTitle)'"
+          try { (Invoke-WebRequest http://127.0.0.1:9333/json/version -UseBasicParsing).Content } catch { Write-Output "no debugging port: $_" }
+          Get-ChildItem "$env:LOCALAPPDATA\org.decker.write" -Recurse -Depth 2 -ErrorAction SilentlyContinue | Select-Object -First 30 FullName
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $area = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          $picture = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($area.Left, $area.Top, 0, 0, $picture.Size)
+          $picture.Save("$env:RUNNER_TEMP\shots\started-by-hand.png")
+          Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+          Copy-Item "$env:APPDATA\decker\logs" "$env:RUNNER_TEMP\shots\decker-logs" -Recurse -ErrorAction SilentlyContinue
+
       # What a person would send back: the pictures of the windows and decker's log.
       - name: Keep pictures and logs
         if: failure() || inputs.debug
         uses: actions/upload-artifact@v4
         with:
           name: smoke-windows
-          path: |
-            ${{ runner.temp }}/shots
-            ~\AppData\Roaming\decker\logs
+          path: ${{ runner.temp }}/shots
           if-no-files-found: ignore
 
       - name: Uninstall

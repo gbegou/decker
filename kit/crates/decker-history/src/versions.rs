@@ -88,6 +88,19 @@ pub struct Versions {
     pub(crate) folder: PathBuf,
 }
 
+/// Makes the versions keep and give back the very bytes of the files, whatever git's settings
+/// of this computer say.
+///
+/// Git for Windows sets `core.autocrlf` for the whole computer, and the library decker keeps
+/// versions with reads that setting: a version brought back (or a shared document joined)
+/// then had Windows line ends in `document.md`, which the session reads as a different text.
+/// The setting of the folder's own repository comes before the computer's, so it is set
+/// there, to "no conversion".
+pub(crate) fn exact_bytes(repository: &Repository) -> Result<(), HistoryError> {
+    repository.config()?.set_bool("core.autocrlf", false)?;
+    Ok(())
+}
+
 impl Versions {
     /// The versions of a folder; `None` when none was ever saved there (the folder is
     /// not a git repository).
@@ -100,6 +113,7 @@ impl Versions {
             return Ok(None);
         }
         let repository = Repository::open(folder)?;
+        exact_bytes(&repository)?;
         Ok(Some(Versions { repository, folder: folder.to_path_buf() }))
     }
 
@@ -120,6 +134,7 @@ impl Versions {
             return Err(HistoryError::Inside(place));
         }
         let repository = Repository::init(folder)?;
+        exact_bytes(&repository)?;
         let ignore = folder.join(".gitignore");
         if !ignore.exists() {
             std::fs::write(&ignore, IGNORED)
@@ -330,6 +345,18 @@ mod tests {
         assert_eq!(second.author, "Unknown");
         let notes: Vec<_> = versions.list().unwrap().into_iter().map(|version| version.note).collect();
         assert_eq!(notes, ["Second", "First draft"]);
+    }
+
+    #[test]
+    fn a_version_comes_back_with_its_very_line_ends_whatever_git_is_set_to() {
+        let (folder, versions) = started("One.\n");
+        let first = versions.save("First", &ana()).unwrap().unwrap();
+        // What Git for Windows sets for the whole computer, here in the folder's repository.
+        versions.repository.config().unwrap().set_bool("core.autocrlf", true).unwrap();
+        std::fs::write(folder.path().join("document.md"), "Two.\n").unwrap();
+        let versions = Versions::open(folder.path()).unwrap().unwrap();
+        versions.restore(&first.id).unwrap();
+        assert_eq!(std::fs::read_to_string(folder.path().join("document.md")).unwrap(), "One.\n");
     }
 
     #[test]
