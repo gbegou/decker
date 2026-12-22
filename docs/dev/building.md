@@ -68,7 +68,9 @@ with the web view of the system, and drives it through WebDriver
 in the console, that a sample document or presentation shows its pages (pushed by the
 session), that edits, saves and the system dialog work through Tauri's commands and its
 capabilities; Stage also the clipboard; Talk the two windows (the audience's follows the
-presenter) and a video played from the presentation's folder only (asset scope).
+presenter) and a video played from the presentation's folder only (asset scope), then a
+Beamer PDF given on the command line (on one virtual screen Talk starts in its one-screen
+mode; the script shows the presenter's view with V).
 `DECKER_SHOTS=<folder>` keeps pictures. It needs:
 
 - the apps built with their pages inside: `npm run build` in `kit/apps`, then in `kit`
