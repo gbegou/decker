@@ -74,6 +74,14 @@ test("each visibility is set from the menu, marked, saved, and decides what each
     await page.locator(".sorter").screenshot({ path: join(shots, "sorter-visibility.png") });
   }
   await page.keyboard.press("Escape");
+  // The status bar says the same numbers of the slide shown.
+  const shown = async (id) => {
+    await page.locator(`[data-slide-item="${id}"]`).click();
+    return page.locator("[data-status=shown]").innerText();
+  };
+  await until(async () => (await shown(second)) === "Handout slide 2 of 2", "the handout number of the second");
+  await until(async () => (await shown(third)) === "Slide 2 of 2", "the talk number of the third");
+  await until(async () => (await shown(fourth)) === "Draft slide", "no number for the draft");
 
   await page.keyboard.press("Control+s");
   await until(async () => {

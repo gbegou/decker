@@ -544,7 +544,8 @@ Left, in this order:
   (not kept); a round trip through PowerPoint turns a draft into a slide of the
   handout only, and a slide of the talk only into one shown everywhere (PowerPoint has
   one switch); the numbers of a thumbnail follow the editor's rule, so a slide of the
-  handout only shows its handout number there.
+  handout only shows its handout number there. The status bar says "Slide 7 (handout 9)
+  of 12" when the two numbers differ (since 22 December).
 - Smaller: the strip of layouts and themes lists names, not pictures, and has no
   buttons to add, rename or delete one (the commands exist: `AddLayout`,
   `RenameLayout`…); the placeholders of a layout are not drawn on its page, nor
@@ -641,3 +642,4 @@ hardware; the opening of a file by double click in a file manager.
 - British, Canadian and Australian spelling (22 December): SCOWL's `en_GB-ise` as `en-GB`, `en_GB-ize` as `en-GB-oxendict`, `en_CA`, `en_AU` built in (about 550 KB each), offered in the language lists.
 - F7 and Shift+F7 in Write (22 December): the session finds the next misspelt word (`Call::NextMisspelt`), the window selects it and opens its menu; going round the end is said in the status bar.
 - Properties easier to find in Write (22 December): a button in the status bar names what the caret is in that has properties ("Heading properties") while the panel is closed; F4 goes to the panel and back.
+- Stage's status bar gives the slide's talk number and, when it differs, its handout number ("Slide 7 (handout 9) of 12"); a slide of the handout only and a draft are said as such (22 December).
