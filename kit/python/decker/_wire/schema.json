@@ -2469,6 +2469,34 @@
         {
           "properties": {
             "type": {
+              "const": "NextMisspelt",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "forward": {
+                  "type": "boolean"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "forward"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "ReplaceWord",
               "type": "string"
             },
@@ -5722,6 +5750,25 @@
       },
       "required": [
         "source"
+      ],
+      "type": "object"
+    },
+    "FoundMisspelt": {
+      "properties": {
+        "end": {
+          "$ref": "#/$defs/Position"
+        },
+        "start": {
+          "$ref": "#/$defs/Position"
+        },
+        "wrapped": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "wrapped"
       ],
       "type": "object"
     },
@@ -10231,6 +10278,29 @@
               "anyOf": [
                 {
                   "$ref": "#/$defs/Suggestion"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "NextMisspelt",
+              "type": "string"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/FoundMisspelt"
                 },
                 {
                   "type": "null"

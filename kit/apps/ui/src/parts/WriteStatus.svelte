@@ -57,5 +57,6 @@
     missing: document.spell.noDictionary.map((tag) => ({ tag, name: languageName(tag) })),
     folder: document.spell.folder,
     dismiss: (tag) => document.spell.dismiss(tag),
+    notice: document.spell.notice,
   }}
 />

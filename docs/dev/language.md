@@ -306,7 +306,7 @@ The owner accepted the five recommended answers:
   cells, captions and notes, `slide_spelling.rs` tests it; Stage has squiggles on the slide and in
   the notes, the word menu, "Language of selection…", "Language of text box…", "Language of
   presentation…", the status bar, F7 and Shift+F7. Not checked: layouts and themes, footnote
-  contents. Write has no F7 yet (the window has no block order).
+  contents. Write has F7 too since 22 December (see "F7 in Write" below).
 - Left for later steps: the language list with regions in the Document panel, "Language of
   selection", the status bar, the Word and LaTeX conversions (the Word reader sets no run
   language yet).
@@ -441,9 +441,6 @@ The owner accepted the five recommended answers:
   panel has strings the macros work is editing, so it was not touched).
 - English (GB): built in since 22 December (see "English dictionaries" below).
 
-  panel); no F7 in Write (Stage has it); no Settings page for spelling (the switch is in the status
-  bar and the Format menu). Not in this step: the French interface, grammar.
-
 **English dictionaries** (22 December): SCOWL 2020.12.07, the release of the US one, from its
 official archives (`third-party.md`). `en-GB` is `en_GB-ise` ("organise", "colour"), and the
 registered BCP 47 variant `en-GB-oxendict` is `en_GB-ize` (the Oxford spelling "organize",
@@ -452,3 +449,13 @@ English (Canada) and (Australia) came in the same archives with the same licence
 in too (about 550 KB each). `Folders::choose` tries a variant first (`en_GB_oxendict`), then
 the region; the language lists of Write and Stage offer "English (United Kingdom, Oxford -ize)",
 "English (Canada)" and "English (Australia)". New Zealand and others still take the US one.
+
+**F7 in Write** (22 December): `Call::NextMisspelt { forward }` asks the session for the
+misspelt word after the selection (F7) or before it (Shift+F7), as last checked, in the
+document's order (blocks, then each block's texts, then the place): `Spelling::next_after`
+(`spelling_document.rs`). Past the end it goes on from the start (and the other way), and
+says so: the status bar shows "Went on from the start of the document." for a few seconds, or
+"No misspelt words.". The window (`write/src/misspelt.ts`) selects the word, the caret at its
+start, and opens the same menu a right click opens, with the suggestions. Stage keeps its own
+search in the window (`slides/spelling.ts`): it already has the slides' order and the words,
+and moving it to the session would not make it shorter. Stage does not open the menu after F7.

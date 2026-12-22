@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "9ed2c4be2064f529"
+SCHEMA_FINGERPRINT = "7cfa28f3fdedf7e4"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -880,6 +880,16 @@ class Call_Suggest(t.TypedDict):
     value: "Call_Suggest_Value"
 
 
+class Call_NextMisspelt_Value(t.TypedDict):
+    forward: bool
+    session: "SessionId"
+
+
+class Call_NextMisspelt(t.TypedDict):
+    type: t.Literal["NextMisspelt"]
+    value: "Call_NextMisspelt_Value"
+
+
 Call_ReplaceWord_Value = t.TypedDict("Call_ReplaceWord_Value", {"at": "SpellPlace", "session": "SessionId", "with": str})
 
 
@@ -1178,7 +1188,7 @@ class Call_OpenMacroFolder(t.TypedDict):
     value: "Call_OpenMacroFolder_Value"
 
 
-Call = t.Union["Call_Open", "Call_Create", "Call_Bases", "Call_SetAuthor", "Call_Close", "Call_Input", "Call_Run", "Call_Save", "Call_Reload", "Call_Recover", "Call_ShowAll", "Call_Outline", "Call_Block", "Call_Whole", "Call_Complete", "Call_Source", "Call_SetSource", "Call_Find", "Call_Copy", "Call_CopyRich", "Call_PasteHtml", "Call_Review", "Call_AddPicture", "Call_AddDrawing", "Call_OpenDrawing", "Call_Refresh", "Call_AddPictureData", "Call_Versions", "Call_SaveVersion", "Call_RestoreVersion", "Call_CompareVersion", "Call_ShareWith", "Call_Send", "Call_Receive", "Call_Join", "Call_Import", "Call_MergeWord", "Call_Export", "Call_ExportPdf", "Call_SaveAs", "Call_SaveOver", "Call_OpenAddress", "Call_CreatePresentation", "Call_SlidesRun", "Call_SlidesSelect", "Call_SlidesInput", "Call_SlidesUndo", "Call_SlidesRedo", "Call_SlidesModel", "Call_SlidesCopy", "Call_SlidesPresent", "Call_SlidesExportPdf", "Call_SlidesShowMoment", "Call_Follow", "Call_Tell", "Call_Works", "Call_ChangeWorks", "Call_Library", "Call_ChooseLibrary", "Call_NotationLibrary", "Call_ChangeNotationLibrary", "Call_ChangeLibrary", "Call_Notations", "Call_ChangeNotations", "Call_ReadPreamble", "Call_Suggest", "Call_ReplaceWord", "Call_IgnoreWordOnce", "Call_IgnoreWordInDocument", "Call_AddWordToDictionary", "Call_SetSpelling", "Call_Languages", "Call_Squiggles", "Call_DictionaryFolder", "Call_Hello", "Call_Batch", "Call_BeginStep", "Call_EndStep", "Call_Blocks", "Call_Selection", "Call_Settle", "Call_InsertMarkdown", "Call_InsertBlocks", "Call_PagePng", "Call_SlidesPng", "Call_PutPicture", "Call_Measures", "Call_SlidesSelection", "Call_MacroList", "Call_MacroInterpreter", "Call_SetMacroInterpreter", "Call_RunMacro", "Call_StopMacro", "Call_NewMacro", "Call_OpenMacroFolder"]
+Call = t.Union["Call_Open", "Call_Create", "Call_Bases", "Call_SetAuthor", "Call_Close", "Call_Input", "Call_Run", "Call_Save", "Call_Reload", "Call_Recover", "Call_ShowAll", "Call_Outline", "Call_Block", "Call_Whole", "Call_Complete", "Call_Source", "Call_SetSource", "Call_Find", "Call_Copy", "Call_CopyRich", "Call_PasteHtml", "Call_Review", "Call_AddPicture", "Call_AddDrawing", "Call_OpenDrawing", "Call_Refresh", "Call_AddPictureData", "Call_Versions", "Call_SaveVersion", "Call_RestoreVersion", "Call_CompareVersion", "Call_ShareWith", "Call_Send", "Call_Receive", "Call_Join", "Call_Import", "Call_MergeWord", "Call_Export", "Call_ExportPdf", "Call_SaveAs", "Call_SaveOver", "Call_OpenAddress", "Call_CreatePresentation", "Call_SlidesRun", "Call_SlidesSelect", "Call_SlidesInput", "Call_SlidesUndo", "Call_SlidesRedo", "Call_SlidesModel", "Call_SlidesCopy", "Call_SlidesPresent", "Call_SlidesExportPdf", "Call_SlidesShowMoment", "Call_Follow", "Call_Tell", "Call_Works", "Call_ChangeWorks", "Call_Library", "Call_ChooseLibrary", "Call_NotationLibrary", "Call_ChangeNotationLibrary", "Call_ChangeLibrary", "Call_Notations", "Call_ChangeNotations", "Call_ReadPreamble", "Call_Suggest", "Call_NextMisspelt", "Call_ReplaceWord", "Call_IgnoreWordOnce", "Call_IgnoreWordInDocument", "Call_AddWordToDictionary", "Call_SetSpelling", "Call_Languages", "Call_Squiggles", "Call_DictionaryFolder", "Call_Hello", "Call_Batch", "Call_BeginStep", "Call_EndStep", "Call_Blocks", "Call_Selection", "Call_Settle", "Call_InsertMarkdown", "Call_InsertBlocks", "Call_PagePng", "Call_SlidesPng", "Call_PutPicture", "Call_Measures", "Call_SlidesSelection", "Call_MacroList", "Call_MacroInterpreter", "Call_SetMacroInterpreter", "Call_RunMacro", "Call_StopMacro", "Call_NewMacro", "Call_OpenMacroFolder"]
 
 
 class Candidate(t.TypedDict):
@@ -1944,6 +1954,12 @@ class _Formula_Optional(t.TypedDict, total=False):
 
 class Formula(_Formula_Optional):
     source: str
+
+
+class FoundMisspelt(t.TypedDict):
+    end: "Position"
+    start: "Position"
+    wrapped: bool
 
 
 class Group(t.TypedDict):
@@ -3303,6 +3319,11 @@ class Reply_Suggestions(t.TypedDict):
     value: t.Optional["Suggestion"]
 
 
+class Reply_NextMisspelt(t.TypedDict):
+    type: t.Literal["NextMisspelt"]
+    value: t.Optional["FoundMisspelt"]
+
+
 class Reply_Languages(t.TypedDict):
     type: t.Literal["Languages"]
     value: t.List["LanguageUse"]
@@ -3390,7 +3411,7 @@ class Reply_MacroNeedsConsent(t.TypedDict):
     value: "MacroConsent"
 
 
-Reply = t.Union["Reply_Done", "Reply_Failed", "Reply_Opened", "Reply_Outline", "Reply_Block", "Reply_Whole", "Reply_Offers", "Reply_Source", "Reply_Found", "Reply_Copied", "Reply_CopiedRich", "Reply_Review", "Reply_Bases", "Reply_Path", "Reply_Versions", "Reply_NeedsKey", "Reply_Received", "Reply_Exported", "Reply_Imported", "Reply_Merged", "Reply_SlidesModel", "Reply_SlidesCopied", "Reply_SlidesPage", "Reply_Followed", "Reply_Works", "Reply_WorksChanged", "Reply_Library", "Reply_LibraryChanged", "Reply_NotationLibrary", "Reply_Notations", "Reply_NotationsChanged", "Reply_PreambleRead", "Reply_Suggestions", "Reply_Languages", "Reply_Squiggles", "Reply_SlideSquiggles", "Reply_Hello", "Reply_Batch", "Reply_Blocks", "Reply_Selection", "Reply_Settled", "Reply_Inserted", "Reply_Png", "Reply_Measures", "Reply_SlidesSelection", "Reply_MacroList", "Reply_MacroInterpreter", "Reply_MacroNeedsConsent"]
+Reply = t.Union["Reply_Done", "Reply_Failed", "Reply_Opened", "Reply_Outline", "Reply_Block", "Reply_Whole", "Reply_Offers", "Reply_Source", "Reply_Found", "Reply_Copied", "Reply_CopiedRich", "Reply_Review", "Reply_Bases", "Reply_Path", "Reply_Versions", "Reply_NeedsKey", "Reply_Received", "Reply_Exported", "Reply_Imported", "Reply_Merged", "Reply_SlidesModel", "Reply_SlidesCopied", "Reply_SlidesPage", "Reply_Followed", "Reply_Works", "Reply_WorksChanged", "Reply_Library", "Reply_LibraryChanged", "Reply_NotationLibrary", "Reply_Notations", "Reply_NotationsChanged", "Reply_PreambleRead", "Reply_Suggestions", "Reply_NextMisspelt", "Reply_Languages", "Reply_Squiggles", "Reply_SlideSquiggles", "Reply_Hello", "Reply_Batch", "Reply_Blocks", "Reply_Selection", "Reply_Settled", "Reply_Inserted", "Reply_Png", "Reply_Measures", "Reply_SlidesSelection", "Reply_MacroList", "Reply_MacroInterpreter", "Reply_MacroNeedsConsent"]
 
 
 class Review(t.TypedDict):

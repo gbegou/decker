@@ -4,6 +4,8 @@
 //! A document names a text by a block and a [`Part`]; the engine is told so by
 //! instantiating it with those: [`Spelling`] is the engine for documents.
 
+use std::collections::HashMap;
+
 use decker_doc::{Block, BlockId, Document, Part, Position};
 use serde::Serialize;
 use ts_rs::TS;
@@ -51,6 +53,49 @@ pub struct Misspellings {
     pub no_dictionary: Vec<String>,
 }
 
+/// A misspelt word found by "next misspelt word" (F7): where it starts and ends, and whether
+/// the search went round the end (or the start) of the document to find it, which the window
+/// says.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
+pub struct FoundMisspelt {
+    /// The place of its first letter.
+    pub start: Position,
+    /// The place after its last letter.
+    pub end: Position,
+    /// Whether the search started again from the other end of the document.
+    pub wrapped: bool,
+}
+
+/// Where a place is in reading order: the block's rank, the text's rank in the block, the
+/// offset. Words and the selection are compared by it.
+type Rank = (usize, usize, usize);
+
+/// The reading order of a document's texts: for each block, its rank and its texts' parts in
+/// order. Made once for a search.
+struct Order {
+    /// The blocks by id, with their rank and the parts of their texts.
+    blocks: HashMap<BlockId, (usize, Vec<Part>)>,
+}
+
+impl Order {
+    /// The order of the texts of `document`.
+    fn new(document: &Document) -> Order {
+        let blocks = document
+            .blocks()
+            .iter()
+            .enumerate()
+            .map(|(rank, block)| (block.id, (rank, texts_of(block).into_iter().map(|(part, _)| part).collect())))
+            .collect();
+        Order { blocks }
+    }
+
+    /// The rank of a place; `None` for a block that is not there any more.
+    fn rank(&self, block: BlockId, part: &Part, offset: usize) -> Option<Rank> {
+        let (rank, parts) = self.blocks.get(&block)?;
+        Some((*rank, parts.iter().position(|each| each == part).unwrap_or(0), offset))
+    }
+}
+
 /// The texts of a document, for the engine.
 fn items(document: &Document) -> impl Iterator<Item = Item<'_, BlockId, Part>> {
     document.blocks().iter().flat_map(|block| {
@@ -96,6 +141,32 @@ impl Checker<BlockId, Part> {
         let (block, text) = Self::passage(document, at)?;
         let passage = Passage { text, language: block.attrs.language.as_deref(), main: &document.meta.language };
         self.range_in(&passage, at.offset)
+    }
+
+    /// The misspelt word after (`forward`) or before the places given (the ends of the
+    /// selection), as last checked: the first one starting at or after the last place, or
+    /// the last one starting before the first place. With no place the search starts at the
+    /// start (or end) of the document. Past the end it goes round, and says so. `None` when
+    /// nothing is misspelt.
+    pub fn next_after(&self, document: &Document, places: &[Position], forward: bool) -> Option<FoundMisspelt> {
+        let order = Order::new(document);
+        let mut words: Vec<(Rank, BlockId, &Part, usize, usize)> = self
+            .wrong_words()
+            .filter_map(|(block, part, start, end)| Some((order.rank(block, part, start)?, block, part, start, end)))
+            .collect();
+        words.sort_by_key(|word| word.0);
+        let ranks = places.iter().filter_map(|at| order.rank(at.block, &at.part, at.offset));
+        let from = if forward { ranks.max() } else { ranks.min() };
+        let found = match (from, forward) {
+            (Some(from), true) => words.iter().find(|word| word.0 >= from),
+            (Some(from), false) => words.iter().rev().find(|word| word.0 < from),
+            (None, _) => None,
+        };
+        let wrapped = found.is_none() && from.is_some();
+        let found = found.or(if forward { words.first() } else { words.last() })?;
+        let (_, block, part, start, end) = found;
+        let at = |offset: usize| Position { block: *block, part: (*part).clone(), offset };
+        Some(FoundMisspelt { start: at(*start), end: at(*end), wrapped })
     }
 
     /// The languages the document uses (its own, its blocks', its runs'), with whether

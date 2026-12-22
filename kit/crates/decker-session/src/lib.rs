@@ -65,7 +65,7 @@ pub use slides::{
     SlideSession, SlideShown, SlideSite, SlideSourceError, SlideSquiggle, SlideStepped, SlidesPdf, TextShown,
 };
 pub use spelling::{Checker, LanguageUse, Suggestion, SPELLING_FILE, WORDS_FILE};
-pub use spelling_document::{Misspellings, Misspelt, MisspeltBlock, Spelling};
+pub use spelling_document::{FoundMisspelt, Misspellings, Misspelt, MisspeltBlock, Spelling};
 pub use view::{PageView, View};
 pub use window::WindowRequest;
 pub use worker::{Event, Request, Session, Settled};

@@ -6,6 +6,7 @@
 // (`spelling/spell.svelte.ts`). The pure logic is in `spelling.ts`.
 
 import { Spell } from "../spelling/spell.svelte";
+import type { FoundMisspelt } from "../wire/FoundMisspelt";
 import type { Misspellings } from "../wire/Misspellings";
 import type { Position } from "../wire/Position";
 import type { SpellPlace } from "../wire/SpellPlace";
@@ -21,8 +22,17 @@ export class DocumentSpell extends Spell {
   /** Where those words are on the pages shown, as the host last said. */
   squiggles = $state.raw<Squiggle[]>([]);
 
+  /**
+   * What the last search for a misspelt word (F7) has to say: that it went round the end of
+   * the document, or that nothing is misspelt. `null` when it has nothing to say. It goes
+   * away by itself after a few seconds.
+   */
+  notice = $state<string | null>(null);
+
   /** The number of the last question about boxes: an older answer is dropped. */
   private asked = 0;
+  /** The timer that takes the notice away. */
+  private noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
   protected clear(): void {
     this.words = new Map();
@@ -35,6 +45,23 @@ export class DocumentSpell extends Spell {
     this.words = applyMisspellings(this.words, reported);
     this.squiggles = afterReport(this.squiggles, reported, this.words);
     this.missing(reported.no_dictionary);
+  }
+
+  /**
+   * The misspelt word after the selection (`forward`) or before it, going round at the ends;
+   * `null` when nothing is misspelt. The session finds it from the words it checked, so that
+   * the order is the document's and not the one the pages happen to show.
+   */
+  async next(forward: boolean): Promise<FoundMisspelt | null> {
+    const reply = await this.backend.call({ type: "NextMisspelt", value: { session: this.session, forward } });
+    return reply.type === "NextMisspelt" ? reply.value : null;
+  }
+
+  /** Shows a notice in the status bar for a few seconds; `null` takes it away. */
+  say(notice: string | null): void {
+    clearTimeout(this.noticeTimer);
+    this.notice = notice;
+    if (notice !== null) this.noticeTimer = setTimeout(() => (this.notice = null), 5000);
   }
 
   /** Asks where the misspelt words of the pages `first` to `last` are, and keeps the answer. */

@@ -47,6 +47,7 @@
   import type { PanelWindows } from "$ui/panels/windows";
   import { OpenPresentation } from "$ui/slides/open.svelte";
   import { commandsOf, type Window } from "./commands";
+  import { gotoMisspelt } from "./misspelt";
   import Drawing from "./Drawing.svelte";
 
   interface Props {
@@ -166,6 +167,10 @@
     openAddress: (address) => void openAddress(address),
     insertRaw: () => insert({ type: "PutBlock", value: RAW }, false),
     insertIndexEntry: () => void insertIndexEntry(),
+    gotoMisspelt: (forward) => {
+      const menu = { closeMenu: () => (pageMenu = null), reveal: () => pages?.reveal(), menuAtCaret: () => pages?.menuAtCaret() };
+      void gotoMisspelt(document, menu, forward);
+    },
   });
   // The editor is made anew for another document (see App.svelte), so the document
   // of the first drawing is the document for good.
@@ -191,7 +196,7 @@
         "link", "openLink", "removeLink", "|",
         "charStyle", "clearCharStyle", "|",
         "clearStyle", "|",
-        "languageSelection", "languageParagraph", "toggleSpelling",
+        "languageSelection", "languageParagraph", "toggleSpelling", "nextMisspelt", "previousMisspelt",
       ],
     },
     {

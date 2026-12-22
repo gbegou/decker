@@ -165,8 +165,8 @@
     oncontext(event.clientX, event.clientY);
   }
 
-  /** Opens the menu at the caret: what the menu key and Shift+F10 do. */
-  function menuAtCaret(): void {
+  /** Opens the menu at the caret: what the menu key and Shift+F10 do, and F7 after it selected a word. */
+  export function menuAtCaret(): void {
     if (!caret || !area || !oncontext) return;
     const sheet = area.querySelector<HTMLElement>(`[data-page="${caret.page}"]`);
     if (!sheet) return;

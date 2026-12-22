@@ -30,6 +30,8 @@
       missing: { tag: string; name: string }[];
       folder: string;
       dismiss: (tag: string) => void;
+      /** A passing notice about spelling (F7 went round the document); `null` for none. */
+      notice?: string | null;
     };
   }
   let { document, counts, zoom, language }: Props = $props();
@@ -44,6 +46,9 @@
   </span>
   {#if document.refused}
     <span class="refused" role="alert">{document.refused}</span>
+  {/if}
+  {#if language?.notice}
+    <span class="notice" role="status" data-status="spelling-notice">{language.notice}</span>
   {/if}
   {#if language}
     {#each language.missing as missing (missing.tag)}
