@@ -88,7 +88,7 @@ mode; the script shows the presenter's view with V).
 - `tauri-driver` (`cargo install tauri-driver`), `WebKitWebDriver` (package
   `webkit2gtk-driver`), `xdotool`, `xclip` and `xvfb-run`; without a screen the script starts
   itself under `xvfb-run`. Talk's script also needs `ffmpeg` to make its video.
-- on Windows: `tauri-driver` and Microsoft's `msedgedriver.exe` of the same version as the
+- on Windows: Microsoft's `msedgedriver.exe` of the same version as the
   WebView2 runtime (named by `DECKER_NATIVE_DRIVER`); the CI workflow shows how to get it.
   The real input goes through PowerShell.
 

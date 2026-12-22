@@ -172,12 +172,11 @@ jobs:
       - name: A macro with conda's Python
         run: python kit/installer/macro_from_installed.py "$env:DECKER_INSTALLED\decker.exe" "$env:DECKER_INSTALLED\python\decker"
 
-      # The smoke tests drive the apps through WebDriver: `tauri-driver` in front of
-      # Microsoft's `msedgedriver`, which must be of the same version as the WebView2
-      # runtime the apps show their pages with.
-      - name: tauri-driver and msedgedriver
+      # The smoke tests drive the apps through WebDriver, with Microsoft's `msedgedriver`,
+      # which must be of the same version as the WebView2 runtime the apps show their pages
+      # with.
+      - name: msedgedriver
         run: |
-          cargo install tauri-driver --locked
           $key = "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
           $version = (Get-ItemProperty $key -ErrorAction SilentlyContinue).pv
           Write-Output "WebView2 runtime: $version"
@@ -193,12 +192,8 @@ jobs:
             $driver = "$env:EDGEWEBDRIVER\msedgedriver.exe"
           }
           & $driver --version
-          # tauri-driver starts the driver with its port only: a small script in between adds
-          # msedgedriver's own log, kept with the pictures when a smoke test fails.
           New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\shots" | Out-Null
-          $logged = "$env:RUNNER_TEMP\msedgedriver-logged.cmd"
-          Set-Content $logged "@`"$driver`" --verbose `"--log-path=$env:RUNNER_TEMP\shots\msedgedriver.log`" %*"
-          "DECKER_NATIVE_DRIVER=$logged" >> $env:GITHUB_ENV
+          "DECKER_NATIVE_DRIVER=$driver" >> $env:GITHUB_ENV
 
       # The real apps, from the install folder. Pictures of the windows go to `shots`.
       - name: Smoke test, decker Write

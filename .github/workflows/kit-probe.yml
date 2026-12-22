@@ -1,0 +1,47 @@
+# Temporary: smoke tests of installers already built by the Kit workflow, without building
+# them again. Goes away once the Windows smoke tests pass.
+name: Kit probe
+on:
+  push:
+    branches: [rebuild]
+    paths: [".github/workflows/kit-probe.yml", ".github/probe/**"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Typing without WebDriver, before and after the fixes
+        run: |
+          foreach ($id in "51092570761", "51124559776") {
+            gh run download $id -R $env:GITHUB_REPOSITORY -n decker-installer-windows -D "$env:RUNNER_TEMP\i$id"
+            Start-Process (Get-ChildItem "$env:RUNNER_TEMP\i$id\*-setup.exe").FullName -ArgumentList "/S" -Wait
+            Write-Output "=== installer of run $id"
+            node .github/probe/ab.mjs "$env:LOCALAPPDATA\Programs\decker\decker-write.exe"
+          }
+      - name: Smoke tests
+        if: always()
+        run: |
+          Write-Output "elevated: $(([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators'))"
+          $version = (Get-ItemProperty "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}").pv
+          Invoke-WebRequest "https://msedgedriver.microsoft.com/$version/edgedriver_win64.zip" -OutFile d.zip
+          Expand-Archive d.zip -DestinationPath "$env:RUNNER_TEMP\d" -Force
+          $env:DECKER_NATIVE_DRIVER = "$env:RUNNER_TEMP\d\msedgedriver.exe"
+          $env:DECKER_INSTALLED = "$env:LOCALAPPDATA\Programs\decker"
+          foreach ($app in "write", "stage") {
+            Set-Item "env:DECKER_$($app.ToUpper())" "$env:DECKER_INSTALLED\decker-$app.exe"
+            Write-Output "=== smoke $app"
+            Push-Location kit/apps/$app; node e2e/app.smoke.mjs; Pop-Location
+          }
+          Get-Content "$env:APPDATA\decker\logs\decker.log" -Tail 40 -ErrorAction SilentlyContinue

@@ -12,10 +12,11 @@
 //   `cargo build -p decker-write -p decker-stage -p decker-talk --features
 //   decker-write/custom-protocol,decker-stage/custom-protocol,decker-talk/custom-protocol`
 //   in kit (without the feature, the app shows the page of `npm run dev` instead);
-// - `tauri-driver` (`cargo install tauri-driver`) and the driver of the web view: on Linux
-//   `WebKitWebDriver` (package `webkit2gtk-driver`); on Windows `msedgedriver.exe` of the
-//   same version as the WebView2 runtime, on the PATH or named by DECKER_NATIVE_DRIVER
-//   (the CI workflow `.github/workflows/kit.yml` shows how to get it);
+// - on Linux, `tauri-driver` (`cargo install tauri-driver`) and the driver of the web view,
+//   `WebKitWebDriver` (package `webkit2gtk-driver`);
+// - on Windows, `msedgedriver.exe` of the same version as the WebView2 runtime, on the PATH
+//   or named by DECKER_NATIVE_DRIVER (the CI workflow `.github/workflows/kit.yml` shows how
+//   to get it);
 // - a screen: on Linux without one (no DISPLAY), the test starts itself again under
 //   `xvfb-run`. Windows always has one.
 //
@@ -23,8 +24,10 @@
 // input, as a person's, is in desktop.mjs.
 
 import { spawn, spawnSync } from "node:child_process";
-import { writeFile } from "node:fs/promises";
+import { mkdtemp, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import * as desktop from "./desktop.mjs";
 
 /** A port nothing listens on: the system picks one, and it is given back at once. */
@@ -81,24 +84,75 @@ const WATCH = `
 `;
 
 /**
- * Starts an app (the path of its program) with these arguments, under `tauri-driver`.
- * Gives an object to drive its windows; `stop()` ends it.
+ * Starts `tauri-driver`, which starts the app itself when a session is asked for. Gives the
+ * address to send requests to, what to ask for, and how to end what was started.
  */
-export async function startApp(program, args = []) {
+async function underTauriDriver(program, args) {
   const [port, nativePort] = [await freePort(), await freePort()];
-  const address = `http://127.0.0.1:${port}`;
-  const options = ["--port", String(port), "--native-port", String(nativePort)];
-  // The driver of the web view, when it is not on the PATH (msedgedriver on Windows).
-  if (process.env.DECKER_NATIVE_DRIVER) options.push("--native-driver", process.env.DECKER_NATIVE_DRIVER);
-  const driverProcess = spawn("tauri-driver", options, {
+  const driverProcess = spawn("tauri-driver", ["--port", String(port), "--native-port", String(nativePort)], {
     stdio: ["ignore", "ignore", "inherit"],
     // GTK keeps the settings of its dialogs in dconf, which needs a session bus that a
     // virtual screen does not have: kept in memory instead.
-    env: { ...process.env, GSETTINGS_BACKEND: "memory", DECKER_DRIVEN: "1" },
+    env: { ...process.env, GSETTINGS_BACKEND: "memory" },
   });
   driverProcess.once("error", () => {
     throw new Error("tauri-driver is not installed: cargo install tauri-driver");
   });
+  return {
+    address: `http://127.0.0.1:${port}`,
+    capabilities: { "tauri:options": { application: program, args } },
+    end: () => driverProcess.kill(),
+  };
+}
+
+/**
+ * On Windows, starts the app as the system does (its own process, its arguments as they are)
+ * with a debugging port open in its web view, then `msedgedriver` attached to that port.
+ * `tauri-driver` is not used there: msedgedriver would start the app, and it writes `--` in
+ * front of the path of the document, which the app then takes for an option. The app opens
+ * the port only because of DECKER_DRIVEN (see kit/crates/decker-host/src/webview.rs).
+ */
+async function underEdgeDriver(program, args) {
+  const [port, appPort] = [await freePort(), await freePort()];
+  const appProcess = spawn(program, args, {
+    stdio: "ignore",
+    env: {
+      ...process.env,
+      DECKER_DRIVEN: "1",
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${appPort}`,
+      // Fresh for each run: no window sizes or settings left by another.
+      WEBVIEW2_USER_DATA_FOLDER: await mkdtemp(join(tmpdir(), "decker-webview-")),
+    },
+  });
+  appProcess.once("error", (error) => {
+    throw new Error(`the app does not start: ${error.message}`);
+  });
+  const options = [`--port=${port}`];
+  if (process.env.DECKER_SHOTS) options.push("--verbose", "--append-log", `--log-path=${join(process.env.DECKER_SHOTS, "msedgedriver.log")}`);
+  const driverProcess = spawn(process.env.DECKER_NATIVE_DRIVER ?? "msedgedriver", options, { stdio: ["ignore", "ignore", "inherit"] });
+  driverProcess.once("error", () => {
+    throw new Error("msedgedriver is not installed: see docs/dev/building.md");
+  });
+  const pages = () => fetch(`http://127.0.0.1:${appPort}/json/list`).then((answer) => answer.json());
+  await until(async () => (await pages()).some((page) => page.type === "page"), "the app's web view");
+  return {
+    address: `http://127.0.0.1:${port}`,
+    capabilities: { browserName: "webview2", "ms:edgeOptions": { debuggerAddress: `127.0.0.1:${appPort}` } },
+    end() {
+      driverProcess.kill();
+      // With the processes of its web view (/T).
+      spawnSync("taskkill", ["/PID", String(appProcess.pid), "/T", "/F"], { stdio: "ignore" });
+    },
+  };
+}
+
+/**
+ * Starts an app (the path of its program) with these arguments and a WebDriver server for
+ * its web view. Gives an object to drive its windows; `stop()` ends it.
+ */
+export async function startApp(program, args = []) {
+  const started = await (process.platform === "win32" ? underEdgeDriver : underTauriDriver)(program, args);
+  const { address } = started;
 
   /** Sends a WebDriver request and gives the `value` of its answer. */
   async function request(method, path, body) {
@@ -113,9 +167,9 @@ export async function startApp(program, args = []) {
   }
 
   // The driver needs a moment before it listens.
-  await until(() => fetch(`${address}/status`).then(() => true), "tauri-driver");
+  await until(() => fetch(`${address}/status`).then(() => true), "the WebDriver server");
   const created = await request("POST", "/session", {
-    capabilities: { alwaysMatch: { "tauri:options": { application: program, args } } },
+    capabilities: { alwaysMatch: started.capabilities },
   });
   const session = `/session/${created.sessionId}`;
 
@@ -218,7 +272,7 @@ export async function startApp(program, args = []) {
     },
     async stop() {
       await request("DELETE", session).catch(() => {});
-      driverProcess.kill();
+      started.end();
     },
   };
   return app;
