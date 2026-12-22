@@ -6,10 +6,9 @@ is merged and described in `progress.md`.
 
 ## In progress
 
-- **Windows**: continuous integration (`.github/workflows/kit.yml`) builds and
-  installs the kit the way it is built by hand; driving the installed apps on
-  the Windows runner, and the typing that did nothing in decker Write on the
-  first Windows install.
+- **Windows, what CI cannot do**: a real French keyboard with dead keys and
+  input methods; screens scaled above 100%; dragging and docking the manager
+  windows. "Copy diagnostics" exists in Write only. No MSVC and no macOS job.
 - **Builds that play**: moves that glide, reveal by paragraph, row or column,
   the `step` variable of Typst figures (designed in `architecture.md`,
   "Builds: a slide click by click"); the footnote mark that counts per click.
