@@ -21,6 +21,25 @@ fn main() {
     // The icons go into the program at compile time: build again when they change,
     // which Cargo would not see by itself.
     println!("cargo:rerun-if-changed=icons");
+    build_in_turn();
+}
+
+/// Tauri's build step, tried again while another app's holds a file.
+///
+/// The three apps are built at the same time, and each copies the Python package and
+/// WebView2's library into the same folder of the build. Windows lets one program at a time
+/// write a file ("used by another process", os error 32): the build failed now and then.
+fn build_in_turn() {
+    for _ in 0..20 {
+        match tauri_build::try_build(tauri_build::Attributes::default()) {
+            Ok(()) => return,
+            Err(error) if format!("{error:#}").contains("os error 32") => {
+                std::thread::sleep(std::time::Duration::from_millis(500));
+            }
+            // Any other error: Tauri's own way to say it, below.
+            Err(_) => break,
+        }
+    }
     tauri_build::build();
 }
 
