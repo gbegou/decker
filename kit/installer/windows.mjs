@@ -10,14 +10,16 @@ import { copyFileSync, existsSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import { apps, copyPythonPackage, fail, freshFolder, kit, notices, out, program, run, target, version } from "./common.mjs";
 
-/** Where `makensis.exe` may be, in order: the variable MAKENSIS, the PATH, the usual install
- *  folders of NSIS, and the copy Tauri's own bundler downloads the first time it makes a
- *  Windows installer. Gives the first that exists. */
+/** Where `makensis.exe` may be, in order: the variable MAKENSIS, the PATH, the active conda
+ *  environment (conda-forge's `nsis` package of conda/environment-windows.yml does not put it
+ *  on the PATH), the usual install folders of NSIS, and the copy Tauri's own bundler downloads
+ *  the first time it makes a Windows installer. Gives the first that exists. */
 function findMakensis() {
   const folders = [process.env["ProgramFiles(x86)"], process.env.ProgramFiles, process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, "tauri")];
   const known = folders.filter(Boolean).flatMap((folder) => [join(folder, "NSIS", "makensis.exe")]);
   const onPath = (process.env.PATH ?? "").split(";").filter(Boolean).map((folder) => join(folder, "makensis.exe"));
-  const found = [process.env.MAKENSIS, ...onPath, ...known].filter(Boolean).find((path) => existsSync(path));
+  const conda = process.env.CONDA_PREFIX ? findBelow(process.env.CONDA_PREFIX, "makensis.exe", 3) : null;
+  const found = [process.env.MAKENSIS, ...onPath, conda, ...known].filter(Boolean).find((path) => existsSync(path));
   if (!found) {
     fail(
       "makensis.exe (NSIS 3) was not found. Install it (`winget install NSIS.NSIS`, or the installer of " +
@@ -25,6 +27,25 @@ function findMakensis() {
     );
   }
   return found;
+}
+
+/** The first file of that name in a folder or its sub-folders, `depth` levels down at most;
+ *  `null` when there is none. Folders that cannot be read are passed over. */
+function findBelow(folder, name, depth) {
+  let entries;
+  try {
+    entries = readdirSync(folder, { withFileTypes: true });
+  } catch {
+    return null;
+  }
+  const here = entries.find((entry) => entry.isFile() && entry.name.toLowerCase() === name.toLowerCase());
+  if (here) return join(folder, here.name);
+  if (depth === 0) return null;
+  for (const entry of entries.filter((entry) => entry.isDirectory())) {
+    const found = findBelow(join(folder, entry.name), name, depth - 1);
+    if (found) return found;
+  }
+  return null;
 }
 
 /** The file `WebView2Loader.dll`, when the programs need it beside them; `null` when not.

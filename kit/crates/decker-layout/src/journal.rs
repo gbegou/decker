@@ -418,6 +418,20 @@ mod tests {
     use super::*;
     use crate::bases::base;
 
+    /// The records are put inside the program as they are in the checkout. Git for Windows
+    /// writes text files with Windows line ends (`\r\n`) unless told otherwise, which put a
+    /// `\r` at the end of every line the LaTeX export writes from a template. The repository
+    /// says otherwise (`kit/.gitattributes`); this says when a checkout did not listen.
+    #[test]
+    fn the_records_have_plain_line_ends() {
+        for text in FILES {
+            assert!(
+                !text.contains('\r'),
+                "a record has Windows line ends: the checkout ignored kit/.gitattributes (see docs/dev/building.md)"
+            );
+        }
+    }
+
     #[test]
     fn every_file_is_a_record_with_a_base_and_a_class() {
         for file in FILES {

@@ -414,29 +414,35 @@ fn bib_files_exist(folder: &Path, source: &str) -> bool {
 /// The file a picture is in: LaTeX lets the source name it without its extension, and
 /// with `./` before it. Many papers are written on systems where `fig1.pdf` and
 /// `Fig1.pdf` are the same file: when no file has the very name, one whose name differs
-/// only by its capitals is taken.
+/// only by its capitals is taken. The name given back is always the one on the disk, also
+/// where the disk does not tell capitals apart (Windows, macOS): the document then names the
+/// file as it is, and still finds it on a disk that does.
 fn picture_file(folder: &Path, name: &str) -> Option<String> {
     let name = name.trim_start_matches("./");
     let candidates: Vec<String> = std::iter::once(name.to_string())
         .chain(["pdf", "png", "jpg", "jpeg", "eps", "svg"].map(|extension| format!("{name}.{extension}")))
         .collect();
-    // `find` gives the first candidate that is a file of the folder.
-    let exact = candidates.iter().find(|candidate| folder.join(candidate).is_file());
-    exact.cloned().or_else(|| candidates.iter().find_map(|candidate| other_capitals(folder, candidate)))
+    // `find_map` gives the first candidate found: one with the very name first, then one
+    // whose capitals differ.
+    let exact = candidates.iter().find_map(|candidate| on_disk(folder, candidate, false));
+    exact.or_else(|| candidates.iter().find_map(|candidate| on_disk(folder, candidate, true)))
 }
 
-/// The file of `folder` whose path is `name` but for its capitals, if there is one.
-fn other_capitals(folder: &Path, name: &str) -> Option<String> {
+/// The file of `folder` whose path is `name`, as the disk names it: the very name, or, with
+/// `any_capitals`, a name that differs only by its capitals. Only the last part of the path
+/// is compared this way; the folders before it are taken as written.
+fn on_disk(folder: &Path, name: &str, any_capitals: bool) -> Option<String> {
     let (inner, file) = match name.rsplit_once('/') {
         Some((inner, file)) => (folder.join(inner), file),
         None => (folder.to_path_buf(), name),
     };
     let entries = std::fs::read_dir(&inner).ok()?;
+    let same = |entry: &String| if any_capitals { entry.eq_ignore_ascii_case(file) } else { entry == file };
     // `flatten` skips the entries that could not be read.
     let found = entries
         .flatten()
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
-        .find(|entry| entry.eq_ignore_ascii_case(file) && inner.join(entry).is_file())?;
+        .find(|entry| same(entry) && inner.join(entry).is_file())?;
     Some(match name.rsplit_once('/') {
         Some((before, _)) => format!("{before}/{found}"),
         None => found,

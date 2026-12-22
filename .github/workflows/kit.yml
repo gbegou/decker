@@ -41,10 +41,12 @@ on:
         type: boolean
         default: false
 
-# A newer push to the same branch stops the run of the older one: only the last matters.
+# One run at a time on a branch. A run that has started finishes (the Windows jobs take long,
+# and a stopped job keeps no cache); of the pushes made meanwhile, only the last one runs
+# after it, the others are skipped.
 concurrency:
   group: kit-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   # Smaller and faster builds: no incremental compilation (CI starts from scratch), no debug
@@ -149,6 +151,7 @@ jobs:
 
       # Installed silently (/S) for this user, as a double-click would, then looked at.
       - name: Install
+        id: install
         run: |
           $setup = Get-ChildItem kit/target/installer/decker-*-setup.exe | Select-Object -First 1
           Start-Process -FilePath $setup.FullName -ArgumentList "/S" -Wait
@@ -200,8 +203,9 @@ jobs:
           $env:DECKER_SHOTS = "$env:RUNNER_TEMP\shots"
           $env:DECKER_WRITE = "$env:DECKER_INSTALLED\decker-write.exe"
           node e2e/app.smoke.mjs
+      # Also when Write's failed, as long as the apps are installed.
       - name: Smoke test, decker Stage
-        if: success() || failure()
+        if: (success() || failure()) && steps.install.outcome == 'success'
         working-directory: kit/apps/stage
         run: |
           $env:DECKER_SHOTS = "$env:RUNNER_TEMP\shots"
@@ -220,6 +224,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Uninstall
+        if: (success() || failure()) && steps.install.outcome == 'success'
         run: |
           Start-Process -FilePath "$env:DECKER_INSTALLED\uninstall.exe" -ArgumentList "/S", "_?=$env:DECKER_INSTALLED" -Wait
           if (Test-Path "$env:DECKER_INSTALLED\decker.exe") { throw "decker.exe is still there after uninstall" }
@@ -268,7 +273,9 @@ jobs:
         working-directory: kit
         run: |
           mkdir -p "$RUNNER_TEMP/shots"
-          sudo env "PATH=$PATH" "HOME=$HOME" "DECKER_SHOTS=$RUNNER_TEMP/shots" installer/verify-linux.sh --install
+          # As root (it installs), with the runner's PATH (cargo, node); root's own HOME, so that
+          # the caches it fills are not the runner's (the browser tests write there next).
+          sudo env "PATH=$PATH" "DECKER_SHOTS=$RUNNER_TEMP/shots" installer/verify-linux.sh --install
       # The tests of the three apps in Chromium, against the `decker` program just built.
       - name: Browser tests (npm run e2e)
         working-directory: kit/apps

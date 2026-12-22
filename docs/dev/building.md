@@ -316,6 +316,14 @@ Pitfalls of conda on Windows:
   from the Anaconda Prompt (`decker-write`, since the install folder is on the PATH) or choose
   the interpreter once in Macros, Python interpreter (for instance `C:\Users\you\anaconda3\python.exe`).
 
+**Line ends.** Git for Windows checks text files out with Windows line ends unless the
+repository says otherwise; `kit/.gitattributes` says otherwise (some files are built into
+the programs as they are, and a LaTeX export then had `\r` in its title block). A clone made
+before that file existed (22 December) keeps the old line ends: renew it once, in the
+repository, with `git rm -r -q --cached kit` then `git reset -q --hard` (this drops changes
+you made yourself in `kit/`). `cargo test -p decker-layout` says when a checkout still has
+them.
+
 The steps (in an Anaconda Prompt or PowerShell, in the repository):
 
 ```text

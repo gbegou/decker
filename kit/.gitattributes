@@ -1,0 +1,12 @@
+# Line ends in the checkout of the Kit: always `\n`, also on Windows.
+#
+# Git for Windows turns `\n` into `\r\n` in text files when it checks them out (its
+# `core.autocrlf` setting), unless a repository says otherwise. Many of these files are put
+# inside the programs as they are (`include_str!`: the journal records, the layouts, the
+# words), and a `\r` there ends up in what decker writes (a LaTeX export with `\r\n` in its
+# title block). So every text file of the Kit is checked out with `\n`, the same on every
+# system. Git tells text files from binary ones (pictures, fonts) by itself (`text=auto`).
+#
+# A checkout made before this file existed keeps its `\r\n`: see docs/dev/building.md,
+# "First test on Windows", for the two commands that renew it.
+* text=auto eol=lf
