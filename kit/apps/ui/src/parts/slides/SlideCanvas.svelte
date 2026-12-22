@@ -1,0 +1,168 @@
+<!--
+  The canvas of a presentation, with the clicks of the slide under it: a bar that says
+  whether everything is on the slide (as it is edited, and as in the handout) or how it is
+  at a click, and goes from click to click. Going on by one plays the builds in place.
+
+  Viewed at a click, the elements are where they are then, and dragging one says where it
+  goes at that click: the easiest way to make something move. The bar shows only for a
+  slide with builds.
+-->
+<script lang="ts">
+  import { onDestroy } from "svelte";
+  import { ClickView } from "../../slides/clickView";
+  import { drawable, hold, release, type HeldLayers } from "../../slides/layers";
+  import { findSlide } from "../../slides/model";
+  import type { OpenPresentation } from "../../slides/open.svelte";
+  import { placesOf } from "../../slides/places";
+  import type { Snapping } from "../../slides/snap";
+  import type { PathTool } from "../../slides/source";
+  import type { Slide } from "../../wire/Slide";
+  import { say } from "../../words/words";
+  import PathLayer from "./PathLayer.svelte";
+  import Canvas from "./Canvas.svelte";
+
+  interface Props {
+    presentation: OpenPresentation;
+    /** 1 fits the slide in the space there is. */
+    zoom: number;
+    /** Called to open the menu of a word being typed in: where, in pixels of the window. */
+    oncontext?: (x: number, y: number) => void;
+    /** Called to open the menu of what is selected on the slide: where. */
+    onmenu?: (x: number, y: number) => void;
+    /** The tool of paths in hand; `null` for none. */
+    pathTool?: PathTool | null;
+    /** Called when the tool of paths is done with. */
+    onpathdone?: () => void;
+    /** What a drag snaps to, and the grid drawn. */
+    snapping?: Snapping;
+  }
+  let { presentation, zoom, oncontext, onmenu, pathTool = null, onpathdone = () => {}, snapping }: Props = $props();
+
+  let canvas: Canvas | undefined = $state();
+  const slide = $derived(findSlide(presentation.model, presentation.slide));
+  const last = $derived(presentation.clicks);
+  const click = $derived(presentation.viewedClick);
+
+  /** The layers drawn, of the slide as it was at a revision. */
+  let drawn = $state.raw<{ slide: Slide; held: HeldLayers; revision: number } | null>(null);
+  onDestroy(() => drawn && release(drawn.held));
+
+  // The layers are asked when a click is first viewed and after each change of the slide;
+  // those before stay until they come.
+  $effect(() => {
+    const [asked, viewed, revision] = [slide, click !== null, presentation.modelRevision];
+    if (!asked || !viewed) {
+      take(null);
+      return;
+    }
+    void presentation.layers(asked.id).then(async (found) => {
+      if (!found) return;
+      const held = hold(found);
+      await drawable(held);
+      if (asked === slide && click !== null) take({ slide: asked, held, revision });
+      else release(held);
+    });
+  });
+
+  /** Draws other layers, and gives back those before. */
+  function take(next: typeof drawn): void {
+    const before = drawn;
+    drawn = next;
+    if (before) release(before.held);
+  }
+
+  /** What the canvas works on: the slide at the click viewed, else the presentation. */
+  const source = $derived(
+    click !== null && drawn && drawn.slide.id === slide?.id
+      ? new ClickView(presentation, drawn, click, () => presentation.viewClick(null))
+      : presentation,
+  );
+
+  /** Gives the keyboard to the canvas. */
+  export function focus(): void {
+    canvas?.focus();
+  }
+</script>
+
+{#snippet pathLayer(scale: number)}
+  {#if pathTool}<PathLayer source={presentation} tool={pathTool} {scale} ondone={onpathdone} />{/if}
+{/snippet}
+
+<div class="canvas">
+  <div class="slide"><Canvas bind:this={canvas} {source} {zoom} {oncontext} {onmenu} {snapping} places={placesOf(presentation.model, presentation.design)} over={pathTool ? pathLayer : undefined} /></div>
+  {#if last > 0}
+    <div class="clicks" role="toolbar" aria-label={say("clicks.title")} data-clicks={click ?? "all"}>
+      <button type="button" aria-pressed={click === null} data-view-click="all" title={say("clicks.allHint")} onclick={() => presentation.viewClick(null)}>
+        {say("clicks.all")}
+      </button>
+      <span class="gap"></span>
+      <button type="button" disabled={click === null} title={say("clicks.previous")} aria-label={say("clicks.previous")} onclick={() => presentation.stepClick(-1)}>‹</button>
+      {#each { length: Math.max(last, click ?? 0) + 1 } as _, at}
+        <button
+          type="button"
+          class="click"
+          aria-pressed={click === at}
+          data-view-click={at}
+          title={at === 0 ? say("clicks.start") : say("builds.click", { click: at })}
+          onclick={() => presentation.viewClick(at)}>{at}</button
+        >
+      {/each}
+      <button type="button" disabled={click !== null && click >= last} title={say("clicks.next")} aria-label={say("clicks.next")} data-next-click onclick={() => presentation.stepClick(1)}>›</button>
+      <button type="button" disabled={click !== null && click > last} title={say("clicks.new")} aria-label={say("clicks.new")} data-new-click onclick={() => presentation.viewClick(last + 1)}>+</button>
+      <span class="hint">{click === null ? "" : say(click === 0 ? "clicks.hintStart" : "clicks.hint", { click })}</span>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .canvas {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  .slide {
+    flex: 1;
+    min-height: 0;
+  }
+  .clicks {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 4px 10px;
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .gap {
+    width: 8px;
+  }
+  .hint {
+    margin-left: 10px;
+    color: var(--ink-soft);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  button {
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: none;
+    padding: 2px 8px;
+    cursor: pointer;
+  }
+  .click {
+    min-width: 26px;
+    text-align: center;
+  }
+  button:hover:not(:disabled) {
+    background: var(--hover);
+  }
+  button[aria-pressed="true"] {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+</style>

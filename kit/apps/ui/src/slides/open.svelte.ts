@@ -15,6 +15,7 @@
 // again when it changes. That is why this file is called `.svelte.ts`.
 
 import type { Backend } from "../backend/backend";
+import { naturalSize } from "./crop";
 import { CallFailed } from "../backend/backend";
 import { messageOf } from "../diagnosis/lines";
 import { textOf } from "../document/plain";
@@ -36,15 +37,17 @@ import type { Size } from "../wire/Size";
 import type { SlideCommand } from "../wire/SlideCommand";
 import type { SlideDelta } from "../wire/SlideDelta";
 import type { SlideId } from "../wire/SlideId";
+import type { SlideLayers } from "../wire/SlideLayers";
 import type { SlidesPdf } from "../wire/SlidesPdf";
 import type { SlideSelection } from "../wire/SlideSelection";
 import type { SlideInput } from "../wire/SlideInput";
 import type { SlideShown } from "../wire/SlideShown";
 import type { TextShown } from "../wire/TextShown";
 import { say } from "../words/words";
-import { findElement } from "./model";
+import { findElement, findSlide } from "./model";
 import { mergeSlidePages } from "./pages";
 import { placePicture } from "./pictures";
+import { clicksOf } from "./present";
 import { designOf, onSlide, sameContainer } from "./selection";
 import { SlideSpell } from "./spell.svelte";
 import type { SlideSource } from "./source";
@@ -87,6 +90,12 @@ export class OpenPresentation implements SlideSource {
   recovery = $state(false);
   /** What happened to the file outside decker, until the person has seen it. */
   outside = $state<Outside>("Nothing");
+
+  /**
+   * The slide viewed at a click of its builds on the canvas, and that click; `null` when it
+   * is shown with everything on it. See `viewedClick`.
+   */
+  private viewed = $state<{ slide: SlideId; click: number } | null>(null);
 
   /** The name of the person: it signs what is signed. */
   author = "";
@@ -289,6 +298,33 @@ export class OpenPresentation implements SlideSource {
     });
   }
 
+  /**
+   * The click the slide shown is viewed at on the canvas; `null` when it is shown with
+   * everything on it, as when another slide or a layout is shown. It may be one more than
+   * its builds have, to make something move at a new click, but no more.
+   */
+  get viewedClick(): number | null {
+    if (!this.viewed || this.viewed.slide !== this.slide || this.clicks === 0) return null;
+    return Math.min(this.viewed.click, this.clicks + 1);
+  }
+
+  /** Views the slide shown at a click of its builds, or with everything on it (`null`). */
+  viewClick(click: number | null): void {
+    this.viewed = click === null || this.slide === null ? null : { slide: this.slide, click };
+  }
+
+  /** How many clicks the builds of the slide shown take; 0 while a layout is edited. */
+  get clicks(): number {
+    const slide = this.design === null ? findSlide(this.model, this.slide) : null;
+    return slide ? clicksOf(slide) : 0;
+  }
+
+  /** Views the click after (1) or before (-1); before the first is the slide with everything on it. */
+  stepClick(by: 1 | -1): void {
+    const next = (this.viewedClick ?? -1) + by;
+    this.viewClick(next < 0 || this.clicks === 0 ? null : Math.min(next, Math.max(this.clicks, this.viewedClick ?? 0)));
+  }
+
   /** Shows a slide, with nothing on it chosen. */
   show(slide: SlideId): void {
     this.select(onSlide(slide));
@@ -447,6 +483,18 @@ export class OpenPresentation implements SlideSource {
     const reply = await this.backend.call({ type: "SlidesPresent", value: { session: this.session, slide, click } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
     return reply.type === "SlidesPage" && reply.value ? reply.value.page : null;
+  }
+
+  /** The layers of a slide with builds, to play them; `null` when it has none. */
+  async layers(slide: SlideId): Promise<SlideLayers | null> {
+    const reply = await this.backend.call({ type: "SlidesLayers", value: { session: this.session, slide } });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
+    return reply.type === "SlidesLayers" ? reply.value : null;
+  }
+
+  /** The natural size of a picture of the presentation (crop.ts). */
+  pictureSize(source: string): Promise<Size | null> {
+    return naturalSize(this.backend, this.session, source);
   }
 
   /** The presentation as its file, `presentation.toml`, as it would be saved now. */

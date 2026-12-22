@@ -120,12 +120,23 @@ def create(path: str | os.PathLike[str], title: str = "", author: str | None = N
     return document
 
 
-def create_presentation(path: str | os.PathLike[str], title: str = "", theme: str = "Plain", author: str | None = None) -> Presentation:
+def create_presentation(
+    path: str | os.PathLike[str],
+    title: str = "",
+    theme: str = "Plain",
+    author: str | None = None,
+    layouts: str | os.PathLike[str] | None = None,
+) -> Presentation:
     """Makes a new presentation and opens it: a ``.dks`` file when ``path`` ends so, otherwise a
-    folder (made if it is not there). ``theme`` is the name of a theme decker comes with."""
+    folder (made if it is not there). ``theme`` is the name of its theme. With
+    ``layouts``, a file of layouts (``.dkl``) or another presentation, it has their look instead."""
     host = shared.acquire()
     try:
-        host.call({"type": "CreatePresentation", "value": {"path": str(Path(path).resolve()), "title": title, "theme": theme}})
+        value = {"path": str(Path(path).resolve()), "title": title}
+        if layouts is None:
+            host.call({"type": "CreatePresentation", "value": {**value, "theme": theme}})
+        else:
+            host.call({"type": "CreateWithLayouts", "value": {**value, "layouts": str(Path(layouts).resolve())}})
     finally:
         shared.release()
     presentation = open(path, author)

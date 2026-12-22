@@ -162,6 +162,29 @@ fn builds_and_transitions_come_back() {
 }
 
 #[test]
+fn a_list_that_comes_paragraph_by_paragraph_comes_back_so() {
+    let mut presentation = Presentation::new();
+    let slide = Container::Slide(presentation.push_slide(SlideAttrs::default()));
+    let reveal = |by, from| ElementAttrs {
+        rect: Rect::new(10.0, 10.0, 400.0, 200.0),
+        reveal: Some(decker_slides::Reveal { by, from }),
+        ..ElementAttrs::default()
+    };
+    let list = decker_slides::TextBox {
+        body: decker_slides::TextBody::plain(&["One", "Two", "Three"]),
+        ..decker_slides::TextBox::default()
+    };
+    let by_paragraph = reveal(decker_slides::RevealBy::Paragraphs, 2);
+    presentation.push_element(&slide, by_paragraph.clone(), ElementKind::Text(list));
+    let imported = round_trip(&presentation, std::path::Path::new("."));
+    assert!(imported.diagnostics.is_empty(), "{:?}", imported.diagnostics);
+    let found = &imported.presentation.slides()[0].elements[0];
+    // PowerPoint keeps no empty click: the first one comes at the first click there.
+    assert_eq!(found.attrs.reveal.map(|reveal| reveal.from), Some(1));
+    assert_eq!((found.last_step(), found.attrs.steps.len()), (3, 0));
+}
+
+#[test]
 fn typst_elements_and_formulas_come_back() {
     let mut presentation = Presentation::new();
     let slide = Container::Slide(presentation.push_slide(SlideAttrs::default()));

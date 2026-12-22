@@ -1,6 +1,7 @@
 // The builds of a slide as the builds panel shows and makes them: the steps a button
 // adds (appear, disappear, a colour, a move), the word that names a step, and the
-// timeline of the slide: one row a click, each listing what changes then.
+// timeline of the slide: one row a click, each listing what changes then; and the ways an
+// element can come part by part.
 
 import type { Color } from "../wire/Color";
 import type { Element } from "../wire/Element";
@@ -9,7 +10,9 @@ import type { Rect } from "../wire/Rect";
 import type { Slide } from "../wire/Slide";
 import type { Step } from "../wire/Step";
 import type { Words } from "../words/en";
+import type { RevealBy } from "../wire/RevealBy";
 import { labelOf } from "./arrange";
+import { revealParts } from "./timeline";
 
 /** A step at a click that changes what is given, over 0.4 s with the step before. */
 export function stepAt(at: number, changes: Partial<Step["changes"]>): Step {
@@ -52,28 +55,51 @@ export function isStartHide(step: Step): boolean {
   return step.at === 0 && step.changes.opacity === 0;
 }
 
-/** One build of a slide in its timeline: which element, its step and the step's rank among the element's. */
+/** The ways an element can come part by part: a list by paragraph, a table by row… None for a picture. */
+export function revealWays(element: Element): RevealBy["type"][] {
+  const kind = element.kind.type;
+  if (kind === "Text" || kind === "Shape") return ["Paragraphs"];
+  if (kind === "Table") return ["Rows", "Columns"];
+  return kind === "Typst" ? ["Steps"] : [];
+}
+
+/** One build of a slide in its timeline: which element, and what happens to it. */
 export interface Entry {
   element: ElementId;
   label: string;
-  index: number;
-  step: Step;
+  /** The rank of the step among the element's; `null` for a part that comes. */
+  index: number | null;
+  /** What it does, in a word ("moves", "row 2"), with the holes of the word. */
+  what: keyof Words;
+  part: number;
+  /** Whether it waits for the build before it. */
+  after: boolean;
+}
+
+/** The parts of an element that come at clicks (from 1), as entries, each with its click. */
+function partEntries(element: Element): (Entry & { click: number })[] {
+  const reveal = element.attrs.reveal;
+  if (!reveal) return [];
+  const what = `reveal.${reveal.by.type}Part` as const;
+  return Array.from({ length: revealParts(element) }, (_, part) => ({
+    element: element.id, label: labelOf(element), index: null, what, part: part + 1, after: false, click: reveal.from + part,
+  })).filter((entry) => entry.click > 0);
 }
 
 /** The timeline of a slide: one row a click, from 1, each with its builds in the order they play. */
 export function timelineRows(slide: Slide): { click: number; entries: Entry[] }[] {
-  const entries: (Entry & { rank: number })[] = [];
-  slide.elements.forEach((element: Element, rank: number) => {
-    element.attrs.steps.forEach((step, index) => {
-      if (step.at > 0) entries.push({ element: element.id, label: labelOf(element), index, step, rank });
-    });
+  const all = slide.elements.flatMap((element) => [
+    ...element.attrs.steps.flatMap((step, index) =>
+      step.at > 0
+        ? [{ element: element.id, label: labelOf(element), index, what: stepWord(step), part: 0, after: step.trigger === "After", click: step.at, order: step.order }]
+        : [],
+    ),
+    ...partEntries(element).map((entry) => ({ ...entry, order: 0 })),
+  ]);
+  const last = Math.max(0, ...all.map((entry) => entry.click));
+  return Array.from({ length: last }, (_, rank) => {
+    // `sort` keeps the order of the elements, back to front, among those of one rank.
+    const here = all.filter((entry) => entry.click === rank + 1).sort((a, b) => a.order - b.order);
+    return { click: rank + 1, entries: here.map(({ click: _click, order: _order, ...entry }) => entry) };
   });
-  const last = Math.max(0, ...entries.map((entry) => entry.step.at));
-  const rows = [];
-  for (let click = 1; click <= last; click += 1) {
-    const here = entries.filter((entry) => entry.step.at === click);
-    here.sort((a, b) => a.step.order - b.step.order || a.rank - b.rank);
-    rows.push({ click, entries: here.map(({ rank: _rank, ...entry }) => entry) });
-  }
-  return rows;
 }

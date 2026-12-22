@@ -1,13 +1,23 @@
-// The timing of the builds of a click: which element changes, from what look to what
-// look, when it starts and how long it takes. The windows that play a slide (decker
-// Talk, Stage's present mode and builds preview) all read it from here, so a build plays
-// the same everywhere.
+// How a click of a slide plays: which elements change, when each change starts, how long it
+// takes, and how every element looks at any instant of it. The windows that play a slide
+// (decker Talk, Stage's present mode and its builds preview) all read it from here, so a
+// build plays the same everywhere.
 //
 // A look is what `Look::at` gives in decker-slides (animation.rs): the steps of an
-// element up to a click, made in order. The start of a step among those of its click:
-// the steps are taken in their order (`order`, then the order of the elements, back to
-// front); the first starts on the click; a step "with" the one before starts with it, a
-// step "after" it starts when it ends; each then waits its own delay.
+// element up to a click, made in the order of their clicks. The start of a step among
+// those of its click: the steps are taken in their order (`order`, then the order of the
+// elements, back to front); the first starts on the click; a step "with" the one before
+// starts with it, a step "after" it starts when it ends; each then waits its own delay.
+//
+// An element is drawn as pictures, one for each of its *states* (its size, its colours,
+// the parts revealed: see layers.rs in decker-typeset). Its place, turn and opacity are
+// worked out here for the picture to be put at; when the state changes too, the new
+// picture comes in over the old one (`mixed`).
+//
+// Rather than asking the browser to join a start and an end with an easing of its own,
+// the looks are worked out sixty times a second (`framesOf`) and the browser only joins
+// these. So steps that overlap on one element, each at its own pace, simply add up, and
+// what a test checks at an instant is what is seen then.
 
 import type { Easing } from "../wire/Easing";
 import type { Element } from "../wire/Element";
@@ -16,6 +26,13 @@ import type { Rect } from "../wire/Rect";
 import type { Rgb } from "../document/fields";
 import type { Slide } from "../wire/Slide";
 import type { Step } from "../wire/Step";
+
+/** How long a part that is revealed (a paragraph, a row) takes to come, in seconds: as in reveal.rs. */
+export const REVEAL_SECONDS = 0.3;
+/** How many looks are worked out for each second of a click. */
+const FRAMES_A_SECOND = 60;
+/** At most so many for a click, however long it is. */
+const MOST_FRAMES = 600;
 
 /** How an element looks at a click (as `Look` in decker-slides). */
 export interface Look {
@@ -26,31 +43,55 @@ export interface Look {
   color: Rgb | null;
 }
 
-/** How an element looks at a click: its own place, with the changes of its steps up to the click. */
-export function lookAt(element: Element, click: number): Look {
-  const look: Look = { rect: element.attrs.rect, rotation: element.attrs.rotation, opacity: 1, fill: null, color: null };
-  for (const step of element.attrs.steps) {
-    if (step.at > click) continue;
-    const changes = step.changes;
-    if (changes.rect) look.rect = changes.rect;
-    if (changes.rotation !== null) look.rotation = changes.rotation;
-    if (changes.opacity !== null) look.opacity = changes.opacity;
-    if (changes.fill) look.fill = changes.fill;
-    if (changes.color) look.color = changes.color;
-  }
-  return look;
+/** A look with the changes of a step made to it. */
+function changed(look: Look, changes: Step["changes"]): Look {
+  return {
+    rect: changes.rect ?? look.rect,
+    rotation: changes.rotation ?? look.rotation,
+    opacity: changes.opacity ?? look.opacity,
+    fill: changes.fill ?? look.fill,
+    color: changes.color ?? look.color,
+  };
 }
 
-/** One element changing at a click: from a look to another, over a time. */
-export interface Motion {
+/** How an element looks at a click: its own place, with the changes of its steps up to the click. */
+export function lookAt(element: Element, click: number): Look {
+  const own: Look = { rect: element.attrs.rect, rotation: element.attrs.rotation, opacity: 1, fill: null, color: null };
+  // `sort` keeps the order of steps of one click.
+  const reached = element.attrs.steps.filter((step) => step.at <= click).sort((a, b) => a.at - b.at);
+  return reached.reduce((look, step) => changed(look, step.changes), own);
+}
+
+/** How many parts an element is revealed in; 0 when it comes whole (`Element::reveal_parts`). */
+export function revealParts(element: Element): number {
+  const reveal = element.attrs.reveal;
+  const kind = element.kind;
+  if (!reveal) return 0;
+  if (reveal.by.type === "Paragraphs" && (kind.type === "Text" || kind.type === "Shape")) return kind.value.body.paragraphs.length;
+  if (reveal.by.type === "Rows" && kind.type === "Table") return Math.max(0, kind.value.table.rows.length - kind.value.table.header_rows);
+  if (reveal.by.type === "Columns" && kind.type === "Table") return kind.value.table.columns.length;
+  if (reveal.by.type === "Steps" && kind.type === "Typst") return reveal.by.value;
+  return 0;
+}
+
+/** The click the last build of an element happens at, those of the elements of a group with them. */
+export function lastClickOf(element: Element): number {
+  const parts = revealParts(element);
+  const revealed = parts > 0 && element.attrs.reveal ? element.attrs.reveal.from + parts - 1 : 0;
+  const own = Math.max(0, revealed, ...element.attrs.steps.map((step) => step.at));
+  if (element.kind.type !== "Group") return own;
+  return Math.max(own, ...element.kind.value.elements.map(lastClickOf));
+}
+
+/** One change playing at a click: a step of an element, or a part of it that comes. */
+export interface Play {
   element: ElementId;
-  from: Look;
-  to: Look;
+  /** What it changes; `null` when only what the element draws changes (a part comes, or a group's own elements change). */
+  changes: Step["changes"] | null;
   /** When it starts after the click, in seconds. */
   start: number;
   /** How long it takes, in seconds. */
   duration: number;
-  /** How it goes (the first step's, when several). */
   easing: Easing;
 }
 
@@ -62,53 +103,138 @@ function stepsAt(slide: Slide, click: number): { element: Element; step: Step; r
   return all.sort((a, b) => a.step.order - b.step.order || a.rank - b.rank);
 }
 
+/** How long the builds inside a group take at a click; 0 when none is at that click. */
+function insideLength(element: Element, click: number): number {
+  if (element.kind.type !== "Group") return 0;
+  const lengths = element.kind.value.elements.map((child) => {
+    const steps = child.attrs.steps.filter((step) => step.at === click).map((step) => step.delay + step.duration);
+    return Math.max(partComes(child, click) ? REVEAL_SECONDS : 0, insideLength(child, click), ...steps);
+  });
+  return Math.max(0, ...lengths);
+}
+
+/** Whether a part of an element comes at a click. */
+function partComes(element: Element, click: number): boolean {
+  const reveal = element.attrs.reveal;
+  return reveal !== null && reveal !== undefined && click >= reveal.from && click < reveal.from + revealParts(element);
+}
+
 /**
- * What changes at a click of a slide (its elements at the top: a group changes whole),
- * one motion an element, in the order they start. Click 0 has none: the slide comes in
- * as it is.
+ * What plays at a click of a slide (its elements at the top: a group moves whole), in the
+ * order they start. Click 0 has nothing: the slide comes in as it is.
  */
-export function timelineOf(slide: Slide, click: number): Motion[] {
+export function playsOf(slide: Slide, click: number): Play[] {
   if (click <= 0) return [];
-  const motions = new Map<ElementId, Motion>();
-  // `begin` is when the step before started, `end` when it ended.
+  const plays: Play[] = [];
+  // `begin` is when the step before started, `end` when the last to end does.
   let [begin, end] = [0, 0];
   for (const [index, { element, step }] of stepsAt(slide, click).entries()) {
     const after = index > 0 && step.trigger === "After";
-    const at = (after ? end : index === 0 ? 0 : begin) + step.delay;
-    [begin, end] = [at, Math.max(end, at + step.duration)];
-    const known = motions.get(element.id);
-    if (known) {
-      const finish = Math.max(known.start + known.duration, at + step.duration);
-      known.start = Math.min(known.start, at);
-      known.duration = finish - known.start;
-    } else {
-      const motion = { element: element.id, from: lookAt(element, click - 1), to: lookAt(element, click), start: at, duration: step.duration, easing: step.easing };
-      motions.set(element.id, motion);
-    }
+    const start = (after ? end : begin) + step.delay;
+    [begin, end] = [start, Math.max(end, start + step.duration)];
+    plays.push({ element: element.id, changes: step.changes, start, duration: step.duration, easing: step.easing });
   }
-  return [...motions.values()].sort((a, b) => a.start - b.start);
+  for (const element of slide.elements) {
+    const inside = Math.max(partComes(element, click) ? REVEAL_SECONDS : 0, insideLength(element, click));
+    if (inside > 0) plays.push({ element: element.id, changes: null, start: 0, duration: inside, easing: "EaseInOut" });
+  }
+  return plays.sort((a, b) => a.start - b.start);
 }
 
 /** How long the builds of a click take, in seconds. */
-export function lengthOf(motions: readonly Motion[]): number {
-  return Math.max(0, ...motions.map((motion) => motion.start + motion.duration));
+export function lengthOf(plays: readonly Play[]): number {
+  return Math.max(0, ...plays.map((play) => play.start + play.duration));
 }
 
-/** The CSS name of an easing. */
-export function cssEasing(easing: Easing): string {
+/** How far a change has gone, from 0 to 1, when a share of its time has passed. */
+export function eased(easing: Easing, share: number): number {
+  const t = Math.min(1, Math.max(0, share));
   switch (easing) {
     case "Linear":
-      return "linear";
+      return t;
     case "EaseIn":
-      return "ease-in";
+      return t * t;
     case "EaseOut":
-      return "ease-out";
+      return 1 - (1 - t) * (1 - t);
     default:
-      return "ease-in-out";
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   }
 }
 
-/** Where a look puts an element on a slide of a size, as CSS keyframe values in percents of the slide. */
+/** An element at an instant of a click. */
+export interface Frame {
+  /** Where it is, how turned and how visible. (Its colours are those of its pictures.) */
+  look: Look;
+  /** How much of the picture of the click is there over the picture of the click before, from 0 to 1. */
+  mixed: number;
+}
+
+/** A number on its way from one value to another. */
+const between = (from: number, to: number, share: number): number => from + (to - from) * share;
+
+/** A rectangle on its way to another. */
+function rectBetween(from: Rect, to: Rect, share: number): Rect {
+  return {
+    x: between(from.x, to.x, share),
+    y: between(from.y, to.y, share),
+    width: between(from.width, to.width, share),
+    height: between(from.height, to.height, share),
+  };
+}
+
+/** Whether a change asks for another picture of the element: anything but its place, turn or opacity. */
+function redraws(changes: Step["changes"] | null, before: Look): boolean {
+  if (!changes || changes.fill || changes.color) return true;
+  const rect = changes.rect;
+  return rect !== null && (rect.width !== before.rect.width || rect.height !== before.rect.height);
+}
+
+/**
+ * An element at an instant of a click, `seconds` after it: from its look at the click
+ * before, each change up to then made as far as it has gone.
+ */
+export function frameAt(element: Element, click: number, plays: readonly Play[], seconds: number): Frame {
+  const look = { ...lookAt(element, click - 1) };
+  let mixed = 0;
+  let redrawn = false;
+  for (const play of plays.filter((one) => one.element === element.id)) {
+    const share = play.duration > 0 ? (seconds - play.start) / play.duration : seconds >= play.start ? 1 : 0;
+    const gone = eased(play.easing, share);
+    if (redraws(play.changes, look)) {
+      redrawn = true;
+      mixed = Math.max(mixed, gone);
+    }
+    if (gone <= 0 || !play.changes) continue;
+    if (play.changes.rect) look.rect = rectBetween(look.rect, play.changes.rect, gone);
+    if (play.changes.rotation !== null) look.rotation = between(look.rotation, play.changes.rotation, gone);
+    if (play.changes.opacity !== null) look.opacity = between(look.opacity, play.changes.opacity, gone);
+  }
+  return { look, mixed: redrawn ? mixed : 1 };
+}
+
+/** A click worked out, ready to play. */
+export interface Playing {
+  /** How long it takes, in seconds. */
+  seconds: number;
+  /** The instants of each element that changes, evenly spread from the click to its end. */
+  frames: Map<ElementId, Frame[]>;
+}
+
+/** Works out a click of a slide: nothing to play for a click whose changes take no time. */
+export function playingOf(slide: Slide, click: number): Playing {
+  const plays = playsOf(slide, click);
+  const seconds = lengthOf(plays);
+  const frames = new Map<ElementId, Frame[]>();
+  if (seconds <= 0) return { seconds: 0, frames };
+  const count = Math.min(MOST_FRAMES, Math.max(2, Math.ceil(seconds * FRAMES_A_SECOND)));
+  for (const element of slide.elements.filter((one) => plays.some((play) => play.element === one.id))) {
+    const own = Array.from({ length: count + 1 }, (_, at) => frameAt(element, click, plays, (at / count) * seconds));
+    frames.set(element.id, own);
+  }
+  return { seconds, frames };
+}
+
+/** Where a look puts an element on a slide of a size, as CSS values in percents of the slide. */
 export interface Placed {
   left: string;
   top: string;
@@ -118,10 +244,7 @@ export interface Placed {
   opacity: number;
 }
 
-/**
- * Where a look puts the picture of an element (drawn unturned at its own size) on a
- * slide of `size` points: its rectangle in percents of the slide, turned about its centre.
- */
+/** Where a look puts a box (a video) on a slide of `size` points: its rectangle in percents of the slide, turned about its centre. */
 export function placedAt(look: Look, size: { width: number; height: number }): Placed {
   const percent = (value: number, of: number) => `${of > 0 ? (value / of) * 100 : 0}%`;
   return {
@@ -132,4 +255,17 @@ export function placedAt(look: Look, size: { width: number; height: number }): P
     transform: `rotate(${look.rotation}deg)`,
     opacity: look.opacity,
   };
+}
+
+/**
+ * The CSS transform that puts a picture at a look. The picture shows a box of `drawn`
+ * points and stands with that box centred on the slide's top left corner; it is moved to
+ * the look's centre, turned, and stretched to the look's size. `scale` is the pixels of a
+ * point.
+ */
+export function transformTo(look: Look, drawn: { width: number; height: number }, scale: number): string {
+  const { x, y, width, height } = look.rect;
+  const stretch = (to: number, from: number) => (from > 0 ? to / from : 1);
+  const [across, down] = [(x + width / 2) * scale, (y + height / 2) * scale];
+  return `translate(${across}px, ${down}px) rotate(${look.rotation}deg) scale(${stretch(width, drawn.width)}, ${stretch(height, drawn.height)})`;
 }

@@ -5,6 +5,7 @@
 // the compiler say which ones are missing).
 
 import { diagnosis } from "./diagnosis";
+import { slides } from "./slides";
 import { talk } from "./talk";
 
 export const en = {
@@ -12,6 +13,8 @@ export const en = {
   ...talk,
   // What is shown when something goes wrong (diagnosis.ts).
   ...diagnosis,
+  // So are the later words of the slides (slides.ts).
+  ...slides,
   // Commands: the name on the button or in the menu, then what it does.
   "bold": "Bold",
   "bold.help": "Make the selected text bold, or type in bold.",
@@ -870,7 +873,6 @@ export const en = {
   "builds.turns": "turns",
   "builds.colours": "changes colour",
   "builds.changes": "changes",
-  "builds.view": "Play this click",
   "builds.disappearNext": "Disappear",
   "builds.moveNext": "Move",
   "builds.spinNext": "Turn",

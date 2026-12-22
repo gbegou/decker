@@ -205,6 +205,23 @@ class Element:
                 own = self._own_color(fill)
                 self._add_step(_builds.step(back_at, seconds, False, "ease", **{key: own}))
 
+    @property
+    def revealed(self) -> dict[str, Any] | None:
+        """How it comes part by part, as the program holds it (``by``, ``from``); ``None``
+        when it comes whole. Read only; use :meth:`reveal`."""
+        return copy.deepcopy(self._data()["attrs"]["reveal"])  # type: ignore[no-any-return]
+
+    def reveal(self, by: str | None, start: int = 1, steps: int | None = None) -> None:
+        """Comes part by part, one part a click, the first at click ``start`` (0: there when
+        the slide comes in): a text by ``"paragraphs"``, a table by ``"rows"`` or
+        ``"columns"``, a Typst figure by ``"steps"`` (how many: ``steps``; its markup reads
+        the step it is at in the variable ``step``). ``None`` makes it come whole."""
+        if by is None:
+            self._act({"type": "SetReveal", "value": None})
+            return
+        made = _builds.reveal(by, start, steps, self.kind)
+        self._act({"type": "SetReveal", "value": made})
+
     def _own_color(self, fill: bool) -> dict[str, int]:
         """The colour an element has of itself (black for a text without one)."""
         value = self._data()["kind"].get("value") or {}

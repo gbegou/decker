@@ -1,13 +1,14 @@
 <!--
   The builds of the slide shown, click by click: one row a click, listing what changes
-  then by the name of each element ("Curve appears"). A click on an entry selects its
+  then by the name of each element ("Curve appears", "Runs · row 2"). A click on the head
+  of a row shows the slide at that click on the canvas (SlideCanvas.svelte). A click on an entry selects its
   element (its builds are then in its panel). The ▶ of a row plays the slide from the
   click before to that click, as decker Talk shows it (`Screen`, with its transitions),
   in a preview over the window; ← and → go through the clicks there, Escape closes it.
 -->
 <script lang="ts">
   import type { OpenPresentation } from "../../slides/open.svelte";
-  import { stepWord, timelineRows } from "../../slides/builds";
+  import { timelineRows } from "../../slides/builds";
   import type { Moment } from "../../slides/present";
   import type { Slide } from "../../wire/Slide";
   import { say } from "../../words/words";
@@ -65,13 +66,15 @@
   {#each rows as row (row.click)}
     <div class="row" data-click={row.click}>
       <div class="head">
-        <span>{say("builds.click", { click: row.click })}</span>
+        <button type="button" class="entry" class:viewed={presentation.viewedClick === row.click} onclick={() => presentation.viewClick(row.click)}>
+          {say("builds.click", { click: row.click })}
+        </button>
         <button type="button" data-play={row.click} title={say("builds.play")} aria-label={say("builds.play")} onclick={() => play(row.click)}>▶</button>
       </div>
-      {#each row.entries as entry (`${entry.element}-${entry.index}`)}
+      {#each row.entries as entry (`${entry.element}-${entry.index}-${entry.part}`)}
         <button type="button" class="entry" data-entry={entry.element} onclick={() => choose(entry.element)}>
-          {entry.label} · {say(stepWord(entry.step))}
-          {#if entry.step.trigger === "After"}<span class="after">{say("builds.afterShort")}</span>{/if}
+          {entry.label} · {say(entry.what, { part: entry.part })}
+          {#if entry.after}<span class="after">{say("builds.afterShort")}</span>{/if}
         </button>
       {:else}
         <span class="empty">{say("builds.nothing")}</span>
@@ -93,7 +96,15 @@
     data-preview
   >
     <div class="frame">
-      <Screen present={(id, click) => presentation.present(id, click)} {moment} {slide} size={presentation.size} transitions name="builds-preview" />
+      <Screen
+        present={(id, click) => presentation.present(id, click)}
+        layers={(id) => presentation.layers(id)}
+        {moment}
+        {slide}
+        size={presentation.size}
+        transitions
+        name="builds-preview"
+      />
     </div>
     <p>
       {say("builds.previewAt", { click: previewed, last: rows.length })}
@@ -143,7 +154,10 @@
     color: var(--ink-soft);
     margin-left: 6px;
   }
-  .head button {
+  .viewed {
+    background: var(--accent-soft);
+  }
+  .head [data-play] {
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--panel);

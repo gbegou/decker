@@ -23,6 +23,7 @@
 //! |---|---|
 //! | `mod.rs` | the options, what is written, the start of the source |
 //! | `page.rs` | one page: the background, the layout's elements, the slide's |
+//! | `layers.rs` | the layers of a slide with builds, for the windows that play it |
 //! | `elements.rs` | one element: its place, its look at a click, groups |
 //! | `text.rs` | text boxes, with the look of their placeholder and theme |
 //! | `kinds.rs` | the other kinds: shapes, pictures, videos, tables, formulas, Typst, plans |
@@ -35,6 +36,7 @@ mod elements;
 mod frames;
 mod geometry;
 mod kinds;
+mod layers;
 mod page;
 mod text;
 mod typeset;
@@ -42,6 +44,8 @@ mod variables;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_builds;
 
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -56,6 +60,7 @@ use crate::write::{language, region, TextWriter};
 
 pub use frames::{design_frames, frames, hit, Frame};
 pub use geometry::{geometry, ElementGeometry, SlideGeometry};
+pub use layers::{LayerOf, LAYER_MARGIN};
 pub use typeset::{typeset, Typeset};
 pub use variables::Variables;
 
@@ -70,6 +75,10 @@ pub enum Pages {
     /// the builds played up to it ([`decker_slides::Look::at`]). What a PDF to present
     /// from holds.
     Clicks,
+    /// What a window plays a slide with: for a slide with builds, its layers (see
+    /// [`LayerOf`]), each a page of its own, after a page of the whole slide that is not
+    /// shown. A slide without builds is one page.
+    Layers,
 }
 
 /// What [`write()`] is told besides the presentation.
@@ -97,13 +106,15 @@ pub struct Options {
 }
 
 /// Which slide a page shows, and at which click.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PageOf {
     /// The slide.
     pub slide: SlideId,
     /// The click: 0 is the slide as first shown. `None` with [`Pages::Slides`], where no
     /// build is played.
     pub click: Option<u32>,
+    /// The layer of the slide it is a picture of; `None` for a page of the whole slide.
+    pub layer: Option<LayerOf>,
 }
 
 /// An element written in the source: of which slide (an element of a layout or a theme
@@ -165,6 +176,10 @@ struct Writer<'a> {
     regions: Vec<WrittenElement>,
     /// What each page shows, so far.
     pages: Vec<PageOf>,
+    /// How many notes the slides written so far hold.
+    notes_before: usize,
+    /// The number of the first note of each element of the slide being written.
+    first_notes: BTreeMap<ElementId, usize>,
 }
 
 impl Writer<'_> {
@@ -233,8 +248,16 @@ fn lender(presentation: &Presentation) -> Document {
 pub fn write(presentation: &Presentation, options: &Options) -> Written {
     let document = lender(presentation);
     let texts = TextWriter::new(&document, &options.texts);
-    let mut writer =
-        Writer { presentation, options, texts, parts: BTreeMap::new(), regions: Vec::new(), pages: Vec::new() };
+    let mut writer = Writer {
+        presentation,
+        options,
+        texts,
+        parts: BTreeMap::new(),
+        regions: Vec::new(),
+        pages: Vec::new(),
+        notes_before: 0,
+        first_notes: BTreeMap::new(),
+    };
     let mut content = Content::new();
     content.pieces.push(Piece::Markup(String::from("#import \"decker.typ\"\n#import \"slides.typ\"\n")));
     if options.texts.notations.is_some() {

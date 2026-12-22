@@ -65,6 +65,19 @@
   body
 })
 
+// A note at the foot of a slide, with its number. decker counts the notes, not Typst: a
+// slide is printed once a click, and its notes keep their numbers on each of its pages.
+// `printed: false` writes the mark alone: the note is printed by another page (a layer),
+// or belongs to a part not revealed yet.
+#let note(number, printed, body) = if printed {
+  counter(footnote).update(number - 1)
+  footnote(body)
+} else { super(str(number)) }
+
+// One layer of a slide played click by click: a picture with nothing behind it, laid by
+// the window over those before.
+#let layer(width: 0pt, height: 0pt, body) = page(width: width, height: height, fill: none, body)
+
 // An element at its place: its left and top edges, its size, turned clockwise about its
 // centre by `rotation` degrees. What it is goes inside a box of its size.
 #let element(x: 0pt, y: 0pt, width: 0pt, height: 0pt, rotation: 0, body) = place(
@@ -222,9 +235,9 @@
 
 // A picture filling its box. `crop` is what is cut off its edges (left, bottom, right,
 // top, in points of its natural size); what is left is stretched to the box, as
-// PowerPoint does. `radius` rounds the corners (half the shorter side for an ellipse);
+// PowerPoint does. `radius` rounds the corners, `ellipse` cuts to an ellipse;
 // `flip-x` and `flip-y` mirror it.
-#let picture(source, crop: none, radius: 0pt, flip-x: false, flip-y: false, alt: none) = {
+#let picture(source, crop: none, radius: 0pt, ellipse: false, flip-x: false, flip-y: false, alt: none) = {
   // The file is read here, before `layout`: a missing file is then reported at the call
   // of `picture`, in the element it belongs to. Inside `layout`, Typst no longer knows
   // where the call came from.
@@ -236,11 +249,19 @@
     let kept-height = calc.max(1pt, natural.height - crop.top - crop.bottom)
     let (across, down) = (size.width / kept-width, size.height / kept-height)
     let whole = image(source, width: natural.width * across, height: natural.height * down, fit: "stretch", alt: alt)
-    let window = box(width: size.width, height: size.height, clip: true, radius: radius, move(
-      dx: -crop.left * across,
-      dy: -crop.top * down,
-      whole,
-    ))
+    let shown = move(dx: -crop.left * across, dy: -crop.top * down, whole)
+    let window = if ellipse {
+      // Typst clips to a rectangle only, its corners rounded by circles: an ellipse is one
+      // filled with the picture, a tile of the size of the box.
+      let tile = box(width: size.width, height: size.height, clip: true, shown)
+      std.ellipse(width: size.width, height: size.height, stroke: none, fill: tiling(
+        size: (size.width, size.height),
+        relative: "self",
+        tile,
+      ))
+    } else {
+      box(width: size.width, height: size.height, clip: true, radius: radius, shown)
+    }
     if flip-x or flip-y {
       scale(x: if flip-x { -100% } else { 100% }, y: if flip-y { -100% } else { 100% }, window)
     } else { window }
@@ -266,7 +287,7 @@
 // ---------------------------------------------------------------------------------------
 
 // A table filling its box. `cells` are in reading order, each `(row:, colspan:, rowspan:,
-// fill:, body:)`; `widths` and `aligns` are per column; the first `header` rows take the
+// fill:, body:, there:)` (a cell not `there` keeps its room, unseen); `widths` and `aligns` are per column; the first `header` rows take the
 // accent and bold white text, unless a cell has a colour of its own.
 #let table-box(
   cells,
@@ -286,7 +307,9 @@
     let head = cell.row < header
     let fill = if cell.fill != none { cell.fill } else if head { accent } else { none }
     let body = if head { text(fill: white, weight: "bold", cell.body) } else { cell.body }
-    table.cell(colspan: cell.colspan, rowspan: cell.rowspan, fill: fill, body)
+    if cell.there { table.cell(colspan: cell.colspan, rowspan: cell.rowspan, fill: fill, body) } else {
+      table.cell(colspan: cell.colspan, rowspan: cell.rowspan, fill: none, stroke: none, hide(body))
+    }
   }
   let made = table(
     columns: if widths.len() == columns { widths } else { (1fr,) * columns },

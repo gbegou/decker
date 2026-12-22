@@ -14,6 +14,9 @@
 //! | a spin (`animRot`) | the rotation |
 //! | a colour of fill or of text (`animClr`) | the fill, the colour of the text |
 //!
+//! Entrances of the paragraphs of a text, one a click in their order, are the text
+//! revealed paragraph by paragraph; in any other order, the text comes whole at the first.
+//!
 //! An effect's length, wait and easing are the step's; "with previous" and "after
 //! previous" its trigger. Effects that start together on one shape with the same length
 //! and wait are one step, as decker's export writes a step that changes several things.
@@ -21,9 +24,11 @@
 //! triggered by a click on a shape, and effects decker cannot play (a pulse, a teeter),
 //! are reported.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
-use decker_slides::{Changes, Easing, Effect, Rect, Size, Step, Transition, Trigger};
+use decker_slides::{
+    Changes, Easing, Effect, Element, ElementId, Rect, Reveal, RevealBy, Size, Step, Transition, Trigger,
+};
 use decker_text::Color;
 use roxmltree::Node;
 
@@ -57,6 +62,8 @@ enum Change {
 struct Played {
     /// The shape it acts on.
     target: u32,
+    /// The paragraph of the shape it acts on, when not the whole shape.
+    paragraph: Option<usize>,
     /// When it starts among the effects of its click.
     trigger: Trigger,
     /// It starts on the click (the first of its click).
@@ -93,14 +100,48 @@ impl Reader<'_> {
         let main = timing.descendants().find(|node| node.attribute("nodeType") == Some("mainSeq"));
         let Some(clicks) = main.and_then(|main| child(main, P, "childTnLst")) else { return };
         let mut click = 0;
+        // The paragraphs that come one by one: the click of each, for each shape.
+        let mut paragraphs: BTreeMap<u32, Vec<(usize, u32)>> = BTreeMap::new();
         for par in children(clicks, P, "par") {
             let Some(node) = child(par, P, "cTn") else { continue };
             let at_start = node.descendants().any(|cond| cond.attribute("evt") == Some("onBegin"));
             if !at_start {
                 click += 1;
             }
-            let played = self.click_effects(sheet, node);
+            let mut played = self.click_effects(sheet, node);
+            played.retain(|effect| match (effect.paragraph, effect.changes.first()) {
+                (Some(paragraph), Some(Change::Opacity(opacity))) if *opacity >= 1.0 => {
+                    paragraphs.entry(effect.target).or_default().push((paragraph, if at_start { 0 } else { click }));
+                    false
+                }
+                _ => true,
+            });
             self.steps_of(sheet, reads, if at_start { 0 } else { click }, &played);
+        }
+        for (target, clicks) in paragraphs {
+            self.reveal(sheet, reads, target, &clicks);
+        }
+    }
+
+    /// Makes a text whose paragraphs come at clicks of their own come part by part.
+    fn reveal(&mut self, sheet: &Sheet, reads: &mut [Read], target: u32, clicks: &[(usize, u32)]) {
+        let Some(read) = reads.iter_mut().find(|read| read.id == target) else { return };
+        let Some(from) = clicks.iter().map(|(_, click)| *click).min() else { return };
+        // One paragraph a click, from the first: what decker's own reveal does.
+        let in_order = clicks.iter().enumerate().all(|(rank, (paragraph, click))| {
+            *paragraph == rank && u32::try_from(rank).is_ok_and(|rank| *click == from + rank)
+        });
+        let mut element = Element { id: ElementId(0), attrs: read.attrs.clone(), kind: read.kind.clone() };
+        element.attrs.reveal = Some(Reveal { by: RevealBy::Paragraphs, from });
+        if in_order && element.reveal_parts() as usize == clicks.len() {
+            read.attrs.reveal = element.attrs.reveal;
+            return;
+        }
+        let message = "Paragraphs that come in an order decker cannot play come together, at the first click of them.";
+        self.warn(&sheet.place, "pptx.paragraphs", message);
+        if from > 0 {
+            read.attrs.steps.insert(0, Step { changes: hidden(), ..Step::default() });
+            read.attrs.steps.insert(1, Step::appear(from));
         }
     }
 
@@ -155,7 +196,8 @@ impl Reader<'_> {
         let trigger = if node.attribute("nodeType") == Some("afterEffect") { Trigger::After } else { Trigger::With };
         let on_click = first || node.attribute("nodeType") == Some("clickEffect");
         let duration = length(behaviours, matches!(class, "entr" | "exit"));
-        Some(Played { target, trigger, on_click, delay: delay.max(0.0) / 1000.0, duration, easing, changes })
+        let paragraph = descendant(node, P, "pRg").and_then(|range| range.attribute("st")?.parse().ok());
+        Some(Played { target, paragraph, trigger, on_click, delay: delay.max(0.0) / 1000.0, duration, easing, changes })
     }
 
     /// Gives the effects of one click to the elements, as steps.

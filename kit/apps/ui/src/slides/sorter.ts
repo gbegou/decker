@@ -1,6 +1,7 @@
 // The maths of the sorter: where slides dragged in the strip of thumbnails land, and
 // where the menu of a slide opens.
 
+import type { Slide } from "../wire/Slide";
 import type { SlideId } from "../wire/SlideId";
 
 /**
@@ -43,4 +44,23 @@ export function menuAt(x: number, y: number, menu: Size, room: Size): { x: numbe
     x: Math.max(0, Math.min(x, room.width - menu.width)),
     y: Math.max(0, Math.min(y, room.height - menu.height)),
   };
+}
+
+/** A section of the talk: the slides from the one that starts it to the next section. */
+export interface Section {
+  name: string;
+  /** The slide that starts it. */
+  first: SlideId;
+  /** All its slides, in order. */
+  slides: SlideId[];
+}
+
+/** The sections of a presentation, in order. Slides before the first are in none. */
+export function sectionsOf(slides: readonly Pick<Slide, "id" | "attrs">[]): Section[] {
+  const sections: Section[] = [];
+  for (const { id, attrs } of slides) {
+    if (attrs.section !== null) sections.push({ name: attrs.section, first: id, slides: [] });
+    sections.at(-1)?.slides.push(id);
+  }
+  return sections;
 }

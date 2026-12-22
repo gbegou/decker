@@ -54,6 +54,6 @@ pub use area::Area;
 pub use copy::copy_folder;
 pub use error::ContainerError;
 pub use home::Home;
-pub use kind::{Kind, DOCUMENT_EXTENSION, FORMAT, PRESENTATION_EXTENSION};
+pub use kind::{Kind, DOCUMENT_EXTENSION, FORMAT, LAYOUTS_EXTENSION, PRESENTATION_EXTENSION};
 pub use working::{Finished, Working};
 pub use zipped::{pack, peek, unpack};

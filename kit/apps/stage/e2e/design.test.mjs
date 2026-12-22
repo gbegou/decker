@@ -44,7 +44,8 @@ test("the theme's elements are moved on the canvas and its font set in its panel
 
   // With nothing chosen, the panel is the theme's: its font is set there.
   await page.keyboard.press("Escape");
-  const font = page.locator('[data-design-panel="Ocean"] [data-field="style.font"]');
+  // The first: the places of the theme have a font each, after its own.
+  const font = page.locator('[data-design-panel="Ocean"] [data-field="style.font"]').first();
   await font.fill("Fira Sans");
   await font.press("Enter");
   const saved = page.locator("[data-status=saved]");

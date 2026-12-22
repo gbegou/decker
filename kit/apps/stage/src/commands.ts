@@ -21,9 +21,12 @@ import type { SlideLanguageTarget } from "$ui/slides/languageChoice";
 import { arrangeCommands, REPEATABLE, type ArrangeWindow } from "./arrangeCommands";
 import { insertCommands, type InsertWindow } from "./insertCommands";
 import { languageCommands } from "./languageCommands";
+import { tableCommands } from "./tableCommands";
+import { pathCommands, type PathWindow } from "./pathCommands";
+import { reuseCommands, type ReuseWindow } from "./reuseCommands";
 
 /** What the commands need from the window besides the presentation. */
-export interface Window extends InsertWindow, ArrangeWindow {
+export interface Window extends InsertWindow, ArrangeWindow, ReuseWindow, PathWindow {
   /** The macros of this presentation: the list, the run, the panel. */
   macros: Macros;
   zoom: number;
@@ -68,6 +71,9 @@ export interface Window extends InsertWindow, ArrangeWindow {
   /** Whether the page of keys (F1) shows. */
   help: boolean;
 }
+
+/** The inserts that put a tool in hand: doing them "again" would draw nothing. */
+const HELD: readonly CommandId[] = ["insertFreehand", "insertPath"];
 
 /** The zoom steps of the canvas: each "zoom in" goes to the next one. */
 const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.25, 1.5, 2, 3];
@@ -237,6 +243,9 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     ...insertCommands(presentation, window),
     ...arrangeCommands(presentation, window),
     ...languageCommands(presentation, window),
+    ...reuseCommands(presentation, window),
+    ...tableCommands(presentation),
+    ...pathCommands(presentation, window),
     ...macroCommands(window.macros),
   );
   repeatable(registry);
@@ -250,7 +259,7 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
  */
 function repeatable(registry: Registry): void {
   let last: (() => void) | null = null;
-  const ids = registry.all().map((command) => command.id).filter((id) => REPEATABLE.includes(id) || id.startsWith("insert"));
+  const ids = registry.all().map((command) => command.id).filter((id) => REPEATABLE.includes(id) || (id.startsWith("insert") && !HELD.includes(id)));
   for (const id of ids) {
     const command = registry.get(id);
     registry.add({ ...command, run: () => ((last = command.run), command.run()) });

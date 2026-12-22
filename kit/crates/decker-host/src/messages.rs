@@ -7,8 +7,8 @@ use decker_history::{Access, Signer, VersionId};
 use decker_layout::Layout;
 use decker_session::{
     BibChange, Event, Input, LanguageUse, LibraryChange, LibraryChanged, LibraryView, MasterKind,
-    NotationLibraryChange, NotationLibraryView, Offer, SlideInput, SlidePage, SlidesPdf, Suggestion, WindowRequest,
-    WorkChanged, Works,
+    NotationLibraryChange, NotationLibraryView, Offer, SlideInput, SlideLayers, SlidePage, SlidesPdf, Suggestion,
+    WindowRequest, WorkChanged, Works,
 };
 use decker_session::{SlideSquiggle, Squiggle};
 // F7 in a document (see `spelling.rs`).
@@ -31,6 +31,9 @@ use crate::diagnosis::{DiagnosisCall, DiagnosisReply};
 use crate::scripting::Measures;
 use crate::sharing::Received;
 use crate::versions::VersionList;
+// Slides and layouts from another presentation (see `reuse.rs`).
+use decker_session::{Carried, SlidesOverview};
+use decker_slides::BroughtLook;
 // decker Talk's types (see `talk.rs`).
 use crate::talk::PdfTalk;
 use decker_session::{InkChange, PageView, Presenting};
@@ -458,6 +461,69 @@ pub enum Call {
         slide: SlideId,
         /// The click: 0 is the slide as it first appears.
         click: u32,
+    },
+    /// The layers of a slide with builds, to play its clicks. Answered by
+    /// [`Reply::SlidesLayers`].
+    SlidesLayers {
+        /// The session.
+        session: SessionId,
+        /// The slide.
+        slide: SlideId,
+    },
+    // ---- Slides and layouts from another presentation (see `reuse.rs`). `path` is a
+    // presentation (a `.dks` file, a folder), a file of layouts (`.dkl`) or a PowerPoint file;
+    // it is only read, and may be open elsewhere.
+    /// The slides of another presentation, to choose from. Answered by
+    /// [`Reply::SlidesOverview`].
+    SlidesOverview {
+        /// The other presentation.
+        path: String,
+    },
+    /// Bring slides of another presentation after those selected, with their pictures,
+    /// notations and works. Answered by [`Reply::SlidesBrought`].
+    SlidesBring {
+        /// The session.
+        session: SessionId,
+        /// The other presentation.
+        path: String,
+        /// The slides to bring, by rank from 0 in the other presentation.
+        slides: Vec<usize>,
+        /// Whether they take the look of this presentation or keep theirs.
+        look: BroughtLook,
+    },
+    /// The natural size of a picture of a presentation, by its path in the folder: what a crop
+    /// is measured in. Answered by [`Reply::PictureSize`].
+    SlidesPictureSize {
+        /// The session.
+        session: SessionId,
+        /// The picture, as the presentation names it.
+        source: String,
+    },
+    /// Give a presentation the layouts and themes of another. Answered by
+    /// [`Reply::SlidesBrought`].
+    LayoutsApply {
+        /// The session.
+        session: SessionId,
+        /// The other presentation, or the file of layouts.
+        path: String,
+    },
+    /// Write the layouts and themes of a presentation as a file of layouts. Answered by
+    /// [`Reply::Done`].
+    LayoutsSave {
+        /// The session.
+        session: SessionId,
+        /// The file, whose name ends in `.dkl`; a file of layouts there already is replaced.
+        path: String,
+    },
+    /// Make a new presentation, as [`Call::CreatePresentation`], with the layouts and themes
+    /// of another. Answered by [`Reply::Done`].
+    CreateWithLayouts {
+        /// The file or the folder of the new presentation.
+        path: String,
+        /// Its title, typed on the first slide.
+        title: String,
+        /// The presentation, or the file of layouts, whose layouts it takes.
+        layouts: String,
     },
     /// Write a PDF of a presentation at a path: the talk, the handout, or everything.
     SlidesExportPdf {
@@ -1006,6 +1072,15 @@ pub enum Reply {
     /// The page of a slide at a click; `None` when there is no such slide. Boxed
     /// because a page is large.
     SlidesPage(Option<Box<SlidePage>>),
+    /// The layers of the slide asked for ([`Call::SlidesLayers`]); `None` when it has no
+    /// builds (its page is shown), or when the presentation has no such slide.
+    SlidesLayers(Option<Box<SlideLayers>>),
+    /// The slides of another presentation, to choose from. Boxed because it is large.
+    SlidesOverview(Box<SlidesOverview>),
+    /// The natural size of a picture, in points; `None` for a file that is no picture.
+    PictureSize(Option<decker_slides::Size>),
+    /// Slides or layouts were brought: what the person should know of it.
+    SlidesBrought(Carried),
     /// A window is attached to a session: what it holds.
     Followed(Followed),
     /// The works of the bibliography. Boxed because it is large.

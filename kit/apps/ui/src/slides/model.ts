@@ -63,3 +63,11 @@ export function designToEdit(model: Presentation | null, used: string | null): C
   const theme = model.themes[0];
   return theme ? { type: "Theme", value: theme.name } : null;
 }
+
+/** A name no layout and no theme has: `name`, else "name 2", "name 3"… */
+export function freeName(model: Presentation | null, name: string): string {
+  const taken = new Set(layoutNames(model));
+  let free = name;
+  for (let number = 2; taken.has(free); number += 1) free = `${name} ${number}`;
+  return free;
+}

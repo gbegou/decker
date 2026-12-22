@@ -196,6 +196,9 @@ struct Writer<'a> {
     cited: bool,
     /// Whether the list of works cited was written: Typst allows one.
     listed: bool,
+    /// The numbers of the notes when the caller counts them (a presentation); `None` when
+    /// Typst does.
+    notes: Option<NumberedNotes>,
     /// Whether the blocks being written are front matter with pages numbered i, ii,
     /// iii: so until the first numbered section, when the layout asks for it.
     front: bool,
@@ -297,8 +300,30 @@ impl<'a> Writer<'a> {
         let layout = resolve(&document.layout, &document.meta.language);
         let labels = blocks::referable_labels(document, &options.failed);
         let (labelled, texts, blocks) = (BTreeSet::new(), Vec::new(), Vec::new());
-        Writer { document, layout, options, labels, labelled, texts, blocks, cited: false, listed: false, front: false }
+        Writer {
+            document,
+            layout,
+            options,
+            labels,
+            labelled,
+            texts,
+            blocks,
+            cited: false,
+            listed: false,
+            front: false,
+            notes: None,
+        }
     }
+}
+
+/// How the notes of a text are written when it is not Typst that counts them: a slide is
+/// printed several times (once a click, once a layer), and its notes keep their numbers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct NumberedNotes {
+    /// The number of the next note.
+    pub(crate) next: usize,
+    /// Whether the note is printed at the foot of the page, or only its mark is written.
+    pub(crate) printed: bool,
 }
 
 /// The writer of texts, for what is not a block of a document: the texts of the elements
@@ -324,6 +349,18 @@ impl<'a> TextWriter<'a> {
     pub(crate) fn text(&mut self, text: &decker_text::Text, block: BlockId, part: Part) -> (Content, usize) {
         let number = self.writer.text_number(block, part);
         (self.writer.text_or_anchor(text, number), number)
+    }
+
+    /// Says the numbers of the notes written from now on, and whether they are printed.
+    pub(crate) fn number_notes(&mut self, notes: NumberedNotes) {
+        self.writer.notes = Some(notes);
+    }
+
+    /// Says whether the notes written from now on are printed, or only marked; gives what
+    /// it was, to put it back.
+    pub(crate) fn print_notes(&mut self, printed: bool) -> bool {
+        let Some(notes) = &mut self.writer.notes else { return true };
+        std::mem::replace(&mut notes.printed, printed)
     }
 
     /// The call that lists the works cited, when a text cited one: Typst refuses a

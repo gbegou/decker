@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import type { Registry } from "../../commands/registry";
+  import type { CommandId, Registry } from "../../commands/registry";
   import type { OpenPresentation } from "../../slides/open.svelte";
   import { slidePlace } from "../../slides/spell.svelte";
   import type { SlideSite } from "../../wire/SlideSite";
@@ -26,13 +26,15 @@
     offset: number;
     /** Whether the usual commands (cut, copy, paste, language) follow: not in the notes field, which has its own. */
     usual: boolean;
+    /** Commands added when the text is a cell's (rows, columns, merging); `|` draws a line. */
+    cellItems?: readonly (CommandId | "|")[];
     /** Where the menu opens, in pixels from the top left of the window. */
     x: number;
     y: number;
     /** Called when the menu closes. */
     onclose: () => void;
   }
-  let { presentation, commands, site: openedAt, offset: openedOffset, usual, x, y, onclose }: Props = $props();
+  let { presentation, commands, site: openedAt, offset: openedOffset, usual, cellItems = [], x, y, onclose }: Props = $props();
 
   // Where the word is, as it was when the menu opened: the menu closes before a line is
   // run, and its owner forgets the place then.
@@ -72,6 +74,14 @@
     list.push(common("cut", list.length > 0), common("copy", false), common("paste", false));
     const language = commands.get("languageSelection");
     list.push({ label: commands.name("languageSelection"), name: "language", rule: true, run: language.run });
+    if (site.type === "Element" && site.value.part.type === "Cell") {
+      cellItems.forEach((id, rank) => {
+        if (id === "|") return;
+        const command = commands.get(id);
+        const rule = rank === 0 || cellItems[rank - 1] === "|";
+        list.push({ label: commands.name(id), name: id, rule, enabled: command.enabled?.() !== false, run: command.run });
+      });
+    }
     return list;
   });
 </script>

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Presentation } from "../wire/Presentation";
-import { designToEdit, findDesign, findElement } from "./model";
+import { designToEdit, findDesign, findElement, freeName } from "./model";
 
 /** A presentation with a theme and a layout, each holding one element, and no slide. */
 const model = {
@@ -26,4 +26,11 @@ test("editing layouts starts at the one the slide uses, else the first layout", 
   expect(designToEdit(model, "Ocean")).toEqual({ type: "Theme", value: "Ocean" });
   expect(designToEdit(model, null)).toEqual({ type: "Layout", value: "Title" });
   expect(designToEdit(null, "Title")).toBeNull();
+});
+
+test("a new layout or theme gets a name neither has", () => {
+  expect(freeName(model, "Results")).toBe("Results");
+  expect(freeName(model, "Title")).toBe("Title 2");
+  expect(freeName(model, "Ocean")).toBe("Ocean 2");
+  expect(freeName(null, "Ocean")).toBe("Ocean");
 });

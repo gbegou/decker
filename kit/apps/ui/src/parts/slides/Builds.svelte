@@ -2,8 +2,9 @@
   The builds of the element selected: its steps, one line each ("Click 2 · moves"),
   opened to change when it happens, how, and what it changes; and buttons that add one
   at the click after the last of the slide: appear, disappear, a colour of its text,
-  a move, a quarter turn. Each change is one command (`AddStep`, `ChangeStep`,
-  `RemoveStep`), so one step of undo.
+  a move, a quarter turn. A list, a table or a Typst drawing can come part by part
+  (Reveal.svelte). Each change is one command (`AddStep`, `ChangeStep`, `RemoveStep`,
+  `SetReveal`), so one step of undo.
 -->
 <script lang="ts">
   import type { Rgb } from "../../document/fields";
@@ -15,6 +16,7 @@
   import type { Step } from "../../wire/Step";
   import { say } from "../../words/words";
   import Fields from "../inspect/Fields.svelte";
+  import Reveal from "./Reveal.svelte";
 
   interface Props {
     element: Element;
@@ -22,10 +24,8 @@
     clicks: number;
     /** Runs a command on the element (it is the one selected). */
     run: (command: SlideCommand) => void;
-    /** Shows the slide at a click on the canvas, when the window can. */
-    onview?: (click: number) => void;
   }
-  let { element, clicks, run, onview }: Props = $props();
+  let { element, clicks, run }: Props = $props();
 
   /** The rank of the step opened, if one is. */
   let open = $state<number | null>(null);
@@ -57,9 +57,6 @@
         <button type="button" class="line" aria-expanded={open === rank} onclick={() => (open = open === rank ? null : rank)}>
           {say("builds.line", { click: step.at, what: say(stepWord(step)), seconds: step.duration })}
         </button>
-        {#if onview}
-          <button type="button" title={say("builds.view")} aria-label={say("builds.view")} onclick={() => onview(step.at)}>◉</button>
-        {/if}
         <button type="button" onclick={() => run({ type: "RemoveStep", value: rank })}>{say("inspect.removeBuild")}</button>
       </div>
       {#if open === rank}
@@ -70,8 +67,9 @@
       {/if}
     {/if}
   {:else}
-    <p>{say("inspect.noBuilds")}</p>
+    {#if !element.attrs.reveal}<p>{say("inspect.noBuilds")}</p>{/if}
   {/each}
+  <Reveal {element} {clicks} {run} />
   <div class="add">
     <button type="button" data-build-next onclick={appearNext}>{say("inspect.appearNext")}</button>
     <button type="button" data-build="disappear" onclick={() => addNext(made.disappear(clicks + 1))}>{say("builds.disappearNext")}</button>

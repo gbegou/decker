@@ -8,7 +8,7 @@
 //! The list is closed on purpose: the compiler then checks that every command a window
 //! can send is handled.
 
-use decker_doc::{Column, Merge, Metadata};
+use decker_doc::{Column, Crop, Merge, Metadata};
 use decker_text::{Color, StyleChange, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -19,8 +19,10 @@ use super::{
 };
 use crate::animation::Step;
 use crate::element::{ElementAttrs, ElementId, ElementKind};
-use crate::geometry::{Axis, Point, Rect};
+use crate::geometry::{Axis, Point, Rect, Size};
 use crate::presentation::Settings;
+use crate::reveal::Reveal;
+use crate::shape::PathNode;
 use crate::theme::{Layout, Preset, Theme};
 
 /// One command, with what it needs besides the selection. Each variant is documented by
@@ -150,6 +152,28 @@ pub enum Command {
         /// The colour; `None` for none.
         color: Option<Color>,
     },
+    /// [`Editor::crop_picture`].
+    CropPicture {
+        /// All that is cut off its edges.
+        crop: Crop,
+        /// The natural size of the picture, in points: a presentation knows the names of its
+        /// pictures, not what is in them.
+        natural: Size,
+    },
+    /// [`Editor::draw_path`].
+    DrawPath {
+        /// Its nodes, in points of the slide.
+        nodes: Vec<PathNode>,
+        /// Whether the last joins the first.
+        closed: bool,
+    },
+    /// [`Editor::set_path`].
+    SetPath {
+        /// Its nodes now, in points of the slide.
+        nodes: Vec<PathNode>,
+        /// Whether the last joins the first.
+        closed: bool,
+    },
     /// [`Editor::add_step`].
     AddStep(Step),
     /// [`Editor::remove_step`]: by its rank among the element's steps.
@@ -168,6 +192,22 @@ pub enum Command {
         /// What takes its place.
         step: Step,
     },
+    /// [`Editor::place_at`]: elements dragged or resized while the canvas shows a click.
+    PlaceAt {
+        /// The click the canvas shows.
+        click: u32,
+        /// Where each goes at that click.
+        rects: Vec<(ElementId, Rect)>,
+    },
+    /// [`Editor::rotate_at`]: the elements selected turned while the canvas shows a click.
+    RotateAt {
+        /// The click the canvas shows.
+        click: u32,
+        /// The angle, in degrees.
+        degrees: f64,
+    },
+    /// [`Editor::set_reveal`]: the element selected comes part by part, or all at once.
+    SetReveal(Option<Reveal>),
     /// [`Editor::add_slide`].
     AddSlide {
         /// The layout or theme it uses, by name; `None` for none.
@@ -324,17 +364,30 @@ impl Editor<'_> {
             Command::SetColumn { column, to } => self.set_column(selection, column, to),
             Command::SetHeaderRows(rows) => self.set_header_rows(selection, rows),
             Command::FillCell { row, column, color } => self.fill_cell(selection, row, column, color),
-            other => self.run_slides(other, selection),
+            Command::CropPicture { crop, natural } => self.crop_picture(selection, crop, natural),
+            Command::DrawPath { nodes, closed } => self.draw_path(selection, &nodes, closed),
+            Command::SetPath { nodes, closed } => self.set_path(selection, &nodes, closed),
+            other => self.run_builds(other, selection),
         }
     }
 
-    /// The commands on builds, slides and the design, the last part of [`Editor::run`].
-    fn run_slides(&mut self, command: Command, selection: &Selection) -> Result<Change, EditError> {
+    /// The commands on builds, the third part of [`Editor::run`].
+    fn run_builds(&mut self, command: Command, selection: &Selection) -> Result<Change, EditError> {
         match command {
             Command::AddStep(step) => self.add_step(selection, &step),
             Command::RemoveStep(index) => self.remove_step(selection, index),
             Command::MoveStep { from, to } => self.move_step(selection, from, to),
             Command::ChangeStep { index, step } => self.change_step(selection, index, step),
+            Command::PlaceAt { click, rects } => self.place_at(selection, click, &rects),
+            Command::RotateAt { click, degrees } => self.rotate_at(selection, click, degrees),
+            Command::SetReveal(reveal) => self.set_reveal(selection, reveal),
+            other => self.run_slides(other, selection),
+        }
+    }
+
+    /// The commands on slides and the design, the last part of [`Editor::run`].
+    fn run_slides(&mut self, command: Command, selection: &Selection) -> Result<Change, EditError> {
+        match command {
             Command::AddSlide { layout } => self.add_slide(selection, layout.as_deref()),
             Command::AddPresetSlide { layout, what } => self.add_preset_slide(selection, layout.as_deref(), &what),
             Command::MoveSlides { to } => self.move_slides(selection, to),

@@ -4,11 +4,13 @@
 //! theme first, unless the layout hides them: see [`decker_slides::Layout::resolved`]),
 //! with their variables filled in, then the slide's own elements, the first at the back.
 
-use decker_slides::{Layout, Slide, SlideId, Theme};
+use decker_slides::{Element, Layout, Slide, SlideId, Theme};
+use decker_text::{Inline, InlineKind, Text};
 
 use super::variables::Variables;
 use super::{colour, PageOf, Pages, Writer};
 use crate::source::{Call, Content, Value};
+use crate::write::NumberedNotes;
 
 /// What an element is drawn in: which slide, at which click, with which layout.
 ///
@@ -31,22 +33,48 @@ pub(super) struct Scene<'s> {
     /// The values of `{{slide}}`, `{{section}}`… while the elements of the layout are
     /// written; `None` for the slide's own elements, whose texts are written as they are.
     pub(super) variables: Option<&'s Variables>,
+    /// Whether the notes of the texts are printed at the foot of the page; a layer only
+    /// marks them, and a layer of its own prints them.
+    pub(super) prints_notes: bool,
+    /// Whether the page is only typeset for the order of what it cites, never shown (see
+    /// `layers.rs`).
+    pub(super) draft: bool,
+}
+
+/// How many notes a text holds, those inside its notes too.
+pub(super) fn notes_in(text: &Text) -> usize {
+    let of = |inline: &Inline| match &inline.kind {
+        InlineKind::Note(note) => 1 + notes_in(&note.content),
+        _ => 0,
+    };
+    text.inlines().iter().map(of).sum()
 }
 
 impl Writer<'_> {
-    /// Writes the pages of a slide: one, or one a click (see [`Pages`]).
+    /// Writes the pages of a slide: one, one a click, or its layers (see [`Pages`]).
     pub(super) fn write_slide(&mut self, index: usize, slide: &Slide, out: &mut Content) {
         // `unwrap_or_default` gives an empty layout to a slide that names none.
         let layout = self.presentation.layout_of(slide).unwrap_or_default();
         let theme = layout.theme.as_deref().and_then(|name| self.presentation.theme(name));
         let variables = Variables::of(self.presentation, index, self.options.output);
-        let clicks: Vec<Option<u32>> = match self.options.pages {
-            Pages::Slides => vec![None],
-            Pages::Clicks => (0..=slide.last_step()).map(Some).collect(),
+        self.number_notes(&layout, slide);
+        let scene = Scene {
+            slide: slide.id,
+            index,
+            click: None,
+            layout: &layout,
+            theme,
+            variables: None,
+            prints_notes: true,
+            draft: false,
         };
-        let background = slide.attrs.background.or(layout.background).map_or(Value::None, colour);
+        let layered = self.options.pages == Pages::Layers && slide.last_step() > 0;
+        let clicks: Vec<Option<u32>> = match self.options.pages {
+            Pages::Clicks => (0..=slide.last_step()).map(Some).collect(),
+            Pages::Slides | Pages::Layers => vec![None],
+        };
         for (rank, click) in clicks.into_iter().enumerate() {
-            let scene = Scene { slide: slide.id, index, click, layout: &layout, theme, variables: None };
+            let scene = Scene { click, draft: layered, ..scene };
             let mut body = Content::new();
             let of_layout = Scene { variables: Some(&variables), ..scene };
             for element in &layout.elements {
@@ -57,11 +85,54 @@ impl Writer<'_> {
             }
             // The bookmarks are given once a slide, on its first page.
             let marks = if rank == 0 { marks(slide) } else { Vec::new() };
-            let call = Call::new("slides.slide").named("background", background.clone()).named("marks", marks);
+            let call = Call::new("slides.slide").named("background", background(&scene, slide)).named("marks", marks);
             out.value(call.arg(body));
-            self.pages.push(PageOf { slide: slide.id, click });
+            self.pages.push(PageOf { slide: slide.id, click, layer: None });
+        }
+        if layered {
+            self.write_layers(&scene, slide, &variables, out);
         }
     }
+
+    /// Works out the number of the first note of each element of a slide: the notes count
+    /// on from slide to slide, those of the layout first, and an element not seen yet at a
+    /// click counts too, so that a note keeps its number from click to click.
+    fn number_notes(&mut self, layout: &Layout, slide: &Slide) {
+        self.first_notes.clear();
+        for element in layout.elements.iter().chain(&slide.elements) {
+            self.number_notes_of(element);
+        }
+    }
+
+    /// The same for one element, then for those inside it.
+    fn number_notes_of(&mut self, element: &Element) {
+        if element.attrs.hidden {
+            return;
+        }
+        self.first_notes.insert(element.id, self.notes_before + 1);
+        let texts = element.kind.parts().into_iter().filter_map(|part| element.kind.text(&part).map(notes_in));
+        self.notes_before += texts.sum::<usize>();
+        for child in element.kind.children() {
+            self.number_notes_of(child);
+        }
+    }
+
+    /// Tells the writer of texts the number of the next note, before an element is written.
+    pub(super) fn begin_notes(&mut self, element: &Element, printed: bool) {
+        let next = self.first_notes.get(&element.id).copied().unwrap_or(1);
+        self.texts.number_notes(NumberedNotes { next, printed });
+    }
+}
+
+/// Whether an element holds a note, itself or in what it holds.
+pub(super) fn has_notes(element: &Element) -> bool {
+    let own = element.kind.parts().iter().filter_map(|part| element.kind.text(part)).any(|text| notes_in(text) > 0);
+    own || element.kind.children().iter().any(has_notes)
+}
+
+/// The background of a slide: its own, else its layout's.
+pub(super) fn background(scene: &Scene, slide: &Slide) -> Value {
+    slide.attrs.background.or(scene.layout.background).map_or(Value::None, colour)
 }
 
 /// The headings a slide gives the PDF's bookmarks: the section and the subsection it

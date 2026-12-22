@@ -15,6 +15,7 @@ import type { Presentation } from "../wire/Presentation";
 import type { Push } from "../wire/Push";
 import type { SessionId } from "../wire/SessionId";
 import type { SlideId } from "../wire/SlideId";
+import type { SlideLayers } from "../wire/SlideLayers";
 
 export class FollowedPresentation {
   /** The presentation, whole, once it has come. */
@@ -47,6 +48,12 @@ export class FollowedPresentation {
   async present(slide: SlideId, click: number): Promise<PageView | null> {
     const reply = await this.backend.call({ type: "SlidesPresent", value: { session: this.session, slide, click } });
     return reply.type === "SlidesPage" && reply.value ? reply.value.page : null;
+  }
+
+  /** The layers of a slide with builds, to play them; `null` when it has none. */
+  async layers(slide: SlideId): Promise<SlideLayers | null> {
+    const reply = await this.backend.call({ type: "SlidesLayers", value: { session: this.session, slide } });
+    return reply.type === "SlidesLayers" ? reply.value : null;
   }
 
   /** Stops following. The session stays open for the window that opened it. */

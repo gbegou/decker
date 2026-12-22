@@ -107,9 +107,17 @@ impl Writer<'_> {
                 let of = &self.texts[origin.text];
                 let (block, inside) = (of.block, Part::Note { of: Box::new(of.part.clone()), at: origin.offset });
                 let number = self.text_number(block, inside);
+                // The number of the note is taken before those of the notes inside it.
+                let numbered = self.notes;
+                if let Some(notes) = &mut self.notes {
+                    notes.next += 1;
+                }
                 let content = self.text(&note.content, number);
                 let function = if self.layout.notes.endnotes { "decker.endnote" } else { "footnote" };
-                atom.value(Call::new(function).arg(content));
+                atom.value(match numbered {
+                    Some(notes) => Call::new("slides.note").arg(notes.next).arg(notes.printed).arg(content),
+                    None => Call::new(function).arg(content),
+                });
             }
             InlineKind::Citation(citation) => {
                 self.citation(citation, &mut atom);

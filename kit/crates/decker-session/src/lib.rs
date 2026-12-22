@@ -60,10 +60,13 @@ pub use open::{
 pub use project::{OpenProject, ProjectRequest, ProjectSession};
 pub use settings::{MasterKind, Settings, SettingsError, SETTINGS_FILE};
 pub use slides::{
-    create_drawing, create_presentation, drawing_folder, ElementFrame, MisspeltSlide, OpenPresentation, Pointer,
-    Presenting, SlideDelta, SlideHistory, SlideInput, SlideMisspellings, SlideMisspelt, SlidePage, SlideRequest,
-    SlideSession, SlideShown, SlideSite, SlideSourceError, SlideSquiggle, SlideStepped, SlidesPdf, TextShown,
+    create_drawing, create_presentation, drawing_folder, ElementFrame, LayerPicture, MisspeltSlide, OpenPresentation,
+    Pointer, Presenting, SlideDelta, SlideHistory, SlideInput, SlideLayer, SlideLayers, SlideMisspellings,
+    SlideMisspelt, SlidePage, SlideRequest, SlideSession, SlideShown, SlideSite, SlideSourceError, SlideSquiggle,
+    SlideStepped, SlidesPdf, TextShown,
 };
+// Slides and layouts that go from one presentation to another (see `slides/reuse.rs`).
+pub use slides::{create_with_layouts, Carried, OverviewSlide, ReuseError, SlidesOverview};
 // What decker Talk presents: the moment, the covers, the ink (see `slides/presenting.rs`).
 pub use slides::{Cover, Ink, InkChange, InkEdit, InkPlace, InkPoint, InkStroke, InkTool, PlaceInk, Showing};
 pub use spelling::{Checker, LanguageUse, Suggestion, SPELLING_FILE, WORDS_FILE};

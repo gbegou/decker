@@ -8,8 +8,8 @@ use decker_text::markdown::{self, Names};
 use decker_text::{Color, Text};
 
 use super::records::{
-    AuthorRecord, ElementRecord, FileRecord, LayoutRecord, NodeRecord, ParagraphRecord, PlaceholderRecord, SlideRecord,
-    StepRecord, StrokeRecord, StyleRecord, ThemeRecord,
+    AuthorRecord, ElementRecord, FileRecord, LayoutRecord, NodeRecord, ParagraphRecord, PlaceholderRecord,
+    RevealRecord, SlideRecord, StepRecord, StrokeRecord, StyleRecord, ThemeRecord,
 };
 use super::FormatError;
 use crate::animation::{Changes, Step};
@@ -219,6 +219,7 @@ impl Reader<'_> {
             rect: rect(record.rect),
             rotation: record.rotation,
             steps,
+            reveal: record.reveal.map(RevealRecord::read),
             language: std::mem::take(&mut record.language),
             locked: record.locked,
             hidden: record.hidden,

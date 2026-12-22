@@ -35,6 +35,7 @@
 //! | `kinds.rs`, `shape.rs`, `text.rs` | the kinds of elements |
 //! | `theme.rs` | themes, layouts, placeholders |
 //! | `animation.rs` | builds: how elements change at each click |
+//! | `reveal.rs` | builds part by part: a paragraph, a row, a column, a step of a plot a click |
 //! | `operation.rs`, `apply.rs` | the operations, and how each is applied |
 //! | `edit/` | the editor: the selection, the commands and what they change (see [`edit`]) |
 //! | `format/` | the file |
@@ -62,6 +63,8 @@ mod geometry;
 mod kinds;
 mod operation;
 mod presentation;
+mod reuse;
+mod reveal;
 mod shape;
 mod slide;
 mod style;
@@ -78,6 +81,8 @@ pub use kinds::{
 };
 pub use operation::{Operation, OperationError, Transaction};
 pub use presentation::{Container, Presentation, Section, Settings};
+pub use reuse::{Brought, BroughtLook, Needs};
+pub use reveal::{Reveal, RevealBy, REVEAL_SECONDS};
 pub use shape::{PathNode, Polygon, Shape, ShapeKind};
 pub use slide::{Effect, Slide, SlideAttrs, SlideId, Transition};
 pub use style::{Stroke, Style};

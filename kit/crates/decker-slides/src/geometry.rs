@@ -73,6 +73,21 @@ impl Rect {
     /// are placed in.
     pub const UNIT: Rect = Rect::new(0.0, 0.0, 1.0, 1.0);
 
+    /// The rectangle to give a turned element whose content now takes `to` rather than this
+    /// one, for what it shows to stay where it is: an element turns about its centre, which
+    /// moves with its rectangle. `rotation` is in degrees, clockwise.
+    pub fn replaced(&self, to: Rect, rotation: f64) -> Rect {
+        let along = to.x + to.width / 2.0 - self.x - self.width / 2.0;
+        let aside = to.y + to.height / 2.0 - self.y - self.height / 2.0;
+        // Without a turn, exactly what was asked: no rounding on the way.
+        if rotation == 0.0 {
+            return to;
+        }
+        let (sine, cosine) = rotation.to_radians().sin_cos();
+        let moved = (along * cosine - aside * sine, along * sine + aside * cosine);
+        Rect { x: to.x + moved.0 - along, y: to.y + moved.1 - aside, ..to }
+    }
+
     /// The right side.
     pub fn right(&self) -> f64 {
         self.x + self.width

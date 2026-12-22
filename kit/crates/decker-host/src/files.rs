@@ -116,6 +116,10 @@ impl Host {
         };
         let folder = working.folder().display().to_string();
         let reply = match working.kind() {
+            Kind::Layouts => Reply::Failed(format!(
+                "{}: this file holds layouts, not slides. Apply it to a presentation, or start a new one from it.",
+                file.display()
+            )),
             Kind::Document => self.open_document(&folder, author),
             Kind::Presentation => self.open_presentation(&folder, author),
         };
@@ -133,7 +137,7 @@ impl Host {
     }
 
     /// Makes a new file of a kind: `make` fills an empty folder, which is packed as the file.
-    fn make_file(&self, path: &str, kind: Kind, make: impl FnOnce(&Path) -> Result<(), Failure>) -> Reply {
+    pub(crate) fn make_file(&self, path: &str, kind: Kind, make: impl FnOnce(&Path) -> Result<(), Failure>) -> Reply {
         if let Some(wrong) = wrong_ending(path, kind) {
             return Reply::Failed(wrong);
         }
@@ -307,7 +311,11 @@ fn wrong_ending(path: &str, kind: Kind) -> Option<String> {
     match Kind::of_path(Path::new(path)) {
         Some(found) if found == kind => None,
         _ => {
-            let what = if kind == Kind::Document { "A document" } else { "A presentation" };
+            let what = match kind {
+                Kind::Document => "A document",
+                Kind::Presentation => "A presentation",
+                Kind::Layouts => "A set of layouts",
+            };
             Some(format!("{path}: {what} is saved as a .{} file.", kind.extension()))
         }
     }

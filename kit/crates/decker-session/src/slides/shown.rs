@@ -9,7 +9,7 @@ use ts_rs::TS;
 
 use decker_doc::Diagnostic;
 use decker_slides::edit::Selection;
-use decker_slides::{ElementId, Output, Rect, SlideId};
+use decker_slides::{ElementId, Output, Rect, Size, SlideId};
 use decker_text::CharStyle;
 use decker_typeset::slides::Pages;
 use decker_typeset::{Caret, Spot};
@@ -24,6 +24,40 @@ pub struct SlidePage {
     pub slide: SlideId,
     /// The page: its rank is the slide's rank, its size the slide's.
     pub page: PageView,
+}
+
+/// A slide with builds, in the pieces a window plays its clicks with: laid one over the
+/// other in this order, they make the slide (see `decker_typeset::slides`, "layers").
+#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
+pub struct SlideLayers {
+    /// The slide.
+    pub slide: SlideId,
+    /// Its layers, the first at the back.
+    pub layers: Vec<SlideLayer>,
+}
+
+/// One layer of a slide: an element that changes, or what does not.
+#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
+pub struct SlideLayer {
+    /// The element that changes: the window places, turns and fades its picture. `None`
+    /// for a picture of the whole slide (what does not change, the notes).
+    pub element: Option<ElementId>,
+    /// The room around the element in its pictures, on each side, in points; 0 for a
+    /// picture of the whole slide.
+    pub margin: f64,
+    /// Its pictures, in the order of their clicks: at least one.
+    pub pictures: Vec<LayerPicture>,
+}
+
+/// What a layer draws from a click on, until its next picture.
+#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
+pub struct LayerPicture {
+    /// The first click it is shown at.
+    pub from: u32,
+    /// The size of what it shows, in points, without the margin.
+    pub size: Size,
+    /// The picture, as SVG, with nothing behind it.
+    pub svg: String,
 }
 
 /// Where an element is on the page of its slide: what the canvas needs to draw the

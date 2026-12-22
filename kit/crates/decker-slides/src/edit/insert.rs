@@ -79,7 +79,7 @@ fn part_of(size: Size, x: f64, y: f64, width: f64, height: f64) -> Rect {
 }
 
 /// The colour that stands out on a slide: its theme's accent, else blue.
-fn accent(presentation: &Presentation, container: &Container) -> Color {
+pub(super) fn accent(presentation: &Presentation, container: &Container) -> Color {
     let layout = match container {
         Container::Slide(slide) => presentation.slide(*slide).and_then(|slide| presentation.layout_of(slide)),
         _ => None,

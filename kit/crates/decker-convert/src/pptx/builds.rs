@@ -20,6 +20,11 @@
 //! changes at click 0, and the builds of elements inside groups, have no counterpart:
 //! they are reported.
 //!
+//! The paragraphs of a text that comes part by part are a fade in each, on the paragraph
+//! (`p:txEl`, `p:pRg`) rather than the shape. PowerPoint cannot show a table row by row,
+//! nor draw a plot step by step: such an element comes whole at the click of its first
+//! part, and is reported.
+//!
 //! A step's length, wait and easing are its effect's `dur`, `delay`, `accel` and `decel`.
 //! A step that changes several things is several effects of one click, the first starting
 //! as the step does, the others with it. A click where nothing changes is not written.
@@ -27,7 +32,9 @@
 //! The transition of a slide is `p:transition` (`p:fade`, `p:push`), its length an
 //! extension of PowerPoint 2010 (`p14:dur`) offered with `mc:AlternateContent`.
 
-use decker_slides::{Easing, Effect, Element, Look, Rect, Size, Slide, Step, Transition, Trigger};
+use std::borrow::Cow;
+
+use decker_slides::{Easing, Effect, Element, Look, Rect, RevealBy, Size, Slide, Step, Transition, Trigger};
 use decker_text::Color;
 
 use super::markup::{angle, rgb, share};
@@ -56,10 +63,13 @@ impl Clock {
 
 /// One step to play, with what it plays on.
 struct Played<'s> {
-    /// The step.
-    step: &'s Step,
+    /// The step. (`Cow` holds either a lent step of the element, or one made here for a
+    /// part that is revealed.)
+    step: Cow<'s, Step>,
     /// The element's shape.
     shape: u32,
+    /// The paragraph of the shape it plays on; `None` for the whole shape.
+    paragraph: Option<u32>,
     /// How the element looks before the step.
     before: Look,
 }
@@ -76,6 +86,10 @@ impl Writer<'_> {
         if changes_at_start.filter(|step| step.at == 0).any(|step| !only_hides(step)) {
             let message = "PowerPoint cannot change an element before the first click: that change is left out.";
             self.warn(&part.place, "pptx.build", message);
+        }
+        if slide.elements.iter().any(|element| whole_reveal(element).is_some()) {
+            let message = "PowerPoint cannot show a table or a drawing part by part: it comes whole.";
+            self.warn(&part.place, "pptx.reveal", message);
         }
         let size = self.presentation.settings.size;
         // Ids 1 and 2 are the root of the tree and the main sequence.
@@ -96,7 +110,8 @@ impl Writer<'_> {
              nodeType=\"mainSeq\"><p:childTnLst>{clicks}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt=\"onPrev\" \
              delay=\"0\"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt=\"onNext\" \
              delay=\"0\"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn>\
-             </p:par></p:tnLst></p:timing>"
+             </p:par></p:tnLst>{}</p:timing>",
+            paragraph_builds(slide, shapes)
         )
     }
 
@@ -132,12 +147,49 @@ fn played<'s>(slide: &'s Slide, shapes: &[u32], click: u32) -> Vec<Played<'s>> {
         for (index, step) in element.attrs.steps.iter().enumerate().filter(|(_, step)| step.at == click) {
             let before = look_before(element, index);
             let shape = shapes.get(rank).copied().unwrap_or_default();
-            played.push((step.order, rank, Played { step, shape, before }));
+            played.push((step.order, rank, Played { step: Cow::Borrowed(step), shape, paragraph: None, before }));
+        }
+        if let Some((step, paragraph)) = revealed_at(element, click) {
+            let before = element.look_at(click);
+            let shape = shapes.get(rank).copied().unwrap_or_default();
+            played.push((0, rank, Played { step: Cow::Owned(step), shape, paragraph, before }));
         }
     }
     // `sort_by_key` keeps the order of steps whose keys are equal.
     played.sort_by_key(|(order, rank, _)| (*order, *rank));
     played.into_iter().map(|(_, _, played)| played).collect()
+}
+
+/// The click an element revealed by parts PowerPoint does not know comes whole at;
+/// `None` for any other element.
+fn whole_reveal(element: &Element) -> Option<u32> {
+    let reveal = element.attrs.reveal.filter(|_| element.reveal_parts() > 0)?;
+    (reveal.by != RevealBy::Paragraphs).then_some(reveal.from)
+}
+
+/// The list of the texts built paragraph by paragraph, which PowerPoint keeps beside the
+/// timing tree (`p:bldLst`); empty when there is none.
+fn paragraph_builds(slide: &Slide, shapes: &[u32]) -> String {
+    let mut builds = String::new();
+    for (element, shape) in slide.elements.iter().zip(shapes) {
+        if element.reveal_parts() > 0 && whole_reveal(element).is_none() {
+            builds.push_str(&format!("<p:bldP spid=\"{shape}\" grpId=\"0\" build=\"p\"/>"));
+        }
+    }
+    if builds.is_empty() {
+        return builds;
+    }
+    format!("<p:bldLst>{builds}</p:bldLst>")
+}
+
+/// The part of an element that comes at a click, as a fade in: with the paragraph it
+/// is, or of the whole element when its parts cannot be shown one by one.
+fn revealed_at(element: &Element, click: u32) -> Option<(Step, Option<u32>)> {
+    if let Some(from) = whole_reveal(element) {
+        return (from == click).then(|| (Step::appear(click), None));
+    }
+    let (now, before) = (element.revealed_at(click)?, element.revealed_at(click.checked_sub(1)?)?);
+    (now > before).then(|| (Step::appear(click), Some(before)))
 }
 
 /// Whether a step only hides its element (opacity 0), which a step at click 0 may do.
@@ -216,9 +268,15 @@ fn milliseconds(seconds: f64) -> i64 {
 /// `node`, the others with it. `slide` is the size of the slides, which motion paths are
 /// measured in.
 fn step_effects(clock: &mut Clock, played: &Played<'_>, node: &str, slide: Size) -> String {
-    let step = played.step;
+    let step = &played.step;
     let duration = milliseconds(step.duration).max(1);
-    let target = format!("<p:tgtEl><p:spTgt spid=\"{}\"/></p:tgtEl>", played.shape);
+    let target = match played.paragraph {
+        None => format!("<p:tgtEl><p:spTgt spid=\"{}\"/></p:tgtEl>", played.shape),
+        Some(at) => format!(
+            "<p:tgtEl><p:spTgt spid=\"{}\"><p:txEl><p:pRg st=\"{at}\" end=\"{at}\"/></p:txEl></p:spTgt></p:tgtEl>",
+            played.shape
+        ),
+    };
     let mut behaviours: Vec<Behaviour> = Vec::new();
     if let Some(opacity) = step.changes.opacity {
         behaviours.push(visibility(clock, opacity, duration, &target));

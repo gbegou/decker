@@ -5,9 +5,43 @@
 //! [`Operation::SetElementAttrs`].
 
 use super::{transaction, Change, EditError, Editor, Selection};
-use crate::animation::Step;
-use crate::element::{ElementAttrs, ElementId};
+use crate::animation::{Changes, Step};
+use crate::element::{Element, ElementAttrs, ElementId};
+use crate::geometry::Rect;
 use crate::operation::Operation;
+use crate::reveal::Reveal;
+
+/// How long a move made by dragging at a click takes, in seconds.
+const DRAGGED_SECONDS: f64 = 0.6;
+
+/// Gives an element a new place or turn as of a click: in its build at that click, in a
+/// new one, or in its own attributes at click 0 when nothing says otherwise.
+fn change_at(attrs: &mut ElementAttrs, click: u32, changes: Changes) {
+    // The last build of the click that changes the same thing, else the last of the
+    // click: "appears" and "goes there" are then one build.
+    let same = |step: &Step| {
+        (changes.rect.is_some() && step.changes.rect.is_some())
+            || (changes.rotation.is_some() && step.changes.rotation.is_some())
+    };
+    let here = |step: &&mut Step| step.at == click;
+    let known = attrs.steps.iter().rposition(|step| step.at == click && same(step));
+    if click == 0 && known.is_none() {
+        attrs.rect = changes.rect.unwrap_or(attrs.rect);
+        attrs.rotation = changes.rotation.unwrap_or(attrs.rotation);
+        return;
+    }
+    let found = match known {
+        Some(index) => attrs.steps.get_mut(index),
+        None => attrs.steps.iter_mut().filter(here).last(),
+    };
+    if let Some(step) = found {
+        step.changes.rect = changes.rect.or(step.changes.rect);
+        step.changes.rotation = changes.rotation.or(step.changes.rotation);
+        return;
+    }
+    let at = attrs.steps.iter().position(|own| own.at > click).unwrap_or(attrs.steps.len());
+    attrs.steps.insert(at, Step { at: click, changes, duration: DRAGGED_SECONDS, ..Step::default() });
+}
 
 impl Editor<'_> {
     /// The one element a build command acts on, with its attributes to change.
@@ -82,6 +116,66 @@ impl Editor<'_> {
         let step = attrs.steps.remove(from);
         attrs.steps.insert(to, step);
         self.set_steps(selection, "Move build", element, attrs)
+    }
+
+    /// Moves or resizes elements **as of a click**: what dragging on the canvas does while
+    /// it shows the slide at a click. The build of the element at that click takes the
+    /// rectangle as where it goes; an element with no build at that click is given one
+    /// that goes there. At click 0 (the slide as it comes in) an element with no build
+    /// is simply placed: nothing has played yet.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::NoElement`] when an element does not exist.
+    pub fn place_at(
+        &mut self,
+        selection: &Selection,
+        click: u32,
+        rects: &[(ElementId, Rect)],
+    ) -> Result<Change, EditError> {
+        let mut operations = Vec::new();
+        for (element, rect) in rects {
+            let mut attrs = self.element(*element)?.attrs.clone();
+            change_at(&mut attrs, click, Changes { rect: Some(*rect), ..Changes::default() });
+            operations.push(Operation::SetElementAttrs { element: *element, attrs });
+        }
+        self.commit(transaction(if click == 0 { "Move" } else { "Move at a click" }, operations), selection.clone())
+    }
+
+    /// Turns the elements selected to an angle as of a click, as [`Editor::place_at`]
+    /// moves them.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::Unfit`] when no element is selected.
+    pub fn rotate_at(&mut self, selection: &Selection, click: u32, degrees: f64) -> Result<Change, EditError> {
+        let ids = selection.element_ids();
+        if ids.is_empty() {
+            return Err(EditError::Unfit("elements to be selected"));
+        }
+        let mut operations = Vec::new();
+        for element in ids {
+            let mut attrs = self.element(element)?.attrs.clone();
+            change_at(&mut attrs, click, Changes { rotation: Some(degrees), ..Changes::default() });
+            operations.push(Operation::SetElementAttrs { element, attrs });
+        }
+        self.commit(transaction("Turn at a click", operations), selection.clone())
+    }
+
+    /// Makes the element selected come part by part, or all at once again (`None`).
+    ///
+    /// # Errors
+    ///
+    /// As [`Editor::remove_step`]; [`EditError::Unfit`] when what the element is has no
+    /// such parts (the rows of a text box).
+    pub fn set_reveal(&mut self, selection: &Selection, reveal: Option<Reveal>) -> Result<Change, EditError> {
+        let (element, mut attrs) = self.steps_of(selection)?;
+        attrs.reveal = reveal;
+        let tried = Element { id: element, attrs: attrs.clone(), kind: self.element(element)?.kind.clone() };
+        if reveal.is_some() && tried.reveal_parts() == 0 {
+            return Err(EditError::Unfit("an element made of such parts"));
+        }
+        self.set_steps(selection, "Reveal part by part", element, attrs)
     }
 
     /// Puts a step of the element selected in place of the one of that rank: its click,

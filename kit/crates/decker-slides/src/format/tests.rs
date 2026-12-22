@@ -13,6 +13,7 @@ use crate::geometry::{Point, Rect, Size};
 use crate::kinds::{CellFill, Formula, Group, Mask, Outline, PictureBox, Play, TableBox, TextBox, TypstBox, Video};
 use crate::operation::Operation;
 use crate::presentation::{Container, Presentation, Settings};
+use crate::reveal::{Reveal, RevealBy};
 use crate::shape::{PathNode, Shape, ShapeKind};
 use crate::slide::{Effect, SlideAttrs, Transition};
 use crate::style::{Stroke, Style};
@@ -245,6 +246,9 @@ fn every_kind_of_element_comes_back_with_its_attributes() {
             rect: Rect::new(offset, 2.0 * offset, 100.0, 50.5),
             rotation: offset * 10.0,
             steps: vec![Step::appear(1), step.clone()],
+            reveal: [RevealBy::Paragraphs, RevealBy::Rows, RevealBy::Columns, RevealBy::Steps(4)]
+                .get(rank % 5)
+                .map(|by| Reveal { by: *by, from: 1 }),
             language: (rank % 2 == 1).then(|| "fr-CA".to_string()),
             locked: rank % 3 == 0,
             hidden: rank % 4 == 1,

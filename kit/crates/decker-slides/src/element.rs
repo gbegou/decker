@@ -12,6 +12,7 @@ use ts_rs::TS;
 use crate::animation::{Look, Step};
 use crate::geometry::Rect;
 use crate::kinds::{Formula, Group, Outline, PictureBox, References, TableBox, TextBox, TypstBox, Video};
+use crate::reveal::Reveal;
 use crate::shape::Shape;
 
 /// The identity of an element while the presentation is open.
@@ -51,6 +52,9 @@ pub struct ElementAttrs {
     pub rotation: f64,
     /// How it changes as the presenter clicks, in the order of their clicks.
     pub steps: Vec<Step>,
+    /// That it comes part by part (a paragraph, a row a click); `None` for all at once.
+    #[serde(default)]
+    pub reveal: Option<Reveal>,
     /// The language of every text of the element (its paragraphs, cells, caption) that
     /// does not say its own, as a BCP 47 tag (`fr`, `en-GB`); `None` for the
     /// presentation's. The tag `zxx` means "no language": not checked, not hyphenated.
@@ -200,10 +204,13 @@ impl Element {
         ids
     }
 
-    /// The click of the last step of the element: how many clicks it takes to show it all
-    /// (0 when it does not change).
+    /// The click of the last build of the element (its steps, its parts revealed, the
+    /// builds of the elements of a group): how many clicks it takes to show it all (0
+    /// when it does not change).
     pub fn last_step(&self) -> u32 {
-        self.attrs.steps.iter().map(|step| step.at).max().unwrap_or(0)
+        let own = self.attrs.steps.iter().map(|step| step.at);
+        let inside = self.kind.children().iter().map(Element::last_step);
+        own.chain(inside).max().unwrap_or(0).max(self.last_reveal())
     }
 
     /// How the element looks at a click (see [`Look::at`]).

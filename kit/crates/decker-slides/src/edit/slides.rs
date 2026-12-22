@@ -62,7 +62,7 @@ pub fn add_slide(
 }
 
 /// Gives new ids to elements and to those inside them.
-pub(super) fn refresh(presentation: &mut Presentation, elements: &mut [Element]) {
+pub(crate) fn refresh(presentation: &mut Presentation, elements: &mut [Element]) {
     for element in elements {
         element.id = ElementId(presentation.fresh_id());
         if let ElementKind::Group(group) = &mut element.kind {

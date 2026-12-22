@@ -644,6 +644,18 @@
         }
       ]
     },
+    "BroughtLook": {
+      "oneOf": [
+        {
+          "const": "Ours",
+          "type": "string"
+        },
+        {
+          "const": "Theirs",
+          "type": "string"
+        }
+      ]
+    },
     "Call": {
       "oneOf": [
         {
@@ -2048,6 +2060,215 @@
                 "session",
                 "slide",
                 "click"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SlidesLayers",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                },
+                "slide": {
+                  "$ref": "#/$defs/SlideId"
+                }
+              },
+              "required": [
+                "session",
+                "slide"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SlidesOverview",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SlidesBring",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "look": {
+                  "$ref": "#/$defs/BroughtLook"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                },
+                "slides": {
+                  "items": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "session",
+                "path",
+                "slides",
+                "look"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SlidesPictureSize",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                },
+                "source": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "session",
+                "source"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "LayoutsApply",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "LayoutsSave",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "CreateWithLayouts",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "layouts": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "title",
+                "layouts"
               ],
               "type": "object"
             }
@@ -3534,6 +3755,34 @@
         "x",
         "top",
         "bottom"
+      ],
+      "type": "object"
+    },
+    "Carried": {
+      "properties": {
+        "definitions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "missing": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "notations": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "missing",
+        "notations",
+        "definitions"
       ],
       "type": "object"
     },
@@ -5566,6 +5815,17 @@
         "rect": {
           "$ref": "#/$defs/Rect"
         },
+        "reveal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Reveal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "rotation": {
           "format": "double",
           "type": "number"
@@ -7333,6 +7593,27 @@
           "type": "string"
         }
       },
+      "type": "object"
+    },
+    "LayerPicture": {
+      "properties": {
+        "from": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "size": {
+          "$ref": "#/$defs/Size"
+        },
+        "svg": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "size",
+        "svg"
+      ],
       "type": "object"
     },
     "Layout": {
@@ -9553,6 +9834,33 @@
         }
       ]
     },
+    "OverviewSlide": {
+      "properties": {
+        "page": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PageView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "section": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "type": "object"
+    },
     "Page": {
       "additionalProperties": false,
       "properties": {
@@ -11135,6 +11443,84 @@
         {
           "properties": {
             "type": {
+              "const": "SlidesLayers",
+              "type": "string"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SlideLayers"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SlidesOverview",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/SlidesOverview"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "PictureSize",
+              "type": "string"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Size"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SlidesBrought",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Carried"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Followed",
               "type": "string"
             },
@@ -11669,6 +12055,81 @@
                   "type": "null"
                 }
               ]
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Reveal": {
+      "properties": {
+        "by": {
+          "$ref": "#/$defs/RevealBy"
+        },
+        "from": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "by",
+        "from"
+      ],
+      "type": "object"
+    },
+    "RevealBy": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Paragraphs",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Rows",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Columns",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Steps",
+              "type": "string"
+            },
+            "value": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
             }
           },
           "required": [
@@ -13189,6 +13650,96 @@
         {
           "properties": {
             "type": {
+              "const": "CropPicture",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "crop": {
+                  "$ref": "#/$defs/Crop"
+                },
+                "natural": {
+                  "$ref": "#/$defs/Size"
+                }
+              },
+              "required": [
+                "crop",
+                "natural"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "DrawPath",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "closed": {
+                  "type": "boolean"
+                },
+                "nodes": {
+                  "items": {
+                    "$ref": "#/$defs/PathNode"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "nodes",
+                "closed"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SetPath",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "closed": {
+                  "type": "boolean"
+                },
+                "nodes": {
+                  "items": {
+                    "$ref": "#/$defs/PathNode"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "nodes",
+                "closed"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "AddStep",
               "type": "string"
             },
@@ -13274,6 +13825,103 @@
                 "step"
               ],
               "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "PlaceAt",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "click": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "rects": {
+                  "items": {
+                    "maxItems": 2,
+                    "minItems": 2,
+                    "prefixItems": [
+                      {
+                        "$ref": "#/$defs/ElementId"
+                      },
+                      {
+                        "$ref": "#/$defs/Rect"
+                      }
+                    ],
+                    "type": "array"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "click",
+                "rects"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "RotateAt",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "click": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "degrees": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "click",
+                "degrees"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SetReveal",
+              "type": "string"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Reveal"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -13855,6 +14503,53 @@
         }
       ]
     },
+    "SlideLayer": {
+      "properties": {
+        "element": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElementId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "margin": {
+          "format": "double",
+          "type": "number"
+        },
+        "pictures": {
+          "items": {
+            "$ref": "#/$defs/LayerPicture"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "margin",
+        "pictures"
+      ],
+      "type": "object"
+    },
+    "SlideLayers": {
+      "properties": {
+        "layers": {
+          "items": {
+            "$ref": "#/$defs/SlideLayer"
+          },
+          "type": "array"
+        },
+        "slide": {
+          "$ref": "#/$defs/SlideId"
+        }
+      },
+      "required": [
+        "slide",
+        "layers"
+      ],
+      "type": "object"
+    },
     "SlideLayout": {
       "properties": {
         "background": {
@@ -14370,6 +15065,31 @@
         "start",
         "end",
         "boxes"
+      ],
+      "type": "object"
+    },
+    "SlidesOverview": {
+      "properties": {
+        "layouts": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "slides": {
+          "items": {
+            "$ref": "#/$defs/OverviewSlide"
+          },
+          "type": "array"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "slides",
+        "layouts"
       ],
       "type": "object"
     },

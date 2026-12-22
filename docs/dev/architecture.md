@@ -163,6 +163,23 @@ insert or arrangement again. The inspector lists the slide's elements front to b
 (`Layers.svelte`) with ↑ ↓, lock and hide. The View menu turns snapping off and shows a
 grid of 20-point squares that drags snap to (`slides/snap.ts`, `Snapping`).
 
+**Tools over the slide.** A tool that takes the mouse is not another case in
+`Canvas.svelte`: it is a layer the canvas draws over the slide (`over`) and knows nothing
+of. Paths are the first one (`PathLayer.svelte`, its maths in `slides/paths.ts`): a line
+drawn by hand, a curve point by point, the points of a path edited. It works in points of
+the slide; `DrawPath` and `SetPath` (`edit/path.rs`) fit the box around the curve and keep
+the points in fractions of it. A turned element turns about the centre of its box, so a box
+that changes must move for the rest to stay in place: `Rect::replaced` works it out, for
+paths and for crops (`CropPicture`, `edit/crop.rs`). A crop is kept in points of the
+picture's natural size, which the session has Typst measure (`Call::SlidesPictureSize`),
+and is shown in percent.
+
+The right button selects what is under it and opens the menu of what is selected
+(`CanvasMenu.svelte`; the lists are in `stage/src/canvasMenu.ts`); in a text being typed it
+is the menu of the word, with the rows and columns when the text is a cell's. A command on a
+table leaves the caret in its cell, or the nearest left (`caret_in`, `edit/tables.rs`), so
+that its panel (`CellPanel.svelte`) goes on being about the same place.
+
 **Layouts and themes are edited on the same canvas.** Slide › "Edit layouts and
 themes" selects a layout (or a theme) with nothing of it chosen:
 `Selection::Elements` whose container is `Container::Layout` or `Container::Theme`.
@@ -261,10 +278,9 @@ moment before the last jump (a number, Home/End, the strip, a link), and again c
 
 A slide comes in as its transition says (`Screen.svelte`, `comingOf`): `Cut` at once,
 `Fade` fading over the slide before for its duration, `Push` sliding in from the right
-while the slide before leaves to the left. The next click fades in for as long as its
-builds take (`clickComingOf`: the longest delay and duration of the builds at that
-click); the window shows pictures of whole moments, so a build that moves or grows is
-drawn as a fade to where it ends. Going back, or jumping, shows at once.
+while the slide before leaves to the left. The next click of a slide plays its builds
+(below, "Playing a click"); going back, or jumping, shows at once, and so does everything
+when the system is asked for less motion.
 
 Videos play over their place, those inside a group too (`videosAt` places them by the
 group's box and turn). In the app they play from their file through Tauri's asset
@@ -378,32 +394,80 @@ and from entrance, exit, motion path, grow, spin and colour effects
 (`decker-convert/src/pptx`). A group's steps change it whole; its elements keep steps of
 their own.
 
-**Revealing part by part** (not done yet; designed so): `ElementAttrs::reveal`, a
+**Revealing part by part**: `ElementAttrs::reveal` (`decker-slides/src/reveal.rs`), a
 `Reveal { by, from }` that shows an element's parts one a click from click `from`: the
 paragraphs of a text box or a shape, the rows or the columns of a table, or the steps of
-a Typst element (`Steps(count)`). The typesetter hides the parts not reached with Typst's
-`hide` (they keep their room, so nothing jumps), and writes `#let step = k` before a Typst
+a Typst element (`Steps(count)`); in the file, `reveal = { by = "rows", from = 1 }`. From
+click 0, the first part is there as the slide comes in. The typesetter hides the parts not reached with Typst's
+`hide` (they keep their room, so nothing jumps; the header rows of a table are always
+there), and writes `#let step = k` before a Typst
 element's markup, so that a CeTZ plot adds a curve a click (`if step >= 2 { plot.add(...) }`).
 A formula revealed term by term is left out: the old program did not do it either, and a
 formula is cut in terms only by marks inside its math; a Typst element with `step` does it.
 
-**Playing a click.** The timing of a click is worked out once, in the shared front end
-(`ui/src/slides/timeline.ts`, `timelineOf`): for each element that changes, its look before
-and after, when it starts (the steps in their order; the first on the click, one "with"
-the step before starting with it, one "after" when it ends, each then waiting its delay)
-and how long it takes. decker Talk, Stage's present mode and the builds panel all read it,
-so a build plays the same everywhere. Today the windows show pictures of whole moments
-(one page a click, `SlidesPresent`): a click fades in for as long as `timelineOf` says
-(`clickComingOf`). The real motion (designed, not done yet) adds **layers**: for a slide
-whose builds move, turn or fade, the session typesets, apart, the slide without its built
-elements and each built element alone at its own size, once per *content state* (what it
-draws besides its place: its fill, its text colour, its reveal); the screen puts each
-picture at its look (`placedAt`) and plays the motions of `timelineOf` with the Web
-Animations of the browser (`cssEasing`), a change of content state being a cross-fade of
-two pictures. The interface Talk uses does not change for that: `Screen.svelte` keeps
-`present(slide, click)` and `moment`, and gains an optional `layers(slide)`; without it,
-moments show as now. A PDF has no time: the talk's PDF is one page a click, the handout
-one page a slide at its last click.
+**Notes keep their numbers.** decker numbers the footnotes of slides itself, across the
+slides, those of elements not yet shown counted: a note has one number at every click.
+
+**Playing a click.** A slide with builds is drawn in **layers**, asked once with
+`SlidesLayers` (`decker-typeset/src/slides/layers.rs`): the elements that no build
+touches, a run of them at a time, as pictures of the whole slide; each element with builds
+alone, unturned, on a picture of its size with a margin around it, one picture for each
+*state* (its size, its colours, the parts revealed: what cannot be had by moving a
+picture); and the notes at the foot, one picture for each set of them. A slide without
+builds stays one picture (`SlidesPresent`).
+
+What happens is worked out once, in the shared front end (`ui/src/slides/timeline.ts`):
+`playsOf` gives the changes of a click with their start and length (the steps in their
+order; the first on the click, one "with" the step before starting with it, one "after"
+when it ends, each then waiting its delay), and `playingOf` how each element looks sixty
+times a second: its place, turn and opacity, and how far one picture has faded into the
+next. `parts/slides/LayeredSlide.svelte` puts each picture at the look of the click and
+gives the instants to the browser (Web Animations), which only joins them. The page always
+describes the end of the click: when an animation ends, or is cancelled by the next click,
+what is left is right. `Screen.svelte` shows a slide this way for decker Talk's windows,
+Stage's present mode and the preview of the timeline, so a build plays the same everywhere;
+`SlideVideos.svelte` moves a video with its picture.
+
+**The canvas at a click.** Under the canvas of a slide with builds, a bar goes from "Everything"
+to each click (`SlideCanvas.svelte`). At a click the canvas draws the layers and takes the
+elements where they are then (`slides/clickView.ts`, a `SlideSource` over the
+presentation's own); a drag is sent as `PlaceAt { click, rects }` and a turn as `RotateAt`,
+which change the element's build at that click, or add one. Typing leaves the click.
+
+A PDF has no time: the talk's PDF is one page a click, the handout one page a slide at its
+last click. PowerPoint has the reveal by paragraph as its own; a table or a drawing revealed
+part by part comes whole there, with a remark. A resized box with words fades from the
+words at one size to the words at the other: they are set again, not stretched.
+
+### Slides and layouts from another presentation
+
+Slides do not stand alone: they name pictures, works, notations, layouts and themes, and are
+drawn for one size of slide. Three layers bring them over, each with what it knows:
+
+1. **The model** (`decker-slides/src/reuse.rs`): a `Brought` is slides with the layouts and
+   themes they use, or a whole design with no slide. It says what it needs (`Needs`: files,
+   works, acronyms, formula sources), takes other names for them, and fits itself to another
+   size of slide. The commands (`edit/reuse.rs`) match layouts and themes by name. With *our*
+   look, a layout we lack comes in our theme; with *theirs*, one already here unchanged is used
+   again and one whose name is taken is numbered ("Content 2").
+2. **The session** (`decker-session/src/slides/{reuse,carry}.rs`) copies what is needed into the
+   folder. Nothing there is replaced: a file whose name is taken gets a number, a work whose key
+   is another work's gets a new key, and the slides follow. A notation is one meaning in a whole
+   talk, so ours stays and the person is told (`Carried`). A name that leads out of the other
+   folder is not followed: a talk received from someone could otherwise take a file of the
+   computer along. Undo takes the slides away; the files copied and entries added stay, as a
+   picture taken in does.
+3. **The host** (`decker-host/src/reuse.rs`) reads the other presentation for the time of a call,
+   from a private copy, so it may be open elsewhere; a PowerPoint file is imported to one.
+
+A **file of layouts** (`.dkl`, `Kind::Layouts` of `decker-container`) is a presentation without
+slides, packed as the other files are. Everything above serves it unchanged, and any presentation
+can stand in for one. Installers should register `.dkl` beside `.dks` ("decker layouts"); opened
+directly, it is refused for now with a sentence that says to apply it.
+
+While a layout is edited, the places of its slides are outlined on the canvas
+(`ui/src/slides/places.ts`) and set in the panel. Moving one changes the slides added after, not
+those that are there, whose boxes have places of their own.
 
 ### Visibility: the talk and the handout
 

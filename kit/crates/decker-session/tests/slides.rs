@@ -226,6 +226,13 @@ fn a_presentation_is_presented_click_by_click_and_exported_as_pdf() {
     assert_eq!(clicked.page.svg, past.page.svg, "past the last click, the last page");
     assert_eq!(open.presented(&engine, SlideId(999), 0), Ok(None));
 
+    // In layers: what does not change (the background), then the title from click 1.
+    let layers = open.layers(&engine, slide(&open, 0)).expect("typeset").expect("a slide with builds").layers;
+    let built = layers.iter().find(|layer| layer.element == Some(title)).expect("the title is a layer");
+    assert_eq!((layers[0].element, layers[0].pictures.len()), (None, 1));
+    assert_eq!((built.pictures.len(), built.margin > 0.0), (1, true));
+    assert_eq!(open.layers(&engine, SlideId(999)), Ok(None));
+
     let slides = open.pdf(&engine, SlidesPdf::Handout).expect("a PDF");
     let clicks = open.pdf(&engine, SlidesPdf::Talk).expect("a PDF");
     assert!(slides.starts_with(b"%PDF") && clicks.starts_with(b"%PDF"));

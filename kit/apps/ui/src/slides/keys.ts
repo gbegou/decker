@@ -16,7 +16,9 @@ export type CanvasAction =
   /** Choose the next element of the slide, or the one before (`back`). */
   | { type: "next"; back: boolean }
   /** Start typing in the text box selected. */
-  | { type: "edit" };
+  | { type: "edit" }
+  /** Open the menu of what is selected. */
+  | { type: "menu" };
 
 /** How far an arrow moves what is selected, in points; with Shift, `BIG_STEP`. */
 export const STEP = 1;
@@ -49,6 +51,10 @@ export function canvasAction(pressed: Pressed): CanvasAction | null {
     case "Enter":
     case "F2":
       return { type: "edit" };
+    case "ContextMenu":
+      return { type: "menu" };
+    case "F10":
+      return pressed.shiftKey ? { type: "menu" } : null;
     default:
       return null;
   }

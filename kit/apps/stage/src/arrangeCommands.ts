@@ -1,6 +1,7 @@
 // The commands of decker Stage's Arrange menu: order, groups, alignment and spreading
 // (to the selection or to the slide), turning and mirroring, the format painter, locking
-// and hiding, selecting every element of a kind; and the snapping of the View menu.
+// and hiding, selecting every element of a kind; and the snapping and the clicks of the
+// View menu.
 //
 // Kept apart from commands.ts so that each file stays short; `commandsOf` adds these to
 // the registry with the others.
@@ -119,6 +120,8 @@ export function arrangeCommands(presentation: OpenPresentation, window: ArrangeW
       active: () => window.snapping.grid !== null,
       run: () => (window.snapping = { ...window.snapping, grid: window.snapping.grid === null ? GRID : null }),
     },
+    { id: "nextClick", shortcut: "Mod+Shift+PageDown", enabled: () => presentation.clicks > 0, run: () => presentation.stepClick(1) },
+    { id: "previousClick", shortcut: "Mod+Shift+PageUp", enabled: () => presentation.viewedClick !== null, run: () => presentation.stepClick(-1) },
   ];
 }
 

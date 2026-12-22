@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { gapAt, menuAt, moveTarget, movesAnything } from "./sorter";
+import type { SlideAttrs } from "../wire/SlideAttrs";
+import { gapAt, menuAt, moveTarget, movesAnything, sectionsOf } from "./sorter";
 
 test("the gap of a drop is before the first thumbnail whose middle is below the pointer", () => {
   const middles = [50, 150, 250];
@@ -29,4 +30,13 @@ test("a menu opens where it is asked, moved back inside the window when it would
   expect(menuAt(100, 100, menu, room)).toEqual({ x: 100, y: 100 });
   expect(menuAt(900, 700, menu, room)).toEqual({ x: 800, y: 500 });
   expect(menuAt(50, 50, menu, { width: 100, height: 100 })).toEqual({ x: 0, y: 0 });
+});
+
+test("a section goes from the slide that starts it to the next one that does", () => {
+  const slide = (id: number, section: string | null) => ({ id, attrs: { section } as SlideAttrs });
+  const sections = sectionsOf([slide(1, null), slide(2, "Theory"), slide(3, null), slide(4, "Results")]);
+  expect(sections).toEqual([
+    { name: "Theory", first: 2, slides: [2, 3] },
+    { name: "Results", first: 4, slides: [4] },
+  ]);
 });

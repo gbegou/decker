@@ -1,5 +1,5 @@
 // What the audience's window of decker Talk shows besides the moment: slides that push,
-// builds that fade, videos (inside a group too, served by `decker serve` from the
+// videos (inside a group too, served by `decker serve` from the
 // presentation's folder only), and the speaker's pointer.
 //
 // The copy of the sample is that of talk.test.mjs (see harness.mjs): slide 1; slide 2
@@ -57,17 +57,17 @@ source = "clips/tide clip.webm"
   return toml.replace('transition = "Fade"\ntransition_duration = 0.4', 'transition = "Push"\ntransition_duration = 3.0') + group;
 }
 
-test("a build fades in, and a slide that pushes comes in from the right", async () => {
+test("a slide with builds is shown in layers, and a slide that pushes comes in from the right", async () => {
   const { page } = await rig.open(1, pushingWithVideo);
   const audience = await openAudience(page);
   await pressAndFollow(page, audience, "ArrowRight");
   await pressAndFollow(page, audience, "ArrowRight");
-  // Click 1 of slide 2 fades its body in (0.3 s).
-  await audience.waitForSelector("[data-screen=audience] img[data-coming=fade]", { state: "attached" });
+  // Slide 2 has builds: its pictures stay from click to click (builds.test.mjs plays them).
+  await audience.waitForSelector("[data-screen=audience] [data-layers='1']", { state: "attached" });
   await pressAndFollow(page, audience, "End");
-  await audience.waitForSelector("[data-screen=audience] img[data-coming=push]");
+  await audience.waitForSelector("[data-screen=audience] [data-coming=push]");
   // The slide before leaves to the left while the new one comes in.
-  assert.ok((await audience.locator("[data-screen=audience] img.leaving").count()) >= 1);
+  assert.ok((await audience.locator("[data-screen=audience] .leaving").count()) >= 1);
 });
 
 test("a video inside a group plays from decker serve, which gives only the presentation's files", async () => {

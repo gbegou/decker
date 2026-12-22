@@ -101,3 +101,30 @@ def step(at: int, seconds: float, after: bool, easing: str, **changes: Any) -> d
 def hidden_at_start(steps: list[dict[str, Any]]) -> bool:
     """Whether an element's builds hide it as the slide comes in."""
     return any(one["at"] == 0 and one["changes"].get("opacity") == 0 for one in steps)
+
+
+#: What an element can come by, one part a click, and the kinds that have such parts.
+REVEALS = {
+    "paragraphs": ("Paragraphs", ("text", "shape")),
+    "rows": ("Rows", ("table",)),
+    "columns": ("Columns", ("table",)),
+    "steps": ("Steps", ("typst",)),
+}
+
+
+def reveal(by: str, start: int, steps: int | None, kind: str) -> dict[str, Any]:
+    """How an element of a ``kind`` comes part by part (``SetReveal``), checked."""
+    if by not in REVEALS:
+        raise ValueError(f"An element comes by {', '.join(REVEALS)}, not by {by!r}.")
+    name, kinds = REVEALS[by]
+    if kind not in kinds:
+        raise ValueError(f"A {kind} does not come by {by}: only a {' or a '.join(kinds)} does.")
+    if not isinstance(start, int) or start < 0:
+        raise ValueError(f"The first part comes at click 0, 1, 2…, not {start!r}.")
+    if (by == "steps") != (steps is not None):
+        raise ValueError("Say how many steps a Typst figure has, and only for one: steps=3.")
+    if steps is None:
+        return {"by": {"type": name}, "from": start}
+    if not isinstance(steps, int) or steps < 1:
+        raise ValueError(f"A figure has 1 step or more, not {steps!r}.")
+    return {"by": {"type": name, "value": steps}, "from": start}

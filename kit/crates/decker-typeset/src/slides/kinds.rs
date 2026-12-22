@@ -3,10 +3,11 @@
 
 use decker_doc::Align;
 use decker_slides::{
-    ElementId, Formula, Look, Mask, Outline, Part, PathNode, PictureBox, Point, References, Shape, ShapeKind, Size,
-    TableBox, TypstBox, VerticalAlign, Video,
+    ElementId, Formula, Look, Mask, Outline, Part, PathNode, PictureBox, Point, References, RevealBy, Shape, ShapeKind,
+    Size, TableBox, TypstBox, VerticalAlign, Video,
 };
 
+use super::elements::Shown;
 use super::page::Scene;
 use super::text::{align_value, text_look, TextLook};
 use super::{colour, maybe_colour, stroke, Writer};
@@ -49,7 +50,7 @@ fn node(node: &PathNode, size: Size) -> Value {
 
 impl Writer<'_> {
     /// Writes a shape, and its text over it.
-    pub(super) fn shape(&mut self, scene: &Scene, id: ElementId, shape: &Shape, look: &Look, size: Size) -> Content {
+    pub(super) fn shape(&mut self, scene: &Scene, id: ElementId, shape: &Shape, shown: &Shown, size: Size) -> Content {
         let kind = match shape.kind {
             ShapeKind::Rectangle => "rectangle",
             ShapeKind::Ellipse => "ellipse",
@@ -61,7 +62,7 @@ impl Writer<'_> {
             .arg(kind)
             .named("width", Value::Pt(size.width))
             .named("height", Value::Pt(size.height))
-            .named("fill", maybe_colour(look.fill.or(shape.fill)))
+            .named("fill", maybe_colour(shown.look.fill.or(shape.fill)))
             .named("stroke", stroke(shape.stroke));
         call = match shape.kind {
             ShapeKind::Line | ShapeKind::Arrow => call.named("flip", shape.flip).named("reverse", shape.reverse),
@@ -80,7 +81,7 @@ impl Writer<'_> {
                 vertical: Some(VerticalAlign::Middle),
                 ..text_look(scene, None)
             };
-            out.value(self.text_call(scene, id, &shape.body, &centred, look));
+            out.value(self.text_call(scene, id, &shape.body, &centred, shown));
         }
         out
     }
@@ -94,8 +95,7 @@ impl Writer<'_> {
         let picture = &picture_box.picture;
         let shorter = size.width.min(size.height);
         let radius = match picture_box.mask {
-            Mask::Rectangle => 0.0,
-            Mask::Ellipse => shorter / 2.0,
+            Mask::Rectangle | Mask::Ellipse => 0.0,
             Mask::Rounded(share) => share.clamp(0.0, 0.5) * shorter,
         };
         let mut call = Call::new("slides.picture")
@@ -103,6 +103,9 @@ impl Writer<'_> {
             .named("radius", Value::Pt(radius))
             .named("flip-x", picture_box.flip_horizontal)
             .named("flip-y", picture_box.flip_vertical);
+        if picture_box.mask == Mask::Ellipse {
+            call = call.named("ellipse", true);
+        }
         if let Some(crop) = picture.crop {
             let cut = [("left", crop.left), ("bottom", crop.bottom), ("right", crop.right), ("top", crop.top)];
             call = call.named("crop", Value::dict(cut.map(|(side, points)| (side, Value::Pt(points)))));
@@ -117,8 +120,9 @@ impl Writer<'_> {
         content_of(Call::new("slides.captioned").arg(content_of(call)).named("caption", caption))
     }
 
-    /// Writes a table filling its box.
-    pub(super) fn table(&mut self, scene: &Scene, id: ElementId, table_box: &TableBox) -> Content {
+    /// Writes a table filling its box. The rows or columns not reached yet keep their
+    /// room, unseen.
+    pub(super) fn table(&mut self, scene: &Scene, id: ElementId, table_box: &TableBox, shown: &Shown) -> Content {
         let table = &table_box.table;
         let mut cells = Vec::new();
         for (row, texts) in table.rows.iter().enumerate() {
@@ -128,13 +132,17 @@ impl Writer<'_> {
                     continue;
                 }
                 let (rows, columns) = table.merge_at(row, column).map_or((1, 1), |merge| (merge.rows, merge.columns));
+                let there = shown.has_cell(table, row, column);
+                let printing = self.texts.print_notes(there && scene.prints_notes);
                 let body = self.text(text, id, Part::Cell { row, column });
+                self.texts.print_notes(printing);
                 cells.push(Value::dict([
                     ("row", row.into()),
                     ("colspan", columns.into()),
                     ("rowspan", rows.into()),
                     ("fill", maybe_colour(table_box.fill(row, column))),
                     ("body", Value::Content(body)),
+                    ("there", there.into()),
                 ]));
             }
         }
@@ -201,7 +209,13 @@ impl Writer<'_> {
     /// Writes the list of the works cited, at the first such element of the presentation;
     /// the others, and a presentation without a bibliography, show a line that says why
     /// the list is not there.
-    pub(super) fn references(&mut self, references: &References) -> Content {
+    ///
+    /// On a page typeset only for its order (`scene.draft`), the list is left to the page
+    /// that is shown.
+    pub(super) fn references(&mut self, scene: &Scene, references: &References) -> Content {
+        if scene.draft {
+            return Content::new();
+        }
         let size = Value::Pt(references.size.unwrap_or(18.0));
         let list = match self.texts.references() {
             Some(call) => Value::Call(call),
@@ -237,9 +251,25 @@ pub(super) fn formula(scene: &Scene, formula: &Formula, look: &Look) -> Content 
     content_of(call.arg(math))
 }
 
-/// Writes Typst markup as the person wrote it, in its box.
-pub(super) fn typst(typst: &TypstBox) -> Content {
-    let mut markup = Content::new();
-    markup.pieces.push(Piece::Markup(typst.source.clone()));
-    content_of(Call::new("slides.typst-box").arg(markup))
+/// The value of `step` in a Typst element that is shown whole: past any step it may test.
+const ALL_STEPS: u32 = 99;
+
+impl Writer<'_> {
+    /// Writes Typst markup as the person wrote it, in its box. When the element is
+    /// revealed step by step, or its markup speaks of `step`, the variable is defined
+    /// before it: how many of its steps have come (all of them on a page that plays no
+    /// build). A preamble that defines a `step` of its own keeps it.
+    pub(super) fn typst(&self, typst: &TypstBox, shown: &Shown) -> Content {
+        let mut markup = Content::new();
+        let speaks = typst.source.contains("step") && !self.presentation.settings.preamble.contains("let step");
+        if shown.revealed_by.is_some() || speaks {
+            let all = match shown.revealed_by {
+                Some(RevealBy::Steps(count)) => count,
+                _ => ALL_STEPS,
+            };
+            markup.pieces.push(Piece::Markup(format!("#let step = {}\n", shown.revealed.unwrap_or(all))));
+        }
+        markup.pieces.push(Piece::Markup(typst.source.clone()));
+        content_of(Call::new("slides.typst-box").arg(markup))
+    }
 }

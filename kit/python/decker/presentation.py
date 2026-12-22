@@ -13,6 +13,7 @@ from __future__ import annotations
 import base64
 import contextlib
 import os
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
@@ -25,6 +26,7 @@ from .document import Diagnostic
 from .errors import DeckerError, Refused
 from .slides import Element, ElementGone, Slide
 
+_LOOKS = {"ours": "Ours", "theirs": "Theirs"}
 _PDFS = {"talk": "Talk", "handout": "Handout", "everything": "Everything"}
 
 
@@ -47,6 +49,9 @@ class Presentation:
     """
 
     def __init__(self, host: Link, session: int, path: Path, attached: bool = False, folder: Path | None = None) -> None:
+        self.not_brought: dict[str, list[str]] = {}
+        """What the last :meth:`insert_from` or :meth:`apply_layouts` could not bring: files
+        not found (``missing``), ``notations`` and ``definitions`` that mean something else here."""
         self._host = host
         self._session = session
         self.path = path
@@ -161,6 +166,47 @@ class Presentation:
         self._act(selection, {"type": "AddSlide", "value": {"layout": layout}})
         return self._new_slide(before)
 
+    def insert_from(
+        self,
+        source: str | os.PathLike[str],
+        slides: Sequence[int] | None = None,
+        look: str = "ours",
+        after: Slide | int | None = None,
+    ) -> list[Slide]:
+        """Inserts slides of another presentation (a ``.dks`` file, a folder, a ``.pptx`` file)
+        after the slide ``after``, or at the end, and gives them. ``slides`` are ranks from 0;
+        all of them when left out. Their pictures, notations, works and definitions come along.
+
+        ``look="ours"`` gives them the layouts of this presentation that have the same names,
+        ``"theirs"`` brings their layouts and themes. What did not come along is in
+        :attr:`not_brought`."""
+        if look not in _LOOKS:
+            raise ValueError(f"look is one of {', '.join(_LOOKS)}")
+        path = str(Path(source).resolve())
+        if slides is None:
+            overview = self._host.call({"type": "SlidesOverview", "value": {"path": path}})["value"]
+            slides = range(len(overview["slides"]))
+        before = set(self._slide_ids())
+        if isinstance(after, Slide):
+            after = after.id
+        self._call("SlidesSelect", selection={"type": "Slides", "value": [after]} if after is not None else {"type": "Nothing"})
+        reply = self._call("SlidesBring", path=path, slides=list(slides), look=_LOOKS[look])
+        self._brought(reply)
+        return [Slide(self, one) for one in self._slide_ids() if one not in before]
+
+    def apply_layouts(self, source: str | os.PathLike[str]) -> None:
+        """Gives the presentation the layouts and themes of a file of layouts (``.dkl``) or of
+        another presentation. Those of the same names are replaced; the slides keep what they
+        hold."""
+        self._flush()
+        self._brought(self._call("LayoutsApply", path=str(Path(source).resolve())))
+
+    def save_layouts(self, path: str | os.PathLike[str]) -> None:
+        """Writes the layouts and themes, with their pictures, as a file of layouts
+        (``.dkl``), for :meth:`apply_layouts` or ``decker.create_presentation(layouts=...)``."""
+        self._flush()
+        self._call("LayoutsSave", path=str(Path(path).resolve()))
+
     def step(self, name: str = "Script") -> Step:
         """A block of changes that is one step of undo: ``with pres.step("Add slides"):``.
 
@@ -247,6 +293,11 @@ class Presentation:
         value = {"session": self._session}
         self._pending.append({"type": "SlidesSelect", "value": {**value, "selection": selection}})
         self._pending.append({"type": "SlidesRun", "value": {**value, "command": command}})
+        self._invalidate()
+
+    def _brought(self, reply: dict[str, Any]) -> None:
+        """Notes what was brought from another presentation, and what was not."""
+        self.not_brought = {kind: list(names) for kind, names in reply["value"].items() if names}
         self._invalidate()
 
     def _invalidate(self) -> None:

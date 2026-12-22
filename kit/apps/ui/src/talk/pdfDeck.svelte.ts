@@ -127,6 +127,11 @@ export class PdfDeck implements Deck {
     return asked;
   }
 
+  /** A page of a PDF has no builds. */
+  layers(): Promise<null> {
+    return Promise.resolve(null);
+  }
+
   present(slide: SlideId, _click: number): Promise<PageView | null> {
     return this.picture(slide, this.part);
   }

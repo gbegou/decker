@@ -35,7 +35,7 @@ pub fn page_count(open: &OpenPresentation, of: SlidesPdf) -> usize {
     let slides = open.presentation().slides().iter();
     let made = slides.filter(|slide| output.is_none_or(|output| slide.attrs.visibility.is_in(output)));
     match pages {
-        Pages::Slides => made.count(),
+        Pages::Slides | Pages::Layers => made.count(),
         // `as usize` widens the number of clicks, which always fits.
         Pages::Clicks => made.map(|slide| slide.last_step() as usize + 1).sum(),
     }

@@ -18,19 +18,13 @@ import type { Slide } from "../wire/Slide";
 import type { SlideId } from "../wire/SlideId";
 import type { Step } from "../wire/Step";
 import type { Video } from "../wire/Video";
+import { lastClickOf, lookAt } from "./timeline";
 import { isIn } from "./visibility";
 
 /** One thing shown while presenting: a slide at a click (0 is how it first appears). */
 export interface Moment {
   slide: SlideId;
   click: number;
-}
-
-/** The last click of an element's builds, those of the elements of a group with them. */
-function lastClickOf(element: Element): number {
-  const own = Math.max(0, ...element.attrs.steps.map((step) => step.at));
-  if (element.kind.type !== "Group") return own;
-  return Math.max(own, ...element.kind.value.elements.map(lastClickOf));
 }
 
 /** How many clicks a slide has: the last click any of its builds happens at. */
@@ -193,25 +187,6 @@ export function comingOf(slide: Slide | null): Coming {
   };
 }
 
-/** The builds of an element and of the elements of its groups. */
-function stepsOf(element: Element): Step[] {
-  if (element.kind.type !== "Group") return element.attrs.steps;
-  return [...element.attrs.steps, ...element.kind.value.elements.flatMap(stepsOf)];
-}
-
-/**
- * How a click comes in on the same slide: its builds play. The page of the click fades
- * in over the page before for as long as the builds of that click take (their delay
- * and duration); a click whose builds take no time shows at once. An element that
- * moves is seen to fade from its old place to its new one, not to glide: the window
- * has the pages of the clicks, not the elements.
- */
-export function clickComingOf(slide: Slide | null, click: number): Coming {
-  const steps = (slide?.elements ?? []).flatMap(stepsOf).filter((step) => step.at === click);
-  const seconds = Math.max(0, ...steps.map((step) => step.delay + step.duration));
-  return seconds > 0 ? { effect: "fade", seconds } : { effect: "cut", seconds: 0 };
-}
-
 /** A video of a slide that shows at a click, with where it is on the slide. */
 export interface Showing {
   /** The element. */
@@ -222,17 +197,6 @@ export interface Showing {
   rect: Rect;
   /** How far it is turned clockwise about the middle of `rect`, in degrees (by its groups). */
   rotation: number;
-}
-
-/** Where an element is at a click, and whether it is seen then: `Look::at` of the Rust side. */
-function lookAt(element: Element, click: number): { rect: Rect; rotation: number; seen: boolean } {
-  let [rect, rotation, opacity] = [element.attrs.rect, element.attrs.rotation, 1];
-  for (const step of element.attrs.steps.filter((one) => one.at <= click)) {
-    rect = step.changes.rect ?? rect;
-    rotation = step.changes.rotation ?? rotation;
-    opacity = step.changes.opacity ?? opacity;
-  }
-  return { rect, rotation, seen: opacity > 0 };
 }
 
 /**
@@ -264,7 +228,7 @@ export function videosAt(slide: Slide | null, click: number): Showing[] {
   const visit = (elements: readonly Element[], group: { rect: Rect; rotation: number } | null) => {
     for (const element of elements) {
       const look = lookAt(element, click);
-      if (!look.seen) continue;
+      if (look.opacity <= 0) continue;
       const rect = group ? placedIn(look.rect, group.rect, group.rotation) : look.rect;
       const rotation = (group?.rotation ?? 0) + look.rotation;
       if (element.kind.type === "Video")

@@ -3,11 +3,13 @@
 // window, and Talk presenting what decker Stage edits, unsaved changes included.
 //
 // The moments are those of Stage's present mode (`momentsOf` in slides/present.ts): every click
-// of every slide of the talk. The pictures come from the session (`SlidesPresent`).
+// of every slide of the talk. The pictures come from the session (`SlidesPresent`), or its
+// layers when it has builds (`SlidesLayers`).
 
 import { nameOf } from "../settings/settings";
 import { findSlide } from "../slides/model";
-import { momentsOf, type Moment } from "../slides/present";
+import { clicksOf, momentsOf, type Moment } from "../slides/present";
+import { isIn } from "../slides/visibility";
 import type { InkPlace } from "../wire/InkPlace";
 import type { PageView } from "../wire/PageView";
 import type { Presentation } from "../wire/Presentation";
@@ -16,6 +18,7 @@ import type { Showing } from "../wire/Showing";
 import type { Size } from "../wire/Size";
 import type { Slide } from "../wire/Slide";
 import type { SlideId } from "../wire/SlideId";
+import type { SlideLayers } from "../wire/SlideLayers";
 import type { Deck, DeckLink, DeckNotes } from "./deck";
 
 /** What a deck needs of an open or followed presentation. */
@@ -25,6 +28,8 @@ export interface PresentationSource {
   readonly model: Presentation | null;
   /** The page of a slide at a click. */
   present(slide: SlideId, click: number): Promise<PageView | null>;
+  /** The layers of a slide with builds. */
+  layers(slide: SlideId): Promise<SlideLayers | null>;
 }
 
 /** The size of a slide when the presentation has not come yet. */
@@ -38,6 +43,8 @@ export class PresentationDeck implements Deck {
   private asked = new Set<SlideId>();
   /** The model the pictures of the strip are of: another (an edit in Stage) asks them again. */
   private pictured: Presentation | null = null;
+  /** The layers asked for, by the slide as it was then: an edit makes another slide, asked again. */
+  private layered = new WeakMap<Slide, Promise<SlideLayers | null>>();
   /** Every moment of the talk, following the model. */
   readonly moments: Moment[];
 
@@ -76,7 +83,31 @@ export class PresentationDeck implements Deck {
    * and the refusal is in the log already (diagnosis/calls.ts).
    */
   present(slide: SlideId, click: number): Promise<PageView | null> {
+    this.prepare(slide);
     return this.source.present(slide, click).catch(() => null);
+  }
+
+  layers(id: SlideId): Promise<SlideLayers | null> {
+    const slide = this.slide(id);
+    if (!slide) return Promise.resolve(null);
+    let asked = this.layered.get(slide);
+    if (!asked) {
+      asked = this.source.layers(id);
+      this.layered.set(slide, asked);
+    }
+    this.prepare(id);
+    return asked;
+  }
+
+  /**
+   * Asks for the layers of the next slide with builds after a slide, so that they are there
+   * when the talk comes to it: the first ones take the time of a typesetting.
+   */
+  private prepare(after: SlideId): void {
+    const slides = this.source.model?.slides ?? [];
+    const rank = slides.findIndex((slide) => slide.id === after);
+    const next = slides.slice(rank + 1).find((slide) => clicksOf(slide) > 0 && isIn(slide.attrs.visibility, "Talk"));
+    if (next && !this.layered.has(next)) this.layered.set(next, this.source.layers(next.id));
   }
 
   slide(id: SlideId | null): Slide | null {

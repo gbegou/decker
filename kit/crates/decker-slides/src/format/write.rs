@@ -6,7 +6,7 @@ use decker_text::Color;
 
 use super::records::{
     AuthorRecord, ColumnRecord, ElementRecord, FileRecord, FillRecord, LayoutRecord, NodeRecord, ParagraphRecord,
-    PlaceholderRecord, SlideRecord, StepRecord, StrokeRecord, StyleRecord, ThemeRecord, VisibilityRecord,
+    PlaceholderRecord, RevealRecord, SlideRecord, StepRecord, StrokeRecord, StyleRecord, ThemeRecord, VisibilityRecord,
 };
 use crate::animation::Step;
 use crate::element::{Element, ElementKind};
@@ -171,6 +171,7 @@ pub(super) fn element(placed: &Element) -> ElementRecord {
         rect: rect(&attrs.rect),
         rotation: attrs.rotation,
         steps: attrs.steps.iter().map(step).collect(),
+        reveal: attrs.reveal.map(RevealRecord::of),
         language: attrs.language.clone(),
         locked: attrs.locked,
         hidden: attrs.hidden,

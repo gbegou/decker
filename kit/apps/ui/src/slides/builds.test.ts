@@ -3,12 +3,12 @@
 import { describe, expect, it } from "vitest";
 import type { Element } from "../wire/Element";
 import type { Slide } from "../wire/Slide";
-import { isStartHide, made, stepAt, stepWord, timelineRows } from "./builds";
+import { isStartHide, made, revealWays, stepAt, stepWord, timelineRows } from "./builds";
 
 const element = (id: number, name: string, steps: ReturnType<typeof stepAt>[]): Element =>
   ({
     id,
-    attrs: { name, rect: { x: 0, y: 0, width: 100, height: 50 }, rotation: 0, steps, language: null, locked: false, hidden: false },
+    attrs: { name, rect: { x: 0, y: 0, width: 100, height: 50 }, rotation: 0, steps, reveal: null, language: null, locked: false, hidden: false },
     kind: { type: "Formula", value: { source: "x", size: null, color: null } },
   }) as Element;
 
@@ -33,5 +33,15 @@ describe("builds", () => {
       [3, ["Arrow", "Curve"]],
     ]);
     expect(rows[2]!.entries[1]!.index).toBe(2);
+  });
+
+  it("lists the parts of an element that comes part by part, those there from the start left out", () => {
+    const table = element(3, "Runs", []);
+    table.kind = { type: "Table", value: { table: { rows: [[], [], []], header_rows: 0, columns: [] } } } as never;
+    table.attrs.reveal = { by: { type: "Rows" }, from: 0 };
+    const rows = timelineRows({ elements: [table] } as unknown as Slide);
+    expect(rows.map((row) => row.entries.map((entry) => [entry.what, entry.part]))).toEqual([[["reveal.RowsPart", 2]], [["reveal.RowsPart", 3]]]);
+    expect(revealWays(table)).toEqual(["Rows", "Columns"]);
+    expect(revealWays(element(1, "x", []))).toEqual([]);
   });
 });

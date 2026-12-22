@@ -10,8 +10,8 @@ use decker_doc::{Align, Crop, Merge, Picture, Table};
 use decker_slides::{
     CellFill, Changes, Container, Easing, Effect, ElementAttrs, ElementKind, Formula, Group, Layout, Mask, Outline,
     Paragraph, PathNode, PictureBox, Placeholder, PlaceholderStyle, Play, Point, Presentation, Rect, References,
-    Settings, Shape, ShapeKind, Size, SlideAttrs, Step, Stroke, Style, TableBox, TextBody, TextBox, Theme, Transition,
-    Trigger, TypstBox, VerticalAlign, Video, Visibility,
+    Reveal, RevealBy, Settings, Shape, ShapeKind, Size, SlideAttrs, Step, Stroke, Style, TableBox, TextBody, TextBox,
+    Theme, Transition, Trigger, TypstBox, VerticalAlign, Video, Visibility,
 };
 use decker_text::markdown::{self, Names};
 use decker_text::{Color, Text};
@@ -184,13 +184,16 @@ fn step() -> impl Strategy<Value = Step> {
 /// What any element has.
 pub fn attrs() -> impl Strategy<Value = ElementAttrs> {
     let language = proptest::option::of(one_of(&["fr", "en-GB", "zxx"]));
-    let flags = (any::<bool>(), any::<bool>());
+    let by = prop::sample::select(vec![RevealBy::Paragraphs, RevealBy::Rows, RevealBy::Columns, RevealBy::Steps(3)]);
+    let reveal = proptest::option::of((by, 0u32..3).prop_map(|(by, from)| Reveal { by, from }));
+    let flags = (any::<bool>(), any::<bool>(), reveal);
     (one_of(&["", "Logo", "a \"b\""]), rect(), number(), proptest::collection::vec(step(), 0..2), language, flags)
-        .prop_map(|(name, rect, rotation, steps, language, (locked, hidden))| ElementAttrs {
+        .prop_map(|(name, rect, rotation, steps, language, (locked, hidden, reveal))| ElementAttrs {
             name,
             rect,
             rotation,
             steps,
+            reveal,
             language,
             locked,
             hidden,

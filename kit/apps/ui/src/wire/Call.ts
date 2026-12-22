@@ -3,6 +3,7 @@ import type { Access } from "./Access";
 import type { BibChange } from "./BibChange";
 import type { Block } from "./Block";
 import type { BlockId } from "./BlockId";
+import type { BroughtLook } from "./BroughtLook";
 import type { Command } from "./Command";
 import type { DiagnosisCall } from "./DiagnosisCall";
 import type { ExportFormat } from "./ExportFormat";
@@ -415,7 +416,71 @@ slide: SlideId,
 /**
  * The click: 0 is the slide as it first appears.
  */
-click: number, } } | { "type": "SlidesExportPdf", "value": { 
+click: number, } } | { "type": "SlidesLayers", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The slide.
+ */
+slide: SlideId, } } | { "type": "SlidesOverview", "value": { 
+/**
+ * The other presentation.
+ */
+path: string, } } | { "type": "SlidesBring", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The other presentation.
+ */
+path: string, 
+/**
+ * The slides to bring, by rank from 0 in the other presentation.
+ */
+slides: Array<number>, 
+/**
+ * Whether they take the look of this presentation or keep theirs.
+ */
+look: BroughtLook, } } | { "type": "SlidesPictureSize", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The picture, as the presentation names it.
+ */
+source: string, } } | { "type": "LayoutsApply", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The other presentation, or the file of layouts.
+ */
+path: string, } } | { "type": "LayoutsSave", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The file, whose name ends in `.dkl`; a file of layouts there already is replaced.
+ */
+path: string, } } | { "type": "CreateWithLayouts", "value": { 
+/**
+ * The file or the folder of the new presentation.
+ */
+path: string, 
+/**
+ * Its title, typed on the first slide.
+ */
+title: string, 
+/**
+ * The presentation, or the file of layouts, whose layouts it takes.
+ */
+layouts: string, } } | { "type": "SlidesExportPdf", "value": { 
 /**
  * The session.
  */

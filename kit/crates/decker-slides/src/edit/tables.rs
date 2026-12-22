@@ -9,10 +9,11 @@
 use decker_doc::{Column, Merge};
 use decker_text::Color;
 
-use super::{transaction, Change, EditError, Editor, Selection};
+use super::{transaction, Change, EditError, Editor, Position, Selection};
 use crate::element::{ElementAttrs, ElementId, ElementKind};
 use crate::kinds::{CellFill, TableBox};
 use crate::operation::Operation;
+use crate::Part;
 
 /// Which way the lines of a table change, for the colours of the cells to follow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,6 +48,17 @@ fn shift(fills: &[CellFill], line: Line) -> Vec<CellFill> {
     shifted
 }
 
+/// Where a caret goes once its table has changed: the same cell and offset when they are
+/// still there, else the nearest. A cell covered by a merged one gives its place to it.
+fn caret_in(table: &TableBox, caret: Position) -> Position {
+    let Part::Cell { row, column } = caret.part else { return caret };
+    let row = row.min(table.table.rows.len().saturating_sub(1));
+    let column = column.min(table.table.columns.len().saturating_sub(1));
+    let (row, column) = table.table.merge_at(row, column).map_or((row, column), |merge| (merge.row, merge.column));
+    let length = table.table.cell(row, column).map_or(0, decker_text::Text::len);
+    Position { part: Part::Cell { row, column }, offset: caret.offset.min(length), ..caret }
+}
+
 impl Editor<'_> {
     /// The table a selection is about, and its id.
     fn table_of(&self, selection: &Selection) -> Result<(ElementId, &TableBox), EditError> {
@@ -57,8 +69,9 @@ impl Editor<'_> {
         }
     }
 
-    /// Changes the table selected with `change`, which says whether it could. The
-    /// selection after is the table, chosen: a caret may no longer be in a cell.
+    /// Changes the table selected with `change`, which says whether it could. A caret in a
+    /// cell stays in the cell at the same place (so it goes into a row added above it), or
+    /// in the nearest one left.
     ///
     /// `impl FnOnce(&mut TableBox) -> bool` is "any function or closure that takes a table
     /// to change and gives a boolean, and is called once".
@@ -83,12 +96,11 @@ impl Editor<'_> {
             rect.height *= new_rows as f64 / rows as f64;
             operations.push(Operation::SetElementAttrs { element: id, attrs: ElementAttrs { rect, ..attrs.clone() } });
         }
-        operations.push(Operation::SetKind { element: id, kind: ElementKind::Table(table) });
-        let (container, _) = self.presentation.locate(id).ok_or(EditError::NoElement(id))?;
         let after = match selection {
-            Selection::Text { .. } => Selection::elements(container, vec![id]),
+            Selection::Text { to, .. } => Selection::caret(caret_in(&table, to.clone())),
             _ => selection.clone(),
         };
+        operations.push(Operation::SetKind { element: id, kind: ElementKind::Table(table) });
         self.commit(transaction(name, operations), after)
     }
 

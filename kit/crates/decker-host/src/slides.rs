@@ -89,6 +89,13 @@ impl Host {
                     Err(why) => Reply::Failed(why),
                 }),
             ),
+            Call::SlidesLayers { session, slide } => (
+                session,
+                Box::new(move |open| match open.layers(&engine, slide) {
+                    Ok(layers) => Reply::SlidesLayers(layers.map(Box::new)),
+                    Err(why) => Reply::Failed(why),
+                }),
+            ),
             Call::SlidesExportPdf { session, path, of } => (
                 session,
                 Box::new(move |open| match open.pdf(&engine, of) {

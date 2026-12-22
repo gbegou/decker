@@ -6,7 +6,6 @@ import type { Visibility } from "../wire/Visibility";
 import {
   appearSteps,
   clicksOf,
-  clickComingOf,
   comingOf,
   jumpNumber,
   mediaAddress,
@@ -33,6 +32,7 @@ const element = (id: number, clicks: number[]): Element => ({
     locked: false,
     hidden: false,
     steps: clicks.map((at) => appearSteps(at)[1]),
+    reveal: null,
   },
   kind: { type: "Formula", value: { source: "x" } } as never,
 });
@@ -219,14 +219,6 @@ test("a child of a group turned a half turn is on the other side of the group's 
   const rect = placedIn({ x: 0, y: 0, width: 0.5, height: 1 }, { x: 0, y: 0, width: 100, height: 20 }, 180);
   // `+ 0` turns -0 into 0.
   expect([Math.round(rect.x) + 0, Math.round(rect.y) + 0, rect.width, rect.height]).toEqual([50, 0, 50, 20]);
-});
-
-test("a click whose builds fade in comes in fading for as long as they take; one without, at once", () => {
-  const one = slide(1, [element(1, [1]), element(2, [2])]);
-  one.elements[1]!.attrs.steps[0]!.delay = 0.2;
-  expect(clickComingOf(one, 1)).toEqual({ effect: "fade", seconds: 0.3 });
-  expect(clickComingOf(one, 2).seconds).toBeCloseTo(0.5);
-  expect(clickComingOf(one, 3)).toEqual({ effect: "cut", seconds: 0 });
 });
 
 test("a file of the presentation is asked of decker serve by session and path, each part escaped", () => {

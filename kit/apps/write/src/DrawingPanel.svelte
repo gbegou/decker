@@ -9,6 +9,7 @@
   import { clicksOf } from "$ui/slides/present";
   import { findSlide } from "$ui/slides/model";
   import { chosenElements } from "$ui/slides/selection";
+  import { cellOf } from "$ui/slides/tables";
   import { say } from "$ui/words/words";
 
   interface Props {
@@ -34,7 +35,13 @@
   <div class="body">
     {#if element && slide}
       {#key element.id}
-        <ElementPanel {element} clicks={clicksOf(slide)} run={(command) => drawing.run(command)} />
+        <ElementPanel
+          {element}
+          clicks={clicksOf(slide)}
+          run={(command) => drawing.run(command)}
+          cell={cellOf(drawing.selection)}
+          measure={(source) => drawing.pictureSize(source)}
+        />
       {/key}
     {:else if chosen.length > 1}
       <p>{say("inspect.several", { count: chosen.length })}</p>

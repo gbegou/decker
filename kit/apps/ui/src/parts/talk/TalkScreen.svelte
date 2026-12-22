@@ -52,6 +52,7 @@
   <Screen
     {name}
     present={(slide, click) => deck.present(slide, click)}
+    layers={(slide) => deck.layers(slide)}
     {moment}
     {slide}
     size={deck.size}

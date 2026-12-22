@@ -18,6 +18,9 @@ pub const DOCUMENT_EXTENSION: &str = "dkw";
 /// The extension of a decker Stage presentation.
 pub const PRESENTATION_EXTENSION: &str = "dks";
 
+/// The extension of a file of layouts: the look of a presentation, without its slides.
+pub const LAYOUTS_EXTENSION: &str = "dkl";
+
 /// The format number this version of decker writes, and the highest it reads.
 pub const FORMAT: u32 = 1;
 
@@ -34,6 +37,9 @@ pub enum Kind {
     Document,
     /// A presentation: its folder holds `presentation.toml`.
     Presentation,
+    /// The layouts and themes of a presentation, to give to others: its folder holds a
+    /// `presentation.toml` without slides.
+    Layouts,
 }
 
 impl Kind {
@@ -48,6 +54,7 @@ impl Kind {
         match self {
             Kind::Document => DOCUMENT_EXTENSION,
             Kind::Presentation => PRESENTATION_EXTENSION,
+            Kind::Layouts => LAYOUTS_EXTENSION,
         }
     }
 
@@ -63,7 +70,7 @@ impl Kind {
     /// ```
     pub fn of_path(path: &std::path::Path) -> Option<Kind> {
         let extension = path.extension()?.to_string_lossy().to_lowercase();
-        [Kind::Document, Kind::Presentation].into_iter().find(|kind| kind.extension() == extension)
+        [Kind::Document, Kind::Presentation, Kind::Layouts].into_iter().find(|kind| kind.extension() == extension)
     }
 
     /// The word the first entry uses for this kind.
@@ -71,6 +78,7 @@ impl Kind {
         match self {
             Kind::Document => "document",
             Kind::Presentation => "presentation",
+            Kind::Layouts => "layouts",
         }
     }
 }
@@ -91,6 +99,7 @@ pub(crate) fn read_header(text: &str) -> Option<(u32, Kind)> {
     let kind = match words.next()? {
         "document" => Kind::Document,
         "presentation" => Kind::Presentation,
+        "layouts" => Kind::Layouts,
         _ => return None,
     };
     Some((format, kind))
@@ -103,6 +112,7 @@ mod tests {
     #[test]
     fn a_header_is_read_back_and_later_words_are_ignored() {
         assert_eq!(read_header(&header(Kind::Presentation)), Some((FORMAT, Kind::Presentation)));
+        assert_eq!(read_header(&header(Kind::Layouts)), Some((FORMAT, Kind::Layouts)));
         assert_eq!(read_header("decker-file 2 document and more\n"), Some((2, Kind::Document)));
         assert_eq!(read_header("PK 1 document"), None);
         assert_eq!(read_header("decker-file one document"), None);

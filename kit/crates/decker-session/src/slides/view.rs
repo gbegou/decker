@@ -26,10 +26,10 @@ use std::collections::{BTreeMap, HashMap};
 
 use decker_doc::{Diagnostic, Place};
 use decker_slides::{slide_count, Container, Element, ElementId, Output, Presentation, SlideAttrs, SlideId};
-use decker_typeset::slides::{geometry, typeset, Options, PageOf, Pages, SlideGeometry, Typeset};
+use decker_typeset::slides::{geometry, typeset, Options, PageOf, Pages, SlideGeometry, Typeset, LAYER_MARGIN};
 use decker_typeset::{Engine, Files, Moment, PdfError};
 
-use super::shown::{SlidePage, SlidesPdf};
+use super::shown::{LayerPicture, SlideLayer, SlideLayers, SlidePage, SlidesPdf};
 use crate::view::{page, PageView};
 
 /// The typeset pages of a presentation, kept from one change to the next.
@@ -47,6 +47,9 @@ pub(crate) struct SlideView {
     /// were typeset at: made when first asked for, and again when the presentation
     /// changed.
     clicks: Option<(u64, Typeset)>,
+    /// The slides in layers, for the windows that play their builds, with the revision
+    /// and the output they were typeset at: made and made again as `clicks`.
+    layers: Option<(u64, Option<Output>, Typeset)>,
     /// The preamble of the presentation at the last run: when it changes, what Typst
     /// refused is tried again, since elements may use what it defines.
     preamble: String,
@@ -265,6 +268,31 @@ impl SlideView {
         Ok(index.and_then(|index| page(&done.compiled, index)).map(|page| SlidePage { slide, page }))
     }
 
+    /// The layers of a slide, to play its builds: typeset when first asked for, then kept
+    /// until the next change. `Ok(None)` when the slide has no builds, or does not exist.
+    ///
+    /// The numbers are those of the talk; a slide that is not in the talk (a draft whose
+    /// builds are being made) is typeset with every slide, as the editor's pages are.
+    ///
+    /// # Errors
+    ///
+    /// As [`SlideView::clicks`].
+    pub fn layers(&mut self, asked: Asked<'_>, slide: SlideId) -> Result<Option<SlideLayers>, String> {
+        let Some(found) = asked.presentation.slide(slide).filter(|slide| slide.last_step() > 0) else {
+            return Ok(None);
+        };
+        let output = Some(Output::Talk).filter(|talk| found.attrs.visibility.is_in(*talk));
+        let fresh = self.layers.as_ref().is_some_and(|(at, of, _)| (*at, *of) == (asked.revision, output));
+        if !fresh {
+            let failed = self.still_failed(asked.presentation);
+            let options = Options { pages: Pages::Layers, output, failed, ..asked.options.clone() };
+            let done =
+                typeset(asked.engine, asked.presentation, asked.files, &options).map_err(|error| error.to_string())?;
+            self.layers = Some((asked.revision, output, done));
+        }
+        Ok(self.layers.as_ref().map(|(_, _, done)| layers_of(done, slide)))
+    }
+
     /// The same page as [`SlideView::presented`], as a PNG picture `pixels` pixels to the
     /// point; `Ok(None)` when there is no such slide.
     ///
@@ -283,6 +311,23 @@ impl SlideView {
         let index = ofs.take_while(|(_, of)| of.click.is_none_or(|at| at <= click)).map(|(index, _)| index).last();
         Ok(index.and_then(|index| done.compiled.png(index, pixels)))
     }
+}
+
+/// The layers of a slide out of the pages typeset, back to front.
+fn layers_of(done: &Typeset, slide: SlideId) -> SlideLayers {
+    let mut layers: Vec<SlideLayer> = Vec::new();
+    for (index, of) in done.written.pages.iter().enumerate().filter(|(_, of)| of.slide == slide) {
+        let (Some(layer), Some(page)) = (of.layer, page(&done.compiled, index)) else { continue };
+        // The pictures of a layer follow each other; a rank not met yet starts the next.
+        if layers.len() <= layer.rank {
+            let margin = if layer.element.is_some() { LAYER_MARGIN } else { 0.0 };
+            layers.push(SlideLayer { element: layer.element, margin, pictures: Vec::new() });
+        }
+        if let Some(last) = layers.last_mut() {
+            last.pictures.push(LayerPicture { from: layer.from, size: layer.size, svg: page.svg });
+        }
+    }
+    SlideLayers { slide, layers }
 }
 
 /// What was reported of the page of a slide.

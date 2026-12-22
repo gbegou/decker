@@ -9,10 +9,12 @@
 -->
 <script lang="ts">
   import type { Group } from "../../document/fields";
+  import type { CellPlace } from "../../document/tables";
   import { keptRatio } from "../../slides/arrange";
   import type { ElementAttrs } from "../../wire/ElementAttrs";
   import type { Element } from "../../wire/Element";
   import type { ElementKind } from "../../wire/ElementKind";
+  import type { Size } from "../../wire/Size";
   import type { SlideCommand } from "../../wire/SlideCommand";
   import type { SlideParagraph } from "../../wire/SlideParagraph";
   import {
@@ -21,6 +23,8 @@
   import { say } from "../../words/words";
   import Fields from "../inspect/Fields.svelte";
   import Builds from "./Builds.svelte";
+  import CellPanel from "./CellPanel.svelte";
+  import PictureCut from "./PictureCut.svelte";
 
   interface Props {
     element: Element;
@@ -28,8 +32,12 @@
     clicks: number;
     /** Runs a command on the element (it is the one selected). */
     run: (command: SlideCommand) => void;
+    /** For a table: the cell the caret is in; `null` for none. */
+    cell: CellPlace | null;
+    /** Asks for the natural size of a picture. */
+    measure: (source: string) => Promise<Size | null>;
   }
-  let { element, clicks, run }: Props = $props();
+  let { element, clicks, run, cell, measure }: Props = $props();
 
   /** The fields of each kind that has some. */
   const KINDS: Partial<Record<ElementKind["type"], Group[]>> = {
@@ -101,6 +109,9 @@
         {say("inspect.removeColumn")}
       </button>
     </div>
+    <CellPanel box={element.kind.value} {cell} {run} />
+  {:else if element.kind.type === "Picture"}
+    <PictureCut box={element.kind.value} {measure} {run} />
   {/if}
   {#if paragraph}
     <Fields of={paragraph} groups={PARAGRAPHS} onchange={changeParagraphs} />

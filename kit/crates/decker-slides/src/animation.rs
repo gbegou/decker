@@ -103,10 +103,14 @@ pub struct Look {
 
 impl Look {
     /// The look of an element at click `at`: its own rectangle and rotation, with the
-    /// changes of every step up to that click made in order.
+    /// changes of every step up to that click made in the order of their clicks (and in
+    /// their own order within a click).
     pub fn at(rect: Rect, rotation: f64, steps: &[Step], at: u32) -> Look {
         let mut look = Look { rect, rotation, opacity: 1.0, fill: None, color: None };
-        for step in steps.iter().filter(|step| step.at <= at) {
+        let mut reached: Vec<&Step> = steps.iter().filter(|step| step.at <= at).collect();
+        // A stable sort: steps of the same click keep their order.
+        reached.sort_by_key(|step| step.at);
+        for step in reached {
             look.change(&step.changes);
         }
         look

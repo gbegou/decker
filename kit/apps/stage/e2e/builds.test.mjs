@@ -1,9 +1,11 @@
 // decker Stage from end to end: the builds of an element (added from its panel, changed
-// in its fields), the timeline of the slide, and the preview that plays a click as
-// decker Talk does. Every test opens a fresh copy of the sample presentation.
+// in its fields), the timeline of the slide, the preview that plays a click as decker Talk
+// does, the slide viewed at a click on the canvas (a drag then says where an element goes),
+// and an element that comes part by part. Every test opens a fresh copy of the sample presentation.
 
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { start, until } from "./harness.mjs";
 
@@ -12,6 +14,30 @@ before(async () => {
   rig = await start();
 });
 after(() => rig.stop());
+
+/** Where screenshots go, when asked for (`DECKER_SHOTS=/some/folder`). */
+const shots = process.env.DECKER_SHOTS;
+
+/** A picture of the window, when asked for. */
+async function shoot(page, name) {
+  if (!shots) return;
+  await mkdir(shots, { recursive: true });
+  await page.screenshot({ path: join(shots, `${name}.png`) });
+}
+
+/** Shows the slide of a rank (from 0) through the sorter. */
+async function showSlide(page, rank) {
+  const id = (await slides(page))[rank];
+  await page.locator(`[data-slide-item="${id}"]`).click();
+  await page.waitForSelector(`.sheet[data-slide="${id}"] img`);
+}
+
+/** Saves, and gives the text of the presentation once it is written. */
+async function saved(page, file) {
+  await page.keyboard.press("Control+s");
+  await until(async () => (await page.locator("[data-status=saved]").innerText()) === "Saved", "the presentation to be saved");
+  return readFile(file, "utf8");
+}
 
 /** The ids of the slides, in the order of the sorter. */
 const slides = (page) => page.locator("[data-slide-item]").evaluateAll((items) => items.map((item) => item.dataset.slideItem));
@@ -58,5 +84,62 @@ test("a build added from the panel shows in the timeline, plays in the preview a
   const toml = await readFile(file, "utf8");
   assert.match(toml, /duration = 2/);
   assert.match(toml, /opacity = 0/);
+  await page.close();
+});
+
+test("at a click viewed on the canvas, a drag says where an element goes then", async () => {
+  const { page, file } = await rig.open();
+  await showSlide(page, 1);
+  // The slide has builds: its thumbnail says so, and the bar of clicks shows.
+  assert.equal(await page.locator("[data-slide-item] [data-builds-mark]").count(), 1);
+  await page.locator("[data-view-click='2']").click();
+  await page.waitForSelector(".sheet [data-layers='2']");
+  // The title of the slide is taken by its middle and brought down.
+  const sheet = await page.locator(".sheet").boundingBox();
+  const at = (x, y) => [sheet.x + (x * sheet.width) / 960, sheet.y + (y * sheet.width) / 960];
+  await page.mouse.move(...at(480, 67));
+  await page.mouse.down();
+  await page.mouse.move(...at(500, 170), { steps: 5 });
+  await shoot(page, "stage-drag-at-click");
+  await page.mouse.up();
+  const row = page.locator("[data-timeline] [data-click='2']");
+  await until(async () => /moves/.test(await row.innerText()), "the move in the timeline");
+  // Once drawn, the frame of the title is where it was brought.
+  const knob = page.locator(".sheet [data-handle=rotate]");
+  await until(async () => Number(await knob.getAttribute("cy")) > 60, "the frame of the title moved");
+  await shoot(page, "stage-at-click");
+  const toml = await saved(page, file);
+  // One build more, at click 2, which goes there; the place of the title itself stays.
+  assert.equal(toml.match(/at = 2\nrect = \[/g)?.length, 1, toml);
+  // As the slide comes in, the title is where it was: the frame drawn is at the top again.
+  await page.locator("[data-view-click='0']").click();
+  await page.waitForSelector(".sheet [data-layers='0']");
+  await until(async () => Number(await knob.getAttribute("cy")) < 30, "the title where it starts");
+  // A click after the last can be viewed, to make something move then.
+  await page.locator("[data-new-click]").click();
+  await page.waitForSelector(".sheet [data-layers='3']");
+  // One step of undo, and everything shows again with the whole slide.
+  await page.keyboard.press("Control+z");
+  await until(async () => !/moves/.test(await row.innerText()), "the move undone");
+  await page.locator("[data-view-click=all]").click();
+  await until(async () => (await page.locator(".sheet [data-layers]").count()) === 0, "the whole slide");
+  await page.close();
+});
+
+test("a table comes one row a click, chosen in its panel", async () => {
+  const { page, file } = await rig.open();
+  await showSlide(page, 2);
+  await page.locator("[data-layer] button", { hasText: "Table" }).first().click();
+  await page.locator("[data-reveal-by]").selectOption("Rows");
+  await page.locator("[data-timeline] [data-click='1']").waitFor();
+  assert.match(await page.locator("[data-timeline] [data-click='1']").innerText(), /row 1/);
+  const from = page.locator("[data-reveal-from]");
+  await from.fill("0");
+  await from.press("Tab");
+  await until(async () => /row 2/.test(await page.locator("[data-timeline] [data-click='1']").innerText()), "the first row there from the start");
+  await page.locator("[data-view-click='0']").click();
+  await page.waitForSelector(".sheet [data-layers='0']");
+  await shoot(page, "stage-reveal");
+  assert.match(await saved(page, file), /\[slides\.elements\.reveal\]\nby = "rows"\nfrom = 0/);
   await page.close();
 });

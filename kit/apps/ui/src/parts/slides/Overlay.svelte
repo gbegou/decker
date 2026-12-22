@@ -16,6 +16,7 @@
   import type { TextShown } from "../../wire/TextShown";
   import { boundsOf, centerOf, HANDLES, handlePoint, rotateKnob, type Turned } from "../../slides/geometry";
   import { gridLines, type Guides } from "../../slides/snap";
+  import { placeName } from "../../slides/places";
   import { wave, type Underline } from "../../slides/spelling";
 
   interface Props {
@@ -46,8 +47,10 @@
     squiggles?: { line: Underline; frame: ElementFrame }[];
     /** The side of the squares of the grid drawn under the rest, in points; `null` for none. */
     grid?: number | null;
+    /** The places of the layout being edited, outlined with their names. */
+    places?: { name: string; rect: Rect }[];
   }
-  let { size, scale, frames, chosen, ghosts, guides, handle, stem, edited, text, blinking, band = null, squiggles = [], grid = null }: Props = $props();
+  let { size, scale, frames, chosen, ghosts, guides, handle, stem, edited, text, blinking, band = null, squiggles = [], grid = null, places = [] }: Props = $props();
 
   /** The frame the handles are on: that of the one element chosen, or the box around several. */
   const handled = $derived.by((): Turned | null => {
@@ -73,6 +76,10 @@
   height={size.height * scale}
   aria-hidden="true"
 >
+  {#each places as { name, rect } (name)}
+    <rect class="place" data-place-outline={name} x={rect.x} y={rect.y} width={rect.width} height={rect.height} />
+    <text class="place-name" x={rect.x + points(6)} y={rect.y + points(16)} font-size={points(12)}>{placeName(name)}</text>
+  {/each}
   {#each frames as frame (frame.element)}
     {#if frame.group === null}
       <rect
@@ -244,5 +251,16 @@
     stroke: var(--error);
     stroke-width: 1px;
     vector-effect: non-scaling-stroke;
+  }
+  .place {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1px;
+    stroke-dasharray: 5 4;
+    vector-effect: non-scaling-stroke;
+  }
+  .place-name {
+    fill: var(--accent);
+    font-family: inherit;
   }
 </style>

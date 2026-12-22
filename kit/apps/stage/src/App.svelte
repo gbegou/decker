@@ -11,6 +11,7 @@
   import Settings from "$ui/parts/Settings.svelte";
   import { author, forget, nameOf, recent, remember, setAuthor } from "$ui/settings/settings";
   import { OpenPresentation } from "$ui/slides/open.svelte";
+  import { createWithLayouts } from "$ui/slides/reuse.svelte";
   import type { Diagnostic } from "$ui/wire/Diagnostic";
   import { say } from "$ui/words/words";
   import Editor from "./Editor.svelte";
@@ -77,6 +78,22 @@
     await open(path);
   }
 
+  /** Asks for a file of layouts (or a presentation) and where, makes a new presentation with them, and opens it. */
+  async function createFrom(): Promise<void> {
+    const layouts = await backend.choosePresentation?.();
+    if (!layouts) return;
+    const path = await backend.chooseNewDocument();
+    if (!path) return;
+    failure = null;
+    try {
+      await createWithLayouts(backend, path, nameOf(path), layouts);
+    } catch (error) {
+      failure = reason(error);
+      return;
+    }
+    await open(path);
+  }
+
   /** Asks for a PowerPoint file and a folder, reads the file as a new presentation there, and opens it. */
   async function importFile(): Promise<void> {
     const source = await backend.chooseImport();
@@ -119,7 +136,7 @@
 {#if presentation}
   <!-- The key makes a fresh editor for another presentation. -->
   {#key presentation.session}
-    <Editor {backend} {presentation} onopen={choose} oncreate={create} onopenat={open} onimport={importFile} onsettings={() => (settings = true)} />
+    <Editor {backend} {presentation} onopen={choose} oncreate={create} onopenat={open} onimport={importFile} onsettings={() => (settings = true)} onlayouts={createFrom} />
   {/key}
   {#if imported}
     <div class="toast notice" role="status">
@@ -145,6 +162,7 @@
     <p>{say("stage.lead")}</p>
     <div class="row">
       <button type="button" class="main" onclick={create}>{say("stage.new")}</button>
+      <button type="button" class="main" onclick={createFrom}>{say("stage.newFromLayouts")}</button>
       <button type="button" class="main" onclick={choose}>{say("stage.open")}</button>
       <button type="button" class="main" onclick={chooseFolder}>{say("stage.openFolder")}</button>
       <button type="button" class="main" onclick={importFile}>{say("stage.import")}</button>

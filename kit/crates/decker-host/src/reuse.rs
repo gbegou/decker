@@ -1,0 +1,160 @@
+//! Slides and layouts taken from another presentation, and the files of layouts (`.dkl`).
+//!
+//! The other presentation is only read. It is opened here for the time of the call, from a
+//! private copy when it is a file, so that a talk open in another window can be taken from;
+//! a PowerPoint file is first read as a presentation. What is brought, and how, is in
+//! `decker-session` (`slides/reuse.rs`).
+
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Arc;
+
+use decker_container::{ContainerError, Home, Kind, Working};
+use decker_session::{create_with_layouts, Carried, OpenPresentation, ReuseError};
+
+use crate::files::Failure;
+use crate::host::Host;
+use crate::messages::{Call, Reply, SessionId};
+
+/// Another presentation, read for the time of a call.
+struct Other {
+    /// What it holds.
+    open: OpenPresentation,
+    /// The private copy of its file, removed when this is dropped; `None` for a folder.
+    _copy: Option<Working>,
+}
+
+/// A failure as its sentence.
+fn said(error: impl std::fmt::Display) -> Failure {
+    Failure::Said(error.to_string())
+}
+
+/// The reply that says what was brought, and whether something was.
+fn brought(done: Result<Carried, ReuseError>) -> (Reply, bool) {
+    match done {
+        Ok(carried) => (Reply::SlidesBrought(carried), true),
+        Err(error) => (Reply::Failed(error.to_string()), false),
+    }
+}
+
+impl Host {
+    /// Answers the calls about slides and layouts of another presentation. Any other call is
+    /// given back (`Err`), for the rest of the host to answer.
+    pub(crate) fn reuse_call(&self, call: Call) -> Result<Reply, Call> {
+        let reply = match call {
+            Call::SlidesOverview { path } => {
+                let engine = Arc::clone(&self.engine);
+                self.with_other(&path, |mut other| Reply::SlidesOverview(Box::new(other.open.overview(&engine))))
+            }
+            Call::SlidesBring { session, path, slides, look } => self.with_other(&path, |other| {
+                self.change_slides(session, move |open| brought(open.bring_slides(&other.open, &slides, look)))
+            }),
+            Call::SlidesPictureSize { session, source } => {
+                let engine = Arc::clone(&self.engine);
+                self.ask_slides(session, Box::new(move |open| Reply::PictureSize(open.picture_size(&engine, &source))))
+            }
+            Call::LayoutsApply { session, path } => self.with_other(&path, |other| {
+                self.change_slides(session, move |open| brought(open.apply_layouts(&other.open)))
+            }),
+            Call::LayoutsSave { session, path } => self.save_layouts(session, Path::new(&path)),
+            Call::CreateWithLayouts { path, title, layouts } => {
+                self.with_other(&layouts, |other| self.create_from(&path, &title, &other.open))
+            }
+            other => return Err(other),
+        };
+        Ok(reply)
+    }
+
+    /// Reads another presentation and answers with it, or says why it cannot be read.
+    fn with_other(&self, path: &str, answer: impl FnOnce(Other) -> Reply) -> Reply {
+        match self.other(Path::new(path)) {
+            Ok(other) => answer(other),
+            Err(why) => Reply::Failed(why),
+        }
+    }
+
+    /// Reads another presentation: a file, a folder, or a PowerPoint file.
+    fn other(&self, path: &Path) -> Result<Other, String> {
+        if decker_convert::SourceFormat::of(path).is_some_and(decker_convert::SourceFormat::is_presentation) {
+            return self.powerpoint(path);
+        }
+        let copy = match Home::of(path) {
+            Home::File { kind: Kind::Document, .. } => {
+                return Err(format!("{}: this is a document, not a presentation.", path.display()));
+            }
+            Home::File { path, .. } => Some(Working::view(&self.area, &path).map_err(|error| error.to_string())?),
+            Home::Folder(_) => None,
+        };
+        let folder = copy.as_ref().map_or(path, Working::folder);
+        let (open, _) = OpenPresentation::open(folder, "").map_err(|error| error.to_string())?;
+        Ok(Other { open, _copy: copy })
+    }
+
+    /// Reads a PowerPoint file through a presentation file made of it for the time of the
+    /// reading.
+    fn powerpoint(&self, path: &Path) -> Result<Other, String> {
+        /// Tells the files made by one run apart.
+        static MADE: AtomicU32 = AtomicU32::new(0);
+        let number = MADE.fetch_add(1, Ordering::Relaxed);
+        let name = format!("decker-{}-{number}.{}", std::process::id(), Kind::Presentation.extension());
+        let made: PathBuf = std::env::temp_dir().join(name);
+        let read = |folder: &Path| decker_convert::import_presentation(path, folder).map(|_| ()).map_err(said);
+        let done = Working::create(&self.area, &made, Kind::Presentation, read);
+        let other = match done {
+            Ok(()) => self.other(&made),
+            Err(Failure::Said(why)) => Err(why),
+            Err(Failure::NeedsKey) => Err(path.display().to_string()),
+        };
+        // Nothing to do about a failure: it is a file of the system's temporary folder.
+        let _ = std::fs::remove_file(&made);
+        other
+    }
+
+    /// Makes a new presentation, a file or a folder, with the layouts of another.
+    fn create_from(&self, path: &str, title: &str, other: &OpenPresentation) -> Reply {
+        if Home::of(Path::new(path)).is_file() {
+            return self
+                .make_file(path, Kind::Presentation, |folder| create_with_layouts(folder, title, other).map_err(said));
+        }
+        match create_with_layouts(Path::new(path), title, other) {
+            Ok(()) => Reply::Done,
+            Err(error) => Reply::Failed(error.to_string()),
+        }
+    }
+
+    /// Writes the layouts of an open presentation as a file. One that is there is replaced
+    /// when it is a file of layouts (the person confirmed it in the dialog), and only once the
+    /// new one is whole; any other file is left.
+    fn save_layouts(&self, session: SessionId, path: &Path) -> Reply {
+        let replaces = match decker_container::peek(path) {
+            Ok(kind) => kind == Kind::Layouts,
+            Err(_) => false,
+        };
+        let target = if replaces {
+            path.with_extension(format!("new.{}", Kind::Layouts.extension()))
+        } else {
+            path.to_path_buf()
+        };
+        let saved = self.make_file(&target.display().to_string(), Kind::Layouts, |folder| {
+            let folder = folder.to_path_buf();
+            let written = self.ask_slides(
+                session,
+                Box::new(move |open| match open.save_layouts(&folder) {
+                    Ok(()) => Reply::Done,
+                    Err(error) => Reply::Failed(error.to_string()),
+                }),
+            );
+            match written {
+                Reply::Failed(why) => Err(Failure::Said(why)),
+                _ => Ok(()),
+            }
+        });
+        if !replaces || !matches!(saved, Reply::Done) {
+            return saved;
+        }
+        match std::fs::rename(&target, path).map_err(|error| ContainerError::io(path, error)) {
+            Ok(()) => Reply::Done,
+            Err(error) => Reply::Failed(error.to_string()),
+        }
+    }
+}

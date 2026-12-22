@@ -143,6 +143,10 @@ impl Host {
     /// Answers a call, whoever makes it: the window's calls come through [`Host::call`], which
     /// refuses some during a macro; the macro's own come here.
     pub(crate) fn dispatch(&self, call: Call) -> Reply {
+        let call = match self.reuse_call(call) {
+            Ok(reply) => return reply,
+            Err(call) => call,
+        };
         let call = match self.file_call(call) {
             Ok(reply) => return reply,
             Err(call) => call,

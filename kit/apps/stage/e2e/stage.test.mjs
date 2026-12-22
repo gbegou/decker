@@ -111,8 +111,10 @@ test("an element is selected and moved by dragging, then nudged, and its place i
   await until(async () => Number(await left.inputValue()) === dragged + 10, "the nudge");
   await save(page);
   const [x, y, width, height] = rectOf(await readFile(file, "utf8"), 'shape = "Arrow"');
-  assert.equal(x, dragged + 10);
-  assert.equal(y, Number(await page.locator('[data-field="rect.y"]').inputValue()));
+  // A field shows a hundredth of a point; the file has the number whole.
+  const same = (one, other) => assert.ok(Math.abs(one - other) < 0.01, `${one} is not ${other}`);
+  same(x, dragged + 10);
+  same(y, Number(await page.locator('[data-field="rect.y"]').inputValue()));
   assert.ok(y > 330, `the arrow went down (${y})`);
   // Moving does not change the size.
   assert.deepEqual([width, height], [120, 80]);

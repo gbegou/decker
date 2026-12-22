@@ -73,7 +73,7 @@
             type="number"
             step="any"
             data-field={field.path}
-            value={value === null || value === undefined ? "" : Number(value)}
+            value={value === null || value === undefined ? "" : Math.round(Number(value) * 100) / 100}
             onchange={(event) => {
               const typed = decimalOf(event.currentTarget.value, field);
               if (typed !== undefined) onchange(withValue(of, field.path, typed));

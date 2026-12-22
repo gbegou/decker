@@ -12,7 +12,7 @@
     Escape chooses nothing.
   - A double click on a text box, a shape or a table types in it, the word under the
     mouse selected; Enter types at the end of its text. While a text is typed, the
-    keys and the mouse go to the session (`source.input`), which moves the caret; the
+    keys (TypingField.svelte) and the mouse go to the session, which moves the caret; the
     caret and the selected letters are drawn by the Overlay, turned with the box.
     Escape, or a click outside the box, leaves the text. Enter on a group types in the
     first element inside it with a text; on a picture, in its caption.
@@ -23,12 +23,14 @@
   `Rotate`) when the mouse is released, and the session answers with the new page and
   frames. Meanwhile the outlines of where things go are drawn.
 
+  A slide viewed at a click of its builds (AtClick.svelte) is drawn in its layers
+  (`source.drawn`), and a drag then says where things go as of that click.
+
   It takes a `SlideSource` (slides/source.ts) and knows nothing of the app: Stage
   gives it its open presentation; a drawing in a document can give it its own.
 -->
 <script lang="ts">
-  import { onDestroy } from "svelte";
-  import { onMac } from "../../commands/shortcut";
+  import { onDestroy, type Snippet } from "svelte";
   import type { Container } from "../../wire/Container";
   import type { ElementFrame } from "../../wire/ElementFrame";
   import type { ElementId } from "../../wire/ElementId";
@@ -59,9 +61,11 @@
   import { SNAPPING, snapMove, snapResize, targetsOf, type Guides, type Snapping } from "../../slides/snap";
   import { caretOf, frameOf, underlines } from "../../slides/spelling";
   import type { SlideSource } from "../../slides/source";
-  import { enteredBy, leavesText, nextPress, startOfTyping, typable as typableElement, typingInputOf, type Press } from "../../slides/typing";
+  import { enteredBy, nextPress, startOfTyping, typable as typableElement, type Press } from "../../slides/typing";
   import { say } from "../../words/words";
+  import LayeredSlide from "./LayeredSlide.svelte";
   import Overlay from "./Overlay.svelte";
+  import TypingField from "./TypingField.svelte";
 
   interface Props {
     source: SlideSource;
@@ -69,10 +73,16 @@
     zoom: number;
     /** Called to open the menu of a word being typed in (right click, menu key): where, in pixels of the window. */
     oncontext?: (x: number, y: number) => void;
+    /** Called to open the menu of the elements selected, or of the empty slide: where. */
+    onmenu?: (x: number, y: number) => void;
+    /** Drawn over the slide, given how many pixels a point takes: a tool that takes the mouse (PathLayer). */
+    over?: Snippet<[number]>;
     /** What a drag snaps to, and the grid drawn (the View menu). */
     snapping?: Snapping;
+    /** The places of the layout being edited, outlined with their names. */
+    places?: { name: string; rect: Rect }[];
   }
-  let { source, zoom, oncontext, snapping = SNAPPING }: Props = $props();
+  let { source, zoom, oncontext, onmenu, over, snapping = SNAPPING, places = [] }: Props = $props();
 
   /** The room around the slide, in pixels. */
   const MARGIN = 32;
@@ -141,13 +151,10 @@
     return () => clearTimeout(timer);
   });
 
-  const mac = onMac();
   /** The hidden field that receives the keys and the letters while a text is typed. */
-  let field: HTMLTextAreaElement | undefined = $state();
+  let field: TypingField | undefined = $state();
   /** Whether the field has the keyboard: the caret blinks only then. */
   let focused = $state(false);
-  /** Whether an input method is composing a character (an accent, Chinese…). */
-  let composing = false;
   /** Whether the mouse was pressed in the text typed and is held: moves select. */
   let selectingText = false;
   /** The last press of the mouse, to count double and triple clicks. */
@@ -177,6 +184,8 @@
   let band: Rect | null = $state(null);
   /** The revision the ghosts wait to see pass. */
   let waitingFor = -1;
+  /** Whether the person asked their system for less motion: a click viewed then shows at once. */
+  const stillness = matchMedia("(prefers-reduced-motion: reduce)").matches;
   /** The cursor over the slide: what a press there would do. */
   let cursor = $state("default");
 
@@ -191,24 +200,9 @@
 
   /** Gives the keyboard to the canvas: to the text, when one is typed. */
   export function focus(): void {
-    if (editing !== null) field?.focus({ preventScroll: true });
+    if (editing !== null) field?.focus();
     else area?.focus({ preventScroll: true });
   }
-
-  // Typing starts (a new text box, a double click) or ends: the keyboard follows.
-  $effect(() => {
-    if (editing !== null) field?.focus({ preventScroll: true });
-  });
-
-  // The hidden field follows the caret, so that the window of an input method opens
-  // next to it.
-  $effect(() => {
-    const caret = text?.caret;
-    if (!field || !caret || !editedFrame) return;
-    const at = turned({ x: caret.x, y: caret.top }, centerOf(editedFrame.rect), editedFrame.rotation);
-    field.style.left = `${at.x * scale}px`;
-    field.style.top = `${at.y * scale}px`;
-  });
 
   /** The place of a mouse event on the slide, in points. */
   function pointOf(event: MouseEvent): Point {
@@ -285,7 +279,7 @@
    */
   function pressedInText(event: PointerEvent, point: Point): boolean {
     if (editing === null || !editedFrame || !contains(editedFrame, point)) return false;
-    field?.focus({ preventScroll: true });
+    field?.focus();
     selectingText = true;
     sheet?.setPointerCapture(event.pointerId);
     const count = lastPress?.count ?? 1;
@@ -421,7 +415,7 @@
 
   function keyDown(event: KeyboardEvent): void {
     const slide = place;
-    if (slide === null || editing !== null) return;
+    if (slide === null || editing !== null || over) return;
     const action = canvasAction(event);
     if (!action) return;
     event.preventDefault();
@@ -439,6 +433,12 @@
       case "next": {
         const next = nextElement(top, chosen[0] ?? null, action.back);
         if (next !== null) source.select(afterClick(source.selection, slide, next, false));
+        break;
+      }
+      case "menu": {
+        const frame = chosenFrames[0]?.rect;
+        const box = (sheet ?? area)?.getBoundingClientRect();
+        if (box) onmenu?.(box.left + (frame ? frame.x + frame.width / 2 : 0) * scale, box.top + (frame ? frame.y + frame.height / 2 : 0) * scale);
         break;
       }
       case "edit": {
@@ -459,14 +459,15 @@
 
   /**
    * Right click: in the text being typed, the caret goes where the button was pressed (unless
-   * the click is in what is selected) and the menu of the word opens there. Elsewhere there is
-   * no menu, and the browser's own is not shown.
+   * the click is in what is selected) and the menu of the word opens there. Elsewhere, what
+   * is under the mouse is selected, unless it is already, and its menu opens.
    */
   async function contextMenu(event: MouseEvent): Promise<void> {
     event.preventDefault();
     const point = pointOf(event);
-    if (!oncontext || editing === null || !editedFrame || !contains(editedFrame, point)) return;
-    field?.focus({ preventScroll: true });
+    if (editing === null || !editedFrame || !contains(editedFrame, point)) return elementMenu(event, point);
+    if (!oncontext) return;
+    field?.focus();
     const inside = text?.boxes.some(
       (box) => box.left <= point.x && point.x <= box.right && box.top <= point.y && point.y <= box.bottom,
     );
@@ -478,6 +479,15 @@
     oncontext(event.clientX, event.clientY);
   }
 
+  /** Selects the element under the mouse, or nothing, and opens the menu of what is selected. */
+  function elementMenu(event: MouseEvent, point: Point): void {
+    if (!onmenu || place === null) return;
+    const hit = hitAt(source.frames, point)?.element ?? null;
+    if (hit === null || !chosen.includes(hit)) source.select(afterClick(source.selection, place, hit, false));
+    area?.focus({ preventScroll: true });
+    onmenu(event.clientX, event.clientY);
+  }
+
   /** Opens the menu at the caret: what the menu key and Shift+F10 do. */
   function menuAtCaret(): void {
     const caret = text?.caret;
@@ -485,38 +495,6 @@
     const at = turned({ x: caret.x, y: caret.bottom }, centerOf(editedFrame.rect), editedFrame.rotation);
     const box = sheet.getBoundingClientRect();
     oncontext(box.left + at.x * scale, box.top + at.y * scale + 2);
-  }
-
-  /** A key in the text being typed: sent to the session, or Escape, which leaves. */
-  function keyInText(event: KeyboardEvent): void {
-    if (composing) return;
-    if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
-      event.preventDefault();
-      event.stopPropagation();
-      menuAtCaret();
-      return;
-    }
-    const input = leavesText(event) ? null : typingInputOf(event, mac);
-    // The key is the text's: neither the canvas (an arrow would move the box) nor the
-    // app (Control with Enter would present) takes it too. Other shortcuts (Mod+B…)
-    // go on to the app, which hears them on the whole window.
-    // A function key (F7: the next misspelt word) is not the text's: the app takes it.
-    const functionKey = /^F\d{1,2}$/.test(event.key);
-    if (!functionKey && (input || leavesText(event) || !(event.ctrlKey || event.metaKey))) event.stopPropagation();
-    if (leavesText(event)) {
-      event.preventDefault();
-      leaveText();
-    } else if (input) {
-      event.preventDefault();
-      source.input(input);
-    }
-  }
-
-  /** Sends what was typed into the hidden field, and empties it. */
-  function typed(): void {
-    if (composing || !field || field.value === "") return;
-    source.input({ type: "Type", value: field.value });
-    field.value = "";
   }
 </script>
 
@@ -553,14 +531,16 @@
       oncontextmenu={contextMenu}
       onpointercancel={released}
     >
-      {#if source.page}
+      {#if source.drawn}
+        <LayeredSlide slide={source.drawn.slide} held={source.drawn.held} click={source.drawn.click} {scale} plays={!stillness} />
+      {:else if source.page}
         <img src={images.of(pageKey, source.page)} alt="" draggable="false" decoding="sync" />
       {/if}
       <Overlay
         {size}
         {scale}
         frames={source.frames}
-        chosen={editing === null ? chosenFrames : []}
+        chosen={editing === null && !over ? chosenFrames : []}
         {ghosts}
         {guides}
         {band}
@@ -571,28 +551,19 @@
         blinking={focused}
         {squiggles}
         grid={snapping.grid}
+        {places}
       />
-      <!-- The hidden field that receives the keys while a text is typed. It follows the
-           caret (see the effect above). -->
-      <textarea
-        class="field"
+      <TypingField
         bind:this={field}
-        data-editing={editing}
-        autocomplete="off"
-        autocapitalize="off"
-        spellcheck="false"
-        tabindex={editing === null ? -1 : 0}
-        aria-label={say("canvas.editing")}
-        onkeydown={keyInText}
-        oninput={typed}
-        oncompositionstart={() => (composing = true)}
-        oncompositionend={() => {
-          composing = false;
-          typed();
-        }}
-        onfocus={() => (focused = true)}
-        onblur={() => (focused = false)}
-      ></textarea>
+        bind:focused
+        {source}
+        {editing}
+        frame={editedFrame}
+        {scale}
+        onleave={leaveText}
+        onmenu={menuAtCaret}
+      />
+      {@render over?.(scale)}
     </div>
   {:else}
     <p class="empty">{say("canvas.empty")}</p>
@@ -626,21 +597,6 @@
     width: 100%;
     height: 100%;
     user-select: none;
-    pointer-events: none;
-  }
-  /* The field is there for the keyboard, not to be seen. */
-  .field {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 1px;
-    height: 1em;
-    padding: 0;
-    border: 0;
-    outline: none;
-    resize: none;
-    overflow: hidden;
-    opacity: 0;
     pointer-events: none;
   }
   .empty {

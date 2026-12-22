@@ -1,37 +1,44 @@
 <!--
   A moment of a presentation (a slide at a click) as large as fits, black around: the
-  audience's window of decker Talk, and the slide shown in the presenter's.
+  audience's window of decker Talk, the slides of the presenter's, Stage's present mode and
+  the preview of its builds.
 
-  The page of the moment is asked by `present` (the session typesets one page a click).
+  A slide with builds is drawn in layers (`LayeredSlide`), asked once for the slide with
+  `layers`: going on by one click then plays its builds, going back shows it as it was. Any
+  other slide, and a page of a PDF, is one picture, asked with `present`.
   With `transitions`, a slide that comes in fades over the old one, or pushes it out to
-  the left, as its transition says (`comingOf` in slides/present.ts); the next click on
-  the same slide fades in for as long as its builds take (`clickComingOf`). Without,
-  everything shows at once.
-  The videos of the slide play over their place, when `videoAddress` gives an address
-  for their file (inside the app); elsewhere the slide's own picture of them stays.
+  the left, as its transition says (`comingOf` in slides/present.ts), and builds play.
+  Without, everything shows at once; so it does when the system is asked for less motion.
+  The videos of the slide play over their place (`SlideVideos`).
 -->
 <script lang="ts">
-  import { onDestroy } from "svelte";
-  import { clickComingOf, comingOf, videosAt, type Coming, type Moment } from "../../slides/present";
+  import { onDestroy, untrack } from "svelte";
+  import { drawable, hold, release, type HeldLayers } from "../../slides/layers";
+  import { clicksOf, comingOf, type Coming, type Moment } from "../../slides/present";
   import type { PageView } from "../../wire/PageView";
   import type { Pointer } from "../../wire/Pointer";
   import type { Size } from "../../wire/Size";
   import type { Slide } from "../../wire/Slide";
   import type { SlideId } from "../../wire/SlideId";
+  import type { SlideLayers } from "../../wire/SlideLayers";
   import { say } from "../../words/words";
+  import LayeredSlide from "./LayeredSlide.svelte";
+  import SlideVideos from "./SlideVideos.svelte";
 
   interface Props {
     /** Asks the page of a slide at a click. */
     present: (slide: SlideId, click: number) => Promise<PageView | null>;
+    /** Asks the layers of a slide with builds; `null` when it has none. */
+    layers?: (slide: SlideId) => Promise<SlideLayers | null>;
     /** The moment to show; `null` for nothing yet. */
     moment: Moment | null;
-    /** The slide of the moment, for how it comes in and its videos. */
+    /** The slide of the moment, for its builds, how it comes in and its videos. */
     slide: Slide | null;
     /** The size of the slides, in points. */
     size: Size;
     /** Whether the screen is black instead. */
     black?: boolean;
-    /** Whether slides come in as their transitions say (the audience), or at once. */
+    /** Whether slides come in as their transitions say and builds play (the audience), or at once. */
     transitions?: boolean;
     /** The address a video file can be played from; `null` when it cannot. */
     videoAddress?: (source: string) => string | null;
@@ -40,90 +47,101 @@
     /** A name for the test that finds it. */
     name: string;
   }
-  let { present, moment, slide, size, black = false, transitions = false, videoAddress = () => null, pointer = null, name }: Props = $props();
+  let {
+    present,
+    layers = async () => null,
+    moment,
+    slide,
+    size,
+    black = false,
+    transitions = false,
+    videoAddress = () => null,
+    pointer = null,
+    name,
+  }: Props = $props();
 
-  /**
-   * Plays a video that the web view refuses to stream from its address. WebKitGTK (the
-   * web view of Linux) cannot play from the custom address Tauri gives the files of the
-   * computer (`asset://`): its media element ends with "source not supported", though
-   * the file is served. The file is then fetched whole and played from memory.
-   */
-  function fallbackToMemory(video: HTMLVideoElement): { destroy: () => void } {
-    let made: string | null = null;
-    const onError = async () => {
-      if (made !== null || !video.src || video.src.startsWith("blob:")) return;
-      try {
-        made = URL.createObjectURL(await (await fetch(video.src)).blob());
-        video.src = made;
-      } catch {
-        // The video stays as it is: not played.
-      }
-    };
-    video.addEventListener("error", onError);
-    return {
-      destroy: () => {
-        video.removeEventListener("error", onError);
-        if (made !== null) URL.revokeObjectURL(made);
-      },
-    };
-  }
-
-  /** A picture shown: the moment it is of, its address, and how it comes in. */
-  interface Layer {
+  /** A slide shown: its moment, its picture or its layers, and how it comes in. */
+  interface Sheet {
+    /** A number of its own, for the page to tell it from the others. */
+    key: number;
     moment: Moment;
-    address: string;
-    seconds: number;
-    effect: Coming["effect"];
+    /** The slide its layers are of, as it was when they were asked; `null` for a picture or a PDF. */
+    slide: Slide | null;
+    /** The address of its picture, or its layers. */
+    drawn: string | HeldLayers;
+    coming: Coming;
   }
-  /** The pictures shown, the last on top; those under it go once it has come in. */
-  let layers: Layer[] = $state([]);
+  /** The slides shown, the last on top; those under it go once it has come in. */
+  let sheets: Sheet[] = $state.raw([]);
+  let lastKey = 0;
   let width = $state(0);
   let height = $state(0);
 
   /** How much the slide is scaled to fit. */
   const scale = $derived(Math.min(width / size.width, height / size.height) || 0);
-  const top = $derived(layers.at(-1) ?? null);
-  const videos = $derived(top && slide?.id === top.moment.slide ? videosAt(slide, top.moment.click) : []);
+  const top = $derived(sheets.at(-1) ?? null);
+  /** Whether what changes is animated: not when the person asked their system for less motion. */
+  const moves = $derived(transitions && !matchMedia("(prefers-reduced-motion: reduce)").matches);
 
-  // The page of a moment is asked whenever the moment changes. An answer that comes
-  // after another moment was asked is dropped.
+  // What a moment needs is asked whenever it changes. An answer that comes after another
+  // moment was asked is dropped. A click of the slide shown in layers asks nothing.
   $effect(() => {
     const asked = moment;
     if (!asked) return;
-    void present(asked.slide, asked.click).then((page) => {
-      if (asked !== moment || !page) return;
-      put(asked, URL.createObjectURL(new Blob([page.svg], { type: "image/svg+xml" })));
+    const of = slide?.id === asked.slide ? slide : null;
+    const now = untrack(() => top);
+    if (now && of && now.slide === of && typeof now.drawn !== "string") {
+      sheets = [...untrack(() => sheets).slice(0, -1), { ...now, moment: asked }];
+      return;
+    }
+    void drawing(asked, of).then((drawn) => {
+      if (!drawn) return;
+      if (asked === moment) put(asked, of, drawn);
+      else giveBack(drawn);
     });
   });
 
-  /** How a moment comes in after the one shown: by its slide's transition, or its click's builds. */
-  function comingAfter(before: Layer | undefined, shown: Moment): Coming {
-    if (!transitions || !before) return { effect: "cut", seconds: 0 };
-    if (before.moment.slide !== shown.slide) return comingOf(slide);
-    // Going back, or jumping over clicks, shows at once.
-    return shown.click === before.moment.click + 1 ? clickComingOf(slide, shown.click) : { effect: "cut", seconds: 0 };
+  /** Draws a moment: the layers of a slide with builds, the picture of any other. */
+  async function drawing(asked: Moment, of: Slide | null): Promise<Sheet["drawn"] | null> {
+    const found = of && clicksOf(of) > 0 ? await layers(asked.slide) : null;
+    if (found) {
+      const held = hold(found);
+      await drawable(held);
+      return held;
+    }
+    const page = await present(asked.slide, asked.click);
+    return page ? URL.createObjectURL(new Blob([page.svg], { type: "image/svg+xml" })) : null;
   }
 
-  /** Shows a picture: at once, or coming in over the one before. */
-  function put(shown: Moment, address: string): void {
-    const coming = comingAfter(layers.at(-1), shown);
-    if (coming.effect !== "cut") {
-      layers = [...layers, { moment: shown, address, seconds: coming.seconds, effect: coming.effect }];
+  /** Shows a slide drawn: at once, or coming in over the one before. */
+  function put(shown: Moment, of: Slide | null, drawn: Sheet["drawn"]): void {
+    const before = sheets.at(-1);
+    const comes = moves && before && before.moment.slide !== shown.slide;
+    const coming: Coming = comes ? comingOf(slide) : { effect: "cut", seconds: 0 };
+    const sheet = { key: ++lastKey, moment: shown, slide: of, drawn, coming };
+    if (coming.effect === "cut") {
+      sheets.forEach((under) => giveBack(under.drawn));
+      sheets = [sheet];
     } else {
-      layers.forEach((layer) => URL.revokeObjectURL(layer.address));
-      layers = [{ moment: shown, address, seconds: 0, effect: "cut" }];
+      sheets = [...sheets, sheet];
     }
   }
 
-  /** Once a picture has come in, those under it are given back. */
-  function cameIn(layer: Layer): void {
-    const at = layers.indexOf(layer);
+  /** Once a slide has come in, those under it are given back. */
+  function cameIn(sheet: Sheet): void {
+    const at = sheets.findIndex((one) => one.key === sheet.key);
     if (at <= 0) return;
-    layers.slice(0, at).forEach((under) => URL.revokeObjectURL(under.address));
-    layers = layers.slice(at);
+    sheets.slice(0, at).forEach((under) => giveBack(under.drawn));
+    sheets = sheets.slice(at);
   }
 
-  onDestroy(() => layers.forEach((layer) => URL.revokeObjectURL(layer.address)));
+  /** Gives back the addresses of what is no longer shown. */
+  function giveBack(drawn: Sheet["drawn"]): void {
+    if (typeof drawn === "string") URL.revokeObjectURL(drawn);
+    else release(drawn);
+  }
+
+  onDestroy(() => sheets.forEach((sheet) => giveBack(sheet.drawn)));
 </script>
 
 <div
@@ -136,41 +154,32 @@
 >
   {#if !black && top}
     <div class="slide" data-slide style:width="{size.width * scale}px" style:height="{size.height * scale}px">
-      {#each layers as layer, rank (layer.address)}
-        <!-- Under a picture that pushes, the one before leaves to the left as long. -->
-        {@const leaving = top.effect === "push" && rank < layers.length - 1}
-        <img
-          src={layer.address}
-          alt={say("present.where", { slide: layer.moment.slide, click: layer.moment.click })}
-          draggable="false"
-          data-coming={layer.effect}
-          class:fading={layer.effect === "fade"}
-          class:pushing={layer.effect === "push"}
+      {#each sheets as sheet, rank (sheet.key)}
+        <!-- Under a slide that pushes, the one before leaves to the left as long. -->
+        {@const leaving = top.coming.effect === "push" && rank < sheets.length - 1}
+        <div
+          class="sheet"
+          role="img"
+          aria-label={say("present.where", { slide: sheet.moment.slide, click: sheet.moment.click })}
+          data-coming={sheet.coming.effect}
+          class:fading={sheet.coming.effect === "fade"}
+          class:pushing={sheet.coming.effect === "push"}
           class:leaving
-          style:animation-duration="{leaving ? top.seconds : layer.seconds}s"
-          onanimationend={() => cameIn(layer)}
-        />
+          style:animation-duration="{leaving ? top.coming.seconds : sheet.coming.seconds}s"
+          onanimationend={() => cameIn(sheet)}
+        >
+          {#if typeof sheet.drawn === "string"}
+            <img src={sheet.drawn} alt="" draggable="false" />
+          {:else if sheet.slide}
+            <LayeredSlide slide={sheet.slide} held={sheet.drawn} click={sheet.moment.click} {scale} plays={moves} />
+          {/if}
+        </div>
       {/each}
-      {#each videos as showing (showing.element)}
-        {@const address = videoAddress(showing.video.source)}
-        {#if address}
-          <!-- svelte-ignore a11y_media_has_caption -->
-          <video
-            use:fallbackToMemory
-            src={address}
-            poster={showing.video.poster ? (videoAddress(showing.video.poster) ?? undefined) : undefined}
-            autoplay={showing.video.play === "WhenShown"}
-            controls={showing.video.play === "OnClick"}
-            loop={showing.video.looping}
-            muted={!showing.video.sound}
-            style:left="{showing.rect.x * scale}px"
-            style:top="{showing.rect.y * scale}px"
-            style:width="{showing.rect.width * scale}px"
-            style:height="{showing.rect.height * scale}px"
-            style:transform={showing.rotation === 0 ? undefined : `rotate(${showing.rotation}deg)`}
-          ></video>
-        {/if}
-      {/each}
+      {#if slide && slide.id === top.moment.slide}
+        {#key slide.id}
+          <SlideVideos {slide} click={top.moment.click} {size} {scale} plays={moves} {videoAddress} />
+        {/key}
+      {/if}
       {#if pointer}
         <span class="pointer" data-pointer style:left="{pointer.x / 10}%" style:top="{pointer.y / 10}%"></span>
       {/if}
@@ -195,34 +204,34 @@
     /* A slide pushed out, or pushing in, is not seen beside the screen's slide. */
     overflow: hidden;
   }
-  img,
-  video {
+  /* A slide without a background of its own is on white paper, as in the PDF. */
+  .sheet {
     position: absolute;
+    inset: 0;
+    background: var(--paper);
   }
   img {
+    position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
   }
-  video {
-    object-fit: contain;
-  }
   /* A slide that comes in with a fade, over the one before. */
-  img.fading {
+  .sheet.fading {
     animation-name: fade-in;
     animation-timing-function: ease-in-out;
     animation-fill-mode: both;
   }
   /* A slide that comes in pushing the one before out to the left. */
-  img.pushing,
-  img.leaving {
+  .sheet.pushing,
+  .sheet.leaving {
     animation-timing-function: ease-in-out;
     animation-fill-mode: both;
   }
-  img.pushing {
+  .sheet.pushing {
     animation-name: push-in;
   }
-  img.leaving {
+  .sheet.leaving {
     animation-name: push-out;
   }
   /* The speaker's pointer: a red dot, as a laser's, centred on the place pointed at. */

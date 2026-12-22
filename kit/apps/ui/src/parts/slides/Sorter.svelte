@@ -7,7 +7,9 @@
   A slide not in both the talk and the handout has a small mark (T, H or D, with a
   tooltip); a draft is drawn pale. The number beside a thumbnail is its number in the
   talk (none when it is not in the talk); a slide only in the handout shows its number
-  in the handout inside its mark ("H 2"). With `commands`, a right click on a
+  in the handout inside its mark ("H 2"). A star says that its slide has builds.
+  The name of a section stands above its first slide: its arrow folds the section, a click on
+  the name chooses all its slides, to move or delete them together, a double click renames it. With `commands`, a right click on a
   thumbnail, or its "⋯" button, opens the slide's menu (SlideMenu.svelte): the slide
   is chosen first, unless it is among those chosen already.
 -->
@@ -18,8 +20,9 @@
   import type { OpenPresentation } from "../../slides/open.svelte";
   import { findSlide } from "../../slides/model";
   import { SlideImages } from "../../slides/pages";
+  import { clicksOf } from "../../slides/present";
   import { afterSorterClick, chosenSlides } from "../../slides/selection";
-  import { gapAt, movesAnything, moveTarget } from "../../slides/sorter";
+  import { gapAt, movesAnything, moveTarget, sectionsOf, type Section } from "../../slides/sorter";
   import { markOf, slideNumbers } from "../../slides/visibility";
   import { say } from "../../words/words";
   import SlideMenu from "./SlideMenu.svelte";
@@ -40,6 +43,34 @@
   let { presentation, onadd, commands, menuItems = [], visibilityItems = [], onaddWith = () => {} }: Props =
     $props();
   const numbers = $derived(slideNumbers(presentation.model?.slides ?? []));
+
+  /** The sections, by the slide that starts them, and those folded in this strip. */
+  const sections = $derived(sectionsOf(presentation.model?.slides ?? []));
+  let folded = $state.raw<ReadonlySet<SlideId>>(new Set());
+  /** The slides of folded sections, which do not show; the one shown always does. */
+  const unseen = $derived(
+    new Set(sections.filter((one) => folded.has(one.first)).flatMap((one) => one.slides).filter((id) => id !== presentation.slide)),
+  );
+
+  /** Hides the slides of a section, or shows them again. */
+  function fold(first: SlideId): void {
+    const next = new Set(folded);
+    if (!next.delete(first)) next.add(first);
+    folded = next;
+  }
+
+  /** The first slide of the section whose name is being typed; `null` for none. */
+  let renaming: SlideId | null = $state(null);
+
+  /** Gives a section the name typed; an empty one changes nothing. */
+  function rename(section: Section, typed: string): void {
+    const name = typed.trim();
+    if (renaming === null) return;
+    renaming = null;
+    if (name === "" || name === section.name) return;
+    presentation.select({ type: "Slides", value: [section.first] });
+    presentation.run({ type: "ChangeSlides", value: { type: "Section", value: name } });
+  }
 
   /** The menu open: of which slide, and where. */
   let menu: { slide: SlideId; x: number; y: number } | null = $state(null);
@@ -94,7 +125,9 @@
     if (!drag) return;
     if (!drag.begun && Math.abs(event.clientY - drag.start) < START) return;
     drag.begun = true;
-    gap = gapAt(middles(), event.clientY);
+    // Among the thumbnails that show; a drop after the last goes at the end.
+    const shown = presentation.slides.flatMap((id, rank) => (unseen.has(id) ? [] : [rank]));
+    gap = shown[gapAt(middles(), event.clientY)] ?? presentation.slides.length;
   }
 
   function released(): void {
@@ -131,51 +164,100 @@
   <ol bind:this={list} tabindex="0" onkeydown={keyDown}>
     {#each presentation.slides as slide, rank (slide)}
       {@const page = presentation.pages.get(slide)}
-      {@const visibility = findSlide(presentation.model, slide)?.attrs.visibility ?? "Everywhere"}
+      {@const known = findSlide(presentation.model, slide)}
+      {@const visibility = known?.attrs.visibility ?? "Everywhere"}
+      {@const clicks = known ? clicksOf(known) : 0}
       {@const mark = markOf(visibility)}
+      {@const section = sections.find((one) => one.first === slide)}
       {#if gap === rank}<li class="drop" aria-hidden="true"></li>{/if}
-      <li
-        data-slide-item={slide}
-        class:shown={presentation.slide === slide}
-        class:chosen={chosen.includes(slide)}
-        class:draft={visibility === "Draft"}
-        data-visibility={visibility}
-        aria-label={say("sorter.slide", { number: rank + 1 })}
-        aria-current={presentation.slide === slide ? "true" : undefined}
-        onpointerdown={(event) => pressed(event, slide)}
-        onpointermove={movedOver}
-        onpointerup={released}
-        onpointercancel={released}
-        oncontextmenu={(event) => {
-          if (!commands) return;
-          event.preventDefault();
-          openMenu(slide, event.clientX, event.clientY);
-        }}
-      >
-        <span class="rank">{numbers.get(slide)?.talk ?? ""}</span>
-        <div class="thumb" style:aspect-ratio="{presentation.size.width} / {presentation.size.height}">
-          {#if page}<img src={images.of(slide, page)} alt="" draggable="false" />{/if}
-        </div>
-        {#if mark}
-          <span class="mark {visibility}" data-visibility-mark={visibility} title={say(mark.words)} aria-label={say(mark.words)}
-            >{mark.sign}{visibility === "HandoutOnly" ? ` ${numbers.get(slide)?.handout ?? ""}` : ""}</span
-          >
-        {/if}
-        {#if commands}
+      {#if section}
+        {@const closed = folded.has(slide)}
+        <li class="section" data-section={section.name}>
           <button
             type="button"
-            class="more"
-            data-slide-menu-button={slide}
-            aria-label={say("sorter.menu", { number: rank + 1 })}
-            title={say("sorter.menu", { number: rank + 1 })}
-            onpointerdown={(event) => event.stopPropagation()}
-            onclick={(event) => {
-              const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
-              openMenu(slide, box.left, box.bottom);
-            }}>⋯</button
+            data-section-fold
+            aria-expanded={!closed}
+            aria-label={say(closed ? "sorter.unfold" : "sorter.fold", { name: section.name })}
+            onclick={() => fold(slide)}>{closed ? "▸" : "▾"}</button
           >
-        {/if}
-      </li>
+          {#if renaming === slide}
+            <!-- svelte-ignore a11y_autofocus -->
+            <input
+              autofocus
+              data-section-name
+              aria-label={say("sorter.renameSection")}
+              value={section.name}
+              onblur={(event) => rename(section, event.currentTarget.value)}
+              onkeydown={(event) => {
+                event.stopPropagation();
+                if (event.key === "Enter") event.currentTarget.blur();
+                else if (event.key === "Escape") renaming = null;
+              }}
+            />
+          {:else}
+            <button
+              type="button"
+              class="name"
+              data-section-choose
+              title={say("sorter.chooseSection")}
+              onclick={() => {
+                presentation.select({ type: "Slides", value: section.slides });
+                list?.focus({ preventScroll: true });
+              }}
+              ondblclick={() => (renaming = slide)}>{section.name}</button
+            >
+          {/if}
+          {#if closed}<small title={say("sorter.folded", { count: section.slides.length })}>{section.slides.length}</small>{/if}
+        </li>
+      {/if}
+      {#if !unseen.has(slide)}
+        <li
+          data-slide-item={slide}
+          class:shown={presentation.slide === slide}
+          class:chosen={chosen.includes(slide)}
+          class:draft={visibility === "Draft"}
+          data-visibility={visibility}
+          aria-label={say("sorter.slide", { number: rank + 1 })}
+          aria-current={presentation.slide === slide ? "true" : undefined}
+          onpointerdown={(event) => pressed(event, slide)}
+          onpointermove={movedOver}
+          onpointerup={released}
+          onpointercancel={released}
+          oncontextmenu={(event) => {
+            if (!commands) return;
+            event.preventDefault();
+            openMenu(slide, event.clientX, event.clientY);
+          }}
+        >
+          <span class="rank">{numbers.get(slide)?.talk ?? ""}</span>
+          <div class="thumb" style:aspect-ratio="{presentation.size.width} / {presentation.size.height}">
+            {#if page}<img src={images.of(slide, page)} alt="" draggable="false" />{/if}
+          </div>
+          {#if mark}
+            <span class="mark {visibility}" data-visibility-mark={visibility} title={say(mark.words)} aria-label={say(mark.words)}
+              >{mark.sign}{visibility === "HandoutOnly" ? ` ${numbers.get(slide)?.handout ?? ""}` : ""}</span
+            >
+          {/if}
+          {#if clicks > 0}
+            {@const words = say("sorter.builds", { count: clicks })}
+            <span class="star" data-builds-mark={clicks} title={words} aria-label={words}>★</span>
+          {/if}
+          {#if commands}
+            <button
+              type="button"
+              class="more"
+              data-slide-menu-button={slide}
+              aria-label={say("sorter.menu", { number: rank + 1 })}
+              title={say("sorter.menu", { number: rank + 1 })}
+              onpointerdown={(event) => event.stopPropagation()}
+              onclick={(event) => {
+                const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+                openMenu(slide, box.left, box.bottom);
+              }}>⋯</button
+            >
+          {/if}
+        </li>
+      {/if}
     {/each}
     {#if gap === presentation.slides.length}<li class="drop" aria-hidden="true"></li>{/if}
   </ol>
@@ -218,6 +300,43 @@
     cursor: pointer;
     user-select: none;
     touch-action: none;
+  }
+  /* The name of a section, above its first slide. */
+  li.section {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    margin-bottom: 6px;
+    font-size: 12px;
+  }
+  .section button {
+    padding: 0 2px;
+    border: none;
+    background: none;
+    color: var(--ink-soft);
+    font: inherit;
+    cursor: pointer;
+  }
+  .section .name {
+    overflow: hidden;
+    font-weight: 600;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ink);
+  }
+  .section input {
+    flex: 1;
+    min-width: 0;
+    padding: 1px 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    font: inherit;
+  }
+  .section small {
+    margin-left: auto;
+    white-space: nowrap;
+    color: var(--ink-soft);
   }
   .rank {
     padding-top: 2px;
@@ -264,6 +383,19 @@
   .mark.Draft {
     background: var(--panel);
     color: var(--ink);
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  /* The star of a slide with builds, on the bottom right corner. */
+  .star {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    padding: 0 3px;
+    border-radius: 3px;
+    font-size: 10px;
+    line-height: 14px;
+    background: var(--panel);
+    color: var(--ink-soft);
     box-shadow: 0 0 0 1px var(--line);
   }
   /* The button of a slide's menu, over the thumbnail's corner, seen on hover. */

@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::animation::{Easing, Trigger};
 use crate::kinds::Play;
+use crate::reveal::{Reveal, RevealBy};
 use crate::shape::ShapeKind;
 use crate::slide::Effect;
 use crate::text::VerticalAlign;
@@ -350,6 +351,58 @@ pub(super) struct StepRecord {
     pub order: u32,
 }
 
+/// What the parts of an element revealed one by one are, as written.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum RevealByRecord {
+    /// Its paragraphs.
+    #[default]
+    Paragraphs,
+    /// The rows of a table.
+    Rows,
+    /// The columns of a table.
+    Columns,
+    /// The steps of a Typst element, counted by `steps`.
+    Steps,
+}
+
+/// That an element comes part by part, as written: `reveal = { by = "rows", from = 1 }`.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct RevealRecord {
+    /// What its parts are.
+    pub by: RevealByRecord,
+    /// How many steps a Typst element has.
+    #[serde(skip_serializing_if = "is_default")]
+    pub steps: u32,
+    /// The click the first part comes at.
+    pub from: u32,
+}
+
+impl RevealRecord {
+    /// A reveal, as written.
+    pub(super) fn of(reveal: Reveal) -> RevealRecord {
+        let (by, steps) = match reveal.by {
+            RevealBy::Paragraphs => (RevealByRecord::Paragraphs, 0),
+            RevealBy::Rows => (RevealByRecord::Rows, 0),
+            RevealBy::Columns => (RevealByRecord::Columns, 0),
+            RevealBy::Steps(steps) => (RevealByRecord::Steps, steps),
+        };
+        RevealRecord { by, steps, from: reveal.from }
+    }
+
+    /// The reveal read.
+    pub(super) fn read(self) -> Reveal {
+        let by = match self.by {
+            RevealByRecord::Paragraphs => RevealBy::Paragraphs,
+            RevealByRecord::Rows => RevealBy::Rows,
+            RevealByRecord::Columns => RevealBy::Columns,
+            RevealByRecord::Steps => RevealBy::Steps(self.steps),
+        };
+        Reveal { by, from: self.from }
+    }
+}
+
 /// A node of a path, as written: the point and its handles, `[x, y]`.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -517,6 +570,9 @@ pub(super) struct ElementRecord {
     /// The build steps.
     #[serde(skip_serializing_if = "is_default")]
     pub steps: Vec<StepRecord>,
+    /// That it comes part by part.
+    #[serde(skip_serializing_if = "is_default")]
+    pub reveal: Option<RevealRecord>,
     /// Group: its elements.
     #[serde(skip_serializing_if = "is_default")]
     pub elements: Vec<ElementRecord>,

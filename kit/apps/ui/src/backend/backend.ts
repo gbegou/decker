@@ -116,6 +116,13 @@ export interface Backend {
   chooseVideo?(): Promise<string | null>;
 
   /**
+   * Asks the person for another presentation to take slides or layouts from: a `.dks` file,
+   * a file of layouts (`.dkl`), a PowerPoint file, or the file of the text inside a folder.
+   * `null` when they change their mind. Only decker Stage offers it.
+   */
+  choosePresentation?(): Promise<string | null>;
+
+  /**
    * Asks the person where to write an export, proposing a name. A name that ends as a file
    * of a known format does (`Thèse.pdf`, `.docx`, `.pptx`) gets that format's filter, and its
    * ending is added when the person typed none; any other name is that of a folder, which

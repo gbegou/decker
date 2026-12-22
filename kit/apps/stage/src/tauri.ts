@@ -105,6 +105,18 @@ export class TauriBackend implements Backend {
     return open({ multiple: false, filters: [{ name: "Videos", extensions }] });
   }
 
+  async choosePresentation(): Promise<string | null> {
+    // One filter with all of them first: the person need not know which kind they look for.
+    const kinds = [
+      { name: "decker presentation (*.dks)", extensions: ["dks"] },
+      { name: "decker layouts (*.dkl)", extensions: ["dkl"] },
+      { name: "PowerPoint (*.pptx)", extensions: ["pptx"] },
+      { name: "Folder of a presentation (presentation.toml)", extensions: ["toml"] },
+    ];
+    const all = { name: "Presentations and layouts", extensions: ["dks", "dkl", "pptx"] };
+    return open({ multiple: false, filters: [all, ...kinds] });
+  }
+
   async chooseTarget(proposed: string): Promise<string | null> {
     // A file of a known format (PDF, PowerPoint) has its filter and its ending.
     const { filters, extension } = exportFilter(proposed);

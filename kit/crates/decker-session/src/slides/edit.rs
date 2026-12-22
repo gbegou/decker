@@ -9,7 +9,7 @@ use decker_slides::{format, Container, OperationError, SlideId};
 use decker_typeset::slides::{design_frames, frames};
 use decker_typeset::Engine;
 
-use super::shown::{ElementFrame, SlideDelta, SlidePage, SlideShown, SlidesPdf};
+use super::shown::{ElementFrame, SlideDelta, SlideLayers, SlidePage, SlideShown, SlidesPdf};
 use super::typing::follows;
 use super::view::{Asked, SlideView};
 use super::{parse, OpenPresentation, Typing};
@@ -104,7 +104,7 @@ impl OpenPresentation {
     }
 
     /// Notes that the presentation changed.
-    fn changed(&mut self) {
+    pub(super) fn changed(&mut self) {
         self.revision += 1;
         self.typing = None;
         // The list of bibliography files is part of the title block: a command may
@@ -271,6 +271,24 @@ impl OpenPresentation {
             revision: self.revision,
         };
         self.view.presented(asked, slide, click)
+    }
+
+    /// The layers of a slide, to play its builds; `Ok(None)` when it has none, or when
+    /// the presentation has no such slide.
+    ///
+    /// # Errors
+    ///
+    /// A sentence, when Typst refused the presentation.
+    pub fn layers(&mut self, engine: &Engine, slide: SlideId) -> Result<Option<SlideLayers>, String> {
+        let (files, options) = self.typesetting();
+        let asked = Asked {
+            engine,
+            presentation: &self.presentation,
+            files: &files,
+            options: &options,
+            revision: self.revision,
+        };
+        self.view.layers(asked, slide)
     }
 
     /// The page that shows a slide at a click (see [`OpenPresentation::presented`]), as a

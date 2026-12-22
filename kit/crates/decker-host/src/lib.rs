@@ -35,6 +35,7 @@ mod notations;
 mod pdf_notes;
 pub mod pipes;
 mod project;
+mod reuse;
 mod scripting;
 mod scripting_slides;
 mod sharing;

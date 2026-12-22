@@ -21,16 +21,21 @@
   import Source from "$ui/parts/Source.svelte";
   import LanguageMenu from "$ui/parts/LanguageMenu.svelte";
   import SlideStatus from "$ui/parts/slides/SlideStatus.svelte";
+  import CanvasMenu from "$ui/parts/slides/CanvasMenu.svelte";
   import SlideTextMenu from "$ui/parts/slides/SlideTextMenu.svelte";
   import Toolbar from "$ui/parts/Toolbar.svelte";
-  import Canvas from "$ui/parts/slides/Canvas.svelte";
   import DesignSorter from "$ui/parts/slides/DesignSorter.svelte";
   import Notes from "$ui/parts/slides/Notes.svelte";
   import Present from "$ui/parts/slides/Present.svelte";
+  import ReuseLayer from "$ui/parts/slides/Reuse.svelte";
+  import SlideCanvas from "$ui/parts/slides/SlideCanvas.svelte";
   import SlideInspector from "$ui/parts/slides/SlideInspector.svelte";
   import Sorter from "$ui/parts/slides/Sorter.svelte";
   import { boxOf, slideLanguageChange, type SlideLanguageTarget } from "$ui/slides/languageChoice";
   import type { OpenPresentation } from "$ui/slides/open.svelte";
+  import { canvasMenu } from "./canvasMenu";
+  import { TABLE_MENU } from "./tableCommands";
+  import { Reuse } from "$ui/slides/reuse.svelte";
   import { SNAPPING } from "$ui/slides/snap";
   import { caretOf } from "$ui/slides/spelling";
   import { shownNumber } from "$ui/slides/visibility";
@@ -54,17 +59,22 @@
     onimport: () => void;
     /** Opens the box where the person sets their name. */
     onsettings: () => void;
+    /** Asks for a file of layouts and where, and makes a new presentation from it. */
+    onlayouts: () => void;
   }
-  let { backend, presentation, onopen, oncreate, onopenat, onimport, onsettings }: Props = $props();
+  let { backend, presentation, onopen, oncreate, onopenat, onimport, onsettings, onlayouts }: Props = $props();
 
   /** The canvas, to give it the keyboard back after a click elsewhere. */
-  let canvas: Canvas | undefined = $state();
+  let canvas: SlideCanvas | undefined = $state();
 
   /** What the person set in this window. `$state` makes the toolbar follow it. */
   // svelte-ignore state_referenced_locally
   const macros = new Macros(backend, presentation.session);
+  // svelte-ignore state_referenced_locally
+  const reuse = new Reuse(backend, presentation);
   const view: Window = $state({
     macros,
+    reuse,
     zoom: 1,
     sorter: true,
     notes: true,
@@ -76,6 +86,7 @@
     alignToSlide: false,
     snapping: SNAPPING,
     presenting: false,
+    pathTool: null,
     language: null,
     open: () => onopen(),
     openFolder: () => void openFolder(),
@@ -90,7 +101,8 @@
     exportPowerPoint: () => void exportPowerPoint(),
     insertPicture: () => void insertPicture(),
     insertVideo: () => void insertVideo(),
-
+    createWithLayouts: () => onlayouts(),
+    saveLayouts: () => void saveLayouts(),
     presentWithTalk: (fromHere) => void present(fromHere),
   });
   // The editor is made anew for another presentation (see App.svelte), so the
@@ -103,7 +115,7 @@
     {
       title: "menu.file",
       items: [
-        "newPresentation", "openPresentation", "openFolder", "importPowerPoint", "save", "saveAs", "saveAsFolder", "|",
+        "newPresentation", "newFromLayouts", "openPresentation", "openFolder", "importPowerPoint", "save", "saveAs", "saveAsFolder", "|",
         "exportSlidesPdf", "exportClicksPdf", "exportEverythingPdf", "exportPowerPoint", "|", "presentTalk", "presentTalkHere", "present", "|", "settings",
       ],
     },
@@ -120,6 +132,7 @@
         "insertTextBox", "insertPicture", "insertVideo", "insertSlideTable", "insertFormulaBox", "|",
         "insertRectangle", "insertEllipse", "insertLine", "insertArrow", "|",
         "insertTriangle", "insertDiamond", "insertPentagon", "insertHexagon", "insertStar", "insertCallout", "insertBlockArrow", "|",
+        "insertFreehand", "insertPath", "|",
         "insertTypstFigure", "insertPlot", "insertCodeListing", "|",
         "insertPlan", "insertReferences", "|",
         "insertSlideNumber", "insertDateField", "insertFooterField",
@@ -135,18 +148,19 @@
     {
       title: "menu.slide",
       items: [
-        "newSlide", "newPlanSlide", "newSectionSlide", "newReferencesSlide", "duplicateSlide", "deleteSlide", "|",
+        "newSlide", "newPlanSlide", "newSectionSlide", "newReferencesSlide", "slidesFrom", "duplicateSlide", "deleteSlide", "|",
         "visibilityEverywhere", "visibilityTalkOnly", "visibilityHandoutOnly", "visibilityDraft", "|",
-        "editLayouts",
+        "editLayouts", "newLayout", "newTheme", "deleteDesign", "|", "applyLayouts", "saveLayouts",
       ],
     },
+    { title: "menu.table", items: ["insertSlideTable", "|", ...TABLE_MENU] },
     {
       title: "menu.arrange",
       items: [
         "bringToFront", "bringForward", "sendBackward", "sendToBack", "|", "groupElements", "ungroupElements", "|",
         "alignLeft", "alignCenter", "alignRight", "alignTop", "alignMiddle", "alignBottom", "|",
         "distributeHorizontally", "distributeVertically", "alignToSlide", "|",
-        "rotateRight", "rotateLeft", "flipHorizontal", "flipVertical", "|", "lockElements", "hideElements",
+        "rotateRight", "rotateLeft", "flipHorizontal", "flipVertical", "|", "editPoints", "|", "lockElements", "hideElements",
       ],
     },
     {
@@ -160,6 +174,7 @@
       items: [
         "toggleSorter", "toggleNotes", "toggleInspector", "toggleSlideSource", "toggleRemarks", "|",
         "toggleSnapping", "toggleGrid", "|",
+        "nextClick", "previousClick", "|",
         "zoomIn", "zoomOut", "zoomReset",
       ],
     },
@@ -187,6 +202,14 @@
 
   /** The menu of a word: where it opens, and which text and place the word is in. */
   let wordMenu = $state<{ x: number; y: number; site: SlideSite; offset: number; usual: boolean } | null>(null);
+  /** Puts the tool of paths down; the keyboard goes back to the canvas. */
+  function pathDone(): void {
+    view.pathTool = null;
+    canvas?.focus();
+  }
+
+  /** Where the menu of what is selected on the canvas opens; `null` when it is closed. */
+  let canvasPlace = $state<{ x: number; y: number } | null>(null);
   /** Where the list of languages opens, when it was opened from the status bar. */
   let languagePlace = $state<{ x: number; y: number } | null>(null);
 
@@ -272,6 +295,11 @@
     }
   }
 
+  async function saveLayouts(): Promise<void> {
+    const path = await reuse.saveLayouts();
+    if (path) exported = { path, remarks: [] };
+  }
+
   async function exportPowerPoint(): Promise<void> {
     const path = await backend.chooseTarget(`${presentation.name}.pptx`);
     if (!path) return;
@@ -336,6 +364,7 @@
 <div class="editor">
   <Menus {commands} {menus} onclose={() => canvas?.focus()} />
   <MacroLayer {macros} />
+  <ReuseLayer {reuse} onclose={() => canvas?.focus()} />
   <div class="bar">
     <Toolbar {commands} items={["undo", "redo", "|", "newSlide", "|"]} signs={{ undo: "↶", redo: "↷" }} />
     <Toolbar {commands} items={["bold", "italic", "underline", "strike", "|"]} signs={{ bold: "B", italic: "I", underline: "U", strike: "S" }} />
@@ -390,7 +419,7 @@
       <aside class="left">
         <!-- While layouts and themes are edited, the strip lists them instead of the slides. -->
         {#if presentation.design}
-          <DesignSorter {presentation} />
+          <DesignSorter {presentation} {commands} items={["newLayout", "newTheme"]} />
         {:else}
           <Sorter
             {presentation}
@@ -407,7 +436,7 @@
       <section class="source"><Source document={presentation} markdown={false} title="slideSource.title" /></section>
     {/if}
     <main>
-      <div class="stage"><Canvas bind:this={canvas} source={presentation} zoom={view.zoom} oncontext={menuOfCaret} snapping={view.snapping} /></div>
+      <div class="stage"><SlideCanvas bind:this={canvas} {presentation} zoom={view.zoom} oncontext={menuOfCaret} onmenu={(x, y) => (canvasPlace = { x, y })} pathTool={view.pathTool} onpathdone={pathDone} snapping={view.snapping} /></div>
       {#if view.notes}
         <div class="notes"><Notes
             {presentation}
@@ -439,10 +468,23 @@
       site={wordMenu.site}
       offset={wordMenu.offset}
       usual={wordMenu.usual}
+      cellItems={TABLE_MENU}
       x={wordMenu.x}
       y={wordMenu.y}
       onclose={() => {
         wordMenu = null;
+        canvas?.focus();
+      }}
+    />
+  {/if}
+  {#if canvasPlace}
+    <CanvasMenu
+      {commands}
+      items={canvasMenu(presentation)}
+      x={canvasPlace.x}
+      y={canvasPlace.y}
+      onclose={() => {
+        canvasPlace = null;
         canvas?.focus();
       }}
     />

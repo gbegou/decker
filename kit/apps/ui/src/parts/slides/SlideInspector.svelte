@@ -11,6 +11,7 @@
   import { findDesign, findSlide, layoutNames } from "../../slides/model";
   import { clicksOf } from "../../slides/present";
   import { chosenElements } from "../../slides/selection";
+  import { cellOf } from "../../slides/tables";
   import { say } from "../../words/words";
   import DesignPanel from "./DesignPanel.svelte";
   import ElementPanel from "./ElementPanel.svelte";
@@ -36,13 +37,17 @@
     {#if element && (slide || design)}
       <!-- The key makes the fields new for another element, so that none shows the value of the last. -->
       {#key element.id}
-        <ElementPanel {element} clicks={slide ? clicksOf(slide) : 0} run={(command) => presentation.run(command)} />
+        <ElementPanel
+          {element} clicks={slide ? clicksOf(slide) : 0} run={(command) => presentation.run(command)}
+          cell={cellOf(presentation.selection)}
+          measure={(source) => presentation.pictureSize(source)}
+        />
       {/key}
     {:else if chosen.length > 1}
       <p>{say("inspect.several", { count: chosen.length })}</p>
     {:else if design && presentation.design}
       {#key design.name}
-        <DesignPanel container={presentation.design} {design} run={(command) => presentation.run(command)} />
+        <DesignPanel container={presentation.design} {design} size={presentation.size} themes={presentation.model?.themes.map((theme) => theme.name) ?? []} run={(command) => presentation.run(command)} />
       {/key}
     {:else if slide}
       {#key slide.id}

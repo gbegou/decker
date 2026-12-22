@@ -14,9 +14,10 @@
 //! the usual value (left, top) is taken to mean "unset", and yields to the placeholder's.
 
 use decker_doc::Align;
-use decker_slides::{ElementId, Look, Part, TextBody, TextBox, VerticalAlign};
+use decker_slides::{ElementId, Part, TextBody, TextBox, VerticalAlign};
 use decker_text::Color;
 
+use super::elements::Shown;
 use super::page::Scene;
 use super::{maybe_colour, stroke, Writer};
 use crate::source::{Call, Content, Value};
@@ -81,11 +82,11 @@ fn vertical_value(vertical: VerticalAlign) -> Value {
 
 impl Writer<'_> {
     /// Writes a text box.
-    pub(super) fn text_box(&mut self, scene: &Scene, id: ElementId, text_box: &TextBox, look: &Look) -> Content {
+    pub(super) fn text_box(&mut self, scene: &Scene, id: ElementId, text_box: &TextBox, shown: &Shown) -> Content {
         let text_look = text_look(scene, text_box.placeholder.as_deref());
         let call = self
-            .text_call(scene, id, &text_box.body, &text_look, look)
-            .named("fill", maybe_colour(look.fill.or(text_box.fill)))
+            .text_call(scene, id, &text_box.body, &text_look, shown)
+            .named("fill", maybe_colour(shown.look.fill.or(text_box.fill)))
             .named("stroke", stroke(text_box.stroke));
         let mut out = Content::new();
         out.value(call);
@@ -93,17 +94,20 @@ impl Writer<'_> {
     }
 
     /// The call that prints the text of a box, without its fill and line. A build that
-    /// sets a colour of text (`look.color`) wins over every other.
+    /// sets a colour of text (`shown.look.color`) wins over every other.
     pub(super) fn text_call(
         &mut self,
         scene: &Scene,
         id: ElementId,
         body: &TextBody,
         text_look: &TextLook,
-        look: &Look,
+        shown: &Shown,
     ) -> Call {
         let mut paragraphs = Vec::new();
         for (index, paragraph) in body.paragraphs.iter().enumerate() {
+            // A paragraph not reached yet keeps its room, unseen; its notes are not printed.
+            let there = shown.has(index);
+            let printing = self.texts.print_notes(there && scene.prints_notes);
             let mut content = Content::new();
             if index == 0 && !text_look.prefix.is_empty() {
                 content.text(&scene.variables.map_or_else(|| text_look.prefix.clone(), |v| v.fill(&text_look.prefix)));
@@ -124,7 +128,9 @@ impl Writer<'_> {
             if let Some(font) = &paragraph.font {
                 call = call.named("font", font.as_str());
             }
-            paragraphs.push(Value::Call(call.arg(content)));
+            self.texts.print_notes(printing);
+            let call = call.arg(content);
+            paragraphs.push(Value::Call(if there { call } else { Call::new("hide").arg(call) }));
         }
         let vertical =
             if body.align == VerticalAlign::Top { text_look.vertical.unwrap_or_default() } else { body.align };
@@ -139,7 +145,7 @@ impl Writer<'_> {
         if let Some(font) = &text_look.font {
             call = call.named("font", font.as_str());
         }
-        if let Some(colour) = look.color.or(text_look.colour) {
+        if let Some(colour) = shown.look.color.or(text_look.colour) {
             call = call.named("colour", super::colour(colour));
         }
         call

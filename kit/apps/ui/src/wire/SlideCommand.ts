@@ -4,6 +4,7 @@ import type { Axis } from "./Axis";
 import type { Clipboard } from "./Clipboard";
 import type { Color } from "./Color";
 import type { Column } from "./Column";
+import type { Crop } from "./Crop";
 import type { ElementAttrs } from "./ElementAttrs";
 import type { ElementId } from "./ElementId";
 import type { ElementKind } from "./ElementKind";
@@ -14,10 +15,13 @@ import type { NewElement } from "./NewElement";
 import type { NewSlide } from "./NewSlide";
 import type { Order } from "./Order";
 import type { ParagraphChange } from "./ParagraphChange";
+import type { PathNode } from "./PathNode";
 import type { Point } from "./Point";
 import type { Preset } from "./Preset";
 import type { Rect } from "./Rect";
+import type { Reveal } from "./Reveal";
 import type { Settings } from "./Settings";
+import type { Size } from "./Size";
 import type { SlideChange } from "./SlideChange";
 import type { SlideLayout } from "./SlideLayout";
 import type { Step } from "./Step";
@@ -85,7 +89,32 @@ column: number,
 /**
  * The colour; `None` for none.
  */
-color: Color | null, } } | { "type": "AddStep", "value": Step } | { "type": "RemoveStep", "value": number } | { "type": "MoveStep", "value": { 
+color: Color | null, } } | { "type": "CropPicture", "value": { 
+/**
+ * All that is cut off its edges.
+ */
+crop: Crop, 
+/**
+ * The natural size of the picture, in points: a presentation knows the names of its
+ * pictures, not what is in them.
+ */
+natural: Size, } } | { "type": "DrawPath", "value": { 
+/**
+ * Its nodes, in points of the slide.
+ */
+nodes: Array<PathNode>, 
+/**
+ * Whether the last joins the first.
+ */
+closed: boolean, } } | { "type": "SetPath", "value": { 
+/**
+ * Its nodes now, in points of the slide.
+ */
+nodes: Array<PathNode>, 
+/**
+ * Whether the last joins the first.
+ */
+closed: boolean, } } | { "type": "AddStep", "value": Step } | { "type": "RemoveStep", "value": number } | { "type": "MoveStep", "value": { 
 /**
  * The rank of the step.
  */
@@ -101,7 +130,23 @@ index: number,
 /**
  * What takes its place.
  */
-step: Step, } } | { "type": "AddSlide", "value": { 
+step: Step, } } | { "type": "PlaceAt", "value": { 
+/**
+ * The click the canvas shows.
+ */
+click: number, 
+/**
+ * Where each goes at that click.
+ */
+rects: Array<[ElementId, Rect]>, } } | { "type": "RotateAt", "value": { 
+/**
+ * The click the canvas shows.
+ */
+click: number, 
+/**
+ * The angle, in degrees.
+ */
+degrees: number, } } | { "type": "SetReveal", "value": Reveal | null } | { "type": "AddSlide", "value": { 
 /**
  * The layout or theme it uses, by name; `None` for none.
  */

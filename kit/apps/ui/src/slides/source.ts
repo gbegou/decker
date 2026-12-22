@@ -13,11 +13,13 @@ import type { ElementFrame } from "../wire/ElementFrame";
 import type { ElementId } from "../wire/ElementId";
 import type { PageView } from "../wire/PageView";
 import type { Size } from "../wire/Size";
+import type { Slide } from "../wire/Slide";
 import type { SlideCommand } from "../wire/SlideCommand";
 import type { SlideId } from "../wire/SlideId";
 import type { SlideInput } from "../wire/SlideInput";
 import type { SlideSelection } from "../wire/SlideSelection";
 import type { TextShown } from "../wire/TextShown";
+import type { HeldLayers } from "./layers";
 import type { SlideSpell } from "./spell.svelte";
 
 export interface SlideSource {
@@ -29,6 +31,11 @@ export interface SlideSource {
    * selection are about, and `page` is its page.
    */
   readonly design?: Container | null;
+  /**
+   * The layers of the slide and the click to draw them at, when it is viewed at a click of
+   * its builds (clickView.ts); left out, the page is drawn.
+   */
+  readonly drawn?: { slide: Slide; held: HeldLayers; click: number } | null;
   /** Its page, once it has arrived. */
   readonly page: PageView | undefined;
   /** The frames of its elements, back to front. */
@@ -63,4 +70,7 @@ export interface SlideSource {
   readonly spell?: SlideSpell;
   /** Resolves when the session next describes the selection; see `OpenPresentation.nextShown`. */
   nextShown?(patience?: number): Promise<void>;
-}
+}/** A tool of paths: drawing one by hand or point by point, or editing the points of one. */
+export type PathTool = "freehand" | "points" | "edit";
+
+

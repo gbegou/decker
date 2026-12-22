@@ -112,8 +112,28 @@ def test_the_example_macro_shows_the_curves_one_per_click(tmp_path: Path, progra
     with decker.open(tmp_path / "talk") as again:
         assert isinstance(again, decker.Presentation)
         plots = [one for one in again.slides[1].elements if one.kind == "typst"]
-        assert [one.text.count("plot.add(") for one in plots] == [1, 2, 3]
-        shown = [[step["at"] for step in one.steps if step["changes"]["opacity"] == 1] for one in plots]
-        assert shown == [[], [1], [2]]
-        gone = [[step["at"] for step in one.steps if step["changes"]["opacity"] == 0 and step["at"] > 0] for one in plots]
-        assert gone == [[1], [2], []]
+        # Still one plot, which draws a curve more at each of its steps.
+        assert len(plots) == 1
+        assert plots[0].text.count("plot.add(") == 3
+        assert "if step >= 2 { plot.add(" in plots[0].text and "if step >= 3 { plot.add(" in plots[0].text
+        assert plots[0].revealed == {"by": {"type": "Steps", "value": 3}, "from": 0}
+        # It is typeset: no error in what the program says of the presentation.
+        again.export_pdf(tmp_path / "talk.pdf")
+
+
+def test_an_element_comes_part_by_part(pres: decker.Presentation):
+    slide = pres.slides[1]
+    table = slide.add_table([["Run", "Height"], ["1", "2.5 m"], ["2", "3 m"]])
+    assert table.revealed is None
+    table.reveal("rows")
+    assert table.revealed == {"by": {"type": "Rows"}, "from": 1}
+    table.reveal("columns", start=0)
+    assert table.revealed == {"by": {"type": "Columns"}, "from": 0}
+    formula = slide.add_formula("a + b")
+    for wrong in (lambda: table.reveal("paragraphs"), lambda: table.reveal("letters"), lambda: table.reveal("rows", start=-1),
+                  lambda: table.reveal("rows", steps=2), lambda: formula.reveal("rows"),
+                  lambda: slide.add_figure("#circle()").reveal("steps")):
+        with pytest.raises(ValueError):
+            wrong()
+    table.reveal(None)
+    assert table.revealed is None

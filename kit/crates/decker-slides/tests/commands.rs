@@ -2,13 +2,14 @@
 //! gives the selection after, and the transaction it gives back undoes it exactly.
 #![allow(missing_docs, clippy::missing_docs_in_private_items)]
 
-use decker_doc::{Align, Merge, Table};
+use decker_doc::{Align, Crop, Merge, Table};
 use decker_slides::edit::{
     Change, Clipboard, Command, EditError, Editor, NewElement, ParagraphChange, Position, Selection, SlideChange, Stamp,
 };
 use decker_slides::{
-    Container, ElementAttrs, ElementId, ElementKind, Formula, Group, Layout, Paragraph, Part, Point, Presentation,
-    Preset, Rect, ShapeKind, Size, SlideAttrs, SlideId, Step, TableBox, TextBody, TextBox, Theme, Visibility,
+    Container, ElementAttrs, ElementId, ElementKind, Formula, Group, Layout, Paragraph, Part, PathNode, PictureBox,
+    Point, Presentation, Preset, Rect, Reveal, RevealBy, ShapeKind, Size, SlideAttrs, SlideId, Step, TableBox,
+    TextBody, TextBox, Theme, Visibility,
 };
 use decker_text::{Color, StyleChange, Text};
 
@@ -314,7 +315,7 @@ fn tables_gain_and_lose_rows_and_their_colours_follow() {
     let red = Color { red: 255, green: 0, blue: 0 };
     let in_cell = Selection::caret(Position { element: ids.table, part: Part::Cell { row: 1, column: 1 }, offset: 0 });
     let (after, change) = run(&presentation, Command::FillCell { row: 1, column: 1, color: Some(red) }, &in_cell);
-    assert_eq!(change.selection, Selection::elements(Container::Slide(ids.slides[0]), vec![ids.table]));
+    assert_eq!(change.selection, in_cell, "the caret stays in its cell");
     let (after, _) = run(&after, Command::InsertRow { at: 0 }, &change.selection);
     let ElementKind::Table(table) = &after.element(ids.table).unwrap().kind else { panic!("a table") };
     assert_eq!((table.table.rows.len(), table.fill(2, 1)), (3, Some(red)));
@@ -355,6 +356,41 @@ fn builds_are_added_in_the_order_of_their_clicks_moved_and_removed() {
     assert_eq!(clicks(&removed), [2, 3]);
     let error = refused(&after, Command::RemoveStep(3), &chosen);
     assert_eq!(error, EditError::NoStep { element: ids.text, index: 3 });
+}
+
+#[test]
+fn dragging_at_a_click_sets_the_build_of_that_click() {
+    let (presentation, ids) = sample();
+    let chosen = Selection::elements(Container::Slide(ids.slides[0]), vec![ids.text]);
+    let home = presentation.element(ids.text).unwrap().attrs.rect;
+    let there = Rect::new(300.0, 200.0, 100.0, 50.0);
+    let place = |click, rect| Command::PlaceAt { click, rects: vec![(ids.text, rect)] };
+    // With no build at click 2, one is made; dragged again, the same one is changed.
+    let (after, _) = run(&presentation, place(2, Rect::new(1.0, 1.0, 100.0, 50.0)), &chosen);
+    let (after, _) = run(&after, place(2, there), &chosen);
+    let (after, _) = run(&after, Command::RotateAt { click: 2, degrees: 30.0 }, &chosen);
+    let element = after.element(ids.text).unwrap();
+    assert_eq!(element.attrs.steps.len(), 1);
+    assert_eq!((element.look_at(1).rect, element.look_at(2).rect), (home, there));
+    assert_eq!(element.look_at(2).rotation, 30.0);
+    // At click 0 with no build there, the element itself is placed.
+    let (after, _) = run(&after, place(0, Rect::new(5.0, 6.0, 7.0, 8.0)), &chosen);
+    let element = after.element(ids.text).unwrap();
+    assert_eq!((element.attrs.rect.x, element.attrs.steps.len()), (5.0, 1));
+}
+
+#[test]
+fn an_element_is_revealed_only_by_parts_it_has() {
+    let (presentation, ids) = sample();
+    let chosen = Selection::elements(Container::Slide(ids.slides[0]), vec![ids.text]);
+    let reveal = |by| Command::SetReveal(Some(Reveal { by, from: 1 }));
+    let (after, _) = run(&presentation, reveal(RevealBy::Paragraphs), &chosen);
+    let element = after.element(ids.text).unwrap();
+    assert_eq!(element.last_step(), element.reveal_parts());
+    assert_eq!(element.revealed_at(0), Some(0));
+    assert!(matches!(refused(&presentation, reveal(RevealBy::Rows), &chosen), EditError::Unfit(_)));
+    let (after, _) = run(&after, Command::SetReveal(None), &chosen);
+    assert_eq!(after.element(ids.text).unwrap().last_step(), 0);
 }
 
 #[test]
@@ -438,4 +474,82 @@ fn commands_selections_and_changes_travel_as_json() {
     let clipboard = Clipboard::copy(&after, &Selection::Slides(vec![ids.slides[0]])).unwrap();
     let back: Clipboard = serde_json::from_str(&serde_json::to_string(&clipboard).unwrap()).unwrap();
     assert_eq!(back, clipboard);
+}
+
+#[test]
+fn a_caret_stays_in_its_table_when_the_table_changes() {
+    let (presentation, ids) = sample();
+    let at = |row, column| Position { element: ids.table, part: Part::Cell { row, column }, offset: 0 };
+    let caret = |row, column| Selection::caret(at(row, column));
+    let (_, change) = run(&presentation, Command::InsertRow { at: 1 }, &caret(1, 0));
+    assert_eq!(change.selection, caret(1, 0), "in the row added");
+    let (_, change) = run(&presentation, Command::RemoveRow { row: 1 }, &caret(1, 1));
+    assert_eq!(change.selection, caret(0, 1), "in the nearest row left");
+    let merge = Merge { row: 0, column: 0, rows: 1, columns: 2 };
+    let (_, change) = run(&presentation, Command::MergeCells(merge), &caret(0, 1));
+    assert_eq!(change.selection, caret(0, 0), "in the merged cell");
+}
+
+#[test]
+fn cropping_keeps_the_rest_of_the_picture_where_it_is() {
+    let (mut presentation, ids) = sample();
+    let on = Container::Slide(ids.slides[0]);
+    let attrs = ElementAttrs { rect: Rect::new(100.0, 50.0, 200.0, 100.0), ..ElementAttrs::default() };
+    let picture = presentation.push_element(&on, attrs, ElementKind::Picture(PictureBox::default())).unwrap();
+    let natural = Size { width: 400.0, height: 200.0 };
+    let selection = Selection::elements(on, vec![picture]);
+    let crop = |left, right| Crop { left, right, ..Crop::default() };
+    let cut = |crop| Command::CropPicture { crop, natural };
+    let rect = |presentation: &Presentation| presentation.element(picture).unwrap().attrs.rect;
+    // A quarter off the left: the box starts a quarter later, at the same scale.
+    let (after, _) = run(&presentation, cut(crop(100.0, 0.0)), &selection);
+    assert_eq!(rect(&after), Rect::new(150.0, 50.0, 150.0, 100.0));
+    // Everything back.
+    let (whole, _) = run(&after, cut(Crop::default()), &selection);
+    assert_eq!(whole, presentation);
+    // Turned a quarter, the left edge is on top: the box, before it is turned, goes down.
+    let (turned, _) = run(&presentation, Command::Rotate(90.0), &selection);
+    let (turned, _) = run(&turned, cut(crop(100.0, 0.0)), &selection);
+    let found = rect(&turned);
+    assert!((found.x - 125.0).abs() < 1e-9 && (found.y - 75.0).abs() < 1e-9, "{found:?}");
+    assert!(matches!(refused(&presentation, cut(crop(200.0, 200.0)), &selection), EditError::Unfit(_)));
+}
+
+#[test]
+fn a_path_is_drawn_and_its_nodes_moved_with_its_box_around_it() {
+    let (presentation, ids) = sample();
+    let corner = |x: f64, y: f64| PathNode { point: Point { x, y }, ..PathNode::default() };
+    let nodes = vec![corner(100.0, 100.0), corner(200.0, 150.0), corner(300.0, 100.0)];
+    let shown = Selection::on(Container::Slide(ids.slides[0]));
+    let (drawn, change) = run(&presentation, Command::DrawPath { nodes: nodes.clone(), closed: false }, &shown);
+    let id = change.selection.element_ids()[0];
+    let shape = |presentation: &Presentation| match &presentation.element(id).unwrap().kind {
+        ElementKind::Shape(shape) => shape.clone(),
+        _ => panic!("a shape"),
+    };
+    let rect = |presentation: &Presentation| presentation.element(id).unwrap().attrs.rect;
+    assert_eq!(rect(&drawn), Rect::new(100.0, 100.0, 200.0, 50.0));
+    assert_eq!(shape(&drawn).path[1].point, Point { x: 0.5, y: 1.0 });
+    assert!(shape(&drawn).stroke.is_some() && shape(&drawn).fill.is_none(), "an open path is a line");
+
+    // Its last node goes out of its box, which follows.
+    let mut moved = nodes.clone();
+    moved[2].point = Point { x: 500.0, y: 0.0 };
+    let (after, _) = run(&drawn, Command::SetPath { nodes: moved.clone(), closed: true }, &change.selection);
+    assert_eq!(rect(&after), Rect::new(100.0, 0.0, 400.0, 150.0));
+    assert!(shape(&after).closed);
+
+    // Turned by half, the node that did not move (the first) stays where it is seen.
+    let (turned, _) = run(&drawn, Command::Rotate(180.0), &change.selection);
+    let (after, _) = run(&turned, Command::SetPath { nodes: moved, closed: false }, &change.selection);
+    let (before, now) = (rect(&turned), rect(&after));
+    let seen = |rect: Rect, share: Point| (rect.right() - share.x * rect.width, rect.bottom() - share.y * rect.height);
+    let (first, then) = (seen(before, Point { x: 0.0, y: 0.0 }), seen(now, shape(&after).path[0].point));
+    assert!((first.0 - then.0).abs() < 1e-9 && (first.1 - then.1).abs() < 1e-9, "{first:?} {then:?}");
+
+    let one = Command::SetPath { nodes: vec![corner(1.0, 1.0)], closed: true };
+    assert!(matches!(refused(&drawn, one, &change.selection), EditError::Unfit(_)));
+    let not_a_path = Command::SetPath { nodes, closed: false };
+    let table = Selection::elements(Container::Slide(ids.slides[0]), vec![ids.table]);
+    assert!(matches!(refused(&drawn, not_a_path, &table), EditError::Unfit(_)));
 }

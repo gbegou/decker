@@ -210,6 +210,36 @@ export const DESIGN: Group[] = [
   },
 ];
 
+/** Where a place of a layout stands: fields of `Placeholder`. */
+export const PLACE_RECT: Group = {
+  title: "inspect.place",
+  fields: [
+    { kind: "decimal", path: "rect.x", words: "inspect.x" },
+    { kind: "decimal", path: "rect.y", words: "inspect.y" },
+    { kind: "decimal", path: "rect.width", words: "inspect.width", min: 0 },
+    { kind: "decimal", path: "rect.height", words: "inspect.height", min: 0 },
+  ],
+};
+
+/** The look of the text put in a place of a layout; what is left empty is the theme's. */
+export const PLACE_FIELDS: Group = {
+  title: "inspect.design",
+  fields: [
+    { kind: "decimal", path: "style.size", words: "inspect.textSize", min: 1, max: 400, nullable: true },
+    { kind: "text", path: "style.font", words: "inspect.font", hint: "inspect.designFont", nullable: true },
+    { kind: "color", path: "style.color", words: "inspect.textColor" },
+    { kind: "check", path: "style.bold", words: "place.bold" },
+    { kind: "check", path: "style.bullets", words: "place.bullets" },
+    { kind: "text", path: "prefix", words: "place.prefix", hint: "place.prefixHint" },
+  ],
+};
+
+/** What a layout that belongs to a theme may leave out of it. */
+export const HIDES_THEME: Group = {
+  title: "design.ofTheme",
+  fields: [{ kind: "check", path: "hide_theme_elements", words: "design.hideTheme" }],
+};
+
 /** A slide: fields of `SlideAttrs` (its layout has a list of its own). */
 export const SLIDE: Group[] = [
   {

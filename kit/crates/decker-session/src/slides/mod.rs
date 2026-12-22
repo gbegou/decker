@@ -26,11 +26,13 @@
 //! A drawing of a document is a presentation of one slide in a folder of the document,
 //! edited by a session of this kind (`drawing.rs`).
 
+mod carry;
 mod create;
 mod drawing;
 mod edit;
 mod history;
 mod presenting;
+mod reuse;
 mod script;
 mod shown;
 mod spell;
@@ -50,6 +52,7 @@ use crate::companions::Companions;
 use crate::folder::{Folder, FolderError};
 use crate::open::Outside;
 
+pub use carry::Carried;
 pub use create::create_presentation;
 pub use drawing::{create_drawing, drawing_folder};
 pub use edit::SlideSourceError;
@@ -57,7 +60,10 @@ pub use history::{SlideHistory, SlideStepped};
 pub use presenting::{
     Cover, Ink, InkChange, InkEdit, InkPlace, InkPoint, InkStroke, InkTool, PlaceInk, Pointer, Presenting, Showing,
 };
-pub use shown::{ElementFrame, SlideDelta, SlidePage, SlideShown, SlidesPdf, TextShown};
+pub use reuse::{create_with_layouts, OverviewSlide, ReuseError, SlidesOverview};
+pub use shown::{
+    ElementFrame, LayerPicture, SlideDelta, SlideLayer, SlideLayers, SlidePage, SlideShown, SlidesPdf, TextShown,
+};
 pub use spell::{MisspeltSlide, SlideMisspellings, SlideMisspelt, SlideSite, SlideSpelling, SlideSquiggle};
 pub use typing::SlideInput;
 pub use worker::{SlideRequest, SlideSession};

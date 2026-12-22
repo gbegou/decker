@@ -124,7 +124,7 @@ fn a_text_with_a_note_a_formula_and_a_missing_citation_is_written_as_in_a_docume
     let body = TextBody { paragraphs: vec![Paragraph { text, ..Paragraph::default() }], ..TextBody::default() };
     let source = source_of(ElementKind::Text(TextBox { body, ..TextBox::default() }));
     assert!(source.contains("$c = sqrt(g h)$"), "{source}");
-    assert!(source.contains("#footnote([Shallow water.])"), "{source}");
+    assert!(source.contains("#slides.note(1, true, [Shallow water.])"), "{source}");
     assert!(source.contains("decker.missing(\"lost\")"), "{source}");
 }
 
@@ -163,7 +163,7 @@ fn a_picture_is_cut_masked_mirrored_and_captioned() {
     let source = source_of(ElementKind::Picture(boxed));
     assert!(
         source
-            .contains("slides.picture(\"tank.png\", radius: 100pt, flip-x: true, flip-y: false, crop: (\"left\": 10pt"),
+            .contains("slides.picture(\"tank.png\", radius: 0pt, flip-x: true, flip-y: false, ellipse: true, crop: (\"left\": 10pt"),
         "{source}"
     );
     assert!(source.contains("slides.captioned("), "{source}");

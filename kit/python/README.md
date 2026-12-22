@@ -157,6 +157,17 @@ the panel. It needs Python 3.10 or newer; the `decker` package comes with the ap
 `save()`. Slides are editable too: `pres.slides`, `pres.add_slide(layout=...)`, `slide.placeholder("title").text = ...`,
 `slide.add_picture(path)`, `slide.duplicate()`, `slide.move(to)`, `slide.visibility = ...`; `pres.step()` groups changes.
 
+Slides and looks go from one presentation to another:
+
+```python
+pres.insert_from("old-talk.dks", [2, 5], after=pres.slides[0])  # with their pictures, notations and works
+pres.insert_from("their-talk.pptx", look="theirs")              # all of them, with their layouts and themes
+pres.not_brought                                                # what could not come along, by kind
+pres.save_layouts("lab.dkl")                                    # the layouts and themes, as a file
+pres.apply_layouts("lab.dkl")                                   # or any other presentation
+decker.create_presentation("new.dks", title="Tides", layouts="lab.dkl")
+```
+
 Every kind of element can be added: `slide.add_text`, `add_math` (or `add_formula`), `add_shape("star")`
 (rectangle, ellipse, line, arrow, triangle, diamond, pentagon, hexagon, star, callout, block arrow),
 `add_image` (or `add_picture`), `add_video(path)`, `add_figure(typst_markup)`, `add_table([["Run", "Height"], ["1", "2.5 m"]])`,
@@ -170,12 +181,16 @@ formula.move_to(2, x=300, turn=90, seconds=1, easing="linear")
 formula.color_at(3, "#d03030", back_at=4)  # the emphasis of a term, then its own colour again
 formula.disappear(5, after=True)           # after the build before it ends
 formula.steps                              # what it has, as the program holds it
+bullets.reveal("paragraphs")               # one paragraph a click, the first at click 1
+table.reveal("rows", start=0)              # one row a click, the first there from the start
+figure.reveal("steps", steps=3)            # a Typst figure reads its step in the variable `step`
+table.reveal(None)                         # whole again
 ```
 
 Each call checks what it is given before anything is sent (a click from 1, a colour `#rrggbb`, a pace among
 `ease`, `linear`, `ease in`, `ease out`) and is one step of undo; inside `pres.step(...)`, a failure undoes the
-whole block. The macro `examples/macros/curves_one_per_click.py` copies a cetz-plot plot once per curve and
-shows the curves one per click.
+whole block. The macro `examples/macros/curves_one_per_click.py` makes a cetz-plot plot
+draw one curve more at each click (`if step >= 2 { plot.add(…) }`), in one element.
 
 ## What it costs, what it does not do
 

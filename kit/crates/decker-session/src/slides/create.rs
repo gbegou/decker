@@ -36,18 +36,24 @@ const CONTENT_LAYOUT: &str = "Title and content";
 /// a new one never replaces one. [`FolderError::Io`] when the folder or the file cannot
 /// be written.
 pub fn create_presentation(path: &Path, title: &str, theme: &str) -> Result<Folder, FolderError> {
+    let folder = new_folder(path)?;
+    let presentation = first(title, theme);
+    let text = format::write(&presentation)
+        .map_err(|source| FolderError::Slides { path: folder.file().display().to_string(), source })?;
+    folder.save_text(&text)?;
+    Ok(folder)
+}
+
+/// The folder of a new presentation, made if it is not there; an error when it already
+/// holds a presentation or a document.
+pub(super) fn new_folder(path: &Path) -> Result<Folder, FolderError> {
     for taken in [PRESENTATION_FILE, DOCUMENT_FILE] {
         if path.join(taken).exists() {
             return Err(FolderError::Taken { path: path.join(taken).display().to_string() });
         }
     }
     std::fs::create_dir_all(path).map_err(|source| FolderError::Io { path: path.display().to_string(), source })?;
-    let folder = Folder::of_presentation(path);
-    let presentation = first(title, theme);
-    let text = format::write(&presentation)
-        .map_err(|source| FolderError::Slides { path: folder.file().display().to_string(), source })?;
-    folder.save_text(&text)?;
-    Ok(folder)
+    Ok(Folder::of_presentation(path))
 }
 
 /// The presentation a new one starts as.
@@ -60,12 +66,21 @@ fn first(title: &str, theme: &str) -> Presentation {
         let layout = Layout::preset(name, preset, size);
         presentation.push_layout(Layout { theme: Some(theme.to_string()), ..layout });
     }
-    // The first slide is added and its title typed as a person would, with the editor:
-    // its text box then fills the title placeholder exactly as on any new slide.
-    let mut editor = Editor::new(&mut presentation, Stamp::default());
-    let added = editor.run(Command::AddSlide { layout: Some(TITLE_LAYOUT.to_string()) }, &Selection::Nothing);
-    let Ok(added) = added else { return presentation };
-    let Some(Container::Slide(slide)) = added.selection.container(&presentation) else { return presentation };
+    add_title_slide(&mut presentation, title);
+    presentation
+}
+
+/// Adds the first slide, with the title typed in its title: of the layout "Title slide", or
+/// of the first layout when none is called so.
+pub(super) fn add_title_slide(presentation: &mut Presentation, title: &str) {
+    let first = presentation.layout(TITLE_LAYOUT).or_else(|| presentation.layouts().first());
+    let layout = first.map(|layout| layout.name.clone());
+    // The slide is added and its title typed as a person would, with the editor: its text
+    // box then fills the title placeholder exactly as on any new slide.
+    let mut editor = Editor::new(presentation, Stamp::default());
+    let added = editor.run(Command::AddSlide { layout }, &Selection::Nothing);
+    let Ok(added) = added else { return };
+    let Some(Container::Slide(slide)) = added.selection.container(presentation) else { return };
     let title_box = presentation.slide(slide).and_then(|slide| {
         slide.elements.iter().find(
             |element| matches!(&element.kind, ElementKind::Text(text) if text.placeholder.as_deref() == Some("title")),
@@ -74,7 +89,6 @@ fn first(title: &str, theme: &str) -> Presentation {
     if let Some(title_box) = title_box.map(|element| element.id) {
         let caret = Selection::caret(decker_slides::edit::Position::paragraph(title_box, 0, 0));
         // A title that cannot be typed leaves the slide empty, which is still a start.
-        let _ = Editor::new(&mut presentation, Stamp::default()).run(Command::Insert(Text::plain(title)), &caret);
+        let _ = Editor::new(presentation, Stamp::default()).run(Command::Insert(Text::plain(title)), &caret);
     }
-    presentation
 }

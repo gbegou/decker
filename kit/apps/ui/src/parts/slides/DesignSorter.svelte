@@ -4,6 +4,7 @@
   of it chosen; its elements are then edited there as those of a slide.
 -->
 <script lang="ts">
+  import type { CommandId, Registry } from "../../commands/registry";
   import type { Container } from "../../wire/Container";
   import type { OpenPresentation } from "../../slides/open.svelte";
   import { nothingIn, sameContainer } from "../../slides/selection";
@@ -11,8 +12,12 @@
 
   interface Props {
     presentation: OpenPresentation;
+    /** The app's commands, for the buttons under the list; none without. */
+    commands?: Registry;
+    /** The commands of those buttons: a new layout, a new theme. */
+    items?: CommandId[];
   }
-  let { presentation }: Props = $props();
+  let { presentation, commands, items: buttons = [] }: Props = $props();
 
   /** Every theme and layout, as the canvas can show them, with what to call each. */
   const items = $derived.by(() => {
@@ -51,6 +56,13 @@
       </li>
     {/each}
   </ol>
+  {#if commands}
+    <div class="buttons">
+      {#each buttons as id (id)}
+        <button type="button" class="add" data-command={id} title={commands.help(id)} onclick={() => commands.get(id).run()}>+ {commands.name(id)}</button>
+      {/each}
+    </div>
+  {/if}
 </section>
 
 <style>
@@ -90,6 +102,19 @@
     font: inherit;
     text-align: left;
     cursor: pointer;
+  }
+  .buttons {
+    padding: 0 8px 8px;
+  }
+  button.add {
+    align-items: center;
+    margin: 6px 0 0;
+    border-style: dashed;
+    background: none;
+    color: var(--ink-soft);
+  }
+  button.add:hover {
+    background: var(--hover);
   }
   button.shown {
     border-color: var(--accent);
