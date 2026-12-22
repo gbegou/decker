@@ -133,6 +133,8 @@ async function personRun() {
       },
     );
     assert.ok(existsSync(file), `the document is one file with its ending: ${file}`);
+    // The system's window says which document it holds, in the title bar and the taskbar.
+    await until(async () => desktop.windowTitled("Mon essai", "decker-write"), "the title of the window");
     const before = await app.run(WORDS);
     await shot(app, "new");
 

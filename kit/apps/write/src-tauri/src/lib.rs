@@ -56,6 +56,21 @@ fn context() -> tauri::Context {
     context
 }
 
+/// Makes the app's window as `tauri.conf.json` describes it (`create` is off there), with a
+/// title that follows the page's: the name of the document and whether it is saved show in the
+/// title bar, the taskbar and the window switcher. Tauri does not pass the page's title on.
+fn open_window(app: &tauri::App) -> tauri::Result<()> {
+    for described in &app.config().app.windows {
+        tauri::WebviewWindowBuilder::from_config(app, described)?
+            .on_document_title_changed(|window, title| {
+                // A window that is gone needs no title.
+                let _ = window.set_title(&title);
+            })
+            .build()?;
+    }
+    Ok(())
+}
+
 /// Starts the app and runs it until its last window closes.
 ///
 /// # Panics
@@ -87,6 +102,8 @@ pub fn run() {
             // `manage` keeps the host for the life of the app; commands get it as
             // `State<Host>`.
             app.manage(host);
+            // Last: the page calls the app as soon as it loads.
+            open_window(app)?;
             Ok(())
         })
         // The managers' windows go when the main window does.

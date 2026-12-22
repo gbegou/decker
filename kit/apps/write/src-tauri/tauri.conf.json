@@ -12,6 +12,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "decker Write",
         "width": 1280,
         "height": 860,

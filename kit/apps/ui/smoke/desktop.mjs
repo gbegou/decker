@@ -221,6 +221,18 @@ export function titlesOf(program) {
   return powershell(`[Console]::OutputEncoding = [Text.Encoding]::UTF8; ${script}`).split(/\r?\n/).filter(Boolean);
 }
 
+/**
+ * Whether a window whose title holds this text is on the screen: the title of the system's
+ * window, not of the page (WebDriver gives that one).
+ */
+export function windowTitled(text, program) {
+  if (process.platform === "win32") return titlesOf(program).some((title) => title.includes(text));
+  // xdotool ends with 1 when it finds none.
+  const env = { ...process.env, LC_ALL: "C.UTF-8" };
+  const found = spawnSync("xdotool", ["search", "--onlyvisible", "--name", text], { encoding: "utf8", env });
+  return Boolean(found.stdout?.trim());
+}
+
 /** Ends the running programs of that name, Windows only. */
 export function stopAll(program) {
   powershell(`Stop-Process -Name ${quoted(program)} -Force -ErrorAction SilentlyContinue`);

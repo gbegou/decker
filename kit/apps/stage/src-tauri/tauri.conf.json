@@ -12,6 +12,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "decker Stage",
         "width": 1360,
         "height": 860,
