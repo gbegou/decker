@@ -167,6 +167,14 @@
     openAddress: (address) => void openAddress(address),
     insertRaw: () => insert({ type: "PutBlock", value: RAW }, false),
     insertIndexEntry: () => void insertIndexEntry(),
+    toggleProperties: () => {
+      if (inspector?.hasFocus()) pages?.focus();
+      else if (view.inspector) inspector?.focusFirst();
+      else {
+        view.inspector = true;
+        void tick().then(() => inspector?.focusFirst());
+      }
+    },
     gotoMisspelt: (forward) => {
       const menu = { closeMenu: () => (pageMenu = null), reveal: () => pages?.reveal(), menuAtCaret: () => pages?.menuAtCaret() };
       void gotoMisspelt(document, menu, forward);
@@ -217,7 +225,7 @@
     {
       title: "menu.view",
       items: [
-        "toggleOutline", "toggleSource", "toggleInspector", "toggleDocument", "toggleReview", "toggleBibliography", "toggleNotations", "toggleVersions", "toggleRemarks",
+        "toggleOutline", "toggleSource", "toggleInspector", "properties", "toggleDocument", "toggleReview", "toggleBibliography", "toggleNotations", "toggleVersions", "toggleRemarks",
         "|",
         "zoomIn", "zoomOut", "zoomReset",
       ],
@@ -644,7 +652,7 @@
   </div>
   {/if}
 
-  <WriteStatus {document} onchoose={(x, y) => {
+  <WriteStatus {document} inspector={view.inspector} onproperties={() => view.toggleProperties()} onchoose={(x, y) => {
       languagePlace = { x, y };
       view.language = "selection";
     }} counts={documentCounts(

@@ -82,6 +82,14 @@ The front end decides nothing about the document. A key press is sent as it is; 
 session answers with pages and a caret; the components draw them. Logic that needs no
 window is in plain `.ts` files with unit tests beside them (`keys.test.ts`).
 
+**The panel of properties** (the inspector) opens by itself for a formula, a citation or a
+block selected as a whole. For the other things that have properties (the table a cell is
+in, a heading, a list item, a theorem) it does not open at each move of the caret, which
+would take room from the page; the status bar shows a small button naming the thing
+("Heading properties", `document/properties.ts`) while the panel is closed. F4 opens the
+panel with the keyboard in its first field, or takes the keyboard to it, and gives the
+keyboard back to the page when pressed in it; once open the panel follows the caret.
+
 ### decker Stage and the canvas
 
 decker Stage (`kit/apps/stage/`) has a start screen (new, open, recent, import of a

@@ -22,6 +22,11 @@
      * at the caret (its name), what a click on it does, whether spelling is on and what
      * a click on that does, and the languages said to have no dictionary.
      */
+    /**
+     * The button that opens the panel of properties for what the caret is in (a heading,
+     * a table): its words and what a click does. `null` when there is none to offer.
+     */
+    properties?: { text: string; help: string; open: () => void } | null;
     language?: {
       name: string;
       choose: (button: HTMLElement) => void;
@@ -34,7 +39,7 @@
       notice?: string | null;
     };
   }
-  let { document, counts, zoom, language }: Props = $props();
+  let { document, counts, zoom, language, properties = null }: Props = $props();
 </script>
 
 <div class="status">
@@ -60,6 +65,11 @@
     {/each}
   {/if}
   <span class="spring"></span>
+  {#if properties}
+    <button type="button" class="plain chip" data-status="properties" title={properties.help} onclick={properties.open}>
+      {properties.text}
+    </button>
+  {/if}
   {#if language}
     <button
       type="button"
@@ -112,6 +122,14 @@
     color: inherit;
     cursor: pointer;
     text-decoration: underline dotted;
+  }
+  /* The button of the properties: a small outlined label, so that it reads as something to
+     press without drawing the eye from the page. */
+  .chip {
+    padding: 0 6px;
+    border: 1px solid var(--line, currentColor);
+    border-radius: 9px;
+    text-decoration: none;
   }
   .spring {
     flex: 1;

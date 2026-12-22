@@ -23,6 +23,29 @@ async function picture(name) {
   return path;
 }
 
+test("the status bar offers the properties of a heading, and F4 goes to them and back", async () => {
+  const { page } = await rig.open(TEXT);
+  const panel = page.getByRole("region", { name: "Properties" });
+  const chip = page.locator("[data-status=properties]");
+  await atEndOfMethod(page);
+  await until(async () => (await chip.count()) === 1, "the button of the heading's properties");
+  assert.equal((await chip.innerText()).trim(), "Heading properties");
+  // In ordinary text, nothing is offered.
+  await page.keyboard.press("ArrowDown");
+  await until(async () => (await chip.count()) === 0, "no button in a paragraph");
+  await page.keyboard.press("ArrowUp");
+  await until(async () => (await chip.count()) === 1, "the button again");
+  // F4 opens the panel with the keyboard in it; the button goes while the panel shows.
+  await page.keyboard.press("F4");
+  await until(async () => panel.evaluate((element) => element.contains(document.activeElement)), "the keyboard in the panel");
+  assert.equal(await chip.count(), 0);
+  // F4 again gives the keyboard back to the page; the panel stays.
+  await page.keyboard.press("F4");
+  await until(async () => !(await panel.evaluate((element) => element.contains(document.activeElement))), "the keyboard back");
+  assert.equal(await panel.count(), 1);
+  await page.close();
+});
+
 test("a heading is made unnumbered and starts the appendices", async () => {
   const { page, file } = await rig.open(TEXT);
   const panel = page.getByRole("region", { name: "Properties" });
