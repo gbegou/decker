@@ -1187,6 +1187,7 @@ name = "decker-talk"
 version = "0.1.0"
 dependencies = [
  "decker-host",
+ "serde",
  "serde_json",
  "tauri",
  "tauri-build",

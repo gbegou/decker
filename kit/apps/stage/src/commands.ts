@@ -40,6 +40,8 @@ export interface Window {
   palette: boolean;
   /** Whether the slides are being presented on the whole window. */
   presenting: boolean;
+  /** Presents with decker Talk: from the first slide, or from the one shown (talk.ts). */
+  presentWithTalk: (fromHere: boolean) => void;
   /** What the list of languages that shows is for; `null` when none shows. */
   language: SlideLanguageTarget | null;
   /** Asks which presentation and opens it. */
@@ -173,6 +175,8 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "exportEverythingPdf", run: window.exportEverythingPdf },
     { id: "exportPowerPoint", run: window.exportPowerPoint },
     { id: "present", shortcut: "Mod+Enter", run: () => (window.presenting = true), enabled: () => presentation.slides.length > 0, everywhere: true },
+    { id: "presentTalk", shortcut: "F5", run: () => window.presentWithTalk(false), enabled: () => presentation.slides.length > 0, everywhere: true },
+    { id: "presentTalkHere", shortcut: "Shift+F5", run: () => window.presentWithTalk(true), enabled: () => presentation.slides.length > 0, everywhere: true },
     { id: "undo", shortcut: "Mod+Z", run: () => presentation.undo(), enabled: () => presentation.undoName !== null },
     { id: "redo", shortcut: "Mod+Shift+Z", run: () => presentation.redo(), enabled: () => presentation.redoName !== null },
     { id: "cut", shortcut: "Mod+X", run: () => void presentation.cut(), enabled: anything },

@@ -1,18 +1,24 @@
 <!--
-  The audience's window of decker Talk: the moment the presenter shows, as large as
-  fits, black around, nothing else. It follows the session the presenter's window
-  opened (its number is in the address, `?audience=3`): see slides/follow.svelte.ts.
-  Slides come in as their transitions say; videos play where the app can reach their
-  files.
+  The audience's window of decker Talk: what the presenter shows, as large as fits, black
+  around, nothing else; a white or black screen, the pointer and the ink over it. It follows
+  the session the presenter's window opened (its number is in the address, `?audience=3`):
+  see ui/src/talk/following.svelte.ts. Slides come in as their transitions say; videos play
+  where the app can reach their files. A PDF's pages come the same way, from the host.
 -->
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import type { Backend } from "$ui/backend/backend";
-  import Screen from "$ui/parts/slides/Screen.svelte";
-  import { FollowedPresentation } from "$ui/slides/follow.svelte";
-  import { findSlide } from "$ui/slides/model";
+  import TalkScreen from "$ui/parts/talk/TalkScreen.svelte";
+  import type { Moment } from "$ui/slides/present";
+  import type { Deck } from "$ui/talk/deck";
+  import { Following } from "$ui/talk/following.svelte";
+  import { placeKey } from "$ui/talk/ink";
+  import { PdfDeck } from "$ui/talk/pdfDeck.svelte";
+  import type { InkPlace } from "$ui/wire/InkPlace";
   import type { SessionId } from "$ui/wire/SessionId";
+  import type { Showing } from "$ui/wire/Showing";
   import { say } from "$ui/words/words";
+  import { deckOfFollowed } from "./decks";
   import type { Windows } from "./windows";
 
   interface Props {
@@ -25,42 +31,60 @@
   }
   let { backend, windows, session, folder }: Props = $props();
 
-  let followed = $state<FollowedPresentation | null>(null);
+  let following = $state<Following | null>(null);
+  let deck = $state<Deck | null>(null);
   let lost = $state(false);
-
-  /** The size of a slide when the presentation has not come yet. */
-  const USUAL = { width: 960, height: 540 };
 
   onMount(async () => {
     try {
-      followed = await FollowedPresentation.follow(backend, session);
+      const started = await Following.start(backend, session);
+      deck = await deckOfFollowed(backend, session, started.followed);
+      following = started.following;
     } catch {
       lost = true;
     }
   });
-  onDestroy(() => followed?.leave());
+  onDestroy(() => {
+    following?.leave();
+    void deck?.close();
+  });
 
-  const moment = $derived(followed?.moment ?? null);
-  const slide = $derived(findSlide(followed?.model ?? null, moment?.slide ?? null));
+  /** The moment of what is shown: a page of a PDF stands where a slide would. */
+  function momentOf(showing: Showing): Moment {
+    return showing.type === "Slide" ? showing.value : { slide: showing.value.page, click: 0 };
+  }
+
+  /** Where the ink of what is shown is. */
+  function placeOf(showing: Showing): InkPlace {
+    return showing.type === "Slide" ? { type: "Slide", value: showing.value.slide } : { type: "Page", value: showing.value.page };
+  }
+
+  const presenting = $derived(following?.presenting ?? null);
+  const moment = $derived(presenting ? momentOf(presenting.showing) : null);
+  const strokes = $derived(presenting && following ? (following.ink.get(placeKey(placeOf(presenting.showing))) ?? []) : []);
+
+  // A PDF shows the part of the page the presenter chose: the left half when the right is notes.
+  $effect(() => {
+    if (deck instanceof PdfDeck && presenting?.showing.type === "Page") deck.part = presenting.showing.value.part;
+  });
 </script>
 
 <svelte:head><title>{say("talk.title")}</title></svelte:head>
 
 <div class="audience" data-audience>
-  {#if followed && moment}
-    <Screen
+  {#if deck && presenting && moment}
+    <TalkScreen
       name="audience"
-      present={(slide, click) => followed?.present(slide, click) ?? Promise.resolve(null)}
-      moment={{ slide: moment.slide, click: moment.click }}
-      {slide}
-      size={followed.model?.settings.size ?? USUAL}
-      black={moment.black}
-      pointer={moment.pointer ?? null}
+      {deck}
+      {moment}
+      cover={presenting.cover}
+      {strokes}
+      pointer={presenting.pointer ?? null}
       transitions
       videoAddress={(source) => windows.fileAddress(session, folder, source)}
     />
   {:else}
-    <p class="waiting">{lost ? say("talk.lost") : say("talk.waiting")}</p>
+    <p class="waiting">{lost || following?.closed ? say("talk.lost") : say("talk.waiting")}</p>
   {/if}
 </div>
 

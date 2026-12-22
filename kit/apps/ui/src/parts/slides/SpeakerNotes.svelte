@@ -5,17 +5,18 @@
 -->
 <script lang="ts">
   import { noteParagraphs } from "../../slides/notes";
-  import type { Slide } from "../../wire/Slide";
+  import type { Text } from "../../wire/Text";
   import { say } from "../../words/words";
 
   interface Props {
-    slide: Slide | null;
+    /** The notes of the slide shown; `null` for none. */
+    notes: Text | null;
     /** The size of the letters, in pixels. */
     size: number;
   }
-  let { slide, size }: Props = $props();
+  let { notes, size }: Props = $props();
 
-  const paragraphs = $derived(slide ? noteParagraphs(slide.notes) : []);
+  const paragraphs = $derived(notes ? noteParagraphs(notes) : []);
 </script>
 
 <section class="notes" aria-label={say("notes.title")} data-speaker-notes style:font-size="{size}px">

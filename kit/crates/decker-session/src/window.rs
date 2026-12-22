@@ -34,4 +34,10 @@ pub enum WindowRequest {
         /// Which panel.
         panel: String,
     },
+    /// decker Talk ended a talk it gave of a presentation decker Stage edits: Stage shows the
+    /// slide the talk stopped at (see `decker-host/src/pipes.rs`).
+    Presented {
+        /// The slide shown last; `None` when the talk showed none.
+        slide: Option<decker_slides::SlideId>,
+    },
 }

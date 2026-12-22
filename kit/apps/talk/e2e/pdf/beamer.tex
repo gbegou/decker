@@ -1,0 +1,36 @@
+% The source of beamer.pdf (pdflatex beamer.tex): a Beamer talk for the tests of decker Talk
+% presenting a PDF (pdf.test.mjs). Overlays make the second frame three pages.
+\documentclass{beamer}
+\usetheme{Madrid}
+\usepackage{tikz,pgfplots}
+\pgfplotsset{compat=1.17}
+\title{Tides and Waves}\author{A. Speaker}\institute{Somewhere}\date{2026}
+\begin{document}
+\frame{\titlepage}
+\begin{frame}{Equations and lists}
+\begin{itemize}
+\item<1-> Navier--Stokes: $\rho(\partial_t \mathbf u + \mathbf u\cdot\nabla\mathbf u) = -\nabla p + \mu\nabla^2\mathbf u$
+\item<2-> Dispersion: $\omega^2 = g k \tanh(kh)$
+\item<3-> \alert{Shallow water}: $c=\sqrt{gh}$
+\end{itemize}
+\begin{block}{Theorem}
+$\displaystyle\int_0^\infty e^{-x^2}\,dx = \frac{\sqrt\pi}{2}$
+\end{block}
+\end{frame}
+\begin{frame}{Transparency and shading}
+\begin{tikzpicture}
+\shade[left color=blue,right color=red] (0,0) rectangle (4,2);
+\fill[green,opacity=0.5] (1,1) circle (1.2);
+\fill[yellow,opacity=0.6] (3,1) circle (1);
+\draw[very thick,->] (0,-0.5) -- (5,2.5) node[right]{growth};
+\end{tikzpicture}
+\end{frame}
+\begin{frame}{A plot}
+\begin{tikzpicture}
+\begin{axis}[width=9cm,height=5.5cm,xlabel=$t$,ylabel=$\eta$, grid=major]
+\addplot[blue,thick,domain=0:10,samples=200]{sin(deg(x))*exp(-x/5)};
+\addplot[red,dashed,domain=0:10,samples=100]{cos(deg(x))};
+\end{axis}
+\end{tikzpicture}
+\end{frame}
+\end{document}

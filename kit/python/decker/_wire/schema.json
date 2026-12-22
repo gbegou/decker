@@ -14793,6 +14793,34 @@
             "value"
           ],
           "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Presented",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "slide": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/SlideId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
         }
       ]
     },

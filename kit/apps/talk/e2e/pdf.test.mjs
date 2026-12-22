@@ -1,0 +1,188 @@
+// decker Talk presenting what is not a decker presentation, or not opened by Talk: a PDF made
+// elsewhere (a Beamer talk, a PowerPoint export, in e2e/pdf with their sources), and the
+// presentation decker Stage edits, followed with its unsaved changes. Also the layers a
+// speaker puts over any of them: the pen, a white screen, a freeze.
+
+import assert from "node:assert/strict";
+import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { after, before, test } from "node:test";
+import { start, until } from "./harness.mjs";
+
+const pdfs = join(fileURLToPath(new URL(".", import.meta.url)), "pdf");
+
+let rig;
+before(async () => {
+  rig = await start();
+});
+after(() => rig.stop());
+
+/** The moment a screen shows, as "slide:click" (empty while none). */
+const momentOf = (page, name) => page.locator(`[data-screen=${name}]`).getAttribute("data-moment");
+
+/** The place the presenter reads: "Page 2 of 6". */
+const placeOf = async (page) => (await page.locator("[data-place]").innerText()).replace(/\s+/g, " ").trim();
+
+/** Waits until the place reads as given. */
+const placeIs = (page, wanted) => until(async () => (await placeOf(page)) === wanted, `the place "${wanted}"`);
+
+/** Opens the audience's window from the presenter's bar, and gives its page. */
+async function openAudience(page) {
+  const [audience] = await Promise.all([page.waitForEvent("popup"), page.locator("[data-command=openAudience]").click()]);
+  audience.on("pageerror", (error) => {
+    throw error;
+  });
+  await audience.waitForSelector("[data-screen=audience] img");
+  return audience;
+}
+
+/** Waits until the audience shows what the presenter shows. */
+const followed = (page, audience) =>
+  until(async () => (await momentOf(audience, "audience")) === (await momentOf(page, "current")), "the audience to follow");
+
+test("a Beamer PDF is presented page by page, in both windows", async () => {
+  const { page } = await rig.openFile(join(pdfs, "beamer.pdf"));
+  await placeIs(page, "Page 1 of 6");
+  const audience = await openAudience(page);
+  await followed(page, audience);
+  await page.keyboard.press("ArrowRight");
+  await placeIs(page, "Page 2 of 6");
+  await followed(page, audience);
+  assert.equal(await momentOf(audience, "audience"), "1:0");
+  // A page is reached by its number, and R goes back to where the talk was.
+  await page.keyboard.type("5");
+  await page.keyboard.press("Enter");
+  await placeIs(page, "Page 5 of 6");
+  await followed(page, audience);
+  await page.keyboard.press("r");
+  await placeIs(page, "Page 2 of 6");
+  // The next page shows beside the current one.
+  assert.equal(await momentOf(page, "next"), "2:0");
+});
+
+test("a PowerPoint export is presented, and its notes are written beside it", async () => {
+  // A copy, so that the file of notes is written beside it, not in the repository.
+  const folder = await mkdtemp(join(tmpdir(), "decker-talk-pdf-"));
+  await cp(join(pdfs, "deck.pdf"), join(folder, "deck.pdf"));
+  await writeFile(join(folder, "deck.notes.md"), "# 1\n\nWelcome them.\n");
+  const { page } = await rig.openFile(join(folder, "deck.pdf"));
+  await placeIs(page, "Page 1 of 3");
+  assert.match(await page.locator("[data-speaker-notes]").innerText(), /Welcome them\./);
+  // The overview (O) shows every page, to go to one.
+  await page.keyboard.press("o");
+  await page.locator("[data-overview-slide='3']").click();
+  await placeIs(page, "Page 3 of 3");
+  await page.getByRole("button", { name: "Edit the note" }).click();
+  await page.locator("[data-note-editor]").fill("Show the chart, then *stop*.");
+  await page.getByRole("button", { name: "Keep" }).click();
+  await until(async () => (await readFile(join(folder, "deck.notes.md"), "utf8")).includes("# 3"), "the note written");
+  const notes = await readFile(join(folder, "deck.notes.md"), "utf8");
+  assert.match(notes, /# 1\n\nWelcome them\./);
+  assert.match(notes, /# 3\n\nShow the chart, then \*stop\*\./);
+});
+
+test("Beamer's notes on the second screen: the audience sees the left half", async () => {
+  const { page } = await rig.openFile(join(pdfs, "beamer-notes.pdf"));
+  const audience = await openAudience(page);
+  await followed(page, audience);
+  const ratio = async (where, name) => {
+    const box = await where.locator(`[data-screen=${name}] img`).first().boundingBox();
+    return box.width / box.height;
+  };
+  // The page is twice as wide as a slide; the audience sees a slide (4:3).
+  await until(async () => Math.abs((await ratio(audience, "audience")) - 4 / 3) < 0.05, "the left half");
+  assert.ok(await page.locator("[data-notes-page] img").count(), "the right half is the presenter's notes");
+});
+
+test("the pen draws on the presenter's slide and the audience sees it; C clears it", async () => {
+  const { page } = await rig.openFile(join(pdfs, "deck.pdf"));
+  const audience = await openAudience(page);
+  await followed(page, audience);
+  await page.keyboard.press("p");
+  const box = await page.locator("[data-talk-screen=current] [data-ink-input]").boundingBox();
+  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.5);
+  await page.mouse.down();
+  for (let step = 1; step <= 10; step += 1) await page.mouse.move(box.x + box.width * (0.2 + step * 0.05), box.y + box.height * 0.5);
+  await page.mouse.up();
+  const inkOf = async () => Number(await audience.locator("[data-talk-screen=audience] [data-ink]").getAttribute("data-ink"));
+  const strokes = { count: inkOf };
+  await until(async () => (await strokes.count()) === 1, "the stroke in the audience's window");
+  // The ink belongs to its page: on the next page there is none, coming back it is there.
+  await page.keyboard.press("ArrowRight");
+  await followed(page, audience);
+  assert.equal(await strokes.count(), 0);
+  await page.keyboard.press("ArrowLeft");
+  await until(async () => (await strokes.count()) === 1, "the stroke back with its page");
+  await page.keyboard.press("Control+z");
+  await until(async () => (await strokes.count()) === 0, "the stroke undone");
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.6);
+  await page.mouse.up();
+  await until(async () => (await strokes.count()) === 1, "a stroke again");
+  await page.keyboard.press("c");
+  await until(async () => (await strokes.count()) === 0, "the page cleared");
+});
+
+test("W whitens the audience's screen, F freezes it while the presenter moves on", async () => {
+  const { page } = await rig.openFile(join(pdfs, "beamer.pdf"));
+  const audience = await openAudience(page);
+  await followed(page, audience);
+  await page.keyboard.press("w");
+  await page.waitForSelector("[data-white-shown]");
+  await audience.waitForSelector("[data-talk-screen=audience] [data-white]");
+  await page.keyboard.press("w");
+  await until(async () => (await audience.locator("[data-white]").count()) === 0, "the white screen gone");
+
+  await page.keyboard.press("f");
+  await page.waitForSelector("[data-frozen-shown]");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await placeIs(page, "Page 3 of 6");
+  await audience.waitForTimeout(400);
+  assert.equal(await momentOf(audience, "audience"), "0:0", "the audience stays on the frozen page");
+  await page.keyboard.press("f");
+  await until(async () => (await momentOf(audience, "audience")) === "2:0", "the audience to catch up");
+});
+
+test("presenting from decker Stage follows its unsaved changes, and tells Stage where it stopped", async () => {
+  const folder = await rig.copy();
+  const saved = await readFile(join(folder, "presentation.toml"), "utf8");
+  const stage = await rig.client();
+  const opened = await stage.call({ type: "Open", value: { path: folder, author: "Stage" } });
+  assert.equal(opened.type, "Opened");
+  const session = opened.value.session;
+  // Stage adds a slide, not saved.
+  await stage.call({ type: "SlidesRun", value: { session, command: { type: "AddSlide", value: { layout: null } } } });
+  const model = await until(async () => {
+    const reply = await stage.call({ type: "SlidesModel", value: { session } });
+    return reply.value.slides.length === 6 && reply.value;
+  }, "the slide added");
+  // The slide added comes after the first: the talk starts there.
+  const second = model.slides[1].id;
+
+  const page = await rig.follow(session, second);
+  await page.waitForSelector("[data-screen=current] img");
+  // The talk starts on the slide asked, the one not yet saved, and counts it.
+  await placeIs(page, "Slide 2 of 4");
+  // An edit made in Stage during the talk shows at once.
+  await stage.call({ type: "SlidesRun", value: { session, command: { type: "AddSlide", value: { layout: null } } } });
+  await until(async () => (await placeOf(page)).includes("of 5"), "the talk to count the new slide");
+  assert.equal(await readFile(join(folder, "presentation.toml"), "utf8"), saved, "nothing was saved");
+
+  await page.keyboard.press("End");
+  await until(async () => (await placeOf(page)).startsWith("Slide 5"), "the last slide");
+  const told = stage.pushes.length;
+  await page.keyboard.press("Escape");
+  const presented = await until(
+    () => stage.pushes.slice(told).find((push) => push.event.type === "Window" && push.event.value.type === "Presented"),
+    "Stage to be told where the talk stopped",
+  );
+  // The talk stopped on the last slide, which is neither the one it started from nor a draft.
+  const last = presented.event.value.value.slide;
+  assert.equal(typeof last, "number");
+  assert.notEqual(last, second);
+  stage.close();
+});

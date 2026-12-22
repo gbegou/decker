@@ -92,19 +92,20 @@ test("the speaker points with the pointer turned on, or while L is held", async 
   const middle = async () => page.mouse.move(box.x + box.width / 2, box.y + box.height / 4);
   const dot = audience.locator("[data-screen=audience] [data-pointer]");
 
-  await page.locator("[data-command=talkPointer]").click();
+  // A short press of L takes the laser; another puts it down.
+  await page.keyboard.press("l");
   await middle();
   await dot.waitFor();
   assert.equal(await dot.evaluate((element) => element.style.left), "50%");
   assert.equal(await dot.evaluate((element) => element.style.top), "25%");
-  await page.locator("[data-command=talkPointer]").click();
+  await page.keyboard.press("l");
   await dot.waitFor({ state: "detached" });
 
   await middle();
   await page.keyboard.down("l");
   await page.mouse.move(box.x + box.width / 4, box.y + box.height / 2);
-  await dot.waitFor();
-  assert.equal(await dot.evaluate((element) => element.style.left), "25%");
+  // The dot shows at once where the mouse was, then follows it.
+  await until(async () => (await dot.count()) === 1 && (await dot.evaluate((element) => element.style.left)) === "25%", "the dot moved");
   await page.keyboard.up("l");
   await dot.waitFor({ state: "detached" });
 });

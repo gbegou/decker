@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "d7154f1ba2844f3e"
+SCHEMA_FINGERPRINT = "8fd64bea61c167ae"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -4677,7 +4677,20 @@ class WindowRequest_New(t.TypedDict):
     value: "WindowRequest_New_Value"
 
 
-WindowRequest = t.Union["WindowRequest_Reveal", "WindowRequest_Dock", "WindowRequest_New"]
+class _WindowRequest_Presented_Value_Optional(t.TypedDict, total=False):
+    slide: t.Optional["SlideId"]
+
+
+class WindowRequest_Presented_Value(_WindowRequest_Presented_Value_Optional):
+    pass
+
+
+class WindowRequest_Presented(t.TypedDict):
+    type: t.Literal["Presented"]
+    value: "WindowRequest_Presented_Value"
+
+
+WindowRequest = t.Union["WindowRequest_Reveal", "WindowRequest_Dock", "WindowRequest_New", "WindowRequest_Presented"]
 
 
 class Words(t.TypedDict):

@@ -127,6 +127,38 @@ export async function start() {
       await page.waitForSelector("[data-screen=current] img");
       return { page, folder, servePort };
     },
+    /**
+     * Opens a file (a PDF) in the presenter's window. Gives the page and the port of
+     * `decker serve`.
+     */
+    async openFile(path, wait = true) {
+      const context = await browser.newContext({ viewport: { width: 1300, height: 820 }, deviceScaleFactor: 1 });
+      const page = await context.newPage();
+      page.on("pageerror", (error) => {
+        throw error;
+      });
+      await page.goto(`${address}?serve=${servePort}&open=${encodeURIComponent(path)}`);
+      if (wait) await page.waitForSelector("[data-screen=current] img");
+      return { page, servePort };
+    },
+    /**
+     * Opens the presenter's window on a session another program holds (as decker Stage asks
+     * it, `?follow=3&from=12`), without waiting for anything. Gives the page.
+     */
+    async follow(session, from = null) {
+      const context = await browser.newContext({ viewport: { width: 1300, height: 820 }, deviceScaleFactor: 1 });
+      const page = await context.newPage();
+      page.on("pageerror", (error) => {
+        throw error;
+      });
+      const start = from === null ? "" : `&from=${from}`;
+      await page.goto(`${address}?serve=${servePort}&follow=${session}${start}`);
+      return page;
+    },
+    /** A program talking to `decker serve` as decker Stage does: see `client`. */
+    client: () => client(servePort),
+    /** A fresh copy of the sample presentation; gives its folder. */
+    copy: (change) => copyOfSample(change),
     /** A new page on the start screen, with nothing open. */
     async startScreen(scale = 1) {
       const page = await browser.newPage({ viewport: { width: 1300, height: 820 }, deviceScaleFactor: scale });
@@ -158,4 +190,33 @@ export async function until(check, what = "the expected state", patience = 20000
     if (Date.now() > end) throw new Error(`waited in vain for ${what}`);
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
+}
+
+/**
+ * A program talking to `decker serve` over its web socket, as a window of decker Stage does:
+ * `call` sends a call and gives its answer; `pushes` holds every push heard.
+ */
+export async function client(port) {
+  const socket = new WebSocket(`ws://127.0.0.1:${port}`);
+  await new Promise((resolve, reject) => {
+    socket.onopen = resolve;
+    socket.onerror = reject;
+  });
+  const waiting = new Map();
+  const pushes = [];
+  let next = 1;
+  socket.onmessage = (message) => {
+    const frame = JSON.parse(message.data);
+    if (frame.push) pushes.push(frame.push);
+    else waiting.get(frame.id)?.(frame.reply);
+  };
+  return {
+    pushes,
+    call(call) {
+      const id = next++;
+      socket.send(JSON.stringify({ id, call }));
+      return new Promise((resolve) => waiting.set(id, resolve));
+    },
+    close: () => socket.close(),
+  };
 }

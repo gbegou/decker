@@ -11,6 +11,8 @@ import type { Reply } from "$ui/wire/Reply";
 import type { SessionId } from "$ui/wire/SessionId";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import type { ScreenInfo } from "$ui/talk/screens";
 import { open } from "@tauri-apps/plugin-dialog";
 import { audienceAddress, type Windows } from "./windows";
 import { inOrder } from "$ui/backend/ordered";
@@ -40,8 +42,11 @@ export class TauriBackend implements Backend {
   }
 
   async chooseDocument(): Promise<string | null> {
-    // A presentation is one `.dks` file. The `presentation.toml` of a folder opens the folder.
+    // A presentation is one `.dks` file, or a PDF made elsewhere. The `presentation.toml` of
+    // a folder opens the folder.
     const filters = [
+      { name: "Presentation or PDF (*.dks, *.pdf)", extensions: ["dks", "pdf"] },
+      { name: "PDF (*.pdf)", extensions: ["pdf"] },
       { name: "decker presentation (*.dks)", extensions: ["dks"] },
       { name: "Folder of a presentation (presentation.toml)", extensions: ["toml"] },
     ];
@@ -83,17 +88,25 @@ export class TauriBackend implements Backend {
   }
 }
 
-/** The audience's window in the app: a second window, on the second screen when there is one. */
+/** The audience's window in the app: a second window, full screen on the screen chosen for it. */
 export class TauriWindows implements Windows {
-  openAudience(session: SessionId, folder: string): void {
+  screens(): Promise<ScreenInfo[]> {
+    return invoke<ScreenInfo[]>("screens").catch(() => []);
+  }
+
+  openAudience(session: SessionId, folder: string, screen: ScreenInfo | null): void {
     // The page of the app is `index.html`; the query says which session to follow.
     const address = `index.html${audienceAddress(session, folder).slice(location.pathname.length)}`;
     // The Rust side lets the windows read the files of `folder`, for the videos.
-    void invoke("open_audience", { address, folder });
+    void invoke("open_audience", { address, folder, x: screen?.x ?? null, y: screen?.y ?? null });
   }
 
   closeAudience(): void {
     void invoke("close_audience");
+  }
+
+  placePresenter(screen: ScreenInfo, full: boolean): void {
+    void invoke("place_presenter", { x: screen.x, y: screen.y, full });
   }
 
   fileAddress(_session: SessionId, folder: string, source: string): string | null {
@@ -101,4 +114,22 @@ export class TauriWindows implements Windows {
     // (`assetProtocol` in tauri.conf.json), from the folder given to `open_audience` only.
     return convertFileSrc(`${folder}/${source}`);
   }
+
+  onDrop(listener: (path: string) => void): () => void {
+    // Tauri gives the paths of the files dropped on the window (a page in a web view is not
+    // told them).
+    const stop = getCurrentWebview().onDragDropEvent((event) => {
+      if (event.payload.type === "drop") event.payload.paths.slice(0, 1).forEach(listener);
+    });
+    return () => void stop.then((unlisten) => unlisten());
+  }
+
+  finish(): void {
+    void invoke("finish");
+  }
+}
+
+/** What decker Stage asked Talk to present, when Stage started it (`--follow`, `--from`); `null` otherwise. */
+export function startFollowing(): Promise<{ session: number; slide: number | null } | null> {
+  return invoke("start_following");
 }

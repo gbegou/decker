@@ -1,72 +1,169 @@
 <!--
-  The presenter's window of decker Talk, once a presentation is open: the presenter's
-  view (from the shared front end), the keys of a speaker, and the commands.
+  The presenter's window of decker Talk, once something is open: the presenter's view (from
+  the shared front end), the keys of a speaker, the commands, the screens and the rehearsal.
 
-  Each time the moment shown changes, or the audience is blacked, the host is told
-  (`Talk.tell`), and the audience's window, which follows the same session, shows it.
+  Each time what the audience is to see changes (the moment, a black or white screen, the
+  pointer, a freeze), the host is told (`Talk.tell`), and the audience's window, which
+  follows the same session, shows it. Ink is told stroke by stroke (`Talk.startStroke`…).
 -->
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import type { Backend } from "$ui/backend/backend";
   import { onMac } from "$ui/commands/shortcut";
+  import InkInput from "$ui/parts/talk/InkInput.svelte";
+  import TalkScreen from "$ui/parts/talk/TalkScreen.svelte";
   import Presenter from "$ui/parts/slides/Presenter.svelte";
-  import type { OpenPresentation } from "$ui/slides/open.svelte";
-  import { isPointerKey } from "$ui/slides/pointer";
+  import { elapsed, lengthText } from "$ui/slides/timer";
   import { Talk } from "$ui/slides/talk.svelte";
+  import type { Deck } from "$ui/talk/deck";
+  import { letterCommand } from "$ui/talk/keys";
+  import { PdfDeck } from "$ui/talk/pdfDeck.svelte";
+  import { finished, keepTimes, keptTimes, lateBy, movedTo, rehearsing, type Rehearsal } from "$ui/talk/rehearsal";
+  import type { SlideId } from "$ui/wire/SlideId";
   import { say } from "$ui/words/words";
   import { commandOfKey, commandsOf, type Window } from "./commands";
+  import { Screens } from "./screens.svelte";
+  import TalkHelp from "./TalkHelp.svelte";
   import type { Windows } from "./windows";
 
   interface Props {
     backend: Backend;
     windows: Windows;
-    presentation: OpenPresentation;
+    deck: Deck;
+    /** Where the deck is: the rehearsal's times are kept under it. */
+    path: string;
+    /** The slide to start from; `null` for the first. */
+    startSlide: SlideId | null;
     /** Whether the audience's window opens by itself (in the app; a browser would block it). */
     audienceAtStart: boolean;
-    /** Called when the speaker ends the talk. */
-    onend: () => void;
+    /** Called when the speaker ends the talk, with the slide shown last. */
+    onend: (slide: SlideId | null) => void;
   }
-  let { backend, windows, presentation, audienceAtStart, onend }: Props = $props();
+  let { backend, windows, deck, path, startSlide, audienceAtStart, onend }: Props = $props();
 
-  // The window is made anew for another presentation (see App.svelte), so the
-  // presentation of the first drawing is the presentation for good.
+  // The window is made anew for another deck (see App.svelte), so the deck of the first
+  // drawing is the deck for good.
   // svelte-ignore state_referenced_locally
-  const talk = new Talk(backend, presentation);
-  /** The folder the files of the presentation are in: the working folder for a `.dks` file. */
+  const talk = new Talk(backend, deck);
   // svelte-ignore state_referenced_locally
-  const folder = presentation.folder;
+  const screens = new Screens(windows);
+  // svelte-ignore state_referenced_locally
+  const pdf = deck instanceof PdfDeck ? deck : null;
+
+  /** The rehearsal going on, if one is; and the times of the last one kept. */
+  let rehearsal = $state.raw<Rehearsal | null>(null);
+  // svelte-ignore state_referenced_locally
+  let planned = $state.raw<number[]>(keptTimes(localStorage, path));
+  /** The times of a rehearsal just finished, shown until closed. */
+  let rehearsed = $state.raw<number[] | null>(null);
+  let help = $state(false);
+  /**
+   * When the pointer's key went down, and where the pointer was then: a short press that did
+   * not point takes the laser; a longer one, or one the mouse moved during, points while held.
+   */
+  let pointerDown = 0;
+  let pointedAt: unknown = null;
 
   const view: Window = $state({
     notesSize: 18,
-    openAudience: () => windows.openAudience(presentation.session, folder),
+    overview: false,
+    presenterShown: true,
+    openAudience: () => windows.openAudience(deck.session, deck.folder, screens.audience),
+    swapScreens: () => void screens.swap(deck.session, deck.folder),
     end: () => {
       windows.closeAudience();
-      onend();
+      onend(talk.moment?.slide ?? null);
     },
+    help: () => (help = !help),
   });
   const commands = commandsOf(talk, view);
+  commands.add(
+    { id: "talkHalves", run: () => pdf && (pdf.part = pdf.part === "Left" ? "Whole" : "Left"), enabled: () => pdf !== null, active: () => pdf?.part === "Left" },
+    { id: "talkRehearse", run: () => toggleRehearsal(), active: () => rehearsal !== null },
+  );
 
   // The host is told of every moment, for the audience's window.
   $effect(() => talk.tell());
+  // The talk starts on the slide asked, once the deck has come (only once).
+  let started = false;
+  $effect(() => {
+    if (started || !deck.ready || talk.moments.length === 0) return;
+    started = true;
+    if (startSlide !== null) talk.show(startSlide);
+  });
+  // A rehearsal counts the time of each slide.
+  $effect(() => {
+    const number = talk.place?.number ?? null;
+    if (rehearsal) rehearsal = movedTo(rehearsal, Date.now(), number);
+  });
 
-  onMount(() => {
+  onMount(async () => {
     // The talk starts when the window does: the timer runs from now.
     talk.toggleTimer(Date.now());
-    if (audienceAtStart) view.openAudience();
+    await screens.load();
+    // With one screen, the window shows what the audience sees (V shows the presenter's view).
+    if (screens.oneScreen) view.presenterShown = false;
+    if (audienceAtStart) screens.place(deck.session, deck.folder);
   });
   onDestroy(() => windows.closeAudience());
 
+  /** Starts a rehearsal, or ends it and keeps its times. */
+  function toggleRehearsal(): void {
+    if (rehearsal === null) {
+      rehearsal = rehearsing(Date.now(), talk.place?.number ?? null);
+      talk.resetTimer(Date.now());
+      talk.toggleTimer(Date.now());
+      return;
+    }
+    const times = finished(rehearsal, Date.now());
+    rehearsal = null;
+    keepTimes(localStorage, path, times);
+    planned = times;
+    rehearsed = times;
+  }
+
+  /** How the talk stands against the last rehearsal, on the slide shown. */
+  const pace = $derived.by(() => {
+    const number = talk.place?.number;
+    if (rehearsal || !number || planned.length === 0) return null;
+    const late = lateBy(planned, number, elapsed(talk.timer, Date.now()));
+    return { planned: planned[number - 1] ?? 0, late };
+  });
+
+  /** Escape: the tool is put down first, the overview closed; with nothing in hand, the talk ends. */
+  function escape(): void {
+    if (view.overview) view.overview = false;
+    else if (talk.tool !== "none") talk.tool = "none";
+    else commands.get("talkEnd").run();
+  }
+
   function keyDown(event: KeyboardEvent): void {
-    if (event.ctrlKey || event.metaKey || event.altKey) {
+    if (help) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.key === "F1") {
       if (commands.press(event, onMac())) event.preventDefault();
       return;
     }
     const target = event.target as HTMLElement;
     if (target.matches("input, textarea, select")) return;
-    if (isPointerKey(event.key)) {
+    if (event.key === "l" || event.key === "L") {
+      if (!event.repeat) {
+        pointerDown = Date.now();
+        pointedAt = talk.pointer;
+      }
       // Held: the audience sees the pointer until the key is let go.
       talk.holding = true;
       event.preventDefault();
+      return;
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      escape();
+      return;
+    }
+    const letter = letterCommand(event.key);
+    if (letter) {
+      event.preventDefault();
+      commands.get(letter).run();
       return;
     }
     const key = talk.read(event.key);
@@ -76,25 +173,77 @@
     if (command) commands.get(command).run();
   }
 
+  function keyUp(event: KeyboardEvent): void {
+    if (event.key !== "l" && event.key !== "L") return;
+    talk.holding = false;
+    // A short press, the mouse still, takes the laser (or puts it down).
+    if (Date.now() - pointerDown < 300 && talk.pointer === pointedAt) talk.toggleTool("laser");
+  }
+
   $effect(() => {
-    window.document.title = `${presentation.name} — ${say("talk.title")}`;
+    window.document.title = `${deck.name} — ${say("talk.title")}`;
   });
 </script>
 
-<svelte:window onkeydown={keyDown} onkeyup={(event) => isPointerKey(event.key) && (talk.holding = false)} onblur={() => (talk.holding = false)} />
+<svelte:window onkeydown={keyDown} onkeyup={keyUp} onblur={() => (talk.holding = false)} />
 
-{#if presentation.model && talk.moments.length === 0}
+{#if deck.ready && talk.moments.length === 0}
   <div class="empty" role="alert">
     {say("talk.noSlides")}
     <button type="button" onclick={() => commands.get("talkEnd").run()}>{say("talkEnd")}</button>
+  </div>
+{:else if !view.presenterShown}
+  <!-- One screen: the window is the audience's screen; the pen still draws on it. -->
+  <div class="alone" data-one-screen>
+    <TalkScreen name="alone" {deck} moment={talk.audience} cover={talk.cover} strokes={talk.audienceStrokes} pointer={talk.shownPointer} transitions>
+      {#snippet over()}
+        <InkInput {talk} links={[]} onlink={() => {}} />
+      {/snippet}
+    </TalkScreen>
   </div>
 {:else}
   <Presenter
     {talk}
     {commands}
     notesSize={view.notesSize}
-    items={["talkPrevious", "talkNext", "|", "talkBlack", "talkPointer", "|", "timerToggle", "timerReset", "|", "notesSmaller", "notesLarger", "|", "openAudience", "talkEnd"]}
-  />
+    overview={view.overview}
+    oncloseoverview={() => (view.overview = false)}
+    onaddress={(address) => void backend.call({ type: "OpenAddress", value: { address } })}
+    items={[
+      "talkPrevious", "talkNext", "|", "talkBlack", "talkWhite", "talkFreeze", "|", "timerToggle", "timerReset", "|",
+      "notesSmaller", "notesLarger", "|", ...(pdf ? (["talkHalves"] as const) : []), "talkRehearse", "openAudience", "swapScreens",
+      "talkHelp", "talkEnd",
+    ]}
+  >
+    {#snippet status()}
+      {#if rehearsal}
+        <span class="badge" data-rehearsing>{say("talk.rehearsing")}</span>
+      {:else if pace}
+        <span class="pace" data-pace title={say("talk.planned", { time: lengthText(pace.planned) })}>
+          {say(pace.late > 0 ? "talk.behind" : "talk.ahead", { time: lengthText(Math.abs(pace.late)) })}
+        </span>
+      {/if}
+    {/snippet}
+  </Presenter>
+{/if}
+
+{#if rehearsed}
+  <div class="veil" role="dialog" aria-label={say("talk.rehearsal.title")} data-rehearsal>
+    <div class="page">
+      <h2>{say("talk.rehearsal.title")}</h2>
+      <p>{say("talk.rehearsal.total", { time: lengthText(rehearsed.reduce((sum, time) => sum + time, 0)) })}</p>
+      <ol>
+        {#each rehearsed as time, rank (rank)}
+          <li>{say("talk.rehearsal.slide", { number: rank + 1 })}: {lengthText(time)}</li>
+        {/each}
+      </ol>
+      <button type="button" onclick={() => (rehearsed = null)}>{say("talk.rehearsal.done")}</button>
+    </div>
+  </div>
+{/if}
+
+{#if help}
+  <TalkHelp {commands} onclose={() => (help = false)} />
 {/if}
 
 <style>
@@ -105,5 +254,36 @@
     gap: 12px;
     align-items: center;
     justify-content: center;
+  }
+  .alone {
+    position: fixed;
+    inset: 0;
+    background: var(--screen);
+  }
+  .badge {
+    padding: 2px 8px;
+    border-radius: var(--radius);
+    background: var(--accent);
+    color: var(--paper);
+  }
+  .pace {
+    color: var(--ink-soft);
+  }
+  .veil {
+    position: fixed;
+    inset: 0;
+    background: rgb(0 0 0 / 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+  }
+  .page {
+    background: var(--paper);
+    color: var(--ink);
+    border-radius: var(--radius);
+    padding: 18px 24px;
+    max-height: 80vh;
+    overflow: auto;
   }
 </style>

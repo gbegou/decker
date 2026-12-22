@@ -32,6 +32,7 @@ mod macros;
 mod messages;
 mod notations;
 mod pdf_notes;
+pub mod pipes;
 mod project;
 mod scripting;
 mod scripting_slides;

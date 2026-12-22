@@ -4,7 +4,11 @@
 // Another language is another file with the same names (the type `Words` below makes
 // the compiler say which ones are missing).
 
+import { talk } from "./talk";
+
 export const en = {
+  // decker Talk's words are in their own file (talk.ts).
+  ...talk,
   // Commands: the name on the button or in the menu, then what it does.
   "bold": "Bold",
   "bold.help": "Make the selected text bold, or type in bold.",
@@ -764,51 +768,6 @@ export const en = {
   "design.layout": "Layout",
   "design.of": "of {theme}",
   "design.shown": "Editing {name}: what is put here shows on every slide that uses it.",
-  // decker Talk: presenting, with the presenter's window and the audience's.
-  "talk.title": "decker Talk",
-  "talk.lead": "Present a decker presentation: your notes and the time on your screen, the slides on the projector.",
-  "talk.open": "Open a presentation…",
-  "talk.openFolder": "Open a folder…",
-  "talk.failed": "The presentation could not be opened.",
-  "talk.noSlides": "This presentation has no slide to present: every slide is a draft or in the handout only.",
-  "talk.place": "Slide {number} of {count}",
-  "talk.click": "click {click} of {clicks}",
-  "talk.typed": "Go to slide {digits}… (Enter)",
-  "talk.black": "The audience sees black",
-  "talk.clock": "The time now",
-  "talk.timer": "How long the talk has gone on",
-  "talk.now": "What the audience sees",
-  "talk.next": "Next",
-  "talk.end": "End of the presentation",
-  "talk.noNotes": "No notes for this slide.",
-  "talk.strip": "The slides",
-  "talk.goTo": "Go to slide {number}",
-  "talk.waiting": "Waiting for the presenter…",
-  "talk.lost": "The presentation is no longer open in the presenter's window.",
-  "talkNext": "Next",
-  "talkNext.help": "Show the next click, or the next slide (→, Space, Page Down).",
-  "talkPrevious": "Back",
-  "talkPrevious.help": "Show the click before, or the slide before (←, Page Up).",
-  "talkFirst": "First slide",
-  "talkFirst.help": "Go back to the first slide (Home).",
-  "talkLast": "Last slide",
-  "talkLast.help": "Go to the last click of the last slide (End).",
-  "talkBlack": "Black",
-  "talkBlack.help": "Show the audience a black screen, or bring the slide back (B).",
-  "talkPointer": "Pointer",
-  "talkPointer.help": "Show the audience a red dot where you point on the slide, or stop (hold L to point for a moment).",
-  "talkEnd": "End",
-  "talkEnd.help": "Stop presenting and go back to the start screen (Escape).",
-  "timerToggle": "Start or pause",
-  "timerToggle.help": "Start the timer of the talk, or pause it.",
-  "timerReset": "Reset",
-  "timerReset.help": "Set the timer of the talk back to zero.",
-  "openAudience": "Audience window",
-  "openAudience.help": "Open the window the audience sees, on the second screen when there is one.",
-  "notesLarger": "Larger notes",
-  "notesLarger.help": "Show the speaker's notes in larger letters.",
-  "notesSmaller": "Smaller notes",
-  "notesSmaller.help": "Show the speaker's notes in smaller letters.",
   // The notation manager.
   "toggleNotations": "Notations",
   "toggleNotations.help": "Open the notation manager in its own window (or bring it forward): add, edit, rename, insert and import notations and acronyms. Its Dock button puts it beside the pages, where this command shows and hides it.",

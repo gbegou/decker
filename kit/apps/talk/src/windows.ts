@@ -1,32 +1,60 @@
-// How decker Talk opens the audience's window, wherever it runs.
+// How decker Talk places its windows, wherever it runs.
 //
 // The audience's page is this page with `?audience=<session>` in its address: it
 // follows that session, which the presenter's window opened (see Audience.svelte).
-// Inside the app it is a second window (tauri.ts); in a browser, a second tab.
+// Inside the app it is a second window, full screen on the screen chosen for the audience
+// (tauri.ts); in a browser, a second tab, which knows no screens.
 
 import { mediaAddress } from "$ui/slides/present";
+import type { ScreenInfo } from "$ui/talk/screens";
 import type { SessionId } from "$ui/wire/SessionId";
 
 /** What decker Talk asks of where it runs, besides the calls. */
 export interface Windows {
-  /** Opens the audience's window, which follows a session; `folder` is the presentation's. */
-  openAudience(session: SessionId, folder: string): void;
+  /** The screens of the computer; none in a browser, which cannot tell. */
+  screens(): Promise<ScreenInfo[]>;
+  /**
+   * Opens the audience's window, which follows a session; `folder` is the presentation's.
+   * It fills `screen` when one is given.
+   */
+  openAudience(session: SessionId, folder: string, screen: ScreenInfo | null): void;
   /** Closes the audience's window, if this window opened one. */
   closeAudience(): void;
+  /** Puts the presenter's window on a screen: filling it, or as an ordinary window there. */
+  placePresenter(screen: ScreenInfo, full: boolean): void;
   /**
    * The address a file of the presentation (a video) plays from; `null` when it cannot.
    * `source` is its path inside the folder, as the presentation writes it.
    */
   fileAddress(session: SessionId, folder: string, source: string): string | null;
+  /** Hears the files dropped on the window, by their paths. Gives what stops it. */
+  onDrop(listener: (path: string) => void): () => void;
+  /** The talk given for decker Stage is over: the app ends (in a browser, the tab closes). */
+  finish(): void;
 }
 
 /** The address of the audience's page for a session: this page, with the session to follow. */
 export function audienceAddress(session: SessionId, folder: string): string {
   const query = new URLSearchParams(location.search);
-  query.delete("open");
+  for (const name of ["open", "follow", "from"]) query.delete(name);
   query.set("audience", String(session));
   query.set("folder", folder);
   return `${location.pathname}?${query.toString()}`;
+}
+
+/**
+ * The path of a file dropped from the file manager on a browser's page: the browser gives
+ * no path, but the file manager writes the file's address (`file:///…`) beside it.
+ */
+export function droppedPath(transfer: DataTransfer | null): string | null {
+  const text = transfer?.getData("text/uri-list") || transfer?.getData("text/plain") || "";
+  const address = text.split(/\r?\n/).find((line) => line.startsWith("file://"));
+  if (!address) return null;
+  try {
+    return decodeURIComponent(new URL(address).pathname);
+  } catch {
+    return null;
+  }
 }
 
 /** The audience's window in a browser: a second tab, opened by the person's click. */
@@ -37,6 +65,10 @@ export class BrowserWindows implements Windows {
   /** `port` is that of `decker serve`, which also serves the presentation's files. */
   constructor(private readonly port: string) {}
 
+  async screens(): Promise<ScreenInfo[]> {
+    return [];
+  }
+
   openAudience(session: SessionId, folder: string): void {
     this.opened = window.open(audienceAddress(session, folder), "decker-talk-audience");
   }
@@ -46,7 +78,28 @@ export class BrowserWindows implements Windows {
     this.opened = null;
   }
 
+  placePresenter(): void {}
+
   fileAddress(session: SessionId, _folder: string, source: string): string | null {
     return mediaAddress(this.port, session, source);
+  }
+
+  onDrop(listener: (path: string) => void): () => void {
+    const over = (event: DragEvent) => event.preventDefault();
+    const drop = (event: DragEvent) => {
+      event.preventDefault();
+      const path = droppedPath(event.dataTransfer);
+      if (path) listener(path);
+    };
+    window.addEventListener("dragover", over);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("drop", drop);
+    };
+  }
+
+  finish(): void {
+    window.close();
   }
 }

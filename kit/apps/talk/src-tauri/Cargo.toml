@@ -35,6 +35,8 @@ decker-host.workspace = true
 # Tauri carries the calls as JSON with serde_json. `float_roundtrip`: numbers read back
 # from JSON are the very numbers written (see decker Stage's Cargo.toml for why).
 serde_json = { version = "1", features = ["float_roundtrip"] }
+# Describes the screens and what Stage asked, for the windows.
+serde = { version = "1", features = ["derive"] }
 
 [lints]
 workspace = true

@@ -1,17 +1,17 @@
-// A presentation followed by the audience's window of decker Talk.
+// A presentation another window opened, as a window that follows it sees it: decker Talk's
+// audience window, and Talk's presenter's window when it presents what decker Stage edits.
 //
-// The presenter's window opens the presentation; the audience's window does not open
-// it again: it follows that window's session (`Follow`) and shows the moment the
-// host pushes (`Event::Presenting`) each time the presenter moves. It asks the
-// presentation whole (`SlidesModel`), for how each slide comes in and its videos, and
-// again when a delta says the presentation changed. It never closes the session: that
-// is the presenter's window's to do.
+// It does not open the presentation again: the window that opened it (or Stage) keeps the
+// session. It asks the presentation whole (`SlidesModel`), for the moments, how each slide
+// comes in and its videos, and again when a delta says the presentation changed (an edit in
+// Stage, or the file changed outside decker). It never closes the session.
+//
+// What is presented and drawn (the moment, the ink) is followed apart, by `talk/following.svelte.ts`:
+// this class only keeps the presentation.
 
 import type { Backend } from "../backend/backend";
-import { CallFailed } from "../backend/backend";
 import type { PageView } from "../wire/PageView";
 import type { Presentation } from "../wire/Presentation";
-import type { Presenting } from "../wire/Presenting";
 import type { Push } from "../wire/Push";
 import type { SessionId } from "../wire/SessionId";
 import type { SlideId } from "../wire/SlideId";
@@ -19,8 +19,6 @@ import type { SlideId } from "../wire/SlideId";
 export class FollowedPresentation {
   /** The presentation, whole, once it has come. */
   model = $state.raw<Presentation | null>(null);
-  /** The moment to show; `null` until the presenter has shown one. */
-  moment = $state.raw<Presenting | null>(null);
 
   /** Stops listening to the pushes. */
   private stop: () => void = () => {};
@@ -29,22 +27,18 @@ export class FollowedPresentation {
 
   private constructor(
     private backend: Backend,
-    /** The number of the presenter's session. */
+    /** The number of the session followed. */
     readonly session: SessionId,
   ) {}
 
-  /** Follows the session of a presentation another window opened. Throws `CallFailed` when it is not open. */
-  static async follow(backend: Backend, session: SessionId): Promise<FollowedPresentation> {
+  /**
+   * Follows the presentation of a session this window attached to (`Follow` was answered):
+   * asks it whole, and again whenever it changes.
+   */
+  static async of(backend: Backend, session: SessionId): Promise<FollowedPresentation> {
     const followed = new FollowedPresentation(backend, session);
-    // Pushes are heard from before the question, so that a move made meanwhile is not lost.
+    // Pushes are heard from before the question, so that a change made meanwhile is not lost.
     followed.stop = backend.listen((push) => followed.hear(push));
-    const reply = await backend.call({ type: "Follow", value: { session } });
-    if (reply.type !== "Followed") {
-      followed.stop();
-      throw new CallFailed(reply.type === "Failed" ? reply.value : "unexpected answer");
-    }
-    // A push heard while waiting is newer than the answer.
-    followed.moment ??= reply.value.presenting;
     await followed.pull();
     return followed;
   }
@@ -55,7 +49,7 @@ export class FollowedPresentation {
     return reply.type === "SlidesPage" && reply.value ? reply.value.page : null;
   }
 
-  /** Stops following. The session stays open for the presenter's window. */
+  /** Stops following. The session stays open for the window that opened it. */
   leave(): void {
     this.stop();
   }
@@ -63,9 +57,8 @@ export class FollowedPresentation {
   /** Takes in what the host says of the session. */
   private hear(push: Push): void {
     if (push.session !== this.session) return;
-    if (push.event.type === "Presenting") this.moment = push.event.value;
-    else if (push.event.type === "SlideDelta" && push.event.value.revision > this.revision) {
-      // The presentation changed (its file was changed outside decker): its slides may have too.
+    if (push.event.type === "SlideDelta" && push.event.value.revision > this.revision) {
+      // The presentation changed: its slides may have too.
       this.revision = push.event.value.revision;
       void this.pull();
     }
