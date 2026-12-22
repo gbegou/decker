@@ -128,7 +128,8 @@ never ends is the one.
 
 **In CI**, the smoke tests run in debug mode and every run keeps its zip: artifacts
 `diagnostics-windows` and `diagnostics-linux` of the run (`gh run download <run id> -n
-diagnostics-windows`). When a smoke test fails, its output also shows the diagnostics.
+diagnostics-windows`). The output of the tests shows the facts too, and the end of the log when a test
+fails.
 
 ## `decker doctor`
 

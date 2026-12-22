@@ -46,10 +46,16 @@ async function copyWithVideo() {
   return folder;
 }
 
+/**
+ * Whether this run has a screen. Asked once: without one, asking runs the whole script again under a
+ * virtual screen, and a second time would hide how the first ended.
+ */
+const screen = !onAScreen();
+
 /** The moment a screen of the window driven shows, as "slide:click": an expression. */
 const moment = (name) => `document.querySelector('[data-screen=${name}]')?.dataset.moment ?? null`;
 
-if (!onAScreen()) {
+if (screen) {
   const folder = await copyWithVideo();
   const app = await startApp(program, [folder]);
   try {
@@ -139,7 +145,7 @@ if (!onAScreen()) {
 
 // A PDF made by Beamer, given on the command line: its pages, drawn by the host, in the
 // presenter's window and, once opened, in the audience's.
-if (!onAScreen()) {
+if (screen) {
   const app = await startApp(program, [join(here, "pdf", "beamer.pdf")]);
   try {
     await app.watch();

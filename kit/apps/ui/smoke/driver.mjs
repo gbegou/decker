@@ -22,8 +22,8 @@
 //
 // The app runs in debug mode, with its settings and its logs in a folder of their own. What a
 // person would send us is written at the end of every run, passed or not: the zip of "Save a
-// diagnostics file…", in `diagnostics/` of DECKER_SHOTS. When the test fails, the text is
-// also printed: see docs/dev/diagnosing.md for how to read it.
+// diagnostics file…", in `diagnostics/` of DECKER_SHOTS. The text is also printed, with the end
+// of the log when the test fails: see docs/dev/diagnosing.md for how to read it.
 //
 // It speaks the WebDriver protocol directly: a few HTTP requests. Real mouse and keyboard
 // input, as a person's, is in desktop.mjs.
@@ -291,7 +291,7 @@ let runs = 0;
 
 /**
  * Keeps what the app says of itself at the end of a run: the file a person would send, in
- * `diagnostics/` of DECKER_SHOTS, and its text on the screen if the test fails. An app
+ * `diagnostics/` of DECKER_SHOTS, and its text on the screen, with the end of the log if the test fails. An app
  * that does not answer any more leaves its logs.
  */
 async function keepDiagnostics(app, name, configFolder) {
@@ -308,7 +308,10 @@ async function keepDiagnostics(app, name, configFolder) {
   const answer = await ask("Text", { page }).catch((error) => ({ ok: false, error: error.message }));
   const text = answer.value?.value?.value ?? `no diagnostics: ${answer.error}`;
   process.once("exit", (code) => {
-    if (code !== 0) console.log(`\n---- ${name}, run ${run}: diagnostics ----\n${text}`);
+    // Passed, the facts are enough, and only where the files are kept (CI); failed, the log too.
+    if (code === 0 && !shots) return;
+    const said = code === 0 ? text.split("\n== End of ")[0] : text;
+    console.log(`\n---- ${name}, run ${run}: diagnostics ----\n${said}`);
   });
   if (!shots) return;
   const folder = join(shots, "diagnostics");
