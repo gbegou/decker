@@ -16,7 +16,8 @@ use zip::write::SimpleFileOptions;
 use zip::ZipWriter;
 
 use crate::kind::{header, Kind, HEADER_ENTRY};
-use crate::zipped::{listing, pack, pack_through, peek, unpack, unpack_at_most};
+use crate::listing::listing;
+use crate::zipped::{pack, pack_through, peek, unpack, unpack_at_most};
 use crate::ContainerError;
 
 /// How the writing of a file stops.

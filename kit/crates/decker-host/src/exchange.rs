@@ -1,0 +1,99 @@
+//! What goes in and out of an open document as files of other formats: a picture taken in, a PDF
+//! or another format written, a file of another format read as a new document.
+
+use crate::messages::{ExportFormat, OutlineEntry, Reply};
+use decker_doc::{BlockKind, Part};
+use decker_session::Folder;
+use decker_typeset::Engine;
+use std::path::Path;
+
+/// Writes a picture sent as bytes in base64 into a folder (see
+/// [`Call::AddPictureData`]), and answers with its path as the folder's file names it.
+pub(crate) fn picture_from(folder: &Folder, name: &str, data: &str) -> Reply {
+    // `Engine` is a trait of the `base64` crate; `decode` comes from it.
+    use base64::Engine as _;
+    let bytes = match base64::engine::general_purpose::STANDARD.decode(data) {
+        Ok(bytes) => bytes,
+        Err(error) => return Reply::Failed(format!("Could not read the picture: {error}")),
+    };
+    match folder.take_in_bytes(name, &bytes) {
+        Ok(inside) => Reply::Path(inside),
+        Err(error) => Reply::Failed(error.to_string()),
+    }
+}
+
+/// The headings of a document.
+pub(crate) fn outline(open: &decker_session::OpenDocument) -> Reply {
+    let headings = open.document().blocks().iter().filter_map(|block| match &block.kind {
+        BlockKind::Heading(heading) => {
+            let title = block.kind.text(&Part::Body).map(decker_text::Text::to_plain).unwrap_or_default();
+            Some(OutlineEntry { block: block.id, level: heading.level, title })
+        }
+        _ => None,
+    });
+    Reply::Outline(headings.collect())
+}
+
+/// Writes a document as PDF.
+pub(crate) fn export_pdf(open: &decker_session::OpenDocument, path: &str) -> Reply {
+    let pdf = match open.pdf() {
+        Some(Ok(pdf)) => pdf,
+        Some(Err(error)) => return Reply::Failed(error.to_string()),
+        None => return Reply::Failed("The document has no pages to export.".to_string()),
+    };
+    match std::fs::write(path, pdf) {
+        Ok(()) => Reply::Done,
+        Err(error) => Reply::Failed(decker_disk::not_saved(path, &error)),
+    }
+}
+
+/// Writes a document in another format.
+pub(crate) fn export(open: &decker_session::OpenDocument, engine: &Engine, format: ExportFormat, path: &str) -> Reply {
+    let (document, companions) = (open.document(), open.companions());
+    let done = match format {
+        ExportFormat::TypstProject => {
+            let files = companions.files(open.folder());
+            let options = companions.options(&document.meta.language);
+            decker_convert::typst_project::export(engine, document, &files, &options, Path::new(path))
+                .map(|_| Vec::new())
+        }
+        ExportFormat::Latex => {
+            let notations = companions.notations.as_ref();
+            decker_convert::latex::export(document, notations, open.folder().path(), Path::new(path))
+                .map(|(written, _)| written.diagnostics)
+        }
+        ExportFormat::Word => {
+            let notations = companions.notations.as_ref();
+            decker_convert::docx::export(document, notations, open.folder().path(), Path::new(path))
+        }
+        ExportFormat::Pandoc => {
+            let (notations, to) =
+                (companions.notations.as_ref(), Path::new(path).join(decker_convert::pandoc::MAIN_FILE));
+            decker_convert::pandoc::export(document, notations, open.folder().path(), &to)
+                .map(|(written, _)| written.diagnostics)
+        }
+        ExportFormat::PowerPoint | ExportFormat::Svg | ExportFormat::Png => {
+            return Reply::Failed("This format is only for presentations.".to_string())
+        }
+    };
+    match done {
+        Ok(remarks) => Reply::Exported(remarks),
+        Err(error) => Reply::Failed(error.to_string()),
+    }
+}
+
+/// Reads a file of another format as a new document in the folder `path`; a
+/// PowerPoint file as a new presentation there.
+pub(crate) fn import(source: &str, path: &str) -> Reply {
+    let format = decker_convert::SourceFormat::of(Path::new(source));
+    if format.is_some_and(decker_convert::SourceFormat::is_presentation) {
+        return match decker_convert::import_presentation(Path::new(source), Path::new(path)) {
+            Ok((_, remarks)) => Reply::Imported(remarks),
+            Err(error) => Reply::Failed(error.to_string()),
+        };
+    }
+    match decker_convert::import(Path::new(source), Path::new(path)) {
+        Ok((_, remarks)) => Reply::Imported(remarks),
+        Err(error) => Reply::Failed(error.to_string()),
+    }
+}

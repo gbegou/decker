@@ -21,13 +21,13 @@
 use std::fs::File;
 use std::io::{Read, Seek, Write};
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
 
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::error::ContainerError;
 use crate::kind::{header, read_header, Kind, FORMAT, HEADER_ENTRY};
+use crate::listing::{listing_with, Entry, MainText};
 
 /// The endings of files that are compressed already: stored as they are.
 const STORED: [&str; 24] = [
@@ -53,107 +53,9 @@ const ALWAYS_ALLOWED: u64 = if cfg!(test) { 8 } else { 256 } * 1024 * 1024;
 /// folders is made to break the program that reads it, never by a person.
 const DEEPEST: usize = 64;
 
-/// A file or a folder of the working folder, as the archive names it.
-pub(crate) struct Entry {
-    /// The name in the archive: the path from the folder, with `/` on every system.
-    pub name: String,
-    /// Where it is on the disk.
-    pub path: PathBuf,
-    /// Whether it is a folder.
-    pub is_dir: bool,
-    /// What it holds, when that is not what is on the disk: see [`MainText`].
-    pub text: Option<String>,
-}
-
-/// The text of a document or a presentation as the person sees it, to put in a copy in the place of
-/// the text on the disk. "Save as" copies work that was never saved this way, and writes
-/// nothing where the document came from.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MainText {
-    /// The file of the text in the folder that is copied (`document.md`; a folder may name it
-    /// otherwise, `chapter.md`). It stays out of the copy.
-    pub read_from: String,
-    /// The name of the file of the text in the copy: the one an opening looks for.
-    pub name: String,
-    /// The text.
-    pub text: String,
-}
-
-impl Entry {
-    /// How many bytes it unpacks into.
-    fn size(&self) -> u64 {
-        if self.is_dir {
-            return 0;
-        }
-        if let Some(text) = &self.text {
-            return text.len() as u64;
-        }
-        std::fs::metadata(&self.path).map(|found| found.len()).unwrap_or(0)
-    }
-}
-
 /// How many bytes a file of a size may unpack into (see [`MOST_TIMES`]).
 fn most_unpacked(size: u64) -> u64 {
     ALWAYS_ALLOWED.max(size.saturating_mul(MOST_TIMES))
-}
-
-/// Whether a name (a path from the folder, with `/`) stays out of the archive.
-fn left_out(name: &str) -> bool {
-    let last = name.rsplit('/').next().unwrap_or(name);
-    let recovery = last.starts_with('.') && last.ends_with(".recovery");
-    // `.document.md.saving` is the text on its way to `document.md`: one stays when the
-    // program was stopped between the two (see `folder.rs` of decker-session).
-    let saving = last.starts_with('.') && last.ends_with(".saving");
-    let beside = saving || last.ends_with(".decker-new") || last.ends_with(".decker-tmp");
-    let litter = matches!(last, ".DS_Store" | "Thumbs.db" | "desktop.ini");
-    let git_lock = name.starts_with(".git/") && last.ends_with(".lock");
-    // The name of the first entry belongs to the archive itself.
-    recovery || beside || litter || git_lock || name == HEADER_ENTRY
-}
-
-/// Every file and folder of a folder that goes in the archive, in sorted order, folders
-/// before what they hold. Links are not followed and not kept.
-pub(crate) fn listing(folder: &Path) -> Result<Vec<Entry>, ContainerError> {
-    let mut found = Vec::new();
-    walk(folder, "", &mut found)?;
-    Ok(found)
-}
-
-/// The [`listing`] of a folder to copy, with the text of the person in the place of the one on
-/// the disk.
-pub(crate) fn listing_with(folder: &Path, main: Option<&MainText>) -> Result<Vec<Entry>, ContainerError> {
-    // The folder may have been moved away under the program: the text is still worth a copy.
-    let mut entries = if main.is_some() && !folder.exists() { Vec::new() } else { listing(folder)? };
-    if let Some(main) = main {
-        entries.retain(|entry| entry.name != main.read_from && entry.name != main.name);
-        // Where the sorted order has it, so that saving the copy later gives the same bytes.
-        let first = |entry: &Entry| entry.name.split('/').next().unwrap_or_default().to_string();
-        let rank = entries.iter().position(|entry| first(entry) > main.name).unwrap_or(entries.len());
-        let path = folder.join(&main.name);
-        entries.insert(rank, Entry { name: main.name.clone(), path, is_dir: false, text: Some(main.text.clone()) });
-    }
-    Ok(entries)
-}
-
-/// Adds what is in `folder` (named `prefix` in the archive) to `found`.
-fn walk(folder: &Path, prefix: &str, found: &mut Vec<Entry>) -> Result<(), ContainerError> {
-    let read = std::fs::read_dir(folder).map_err(|source| ContainerError::io(folder, source))?;
-    let mut entries: Vec<_> = read.flatten().collect();
-    entries.sort_by_key(std::fs::DirEntry::file_name);
-    for entry in entries {
-        let name = format!("{prefix}{}", entry.file_name().to_string_lossy());
-        let Ok(kind) = entry.file_type() else { continue };
-        if left_out(&name) || kind.is_symlink() {
-            continue;
-        }
-        if kind.is_dir() {
-            found.push(Entry { name: name.clone(), path: entry.path(), is_dir: true, text: None });
-            walk(&entry.path(), &format!("{name}/"), found)?;
-        } else if kind.is_file() {
-            found.push(Entry { name, path: entry.path(), is_dir: false, text: None });
-        }
-    }
-    Ok(())
 }
 
 /// How an entry is compressed.
@@ -404,64 +306,11 @@ fn unpacking_failed(file: &Path, target: &Path, source: std::io::Error) -> Conta
     ContainerError::io(target, source)
 }
 
-/// A small, fast, non-cryptographic hash (FNV-1a): it only has to notice that something
-/// changed, not to resist anyone.
-struct Fnv(u64);
-
-impl Fnv {
-    /// The hash of nothing.
-    fn new() -> Fnv {
-        Fnv(0xcbf2_9ce4_8422_2325)
-    }
-
-    /// Mixes bytes in.
-    fn write(&mut self, bytes: &[u8]) {
-        for byte in bytes {
-            self.0 = (self.0 ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3);
-        }
-    }
-}
-
-/// A number that changes when the names, sizes or dates of the files of a folder do: quick
-/// to compute, and it says "nothing changed" for sure when it is the same as before.
-pub(crate) fn quick_stamp(folder: &Path) -> Result<u64, ContainerError> {
-    let mut hash = Fnv::new();
-    for entry in listing(folder)?.iter().filter(|entry| !entry.is_dir) {
-        let data = std::fs::metadata(&entry.path).map_err(|source| ContainerError::io(&entry.path, source))?;
-        let when =
-            data.modified().ok().and_then(|time| time.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos());
-        hash.write(entry.name.as_bytes());
-        hash.write(&data.len().to_le_bytes());
-        hash.write(&when.to_le_bytes());
-    }
-    Ok(hash.0)
-}
-
-/// A number that changes when the names or the content of the files of a folder do: the
-/// checksum of every file is read, so it is slower than [`quick_stamp`], and it says
-/// "nothing changed" even when a program only wrote the same bytes again.
-pub(crate) fn content_stamp(folder: &Path) -> Result<u64, ContainerError> {
-    let mut hash = Fnv::new();
-    for entry in listing(folder)?.iter().filter(|entry| !entry.is_dir) {
-        let mut file = File::open(&entry.path).map_err(|source| ContainerError::io(&entry.path, source))?;
-        let mut checksum = crc32fast::Hasher::new();
-        let mut chunk = vec![0; 64 * 1024];
-        loop {
-            let read = file.read(&mut chunk).map_err(|source| ContainerError::io(&entry.path, source))?;
-            if read == 0 {
-                break;
-            }
-            checksum.update(&chunk[..read]);
-        }
-        hash.write(entry.name.as_bytes());
-        hash.write(&checksum.finalize().to_le_bytes());
-    }
-    Ok(hash.0)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::listing::listing;
+    use crate::stamp::content_stamp;
 
     /// A working folder with a text, a picture, the history of a document and some litter.
     fn folder_with_things() -> tempfile::TempDir {
